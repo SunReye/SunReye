@@ -136,6 +136,7 @@ test("an engine drags a rotation, commits it and takes it back", () => {
 
 test("a template is placed, copied beside itself, raised and refused back onto its original", () => {
   const engine = openEngine(instance.exports);
+
   const applied = (operation: Operation) => {
     const answer = engine.apply(operation);
 
