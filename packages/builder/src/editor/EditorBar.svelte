@@ -23,6 +23,8 @@
 
   const MODES = [
     ["select", m.editor_mode_select],
+    ["move", m.editor_mode_move],
+    ["rotate", m.editor_mode_rotate],
     ["rectangle", m.editor_mode_rectangle],
   ] as const satisfies readonly (readonly [Mode, () => string])[];
 
@@ -83,6 +85,11 @@
       {m.builder_save()}
     </Button>
   </div>
+  {#if view.asks !== undefined}
+    <p role="status" class="canvas-chip rounded-md px-2.5 py-1.5 text-sm ring-1 ring-border/60">
+      {m.editor_asks_object()}
+    </p>
+  {/if}
   {#each notices as notice (notice)}
     <p
       aria-live="polite"

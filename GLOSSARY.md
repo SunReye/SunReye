@@ -424,6 +424,10 @@ _Avoid_: Drag-move, pick-up
 The mode that moves, inserts and deletes a building's points and edges; every face stays flat.
 _Avoid_: Bent face (a face is always planar), vertex edit
 
+**Value box**:
+The fields beside the pointer that show a drag's values while it runs and take typed ones; a typed value is one undo step, as a drag is. German UI: Werte.
+_Avoid_: Input box, dimension input, HUD
+
 **Roof view**:
 The camera facing one roof face square on, orthographic, eave level at the bottom, orbit locked, for placing modules on it.
 _Avoid_: Face view, fly-in

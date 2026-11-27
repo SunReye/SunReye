@@ -111,6 +111,13 @@ export function pixelOf(camera: Camera, canvas: Canvas, point: Vec3): Pixel | un
   ];
 }
 
+/** Where `camera` shows the place one metre along `ray`, a ray through the camera. */
+export const pixelOfRay = (
+  camera: Camera,
+  canvas: Canvas,
+  { origin, direction }: Ray,
+): Pixel | undefined => pixelOf(camera, canvas, add(origin, direction));
+
 /** Where `ray` meets the ground, as x and z; none for one that runs level or away from it. */
 export function onGround({ origin, direction }: Ray): readonly [number, number] | undefined {
   if (direction[1] >= 0 || origin[1] <= 0) return undefined;

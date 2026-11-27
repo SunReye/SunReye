@@ -18,6 +18,8 @@ export interface KeyInput {
 /** What each key asks for (ADR 31), by its chord: Ctrl or Cmd is `mod+`. */
 export const KEYS = new Map<string, Action | "back">([
   ["escape", "back"],
+  ["m", "move"],
+  ["r", "rotate"],
   ["b", "rectangle"],
   ["delete", "delete"],
   ["backspace", "delete"],

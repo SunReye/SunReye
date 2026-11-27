@@ -8,8 +8,13 @@ import { A, A_WALL, B, EMPTY, ON_A, ON_B, roundA, twoHouses } from "./selecting.
 
 const RIGHT = { button: 2 } as const;
 
-/** Select's verbs: the menu offers a mode's once its mode is built (#924, #925). */
-const VERBS = [{ action: "delete" }, { action: "properties" }] as const;
+/** The verbs whose modes are built: Resize's once it is (#925). */
+const VERBS = [
+  { action: "move" },
+  { action: "rotate" },
+  { action: "delete" },
+  { action: "properties" },
+] as const;
 
 /** Every verb's mode offered. */
 const TRANSFORMS = ["select", "move", "rotate", "resize"] as const;
@@ -65,7 +70,7 @@ test("the menu offers the verbs of the modes offered, and says why one cannot be
     { action: "delete" },
     { action: "properties" },
   ]);
-  expect(itemsFor([part], ["select"])).toEqual(VERBS);
+  expect(itemsFor([part], ["select"])).toEqual([{ action: "delete" }, { action: "properties" }]);
   expect(itemsFor([], TRANSFORMS)).toEqual([]);
 });
 
@@ -106,7 +111,13 @@ test("in Select in Module a right click on a roof selects its face and offers it
   clickAt(editor, ON_A, RIGHT);
 
   expect(editor.view.selection).toEqual([A.face]);
-  expect(editor.view.menu?.items).toEqual(VERBS);
+  // A roof face is not moved or turned.
+  expect(editor.view.menu?.items).toEqual([
+    { action: "move", why: "wrong_kind" },
+    { action: "rotate", why: "wrong_kind" },
+    { action: "delete" },
+    { action: "properties" },
+  ]);
 });
 
 test("in Select in Verdrahtung a right click on a wall offers nothing and keeps the wall spot", () => {

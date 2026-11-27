@@ -1,8 +1,9 @@
 // What a mode is to the editor's controller (ADR 31, #908 Modes): one small state machine, made
 // anew each time its mode is chosen, that says what a press, a move and a release do.
-import type { Operation } from "@sunreye/scene";
+import type { Id, Operation } from "@sunreye/scene";
 import type { Box } from "./box.ts";
 import type { Camera, Canvas, Pixel, Ray } from "./camera.ts";
+import type { Grip, Handle } from "./gizmo.ts";
 
 /** The keys held with a pointer or a key. */
 export interface Modifiers {
@@ -39,6 +40,22 @@ export interface Shown {
   };
   /** Select's box while a Shift-drag draws it. */
   readonly box?: Box;
+  /** The value box beside the pointer: a drag's values, and where typed ones go. */
+  readonly values?: Values;
+  /** How far a Move drag has moved the selection, x and z: the gizmo follows it. */
+  readonly offset?: readonly [number, number];
+}
+
+/** One value of the value box: metres for a distance, degrees clockwise seen from above for a
+ * direction (from north) and an angle (from where the drag began). */
+export interface Field {
+  readonly name: "distance" | "direction" | "angle";
+  readonly value: number;
+}
+
+export interface Values {
+  readonly at: Pixel;
+  readonly fields: readonly Field[];
 }
 
 /** What a mode reaches of its editor. */
@@ -55,6 +72,22 @@ export interface Desk {
   readonly box: (box: Box) => void;
   /** Outlines faintly what `ray` would pick, a mouse's or a pen's; nothing without one. */
   readonly hover: (ray: Ray | undefined) => void;
+  readonly selection: readonly Id[];
+  /** Where the gizmo stands; none without a selection. */
+  readonly grip: Grip | undefined;
+  /** The mode's handles shown now. */
+  readonly handles: readonly Handle[];
+  /** Begins a drag of `operation`. Refused, no drag begins and it answers false. */
+  readonly begin: (operation: Operation) => boolean;
+  /** Shows the drag with new arguments. Refused, the last valid one stays and it answers false. */
+  readonly preview: (operation: Operation) => boolean;
+  /** Ends the drag as one undo step: the last valid preview. */
+  readonly commit: () => void;
+  /** Ends the drag with the scene as before it. */
+  readonly cancel: () => void;
+  /** Takes the last step back and runs `operation` in its place, one undo step. Refused, the last
+   * step stands and it answers false. */
+  readonly amend: (operation: Operation) => boolean;
 }
 
 /** One mode while it is chosen. */
@@ -62,7 +95,11 @@ export interface Tool {
   readonly pointer: (input: Pointed, desk: Desk) => void;
   /** Esc: takes back what the mode holds, innermost first. False where it holds nothing, and the
    * editor returns to Select. */
-  readonly escape: () => boolean;
+  readonly escape: (desk: Desk) => boolean;
+  /** Values typed into the value box, one for each of its fields. */
+  readonly type?: (values: readonly number[], desk: Desk) => void;
+  /** Another step was taken: what the mode held of the last one goes. */
+  readonly forget?: () => void;
   /** What it shows now: another object whenever that changes, the same one while it does not. */
   readonly shown: Shown;
 }

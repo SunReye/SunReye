@@ -10,7 +10,7 @@
   import { m } from "../paraglide/messages.js";
   import { Editor, type Action, type Opening, type Store, type View } from "./editor.ts";
   import EditorBar from "./EditorBar.svelte";
-  import EditorMenu from "./EditorMenu.svelte";
+  import EditorOverlays from "./EditorOverlays.svelte";
   import { changeOf, observed } from "./observed.ts";
   import { watchPointers } from "./pointers.ts";
   import { Renderer } from "./renderer.ts";
@@ -90,6 +90,19 @@
     editor?.act(action);
   }
 
+  /** Values typed into the value box, one for each field. */
+  function type(values: readonly number[]) {
+    editor?.type(values);
+  }
+
+  /** Esc from a field of the value box: it backs out as on the canvas. */
+  function escape() {
+    editor?.key({
+      key: "Escape",
+      modifiers: { shift: false, ctrl: false, alt: false, meta: false },
+    });
+  }
+
   /** A key for the editor, unless it is typed into a field. */
   function typed(event: KeyboardEvent) {
     const { target } = event;
@@ -123,19 +136,7 @@
   <canvas class="block size-full touch-none" aria-label={m.editor_canvas()} {@attach mount}
   ></canvas>
   {#if view !== undefined}
-    {#if view.box !== undefined}
-      {@const { from, to } = view.box}
-      <div
-        class="pointer-events-none absolute border border-primary bg-primary/10"
-        style:left="{Math.min(from[0], to[0])}px"
-        style:top="{Math.min(from[1], to[1])}px"
-        style:width="{Math.abs(to[0] - from[0])}px"
-        style:height="{Math.abs(to[1] - from[1])}px"
-      ></div>
-    {/if}
-    {#if view.menu !== undefined}
-      <EditorMenu menu={view.menu} onact={act} />
-    {/if}
+    <EditorOverlays {view} onact={act} ontype={type} onescape={escape} />
     <EditorBar {view} {refusal} onact={act} />
   {/if}
 </div>
