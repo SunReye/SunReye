@@ -80,10 +80,17 @@ function flown(editor: Editor): () => void {
   };
 }
 
-/** Runs `then` once the page is idle; where the browser cannot tell, after the frames due. */
-function idle(then: () => void): void {
-  if ("requestIdleCallback" in globalThis) requestIdleCallback(then);
-  else setTimeout(then, 100);
+/** Runs `then` once the page is idle, where the browser cannot tell after the frames due, while
+ * `live` holds: an editor taken off its canvases writes no draft after. */
+function idler(live: () => boolean): (then: () => void) => void {
+  return (then) => {
+    const run = () => {
+      if (live()) then();
+    };
+
+    if ("requestIdleCallback" in globalThis) requestIdleCallback(run);
+    else setTimeout(run, 100);
+  };
 }
 
 /** An editor on its canvases, and how to take it off them. */
@@ -98,6 +105,8 @@ export function mounted(
   { wasm, canvases: layout, kept, draft, zones, pressed, ...opening }: Hosted,
 ): Mounted {
   const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
+  /** Taken off its canvases: nothing waits on the page for it. */
+  let stopped = false;
 
   const engine = observed(openEngine(wasm), (call) => {
     const change = changeOf(call);
@@ -108,7 +117,7 @@ export function mounted(
   const editor = new Editor({
     ...opening,
     engine,
-    clock: { now: () => Date.now(), idle },
+    clock: { now: () => Date.now(), idle: idler(() => !stopped) },
     drafts: {
       read: () => read(draft),
       write: (text) => {
@@ -135,6 +144,8 @@ export function mounted(
   return {
     editor,
     stop: () => {
+      stopped = true;
+
       for (const stop of stops) stop();
     },
   };

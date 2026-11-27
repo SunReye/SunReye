@@ -2,6 +2,7 @@
 // The draft mirror (#908 *Session*, ADR 31 *In memory*): each committed step is mirrored in the
 // browser's storage once the page is idle, never a drag's previews, dropped once a Save is kept;
 // a new controller over the same storage offers "Restore unsaved changes".
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import {
   answered,
@@ -21,7 +22,6 @@ import { dragArrow } from "./transform.harness.ts";
 
 /** In Rectangle, a building drawn from corner to corner. */
 function rectangle(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the editor under test, driven in place.
   editor: Parameters<typeof clickOn>[0],
   from: readonly [number, number],
   to: readonly [number, number],
@@ -148,4 +148,32 @@ test("in Rectangle a step taken instead of answering the offer declines it", () 
   idle();
 
   expect(drafts.text).toBe(saved(engine));
+});
+
+test("in Select a draft restored over a stored scene replaces it: nothing of the stored one stays", () => {
+  const drafts = storage();
+  const stored = twoHouses();
+  const crashing = bench(stored, { drafts });
+
+  // The session took house A away and placed a ready roof east of B.
+  clickAt(crashing.editor, ON_A);
+  key(crashing.editor, "Delete");
+  crashing.editor.act("roof.satteldach");
+  crashing.idle();
+
+  const { editor, engine, calls } = bench(stored, { drafts });
+
+  clickAt(editor, ON_A);
+  calls.length = 0;
+  editor.act("restore");
+
+  expect(saved(engine)).toBe(drafts.text ?? "");
+  expect(editor.view).toMatchObject({ selection: [], inspected: [] });
+
+  // A ready roof goes 1 m east of what the draft holds: its ready roof's east wall at x = 21.
+  editor.act("roof.walmdach");
+
+  const placed = calls.flatMap(({ name, args }) => (name === "apply" ? [args[0]] : []));
+
+  expect(placed).toMatchObject([{ op: "placeRoof", corner: [22, -4] }]);
 });
