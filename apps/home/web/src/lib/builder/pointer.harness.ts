@@ -6,7 +6,7 @@ import { playFrame } from "../motion/clock.harness.ts";
 export type Pointer = "mouse" | "pen" | "touch";
 
 /** Until no closing drawer's scrim is left: it covers the page until its fade has ended. */
-export async function uncovered(): Promise<void> {
+async function uncovered(): Promise<void> {
   await finish(
     () => document.querySelector('[data-slot="drawer-overlay"][data-state="closed"]') === null,
   );

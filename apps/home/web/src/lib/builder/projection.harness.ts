@@ -3,11 +3,7 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import type { View } from "../../../../../../packages/builder/src/builder/camera.ts";
 
-export {
-  faceView,
-  presetView,
-  type View,
-} from "../../../../../../packages/builder/src/builder/camera.ts";
+export { presetView, type View } from "../../../../../../packages/builder/src/builder/camera.ts";
 
 /** Where a point lands on `canvas`, seen from `view`. */
 export function onView(
