@@ -104,3 +104,36 @@ fn a_point_inserted_off_its_edge_or_into_no_edge_is_refused() {
 
     assert_eq!(engine.save(), before);
 }
+
+#[test]
+fn a_point_inserted_into_an_edge_of_a_turned_roof_changes_no_area() {
+    for (turn, offset) in [
+        (30.0, 1.0),
+        (30.0, 2.5),
+        (17.0, 3.3),
+        (17.0, 7.1),
+        (211.3, 0.7),
+    ] {
+        let mut engine = Engine::default();
+        let roof = crate::PlaceRoof {
+            turn,
+            ..super::roof(ReadyRoof::Satteldach)
+        };
+
+        engine.apply(&Operation::PlaceRoof(roof)).unwrap();
+
+        let before = engine.read(&[Id(2)]).unwrap();
+
+        // The south eave and the west gable.
+        apply(&mut engine, 8, offset).unwrap();
+        apply(&mut engine, 7, offset).unwrap();
+
+        let after = engine.read(&[Id(2)]).unwrap();
+
+        for id in [11, 12] {
+            close(face(&after, id).1, face(&before, id).1);
+        }
+
+        close(heights(&after, 2).1, heights(&before, 2).1);
+    }
+}

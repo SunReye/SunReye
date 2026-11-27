@@ -137,7 +137,8 @@ export interface Notice {
   readonly ids: readonly Id[];
 }
 
-/** What a call changed: the changed meshes and the touched elements' values. */
+/** What a call changed: the changed meshes and the touched elements' values. An empty mesh is
+ * one that went while its element stays, as the wall over an edge whose part was deleted. */
 export interface Answer {
   readonly created: readonly Id[];
   readonly deleted: readonly Id[];

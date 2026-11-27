@@ -399,8 +399,9 @@ fn outline(part: &Part, sides: &[Side]) -> Vec<Flat> {
                 (o1 * n2[1] - o2 * n1[1]) / det,
                 (o2 * n1[0] - o1 * n2[0]) / det,
             ];
-            // Two edges along one line have no such place: square out from the corner.
-            let [x, z] = if met.iter().all(|at| at.is_finite()) {
+            // Two edges along one line, to a billionth, have no such place: square out from
+            // the corner.
+            let [x, z] = if det.abs() > 1e-9 && met.iter().all(|at| at.is_finite()) {
                 met
             } else {
                 [n2[0] * o2, n2[1] * o2]
