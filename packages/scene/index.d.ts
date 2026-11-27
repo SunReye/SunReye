@@ -13,6 +13,8 @@ export declare function roofFaceKey(face: RoofFaceId): string;
 
 export * from "./roof.js";
 
+export * from "./engine.js";
+
 /** How many roof faces block `block` has, as the `pv` crate lists them: a traced or free-form
  * block its faces, a dormer's too; flat and mono-pitch one, gable two, hip four. 0 for no block.
  * A face index below it names a face of the block. */

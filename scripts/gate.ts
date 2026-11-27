@@ -47,7 +47,7 @@ const bans = (dir: string): Command =>
   `cargo deny --manifest-path ${dir}/Cargo.toml --config deny.pure.toml check bans`.split(" ");
 
 const WASM32 =
-  "cargo build --locked -p sunreye-pv -p sunreye-catalogue --target wasm32-unknown-unknown".split(
+  "cargo build --locked -p sunreye-pv -p sunreye-scene -p sunreye-catalogue --target wasm32-unknown-unknown".split(
     " ",
   );
 
@@ -78,6 +78,7 @@ const CHECK_STEPS: readonly Step[] = [
   { id: "bans-profile-wasm", run: bans("crates/profile-wasm"), reads: DENY },
   { id: "bans-pv", run: bans("crates/pv"), reads: DENY },
   { id: "bans-pv-wasm", run: bans("crates/pv-wasm"), reads: DENY },
+  { id: "bans-scene", run: bans("crates/scene"), reads: DENY },
   { id: "bans-catalogue", run: bans("packages/catalogue"), reads: DENY },
   { id: "cargo-shear", run: ["cargo", "shear"], reads: SHEAR },
   { id: "tsrs", after: ["web-sync"], run: ["tsrs", "-p", "tsconfig.json"], reads: JS, fast: true },

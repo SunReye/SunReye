@@ -1,0 +1,108 @@
+//! The file format (ADR 30): one JSON document of a version, the id counter and the scene.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::scene::{Building, Scene};
+use crate::{Code, Id, Refusal};
+
+const VERSION: u64 = 1;
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Document {
+    version: u64,
+    next_id: u64,
+    scene: Scene,
+}
+
+pub fn save(scene: &Scene, next_id: u64) -> String {
+    let document = Document {
+        version: VERSION,
+        next_id,
+        scene: scene.clone(),
+    };
+
+    // Cannot fail: the document has no map and no fallible `Serialize`.
+    serde_json::to_string(&document).unwrap_or_default()
+}
+
+/// The scene and id counter of a document, or why it is not read. Nothing is half-read.
+pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
+    /// Read first and alone: a newer format's fields are not this one's to judge.
+    #[derive(Deserialize)]
+    struct Versioned {
+        version: u64,
+    }
+
+    let malformed = |_| Refusal::of(Code::MalformedDocument);
+
+    if serde_json::from_str::<Versioned>(text)
+        .map_err(malformed)?
+        .version
+        != VERSION
+    {
+        return Err(Refusal::of(Code::UnknownFormatVersion));
+    }
+
+    let document: Document = serde_json::from_str(text).map_err(|error| {
+        // serde names an unknown field only in its message.
+        let unknown = error.to_string().starts_with("unknown field");
+
+        Refusal::of(if unknown {
+            Code::UnknownField
+        } else {
+            Code::MalformedDocument
+        })
+    })?;
+
+    refuse(Code::DuplicateId, twice(&document.scene.ids()))?;
+    refuse(
+        Code::IdBeyondCounter,
+        document
+            .scene
+            .ids()
+            .into_iter()
+            .filter(|id| id.0 >= document.next_id),
+    )?;
+    refuse(
+        Code::UnknownId,
+        document.scene.buildings.iter().flat_map(dangling),
+    )?;
+
+    Ok((document.scene, document.next_id))
+}
+
+fn refuse(code: Code, ids: impl IntoIterator<Item = Id>) -> Result<(), Refusal> {
+    let ids: Vec<Id> = ids.into_iter().collect();
+
+    if ids.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal { code, ids })
+    }
+}
+
+/// The ids that stand more than once in `ids`.
+fn twice(ids: &[Id]) -> BTreeSet<Id> {
+    let mut seen = BTreeSet::new();
+
+    ids.iter()
+        .filter(|&&id| !seen.insert(id))
+        .copied()
+        .collect()
+}
+
+/// The points an edge of `building` names and the edges a wall line names that it lacks.
+fn dangling(building: &Building) -> Vec<Id> {
+    let ends = building.edges.iter().flat_map(|edge| [edge.from, edge.to]);
+    let lined = building
+        .parts
+        .iter()
+        .flat_map(|part| part.wall_line.iter().copied());
+
+    ends.filter(|&id| building.points.iter().all(|point| point.id != id))
+        .chain(lined.filter(|&id| building.edge(id).is_none()))
+        .collect()
+}

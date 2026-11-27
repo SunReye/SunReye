@@ -1,0 +1,144 @@
+//! Engine handles (ADR 30): each owns one scene for the session, named by a number.
+//!
+//! A reply is a frame: the header's length as a little-endian `u32`, the header as JSON, then the
+//! meshes' bytes. The header is `{"ok": …}`, `{"refused": {"code", "ids"}}` for a refusal the
+//! person may meet, or `{"error": "…"}` for a call the host got wrong. A mesh in it names its
+//! positions (`f32`) and indices (`u32`) as a byte offset into the bytes and a count.
+
+use std::cell::RefCell;
+
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use sunreye_scene::{Answer, Engine, Id, Operation, Reading, Refusal};
+
+thread_local! {
+    /// Handle `n` is engine `n - 1`: 0 names none, and no engine is closed before the session is.
+    static ENGINES: RefCell<Vec<Engine>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A handle to a new engine with an empty scene; 0 if there is none to give.
+pub fn open() -> u32 {
+    ENGINES.with(|engines| {
+        engines.try_borrow_mut().map_or(0, |mut engines| {
+            engines.push(Engine::default());
+            u32::try_from(engines.len()).unwrap_or(0)
+        })
+    })
+}
+
+pub fn load(handle: u32, document: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match std::str::from_utf8(document) {
+        Ok(document) => changed(engine.load(document)),
+        Err(error) => failed(&error),
+    })
+}
+
+pub fn save(handle: u32) -> Vec<u8> {
+    with(handle, |engine| frame(&json!({ "ok": engine.save() }), &[]))
+}
+
+pub fn apply(handle: u32, operation: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Operation>(operation) {
+        Ok(operation) => changed(engine.apply(&operation)),
+        Err(reply) => reply,
+    })
+}
+
+pub fn read(handle: u32, ids: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Vec<Id>>(ids) {
+        Ok(ids) => match engine.read(&ids) {
+            Ok(reading) => {
+                let (fields, bytes) = drawn(&reading);
+                frame(&json!({ "ok": fields }), &bytes)
+            }
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
+fn with(handle: u32, call: impl FnOnce(&mut Engine) -> Vec<u8>) -> Vec<u8> {
+    ENGINES.with(|engines| {
+        let Ok(mut engines) = engines.try_borrow_mut() else {
+            return failed(&"engine in use");
+        };
+        let engine = usize::try_from(handle)
+            .ok()
+            .and_then(|handle| handle.checked_sub(1))
+            .and_then(|index| engines.get_mut(index));
+
+        engine.map_or_else(|| failed(&"no such engine"), call)
+    })
+}
+
+fn parsed<T: DeserializeOwned>(input: &[u8]) -> Result<T, Vec<u8>> {
+    serde_json::from_slice(input).map_err(|error| failed(&error))
+}
+
+fn changed(answer: Result<Answer, Refusal>) -> Vec<u8> {
+    match answer {
+        Ok(answer) => {
+            let (mut fields, bytes) = drawn(&answer.changed);
+
+            if let Some(fields) = fields.as_object_mut() {
+                fields.insert("created".into(), json!(answer.created));
+                fields.insert("deleted".into(), json!(answer.deleted));
+                fields.insert("warnings".into(), json!(answer.warnings));
+            }
+
+            frame(&json!({ "ok": fields }), &bytes)
+        }
+        Err(refusal) => refused(&refusal),
+    }
+}
+
+/// A reading's header fields, and its meshes' bytes one after the other.
+fn drawn(reading: &Reading) -> (Value, Vec<u8>) {
+    let mut bytes = Vec::new();
+    let meshes: Vec<Value> = reading
+        .meshes
+        .iter()
+        .map(|(id, mesh)| {
+            let positions = [bytes.len(), mesh.positions.len()];
+
+            bytes.extend(mesh.positions.iter().flat_map(|at| at.to_le_bytes()));
+
+            let indices = [bytes.len(), mesh.indices.len()];
+
+            bytes.extend(mesh.indices.iter().flat_map(|corner| corner.to_le_bytes()));
+
+            json!({ "id": id, "positions": positions, "indices": indices })
+        })
+        .collect();
+    let derived: Vec<Value> = reading
+        .derived
+        .iter()
+        .map(|(id, value)| {
+            let mut value = json!(value);
+
+            if let Some(fields) = value.as_object_mut() {
+                fields.insert("id".into(), json!(id));
+            }
+
+            value
+        })
+        .collect();
+
+    (json!({ "meshes": meshes, "derived": derived }), bytes)
+}
+
+fn refused(refusal: &Refusal) -> Vec<u8> {
+    frame(&json!({ "refused": refusal }), &[])
+}
+
+fn failed(error: &dyn std::fmt::Display) -> Vec<u8> {
+    frame(&json!({ "error": error.to_string() }), &[])
+}
+
+fn frame(header: &Value, bytes: &[u8]) -> Vec<u8> {
+    let header = header.to_string().into_bytes();
+    // A header past 4 GiB cannot be: WASM's memory ends there.
+    let len = u32::try_from(header.len()).unwrap_or(u32::MAX);
+
+    [&len.to_le_bytes(), header.as_slice(), bytes].concat()
+}

@@ -1011,6 +1011,15 @@ dependencies = [
  "serde",
  "serde_json",
  "sunreye-pv",
+ "sunreye-scene",
+]
+
+[[package]]
+name = "sunreye-scene"
+version = "5.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

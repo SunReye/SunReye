@@ -1,6 +1,6 @@
 # 31. Editing
 
-Status: accepted (2026-11-26)
+Status: accepted (2026-11-26), amended (2026-11-27)
 
 ## Context
 
@@ -56,7 +56,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | delete point | a point id |
 | delete | ids |
 | draw line | points |
-| draw rectangle | its corners |
+| draw rectangle | two opposite corners, an eave height |
 | roof from lines | edge ids |
 | set overhang | a roof-outline edge id, metres |
 | add | an object, its place |
@@ -69,6 +69,13 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *A refusal* names its reason, a code the host words, and the offending ids, drawn red.
 - *A drag* is one transaction: begin (an operation and its arguments), preview (new arguments, answered as above; a refused preview keeps the last valid one shown), commit (one undo step) or cancel (the scene as before).
 - *Load, save, undo and redo* are engine calls too.
+
+**(amended 2026-11-27, spec #896 ticket 1)** What the first engine code settled:
+- *Draw rectangle* makes a new building of one part with a flat roof face at the eave height it is given: a wall line alone has no walls to draw.
+- *Meshes* are keyed by element id: a roof face's under the face's id, a wall's under its wall-line edge's.
+- *Load* answers as an operation does: every id before it deleted, every id of the document created, with the whole scene's meshes and values. *Read* gives the meshes and values of the ids it is asked for and of what they are made of.
+- *A refusal's code* is a stable lower-case name, such as `unknown_id` or `collapsing_face`; `crates/scene` lists them. A call the host got wrong, such as an operation the engine does not know, is an error and not a refusal.
+- *An operation's answer* is worked out by the engine from the scene before and after it, so an operation only edits the scene.
 
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.

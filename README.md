@@ -50,6 +50,7 @@ One repository, one bun and one Cargo workspace (ADR 36): apps under `apps/`, wh
 - `apps/home/web`: the SvelteKit app, built static; the core embeds it.
 - `crates/profile`, `crates/profile-wasm`: the profile format and its checks, natively and as WASM.
 - `crates/pv`, `crates/pv-wasm`: the PV model. The browser and the core run the same code.
+- `crates/scene`: the geometry engine, which holds a scene's buildings and runs every edit (ADR 30); in the browser it is part of `pv-wasm`'s artifact.
 - `crates/synth`: generates ten years of a reference plant for the benchmark.
 - `packages/`: the shared TypeScript packages (`@sunreye/builder`, `scene`, `catalogue`, `ui`, `tokens`, `pv-wasm`), and `@sunreye/sdk` with the `sunreye-profile` CLI for profile authors.
 - `profiles/`: the official profiles.

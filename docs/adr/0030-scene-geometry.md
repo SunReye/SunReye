@@ -1,6 +1,6 @@
 # 30. Scene geometry
 
-Status: accepted (2026-11-26)
+Status: accepted (2026-11-26), amended (2026-11-27)
 
 ## Context
 
@@ -57,6 +57,11 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - `crates/pv`: the sun, shading, the electrical model and the simulation (ADRs 17, 34); it reads the scene.
 - In the browser both are one WASM artifact, built by their one glue crate, `crates/pv-wasm` (ADR 2); natively they run in Home's core.
 - `@sunreye/scene` is a thin typed wrapper over it, replacing its TypeScript operations (ADR 25).
+
+**(amended 2026-11-27, spec #896 ticket 1)**
+- *The document* is JSON of `version` (1), `nextId` and `scene`. Beside an unknown version and an unknown field, loading refuses an id named twice, an id the counter has not reached and a reference to no element.
+- *Beside, then instead.* Until step 2's editor is on the engine, `@sunreye/scene` keeps its TypeScript operations and offers the engine beside them.
+- *The handle.* The glue crate names each engine by a number. A reply is a JSON header followed by the meshes' bytes, which the wrapper copies into typed arrays of its own. The wrapper takes an instance of the artifact, so that `pv` can later read the scene in the same memory.
 
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
