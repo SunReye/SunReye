@@ -221,6 +221,16 @@ Everything else stays visible and is not pickable.
 - *Duplicate* is offered where the filter builds Move and lets pick a kind it copies, which of Home's filters only Dach does. It copies what is selected: in Dach a click selects a part, so the copy is a part of the same building, whose recipe goes (ADR 30); a building is copied where a host's filter picks buildings. The copies are selected in Move: a building's is the one created element without a value, a part's the created part whose wall line is its original's carried east, as the parts standing on its faces are copied with it and not selected.
 - *Keys.* S, E and Ctrl+D; a key works only where its action is offered.
 
+**(amended 2026-11-27, spec #908 ticket 7)** What snapping and drawing settled:
+- *Snapping* is the editor's, from `nearby`'s candidates within 16 px of the pointer. A point in reach wins, then an edge's middle, then the place on an edge or on the eave nearest the pointer; else, from a chain's last point, the direction within 3° of 0°, 45°, 90° or 135°, of the eave, or parallel or square to an edge in reach, its length kept. A point snapped to is handed on at the place `nearby` gave, so the engine joins it. A turn of the ring snaps to a multiple of 45°, or to the turn that lays the selection's eave on a ground axis, named the eave. Alt held snaps nothing.
+- *The eave* is the base edge of the roof face a chain is drawn on, read from the engine: a part's own outline is not offered on its face (owner's ruling on #920). On the ground there is none.
+- *The level.* A chain whose first click strikes a roof face of the selected part is drawn on that face; any other on the ground. The level holds for the chain, and Roof from lines makes its part stand on it.
+- *Line* draws each click after the first as one `drawLine` from the last click's place, one undo step. A chain is unclosed while its drawing's lines close no loop. Its end, by Esc or a click on its last point, takes its drawing out where it is unclosed; its first click takes out, each by one delete, every drawing the engine's answers named that is unclosed, but the one it starts on: the drawing of the point or line it snapped to. Undo, redo or a menu step ends a chain and takes nothing out.
+- *Outer lines* are those of a drawing on the outer round of what its loops enclose, seen from above, found from the places the engine's answers give; a line between two loops is never an eave. A tap on a line of another drawing picks that drawing.
+- *The menu* in Roof from lines offers Step on an outer line and "Dach erzeugen" wherever lines are picked; a step is no gable end.
+- *Made at 35°.* The roof is first made at a top 1 m over its eaves; every face's slope grows with the rise by one factor, so its steepest face tells the top at which it rises at 35°, and the roof at that top takes the first one's place: one undo step. The ids the first one gave out are not given again. Without eaves the roof is level and made once.
+- *A mode's own action* (Edit shape's Delete, Roof from lines' Step) leaves the mode to forget what it held: a step marked keeps the lines picked.
+
 ## Open
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.

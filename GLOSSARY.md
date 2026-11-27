@@ -460,6 +460,10 @@ _Avoid_: Stroke
 Roof lines traced and not yet made a roof: a building of points and edges without a part, every line joined to the others.
 _Avoid_: Sketch, open outline
 
+**Outer line**:
+A roof line of a drawing on the outline of what its loops enclose, seen from above. Each starts as an eave in Roof from lines, until it is made a gable end or a step; a line between two loops never is one.
+_Avoid_: Border line, edge line
+
 **Pulling up**:
 Giving a roof made from roof lines its real heights: its eaves to their height and its faces to their pitch, which raises its ridges.
 _Avoid_: Extrude, lift
