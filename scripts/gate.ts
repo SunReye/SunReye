@@ -77,7 +77,7 @@ const CHECK_STEPS: readonly Step[] = [
   { id: "fallow", run: ["fallow", "--quiet"], reads: JS, fast: true },
   { id: "native-controls", run: ["bun", "scripts/native-controls.ts"], reads: JS, fast: true },
   { id: "one-owner", run: ["bun", "scripts/one-owner.ts"], reads: JS, fast: true },
-  { id: "fake-time", run: ["bun", "scripts/fake-time.ts"], reads: JS, fast: true },
+  { id: "fake-time", run: ["bun", "scripts/fake-time.ts"], reads: BOTH, fast: true },
   { id: "built-css", after: ["web-build"], run: ["bun", "scripts/built-css.ts"], reads: JS },
   { id: "cargo-deny", run: ["cargo", "deny", "--workspace", "check"] },
   { id: "bans-profile-wasm", run: bans("crates/profile-wasm"), reads: DENY },

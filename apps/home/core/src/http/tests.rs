@@ -101,7 +101,7 @@ async fn grid_power(
     seen
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_host_reads_each_device_through_its_gets_as_roles() {
     let fake = serve(Answers {
         bodies: vec![status(0)],
@@ -117,7 +117,7 @@ async fn a_host_reads_each_device_through_its_gets_as_roles() {
     assert_eq!(grid_power(&bus, &mut readings, 1).await, [(7, 2484.782)]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_password_answers_the_hosts_digest_challenge() {
     let mut fake = serve(Answers {
         bodies: vec![status(0)],
@@ -148,7 +148,7 @@ async fn a_password_answers_the_hosts_digest_challenge() {
 }
 
 /// The host holds every answer until both meters' GETs are open: a serialised task never reads.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_devices_of_a_host_are_asked_in_parallel() {
     let fake = serve(Answers {
         bodies: vec![status(0), status(1)],
@@ -172,7 +172,7 @@ async fn the_devices_of_a_host_are_asked_in_parallel() {
 }
 
 /// A cycle publishes its readings at once, so those after the first are already sent.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_device_whose_get_failed_publishes_nothing() {
     let fake = serve(Answers {
         bodies: vec![status(0)],

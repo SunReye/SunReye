@@ -3,7 +3,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use axum::body::Body;
@@ -353,22 +353,15 @@ async fn a_method_a_route_lacks_is_a_problem() {
     );
 }
 
-/// The one hang guard of a wait here: a wait polls its condition, and a loaded machine makes it
-/// slower, never red.
-const HANG: Duration = Duration::from_secs(120);
-
-/// What `look` gives once it gives anything, looked at again every 10 ms.
-async fn until<T>(what: &str, mut look: impl AsyncFnMut() -> Option<T>) -> T {
-    tokio::time::timeout(HANG, async {
-        loop {
-            if let Some(found) = look().await {
-                return found;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
+/// What `look` gives once it gives anything, looked at again after the other tasks have run: it
+/// waits for work, never for time.
+async fn until<T>(mut look: impl AsyncFnMut() -> Option<T>) -> T {
+    loop {
+        if let Some(found) = look().await {
+            return found;
         }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("never held: {what}"))
+        tokio::task::yield_now().await;
+    }
 }
 
 fn get(uri: &str) -> Request<Body> {

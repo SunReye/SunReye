@@ -13,10 +13,10 @@ use crate::plant;
 
 /// A core with a `read` token, the scope EVCC is given, and paused time.
 async fn core() -> (TempDir, Core, String) {
+    tokio::time::pause();
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let (_, token) = core.token(&admin, "evcc", "read").await;
-    tokio::time::pause();
     (dir, core, token)
 }
 
