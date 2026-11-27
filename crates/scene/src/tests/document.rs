@@ -1,4 +1,4 @@
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::{beside, rectangle};
 use crate::{Code, Engine, Id, Refusal};
 
 /// A drawn rectangle's document, with `from` swapped for `to`.
@@ -44,7 +44,7 @@ fn loading_answers_with_the_whole_scene_in_place_of_the_one_before() {
     let mut engine = Engine::default();
 
     engine.apply(&rectangle()).unwrap();
-    engine.apply(&rectangle()).unwrap();
+    engine.apply(&beside(10.0)).unwrap();
 
     let answer = engine.load(&saved).unwrap();
 
@@ -67,7 +67,7 @@ fn the_id_counter_is_loaded_with_the_scene() {
         .unwrap();
 
     assert_eq!(
-        engine.apply(&rectangle()).unwrap().created,
+        engine.apply(&beside(10.0)).unwrap().created,
         (40..=50).map(Id).collect::<Vec<_>>()
     );
 }

@@ -76,6 +76,8 @@ export type Operation =
       readonly points: readonly (readonly [number, number])[];
     }
   | {
+      /** A new building of one flat-roofed part. Refused where its walls would touch another
+       * building's (`touching_building`, naming that building). */
       readonly op: "drawRectangle";
       /** Two opposite corners, each x and z. */
       readonly corners: readonly [readonly [number, number], readonly [number, number]];
@@ -138,7 +140,9 @@ export type Operation =
   | {
       /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them
        * all the roof outline, the walls set in from it by each edge's overhang. The lines inside
-       * solve the faces' pitches and are deleted; lines not named stay for a further part. */
+       * solve the faces' pitches and are deleted; lines not named stay for a further part. Refused
+       * where the walls would touch another building's (`touching_building`, naming the lines'
+       * building, then the other). */
       readonly op: "roofFromLines";
       /** Lines of one building that no wall stands on. */
       readonly edges: readonly Id[];
@@ -193,7 +197,9 @@ export type Operation =
       readonly eaveHeight?: number;
     }
   | {
-      /** A new building under a ready roof, which it keeps as its recipe. */
+      /** A new building under a ready roof, which it keeps as its recipe. Refused where its walls
+       * would touch, cross, lie in or lie round another building's (`touching_building`, naming
+       * that building). */
       readonly op: "placeRoof";
       readonly roof: ReadyRoof;
       /** The wall line's north-west corner, before any turn. */

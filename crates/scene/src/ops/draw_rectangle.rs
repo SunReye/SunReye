@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::scene::{Building, Face};
@@ -33,6 +34,8 @@ impl DrawRectangle {
         } else {
             return Err(Refusal::of(Code::CollapsingFace));
         };
+
+        shape::alone(draft.scene, &[], &[corners.to_vec()])?;
 
         let mut building = Building::walled(&corners, self.eave_height, || draft.id());
         let roof = Face {

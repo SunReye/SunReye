@@ -8,6 +8,14 @@ pub(super) fn rectangle() -> Operation {
     })
 }
 
+/// The same rectangle `east` metres further east: a second building clear of the first.
+pub(super) fn beside(east: f64) -> Operation {
+    Operation::DrawRectangle(DrawRectangle {
+        corners: [[4.0 + east, -3.0], [east, 0.0]],
+        eave_height: 2.5,
+    })
+}
+
 #[test]
 fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
     let mut engine = Engine::default();
@@ -186,7 +194,7 @@ fn a_second_rectangle_takes_new_ids_and_leaves_the_first_out_of_its_answer() {
 
     engine.apply(&rectangle()).unwrap();
 
-    let answer = engine.apply(&rectangle()).unwrap();
+    let answer = engine.apply(&beside(10.0)).unwrap();
 
     assert_eq!(answer.created, (12..=22).map(Id).collect::<Vec<_>>());
     assert_eq!(

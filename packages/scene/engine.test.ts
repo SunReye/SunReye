@@ -184,7 +184,18 @@ test("a mesh outlives the calls after it", () => {
   const engine = openEngine(instance.exports);
   const first = engine.apply(RECTANGLE);
 
-  for (let drawn = 0; drawn < 200; drawn += 1) engine.apply(RECTANGLE);
+  // Each a building of its own, 10 m east of the one before: a new building touches none.
+  for (let drawn = 1; drawn <= 200; drawn += 1) {
+    const next = engine.apply({
+      ...RECTANGLE,
+      corners: [
+        [10 * drawn + 4, -3],
+        [10 * drawn, 0],
+      ],
+    });
+
+    if ("refused" in next) throw new Error(next.refused.code);
+  }
 
   // The engine's memory grew and was reused since: the mesh is the host's own copy.
   expect("refused" in first ? [] : [...(first.changed.meshes.get(7)?.positions ?? [])]).toEqual([

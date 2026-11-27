@@ -1,4 +1,4 @@
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::{beside, rectangle};
 use crate::{Code, Derived, Engine, Id, Move, Operation, Refusal};
 
 /// A 4 m by 3 m rectangle, NE (4, -3), NW (0, -3), SW (0, 0), SE (4, 0), walls 2.5 m high.
@@ -119,17 +119,11 @@ fn a_point_selected_twice_over_moves_once() {
 fn a_group_of_buildings_moves_as_one() {
     let mut engine = drawn();
 
-    engine.apply(&rectangle()).unwrap();
+    engine.apply(&beside(10.0)).unwrap();
     engine.apply(&moved(&[1, 12], [0.0, 2.0])).unwrap();
 
-    assert_eq!(
-        engine
-            .save()
-            .unwrap()
-            .matches(r#""x":4.0,"z":-1.0"#)
-            .count(),
-        2
-    );
+    // Each building's two north corners, 2 m further south.
+    assert_eq!(engine.save().unwrap().matches(r#""z":-1.0"#).count(), 4);
     assert_eq!(engine.save().unwrap().matches(r#""z":-3.0"#).count(), 0);
 }
 

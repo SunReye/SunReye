@@ -1,4 +1,4 @@
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::{beside, rectangle};
 use super::r#move::{drawn, moved, points};
 use crate::{Answer, Code, DrawRectangle, Id, Operation, Refusal};
 
@@ -45,7 +45,7 @@ fn a_preview_runs_its_arguments_on_the_scene_from_before_the_drag() {
 fn a_preview_answers_with_what_changed_since_the_one_shown_before() {
     let mut engine = drawn();
 
-    engine.apply(&rectangle()).unwrap();
+    engine.apply(&beside(10.0)).unwrap();
     engine.begin(&moved(&[1], [1.0, 0.0])).unwrap();
 
     // The first building goes back, the second moves: both are to draw again.
@@ -171,7 +171,7 @@ fn a_dragged_drawing_keeps_its_ids_from_preview_to_preview() {
             .starts_with(r#"{"version":1,"nextId":23,"#)
     );
     assert_eq!(
-        engine.apply(&rectangle()).unwrap().created,
+        engine.apply(&beside(20.0)).unwrap().created,
         (23..=33).map(Id).collect::<Vec<_>>()
     );
 }

@@ -1,4 +1,4 @@
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::beside;
 use super::r#move::{drawn, moved, points};
 use super::{close, face, heights, placed};
 use crate::{Answer, Code, Engine, Id, Operation, ReadyRoof, Refusal, Resize};
@@ -473,7 +473,7 @@ fn a_resize_of_what_is_no_building_or_by_a_handle_that_is_not_its_own_is_refused
         })
     };
 
-    engine.apply(&rectangle()).unwrap();
+    engine.apply(&beside(20.0)).unwrap();
 
     let before = engine.save().unwrap();
 

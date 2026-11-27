@@ -242,3 +242,48 @@ pub fn shared(one: &[Flat], other: &[Flat]) -> bool {
         })
     })
 }
+
+/// Whether two sides that share no corner have a place in common.
+pub fn crosses(one: [Flat; 2], other: [Flat; 2]) -> bool {
+    let [[ax, az], [bx, bz]] = [run(one), run(other)];
+    let within = |at: f64| (0.0..=1.0).contains(&at);
+    // From the one's start to each end of the other.
+    let [near, far] = other.map(|[x, z]| [x - one[0][0], z - one[0][1]]);
+
+    if parallel(one, other) {
+        let reach = |to: Flat| (to[0] * ax + to[1] * az) / (ax * ax + az * az);
+        let (first, last) = (reach(near).min(reach(far)), reach(near).max(reach(far)));
+
+        // On one line, to a nanometre, and overlapping along it.
+        span(near, [ax, az]).abs() <= NEAR * length(one[0], one[1]) && first <= 1.0 && last >= 0.0
+    } else {
+        let turn = span([ax, az], [bx, bz]);
+
+        within(span(near, [bx, bz]) / turn) && within(span(near, [ax, az]) / turn)
+    }
+}
+
+/// Whether two outlines, each counter-clockwise seen from above, have a place in common: their
+/// sides cross or touch, or one lies wholly in the other.
+pub fn meet(one: &[Flat], other: &[Flat]) -> bool {
+    let sides = |outline: &[Flat]| -> Vec<[Flat; 2]> {
+        let ends = outline.iter().zip(outline.iter().cycle().skip(1));
+
+        ends.map(|(&from, &to)| [from, to]).collect()
+    };
+    let touch = sides(one)
+        .iter()
+        .any(|&side| sides(other).iter().any(|&across| crosses(side, across)));
+    // Without a side in common, an outline with one corner in the other lies in it whole.
+    let within = |inner: &[Flat], outer: &[Flat]| {
+        inner.first().is_some_and(|&at| {
+            cells(outer).iter().any(|cell| {
+                let mut sides = cell.iter().zip(cell.iter().cycle().skip(1));
+
+                sides.all(|(&from, &to)| cross(from, to, at) <= 0.0)
+            })
+        })
+    };
+
+    touch || within(one, other) || within(other, one)
+}

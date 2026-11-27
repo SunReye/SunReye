@@ -1,5 +1,5 @@
 use super::delete_point::deleted as point_deleted;
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::beside;
 use super::r#move::drawn;
 use super::{heights, placed, reloads};
 use crate::{Answer, Code, Delete, Engine, Id, Mesh, Operation, ReadyRoof, Refusal};
@@ -20,7 +20,7 @@ const EMPTY: &str = r#"{"version":1,"nextId":12,"scene":{"buildings":[]}}"#;
 fn a_deleted_building_goes_with_all_it_is_made_of() {
     let mut engine = drawn();
 
-    engine.apply(&rectangle()).unwrap();
+    engine.apply(&beside(10.0)).unwrap();
 
     let answer = apply(&mut engine, &[1]).unwrap();
 
@@ -30,7 +30,7 @@ fn a_deleted_building_goes_with_all_it_is_made_of() {
     assert_eq!(engine.read(&[Id(12)]), {
         let mut both = drawn();
 
-        both.apply(&rectangle()).unwrap();
+        both.apply(&beside(10.0)).unwrap();
         both.read(&[Id(12)])
     });
     reloads(&engine);

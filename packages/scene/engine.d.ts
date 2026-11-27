@@ -79,6 +79,7 @@ export type Code =
   | "other_operation"
   | "overhang_shrunk"
   | "overlapping_part"
+  | "touching_building"
   | "unknown_field"
   | "unknown_format_version"
   | "unknown_id"

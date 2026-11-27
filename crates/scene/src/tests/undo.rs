@@ -1,4 +1,4 @@
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::{beside, rectangle};
 use super::r#move::{drawn, moved};
 use crate::{Code, Engine, Id, Refusal};
 
@@ -43,7 +43,7 @@ fn undo_and_redo_answer_as_the_operation_that_would_do_the_same() {
 #[test]
 fn undoing_a_drawing_deletes_its_ids_and_redo_creates_the_same_ones() {
     let mut engine = drawn();
-    let drawing = engine.apply(&rectangle()).unwrap();
+    let drawing = engine.apply(&beside(10.0)).unwrap();
     let undone = engine.undo().unwrap();
 
     assert_eq!(undone.deleted, (12..=22).map(Id).collect::<Vec<_>>());

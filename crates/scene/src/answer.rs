@@ -117,6 +117,8 @@ pub enum Code {
     OverhangShrunk,
     /// A part would stand where another part on the same face stands.
     OverlappingPart,
+    /// A new building's walls would touch or cross another building's.
+    TouchingBuilding,
     UnknownField,
     UnknownFormatVersion,
     UnknownId,

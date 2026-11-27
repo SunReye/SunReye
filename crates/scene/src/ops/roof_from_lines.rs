@@ -96,7 +96,7 @@ impl RoofFromLines {
             draft.warn(Code::OverhangShrunk, vec![part.id]);
         }
 
-        let host = self.host(draft.scene, &corners)?;
+        let host = self.host(draft.scene, drawing.id, &corners)?;
         let settled = self.settled(&drawing, (building, part), &traced, draft);
 
         if let Some(drawn) = draft.scene.buildings.get_mut(index) {
@@ -152,9 +152,12 @@ impl RoofFromLines {
     }
 
     /// The place in the scene of the building whose face the part stands on, its wall line
-    /// round `walls`: refused where another part stands there on that face.
-    fn host(&self, scene: &Scene, walls: &[Flat]) -> Result<Option<usize>, Refusal> {
+    /// round `walls`: refused where another part stands there on that face, or where the
+    /// walls would touch a building other than that one and the drawing's own.
+    fn host(&self, scene: &Scene, drawing: Id, walls: &[Flat]) -> Result<Option<usize>, Refusal> {
         let Standing::Face(face) = self.standing else {
+            shape::alone(scene, &[drawing], &[walls.to_vec()])?;
+
             return Ok(None);
         };
         let holds = |building: &Building| {
@@ -170,7 +173,10 @@ impl RoofFromLines {
         let host = scene.buildings.iter().position(holds);
         let building = host.and_then(|host| scene.buildings.get(host));
 
-        building.map_or(Ok(()), |building| shape::apart(building, face, walls))?;
+        if let Some(building) = building {
+            shape::apart(building, face, walls)?;
+            shape::alone(scene, &[drawing, building.id], &[walls.to_vec()])?;
+        }
 
         host.map(Some).ok_or_else(|| Refusal {
             code,

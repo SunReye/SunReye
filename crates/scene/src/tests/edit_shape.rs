@@ -2,7 +2,7 @@
 
 use super::delete::deleted;
 use super::delete_point::deleted as point_deleted;
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::{beside, rectangle};
 use super::insert_point::inserted;
 use super::move_point::moved;
 use super::valley::house;
@@ -71,7 +71,7 @@ fn an_undone_delete_gives_the_same_ids_back_and_the_next_id_is_still_new() {
         engine.commit().unwrap();
         assert_eq!(engine.undo().unwrap().created, gone);
         assert_eq!(engine.save().unwrap(), before);
-        assert_eq!(engine.apply(&rectangle()).unwrap().created[0], Id(12));
+        assert_eq!(engine.apply(&beside(10.0)).unwrap().created[0], Id(12));
     }
 }
 

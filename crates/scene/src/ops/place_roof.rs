@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::rotate::about;
+use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::scene::{
@@ -231,7 +232,13 @@ impl Shape {
 impl PlaceRoof {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let building = self.building(|| draft.id())?;
+        let walls: Vec<Vec<Flat>> = building
+            .parts
+            .iter()
+            .map(|part| part.corners(&building))
+            .collect();
 
+        shape::alone(draft.scene, &[], &walls)?;
         draft.scene.buildings.push(building);
 
         Ok(())

@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;
-use crate::flat::{Flat, NEAR, length, parallel, run, shared, span};
+use crate::flat::{Flat, crosses, length, meet, parallel, run, shared, span};
 use crate::scene::{Building, Edge, Face, Item, Part, Point, Scene, Standing};
 use crate::{Code, Id, Refusal, polygon, roof};
 
@@ -462,6 +462,32 @@ pub fn apart(building: &Building, face: Id, walls: &[Flat]) -> Result<(), Refusa
     }
 }
 
+/// Refuses a new building whose parts' wall lines run round `walls` where one of them would
+/// touch, cross, lie in or lie round a wall line of another building: a new building touches
+/// none (ADR 35). `own` are the buildings it is or becomes part of; a drawing has no wall line.
+/// Named are `own`'s first, where the scene holds it, and every building in the way.
+pub fn alone(scene: &Scene, own: &[Id], walls: &[Vec<Flat>]) -> Result<(), Refusal> {
+    let others = scene
+        .buildings
+        .iter()
+        .filter(|building| !own.contains(&building.id));
+    let met = others.filter(|building| {
+        let mut lines = building.parts.iter().map(|part| part.corners(building));
+
+        lines.any(|line| walls.iter().any(|wall| meet(wall, &line)))
+    });
+    let met: Vec<Id> = met.map(|building| building.id).collect();
+
+    if met.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal {
+            code: Code::TouchingBuilding,
+            ids: own.iter().take(1).copied().chain(met).collect(),
+        })
+    }
+}
+
 type Side = (Id, [Flat; 2]);
 
 /// Refuses a part whose wall line no longer bounds faces: only that is no shape (ADR 30).
@@ -535,24 +561,4 @@ fn crossing(sides: &[Side]) -> Option<[Id; 2]> {
         })
         .map(|(_, one, other)| [one.0, other.0])
         .next()
-}
-
-/// Whether two sides that share no corner have a place in common.
-fn crosses(one: [Flat; 2], other: [Flat; 2]) -> bool {
-    let [[ax, az], [bx, bz]] = [run(one), run(other)];
-    let within = |at: f64| (0.0..=1.0).contains(&at);
-    // From the one's start to each end of the other.
-    let [near, far] = other.map(|[x, z]| [x - one[0][0], z - one[0][1]]);
-
-    if parallel(one, other) {
-        let reach = |to: Flat| (to[0] * ax + to[1] * az) / (ax * ax + az * az);
-        let (first, last) = (reach(near).min(reach(far)), reach(near).max(reach(far)));
-
-        // On one line, to a nanometre, and overlapping along it.
-        span(near, [ax, az]).abs() <= NEAR * length(one[0], one[1]) && first <= 1.0 && last >= 0.0
-    } else {
-        let turn = span([ax, az], [bx, bz]);
-
-        within(span(near, [bx, bz]) / turn) && within(span(near, [ax, az]) / turn)
-    }
 }
