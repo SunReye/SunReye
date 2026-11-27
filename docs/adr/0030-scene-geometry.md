@@ -72,7 +72,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Single precision.* Meshes are single precision, and corners that fall together there are one corner: a Zeltdach's two pitches miss one apex by a rounding. Stored geometry and derived values keep no tolerance.
 - *The recipe* is its building's: a ready roof's arguments. A typed pitch drops it; an overhang keeps it. A Move or Rotate of the whole building takes its corner and turn along; one of only some of its points edits its shape and drops it.
 - *The document* stores a wall line as its edges, each with its overhang; a face as its pitch and its base edge, or its height; a building's recipe. Loading also refuses a negative overhang, a base edge outside its part's wall line, a face with both or neither of a base edge and a height, and a pitch its face cannot have. It trusts a wall line to close and to run counter-clockwise.
-- *Standing* is not stored yet: every part stands on the ground until a part stands on a face (ticket 7).
+- *Standing* is not stored yet: every part stands on the ground until a part stands on a face (ticket 7, which stores it).
 
 **(amended 2026-11-27, spec #896 ticket 3)**
 - *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
@@ -145,6 +145,11 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Faces on one plane.* Two faces of one arm that rise from two stretches of one line at one pitch, as the stems of a cross do, part midway between their base edges.
 - *Faces on level lines* roof the arms the face at the bottom of their stack does, so a wall line that turns inward may carry a Mansard roof. Ticket 6's open point is closed.
 - *A corner turned inward that no eave runs into,* as where a Krüppelwalmdach's wall line is cut in, makes no arm.
+- *Standing* is stored with its part: the ground, which a document leaves out, a height, or a roof face by id. The face is one of another part of its building. Loading refuses a face its building lacks, and a part that stands on a face of its own or, face by face, on itself.
+- *Heights from the standing.* A part's eave height, its level faces' heights and its ridge height are measured from what it stands on: the ground, its fixed height, or, on a face, that face's height under the lowest corner of the part's wall line, its front edge. So a typed pitch below a dormer moves it with the face, and nothing of it is stored again.
+- *A part on a face.* Its walls stand from the face's plane up to its roof, and only where the roof lies above the face: a dormer's front and cheeks, none at its back. Its faces are drawn where they are not under the face. The face it stands on is drawn whole and keeps its area; its module area, read with its values, is its area less the wall lines of the parts standing on it.
+- *A part against a face* stands in a cut of that face's part's wall line, as ticket 6's parts do, so the face does not reach under it; one in the middle of a face, as a tower, stands on it.
+- *Edits of the face below.* A deleted face or part takes the parts standing on it, and those on theirs. Merged faces carry them to the larger. A Move or Rotate of a part takes the parts standing on its faces along.
 
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;

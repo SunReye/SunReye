@@ -101,6 +101,9 @@ pub struct Edge {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Part {
     pub id: Id,
+    /// What it stands on: its heights are measured from there.
+    #[serde(default, skip_serializing_if = "Standing::grounded")]
+    pub standing: Standing,
     /// Counter-clockwise seen from above.
     pub wall_line: Vec<WallEdge>,
     /// The walls' top, on the wall line.
@@ -109,6 +112,24 @@ pub struct Part {
     /// Faces no base edge and pitch give, beside the roof worked out from `faces`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fixed_faces: Vec<FixedFace>,
+}
+
+/// What a part stands on (ADR 30).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Standing {
+    #[default]
+    Ground,
+    /// Level, this far above the ground.
+    Height(f64),
+    /// A roof face of another part of its building, whose plane it follows.
+    Face(Id),
+}
+
+impl Standing {
+    fn grounded(&self) -> bool {
+        *self == Self::Ground
+    }
 }
 
 /// An edge of a wall line and of the roof outline over it.
@@ -195,6 +216,7 @@ impl Building {
             points,
             parts: vec![Part {
                 id: part,
+                standing: Standing::Ground,
                 wall_line: wall_line.collect(),
                 eave_height,
                 faces: Vec::new(),

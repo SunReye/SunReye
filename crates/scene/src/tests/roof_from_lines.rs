@@ -77,7 +77,7 @@ pub fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
         .derived
         .iter()
         .filter_map(|(id, value)| match value {
-            Derived::Face { pitch, area } => {
+            Derived::Face { pitch, area, .. } => {
                 Some((fine(*pitch), fine(*area), sorted(&reading.meshes[id])))
             }
             Derived::Part { .. }

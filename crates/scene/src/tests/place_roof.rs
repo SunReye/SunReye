@@ -401,7 +401,12 @@ fn alike(one: &crate::Reading, other: &crate::Reading) {
 
     for (id, value) in &one.derived {
         match (value, &other.derived[id]) {
-            (Derived::Face { pitch, area }, Derived::Face { pitch: p, area: a }) => {
+            (
+                Derived::Face { pitch, area, .. },
+                Derived::Face {
+                    pitch: p, area: a, ..
+                },
+            ) => {
                 close(*pitch, *p);
                 assert!((area - a).abs() < 1e-6);
             }

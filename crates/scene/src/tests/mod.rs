@@ -24,6 +24,7 @@ mod roof_from_lines;
 mod rotate;
 mod set_overhang;
 mod set_pitch;
+mod standing;
 mod traced_valley;
 mod undo;
 mod valley;
@@ -78,7 +79,7 @@ fn close(value: f64, to: f64) {
 
 fn face(reading: &Reading, id: u64) -> (f64, f64) {
     match reading.derived[&Id(id)] {
-        Derived::Face { pitch, area } => (pitch, area),
+        Derived::Face { pitch, area, .. } => (pitch, area),
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }

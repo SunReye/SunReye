@@ -23,9 +23,13 @@ pub enum Derived {
         eave_height: f64,
         ridge_height: f64,
     },
+    #[serde(rename_all = "camelCase")]
     Face {
         pitch: f64,
+        /// Its own, sloped, its overhang included.
         area: f64,
+        /// Its area less the wall lines of the parts standing on it.
+        module_area: f64,
     },
     Edge {
         length: f64,

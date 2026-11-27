@@ -7,7 +7,7 @@ use super::loops::{self, Loops, place};
 use crate::draft::Draft;
 use crate::roof::{self, Flat, cross, outward, widened};
 use crate::scene::{
-    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Scene, VERGE_OVERHANG, WallEdge,
+    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Scene, Standing, VERGE_OVERHANG, WallEdge,
 };
 use crate::{Code, Id, Refusal};
 
@@ -61,6 +61,7 @@ impl RoofFromLines {
         let building = walled(&drawing, &traced, &corners);
         let mut part = Part {
             id: draft.id(),
+            standing: Standing::Ground,
             wall_line: traced.outline.iter().zip(overhangs).map(wall_edge).collect(),
             eave_height: self.eave_height,
             faces: Vec::new(),

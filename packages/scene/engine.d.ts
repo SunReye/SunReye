@@ -12,12 +12,19 @@ export interface Mesh {
 }
 
 /** The values the engine derives for an element: metres, square metres, degrees. A part's
- * heights are over its wall line; a face's area is its own, sloped, overhang included. An item
+ * heights are over its wall line, measured from what it stands on; a face's area is its own, sloped, overhang included. An item
  * reads where it is now, after every split, join and merge, and needs a new place where its
  * part, edge or face is gone or it reaches past its edge's end. */
 export type Derived =
   | { readonly kind: "part"; readonly eaveHeight: number; readonly ridgeHeight: number }
-  | { readonly kind: "face"; readonly pitch: number; readonly area: number }
+  | {
+      readonly kind: "face";
+      readonly pitch: number;
+      /** Its own, sloped, its overhang included. */
+      readonly area: number;
+      /** Its area less the wall lines of the parts standing on it. */
+      readonly moduleArea: number;
+    }
   | { readonly kind: "edge"; readonly length: number }
   | {
       readonly kind: "wallItem";

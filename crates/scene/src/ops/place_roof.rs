@@ -9,7 +9,7 @@ use super::rotate::about;
 use crate::draft::Draft;
 use crate::roof::Flat;
 use crate::scene::{
-    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, VERGE_OVERHANG, WallEdge,
+    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, Standing, VERGE_OVERHANG, WallEdge,
 };
 use crate::{Code, Id, Refusal};
 
@@ -258,6 +258,7 @@ impl PlaceRoof {
 
         building.parts.push(Part {
             id: part,
+            standing: Standing::Ground,
             wall_line: edges
                 .iter()
                 .enumerate()

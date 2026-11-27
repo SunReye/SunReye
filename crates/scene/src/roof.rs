@@ -8,7 +8,7 @@
 
 use crate::Id;
 use crate::arms::{self, Arm};
-use crate::scene::{Building, Face, Part};
+use crate::scene::{Building, Face, Part, Standing};
 
 /// A plan position: x and z.
 pub type Flat = [f64; 2];
@@ -16,9 +16,10 @@ pub type Flat = [f64; 2];
 pub struct Roof {
     /// Each face's convex pieces: corners x, y, z, counter-clockwise seen from above.
     pub faces: Vec<(Id, Vec<Vec<[f64; 3]>>)>,
-    /// Each wall-line edge's wall: from its foot at the edge's start, round by its top.
-    pub walls: Vec<(Id, Vec<[f64; 3]>)>,
-    /// The roof's highest point over the wall line.
+    /// Each wall-line edge's wall, in pieces where its part stands on a face that rises through
+    /// its roof: each from its foot at its start, round by its top.
+    pub walls: Vec<(Id, Vec<Vec<[f64; 3]>>)>,
+    /// The roof's highest point over the wall line, above what the part stands on.
     pub ridge_height: f64,
 }
 
@@ -47,6 +48,7 @@ struct Surface {
     /// level direction out of that area.
     limits: Vec<Vec<(Flat, Flat)>>,
     eave_height: f64,
+    foot: Foot,
 }
 
 /// A piece of the roof outline and the arms whose roofs count over it.
@@ -57,7 +59,7 @@ struct Zone {
 
 pub fn of(building: &Building, part: &Part) -> Roof {
     let sides = part.sides(building);
-    let surface = Surface::of(part, &sides);
+    let (surface, base) = Surface::standing(building, part, &sides);
     let over = |reach: Option<&[f64]>| -> Vec<Vec<Vec<[f64; 3]>>> {
         let zones = surface.zones(&sides, reach);
 
@@ -70,7 +72,7 @@ pub fn of(building: &Building, part: &Part) -> Roof {
         .iter()
         .flatten()
         .flatten()
-        .map(|corner| corner[1])
+        .map(|corner| corner[1] - base)
         .reduce(f64::max)
         .unwrap_or(part.eave_height);
     let faces = part.faces.iter().map(|face| face.id);
@@ -85,10 +87,128 @@ pub fn of(building: &Building, part: &Part) -> Roof {
     }
 }
 
-/// The roof's height over `at`, and the faces whose planes are the roof there to a nanometre:
+/// The area of the face `face`, drawn as `pieces`, that the wall lines of the parts standing
+/// on it take: no module lies there (ADR 35).
+pub fn stood_on(building: &Building, face: Id, pieces: &[Vec<[f64; 3]>]) -> f64 {
+    let stood = building
+        .parts
+        .iter()
+        .filter(|part| part.standing == Standing::Face(face));
+    let walls = stood.flat_map(|part| {
+        let corners: Vec<Flat> = part.sides(building).iter().map(|side| side.1[0]).collect();
+
+        cells(&corners)
+    });
+    let taken = walls.flat_map(|wall| {
+        pieces.iter().map(move |piece| {
+            let sides = wall.iter().zip(wall.iter().cycle().skip(1));
+            let under = sides.fold(piece.clone(), |piece, (&from, &to)| {
+                behind(&piece, from, to)
+            });
+
+            crate::polygon::area(&under)
+        })
+    });
+
+    taken.sum()
+}
+
+/// The part of the convex `piece` in space that lies, seen from above, on the inner side of
+/// the wall from `from` to `to`.
+fn behind(piece: &[[f64; 3]], from: Flat, to: Flat) -> Vec<[f64; 3]> {
+    let off = |&[x, _, z]: &[f64; 3]| cross(from, to, [x, z]);
+    let mut inside = Vec::new();
+
+    for (a, b) in piece.iter().zip(piece.iter().cycle().skip(1)) {
+        let (start, end) = (off(a), off(b));
+
+        if start <= 0.0 {
+            inside.push(*a);
+        }
+
+        if (start <= 0.0) != (end <= 0.0) {
+            let share = start / (start - end);
+            let between = |a: f64, b: f64| a + share * (b - a);
+
+            inside.push([
+                between(a[0], b[0]),
+                between(a[1], b[1]),
+                between(a[2], b[2]),
+            ]);
+        }
+    }
+
+    inside
+}
+
+/// What a part's walls stand on: a level, or the plane of the face it stands on.
+#[derive(Clone, Copy)]
+enum Foot {
+    Level(f64),
+    On(Plane),
+}
+
+impl Foot {
+    fn at(&self, at: Flat) -> f64 {
+        match self {
+            Self::Level(height) => *height,
+            Self::On(plane) => plane.at(at),
+        }
+    }
+
+    /// What `part` stands on; a part whose face is not found `left` parts down stands on the
+    /// ground.
+    fn of(building: &Building, part: &Part, left: usize) -> Self {
+        let on = |face: Id| {
+            let host = building
+                .parts
+                .iter()
+                .find(|host| host.id != part.id && host.faces.iter().any(|held| held.id == face))?;
+            let sides = host.sides(building);
+            let base = Self::of(building, host, left.checked_sub(1)?).base(&sides);
+            let host = lifted(host, base);
+            let face = host.faces.iter().find(|held| held.id == face)?;
+
+            Some(Self::On(Plane::of(face, &host, &sides)))
+        };
+
+        match part.standing {
+            Standing::Ground => Self::Level(0.0),
+            Standing::Height(height) => Self::Level(height),
+            Standing::Face(face) => on(face).unwrap_or(Self::Level(0.0)),
+        }
+    }
+
+    /// The height a part over `sides` measures its own from: on a face, the face's at the
+    /// wall line's lowest corner, its front edge.
+    fn base(&self, sides: &[Side]) -> f64 {
+        let corners = sides.iter().map(|&(_, [from, _])| self.at(from));
+
+        corners.reduce(f64::min).unwrap_or_default()
+    }
+}
+
+/// `part` with its heights measured from the ground, not from `base`.
+fn lifted(part: &Part, base: f64) -> Part {
+    let mut part = part.clone();
+
+    part.eave_height += base;
+
+    for height in part
+        .faces
+        .iter_mut()
+        .filter_map(|face| face.height.as_mut())
+    {
+        *height += base;
+    }
+
+    part
+}
+
+/// The roof's height over `at` above what the part stands on, and the faces whose planes are the roof there to a nanometre:
 /// two or more where `at` is on a computed line.
 pub fn meeting(building: &Building, part: &Part, at: Flat) -> (f64, Vec<Id>) {
-    let surface = Surface::of(part, &part.sides(building));
+    let (surface, base) = Surface::standing(building, part, &part.sides(building));
     let height = surface.height(at);
     let mut faces: Vec<usize> = surface
         .arms
@@ -114,7 +234,7 @@ pub fn meeting(building: &Building, part: &Part, at: Flat) -> (f64, Vec<Id>) {
         .filter_map(|&face| Some(part.faces.get(face)?.id))
         .collect();
 
-    (height, faces)
+    (height - base, faces)
 }
 
 /// The pitch, in degrees, at which a face based on `edge` passes `height` over `at`: above 0 and
@@ -185,7 +305,15 @@ pub fn pitched(building: &Building, part: &Part, face: &Face) -> bool {
 }
 
 impl Surface {
-    fn of(part: &Part, sides: &[Side]) -> Self {
+    /// The surface of `part` where it stands, and the height it measures its own from.
+    fn standing(building: &Building, part: &Part, sides: &[Side]) -> (Self, f64) {
+        let foot = Foot::of(building, part, building.parts.len());
+        let base = foot.base(sides);
+
+        (Self::of(&lifted(part, base), sides, foot), base)
+    }
+
+    fn of(part: &Part, sides: &[Side], foot: Foot) -> Self {
         let arms = roofed(part, sides);
 
         let lined = |face: &Face| {
@@ -216,6 +344,7 @@ impl Surface {
             lines: stacks,
             arms,
             eave_height: part.eave_height,
+            foot,
         }
     }
 
@@ -255,6 +384,11 @@ impl Surface {
             corners.collect()
         };
         let pieces = zones.iter().flat_map(|zone| self.within(zone, face));
+        // A part on a face shows only where it is not under that face.
+        let pieces = pieces.map(|piece| match self.foot {
+            Foot::On(host) => clip(&piece, |at| host.at(at) - plane.at(at)),
+            Foot::Level(_) => piece,
+        });
         // Where arms meet, a face's plane touches another arm's roof along a line: no piece.
         let joined = self.arms.len() > 1;
 
@@ -431,6 +565,14 @@ impl Surface {
 
             later.map(move |second| (first, second))
         });
+        let host = match &self.foot {
+            Foot::On(host) => Some(host),
+            Foot::Level(_) => None,
+        };
+        let pairs = pairs.chain(
+            host.into_iter()
+                .flat_map(|host| self.planes.iter().map(move |plane| (plane, host))),
+        );
         let crossing = |(first, second): (&Plane, &Plane)| {
             let (start, end) = (
                 first.at(from) - second.at(from),
@@ -461,35 +603,78 @@ impl Surface {
         crossings
     }
 
-    /// The wall under the roof from `from` to `to`: its foot, then its top back from `to`.
-    fn wall(&self, [from, to]: [Flat; 2]) -> Vec<[f64; 3]> {
-        let along = |t: f64| {
-            [
-                from[0] + t * (to[0] - from[0]),
-                from[1] + t * (to[1] - from[1]),
-            ]
-        };
+    /// The wall under the roof from `from` to `to`, in the stretches where the roof lies over
+    /// what the part stands on: each its foot, then its top back from its end.
+    fn wall(&self, [from, to]: [Flat; 2]) -> Vec<Vec<[f64; 3]>> {
+        let along = |t: f64| between(from, to, t);
         let crossings = self.crossings(from, to);
-        // A crossing is a corner of the wall only where the roof passes from one face to another.
         let face = |a: f64, b: f64| self.over(along(f64::midpoint(a, b))).map(|(face, _)| face);
-        let corners = crossings.windows(3).filter_map(|window| match window {
-            &[before, t, after] if face(before, t) != face(t, after) => Some(t),
-            _ => None,
-        });
-        let raised = |t: f64| {
+        let open = |a: f64, b: f64| {
+            let at = along(f64::midpoint(a, b));
+
+            matches!(self.foot, Foot::Level(_)) || self.height(at) > self.foot.at(at) + 1e-9
+        };
+        let place = |t: f64, height: f64| {
             let [x, z] = along(t);
 
-            [x, self.height([x, z]), z]
+            [x, height, z]
         };
-        let top = std::iter::once(1.0)
-            .chain(corners.rev())
-            .chain(std::iter::once(0.0));
+        let (foot, top) = (
+            |t: f64| place(t, self.foot.at(along(t))),
+            |t: f64| place(t, self.height(along(t))),
+        );
+        let mut walls: Vec<Vec<[f64; 3]>> = Vec::new();
+        // Where the stretch being walked began, and its top's corners since.
+        let mut run: Option<(f64, Vec<f64>)> = None;
 
-        [[from[0], 0.0, from[1]], [to[0], 0.0, to[1]]]
-            .into_iter()
-            .chain(top.map(raised))
-            .collect()
+        for (nth, pair) in crossings.windows(2).enumerate() {
+            let &[start, end] = pair else { continue };
+            let before = nth.checked_sub(1).and_then(|nth| crossings.get(nth));
+
+            if !open(start, end) {
+                continue;
+            }
+
+            let (begun, mut corners) = run.take().unwrap_or((start, Vec::new()));
+
+            // A crossing is a corner of the wall only where the roof passes from one face to
+            // another.
+            if before
+                .is_some_and(|&before| begun < start && face(before, start) != face(start, end))
+            {
+                corners.push(start);
+            }
+
+            let last = crossings
+                .get(nth + 2)
+                .is_none_or(|&after| !open(end, after));
+
+            if last {
+                let tops = std::iter::once(end)
+                    .chain(corners.into_iter().rev())
+                    .chain([begun]);
+
+                walls.push(
+                    [foot(begun), foot(end)]
+                        .into_iter()
+                        .chain(tops.map(top))
+                        .collect(),
+                );
+            } else {
+                run = Some((begun, corners));
+            }
+        }
+
+        walls
     }
+}
+
+/// The place this share of the way from `from` to `to`.
+fn between(from: Flat, to: Flat, share: f64) -> Flat {
+    [
+        from[0] + share * (to[0] - from[0]),
+        from[1] + share * (to[1] - from[1]),
+    ]
 }
 
 /// The faces whose eave runs into the corner after side `from` (`back`) or out of the one
