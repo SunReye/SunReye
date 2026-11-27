@@ -3,7 +3,7 @@
 import type { Camera } from "./camera.ts";
 import type { Mode } from "./filter.ts";
 import { handlesOf, movedBy, type Grip, type Handle } from "./gizmo.ts";
-import type { Picking } from "./picks.ts";
+import type { Picking } from "./picking.ts";
 import type { Saving } from "./session.ts";
 import type { Shown } from "./tool.ts";
 import { GRIPPED } from "./tools.ts";

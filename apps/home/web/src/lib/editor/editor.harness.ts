@@ -12,6 +12,7 @@ import {
 import {
   Editor,
   type Modifiers,
+  type Opening,
   type PointerInput,
   type Store,
   type Unkept,
@@ -53,8 +54,13 @@ export interface Bench {
   readonly asked: Asked[];
 }
 
+/** What a test may open its editor with: the host's filters, Home's without any. */
+export interface Opened {
+  readonly filters?: Opening["filters"];
+}
+
 /** An editor on a fresh engine, opened on `document` where one is stored. */
-export function bench(document?: string): Bench {
+export function bench(document?: string, { filters = HOME_FILTERS }: Opened = {}): Bench {
   const engine = openEngine(instance.exports);
   const calls: Call[] = [];
   const asked: Asked[] = [];
@@ -81,7 +87,7 @@ export function bench(document?: string): Bench {
     }),
     clock: { now: () => NOW },
     store,
-    filters: HOME_FILTERS,
+    filters,
     ...(document !== undefined && { document }),
   });
 

@@ -4,10 +4,10 @@
 import type { Engine } from "@sunreye/scene";
 import { OPENING, pixelOfRay, type Canvas, type Pixel } from "./camera.ts";
 import type { Filter, Mode } from "./filter.ts";
-import { chordOf, KEYS, type Action, type KeyInput } from "./keys.ts";
+import { chordOf, KEYS, offers, type Action, type KeyInput } from "./keys.ts";
 import { Picks } from "./picks.ts";
 import { openSession, type Session, type Store, type Unkept } from "./session.ts";
-import { Steps } from "./steps.ts";
+import { isStep, Steps, type Step } from "./steps.ts";
 import { still, type Desk, type Modifiers, type PointerInput, type Tool } from "./tool.ts";
 import { builtOf, GRIPPED, select, TOOLS } from "./tools.ts";
 import { unchanged, viewOf, type Parts, type View } from "./view.ts";
@@ -157,7 +157,7 @@ export class Editor {
 
     if (action === "save") this.#session.save();
     else if (action === "properties") this.#picks.inspect();
-    else if (action === "undo" || action === "redo" || action === "delete") this.#step(action);
+    else if (isStep(action)) this.#step(action);
     else this.#choose(action);
 
     this.#publish();
@@ -169,22 +169,25 @@ export class Editor {
     this.#publish();
   }
 
-  /** A step from the history or Delete: what the mode held of the last step goes. */
-  #step(action: "undo" | "redo" | "delete"): void {
-    if (action === "delete") this.#steps.delete();
-    else this.#steps.history(action);
+  /** A step from the history, Delete or Duplicate: what the mode held of the last step goes, and
+   * a copy is left selected in Move (ADR 31). */
+  #step(action: Step): void {
+    const taken = this.#steps.take(action);
 
     this.#tool.forget?.();
+
+    if (taken && action === "duplicate") this.#choose("move");
   }
 
-  /** Whether `action` can be asked for here: a mode the filter offers and is built, a verb on a
-   * selection. */
+  /** Whether `action` can be asked for here. */
   #offers(action: Action): boolean {
-    if (action === "delete" || action === "properties") return this.#picks.selected.length > 0;
+    const { filter, selected } = this.#picks;
 
-    if (action === "save" || action === "undo" || action === "redo") return true;
-
-    return this.#modes.includes(action);
+    return offers(action, {
+      modes: this.#modes,
+      pickable: filter.pickable,
+      selected: selected.length,
+    });
   }
 
   /** The right button: let go where it was pressed, it selects and opens the menu. */

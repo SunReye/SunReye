@@ -15,6 +15,7 @@
     move: m.editor_menu_move,
     rotate: m.editor_menu_rotate,
     resize: m.editor_menu_resize,
+    duplicate: m.editor_menu_duplicate,
     delete: m.editor_menu_delete,
     properties: m.editor_menu_properties,
   } satisfies Record<Verb, () => string>;

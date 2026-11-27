@@ -6,7 +6,7 @@ import type { Pixel } from "./camera.ts";
 import type { Kind, Mode, Picked } from "./filter.ts";
 
 /** What the menu offers for a selection. */
-export type Verb = "move" | "rotate" | "resize" | "delete" | "properties";
+export type Verb = "move" | "rotate" | "resize" | "duplicate" | "delete" | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
 export type Why = Code | "one_object";
@@ -24,36 +24,55 @@ export interface Menu {
 }
 
 /** In the menu's order. */
-const VERBS: readonly Verb[] = ["move", "rotate", "resize", "delete", "properties"];
+const VERBS: readonly Verb[] = ["move", "rotate", "resize", "duplicate", "delete", "properties"];
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
-const TAKES: Record<Verb, readonly Kind[] | "any"> = {
+const TAKES: Record<Verb, readonly Kind[]> = {
   move: ["building", "part", "point"],
   rotate: ["building", "part", "point"],
   resize: ["building", "part"],
+  // Obstacles and ground items join it with the engine's (#909).
+  duplicate: ["building", "part"],
   delete: ["building", "part", "face", "edge", "point"],
-  properties: "any",
+  properties: [],
 };
 
-/** Delete and Properties are Select's: they are always offered. */
-const offered = (verb: Verb, modes: readonly Mode[]): boolean =>
-  verb === "delete" || verb === "properties" || modes.includes(verb);
+/** Whether `action` is offered where `modes` are and `pickable` is let pick: a mode the filter
+ * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
+ * moved, which of Home's filters only Dach does (ADR 31). */
+export function offered(
+  action: Mode | Verb,
+  modes: readonly Mode[],
+  pickable: readonly Kind[],
+): boolean {
+  if (action === "delete" || action === "properties") return true;
 
-/** Why `verb` cannot be done on `selection`; none where it can. */
+  if (action !== "duplicate") return modes.includes(action);
+
+  return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
+}
+
+/** Why `verb` cannot be done on `selection`; none where it can. Properties takes any kind. */
 function whyNot(verb: Verb, selection: readonly Picked[]): Why | undefined {
   const takes = TAKES[verb];
 
-  if (takes !== "any" && selection.some(({ kind }) => !takes.includes(kind))) return "wrong_kind";
+  if (verb !== "properties" && selection.some(({ kind }) => !takes.includes(kind)))
+    return "wrong_kind";
 
   return verb === "resize" && selection.length > 1 ? "one_object" : undefined;
 }
 
-/** The items for `selection` where `modes` are offered; none for nothing selected. */
-export function itemsFor(selection: readonly Picked[], modes: readonly Mode[]): readonly Item[] {
+/** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
+ * nothing selected. */
+export function itemsFor(
+  selection: readonly Picked[],
+  modes: readonly Mode[],
+  pickable: readonly Kind[],
+): readonly Item[] {
   if (selection.length === 0) return [];
 
   return VERBS.flatMap((action): Item[] => {
-    if (!offered(action, modes)) return [];
+    if (!offered(action, modes, pickable)) return [];
 
     const why = whyNot(action, selection);
 

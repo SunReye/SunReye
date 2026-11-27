@@ -12,12 +12,17 @@ const RIGHT = { button: 2 } as const;
 const VERBS = [
   { action: "move" },
   { action: "rotate" },
+  { action: "duplicate" },
   { action: "delete" },
   { action: "properties" },
 ] as const;
 
 /** Every verb's mode offered. */
 const TRANSFORMS = ["select", "move", "rotate", "resize"] as const;
+
+/** What a filter that builds houses lets pick, and one that lays modules. */
+const HOUSES = ["building", "part", "face"] as const;
+const ROOFS = ["face"] as const;
 
 test("in Select a right click on a part selects it and offers its verbs beside the pointer", () => {
   const { editor } = bench(twoHouses());
@@ -50,28 +55,37 @@ test("the menu offers the verbs of the modes offered, and says why one cannot be
   const part = { id: A.part, kind: "part" } as const;
   const face = { id: A.face, kind: "face" } as const;
 
-  expect(itemsFor([part], TRANSFORMS)).toEqual([
+  expect(itemsFor([part], TRANSFORMS, HOUSES)).toEqual([
     { action: "move" },
     { action: "rotate" },
     { action: "resize" },
+    { action: "duplicate" },
     { action: "delete" },
     { action: "properties" },
   ]);
   // Several cannot be resized at once.
-  expect(itemsFor([part, { id: B.part, kind: "part" }], TRANSFORMS)).toContainEqual({
+  expect(itemsFor([part, { id: B.part, kind: "part" }], TRANSFORMS, HOUSES)).toContainEqual({
     action: "resize",
     why: "one_object",
   });
-  // A roof face is not moved, turned or sized.
-  expect(itemsFor([face], TRANSFORMS)).toEqual([
+  // A roof face is not moved, turned or sized, and where only roof faces are picked not copied.
+  expect(itemsFor([face], TRANSFORMS, ROOFS)).toEqual([
     { action: "move", why: "wrong_kind" },
     { action: "rotate", why: "wrong_kind" },
     { action: "resize", why: "wrong_kind" },
     { action: "delete" },
     { action: "properties" },
   ]);
-  expect(itemsFor([part], ["select"])).toEqual([{ action: "delete" }, { action: "properties" }]);
-  expect(itemsFor([], TRANSFORMS)).toEqual([]);
+  expect(itemsFor([face], TRANSFORMS, HOUSES)).toContainEqual({
+    action: "duplicate",
+    why: "wrong_kind",
+  });
+  // A copy is left in Move: without Move, no Duplicate.
+  expect(itemsFor([part], ["select"], HOUSES)).toEqual([
+    { action: "delete" },
+    { action: "properties" },
+  ]);
+  expect(itemsFor([], TRANSFORMS, HOUSES)).toEqual([]);
 });
 
 test("in Select every item the menu offers, chosen, does what it names", () => {

@@ -26,7 +26,7 @@ import {
 import { FOV, frameOf, type Camera, type Canvas } from "./camera.ts";
 import type { Handle } from "./gizmo.ts";
 import { Handles } from "./handles.ts";
-import type { Outline } from "./picks.ts";
+import type { Outline } from "./picking.ts";
 import type { Shown } from "./tool.ts";
 
 /** What the renderer draws from: the camera, what the mode shows, what picking outlines, the

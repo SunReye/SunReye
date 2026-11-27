@@ -1,0 +1,76 @@
+// Which of the elements a Duplicate created are the copies of what was selected (ADR 31
+// *Duplicate*, #925). The engine's answer names the created ids and no original: a copied
+// building's is the one created element without a value; a copied part's is found by where it
+// stands, as the parts standing on its faces are copied with it.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
+import type { Answer, Engine, Id } from "@sunreye/scene";
+import type { Picked } from "./filter.ts";
+
+type Corners = readonly (readonly [number, number])[];
+
+/** Metres two places may differ by and be one. */
+const NEAR = 1e-6;
+
+/** The wall line's corners of part `id`, x and z, in their ids' order: a copy's are numbered
+ * as its original's are. */
+function cornersOf(engine: Pick<Engine, "read">, id: Id): Corners {
+  const reading = engine.read([id]);
+
+  if ("refused" in reading) return [];
+
+  return [...reading.derived]
+    .toSorted(([a], [b]) => a - b)
+    .flatMap(([, value]) => (value.kind === "point" ? [[value.x, value.z] as const] : []));
+}
+
+/** Whether `copy` is `original` carried `east`. */
+const carried = (original: Corners, copy: Corners, east: number): boolean =>
+  original.length === copy.length &&
+  original.every(([x, z], at) => {
+    const [toX = NaN, toZ = NaN] = copy[at] ?? [];
+
+    return Math.abs(toX - x - east) < NEAR && Math.abs(toZ - z) < NEAR;
+  });
+
+/** The copies of the parts `originals` among the parts `created`, both in their ids' order. A
+ * part standing on a face is newer than the face's part, so the first part created is the first
+ * original's copy: it tells how far east every copy stands. */
+function partsOf(
+  engine: Pick<Engine, "read">,
+  originals: readonly Id[],
+  created: readonly Id[],
+): readonly Id[] {
+  const stood = created.map((id) => [id, cornersOf(engine, id)] as const);
+  const [first] = originals.map((id) => cornersOf(engine, id));
+  const east = (stood[0]?.[1][0]?.[0] ?? NaN) - (first?.[0]?.[0] ?? NaN);
+
+  return originals.flatMap((id) => {
+    const corners = cornersOf(engine, id);
+    const copy = stood.find(([, theirs]) => carried(corners, theirs, east));
+
+    return copy === undefined ? [] : [copy[0]];
+  });
+}
+
+/** The copies of `selection` among what the Duplicate that answered `answer` created. */
+export function copiesOf(
+  engine: Pick<Engine, "read">,
+  selection: readonly Picked[],
+  { created, changed }: Answer,
+): readonly Picked[] {
+  const byId = selection.toSorted((a, b) => a.id - b.id);
+
+  const named = (kind: Picked["kind"]): Id[] =>
+    byId.flatMap((picked) => (picked.kind === kind ? [picked.id] : []));
+
+  // A building is the one element without a value: its copies come in its originals' order.
+  const buildings = created.filter((id) => !changed.derived.has(id));
+  const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
+
+  return [
+    ...buildings
+      .slice(0, named("building").length)
+      .map((id) => ({ id, kind: "building" as const })),
+    ...partsOf(engine, named("part"), parts).map((id) => ({ id, kind: "part" as const })),
+  ];
+}

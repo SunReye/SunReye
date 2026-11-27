@@ -363,6 +363,7 @@
   "editor_menu_move": "Move",
   "editor_menu_rotate": "Rotate",
   "editor_menu_resize": "Resize",
+  "editor_menu_duplicate": "Duplicate",
   "editor_menu_delete": "Delete",
   "editor_menu_properties": "Properties"
 }
