@@ -55,7 +55,7 @@ function keeping(): Store & { readonly kept: string[] } {
     save: ({ document }) => {
       kept.push(document);
 
-      return Promise.resolve("kept");
+      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
     },
   };
 }

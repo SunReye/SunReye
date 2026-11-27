@@ -438,6 +438,7 @@
   "nav_unpin": "Unpin",
   "nav_more": "More",
   "editor_refused": "Refused.",
+  "editor_cold_voltage": "{name}: {voltage} V open-circuit at −10 °C exceeds the inverter's {limit} V.",
   "editor_mismatch": "Mismatch.",
   "dash_hero": "Plant live",
   "dash_production": "Production",

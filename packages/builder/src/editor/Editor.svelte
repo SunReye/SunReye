@@ -64,6 +64,7 @@
       filters: opening.filters,
       canvases: LAYOUTS[opening.cameras],
       kept: `sunreye.editor.views.${opening.cameras}`,
+      draft: "sunreye.editor.draft",
       zones: ZONES,
       pressed: (name) => {
         pressed = name;

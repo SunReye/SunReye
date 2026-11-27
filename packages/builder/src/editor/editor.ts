@@ -7,7 +7,7 @@ import { Drag } from "./drag.ts";
 import { chordOf, KEYS, type Action, type KeyInput } from "./keys.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
-import { openSession, type Session, type Store, type Unkept } from "./session.ts";
+import { isSurfaced, Surfaces, type Kept, type Store, type Unkept } from "./surfaces.ts";
 import {
   builtOf,
   GRIPPED,
@@ -24,11 +24,13 @@ import {
 import { Published, type Parts, type View } from "./view.ts";
 import { Views, type Asked, type Canvas, type Look, type WheelInput } from "./views.ts";
 
-export type { Action, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
+export type { Action, Kept, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
+
+export type { Drafts } from "./draft.ts";
 
 export class Editor {
   readonly #engine: Readonly<Engine>;
-  readonly #session: Session;
+  readonly #surfaces: Surfaces;
   readonly #picks: Picks;
   readonly #drag: Drag;
   readonly #cameras: Views;
@@ -40,29 +42,28 @@ export class Editor {
 
   /** An editor on `engine`, its scene loaded from `document`. A stored document the engine does
    * not read throws its refusal's code: nothing is edited over a layout that cannot be shown. */
-  constructor({ engine, clock, store, filters, document, canvases, views }: Readonly<Opening>) {
+  constructor({ engine, clock, filters, canvases, views, ...opening }: Readonly<Opening>) {
     this.#engine = engine;
     this.#cameras = new Views({ engine, canvases, now: clock.now, keeping: views });
     this.#picks = new Picks(engine, filters);
-
-    if (document !== undefined) {
-      const loaded = engine.load(document);
-
-      if ("refused" in loaded) throw new Error(loaded.refused.code);
-
-      this.#picks.answered(loaded);
-    }
-
-    this.#modes = builtOf(this.#picks.filter);
-    this.#session = openSession({
+    this.#surfaces = new Surfaces({
+      ...opening,
+      ...clock,
       engine,
-      store,
-      now: clock.now,
+      picks: this.#picks,
+      root: filters[0].name,
       changed: () => {
         this.#publish();
       },
+      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- typed arrays.
+      stepped: (result) => this.#stepped(result),
+      inForce: (name) => {
+        // oxlint-disable-next-line unicorn/no-array-callback-reference -- the editor's own filter.
+        this.filter(name);
+      },
     });
-    this.#drag = new Drag({ engine, picks: this.#picks, session: this.#session });
+    this.#modes = builtOf(this.#picks.filter);
+    this.#drag = new Drag({ engine, picks: this.#picks, session: this.#surfaces.session });
     this.#published = new Published(this.#made());
   }
 
@@ -95,7 +96,6 @@ export class Editor {
 
   /** Puts the filter named `name` in force: what it cannot pick leaves the selection, and a mode
    * it does not offer for Select. */
-  // fallow-ignore-next-line unused-class-member -- the host's call: Home's builder levels choose the filter (#928).
   filter(name: string): void {
     // A drag runs until it is committed or cancelled.
     if (this.#drag.running) return;
@@ -177,11 +177,17 @@ export class Editor {
     this.#picks.close();
 
     if (action === "alignView") this.#cameras.align();
-    else if (action === "save") this.#session.save();
+    else if (isSurfaced(action)) this.#surfaces.act(action);
     else if (action === "properties") this.#picks.inspect();
     else if (action === "undo" || action === "redo" || action === "delete") this.#step(action);
     else this.#choose(action);
 
+    this.#publish();
+  }
+
+  /** The day the layout applies from, chosen in the inspector's foot: `YYYY-MM-DD`. */
+  day(day: string): void {
+    this.#surfaces.session.day(day);
     this.#publish();
   }
 
@@ -205,7 +211,9 @@ export class Editor {
 
     if (action === "alignView") return this.#cameras.aligning;
 
-    if (action === "save" || action === "undo" || action === "redo") return true;
+    if (action === "undo" || action === "redo") return true;
+
+    if (isSurfaced(action)) return this.#surfaces.offers(action);
 
     return this.#modes.includes(action);
   }
@@ -264,7 +272,7 @@ export class Editor {
     if (!this.#picks.answered(result)) return false;
 
     this.#cameras.leave((face) => result.deleted.includes(face));
-    this.#session.edited();
+    this.#surfaces.session.edited();
 
     return true;
   }
@@ -276,7 +284,7 @@ export class Editor {
       camera: this.#cameras.cameraOf(this.#cameras.first),
       cameras: this.#cameras.shown,
       flying: this.#cameras.flying,
-      saving: this.#session.shown,
+      saving: this.#surfaces.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,
       grip: GRIPPED.includes(this.#mode)

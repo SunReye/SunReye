@@ -2,11 +2,12 @@
 // does: a mode's in a filter that offers it.
 import type { Mode } from "./filter.ts";
 import type { Choice } from "./menu.ts";
+import type { Surfaced } from "./surfaces.ts";
 import type { Modifiers } from "./tool.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
  * step through the history. */
-export type Action = Mode | Choice | "save" | "undo" | "redo";
+export type Action = Mode | Choice | Surfaced | "save" | "undo" | "redo";
 
 /** A key going down. */
 export interface KeyInput {
