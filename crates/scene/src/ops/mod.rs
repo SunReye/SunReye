@@ -2,8 +2,8 @@
 
 use serde::Deserialize;
 
-use crate::Refusal;
 use crate::draft::Draft;
+use crate::{Id, Refusal};
 
 mod fixed;
 mod loops;
@@ -79,3 +79,32 @@ operations! {
 
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
+
+impl Operation {
+    /// The elements it moves or reshapes, as it names them; not those it only places onto, as a
+    /// dormer's face.
+    pub(crate) fn moves(&self) -> Vec<Id> {
+        match self {
+            Self::Move(Move { ids, .. })
+            | Self::Rotate(Rotate { ids, .. })
+            | Self::Delete(Delete { ids }) => ids.clone(),
+            Self::RoofFromLines(RoofFromLines { edges, .. }) => edges.clone(),
+            Self::MovePoint(MovePoint { point, .. }) | Self::DeletePoint(DeletePoint { point }) => {
+                vec![*point]
+            }
+            Self::InsertPoint(InsertPoint { edge, .. })
+            | Self::SetOverhang(SetOverhang { edge, .. }) => vec![*edge],
+            Self::SetPitch(SetPitch { face, .. }) => vec![*face],
+            Self::Resize(
+                Resize::Edge { id, .. } | Resize::Corner { id, .. } | Resize::Pitch { id, .. },
+            ) => vec![*id],
+            Self::AddRoofItem(_)
+            | Self::AddWallItem(_)
+            | Self::DrawLine(_)
+            | Self::DrawRectangle(_)
+            | Self::ImportBuilding(_)
+            | Self::PlaceDormer(_)
+            | Self::PlaceRoof(_) => Vec::new(),
+        }
+    }
+}

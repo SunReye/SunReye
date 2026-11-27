@@ -675,6 +675,10 @@ mod exports {
         engine_begin => crate::engine::begin;
         /// Shows the drag of engine `engine` with new arguments.
         engine_preview => crate::engine::preview;
+        /// What a ray strikes first on engine `engine`, during a drag too.
+        engine_pick => crate::engine::pick;
+        /// The points and edges within reach of a place on engine `engine`, during a drag too.
+        engine_nearby => crate::engine::nearby;
     }
 
     /// Ends the drag of engine `engine` as one undo step.
