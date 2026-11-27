@@ -6,6 +6,7 @@
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
+  import { OUTLINING } from "./filter.ts";
   import type { Choice, Menu } from "./menu.ts";
   import { worded } from "./words.ts";
 
@@ -15,9 +16,12 @@
     move: m.editor_menu_move,
     rotate: m.editor_menu_rotate,
     resize: m.editor_menu_resize,
+    [OUTLINING]: m.editor_menu_edit_shape,
+    duplicate: m.editor_menu_duplicate,
     delete: m.editor_menu_delete,
     properties: m.editor_menu_properties,
     alignView: m.editor_menu_align_view,
+    insertPoint: m.editor_menu_insert_point,
   } satisfies Record<Choice, () => string>;
 </script>
 

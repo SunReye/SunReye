@@ -26,7 +26,7 @@ import { frameOf, type Camera, type Canvas } from "./camera.ts";
 import type { Handle } from "./gizmo.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
-import type { Outline } from "./picks.ts";
+import type { Outline } from "./picking.ts";
 import type { Shown } from "./tool.ts";
 
 /** What the renderer draws from: the camera, what the mode shows, what picking outlines, the
@@ -160,7 +160,8 @@ export class Renderer {
   }
 
   /** Draws from where the controller's camera stands, with what its mode shows. */
-  look({ camera, rectangle, outline = NO_OUTLINE, handles = NONE, red = NONE, face }: Look): void {
+  look(look: Look): void {
+    const { camera, rectangle, outline = NO_OUTLINE, handles = NONE, red = NONE, face } = look;
     const { eye, up, ahead } = frameOf(camera);
 
     this.#camera = this.#lens.aim(camera);
@@ -181,7 +182,7 @@ export class Renderer {
       corners.needsUpdate = true;
     }
 
-    this.#handles.draw(handles);
+    this.#handles.draw(handles, look.picked);
 
     if (outline !== this.#outlined) {
       this.#outlined = outline;

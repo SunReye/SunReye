@@ -4,10 +4,10 @@ import type { Camera } from "./camera.ts";
 import type { Seen } from "./cameras.ts";
 import type { Mode } from "./filter.ts";
 import { handlesOf, movedBy, type Grip, type Handle } from "./gizmo.ts";
-import type { Picking } from "./picks.ts";
+import type { Picking } from "./picking.ts";
 import type { Saving } from "./session.ts";
 import type { Shown } from "./tool.ts";
-import { GRIPPED } from "./tools.ts";
+import { GRIPPED, SINGLE } from "./tools.ts";
 
 /** Everything a surface of the editor draws from. */
 export interface View extends Shown, Saving, Picking {
@@ -22,7 +22,7 @@ export interface View extends Shown, Saving, Picking {
   readonly flying: boolean;
   /** The mode's handles the camera shows, in scene coordinates. */
   readonly handles: readonly Handle[];
-  /** What the mode waits for: an object picked. */
+  /** What the mode waits for: an object picked, and in Resize and Edit shape only one. */
   readonly asks?: "object";
 }
 
@@ -68,7 +68,8 @@ function viewOf({
   grip,
 }: Parts): View {
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
-  const asks = GRIPPED.includes(mode) && picking.selection.length === 0;
+  const several = SINGLE.includes(mode) && picking.selection.length > 1;
+  const asks = GRIPPED.includes(mode) && (picking.selection.length === 0 || several);
 
   return {
     mode,

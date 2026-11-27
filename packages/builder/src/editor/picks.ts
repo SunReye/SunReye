@@ -1,41 +1,14 @@
 // What the controller holds of picking (ADR 31, #923): the filter in force, the selection, the
 // hovered object, the wall spot, the menu and the last refusal. Every edit's answer passes
 // through here, so the selection keeps only ids that still exist. Ids only: no geometry is kept.
-import type { Answer, Engine, Hit, Id, Notice, Ray, Refused, WallSpot } from "@sunreye/scene";
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
+import type { Answer, Hit, Id, Notice, Ray, Refused, WallSpot } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
-
-/** The meshes outlined over the model, by element id. */
-export interface Outline {
-  readonly selected: readonly Id[];
-  /** Faintly, under a mouse or pen. */
-  readonly hovered: readonly Id[];
-}
-
-/** What picking shows. */
-export interface Picking {
-  /** The name of the filter in force. */
-  readonly filter: string;
-  readonly selection: readonly Id[];
-  readonly outline: Outline;
-  readonly menu?: Menu;
-  /** Where the last right click struck a wall, until an edit, an undo or another pick. */
-  readonly wallSpot?: WallSpot;
-  /** What Properties asked the inspector to show. */
-  readonly properties?: readonly Id[];
-  /** Why the last step was refused, until the next. */
-  readonly refused?: Notice;
-  /** The meshes the refusal's ids are drawn with, drawn red. */
-  readonly red: readonly Id[];
-  /** The last step's warnings. */
-  readonly warnings: readonly Notice[];
-}
-
-/** What picking asks of the engine. */
-export type Engines = Pick<Engine, "pick" | "read">;
+import type { Engines, Outline, Picking } from "./picking.ts";
 
 const byId = (a: Id, b: Id): number => a - b;
 
@@ -106,9 +79,15 @@ export class Picks {
     if (picked === undefined || !this.#selection.some(({ id }) => id === picked.id))
       this.#select(picked === undefined ? [] : [picked]);
 
-    const items = [...itemsFor(this.#selection, modes), ...more];
+    const items = [...itemsFor(this.#selection, modes, this.#filter.pickable), ...more];
     this.#wallSpot = hit?.wallSpot;
     this.#menu = items.length > 0 ? { at, items } : undefined;
+    this.#changed();
+  }
+
+  /** Opens the menu of a mode's own `items` at `at`: the selection stays. */
+  open(at: Pixel, items: readonly Item[]): void {
+    this.#menu = { at, items };
     this.#changed();
   }
 
@@ -160,6 +139,21 @@ export class Picks {
     return this.#shown.selection;
   }
 
+  /** The selection, each with its kind. */
+  get picked(): readonly Picked[] {
+    return this.#selection;
+  }
+
+  /** The building `id` is, or is a part of. */
+  buildingOf(id: Id): Id | undefined {
+    return this.#known.buildingOf(this.#engine, id);
+  }
+
+  /** Selects `picked` in place of the selection. */
+  take(picked: readonly Picked[]): void {
+    this.#select(picked);
+  }
+
   /** How many answers came. */
   get answers(): number {
     return this.#answers;
@@ -167,7 +161,6 @@ export class Picks {
 
   /** What a step answered: its warnings or why it was refused, its ids red. An answer forgets the
    * wall spot and drops what it deleted from the selection. Answers whether the step was taken. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
   answered(result: Answer | Refused): result is Answer {
     if (!this.#noted(result)) return false;
 
@@ -183,7 +176,6 @@ export class Picks {
 
   /** A drag's begin or preview: noted as a step is, but nothing is read, as the engine refuses
    * reads during a drag. Answers whether the engine took it. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
   previewed(result: Answer | Refused): result is Answer {
     if (!this.#noted(result)) return false;
 
@@ -195,7 +187,6 @@ export class Picks {
 
   /** The drag ended. Committed, the last refusal stays shown with its ids red; cancelled, the scene
    * is as before and so is what shows. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
   ended(result: Answer | Refused, cancelled: boolean): void {
     this.#known.ended();
 
@@ -209,7 +200,6 @@ export class Picks {
   }
 
   /** Notes an answer's warnings or a refusal; answers whether it is an answer. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
   #noted(result: Answer | Refused): result is Answer {
     this.#answers += 1;
     this.#warnings = "refused" in result ? [] : result.warnings;
@@ -225,7 +215,6 @@ export class Picks {
   }
 
   /** An answer outside a drag: learnt, and what it deleted dropped. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
   #settled(result: Answer): void {
     this.#known.learn(result);
     this.#wallSpot = undefined;

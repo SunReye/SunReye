@@ -3,15 +3,10 @@
 // preview's arguments run on the scene from before the drag.
 import type { Id, Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
-import { along, heading, onLevel, type Grip, type Handle } from "./gizmo.ts";
-import type { Field } from "./tool.ts";
-
-export interface Gesture {
-  readonly names: readonly Field["name"][];
-  /** The values where `ray` is now; none where it misses what the handle runs on. */
-  readonly at: (ray: Ray) => readonly number[] | undefined;
-  readonly operation: (values: readonly number[]) => Operation;
-}
+import type { Grip, Handle, OutlineHandle } from "./gizmo.ts";
+import { along, heading, onLevel } from "./rays.ts";
+import { sized } from "./sizes.ts";
+import type { Gesture } from "./gesture.ts";
 
 /** An arrow's drag: the distance along it the pointer went. */
 function arrowed(
@@ -27,6 +22,7 @@ function arrowed(
 
   return {
     names: ["distance"],
+    start: [0],
     at: (now) => {
       const reached = along(now, from, axis);
 
@@ -46,30 +42,47 @@ const polar = (x: number, z: number): readonly number[] => [
   x === 0 && z === 0 ? 0 : heading(x, z),
 ];
 
-/** The free drag: how far and which way, clockwise from north, the pointer went on the gizmo's
- * level. */
-function freed(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undefined {
-  const start = onLevel(ray, centre[1]);
+/** A drag on the level `height`: how far and which way, clockwise from north, the pointer went,
+ * and what `asks` the engine for that offset, x and z. */
+function slid(
+  height: number,
+  ray: Ray,
+  asks: (offset: readonly [number, number]) => Operation,
+): Gesture | undefined {
+  const start = onLevel(ray, height);
 
   if (start === undefined) return undefined;
 
   return {
     names: ["distance", "direction"],
+    start: [0, 0],
     at: (now) => {
-      const reached = onLevel(now, centre[1]);
+      const reached = onLevel(now, height);
 
       return reached && polar(reached[0] - start[0], reached[1] - start[1]);
     },
     operation: ([distance = 0, direction = 0]) => {
       const turn = (direction * Math.PI) / 180;
 
-      return {
-        op: "move",
-        ids,
-        offset: [Math.sin(turn) * distance, -Math.cos(turn) * distance],
-      };
+      // Plus 0: no offset is ever minus nothing.
+      return asks([Math.sin(turn) * distance + 0, -Math.cos(turn) * distance + 0]);
     },
   };
+}
+
+/** The free drag: the selection moved on the gizmo's level. */
+const freed = (ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undefined =>
+  slid(centre[1], ray, (offset) => ({ op: "move", ids, offset }));
+
+/** Edit shape's drags (ADR 31): an edge's moves its two points together, a point's moves it from
+ * where the engine read it. */
+function outlined(handle: Readonly<OutlineHandle>, ray: Ray): Gesture | undefined {
+  if (handle.handle === "line")
+    return slid(handle.from[1], ray, (offset) => ({ op: "move", ids: handle.ends, offset }));
+
+  const { id: point, at } = handle;
+
+  return slid(at[1], ray, ([x, z]) => ({ op: "movePoint", point, to: [at[0] + x, at[2] + z] }));
 }
 
 /** The ring's drag: the angle turned about its centre since the press, clockwise from above,
@@ -96,6 +109,7 @@ function turned(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undef
 
   return {
     names: ["angle"],
+    start: [0],
     at: (now) => {
       const reached = headingAt(now);
 
@@ -105,7 +119,8 @@ function turned(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undef
   };
 }
 
-/** The gesture of a press on `handle` along `ray`, moving or turning `ids` about `grip`. */
+/** The gesture of a press on `handle` along `ray`, moving or turning `ids` about `grip`, or
+ * sizing what the handle stands on. */
 export function gestureOf(
   handle: Handle,
   ray: Ray,
@@ -114,8 +129,11 @@ export function gestureOf(
 ): Gesture | undefined {
   if (handle.handle === "arrow") return arrowed(ids, handle, ray);
 
-  return handle.handle === "free" ? freed(ids, grip, ray) : turned(ids, grip, ray);
-}
+  if (handle.handle === "free") return freed(ids, grip, ray);
 
-/** Every value 0: where a drag begins. */
-export const zeros = (gesture: Gesture): readonly number[] => gesture.names.map(() => 0);
+  if (handle.handle === "ring") return turned(ids, grip, ray);
+
+  return handle.handle === "point" || handle.handle === "line"
+    ? outlined(handle, ray)
+    : sized(handle, ray);
+}

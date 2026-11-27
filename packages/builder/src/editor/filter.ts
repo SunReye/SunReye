@@ -16,6 +16,9 @@ export type Mode =
   | "layRow"
   | "wire";
 
+/** Edit shape by its mode's name, for where a key of an object names it. */
+export const OUTLINING = "editShape" satisfies Mode;
+
 /** What a filter can let pick (ADR 31 *Filters*): the scene's elements and the objects later
  * specs bring (#909, #910, #912). */
 export type Kind =
