@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::Refusal;
 use crate::draft::Draft;
 
+mod fixed;
 mod loops;
 mod regenerate;
 mod selection;
@@ -41,6 +42,7 @@ operations! {
     delete_point::DeletePoint,
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
+    import_building::ImportBuilding,
     place_roof::PlaceRoof,
     insert_point::InsertPoint,
     r#move::Move,

@@ -10,7 +10,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;
 use crate::scene::{Building, Edge, Face, Part, Point, Scene};
-use crate::{Code, Id, Refusal, reading, roof};
+use crate::{Code, Id, Refusal, polygon, roof};
 
 /// The building that `has` the element `id`, to edit; refused where the scene has no such
 /// element, or one of another kind.
@@ -322,7 +322,7 @@ fn areas(building: &Building) -> Vec<(Id, f64)> {
 
     roofs
         .flat_map(|roof| roof.faces)
-        .map(|(id, pieces)| (id, pieces.iter().map(|piece| reading::area(piece)).sum()))
+        .map(|(id, pieces)| (id, pieces.iter().map(|piece| polygon::area(piece)).sum()))
         .collect()
 }
 

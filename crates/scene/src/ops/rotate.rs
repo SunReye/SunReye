@@ -25,6 +25,10 @@ impl Rotate {
 
         let turned = about(self.centre, self.angle);
 
+        for corner in selection::fixed(draft.scene, &self.ids)? {
+            [corner[0], corner[2]] = turned([corner[0], corner[2]]);
+        }
+
         for point in selection::points(draft.scene, &self.ids)? {
             [point.x, point.z] = turned([point.x, point.z]);
         }

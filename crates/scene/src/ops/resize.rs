@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::fixed;
 use super::regenerate::rebuilt;
 use super::rotate::about;
 use crate::draft::Draft;
@@ -72,6 +73,9 @@ impl Resize {
             return SetPitch { face, pitch: value }.run(draft);
         }
 
+        // Made again or stretched, the building would lose or leave behind a fixed face.
+        fixed::unedited(draft.scene, &[id])?;
+
         if !pulls.iter().all(|pull| pull.amount.is_finite()) {
             return Err(Refusal::of(Code::InvalidNumber));
         }
@@ -113,9 +117,13 @@ impl Resize {
                 Ok(Some((shared(into, out, value), corner)))
             }
             Self::Pitch { face, .. } => {
-                let mut faces = building.parts.iter().flat_map(|part| &part.faces);
+                let parts = || building.parts.iter();
+                let mut faces = parts().flat_map(|part| &part.faces).map(|own| own.id);
+                // A fixed face is the building's too: the pitch it is typed is what is refused.
+                let mut fixed = parts().flat_map(|part| &part.fixed_faces).map(|own| own.id);
 
-                Ok(faces.any(|own| own.id == face).then(|| (Vec::new(), face)))
+                Ok((faces.any(|own| own == face) || fixed.any(|own| own == face))
+                    .then(|| (Vec::new(), face)))
             }
         }
     }

@@ -62,6 +62,8 @@ pub enum Code {
     DragRunning,
     /// A document names one id twice.
     DuplicateId,
+    /// A fixed face is not edited: changing it means tracing it again.
+    FixedFace,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
     /// A number is not finite, or outside what its argument allows.

@@ -53,6 +53,7 @@ impl RoofFromLines {
             wall_line: traced.outline.iter().zip(overhangs).map(wall_edge).collect(),
             eave_height: self.eave_height,
             faces: Vec::new(),
+            fixed_faces: Vec::new(),
         };
         let slopes = slopes(&drawing, &building, &traced, &bases);
 

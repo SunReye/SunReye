@@ -10,6 +10,7 @@ mod document;
 mod draft;
 mod engine;
 mod ops;
+mod polygon;
 mod reading;
 mod roof;
 mod scene;
