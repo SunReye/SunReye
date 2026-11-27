@@ -25,6 +25,7 @@ mod roof_from_lines;
 mod rotate;
 mod set_overhang;
 mod set_pitch;
+mod specials;
 mod standing;
 mod traced_dormers;
 mod traced_valley;
