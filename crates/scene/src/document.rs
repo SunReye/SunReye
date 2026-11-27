@@ -144,7 +144,7 @@ fn faced(document: &Document) -> Result<(), Refusal> {
                 if sloped {
                     !(face.pitch > 0.0 && face.pitch < 90.0 && inset >= 0.0 && inset.is_finite())
                 } else {
-                    face.pitch.to_bits() != 0
+                    !level(face.pitch)
                 }
             })
             .map(|face| face.id),
@@ -164,6 +164,12 @@ fn faced(document: &Document) -> Result<(), Refusal> {
     )?;
 
     Ok(())
+}
+
+/// Whether a level face's pitch is the zero the engine writes: a negative zero is not, so a
+/// document read and saved again is the same text.
+fn level(pitch: f64) -> bool {
+    pitch == 0.0 && pitch.is_sign_positive()
 }
 
 /// Refuses an item that could not have been added. One whose place is gone is read: it needs

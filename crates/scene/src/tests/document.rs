@@ -195,3 +195,17 @@ fn a_refused_load_leaves_the_scene_as_it_was() {
 
     assert_eq!(engine.save(), before);
 }
+
+#[test]
+fn a_level_face_pitched_by_a_negative_zero_is_refused() {
+    // The engine writes a level face's pitch as 0.0 and reads no other.
+    let saved = document(r#""pitch":0.0"#, r#""pitch":-0.0"#);
+
+    assert_eq!(
+        refusal(&saved),
+        Refusal {
+            code: Code::InvalidNumber,
+            ids: vec![Id(11)]
+        }
+    );
+}

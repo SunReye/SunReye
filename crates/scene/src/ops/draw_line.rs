@@ -253,6 +253,10 @@ impl Sketch {
 }
 
 /// Whether two numbers are one, a negative zero being zero.
+#[expect(
+    clippy::float_cmp,
+    reason = "a join is exact (ADR 30): a click joins only the very place of a point"
+)]
 fn same(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 0.0
+    a == b
 }

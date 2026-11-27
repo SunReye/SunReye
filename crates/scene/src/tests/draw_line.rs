@@ -347,3 +347,16 @@ fn a_drawing_loads_back_to_the_same_document() {
 
     assert_eq!(other.save(), saved);
 }
+
+#[test]
+fn a_click_at_a_negative_zero_is_at_zero() {
+    let mut engine = Engine::default();
+
+    draw(&mut engine, &[[0.0, 0.0], [3.0, 0.0]]).unwrap();
+
+    // It joins the point at zero, and no negative zero is stored.
+    let answer = draw(&mut engine, &[[-0.0, -0.0], [-0.0, 4.0]]).unwrap();
+
+    assert_eq!(answer.created, [5, 6].map(Id));
+    assert!(!engine.save().contains("-0.0"));
+}
