@@ -15,13 +15,10 @@ mod regenerate;
 pub(crate) mod selection;
 mod shape;
 
-/// Declares each operation's module, its place in [`Operation`] and its dispatch.
+/// Declares each operation's place in [`Operation`] and its dispatch.
 macro_rules! operations {
     ($($module:ident :: $name:ident),* $(,)?) => {
-        $(
-            mod $module;
-            pub use $module::$name;
-        )*
+        $(pub use $module::$name;)*
 
         /// An edit of the scene, named by `op`.
         #[derive(Clone, Debug, Deserialize)]
@@ -40,7 +37,26 @@ macro_rules! operations {
     };
 }
 
-// A new operation is its module and one line here, in alphabetical order.
+// A new operation is its module, declared here by name so that `cargo shear` sees it, and one
+// line in the list below: both in alphabetical order.
+mod add_roof_item;
+mod add_wall_item;
+mod delete;
+mod delete_point;
+mod draw_line;
+mod draw_rectangle;
+mod import_building;
+mod insert_point;
+mod r#move;
+mod move_point;
+mod place_dormer;
+mod place_roof;
+mod resize;
+mod roof_from_lines;
+mod rotate;
+mod set_overhang;
+mod set_pitch;
+
 operations! {
     add_roof_item::AddRoofItem,
     add_wall_item::AddWallItem,

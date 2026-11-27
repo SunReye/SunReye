@@ -4,7 +4,8 @@ use super::rotate::about;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::scene::{
-    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, Standing, VERGE_OVERHANG, WallEdge,
+    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, Standing, VERGE_OVERHANG,
+    WallEdge,
 };
 use crate::{Code, Id, Refusal};
 
@@ -102,7 +103,12 @@ impl Shape {
     /// west, south, east and north.
     fn band(roof: &PlaceRoof, [north, south]: Flat, faces: Vec<Rise>, steps: &[usize]) -> Self {
         Self {
-            corners: vec![[0.0, north], [0.0, south], [roof.width, south], [roof.width, north]],
+            corners: vec![
+                [0.0, north],
+                [0.0, south],
+                [roof.width, south],
+                [roof.width, north],
+            ],
             eave_height: roof.eave_height,
             faces,
             steps: steps.to_vec(),
@@ -285,10 +291,15 @@ impl PlaceRoof {
         let whole = |faces: Vec<Rise>| vec![Shape::rectangle(self, faces)];
 
         match self.roof {
-            ReadyRoof::Satteldach => whole(vec![Rise::Base(1, rise / along), Rise::Base(3, rise / along)]),
+            ReadyRoof::Satteldach => whole(vec![
+                Rise::Base(1, rise / along),
+                Rise::Base(3, rise / along),
+            ]),
             ReadyRoof::Pultdach => whole(vec![Rise::Base(1, rise / self.depth)]),
             ReadyRoof::Flachdach => whole(vec![Rise::Level]),
-            ReadyRoof::Walmdach => whole((0..4).map(|side| Rise::Base(side, rise / hipped)).collect()),
+            ReadyRoof::Walmdach => {
+                whole((0..4).map(|side| Rise::Base(side, rise / hipped)).collect())
+            }
             ReadyRoof::Zeltdach => whole(vec![
                 Rise::Base(0, rise / across),
                 Rise::Base(1, rise / along),
@@ -310,7 +321,12 @@ impl PlaceRoof {
             ReadyRoof::Sheddach => self.toothed(),
             ReadyRoof::Schmetterlingsdach => vec![
                 Shape::band(self, [0.0, along], vec![Rise::Base(1, rise / along)], &[1]),
-                Shape::band(self, [along, self.depth], vec![Rise::Base(3, rise / along)], &[3]),
+                Shape::band(
+                    self,
+                    [along, self.depth],
+                    vec![Rise::Base(3, rise / along)],
+                    &[3],
+                ),
             ],
             ReadyRoof::Schleppdach => self.dragged(),
             ReadyRoof::FlachdachMitAttika => self.parapet(),
@@ -353,7 +369,10 @@ impl PlaceRoof {
         let rise = self.top - self.eave_height;
         let depth = self.depth;
         let third = depth / 3.0;
-        let gabled = vec![Rise::Base(1, 2.0 * rise / depth), Rise::Base(3, 2.0 * rise / depth)];
+        let gabled = vec![
+            Rise::Base(1, 2.0 * rise / depth),
+            Rise::Base(3, 2.0 * rise / depth),
+        ];
         let dragged = vec![Rise::Base(1, rise / depth)];
 
         vec![
@@ -423,9 +442,8 @@ impl PlaceRoof {
             steps: vec![1, 2, 6, 7],
         };
         let halfway = self.eave_height + rise / 2.0;
-        let hipped = |corners: [Flat; 3]| {
-            Shape::flanked(&corners, halfway, Rise::Base(0, rise / 2.0 / hip))
-        };
+        let hipped =
+            |corners: [Flat; 3]| Shape::flanked(&corners, halfway, Rise::Base(0, rise / 2.0 / hip));
 
         vec![
             gabled,

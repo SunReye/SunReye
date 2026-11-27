@@ -2,9 +2,9 @@ use serde::Deserialize;
 
 use super::{fixed, shape};
 use crate::draft::Draft;
+use crate::flat::Flat;
 use crate::scene::{Building, Part};
 use crate::{Code, Id, Refusal, roof};
-use crate::flat::Flat;
 
 /// Edit shape's moved point (ADR 30).
 ///
@@ -32,23 +32,29 @@ impl MovePoint {
 
         let solved = self.solved(building);
 
-        for point in building.points.iter_mut().filter(|point| point.id == self.point) {
+        for point in building
+            .points
+            .iter_mut()
+            .filter(|point| point.id == self.point)
+        {
             [point.x, point.z] = self.to;
         }
 
         let faces = building.parts.iter_mut().flat_map(|part| &mut part.faces);
 
         for face in faces {
-            if let Some(&(_, pitch)) = solved.iter().find(|solved| solved.0 == face.id) {
-                if !(pitch > 0.0 && pitch < 90.0) {
-                    return Err(Refusal {
-                        code: Code::CollapsingFace,
-                        ids: vec![face.id],
-                    });
-                }
+            let Some(&(_, pitch)) = solved.iter().find(|solved| solved.0 == face.id) else {
+                continue;
+            };
 
-                face.pitch = pitch;
+            if !(pitch > 0.0 && pitch < 90.0) {
+                return Err(Refusal {
+                    code: Code::CollapsingFace,
+                    ids: vec![face.id],
+                });
             }
+
+            face.pitch = pitch;
         }
 
         shape::edited(building)
@@ -58,8 +64,17 @@ impl MovePoint {
 impl MovePoint {
     /// The pitches the move solves, by face: none for a point on a base edge or under one face.
     fn solved(&self, building: &Building) -> Vec<(Id, f64)> {
-        let ends = |id: Id| building.edge(id).is_some_and(|edge| [edge.from, edge.to].contains(&self.point));
-        let based = |part: &Part| part.faces.iter().filter_map(|face| face.base_edge).any(ends);
+        let ends = |id: Id| {
+            building
+                .edge(id)
+                .is_some_and(|edge| [edge.from, edge.to].contains(&self.point))
+        };
+        let based = |part: &Part| {
+            part.faces
+                .iter()
+                .filter_map(|face| face.base_edge)
+                .any(ends)
+        };
         let Some(at) = building.points.iter().find(|point| point.id == self.point) else {
             return Vec::new();
         };
@@ -77,10 +92,14 @@ impl MovePoint {
             .flat_map(|part| {
                 let (height, faces) = roof::meeting(building, part, [at.x, at.z]);
                 let met = faces.len() > 1;
-                let faces = part.faces.iter().filter(move |face| met && faces.contains(&face.id));
+                let faces = part
+                    .faces
+                    .iter()
+                    .filter(move |face| met && faces.contains(&face.id));
 
                 faces.filter_map(move |face| {
-                    let pitch = roof::pitch_through(building, part, face.base_edge?, self.to, height);
+                    let pitch =
+                        roof::pitch_through(building, part, face.base_edge?, self.to, height);
 
                     Some((face.id, pitch))
                 })

@@ -2,7 +2,8 @@ use serde::Deserialize;
 
 use super::{fixed, shape};
 use crate::draft::Draft;
-use crate::scene::{Edge, Item, Point, WallEdge};
+use crate::flat::length;
+use crate::scene::{Edge, Item, Part, Point, WallEdge};
 use crate::{Code, Id, Refusal};
 
 /// A new point on an edge, splitting it: the start piece keeps the edge's id (ADR 30).
@@ -29,7 +30,7 @@ impl InsertPoint {
         let (Some(at), Some((end, [from, to]))) = (split, ends) else {
             return Err(Refusal::of(Code::UnknownId));
         };
-        let along = self.offset / (to[0] - from[0]).hypot(to[1] - from[1]);
+        let along = self.offset / length(from, to);
 
         if !(along > 0.0 && along < 1.0) {
             return Err(Refusal::of(Code::InvalidNumber));
@@ -41,7 +42,11 @@ impl InsertPoint {
             z: from[1] + along * (to[1] - from[1]),
         });
 
-        for edge in building.edges.iter_mut().filter(|edge| edge.id == self.edge) {
+        for edge in building
+            .edges
+            .iter_mut()
+            .filter(|edge| edge.id == self.edge)
+        {
             edge.to = point;
         }
 
@@ -54,17 +59,7 @@ impl InsertPoint {
         building.edges.insert(at + 1, rest);
 
         for part in &mut building.parts {
-            let side = part.wall_line.iter().position(|side| side.edge == self.edge);
-            let lined = side.and_then(|at| Some((at, part.wall_line.get(at)?.overhang)));
-
-            if let Some((at, overhang)) = lined {
-                let side = WallEdge {
-                    edge: piece,
-                    overhang,
-                };
-
-                part.wall_line.insert(at + 1, side);
-            }
+            lined(part, self.edge, piece);
         }
 
         // A wall item at or after the new point stands on the end piece; one across it stays.
@@ -78,5 +73,21 @@ impl InsertPoint {
         }
 
         shape::edited(building)
+    }
+}
+
+/// Puts `piece` into the wall line of `part` after the edge it was split off, with that edge's
+/// overhang.
+fn lined(part: &mut Part, edge: Id, piece: Id) {
+    let side = part.wall_line.iter().position(|side| side.edge == edge);
+    let lined = side.and_then(|at| Some((at, part.wall_line.get(at)?.overhang)));
+
+    if let Some((at, overhang)) = lined {
+        let side = WallEdge {
+            edge: piece,
+            overhang,
+        };
+
+        part.wall_line.insert(at + 1, side);
     }
 }

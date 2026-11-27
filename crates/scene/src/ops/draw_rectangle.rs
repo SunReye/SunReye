@@ -1,9 +1,9 @@
 use serde::Deserialize;
 
 use crate::draft::Draft;
+use crate::flat::Flat;
 use crate::scene::{Building, Face};
 use crate::{Code, Refusal};
-use crate::flat::Flat;
 
 /// A new building of one flat-roofed part over a rectangle square to the axes.
 #[derive(Clone, Debug, Deserialize)]
@@ -43,7 +43,10 @@ impl DrawRectangle {
             level_line: None,
         };
 
-        building.parts.iter_mut().for_each(|part| part.faces.push(roof.clone()));
+        building
+            .parts
+            .iter_mut()
+            .for_each(|part| part.faces.push(roof.clone()));
         draft.scene.buildings.push(building);
 
         Ok(())

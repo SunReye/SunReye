@@ -39,7 +39,11 @@ impl ImportBuilding {
         let wall_line: Vec<[f64; 3]> = self.wall_line.iter().map(|&[x, z]| [x, 0.0, z]).collect();
         let faces: Vec<Vec<[f64; 3]>> = self.faces.iter().map(|face| upward(face)).collect();
 
-        if faces.is_empty() || !std::iter::once(&wall_line).chain(&faces).all(|face| spans(face)) {
+        if faces.is_empty()
+            || !std::iter::once(&wall_line)
+                .chain(&faces)
+                .all(|face| spans(face))
+        {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
@@ -55,7 +59,9 @@ impl ImportBuilding {
 
         for part in &mut building.parts {
             // A model's roof ends at its walls.
-            part.wall_line.iter_mut().for_each(|side| side.overhang = 0.0);
+            part.wall_line
+                .iter_mut()
+                .for_each(|side| side.overhang = 0.0);
             part.fixed_faces.clone_from(&faces);
         }
 
@@ -134,7 +140,11 @@ fn guess(face: &FixedFace, sides: &[(Id, [Flat; 2])], eave_height: f64) -> Face 
 
             (run, y - eave_height)
         };
-        let (run, rise) = face.polygon.iter().map(risen).max_by(|a, b| a.0.total_cmp(&b.0))?;
+        let (run, rise) = face
+            .polygon
+            .iter()
+            .map(risen)
+            .max_by(|a, b| a.0.total_cmp(&b.0))?;
         let pitch = rise.atan2(run).to_degrees();
 
         (pitch > 0.0 && pitch < 90.0).then_some(Face {

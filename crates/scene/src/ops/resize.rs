@@ -121,8 +121,10 @@ impl Resize {
                 // A fixed face is the building's too: the pitch it is typed is what is refused.
                 let mut fixed = parts().flat_map(|part| &part.fixed_faces).map(|own| own.id);
 
-                Ok((faces.any(|own| own == face) || fixed.any(|own| own == face))
-                    .then(|| (Vec::new(), face)))
+                Ok(
+                    (faces.any(|own| own == face) || fixed.any(|own| own == face))
+                        .then(|| (Vec::new(), face)),
+                )
             }
         }
     }
@@ -147,7 +149,9 @@ fn resized(
             rebuilt(&building, &Recipe::ReadyRoof(roof), draft).map(Some)
         }
         None => {
-            let whole = pulls.iter().all(|pull| stretch(&mut building.points, held, pull));
+            let whole = pulls
+                .iter()
+                .all(|pull| stretch(&mut building.points, held, pull));
 
             Ok(whole.then_some(building))
         }
@@ -212,7 +216,8 @@ fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
     let mut sized = roof.clone();
     let turned = about([0.0, 0.0], roof.turn);
     let back = about([0.0, 0.0], -roof.turn);
-    let near = |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + roof.width + roof.depth);
+    let near =
+        |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + roof.width + roof.depth);
 
     for pull in pulls {
         let [out_x, out_z] = back(pull.outward);

@@ -2,9 +2,9 @@ use serde::Deserialize;
 
 use super::shape;
 use crate::draft::Draft;
+use crate::flat::Flat;
 use crate::scene::Item;
 use crate::{Code, Id, Refusal};
-use crate::flat::Flat;
 
 /// A new roof item (ADR 30): only its place, no rule of its kind. It keeps a recipe.
 #[derive(Clone, Debug, Deserialize)]

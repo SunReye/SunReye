@@ -29,7 +29,11 @@ impl SetOverhang {
             return Err(refused(Code::NegativeOverhang));
         }
 
-        let parts = draft.scene.buildings.iter_mut().flat_map(|building| &mut building.parts);
+        let parts = draft
+            .scene
+            .buildings
+            .iter_mut()
+            .flat_map(|building| &mut building.parts);
         let mut sides = parts
             .flat_map(|part| &mut part.wall_line)
             .filter(|side| side.edge == self.edge)

@@ -2,8 +2,8 @@ use serde::Deserialize;
 
 use super::selection;
 use crate::draft::Draft;
-use crate::{Code, Id, Refusal};
 use crate::flat::Flat;
+use crate::{Code, Id, Refusal};
 
 /// Moves a group of buildings, parts and points: the offset is written into their points.
 #[derive(Clone, Debug, Deserialize)]

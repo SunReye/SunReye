@@ -2,8 +2,8 @@ use serde::Deserialize;
 
 use super::selection;
 use crate::draft::Draft;
-use crate::{Code, Id, Refusal};
 use crate::flat::Flat;
+use crate::{Code, Id, Refusal};
 
 /// Turns a group of buildings, parts and points about a centre: written into their points.
 #[derive(Clone, Debug, Deserialize)]
@@ -52,7 +52,10 @@ pub(super) fn about([x, z]: Flat, angle: f64) -> impl Fn(Flat) -> Flat {
         // North, -z, turns to east, +x.
         let (east, south) = (at_x - x, at_z - z);
 
-        [x + (east * cos - south * sin), z + (east * sin + south * cos)]
+        [
+            x + (east * cos - south * sin),
+            z + (east * sin + south * cos),
+        ]
     }
 }
 

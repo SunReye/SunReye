@@ -74,7 +74,9 @@ impl Sketch {
             let points = building.points.iter().map(|point| point.id);
             let edges = building.edges.iter().map(|edge| edge.id);
 
-            sketch.owner.extend(points.chain(edges).map(|id| (id, index)));
+            sketch
+                .owner
+                .extend(points.chain(edges).map(|id| (id, index)));
             sketch.points.extend(building.points.iter().cloned());
             sketch.edges.extend(building.edges.iter().cloned());
         }
@@ -127,7 +129,8 @@ impl Sketch {
         stops.dedup_by_key(|stop| stop.1);
 
         for (&(_, a), &(_, b)) in stops.iter().zip(stops.iter().skip(1)) {
-            let joined = |edge: &Edge| [edge.from, edge.to] == [a, b] || [edge.to, edge.from] == [a, b];
+            let joined =
+                |edge: &Edge| [edge.from, edge.to] == [a, b] || [edge.to, edge.from] == [a, b];
 
             if !self.edges.iter().any(joined) {
                 self.edges.push(Edge {
@@ -141,7 +144,13 @@ impl Sketch {
 
     /// Where the line `from`–`to` meets `edge`: the edge's ends on the line are stops of the
     /// line, and the edge is split at the line's ends on it and where the two cross.
-    fn meet(&mut self, edge: &Edge, [from, to]: [Id; 2], stops: &mut Vec<Stop>, draft: &mut Draft<'_>) {
+    fn meet(
+        &mut self,
+        edge: &Edge,
+        [from, to]: [Id; 2],
+        stops: &mut Vec<Stop>,
+        draft: &mut Draft<'_>,
+    ) {
         let line = [self.at(from), self.at(to)];
         let run = [self.at(edge.from), self.at(edge.to)];
         // Each end's side of the other line: zero on it.
@@ -213,7 +222,10 @@ impl Sketch {
             touched,
         } = self;
         let joined = |id: Id| owner.get(&id).is_none_or(|index| touched.contains(index));
-        let points: Vec<Point> = points.into_iter().filter(|point| joined(point.id)).collect();
+        let points: Vec<Point> = points
+            .into_iter()
+            .filter(|point| joined(point.id))
+            .collect();
         let edges: Vec<Edge> = edges.into_iter().filter(|edge| joined(edge.id)).collect();
         // The first it touched is the lowest, so taking the others out leaves it in its place.
         let first = touched.first().copied();
