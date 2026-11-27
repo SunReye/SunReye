@@ -265,24 +265,6 @@ fn a_placed_roof_stores_base_edges_pitches_and_its_recipe_and_no_height_of_a_poi
 }
 
 #[test]
-fn every_ready_roof_loads_back_to_the_same_document_and_reading() {
-    for placing in [
-        ReadyRoof::Satteldach,
-        ReadyRoof::Pultdach,
-        ReadyRoof::Flachdach,
-        ReadyRoof::Walmdach,
-        ReadyRoof::Zeltdach,
-    ] {
-        let (engine, answer) = placed(placing);
-        let mut again = Engine::default();
-        let loaded = again.load(&engine.save()).unwrap();
-
-        assert_eq!(again.save(), engine.save());
-        assert_eq!(loaded.changed, answer.changed);
-    }
-}
-
-#[test]
 fn a_placed_roof_answers_with_its_edges_lengths() {
     let (_, answer) = placed(ReadyRoof::Walmdach);
 

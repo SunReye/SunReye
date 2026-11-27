@@ -38,8 +38,9 @@ pub enum Resize {
 
 /// A wall-line edge that moves square to itself.
 struct Pull {
-    /// Its place in its wall line.
-    side: usize,
+    edge: Id,
+    /// Where it starts.
+    from: [f64; 2],
     /// The level direction out of the building, one long.
     outward: [f64; 2],
     amount: f64,
@@ -99,20 +100,20 @@ impl Resize {
     fn pulls(&self, building: &Building) -> Result<Option<(Vec<Pull>, Id)>, Refusal> {
         match *self {
             Self::Edge { edge, value, .. } => {
-                let Some((side, wall)) = walls(building).find(|(_, wall)| wall.id == edge) else {
+                let Some(wall) = walls(building).find(|wall| wall.id == edge) else {
                     return Ok(None);
                 };
 
-                Ok(Some((vec![pull(building, side, wall, value)?], wall.from)))
+                Ok(Some((vec![pull(building, wall, value)?], wall.from)))
             }
             Self::Corner { corner, value, .. } => {
-                let into = walls(building).find(|(_, wall)| wall.to == corner);
-                let out = walls(building).find(|(_, wall)| wall.from == corner);
-                let Some(((into, before), (out, after))) = into.zip(out) else {
+                let into = walls(building).find(|wall| wall.to == corner);
+                let out = walls(building).find(|wall| wall.from == corner);
+                let Some((before, after)) = into.zip(out) else {
                     return Ok(None);
                 };
-                let into = pull(building, into, before, 0.0)?;
-                let out = pull(building, out, after, 0.0)?;
+                let into = pull(building, before, 0.0)?;
+                let out = pull(building, after, 0.0)?;
 
                 Ok(Some((shared(into, out, value), corner)))
             }
@@ -139,7 +140,7 @@ fn resized(
 ) -> Result<Option<Building>, Refusal> {
     match &building.recipe {
         Some(Recipe::ReadyRoof(roof)) => {
-            let roof = sized(roof, pulls);
+            let roof = sized(roof, pulls)?;
 
             if !(roof.width > 0.0 && roof.depth > 0.0) {
                 return Ok(None);
@@ -155,19 +156,20 @@ fn resized(
     }
 }
 
-/// The wall-line edges of `building`, each with its place in its wall line.
-fn walls(building: &Building) -> impl Iterator<Item = (usize, &Edge)> {
+/// The wall-line edges of `building`.
+fn walls(building: &Building) -> impl Iterator<Item = &Edge> {
     building
         .parts
         .iter()
-        .flat_map(|part| part.wall_line.iter().enumerate())
-        .filter_map(|(side, wall)| Some((side, building.edge(wall.edge)?)))
+        .flat_map(|part| &part.wall_line)
+        .filter_map(|wall| building.edge(wall.edge))
 }
 
 /// The wall-line edge `wall` going `amount` outward: to the right of a wall line's run, which
 /// is counter-clockwise seen from above.
-fn pull(building: &Building, side: usize, wall: &Edge, amount: f64) -> Result<Pull, Refusal> {
-    let run = building.ends(wall).map(|[[x, z], [to_x, to_z]]| [to_x - x, to_z - z]);
+fn pull(building: &Building, wall: &Edge, amount: f64) -> Result<Pull, Refusal> {
+    let ends = building.ends(wall);
+    let run = ends.map(|[[x, z], [to_x, to_z]]| [to_x - x, to_z - z]);
     let run = run.and_then(|[east, south]| {
         let length = east.hypot(south);
 
@@ -180,7 +182,8 @@ fn pull(building: &Building, side: usize, wall: &Edge, amount: f64) -> Result<Pu
     })?;
 
     Ok(Pull {
-        side,
+        edge: wall.id,
+        from: ends.map_or([0.0, 0.0], |[from, _]| from),
         outward,
         amount,
     })
@@ -208,30 +211,45 @@ fn shared(mut into: Pull, mut out: Pull, [x, z]: [f64; 2]) -> Vec<Pull> {
     vec![into, out]
 }
 
-/// `roof` with its sides pulled: they run west, south, east, north along its wall line, and its
-/// corner goes with the west and the north one.
-fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> PlaceRoof {
-    let mut roof = roof.clone();
+/// `roof` with its sides pulled: the west, south, east and north sides of its rectangle, its
+/// corner going with the west and the north one. An edge of the roof that lies on none of
+/// them, as a step between two of its parts, is no handle of its size.
+fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
+    let mut sized = roof.clone();
     let turned = about([0.0, 0.0], roof.turn);
+    let back = about([0.0, 0.0], -roof.turn);
+    let near = |value: f64, to: f64| (value - to).abs() <= STRAIGHT * (1.0 + roof.width + roof.depth);
 
-    for &Pull { side, amount, .. } in pulls {
+    for pull in pulls {
+        let [out_x, out_z] = back(pull.outward);
+        let [x, z] = back([pull.from[0] - roof.corner[0], pull.from[1] - roof.corner[1]]);
+        let sides = [
+            near(out_x, -1.0) && near(x, 0.0),
+            near(out_z, 1.0) && near(z, roof.depth),
+            near(out_x, 1.0) && near(x, roof.width),
+            near(out_z, -1.0) && near(z, 0.0),
+        ];
+        let side = sides.iter().position(|side| *side).ok_or_else(|| Refusal {
+            code: Code::WrongKind,
+            ids: vec![pull.edge],
+        })?;
         let shift = match side {
-            0 => [-amount, 0.0],
-            3 => [0.0, -amount],
+            0 => [-pull.amount, 0.0],
+            3 => [0.0, -pull.amount],
             _ => [0.0, 0.0],
         };
         let [east, south] = turned(shift);
 
         if side % 2 == 0 {
-            roof.width += amount;
+            sized.width += pull.amount;
         } else {
-            roof.depth += amount;
+            sized.depth += pull.amount;
         }
 
-        roof.corner = [roof.corner[0] + east, roof.corner[1] + south];
+        sized.corner = [sized.corner[0] + east, sized.corner[1] + south];
     }
 
-    roof
+    Ok(sized)
 }
 
 /// Stretches `points` along a pull: the point `held` goes the pull's amount, the point farthest

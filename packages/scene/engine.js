@@ -2,7 +2,7 @@
 // in linear memory, `ptr << 32 | len`: the header's length, the header as JSON and the meshes'
 // bytes, which a mesh in the header names by byte offset and count.
 
-/** @import { Answer, Derived, Engine, Id, Mesh, Notice, Operation, Reading, Refused } from "./engine.d.ts" */
+/** @import { Answer, Derived, Engine, Id, Mesh, Notice, Operation, Reading, Rectangle, Refused } from "./engine.d.ts" */
 
 /** @typedef {(engine: number, input: number, inputLen: number) => bigint} Call */
 
@@ -21,6 +21,7 @@
  * @property {Call} engine_read
  * @property {Call} engine_begin
  * @property {Call} engine_preview
+ * @property {Call} engine_rectangle
  * @property {Ended} engine_commit
  * @property {Ended} engine_cancel
  * @property {Ended} engine_undo
@@ -69,6 +70,7 @@ const CALLS = [
   "engine_read",
   "engine_begin",
   "engine_preview",
+  "engine_rectangle",
   "engine_commit",
   "engine_cancel",
   "engine_undo",
@@ -107,6 +109,9 @@ const isAnswer = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<Sent> | Failure} */
 const isReading = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Rectangle> | Failure} */
+const isRectangle = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is { readonly ok: string } | Failure} */
 const isSaved = (value) => isReply(value);
@@ -225,5 +230,10 @@ export function openEngine(exports) {
     undo: end(exports.engine_undo),
     redo: end(exports.engine_redo),
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
+    rectangle: (ids) => {
+      const { header } = send(exports.engine_rectangle, JSON.stringify(ids), isRectangle);
+
+      return "refused" in header ? header : header.ok;
+    },
   };
 }

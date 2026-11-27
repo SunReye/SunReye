@@ -326,6 +326,13 @@ fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
             .map(|face| face.id);
         let merged = |face: &Face| face.base_edge == Some(kept) && Some(face.id) != larger;
 
+        let part_merged: Vec<Id> = part
+            .faces
+            .iter()
+            .filter(|face| merged(face))
+            .map(|face| face.id)
+            .collect();
+
         for item in &mut building.items {
             if let (Item::Roof { face, .. }, Some(larger)) = (item, larger)
                 && part
@@ -337,7 +344,33 @@ fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
             }
         }
 
+        for face in &mut part.faces {
+            if let (Some(line), Some(larger)) = (&mut face.level_line, larger)
+                && part_merged.contains(&line.face)
+            {
+                line.face = larger;
+            }
+        }
+
         part.faces.retain(|face| !merged(face));
+    }
+}
+
+/// Takes out the faces whose level line lay on a face that is gone, and those on them.
+pub fn unrested(part: &mut Part) {
+    loop {
+        let left: Vec<Id> = part.faces.iter().map(|face| face.id).collect();
+        let rests = |face: &Face| {
+            let line = face.level_line.as_ref();
+
+            line.is_none_or(|line| left.contains(&line.face))
+        };
+
+        part.faces.retain(rests);
+
+        if part.faces.len() == left.len() {
+            return;
+        }
     }
 }
 

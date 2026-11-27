@@ -8,7 +8,11 @@ use crate::draft::Draft;
 mod fixed;
 mod loops;
 mod regenerate;
-mod selection;
+#[expect(
+    clippy::redundant_pub_crate,
+    reason = "the engine reads a group's points; `pub` would publish it through the crate's glob"
+)]
+pub(crate) mod selection;
 mod shape;
 
 /// Declares each operation's module, its place in [`Operation`] and its dispatch.

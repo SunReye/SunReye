@@ -100,6 +100,10 @@ fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
         for face in &mut part.faces {
             face.id = to(face.id);
             face.base_edge = face.base_edge.map(&to);
+
+            if let Some(line) = &mut face.level_line {
+                line.face = to(line.face);
+            }
         }
     }
 }

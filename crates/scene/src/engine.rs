@@ -2,6 +2,8 @@ use std::collections::VecDeque;
 use std::mem::{self, Discriminant};
 
 use crate::draft::Draft;
+use crate::ops::selection;
+use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::{Answer, Code, Id, Operation, Reading, Refusal, Warning, document, reading};
 
@@ -222,6 +224,22 @@ impl Engine {
         self.idle()?;
 
         reading::of(&self.scene, ids)
+    }
+
+    /// The smallest rectangle around the points of `ids`, buildings, parts or points, to place
+    /// a ready roof on (ADR 35). It changes nothing.
+    ///
+    /// # Errors
+    /// Refused during a drag, for an id that is none of those, and where they bound no area.
+    pub fn rectangle(&self, ids: &[Id]) -> Result<Rectangle, Refusal> {
+        self.idle()?;
+
+        let places = selection::places(&self.scene, ids)?;
+
+        rectangle::around(&places).ok_or_else(|| Refusal {
+            code: Code::NoOutline,
+            ids: ids.to_vec(),
+        })
     }
 
     /// Refuses during a drag: only its preview, commit and cancel are taken then.

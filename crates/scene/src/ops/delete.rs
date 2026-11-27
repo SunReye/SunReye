@@ -73,6 +73,7 @@ impl Delete {
 
         for part in &mut building.parts {
             part.faces.retain(|face| !named(&face.id));
+            shape::unrested(part);
             part.fixed_faces.retain(|face| !named(&face.id));
         }
 

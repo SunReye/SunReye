@@ -5,7 +5,7 @@ use super::shape;
 use crate::draft::Draft;
 use crate::{Code, Id, Refusal};
 
-/// A typed pitch: the face keeps its base edge and the ridge moves.
+/// A typed pitch: the face keeps its base edge, or its level line, and the ridge moves.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SetPitch {
@@ -31,7 +31,7 @@ impl SetPitch {
             let mut faces = building.parts.iter_mut().flat_map(|part| &mut part.faces);
 
             if let Some(face) = faces.find(|face| face.id == self.face) {
-                if face.base_edge.is_none() {
+                if face.base_edge.is_none() && face.level_line.is_none() {
                     return Err(refused(Code::NoBaseEdge));
                 }
 

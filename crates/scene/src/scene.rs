@@ -120,8 +120,8 @@ pub struct WallEdge {
     pub overhang: f64,
 }
 
-/// A roof face: a pitch in degrees rising from its base edge at its part's eave height, or
-/// pitch 0 at a height.
+/// A roof face: a pitch in degrees rising from its base edge at its part's eave height, or from
+/// a level line on another face; or pitch 0 at a height.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Face {
@@ -131,6 +131,20 @@ pub struct Face {
     pub base_edge: Option<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f64>,
+    /// Without a base edge: the level line through its lowest point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level_line: Option<LevelLine>,
+}
+
+/// The level line a face without a base edge rises from (ADR 30): it lies on another face of
+/// its part, so it stores no height and no place of its own.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LevelLine {
+    /// The face it lies on.
+    pub face: Id,
+    /// Metres in from that face's own line, its base edge or its level line.
+    pub inset: f64,
 }
 
 /// A roof face kept as it was imported (ADR 30): drawn and shading, never edited.

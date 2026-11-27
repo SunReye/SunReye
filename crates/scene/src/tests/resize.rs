@@ -609,3 +609,90 @@ fn a_rebuild_makes_what_the_recipe_has_and_the_building_lacks_and_drops_what_it_
     assert_eq!((&answer.created, &answer.deleted), (&vec![], &vec![Id(12)]));
     close(face(&answer.changed, 11).0, 0.5_f64.atan().to_degrees());
 }
+
+/// The recipe's corner, width and depth as saved.
+fn recipe(engine: &Engine) -> String {
+    let saved = engine.save();
+    let (_, recipe) = saved.split_once(r#""corner":"#).unwrap();
+
+    recipe.split_once(r#","eaveHeight""#).unwrap().0.to_owned()
+}
+
+#[test]
+fn a_ready_roof_of_several_parts_is_sized_by_the_sides_of_its_whole_rectangle() {
+    // The south part 2 with its edges 7 to 10 (west, south, east, north), the north part 12
+    // with its edges 17 to 20.
+    let (mut engine, _) = placed(ReadyRoof::VersetztesPultdach);
+    let pulled = |engine: &mut Engine, edge: u64, value: f64| {
+        resized(
+            engine,
+            &format!(r#""id":1,"handle":"edge","edge":{edge},"value":{value:?}"#),
+        )
+    };
+
+    // The north part's west edge widens both parts, and takes the corner along.
+    let answer = pulled(&mut engine, 17, 1.0).unwrap();
+
+    assert_eq!((&answer.created, &answer.deleted), (&vec![], &vec![]));
+    assert_eq!(recipe(&engine), r#"[-1.0,0.0],"width":11.0,"depth":8.0"#);
+    // The south part's south edge deepens the roof: the step stays over its middle.
+    pulled(&mut engine, 8, 2.0).unwrap();
+    assert_eq!(recipe(&engine), r#"[-1.0,0.0],"width":11.0,"depth":10.0"#);
+    // The north part's north edge.
+    pulled(&mut engine, 20, 1.0).unwrap();
+    assert_eq!(recipe(&engine), r#"[-1.0,-1.0],"width":11.0,"depth":11.0"#);
+
+    let reading = engine.read(&[Id(1)]).unwrap();
+
+    close(heights(&reading, 2).1, 7.0);
+    assert_eq!(
+        super::sorted(&reading.meshes[&Id(10)]),
+        [
+            [-1000, 0, 4500],
+            [-1000, 7000, 4500],
+            [10000, 0, 4500],
+            [10000, 7000, 4500]
+        ]
+    );
+
+    // The south-west corner, where two sides of the rectangle meet.
+    resized(
+        &mut engine,
+        r#""id":1,"handle":"corner","corner":4,"value":[-1.0,1.0]"#,
+    )
+    .unwrap();
+    assert_eq!(recipe(&engine), r#"[-2.0,-1.0],"width":12.0,"depth":12.0"#);
+}
+
+#[test]
+fn an_edge_inside_a_ready_roof_is_no_handle_of_its_size() {
+    let (mut engine, _) = placed(ReadyRoof::VersetztesPultdach);
+    let before = engine.save();
+
+    // The step: the south part's north edge 10, and the north part's south edge 18.
+    for edge in [10, 18] {
+        assert_eq!(
+            resized(
+                &mut engine,
+                &format!(r#""id":1,"handle":"edge","edge":{edge},"value":1.0"#)
+            ),
+            Err(Refusal {
+                code: Code::WrongKind,
+                ids: vec![Id(edge)]
+            })
+        );
+    }
+
+    // The south part's north-west corner 3 lies on the step.
+    assert_eq!(
+        resized(
+            &mut engine,
+            r#""id":1,"handle":"corner","corner":3,"value":[1.0,1.0]"#
+        ),
+        Err(Refusal {
+            code: Code::WrongKind,
+            ids: vec![Id(10)]
+        })
+    );
+    assert_eq!(engine.save(), before);
+}
