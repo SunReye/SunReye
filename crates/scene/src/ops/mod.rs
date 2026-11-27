@@ -45,12 +45,14 @@ mod delete;
 mod delete_point;
 mod draw_line;
 mod draw_rectangle;
+mod duplicate;
 mod import_building;
 mod insert_point;
 mod r#move;
 mod move_point;
 mod place_dormer;
 mod place_roof;
+mod place_template;
 mod resize;
 mod roof_from_lines;
 mod rotate;
@@ -64,12 +66,14 @@ operations! {
     delete_point::DeletePoint,
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
+    duplicate::Duplicate,
     import_building::ImportBuilding,
     insert_point::InsertPoint,
     r#move::Move,
     move_point::MovePoint,
     place_dormer::PlaceDormer,
     place_roof::PlaceRoof,
+    place_template::PlaceTemplate,
     resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
@@ -79,6 +83,7 @@ operations! {
 
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
+pub use place_template::{LHouse, Template};
 
 impl Operation {
     /// The elements it moves or reshapes, as it names them; not those it only places onto, as a
@@ -96,15 +101,21 @@ impl Operation {
             | Self::SetOverhang(SetOverhang { edge, .. }) => vec![*edge],
             Self::SetPitch(SetPitch { face, .. }) => vec![*face],
             Self::Resize(
-                Resize::Edge { id, .. } | Resize::Corner { id, .. } | Resize::Pitch { id, .. },
+                Resize::Edge { id, .. }
+                | Resize::Corner { id, .. }
+                | Resize::Pitch { id, .. }
+                | Resize::EaveHeight { id, .. },
             ) => vec![*id],
             Self::AddRoofItem(_)
             | Self::AddWallItem(_)
             | Self::DrawLine(_)
             | Self::DrawRectangle(_)
+            // A copy is new: its originals stay where they are.
+            | Self::Duplicate(_)
             | Self::ImportBuilding(_)
             | Self::PlaceDormer(_)
-            | Self::PlaceRoof(_) => Vec::new(),
+            | Self::PlaceRoof(_)
+            | Self::PlaceTemplate(_) => Vec::new(),
         }
     }
 }

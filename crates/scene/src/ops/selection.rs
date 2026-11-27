@@ -126,6 +126,14 @@ pub fn recipes(scene: &mut Scene, ids: &[Id], carry: impl Fn(&mut Recipe)) -> Re
     Ok(())
 }
 
+/// The buildings of which some point goes with the group `ids`.
+pub fn moved(scene: &Scene, ids: &[Id]) -> Vec<Id> {
+    let buildings = scene.buildings.iter();
+    let moved = buildings.filter(|building| !chosen(building, ids).is_empty());
+
+    moved.map(|building| building.id).collect()
+}
+
 /// Refuses ids that are no building, part or point.
 fn kinds(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
     let all = scene.ids();
@@ -175,10 +183,9 @@ fn groupable(building: &Building) -> impl Iterator<Item = Id> {
         .chain(building.points.iter().map(|point| point.id))
 }
 
-/// The ids of `building`'s points that `ids` select.
-fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
-    let whole = ids.contains(&building.id);
-    // A part goes with the part whose face it stands on.
+/// The parts of `building` that go with the group `ids`: those it names, and each part
+/// standing on a face of one that goes.
+pub fn parts(building: &Building, ids: &[Id]) -> Vec<Id> {
     let mut named: Vec<Id> = Vec::new();
 
     for _ in 0..=building.parts.len() {
@@ -196,6 +203,13 @@ fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
         named = more.map(|part| part.id).collect();
     }
 
+    named
+}
+
+/// The ids of `building`'s points that `ids` select.
+fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
+    let whole = ids.contains(&building.id);
+    let named = parts(building, ids);
     let parts = building
         .parts
         .iter()

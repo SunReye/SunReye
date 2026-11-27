@@ -52,7 +52,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | --- | --- |
 | move | ids, an offset |
 | rotate | ids, a centre, an angle |
-| resize | an id, a handle (edge, corner or pitch), a value |
+| resize | an id, a handle (edge, corner, pitch or eave height), a value |
 | move point | a point id, a plan position |
 | insert point | an edge id, an offset |
 | delete point | a point id |
@@ -64,6 +64,8 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | set pitch | a face id, degrees |
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
 | place dormer | a ready dormer, a face id, a middle, a width, a depth, a front eave height |
+| place template | a template, a corner, a turn |
+| duplicate | ids |
 | import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
 | fill face | a face id, fill rules (ADR 35) |
@@ -165,6 +167,20 @@ Everything else stays visible and is not pickable.
   - `duplicate`, ids: the engine finds the copy's place.
   - Resize's `eaveHeight` handle: a part's id and metres; its faces keep their pitch and its ridges rise or fall with it.
   - Move, Rotate and Resize refuse a building made to touch another (`touching_building`), and Move a dormer onto another (`overlapping_part`). The checks are the engine's, as the editor holds no geometry.
+
+**(amended 2026-11-27, spec #908 ticket 2)** What templates, Duplicate, the eave height and the collision checks settled:
+- *Place template* is `placeTemplate` (a template, its wall line's north-west corner before any turn, a turn about that corner; no turn is 0). Its building is made by a generator and keeps that generator's recipe (ADR 30); the sizes are ADR 35's. It is refused where a ready roof is: `touching_building`, naming the building in the way.
+- *Duplicate* is `duplicate` (ids of buildings and parts), an operation like any other: one undo step, and its answer names the copies' ids as created. Obstacles and ground items join it when the engine has them (#909). An id the scene lacks is refused (`unknown_id`), as is one of any other element (`wrong_kind`); the copies' place never is.
+  - *What is copied.* A building as a building of its own, with its recipe and its items. A part as a part of the same building, with the parts standing on its faces and the items on it; its building's recipe goes, as a part more is no roof it makes. A part named beside its building is copied once, with it. The engine knows no kind of item yet (ADR 30): a kind that is not copied, as an equipment object, is left out by the ticket that brings it. A copy is numbered in its originals' order of ids.
+  - *Where.* All copies go east by one offset, so a group keeps its arrangement: their west side 1 m past the originals' east side. While a copy's wall lines would touch another building's, or a copied dormer would share ground with a part on its face, they go on to 1 m past the nearest far side of what is in the way. Only what Move refuses is in the way: a part of the copy's own building is not, a drawing is in none and has none in its, and a dormer's copy may land off its face.
+- *Resize's eave-height handle* is `eaveHeight` (a part of the building, and the part's new eave height above what it stands on, the number a read gives): a typed height and a drag send the same value.
+  - Without a recipe the part's eave height is written, and its level faces' heights go as far. Pitches and base edges stay, so the ridges go as far too.
+  - With a recipe every height of it goes as far as that part's eaves do, and the building is made again: a ready roof of several parts, and an L-house, rise as one.
+  - Refused: a height under 0, or of 0 but for a part on a face (`invalid_number`); a part under a fixed face (`fixed_face`), whose corners would stay behind; a part that is not the building's (`unknown_id`, `wrong_kind`).
+- *A building made to touch another.* Move, Rotate and Resize are refused (`touching_building`) where a building they moved, turned or sized has a wall line that touches, crosses, lies in or lies round a wall line of another building it stood clear of before, naming the buildings in the way. "Before" is the scene the operation runs on, in a drag the scene from before the drag.
+  - Two buildings that touched before, as two building models imported wall to wall, are not this edit's doing: they are moved together, sized, and dragged clear of each other. Once clear, they are refused back.
+  - Some points of a building moved or turned are checked as the whole is. Move point is not: no edit of a shape is refused between buildings (ADR 30).
+- *A dormer moved onto another.* Move is refused (`overlapping_part`) where two parts standing on one face share ground that did not before, naming both. Cheek to cheek they share none. Rotate and Resize are not checked between parts.
 
 **(amended 2026-11-27, spec #908 ticket 3)** What the editor's first code settled:
 - *The controller holds the camera.* A canvas tells the controller its size and each pointer as a ray made through the camera the controller last published; the controller judges screen distances by showing the ray on that canvas again. So a drag that navigates is the controller's, and tested without WebGL.
