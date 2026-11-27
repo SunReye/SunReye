@@ -175,7 +175,7 @@ export class Editor {
     this.#picks.close();
 
     if (action === "alignView") this.#cameras.align();
-    else if (isSurfaced(action)) this.#surfaces.act(action);
+    else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action));
     else if (action === "properties") this.#picks.inspect();
     else if (action === "undo" || action === "redo" || action === "delete") this.#step(action);
     else this.#choose(action);
@@ -242,10 +242,10 @@ export class Editor {
   }
 
   /** Chooses `mode`, made anew: what the mode before held is gone. */
-  #choose(mode: Mode): void {
-    const tool = TOOLS[mode];
+  #choose(mode: Mode | undefined): void {
+    const tool = mode === undefined ? undefined : TOOLS[mode];
 
-    if (tool === undefined) return;
+    if (mode === undefined || tool === undefined) return;
 
     this.#mode = mode;
     this.#tool = tool();

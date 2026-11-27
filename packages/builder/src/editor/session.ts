@@ -107,6 +107,11 @@ export class Session {
     return this.#shown;
   }
 
+  /** No step was made since the scene opened. */
+  get untouched(): boolean {
+    return this.#made === 0;
+  }
+
   /** A step was made: an operation, a committed drag, an undo. */
   edited(): void {
     this.#made += 1;

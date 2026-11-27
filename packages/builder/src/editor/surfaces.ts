@@ -4,8 +4,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
 import type { Drafts } from "./draft.ts";
+import type { Mode } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Saving, type Store } from "./session.ts";
+import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Kept, Store, Unkept } from "./session.ts";
 
@@ -25,13 +27,14 @@ export type Level = (typeof LEVELS)[Drilled];
 /** The filter each level puts in force, by the host's name for it. */
 export type Levels = Readonly<Record<Level, string>>;
 
-/** What the surfaces ask for without a value: a level, the root, Save, the draft's offer. */
-export type Surfaced = Drilled | "root" | "save" | "restore" | "decline";
+/** What the surfaces ask for without a value: a level, the root, Save, the draft's offer, a
+ * template. */
+export type Surfaced = Drilled | "root" | "save" | "restore" | "decline" | Start;
 
 const OTHERS = new Set<string>(["root", "save", "restore", "decline"]);
 
 export const isSurfaced = (action: string): action is Surfaced =>
-  action in LEVELS || OTHERS.has(action);
+  action in LEVELS || OTHERS.has(action) || isStart(action);
 
 /** A value entered in the inspector: one of an element's numbers, or its foot's day. */
 export type Entry =
@@ -47,6 +50,8 @@ export type Entry =
 export interface Shell extends Saving {
   /** The level the inspector is drilled into; none at its root. */
   readonly level?: Level;
+  /** An empty scene offers the templates, until one is chosen or a step taken. */
+  readonly templates: boolean;
 }
 
 /** What the surfaces are opened on. */
@@ -61,7 +66,7 @@ export interface Surfacing {
   /** The stored document the scene opens on; none for an empty scene. */
   readonly document?: string | undefined;
   /** Told what the document's load answered; knows what a part is of. */
-  readonly picks: Pick<Picks, "answered" | "buildingOf">;
+  readonly picks: Pick<Picks, "answered" | "buildingOf" | "take">;
   /** The filter in force at the root. */
   readonly root: string;
   /** Told when a Save's answer changes what shows. */
@@ -76,6 +81,8 @@ export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
   #level: Level | undefined;
+  /** The scene opened empty and no template was declined. */
+  #templates: boolean;
   /** The session's state the shell was last made of. */
   #saving: Saving;
   #shown: Shell;
@@ -85,23 +92,22 @@ export class Surfaces {
   constructor(reach: Readonly<Surfacing>) {
     const { engine, document, picks } = reach;
 
-    if (document !== undefined) {
-      const loaded = engine.load(document);
+    const loaded = document === undefined ? undefined : engine.load(document);
 
-      if ("refused" in loaded) throw new Error(loaded.refused.code);
+    if (loaded !== undefined && "refused" in loaded) throw new Error(loaded.refused.code);
 
-      picks.answered(loaded);
-    }
+    if (loaded !== undefined) picks.answered(loaded);
 
     this.#reach = reach;
+    this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
     this.#saving = this.session.shown;
-    this.#shown = this.#saving;
+    this.#shown = this.#made();
   }
 
   /** What they show now: another object whenever that changes. */
   get shown(): Shell {
-    if (this.#saving !== this.session.shown) this.#made();
+    if (this.#saving !== this.session.shown) this.#shown = this.#made();
 
     return this.#shown;
   }
@@ -110,14 +116,42 @@ export class Surfaces {
   offers(surfaced: Surfaced): boolean {
     if (surfaced === "restore" || surfaced === "decline") return this.session.shown.restore;
 
+    if (isStart(surfaced)) return this.#shown.templates;
+
     return surfaced === "save" || this.#reach.levels !== undefined;
   }
 
-  act(surfaced: Surfaced): void {
+  /** Does what `surfaced` asks; answers the mode it leaves the editor in, where it chooses one. */
+  act(surfaced: Surfaced): Mode | undefined {
+    if (isStart(surfaced)) return this.#start(surfaced);
+
     if (surfaced === "save") this.session.save();
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
     else this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
+
+    return undefined;
+  }
+
+  /** Starts the scene from a template, its building selected to be sized at once, or empty. */
+  #start(start: Start): Mode | undefined {
+    const operation = placing(start);
+    const { engine, stepped, picks } = this.#reach;
+
+    this.#templates = false;
+    this.#shown = this.#made();
+
+    if (operation === undefined) return undefined;
+
+    const answer = engine.apply(operation);
+
+    if (!stepped(answer) || "refused" in answer) return undefined;
+
+    const building = answer.created.find((id) => !answer.changed.derived.has(id));
+
+    if (building !== undefined) picks.take([{ id: building, kind: "building" }]);
+
+    return "resize";
   }
 
   /** A value entered: the day, or an element's number as one undo step. */
@@ -161,13 +195,18 @@ export class Surfaces {
 
     this.#level = level;
     inForce(level === undefined || levels === undefined ? root : levels[level]);
-    this.#made();
+    this.#shown = this.#made();
   }
 
-  #made(): void {
+  #made(): Shell {
     const level = this.#level;
 
     this.#saving = this.session.shown;
-    this.#shown = { ...this.#saving, ...(level !== undefined && { level }) };
+
+    return {
+      ...this.#saving,
+      templates: this.#templates && this.session.untouched,
+      ...(level !== undefined && { level }),
+    };
   }
 }
