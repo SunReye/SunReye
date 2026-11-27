@@ -83,7 +83,8 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
     }
 }
 
-fn whole(building: &Building) -> Reading {
+/// Everything of `building`, as it is drawn.
+pub fn whole(building: &Building) -> Reading {
     let mut reading = Reading::default();
 
     reading.building(building);

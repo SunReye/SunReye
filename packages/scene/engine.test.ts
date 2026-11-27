@@ -134,6 +134,68 @@ test("an engine drags a rotation, commits it and takes it back", () => {
   expect(east(engine.apply({ op: "move", ids: [11], offset: [1, 0] }))).toBe("wrong_kind");
 });
 
+// Straight down onto the rectangle's flat roof.
+const ROOF_RAY = { origin: [2, 10, -1.5], direction: [0, -1, 0] } as const;
+
+test("an engine answers what a ray strikes and what lies near a place", () => {
+  const engine = openEngine(instance.exports);
+  engine.apply(RECTANGLE);
+
+  // The south wall, z = 0, from the south-west corner east.
+  const wall = { origin: [1, 1, 10], direction: [0, 0, -1] } as const;
+
+  expect(engine.pick(wall)).toEqual({
+    id: 9,
+    kind: "wall",
+    building: 1,
+    part: 2,
+    at: [1, 1, 0],
+    wallSpot: { part: 2, wall: 9, along: 1, height: 1 },
+  });
+  expect(engine.pick(ROOF_RAY)).toEqual({
+    id: 11,
+    kind: "face",
+    building: 1,
+    part: 2,
+    at: [2, 2.5, -1.5],
+  });
+  expect(engine.pick({ origin: [2, 10, -1.5], direction: [0, 1, 0] })).toBeNull();
+  expect(engine.nearby({ place: [0.5, -0.2], level: "ground", radius: 0.6 })).toEqual({
+    points: [{ id: 5, x: 0, z: 0 }],
+    edges: [
+      {
+        id: 9,
+        ends: [
+          [0, 0],
+          [4, 0],
+        ],
+      },
+      {
+        id: 8,
+        ends: [
+          [0, -3],
+          [0, 0],
+        ],
+      },
+    ],
+  });
+});
+
+test("during a drag pick and nearby leave the drag's building out; other reads stay refused", () => {
+  const engine = openEngine(instance.exports);
+  engine.apply(RECTANGLE);
+  engine.begin({ op: "move", ids: [1], offset: [0, 0] });
+
+  expect(engine.pick(ROOF_RAY)).toBeNull();
+  expect(engine.nearby({ place: [0.5, -0.2], radius: 0.6 })).toEqual({ points: [], edges: [] });
+  expect(engine.read([1])).toEqual({ refused: { code: "drag_running", ids: [] } });
+  expect(engine.rectangle([1])).toEqual({ refused: { code: "drag_running", ids: [] } });
+  expect(engine.save()).toEqual({ refused: { code: "drag_running", ids: [] } });
+  expect(engine.nearby({ place: [0, 0], radius: -1 })).toEqual({
+    refused: { code: "invalid_number", ids: [] },
+  });
+});
+
 test("a refusal is an answer of its code and ids", () => {
   const engine = openEngine(instance.exports);
 

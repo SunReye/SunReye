@@ -1,11 +1,14 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
 use crate::draft::Draft;
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
-use crate::{Answer, Code, Id, Operation, Reading, Refusal, Warning, document, reading};
+use crate::{
+    Answer, Code, Derived, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal, Warning,
+    document, nearby, pick, reading,
+};
 
 /// The steps undo keeps (ADR 31).
 const STEPS: usize = 200;
@@ -32,6 +35,8 @@ struct Drag {
     scene: Scene,
     /// Where each preview counts from, so that what a drag draws keeps its ids (ADR 31).
     next_id: u64,
+    /// What the operation last shown moves, as it names them.
+    moves: Vec<Id>,
 }
 
 impl Default for Engine {
@@ -115,6 +120,7 @@ impl Engine {
             operation: mem::discriminant(operation),
             scene: self.scene.clone(),
             next_id: self.next_id,
+            moves: Vec::new(),
         });
 
         let answer = self.preview(operation);
@@ -147,6 +153,10 @@ impl Engine {
         self.scene = scene;
         // A larger preview before this one showed ids this one may not reach.
         self.next_id = self.next_id.max(next_id);
+
+        if let Some(drag) = self.drag.as_mut() {
+            drag.moves = operation.moves();
+        }
 
         Ok(answer)
     }
@@ -248,7 +258,60 @@ impl Engine {
         })
     }
 
-    /// Refuses during a drag: only its preview, commit and cancel are taken then.
+    /// The nearest roof face or wall `ray` strikes, and where; on a wall the wall spot. What
+    /// lies in front blocks. It edits nothing and is no step, and answers during a drag too.
+    ///
+    /// # Errors
+    /// A ray with a number that is not finite, or with no direction.
+    pub fn pick(&self, ray: &Ray) -> Result<Option<Hit>, Refusal> {
+        pick::struck(&self.scene, ray, &self.left_out())
+    }
+
+    /// The points and edges within `reach` of a place on a level, the snap candidates, each
+    /// nearest first. It edits nothing and is no step, and answers during a drag too.
+    ///
+    /// # Errors
+    /// A number that is not finite, a radius under zero, or a level on no roof face.
+    pub fn nearby(&self, reach: &Reach) -> Result<Nearby, Refusal> {
+        nearby::around(&self.scene, reach, &self.left_out())
+    }
+
+    /// What a drag moves, its ids and what they are made of, so that nothing snaps to it; none
+    /// without a drag.
+    fn left_out(&self) -> BTreeSet<Id> {
+        let Some(drag) = &self.drag else {
+            return BTreeSet::new();
+        };
+        let held = self.scene.ids();
+        let named: Vec<Id> = drag
+            .moves
+            .iter()
+            .filter(|id| held.contains(id))
+            .copied()
+            .collect();
+        let made_of = reading::of(&self.scene, &named).unwrap_or_default();
+        // What the drag drew, and what it moved or reshaped beyond what it names: a moved
+        // point's edges. Not what only a value changed of, as the face a dormer stands on.
+        let since = reading::between(&drag.scene, &self.scene);
+        let placed = since
+            .changed
+            .derived
+            .iter()
+            .filter(|(_, value)| matches!(value, Derived::Point { .. } | Derived::Edge { .. }));
+
+        made_of
+            .meshes
+            .keys()
+            .chain(made_of.derived.keys())
+            .chain(&since.created)
+            .chain(since.changed.meshes.keys())
+            .chain(placed.map(|(id, _)| id))
+            .copied()
+            .collect()
+    }
+
+    /// Refuses during a drag: only its preview, commit and cancel are taken then, and the reads
+    /// `pick` and `nearby`.
     const fn idle(&self) -> Result<(), Refusal> {
         if self.drag.is_some() {
             Err(Refusal::of(Code::DragRunning))

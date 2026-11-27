@@ -207,3 +207,8 @@ pub fn pitch_through(building: &Building, part: &Part, edge: Id, at: Flat, heigh
 pub fn pitched(building: &Building, part: &Part, face: &Face) -> bool {
     line(face, part, &part.sides(building), part.faces.len()).is_some()
 }
+
+/// The height, above the ground, of what `part` stands on under `at`: its walls' foot there.
+pub fn foot(building: &Building, part: &Part, at: Flat) -> f64 {
+    plane::Foot::of(building, part, building.parts.len()).at(at)
+}
