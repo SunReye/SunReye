@@ -407,7 +407,7 @@ fn a_tower_traced_on_a_face_stands_through_it_under_its_own_roof() {
 }
 
 /// A house with a terrace cut into its roof, the house's part and the terrace's.
-fn terraced() -> (Engine, u64, u64) {
+pub(super) fn terraced() -> (Engine, u64, u64) {
     // A Satteldach over walls 10 m by 8 m, eaves at 3 m, ridge at 7 m. Its south side is cut
     // in from x = 4 to 6, back to z = 6, where the roof lies 5 m up: the terrace's floor is
     // level at 3 m.

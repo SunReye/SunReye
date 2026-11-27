@@ -311,3 +311,37 @@ fn a_dormer_follows_a_face_turned_with_its_building() {
         ]
     );
 }
+
+/// Every ready dormer, and the front eave height it takes.
+const DORMERS: [(ReadyDormer, Option<f64>); 5] = [
+    (ReadyDormer::Schleppgaube, Some(1.0)),
+    (ReadyDormer::Satteldachgaube, Some(1.0)),
+    (ReadyDormer::Walmgaube, Some(1.0)),
+    (ReadyDormer::Flachdachgaube, None),
+    (ReadyDormer::Zwerchhaus, None),
+];
+
+/// Where `ready` stands in [`DORMERS`]: a new dormer does not compile until it is listed.
+const fn listed(ready: ReadyDormer) -> usize {
+    match ready {
+        ReadyDormer::Schleppgaube => 0,
+        ReadyDormer::Satteldachgaube => 1,
+        ReadyDormer::Walmgaube => 2,
+        ReadyDormer::Flachdachgaube => 3,
+        ReadyDormer::Zwerchhaus => 4,
+    }
+}
+
+#[test]
+fn every_ready_dormer_loads_back_to_the_same_document_and_reading() {
+    for (at, (ready, eave_height)) in DORMERS.into_iter().enumerate() {
+        let (engine, answer) = on_a_satteldach(dormer(ready, eave_height));
+        let mut again = Engine::default();
+        let loaded = again.load(&engine.save()).unwrap();
+
+        answer.unwrap();
+        assert_eq!(listed(ready), at);
+        assert_eq!(again.save(), engine.save(), "{ready:?}");
+        assert_eq!(loaded.changed, engine.read(&[Id(1)]).unwrap(), "{ready:?}");
+    }
+}

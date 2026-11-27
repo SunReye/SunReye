@@ -1,0 +1,142 @@
+//! The engine's benchmark (ADR 31): every operation, the smallest rectangle and a drag of 60
+//! previews on the large house, natively. It reports how long each took and judges nothing:
+//! `bun run bench:scene`.
+
+mod scenarios;
+
+use std::hint::black_box;
+use std::time::{Duration, Instant};
+
+use scenarios::{AROUND, HOUSE, STEPS, drag, name, scenarios};
+use sunreye_scene::{Engine, Id, Operation};
+
+/// How often each row is measured, each time on the house loaded afresh.
+const SAMPLES: usize = 200;
+
+/// The middle and the longest of `times`, in microseconds.
+fn spread(mut times: Vec<Duration>) -> (f64, f64) {
+    let micros = |time: Option<&Duration>| time.map_or(0.0, |time| time.as_secs_f64() * 1e6);
+
+    times.sort_unstable();
+
+    (micros(times.get(times.len() / 2)), micros(times.last()))
+}
+
+#[expect(
+    clippy::print_stdout,
+    reason = "the report is the benchmark's whole output"
+)]
+fn row(name: &str, times: Vec<Duration>) {
+    let (median, worst) = spread(times);
+
+    println!("{name:<24}{median:>12.1}{worst:>12.1}");
+}
+
+/// The house, loaded, and how many elements it has.
+fn house() -> Result<(Engine, usize), String> {
+    let mut engine = Engine::default();
+    let loaded = engine
+        .load(HOUSE)
+        .map_err(|refusal| format!("the house: {refusal:?}"))?;
+
+    Ok((engine, loaded.created.len()))
+}
+
+/// How long `run` took on the house after `before`, once per sample.
+fn sampled(
+    label: &str,
+    before: &[Operation],
+    run: impl Fn(&mut Engine) -> bool,
+) -> Result<Vec<Duration>, String> {
+    let mut times = Vec::with_capacity(SAMPLES);
+
+    for _ in 0..SAMPLES {
+        let (mut engine, _) = house()?;
+
+        for operation in before {
+            engine
+                .apply(operation)
+                .map_err(|refusal| format!("before {label}: {refusal:?}"))?;
+        }
+
+        let start = Instant::now();
+        let taken = run(&mut engine);
+
+        times.push(start.elapsed());
+
+        if !taken {
+            return Err(format!("{label} was refused"));
+        }
+    }
+
+    Ok(times)
+}
+
+/// Each preview's time over every sampled drag, and each whole drag's previews together.
+fn dragged() -> Result<(Vec<Duration>, Vec<Duration>), String> {
+    let wire = |error: serde_json::Error| format!("the drag: {error}");
+    let steps = (1..=STEPS)
+        .map(drag)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(wire)?;
+    let begin = drag(0).map_err(wire)?;
+    let (mut previews, mut drags) = (Vec::new(), Vec::with_capacity(SAMPLES));
+
+    for _ in 0..SAMPLES {
+        let (mut engine, _) = house()?;
+        let mut whole = Duration::ZERO;
+
+        engine
+            .begin(&begin)
+            .map_err(|refusal| format!("the drag's begin: {refusal:?}"))?;
+
+        for step in &steps {
+            let start = Instant::now();
+            let answer = black_box(engine.preview(black_box(step)));
+            let time = start.elapsed();
+
+            answer.map_err(|refusal| format!("a preview: {refusal:?}"))?;
+            previews.push(time);
+            whole += time;
+        }
+
+        drags.push(whole);
+    }
+
+    Ok((previews, drags))
+}
+
+#[expect(
+    clippy::print_stdout,
+    reason = "the report is the benchmark's whole output"
+)]
+fn main() -> Result<(), String> {
+    let (_, elements) = house()?;
+
+    println!("The large house: {elements} elements. {SAMPLES} samples a row, microseconds.");
+    println!("One frame is 16667.");
+    println!("{:<24}{:>12}{:>12}", "", "median", "worst");
+
+    for scenario in scenarios().map_err(|error| format!("the scenarios: {error}"))? {
+        let label = name(&scenario.operation);
+        let times = sampled(label, &scenario.before, |engine| {
+            black_box(engine.apply(black_box(&scenario.operation))).is_ok()
+        })?;
+
+        row(label, times);
+    }
+
+    let around = [Id(AROUND)];
+    let (previews, drags) = dragged()?;
+
+    row(
+        "rectangle",
+        sampled("rectangle", &[], |engine| {
+            black_box(engine.rectangle(black_box(&around))).is_ok()
+        })?,
+    );
+    row("drag: one preview", previews);
+    row(&format!("drag: {STEPS} previews"), drags);
+
+    Ok(())
+}
