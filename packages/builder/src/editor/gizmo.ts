@@ -3,7 +3,7 @@
 // the engine's reading of the selection; which handles show, and which one a press is on, from
 // the camera. Loads no three.js.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Reading } from "@sunreye/scene";
+import type { Id, Reading } from "@sunreye/scene";
 import {
   frameOf,
   pixelOf,
@@ -60,21 +60,38 @@ const ground = (direction: Vec3): Vec3 => {
   return [direction[0] / length, 0, direction[2] / length];
 };
 
+/** The level direction of the edge `id` from its start to its end; none where none is read. */
+function directionOf(derived: Reading["derived"], id: Id): Vec3 | undefined {
+  const edge = derived.get(id);
+
+  if (edge?.kind !== "edge") return undefined;
+
+  const [from, to] = [derived.get(edge.from), derived.get(edge.to)];
+
+  return from?.kind === "point" && to?.kind === "point"
+    ? ground([to.x - from.x, 0, to.z - from.z])
+    : undefined;
+}
+
+/** Whether `direction` runs within the aligned angle of a ground axis. */
+function aligned(direction: Vec3): boolean {
+  const off = Math.abs(Math.atan2(direction[2], direction[0]) * (180 / Math.PI)) % 90;
+
+  return Math.min(off, 90 - off) < ALIGNED;
+}
+
 /** The first eave of `reading`: its lowest face's with a base edge, from the edge's points. */
 function eaveOf({ derived }: Reading): Vec3 | undefined {
-  for (const [, value] of [...derived].toSorted(([a], [b]) => a - b)) {
-    if (value.kind !== "face" || value.baseEdge === undefined) continue;
+  const bases = [...derived]
+    .toSorted(([a], [b]) => a - b)
+    .flatMap(([, value]) =>
+      value.kind === "face" && value.baseEdge !== undefined ? [value.baseEdge] : [],
+    );
 
-    const edge = derived.get(value.baseEdge);
-    const from = edge?.kind === "edge" ? derived.get(edge.from) : undefined;
-    const to = edge?.kind === "edge" ? derived.get(edge.to) : undefined;
+  for (const base of bases) {
+    const eave = directionOf(derived, base);
 
-    if (from?.kind !== "point" || to?.kind !== "point") continue;
-
-    const eave = ground([to.x - from.x, 0, to.z - from.z]);
-    const off = Math.abs(Math.atan2(eave[2], eave[0]) * (180 / Math.PI)) % 90;
-
-    return Math.min(off, 90 - off) < ALIGNED ? undefined : eave;
+    if (eave !== undefined) return aligned(eave) ? undefined : eave;
   }
 
   return undefined;

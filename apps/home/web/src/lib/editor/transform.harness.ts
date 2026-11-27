@@ -14,7 +14,8 @@ import { twoHouses } from "./selecting.harness.ts";
 
 const CANVAS = { width: 800, height: 600 } as const;
 
-type Named = "x" | "z" | "eave" | "free" | "ring";
+/** A handle by name: an arrow by its axis. */
+export type Named = "x" | "z" | "eave" | "free" | "ring";
 
 const nameOf = (handle: Handle): Named => (handle.handle === "arrow" ? handle.axis : handle.handle);
 
@@ -22,7 +23,7 @@ const nameOf = (handle: Handle): Named => (handle.handle === "arrow" ? handle.ax
 export const shownHandles = (editor: Editor): Named[] => editor.view.handles.map(nameOf);
 
 /** Where the camera now shows `point`. */
-export function seen(editor: Editor, point: Vec3): Pixel {
+function seen(editor: Editor, point: Vec3): Pixel {
   const pixel = pixelOf(editor.view.camera, CANVAS, point);
 
   if (pixel === undefined) throw new RangeError("not in view");
