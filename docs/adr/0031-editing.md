@@ -112,6 +112,9 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *New code:* `crossing_face`. It and `collapsing_face` name the faces, and for an edge without length the edge, whose wall collapses.
 - *A mesh that goes while its element stays,* as the wall over an edge whose part was deleted, is answered as an empty mesh.
 
+**(amended 2026-11-27, spec #896 ticket 6)**
+- *The smallest rectangle* around a wall line (ADR 35) is a call of its own, `rectangle`, beside read: it takes ids of buildings, parts or points, as Move does, and answers a corner, a width, a depth and a turn as Place roof takes them. It edits nothing, is no undo step and is refused during a drag. Ids that bound no area are refused (`no_outline`).
+
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
 - *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.

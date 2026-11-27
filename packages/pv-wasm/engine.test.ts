@@ -17,6 +17,7 @@ interface Handle {
   readonly engine_read: Call;
   readonly engine_begin: Call;
   readonly engine_preview: Call;
+  readonly engine_rectangle: Call;
   readonly engine_save: Ended;
   readonly engine_commit: Ended;
   readonly engine_cancel: Ended;
@@ -38,6 +39,7 @@ const CALLS = [
   "engine_read",
   "engine_begin",
   "engine_preview",
+  "engine_rectangle",
   "engine_save",
   "engine_commit",
   "engine_cancel",
@@ -154,6 +156,13 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
   expect(payload).toHaveLength(360);
 
   expect(frame(wasm.engine_save(engine)).header).toEqual({ ok: DRAWN });
+  // A call that edits nothing: the smallest rectangle around the building, for a ready roof.
+  expect(send(wasm.engine_rectangle, engine, "[1]").header).toEqual({
+    ok: { corner: [0, -3], width: 4, depth: 3, turn: 0 },
+  });
+  expect(send(wasm.engine_rectangle, engine, "[11]").header).toEqual({
+    refused: { code: "wrong_kind", ids: [11] },
+  });
 });
 
 const moved = (east: number) => JSON.stringify({ op: "move", ids: [1], offset: [east, 0] });

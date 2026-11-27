@@ -11,26 +11,7 @@ pub fn points<'scene>(
     scene: &'scene mut Scene,
     ids: &[Id],
 ) -> Result<Vec<&'scene mut Point>, Refusal> {
-    let all = scene.ids();
-    let grouped: BTreeSet<Id> = scene.buildings.iter().flat_map(groupable).collect();
-    let (other, unknown): (Vec<Id>, Vec<Id>) = ids
-        .iter()
-        .filter(|id| !grouped.contains(id))
-        .partition(|id| all.contains(id));
-
-    if !unknown.is_empty() {
-        return Err(Refusal {
-            code: Code::UnknownId,
-            ids: unknown,
-        });
-    }
-
-    if !other.is_empty() {
-        return Err(Refusal {
-            code: Code::WrongKind,
-            ids: other,
-        });
-    }
+    kinds(scene, ids)?;
 
     Ok(scene
         .buildings
@@ -142,6 +123,48 @@ pub fn recipes(scene: &mut Scene, ids: &[Id], carry: impl Fn(&mut Recipe)) -> Re
     }
 
     Ok(())
+}
+
+/// Refuses ids that are no building, part or point.
+fn kinds(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
+    let all = scene.ids();
+    let grouped: BTreeSet<Id> = scene.buildings.iter().flat_map(groupable).collect();
+    let (other, unknown): (Vec<Id>, Vec<Id>) = ids
+        .iter()
+        .filter(|id| !grouped.contains(id))
+        .partition(|id| all.contains(id));
+
+    if !unknown.is_empty() {
+        return Err(Refusal {
+            code: Code::UnknownId,
+            ids: unknown,
+        });
+    }
+
+    if !other.is_empty() {
+        return Err(Refusal {
+            code: Code::WrongKind,
+            ids: other,
+        });
+    }
+
+    Ok(())
+}
+
+/// The plan positions of the points `ids` name, as [`points`] takes them.
+pub fn places(scene: &Scene, ids: &[Id]) -> Result<Vec<[f64; 2]>, Refusal> {
+    kinds(scene, ids)?;
+
+    let places = scene.buildings.iter().flat_map(|building| {
+        let chosen = chosen(building, ids);
+        let points = building.points.iter();
+
+        points
+            .filter(move |point| chosen.contains(&point.id))
+            .map(|point| [point.x, point.z])
+    });
+
+    Ok(places.collect())
 }
 
 /// The ids of `building` a group may name: its own, its parts' and its points'.

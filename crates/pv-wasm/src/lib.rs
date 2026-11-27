@@ -670,6 +670,21 @@ mod exports {
         leak_bytes(crate::engine::read(engine, input))
     }
 
+    /// The smallest rectangle around the points of the ids given, on engine `engine`.
+    ///
+    /// # Safety
+    /// `input`/`input_len` name a live buffer from `reserve`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn engine_rectangle(
+        engine: u32,
+        input: *const u8,
+        input_len: usize,
+    ) -> u64 {
+        // SAFETY: the caller guarantees the buffer, written through `reserve`.
+        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
+        leak_bytes(crate::engine::rectangle(engine, input))
+    }
+
     /// Begins a drag of an operation on engine `engine`.
     ///
     /// # Safety

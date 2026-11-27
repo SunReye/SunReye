@@ -87,6 +87,17 @@ pub fn read(handle: u32, ids: &[u8]) -> Vec<u8> {
     })
 }
 
+/// The smallest rectangle around the points of the ids given.
+pub fn rectangle(handle: u32, ids: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Vec<Id>>(ids) {
+        Ok(ids) => match engine.rectangle(&ids) {
+            Ok(rectangle) => frame(&json!({ "ok": rectangle }), &[]),
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
 fn with(handle: u32, call: impl FnOnce(&mut Engine) -> Vec<u8>) -> Vec<u8> {
     ENGINES.with(|engines| {
         let Ok(mut engines) = engines.try_borrow_mut() else {

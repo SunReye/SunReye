@@ -12,12 +12,14 @@ mod engine;
 mod ops;
 mod polygon;
 mod reading;
+mod rectangle;
 mod roof;
 mod scene;
 
 pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
 pub use engine::Engine;
 pub use ops::*;
+pub use rectangle::Rectangle;
 pub use scene::Id;
 
 #[cfg(test)]

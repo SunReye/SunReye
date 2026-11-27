@@ -254,6 +254,16 @@ export interface Refused {
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
  * call but `preview`, `commit`, `cancel` and `save` is refused. */
+/** A rectangle on the ground as `placeRoof` takes it. */
+export interface Rectangle {
+  /** Its north-west corner before any turn: x and z. */
+  readonly corner: readonly [number, number];
+  readonly width: number;
+  readonly depth: number;
+  /** Degrees clockwise seen from above, from 0 to under 360. */
+  readonly turn: number;
+}
+
 export interface Engine {
   /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;
@@ -275,6 +285,9 @@ export interface Engine {
   redo(): Answer | Refused;
   /** The current meshes and values of `ids` and of what they are made of. */
   read(ids: readonly Id[]): Reading | Refused;
+  /** The smallest rectangle around the points of `ids` (buildings, parts or points), to place a
+   * ready roof on. It edits nothing and is no undo step. */
+  rectangle(ids: readonly Id[]): Rectangle | Refused;
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

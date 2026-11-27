@@ -71,6 +71,8 @@ test("an engine loads a document, draws a rectangle and saves", () => {
 
   if ("refused" in read) throw new Error(read.refused.code);
 
+  // The smallest rectangle around its wall line, as a ready roof is placed.
+  expect(again.rectangle([2])).toEqual({ corner: [0, -3], width: 4, depth: 3, turn: 0 });
   expect(read.meshes).toEqual(new Map([[11, ROOF]]));
   expect(area(read.derived.get(11))).toBeCloseTo(4.6 * 3.6, 9);
 });
@@ -125,6 +127,7 @@ test("a refusal is an answer of its code and ids", () => {
   const engine = openEngine(instance.exports);
 
   expect(engine.read([3])).toEqual({ refused: { code: "unknown_id", ids: [3] } });
+  expect(engine.rectangle([3])).toEqual({ refused: { code: "unknown_id", ids: [3] } });
   expect(engine.apply({ ...RECTANGLE, eaveHeight: 0 })).toEqual({
     refused: { code: "invalid_number", ids: [] },
   });
