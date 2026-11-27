@@ -139,3 +139,21 @@ test("in Select a value the engine refuses changes nothing and says why", () => 
   expect(editor.view.refused?.code).toBe("invalid_number");
   expect(editor.view.unsaved).toBe(false);
 });
+
+test("in Select the inspector's Back drills out one step at a time: the object, then the level", () => {
+  const { editor } = bench(twoHouses());
+
+  editor.act("level.modules");
+  editor.act("level.buildings");
+  clickAt(editor, ON_A);
+  editor.act("back");
+
+  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "buildings", filter: "dach" });
+
+  editor.act("back");
+
+  expect(editor.view.level).toBeUndefined();
+  // At the root there is nothing to go back to.
+  expect(editor.view.filter).toBe("dach");
+});

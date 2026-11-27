@@ -1,6 +1,7 @@
 <!--
   The in-scene context menu (ADR 31, #923): beside the pointer, the verbs for the selection the
-  filter offers; one that cannot be done here says why instead of being chosen.
+  filter offers and, on a sloped roof face, the ready dormers (#928); one that cannot be done here
+  says why instead of being chosen.
 -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
@@ -18,6 +19,11 @@
     delete: m.editor_menu_delete,
     properties: m.editor_menu_properties,
     alignView: m.editor_menu_align_view,
+    "dormer.schleppgaube": m.editor_menu_dormer_schleppgaube,
+    "dormer.satteldachgaube": m.editor_menu_dormer_satteldachgaube,
+    "dormer.walmgaube": m.editor_menu_dormer_walmgaube,
+    "dormer.flachdachgaube": m.editor_menu_dormer_flachdachgaube,
+    "dormer.zwerchhaus": m.editor_menu_dormer_zwerchhaus,
   } satisfies Record<Choice, () => string>;
 </script>
 

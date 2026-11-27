@@ -56,6 +56,19 @@ export class Known {
     return undefined;
   }
 
+  /** The easternmost point of every building named, read; none without a building. */
+  eastOf(engine: Pick<Engine, "read">): number | undefined {
+    const reading = this.#buildings.size === 0 ? undefined : engine.read([...this.#buildings]);
+
+    if (reading === undefined || "refused" in reading) return undefined;
+
+    const xs = [...reading.derived.values()].flatMap((value) =>
+      value.kind === "point" ? [value.x] : [],
+    );
+
+    return xs.length === 0 ? undefined : Math.max(...xs);
+  }
+
   /** Reads what each owner is drawn with, before a drag. */
   prepare(engine: Pick<Engine, "read">): void {
     const read = new Map<Id, readonly Id[]>();

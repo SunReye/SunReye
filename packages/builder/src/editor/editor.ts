@@ -262,7 +262,9 @@ export class Editor {
 
     if (this.#drag.running || !this.#right.clicked(pointed)) return;
 
-    this.#picks.menu(ray, pixel, this.#modes, this.#cameras.menu(canvas, ray));
+    const more = [...this.#surfaces.menu(ray), ...this.#cameras.menu(canvas, ray)];
+
+    this.#picks.menu(ray, pixel, this.#modes, more);
     this.#tool.forget?.();
   }
 
@@ -287,9 +289,7 @@ export class Editor {
       saving: this.#surfaces.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,
-      grip: GRIPPED.includes(this.#mode)
-        ? this.#drag.gripOf(this.#picks.selected, this.#picks.answers)
-        : undefined,
+      grip: this.#drag.gripOf(GRIPPED.includes(this.#mode)),
     };
   }
 

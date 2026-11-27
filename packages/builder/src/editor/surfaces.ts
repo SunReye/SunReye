@@ -2,10 +2,11 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
+import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import type { Drafts } from "./draft.ts";
 import type { Mode } from "./filter.ts";
 import type { Picks } from "./picks.ts";
+import { isReady, madeBy, Readies, type Dormered, type Ready } from "./ready.ts";
 import { Session, type Saving, type Store } from "./session.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
@@ -27,14 +28,14 @@ export type Level = (typeof LEVELS)[Drilled];
 /** The filter each level puts in force, by the host's name for it. */
 export type Levels = Readonly<Record<Level, string>>;
 
-/** What the surfaces ask for without a value: a level, the root, Save, the draft's offer, a
- * template. */
-export type Surfaced = Drilled | "root" | "save" | "restore" | "decline" | Start;
+/** What the surfaces ask for without a value: a level, the root, Back, Save, the draft's offer, a
+ * template, a ready shape. */
+export type Surfaced = Drilled | "root" | "back" | "save" | "restore" | "decline" | Start | Ready;
 
-const OTHERS = new Set<string>(["root", "save", "restore", "decline"]);
+const OTHERS = new Set<string>(["root", "back", "save", "restore", "decline"]);
 
 export const isSurfaced = (action: string): action is Surfaced =>
-  action in LEVELS || OTHERS.has(action) || isStart(action);
+  action in LEVELS || OTHERS.has(action) || isStart(action) || isReady(action);
 
 /** A value entered in the inspector: one of an element's numbers, or its foot's day. */
 export type Entry =
@@ -66,7 +67,7 @@ export interface Surfacing {
   /** The stored document the scene opens on; none for an empty scene. */
   readonly document?: string | undefined;
   /** Told what the document's load answered; knows what a part is of. */
-  readonly picks: Pick<Picks, "answered" | "buildingOf" | "take">;
+  readonly picks: Pick<Picks, "answered" | "known" | "take" | "filter" | "selected">;
   /** The filter in force at the root. */
   readonly root: string;
   /** Told when a Save's answer changes what shows. */
@@ -80,6 +81,7 @@ export interface Surfacing {
 export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
+  readonly #ready: Readies;
   #level: Level | undefined;
   /** The scene opened empty and no template was declined. */
   #templates: boolean;
@@ -99,6 +101,7 @@ export class Surfaces {
     if (loaded !== undefined) picks.answered(loaded);
 
     this.#reach = reach;
+    this.#ready = new Readies({ engine, known: picks.known });
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
     this.#saving = this.session.shown;
@@ -118,6 +121,11 @@ export class Surfaces {
 
     if (isStart(surfaced)) return this.#shown.templates;
 
+    if (isReady(surfaced)) return this.#ready.offers(surfaced);
+
+    if (surfaced === "back")
+      return this.#reach.picks.selected.length > 0 || this.#level !== undefined;
+
     return surfaced === "save" || this.#reach.levels !== undefined;
   }
 
@@ -125,7 +133,9 @@ export class Surfaces {
   act(surfaced: Surfaced): Mode | undefined {
     if (isStart(surfaced)) return this.#start(surfaced);
 
-    if (surfaced === "save") this.session.save();
+    if (isReady(surfaced)) this.#place(this.#ready.operationOf(surfaced));
+    else if (surfaced === "back") this.#back();
+    else if (surfaced === "save") this.session.save();
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
     else this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
@@ -133,25 +143,32 @@ export class Surfaces {
     return undefined;
   }
 
+  /** The ready dormers a right click along `ray` offers: on a sloped roof face where parts are
+   * picked. */
+  menu(ray: Ray): readonly { readonly action: Dormered }[] {
+    return this.#ready.menu(ray, this.#reach.picks.filter.pickable.includes("part"));
+  }
+
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */
   #start(start: Start): Mode | undefined {
     const operation = placing(start);
-    const { engine, stepped, picks } = this.#reach;
 
     this.#templates = false;
     this.#shown = this.#made();
 
-    if (operation === undefined) return undefined;
+    return operation !== undefined && this.#place(operation) ? "resize" : undefined;
+  }
 
-    const answer = engine.apply(operation);
+  /** Runs `operation` as one undo step and selects what it made; answers whether it was taken. */
+  #place(operation: Operation | undefined): boolean {
+    const { engine, stepped, picks } = this.#reach;
+    const answer = operation === undefined ? undefined : engine.apply(operation);
 
-    if (!stepped(answer) || "refused" in answer) return undefined;
+    if (answer === undefined || !stepped(answer) || "refused" in answer) return false;
 
-    const building = answer.created.find((id) => !answer.changed.derived.has(id));
+    picks.take(madeBy(answer));
 
-    if (building !== undefined) picks.take([{ id: building, kind: "building" }]);
-
-    return "resize";
+    return true;
   }
 
   /** A value entered: the day, or an element's number as one undo step. */
@@ -175,11 +192,17 @@ export class Surfaces {
   }: Exclude<Entry, { readonly day: string }>): Operation | undefined {
     if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
 
-    const building = this.#reach.picks.buildingOf(id);
+    const building = this.#reach.picks.known.buildingOf(this.#reach.engine, id);
 
     return building === undefined
       ? undefined
       : { op: "resize", id: building, handle: "eaveHeight", part: id, value };
+  }
+
+  /** Back in the inspector: from the selection to its level, from a level to the root. */
+  #back(): void {
+    if (this.#reach.picks.selected.length > 0) this.#reach.picks.take([]);
+    else this.#drill();
   }
 
   /** The draft taken back: restored is not saved, a step that loads the draft. */
@@ -190,7 +213,7 @@ export class Surfaces {
   }
 
   /** Drills the inspector into `level`, or back to its root, and puts its filter in force. */
-  #drill(level: Level | undefined): void {
+  #drill(level?: Level): void {
     const { levels, root, inForce } = this.#reach;
 
     this.#level = level;

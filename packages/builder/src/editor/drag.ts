@@ -3,7 +3,7 @@
 // Save, undo, redo and a mode change itself, and nothing is read: the gizmo stays where it was
 // read before the drag, moved only by the drag's own values.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays, and picking is changed in place. */
-import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
+import type { Answer, Engine, Operation, Refused } from "@sunreye/scene";
 import { gripOf, type Grip } from "./gizmo.ts";
 import type { Picks } from "./picks.ts";
 import type { Session } from "./session.ts";
@@ -30,9 +30,13 @@ export class Drag {
     return this.#running;
   }
 
-  /** Where the gizmo stands for `ids` once `answers` answers came, read again only once either
-   * changed; the last one while a drag runs. */
-  gripOf(ids: readonly Id[], answers: number): Grip | undefined {
+  /** Where the gizmo stands for the selection, where the mode has one: read again only once the
+   * selection changed or an answer came; the last one while a drag runs. */
+  gripOf(gripped: boolean): Grip | undefined {
+    const { selected: ids, answers } = this.#reached.picks;
+
+    if (!gripped) return undefined;
+
     const key = `${answers}:${ids.join(",")}`;
 
     if (this.#running || key === this.#gripped) return this.#grip;

@@ -4,6 +4,7 @@
 import type { Code } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import type { Kind, Mode, Picked } from "./filter.ts";
+import type { Dormered } from "./ready.ts";
 
 /** What the menu offers for a selection. */
 export type Verb = "move" | "rotate" | "resize" | "delete" | "properties";
@@ -11,9 +12,9 @@ export type Verb = "move" | "rotate" | "resize" | "delete" | "properties";
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
 export type Why = Code | "one_object";
 
-/** What a menu item asks for: a verb on the selection, or "Ansicht ausrichten" on an edge in the
- * Plan camera (ADR 32). */
-export type Choice = Verb | "alignView";
+/** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
+ * Plan camera (ADR 32), or a ready dormer on a sloped roof face. */
+export type Choice = Verb | "alignView" | Dormered;
 
 export interface Item {
   readonly action: Choice;

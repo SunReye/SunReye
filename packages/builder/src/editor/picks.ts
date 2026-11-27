@@ -144,9 +144,9 @@ export class Picks {
     return this.#selection;
   }
 
-  /** The building of part `part`; none where no answer named it. */
-  buildingOf(part: Id): Id | undefined {
-    return this.#known.buildingOf(this.#engine, part);
+  /** The elements the answers named. */
+  get known(): Known {
+    return this.#known;
   }
 
   /** Selects `picked` in place of the selection. */
