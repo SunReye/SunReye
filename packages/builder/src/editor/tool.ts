@@ -3,9 +3,10 @@
 import type { Answer, Id, Operation } from "@sunreye/scene";
 import type { Box } from "./box.ts";
 import type { Mode, Picked } from "./filter.ts";
-import type { Camera, Canvas, Pixel, Ray } from "./camera.ts";
+import type { Camera, Canvas, Pixel, Ray, Vec3 } from "./camera.ts";
 import type { Grip, Handle } from "./gizmo.ts";
 import type { Item } from "./menu.ts";
+import type { SnapName } from "./snap.ts";
 import type { Reads } from "./steps.ts";
 
 /** The keys held with a pointer or a key. */
@@ -51,6 +52,10 @@ export interface Shown {
   readonly offset?: readonly [number, number];
   /** The point or edge Edit shape has picked: what its menu and Delete act on. */
   readonly picked?: Id;
+  /** Line's chain from its last point to where the pointer is. */
+  readonly line?: { readonly from: Vec3; readonly to: Vec3 };
+  /** The snap that caught, named beside the pointer. */
+  readonly snap?: { readonly at: Pixel; readonly name: SnapName };
 }
 
 /** One value of the value box: metres for a distance, a length, a width and a height, degrees

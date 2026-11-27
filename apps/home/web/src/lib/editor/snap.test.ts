@@ -30,13 +30,13 @@ describe("snapping a place", () => {
   test("an edge's middle in reach beats the edge", () => {
     expect(
       snapped({ place: [5.2, 0.1], nearby: { points: [], edges: [EAST] }, radius: 0.5 }),
-    ).toEqual({ place: [5, 0], name: "midpoint" });
+    ).toEqual({ place: [5, 0], name: "midpoint", edge: 7 });
   });
 
   test("an edge in reach takes the place on it nearest the pointer", () => {
     expect(
       snapped({ place: [2, 0.3], nearby: { points: [], edges: [EAST] }, radius: 0.5 }),
-    ).toEqual({ place: [2, 0], name: "edge" });
+    ).toEqual({ place: [2, 0], name: "edge", edge: 7 });
   });
 
   test("the eave is a line of its own, named so", () => {

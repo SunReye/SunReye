@@ -37,6 +37,8 @@ export interface Snapped {
   readonly name?: SnapName;
   /** The point snapped to: the engine joins a line drawn at its place. */
   readonly point?: Id;
+  /** The edge snapped onto, or to the middle of. */
+  readonly edge?: Id;
 }
 
 /** Degrees within which an angle snaps. */
@@ -49,9 +51,6 @@ const between = (a: number, b: number): number => ((((b - a) % 360) + 540) % 360
 
 /** Degrees anticlockwise from east, seen from above with north up, of the plan direction. */
 const angleOf = (x: number, z: number): number => Math.atan2(-z, x) / DEGREE;
-
-/** Degrees anticlockwise from east of the line from its first end to its second. */
-const directionOf = ([[ax, az], [bx, bz]]: Segment): number => angleOf(bx - ax, bz - az);
 
 const middleOf = ([[ax, az], [bx, bz]]: Segment): Flat => [(ax + bx) / 2, (az + bz) / 2];
 
@@ -71,6 +70,14 @@ interface Near {
   readonly place: Flat;
   readonly name: SnapName;
   readonly apart: number;
+  readonly edge?: Id;
+}
+
+/** `at`, named `name`, as far as it is from `place`, on `edge` where it is on one. */
+function nearOf(at: Flat, name: SnapName, place: Flat, edge: Id | undefined): Near {
+  const near = { place: at, name, apart: apart(place, at) };
+
+  return edge === undefined ? near : { ...near, edge };
 }
 
 /** The nearest of `nears` within `radius`. */
@@ -82,9 +89,12 @@ function nearestOf(nears: readonly Near[], radius: number): Near | undefined {
   return best;
 }
 
+/** A line, what it is named and its edge; the eave is named by no id. */
+type Line = readonly [Segment, SnapName, Id?];
+
 /** The lines in reach, the eave's among them, each named. */
-function linesOf({ nearby, eave }: Snapping): readonly (readonly [Segment, SnapName])[] {
-  const lines = nearby.edges.map(({ ends }): readonly [Segment, SnapName] => [ends, "edge"]);
+function linesOf({ nearby, eave }: Snapping): readonly Line[] {
+  const lines = nearby.edges.map(({ id, ends }): Line => [ends, "edge", id]);
 
   return eave === undefined ? lines : [[eave, "eave"], ...lines];
 }
@@ -94,36 +104,44 @@ function onLine(snapping: Snapping): Near | undefined {
   const { place, radius } = snapping;
   const lines = linesOf(snapping);
 
-  const middles = lines.map(([line]): Near => {
-    const middle = middleOf(line);
-
-    return { place: middle, name: "midpoint", apart: apart(place, middle) };
-  });
-
-  const feet = lines.map(([line, name]): Near => {
-    const foot = footOn(place, line);
-
-    return { place: foot, name, apart: apart(place, foot) };
-  });
+  const middles = lines.map(([line, , edge]) => nearOf(middleOf(line), "midpoint", place, edge));
+  const feet = lines.map(([line, name, edge]) => nearOf(footOn(place, line), name, place, edge));
 
   return nearestOf(middles, radius) ?? nearestOf(feet, radius);
 }
 
-/** An angle a line may snap to and its name. */
-type Aim = readonly [degrees: number, name: SnapName];
+/** A direction a line may snap to, 1 long, and its name: an axis's is exact. */
+type Aim = readonly [direction: Flat, name: SnapName];
 
-/** The angles a line from the last point snaps to. */
-function aimsOf(snapping: Snapping): readonly Aim[] {
-  const ground: Aim[] = [0, 45, 90, 135].map((degrees) => [degrees, "angle"]);
+const HALF = Math.SQRT1_2;
 
-  const edges = snapping.nearby.edges.flatMap(({ ends }): Aim[] => [
-    [directionOf(ends), "parallel"],
-    [directionOf(ends) + 90, "perpendicular"],
-  ]);
+/** The ground angles: 0°, 45°, 90° and 135°. */
+const GROUND: readonly Aim[] = [
+  [[1, 0], "angle"],
+  [[HALF, -HALF], "angle"],
+  [[0, -1], "angle"],
+  [[-HALF, -HALF], "angle"],
+];
 
-  const eave: Aim[] = snapping.eave === undefined ? [] : [[directionOf(snapping.eave), "eave"]];
+/** The direction of `segment`, 1 long. */
+function unitOf([[ax, az], [bx, bz]]: Segment): Flat {
+  const length = Math.hypot(bx - ax, bz - az);
 
-  return [...eave, ...edges, ...ground];
+  return length === 0 ? [1, 0] : [(bx - ax) / length, (bz - az) / length];
+}
+
+/** The directions a line from the last point snaps to. */
+function aimsOf({ nearby, eave }: Snapping): readonly Aim[] {
+  const edges = nearby.edges.flatMap(({ ends }): Aim[] => {
+    const [x, z] = unitOf(ends);
+
+    return [
+      [[x, z], "parallel"],
+      [[-z, x], "perpendicular"],
+    ];
+  });
+
+  return [...(eave === undefined ? [] : [[unitOf(eave), "eave"] as const]), ...edges, ...GROUND];
 }
 
 /** The place snapped to an angle from `from`, its distance kept along the angle. */
@@ -137,7 +155,7 @@ function aimed(snapping: Snapping, from: Flat): Snapped | undefined {
 
   for (const aim of aimsOf(snapping)) {
     // A line runs both ways: an aim and its opposite are one.
-    const turned = Math.abs(between(aim[0], angle));
+    const turned = Math.abs(between(angleOf(...aim[0]), angle));
     const off = Math.min(turned, 180 - turned);
 
     if (off <= (best?.off ?? WITHIN)) best = { off, aim };
@@ -145,10 +163,10 @@ function aimed(snapping: Snapping, from: Flat): Snapped | undefined {
 
   if (best === undefined) return undefined;
 
-  const [ux, uz] = [Math.cos(best.aim[0] * DEGREE), -Math.sin(best.aim[0] * DEGREE)];
+  const [[ux, uz], name] = best.aim;
   const along = x * ux + z * uz;
 
-  return { place: [from[0] + ux * along, from[1] + uz * along], name: best.aim[1] };
+  return { place: [from[0] + ux * along, from[1] + uz * along], name };
 }
 
 /** Where `snapping`'s place snaps, and to what: a point, a middle or a line in reach, else an
@@ -165,7 +183,11 @@ export function snapped(snapping: Snapping): Snapped {
 
   const near = onLine(snapping);
 
-  if (near !== undefined) return { place: near.place, name: near.name };
+  if (near !== undefined) {
+    const { apart: _, ...on } = near;
+
+    return on;
+  }
 
   return (from && aimed(snapping, from)) ?? { place };
 }

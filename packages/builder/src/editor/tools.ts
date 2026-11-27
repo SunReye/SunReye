@@ -1,6 +1,7 @@
 // The modes built so far (ADR 31, #908): each later mode registers its tool here, and its verb
 // shows in the menu once it does.
 import { OUTLINING, type Filter, type Mode } from "./filter.ts";
+import { line } from "./line.ts";
 import { outlining } from "./outlining.ts";
 import { rectangle } from "./rectangle.ts";
 import { select } from "./select.ts";
@@ -24,6 +25,7 @@ export const TOOLS: Partial<Record<Mode, () => Tool>> = {
   rotate: transform,
   resize: transform,
   [OUTLINING]: outlining,
+  line,
   rectangle,
 };
 

@@ -235,6 +235,7 @@ test("a filter change drops what it cannot pick and leaves a mode it does not of
     "rotate",
     "resize",
     "editShape",
+    "line",
     "rectangle",
   ]);
   expect(() => {

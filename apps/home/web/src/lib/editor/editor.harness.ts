@@ -2,7 +2,7 @@
 // pass-through that records every call, a clock the test holds, a store it answers by hand, and
 // pointers as rays through the camera the controller last published. No WebGL.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor under test, driven in place. */
-import { openEngine, type Engine } from "@sunreye/scene";
+import { openEngine, type Engine, type Operation } from "@sunreye/scene";
 import {
   pixelOf,
   rayThrough,
@@ -26,6 +26,19 @@ const { instance } = await WebAssembly.instantiate(
     new URL("../../../../../../packages/pv-wasm/dist/pv.wasm", import.meta.url),
   ).bytes(),
 );
+
+/** The document of an empty scene once `operations` ran, each as one step. */
+export function documentOf(...operations: readonly Operation[]): string {
+  const engine = openEngine(instance.exports);
+
+  for (const operation of operations) {
+    const result = engine.apply(operation);
+
+    if ("refused" in result) throw new Error(result.refused.code);
+  }
+
+  return saved(engine);
+}
 
 /** The canvas every test draws on, in CSS pixels. */
 export const CANVAS: Canvas = { width: 800, height: 600 };
@@ -179,14 +192,15 @@ export function aimed(
   editor: Editor,
   phase: PointerInput["phase"],
   [x, z]: readonly [number, number],
+  init: Init = {},
 ): void {
-  aimedAt(editor, phase, [x, 0, z]);
+  aimedAt(editor, phase, [x, 0, z], init);
 }
 
-/** A click on a place on the ground. */
-export function clickOn(editor: Editor, place: readonly [number, number]): void {
-  aimed(editor, "down", place);
-  aimed(editor, "up", place);
+/** A click, with what `init` says, on a place on the ground. */
+export function clickOn(editor: Editor, place: readonly [number, number], init: Init = {}): void {
+  aimed(editor, "down", place, init);
+  aimed(editor, "up", place, init);
 }
 
 /** A click, with what `init` says, on a place in the scene. */
