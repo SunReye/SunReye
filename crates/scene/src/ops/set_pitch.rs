@@ -1,6 +1,7 @@
 use serde::Deserialize;
 
 use super::fixed;
+use super::shape;
 use crate::draft::Draft;
 use crate::{Code, Id, Refusal};
 
@@ -36,7 +37,7 @@ impl SetPitch {
 
                 face.pitch = self.pitch;
                 // The recipe's top no longer tells this roof.
-                building.recipe = None;
+                shape::by_hand(building);
 
                 return Ok(());
             }

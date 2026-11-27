@@ -158,7 +158,8 @@ impl Building {
         }
     }
 
-    fn ids(&self) -> impl Iterator<Item = Id> {
+    /// Its own id and every element's, in document order.
+    pub fn ids(&self) -> impl Iterator<Item = Id> {
         let parts = self.parts.iter().flat_map(|part| {
             std::iter::once(part.id)
                 .chain(part.faces.iter().map(|face| face.id))

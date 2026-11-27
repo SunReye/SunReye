@@ -35,9 +35,7 @@ impl Rotate {
 
         selection::recipes(draft.scene, &self.ids, |recipe| {
             recipe.turn(&turned, self.angle);
-        });
-
-        Ok(())
+        })
     }
 }
 

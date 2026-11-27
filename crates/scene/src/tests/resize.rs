@@ -418,8 +418,15 @@ fn a_stretch_that_leaves_no_area_or_starts_from_an_edge_without_length_is_refuse
         refusal(&[6])
     );
 
-    // The south-east corner on the north-east one: the east edge has no direction.
-    engine.apply(&moved(&[6], [0.0, -3.0])).unwrap();
+    // The south-east corner on the north-east one: the east edge has no direction. No edit
+    // leaves an edge so, but a document may hold one.
+    let collapsed = engine.save().replacen(
+        r#"{"id":6,"x":4.0,"z":0.0}"#,
+        r#"{"id":6,"x":4.0,"z":-3.0}"#,
+        1,
+    );
+
+    engine.load(&collapsed).unwrap();
 
     assert_eq!(
         resized(
