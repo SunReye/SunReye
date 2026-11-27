@@ -2,7 +2,8 @@
 // transaction, begin, a preview per pointer move and commit on release; a press anywhere else
 // selects and navigates as Select does. The value box shows the drag's values and takes typed ones.
 import type { Pixel } from "./camera.ts";
-import { gestureOf, zeros, type Gesture } from "./gestures.ts";
+import type { Gesture } from "./gesture.ts";
+import { gestureOf } from "./gestures.ts";
 import { handleAt } from "./reach.ts";
 import { select } from "./select.ts";
 import { NOTHING, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
@@ -113,8 +114,8 @@ class Transform implements Tool {
 
     const gesture = gestureOf(handle, ray, desk.selection, desk.grip);
 
-    if (gesture !== undefined && desk.begin(gesture.operation(zeros(gesture)))) {
-      this.#drag = { id, gesture, from: pixel, values: zeros(gesture), previewed: false };
+    if (gesture !== undefined && desk.begin(gesture.operation(gesture.start))) {
+      this.#drag = { id, gesture, from: pixel, values: gesture.start, previewed: false };
       this.#box = { gesture, values: this.#drag.values, at: pixel, stepped: false };
     }
 

@@ -20,6 +20,7 @@ export const KEYS = new Map<string, Action | "back">([
   ["escape", "back"],
   ["m", "move"],
   ["r", "rotate"],
+  ["s", "resize"],
   ["b", "rectangle"],
   ["delete", "delete"],
   ["backspace", "delete"],

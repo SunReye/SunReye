@@ -15,7 +15,7 @@ import { twoHouses } from "./selecting.harness.ts";
 const CANVAS = { width: 800, height: 600 } as const;
 
 /** A handle by name: an arrow by its axis. */
-export type Named = "x" | "z" | "eave" | "free" | "ring";
+export type Named = "x" | "z" | "eave" | Exclude<Handle["handle"], "arrow">;
 
 const nameOf = (handle: Handle): Named => (handle.handle === "arrow" ? handle.axis : handle.handle);
 

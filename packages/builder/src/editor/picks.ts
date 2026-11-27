@@ -138,6 +138,11 @@ export class Picks {
     return this.#selection;
   }
 
+  /** The building `id` is, or is a part of. */
+  buildingOf(id: Id): Id | undefined {
+    return this.#known.buildingOf(this.#engine, id);
+  }
+
   /** Selects `picked` in place of the selection. */
   take(picked: readonly Picked[]): void {
     this.#select(picked);

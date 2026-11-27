@@ -1,18 +1,12 @@
 // What a drag of each of the gizmo's handles makes of the pointer (ADR 31, #924): the value box's
 // values, and the operation they ask of the engine. Every value counts from the press, so a
 // preview's arguments run on the scene from before the drag.
-import type { Id, Operation } from "@sunreye/scene";
+import type { Id } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import type { Grip, Handle } from "./gizmo.ts";
 import { along, heading, onLevel } from "./rays.ts";
-import type { Field } from "./tool.ts";
-
-export interface Gesture {
-  readonly names: readonly Field["name"][];
-  /** The values where `ray` is now; none where it misses what the handle runs on. */
-  readonly at: (ray: Ray) => readonly number[] | undefined;
-  readonly operation: (values: readonly number[]) => Operation;
-}
+import { sized } from "./sizes.ts";
+import type { Gesture } from "./gesture.ts";
 
 /** An arrow's drag: the distance along it the pointer went. */
 function arrowed(
@@ -28,6 +22,7 @@ function arrowed(
 
   return {
     names: ["distance"],
+    start: [0],
     at: (now) => {
       const reached = along(now, from, axis);
 
@@ -56,6 +51,7 @@ function freed(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undefi
 
   return {
     names: ["distance", "direction"],
+    start: [0, 0],
     at: (now) => {
       const reached = onLevel(now, centre[1]);
 
@@ -97,6 +93,7 @@ function turned(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undef
 
   return {
     names: ["angle"],
+    start: [0],
     at: (now) => {
       const reached = headingAt(now);
 
@@ -106,7 +103,8 @@ function turned(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undef
   };
 }
 
-/** The gesture of a press on `handle` along `ray`, moving or turning `ids` about `grip`. */
+/** The gesture of a press on `handle` along `ray`, moving or turning `ids` about `grip`, or
+ * sizing what the handle stands on. */
 export function gestureOf(
   handle: Handle,
   ray: Ray,
@@ -115,8 +113,9 @@ export function gestureOf(
 ): Gesture | undefined {
   if (handle.handle === "arrow") return arrowed(ids, handle, ray);
 
-  return handle.handle === "free" ? freed(ids, grip, ray) : turned(ids, grip, ray);
-}
+  if (handle.handle === "free") return freed(ids, grip, ray);
 
-/** Every value 0: where a drag begins. */
-export const zeros = (gesture: Gesture): readonly number[] => gesture.names.map(() => 0);
+  if (handle.handle === "ring") return turned(ids, grip, ray);
+
+  return handle.handle === "point" || handle.handle === "line" ? undefined : sized(handle, ray);
+}

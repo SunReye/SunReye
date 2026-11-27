@@ -48,10 +48,11 @@ export interface Shown {
   readonly offset?: readonly [number, number];
 }
 
-/** One value of the value box: metres for a distance, degrees clockwise seen from above for a
- * direction (from north) and an angle (from where the drag began). */
+/** One value of the value box: metres for a distance, a length, a width and a height, degrees
+ * for a pitch, and degrees clockwise seen from above for a direction (from north) and an angle
+ * (from where the drag began). */
 export interface Field {
-  readonly name: "distance" | "direction" | "angle";
+  readonly name: "distance" | "direction" | "angle" | "length" | "width" | "pitch" | "height";
   readonly value: number;
 }
 

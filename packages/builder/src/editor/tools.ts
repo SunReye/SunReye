@@ -21,6 +21,7 @@ export const TOOLS: Partial<Record<Mode, () => Tool>> = {
   select,
   move: transform,
   rotate: transform,
+  resize: transform,
   rectangle,
 };
 
@@ -28,5 +29,8 @@ export const TOOLS: Partial<Record<Mode, () => Tool>> = {
 export const builtOf = ({ modes }: Readonly<Filter>): readonly Mode[] =>
   modes.filter((mode) => TOOLS[mode] !== undefined);
 
+/** The modes that take one object: with several selected they ask for one. */
+export const SINGLE: readonly Mode[] = ["resize"];
+
 /** The modes that act on the selection: chosen with none, they ask for one. */
-export const GRIPPED: readonly Mode[] = ["move", "rotate"];
+export const GRIPPED: readonly Mode[] = ["move", "rotate", "resize"];

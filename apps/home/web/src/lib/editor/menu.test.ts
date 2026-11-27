@@ -8,10 +8,11 @@ import { A, A_WALL, B, EMPTY, ON_A, ON_B, roundA, twoHouses } from "./selecting.
 
 const RIGHT = { button: 2 } as const;
 
-/** The verbs whose modes are built: Resize's once it is (#925). */
+/** The verbs for one part in Dach. */
 const VERBS = [
   { action: "move" },
   { action: "rotate" },
+  { action: "resize" },
   { action: "duplicate" },
   { action: "delete" },
   { action: "properties" },
@@ -48,7 +49,15 @@ test("in Select a right click on a selected part keeps the selection it is in", 
   clickAt(editor, ON_B, RIGHT);
 
   expect(editor.view.selection).toEqual([A.part, B.part]);
-  expect(editor.view.menu?.items).toEqual(VERBS);
+  // Several are not sized at once.
+  expect(editor.view.menu?.items).toEqual([
+    { action: "move" },
+    { action: "rotate" },
+    { action: "resize", why: "one_object" },
+    { action: "duplicate" },
+    { action: "delete" },
+    { action: "properties" },
+  ]);
 });
 
 test("the menu offers the verbs of the modes offered, and says why one cannot be done", () => {
@@ -125,10 +134,11 @@ test("in Select in Module a right click on a roof selects its face and offers it
   clickAt(editor, ON_A, RIGHT);
 
   expect(editor.view.selection).toEqual([A.face]);
-  // A roof face is not moved or turned.
+  // A roof face is not moved, turned or sized.
   expect(editor.view.menu?.items).toEqual([
     { action: "move", why: "wrong_kind" },
     { action: "rotate", why: "wrong_kind" },
+    { action: "resize", why: "wrong_kind" },
     { action: "delete" },
     { action: "properties" },
   ]);

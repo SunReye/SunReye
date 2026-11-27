@@ -91,5 +91,22 @@ export const neighbours = (): string =>
     },
   ]);
 
+/** The gabled house, still from its recipe. */
+export const gabled = (): string => stored([GABLE]);
+
+/** The gabled house shaped by hand: the same house without its recipe, which a typed pitch
+ * drops. */
+export const handmade = (): string =>
+  stored([GABLE, { op: "setPitch", face: 11, pitch: 36.86989764584402 }]);
+
+/** The L-house template round the origin: building 1, the house part 2 and its wing, part 13.
+ * The house's south edge, 8, runs on into a step: it is no handle of the L-house's size. */
+export const L_HOUSE = { building: 1, part: 2, step: 8, east: 9 } as const;
+
+export const ON_L_HOUSE = [-3, 7, -1] as const;
+
+export const lHouse = (): string =>
+  stored([{ op: "placeTemplate", template: "lHouse", corner: [-6, -6] }]);
+
 /** The gabled house with a Schleppgaube on its south face. */
 export const dormered = (): string => stored([GABLE, dormerAt(0)]);

@@ -28,6 +28,22 @@ export class Known {
     }
   }
 
+  /** The building `id` is, or is a part of: no answer names a part's building, so each building
+   * named is read until one holds it. */
+  buildingOf(engine: Pick<Engine, "read">, id: Id): Id | undefined {
+    for (const owner of this.#owners) {
+      // A part is no building.
+      if (this.#boxable.get(owner) === "part") continue;
+
+      const reading = owner === id ? undefined : engine.read([owner]);
+
+      if (reading === undefined || (!("refused" in reading) && reading.derived.has(id)))
+        return owner;
+    }
+
+    return undefined;
+  }
+
   /** The parts or the faces named. */
   boxable(kind: "part" | "face"): Id[] {
     const ids: Id[] = [];

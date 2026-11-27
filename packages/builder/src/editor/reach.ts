@@ -9,11 +9,12 @@ const RING_STEPS = 48;
 /** Half a handle's touch target, in pixels: the target is 44 px (ADR 35 *Touch*). */
 const REACH = 22;
 
-/** The pixels a handle is judged by: a line's ends, or the ring's points in order. */
+/** The pixels a handle is judged by: a line's ends, the ring's points in order, or the one
+ * place it stands at. */
 function traced(handle: Handle): readonly Vec3[] {
-  if (handle.handle === "arrow") return [handle.from, handle.to];
+  if (handle.handle === "arrow" || handle.handle === "line") return [handle.from, handle.to];
 
-  if (handle.handle === "free") return [handle.at];
+  if (handle.handle !== "ring") return [handle.at];
 
   const { centre, radius } = handle;
 

@@ -268,7 +268,7 @@ export class Editor {
       shown: this.#tool.shown,
       picking: this.#picks.shown,
       grip: GRIPPED.includes(this.#mode)
-        ? this.#steps.drag.gripOf(this.#picks.selected, this.#picks.answers)
+        ? this.#steps.drag.gripOf(this.#mode, this.#picks.selected, this.#picks.answers)
         : undefined,
     };
   }

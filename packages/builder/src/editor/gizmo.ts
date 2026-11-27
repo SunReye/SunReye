@@ -11,7 +11,60 @@ export interface Grip {
   readonly centre: Vec3;
   /** The selection's first eave, level and of length 1, where it runs along neither ground axis. */
   readonly eave?: Vec3;
+  /** Resize's and Edit shape's handles: they stand on the model, whatever the camera. */
+  readonly fixed?: readonly Handle[];
 }
+
+/** A handle of Resize (ADR 31): it stands on the element `id` it sizes, of `building`. */
+export type Sizer =
+  /** A wall-line edge, in its middle: it goes along `outward`, which is level and 1 long. `length`
+   * is how far the building reaches behind it. */
+  | {
+      readonly handle: "edge";
+      readonly id: Id;
+      readonly building: Id;
+      readonly at: Vec3;
+      readonly outward: Vec3;
+      readonly length: number;
+    }
+  /** A wall-line corner: the two edges that meet in it, or one where they lie on one line, each
+   * with its outward direction and how far the building reaches behind it. */
+  | {
+      readonly handle: "corner";
+      readonly id: Id;
+      readonly building: Id;
+      readonly at: Vec3;
+      readonly outward: readonly Vec3[];
+      readonly lengths: readonly number[];
+    }
+  /** A roof face with a pitch, in its middle, `rise` above its low edge. */
+  | {
+      readonly handle: "pitch";
+      readonly id: Id;
+      readonly building: Id;
+      readonly at: Vec3;
+      readonly pitch: number;
+      readonly rise: number;
+    }
+  /** A part, in the middle of its wall line on its eaves, `height` above what it stands on. */
+  | {
+      readonly handle: "eaveHeight";
+      readonly id: Id;
+      readonly building: Id;
+      readonly at: Vec3;
+      readonly height: number;
+    };
+
+/** A handle of Edit shape (ADR 31): a point, or an edge between its two points. */
+export type OutlineHandle =
+  | { readonly handle: "point"; readonly id: Id; readonly at: Vec3 }
+  | {
+      readonly handle: "line";
+      readonly id: Id;
+      readonly ends: readonly [Id, Id];
+      readonly from: Vec3;
+      readonly to: Vec3;
+    };
 
 export type Handle =
   | {
@@ -22,7 +75,9 @@ export type Handle =
     }
   /** Drawn as a square `size` out from its middle. */
   | { readonly handle: "free"; readonly at: Vec3; readonly size: number }
-  | { readonly handle: "ring"; readonly centre: Vec3; readonly radius: number };
+  | { readonly handle: "ring"; readonly centre: Vec3; readonly radius: number }
+  | Sizer
+  | OutlineHandle;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;
@@ -185,6 +240,8 @@ function moveHandles(grip: Grip, camera: Camera): readonly Handle[] {
 /** The handles of `mode` on `grip` that `camera` shows. */
 export function handlesOf(mode: string, grip: Grip | undefined, camera: Camera): readonly Handle[] {
   if (grip === undefined) return [];
+
+  if (grip.fixed !== undefined) return grip.fixed;
 
   if (mode === "move") return moveHandles(grip, camera);
 
