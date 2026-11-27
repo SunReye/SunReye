@@ -1,0 +1,113 @@
+/// <reference types="bun" />
+// The editor's session through its controller (#908, #922): Save serialises once, writes one
+// layout version, and the unsaved dot clears only once the store kept it.
+import { expect, test } from "bun:test";
+import { answered, bench, clickOn, key, made, named, saved, type Bench } from "./editor.harness.ts";
+
+/** A bench in Rectangle with one building drawn: something unsaved. */
+function drawn(): Bench {
+  const drawing = bench();
+
+  key(drawing.editor, "b");
+  clickOn(drawing.editor, [0, 0]);
+  clickOn(drawing.editor, [4, -3]);
+  drawing.calls.length = 0;
+
+  return drawing;
+}
+
+test("Save serialises the scene once and asks for one layout version from today", async () => {
+  const { editor, engine, calls, asked } = drawn();
+
+  editor.act("save");
+
+  expect(named(calls)).toEqual(["save"]);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]?.document).toBe(saved(engine));
+  // The day the layout applies from: today's midnight where the person is.
+  expect(asked[0]?.appliesFrom).toBe(new Date(2026, 10, 27).toISOString());
+  // Not kept yet: the dot stays.
+  expect(editor.view).toMatchObject({ unsaved: true, saving: true });
+
+  asked[0]?.answer();
+  await answered(editor);
+
+  expect(editor.view).toMatchObject({ unsaved: false, saving: false });
+  expect(editor.view.unkept).toBeUndefined();
+  expect(named(calls)).toEqual(["save"]);
+});
+
+test("Ctrl+S and Cmd+S save as Save does", () => {
+  const { editor, calls, asked } = drawn();
+
+  expect(key(editor, "s", { ctrl: true })).toBe(true);
+  asked[0]?.answer();
+  expect(key(editor, "S", { meta: true })).toBe(true);
+
+  // One Save at a time: the second waits for no answer and asks for nothing.
+  expect(named(calls)).toEqual(["save"]);
+  expect(asked).toHaveLength(1);
+});
+
+test("the dot stays where the core refuses the save, with its reason until the next Save", async () => {
+  const { editor, asked } = drawn();
+
+  editor.act("save");
+  asked[0]?.answer({ problem: "layout.document" });
+  await answered(editor);
+
+  expect(editor.view).toMatchObject({
+    unsaved: true,
+    saving: false,
+    unkept: { problem: "layout.document" },
+  });
+
+  editor.act("save");
+
+  expect(editor.view.unkept).toBeUndefined();
+
+  asked[1]?.answer();
+  await answered(editor);
+
+  expect(editor.view).toMatchObject({ unsaved: false, saving: false });
+});
+
+test("the dot stays where the core is not reached", async () => {
+  const { editor, asked } = drawn();
+
+  editor.act("save");
+  asked[0]?.lose();
+  await answered(editor);
+
+  expect(editor.view).toMatchObject({ unsaved: true, saving: false, unkept: {} });
+});
+
+test("in Rectangle an edit made while a save is under way keeps the dot", async () => {
+  const { editor, asked } = drawn();
+
+  editor.act("save");
+  clickOn(editor, [10, 10]);
+  clickOn(editor, [14, 7]);
+  asked[0]?.answer();
+  await answered(editor);
+
+  expect(editor.view).toMatchObject({ unsaved: true, saving: false });
+});
+
+test("an editor opened on a stored document loads it and has nothing unsaved", () => {
+  const first = drawn();
+  const document = saved(first.engine);
+
+  const reopened = bench(document);
+
+  expect(named(reopened.calls)).toEqual(["load"]);
+  expect(made(reopened.calls)).toEqual([[document]]);
+  expect(saved(reopened.engine)).toBe(document);
+  expect(reopened.editor.view).toMatchObject({ mode: "select", unsaved: false });
+});
+
+test("a stored document the engine does not read fails the open", () => {
+  expect(() => bench('{"version":2,"nextId":1,"scene":{"buildings":[]}}')).toThrow(
+    "unknown_format_version",
+  );
+});

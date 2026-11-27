@@ -1,0 +1,111 @@
+// A pass-through in front of the engine (#908): every call goes on to the real engine, and each
+// is told with what it answered. The editor's canvas draws from the answers; the controller's
+// tests record the calls.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
+import type { Answer, Engine, Id, Operation, Reading, Rectangle, Refused } from "@sunreye/scene";
+
+/** One call of the engine and what it answered. */
+export type Call =
+  | { readonly name: "load"; readonly args: readonly [string]; readonly result: Answer | Refused }
+  | {
+      readonly name: "apply" | "begin" | "preview";
+      readonly args: readonly [Operation];
+      readonly result: Answer | Refused;
+    }
+  | {
+      readonly name: "commit" | "cancel" | "undo" | "redo";
+      readonly args: readonly [];
+      readonly result: Answer | Refused;
+    }
+  | { readonly name: "save"; readonly args: readonly []; readonly result: string | Refused }
+  | {
+      readonly name: "read";
+      readonly args: readonly [readonly Id[]];
+      readonly result: Reading | Refused;
+    }
+  | {
+      readonly name: "rectangle";
+      readonly args: readonly [readonly Id[]];
+      readonly result: Rectangle | Refused;
+    };
+
+type Observe = (call: Call) => void;
+
+/** A call that ends a drag or steps through the history, told. */
+const ended =
+  (engine: Readonly<Engine>, observe: Observe, name: "commit" | "cancel" | "undo" | "redo") =>
+  (): Answer | Refused => {
+    const result = engine[name]();
+
+    observe({ name, args: [], result });
+
+    return result;
+  };
+
+/** A call that takes an operation, told. */
+const edited =
+  (engine: Readonly<Engine>, observe: Observe, name: "apply" | "begin" | "preview") =>
+  (operation: Operation): Answer | Refused => {
+    const result = engine[name](operation);
+
+    observe({ name, args: [operation], result });
+
+    return result;
+  };
+
+/** The calls that read: they edit nothing. */
+const reads = (
+  engine: Readonly<Engine>,
+  observe: Observe,
+): Pick<Engine, "save" | "read" | "rectangle"> => ({
+  save: () => {
+    const result = engine.save();
+
+    observe({ name: "save", args: [], result });
+
+    return result;
+  },
+  read: (ids) => {
+    const result = engine.read(ids);
+
+    observe({ name: "read", args: [ids], result });
+
+    return result;
+  },
+  rectangle: (ids) => {
+    const result = engine.rectangle(ids);
+
+    observe({ name: "rectangle", args: [ids], result });
+
+    return result;
+  },
+});
+
+/** `engine`, with each call told to `observe` once it has answered. Typed as the engine is: a
+ * call the engine gains fails the type check here until it is passed through too. */
+export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
+  return {
+    load: (document) => {
+      const result = engine.load(document);
+
+      observe({ name: "load", args: [document], result });
+
+      return result;
+    },
+    apply: edited(engine, observe, "apply"),
+    begin: edited(engine, observe, "begin"),
+    preview: edited(engine, observe, "preview"),
+    commit: ended(engine, observe, "commit"),
+    cancel: ended(engine, observe, "cancel"),
+    undo: ended(engine, observe, "undo"),
+    redo: ended(engine, observe, "redo"),
+    ...reads(engine, observe),
+  };
+}
+
+/** What `call` changed in the scene shown; none for a read, a save and a refused call. */
+export function changeOf(call: Call): Answer | undefined {
+  if (call.name === "save" || call.name === "read" || call.name === "rectangle") return undefined;
+
+  return "refused" in call.result ? undefined : call.result;
+}
