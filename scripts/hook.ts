@@ -17,6 +17,9 @@ const CRATE = /^(crates\/[^/]+|apps\/home\/core|packages\/catalogue)\/(?:.*\.rs|
 const RUST =
   /^(?:crates\/|apps\/home\/core\/|packages\/catalogue\/.*\.rs$|Cargo\.(?:toml|lock)$|rust-toolchain\.toml$)/u;
 
+/** The tests that load a crate's WASM; `@sunreye/scene`'s engine is `pv.wasm`'s (ADR 30). */
+const WASM_TESTS = ["packages/pv-wasm", "packages/sdk", "packages/scene/engine.test.ts"];
+
 /** The WASM the bun tests load, and the command that builds each. */
 const WASM: readonly (readonly [string, Step])[] = [
   ["packages/sdk/dist/profile.wasm", { run: ["bun", "run", "--cwd", "packages/sdk", "wasm"] }],
@@ -80,9 +83,7 @@ export function hookSteps(staged: Readonly<Staged>): readonly Step[] {
     ...WASM.flatMap(([built, step]) => (rust || !staged.exists(built) ? [step] : [])),
     { run: ["bun", "test", "--timeout", "120000", "--changed"] },
     // No import reaches a crate: the tests of the packages that load its WASM stand in.
-    ...(rust
-      ? [{ run: ["bun", "test", "--timeout", "120000", "packages/pv-wasm", "packages/sdk"] }]
-      : []),
+    ...(rust ? [{ run: ["bun", "test", "--timeout", "120000", ...WASM_TESTS] }] : []),
     ...(tested.length > 0 ? [{ run: ["cargo", "test", "--locked", ...packages(tested)] }] : []),
   ];
 }

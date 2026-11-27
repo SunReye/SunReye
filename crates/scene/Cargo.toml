@@ -1,0 +1,17 @@
+[package]
+name = "sunreye-scene"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+# An operation's module is declared by the `operations!` list in `src/ops/mod.rs`, which shear cannot read.
+[package.metadata.cargo-shear]
+ignored-paths = ["src/ops/*.rs"]

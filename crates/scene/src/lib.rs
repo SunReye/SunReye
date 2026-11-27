@@ -1,0 +1,21 @@
+//! The geometry engine (ADRs 30, 31): one scene of buildings, edited only by named operations.
+//!
+//! Metres, right-handed: +x east, -z north, +y up. Every element has a permanent [`Id`].
+//!
+//! The [`Engine`] is the whole interface. An operation is one module under `ops`, registered by
+//! one line in `ops/mod.rs`.
+
+mod answer;
+mod document;
+mod engine;
+mod ops;
+mod reading;
+mod scene;
+
+pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
+pub use engine::Engine;
+pub use ops::*;
+pub use scene::Id;
+
+#[cfg(test)]
+mod tests;

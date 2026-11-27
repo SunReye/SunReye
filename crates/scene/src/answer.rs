@@ -1,0 +1,94 @@
+//! What the engine answers (ADR 31).
+
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+
+use crate::Id;
+
+/// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
+/// counter-clockwise seen from outside.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mesh {
+    pub positions: Vec<f32>,
+    pub indices: Vec<u32>,
+}
+
+/// The values the engine derives for an element: metres, square metres, degrees.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Derived {
+    #[serde(rename_all = "camelCase")]
+    Part {
+        eave_height: f64,
+        ridge_height: f64,
+    },
+    Face {
+        pitch: f64,
+        area: f64,
+    },
+    Edge {
+        length: f64,
+    },
+}
+
+/// Meshes and derived values by element id. A roof face's mesh is under the face's id, a wall's
+/// under its wall-line edge's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reading {
+    pub meshes: BTreeMap<Id, Mesh>,
+    pub derived: BTreeMap<Id, Derived>,
+}
+
+/// What an operation changed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Answer {
+    pub created: Vec<Id>,
+    pub deleted: Vec<Id>,
+    /// The changed meshes and the touched elements' values.
+    pub changed: Reading,
+    pub warnings: Vec<Warning>,
+}
+
+/// Why the engine refused, worded by the host. Stable: a code is never renamed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Code {
+    /// A face would have no area.
+    CollapsingFace,
+    /// A document names one id twice.
+    DuplicateId,
+    /// A document holds an id its counter has not reached.
+    IdBeyondCounter,
+    /// A number is not finite, or outside what its argument allows.
+    InvalidNumber,
+    /// A document is not this format's JSON.
+    MalformedDocument,
+    UnknownField,
+    UnknownFormatVersion,
+    UnknownId,
+}
+
+/// A refused call: the scene is as before it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Refusal {
+    pub code: Code,
+    /// The offending elements, for the host to draw red.
+    pub ids: Vec<Id>,
+}
+
+/// Something the person should know about an operation that went through.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Warning {
+    pub code: Code,
+    pub ids: Vec<Id>,
+}
+
+impl Refusal {
+    pub(crate) const fn of(code: Code) -> Self {
+        Self {
+            code,
+            ids: Vec::new(),
+        }
+    }
+}
