@@ -457,7 +457,7 @@ Roof lines traced and not yet made a roof: a building of points and edges withou
 _Avoid_: Sketch, open outline
 
 **Pulling up**:
-Giving a traced roof its heights: its eaves to one height, then its ridges to theirs, which sets its faces' pitches. German UI: Höhe ziehen.
+Giving a roof made from roof lines its real heights: its eaves to their height and its faces to their pitch, which raises its ridges.
 _Avoid_: Extrude, lift
 
 **Dormer**:

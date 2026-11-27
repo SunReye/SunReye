@@ -8,6 +8,8 @@ ADR 20's editor moved, turned and sized by what a press landed on: a picked obje
 
 ## Decision
 
+**Understood untaught** (amended 2026-11-27, spec #908, the owner's principle). Anyone who opens the editor understands it without being taught: select, choose what to do, do it. Every gesture is one step, no state hides between gestures, and Esc backs out one step at a time. A rule that fails this is rejected.
+
 **Every action in the menu.** Every action on an object is reachable through the in-scene context menu, opened by a right click or a long press. It offers exactly what applies to what is under the pointer and to the selection, in the current filter. Toolbars and keyboard shortcuts are shortcuts to the same actions, never the only way. The floating context toolbar goes.
 
 **Select first, then act.** A left click selects. A right click selects what it is on and opens the verbs for the selection: Move, Rotate, Resize, Delete, Properties. Choosing a mode shows its handles. One transform gizmo serves every kind of object.
@@ -36,7 +38,7 @@ Move, Rotate, Resize and Edit shape chosen with nothing selected ask the person 
 **Handles per mode.** Each mode shows only its own handles:
 - *Move:* arrows along the ground axes and the eave's direction, and a free drag.
 - *Rotate:* one vertical ring. A roof item turns in its roof face.
-- *Resize:* edge and corner handles, and a pitch handle.
+- *Resize:* edge and corner handles, a pitch handle, and an eave-height handle (amended 2026-11-27, spec #908).
 
 While dragging, a value box shows the live value. Typing sets an exact value; Tab moves between fields.
 
@@ -127,7 +129,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 **Benchmark.** Each operation completes within one frame (16 ms) on a large house on a mid-range laptop. It is a benchmark, not a time a test asserts.
 
-**(amended 2026-11-27, spec #896 ticket 11)** The benchmark is `bun run bench:scene`, a bench target of `crates/scene` that no test and no gate step runs. It runs natively, not in WASM, on the machine at hand. Until step 2 names the house, the large house is the largest special construction by count of elements: the house with a terrace cut into its roof (ADR 35), 34 elements, kept as a saved document beside the benchmark. **(amended 2026-11-27, spec #908)** Step 2 names it: an L-house with a hip roof, four dormers, two chimneys and a garage, about 150 elements, kept as a saved document beside the benchmark. The browser's drag frame, one preview, one mesh update and one redraw, is measured on a reference laptop the owner names; until then in Chromium at 4× CPU throttling, reported and judged by no one, as this host has no GPU. Each operation is measured alone on that house loaded afresh, what it needs first (the lines Roof from lines names) left outside the measurement; so are the smallest rectangle and a drag of the whole house over 60 previews. It reports each one's median and longest time and judges none. The crate's tests run each of the benchmark's operations and its drag once, read no clock, and check that the document is that special construction, so the benchmark cannot fall behind the engine.
+**(amended 2026-11-27, spec #896 ticket 11)** The benchmark is `bun run bench:scene`, a bench target of `crates/scene` that no test and no gate step runs. It runs natively, not in WASM, on the machine at hand. Until step 2 names the house, the large house is the largest special construction by count of elements: the house with a terrace cut into its roof (ADR 35), 34 elements, kept as a saved document beside the benchmark. **(amended 2026-11-27, spec #908)** Step 2 names it: an L-house with a hip roof, four dormers and a garage, its chimneys added once ADR 35's roof items reach the engine (#909), kept as a saved document beside the benchmark. The browser's drag frame, one preview, one mesh update and one redraw, is measured on a reference laptop the owner names; until then in Chromium at 4× CPU throttling, reported and judged by no one, as this host has no GPU. Each operation is measured alone on that house loaded afresh, what it needs first (the lines Roof from lines names) left outside the measurement; so are the smallest rectangle and a drag of the whole house over 60 previews. It reports each one's median and longest time and judges none. The crate's tests run each of the benchmark's operations and its drag once, read no clock, and check that the document is that special construction, so the benchmark cannot fall behind the engine.
 
 **One user.** No multiplayer for now: one person edits a plant at a time, without reservations or locks.
 
@@ -144,7 +146,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 Everything else stays visible and is not pickable.
 
-**(amended 2026-11-27, spec #908)** Home's builder levels (ADR 35, *Layout*) choose the filter: Buildings and Surroundings choose Dach, Modules Module, Strings Verdrahtung, Equipment Equipment; drilling into an object keeps its filter, and there is no other filter control. Neighbours (ADR 33) are pickable in Dach.
+**(amended 2026-11-27, spec #908)** Home's builder levels (ADR 35, *Layout*) choose the filter: Buildings and Surroundings choose Dach, Modules Module, Strings Verdrahtung, Equipment Equipment; drilling into an object keeps its filter, and there is no other filter control. Neighbours (ADR 33) are pickable in Dach. At the inspector's root, and when an empty scene first opens, the filter is Dach.
 
 **(amended 2026-11-27, spec #908)** What the editor's step settled:
 - *Keys.* Rectangle B, Roof from lines F, Lay row P, Wire W, Duplicate Ctrl+D. A key works only in a filter that offers its mode.
@@ -152,14 +154,17 @@ Everything else stays visible and is not pickable.
 - *Hover.* With a mouse or pen, the nearest pickable object under the pointer is outlined faintly before a click; touch has none.
 - *Rotation's zero.* Rotate's value box shows and takes the angle turned since the drag began, in degrees, clockwise seen from above, as the engine's rotate. It carries no absolute heading; a face's azimuth stays in the inspector (ADR 17).
 - *Shallow views.* An arrow or ring seen within 15° of end-on is hidden, and the free drag on the ground is hidden while the camera is under 15° above it: there a small pointer move throws the object far.
-- *Pulling up* is Roof from lines run as one drag, not an operation of its own. A tap on a line picks its drawing's lines; the outline's outer lines are eaves and the inner ones ridges, hips and valleys; a tap on an outer line turns it between eave and verge, and the menu marks a step. Enter or "Höhe ziehen" begins the drag on an up-arrow handle: a first press, drag and release sets the eave height, a second the ridges, or a pitch is typed. The second release commits, one undo step; the value box takes both heights.
-- *Duplicate* (Dach only: buildings, parts, obstacles, ground items) is an operation run as a drag: the copy follows the pointer with snapping, a click commits it, one undo step, and the copy is selected. It is refused where the copy would touch another building. An equipment object names its own device and is not duplicated; modules are ADR 35's.
+- *Roof from lines.* A tap on a line picks its drawing's lines. Every outer line starts as an eave, so the roof is hipped; a tap on an outer line makes it a gable end and a second tap an eave again, shown by the line's style and named beside the pointer. The menu marks a step. Enter or "Dach erzeugen" makes the roof at once, its eaves 3 m high and its pitch 35°, one undo step, and leaves it selected in Resize.
+- *Pulling up* is no operation and no mode of its own: Resize's eave-height and pitch handles, each drag one finished undo step, or a height or pitch typed in the value box. No drag stays open between gestures.
+- *Duplicate* (Dach only: buildings, parts, obstacles, ground items) places the copy at once, 1 m east past the original's far side, or 1 m past whatever building stands there, and so on: it is never refused. One undo step; the copy is selected in Move, so moving it is the usual drag. A copy that follows a pointer with no button down was rejected: a hidden state, and a finger has no hover. An equipment object names its own device and is not duplicated; modules are ADR 35's.
 - *Engine reads and operations added:*
   - `pick`, a ray: the nearest element struck, its kind and the point struck, and on a wall the wall spot. What lies in front blocks: the editor drops a hit the filter does not let pick, and never picks through it.
   - `nearby`, a place, a level and a radius: the points and edges within reach, the snap candidates. The editor keeps no geometry and no index of its own.
+  - `pick` and `nearby` answer during a drag too, the one exception to `drag_running`: they edit nothing and are no step. They answer against the scene as last previewed and leave out what the drag moves, its ids and what they are made of, so nothing snaps to its own old place. Read, save and the smallest rectangle stay refused.
   - `placeTemplate`, a template, a corner and a turn: ADR 35's templates as generators, the L-house one building of two parts, each building keeping its recipe.
-  - `duplicate`, ids and an offset.
-  - Move, Rotate, Resize and Duplicate refuse a building made to touch another (`touching_building`), and Move a dormer onto another (`overlapping_part`). The checks are the engine's, as the editor holds no geometry.
+  - `duplicate`, ids: the engine finds the copy's place.
+  - Resize's `eaveHeight` handle: a part's id and metres; its faces keep their pitch and its ridges rise or fall with it.
+  - Move, Rotate and Resize refuse a building made to touch another (`touching_building`), and Move a dormer onto another (`overlapping_part`). The checks are the engine's, as the editor holds no geometry.
 
 ## Open
 
