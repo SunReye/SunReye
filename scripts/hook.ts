@@ -76,7 +76,7 @@ export function hookSteps(staged: Readonly<Staged>): readonly Step[] {
     ...(linted.length > 0 ? [{ run: [...OXLINT_CMD, ...linted] }] : []),
     { run: ["bun", "scripts/native-controls.ts"], reads: JS },
     { run: ["bun", "scripts/one-owner.ts"], reads: JS },
-    { run: ["bun", "scripts/fake-time.ts"], reads: JS },
+    { run: ["bun", "scripts/fake-time.ts"], reads: BOTH },
     { run: ["tsrs", "-p", "tsconfig.json"], reads: JS },
     { run: [...web, "check"], reads: JS },
     { run: [...web, "api:check"], reads: BOTH },

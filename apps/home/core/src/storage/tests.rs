@@ -845,6 +845,7 @@ async fn paused_time_holds_while_the_storage_thread_works() {
     storage
         .database()
         .run(|_| {
+            // real-time: the work whose wall-clock time the paused clock must not see.
             std::thread::sleep(Duration::from_millis(50));
             Ok(())
         })

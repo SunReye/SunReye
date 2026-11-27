@@ -771,7 +771,7 @@ async fn issued(calls: &AtomicU64, count: u64) {
         .unwrap();
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn it_issues_on_start_after_each_weather_issue_and_after_a_layout_change() {
     let plant = plant(&[NOON]).await;
     let drafts = vec![plant.string(None, 1, 0.0, 16)];

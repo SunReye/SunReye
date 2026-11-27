@@ -2,7 +2,6 @@
 //! while it keeps polling.
 
 use std::path::Path;
-use std::time::Duration;
 
 use axum::body::{Body, Bytes};
 use axum::http::{Request, StatusCode, header};
@@ -56,7 +55,7 @@ impl Core {
 
     /// The import's status once it no longer runs.
     async fn finished(&self, set_cookie: &str) -> Value {
-        until("the import finished", async || {
+        until(async || {
             let status = self.ask(set_cookie, get("/api/v1/import")).await.1;
             (status["state"] != "running").then_some(status)
         })
@@ -197,10 +196,9 @@ async fn the_core_keeps_polling_while_an_import_runs_and_refuses_a_second() {
     });
 
     let started = core.ask(&admin, start(Some("export.tar.gz"), &device));
-    let (status, _) = tokio::time::timeout(Duration::from_secs(5), started)
-        .await
-        .expect("the import holds up its request");
-    let polled = tokio::time::timeout(Duration::from_secs(20), readings.recv()).await;
+    // The import is held until `release`: a request that waited for it would never return.
+    let (status, _) = started.await;
+    let polled = readings.recv().await;
     let (_, running) = core.ask(&admin, get("/api/v1/import")).await;
     let again = core
         .refusal(&admin, start(Some("export.tar.gz"), &device))
@@ -210,7 +208,7 @@ async fn the_core_keeps_polling_while_an_import_runs_and_refuses_a_second() {
     let finished = core.finished(&admin).await;
 
     assert_eq!(status, StatusCode::ACCEPTED);
-    assert_eq!(polled.unwrap().unwrap().device.0, id(&device));
+    assert_eq!(polled.unwrap().device.0, id(&device));
     assert_eq!(running["state"], "running");
     assert_eq!(again, (StatusCode::CONFLICT, "import.busy".to_owned()));
     assert_eq!(finished["state"], "done", "{finished}");

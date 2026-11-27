@@ -307,7 +307,7 @@ async fn a_write_whose_request_is_dropped_mid_recipe_is_still_logged_and_starts_
         write = plant.device.writes.recv() => assert!(write.is_some()),
     }
 
-    let log = until("the write logged", async || {
+    let log = until(async || {
         let log = plant.log().await;
         (log != json!([])).then_some(log)
     })

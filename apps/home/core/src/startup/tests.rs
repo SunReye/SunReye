@@ -300,9 +300,9 @@ async fn configured_devices_are_polled_from_boot_and_strings_wire_to_their_inver
         Fake::new(Vec::new(), &[]).0,
         FakeArchive::new(Vec::new()).0,
     );
-    let read = tokio::time::timeout(Duration::from_secs(10), device.reads.recv()).await;
+    let read = device.reads.recv().await;
 
-    let read = read.unwrap().unwrap();
+    let read = read.unwrap();
     // A fresh connection: the first core's was the device's first.
     assert_eq!((read.connection, read.unit), (1, 0));
     stop.send(()).unwrap();
@@ -360,26 +360,21 @@ async fn weather_the_solar_forecast_and_learning_run_from_boot_once_the_plant_ha
         latitude: 52.52,
         longitude: 13.38,
     };
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
-    assert_eq!(fetched.unwrap().unwrap().1, rounded);
-    let learned = tokio::time::timeout(Duration::from_secs(10), past.recv()).await;
-    assert_eq!(learned.unwrap().unwrap().1, rounded);
-    let solar = async {
-        while solar_targets(address, &headers).await < 2 {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(10), solar)
-        .await
-        .unwrap();
+    let fetched = calls.recv().await;
+    assert_eq!(fetched.unwrap().1, rounded);
+    let learned = past.recv().await;
+    assert_eq!(learned.unwrap().1, rounded);
+    while solar_targets(address, &headers).await < 2 {
+        tokio::task::yield_now().await;
+    }
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 
     let (fake, mut calls) = Fake::new(weather(), &[]);
     let (_, stop, core) = start(dir.path(), fake, FakeArchive::new(Vec::new()).0);
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
+    let fetched = calls.recv().await;
 
-    assert_eq!(fetched.unwrap().unwrap().1, rounded);
+    assert_eq!(fetched.unwrap().1, rounded);
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 }
@@ -422,16 +417,11 @@ async fn spot_prices_are_fetched_from_boot_once_the_admin_chooses_a_bidding_zone
     let (status, _) = request(address, "PUT", "/api/v1/spot-prices", &headers, de_lu).await;
 
     assert_eq!(status, 200);
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
-    assert_eq!(fetched.unwrap().unwrap().1, BiddingZone::DeLu);
-    let stored = async {
-        while spot_targets(address, &headers).await < 1 {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(10), stored)
-        .await
-        .unwrap();
+    let fetched = calls.recv().await;
+    assert_eq!(fetched.unwrap().1, BiddingZone::DeLu);
+    while spot_targets(address, &headers).await < 1 {
+        tokio::task::yield_now().await;
+    }
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 
@@ -440,9 +430,9 @@ async fn spot_prices_are_fetched_from_boot_once_the_admin_chooses_a_bidding_zone
         spot: fake,
         ..boot(dir.path(), None, UNIX_EPOCH)
     });
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
+    let fetched = calls.recv().await;
 
-    assert_eq!(fetched.unwrap().unwrap().1, BiddingZone::DeLu);
+    assert_eq!(fetched.unwrap().1, BiddingZone::DeLu);
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 }

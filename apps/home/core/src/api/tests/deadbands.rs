@@ -178,9 +178,7 @@ async fn a_changed_deadband_writes_the_pending_change_points() {
     let connection = core.connection(&set_cookie, &gateway).await;
     let device = core.deye(&set_cookie, &connection, 0).await;
     let voltage = core.bus.intern("battery.voltage", None);
-    let read = tokio::time::timeout(Duration::from_secs(20), first(&mut readings, voltage))
-        .await
-        .unwrap();
+    let read = first(&mut readings, voltage).await;
     // Offered again, so storage holds it before the change whatever the bus's pace; a repeat
     // of its instant is not stored twice.
     core.storage.record(read).await.unwrap();
