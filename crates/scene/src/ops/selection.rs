@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::shape;
-use crate::scene::{Building, Point, Recipe, Scene};
+use crate::scene::{Building, Item, Point, Recipe, Scene};
 use crate::{Code, Id, Refusal};
 
 /// The points of the buildings, parts and points `ids` name, each once.
@@ -44,6 +44,43 @@ pub fn points<'scene>(
                 .filter(move |point| chosen.contains(&point.id))
         })
         .collect())
+}
+
+/// The centres of the roof items that go with the group `ids`: those of each part whose whole
+/// wall line goes, and those without a part where their whole building does.
+pub fn centres<'scene>(scene: &'scene mut Scene, ids: &[Id]) -> Vec<&'scene mut [f64; 2]> {
+    let mut centres = Vec::new();
+
+    for building in &mut scene.buildings {
+        let chosen = chosen(building, ids);
+        // A building of only items has no point to choose: it goes by its id alone.
+        let whole = ids.contains(&building.id)
+            || (!chosen.is_empty() && chosen.len() == building.points.len());
+        let gone: Vec<Id> = building
+            .parts
+            .iter()
+            .filter(|part| {
+                let mut sides = part.wall_line.iter();
+
+                sides.all(|side| {
+                    let edge = building.edges.iter().find(|edge| edge.id == side.edge);
+
+                    edge.is_some_and(|edge| chosen.contains(&edge.from))
+                })
+            })
+            .map(|part| part.id)
+            .collect();
+
+        for item in &mut building.items {
+            if let Item::Roof { part, centre, .. } = item
+                && (whole || gone.contains(part))
+            {
+                centres.push(centre);
+            }
+        }
+    }
+
+    centres
 }
 
 /// The corners of the fixed faces that go with the group `ids`: those of each part whose whole

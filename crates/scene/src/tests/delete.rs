@@ -47,7 +47,7 @@ fn a_deleted_part_takes_its_wall_line_along_and_the_last_one_its_building() {
 
 /// A house 4 m square with a garage 2 m wide against its east wall, edge 10, each under a
 /// flat face: parts 15 and 16, faces 17 and 18.
-fn garaged() -> Engine {
+pub(super) fn garaged() -> Engine {
     let mut engine = Engine::default();
     let side = |edge: u64| format!(r#"{{"edge":{edge},"overhang":0.0}}"#);
     let part = |id: u64, edges: [u64; 4], face: u64| {

@@ -6,7 +6,7 @@
     reason = "a fused multiply is a library call in WASM"
 )]
 
-use crate::scene::{Building, Edge, Face, Part, Scene};
+use crate::scene::{Building, Edge, Face, Item, Part, Scene};
 use crate::{Code, Id, Refusal, polygon, roof};
 
 /// The building that `has` the element `id`, to edit; refused where the scene has no such
@@ -113,21 +113,16 @@ pub fn loose(building: &mut Building) {
     building.points.retain(|point| held(point.id));
 }
 
-/// Drops the buildings an edit left nothing of.
+/// Drops the buildings an edit left nothing of: no point, and no item to give a new place.
 pub fn tidy(scene: &mut Scene) {
     scene
         .buildings
-        .retain(|building| !building.points.is_empty());
+        .retain(|building| !(building.points.is_empty() && building.items.is_empty()));
 }
 
 /// Makes the edges `kept` and `gone`, which meet at `point`, the one edge `kept`.
 fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
     let areas = areas(building);
-    let area = |face: &Face| {
-        let area = areas.iter().find(|area| area.0 == face.id);
-
-        area.map_or(0.0, |area| area.1)
-    };
     let far = building.edge(gone).map(|edge| {
         if edge.from == point {
             edge.to
@@ -138,6 +133,13 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
     let Some(far) = far else {
         return;
     };
+    // How far along the joined edge the gone one starts, where it runs on from the kept one:
+    // edges of a wall line do, and only those carry items.
+    let onward = building.edge(gone).is_some_and(|edge| edge.from == point);
+    let run = building
+        .edge(kept)
+        .filter(|edge| onward && edge.to == point);
+    let before = run.and_then(|edge| building.ends(edge)).map(length);
 
     building.edges.retain(|edge| edge.id != gone);
 
@@ -151,6 +153,26 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
         *end = far;
     }
 
+    for item in &mut building.items {
+        if let (Item::Wall { edge, offset, .. }, Some(before)) = (item, before)
+            && *edge == gone
+        {
+            (*edge, *offset) = (kept, *offset + before);
+        }
+    }
+
+    merge(building, kept, gone, &areas);
+}
+
+/// Makes the faces that rose from the joined edges `kept` and `gone` one face, the larger
+/// (ADR 30); its roof items stay, and the others' lie on it.
+fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
+    let area = |face: &Face| {
+        let area = areas.iter().find(|area| area.0 == face.id);
+
+        area.map_or(0.0, |area| area.1)
+    };
+
     for part in &mut building.parts {
         part.wall_line.retain(|side| side.edge != gone);
 
@@ -162,7 +184,6 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
             face.base_edge = Some(kept);
         }
 
-        // Faces that rose from the two edges are one face now: the larger (ADR 30).
         let joined = part
             .faces
             .iter()
@@ -170,9 +191,20 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
         let larger = joined
             .max_by(|a, b| area(a).total_cmp(&area(b)))
             .map(|face| face.id);
+        let merged = |face: &Face| face.base_edge == Some(kept) && Some(face.id) != larger;
 
-        part.faces
-            .retain(|face| face.base_edge != Some(kept) || Some(face.id) == larger);
+        for item in &mut building.items {
+            if let (Item::Roof { face, .. }, Some(larger)) = (item, larger)
+                && part
+                    .faces
+                    .iter()
+                    .any(|gone| gone.id == *face && merged(gone))
+            {
+                *face = larger;
+            }
+        }
+
+        part.faces.retain(|face| !merged(face));
     }
 }
 

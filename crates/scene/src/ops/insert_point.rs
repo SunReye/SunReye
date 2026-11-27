@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use super::{fixed, shape};
 use crate::draft::Draft;
-use crate::scene::{Edge, Point, WallEdge};
+use crate::scene::{Edge, Item, Point, WallEdge};
 use crate::{Code, Id, Refusal};
 
 /// A new point on an edge, splitting it: the start piece keeps the edge's id (ADR 30).
@@ -68,6 +68,16 @@ impl InsertPoint {
                 };
 
                 part.wall_line.insert(at + 1, side);
+            }
+        }
+
+        // A wall item at or after the new point stands on the end piece; one across it stays.
+        for item in &mut building.items {
+            if let Item::Wall { edge, offset, .. } = item
+                && *edge == self.edge
+                && *offset >= self.offset
+            {
+                (*edge, *offset) = (piece, *offset - self.offset);
             }
         }
 
