@@ -7,7 +7,7 @@ use super::roof_from_lines::edge;
 use super::{close, corners, face, heights, placed, reloads, sorted};
 use crate::{Derived, Engine, Id, Operation, Reading, ReadyRoof, RoofFromLines, Standing};
 
-type Flat = [f64; 2];
+use super::Flat;
 type Line = [Flat; 2];
 
 /// One part made of drawn lines.
@@ -47,7 +47,7 @@ fn chain(places: &[Flat]) -> Vec<Line> {
 }
 
 fn whole(engine: &Engine) -> Reading {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let buildings = saved["scene"]["buildings"].as_array().unwrap();
 
     // Every special construction is one building.
@@ -67,7 +67,8 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             Derived::Part { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
-            | Derived::RoofItem { .. } => None,
+            | Derived::RoofItem { .. }
+            | Derived::Point { .. } => None,
         });
 
     faces.collect()
@@ -75,7 +76,7 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
 
 /// The wall-line edges of the part `part`.
 fn walls(engine: &Engine, part: u64) -> Vec<Id> {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let parts = saved["scene"]["buildings"][0]["parts"].as_array().unwrap();
     let part = parts.iter().find(|held| held["id"] == part).unwrap();
     let sides = part["wallLine"].as_array().unwrap().iter();
@@ -345,7 +346,12 @@ fn a_bay_traced_at_a_fixed_height_has_its_walls_from_there_up() {
         );
     }
 
-    assert!(engine.save().contains(r#""standing":{"height":2.5}"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#""standing":{"height":2.5}"#)
+    );
     reloads(&engine);
 }
 

@@ -1,13 +1,8 @@
 //! The smallest rectangle around plan positions (ADR 35), as Place roof takes one.
 
-#![expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-
 use serde::Serialize;
 
-use crate::roof::{Flat, cross};
+use crate::flat::{Flat, cross};
 
 /// A rectangle on the ground as Place roof takes it.
 #[derive(Clone, Debug, PartialEq, Serialize)]

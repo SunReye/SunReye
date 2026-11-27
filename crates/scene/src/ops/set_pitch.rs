@@ -30,17 +30,19 @@ impl SetPitch {
         for building in &mut draft.scene.buildings {
             let mut faces = building.parts.iter_mut().flat_map(|part| &mut part.faces);
 
-            if let Some(face) = faces.find(|face| face.id == self.face) {
-                if face.base_edge.is_none() && face.level_line.is_none() {
-                    return Err(refused(Code::NoBaseEdge));
-                }
+            let Some(face) = faces.find(|face| face.id == self.face) else {
+                continue;
+            };
 
-                face.pitch = self.pitch;
-                // The recipe's top no longer tells this roof.
-                shape::by_hand(building);
-
-                return Ok(());
+            if face.base_edge.is_none() && face.level_line.is_none() {
+                return Err(refused(Code::NoBaseEdge));
             }
+
+            face.pitch = self.pitch;
+            // The recipe's top no longer tells this roof.
+            shape::by_hand(building);
+
+            return Ok(());
         }
 
         Err(refused(Code::UnknownId))

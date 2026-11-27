@@ -115,6 +115,20 @@ const RECTANGLE = JSON.stringify({
   eaveHeight: 2.5,
 });
 
+/** The values a drawn rectangle answers with: its part, points, edges and face. */
+const VALUES = [
+  { id: 2, kind: "part", eaveHeight: 2.5, ridgeHeight: 2.5 },
+  { id: 3, kind: "point", x: 4, z: -3 },
+  { id: 4, kind: "point", x: 0, z: -3 },
+  { id: 5, kind: "point", x: 0, z: 0 },
+  { id: 6, kind: "point", x: 4, z: 0 },
+  { id: 7, kind: "edge", from: 3, to: 4, length: 4 },
+  { id: 8, kind: "edge", from: 4, to: 5, length: 3 },
+  { id: 9, kind: "edge", from: 5, to: 6, length: 4 },
+  { id: 10, kind: "edge", from: 6, to: 3, length: 3 },
+  { id: 11, kind: "face", pitch: 0 },
+];
+
 test("an engine handle loads a document, draws a rectangle and saves", () => {
   const engine = wasm.engine_open();
 
@@ -130,14 +144,7 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
       created: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       deleted: [],
       warnings: [],
-      derived: [
-        { id: 2, kind: "part", eaveHeight: 2.5, ridgeHeight: 2.5 },
-        { id: 7, kind: "edge", length: 4 },
-        { id: 8, kind: "edge", length: 3 },
-        { id: 9, kind: "edge", length: 4 },
-        { id: 10, kind: "edge", length: 3 },
-        { id: 11, kind: "face", pitch: 0 },
-      ],
+      derived: VALUES,
       meshes: [
         { id: 7, positions: [0, 12], indices: [48, 6] },
         { id: 8, positions: [72, 12], indices: [120, 6] },
@@ -177,6 +184,9 @@ test("an engine handle drags a move, commits it and takes it back", () => {
 
   expect(shown(send(wasm.engine_begin, engine, moved(1)))).toBe(5);
   expect(send(wasm.engine_apply, engine, RECTANGLE).header).toEqual({
+    refused: { code: "drag_running", ids: [] },
+  });
+  expect(frame(wasm.engine_save(engine)).header).toEqual({
     refused: { code: "drag_running", ids: [] },
   });
   expect(shown(send(wasm.engine_preview, engine, moved(2)))).toBe(6);

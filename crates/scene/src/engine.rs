@@ -75,10 +75,14 @@ impl Engine {
         Ok(answer)
     }
 
-    /// The scene as one document: during a drag, as last previewed.
-    #[must_use]
-    pub fn save(&self) -> String {
-        document::save(&self.scene, self.next_id)
+    /// The scene as one document.
+    ///
+    /// # Errors
+    /// A refusal during a drag: what it shows is no step yet.
+    pub fn save(&self) -> Result<String, Refusal> {
+        self.idle()?;
+
+        Ok(document::save(&self.scene, self.next_id))
     }
 
     /// Runs one operation as one step.

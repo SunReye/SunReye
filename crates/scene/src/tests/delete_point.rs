@@ -22,7 +22,7 @@ fn a_deleted_point_joins_its_two_edges_and_the_first_by_direction_keeps_its_id()
     let mut engine = drawn();
     // The south-west corner, between the west edge 8 and the south edge 9.
     let answer = apply(&mut engine, 5).unwrap();
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert_eq!(
         (&answer.created, &answer.deleted),
@@ -50,7 +50,7 @@ fn a_face_whose_base_edge_is_joined_away_rises_from_the_joined_edge() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     // The south-west corner: the west gable's edge 7 runs on into the south eave 8.
     let answer = apply(&mut engine, 4).unwrap();
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert_eq!(answer.deleted, [4, 8].map(Id));
     assert!(saved.contains(r#"{"id":7,"from":3,"to":5}"#));
@@ -65,7 +65,7 @@ fn faces_whose_base_edges_are_joined_merge_and_the_larger_keeps_its_id() {
     // The north-west corner, between the north eave 10 under the long face 14 and the west
     // eave 7 under the hip end 11.
     let answer = apply(&mut engine, 3).unwrap();
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert_eq!(answer.deleted, [3, 7, 11].map(Id));
     assert!(saved.contains(r#"{"id":10,"from":6,"to":4}"#));
@@ -82,11 +82,11 @@ fn a_deleted_point_that_leaves_no_face_is_refused() {
 
     apply(&mut engine, 5).unwrap();
 
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     // A triangle's corner: two edges bound nothing.
     assert_eq!(apply(&mut engine, 6), refused(Code::CollapsingFace, &[11]));
     assert_eq!(apply(&mut engine, 5), refused(Code::UnknownId, &[5]));
     assert_eq!(apply(&mut engine, 8), refused(Code::WrongKind, &[8]));
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }

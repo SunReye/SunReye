@@ -12,10 +12,6 @@ serde_json.workspace = true
 [lints]
 workspace = true
 
-# An operation's module is declared by the `operations!` list in `src/ops/mod.rs`, which shear cannot read.
-[package.metadata.cargo-shear]
-ignored-paths = ["src/ops/*.rs"]
-
 # The benchmark (ADR 31): `bun run bench:scene`. It reports times and is no test.
 [[bench]]
 name = "operations"

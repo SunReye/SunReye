@@ -42,12 +42,12 @@ fn an_overhang_carries_its_face_on_down_its_plane_and_changes_no_pitch_or_ridge(
 #[test]
 fn an_overhang_is_set_on_one_edge_alone_and_keeps_the_recipe() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     set(&mut engine, 7, 0.0).unwrap();
 
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         before.replacen(
             r#"{"edge":7,"overhang":0.3}"#,
             r#"{"edge":7,"overhang":0.0}"#,
@@ -79,7 +79,7 @@ fn a_verge_without_overhang_ends_its_faces_over_the_wall() {
 #[test]
 fn a_negative_overhang_is_refused_and_names_its_edge() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     assert_eq!(
         set(&mut engine, 8, -0.1),
@@ -88,7 +88,7 @@ fn a_negative_overhang_is_refused_and_names_its_edge() {
             ids: vec![Id(8)]
         })
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -117,6 +117,7 @@ fn a_document_with_a_negative_overhang_is_refused() {
     let (engine, _) = placed(ReadyRoof::Satteldach);
     let saved = engine
         .save()
+        .unwrap()
         .replacen(r#""overhang":0.5"#, r#""overhang":-0.5"#, 1);
 
     assert_eq!(

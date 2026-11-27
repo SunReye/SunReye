@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use crate::draft::Draft;
-use crate::roof::{Flat, cross};
+use crate::flat::{Flat, between, cross, share};
 use crate::scene::{Building, Edge, Point, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -13,7 +13,7 @@ use crate::{Code, Id, Refusal};
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawLine {
     /// Each click's x and z. One at a point already drawn joins it.
-    pub points: Vec<[f64; 2]>,
+    pub points: Vec<Flat>,
 }
 
 impl DrawLine {
@@ -74,7 +74,9 @@ impl Sketch {
             let points = building.points.iter().map(|point| point.id);
             let edges = building.edges.iter().map(|edge| edge.id);
 
-            sketch.owner.extend(points.chain(edges).map(|id| (id, index)));
+            sketch
+                .owner
+                .extend(points.chain(edges).map(|id| (id, index)));
             sketch.points.extend(building.points.iter().cloned());
             sketch.edges.extend(building.edges.iter().cloned());
         }
@@ -127,7 +129,8 @@ impl Sketch {
         stops.dedup_by_key(|stop| stop.1);
 
         for (&(_, a), &(_, b)) in stops.iter().zip(stops.iter().skip(1)) {
-            let joined = |edge: &Edge| [edge.from, edge.to] == [a, b] || [edge.to, edge.from] == [a, b];
+            let joined =
+                |edge: &Edge| [edge.from, edge.to] == [a, b] || [edge.to, edge.from] == [a, b];
 
             if !self.edges.iter().any(joined) {
                 self.edges.push(Edge {
@@ -141,7 +144,13 @@ impl Sketch {
 
     /// Where the line `from`–`to` meets `edge`: the edge's ends on the line are stops of the
     /// line, and the edge is split at the line's ends on it and where the two cross.
-    fn meet(&mut self, edge: &Edge, [from, to]: [Id; 2], stops: &mut Vec<Stop>, draft: &mut Draft<'_>) {
+    fn meet(
+        &mut self,
+        edge: &Edge,
+        [from, to]: [Id; 2],
+        stops: &mut Vec<Stop>,
+        draft: &mut Draft<'_>,
+    ) {
         let line = [self.at(from), self.at(to)];
         let run = [self.at(edge.from), self.at(edge.to)];
         // Each end's side of the other line: zero on it.
@@ -153,11 +162,11 @@ impl Sketch {
         let passed = [(start, edge.from, run[0]), (end, edge.to, run[1])]
             .into_iter()
             .filter(|&(_, id, _)| id != from && id != to)
-            .filter_map(|(side, id, at)| on(side, id, along(line, at)));
+            .filter_map(|(side, id, at)| on(side, id, share(line, at)));
         let mut splits: Vec<Stop> = [(first, from, line[0]), (last, to, line[1])]
             .into_iter()
             .filter(|&(_, id, _)| id != edge.from && id != edge.to)
-            .filter_map(|(side, id, at)| on(side, id, along(run, at)))
+            .filter_map(|(side, id, at)| on(side, id, share(run, at)))
             .collect();
         let before = stops.len();
 
@@ -165,7 +174,7 @@ impl Sketch {
 
         if start * end < 0.0 && first * last < 0.0 {
             let (along_line, along_run) = (first / (first - last), start / (start - end));
-            let id = self.point(between(line, along_line), draft);
+            let id = self.point(between(line[0], line[1], along_line), draft);
 
             stops.push((along_line, id));
             splits.push((along_run, id));
@@ -213,7 +222,10 @@ impl Sketch {
             touched,
         } = self;
         let joined = |id: Id| owner.get(&id).is_none_or(|index| touched.contains(index));
-        let points: Vec<Point> = points.into_iter().filter(|point| joined(point.id)).collect();
+        let points: Vec<Point> = points
+            .into_iter()
+            .filter(|point| joined(point.id))
+            .collect();
         let edges: Vec<Edge> = edges.into_iter().filter(|edge| joined(edge.id)).collect();
         // The first it touched is the lowest, so taking the others out leaves it in its place.
         let first = touched.first().copied();
@@ -253,20 +265,10 @@ impl Sketch {
 }
 
 /// Whether two numbers are one, a negative zero being zero.
+#[expect(
+    clippy::float_cmp,
+    reason = "a join is exact (ADR 30): a click joins only the very place of a point"
+)]
 fn same(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 0.0
-}
-
-/// How far along `line` the place `at` on it lies: 0 at its start, 1 at its end.
-#[expect(clippy::suboptimal_flops, reason = "a fused multiply is a library call in WASM")]
-fn along([from, to]: [Flat; 2], at: Flat) -> f64 {
-    let (x, z) = (to[0] - from[0], to[1] - from[1]);
-
-    ((at[0] - from[0]) * x + (at[1] - from[1]) * z) / (x * x + z * z)
-}
-
-/// The place `along` the `line`.
-#[expect(clippy::suboptimal_flops, reason = "a fused multiply is a library call in WASM")]
-fn between([from, to]: [Flat; 2], along: f64) -> Flat {
-    [from[0] + along * (to[0] - from[0]), from[1] + along * (to[1] - from[1])]
+    a == b
 }

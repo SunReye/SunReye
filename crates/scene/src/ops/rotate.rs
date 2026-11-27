@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 use super::selection;
 use crate::draft::Draft;
+use crate::flat::Flat;
 use crate::{Code, Id, Refusal};
 
 /// Turns a group of buildings, parts and points about a centre: written into their points.
@@ -10,7 +11,7 @@ use crate::{Code, Id, Refusal};
 pub struct Rotate {
     pub ids: Vec<Id>,
     /// x and z.
-    pub centre: [f64; 2],
+    pub centre: Flat,
     /// Degrees, clockwise seen from above.
     pub angle: f64,
 }
@@ -44,18 +45,17 @@ impl Rotate {
 }
 
 /// Where a plan position lands, turned `angle` degrees clockwise seen from above about `centre`.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-pub(super) fn about([x, z]: [f64; 2], angle: f64) -> impl Fn([f64; 2]) -> [f64; 2] {
+pub(super) fn about([x, z]: Flat, angle: f64) -> impl Fn(Flat) -> Flat {
     let (sin, cos) = turn(angle);
 
     move |[at_x, at_z]| {
         // North, -z, turns to east, +x.
         let (east, south) = (at_x - x, at_z - z);
 
-        [x + (east * cos - south * sin), z + (east * sin + south * cos)]
+        [
+            x + (east * cos - south * sin),
+            z + (east * sin + south * cos),
+        ]
     }
 }
 

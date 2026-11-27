@@ -19,7 +19,12 @@ pub struct Delete {
 impl Delete {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let all = draft.scene.ids();
-        let unknown: Vec<Id> = self.ids.iter().filter(|id| !all.contains(id)).copied().collect();
+        let unknown: Vec<Id> = self
+            .ids
+            .iter()
+            .filter(|id| !all.contains(id))
+            .copied()
+            .collect();
 
         if !unknown.is_empty() {
             return Err(Refusal {
@@ -28,7 +33,10 @@ impl Delete {
             });
         }
 
-        draft.scene.buildings.retain(|building| !self.ids.contains(&building.id));
+        draft
+            .scene
+            .buildings
+            .retain(|building| !self.ids.contains(&building.id));
 
         // An item goes alone: that is no edit of its building's shape.
         for building in &mut draft.scene.buildings {
@@ -36,7 +44,13 @@ impl Delete {
         }
 
         let touched = |building: &Building| building.ids().any(|id| self.ids.contains(&id));
-        let edited: Vec<Id> = draft.scene.buildings.iter().filter(|building| touched(building)).map(|building| building.id).collect();
+        let edited: Vec<Id> = draft
+            .scene
+            .buildings
+            .iter()
+            .filter(|building| touched(building))
+            .map(|building| building.id)
+            .collect();
 
         for building in &mut draft.scene.buildings {
             self.whole(building);
@@ -85,7 +99,12 @@ impl Delete {
     /// Takes the points the ids name out of `building`: one that went with another is gone.
     fn points(&self, building: &mut Building) {
         let named = |point: &&Point| self.ids.contains(&point.id);
-        let points: Vec<Id> = building.points.iter().filter(named).map(|point| point.id).collect();
+        let points: Vec<Id> = building
+            .points
+            .iter()
+            .filter(named)
+            .map(|point| point.id)
+            .collect();
         let left = |building: &Building, id: Id| building.points.iter().any(|point| point.id == id);
 
         for point in points {

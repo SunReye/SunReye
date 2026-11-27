@@ -1,14 +1,10 @@
-#![expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-
 use serde::Deserialize;
 
 use super::place_roof::{Rise, Shape};
 use super::shape;
 use crate::draft::Draft;
-use crate::roof::{self, Flat};
+use crate::flat::Flat;
+use crate::roof;
 use crate::scene::Standing;
 use crate::{Code, Id, Refusal};
 
@@ -21,7 +17,7 @@ pub struct PlaceDormer {
     /// A roof face with a slope.
     pub face: Id,
     /// The middle of its wall line, seen from above.
-    pub middle: [f64; 2],
+    pub middle: Flat,
     /// Its wall line's size across the face's slope.
     pub width: f64,
     /// Its wall line's size up the face, measured level.
@@ -51,14 +47,9 @@ pub enum ReadyDormer {
 impl PlaceDormer {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let (width, depth) = (self.width, self.depth);
-        let [x, z] = self.middle;
-        let eave = self.eave_height.unwrap_or_default();
         let named = vec![self.face];
 
-        if ![width, depth, x, z, eave].iter().all(|number| number.is_finite())
-            || width < 0.0
-            || depth < 0.0
-        {
+        if !self.sound() {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
@@ -79,22 +70,35 @@ impl PlaceDormer {
         let shape = self.shape(rising.2 * depth)?;
         let place = self.place(&rising);
 
-        if !shape.corners.iter().zip(shape.corners.iter().cycle().skip(1)).all(|(&from, &to)| {
+        let sides = shape
+            .corners
+            .iter()
+            .zip(shape.corners.iter().cycle().skip(1));
+        let covered = |(&from, &to): (&Flat, &Flat)| {
             let between = [f64::midpoint(from[0], to[0]), f64::midpoint(from[1], to[1])];
 
-            roof::covers(building, self.face, place(from)) && roof::covers(building, self.face, place(between))
-        }) {
+            roof::covers(building, self.face, place(from))
+                && roof::covers(building, self.face, place(between))
+        };
+
+        if !sides.clone().all(covered) {
             return Err(Refusal {
                 code: Code::OffFace,
                 ids: named,
             });
         }
 
+        let walls: Vec<Flat> = shape.corners.iter().map(|&corner| place(corner)).collect();
+
+        shape::apart(building, self.face, &walls)?;
+
         let mut building = building.clone();
 
         // A part more is no roof its recipe makes.
         shape::by_hand(&mut building);
-        shape.part(&mut building, Standing::Face(self.face), place, || draft.id());
+        shape.part(&mut building, Standing::Face(self.face), place, || {
+            draft.id()
+        });
 
         for kept in &mut draft.scene.buildings {
             if kept.id == building.id {
@@ -107,9 +111,24 @@ impl PlaceDormer {
         Ok(())
     }
 
+    /// Whether its numbers are numbers and its sizes not under zero.
+    fn sound(&self) -> bool {
+        let (width, depth) = (self.width, self.depth);
+        let [x, z] = self.middle;
+        let eave = self.eave_height.unwrap_or_default();
+        let finite = [width, depth, x, z, eave]
+            .iter()
+            .all(|number| number.is_finite());
+
+        finite && width >= 0.0 && depth >= 0.0
+    }
+
     /// Where a place of the dormer's own frame lies: x across from its left cheek, z down the
     /// face from its back. `rising` is a place on the face's line and the level direction up it.
-    fn place(&self, &(origin, [up_x, up_z], _): &(Flat, Flat, f64)) -> impl Fn(Flat) -> Flat + use<> {
+    fn place(
+        &self,
+        &(origin, [up_x, up_z], _): &(Flat, Flat, f64),
+    ) -> impl Fn(Flat) -> Flat + use<> {
         let (width, depth) = (self.width, self.depth);
         let [x, z] = self.middle;
         // How far up the face from its line the middle lies.
@@ -132,7 +151,10 @@ impl PlaceDormer {
     /// the back. `top` is how far the face rises under it, from its front to its back.
     fn shape(&self, top: f64) -> Result<Shape, Refusal> {
         let (width, depth) = (self.width, self.depth);
-        let fixed = matches!(self.dormer, ReadyDormer::Flachdachgaube | ReadyDormer::Zwerchhaus);
+        let fixed = matches!(
+            self.dormer,
+            ReadyDormer::Flachdachgaube | ReadyDormer::Zwerchhaus
+        );
         let eave = match self.dormer {
             ReadyDormer::Flachdachgaube => top,
             ReadyDormer::Zwerchhaus => 0.0,

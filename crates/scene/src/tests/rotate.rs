@@ -11,7 +11,7 @@ fn rotated(ids: &[u64], centre: [f64; 2], angle: f64) -> Operation {
 
 /// Every saved point's x and z.
 fn places(engine: &Engine) -> Vec<[f64; 2]> {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
 
     saved["scene"]["buildings"][0]["points"]
         .as_array()
@@ -95,7 +95,7 @@ fn a_rotation_is_refused_as_a_move_is() {
                 ids: ids.iter().copied().map(Id).collect()
             })
         );
-        assert_eq!(engine.save(), drawn().save());
+        assert_eq!(engine.save().unwrap(), drawn().save().unwrap());
     };
 
     refused(rotated(&[1, 40], [0.0, 0.0], 90.0), Code::UnknownId, &[40]);

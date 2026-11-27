@@ -15,7 +15,7 @@ const POLYGON: &str = "[[0.0,4.0,8.0],[10.0,4.0,8.0],[10.0,6.0,4.0],[0.0,6.0,4.0
 
 /// A placed Flachdach's document with the fixed face 12 over `polygon` added to its part.
 pub(super) fn document(polygon: &str) -> String {
-    let saved = placed(ReadyRoof::Flachdach).0.save();
+    let saved = placed(ReadyRoof::Flachdach).0.save().unwrap();
     let faces = r#"{"id":11,"pitch":0.0,"height":3.0}]"#;
 
     assert!(saved.contains(faces), "{saved}");
@@ -44,7 +44,7 @@ fn a_fixed_face_keeps_its_own_polygon_through_save_and_load() {
     let answer = engine.load(&saved).unwrap();
 
     assert_eq!(answer.created, (1..=12).map(Id).collect::<Vec<_>>());
-    assert_eq!(engine.save(), saved);
+    assert_eq!(engine.save().unwrap(), saved);
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn a_pitch_typed_for_a_fixed_face_is_refused() {
     });
 
     assert_eq!(engine.apply(&pitch), Err(refused(&[12])));
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
 }
 
 #[test]
@@ -124,6 +124,7 @@ fn a_fixed_face_moves_and_turns_with_its_building_or_part() {
     assert!(
         engine
             .save()
+            .unwrap()
             .contains("[[2.0,4.0,6.5],[12.0,4.0,6.5],[12.0,6.0,2.5],[2.0,6.0,2.5]]")
     );
 
@@ -138,6 +139,7 @@ fn a_fixed_face_moves_and_turns_with_its_building_or_part() {
     assert!(
         engine
             .save()
+            .unwrap()
             .contains("[[2.0,4.0,6.5],[2.0,4.0,16.5],[6.0,6.0,16.5],[6.0,6.0,6.5]]")
     );
 }
@@ -150,7 +152,7 @@ fn a_cancelled_drag_puts_a_fixed_face_back() {
     engine.preview(&moved(&[1], [3.0, 4.0])).unwrap();
     engine.cancel().unwrap();
 
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
 }
 
 #[test]
@@ -161,7 +163,7 @@ fn moving_or_turning_some_points_of_a_part_would_leave_its_fixed_face_behind_and
         engine.apply(&moved(&[3, 4], [1.0, 0.0])),
         Err(refused(&[12]))
     );
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
     assert_eq!(
         engine.apply(&Operation::Rotate(Rotate {
             ids: vec![Id(3), Id(4)],
@@ -170,23 +172,28 @@ fn moving_or_turning_some_points_of_a_part_would_leave_its_fixed_face_behind_and
         })),
         Err(refused(&[12]))
     );
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
     // Every point of the part is the part.
     engine.apply(&moved(&[3, 4, 5, 6], [1.0, 0.0])).unwrap();
-    assert!(engine.save().contains("[[1.0,4.0,8.0],[11.0,4.0,8.0],"));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains("[[1.0,4.0,8.0],[11.0,4.0,8.0],")
+    );
 }
 
 #[test]
 fn a_building_holding_a_fixed_face_is_not_resized() {
     let mut engine = fixed();
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     // From its recipe by an edge, and stretched by a corner once the recipe is gone.
     assert_eq!(
         engine.apply(&resize(r#""id":1,"handle":"edge","edge":9,"value":2.0"#)),
         Err(refused(&[12]))
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 
     engine
         .load(
@@ -216,7 +223,7 @@ fn a_point_of_the_wall_line_under_a_fixed_face_is_not_moved() {
         engine.apply(&point_moved(3, [-1.0, 0.0])),
         Err(refused(&[12]))
     );
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
 }
 
 #[test]
@@ -224,7 +231,7 @@ fn an_edge_of_the_wall_line_under_a_fixed_face_takes_no_new_point() {
     let mut engine = fixed();
 
     assert_eq!(engine.apply(&inserted(7, 2.0)), Err(refused(&[12])));
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
 }
 
 #[test]
@@ -232,7 +239,7 @@ fn a_point_of_the_wall_line_under_a_fixed_face_is_not_deleted() {
     let mut engine = fixed();
 
     assert_eq!(engine.apply(&point_deleted(3)), Err(refused(&[12])));
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
 }
 
 #[test]
@@ -241,7 +248,11 @@ fn a_fixed_face_is_deleted_and_leaves_its_part() {
     let answer = engine.apply(&deleted(&[12])).unwrap();
 
     assert_eq!(answer.deleted, [Id(12)]);
-    assert!(!engine.save().contains("fixedFaces"), "{}", engine.save());
+    assert!(
+        !engine.save().unwrap().contains("fixedFaces"),
+        "{}",
+        engine.save().unwrap()
+    );
     assert_eq!(heights(&engine.read(&[Id(2)]).unwrap(), 2), (3.0, 3.0));
 }
 
@@ -250,7 +261,7 @@ fn deleting_a_point_of_the_wall_line_under_a_fixed_face_takes_the_face_too_or_is
     let mut engine = fixed();
 
     assert_eq!(engine.apply(&deleted(&[3])), Err(refused(&[12])));
-    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(engine.save().unwrap(), document(POLYGON));
 
     let answer = engine.apply(&deleted(&[3, 12])).unwrap();
 

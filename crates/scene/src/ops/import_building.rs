@@ -1,7 +1,8 @@
 use serde::Deserialize;
 
 use crate::draft::Draft;
-use crate::roof::{self, Flat};
+use crate::flat::Flat;
+use crate::roof;
 use crate::scene::{Building, Face, FixedFace, Part};
 use crate::{Code, Id, Refusal, polygon};
 
@@ -15,7 +16,7 @@ const FIT: f64 = 0.001;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportBuilding {
     /// The walls' corners in order, each x and z.
-    pub wall_line: Vec<[f64; 2]>,
+    pub wall_line: Vec<Flat>,
     /// The walls' top above the ground.
     pub eave_height: f64,
     /// Each roof face's corners in order, each x, y, z.
@@ -38,7 +39,11 @@ impl ImportBuilding {
         let wall_line: Vec<[f64; 3]> = self.wall_line.iter().map(|&[x, z]| [x, 0.0, z]).collect();
         let faces: Vec<Vec<[f64; 3]>> = self.faces.iter().map(|face| upward(face)).collect();
 
-        if faces.is_empty() || !std::iter::once(&wall_line).chain(&faces).all(|face| spans(face)) {
+        if faces.is_empty()
+            || !std::iter::once(&wall_line)
+                .chain(&faces)
+                .all(|face| spans(face))
+        {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
@@ -54,7 +59,9 @@ impl ImportBuilding {
 
         for part in &mut building.parts {
             // A model's roof ends at its walls.
-            part.wall_line.iter_mut().for_each(|side| side.overhang = 0.0);
+            part.wall_line
+                .iter_mut()
+                .for_each(|side| side.overhang = 0.0);
             part.fixed_faces.clone_from(&faces);
         }
 
@@ -128,16 +135,16 @@ fn guess(face: &FixedFace, sides: &[(Id, [Flat; 2])], eave_height: f64) -> Face 
     let pitched = base.and_then(|&(edge, [from, to])| {
         let (along, length) = ([to[0] - from[0], to[1] - from[1]], apart(from, to));
         // How far in from the edge a corner is, and how far above it.
-        #[expect(
-            clippy::suboptimal_flops,
-            reason = "a fused multiply is a library call in WASM"
-        )]
         let risen = |&[x, y, z]: &[f64; 3]| {
             let run = (along[1] * (x - from[0]) - along[0] * (z - from[1])) / length;
 
             (run, y - eave_height)
         };
-        let (run, rise) = face.polygon.iter().map(risen).max_by(|a, b| a.0.total_cmp(&b.0))?;
+        let (run, rise) = face
+            .polygon
+            .iter()
+            .map(risen)
+            .max_by(|a, b| a.0.total_cmp(&b.0))?;
         let pitch = rise.atan2(run).to_degrees();
 
         (pitch > 0.0 && pitch < 90.0).then_some(Face {

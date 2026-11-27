@@ -4,6 +4,7 @@ use super::fixed;
 use super::regenerate::rebuilt;
 use super::rotate::about;
 use crate::draft::Draft;
+use crate::flat::{ALIGNED, Flat};
 use crate::scene::{Building, Edge, Point, Recipe};
 use crate::{Code, Id, PlaceRoof, Refusal, SetPitch};
 
@@ -25,7 +26,7 @@ pub enum Resize {
         /// A point.
         corner: Id,
         /// How far it goes along x and z.
-        value: [f64; 2],
+        value: Flat,
     },
     /// A face's pitch: the edit a typed pitch makes.
     Pitch {
@@ -40,14 +41,11 @@ pub enum Resize {
 struct Pull {
     edge: Id,
     /// Where it starts.
-    from: [f64; 2],
+    from: Flat,
     /// The level direction out of the building, one long.
-    outward: [f64; 2],
+    outward: Flat,
     amount: f64,
 }
-
-/// Under this, two edges' directions count as one line.
-const STRAIGHT: f64 = 1e-9;
 
 impl Resize {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
@@ -123,8 +121,10 @@ impl Resize {
                 // A fixed face is the building's too: the pitch it is typed is what is refused.
                 let mut fixed = parts().flat_map(|part| &part.fixed_faces).map(|own| own.id);
 
-                Ok((faces.any(|own| own == face) || fixed.any(|own| own == face))
-                    .then(|| (Vec::new(), face)))
+                Ok(
+                    (faces.any(|own| own == face) || fixed.any(|own| own == face))
+                        .then(|| (Vec::new(), face)),
+                )
             }
         }
     }
@@ -149,7 +149,9 @@ fn resized(
             rebuilt(&building, &Recipe::ReadyRoof(roof), draft).map(Some)
         }
         None => {
-            let whole = pulls.iter().all(|pull| stretch(&mut building.points, held, pull));
+            let whole = pulls
+                .iter()
+                .all(|pull| stretch(&mut building.points, held, pull));
 
             Ok(whole.then_some(building))
         }
@@ -191,15 +193,11 @@ fn pull(building: &Building, wall: &Edge, amount: f64) -> Result<Pull, Refusal> 
 
 /// The pulls of the two edges meeting in a corner that goes `offset`: together they take it
 /// exactly there. Edges on one line are one pull.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-fn shared(mut into: Pull, mut out: Pull, [x, z]: [f64; 2]) -> Vec<Pull> {
+fn shared(mut into: Pull, mut out: Pull, [x, z]: Flat) -> Vec<Pull> {
     let ([in_x, in_z], [out_x, out_z]) = (into.outward, out.outward);
     let across = in_x * out_z - in_z * out_x;
 
-    if across.abs() < STRAIGHT {
+    if across.abs() < ALIGNED {
         into.amount = x * in_x + z * in_z;
 
         return vec![into];
@@ -218,7 +216,8 @@ fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
     let mut sized = roof.clone();
     let turned = about([0.0, 0.0], roof.turn);
     let back = about([0.0, 0.0], -roof.turn);
-    let near = |value: f64, to: f64| (value - to).abs() <= STRAIGHT * (1.0 + roof.width + roof.depth);
+    let near =
+        |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + roof.width + roof.depth);
 
     for pull in pulls {
         let [out_x, out_z] = back(pull.outward);
@@ -254,10 +253,6 @@ fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
 
 /// Stretches `points` along a pull: the point `held` goes the pull's amount, the point farthest
 /// behind it stays, and each other its share by how far out it is. False where no depth is left.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
 fn stretch(points: &mut [Point], held: Id, pull: &Pull) -> bool {
     let [x, z] = pull.outward;
     let out = |point: &Point| point.x * x + point.z * z;

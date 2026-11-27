@@ -1,0 +1,77 @@
+//! The typed wrapper's declarations name what the engine reads and writes: each operation,
+//! ready shape, code and kind of derived value, no more and no fewer. The engine's own names
+//! are serde's, told by the error it gives for a name it does not know.
+
+use std::collections::BTreeSet;
+
+use serde::de::DeserializeOwned;
+
+use crate::{Code, Derived, Operation, ReadyDormer, ReadyRoof};
+
+const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
+const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
+
+/// The names serde reads for `T`, an enum, from `unknown`, a value naming a variant it lacks.
+fn read<T: DeserializeOwned>(unknown: &str) -> BTreeSet<String> {
+    let error = serde_json::from_str::<T>(unknown).map(|_| ()).unwrap_err();
+    let message = error.to_string();
+    let (_, names) = message.split_once("expected one of ").unwrap();
+
+    names
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Every quoted name in `text`.
+fn quoted(text: &str) -> BTreeSet<String> {
+    text.split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The names of the union of string literals declared as `name`.
+fn union(source: &str, name: &str) -> BTreeSet<String> {
+    let (_, after) = source.split_once(&format!("export type {name} =")).unwrap();
+    let (union, _) = after.split_once(';').unwrap();
+
+    quoted(union)
+}
+
+/// The names each `readonly <field>: "<name>"` in `source` gives.
+fn tagged(source: &str, field: &str) -> BTreeSet<String> {
+    let tag = format!("readonly {field}: \"");
+    let names = source.split(&tag).skip(1);
+
+    names
+        .map(|after| after.split('"').next().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn the_wrapper_declares_the_operations_the_engine_reads() {
+    assert_eq!(tagged(OPERATIONS, "op"), read::<Operation>(r#"{"op":"?"}"#));
+}
+
+#[test]
+fn the_wrapper_declares_the_ready_roofs_and_dormers_the_engine_reads() {
+    assert_eq!(union(OPERATIONS, "ReadyRoof"), read::<ReadyRoof>(r#""?""#));
+    assert_eq!(
+        union(OPERATIONS, "ReadyDormer"),
+        read::<ReadyDormer>(r#""?""#)
+    );
+}
+
+#[test]
+fn the_wrapper_declares_the_codes_the_engine_answers_with() {
+    assert_eq!(union(ANSWERS, "Code"), read::<Code>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_kinds_of_value_the_engine_derives() {
+    assert_eq!(tagged(ANSWERS, "kind"), read::<Derived>(r#"{"kind":"?"}"#));
+}

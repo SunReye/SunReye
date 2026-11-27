@@ -34,7 +34,10 @@ pub fn load(handle: u32, document: &[u8]) -> Vec<u8> {
 }
 
 pub fn save(handle: u32) -> Vec<u8> {
-    with(handle, |engine| frame(&json!({ "ok": engine.save() }), &[]))
+    with(handle, |engine| match engine.save() {
+        Ok(document) => frame(&json!({ "ok": document }), &[]),
+        Err(refusal) => refused(&refusal),
+    })
 }
 
 pub fn apply(handle: u32, operation: &[u8]) -> Vec<u8> {

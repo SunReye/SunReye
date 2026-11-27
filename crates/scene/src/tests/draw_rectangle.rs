@@ -8,6 +8,14 @@ pub(super) fn rectangle() -> Operation {
     })
 }
 
+/// The same rectangle `east` metres further east: a second building clear of the first.
+pub(super) fn beside(east: f64) -> Operation {
+    Operation::DrawRectangle(DrawRectangle {
+        corners: [[4.0 + east, -3.0], [east, 0.0]],
+        eave_height: 2.5,
+    })
+}
+
 #[test]
 fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
     let mut engine = Engine::default();
@@ -16,7 +24,7 @@ fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
 
     // From the first corner counter-clockwise seen from above (north is -z): NE, NW, SW, SE.
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         concat!(
             r#"{"version":1,"nextId":12,"scene":{"buildings":[{"id":1,"#,
             r#""points":[{"id":3,"x":4.0,"z":-3.0},{"id":4,"x":0.0,"z":-3.0},"#,
@@ -32,10 +40,6 @@ fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
 }
 
 /// The outward normal of a mesh's every triangle, scaled by twice its area.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a cross product as it is written down"
-)]
 pub(super) fn normals(mesh: &Mesh) -> Vec<[f32; 3]> {
     let corner = |index: u32| {
         let at = usize::try_from(index).unwrap() * 3;
@@ -141,12 +145,29 @@ fn a_rectangle_answers_with_its_derived_values() {
         Derived::Face {
             pitch: 0.0,
             area: 4.6 * 3.6,
-            module_area: 4.6 * 3.6
+            module_area: 4.6 * 3.6,
+            base_edge: None,
+            level_line: None
         }
     );
-    assert_eq!(derived[&Id(7)], Derived::Edge { length: 4.0 });
-    assert_eq!(derived[&Id(8)], Derived::Edge { length: 3.0 });
-    assert_eq!(derived.len(), 6);
+    assert_eq!(
+        derived[&Id(7)],
+        Derived::Edge {
+            from: Id(3),
+            to: Id(4),
+            length: 4.0
+        }
+    );
+    assert_eq!(
+        derived[&Id(8)],
+        Derived::Edge {
+            from: Id(4),
+            to: Id(5),
+            length: 3.0
+        }
+    );
+    // With its four points.
+    assert_eq!(derived.len(), 10);
 }
 
 #[test]
@@ -173,7 +194,7 @@ fn a_second_rectangle_takes_new_ids_and_leaves_the_first_out_of_its_answer() {
 
     engine.apply(&rectangle()).unwrap();
 
-    let answer = engine.apply(&rectangle()).unwrap();
+    let answer = engine.apply(&beside(10.0)).unwrap();
 
     assert_eq!(answer.created, (12..=22).map(Id).collect::<Vec<_>>());
     assert_eq!(
@@ -198,7 +219,7 @@ fn a_rectangle_without_area_is_refused_and_takes_no_id() {
         })
     );
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         r#"{"version":1,"nextId":1,"scene":{"buildings":[]}}"#
     );
 }

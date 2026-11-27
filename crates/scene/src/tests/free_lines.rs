@@ -8,7 +8,7 @@ use super::roof_from_lines::{lines, whole};
 use super::{close, reloads};
 use crate::{Answer, Code, Derived, Engine, Id, Operation, Refusal, RoofFromLines};
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// An engine with each chain drawn.
 fn sketch(chains: &[&[Flat]]) -> Engine {
@@ -57,14 +57,16 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => None,
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => None,
     });
     let ridge = derived.values().find_map(|value| match value {
         Derived::Part { ridge_height, .. } => Some(*ridge_height),
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => None,
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => None,
     });
 
     (faces.collect(), ridge.unwrap())
@@ -86,7 +88,7 @@ fn a_point_inserted_into_a_line_splits_it_and_a_later_line_joins_it() {
             vec![(3, 1, 5), (6, 5, 2)]
         )]
     );
-    assert!(engine.save().contains(r#""parts":[]"#));
+    assert!(engine.save().unwrap().contains(r#""parts":[]"#));
     reloads(&engine);
 
     // A click at the new point is that point.
@@ -137,10 +139,10 @@ fn a_deleted_point_joins_its_two_lines_and_the_first_by_direction_keeps_its_id()
         drawn(&engine),
         [(6, vec![(1, 0.0, 0.0), (3, 4.0, 3.0)], vec![(4, 1, 3)])]
     );
-    assert_eq!(
+    assert!(matches!(
         answer.changed.derived[&Id(4)],
-        Derived::Edge { length: 5.0 }
-    );
+        Derived::Edge { length: 5.0, .. }
+    ));
     reloads(&engine);
 
     // Drawn the other way round the later line is the first by direction: the line 3 from 1
@@ -251,7 +253,7 @@ fn a_join_that_would_cross_another_line_of_the_drawing_is_refused() {
         [0.0, 0.0],
     ];
     let mut engine = sketch(&[round]);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     // Without the point 2 the line 7 would run through the line 11.
     assert_eq!(
@@ -268,7 +270,7 @@ fn a_join_that_would_cross_another_line_of_the_drawing_is_refused() {
             ids: vec![Id(7), Id(11)],
         })
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -405,7 +407,8 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => None,
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => None,
     });
 
     assert_eq!(
@@ -451,7 +454,7 @@ fn beside_a_fixed_face() -> Engine {
 #[test]
 fn lines_left_beside_a_fixed_face_meet_no_drawn_line_and_make_a_part_of_their_own() {
     let mut engine = beside_a_fixed_face();
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let scene = before.split_once(r#""scene""#).unwrap().1;
     let building = scene.strip_suffix("]}}").unwrap();
 
@@ -460,7 +463,7 @@ fn lines_left_beside_a_fixed_face_meet_no_drawn_line_and_make_a_part_of_their_ow
     draw(&mut engine, &[[-5.0, 4.0], [15.0, 4.0]]).unwrap();
     draw(&mut engine, &[[20.0, 0.0], [20.0, -5.0]]).unwrap();
 
-    assert!(engine.save().contains(building));
+    assert!(engine.save().unwrap().contains(building));
     assert_eq!(engine.read(&[Id(1)]).unwrap().meshes.len(), 6);
     assert_eq!(drawn(&engine).len(), 3);
 
@@ -483,7 +486,7 @@ fn lines_left_beside_a_fixed_face_meet_no_drawn_line_and_make_a_part_of_their_ow
 #[test]
 fn a_roof_from_the_wall_line_under_a_fixed_face_is_refused_naming_the_face() {
     let mut engine = beside_a_fixed_face();
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     assert_eq!(
         roofed(&mut engine, &[7, 8, 9, 10].map(Id), &[]),
@@ -499,14 +502,14 @@ fn a_roof_from_the_wall_line_under_a_fixed_face_is_refused_naming_the_face() {
             ids: vec![Id(12)],
         })
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
 fn a_join_that_lands_on_a_wall_keeps_the_wall_and_lines_beside_a_part_stay_in_its_building() {
     // A placed Flachdach, a chain from its north-east corner 6 over the point 12 to its
     // north-west corner 3 (the lines 15 and 16), and a line 17 standing apart.
-    let saved = super::placed(crate::ReadyRoof::Flachdach).0.save();
+    let saved = super::placed(crate::ReadyRoof::Flachdach).0.save().unwrap();
     let (corner, wall) = (
         r#"{"id":6,"x":10.0,"z":0.0}]"#,
         r#"{"id":10,"from":6,"to":3}]"#,
@@ -542,6 +545,6 @@ fn a_join_that_lands_on_a_wall_keeps_the_wall_and_lines_beside_a_part_stay_in_it
             vec![(7, 3, 4), (8, 4, 5), (9, 5, 6), (10, 6, 3), (17, 13, 14)]
         )]
     );
-    assert!(engine.save().contains(r#"{"edge":10,"overhang":"#));
+    assert!(engine.save().unwrap().contains(r#"{"edge":10,"overhang":"#));
     reloads(&engine);
 }

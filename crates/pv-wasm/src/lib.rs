@@ -643,72 +643,38 @@ mod exports {
         leak_bytes(crate::engine::save(engine))
     }
 
-    /// # Safety
-    /// `input`/`input_len` name a live buffer from `reserve`.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn engine_load(engine: u32, input: *const u8, input_len: usize) -> u64 {
-        // SAFETY: the caller guarantees the buffer, written through `reserve`.
-        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
-        leak_bytes(crate::engine::load(engine, input))
+    /// Declares the engine calls that take an input: each hands engine `engine` the bytes the
+    /// host wrote and leaks the reply.
+    macro_rules! engine_calls {
+        ($($(#[$doc:meta])* $export:ident => $call:path;)*) => {
+            $(
+                $(#[$doc])*
+                ///
+                /// # Safety
+                /// `input`/`input_len` name a live buffer from `reserve`.
+                #[unsafe(no_mangle)]
+                pub unsafe extern "C" fn $export(engine: u32, input: *const u8, input_len: usize) -> u64 {
+                    // SAFETY: the caller guarantees the buffer, written through `reserve`.
+                    let input = unsafe { std::slice::from_raw_parts(input, input_len) };
+                    leak_bytes($call(engine, input))
+                }
+            )*
+        };
     }
 
-    /// # Safety
-    /// `input`/`input_len` name a live buffer from `reserve`.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn engine_apply(engine: u32, input: *const u8, input_len: usize) -> u64 {
-        // SAFETY: the caller guarantees the buffer, written through `reserve`.
-        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
-        leak_bytes(crate::engine::apply(engine, input))
-    }
-
-    /// # Safety
-    /// `input`/`input_len` name a live buffer from `reserve`.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn engine_read(engine: u32, input: *const u8, input_len: usize) -> u64 {
-        // SAFETY: the caller guarantees the buffer, written through `reserve`.
-        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
-        leak_bytes(crate::engine::read(engine, input))
-    }
-
-    /// The smallest rectangle around the points of the ids given, on engine `engine`.
-    ///
-    /// # Safety
-    /// `input`/`input_len` name a live buffer from `reserve`.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn engine_rectangle(
-        engine: u32,
-        input: *const u8,
-        input_len: usize,
-    ) -> u64 {
-        // SAFETY: the caller guarantees the buffer, written through `reserve`.
-        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
-        leak_bytes(crate::engine::rectangle(engine, input))
-    }
-
-    /// Begins a drag of an operation on engine `engine`.
-    ///
-    /// # Safety
-    /// `input`/`input_len` name a live buffer from `reserve`.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn engine_begin(engine: u32, input: *const u8, input_len: usize) -> u64 {
-        // SAFETY: the caller guarantees the buffer, written through `reserve`.
-        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
-        leak_bytes(crate::engine::begin(engine, input))
-    }
-
-    /// Shows the drag of engine `engine` with new arguments.
-    ///
-    /// # Safety
-    /// `input`/`input_len` name a live buffer from `reserve`.
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn engine_preview(
-        engine: u32,
-        input: *const u8,
-        input_len: usize,
-    ) -> u64 {
-        // SAFETY: the caller guarantees the buffer, written through `reserve`.
-        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
-        leak_bytes(crate::engine::preview(engine, input))
+    engine_calls! {
+        /// Replaces the scene of engine `engine` with a document's.
+        engine_load => crate::engine::load;
+        /// Runs one operation on engine `engine`.
+        engine_apply => crate::engine::apply;
+        /// The meshes and values of the ids given, on engine `engine`.
+        engine_read => crate::engine::read;
+        /// The smallest rectangle around the points of the ids given, on engine `engine`.
+        engine_rectangle => crate::engine::rectangle;
+        /// Begins a drag of an operation on engine `engine`.
+        engine_begin => crate::engine::begin;
+        /// Shows the drag of engine `engine` with new arguments.
+        engine_preview => crate::engine::preview;
     }
 
     /// Ends the drag of engine `engine` as one undo step.

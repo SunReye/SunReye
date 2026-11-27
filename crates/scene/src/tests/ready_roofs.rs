@@ -8,7 +8,7 @@ use crate::{
     Code, Derived, Engine, Id, Operation, Reading, ReadyRoof, Refusal, RoofFromLines, SetPitch,
 };
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// Everything in an engine.
 fn all(engine: &Engine) -> Reading {
@@ -35,7 +35,8 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             Derived::Face { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
-            | Derived::RoofItem { .. } => None,
+            | Derived::RoofItem { .. }
+            | Derived::Point { .. } => None,
         })
         .collect();
 
@@ -55,7 +56,7 @@ fn as_placed(traced: &Engine, roof: ReadyRoof) {
 
 /// The faces of the saved scene's first building's part `part`, each as its id, in order.
 fn stored(engine: &Engine, part: usize) -> Vec<u64> {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let faces = saved["scene"]["buildings"][0]["parts"][part]["faces"]
         .as_array()
         .unwrap()
@@ -141,7 +142,7 @@ fn a_mansarddach_breaks_a_sixth_of_its_depth_in_two_thirds_of_the_way_up() {
         ]
     );
 
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let faces = &saved["scene"]["buildings"][0]["parts"][0]["faces"];
 
     // No height and no place of the break is stored: it lies on the face below.
@@ -198,7 +199,7 @@ fn a_typed_pitch_of_the_face_below_keeps_the_break_in_place_and_moves_its_height
 #[test]
 fn a_document_whose_level_line_lies_on_no_pitched_face_of_its_part_is_refused() {
     let (engine, _) = placed(ReadyRoof::Mansarddach);
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
     let line = r#""levelLine":{"face":11,"#;
     let refusal = |to: &str, code, ids: &[u64]| {
         assert!(saved.contains(line));
@@ -501,7 +502,7 @@ impl Traced<'_> {
 
 /// How many buildings, points, edges and parts the saved scene holds.
 fn held(engine: &Engine) -> [usize; 4] {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let buildings = saved["scene"]["buildings"].as_array().unwrap();
     let count = |of: &str| -> usize {
         let each = buildings
@@ -1119,9 +1120,9 @@ fn every_ready_roof_loads_back_to_the_same_document_and_reading() {
 
         let (engine, answer) = placed(placing);
         let mut again = Engine::default();
-        let loaded = again.load(&engine.save()).unwrap();
+        let loaded = again.load(&engine.save().unwrap()).unwrap();
 
-        assert_eq!(again.save(), engine.save());
+        assert_eq!(again.save().unwrap(), engine.save().unwrap());
         assert_eq!(loaded.changed, answer.changed);
     }
 }
@@ -1182,7 +1183,12 @@ fn a_ready_roof_whose_parts_do_not_run_west_south_east_north_is_sized_by_where_a
     let answer = pulled(&mut engine, 27).unwrap();
 
     assert_eq!((&answer.created, &answer.deleted), (&vec![], &vec![]));
-    assert!(engine.save().contains(r#""width":11.0,"depth":8.0"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#""width":11.0,"depth":8.0"#)
+    );
     // Every part is made again: the roof inside the parapet is a metre wider.
     assert_eq!(
         sorted(&engine.read(&[Id(51)]).unwrap().meshes[&Id(51)]),
@@ -1199,7 +1205,7 @@ fn a_ready_roof_whose_parts_do_not_run_west_south_east_north_is_sized_by_where_a
 fn a_face_on_a_face_that_merges_away_lies_on_the_one_that_keeps_its_id() {
     // A Mansarddach whose south eave is two edges, 8 and 16, each under a lower face: 11 over
     // the 3 m piece, with the upper face 13 on it, and 17 over the 7 m piece.
-    let saved = placed(ReadyRoof::Mansarddach).0.save();
+    let saved = placed(ReadyRoof::Mansarddach).0.save().unwrap();
     let lower = r#"{"id":11,"pitch":63.43494882292201,"baseEdge":8}"#;
     let edits = [
         (
@@ -1241,7 +1247,12 @@ fn a_face_on_a_face_that_merges_away_lies_on_the_one_that_keeps_its_id() {
 
     // The larger face 17 keeps its id; the upper face goes on, now on it.
     assert_eq!(answer.deleted, [Id(11), Id(15), Id(16)]);
-    assert!(engine.save().contains(r#""levelLine":{"face":17,"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#""levelLine":{"face":17,"#)
+    );
     close(
         face(&engine.read(&[Id(13)]).unwrap(), 13).1,
         face(&all(&placed(ReadyRoof::Mansarddach).0), 13).1,
@@ -1274,11 +1285,11 @@ fn a_point_of_any_ready_roof_moved_to_where_it_is_is_taken_and_changes_no_mesh()
 fn a_deleted_part_of_a_ready_roof_drops_its_recipe() {
     let (mut engine, _) = placed(ReadyRoof::FlachdachMitAttika);
 
-    assert!(engine.save().contains(r#""recipe""#));
+    assert!(engine.save().unwrap().contains(r#""recipe""#));
     // The parapet's west part.
     engine
         .apply(&Operation::Delete(crate::Delete { ids: vec![Id(2)] }))
         .unwrap();
-    assert!(!engine.save().contains(r#""recipe""#));
+    assert!(!engine.save().unwrap().contains(r#""recipe""#));
     assert_eq!(held(&engine)[3], 4);
 }

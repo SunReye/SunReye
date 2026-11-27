@@ -4,7 +4,7 @@
 use super::{close, corners, face, heights};
 use crate::{Engine, Id, Reading};
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// A part over `walls`, eaves at 3 m: building 1, points from 2, then the edges in the wall
 /// line's order, the part, and a face for each of `faces`, a side's place and a pitch.

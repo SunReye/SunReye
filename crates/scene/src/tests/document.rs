@@ -1,4 +1,4 @@
-use super::draw_rectangle::rectangle;
+use super::draw_rectangle::{beside, rectangle};
 use crate::{Code, Engine, Id, Refusal};
 
 /// A drawn rectangle's document, with `from` swapped for `to`.
@@ -7,7 +7,7 @@ fn document(from: &str, to: &str) -> String {
 
     engine.apply(&rectangle()).unwrap();
 
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert!(saved.contains(from), "{saved} lacks {from}");
 
@@ -25,7 +25,7 @@ fn a_saved_document_loads_back_to_the_same_document() {
 
     engine.load(&saved).unwrap();
 
-    assert_eq!(engine.save(), saved);
+    assert_eq!(engine.save().unwrap(), saved);
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn a_document_keeps_numbers_no_float_holds_exactly() {
 
     engine.load(&saved).unwrap();
 
-    assert_eq!(engine.save(), saved);
+    assert_eq!(engine.save().unwrap(), saved);
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn loading_answers_with_the_whole_scene_in_place_of_the_one_before() {
     let mut engine = Engine::default();
 
     engine.apply(&rectangle()).unwrap();
-    engine.apply(&rectangle()).unwrap();
+    engine.apply(&beside(10.0)).unwrap();
 
     let answer = engine.load(&saved).unwrap();
 
@@ -54,7 +54,8 @@ fn loading_answers_with_the_whole_scene_in_place_of_the_one_before() {
         answer.changed.meshes.keys().copied().collect::<Vec<_>>(),
         [7, 8, 9, 10, 11].map(Id)
     );
-    assert_eq!(answer.changed.derived.len(), 6);
+    // The part, its face, its four points and its four edges.
+    assert_eq!(answer.changed.derived.len(), 10);
 }
 
 #[test]
@@ -66,7 +67,7 @@ fn the_id_counter_is_loaded_with_the_scene() {
         .unwrap();
 
     assert_eq!(
-        engine.apply(&rectangle()).unwrap().created,
+        engine.apply(&beside(10.0)).unwrap().created,
         (40..=50).map(Id).collect::<Vec<_>>()
     );
 }
@@ -186,12 +187,26 @@ fn a_refused_load_leaves_the_scene_as_it_was() {
 
     engine.apply(&rectangle()).unwrap();
 
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     engine.load(r#"{"version":7}"#).unwrap_err();
     engine
         .load(&document(r#""from":3,"to":4"#, r#""from":3,"to":2"#))
         .unwrap_err();
 
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
+fn a_level_face_pitched_by_a_negative_zero_is_refused() {
+    // The engine writes a level face's pitch as 0.0 and reads no other.
+    let saved = document(r#""pitch":0.0"#, r#""pitch":-0.0"#);
+
+    assert_eq!(
+        refusal(&saved),
+        Refusal {
+            code: Code::InvalidNumber,
+            ids: vec![Id(11)]
+        }
+    );
 }

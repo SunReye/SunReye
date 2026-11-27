@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::Id;
+use crate::flat::Flat;
+use crate::{Id, LevelLine};
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
 /// counter-clockwise seen from outside.
@@ -16,13 +17,12 @@ pub struct Mesh {
 
 /// The values the engine derives for an element: metres, square metres, degrees.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+// Read only by the test that holds the wrapper's declarations against these names.
+#[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Derived {
     #[serde(rename_all = "camelCase")]
-    Part {
-        eave_height: f64,
-        ridge_height: f64,
-    },
+    Part { eave_height: f64, ridge_height: f64 },
     #[serde(rename_all = "camelCase")]
     Face {
         pitch: f64,
@@ -30,10 +30,18 @@ pub enum Derived {
         area: f64,
         /// Its area less the wall lines of the parts standing on it.
         module_area: f64,
+        /// The wall-line edge it rises from; none for a level face, a fixed one and one on a
+        /// level line.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        base_edge: Option<Id>,
+        /// The level line on another face it rises from, without a base edge.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        level_line: Option<LevelLine>,
     },
-    Edge {
-        length: f64,
-    },
+    /// The points an edge runs between, and how far.
+    Edge { from: Id, to: Id, length: f64 },
+    /// A point's plan position.
+    Point { x: f64, z: f64 },
     /// Where a wall item stands, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     WallItem {
@@ -48,7 +56,7 @@ pub enum Derived {
     RoofItem {
         part: Id,
         face: Id,
-        centre: [f64; 2],
+        centre: Flat,
         needs_new_place: bool,
     },
 }
@@ -73,6 +81,7 @@ pub struct Answer {
 
 /// Why the engine refused, worded by the host. Stable: a code is never renamed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(rename_all = "snake_case")]
 pub enum Code {
     /// A face would have no area.
@@ -109,6 +118,10 @@ pub enum Code {
     OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
+    /// A part would stand where another part on the same face stands.
+    OverlappingPart,
+    /// A new building's walls would touch or cross another building's.
+    TouchingBuilding,
     UnknownField,
     UnknownFormatVersion,
     UnknownId,

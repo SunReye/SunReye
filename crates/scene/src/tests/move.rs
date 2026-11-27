@@ -1,5 +1,5 @@
-use super::draw_rectangle::rectangle;
-use crate::{Code, Engine, Id, Move, Operation, Refusal};
+use super::draw_rectangle::{beside, rectangle};
+use crate::{Code, Derived, Engine, Id, Move, Operation, Refusal};
 
 /// A 4 m by 3 m rectangle, NE (4, -3), NW (0, -3), SW (0, 0), SE (4, 0), walls 2.5 m high.
 pub(super) fn drawn() -> Engine {
@@ -19,7 +19,7 @@ pub(super) fn moved(ids: &[u64], offset: [f64; 2]) -> Operation {
 
 /// The saved points of the scene, as written.
 pub(super) fn points(engine: &Engine) -> String {
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
     let (from, to) = (
         saved.find("[{\"id\":3").unwrap(),
         saved.find(",\"edges\"").unwrap(),
@@ -43,8 +43,8 @@ fn moving_a_building_writes_the_offset_into_its_points() {
     );
     // The building has no transform: the points are all that changed.
     assert_eq!(
-        engine.save().replace(&points(&engine), ""),
-        drawn().save().replace(&points(&drawn()), "")
+        engine.save().unwrap().replace(&points(&engine), ""),
+        drawn().save().unwrap().replace(&points(&drawn()), "")
     );
 }
 
@@ -64,8 +64,15 @@ fn a_move_answers_with_the_moved_meshes_and_no_value_it_left_alone() {
             6.3, 2.5, -4.8, 1.7, 2.5, -4.8, 1.7, 2.5, -1.2, 6.3, 2.5, -1.2
         ]
     );
-    // Lengths, areas and heights are as they were.
-    assert_eq!(answer.changed.derived.len(), 0);
+    // Lengths, areas and heights are as they were: only the four points read anew.
+    assert_eq!(
+        answer.changed.derived.keys().copied().collect::<Vec<_>>(),
+        [3, 4, 5, 6].map(Id)
+    );
+    assert_eq!(
+        answer.changed.derived[&Id(3)],
+        Derived::Point { x: 6.0, z: -4.5 }
+    );
 }
 
 #[test]
@@ -112,11 +119,12 @@ fn a_point_selected_twice_over_moves_once() {
 fn a_group_of_buildings_moves_as_one() {
     let mut engine = drawn();
 
-    engine.apply(&rectangle()).unwrap();
+    engine.apply(&beside(10.0)).unwrap();
     engine.apply(&moved(&[1, 12], [0.0, 2.0])).unwrap();
 
-    assert_eq!(engine.save().matches(r#""x":4.0,"z":-1.0"#).count(), 2);
-    assert_eq!(engine.save().matches(r#""z":-3.0"#).count(), 0);
+    // Each building's two north corners, 2 m further south.
+    assert_eq!(engine.save().unwrap().matches(r#""z":-1.0"#).count(), 4);
+    assert_eq!(engine.save().unwrap().matches(r#""z":-3.0"#).count(), 0);
 }
 
 #[test]
@@ -130,7 +138,7 @@ fn a_move_of_an_id_the_scene_lacks_is_refused_and_moves_nothing() {
             ids: vec![Id(40), Id(41)]
         })
     );
-    assert_eq!(engine.save(), drawn().save());
+    assert_eq!(engine.save().unwrap(), drawn().save().unwrap());
 }
 
 #[test]

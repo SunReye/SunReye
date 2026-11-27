@@ -16,7 +16,7 @@ fn raised() -> (Engine, crate::Reading) {
     let (flat, _) = placed(ReadyRoof::Flachdach);
     let mut engine = Engine::default();
     let answer = engine
-        .load(&standing(&flat.save(), 2, r#"{"height":2.5}"#))
+        .load(&standing(&flat.save().unwrap(), 2, r#"{"height":2.5}"#))
         .unwrap();
 
     (engine, answer.changed)
@@ -50,15 +50,20 @@ fn standing_is_saved_only_where_a_part_does_not_stand_on_the_ground() {
     let (engine, _) = raised();
     let (flat, _) = placed(ReadyRoof::Flachdach);
 
-    assert!(engine.save().contains(r#""standing":{"height":2.5}"#));
-    assert!(!flat.save().contains("standing"));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#""standing":{"height":2.5}"#)
+    );
+    assert!(!flat.save().unwrap().contains("standing"));
     super::reloads(&engine);
 }
 
 #[test]
 fn a_part_standing_on_a_face_its_building_lacks_is_refused() {
     let (flat, _) = placed(ReadyRoof::Flachdach);
-    let saved = standing(&flat.save(), 2, r#"{"face":9}"#);
+    let saved = standing(&flat.save().unwrap(), 2, r#"{"face":9}"#);
 
     assert_eq!(
         Engine::default().load(&saved),
@@ -72,7 +77,7 @@ fn a_part_standing_on_a_face_its_building_lacks_is_refused() {
 #[test]
 fn a_part_standing_on_a_face_of_its_own_is_refused() {
     let (flat, _) = placed(ReadyRoof::Flachdach);
-    let saved = standing(&flat.save(), 2, r#"{"face":11}"#);
+    let saved = standing(&flat.save().unwrap(), 2, r#"{"face":11}"#);
 
     assert_eq!(
         Engine::default().load(&saved),
@@ -89,7 +94,7 @@ fn a_part_standing_on_a_face_of_its_own_is_refused() {
 /// face 22 rises from the front to meet the face at its back.
 pub(super) fn dormer() -> Engine {
     let (host, _) = placed(ReadyRoof::Satteldach);
-    let mut saved: serde_json::Value = serde_json::from_str(&host.save()).unwrap();
+    let mut saved: serde_json::Value = serde_json::from_str(&host.save().unwrap()).unwrap();
     let building = &mut saved["scene"]["buildings"][0];
     let walls = [[4.0, 5.0], [4.0, 7.0], [6.0, 7.0], [6.0, 5.0]];
 
@@ -225,7 +230,7 @@ fn a_deleted_part_takes_the_parts_standing_on_its_faces() {
         .unwrap();
 
     assert!(answer.deleted.contains(&Id(21)), "{:?}", answer.deleted);
-    assert!(!engine.save().contains("standing"));
+    assert!(!engine.save().unwrap().contains("standing"));
 }
 
 #[test]
@@ -271,9 +276,9 @@ fn a_part_on_a_face_merged_away_stands_on_the_face_that_keeps_its_id() {
 
     assert_eq!(answer.deleted, [Id(4), Id(9), Id(14)]);
     assert!(
-        engine.save().contains(r#""standing":{"face":13}"#),
+        engine.save().unwrap().contains(r#""standing":{"face":13}"#),
         "{}",
-        engine.save()
+        engine.save().unwrap()
     );
 }
 

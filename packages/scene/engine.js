@@ -113,7 +113,7 @@ const isReading = (value) => isReply(value);
 /** @type {(value: unknown) => value is Replied<Rectangle> | Failure} */
 const isRectangle = (value) => isReply(value);
 
-/** @type {(value: unknown) => value is { readonly ok: string } | Failure} */
+/** @type {(value: unknown) => value is Replied<string> | Failure} */
 const isSaved = (value) => isReply(value);
 
 /**
@@ -151,6 +151,14 @@ function answer(sent) {
 
   return { created, deleted, changed, warnings };
 }
+
+/**
+ * A reply without meshes: what it tells, or its refusal.
+ * @template Told
+ * @param {Frame<Replied<Told>>} sent
+ * @returns {Told | Refused}
+ */
+const told = ({ header }) => ("refused" in header ? header : header.ok);
 
 /**
  * Reads a reply's frame, copied out of linear memory, and throws a failure.
@@ -221,7 +229,7 @@ export function openEngine(exports) {
 
   return {
     load: (document) => answer(send(exports.engine_load, document, isAnswer)),
-    save: () => receive(exports.engine_save(engine), isSaved).header.ok,
+    save: () => told(receive(exports.engine_save(engine), isSaved)),
     apply: edit(exports.engine_apply),
     begin: edit(exports.engine_begin),
     preview: edit(exports.engine_preview),
@@ -230,10 +238,6 @@ export function openEngine(exports) {
     undo: end(exports.engine_undo),
     redo: end(exports.engine_redo),
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
-    rectangle: (ids) => {
-      const { header } = send(exports.engine_rectangle, JSON.stringify(ids), isRectangle);
-
-      return "refused" in header ? header : header.ok;
-    },
+    rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
   };
 }

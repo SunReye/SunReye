@@ -2,7 +2,7 @@
 // engine's own cases are the crate's tests; these prove the path through the WASM artifact.
 
 import { expect, test } from "bun:test";
-import type { Derived, Operation, Refused } from "./index.d.ts";
+import type { Derived, Engine, Operation, Refused } from "./index.d.ts";
 import { openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
@@ -24,6 +24,15 @@ const ROOF = {
   // A flat roof reaches 0.3 m past its walls.
   positions: new Float32Array([4.3, 2.5, -3.3, -0.3, 2.5, -3.3, -0.3, 2.5, 0.3, 4.3, 2.5, 0.3]),
   indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+};
+
+/** The engine's scene as a document. */
+const saved = (engine: Readonly<Engine>): string => {
+  const document = engine.save();
+
+  if (document instanceof Object) throw new TypeError(document.refused.code);
+
+  return document;
 };
 
 /** A derived face's area. */
@@ -56,16 +65,17 @@ test("an engine loads a document, draws a rectangle and saves", () => {
   });
   expect(answer.changed.derived.get(11)).toMatchObject({ kind: "face", pitch: 0 });
   expect(area(answer.changed.derived.get(11))).toBeCloseTo(4.6 * 3.6, 9);
-  expect(answer.changed.derived.get(8)).toEqual({ kind: "edge", length: 3 });
+  expect(answer.changed.derived.get(8)).toEqual({ kind: "edge", from: 4, to: 5, length: 3 });
+  expect(answer.changed.derived.get(4)).toEqual({ kind: "point", x: 0, z: -3 });
 
-  const saved = engine.save();
+  const document = saved(engine);
 
-  expect(saved).toStartWith('{"version":1,"nextId":12,"scene":{"buildings":[{"id":1,');
+  expect(document).toStartWith('{"version":1,"nextId":12,"scene":{"buildings":[{"id":1,');
 
   const again = openEngine(instance.exports);
 
-  expect(again.load(saved)).toMatchObject({ created: answer.created, deleted: [] });
-  expect(again.save()).toBe(saved);
+  expect(again.load(document)).toMatchObject({ created: answer.created, deleted: [] });
+  expect(saved(again)).toBe(document);
 
   const read = again.read([11]);
 
@@ -96,11 +106,12 @@ test("an engine drags a rotation, commits it and takes it back", () => {
   const engine = openEngine(instance.exports);
   engine.apply(RECTANGLE);
 
-  const drawn = engine.save();
+  const drawn = saved(engine);
 
   // The north-east corner, (4, -3), turns clockwise seen from above.
   expect(east(engine.begin(turned(90)))).toBe(3);
   expect(east(engine.undo())).toBe("drag_running");
+  expect(engine.save()).toEqual({ refused: { code: "drag_running", ids: [] } });
   expect(east(engine.preview(turned(180)))).toBe(-4);
   expect(east(engine.preview({ op: "move", ids: [1], offset: [1, 0] }))).toBe("other_operation");
   expect(engine.commit()).toEqual({
@@ -109,10 +120,10 @@ test("an engine drags a rotation, commits it and takes it back", () => {
     changed: { meshes: new Map(), derived: new Map() },
     warnings: [],
   });
-  expect(engine.save()).toContain('{"id":3,"x":-4.0,"z":3.0}');
+  expect(saved(engine)).toContain('{"id":3,"x":-4.0,"z":3.0}');
 
   expect(east(engine.undo())).toBe(4);
-  expect(engine.save()).toBe(drawn);
+  expect(saved(engine)).toBe(drawn);
   expect(east(engine.redo())).toBe(-4);
   expect(east(engine.redo())).toBe("nothing_to_redo");
 
@@ -134,46 +145,25 @@ test("a refusal is an answer of its code and ids", () => {
   expect(engine.load('{"version":1,"nextId":1,"scene":{"buildings":[]},"units":"feet"}')).toEqual({
     refused: { code: "unknown_field", ids: [] },
   });
-  expect(engine.save()).toBe(EMPTY);
-});
-
-test("a ready roof is placed, pitched and given an overhang", () => {
-  const engine = openEngine(instance.exports);
-
-  const placed = engine.apply({
-    op: "placeRoof",
-    roof: "satteldach",
-    corner: [0, 0],
-    width: 10,
-    depth: 8,
-    eaveHeight: 3,
-    top: 7,
-  });
-
-  expect(placed).toMatchObject({ created: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
-  expect(engine.save()).toContain('"recipe":{"generator":"readyRoof","roof":"satteldach",');
-
-  const pitched = engine.apply({ op: "setPitch", face: 11, pitch: 30 });
-
-  if ("refused" in pitched) throw new Error(pitched.refused.code);
-
-  expect(pitched.changed.derived.get(11)).toMatchObject({ kind: "face", pitch: 30 });
-  expect(pitched.changed.derived.get(2)).toMatchObject({ kind: "part", eaveHeight: 3 });
-
-  expect(engine.apply({ op: "setOverhang", edge: 8, overhang: 0 })).toMatchObject({ deleted: [] });
-  expect(engine.apply({ op: "setOverhang", edge: 8, overhang: -0.1 })).toEqual({
-    refused: { code: "negative_overhang", ids: [8] },
-  });
-  expect(engine.apply({ op: "setPitch", face: 3, pitch: 30 })).toEqual({
-    refused: { code: "unknown_id", ids: [3] },
-  });
+  expect(saved(engine)).toBe(EMPTY);
 });
 
 test("a mesh outlives the calls after it", () => {
   const engine = openEngine(instance.exports);
   const first = engine.apply(RECTANGLE);
 
-  for (let drawn = 0; drawn < 200; drawn += 1) engine.apply(RECTANGLE);
+  // Each a building of its own, 10 m east of the one before: a new building touches none.
+  for (let drawn = 1; drawn <= 200; drawn += 1) {
+    const next = engine.apply({
+      ...RECTANGLE,
+      corners: [
+        [10 * drawn + 4, -3],
+        [10 * drawn, 0],
+      ],
+    });
+
+    if ("refused" in next) throw new Error(next.refused.code);
+  }
 
   // The engine's memory grew and was reused since: the mesh is the host's own copy.
   expect("refused" in first ? [] : [...(first.changed.meshes.get(7)?.positions ?? [])]).toEqual([

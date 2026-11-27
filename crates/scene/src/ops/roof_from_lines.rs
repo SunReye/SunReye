@@ -2,10 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
-use super::fixed;
 use super::loops::{self, Loops, place};
+use super::{fixed, shape};
 use crate::draft::Draft;
-use crate::roof::{self, Flat, cross, outward, widened};
+use crate::flat::{Flat, NEAR, cross, outward, widened};
+use crate::roof;
 use crate::scene::{
     Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Scene, Standing, VERGE_OVERHANG, WallEdge,
 };
@@ -66,7 +67,12 @@ impl RoofFromLines {
         let mut part = Part {
             id: draft.id(),
             standing: self.standing,
-            wall_line: traced.outline.iter().zip(overhangs).map(wall_edge).collect(),
+            wall_line: traced
+                .outline
+                .iter()
+                .zip(overhangs)
+                .map(wall_edge)
+                .collect(),
             eave_height: self.eave_height,
             faces: Vec::new(),
             fixed_faces: Vec::new(),
@@ -82,21 +88,15 @@ impl RoofFromLines {
         // Every face's rise grows with the same factor until the roof reaches its top.
         let reached = roof::of(&building, &part).ridge_height - self.eave_height;
 
-        for face in part.faces.iter_mut().filter(|face| face.height.is_none()) {
-            let slope = face.pitch.to_radians().tan() * rise / reached;
-
-            face.pitch = slope.atan().to_degrees();
-
-            if !(face.pitch > 0.0 && face.pitch < 90.0) {
-                return Err(refused(Code::CollapsingFace));
-            }
+        if !raised(&mut part.faces, rise, reached) {
+            return Err(refused(Code::CollapsingFace));
         }
 
         if halvings > 0 {
             draft.warn(Code::OverhangShrunk, vec![part.id]);
         }
 
-        let host = self.host(draft.scene)?;
+        let host = self.host(draft.scene, drawing.id, &corners)?;
         let settled = self.settled(&drawing, (building, part), &traced, draft);
 
         if let Some(drawn) = draft.scene.buildings.get_mut(index) {
@@ -115,7 +115,12 @@ impl RoofFromLines {
         let mut faces = Vec::new();
 
         for nth in lines.ordered(traced) {
-            let (id, pitch) = (draft.id(), slopes.get(nth).map_or(0.0, |slope| slope.atan().to_degrees()));
+            let (id, pitch) = (
+                draft.id(),
+                slopes
+                    .get(nth)
+                    .map_or(0.0, |slope| slope.atan().to_degrees()),
+            );
             let face = Face {
                 id,
                 pitch: 0.0,
@@ -146,9 +151,13 @@ impl RoofFromLines {
         faces
     }
 
-    /// The place in the scene of the building whose face the part stands on.
-    fn host(&self, scene: &Scene) -> Result<Option<usize>, Refusal> {
+    /// The place in the scene of the building whose face the part stands on, its wall line
+    /// round `walls`: refused where another part stands there on that face, or where the
+    /// walls would touch a building other than that one and the drawing's own.
+    fn host(&self, scene: &Scene, drawing: Id, walls: &[Flat]) -> Result<Option<usize>, Refusal> {
         let Standing::Face(face) = self.standing else {
+            shape::alone(scene, &[drawing], &[walls.to_vec()])?;
+
             return Ok(None);
         };
         let holds = |building: &Building| {
@@ -162,6 +171,12 @@ impl RoofFromLines {
             Code::UnknownId
         };
         let host = scene.buildings.iter().position(holds);
+        let building = host.and_then(|host| scene.buildings.get(host));
+
+        if let Some(building) = building {
+            shape::apart(building, face, walls)?;
+            shape::alone(scene, &[drawing, building.id], &[walls.to_vec()])?;
+        }
 
         host.map(Some).ok_or_else(|| Refusal {
             code,
@@ -178,7 +193,11 @@ impl RoofFromLines {
         let on = matches!(self.standing, Standing::Face(_)) && self.eave_height >= 0.0;
         let height = !matches!(self.standing, Standing::Height(height) if !height.is_finite());
 
-        if self.eave_height.is_finite() && height && (self.eave_height > 0.0 || on) && (level || rise > 0.0) {
+        if self.eave_height.is_finite()
+            && height
+            && (self.eave_height > 0.0 || on)
+            && (level || rise > 0.0)
+        {
             Ok(rise)
         } else {
             Err(Refusal::of(Code::InvalidNumber))
@@ -188,7 +207,13 @@ impl RoofFromLines {
     /// The place in the scene of the drawing whose lines are named.
     fn drawing(&self, scene: &Scene) -> Result<usize, Refusal> {
         let all = scene.ids();
-        let named = || self.edges.iter().chain(&self.eaves).chain(&self.steps).copied();
+        let named = || {
+            self.edges
+                .iter()
+                .chain(&self.eaves)
+                .chain(&self.steps)
+                .copied()
+        };
         let home = |id: Id| {
             // A line: an edge no part's walls stand on.
             let drawn = |building: &Building| building.edge(id).is_some() && free(building, id);
@@ -204,8 +229,16 @@ impl RoofFromLines {
             }
         };
 
-        refuse(Code::UnknownId, named().filter(|id| !all.contains(id)).collect())?;
-        refuse(Code::WrongKind, named().filter(|&id| home(id) != first || first.is_none()).collect())?;
+        refuse(
+            Code::UnknownId,
+            named().filter(|id| !all.contains(id)).collect(),
+        )?;
+        refuse(
+            Code::WrongKind,
+            named()
+                .filter(|&id| home(id) != first || first.is_none())
+                .collect(),
+        )?;
 
         first.ok_or(Refusal::of(Code::NoOutline))
     }
@@ -242,11 +275,21 @@ impl RoofFromLines {
         let kept: BTreeSet<Id> = building.edges.iter().flat_map(ends).collect();
         let mut renamed: BTreeMap<Id, Id> = BTreeMap::new();
 
-        for id in walls.edges.iter().map(|edge| edge.id).filter(|id| stays(id)) {
+        for id in walls
+            .edges
+            .iter()
+            .map(|edge| edge.id)
+            .filter(|id| stays(id))
+        {
             renamed.insert(id, draft.id());
         }
 
-        for id in walls.points.iter().map(|point| point.id).filter(|id| kept.contains(id)) {
+        for id in walls
+            .points
+            .iter()
+            .map(|point| point.id)
+            .filter(|id| kept.contains(id))
+        {
             renamed.insert(id, draft.id());
         }
 
@@ -271,7 +314,9 @@ impl RoofFromLines {
         // A point the walls took goes from where it was drawn; one no line ends at any more goes.
         let walled: BTreeSet<Id> = walls.points.iter().map(|point| point.id).collect();
 
-        building.points.retain(|point| kept.contains(&point.id) && !walled.contains(&point.id));
+        building
+            .points
+            .retain(|point| kept.contains(&point.id) && !walled.contains(&point.id));
         building.points.extend(walls.points);
         building.edges.extend(walls.edges);
         building.parts.push(part);
@@ -317,7 +362,10 @@ impl RoofFromLines {
             drawing,
             building,
             shared: shared(drawing, traced),
-            rises: bases.iter().map(|base| base.map_or(Rises::Level, Rises::Base)).collect(),
+            rises: bases
+                .iter()
+                .map(|base| base.map_or(Rises::Level, Rises::Base))
+                .collect(),
         };
         let mut told: Vec<bool> = bases.iter().map(Option::is_some).collect();
 
@@ -334,10 +382,7 @@ impl RoofFromLines {
             }
 
             for (nth, rises) in found {
-                if let (Some(rise), Some(told)) = (lines.rises.get_mut(nth), told.get_mut(nth)) {
-                    *rise = rises;
-                    *told = true;
-                }
+                lines.tell(&mut told, nth, rises);
             }
         }
 
@@ -377,13 +422,32 @@ impl RoofFromLines {
 
         (0..=HALVINGS).find_map(|halvings| {
             let share = 0.5_f64.powi(halvings);
-            let overhangs: Vec<f64> = traced.outline.iter().map(|side| overhang(side) * share).collect();
+            let overhangs: Vec<f64> = traced
+                .outline
+                .iter()
+                .map(|side| overhang(side) * share)
+                .collect();
             let inward: Vec<f64> = overhangs.iter().map(|overhang| -overhang).collect();
             let corners = widened(&sides, &inward);
 
             fits(&sides, &round(&corners)).then_some((corners, overhangs, halvings))
         })
     }
+}
+
+/// Scales every sloped face's rise so that a roof that `reached` this high rises by `rise`;
+/// false where a pitch leaves 0° to 90°.
+fn raised(faces: &mut [Face], rise: f64, reached: f64) -> bool {
+    faces
+        .iter_mut()
+        .filter(|face| face.height.is_none())
+        .all(|face| {
+            let slope = face.pitch.to_radians().tan() * rise / reached;
+
+            face.pitch = slope.atan().to_degrees();
+
+            face.pitch > 0.0 && face.pitch < 90.0
+        })
 }
 
 /// Makes the building at `drawn`, a part traced to stand on a face of the one at `host`, that
@@ -421,12 +485,15 @@ fn free(building: &Building, id: Id) -> bool {
 fn round(corners: &[Flat]) -> Vec<[Flat; 2]> {
     let next = corners.iter().cycle().skip(1);
 
-    corners.iter().zip(next).map(|(&from, &to)| [from, to]).collect()
+    corners
+        .iter()
+        .zip(next)
+        .map(|(&from, &to)| [from, to])
+        .collect()
 }
 
 /// Whether a wall line set in from `outline` still stands: each side runs as its outline's
 /// does, and no two cross.
-#[expect(clippy::suboptimal_flops, reason = "a fused multiply is a library call in WASM")]
 fn fits(outline: &[[Flat; 2]], walls: &[[Flat; 2]]) -> bool {
     let run = |[from, to]: [Flat; 2]| [to[0] - from[0], to[1] - from[1]];
     let along = outline.iter().zip(walls).all(|(&outline, &wall)| {
@@ -437,10 +504,12 @@ fn fits(outline: &[[Flat; 2]], walls: &[[Flat; 2]]) -> bool {
     let crossing = |&[a, b]: &[Flat; 2], &[c, d]: &[Flat; 2]| {
         cross(a, b, c) * cross(a, b, d) < 0.0 && cross(c, d, a) * cross(c, d, b) < 0.0
     };
-    let crossed = walls
-        .iter()
-        .enumerate()
-        .any(|(nth, wall)| walls.iter().skip(nth + 1).any(|other| crossing(wall, other)));
+    let crossed = walls.iter().enumerate().any(|(nth, wall)| {
+        walls
+            .iter()
+            .skip(nth + 1)
+            .any(|other| crossing(wall, other))
+    });
 
     along && !crossed
 }
@@ -497,7 +566,11 @@ type Shared = (Edge, usize, usize);
 fn shared(drawing: &Building, traced: &Loops) -> Vec<Shared> {
     let beside = |edge: &Edge| {
         let has = |round: &&Vec<Id>| round.contains(&edge.id);
-        let mut beside = traced.rounds.iter().enumerate().filter(|(_, round)| has(round));
+        let mut beside = traced
+            .rounds
+            .iter()
+            .enumerate()
+            .filter(|(_, round)| has(round));
 
         Some((edge.clone(), beside.next()?.0, beside.next()?.0))
     };
@@ -525,11 +598,14 @@ struct Lines<'a> {
     rises: Vec<Rises>,
 }
 
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
 impl Lines<'_> {
+    /// Takes loop `nth`'s face to rise as `rises`.
+    fn tell(&mut self, told: &mut [bool], nth: usize, rises: Rises) {
+        if let Some((rise, told)) = self.rises.get_mut(nth).zip(told.get_mut(nth)) {
+            (*rise, *told) = (rises, true);
+        }
+    }
+
     /// How far in from the line loop `nth`'s face rises from the point `id` lies.
     fn depth(&self, nth: usize, id: Id) -> Option<f64> {
         let at = |id: Id| place(self.building, id).or_else(|| place(self.drawing, id));
@@ -567,9 +643,10 @@ impl Lines<'_> {
                 (true, true) | (false, false) => return None,
             };
             let (from, to) = (self.depth(below, line.from)?, self.depth(below, line.to)?);
-            let level = (from - to).abs() <= 1e-9 * from.abs().max(1.0);
+            let level = (from - to).abs() <= NEAR * from.abs().max(1.0);
 
-            (told.get(below) == Some(&true) && level && from > 0.0).then_some(Rises::On(below, from))
+            (told.get(below) == Some(&true) && level && from > 0.0)
+                .then_some(Rises::On(below, from))
         })
     }
 
@@ -609,14 +686,20 @@ impl Lines<'_> {
                 *slope = Some(alike.unwrap_or(1.0));
             }
 
-            while let Some((nth, slope)) = self.shared.iter().find_map(|line| self.told(line, &slopes)) {
-                if let Some(told) = slopes.get_mut(nth) {
-                    *told = Some(slope);
-                }
+            while let Some((nth, slope)) =
+                self.shared.iter().find_map(|line| self.told(line, &slopes))
+            {
+                slopes
+                    .get_mut(nth)
+                    .into_iter()
+                    .for_each(|told| *told = Some(slope));
             }
         }
 
-        slopes.into_iter().map(|slope| slope.unwrap_or(1.0)).collect()
+        slopes
+            .into_iter()
+            .map(|slope| slope.unwrap_or(1.0))
+            .collect()
     }
 
     /// The loops with those a face lies on before it.
@@ -650,7 +733,12 @@ impl Lines<'_> {
         };
         let mut order = self.order();
 
-        order.sort_by_key(|nth| (matches!(self.rises.get(*nth), Some(Rises::On(..))), along(nth)));
+        order.sort_by_key(|nth| {
+            (
+                matches!(self.rises.get(*nth), Some(Rises::On(..))),
+                along(nth),
+            )
+        });
 
         order
     }
@@ -665,7 +753,8 @@ impl Lines<'_> {
             (Some(_), Some(_)) | (None, None) => return None,
         };
         let ends = [line.from, line.to].into_iter();
-        let depths = ends.filter_map(|end| Some((self.depth(known, end)?, self.depth(asked, end)?)));
+        let depths =
+            ends.filter_map(|end| Some((self.depth(known, end)?, self.depth(asked, end)?)));
         let (run, asked_run) = depths.max_by(|a, b| a.0.min(a.1).total_cmp(&b.0.min(b.1)))?;
         let height = self.floor(known, slopes)? + slope(known)? * run;
         let told = (height - self.floor(asked, slopes)?) / asked_run;

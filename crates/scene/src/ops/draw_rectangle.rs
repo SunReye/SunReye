@@ -1,6 +1,8 @@
 use serde::Deserialize;
 
+use super::shape;
 use crate::draft::Draft;
+use crate::flat::Flat;
 use crate::scene::{Building, Face};
 use crate::{Code, Refusal};
 
@@ -9,7 +11,7 @@ use crate::{Code, Refusal};
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawRectangle {
     /// Two opposite corners, each x and z.
-    pub corners: [[f64; 2]; 2],
+    pub corners: [Flat; 2],
     /// The walls' top above the ground.
     pub eave_height: f64,
 }
@@ -33,6 +35,8 @@ impl DrawRectangle {
             return Err(Refusal::of(Code::CollapsingFace));
         };
 
+        shape::alone(draft.scene, &[], &[corners.to_vec()])?;
+
         let mut building = Building::walled(&corners, self.eave_height, || draft.id());
         let roof = Face {
             id: draft.id(),
@@ -42,7 +46,10 @@ impl DrawRectangle {
             level_line: None,
         };
 
-        building.parts.iter_mut().for_each(|part| part.faces.push(roof.clone()));
+        building
+            .parts
+            .iter_mut()
+            .for_each(|part| part.faces.push(roof.clone()));
         draft.scene.buildings.push(building);
 
         Ok(())

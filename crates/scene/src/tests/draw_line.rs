@@ -13,8 +13,10 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
         .changed
         .derived
         .iter()
-        .map(|(id, value)| match value {
-            Derived::Edge { length } => (id.0, *length),
+        .filter_map(|(id, value)| match value {
+            Derived::Edge { length, .. } => Some((id.0, *length)),
+            // A line's ends are read with it.
+            Derived::Point { .. } => None,
             Derived::Part { .. }
             | Derived::Face { .. }
             | Derived::WallItem { .. }
@@ -33,7 +35,7 @@ fn a_line_is_a_new_building_of_two_points_and_the_edge_joining_them() {
     assert_eq!(lengths(&answer), [(3, 5.0)]);
     assert!(answer.changed.meshes.is_empty());
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         concat!(
             r#"{"version":1,"nextId":5,"scene":{"buildings":[{"id":4,"points":["#,
             r#"{"id":1,"x":0.0,"z":0.0},{"id":2,"x":3.0,"z":4.0}],"#,
@@ -47,7 +49,7 @@ fn a_line_is_a_new_building_of_two_points_and_the_edge_joining_them() {
 type Drawn = Vec<(u64, Vec<(u64, f64, f64)>, Vec<(u64, u64, u64)>)>;
 
 pub fn drawn(engine: &Engine) -> Drawn {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let number = |value: &serde_json::Value| value.as_u64().unwrap();
     let buildings = saved["scene"]["buildings"].as_array().unwrap().iter();
 
@@ -245,7 +247,8 @@ fn a_chain_crossing_itself_is_split_where_it_crosses() {
     // The last line crosses the first at x = 8/3.
     assert_eq!(drawn(&engine)[0].1.len(), 5);
     assert_eq!(drawn(&engine)[0].2.len(), 5);
-    assert_eq!(answer.changed.derived.len(), 5);
+    // Its five points and five lines.
+    assert_eq!(answer.changed.derived.len(), 10);
 }
 
 #[test]
@@ -318,19 +321,21 @@ fn a_dragged_line_keeps_its_ids_from_preview_to_preview_and_cancels_to_nothing()
             points: vec![[0.0, 0.0], to],
         })
     };
-    let before = engine.save();
-
-    engine.begin(&line([1.0, 0.0])).unwrap();
-    engine.preview(&line([2.0, 0.0])).unwrap();
+    let before = engine.save().unwrap();
 
     assert_eq!(
-        drawn(&engine),
-        [(4, vec![(1, 0.0, 0.0), (2, 2.0, 0.0)], vec![(3, 1, 2)])]
+        engine.begin(&line([1.0, 0.0])).unwrap().created,
+        [1, 2, 3, 4].map(Id)
     );
+
+    let longer = engine.preview(&line([2.0, 0.0])).unwrap();
+
+    assert_eq!((&longer.created, &longer.deleted), (&vec![], &vec![]));
+    assert_eq!(lengths(&longer), [(3, 2.0)]);
 
     engine.cancel().unwrap();
 
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -340,10 +345,23 @@ fn a_drawing_loads_back_to_the_same_document() {
     draw(&mut engine, &[[0.0, 2.0], [10.0, 2.0]]).unwrap();
     draw(&mut engine, &[[4.0, 0.0], [4.0, 5.0]]).unwrap();
 
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
     let mut other = Engine::default();
 
     other.load(&saved).unwrap();
 
-    assert_eq!(other.save(), saved);
+    assert_eq!(other.save().unwrap(), saved);
+}
+
+#[test]
+fn a_click_at_a_negative_zero_is_at_zero() {
+    let mut engine = Engine::default();
+
+    draw(&mut engine, &[[0.0, 0.0], [3.0, 0.0]]).unwrap();
+
+    // It joins the point at zero, and no negative zero is stored.
+    let answer = draw(&mut engine, &[[-0.0, -0.0], [-0.0, 4.0]]).unwrap();
+
+    assert_eq!(answer.created, [5, 6].map(Id));
+    assert!(!engine.save().unwrap().contains("-0.0"));
 }

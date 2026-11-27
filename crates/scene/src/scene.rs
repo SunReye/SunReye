@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::PlaceRoof;
+use crate::flat::Flat;
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -48,7 +49,7 @@ pub enum Item {
         id: Id,
         part: Id,
         face: Id,
-        centre: [f64; 2],
+        centre: Flat,
     },
 }
 
@@ -70,7 +71,7 @@ pub enum Recipe {
 impl Recipe {
     /// Takes the recipe along with its building: `place` says where a plan position lands, and
     /// `angle` how far the building turned, in degrees clockwise seen from above.
-    pub fn turn(&mut self, place: impl Fn([f64; 2]) -> [f64; 2], angle: f64) {
+    pub fn turn(&mut self, place: impl Fn(Flat) -> Flat, angle: f64) {
         match self {
             Self::ReadyRoof(roof) => {
                 roof.corner = place(roof.corner);
@@ -159,7 +160,7 @@ pub struct Face {
 
 /// The level line a face without a base edge rises from (ADR 30): it lies on another face of
 /// its part, so it stores no height and no place of its own.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LevelLine {
     /// The face it lies on.
@@ -191,7 +192,7 @@ impl Scene {
 impl Building {
     /// A building of one part over the wall line `corners`, counter-clockwise seen from above,
     /// with no roof face yet and every edge a verge.
-    pub fn walled(corners: &[[f64; 2]], eave_height: f64, mut id: impl FnMut() -> Id) -> Self {
+    pub fn walled(corners: &[Flat], eave_height: f64, mut id: impl FnMut() -> Id) -> Self {
         let (building, part) = (id(), id());
         let points: Vec<Point> = corners
             .iter()
@@ -244,7 +245,7 @@ impl Building {
     }
 
     /// The plan position an edge starts at and the one it ends at.
-    pub fn ends(&self, edge: &Edge) -> Option<[[f64; 2]; 2]> {
+    pub fn ends(&self, edge: &Edge) -> Option<[Flat; 2]> {
         let at = |id| {
             let point = self.points.iter().find(|point| point.id == id)?;
             Some([point.x, point.z])
@@ -270,8 +271,13 @@ impl Part {
             .any(|id| id == face)
     }
 
+    /// Its wall line's corners, in the wall line's order.
+    pub fn corners(&self, building: &Building) -> Vec<Flat> {
+        self.sides(building).iter().map(|side| side.1[0]).collect()
+    }
+
     /// Where each wall-line edge starts and ends, in the wall line's order.
-    pub fn sides(&self, building: &Building) -> Vec<(Id, [[f64; 2]; 2])> {
+    pub fn sides(&self, building: &Building) -> Vec<(Id, [Flat; 2])> {
         self.wall_line
             .iter()
             .filter_map(|side| Some((side.edge, building.ends(building.edge(side.edge)?)?)))

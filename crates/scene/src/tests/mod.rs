@@ -1,5 +1,6 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
+mod alone;
 mod arms;
 mod benchmark;
 mod delete;
@@ -32,6 +33,10 @@ mod traced_dormers;
 mod traced_valley;
 mod undo;
 mod valley;
+mod wire;
+
+/// A plan position: x and z.
+type Flat = [f64; 2];
 
 use crate::{Answer, Derived, Engine, Id, Mesh, Operation, PlaceRoof, Reading, ReadyRoof};
 
@@ -87,7 +92,8 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => panic!("{id} is no face"),
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
 
@@ -100,7 +106,8 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => panic!("{id} is no part"),
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }
 
@@ -108,6 +115,6 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
 fn reloads(engine: &Engine) {
     let mut loaded = Engine::default();
 
-    loaded.load(&engine.save()).unwrap();
-    assert_eq!(loaded.save(), engine.save());
+    loaded.load(&engine.save().unwrap()).unwrap();
+    assert_eq!(loaded.save().unwrap(), engine.save().unwrap());
 }
