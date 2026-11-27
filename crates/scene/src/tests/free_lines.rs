@@ -485,3 +485,47 @@ fn a_roof_from_the_wall_line_under_a_fixed_face_is_refused_naming_the_face() {
     );
     assert_eq!(engine.save(), before);
 }
+
+#[test]
+fn a_join_that_lands_on_a_wall_keeps_the_wall_and_lines_beside_a_part_stay_in_its_building() {
+    // A placed Flachdach, a chain from its north-east corner 6 over the point 12 to its
+    // north-west corner 3 (the lines 15 and 16), and a line 17 standing apart.
+    let saved = super::placed(crate::ReadyRoof::Flachdach).0.save();
+    let (corner, wall) = (
+        r#"{"id":6,"x":10.0,"z":0.0}]"#,
+        r#"{"id":10,"from":6,"to":3}]"#,
+    );
+
+    assert!(saved.contains(corner) && saved.contains(wall), "{saved}");
+
+    let left = concat!(
+        r#"{"id":6,"x":10.0,"z":0.0},{"id":12,"x":5.0,"z":-3.0},"#,
+        r#"{"id":13,"x":20.0,"z":0.0},{"id":14,"x":24.0,"z":0.0}]"#
+    );
+    let lines = concat!(
+        r#"{"id":10,"from":6,"to":3},{"id":15,"from":6,"to":12},"#,
+        r#"{"id":16,"from":12,"to":3},{"id":17,"from":13,"to":14}]"#
+    );
+    let saved = saved
+        .replacen(corner, left, 1)
+        .replacen(wall, lines, 1)
+        .replacen(r#""nextId":12"#, r#""nextId":18"#, 1);
+    let mut engine = Engine::default();
+
+    engine.load(&saved).unwrap();
+
+    // The joined line would run along the north wall 10: the wall stays, the line goes.
+    let answer = engine.apply(&point_deleted(12)).unwrap();
+
+    assert_eq!(answer.deleted, [12, 15, 16].map(Id));
+    assert_eq!(answer.created, []);
+    assert_eq!(
+        edges(&engine),
+        [(
+            1,
+            vec![(7, 3, 4), (8, 4, 5), (9, 5, 6), (10, 6, 3), (17, 13, 14)]
+        )]
+    );
+    assert!(engine.save().contains(r#"{"edge":10,"overhang":"#));
+    reloads(&engine);
+}

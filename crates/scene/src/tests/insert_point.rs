@@ -137,3 +137,39 @@ fn a_point_inserted_into_an_edge_of_a_turned_roof_changes_no_area() {
         close(heights(&after, 2).1, heights(&before, 2).1);
     }
 }
+
+#[test]
+fn pieces_of_a_turned_eave_that_overhang_unlike_leave_the_outline_at_the_house() {
+    for (turn, offset) in [
+        (30.0, 1.0),
+        (30.0, 2.5),
+        (17.0, 3.3),
+        (17.0, 7.1),
+        (211.3, 0.7),
+    ] {
+        let mut engine = Engine::default();
+        let roof = crate::PlaceRoof {
+            turn,
+            ..super::roof(ReadyRoof::Satteldach)
+        };
+
+        engine.apply(&Operation::PlaceRoof(roof)).unwrap();
+
+        // The south eave's new piece reaches further out than its start piece.
+        let piece = apply(&mut engine, 8, offset).unwrap().created[1];
+
+        engine
+            .apply(&Operation::SetOverhang(crate::SetOverhang {
+                edge: piece,
+                overhang: 0.8,
+            }))
+            .unwrap();
+
+        // The pieces are a rounding off one line: where their outer lines would meet is nowhere
+        // near, and the corner between them squares out instead.
+        let reading = engine.read(&[Id(1)]).unwrap();
+        let far = reading.meshes.values().flat_map(|mesh| &mesh.positions);
+
+        assert!(far.into_iter().all(|at| at.abs() < 20.0), "{turn} {offset}");
+    }
+}

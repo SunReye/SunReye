@@ -282,14 +282,7 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
         *end = far;
     }
 
-    // Where a line already runs between the joined line's ends they are that one line: lines
-    // on top of each other are one (ADR 35).
-    let ends = building.edge(kept).map(|edge| [edge.from, edge.to]);
-    let same = |a: [Id; 2], b: [Id; 2]| a == b || a == [b[1], b[0]];
-
-    building.edges.retain(|edge| {
-        edge.id == kept || ends.is_none_or(|ends| !same(ends, [edge.from, edge.to]))
-    });
+    overlaid(building, kept);
 
     for part in &mut building.parts {
         part.wall_line.retain(|side| side.edge != gone);
@@ -314,6 +307,30 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
         part.faces
             .retain(|face| face.base_edge != Some(kept) || Some(face.id) == larger);
     }
+}
+
+/// Where a line already runs between the ends of the joined line `kept` they are that one
+/// line: lines on top of each other are one (ADR 35). A wall line's edge is the one that stays.
+fn overlaid(building: &mut Building, kept: Id) {
+    let ends = building.edge(kept).map(|edge| [edge.from, edge.to]);
+    let parts = &building.parts;
+    let walled = |id: Id| {
+        parts
+            .iter()
+            .flat_map(|part| &part.wall_line)
+            .any(|side| side.edge == id)
+    };
+    let twin = |edge: &Edge| {
+        ends.is_some_and(|[a, b]| [edge.from, edge.to] == [a, b] || [edge.to, edge.from] == [a, b])
+    };
+    let wall = building
+        .edges
+        .iter()
+        .any(|edge| edge.id != kept && twin(edge) && walled(edge.id));
+
+    building
+        .edges
+        .retain(|edge| !twin(edge) || walled(edge.id) || (edge.id == kept && !wall));
 }
 
 /// Every roof face's area.
