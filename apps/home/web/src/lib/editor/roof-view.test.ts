@@ -79,16 +79,16 @@ test("in Select in Module a click on a roof face shows it square on, eave level 
   expect(editor.view.camera.azimuth).toBeCloseTo(0, 5);
   expect(editor.view.camera.elevation).toBeCloseTo(65, 5);
 
-  const [west, east] = EAVE.map((end) => shownAt(editor, end));
-  const [ridgeWest] = RIDGE.map((end) => shownAt(editor, end));
+  const [west, east] = [shownAt(editor, EAVE[0]), shownAt(editor, EAVE[1])];
+  const ridge = shownAt(editor, RIDGE[0]);
 
   // The eave lies level at the bottom and spans the canvas less 24 px each side.
-  expect(west?.[0]).toBeCloseTo(24, PX);
-  expect(east?.[0]).toBeCloseTo(CANVAS.width - 24, PX);
-  expect(west?.[1]).toBeCloseTo(east?.[1] ?? 0, PX);
-  expect(ridgeWest?.[1]).toBeLessThan(west?.[1] ?? 0);
+  expect(west[0]).toBeCloseTo(24, PX);
+  expect(east[0]).toBeCloseTo(CANVAS.width - 24, PX);
+  expect(west[1]).toBeCloseTo(east[1], PX);
+  expect(ridge[1]).toBeLessThan(west[1]);
   // Centred between the zones, top and bottom.
-  expect(((ridgeWest?.[1] ?? 0) + (west?.[1] ?? 0)) / 2).toBeCloseTo(
+  expect((ridge[1] + west[1]) / 2).toBeCloseTo(
     ZONES.top + (CANVAS.height - ZONES.top - ZONES.bottom) / 2,
     PX,
   );

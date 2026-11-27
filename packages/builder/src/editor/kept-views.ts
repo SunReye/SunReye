@@ -19,20 +19,22 @@ export interface Kept {
   readonly plan: Camera;
 }
 
+/** A camera's numbers beside its target. */
+const NUMBERS = ["azimuth", "elevation", "distance"] as const;
+
+const isPoint = (value: unknown): value is Camera["target"] =>
+  Array.isArray(value) && value.length === 3 && value.every((n) => Number.isFinite(n));
+
 function isCamera(value: unknown): value is Camera {
+  if (!(value instanceof Object)) return false;
+
+  const fields = new Map<string, unknown>(Object.entries(value));
+  const orthographic = fields.get("orthographic");
+
   return (
-    value instanceof Object &&
-    "target" in value &&
-    Array.isArray(value.target) &&
-    value.target.length === 3 &&
-    value.target.every((n) => Number.isFinite(n)) &&
-    "azimuth" in value &&
-    Number.isFinite(value.azimuth) &&
-    "elevation" in value &&
-    Number.isFinite(value.elevation) &&
-    "distance" in value &&
-    Number.isFinite(value.distance) &&
-    (!("orthographic" in value) || value.orthographic === true || value.orthographic === false)
+    isPoint(fields.get("target")) &&
+    NUMBERS.every((name) => Number.isFinite(fields.get(name))) &&
+    [undefined, true, false].some((allowed) => allowed === orthographic)
   );
 }
 

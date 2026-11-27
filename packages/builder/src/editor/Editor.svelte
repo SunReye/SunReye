@@ -7,11 +7,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { BUILDER_SIZE } from "../builder/size.ts";
-  import { m } from "../paraglide/messages.js";
   import type { Action, Editor, Look, Opening, View } from "./editor.ts";
   import EditorBar from "./EditorBar.svelte";
-  import EditorMenu from "./EditorMenu.svelte";
-  import EditorViews from "./EditorViews.svelte";
+  import EditorCanvas from "./EditorCanvas.svelte";
   import { mounted } from "./canvases.ts";
 
   let {
@@ -135,37 +133,16 @@
 
 <div class={["relative grid", cameras === "both" && "grid-cols-2", BUILDER_SIZE]} {@attach mount}>
   {#each canvases as name (name)}
-    <div class="relative min-h-0 min-w-0">
-      <canvas class="block size-full touch-none" data-camera={name} aria-label={m.editor_canvas()}
-      ></canvas>
-      {#if view !== undefined}
-        {@const seen = view.cameras[name]}
-        {#if (pressed ?? canvases[0]) === name}
-          {#if view.box !== undefined}
-            {@const { from, to } = view.box}
-            <div
-              class="pointer-events-none absolute border border-primary bg-primary/10"
-              style:left="{Math.min(from[0], to[0])}px"
-              style:top="{Math.min(from[1], to[1])}px"
-              style:width="{Math.abs(to[0] - from[0])}px"
-              style:height="{Math.abs(to[1] - from[1])}px"
-            ></div>
-          {/if}
-          {#if view.menu !== undefined}
-            <EditorMenu menu={view.menu} onact={act} />
-          {/if}
-        {/if}
-        {#if seen !== undefined}
-          <EditorViews
-            {seen}
-            switchable={cameras === "one"}
-            onlook={(asked) => {
-              editor?.look(asked, name);
-            }}
-          />
-        {/if}
-      {/if}
-    </div>
+    <EditorCanvas
+      {name}
+      {view}
+      pressed={(pressed ?? canvases[0]) === name}
+      switchable={cameras === "one"}
+      onact={act}
+      onlook={(asked) => {
+        editor?.look(asked, name);
+      }}
+    />
   {/each}
   {#if view !== undefined}
     <EditorBar {view} {refusal} onact={act} />

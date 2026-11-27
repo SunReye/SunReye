@@ -161,7 +161,7 @@ export const RULES: readonly Rule[] = [
       "components/ui/": KIT,
       "gallery/": GALLERY,
       "builder/SceneCanvas.svelte": "The 3D scene's canvas is no chart.",
-      "editor/Editor.svelte": "The editor's canvas is no chart.",
+      "editor/EditorCanvas.svelte": "The editor's canvas is no chart.",
       "dashboard/SceneStandIn.svelte": "The 3D scene's stand-in is no chart.",
     },
   },

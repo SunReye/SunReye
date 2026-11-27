@@ -4,7 +4,7 @@ import { easeInOut } from "@sunreye/ui/motion/ease";
 import type { Camera, Vec3 } from "./camera.ts";
 
 /** How long a flight takes, in milliseconds. */
-export const FLIGHT_MS = 600;
+const FLIGHT_MS = 600;
 
 /** A flight under way. */
 export interface Flight {

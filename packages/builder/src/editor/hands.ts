@@ -64,31 +64,57 @@ export class Hands {
   }
 
   #finger({ phase, id, pixel }: Pointed, steer: Steer): Taken {
+    if (phase === "down") return this.#landed(id, pixel);
+
+    if (phase !== "move" || !this.#fingers.has(id)) {
+      this.#fingers.delete(id);
+
+      return this.#lifted();
+    }
+
     const before = [...this.#fingers.values()];
 
-    if (phase === "down") this.#fingers.set(id, pixel);
-    else if (phase === "move" && this.#fingers.has(id)) this.#fingers.set(id, pixel);
-    else this.#fingers.delete(id);
-
-    if (phase === "down" && this.#fingers.size === 2 && !this.#pinching) {
-      this.#pinching = true;
-
-      const [first] = this.#fingers.keys();
-
-      return first === undefined ? TAKEN : { taken: true, dropped: first };
-    }
+    this.#fingers.set(id, pixel);
 
     if (!this.#pinching) return LEFT;
 
-    const after = [...this.#fingers.values()];
-    const [a, b] = before;
-    const [c, d] = after;
-
-    if (phase === "move" && a && b && c && d) steer.pinch([a, b], [c, d]);
-    else if (phase === "move" && a && c && after.length === 1) steer.pan(by(a, c));
-
-    if (this.#fingers.size === 0) this.#pinching = false;
+    moved(before, [...this.#fingers.values()], steer);
 
     return TAKEN;
   }
+
+  /** A finger down: the second begins a pinch and takes the first's gesture from the mode. */
+  #landed(id: number, pixel: Pixel): Taken {
+    this.#fingers.set(id, pixel);
+
+    if (this.#pinching) return TAKEN;
+
+    if (this.#fingers.size < 2) return LEFT;
+
+    this.#pinching = true;
+
+    const [first] = this.#fingers.keys();
+
+    return first === undefined ? TAKEN : { taken: true, dropped: first };
+  }
+
+  /** A finger lifted: the pinch ends once the last is. */
+  #lifted(): Taken {
+    const taken = this.#pinching ? TAKEN : LEFT;
+
+    if (this.#fingers.size === 0) this.#pinching = false;
+
+    return taken;
+  }
+}
+
+/** Fingers of a pinch moved from `before` to `after`: two pinch, one left of them pans. */
+function moved(before: readonly Pixel[], after: readonly Pixel[], steer: Steer): void {
+  const [a, b] = before;
+  const [c, d] = after;
+
+  if (a === undefined || c === undefined) return;
+
+  if (b !== undefined && d !== undefined) steer.pinch([a, b], [c, d]);
+  else steer.pan(by(a, c));
 }

@@ -24,7 +24,7 @@ export type Look = "3d" | "plan";
 export type Asked = Look | Preset | "northUp" | "back";
 
 /** Which camera a canvas shows: the 3D, the Plan camera or the roof view. */
-export type Kind = Look | "roof";
+export type Shows = Look | "roof";
 
 const middleOf = ([a, b]: readonly [Pixel, Pixel]): Pixel => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
@@ -34,14 +34,14 @@ const spreadOf = ([a, b]: readonly [Pixel, Pixel]): number =>
 
 /** What a canvas shows, as the view state publishes it. */
 export interface Seen {
-  readonly kind: Kind;
+  readonly kind: Shows;
   readonly camera: Camera;
   /** The roof view's face: the others show at half opacity. */
   readonly face?: Id;
 }
 
 /** Where the Plan camera opens: straight down on the origin, north up, as wide as the 3D. */
-export const PLAN: Camera = {
+const PLAN: Camera = {
   target: [0, 0, 0],
   azimuth: 0,
   elevation: 90,
@@ -50,7 +50,7 @@ export const PLAN: Camera = {
 };
 
 /** What the cameras are opened on. */
-interface Opened {
+export interface Opened {
   readonly canvases: Readonly<Record<string, Look>>;
   /** Milliseconds since 1970. */
   readonly now: () => number;

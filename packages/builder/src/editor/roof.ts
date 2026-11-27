@@ -33,30 +33,29 @@ function cornersOf(positions: ArrayLike<number>): Vec3[] {
   return corners;
 }
 
-/** The face's normal, out of its top: its largest triangle's. */
+/** The corner `index` names; the origin for none. */
+const cornerAt = (corners: readonly Vec3[], index: number | undefined): Vec3 =>
+  corners[index ?? 0] ?? [0, 0, 0];
+
+/** The face's normal, out of its top: its largest triangle's. None for a face with no area. */
 function normalOf(corners: readonly Vec3[], indices: ArrayLike<number>): Vec3 | undefined {
-  let best: Vec3 | undefined;
-  let largest = 0;
+  let best: Vec3 = [0, 0, 0];
 
   for (let i = 0; i + 2 < indices.length; i += 3) {
-    const [a, b, c] = [
-      corners[indices[i] ?? 0],
-      corners[indices[i + 1] ?? 0],
-      corners[indices[i + 2] ?? 0],
-    ];
+    const a = cornerAt(corners, indices[i]);
+    const b = cornerAt(corners, indices[i + 1]);
+    const normal = cross(sub(b, a), sub(cornerAt(corners, indices[i + 2]), a));
 
-    if (a === undefined || b === undefined || c === undefined) continue;
-
-    const normal = cross(sub(b, a), sub(c, a));
-    const size = Math.hypot(...normal);
-
-    if (size > largest) {
-      best = [normal[0] / size, normal[1] / size, normal[2] / size];
-      largest = size;
-    }
+    if (Math.hypot(...normal) > Math.hypot(...best)) best = normal;
   }
 
-  return best && (best[1] < 0 ? [-best[0], -best[1], -best[2]] : best);
+  const size = Math.hypot(...best);
+
+  if (size === 0) return undefined;
+
+  const out = best[1] < 0 ? -size : size;
+
+  return [best[0] / out, best[1] / out, best[2] / out];
 }
 
 /** The camera square on a face of `positions` and `indices`, its eave down; a level face keeps
