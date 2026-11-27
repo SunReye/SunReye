@@ -8,6 +8,7 @@ import { Drag, type Reached } from "./drag.ts";
 import type { Mode } from "./filter.ts";
 import type { Grip } from "./gizmo.ts";
 import { GRIPPED } from "./tools.ts";
+import { wholesOf } from "./wholes.ts";
 
 /** The actions that are one step each. */
 const STEPS = ["undo", "redo", "delete", "duplicate"] as const;
@@ -66,11 +67,11 @@ export class Steps {
     return action === "duplicate" ? this.#duplicate() : this.#stepped(engine[action]());
   }
 
-  /** Copies the selection beside it (ADR 31 *Duplicate*) and selects the copies. */
+  /** Copies the selection beside it, a part with its building unless it is a dormer (ADR 31 *Duplicate*) and selects the copies. */
   #duplicate(): boolean {
     const { engine, picks } = this.#reached;
-    const originals = picks.picked;
-    const result = engine.apply({ op: "duplicate", ids: picks.selected });
+    const originals = wholesOf(engine, picks.picked, (id) => picks.buildingOf(id));
+    const result = engine.apply({ op: "duplicate", ids: originals.map(({ id }) => id) });
 
     if (!this.#stepped(result)) return false;
 

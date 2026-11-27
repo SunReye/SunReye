@@ -365,6 +365,7 @@
   "editor_refusal_unknown_id": "Das gibt es nicht mehr.",
   "editor_refusal_wrong_kind": "Das geht mit dieser Auswahl nicht.",
   "editor_refusal_one_object": "Das geht nur mit einem Objekt.",
+  "editor_refusal_roof_not_here": "Dachflächen löscht man in Dach, nicht in Module.",
   "editor_menu": "Kontextmenü",
   "editor_menu_move": "Verschieben",
   "editor_menu_rotate": "Drehen",

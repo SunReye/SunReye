@@ -232,10 +232,18 @@ test("in Select leaving the Module filter, or the face going, leaves the roof vi
 
   expect(editor.view.cameras["main"]).toEqual({ kind: "3d", camera: before });
 
+  // Module never deletes a face: Dach takes it out, and Module's redo does it again.
   editor.filter("module");
   clickAt(editor, ON_SOUTH);
+  editor.filter("dach");
   key(editor, "Delete");
   key(editor, "z", { ctrl: true });
+  editor.filter("module");
+  clickAt(editor, ON_SOUTH);
+
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: SOUTH });
+
+  key(editor, "z", { ctrl: true, shift: true });
 
   expect(editor.view.cameras["main"]?.kind).toBe("3d");
 });

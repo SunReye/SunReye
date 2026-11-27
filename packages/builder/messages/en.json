@@ -365,6 +365,7 @@
   "editor_refusal_unknown_id": "That no longer exists.",
   "editor_refusal_wrong_kind": "That does not work with this selection.",
   "editor_refusal_one_object": "That works with one object only.",
+  "editor_refusal_roof_not_here": "Roof faces are deleted in Dach, not in Module.",
   "editor_menu": "Context menu",
   "editor_menu_move": "Move",
   "editor_menu_rotate": "Rotate",

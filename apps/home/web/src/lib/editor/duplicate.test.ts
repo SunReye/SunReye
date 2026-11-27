@@ -6,8 +6,16 @@
 import { expect, test } from "bun:test";
 import { bench, clickAt, key, made, saved } from "./editor.harness.ts";
 import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
-import { dormered, GABLED, ON_GABLED } from "./shapes.harness.ts";
-import { reference, shownHandles } from "./transform.harness.ts";
+import {
+  dormered,
+  GABLED,
+  gabled,
+  L_HOUSE,
+  lHouse,
+  ON_GABLED,
+  ON_L_HOUSE,
+} from "./shapes.harness.ts";
+import { dragFree, reference, shownHandles } from "./transform.harness.ts";
 
 const RIGHT = { button: 2 } as const;
 
@@ -17,7 +25,7 @@ const sceneOf = (document: string): string => document.replace(/"nextId":\d+/v, 
 /** House A's copy: its part's ids come after house B's last, 22. */
 const A_COPY = 23;
 
-test("in Select Ctrl+D copies the selected part beside it, selects the copy and switches to Move", () => {
+test("in Select Ctrl+D copies the selected part's whole building beside it, selects the copy and switches to Move", () => {
   const { editor, engine, calls } = bench(twoHouses());
 
   clickAt(editor, ON_A);
@@ -28,9 +36,9 @@ test("in Select Ctrl+D copies the selected part beside it, selects the copy and 
 
   expect(key(editor, "d", { ctrl: true })).toBe(true);
   expect(made(calls.filter(({ name }) => name === "apply"))).toEqual([
-    [{ op: "duplicate", ids: [A.part] }],
+    [{ op: "duplicate", ids: [A.building] }],
   ]);
-  expect(saved(engine)).toBe(reference({ op: "duplicate", ids: [A.part] }));
+  expect(saved(engine)).toBe(reference({ op: "duplicate", ids: [A.building] }));
   // The copy is what Move's gizmo now stands on.
   expect(editor.view.selection).toEqual([A_COPY]);
   expect(editor.view.mode).toBe("move");
@@ -110,4 +118,46 @@ test("in Select Duplicate of a building selects the building's copy", () => {
   // A building's copy is numbered first of its elements.
   expect(editor.view.selection).toEqual([A_COPY]);
   expect(editor.view.mode).toBe("move");
+});
+
+test("in Select Ctrl+D on an L-house's part copies the whole L-house", () => {
+  const { editor, calls } = bench(lHouse());
+
+  clickAt(editor, ON_L_HOUSE);
+  calls.length = 0;
+
+  key(editor, "d", { ctrl: true });
+
+  expect(made(calls.filter(({ name }) => name === "apply"))).toEqual([
+    [{ op: "duplicate", ids: [L_HOUSE.building] }],
+  ]);
+  expect(editor.view.mode).toBe("move");
+});
+
+test("in Select Ctrl+D on a dormer copies the dormer only", () => {
+  const { editor, calls } = bench(dormered());
+
+  clickAt(editor, [0, 4.8, 2]);
+
+  const [dormer] = editor.view.selection;
+
+  expect(dormer).not.toBe(GABLED.part);
+  calls.length = 0;
+
+  key(editor, "d", { ctrl: true });
+
+  expect(made(calls.filter(({ name }) => name === "apply"))).toEqual([
+    [{ op: "duplicate", ids: [dormer] }],
+  ]);
+});
+
+test("in Move a copied building dragged onto its original is refused", () => {
+  const { editor } = bench(gabled());
+
+  clickAt(editor, ON_GABLED);
+  key(editor, "d", { ctrl: true });
+  // The copy stands 1 m east of the 10 m house; five metres back west it reaches into it.
+  dragFree(editor, [[-5, 0]]);
+
+  expect(editor.view.refused).toEqual({ code: "touching_building", ids: [GABLED.building] });
 });

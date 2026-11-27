@@ -1,7 +1,7 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
-import type { Kind, Mode } from "./filter.ts";
-import { offered, type Choice } from "./menu.ts";
+import type { Kind, Mode, Picked } from "./filter.ts";
+import { offered, roofKept, type Choice } from "./menu.ts";
 import type { Modifiers } from "./tool.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
@@ -48,7 +48,7 @@ export function chordOf({
 /** What an action is asked of: the filter in force and what is selected. */
 export interface Asked {
   readonly filter: { readonly pickable: readonly Kind[] };
-  readonly selected: readonly unknown[];
+  readonly picked: readonly Picked[];
 }
 
 /** The actions that are done to the selection, and need one. */
@@ -63,7 +63,7 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
 export function offers(
   action: Action,
   modes: readonly Mode[],
-  { filter, selected }: Readonly<Asked>,
+  { filter, picked }: Readonly<Asked>,
   aligning: boolean,
 ): boolean {
   // "Ansicht ausrichten" is the Plan camera's, on an edge (ADR 32).
@@ -71,7 +71,10 @@ export function offers(
 
   if (action === "save" || action === "undo" || action === "redo") return true;
 
-  return (
-    offered(action, modes, filter.pickable) && (selected.length > 0 || !ON_SELECTION.has(action))
-  );
+  if (!offered(action, modes, filter.pickable)) return false;
+
+  if (picked.length === 0) return !ON_SELECTION.has(action);
+
+  // Delete is shown with its reason where the filter does not take roof faces: the key does nothing.
+  return action !== "delete" || !roofKept(picked, filter.pickable);
 }
