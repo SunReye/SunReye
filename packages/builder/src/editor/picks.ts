@@ -6,7 +6,7 @@ import type { Answer, Hit, Id, Notice, Ray, Refused, WallSpot } from "@sunreye/s
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
-import { itemsFor, type Menu } from "./menu.ts";
+import { itemsFor, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
 import type { Engines, Outline, Picking } from "./picking.ts";
 
@@ -60,25 +60,26 @@ export class Picks {
     this.#select(this.#selection.filter(({ kind }) => filter.pickable.includes(kind)));
   }
 
-  /** A left click along `ray`: selects what it strikes, or with `adding` adds or takes it out. */
-  click(ray: Ray, adding: boolean): void {
+  /** A left click along `ray` selects what it strikes, or `adding` toggles it; answers it. */
+  click(ray: Ray, adding: boolean): Picked | undefined {
     const picked = this.#pick(ray);
 
     if (!adding) this.#select(picked === undefined ? [] : [picked]);
     else if (picked !== undefined) this.#select(this.#toggled(picked));
+
+    return picked;
   }
 
-  /** A right click along `ray` at `at`: selects what it is on, unless that is selected, keeps a
-   * wall's spot, and opens the menu of the verbs `modes` offer where it offers anything. */
-  menu(ray: Ray, at: Pixel, modes: readonly Mode[]): void {
+  /** A right click along `ray` at `at`: selects what it is on unless selected, keeps a wall's
+   * spot, and opens the menu of the verbs `modes` offer, then `more`, where any are. */
+  menu(ray: Ray, at: Pixel, modes: readonly Mode[], more: readonly Item[] = []): void {
     const hit = this.#struck(ray);
     const picked = hit && pickedBy(this.#filter, hit);
 
     if (picked === undefined || !this.#selection.some(({ id }) => id === picked.id))
       this.#select(picked === undefined ? [] : [picked]);
 
-    const items = itemsFor(this.#selection, modes, this.#filter.pickable);
-
+    const items = [...itemsFor(this.#selection, modes, this.#filter.pickable), ...more];
     this.#wallSpot = hit?.wallSpot;
     this.#menu = items.length > 0 ? { at, items } : undefined;
     this.#changed();

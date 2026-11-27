@@ -4,7 +4,7 @@ import { render } from "vitest-browser-svelte";
 import "../../app.css";
 import { haptics } from "@sunreye/ui/haptics";
 import SegmentedTabs from "./segmented-tabs.harness.svelte";
-import Segmented from "./segmented.svelte";
+import { Segmented } from "@sunreye/ui/segmented";
 import { finish } from "../motion/animations.harness.ts";
 
 afterEach(() => {

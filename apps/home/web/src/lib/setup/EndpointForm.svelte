@@ -6,7 +6,7 @@
   import type { Endpoint } from "./choices.ts";
   import { Button } from "@sunreye/ui/button";
   import { ValueRow } from "@sunreye/builder/controls";
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import { TRANSPORTS } from "./choices.ts";
   import { FIELD } from "./fields.ts";

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Section from "../components/section.svelte";
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import type { Core } from "../api/core";
   import { Badge, type BadgeVariant } from "#lib/components/ui/badge/index.js";
   import LoadingRows from "../components/loading-rows.svelte";

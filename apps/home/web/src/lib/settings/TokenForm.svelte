@@ -3,7 +3,7 @@
   import KeyRound from "@lucide/svelte/icons/key-round";
   import type { CreatedToken, Problem, Scope } from "../api/core";
   import { Input } from "@sunreye/ui/input";
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import AccessForm from "./AccessForm.svelte";
   import { SCOPES } from "./scopes.ts";

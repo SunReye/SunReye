@@ -1,6 +1,6 @@
 <!-- Who signs in (ADR 9): the admin by password alone, or a viewer by name and password. -->
 <script lang="ts">
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
 
   let { account = $bindable() }: { account: "admin" | "viewer" } = $props();

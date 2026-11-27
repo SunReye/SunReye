@@ -62,6 +62,8 @@ function keeping(): Store & { readonly kept: string[] } {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  // The views are kept per browser (#927): each test opens on the opening camera.
+  localStorage.clear();
 });
 
 test("the renderer draws each answered mesh in place of the one of its id, a frame a change", () => {

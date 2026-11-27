@@ -1,12 +1,12 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
 import type { Kind, Mode } from "./filter.ts";
-import { offered, type Verb } from "./menu.ts";
+import { offered, type Choice, type Verb } from "./menu.ts";
 import type { Modifiers } from "./tool.ts";
 
-/** What a menu item, a button or a key asks for: a mode by its name, a verb, Save, or a step
- * through the history. */
-export type Action = Mode | Verb | "save" | "undo" | "redo";
+/** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
+ * step through the history. */
+export type Action = Mode | Choice | "save" | "undo" | "redo";
 
 /** A key going down. */
 export interface KeyInput {
@@ -49,11 +49,14 @@ export interface Here {
 }
 
 /** The actions that are done to the selection, and need one. */
-const ON_SELECTION: ReadonlySet<Action> = new Set(["delete", "properties", "duplicate"]);
+const ON_SELECTION: ReadonlySet<Mode | Verb> = new Set(["delete", "properties", "duplicate"]);
 
 /** Whether `action` can be asked for `here`: a mode the filter offers and is built, a verb on a
  * selection, Save and the history always. */
-export function offers(action: Action, { modes, pickable, selected }: Readonly<Here>): boolean {
+export function offers(
+  action: Exclude<Action, "alignView">,
+  { modes, pickable, selected }: Readonly<Here>,
+): boolean {
   if (action === "save" || action === "undo" || action === "redo") return true;
 
   return offered(action, modes, pickable) && (selected > 0 || !ON_SELECTION.has(action));

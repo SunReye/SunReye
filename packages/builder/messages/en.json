@@ -365,5 +365,11 @@
   "editor_menu_resize": "Resize",
   "editor_menu_duplicate": "Duplicate",
   "editor_menu_delete": "Delete",
-  "editor_menu_properties": "Properties"
+  "editor_menu_properties": "Properties",
+  "editor_menu_align_view": "Align view",
+  "editor_view_north_up": "North up",
+  "editor_view_back": "Back",
+  "editor_cameras": "Camera",
+  "editor_camera_3d": "3D",
+  "editor_camera_plan": "2D"
 }

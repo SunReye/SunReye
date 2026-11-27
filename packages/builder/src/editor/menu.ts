@@ -11,8 +11,12 @@ export type Verb = "move" | "rotate" | "resize" | "duplicate" | "delete" | "prop
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
 export type Why = Code | "one_object";
 
+/** What a menu item asks for: a verb on the selection, or "Ansicht ausrichten" on an edge in the
+ * Plan camera (ADR 32). */
+export type Choice = Verb | "alignView";
+
 export interface Item {
-  readonly action: Verb;
+  readonly action: Choice;
   /** Where it cannot be done: why. */
   readonly why?: Why;
 }

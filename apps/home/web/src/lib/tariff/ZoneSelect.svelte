@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { BiddingZone, Core, Problem, SpotPriceZone } from "../api/core";
   import ProblemAlert from "../components/problem-alert.svelte";
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
 
   /** The zone in force, or why it was refused. */

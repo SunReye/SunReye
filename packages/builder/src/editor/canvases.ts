@@ -1,0 +1,124 @@
+// The editor's canvases in the browser (#908, #927): one controller on an engine of its own, a
+// renderer per canvas drawing each answer, each canvas's pointers, size and camera told to it, the
+// views kept in the browser, and a flight's frames played while one flies.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
+import { openEngine } from "@sunreye/scene";
+import { read, write } from "../kept.ts";
+import type { Zones } from "./camera.ts";
+import { Editor, type Look, type Opening } from "./editor.ts";
+import { changeOf, observed } from "./observed.ts";
+import { watchPointers } from "./pointers.ts";
+import { Renderer } from "./renderer.ts";
+
+/** What the host opens the editor on. */
+export type Hosted = Pick<Opening, "store" | "filters" | "document"> & {
+  /** The engine's WASM artifact, instantiated. */
+  readonly wasm: WebAssembly.Exports;
+  /** The canvases by name and the camera each opens on. */
+  readonly canvases: Readonly<Record<string, Look>>;
+  /** Where the browser keeps the views. */
+  readonly kept: string;
+  readonly zones: Zones;
+  /** Told the canvas each press is on: its menu and box show over it. */
+  readonly pressed: (name: string) => void;
+};
+
+/** What a canvas is drawn with beside its renderer. */
+type Drawing = Pick<Hosted, "zones" | "pressed">;
+
+/** Draws `canvas`, the host's `name`, and tells `editor` its pointers and size. */
+function drawn(
+  editor: Editor,
+  renderer: Renderer,
+  canvas: HTMLCanvasElement,
+  { zones, pressed }: Drawing,
+) {
+  const name = canvas.dataset["camera"] ?? "main";
+
+  const sized = new ResizeObserver(() => {
+    const size = { width: canvas.clientWidth, height: canvas.clientHeight };
+
+    editor.canvas({ ...size, zones }, name);
+    renderer.resize(size, devicePixelRatio);
+  });
+
+  const unsubscribe = editor.subscribe((next) => {
+    renderer.look({ ...next, ...next.cameras[name] });
+  });
+
+  const unwatch = watchPointers(canvas, editor, name, pressed);
+
+  sized.observe(canvas);
+  renderer.look({ ...editor.view, ...editor.view.cameras[name] });
+
+  return () => {
+    sized.disconnect();
+    unwatch();
+    unsubscribe();
+    renderer.dispose();
+  };
+}
+
+/** Plays a flight's frames while one flies, a frame at a time. The answer stops it. */
+function flown(editor: Editor): () => void {
+  let asked: number | undefined;
+
+  const unsubscribe = editor.subscribe(({ flying }) => {
+    if (flying)
+      asked ??= requestAnimationFrame(() => {
+        asked = undefined;
+        editor.tick();
+      });
+  });
+
+  return () => {
+    if (asked !== undefined) cancelAnimationFrame(asked);
+
+    unsubscribe();
+  };
+}
+
+/** An editor on its canvases, and how to take it off them. */
+export interface Mounted {
+  readonly editor: Editor;
+  readonly stop: () => void;
+}
+
+/** The editor on the `canvases`, each marked with its name in `data-camera`. */
+export function mounted(
+  canvases: readonly HTMLCanvasElement[],
+  { wasm, canvases: layout, kept, zones, pressed, ...opening }: Hosted,
+): Mounted {
+  const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
+
+  const engine = observed(openEngine(wasm), (call) => {
+    const change = changeOf(call);
+
+    if (change !== undefined) for (const { renderer } of drawing) renderer.show(change);
+  });
+
+  const editor = new Editor({
+    ...opening,
+    engine,
+    clock: { now: () => Date.now() },
+    canvases: layout,
+    views: {
+      read: () => read(kept),
+      write: (text) => {
+        write(kept, text);
+      },
+    },
+  });
+
+  const stops = [
+    ...drawing.map(({ canvas, renderer }) => drawn(editor, renderer, canvas, { zones, pressed })),
+    flown(editor),
+  ];
+
+  return {
+    editor,
+    stop: () => {
+      for (const stop of stops) stop();
+    },
+  };
+}

@@ -6,7 +6,7 @@
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
-  import type { Menu, Verb } from "./menu.ts";
+  import type { Choice, Menu } from "./menu.ts";
   import { worded } from "./words.ts";
 
   let { menu, onact }: { menu: Menu; onact: (action: Action) => void } = $props();
@@ -18,7 +18,8 @@
     duplicate: m.editor_menu_duplicate,
     delete: m.editor_menu_delete,
     properties: m.editor_menu_properties,
-  } satisfies Record<Verb, () => string>;
+    alignView: m.editor_menu_align_view,
+  } satisfies Record<Choice, () => string>;
 </script>
 
 <div

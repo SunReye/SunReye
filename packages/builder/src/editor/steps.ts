@@ -2,7 +2,7 @@
 // Delete and Duplicate. Every step's answer is told to picking, so the selection keeps only what
 // still exists, and a step taken is one more unsaved. It holds the controller's one drag.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Operation, Refused } from "@sunreye/scene";
+import type { Answer, Id, Operation, Refused } from "@sunreye/scene";
 import { copiesOf } from "./copies.ts";
 import { Drag, type Reached } from "./drag.ts";
 
@@ -16,9 +16,12 @@ export const isStep = (action: string): action is Step => STEPS.some((step) => s
 export class Steps {
   readonly drag: Drag;
   readonly #reached: Reached;
+  readonly #taken: (deleted: readonly Id[]) => void;
 
-  constructor(reached: Reached) {
+  /** `taken` is told what each step deleted, once picking has its answer. */
+  constructor(reached: Reached, taken: (deleted: readonly Id[]) => void) {
     this.#reached = reached;
+    this.#taken = taken;
     this.drag = new Drag(reached);
   }
 
@@ -53,6 +56,7 @@ export class Steps {
   #stepped(result: Answer | Refused): result is Answer {
     if (!this.#reached.picks.answered(result)) return false;
 
+    this.#taken(result.deleted);
     this.#reached.session.edited();
 
     return true;
