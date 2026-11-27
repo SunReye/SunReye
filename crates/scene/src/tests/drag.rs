@@ -180,6 +180,27 @@ fn no_id_an_earlier_preview_showed_is_given_out_again_after_a_smaller_one() {
 }
 
 #[test]
+fn a_committed_drag_keeps_the_counter_past_every_id_its_previews_showed() {
+    let mut engine = Engine::default();
+    let line = |points: &[[f64; 2]]| {
+        Operation::DrawLine(DrawLine {
+            points: points.to_vec(),
+        })
+    };
+
+    engine.begin(&line(&[[0.0, 0.0], [1.0, 0.0]])).unwrap();
+
+    let longer = line(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
+    let shown = engine.preview(&longer).unwrap().created;
+
+    engine.preview(&line(&[[0.0, 0.0], [2.0, 0.0]])).unwrap();
+    engine.commit().unwrap();
+
+    assert_eq!(shown, [5, 6, 7, 8].map(Id));
+    assert_eq!(counted(&engine.save().unwrap()).1, 9);
+}
+
+#[test]
 fn a_cancelled_move_answers_with_the_meshes_back_in_place_and_is_no_step() {
     let mut engine = drawn();
     let before = engine.save().unwrap();
