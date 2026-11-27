@@ -715,6 +715,7 @@
           "layout.setback",
           "layout.overlap",
           "layout.covered",
+          "layout.document",
           "car.size",
           "car.file",
           "car.uri",
@@ -2414,6 +2415,13 @@
                 "description": "RFC 3339, UTC.",
                 "type": "string"
               },
+              "document": {
+                "description": "The geometry engine's document (ADR 30), as the engine saves it: the editor loads it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "scene": {
                 "oneOf": [
                   {
@@ -2467,6 +2475,13 @@
               "type": "integer"
             },
             "type": "object"
+          },
+          "document": {
+            "description": "The geometry engine's document (ADR 30), as the engine saves it. One of a format version\nor with a field the engine does not know is refused. Without one the layout keeps the\ndocument in force at `appliesFrom`.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "inverterTypes": {
             "additionalProperties": {

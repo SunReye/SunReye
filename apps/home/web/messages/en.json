@@ -35,6 +35,7 @@
   "problem_layout_setback": "A module sits outside its roof face's setback.",
   "problem_layout_overlap": "Two modules overlap.",
   "problem_layout_covered": "A module lies on a chimney, a roof window or existing PV.",
+  "problem_layout_document": "The building model is in a format this core does not read.",
   "problem_topology_none": "No plant topology has been set up yet.",
   "problem_topology_tree": "The measurement points do not form one tree rooted at the grid connection.",
   "problem_topology_point": "A measurement point id is unknown or used twice.",

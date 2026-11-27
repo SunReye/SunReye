@@ -966,6 +966,7 @@ dependencies = [
  "sunreye-catalogue",
  "sunreye-profile",
  "sunreye-pv",
+ "sunreye-scene",
  "tempfile",
  "tokio",
  "tower",

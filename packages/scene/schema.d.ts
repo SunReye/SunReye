@@ -343,6 +343,8 @@ export interface components {
         readonly Layout: components["schemas"]["Types"] & {
             /** @description RFC 3339, UTC. */
             readonly appliesFrom: string;
+            /** @description The geometry engine's document (ADR 30), as the engine saves it: the editor loads it. */
+            readonly document?: string | null;
             readonly scene?: components["schemas"]["Scene"] | null;
             readonly strings: readonly components["schemas"]["PvString"][];
             readonly warnings: readonly components["schemas"]["Warning"][];
@@ -358,6 +360,12 @@ export interface components {
             readonly batteryTypes?: {
                 readonly [key: string]: components["schemas"]["BatteryType"];
             };
+            /**
+             * @description The geometry engine's document (ADR 30), as the engine saves it. One of a format version
+             *     or with a field the engine does not know is refused. Without one the layout keeps the
+             *     document in force at `appliesFrom`.
+             */
+            readonly document?: string | null;
             /** @description By inverter device: read before its profile (ADR 27). */
             readonly inverterTypes?: {
                 readonly [key: string]: components["schemas"]["InverterType"];
