@@ -1,0 +1,298 @@
+//! The file format (ADR 30): one JSON document of a version, the id counter and the scene.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::roof;
+use crate::scene::{Building, Face, Item, Part, Scene, Standing};
+use crate::{Code, Id, Refusal};
+
+const VERSION: u64 = 1;
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Document {
+    version: u64,
+    next_id: u64,
+    scene: Scene,
+}
+
+pub fn save(scene: &Scene, next_id: u64) -> String {
+    let document = Document {
+        version: VERSION,
+        next_id,
+        scene: scene.clone(),
+    };
+
+    // Cannot fail: the document has no map and no fallible `Serialize`.
+    serde_json::to_string(&document).unwrap_or_default()
+}
+
+/// The scene and id counter of a document, or why it is not read. Nothing is half-read.
+pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
+    /// Read first and alone: a newer format's fields are not this one's to judge.
+    #[derive(Deserialize)]
+    struct Versioned {
+        version: u64,
+    }
+
+    let malformed = |_| Refusal::of(Code::MalformedDocument);
+
+    if serde_json::from_str::<Versioned>(text)
+        .map_err(malformed)?
+        .version
+        != VERSION
+    {
+        return Err(Refusal::of(Code::UnknownFormatVersion));
+    }
+
+    let document: Document = serde_json::from_str(text).map_err(|error| {
+        // serde names an unknown field only in its message.
+        let unknown = error.to_string().starts_with("unknown field");
+
+        Refusal::of(if unknown {
+            Code::UnknownField
+        } else {
+            Code::MalformedDocument
+        })
+    })?;
+
+    sound(&document)?;
+
+    Ok((document.scene, document.next_id))
+}
+
+/// Refuses a document that does not hold together.
+fn sound(document: &Document) -> Result<(), Refusal> {
+    refuse(Code::DuplicateId, twice(&document.scene.ids()))?;
+    refuse(
+        Code::IdBeyondCounter,
+        document
+            .scene
+            .ids()
+            .into_iter()
+            .filter(|id| id.0 >= document.next_id),
+    )?;
+    refuse(
+        Code::UnknownId,
+        document.scene.buildings.iter().flat_map(dangling),
+    )?;
+
+    let parts = || {
+        let buildings = document.scene.buildings.iter();
+
+        buildings.flat_map(|building| &building.parts)
+    };
+    faced(document)?;
+    refuse(
+        Code::MalformedDocument,
+        document.scene.buildings.iter().flat_map(unfounded),
+    )?;
+
+    refuse(
+        Code::MalformedDocument,
+        parts()
+            .flat_map(|part| &part.fixed_faces)
+            .filter(|face| face.polygon.len() < 3)
+            .map(|face| face.id),
+    )?;
+    refuse(
+        Code::NegativeOverhang,
+        document.scene.buildings.iter().flat_map(|building| {
+            let sides = building.parts.iter().flat_map(|part| &part.wall_line);
+
+            sides
+                .filter(|side| side.overhang < 0.0)
+                .map(|side| side.edge)
+        }),
+    )?;
+
+    placed(document)
+}
+
+/// Refuses a face that is not one of pitched from a base edge, pitched from a level line and
+/// level at a height.
+fn faced(document: &Document) -> Result<(), Refusal> {
+    let parts = || {
+        let buildings = document.scene.buildings.iter();
+
+        buildings.flat_map(|building| &building.parts)
+    };
+    let faces = || parts().flat_map(|part| &part.faces);
+    let given = |face: &Face| {
+        let given = [
+            face.base_edge.is_some(),
+            face.height.is_some(),
+            face.level_line.is_some(),
+        ];
+
+        given.iter().filter(|given| **given).count()
+    };
+
+    refuse(
+        Code::MalformedDocument,
+        faces().filter(|face| given(face) != 1).map(|face| face.id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        faces()
+            .filter(|face| {
+                let inset = face.level_line.as_ref().map_or(0.0, |line| line.inset);
+                let sloped = face.height.is_none();
+
+                if sloped {
+                    !(face.pitch > 0.0 && face.pitch < 90.0 && inset >= 0.0 && inset.is_finite())
+                } else {
+                    !level(face.pitch)
+                }
+            })
+            .map(|face| face.id),
+    )?;
+    // A level line lies on a face that rises from a base edge, however many faces down.
+    refuse(
+        Code::MalformedDocument,
+        document.scene.buildings.iter().flat_map(|building| {
+            building.parts.iter().flat_map(move |part| {
+                let lined = part.faces.iter().filter(|face| face.level_line.is_some());
+
+                lined
+                    .filter(move |face| !roof::pitched(building, part, face))
+                    .map(|face| face.id)
+            })
+        }),
+    )?;
+
+    Ok(())
+}
+
+/// Whether a level face's pitch is the zero the engine writes: a negative zero is not, so a
+/// document read and saved again is the same text.
+fn level(pitch: f64) -> bool {
+    pitch == 0.0 && pitch.is_sign_positive()
+}
+
+/// Refuses an item that could not have been added. One whose place is gone is read: it needs
+/// a new place (ADR 30).
+fn placed(document: &Document) -> Result<(), Refusal> {
+    let items = || {
+        let buildings = document.scene.buildings.iter();
+
+        buildings.flat_map(|building| &building.items)
+    };
+    // The part and the edge or face an item names.
+    let named = |item: &Item| match *item {
+        Item::Wall { part, edge, .. } => [part, edge],
+        Item::Roof { part, face, .. } => [part, face],
+    };
+    let sized = |item: &&Item| match **item {
+        Item::Wall { offset, width, .. } => offset >= 0.0 && width > 0.0,
+        Item::Roof { .. } => true,
+    };
+
+    // An id still to come would one day be another element's.
+    refuse(
+        Code::IdBeyondCounter,
+        items()
+            .filter(|item| named(item).iter().any(|id| id.0 >= document.next_id))
+            .map(Item::id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        items().filter(|item| !sized(item)).map(Item::id),
+    )
+}
+
+fn refuse(code: Code, ids: impl IntoIterator<Item = Id>) -> Result<(), Refusal> {
+    let ids: Vec<Id> = ids.into_iter().collect();
+
+    if ids.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal { code, ids })
+    }
+}
+
+/// The ids that stand more than once in `ids`.
+fn twice(ids: &[Id]) -> BTreeSet<Id> {
+    let mut seen = BTreeSet::new();
+
+    ids.iter()
+        .filter(|&&id| !seen.insert(id))
+        .copied()
+        .collect()
+}
+
+/// The points an edge of `building` names and the edges a wall line or a face names that it
+/// lacks.
+fn dangling(building: &Building) -> Vec<Id> {
+    let ends = building.edges.iter().flat_map(|edge| [edge.from, edge.to]);
+    let lined = building
+        .parts
+        .iter()
+        .flat_map(|part| part.wall_line.iter().map(|side| side.edge));
+    // A base edge is one of its own part's wall line.
+    let based = building.parts.iter().flat_map(|part| {
+        let bases = part.faces.iter().filter_map(|face| face.base_edge);
+
+        bases.filter(|&id| part.wall_line.iter().all(|side| side.edge != id))
+    });
+    let rested = building.parts.iter().flat_map(|part| {
+        let below = part
+            .faces
+            .iter()
+            .filter_map(|face| face.level_line.as_ref());
+
+        below
+            .map(|line| line.face)
+            .filter(|&id| part.faces.iter().all(|face| face.id != id))
+    });
+
+    let faces = || building.parts.iter().flat_map(|part| &part.faces);
+    let stood = building
+        .parts
+        .iter()
+        .filter_map(|part| match part.standing {
+            Standing::Face(face) => Some(face),
+            Standing::Ground | Standing::Height(_) => None,
+        });
+    let stood = stood.filter(|&id| faces().all(|face| face.id != id));
+
+    ends.filter(|&id| building.points.iter().all(|point| point.id != id))
+        .chain(stood)
+        .chain(lined.filter(|&id| building.edge(id).is_none()))
+        .chain(based)
+        .chain(rested)
+        .collect()
+}
+
+/// The parts of `building` that stand on nothing in the end: on a face of their own, or on
+/// one of a part that stands on theirs.
+fn unfounded(building: &Building) -> Vec<Id> {
+    let below = |part: &Part| match part.standing {
+        Standing::Face(face) => building
+            .parts
+            .iter()
+            .find(|host| host.faces.iter().any(|held| held.id == face)),
+        Standing::Ground | Standing::Height(_) => None,
+    };
+    let founded = |part: &&Part| {
+        let mut part = *part;
+
+        for _ in 0..building.parts.len() {
+            match below(part) {
+                Some(host) => part = host,
+                None => return true,
+            }
+        }
+
+        false
+    };
+
+    building
+        .parts
+        .iter()
+        .filter(|part| !founded(part))
+        .map(|part| part.id)
+        .collect()
+}

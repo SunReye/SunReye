@@ -39,7 +39,9 @@ test("a staged crate is formatted and tested alone, and the WASM is rebuilt", ()
   expect(run).toContain("cargo test --locked -p name-of-crates/pv -p name-of-packages/catalogue");
   expect(run).toContain("bun run --cwd packages/pv-wasm wasm");
   expect(run).toContain("bun run --cwd packages/sdk wasm");
-  expect(run).toContain("bun test --timeout 120000 packages/pv-wasm packages/sdk");
+  expect(run).toContain(
+    "bun test --timeout 120000 packages/pv-wasm packages/sdk packages/scene/engine.test.ts",
+  );
 });
 
 test("the core's tests are left to the gate, which builds the SPA it embeds", () => {

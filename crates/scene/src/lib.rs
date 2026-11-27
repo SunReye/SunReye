@@ -1,0 +1,33 @@
+//! The geometry engine (ADRs 30, 31): one scene of buildings, edited only by named operations.
+//!
+//! Metres, right-handed: +x east, -z north, +y up. Every element has a permanent [`Id`].
+//!
+//! The [`Engine`] is the whole interface. An operation is one module under `ops`, declared and
+//! listed in `ops/mod.rs`.
+
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply is a library call in WASM, so the geometry is written without one"
+)]
+
+mod answer;
+mod arms;
+mod document;
+mod draft;
+mod engine;
+mod flat;
+mod ops;
+mod polygon;
+mod reading;
+mod rectangle;
+mod roof;
+mod scene;
+
+pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
+pub use engine::Engine;
+pub use ops::*;
+pub use rectangle::Rectangle;
+pub use scene::{Id, LevelLine, Standing};
+
+#[cfg(test)]
+mod tests;

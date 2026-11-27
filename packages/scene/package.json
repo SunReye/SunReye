@@ -7,6 +7,9 @@
   "files": [
     "index.js",
     "index.d.ts",
+    "engine.js",
+    "engine.d.ts",
+    "operation.d.ts",
     "roof.js",
     "roof-count.js",
     "roof-nest.js",

@@ -1,0 +1,275 @@
+use serde::Deserialize;
+
+use super::fixed;
+use super::regenerate::rebuilt;
+use super::rotate::about;
+use crate::draft::Draft;
+use crate::flat::{ALIGNED, Flat};
+use crate::scene::{Building, Edge, Point, Recipe};
+use crate::{Code, Id, PlaceRoof, Refusal, SetPitch};
+
+/// Sizes the building `id` by one of its handles (ADR 31). A building with a recipe is made
+/// again from it with the new size; one without stretches.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "handle", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Resize {
+    /// A wall-line edge, moved square to itself.
+    Edge {
+        id: Id,
+        edge: Id,
+        /// Metres outward; inward under zero.
+        value: f64,
+    },
+    /// A wall-line corner, moved with the two edges that meet in it.
+    Corner {
+        id: Id,
+        /// A point.
+        corner: Id,
+        /// How far it goes along x and z.
+        value: Flat,
+    },
+    /// A face's pitch: the edit a typed pitch makes.
+    Pitch {
+        id: Id,
+        face: Id,
+        /// Degrees.
+        value: f64,
+    },
+}
+
+/// A wall-line edge that moves square to itself.
+struct Pull {
+    edge: Id,
+    /// Where it starts.
+    from: Flat,
+    /// The level direction out of the building, one long.
+    outward: Flat,
+    amount: f64,
+}
+
+impl Resize {
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let (id, handle) = match *self {
+            Self::Edge { id, edge, .. } => (id, edge),
+            Self::Corner { id, corner, .. } => (id, corner),
+            Self::Pitch { id, face, .. } => (id, face),
+        };
+        let scene = &draft.scene;
+        let missing = |id| Refusal {
+            code: if scene.ids().contains(&id) {
+                Code::WrongKind
+            } else {
+                Code::UnknownId
+            },
+            ids: vec![id],
+        };
+        let found = scene.buildings.iter().find(|building| building.id == id);
+        // Its own copy: making it again takes ids from the draft.
+        let building = found.cloned().ok_or_else(|| missing(id))?;
+        let (pulls, held) = self.pulls(&building)?.ok_or_else(|| missing(handle))?;
+
+        if let Self::Pitch { face, value, .. } = *self {
+            return SetPitch { face, pitch: value }.run(draft);
+        }
+
+        // Made again or stretched, the building would lose or leave behind a fixed face.
+        fixed::unedited(draft.scene, &[id])?;
+
+        if !pulls.iter().all(|pull| pull.amount.is_finite()) {
+            return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        let resized = resized(building, &pulls, held, draft)?.ok_or_else(|| Refusal {
+            code: Code::CollapsingFace,
+            ids: vec![handle],
+        })?;
+
+        for building in &mut draft.scene.buildings {
+            if building.id == id {
+                building.clone_from(&resized);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// The edges the handle moves and the point it holds; nothing where `building` has no such
+    /// handle. A pitch handle moves none.
+    fn pulls(&self, building: &Building) -> Result<Option<(Vec<Pull>, Id)>, Refusal> {
+        match *self {
+            Self::Edge { edge, value, .. } => {
+                let Some(wall) = walls(building).find(|wall| wall.id == edge) else {
+                    return Ok(None);
+                };
+
+                Ok(Some((vec![pull(building, wall, value)?], wall.from)))
+            }
+            Self::Corner { corner, value, .. } => {
+                let into = walls(building).find(|wall| wall.to == corner);
+                let out = walls(building).find(|wall| wall.from == corner);
+                let Some((before, after)) = into.zip(out) else {
+                    return Ok(None);
+                };
+                let into = pull(building, before, 0.0)?;
+                let out = pull(building, after, 0.0)?;
+
+                Ok(Some((shared(into, out, value), corner)))
+            }
+            Self::Pitch { face, .. } => {
+                let parts = || building.parts.iter();
+                let mut faces = parts().flat_map(|part| &part.faces).map(|own| own.id);
+                // A fixed face is the building's too: the pitch it is typed is what is refused.
+                let mut fixed = parts().flat_map(|part| &part.fixed_faces).map(|own| own.id);
+
+                Ok(
+                    (faces.any(|own| own == face) || fixed.any(|own| own == face))
+                        .then(|| (Vec::new(), face)),
+                )
+            }
+        }
+    }
+}
+
+/// `building` with its edges pulled: made again from its recipe, or stretched without one, the
+/// point `held` going with each pull. Nothing where no area would be left.
+fn resized(
+    mut building: Building,
+    pulls: &[Pull],
+    held: Id,
+    draft: &mut Draft<'_>,
+) -> Result<Option<Building>, Refusal> {
+    match &building.recipe {
+        Some(Recipe::ReadyRoof(roof)) => {
+            let roof = sized(roof, pulls)?;
+
+            if !(roof.width > 0.0 && roof.depth > 0.0) {
+                return Ok(None);
+            }
+
+            rebuilt(&building, &Recipe::ReadyRoof(roof), draft).map(Some)
+        }
+        None => {
+            let whole = pulls
+                .iter()
+                .all(|pull| stretch(&mut building.points, held, pull));
+
+            Ok(whole.then_some(building))
+        }
+    }
+}
+
+/// The wall-line edges of `building`.
+fn walls(building: &Building) -> impl Iterator<Item = &Edge> {
+    building
+        .parts
+        .iter()
+        .flat_map(|part| &part.wall_line)
+        .filter_map(|wall| building.edge(wall.edge))
+}
+
+/// The wall-line edge `wall` going `amount` outward: to the right of a wall line's run, which
+/// is counter-clockwise seen from above.
+fn pull(building: &Building, wall: &Edge, amount: f64) -> Result<Pull, Refusal> {
+    let ends = building.ends(wall);
+    let run = ends.map(|[[x, z], [to_x, to_z]]| [to_x - x, to_z - z]);
+    let run = run.and_then(|[east, south]| {
+        let length = east.hypot(south);
+
+        (length > 0.0).then_some([-south / length, east / length])
+    });
+    // An edge without length has no side to go to.
+    let outward = run.ok_or_else(|| Refusal {
+        code: Code::CollapsingFace,
+        ids: vec![wall.id],
+    })?;
+
+    Ok(Pull {
+        edge: wall.id,
+        from: ends.map_or([0.0, 0.0], |[from, _]| from),
+        outward,
+        amount,
+    })
+}
+
+/// The pulls of the two edges meeting in a corner that goes `offset`: together they take it
+/// exactly there. Edges on one line are one pull.
+fn shared(mut into: Pull, mut out: Pull, [x, z]: Flat) -> Vec<Pull> {
+    let ([in_x, in_z], [out_x, out_z]) = (into.outward, out.outward);
+    let across = in_x * out_z - in_z * out_x;
+
+    if across.abs() < ALIGNED {
+        into.amount = x * in_x + z * in_z;
+
+        return vec![into];
+    }
+
+    into.amount = (x * out_z - z * out_x) / across;
+    out.amount = (in_x * z - in_z * x) / across;
+
+    vec![into, out]
+}
+
+/// `roof` with its sides pulled: the west, south, east and north sides of its rectangle, its
+/// corner going with the west and the north one. An edge of the roof that lies on none of
+/// them, as a step between two of its parts, is no handle of its size.
+fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
+    let mut sized = roof.clone();
+    let turned = about([0.0, 0.0], roof.turn);
+    let back = about([0.0, 0.0], -roof.turn);
+    let near =
+        |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + roof.width + roof.depth);
+
+    for pull in pulls {
+        let [out_x, out_z] = back(pull.outward);
+        let [x, z] = back([pull.from[0] - roof.corner[0], pull.from[1] - roof.corner[1]]);
+        let sides = [
+            near(out_x, -1.0) && near(x, 0.0),
+            near(out_z, 1.0) && near(z, roof.depth),
+            near(out_x, 1.0) && near(x, roof.width),
+            near(out_z, -1.0) && near(z, 0.0),
+        ];
+        let side = sides.iter().position(|side| *side).ok_or_else(|| Refusal {
+            code: Code::WrongKind,
+            ids: vec![pull.edge],
+        })?;
+        let shift = match side {
+            0 => [-pull.amount, 0.0],
+            3 => [0.0, -pull.amount],
+            _ => [0.0, 0.0],
+        };
+        let [east, south] = turned(shift);
+
+        if side % 2 == 0 {
+            sized.width += pull.amount;
+        } else {
+            sized.depth += pull.amount;
+        }
+
+        sized.corner = [sized.corner[0] + east, sized.corner[1] + south];
+    }
+
+    Ok(sized)
+}
+
+/// Stretches `points` along a pull: the point `held` goes the pull's amount, the point farthest
+/// behind it stays, and each other its share by how far out it is. False where no depth is left.
+fn stretch(points: &mut [Point], held: Id, pull: &Pull) -> bool {
+    let [x, z] = pull.outward;
+    let out = |point: &Point| point.x * x + point.z * z;
+    let back = points.iter().map(out).fold(f64::INFINITY, f64::min);
+    let held = points.iter().find(|point| point.id == held);
+    let depth = held.map_or(0.0, |held| out(held) - back);
+
+    if !(depth > 0.0 && depth + pull.amount > 0.0) {
+        return false;
+    }
+
+    for point in points {
+        let by = (out(point) - back) / depth * pull.amount;
+
+        point.x += by * x;
+        point.z += by * z;
+    }
+
+    true
+}

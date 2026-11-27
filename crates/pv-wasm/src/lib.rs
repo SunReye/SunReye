@@ -1,11 +1,12 @@
-//! WASM exports of the `pv` crate for the browser (ADR 2, 20).
+//! WASM exports of the `pv` and `scene` crates for the browser (ADRs 2, 30).
 //!
 //! Strings cross as UTF-8 in linear memory: the host writes into a buffer from `reserve`, a call
 //! returns `ptr << 32 | len` of a JSON reply, `{"ok": …}` or `{"error": "…"}`, and the host hands
-//! every buffer back to `release`.
+//! every buffer back to `release`. The `engine_*` exports reply as `engine` frames them.
 
 mod clear;
 mod edit;
+mod engine;
 mod sizing;
 mod stringing;
 mod typical;
@@ -630,9 +631,83 @@ mod exports {
         leak(super::edited(input, super::stringing::Stringing::roof))
     }
 
+    /// A handle to a new engine with an empty scene (ADR 30); 0 if there is none to give.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_open() -> u32 {
+        crate::engine::open()
+    }
+
+    /// The scene of engine `engine` as a document.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_save(engine: u32) -> u64 {
+        leak_bytes(crate::engine::save(engine))
+    }
+
+    /// Declares the engine calls that take an input: each hands engine `engine` the bytes the
+    /// host wrote and leaks the reply.
+    macro_rules! engine_calls {
+        ($($(#[$doc:meta])* $export:ident => $call:path;)*) => {
+            $(
+                $(#[$doc])*
+                ///
+                /// # Safety
+                /// `input`/`input_len` name a live buffer from `reserve`.
+                #[unsafe(no_mangle)]
+                pub unsafe extern "C" fn $export(engine: u32, input: *const u8, input_len: usize) -> u64 {
+                    // SAFETY: the caller guarantees the buffer, written through `reserve`.
+                    let input = unsafe { std::slice::from_raw_parts(input, input_len) };
+                    leak_bytes($call(engine, input))
+                }
+            )*
+        };
+    }
+
+    engine_calls! {
+        /// Replaces the scene of engine `engine` with a document's.
+        engine_load => crate::engine::load;
+        /// Runs one operation on engine `engine`.
+        engine_apply => crate::engine::apply;
+        /// The meshes and values of the ids given, on engine `engine`.
+        engine_read => crate::engine::read;
+        /// The smallest rectangle around the points of the ids given, on engine `engine`.
+        engine_rectangle => crate::engine::rectangle;
+        /// Begins a drag of an operation on engine `engine`.
+        engine_begin => crate::engine::begin;
+        /// Shows the drag of engine `engine` with new arguments.
+        engine_preview => crate::engine::preview;
+    }
+
+    /// Ends the drag of engine `engine` as one undo step.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_commit(engine: u32) -> u64 {
+        leak_bytes(crate::engine::commit(engine))
+    }
+
+    /// Ends the drag of engine `engine` with the scene as before it.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_cancel(engine: u32) -> u64 {
+        leak_bytes(crate::engine::cancel(engine))
+    }
+
+    /// Takes back the last step of engine `engine`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_undo(engine: u32) -> u64 {
+        leak_bytes(crate::engine::undo(engine))
+    }
+
+    /// Gives the last step taken back of engine `engine` again.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_redo(engine: u32) -> u64 {
+        leak_bytes(crate::engine::redo(engine))
+    }
+
     /// Hands a reply to the host as `ptr << 32 | len`; the host releases it.
     fn leak(reply: String) -> u64 {
-        let bytes = reply.into_bytes().into_boxed_slice();
+        leak_bytes(reply.into_bytes())
+    }
+
+    fn leak_bytes(reply: Vec<u8>) -> u64 {
+        let bytes = reply.into_boxed_slice();
         let len = u64::try_from(bytes.len()).unwrap_or(0);
         let ptr = u64::try_from(Box::into_raw(bytes).cast::<u8>().addr()).unwrap_or(0);
         ptr << 32 | len

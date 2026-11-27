@@ -12,6 +12,18 @@ SunReye's scene and layout types, generated from the crates, and the pure operat
 - `SCENE_SCHEMA`: the scene's JSON Schema (2020-12), generated with the types: `$ref` to `$defs.Scene`, every field the core knows and no other. Number widths are left out; it uses only JSON Schema's own keywords.
 - `SCENE_SCHEMA_VERSION`: the package version the schema was generated at. A scene carries no version of its own (ADR 25); the plant document's version gates one in transit (ADR 26).
 
+## The geometry engine
+
+`openEngine(exports)` gives a new engine with an empty scene, in an instance of the `pv` WASM artifact (`@sunreye/pv-wasm/pv.wasm`): `WebAssembly.instantiate` the bytes and pass `instance.exports`. The engine holds the scene (ADRs 30, 31); its ids are permanent.
+
+- `load(document)`, `save()`: the whole scene as one versioned JSON document.
+- `apply(operation)`: one named edit as one undo step: `{ op: "drawRectangle", corners, eaveHeight }`, `{ op: "move", ids, offset }`, `{ op: "rotate", ids, centre, angle }`.
+- `begin(operation)`, `preview(operation)`, `commit()`, `cancel()`: a drag. Each preview runs the operation with new arguments on the scene from before the drag and answers what changed since the last one shown; a refused preview keeps the last valid one. Commit is one undo step, cancel the scene as before. During a drag every other call but `save` is refused with `drag_running`.
+- `undo()`, `redo()`: the last 200 steps. An id is never given out twice, through undo too.
+- `read(ids)`: the current meshes and derived values of those elements and of what they are made of.
+
+Every call but `save` and `read` answers `{ created, deleted, changed, warnings }`: `changed.meshes` and `changed.derived` are maps by element id, a mesh being a `Float32Array` of positions and a `Uint32Array` of indices. A refused call answers `{ refused: { code, ids } }` and leaves the scene as it was; a call the engine cannot read throws.
+
 ## Tracing a roof
 
 A traced roof is a free-form block whose `freeForm.traced` keeps its points (x, y, z; y its height now), the points whose height was set, its lines (pairs of points) and, per face, the points its corners are. The lines are the source; the faces are derived. Each operation takes a scene and returns the next one, so a consumer may run it in the browser or where it keeps the scene.

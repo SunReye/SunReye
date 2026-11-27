@@ -25,4 +25,6 @@ export { placeDormer, readyDormers } from "./roof-ready-dormer.js";
 
 export { replay } from "./roof-replay.js";
 
+export { openEngine } from "./engine.js";
+
 export { SCENE_SCHEMA, SCENE_SCHEMA_VERSION } from "./scene-schema.js";

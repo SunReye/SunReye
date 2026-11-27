@@ -1,6 +1,6 @@
 # 31. Editing
 
-Status: accepted (2026-11-26)
+Status: accepted (2026-11-26), amended (2026-11-27)
 
 ## Context
 
@@ -56,9 +56,13 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | delete point | a point id |
 | delete | ids |
 | draw line | points |
-| draw rectangle | its corners |
-| roof from lines | edge ids |
+| draw rectangle | two opposite corners, an eave height |
+| roof from lines | edge ids, the eaves among them, an eave height, a top, a standing |
 | set overhang | a roof-outline edge id, metres |
+| set pitch | a face id, degrees |
+| place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
+| place dormer | a ready dormer, a face id, a middle, a width, a depth, a front eave height |
+| import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
 | fill face | a face id, fill rules (ADR 35) |
 | lay row | a face id, a start, an end |
@@ -70,11 +74,60 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *A drag* is one transaction: begin (an operation and its arguments), preview (new arguments, answered as above; a refused preview keeps the last valid one shown), commit (one undo step) or cancel (the scene as before).
 - *Load, save, undo and redo* are engine calls too.
 
+**(amended 2026-11-27, spec #896 ticket 1)** What the first engine code settled:
+- *Draw rectangle* makes a new building of one part with a flat roof face at the eave height it is given: a wall line alone has no walls to draw.
+- *Meshes* are keyed by element id: a roof face's under the face's id, a wall's under its wall-line edge's.
+- *Load* answers as an operation does: every id before it deleted, every id of the document created, with the whole scene's meshes and values. *Read* gives the meshes and values of the ids it is asked for and of what they are made of. **(amended 2026-11-27, spec #896 review)** A point reads its plan position, an edge the two points it runs between beside its length, and a face the base edge or the level line it rises from, in a read and in every answer, so a host draws a drawing, which has no mesh, and places its handles without parsing a saved document. A moved point is a changed value.
+- *A refusal's code* is a stable lower-case name, such as `unknown_id` or `collapsing_face`; `crates/scene` lists them. A call the host got wrong, such as an operation the engine does not know, is an error and not a refusal.
+- *An operation's answer* is worked out by the engine from the scene before and after it, so an operation only edits the scene.
+
+**(amended 2026-11-27, spec #896 ticket 2)**
+- *Set pitch* is a typed pitch (ADR 30, *Pitch*): above 0° and under 90°, on a face with a base edge. Resize's pitch handle makes the same edit.
+- *Place roof* is ADR 35's ready roof as an operation.
+- *New codes:* `negative_overhang`, naming the edge, and `no_base_edge`, naming the face.
+
+**(amended 2026-11-27, spec #896 ticket 3)** What undo, drags, Move and Rotate settled:
+- *Move and Rotate* take buildings, parts and points, each point once however often it is selected; any other element is refused (`wrong_kind`). A rotation's angle is in degrees, clockwise seen from above; a whole quarter turn is exact.
+- *Begin* shows its operation and answers as the operation does; a refused begin begins no drag. *A preview* runs on the scene from before the drag, with the id counter from before it, so an element a drag draws keeps its id from preview to preview. Its answer is what changed since the scene last shown. A preview of another operation than the drag's is refused (`other_operation`).
+- *Commit* changes nothing a host has not drawn: its answer is empty. *Cancel* answers with what goes back. **(amended 2026-11-27, spec #896 owner ruling:** cancel took the id counter back too, so the document was the one from before**)** The id counter stays where the drag's previews took it, past the highest id any of them answered (ADR 30): the document is the one from before but for `nextId`, which may be higher. A committed drag's counter is as high.
+- *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read and save included **(amended 2026-11-27, spec #896 review:** save was the one call that answered, with the scene as last previewed; a document of a drag no step stands for is one undo could not reach, so it is refused like the rest**)**. Preview, commit and cancel without a drag are refused (`no_drag`).
+- *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
+
+**(amended 2026-11-27, spec #896 ticket 4)** What tracing settled:
+- *Draw line* takes its clicks, each an x and z, as one chain. A click exactly on a point already drawn joins it: snapping is the editor's (ADR 32), so the engine joins only what is exactly there. A line of no length is refused (`invalid_number`).
+- *Roof from lines* takes more than ADR 31's table gave it, edge ids: the lines, which of them are eaves, an eave height and, with eaves, a top. A rectangle's four lines alone are a Flachdach as much as a Pultdach, and the drawing has no heights (ADR 30). Its lines are those of one drawing; any other edge is refused (`wrong_kind`), as is an eave inside the outline.
+- *New codes:* `no_outline`, naming the lines, where they close no loop or their loops make no single outline; `no_base_edge` also for a loop no eave bounds, naming its lines; the warning `overhang_shrunk`.
+- *Warnings* are an operation's own: the engine adds them to the answer it works out.
+- *A drawing* is a building without a part: its lines are stored as points and edges until Roof from lines consumes them, and it has no meshes. Lines that touch, cross or lie on top of each other are one building, the first of them; a line that touches none is a new one. A line never meets a building that has a part.
+
+**(amended 2026-11-27, spec #896 ticket 8)**
+- *Resize* takes a building's id, a handle and its value: `edge` with a wall-line edge's id and metres outward; `corner` with a point's id and how far it goes along x and z; `pitch` with a face's id and degrees. A value of another shape than its handle's is the host's mistake, not a refusal. What each does is ADR 30's.
+- A handle that is not the building's is refused: `unknown_id` where the scene has no such element, `wrong_kind` where it has.
+
+**(amended 2026-11-27, spec #896 ticket 10)**
+- *Import building* makes a new building of one part from a building model's wall line and roof faces, fitted or kept fixed (ADR 30). Reading a model's file is not the engine's.
+- *New code:* `fixed_face`, naming the fixed faces. It refuses a typed pitch for one, a Resize of a building holding one, a moved, inserted or deleted point on its part's wall line, and a Move or Rotate of only some points of that wall line, which would leave it behind, and a Roof from lines naming an edge of that wall line. Every edit of a shape runs this one check first. Draw line names no element and meets only drawings, so it runs none: lines left in a building that holds a part are not met (they are made a roof since ticket 6).
+- *Delete* takes a fixed face out like any face, and with its part. A point named for deleting on the wall line under a fixed face is refused the same way, unless the face or its part is named with it.
+**(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled (its geometry is ADR 30's):
+- *Move point, insert point, delete point and delete* are `movePoint` (a point, a plan position), `insertPoint` (an edge, metres from its start, inside it), `deletePoint` (a point) and `delete` (ids of buildings, parts, faces, edges and points; one that goes with another named beside it goes once).
+- *New code:* `crossing_face`. It and `collapsing_face` name the faces, and for an edge without length the edge, whose wall collapses.
+- *A mesh that goes while its element stays,* as the wall over an edge whose part was deleted, is answered as an empty mesh.
+
+**(amended 2026-11-27, spec #896 ticket 6)**
+- *Set pitch* also takes a face on a level line (ADR 30): only a level face has no pitch to type (`no_base_edge`).
+- *Roof from lines* also takes the steps among its lines, and makes one part: its lines are free lines of one building, with or without parts (ADR 30). A step or an eave inside the outline is refused (`wrong_kind`), as is an edge a wall stands on.
+- *The smallest rectangle* around a wall line (ADR 35) is a call of its own, `rectangle`, beside read: it takes ids of buildings, parts or points, as Move does, and answers a corner, a width, a depth and a turn as Place roof takes them. It edits nothing, is no undo step and is refused during a drag. Ids that bound no area are refused (`no_outline`).
+
+**(amended 2026-11-27, spec #896 review; accepted by the owner)**
+- *New codes:* `touching_building`, naming the building in the way, where a building made would touch another, and `overlapping_part`, naming the parts, where a part placed or traced onto a face would share ground with another part on it (ADR 35).
+
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
 - *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.
 
 **Benchmark.** Each operation completes within one frame (16 ms) on a large house on a mid-range laptop. It is a benchmark, not a time a test asserts.
+
+**(amended 2026-11-27, spec #896 ticket 11)** The benchmark is `bun run bench:scene`, a bench target of `crates/scene` that no test and no gate step runs. It runs natively, not in WASM, on the machine at hand. Until step 2 names the house, the large house is the largest special construction by count of elements: the house with a terrace cut into its roof (ADR 35), 34 elements, kept as a saved document beside the benchmark. Each operation is measured alone on that house loaded afresh, what it needs first (the lines Roof from lines names) left outside the measurement; so are the smallest rectangle and a drag of the whole house over 60 previews. It reports each one's median and longest time and judges none. The crate's tests run each of the benchmark's operations and its drag once, read no clock, and check that the document is that special construction, so the benchmark cannot fall behind the engine.
 
 **One user.** No multiplayer for now: one person edits a plant at a time, without reservations or locks.
 
@@ -97,7 +150,7 @@ Everything else stays visible and is not pickable.
 - **Home's filters** (step 2). How Home's builder levels (ADR 35, *Layout*) choose a filter, and which filter picks neighbours.
 - **Multi-select on touch** (step 2). What stands for Shift-click and the selection box.
 - **Rotation's zero** (step 2). The direction and sense a typed rotation is measured from.
-- **Benchmark house** (step 2). The large house and the reference laptop the benchmark runs on.
+- **Benchmark house** (step 2). The large house and the reference laptop the benchmark runs on. Until then it is the largest special construction (above), a small house: its times say little about a large one.
 - **Shortcuts** (step 2). Keys for Rectangle, Roof from lines, Lay row and Wire.
 - **Shallow views** (step 2). Whether ADR 20's rule for drags seen from under 15° carries over to Move's arrows.
 

@@ -356,6 +356,18 @@ _Avoid_: Polygon, surface
 A roof face's lowest level outline edge, which its pitch rises from; an outline edge that is one is an eave, any other a verge.
 _Avoid_: Hinge, axis
 
+**Step**:
+A roof-outline edge beyond which another part of the same building stands: the roof has no overhang there. A wall between two parts' roofs at different heights rises over one.
+_Avoid_: Party line, inner edge
+
+**Level line**:
+The level line through the lowest point of a roof face without a base edge, which its pitch rises from: it lies on the face below, a set distance in from that face's own line.
+_Avoid_: Break line, virtual eave
+
+**Fixed face**:
+A roof face taken from a building model that no base edge and pitch give, kept as its own corners: drawn and shading, never edited.
+_Avoid_: Locked face, frozen face, imported face
+
 **Wall line**:
 A part's outline where its walls stand, seen from above.
 _Avoid_: Footprint (of a building or part), ground plan
@@ -368,6 +380,18 @@ _Avoid_: Footprint (of a building or part), eave line
 A building's side over one edge of its part's wall line, from the ground up to the roof above it, gable and step included.
 _Avoid_: Facade
 
+**Wall item**:
+Something standing on one wall of a part, at an offset along that wall's edge: an opening or an equipment object.
+_Avoid_: Wall object, attachment
+
+**Roof item**:
+Something lying on one roof face of a part: a module field, a roof chimney, a roof window, existing PV.
+_Avoid_: Roof object
+
+**Needs a new place**:
+What an item is when the wall or roof face it was on is gone or too short for it: kept, and shown to be placed again.
+_Avoid_: Orphaned, detached, invalid
+
 **Filter**:
 What the editor lets a person pick, and which modes it offers, at one stage of work: in Home Dach, Module, Verdrahtung and Equipment.
 _Avoid_: Stage, workspace, layer
@@ -375,6 +399,10 @@ _Avoid_: Stage, workspace, layer
 **Part**:
 A piece of a building with its own wall line and roof faces, standing on the ground, at a height or on a roof face; parts touch or stack and move with their building. A separate garage is its own building, not a part.
 _Avoid_: Block, section, wing
+
+**Arm**:
+A stretch of one part's wall line under a roof of its own, such as the bar or the stem of a T-shaped house; the arms of a part meet in valleys. Worked out from the wall line, never stored.
+_Avoid_: Wing, block
 
 **Module field**:
 Modules on one roof face grouped as one object, made by a fill and joined by modules placed on that face, each module keeping its own place and any override. German UI: Modulfeld.
@@ -419,6 +447,10 @@ _Avoid_: Eave depth, soffit
 **Roof line**:
 A line traced along a roof seen from above: an eave, ridge, hip, valley or verge. Every closed loop of them is a roof face.
 _Avoid_: Stroke
+
+**Drawing**:
+Roof lines traced and not yet made a roof: a building of points and edges without a part, every line joined to the others.
+_Avoid_: Sketch, open outline
 
 **Pulling up**:
 Giving a traced roof its heights: its eaves to one height, then its ridges to theirs, which sets its faces' pitches. German UI: Höhe ziehen.
