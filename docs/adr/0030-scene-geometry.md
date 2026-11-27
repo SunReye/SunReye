@@ -150,6 +150,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *A part on a face.* Its walls stand from the face's plane up to its roof, and only where the roof lies above the face: a dormer's front and cheeks, none at its back. Its faces are drawn where they are not under the face. The face it stands on is drawn whole and keeps its area; its module area, read with its values, is its area less the wall lines of the parts standing on it.
 - *A part against a face* stands in a cut of that face's part's wall line, as ticket 6's parts do, so the face does not reach under it; one in the middle of a face, as a tower, stands on it.
 - *Edits of the face below.* A deleted face or part takes the parts standing on it, and those on theirs. Merged faces carry them to the larger. A Move or Rotate of a part takes the parts standing on its faces along.
+- *Traced on a standing.* Roof from lines takes what its part stands on, and measures the eave height and top it is given from there. A drawn line meets no building with a part, so a dormer's lines are a drawing of their own: the part made of them to stand on a face becomes that face's building's, with whatever is left of the drawing, and the drawing is gone. That building's recipe goes. On a face an eave height of 0 is taken, a Zwerchhaus's. A standing on no roof face is refused (`unknown_id`, `wrong_kind`).
 
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;

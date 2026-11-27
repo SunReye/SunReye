@@ -26,6 +26,7 @@ mod rotate;
 mod set_overhang;
 mod set_pitch;
 mod standing;
+mod traced_dormers;
 mod traced_valley;
 mod undo;
 mod valley;

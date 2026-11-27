@@ -29,11 +29,15 @@ pub struct RoofFromLines {
     /// other side, so the roof does not reach past the wall there.
     #[serde(default)]
     pub steps: Vec<Id>,
-    /// The walls' top above the ground.
+    /// The walls' top above what the part stands on.
     pub eave_height: f64,
     /// The roof's highest point over the wall line; a level roof has none.
     #[serde(default)]
     pub top: Option<f64>,
+    /// What the part stands on: the ground without one. On a face the part is its
+    /// building's, and what is left of the drawing goes with it.
+    #[serde(default)]
+    pub standing: Standing,
 }
 
 /// The halvings tried before a part is taken to have no room for walls at all.
@@ -61,7 +65,7 @@ impl RoofFromLines {
         let building = walled(&drawing, &traced, &corners);
         let mut part = Part {
             id: draft.id(),
-            standing: Standing::Ground,
+            standing: self.standing,
             wall_line: traced.outline.iter().zip(overhangs).map(wall_edge).collect(),
             eave_height: self.eave_height,
             faces: Vec::new(),
@@ -92,11 +96,14 @@ impl RoofFromLines {
             draft.warn(Code::OverhangShrunk, vec![part.id]);
         }
 
+        let host = self.host(draft.scene)?;
         let settled = self.settled(&drawing, (building, part), &traced, draft);
 
         if let Some(drawn) = draft.scene.buildings.get_mut(index) {
             *drawn = settled;
         }
+
+        housed(draft.scene, index, host);
 
         Ok(())
     }
@@ -139,12 +146,39 @@ impl RoofFromLines {
         faces
     }
 
+    /// The place in the scene of the building whose face the part stands on.
+    fn host(&self, scene: &Scene) -> Result<Option<usize>, Refusal> {
+        let Standing::Face(face) = self.standing else {
+            return Ok(None);
+        };
+        let holds = |building: &Building| {
+            let mut faces = building.parts.iter().flat_map(|part| &part.faces);
+
+            faces.any(|held| held.id == face)
+        };
+        let code = if scene.ids().contains(&face) {
+            Code::WrongKind
+        } else {
+            Code::UnknownId
+        };
+        let host = scene.buildings.iter().position(holds);
+
+        host.map(Some).ok_or_else(|| Refusal {
+            code,
+            ids: vec![face],
+        })
+    }
+
     /// How far the roof rises above its eaves; nothing for a level roof.
     fn rise(&self) -> Result<f64, Refusal> {
         let rise = self.top.unwrap_or(self.eave_height) - self.eave_height;
         let level = self.eaves.is_empty();
 
-        if self.eave_height.is_finite() && self.eave_height > 0.0 && (level || rise > 0.0) {
+        // A part on a face may have its eaves on it, as a Zwerchhaus.
+        let on = matches!(self.standing, Standing::Face(_)) && self.eave_height >= 0.0;
+        let height = !matches!(self.standing, Standing::Height(height) if !height.is_finite());
+
+        if self.eave_height.is_finite() && height && (self.eave_height > 0.0 || on) && (level || rise > 0.0) {
             Ok(rise)
         } else {
             Err(Refusal::of(Code::InvalidNumber))
@@ -349,6 +383,26 @@ impl RoofFromLines {
 
             fits(&sides, &round(&corners)).then_some((corners, overhangs, halvings))
         })
+    }
+}
+
+/// Makes the building at `drawn`, a part traced to stand on a face of the one at `host`, that
+/// building's: its points, edges, parts and items go there, and it is gone. The host's recipe
+/// goes too: a part more is no roof it makes.
+fn housed(scene: &mut Scene, drawn: usize, host: Option<usize>) {
+    let Some(host) = host.filter(|&host| host != drawn && drawn < scene.buildings.len()) else {
+        return;
+    };
+
+    let traced = scene.buildings.remove(drawn);
+    let host = if host > drawn { host - 1 } else { host };
+
+    if let Some(host) = scene.buildings.get_mut(host) {
+        host.points.extend(traced.points);
+        host.edges.extend(traced.edges);
+        host.parts.extend(traced.parts);
+        host.items.extend(traced.items);
+        host.recipe = None;
     }
 }
 

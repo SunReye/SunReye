@@ -21,7 +21,7 @@ pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
 pub use engine::Engine;
 pub use ops::*;
 pub use rectangle::Rectangle;
-pub use scene::Id;
+pub use scene::{Id, Standing};
 
 #[cfg(test)]
 mod tests;

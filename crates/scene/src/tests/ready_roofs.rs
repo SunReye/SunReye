@@ -336,6 +336,7 @@ fn a_traced_mansarddach_is_its_lines_with_the_break_given_its_pitches() {
             steps: Vec::new(),
             eave_height: 3.0,
             top: Some(7.0),
+            standing: crate::Standing::Ground,
         }))
         .unwrap();
 
@@ -375,6 +376,7 @@ fn traced(engine: &mut Engine, eaves: &[[Flat; 2]], slopes: &[f64]) {
         steps: Vec::new(),
         eave_height: 3.0,
         top: Some(7.0),
+        standing: crate::Standing::Ground,
     };
     let answer = engine.apply(&Operation::RoofFromLines(roof)).unwrap();
 
@@ -482,6 +484,7 @@ impl Traced<'_> {
             steps: ids(self.steps),
             eave_height: self.heights.0,
             top: self.heights.1,
+            standing: crate::Standing::Ground,
         };
         let answer = engine.apply(&Operation::RoofFromLines(roof)).unwrap();
         let faces = answer

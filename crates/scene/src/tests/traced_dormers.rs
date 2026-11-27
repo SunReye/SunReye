@@ -1,0 +1,156 @@
+//! Each ready dormer drawn by lines alone is the part its generator makes (ADR 35).
+
+use super::draw_line::draw;
+use super::place_dormer::{dormer, on_a_satteldach};
+use super::roof_from_lines::{edge, faces, lines};
+use super::{close, heights, placed, reloads};
+use crate::{Engine, Id, Operation, ReadyDormer, ReadyRoof, RoofFromLines, Standing};
+
+type Flat = [f64; 2];
+
+/// A dormer traced on the south face, 11, of the Satteldach: `chains` drawn, then a roof made
+/// of all their lines, standing on the face.
+fn traced(
+    chains: &[&[Flat]],
+    eaves: &[[Flat; 2]],
+    steps: &[[Flat; 2]],
+    eave_height: f64,
+    top: Option<f64>,
+) -> Engine {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    for chain in chains {
+        draw(&mut engine, chain).unwrap();
+    }
+
+    let named = |lines: &[[Flat; 2]]| lines.iter().map(|&[a, b]| edge(&engine, a, b)).collect();
+    let roof = RoofFromLines {
+        edges: lines(&engine),
+        eaves: named(eaves),
+        steps: named(steps),
+        eave_height,
+        top,
+        standing: Standing::Face(Id(11)),
+    };
+
+    engine.apply(&Operation::RoofFromLines(roof)).unwrap();
+
+    engine
+}
+
+/// The second part of an engine's first building: the dormer.
+fn part(engine: &Engine) -> Id {
+    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let buildings = saved["scene"]["buildings"].as_array().unwrap();
+
+    // The drawing became a part of the house.
+    assert_eq!(buildings.len(), 1, "{saved}");
+
+    Id(buildings[0]["parts"][1]["id"].as_u64().unwrap())
+}
+
+/// Asserts the traced dormer's faces, pitches and heights are its generator's.
+fn as_placed(traced: &Engine, ready: ReadyDormer, eave_height: Option<f64>) {
+    let (placed, answer) = on_a_satteldach(dormer(ready, eave_height));
+
+    answer.unwrap();
+
+    let (drawn, made) = (part(traced), part(&placed));
+    let (drawn, made) = (
+        (traced.read(&[drawn]).unwrap(), drawn.0),
+        (placed.read(&[made]).unwrap(), made.0),
+    );
+
+    assert_eq!(faces(&drawn.0), faces(&made.0));
+    close(heights(&drawn.0, drawn.1).0, heights(&made.0, made.1).0);
+    close(heights(&drawn.0, drawn.1).1, heights(&made.0, made.1).1);
+    reloads(traced);
+}
+
+/// A rectangle's corners clicked round, back to the first.
+fn round(west: f64, north: f64, east: f64, south: f64) -> [Flat; 5] {
+    [
+        [west, north],
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+    ]
+}
+
+#[test]
+fn a_traced_schleppgaube_is_its_generators() {
+    // Its walls over x 4 to 6 and z 5 to 7; the roof reaches 0.3 m past its cheeks, 0.5 m
+    // past its front and not past its back.
+    let traced = traced(
+        &[&round(3.7, 5.0, 6.3, 7.5)],
+        &[[[3.7, 7.5], [6.3, 7.5]]],
+        &[[[3.7, 5.0], [6.3, 5.0]]],
+        1.0,
+        Some(2.0),
+    );
+
+    as_placed(&traced, ReadyDormer::Schleppgaube, Some(1.0));
+}
+
+#[test]
+fn a_traced_flachdachgaube_is_its_generators() {
+    let traced = traced(
+        &[&round(3.7, 5.0, 6.3, 7.3)],
+        &[],
+        &[[[3.7, 5.0], [6.3, 5.0]]],
+        2.0,
+        None,
+    );
+
+    as_placed(&traced, ReadyDormer::Flachdachgaube, None);
+}
+
+#[test]
+fn a_traced_satteldachgaube_is_its_generators() {
+    let traced = traced(
+        &[&round(3.5, 5.0, 6.5, 7.3), &[[5.0, 5.0], [5.0, 7.3]]],
+        &[[[3.5, 5.0], [3.5, 7.3]], [[6.5, 7.3], [6.5, 5.0]]],
+        &[[[3.5, 5.0], [5.0, 5.0]], [[5.0, 5.0], [6.5, 5.0]]],
+        1.0,
+        Some(2.0),
+    );
+
+    as_placed(&traced, ReadyDormer::Satteldachgaube, Some(1.0));
+}
+
+#[test]
+fn a_traced_walmgaube_is_its_generators() {
+    // The hips run from the ridge's end, 1 m behind the front, out to the roof's corners.
+    let traced = traced(
+        &[
+            &round(3.5, 5.0, 6.5, 7.5),
+            &[[5.0, 5.0], [5.0, 6.0]],
+            &[[3.5, 7.5], [5.0, 6.0], [6.5, 7.5]],
+        ],
+        &[
+            [[3.5, 5.0], [3.5, 7.5]],
+            [[3.5, 7.5], [6.5, 7.5]],
+            [[6.5, 7.5], [6.5, 5.0]],
+        ],
+        &[[[3.5, 5.0], [5.0, 5.0]], [[5.0, 5.0], [6.5, 5.0]]],
+        1.0,
+        Some(2.0),
+    );
+
+    as_placed(&traced, ReadyDormer::Walmgaube, Some(1.0));
+}
+
+#[test]
+fn a_traced_zwerchhaus_is_its_generators() {
+    // On the face's eave at z = 8, its own eaves no higher.
+    let traced = traced(
+        &[&round(3.5, 6.0, 6.5, 8.3), &[[5.0, 6.0], [5.0, 8.3]]],
+        &[[[3.5, 6.0], [3.5, 8.3]], [[6.5, 8.3], [6.5, 6.0]]],
+        &[[[3.5, 6.0], [5.0, 6.0]], [[5.0, 6.0], [6.5, 6.0]]],
+        0.0,
+        Some(2.0),
+    );
+
+    as_placed(&traced, ReadyDormer::Zwerchhaus, None);
+}

@@ -20,6 +20,10 @@ export type ReadyRoof =
   | "flachdachMitAttika"
   | "krueppelwalmdach";
 
+/** What a part stands on: the ground, a level this far above it, or a roof face of another
+ * part of its building. */
+export type Standing = "ground" | { readonly height: number } | { readonly face: Id };
+
 /** A ready dormer (ADR 35), by its German name. */
 export type ReadyDormer =
   | "schleppgaube"
@@ -146,6 +150,10 @@ export type Operation =
       readonly eaveHeight: number;
       /** The roof's highest point over the wall line; a level roof has none. */
       readonly top?: number;
+      /** What the part stands on, from where its eave height and top are measured; the ground
+       * without one. On a face the part becomes its building's, with what is left of the
+       * drawing, and may have an eave height of 0. */
+      readonly standing?: Standing;
     }
   | {
       /** A point on a base edge moves that edge and its faces keep their pitch; a point on a

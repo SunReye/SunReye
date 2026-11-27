@@ -2,7 +2,7 @@
 
 import type { Id, Operation } from "./operation.d.ts";
 
-export type { Id, Operation, ReadyDormer, ReadyRoof } from "./operation.d.ts";
+export type { Id, Operation, ReadyDormer, ReadyRoof, Standing } from "./operation.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */

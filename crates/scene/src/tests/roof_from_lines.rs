@@ -57,6 +57,7 @@ pub fn traced(
         steps: Vec::new(),
         eave_height: 3.0,
         top,
+        standing: crate::Standing::Ground,
     };
     let answer = engine.apply(&Operation::RoofFromLines(roof));
 
@@ -368,6 +369,7 @@ fn a_roof_traced_askew_is_the_ready_roof_turned() {
         steps: Vec::new(),
         eave_height: 3.0,
         top: Some(7.0),
+        standing: crate::Standing::Ground,
     }));
 
     assert_eq!(answer.unwrap().warnings, []);
@@ -424,6 +426,7 @@ fn a_refused_roof_leaves_its_lines_as_drawn() {
         steps: Vec::new(),
         eave_height: 3.0,
         top: None,
+        standing: crate::Standing::Ground,
     });
 
     // Neither loop has an eave: nothing changes.
@@ -567,6 +570,7 @@ fn only_lines_of_one_drawing_make_a_roof() {
             steps: Vec::new(),
             eave_height: 3.0,
             top: None,
+            standing: crate::Standing::Ground,
         })
     };
     let refused = |code, ids: &[u64]| {

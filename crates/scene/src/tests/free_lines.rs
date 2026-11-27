@@ -45,6 +45,7 @@ fn roofed(engine: &mut Engine, edges: &[Id], eaves: &[Id]) -> Result<Answer, Ref
         steps: Vec::new(),
         eave_height: 3.0,
         top: (!eaves.is_empty()).then_some(7.0),
+        standing: crate::Standing::Ground,
     }))
 }
 
