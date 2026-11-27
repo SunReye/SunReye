@@ -25,10 +25,10 @@ const { instance } = await WebAssembly.instantiate(
 );
 
 /** The canvas every test draws on, in CSS pixels. */
-export const CANVAS: Canvas = { width: 800, height: 600 };
+const CANVAS: Canvas = { width: 800, height: 600 };
 
 /** 27 November 2026, 14:30 where the test runs. */
-export const NOW = new Date(2026, 10, 27, 14, 30).getTime();
+const NOW = new Date(2026, 10, 27, 14, 30).getTime();
 
 const PLAIN: Modifiers = { shift: false, ctrl: false, alt: false, meta: false };
 
@@ -37,7 +37,7 @@ export interface Asked {
   readonly document: string;
   readonly appliesFrom: string;
   /** Answers it: kept, or not kept and why. */
-  readonly answer: (unkept?: Unkept) => void;
+  readonly answer: (answer: "kept" | Unkept) => void;
   /** Loses the core: the request fails. */
   readonly lose: () => void;
 }
@@ -60,7 +60,7 @@ export function bench(document?: string): Bench {
 
   const store: Store = {
     save: (change) => {
-      const { promise, resolve, reject } = Promise.withResolvers<Unkept | undefined>();
+      const { promise, resolve, reject } = Promise.withResolvers<"kept" | Unkept>();
 
       asked.push({
         ...change,
@@ -94,12 +94,10 @@ export const named = (calls: readonly Call[]): string[] => calls.map(({ name }) 
 /** What the calls were made with. */
 export const made = (calls: readonly Call[]): unknown[][] => calls.map(({ args }) => [...args]);
 
-type Phase = PointerInput["phase"];
-
 /** A left mouse button at `pixel` of the canvas, as a ray through the camera now published. */
 export function pointer(
   editor: Editor,
-  phase: Phase,
+  phase: PointerInput["phase"],
   pixel: Pixel,
   init: Partial<Pick<PointerInput, "button" | "kind" | "id">> = {},
 ): void {
@@ -114,14 +112,12 @@ export function pointer(
   });
 }
 
-/** A press and a release in one place. */
-export function click(editor: Editor, pixel: Pixel): void {
-  pointer(editor, "down", pixel);
-  pointer(editor, "up", pixel);
-}
-
 /** A left mouse button aimed at a place on the ground, x and z, from the camera now published. */
-export function aimed(editor: Editor, phase: Phase, [x, z]: readonly [number, number]): void {
+export function aimed(
+  editor: Editor,
+  phase: PointerInput["phase"],
+  [x, z]: readonly [number, number],
+): void {
   const { eye } = frameOf(editor.view.camera);
   const toward = [x - eye[0], -eye[1], z - eye[2]] as const;
   const length = Math.hypot(...toward);

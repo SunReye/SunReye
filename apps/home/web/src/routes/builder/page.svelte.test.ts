@@ -1,28 +1,47 @@
+// Home's builder route (#922): it mounts the editor on the geometry engine, opened on the stored
+// document, and a Save writes through the core's layout route.
 import "../../app.css";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { cdp, page, userEvent } from "vitest/browser";
+import { afterEach, expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { parseView } from "../../../../../../packages/builder/src/builder/camera.ts";
-import { emptyCore, keepOffline } from "../route.harness.ts";
+import { press } from "../../lib/builder/pointer.harness.ts";
+import { onCanvas, played, watched } from "../../lib/editor/canvas.harness.ts";
+import { settle } from "../../lib/motion/clock.harness.ts";
+import { emptyCore, fakeCore, keepOffline, noLayout } from "../route.harness.ts";
 import Page from "./+page.svelte";
-
-const KEPT = "sunreye.builder.view";
 
 keepOffline();
 
-beforeEach(async () => {
-  localStorage.removeItem(KEPT);
-  await page.viewport(1280, 900);
-  // The inspector's levels land at once: these tests read what it shows, not how it slides.
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
-afterEach(async () => {
-  vi.restoreAllMocks();
-  await cdp().send("Emulation.setEmulatedMedia", { features: [] });
-});
+/**
+ * A core that keeps the layout it was last sent and reads it back as sent: the route reads only
+ * what a change holds too, its strings and its document.
+ */
+function keeping() {
+  const puts: string[] = [];
+
+  const core = () =>
+    fakeCore(async (request) => {
+      if (request.method === "PUT") puts.push(await request.text());
+
+      const stored = puts.at(-1);
+
+      return stored === undefined
+        ? noLayout()
+        : new Response(stored, { headers: { "content-type": "application/json" } });
+    });
+
+  return { puts, core };
+}
+
+/** Until the editor's tools show: its engine is loaded and its scene opened. */
+async function opened(): Promise<void> {
+  await settle(() => page.getByRole("toolbar", { name: "Werkzeuge" }).query() !== null);
+  played();
+}
 
 test("without WebGL2 the route points to the form", async () => {
   // No context at all: the route asks only for WebGL2.
@@ -33,97 +52,43 @@ test("without WebGL2 the route points to the form", async () => {
   await expect
     .element(screen.getByRole("link", { name: "Die PV-Anlage im Formular beschreiben" }))
     .toHaveAttribute("href", "#/");
-  expect(screen.getByLabelText("3D-Szene des Hauses").query()).toBeNull();
+  expect(screen.getByLabelText("Gebäude-Editor").query()).toBeNull();
 });
 
-test('on a phone the scene edits too: templates, the inspector\'s sheet and "+"', async () => {
-  await page.viewport(390, 800);
+test("a rectangle drawn in Rectangle and saved is there again when the builder opens", async () => {
+  const drawn = watched();
+  const { puts, core } = keeping();
+  const first = await render(Page, { context: core() });
 
-  const screen = await render(Page, { context: emptyCore() });
+  await opened();
+  drawn();
 
-  await expect.element(screen.getByLabelText("3D-Szene des Hauses")).toBeVisible();
-  await expect
-    .element(screen.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }))
-    .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Szene bearbeiten" })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Hinzufügen" })).toBeInTheDocument();
-});
-
-/** The route starts without a layout: the admin first picks the gable house's template. */
-async function gableHouse(): Promise<void> {
-  await page.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }).click();
-}
-
-test("a preset view is kept in this browser", async () => {
-  const screen = await render(Page, { context: emptyCore() });
-
-  await gableHouse();
-
-  await screen.getByRole("button", { name: "Ansichten" }).click();
-  await page.getByRole("menuitem", { name: "Norden" }).click();
-
-  const kept = parseView(localStorage.getItem(KEPT));
-
-  // three.js: north is −z.
-  expect(kept?.position[2]).toBeLessThan(kept?.target[2] ?? 0);
-});
-
-/** The inspector beside the canvas. */
-const inspector = () => page.getByRole("complementary", { name: "Szene bearbeiten" });
-
-/** Presses an inspector button whose name starts with `label`. */
-async function press(label: string): Promise<void> {
-  await inspector()
-    .getByRole("button", { name: new RegExp(`^${label}`, "u") })
-    .first()
-    .click();
-}
-
-test("the admin adds a block, a tree and a box, and turns a roof flat", async () => {
-  await render(Page, { context: emptyCore() });
-  await gableHouse();
-
-  await press("Gebäude");
-  await press("Baukörper hinzufügen");
-  await expect.element(inspector().getByRole("heading", { name: "Baukörper 2" })).toBeVisible();
-
-  await press("Gebäude");
-  await press("Szene");
-  await press("Umgebung");
-  await press("Baum hinzufügen");
-  await expect.element(inspector().getByRole("heading", { name: "Baum 1" })).toBeVisible();
-  await press("Umgebung");
-  await press("Quader hinzufügen");
-  await expect.element(inspector().getByRole("heading", { name: "Quader 2" })).toBeVisible();
-
-  await press("Umgebung");
-  await press("Szene");
-  await press("Gebäude");
-  await press("Baukörper 1 ");
-  await expect.element(inspector().getByRole("button", { name: /^Dachneigung/u })).toBeVisible();
-  await press("Dach ");
-  await page.getByRole("radio", { name: "Flachdach" }).click();
-  await page.getByRole("button", { name: /^Übernehmen/u }).click();
-
-  await expect.element(inspector().getByRole("button", { name: "Dach Flachdach" })).toBeVisible();
-  expect(
-    inspector()
-      .getByRole("button", { name: /^Dachneigung/u })
-      .query(),
-  ).toBeNull();
-});
-
-test("the compass dial turns the scene to north", async () => {
-  await render(Page, { context: emptyCore() });
-  await gableHouse();
-
-  await press("Umgebung");
-  await press("Nordrichtung");
-  page.getByRole("spinbutton", { name: "Nordrichtung (°)" }).element().focus();
-  await userEvent.keyboard("{PageUp}");
-  await page.getByRole("button", { name: /^Übernehmen/u }).click();
+  await userEvent.keyboard("b");
+  await press("mouse", [onCanvas(0.4, 0.6)]);
+  await press("mouse", [onCanvas(0.6, 0.75)]);
 
   await expect
-    .element(inspector().getByRole("button", { name: "Nordrichtung (°) 10" }))
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
+
+  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .not.toBeInTheDocument();
+  expect(puts).toHaveLength(1);
+  expect(puts[0]).toContain(String.raw`\"buildings\":[{\"id\":1,`);
+
+  await first.unmount();
+  played();
+  drawn();
+  await render(Page, { context: core() });
+  await opened();
+
+  // The house saved: four walls and a roof in each frame drawn.
+  const reopened = drawn();
+
+  expect(reopened.frames).toBeGreaterThan(0);
+  expect(reopened.meshes).toBe(5 * reopened.frames);
+  expect(page.getByRole("status", { name: "Ungespeicherte Änderungen" }).query()).toBeNull();
 });

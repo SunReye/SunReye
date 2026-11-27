@@ -18,8 +18,8 @@ export interface LayoutVersion {
 
 /** Where the host keeps the layout: Home's core, through its layout route (ADR 9). */
 export interface Store {
-  /** Writes one layout version. Answers nothing once it is kept, else why it is not. */
-  readonly save: (version: LayoutVersion) => Promise<Unkept | undefined>;
+  /** Writes one layout version: kept, or why it is not. */
+  readonly save: (version: LayoutVersion) => Promise<"kept" | Unkept>;
 }
 
 /** What the session shows. */
@@ -41,7 +41,8 @@ export interface Session {
   readonly shown: Saving;
 }
 
-export interface Desk {
+/** What a session is opened on. */
+export interface Kept {
   readonly engine: Readonly<Engine>;
   readonly store: Store;
   /** Milliseconds since 1970. */
@@ -60,19 +61,23 @@ function midnight(now: number): string {
 }
 
 /** A session on the engine's scene as loaded: nothing unsaved. */
-export function openSession({ engine, store, now, changed }: Readonly<Desk>): Session {
+export function openSession({ engine, store, now, changed }: Readonly<Kept>): Session {
   /** Steps made, and how many of them the store has kept. */
   let made = 0;
   let kept = 0;
   let shown: Saving = { unsaved: false, saving: false };
 
   async function write(version: LayoutVersion, steps: number): Promise<void> {
-    const unkept = await store.save(version).catch((): Unkept => ({}));
+    const answer = await store.save(version).catch((): Unkept => ({}));
 
     // A step made since is not in what was kept: the dot stays.
-    if (unkept === undefined) kept = steps;
+    if (answer === "kept") kept = steps;
 
-    shown = { unsaved: made !== kept, saving: false, ...(unkept !== undefined && { unkept }) };
+    shown = {
+      unsaved: made !== kept,
+      saving: false,
+      ...(answer !== "kept" && { unkept: answer }),
+    };
     changed();
   }
 

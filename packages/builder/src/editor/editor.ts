@@ -46,8 +46,16 @@ export interface Opening {
 
 const TOOLS = { select, rectangle } satisfies Record<Mode, () => Tool>;
 
-/** Each mode's key (ADR 31), held with no other. */
-const KEYS = new Map<string, Mode>([["b", "rectangle"]]);
+/** What each key asks for (ADR 31), by its chord: Ctrl or Cmd is `mod+`. */
+const KEYS = new Map<string, Action | "back">([
+  ["escape", "back"],
+  ["b", "rectangle"],
+  ["mod+s", "save"],
+]);
+
+/** A key's chord: its name in lower case behind the modifiers held, Shift aside. */
+const chordOf = ({ key, modifiers: { ctrl, alt, meta } }: Readonly<KeyInput>): string =>
+  `${ctrl || meta ? "mod+" : ""}${alt ? "alt+" : ""}${key.toLowerCase()}`;
 
 /** What the view state is made of: a part is another object whenever it changed. */
 interface Parts {
@@ -142,8 +150,18 @@ export class Editor {
   }
 
   /** Answers whether it took the key: one it has no use for is the browser's. */
-  key({ key, modifiers: { ctrl, alt, meta } }: Readonly<KeyInput>): boolean {
-    const taken = this.#typed(key.toLowerCase(), { ctrl, alt, meta });
+  key(input: Readonly<KeyInput>): boolean {
+    const asked = KEYS.get(chordOf(input));
+
+    if (asked === undefined) return false;
+
+    if (asked !== "back") {
+      this.act(asked);
+
+      return true;
+    }
+
+    const taken = this.#escape();
 
     this.#publish();
 
@@ -156,24 +174,6 @@ export class Editor {
     else this.#choose(action);
 
     this.#publish();
-  }
-
-  #typed(key: string, { ctrl, alt, meta }: Readonly<Omit<Modifiers, "shift">>): boolean {
-    if (key === "escape") return this.#escape();
-
-    if (key === "s" && (ctrl || meta) && !alt) {
-      this.#session.save();
-
-      return true;
-    }
-
-    const mode = ctrl || alt || meta ? undefined : KEYS.get(key);
-
-    if (mode === undefined) return false;
-
-    this.#choose(mode);
-
-    return true;
   }
 
   /** Esc takes back the innermost thing (ADR 31): what the mode holds, then the mode. */

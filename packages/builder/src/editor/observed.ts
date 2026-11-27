@@ -29,7 +29,8 @@ export type Call =
       readonly result: Rectangle | Refused;
     };
 
-type Observe = (call: Call) => void;
+/** Told each call once it has answered. */
+export type Observe = (call: Call) => void;
 
 /** A call that ends a drag or steps through the history, told. */
 const ended =

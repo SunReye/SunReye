@@ -106,9 +106,21 @@ The frame around a canvas. Loads three.js, so a screen that only shows the scene
   - `start`, `types`, `moduleTypes`, `devices`, `location`, `limits`, `inputs`: the layout in force and what its checks read.
   - `aerial`, `neighbours`: an aerial image and the bodies around the plant, supplied by the consumer; never saved.
   - `ontrace?(edit)`: each edit of a traced roof, on the canvas or the tracing bar, as `@sunreye/scene`'s `TraceEdit`, so a consumer keeping the scene elsewhere replays it there with `replay`.
-- `BUILDER_SIZE`: the frame's height classes, for a placeholder while it loads.
 - The draft: `emptyDraft`, `Draft`; `Limits`, what its checks hold it to.
 - The host's shapes: `Keeper`, `Records`, `Host`, `ModelLoader`, `LayoutChange`, `Device`, `Corrections`, `Interval`, `Span`, `Problem`.
+
+## `@sunreye/builder/editor`
+
+The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its own camera. Loads three.js.
+
+- `Editor`: one canvas of the editor's controller, its modes and Save over it. Every edit is one of the engine's operations; nothing is sent until Save. Props:
+  - `wasm`: the engine's WASM artifact instantiated, from `fetchWasm`; the editor opens an engine of its own in it.
+  - `store: Store`: where Save writes a `LayoutVersion`, the engine's document and the instant it applies from. It answers `"kept"`, else an `Unkept`: the core's code, or none where the core was not reached.
+  - `document?`: the stored document the scene opens on; none for an empty scene.
+  - `refusal(code)`: a refusal's code in the consumer's words.
+- `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
+- `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
+- The host's shapes: `Store`, `LayoutVersion`, `Unkept`.
 
 ## `@sunreye/builder/canvas`
 

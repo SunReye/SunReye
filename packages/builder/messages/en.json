@@ -322,5 +322,10 @@
   "builder_trace_place_dormer": "Tap the roof face for: {name}",
   "builder_trace_cancel": "Cancel",
   "builder_trace_dormer_eaves": "Dormer eaves",
-  "builder_trace_dormer_ridge": "Dormer ridge"
+  "builder_trace_dormer_ridge": "Dormer ridge",
+  "editor_canvas": "Building editor",
+  "editor_mode_select": "Select",
+  "editor_mode_rectangle": "Rectangle",
+  "editor_unsaved": "Unsaved changes",
+  "editor_save_lost": "Not saved: the core cannot be reached."
 }

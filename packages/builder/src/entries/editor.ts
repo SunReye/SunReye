@@ -1,0 +1,11 @@
+// The editor on the geometry engine (ADRs 30, 31, 32): one canvas of its controller with its
+// modes and Save, the engine's WASM artifact it opens its engine in, and the store its host keeps
+// the layout in.
+
+export { default as Editor } from "../editor/Editor.svelte";
+
+export { fetchWasm } from "../editor/wasm.ts";
+
+export { BUILDER_SIZE } from "../builder/size.ts";
+
+export type { LayoutVersion, Store, Unkept } from "../editor/session.ts";

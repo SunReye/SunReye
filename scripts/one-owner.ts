@@ -148,6 +148,7 @@ export const RULES: readonly Rule[] = [
       "builder/hover.svelte.ts": "What a press on the canvas would do, shown under the mouse.",
       "builder/pointing.svelte.ts":
         "The canvas's press, told its consumer before the drags hear it.",
+      "editor/pointers.ts": "The editor canvas's pointers, told its controller as rays.",
       "components/drill-in/push.svelte.ts": "The drill-in's edge-swipe back.",
       "components/value-editor/wheel.svelte": "The value editor's wheel.",
       "shell/Rail.svelte": "The rail's resize.",
@@ -161,6 +162,7 @@ export const RULES: readonly Rule[] = [
       "components/ui/": KIT,
       "gallery/": GALLERY,
       "builder/SceneCanvas.svelte": "The 3D scene's canvas is no chart.",
+      "editor/Editor.svelte": "The editor's canvas is no chart.",
       "dashboard/SceneStandIn.svelte": "The 3D scene's stand-in is no chart.",
     },
   },

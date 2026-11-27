@@ -7,7 +7,7 @@ export type { LayoutChange };
 
 /** Only the types of `layout`, which may be a whole layout: the core refuses a member it does not
  * know. */
-export function typesOf({ inverterTypes, batteryTypes }: Types): components["schemas"]["Types"] {
+function typesOf({ inverterTypes, batteryTypes }: Types): components["schemas"]["Types"] {
   const inverters: Record<string, components["schemas"]["InverterType"]> = {};
 
   for (const [device, type] of Object.entries(inverterTypes ?? {})) {

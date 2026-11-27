@@ -29,7 +29,7 @@ test("Save serialises the scene once and asks for one layout version from today"
   // Not kept yet: the dot stays.
   expect(editor.view).toMatchObject({ unsaved: true, saving: true });
 
-  asked[0]?.answer();
+  asked[0]?.answer("kept");
   await answered(editor);
 
   expect(editor.view).toMatchObject({ unsaved: false, saving: false });
@@ -41,7 +41,7 @@ test("Ctrl+S and Cmd+S save as Save does", () => {
   const { editor, calls, asked } = drawn();
 
   expect(key(editor, "s", { ctrl: true })).toBe(true);
-  asked[0]?.answer();
+  asked[0]?.answer("kept");
   expect(key(editor, "S", { meta: true })).toBe(true);
 
   // One Save at a time: the second waits for no answer and asks for nothing.
@@ -66,7 +66,7 @@ test("the dot stays where the core refuses the save, with its reason until the n
 
   expect(editor.view.unkept).toBeUndefined();
 
-  asked[1]?.answer();
+  asked[1]?.answer("kept");
   await answered(editor);
 
   expect(editor.view).toMatchObject({ unsaved: false, saving: false });
@@ -88,7 +88,7 @@ test("in Rectangle an edit made while a save is under way keeps the dot", async 
   editor.act("save");
   clickOn(editor, [10, 10]);
   clickOn(editor, [14, 7]);
-  asked[0]?.answer();
+  asked[0]?.answer("kept");
   await answered(editor);
 
   expect(editor.view).toMatchObject({ unsaved: true, saving: false });
