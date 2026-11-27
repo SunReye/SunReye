@@ -1,0 +1,175 @@
+/// <reference types="bun" />
+// The value box and the history (#908, #924): a drag's values beside the pointer, Rotate's angle
+// since the drag began, a typed value one undo step whether typed during a drag, after one or
+// without one, and undo over the last 200 steps. Every test names its mode (ADR 31).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
+import { expect, test } from "bun:test";
+import { bench, clickAt, key, named, pointer, saved } from "./editor.harness.ts";
+import { A, ON_A, twoHouses } from "./selecting.harness.ts";
+import {
+  dragArrow,
+  dragFree,
+  dragRing,
+  fieldsOf,
+  reference,
+  shownHandles,
+} from "./transform.harness.ts";
+
+test("in Rotate a drag on the ring turns clockwise seen from above, the angle since it began", () => {
+  const { editor, calls } = bench(twoHouses());
+
+  clickAt(editor, ON_A);
+  key(editor, "r");
+
+  expect(shownHandles(editor)).toEqual(["ring"]);
+
+  calls.length = 0;
+  dragRing(editor, [30, 200, 300]);
+
+  const [begin, ...previews] = calls.filter(({ name }) => name !== "read");
+
+  // About the middle of the house, on its top: a turn past south keeps counting.
+  expect(begin).toMatchObject({
+    name: "begin",
+    args: [{ op: "rotate", ids: [A.part], centre: [0, 0.5], angle: 0 }],
+  });
+  expect(
+    previews.flatMap((call) =>
+      call.name === "preview" && call.args[0].op === "rotate"
+        ? [Math.round(call.args[0].angle * 1e6) / 1e6]
+        : [],
+    ),
+  ).toEqual([30, 200, 300]);
+  expect(fieldsOf(editor)).toEqual([["angle", 300]]);
+});
+
+test("in Rotate typing 90 in the value box turns by exactly 90° in one undo step", () => {
+  const { editor, engine } = bench(twoHouses());
+  const turned = reference({ op: "rotate", ids: [A.part], centre: [0, 0.5], angle: 90 });
+
+  clickAt(editor, ON_A);
+  key(editor, "r");
+
+  const before = saved(engine);
+
+  // A press on the ring that never moves is no step: it leaves the value box to type into.
+  pointer(editor, "up", dragRing(editor, []));
+
+  expect(fieldsOf(editor)).toEqual([["angle", 0]]);
+  expect(saved(engine)).toBe(before);
+
+  editor.type(0, 90);
+
+  expect(saved(engine)).toBe(turned);
+  expect(fieldsOf(editor)).toEqual([["angle", 90]]);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(saved(engine)).toBe(before);
+});
+
+test("in Rotate a value typed after a drag takes the drag's place: one undo step for both", () => {
+  const { editor, engine } = bench(twoHouses());
+  const turned = reference({ op: "rotate", ids: [A.part], centre: [0, 0.5], angle: 90 });
+
+  clickAt(editor, ON_A);
+  key(editor, "r");
+
+  const before = saved(engine);
+
+  pointer(editor, "up", dragRing(editor, [20, 33]));
+  editor.type(0, 90);
+
+  expect(saved(engine)).toBe(turned);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(saved(engine)).toBe(before);
+});
+
+test("in Move a value typed during a drag ends it there as one undo step", () => {
+  const { editor, engine, calls } = bench(twoHouses());
+  const moved = reference({ op: "move", ids: [A.part], offset: [3, 0] });
+
+  clickAt(editor, ON_A);
+  key(editor, "m");
+
+  const before = saved(engine);
+  const last = dragArrow(editor, "x", [1]);
+
+  editor.type(0, 3);
+
+  expect(saved(engine)).toBe(moved);
+
+  // The release finds no drag.
+  calls.length = 0;
+  pointer(editor, "up", last);
+
+  expect(named(calls).filter((name) => name !== "read")).toEqual([]);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(saved(engine)).toBe(before);
+});
+
+test("in Move the free drag shows how far and which way, and a refused value keeps the step", () => {
+  const { editor, engine } = bench(twoHouses());
+
+  clickAt(editor, ON_A);
+  key(editor, "m");
+
+  const before = saved(engine);
+
+  pointer(editor, "up", dragFree(editor, [[3, 4]]));
+
+  // 5 m, south-east by south: clockwise from north.
+  expect(fieldsOf(editor)).toEqual([
+    ["distance", 5],
+    ["direction", 143.130102],
+  ]);
+
+  const after = saved(engine);
+
+  // Due east lays A onto B.
+  editor.type(1, 90);
+
+  expect(editor.view.refused?.code).toBe("touching_building");
+  expect(saved(engine)).toBe(after);
+  expect(fieldsOf(editor)?.[1]).toEqual(["direction", 143.130102]);
+
+  // Typed one field after the other, each one step in the place of the last.
+  editor.type(0, 2);
+  editor.type(1, 90);
+
+  expect(fieldsOf(editor)).toEqual([
+    ["distance", 2],
+    ["direction", 90],
+  ]);
+  expect(saved(engine)).toBe(
+    reference({ op: "move", ids: [A.part], offset: [2, -2 * Math.cos(Math.PI / 2)] }),
+  );
+
+  key(editor, "z", { ctrl: true });
+
+  expect(saved(engine)).toBe(before);
+});
+
+test("Ctrl+Z undoes the last 200 steps, and no more", () => {
+  const { editor, engine } = bench(twoHouses());
+  const step = { op: "move", ids: [A.part], offset: [0, -0.01] } as const;
+
+  engine.apply(step);
+
+  const first = saved(engine);
+
+  for (let steps = 0; steps < 200; steps += 1) engine.apply(step);
+
+  for (let undone = 0; undone < 200; undone += 1) key(editor, "z", { ctrl: true });
+
+  expect(editor.view.refused).toBeUndefined();
+  expect(saved(engine)).toBe(first);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(editor.view.refused?.code).toBe("nothing_to_undo");
+});

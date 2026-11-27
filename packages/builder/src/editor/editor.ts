@@ -2,14 +2,14 @@
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
 import type { Answer, Engine, Operation, Refused } from "@sunreye/scene";
-import { OPENING, pixelOf, type Canvas, type Pixel } from "./camera.ts";
+import { OPENING, pixelOfRay, type Canvas, type Pixel } from "./camera.ts";
+import { Drag } from "./drag.ts";
 import type { Filter, Mode } from "./filter.ts";
 import { chordOf, KEYS, type Action, type KeyInput } from "./keys.ts";
 import { Picks } from "./picks.ts";
-import { rectangle } from "./rectangle.ts";
-import { select } from "./select.ts";
 import { openSession, type Session, type Store, type Unkept } from "./session.ts";
 import { still, type Desk, type Modifiers, type PointerInput, type Tool } from "./tool.ts";
+import { builtOf, GRIPPED, select, TOOLS } from "./tools.ts";
 import { unchanged, viewOf, type Parts, type View } from "./view.ts";
 
 export type { Action, KeyInput, Mode, Modifiers, PointerInput, Store, Unkept, View };
@@ -31,17 +31,11 @@ export interface Opening {
   readonly document?: string;
 }
 
-/** The modes built so far: each later mode registers its tool here. */
-const TOOLS: Partial<Record<Mode, () => Tool>> = { select, rectangle };
-
-/** The modes of `filter` that are built. */
-const builtOf = ({ modes }: Readonly<Filter>): readonly Mode[] =>
-  modes.filter((mode) => TOOLS[mode] !== undefined);
-
 export class Editor {
   readonly #engine: Readonly<Engine>;
   readonly #session: Session;
   readonly #picks: Picks;
+  readonly #drag: Drag;
   readonly #listeners = new Set<(view: View) => void>();
   #mode: Mode = "select";
   #modes: readonly Mode[];
@@ -76,6 +70,7 @@ export class Editor {
         this.#publish();
       },
     });
+    this.#drag = new Drag({ engine, picks: this.#picks, session: this.#session });
     this.#parts = this.#made();
     this.#view = viewOf(this.#parts);
   }
@@ -103,6 +98,9 @@ export class Editor {
    * it does not offer for Select. */
   // fallow-ignore-next-line unused-class-member -- the host's call: Home's builder levels choose the filter (#928).
   filter(name: string): void {
+    // A drag runs until it is committed or cancelled.
+    if (this.#drag.running) return;
+
     this.#picks.choose(name);
     this.#modes = builtOf(this.#picks.filter);
 
@@ -112,18 +110,13 @@ export class Editor {
   }
 
   pointer(input: Readonly<PointerInput>): void {
-    const { origin, direction } = input.ray;
-
-    const pixel = pixelOf(this.#camera, this.#canvas, [
-      origin[0] + direction[0],
-      origin[1] + direction[1],
-      origin[2] + direction[2],
-    ]);
+    const pixel = pixelOfRay(this.#camera, this.#canvas, input.ray);
 
     if (pixel === undefined) return;
 
-    if (input.button === 2) this.#rightClick({ ...input, pixel });
-    else {
+    if (input.button === 2) {
+      if (!this.#drag.running) this.#rightClick({ ...input, pixel });
+    } else {
       if (input.phase === "down") this.#picks.close();
 
       this.#tool.pointer({ ...input, pixel }, this.#desk());
@@ -147,6 +140,9 @@ export class Editor {
       return taken;
     }
 
+    // During a drag every action is refused, and none is the browser's.
+    if (this.#drag.running) return true;
+
     if (!this.#offers(asked)) return false;
 
     this.act(asked);
@@ -156,17 +152,30 @@ export class Editor {
 
   /** What a menu item, a button or a key asks for. One not offered here does nothing. */
   act(action: Action): void {
-    if (!this.#offers(action)) return;
+    if (this.#drag.running || !this.#offers(action)) return;
 
     this.#picks.close();
 
     if (action === "save") this.#session.save();
-    else if (action === "undo" || action === "redo") this.#stepped(this.#engine[action]());
-    else if (action === "delete") this.#edit({ op: "delete", ids: this.#picks.selected });
     else if (action === "properties") this.#picks.inspect();
+    else if (action === "undo" || action === "redo" || action === "delete") this.#step(action);
     else this.#choose(action);
 
     this.#publish();
+  }
+
+  /** A value typed into field `at` of the value box. */
+  type(at: number, value: number): void {
+    this.#tool.type?.(at, value, this.#desk());
+    this.#publish();
+  }
+
+  /** A step from the history or Delete: what the mode held of the last step goes. */
+  #step(action: "undo" | "redo" | "delete"): void {
+    if (action === "delete") this.#edit({ op: "delete", ids: this.#picks.selected });
+    else this.#stepped(this.#engine[action]());
+
+    this.#tool.forget?.();
   }
 
   /** Whether `action` can be asked for here: a mode the filter offers and is built, a verb on a
@@ -206,12 +215,24 @@ export class Editor {
       hover: (ray) => {
         this.#picks.hover(ray);
       },
+      selection: this.#picks.selected,
+      grip: this.#parts.grip,
+      handles: this.#view.handles,
+      begin: (operation) => this.#drag.begin(operation),
+      preview: (operation) => this.#drag.preview(operation),
+      commit: () => {
+        this.#drag.commit();
+      },
+      cancel: () => {
+        this.#drag.cancel();
+      },
+      amend: (operation) => this.#drag.amend(operation),
     };
   }
 
   /** Esc takes back the innermost thing (ADR 31): the menu, what the mode holds, then the mode. */
   #escape(): boolean {
-    if (this.#picks.close() || this.#tool.escape()) return true;
+    if (this.#picks.close() || this.#tool.escape(this.#desk())) return true;
 
     if (this.#mode === "select") return false;
 
@@ -253,6 +274,9 @@ export class Editor {
       saving: this.#session.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,
+      grip: GRIPPED.includes(this.#mode)
+        ? this.#drag.gripOf(this.#picks.selected, this.#picks.answers)
+        : undefined,
     };
   }
 

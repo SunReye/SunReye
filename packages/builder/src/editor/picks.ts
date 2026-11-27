@@ -6,6 +6,7 @@ import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, type Menu } from "./menu.ts";
+import { Known } from "./known.ts";
 
 /** The meshes outlined over the model, by element id. */
 export interface Outline {
@@ -25,8 +26,10 @@ export interface Picking {
   readonly wallSpot?: WallSpot;
   /** What Properties asked the inspector to show. */
   readonly properties?: readonly Id[];
-  /** Why the last step was refused, until the next; #924 draws its ids red. */
+  /** Why the last step was refused, until the next. */
   readonly refused?: Notice;
+  /** The meshes the refusal's ids are drawn with, drawn red. */
+  readonly red: readonly Id[];
   /** The last step's warnings. */
   readonly warnings: readonly Notice[];
 }
@@ -47,9 +50,11 @@ export class Picks {
   #wallSpot: WallSpot | undefined;
   #properties: readonly Id[] | undefined;
   #refused: Notice | undefined;
+  #red: readonly Id[] = [];
   #warnings: readonly Notice[] = [];
-  /** The parts and faces the answers named, for the box to look among. */
-  readonly #boxable = new Map<Id, "part" | "face">();
+  readonly #known = new Known();
+  /** How many answers came: the selection's place is read again after one. */
+  #answers = 0;
   #shown: Picking;
 
   constructor(engine: Engines, filters: readonly [Filter, ...Filter[]]) {
@@ -121,10 +126,7 @@ export class Picks {
   /** A box let go: what is wholly in it is added to the selection. */
   box(box: Box, seen: Seen): void {
     const kind = boxedKind(this.#filter);
-    const ids: Id[] = [];
-
-    for (const [id, each] of this.#boxable) if (each === kind) ids.push(id);
-
+    const ids = kind === undefined ? [] : this.#known.boxable(kind);
     const kept = this.#selection;
 
     const added = boxed(this.#engine, ids, box, seen).flatMap((id): Picked[] =>
@@ -157,25 +159,77 @@ export class Picks {
     return this.#shown.selection;
   }
 
-  /** What a step answered: its warnings or why it was refused. An answer forgets the wall spot
-   * and drops what it deleted from the selection. Answers whether the step was taken. */
+  /** How many answers came. */
+  get answers(): number {
+    return this.#answers;
+  }
+
+  /** What a step answered: its warnings or why it was refused, its ids red. An answer forgets the
+   * wall spot and drops what it deleted from the selection. Answers whether the step was taken. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
   answered(result: Answer | Refused): result is Answer {
+    if (!this.#noted(result)) return false;
+
+    this.#settled(result);
+
+    return true;
+  }
+
+  /** Before a drag: what a refusal during it would draw red, read while reads answer. */
+  prepare(): void {
+    this.#known.prepare(this.#engine);
+  }
+
+  /** A drag's begin or preview: noted as a step is, but nothing is read, as the engine refuses
+   * reads during a drag. Answers whether the engine took it. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
+  previewed(result: Answer | Refused): result is Answer {
+    if (!this.#noted(result)) return false;
+
+    this.#known.learn(result);
+    this.#changed();
+
+    return true;
+  }
+
+  /** The drag ended. Committed, the last refusal stays shown with its ids red; cancelled, the scene
+   * is as before and so is what shows. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
+  ended(result: Answer | Refused, cancelled: boolean): void {
+    this.#known.ended();
+
+    if ("refused" in result) return;
+
+    this.#answers += 1;
+
+    if (cancelled) [this.#refused, this.#red, this.#warnings] = [undefined, [], []];
+
+    this.#settled(result);
+  }
+
+  /** Notes an answer's warnings or a refusal; answers whether it is an answer. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
+  #noted(result: Answer | Refused): result is Answer {
+    this.#answers += 1;
     this.#warnings = "refused" in result ? [] : result.warnings;
     this.#refused = "refused" in result ? result.refused : undefined;
+    const ids = this.#refused?.ids ?? [];
 
-    if ("refused" in result) {
-      this.#changed();
+    // Read before a drag during one, now outside one.
+    this.#red = this.#known.meshesOf(ids) ?? this.#meshesOf(ids);
 
-      return false;
-    }
+    if ("refused" in result) this.#changed();
 
-    this.#learn(result);
+    return !("refused" in result);
+  }
+
+  /** An answer outside a drag: learnt, and what it deleted dropped. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
+  #settled(result: Answer): void {
+    this.#known.learn(result);
     this.#wallSpot = undefined;
     this.#forget(result.deleted);
     this.#select(this.#selection.filter(({ id }) => !result.deleted.includes(id)));
-
-    return true;
   }
 
   /** Drops `deleted` from what is hovered and what the inspector shows. */
@@ -186,14 +240,6 @@ export class Picks {
     }
 
     this.#properties = this.#properties?.filter((id) => !deleted.includes(id));
-  }
-
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
-  #learn({ deleted, changed }: Answer): void {
-    for (const id of deleted) this.#boxable.delete(id);
-
-    for (const [id, { kind }] of changed.derived)
-      if (kind === "part" || kind === "face") this.#boxable.set(id, kind);
   }
 
   #struck(ray: Ray): Hit | undefined {
@@ -239,6 +285,7 @@ export class Picks {
       selection: this.#selection.map(({ id }) => id),
       outline: this.#outline,
       warnings: this.#warnings,
+      red: this.#red,
       ...(this.#menu !== undefined && { menu: this.#menu }),
       ...(this.#wallSpot !== undefined && { wallSpot: this.#wallSpot }),
       ...(this.#properties !== undefined && { properties: this.#properties }),

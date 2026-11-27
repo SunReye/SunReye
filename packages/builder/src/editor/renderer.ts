@@ -24,11 +24,21 @@ import {
   WebGLRenderer,
 } from "three";
 import { FOV, frameOf, type Camera, type Canvas } from "./camera.ts";
+import type { Handle } from "./gizmo.ts";
+import { Handles } from "./handles.ts";
 import type { Outline } from "./picks.ts";
 import type { Shown } from "./tool.ts";
 
-/** What the renderer draws from: the camera, what the mode shows, what picking outlines. */
-export type Look = { readonly camera: Camera; readonly outline?: Outline } & Shown;
+/** What the renderer draws from: the camera, what the mode shows, what picking outlines, the
+ * mode's handles and the meshes a refusal names. */
+export type Look = {
+  readonly camera: Camera;
+  readonly outline?: Outline;
+  readonly handles?: readonly Handle[];
+  readonly red?: readonly Id[];
+} & Shown;
+
+const NONE: readonly never[] = [];
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };
 
@@ -66,6 +76,11 @@ export class Renderer {
     side: DoubleSide,
   });
 
+  /** A refusal's meshes. */
+  readonly #red = new MeshLambertMaterial({ color: 0xef4444, flatShading: true, side: DoubleSide });
+  #reddened: readonly Id[] = NONE;
+  readonly #handles = new Handles();
+
   /** Rectangle's outline on the ground, drawn after the model and through it. */
   readonly #outline = new LineLoop(
     new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(12), 3)),
@@ -102,6 +117,7 @@ export class Renderer {
       floor(),
       this.#outline,
       this.#outlines,
+      this.#handles.group,
     );
   }
 
@@ -118,7 +134,7 @@ export class Renderer {
           .setAttribute("position", new BufferAttribute(positions, 3))
           .setIndex(new BufferAttribute(indices, 1));
 
-        const solid = new Mesh(geometry, this.#clay);
+        const solid = new Mesh(geometry, this.#reddened.includes(id) ? this.#red : this.#clay);
 
         this.#solids.set(id, solid);
         this.#scene.add(solid);
@@ -130,7 +146,7 @@ export class Renderer {
   }
 
   /** Draws from where the controller's camera stands, with what its mode shows. */
-  look({ camera, rectangle, outline = NO_OUTLINE }: Look): void {
+  look({ camera, rectangle, outline = NO_OUTLINE, handles = NONE, red = NONE }: Look): void {
     const { eye, up, ahead } = frameOf(camera);
 
     this.#camera.position.set(...eye);
@@ -147,6 +163,15 @@ export class Renderer {
       corners.setXYZ(2, to[0], OVER, to[1]);
       corners.setXYZ(3, from[0], OVER, to[1]);
       corners.needsUpdate = true;
+    }
+
+    this.#handles.draw(handles);
+
+    if (red !== this.#reddened) {
+      this.#reddened = red;
+
+      for (const [id, solid] of this.#solids)
+        solid.material = red.includes(id) ? this.#red : this.#clay;
     }
 
     if (outline !== this.#outlined) {
@@ -174,6 +199,8 @@ export class Renderer {
     this.#outlined = NO_OUTLINE;
     this.#traceOutlines();
     this.#clay.dispose();
+    this.#red.dispose();
+    this.#handles.dispose();
     this.#selected.dispose();
     this.#hovered.dispose();
     this.#renderer.dispose();
