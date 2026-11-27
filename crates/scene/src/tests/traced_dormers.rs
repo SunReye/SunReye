@@ -156,3 +156,54 @@ fn a_traced_zwerchhaus_is_its_generators() {
 
     as_placed(&traced, ReadyDormer::Zwerchhaus, None);
 }
+
+/// A rectangle drawn beside the Satteldach, made a level roof standing on `standing`.
+fn stood(standing: Standing, eave_height: f64) -> Result<crate::Answer, crate::Refusal> {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    draw(&mut engine, &round(20.0, 0.0, 24.0, 4.0))?;
+
+    let roof = RoofFromLines {
+        edges: lines(&engine),
+        eaves: Vec::new(),
+        steps: Vec::new(),
+        eave_height,
+        top: None,
+        standing,
+    };
+
+    engine.apply(&Operation::RoofFromLines(roof))
+}
+
+#[test]
+fn a_part_traced_to_stand_on_no_roof_face_is_refused() {
+    let refused = |code, id| {
+        Err(crate::Refusal {
+            code,
+            ids: vec![Id(id)],
+        })
+    };
+
+    assert_eq!(
+        stood(Standing::Face(Id(99)), 3.0),
+        refused(crate::Code::UnknownId, 99)
+    );
+    // An edge of the house is no face to stand on.
+    assert_eq!(
+        stood(Standing::Face(Id(8)), 3.0),
+        refused(crate::Code::WrongKind, 8)
+    );
+}
+
+#[test]
+fn only_a_part_on_a_face_may_have_its_eaves_on_what_it_stands_on() {
+    let invalid = Err(crate::Refusal {
+        code: crate::Code::InvalidNumber,
+        ids: Vec::new(),
+    });
+
+    assert_eq!(stood(Standing::Ground, 0.0), invalid);
+    assert_eq!(stood(Standing::Height(2.0), 0.0), invalid);
+    stood(Standing::Height(2.0), 3.0).unwrap();
+    stood(Standing::Face(Id(11)), 0.0).unwrap();
+}

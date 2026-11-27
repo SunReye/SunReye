@@ -487,3 +487,8 @@ fn a_terrace_traced_into_a_roof_is_a_level_part_in_a_cut_of_the_wall_line() {
     assert_eq!(tops.iter().max(), Some(&5000), "{tops:?}");
     reloads(&engine);
 }
+
+#[test]
+fn a_traced_l_shaped_house_loads_back_to_the_same_document() {
+    reloads(&super::traced_valley::house().0);
+}

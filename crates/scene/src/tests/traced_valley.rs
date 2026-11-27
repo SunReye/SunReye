@@ -10,7 +10,7 @@ type Flat = [f64; 2];
 /// (12, 12), (12, 7), (6, 7), (6, 0): a wing 6 m wide running north and one 5 m deep running
 /// east, both ridges at 6 m over eaves at 3 m, so the first rises 1 m per metre and the second
 /// 1.2 m. Eaves reach 0.5 m past their walls, the north and east gables' verges 0.3 m.
-fn house() -> (Engine, Reading) {
+pub(super) fn house() -> (Engine, Reading) {
     let outline: [Flat; 7] = [
         [-0.5, -0.3],
         [-0.5, 12.5],

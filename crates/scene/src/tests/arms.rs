@@ -321,3 +321,50 @@ fn a_face_reaches_past_its_wall_under_the_other_arms_overhang_at_either_corner()
     assert!(south.contains(&[3500, 2500, 6500]), "{south:?}");
     never_under_its_eaves(&reading, 10..18);
 }
+
+#[test]
+fn faces_of_joined_arms_face_up_under_their_overhangs() {
+    let overhangs = [0.3, 0.5, 0.5, 0.3, 0.5, 0.5, 0.3, 0.5];
+    let reading = t_house(&overhangs, [45.0, 40.0, 50.0, 30.0]);
+
+    for id in 19..23 {
+        let normals = super::draw_rectangle::normals(&reading.meshes[&Id(id)]);
+
+        assert!(
+            normals.iter().all(|normal| normal[1] > 0.0),
+            "{id}: {normals:?}"
+        );
+    }
+}
+
+#[test]
+fn a_mansard_roof_over_a_wall_line_that_turns_inward_meets_in_valleys_too() {
+    // The L-shaped house of `valley`, each of its four faces at 60° up to a break 1 m in,
+    // and on each a face at 30°.
+    let lower = super::valley::house().replace(r#""pitch":45.0"#, r#""pitch":60.0"#);
+    let upper: Vec<String> = (15..19)
+        .map(|below| {
+            format!(
+                r#"{{"id":{},"pitch":30.0,"levelLine":{{"face":{below},"inset":1.0}}}}"#,
+                below + 4
+            )
+        })
+        .collect();
+    let saved = lower
+        .replace(
+            r#""baseEdge":12}"#,
+            &format!(r#""baseEdge":12}},{}"#, upper.join(",")),
+        )
+        .replace(r#""nextId":19"#, r#""nextId":23"#);
+    let mut engine = Engine::default();
+    let reading = engine.load(&saved).unwrap().changed;
+
+    never_under_its_eaves(&reading, 8..14);
+    // 12 m square less the yard, 6 m square.
+    close(covered(&reading, 15..23), 108.0);
+    // Each arm is 6 m wide: its ridge lies 3 m in, a root of 3 up the break and 2 m at 30°.
+    let rise = 3.0_f64.sqrt() + 2.0 / 3.0_f64.sqrt();
+
+    close(heights(&reading, 14).1, 3.0 + rise);
+    super::reloads(&engine);
+}
