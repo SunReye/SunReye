@@ -49,15 +49,17 @@ fn loaded() -> Reading {
 #[test]
 fn faces_over_a_corner_turned_inward_meet_in_a_valley() {
     let reading = loaded();
-    let valley = |id: u64| {
+
+    // The valley runs from the inner corner at the eave height up to where the ridges meet,
+    // and neither face goes on under the other past it.
+    for id in [17, 18] {
         let corners = sorted(&reading.meshes[&Id(id)]);
 
-        corners.contains(&[6000, 3000, 6000]) && corners.contains(&[3000, 6000, 9000])
-    };
+        assert!(corners.contains(&[6000, 3000, 6000]));
+        assert!(corners.contains(&[3000, 6000, 9000]));
+        assert!(corners.iter().all(|corner| corner[1] >= 3000));
+    }
 
-    // The valley runs from the inner corner at the eave height up to where the ridges meet.
-    assert!(valley(17));
-    assert!(valley(18));
     close(heights(&reading, 14).1, 6.0);
 }
 

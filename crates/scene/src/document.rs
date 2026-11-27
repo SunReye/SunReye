@@ -57,6 +57,13 @@ pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
         })
     })?;
 
+    sound(&document)?;
+
+    Ok((document.scene, document.next_id))
+}
+
+/// Refuses a document that does not hold together.
+fn sound(document: &Document) -> Result<(), Refusal> {
     refuse(Code::DuplicateId, twice(&document.scene.ids()))?;
     refuse(
         Code::IdBeyondCounter,
@@ -71,6 +78,32 @@ pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
         document.scene.buildings.iter().flat_map(dangling),
     )?;
 
+    let faces = || {
+        let parts = document
+            .scene
+            .buildings
+            .iter()
+            .flat_map(|building| &building.parts);
+
+        parts.flat_map(|part| &part.faces)
+    };
+
+    // A face is pitched from a base edge or level at a height, never both or neither.
+    refuse(
+        Code::MalformedDocument,
+        faces()
+            .filter(|face| face.base_edge.is_some() == face.height.is_some())
+            .map(|face| face.id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        faces()
+            .filter(|face| match face.base_edge {
+                Some(_) => !(face.pitch > 0.0 && face.pitch < 90.0),
+                None => face.pitch.to_bits() != 0,
+            })
+            .map(|face| face.id),
+    )?;
     refuse(
         Code::NegativeOverhang,
         document.scene.buildings.iter().flat_map(|building| {
@@ -82,7 +115,7 @@ pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
         }),
     )?;
 
-    Ok((document.scene, document.next_id))
+    Ok(())
 }
 
 fn refuse(code: Code, ids: impl IntoIterator<Item = Id>) -> Result<(), Refusal> {

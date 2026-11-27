@@ -103,3 +103,30 @@ fn a_pitch_of_no_face_or_no_slope_is_refused() {
         );
     }
 }
+
+#[test]
+fn a_document_whose_face_is_not_pitched_from_a_base_edge_or_level_at_a_height_is_refused() {
+    let (engine, _) = placed(ReadyRoof::Satteldach);
+    let face = r#"{"id":11,"pitch":45.0,"baseEdge":8}"#;
+    let refusal = |to: &str, code| {
+        assert_eq!(
+            Engine::default().load(&engine.save().replacen(face, to, 1)),
+            Err(Refusal {
+                code,
+                ids: vec![Id(11)]
+            })
+        );
+    };
+
+    refusal(r#"{"id":11,"pitch":45.0}"#, Code::MalformedDocument);
+    refusal(
+        r#"{"id":11,"pitch":45.0,"baseEdge":8,"height":3.0}"#,
+        Code::MalformedDocument,
+    );
+    refusal(
+        r#"{"id":11,"pitch":90.0,"baseEdge":8}"#,
+        Code::InvalidNumber,
+    );
+    refusal(r#"{"id":11,"pitch":0.0,"baseEdge":8}"#, Code::InvalidNumber);
+    refusal(r#"{"id":11,"pitch":5.0,"height":3.0}"#, Code::InvalidNumber);
+}

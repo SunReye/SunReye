@@ -71,7 +71,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Area.* A face's area is its own, sloped, its overhang included.
 - *Single precision.* Meshes are single precision, and corners that fall together there are one corner: a Zeltdach's two pitches miss one apex by a rounding. Stored geometry and derived values keep no tolerance.
 - *The recipe* is its building's: a ready roof's arguments. A typed pitch drops it; an overhang keeps it.
-- *The document* stores a wall line as its edges, each with its overhang; a face as its pitch and its base edge, or its height; a building's recipe. Loading also refuses a negative overhang and a base edge outside its part's wall line.
+- *The document* stores a wall line as its edges, each with its overhang; a face as its pitch and its base edge, or its height; a building's recipe. Loading also refuses a negative overhang, a base edge outside its part's wall line, a face with both or neither of a base edge and a height, and a pitch its face cannot have. It trusts a wall line to close and to run counter-clockwise.
 - *Standing* is not stored yet: every part stands on the ground until a part stands on a face (ticket 7).
 
 **Build order.** The core is rebuilt in Home from the ground up:

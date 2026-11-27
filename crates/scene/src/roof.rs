@@ -327,14 +327,16 @@ fn outline(part: &Part, sides: &[Side]) -> Vec<Flat> {
         .zip(before.zip(&widened))
         .map(|(&(_, [corner, _]), (&(n1, o1), &(n2, o2)))| {
             let det = n1[0] * n2[1] - n1[1] * n2[0];
-            // Where both edges' outer lines meet; along one line, square out from the corner.
-            let [x, z] = if det.abs() < f64::EPSILON {
-                [n2[0] * o2, n2[1] * o2]
+            // Where both edges' outer lines meet.
+            let met = [
+                (o1 * n2[1] - o2 * n1[1]) / det,
+                (o2 * n1[0] - o1 * n2[0]) / det,
+            ];
+            // Two edges along one line have no such place: square out from the corner.
+            let [x, z] = if met.iter().all(|at| at.is_finite()) {
+                met
             } else {
-                [
-                    (o1 * n2[1] - o2 * n1[1]) / det,
-                    (o2 * n1[0] - o1 * n2[0]) / det,
-                ]
+                [n2[0] * o2, n2[1] * o2]
             };
 
             [corner[0] + x, corner[1] + z]
