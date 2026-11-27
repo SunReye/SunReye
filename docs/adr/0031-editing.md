@@ -102,6 +102,11 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *Resize* takes a building's id, a handle and its value: `edge` with a wall-line edge's id and metres outward; `corner` with a point's id and how far it goes along x and z; `pitch` with a face's id and degrees. A value of another shape than its handle's is the host's mistake, not a refusal. What each does is ADR 30's.
 - A handle that is not the building's is refused: `unknown_id` where the scene has no such element, `wrong_kind` where it has.
 
+**(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled (its geometry is ADR 30's):
+- *Move point, insert point, delete point and delete* are `movePoint` (a point, a plan position), `insertPoint` (an edge, metres from its start, inside it), `deletePoint` (a point) and `delete` (ids of buildings, parts, faces, edges and points; one that goes with another named beside it goes once).
+- *New code:* `crossing_face`. It and `collapsing_face` name the faces, and for an edge without length the edge, whose wall collapses.
+- *A mesh that goes while its element stays,* as the wall over an edge whose part was deleted, is answered as an empty mesh.
+
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
 - *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.

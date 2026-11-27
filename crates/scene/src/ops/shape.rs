@@ -1,0 +1,300 @@
+//! What every edit of a building's shape or topology shares (ADR 30): the recipe goes, and an
+//! edit that leaves a face collapsed or crossing itself is refused.
+
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply is a library call in WASM"
+)]
+
+use crate::scene::{Building, Edge, Face, Part, Scene};
+use crate::{Code, Id, Refusal, reading, roof};
+
+/// The building that `has` the element `id`, to edit; refused where the scene has no such
+/// element, or one of another kind.
+pub fn owner(
+    scene: &mut Scene,
+    id: Id,
+    has: impl Fn(&Building) -> bool,
+) -> Result<&mut Building, Refusal> {
+    let code = if scene.ids().contains(&id) {
+        Code::WrongKind
+    } else {
+        Code::UnknownId
+    };
+    let refused = Refusal {
+        code,
+        ids: vec![id],
+    };
+
+    scene
+        .buildings
+        .iter_mut()
+        .find(|building| has(building))
+        .ok_or(refused)
+}
+
+/// Drops the recipe of a building edited by hand: no generator tells its roof any more.
+pub const fn by_hand(building: &mut Building) {
+    building.recipe = None;
+}
+
+/// Ends an edit of `building`'s shape or topology: its recipe goes.
+///
+/// # Errors
+/// A refusal where the edit leaves a face collapsed or crossing itself.
+pub fn edited(building: &mut Building) -> Result<(), Refusal> {
+    by_hand(building);
+
+    building
+        .parts
+        .iter()
+        .try_for_each(|part| sound(building, part))
+}
+
+/// Takes `point` out of `building`. Where it joins two edges they become one, and the first
+/// by direction keeps its id (ADR 30); any other point takes its edges along.
+pub fn remove_point(building: &mut Building, point: Id) {
+    let ends = |edge: &&Edge| [edge.from, edge.to].contains(&point);
+    let at: Vec<Id> = building
+        .edges
+        .iter()
+        .filter(ends)
+        .map(|edge| edge.id)
+        .collect();
+
+    if let &[one, other] = at.as_slice() {
+        let first = |id| building.edge(id).is_some_and(|edge| edge.to == point);
+
+        if first(other) && !first(one) {
+            join(building, point, other, one);
+        } else {
+            join(building, point, one, other);
+        }
+    } else {
+        for edge in at {
+            remove_edge(building, edge);
+        }
+    }
+
+    building.points.retain(|kept| kept.id != point);
+}
+
+/// Takes `edge` out of `building`, with every part whose wall line it leaves open and every
+/// point it leaves without an edge. The parts' other edges stay, as lines.
+pub fn remove_edge(building: &mut Building, edge: Id) {
+    let lined = |part: &Part| part.wall_line.iter().any(|side| side.edge == edge);
+
+    building.edges.retain(|kept| kept.id != edge);
+    building.parts.retain(|part| !lined(part));
+    loose(building);
+}
+
+/// Takes `part` out of `building`, with the edges of its wall line that no other part stands
+/// on and the points they leave without an edge.
+pub fn remove_part(building: &mut Building, part: Id) {
+    let lined = |part: &Part, edge: Id| part.wall_line.iter().any(|side| side.edge == edge);
+    let Some(at) = building.parts.iter().position(|kept| kept.id == part) else {
+        return;
+    };
+    let gone = building.parts.remove(at);
+    let parts = &building.parts;
+
+    building
+        .edges
+        .retain(|edge| !lined(&gone, edge.id) || parts.iter().any(|part| lined(part, edge.id)));
+    loose(building);
+}
+
+/// Drops the points no edge ends at.
+pub fn loose(building: &mut Building) {
+    let edges = &building.edges;
+    let held = |id: Id| edges.iter().any(|edge| [edge.from, edge.to].contains(&id));
+
+    building.points.retain(|point| held(point.id));
+}
+
+/// Drops the buildings an edit left nothing of.
+pub fn tidy(scene: &mut Scene) {
+    scene
+        .buildings
+        .retain(|building| !building.points.is_empty());
+}
+
+/// Makes the edges `kept` and `gone`, which meet at `point`, the one edge `kept`.
+fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
+    let areas = areas(building);
+    let area = |face: &Face| {
+        let area = areas.iter().find(|area| area.0 == face.id);
+
+        area.map_or(0.0, |area| area.1)
+    };
+    let far = building.edge(gone).map(|edge| {
+        if edge.from == point {
+            edge.to
+        } else {
+            edge.from
+        }
+    });
+    let Some(far) = far else {
+        return;
+    };
+
+    building.edges.retain(|edge| edge.id != gone);
+
+    for edge in building.edges.iter_mut().filter(|edge| edge.id == kept) {
+        let end = if edge.to == point {
+            &mut edge.to
+        } else {
+            &mut edge.from
+        };
+
+        *end = far;
+    }
+
+    for part in &mut building.parts {
+        part.wall_line.retain(|side| side.edge != gone);
+
+        for face in part
+            .faces
+            .iter_mut()
+            .filter(|face| face.base_edge == Some(gone))
+        {
+            face.base_edge = Some(kept);
+        }
+
+        // Faces that rose from the two edges are one face now: the larger (ADR 30).
+        let joined = part
+            .faces
+            .iter()
+            .filter(|face| face.base_edge == Some(kept));
+        let larger = joined
+            .max_by(|a, b| area(a).total_cmp(&area(b)))
+            .map(|face| face.id);
+
+        part.faces
+            .retain(|face| face.base_edge != Some(kept) || Some(face.id) == larger);
+    }
+}
+
+/// Every roof face's area.
+fn areas(building: &Building) -> Vec<(Id, f64)> {
+    let roofs = building.parts.iter().map(|part| roof::of(building, part));
+
+    roofs
+        .flat_map(|roof| roof.faces)
+        .map(|(id, pieces)| (id, pieces.iter().map(|piece| reading::area(piece)).sum()))
+        .collect()
+}
+
+type Side = (Id, [[f64; 2]; 2]);
+
+/// Refuses a part whose wall line no longer bounds faces: only that is no shape (ADR 30).
+fn sound(building: &Building, part: &Part) -> Result<(), Refusal> {
+    let sides = part.sides(building);
+    // The faces rising from `edges`, and every face the wall line bounds.
+    let rising = |edges: &[Id]| -> Vec<Id> {
+        let based = |face: &&Face| face.base_edge.is_some_and(|edge| edges.contains(&edge));
+
+        part.faces
+            .iter()
+            .filter(based)
+            .map(|face| face.id)
+            .collect()
+    };
+    let all = || part.faces.iter().map(|face| face.id).collect();
+    let refused = |code, ids: Vec<Id>| Err(Refusal { code, ids });
+
+    if sides.len() < 3 {
+        return refused(Code::CollapsingFace, all());
+    }
+
+    if let Some(&(edge, _)) = sides.iter().find(|side| length(side.1) <= 0.0) {
+        // The wall under the edge, and the face rising from it.
+        return refused(Code::CollapsingFace, [vec![edge], rising(&[edge])].concat());
+    }
+
+    if let Some(edges) = crossing(&sides) {
+        let rising = rising(&edges);
+
+        return refused(
+            Code::CrossingFace,
+            if rising.is_empty() { all() } else { rising },
+        );
+    }
+
+    // Counter-clockwise seen from above encloses a negative area.
+    if sides
+        .iter()
+        .map(|&(_, [from, to])| cross(from, to))
+        .sum::<f64>()
+        >= 0.0
+    {
+        return refused(Code::CollapsingFace, all());
+    }
+
+    Ok(())
+}
+
+/// The first two sides of a wall line that cross, touch or fold back onto each other.
+fn crossing(sides: &[Side]) -> Option<[Id; 2]> {
+    let pairs = sides.iter().enumerate().flat_map(|(nth, one)| {
+        let later = sides.iter().enumerate().skip(nth + 1);
+
+        later.map(move |(other, side)| (other - nth, one, side))
+    });
+
+    pairs
+        .filter(|&(apart, one, other)| {
+            // Neighbours share a corner, and only cross by running back along each other.
+            if apart == 1 || apart + 1 == sides.len() {
+                let [[ax, az], [bx, bz]] = [along(one.1), along(other.1)];
+
+                parallel(one.1, other.1) && ax * bx + az * bz < 0.0
+            } else {
+                crosses(one.1, other.1)
+            }
+        })
+        .map(|(_, one, other)| [one.0, other.0])
+        .next()
+}
+
+fn along([from, to]: [[f64; 2]; 2]) -> [f64; 2] {
+    [to[0] - from[0], to[1] - from[1]]
+}
+
+fn length(side: [[f64; 2]; 2]) -> f64 {
+    let [x, z] = along(side);
+
+    x.hypot(z)
+}
+
+fn cross(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+
+/// Whether two sides run along one direction, to a billionth of their lengths.
+fn parallel(one: [[f64; 2]; 2], other: [[f64; 2]; 2]) -> bool {
+    let [[ax, az], [bx, bz]] = [along(one), along(other)];
+
+    cross([ax, az], [bx, bz]).abs() <= 1e-9 * length(one) * length(other)
+}
+
+/// Whether two sides that share no corner have a place in common.
+fn crosses(one: [[f64; 2]; 2], other: [[f64; 2]; 2]) -> bool {
+    let [[ax, az], [bx, bz]] = [along(one), along(other)];
+    let within = |at: f64| (0.0..=1.0).contains(&at);
+    // From the one's start to each end of the other.
+    let [near, far] = other.map(|[x, z]| [x - one[0][0], z - one[0][1]]);
+
+    if parallel(one, other) {
+        let reach = |to: [f64; 2]| (to[0] * ax + to[1] * az) / (ax * ax + az * az);
+        let (first, last) = (reach(near).min(reach(far)), reach(near).max(reach(far)));
+
+        // On one line, to a nanometre, and overlapping along it.
+        cross(near, [ax, az]).abs() <= 1e-9 * length(one) && first <= 1.0 && last >= 0.0
+    } else {
+        let turn = cross([ax, az], [bx, bz]);
+
+        within(cross(near, [bx, bz]) / turn) && within(cross(near, [ax, az]) / turn)
+    }
+}

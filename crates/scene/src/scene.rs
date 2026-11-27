@@ -145,7 +145,8 @@ impl Building {
         }
     }
 
-    fn ids(&self) -> impl Iterator<Item = Id> {
+    /// Its own id and every element's, in document order.
+    pub fn ids(&self) -> impl Iterator<Item = Id> {
         let parts = self
             .parts
             .iter()

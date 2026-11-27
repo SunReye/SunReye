@@ -8,6 +8,7 @@ use crate::draft::Draft;
 mod loops;
 mod regenerate;
 mod selection;
+mod shape;
 
 /// Declares each operation's module, its place in [`Operation`] and its dispatch.
 macro_rules! operations {
@@ -36,10 +37,14 @@ macro_rules! operations {
 
 // A new operation is its module and one line here, in alphabetical order.
 operations! {
+    delete::Delete,
+    delete_point::DeletePoint,
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
     place_roof::PlaceRoof,
+    insert_point::InsertPoint,
     r#move::Move,
+    move_point::MovePoint,
     resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
