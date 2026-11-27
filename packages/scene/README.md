@@ -22,11 +22,14 @@ SunReye's scene and layout types, generated from the crates, and the pure operat
   - `{ op: "duplicate", ids }`: copies of buildings and parts 1 m east past the originals, or past what stands in the way; the answer's `created` names the copies' ids. Never refused for its place.
   - `{ op: "resize", id, handle: "eaveHeight", part, value }`: a part's new eave height; its faces keep their pitch.
   - `move`, `rotate` and `resize` are refused with `touching_building` where they make a building touch another, and `move` with `overlapping_part` where it lays a dormer onto another.
-- `begin(operation)`, `preview(operation)`, `commit()`, `cancel()`: a drag. Each preview runs the operation with new arguments on the scene from before the drag and answers what changed since the last one shown; a refused preview keeps the last valid one. Commit is one undo step, cancel the scene as before. During a drag every other call but `save` is refused with `drag_running`.
+- `begin(operation)`, `preview(operation)`, `commit()`, `cancel()`: a drag. Each preview runs the operation with new arguments on the scene from before the drag and answers what changed since the last one shown; a refused preview keeps the last valid one. Commit is one undo step, cancel the scene as before. During a drag every other call but `pick` and `nearby` is refused with `drag_running`.
 - `undo()`, `redo()`: the last 200 steps. An id is never given out twice, through undo too.
 - `read(ids)`: the current meshes and derived values of those elements and of what they are made of.
+- `pick({ origin, direction })`: the nearest roof face or wall the ray strikes, `{ id, kind, building, part, at }`, on a wall with its `wallSpot` (`{ part, wall, along, height }`: metres from the edge's start, and above the wall's foot); `null` where it strikes nothing. What lies in front blocks.
+- `nearby({ place, level, radius })`: the points (`{ id, x, z }`, exact) and edges (`{ id, ends }`) within `radius` metres of `place` seen from above, each nearest first: a part's where it stands on `level` (a `Standing`, the ground without one), a drawing's on every level.
+- `pick` and `nearby` edit nothing and answer during a drag too, against the scene as last previewed, leaving out what the drag moves, its ids and what they are made of.
 
-Every call but `save` and `read` answers `{ created, deleted, changed, warnings }`: `changed.meshes` and `changed.derived` are maps by element id, a mesh being a `Float32Array` of positions and a `Uint32Array` of indices. A refused call answers `{ refused: { code, ids } }` and leaves the scene as it was; a call the engine cannot read throws.
+Every call but `save`, `read`, `rectangle`, `pick` and `nearby` answers `{ created, deleted, changed, warnings }`: `changed.meshes` and `changed.derived` are maps by element id, a mesh being a `Float32Array` of positions and a `Uint32Array` of indices. A refused call answers `{ refused: { code, ids } }` and leaves the scene as it was; a call the engine cannot read throws.
 
 ## Tracing a roof
 

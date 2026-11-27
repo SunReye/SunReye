@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
 
-use crate::{Code, Derived, Operation, ReadyDormer, ReadyRoof, Resize, Template};
+use crate::{Code, Derived, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template};
 
 const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
@@ -15,7 +15,8 @@ const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
 fn read<T: DeserializeOwned>(unknown: &str) -> BTreeSet<String> {
     let error = serde_json::from_str::<T>(unknown).map(|_| ()).unwrap_err();
     let message = error.to_string();
-    let (_, names) = message.split_once("expected one of ").unwrap();
+    // "expected one of `a`, `b`, …", or of two "expected `a` or `b`".
+    let (_, names) = message.split_once("expected ").unwrap();
 
     names
         .split('`')
@@ -87,4 +88,9 @@ fn the_wrapper_declares_the_codes_the_engine_answers_with() {
 #[test]
 fn the_wrapper_declares_the_kinds_of_value_the_engine_derives() {
     assert_eq!(tagged(ANSWERS, "kind"), read::<Derived>(r#"{"kind":"?"}"#));
+}
+
+#[test]
+fn the_wrapper_declares_the_kinds_of_element_a_ray_strikes() {
+    assert_eq!(union(ANSWERS, "Struck"), read::<Struck>(r#""?""#));
 }

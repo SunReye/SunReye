@@ -20,6 +20,8 @@ mod insert_point;
 mod items;
 mod r#move;
 mod move_point;
+mod nearby;
+mod pick;
 mod place_dormer;
 mod place_roof;
 mod read;

@@ -88,7 +88,8 @@ pub enum Code {
     CollapsingFace,
     /// A face's outline would cross or touch itself, or a drawing's line another.
     CrossingFace,
-    /// A drag is running: only its preview, commit and cancel are taken.
+    /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
+    /// `nearby`.
     DragRunning,
     /// A document names one id twice.
     DuplicateId,
