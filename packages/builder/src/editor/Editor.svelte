@@ -90,8 +90,8 @@
     };
   }
 
-  function act(action: Action) {
-    editor?.act(action);
+  function act(action: Action, chosen?: "menu") {
+    editor?.act(action, chosen);
   }
 
   /** A value entered in the inspector. */

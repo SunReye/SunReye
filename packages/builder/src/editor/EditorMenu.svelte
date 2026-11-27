@@ -12,7 +12,7 @@
   import { READY_WORDS } from "./ready-words.ts";
   import { worded } from "./words.ts";
 
-  let { menu, onact }: { menu: Menu; onact: (action: Action) => void } = $props();
+  let { menu, onact }: { menu: Menu; onact: (action: Action, chosen: "menu") => void } = $props();
 
   const LABELS = {
     move: m.editor_menu_move,
@@ -43,7 +43,7 @@
         role="menuitem"
         class="justify-start"
         onclick={() => {
-          onact(action);
+          onact(action, "menu");
         }}
       >
         {LABELS[action]()}

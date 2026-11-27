@@ -172,14 +172,15 @@ export class Editor {
     this.#cameras.space(key, false);
   }
 
-  /** What a menu item, a button or a key asks for. One not offered here does nothing. */
-  act(action: Action): void {
+  /** What a menu item, `chosen` from the menu, a button or a key asks for. One not offered here
+   * does nothing. */
+  act(action: Action, chosen?: "menu"): void {
     if (this.#steps.drag.running || !this.#offers(action)) return;
 
-    const menu = this.#picks.close();
+    this.#picks.close();
 
     if (action === "alignView") this.#cameras.align();
-    else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action, menu));
+    else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action, chosen === "menu"));
     else this.#taken(action);
 
     this.#publish();

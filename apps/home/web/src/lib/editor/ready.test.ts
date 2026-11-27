@@ -79,7 +79,7 @@ test("in Select a ready dormer from the menu stands where the face was clicked, 
 
   clickAt(editor, ON_SOUTH, { button: 2 });
   calls.length = 0;
-  editor.act("dormer.schleppgaube");
+  editor.act("dormer.schleppgaube", "menu");
 
   const [placed] = applied(calls);
 

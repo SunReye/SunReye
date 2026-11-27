@@ -1,12 +1,15 @@
 // The inspector beside the canvas (#928): an empty scene's templates, the draft offered back, a
-// level's ready roofs, the selection's numbers and the foot's Save. The controller's own cases are
-// `inspector.test.ts`, `templates.test.ts`, `drafts.test.ts` and `ready.test.ts`.
+// level's ready roofs, a sloped face's ready dormers, the selection's numbers and the foot's Save.
+// The controller's own cases are `inspector.test.ts`, `templates.test.ts`, `drafts.test.ts`,
+// `ready.test.ts` and `ready-menu.test.ts`.
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
+import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
+import { press } from "../builder/pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
@@ -109,4 +112,30 @@ test("the Buildings level adds a ready roof; Back goes out to the root", async (
   await userEvent.click(page.getByRole("button", { name: "Zurück" }));
 
   await expect.element(page.getByRole("button", { name: "Module" })).toBeVisible();
+});
+
+test("a sloped roof face picked in Modules offers the ready dormers; one chosen is placed", async () => {
+  const engine = openEngine(wasm);
+
+  engine.apply({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
+
+  const house = engine.save();
+
+  if (house instanceof Object) throw new TypeError(house.refused.code);
+
+  await opened(keeping(), house);
+  await userEvent.click(page.getByRole("button", { name: "Module" }));
+
+  // On the south roof face, 1 m in from its eave at x = 1, seen from the opening camera.
+  const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
+  const onSouth = [1, 3 + Math.tan((35 * Math.PI) / 180) * 1.5, 2.5] as const;
+  const [x, y] = pixelOf(OPENING, canvas, onSouth) ?? [0, 0];
+
+  await press("mouse", [[canvas.left + x, canvas.top + y]]);
+  await expect.element(page.getByRole("region", { name: "Gaube hinzufügen" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Satteldachgaube setzen" }));
+
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .toBeVisible();
 });

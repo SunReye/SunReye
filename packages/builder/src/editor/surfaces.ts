@@ -189,14 +189,17 @@ export class Surfaces {
     return operation !== undefined && this.#place(operation) ? "resize" : undefined;
   }
 
-  /** Runs `operation` as one undo step and selects what it made; answers whether it was taken. */
+  /** Runs `operation` as one undo step and selects what it made, where the filter picks it, else
+   * keeps the selection; answers whether it was taken. */
   #place(operation: Operation | undefined): boolean {
     const { engine, stepped, picks } = this.#reach;
     const answer = operation === undefined ? undefined : engine.apply(operation);
 
     if (answer === undefined || !stepped(answer) || "refused" in answer) return false;
 
-    picks.take(madeBy(answer));
+    const made = madeBy(answer).filter(({ kind }) => picks.filter.pickable.includes(kind));
+
+    if (made.length > 0) picks.take(made);
 
     return true;
   }

@@ -31,7 +31,7 @@ test("in Select a ready roof from the ground's menu stands centred where the gro
 
   clickAt(editor, EMPTY, { button: 2 });
   calls.length = 0;
-  editor.act("roof.pultdach");
+  editor.act("roof.pultdach", "menu");
 
   const [placed] = applied(calls);
 
@@ -70,13 +70,24 @@ test("in Select a ready roof from the add list after the ground's menu closed go
   expect(applied(calls)).toMatchObject([{ op: "placeRoof", corner: [11, -4] }]);
 });
 
+test("in Select a ready roof from the add list while the ground's menu is open goes in the first free place", () => {
+  const { editor, calls } = bench(twoHouses());
+
+  clickAt(editor, EMPTY, { button: 2 });
+  calls.length = 0;
+  editor.act("roof.walmdach");
+
+  expect(applied(calls)).toMatchObject([{ op: "placeRoof", corner: [11, -4] }]);
+  expect(editor.view.menu).toBeUndefined();
+});
+
 test("in Select a ready roof from the ground's menu touching a building is refused, and says so", () => {
   const { editor, calls } = bench(twoHouses());
 
   // House A's south wall stands at z = 2: a roof centred 2 m south of it reaches over it.
   clickAt(editor, [0, 0, 4], { button: 2 });
   calls.length = 0;
-  editor.act("roof.satteldach");
+  editor.act("roof.satteldach", "menu");
 
   expect(applied(calls)).toMatchObject([{ op: "placeRoof" }]);
   expect(editor.view.refused?.code).toBe("touching_building");
@@ -153,4 +164,25 @@ test("in Select a level roof face selected, the add list offers no dormer", () =
 
   expect(editor.view.selection).toEqual([A.face]);
   expect(editor.view.dormers).toBe(false);
+});
+
+test("in Select a ready dormer from the add list in Module stands on the face picked there, which stays selected in its roof view", () => {
+  const { editor, calls } = bench(house());
+
+  editor.filter("module");
+  clickAt(editor, ON_SOUTH);
+
+  const [face] = editor.view.selection;
+
+  expect(editor.view.dormers).toBe(true);
+  expect(editor.view.cameras.main?.kind).toBe("roof");
+
+  calls.length = 0;
+  editor.act("dormer.flachdachgaube");
+
+  expect(applied(calls)).toMatchObject([{ op: "placeDormer", dormer: "flachdachgaube", face }]);
+  expect(editor.view.refused).toBeUndefined();
+  // Module picks no parts: the face it picked stays the selection, and its roof view stays open.
+  expect(editor.view.selection).toEqual([face ?? NaN]);
+  expect(editor.view.cameras.main?.kind).toBe("roof");
 });
