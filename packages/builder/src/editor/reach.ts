@@ -54,12 +54,17 @@ function reachOf(handle: Handle, camera: Camera, canvas: Canvas, pixel: Pixel): 
   return Math.min(...seen.slice(1).map((point, at) => toSegment(pixel, seen[at] ?? point, point)));
 }
 
-/** The handle a press at `pixel` is on: the nearest within its touch target. */
-export function handleAt(
+/** Where a press is judged from. */
+interface Press {
+  readonly camera: Camera;
+  readonly canvas: Canvas;
+  readonly pixel: Pixel;
+}
+
+/** The nearest of `handles` within its touch target of the press. */
+function nearestOf(
   handles: readonly Handle[],
-  camera: Camera,
-  canvas: Canvas,
-  pixel: Pixel,
+  { camera, canvas, pixel }: Press,
 ): Handle | undefined {
   let nearest: Handle | undefined;
   let best = REACH;
@@ -71,4 +76,23 @@ export function handleAt(
   }
 
   return nearest;
+}
+
+/** The handle a press at `pixel` is on: the nearest within its touch target. A corner is its
+ * point's: Edit shape's edge takes a press only where no other handle is in reach. */
+export function handleAt(
+  handles: readonly Handle[],
+  camera: Camera,
+  canvas: Canvas,
+  pixel: Pixel,
+): Handle | undefined {
+  const press = { camera, canvas, pixel };
+  const edges = handles.filter(({ handle }) => handle === "line");
+
+  return (
+    nearestOf(
+      handles.filter(({ handle }) => handle !== "line"),
+      press,
+    ) ?? nearestOf(edges, press)
+  );
 }

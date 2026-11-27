@@ -85,6 +85,12 @@ export class Picks {
     this.#changed();
   }
 
+  /** Opens the menu of a mode's own `items` at `at`: the selection stays. */
+  open(at: Pixel, items: readonly Item[]): void {
+    this.#menu = { at, items };
+    this.#changed();
+  }
+
   /** A mouse or pen over `ray`, or gone: what it would pick is outlined faintly. */
   hover(ray: Ray | undefined): void {
     const hit = ray && this.#struck(ray);

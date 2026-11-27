@@ -7,15 +7,15 @@ import type { Vec3 } from "./camera.ts";
 import type { Sizer } from "./gizmo.ts";
 import type { Stood } from "./stood.ts";
 
-type Flat = readonly [number, number];
+export type Flat = readonly [number, number];
 
-type Edge = Extract<Derived, { readonly kind: "edge" }>;
+export type Edge = Extract<Derived, { readonly kind: "edge" }>;
 
 /** Edges on one line cross by less than this. */
 const ALIGNED = 1e-9;
 
 /** The plan places of the points `reading` reads. */
-function placesOf({ derived }: Reading): Map<Id, Flat> {
+export function placesOf({ derived }: Reading): Map<Id, Flat> {
   const places = new Map<Id, Flat>();
 
   for (const [id, value] of derived) if (value.kind === "point") places.set(id, [value.x, value.z]);
@@ -24,7 +24,7 @@ function placesOf({ derived }: Reading): Map<Id, Flat> {
 }
 
 /** The edges `reading` reads. */
-const edgesOf = ({ derived }: Reading): (readonly [Id, Edge])[] =>
+export const edgesOf = ({ derived }: Reading): (readonly [Id, Edge])[] =>
   [...derived].flatMap(([id, value]) => (value.kind === "edge" ? [[id, value] as const] : []));
 
 /** The heights of a mesh's corners. */
@@ -37,7 +37,7 @@ const mean = ({ positions }: Mesh, axis: number): number =>
   (positions.length / 3);
 
 /** How high the eaves of the part `reading` reads lie: its eave height over its walls' foot. */
-function eavesOf(reading: Reading, part: Id): number {
+export function eavesOf(reading: Reading, part: Id): number {
   const value = reading.derived.get(part);
   const foot = Math.min(...[...reading.meshes.values()].flatMap((mesh) => heightsOf(mesh)));
 

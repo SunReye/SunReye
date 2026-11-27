@@ -1,6 +1,7 @@
 // The modes built so far (ADR 31, #908): each later mode registers its tool here, and its verb
 // shows in the menu once it does.
 import type { Filter, Mode } from "./filter.ts";
+import { outlining } from "./outlining.ts";
 import { rectangle } from "./rectangle.ts";
 import { select } from "./select.ts";
 import {
@@ -17,11 +18,15 @@ export { RightButton, select };
 
 export type { Desk, Modifiers, Mode, PointerInput, Pointed, Tool };
 
+/** Edit shape, as a filter names it. */
+const OUTLINING = "editShape" satisfies Mode;
+
 export const TOOLS: Partial<Record<Mode, () => Tool>> = {
   select,
   move: transform,
   rotate: transform,
   resize: transform,
+  [OUTLINING]: outlining,
   rectangle,
 };
 
@@ -30,7 +35,7 @@ export const builtOf = ({ modes }: Readonly<Filter>): readonly Mode[] =>
   modes.filter((mode) => TOOLS[mode] !== undefined);
 
 /** The modes that take one object: with several selected they ask for one. */
-export const SINGLE: readonly Mode[] = ["resize"];
+export const SINGLE: readonly Mode[] = ["resize", "editShape"];
 
 /** The modes that act on the selection: chosen with none, they ask for one. */
-export const GRIPPED: readonly Mode[] = ["move", "rotate", "resize"];
+export const GRIPPED: readonly Mode[] = ["move", "rotate", "resize", "editShape"];

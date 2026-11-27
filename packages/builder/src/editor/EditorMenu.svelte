@@ -19,6 +19,7 @@
     delete: m.editor_menu_delete,
     properties: m.editor_menu_properties,
     alignView: m.editor_menu_align_view,
+    insertPoint: m.editor_menu_insert_point,
   } satisfies Record<Choice, () => string>;
 </script>
 

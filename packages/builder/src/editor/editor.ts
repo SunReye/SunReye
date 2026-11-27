@@ -179,10 +179,17 @@ export class Editor {
     if (action === "alignView") this.#cameras.align();
     else if (action === "save") this.#session.save();
     else if (action === "properties") this.#picks.inspect();
-    else if (isStep(action)) this.#step(action);
-    else this.#choose(action);
+    else this.#taken(action);
 
     this.#publish();
+  }
+
+  /** An action the mode takes for itself, as Edit shape takes Delete for the point it picked;
+   * else a step, or a mode chosen. */
+  #taken(action: Exclude<Action, "alignView" | "save" | "properties">): void {
+    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) this.#tool.forget?.();
+    else if (isStep(action)) this.#step(action);
+    else if (action !== "insertPoint") this.#choose(action);
   }
 
   /** Values typed into the value box, one for each of its fields, taken together. */
@@ -252,6 +259,14 @@ export class Editor {
     const { ray, pixel } = pointed;
 
     if (this.#steps.drag.running || !this.#right.clicked(pointed)) return;
+
+    const own = this.#tool.context?.(pointed, this.#desk(canvas));
+
+    if (own !== undefined) {
+      this.#picks.open(pixel, own);
+
+      return;
+    }
 
     this.#picks.menu(ray, pixel, this.#modes, this.#cameras.menu(canvas, ray));
     this.#tool.forget?.();

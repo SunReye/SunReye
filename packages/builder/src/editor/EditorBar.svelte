@@ -26,6 +26,7 @@
     ["move", m.editor_mode_move],
     ["rotate", m.editor_mode_rotate],
     ["resize", m.editor_mode_resize],
+    ["editShape", m.editor_mode_edit_shape],
     ["rectangle", m.editor_mode_rectangle],
   ] as const satisfies readonly (readonly [Mode, () => string])[];
 

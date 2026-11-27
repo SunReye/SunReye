@@ -11,9 +11,9 @@ export type Verb = "move" | "rotate" | "resize" | "duplicate" | "delete" | "prop
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
 export type Why = Code | "one_object";
 
-/** What a menu item asks for: a verb on the selection, or "Ansicht ausrichten" on an edge in the
- * Plan camera (ADR 32). */
-export type Choice = Verb | "alignView";
+/** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
+ * Plan camera (ADR 32), or a point inserted where an edge was pressed in Edit shape. */
+export type Choice = Verb | "alignView" | "insertPoint";
 
 export interface Item {
   readonly action: Choice;
@@ -45,11 +45,14 @@ const TAKES: Record<Verb, readonly Kind[]> = {
  * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
  * moved, which of Home's filters only Dach does (ADR 31). */
 export function offered(
-  action: Mode | Verb,
+  action: Mode | Verb | "insertPoint",
   modes: readonly Mode[],
   pickable: readonly Kind[],
 ): boolean {
   if (action === "delete" || action === "properties") return true;
+
+  // A point is inserted in Edit shape, on the edge it picked.
+  if (action === "insertPoint") return modes.includes("editShape");
 
   if (action !== "duplicate") return modes.includes(action);
 

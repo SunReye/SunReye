@@ -1,7 +1,7 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
 import type { Kind, Mode } from "./filter.ts";
-import { offered, type Choice, type Verb } from "./menu.ts";
+import { offered, type Choice } from "./menu.ts";
 import type { Modifiers } from "./tool.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
@@ -21,6 +21,7 @@ export const KEYS = new Map<string, Action | "back">([
   ["m", "move"],
   ["r", "rotate"],
   ["s", "resize"],
+  ["e", "editShape"],
   ["b", "rectangle"],
   ["delete", "delete"],
   ["backspace", "delete"],
@@ -50,7 +51,11 @@ export interface Here {
 }
 
 /** The actions that are done to the selection, and need one. */
-const ON_SELECTION: ReadonlySet<Mode | Verb> = new Set(["delete", "properties", "duplicate"]);
+const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
+  "delete",
+  "properties",
+  "duplicate",
+]);
 
 /** Whether `action` can be asked for `here`: a mode the filter offers and is built, a verb on a
  * selection, Save and the history always. */

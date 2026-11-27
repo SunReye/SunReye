@@ -229,7 +229,14 @@ test("a filter change drops what it cannot pick and leaves a mode it does not of
 
   editor.filter("dach");
 
-  expect(editor.view.modes).toEqual(["select", "move", "rotate", "resize", "rectangle"]);
+  expect(editor.view.modes).toEqual([
+    "select",
+    "move",
+    "rotate",
+    "resize",
+    "editShape",
+    "rectangle",
+  ]);
   expect(() => {
     editor.filter("garten");
   }).toThrow("garten");
