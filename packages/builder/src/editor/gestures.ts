@@ -3,7 +3,8 @@
 // preview's arguments run on the scene from before the drag.
 import type { Id, Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
-import { along, heading, onLevel, type Grip, type Handle } from "./gizmo.ts";
+import type { Grip, Handle } from "./gizmo.ts";
+import { along, heading, onLevel } from "./rays.ts";
 import type { Field } from "./tool.ts";
 
 export interface Gesture {
