@@ -166,14 +166,12 @@ fn apart(a: Flat, b: Flat) -> f64 {
 }
 
 /// Whether the face drawn as `pieces` is the imported `polygon` within the tolerance: each
-/// corner of the one lies on the other, and neither is the larger.
+/// corner of the one lies on the other's outline.
 fn same(pieces: &[Vec<[f64; 3]>], polygon: &[[f64; 3]]) -> bool {
     let drawn = || pieces.iter().flatten();
-    let area: f64 = pieces.iter().map(|piece| polygon::area(piece)).sum();
 
     polygon
         .iter()
         .all(|&corner| drawn().any(|&at| polygon::apart(corner, at) <= FIT))
         && drawn().all(|&at| polygon::off(polygon, at) <= FIT)
-        && (area - polygon::area(polygon)).abs() <= FIT * polygon::around(polygon)
 }

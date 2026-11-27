@@ -242,3 +242,70 @@ fn a_model_that_is_no_building_is_refused() {
         Refusal::of(Code::CollapsingFace)
     );
 }
+
+#[test]
+fn a_roof_with_a_valley_over_a_wall_line_turning_inward_fits() {
+    // An L-shaped house, every face at 45°: ridges at 6 m meet over (3, 9), the valley runs
+    // down to the inner corner.
+    let faces: [&[[f64; 3]]; 4] = [
+        &[
+            [0.0, 3.0, 0.0],
+            [0.0, 3.0, 12.0],
+            [3.0, 6.0, 9.0],
+            [3.0, 6.0, 0.0],
+        ],
+        &[
+            [0.0, 3.0, 12.0],
+            [12.0, 3.0, 12.0],
+            [12.0, 6.0, 9.0],
+            [3.0, 6.0, 9.0],
+        ],
+        &[
+            [12.0, 3.0, 6.0],
+            [6.0, 3.0, 6.0],
+            [3.0, 6.0, 9.0],
+            [12.0, 6.0, 9.0],
+        ],
+        &[
+            [6.0, 3.0, 6.0],
+            [6.0, 3.0, 0.0],
+            [3.0, 6.0, 0.0],
+            [3.0, 6.0, 9.0],
+        ],
+    ];
+    let mut engine = Engine::default();
+    let import = Operation::ImportBuilding(ImportBuilding {
+        wall_line: vec![
+            [0.0, 0.0],
+            [0.0, 12.0],
+            [12.0, 12.0],
+            [12.0, 6.0],
+            [6.0, 6.0],
+            [6.0, 0.0],
+        ],
+        eave_height: 3.0,
+        faces: faces.iter().map(|face| face.to_vec()).collect(),
+    });
+
+    engine.apply(&import).unwrap();
+
+    let saved = engine.save();
+
+    assert!(!saved.contains("fixedFaces"), "{saved}");
+    assert!(
+        saved.contains(r#"{"id":17,"pitch":45.0,"baseEdge":12}"#),
+        "{saved}"
+    );
+}
+
+#[test]
+fn a_face_the_engine_would_draw_larger_than_the_model_has_it_is_kept_fixed() {
+    // The south face as a triangle: a base edge and a pitch give the whole slope.
+    let south = [SATTELDACH[0][0], SATTELDACH[0][1], SATTELDACH[0][2]];
+    let saved = imported(&[&south, &SATTELDACH[1]]).0.save();
+
+    assert!(
+        saved.contains(r#""faces":[],"fixedFaces":[{"id":11,"#),
+        "{saved}"
+    );
+}

@@ -82,10 +82,3 @@ pub fn off(corners: &[[f64; 3]], at: [f64; 3]) -> f64 {
 
     sides.map(from_side).fold(f64::INFINITY, f64::min)
 }
-
-/// The length of the polygon's outline.
-pub fn around(corners: &[[f64; 3]]) -> f64 {
-    let sides = corners.iter().zip(corners.iter().cycle().skip(1));
-
-    sides.map(|(&a, &b)| apart(a, b)).sum()
-}
