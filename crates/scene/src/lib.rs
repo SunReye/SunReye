@@ -16,7 +16,9 @@ mod document;
 mod draft;
 mod engine;
 mod flat;
+mod nearby;
 mod ops;
+mod pick;
 mod polygon;
 mod reading;
 mod rectangle;
@@ -25,7 +27,9 @@ mod scene;
 
 pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
 pub use engine::Engine;
+pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;
+pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
 pub use scene::{Id, LevelLine, Standing};
 
