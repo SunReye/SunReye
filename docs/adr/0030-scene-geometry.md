@@ -77,6 +77,11 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 **(amended 2026-11-27, spec #896 ticket 3)**
 - *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
 
+**(amended 2026-11-27, spec #896 ticket 8)** What Resize settled:
+- *From a recipe.* A ready roof's edge or corner handle changes its width, its depth and, with a west or north side, its corner; its eave height and top stay, so its pitch follows. The building is made again from the new arguments, which it keeps as its recipe. An element survives where the building made again has one of its kind in its place, and keeps its id; one the building lacked takes a new id, one the recipe no longer makes goes. Each surviving roof-outline edge keeps its overhang.
+- *Stretching.* Without a recipe every point of the building moves along the pulled edge's outward direction: the edge by the amount, the point farthest behind it not at all, each other by its share of the way out. Pitches, base edges and heights stay. A corner is the two edges meeting in it, pulled so that it lands on its offset; where they lie on one line, one pull. An edge not square to its neighbours tilts them.
+- *Refused* (`collapsing_face`) where no area would be left, naming the handle, or where a pulled edge has no length, naming it.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);
