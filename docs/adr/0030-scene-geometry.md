@@ -152,6 +152,11 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Edits of the face below.* A deleted face or part takes the parts standing on it, and those on theirs. Merged faces carry them to the larger. A Move or Rotate of a part takes the parts standing on its faces along.
 - *Traced on a standing.* Roof from lines takes what its part stands on, and measures the eave height and top it is given from there. A drawn line meets no building with a part, so a dormer's lines are a drawing of their own: the part made of them to stand on a face becomes that face's building's, with whatever is left of the drawing, and the drawing is gone. That building's recipe goes. On a face an eave height of 0 is taken, a Zwerchhaus's. A standing on no roof face is refused (`unknown_id`, `wrong_kind`).
 
+**(amended 2026-11-27, spec #908 ticket 3)** What storing the document settled:
+- *Beside the old scene.* Until the editor on the engine replaces the old builder, a layout version holds both: the old builder's scene and the engine's document. The layout route (ADR 9) takes the document as text in `document`, as the engine saves it, and returns it with the layout.
+- *Read natively.* The core loads the document with `crates/scene` and stores what that engine saves again, so a stored document is always one an engine wrote. One the engine refuses, an unknown format version or field among them, is refused whole (`layout.document`), and nothing is stored.
+- *A change without a document* keeps the document in force at its instant: the old builder sends none, and its save takes none away. Every other member a change sets as before, so the editor's Save sends the strings, the old scene and the types back as it read them. Both rules go with the old builder.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);

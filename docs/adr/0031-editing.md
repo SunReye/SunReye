@@ -166,6 +166,12 @@ Everything else stays visible and is not pickable.
   - Resize's `eaveHeight` handle: a part's id and metres; its faces keep their pitch and its ridges rise or fall with it.
   - Move, Rotate and Resize refuse a building made to touch another (`touching_building`), and Move a dormer onto another (`overlapping_part`). The checks are the engine's, as the editor holds no geometry.
 
+**(amended 2026-11-27, spec #908 ticket 3)** What the editor's first code settled:
+- *The controller holds the camera.* A canvas tells the controller its size and each pointer as a ray made through the camera the controller last published; the controller judges screen distances by showing the ray on that canvas again. So a drag that navigates is the controller's, and tested without WebGL.
+- *Answers reach the renderer past the controller.* A pass-through in front of the engine tells each call and its answer: the canvas draws from it, and the controller's tests record with it. The view state carries no mesh.
+- *Rectangle* takes two releases on the ground, each a corner, and draws on the second with one `drawRectangle` at 3 m eaves. The first corner is the mode's, not an engine drag: nothing blocks Save or undo between the clicks. A second corner the engine refuses leaves the first; Esc drops it.
+- *Save.* One Save runs at a time. The host's store answers that the version is kept, or why not: the core's code, or none where the core was not reached. A step made while a Save is under way keeps the dot. The layout applies from the midnight that began today where the person is, until the inspector's foot chooses the day.
+
 ## Open
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.
