@@ -693,3 +693,35 @@ fn a_point_on_a_straight_side_where_no_line_ends_is_no_corner_of_the_walls() {
     assert_eq!(part["wallLine"][0]["overhang"], 0.3);
     as_placed(&engine, ReadyRoof::Pultdach);
 }
+
+#[test]
+fn a_break_that_bends_up_carries_the_walls_up_with_it() {
+    let [west, north, east, south] = outline([false, false, false, true]);
+    let (mut engine, answer) = traced(
+        &[
+            &round(west, north, east, south),
+            &[[west, 4.0], [east, 4.0]],
+        ],
+        &[[[west, south], [east, south]]],
+        Some(7.0),
+    );
+    let upper = *answer.unwrap().created.last().unwrap();
+
+    // The upper face at 45° from the line 4 m in, where the face below is 5 m up: steeper than
+    // the 1 in 2 below it, it is the roof beyond the line though the face below would be lower.
+    engine
+        .apply(&Operation::SetPitch(crate::SetPitch {
+            face: upper,
+            pitch: 45.0,
+        }))
+        .unwrap();
+
+    let reading = whole(&engine);
+    let walls = reading.meshes.values().flat_map(sorted);
+    let west: Vec<[i64; 3]> = walls.filter(|corner| corner[0] == 0).collect();
+
+    close(part(&reading).1, 9.0);
+    assert!(west.contains(&[0, 5000, 4000]), "{west:?}");
+    assert!(west.contains(&[0, 9000, 0]), "{west:?}");
+    assert!(!west.contains(&[0, 7000, 0]), "{west:?}");
+}
