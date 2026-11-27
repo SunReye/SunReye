@@ -1,0 +1,425 @@
+//! A part's roof, worked out from its faces' planes (ADR 30): the roof outline, each face's
+//! area of it, the walls' tops and the ridge height. Nothing here is stored.
+
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply is a library call in WASM"
+)]
+
+use crate::Id;
+use crate::scene::{Building, Face, Part};
+
+/// A plan position: x and z.
+pub type Flat = [f64; 2];
+
+pub struct Roof {
+    /// Each face's convex pieces: corners x, y, z, counter-clockwise seen from above.
+    pub faces: Vec<(Id, Vec<Vec<[f64; 3]>>)>,
+    /// Each wall-line edge's wall: from its foot at the edge's start, round by its top.
+    pub walls: Vec<(Id, Vec<[f64; 3]>)>,
+    /// The roof's highest point over the wall line.
+    pub ridge_height: f64,
+}
+
+type Side = (Id, [Flat; 2]);
+
+/// A face's plane: `height` at `origin`, rising by `slope` per metre along x and z.
+#[derive(Clone, Copy)]
+struct Plane {
+    origin: Flat,
+    slope: Flat,
+    height: f64,
+}
+
+/// The planes of a part's faces, and which of them meet in valleys.
+struct Surface {
+    planes: Vec<Plane>,
+    /// The roof is the lowest group's height, a group's the highest of its planes: faces whose
+    /// base edges meet at a corner turned inward meet in a valley, all others in a ridge or hip.
+    groups: Vec<Vec<usize>>,
+    eave_height: f64,
+}
+
+pub fn of(building: &Building, part: &Part) -> Roof {
+    let sides = part.sides(building);
+    let surface = Surface::of(part, &sides);
+    let wall_line: Vec<Flat> = sides.iter().map(|&(_, [from, _])| from).collect();
+    let over = |outline: &[Flat]| -> Vec<Vec<Vec<[f64; 3]>>> {
+        let cells = cells(outline);
+
+        (0..part.faces.len())
+            .map(|face| surface.face(&cells, face))
+            .collect()
+    };
+    let ridge_height = over(&wall_line)
+        .iter()
+        .flatten()
+        .flatten()
+        .map(|corner| corner[1])
+        .reduce(f64::max)
+        .unwrap_or(part.eave_height);
+    let faces = part.faces.iter().map(|face| face.id);
+
+    Roof {
+        faces: faces.zip(over(&outline(part, &sides))).collect(),
+        walls: sides
+            .iter()
+            .map(|&(id, ends)| (id, surface.wall(ends)))
+            .collect(),
+        ridge_height,
+    }
+}
+
+impl Plane {
+    fn at(&self, [x, z]: Flat) -> f64 {
+        self.height + self.slope[0] * (x - self.origin[0]) + self.slope[1] * (z - self.origin[1])
+    }
+
+    const fn level(height: f64) -> Self {
+        Self {
+            origin: [0.0, 0.0],
+            slope: [0.0, 0.0],
+            height,
+        }
+    }
+
+    fn of(face: &Face, part: &Part, sides: &[Side]) -> Self {
+        let base = sides.iter().find(|&&(id, _)| Some(id) == face.base_edge);
+        let Some(&(_, [from, to])) = base else {
+            return Self::level(face.height.unwrap_or(part.eave_height));
+        };
+        let rise = face.pitch.to_radians().tan();
+        let [x, z] = outward(from, to);
+
+        Self {
+            origin: from,
+            slope: [-x * rise, -z * rise],
+            height: part.eave_height,
+        }
+    }
+}
+
+impl Surface {
+    fn of(part: &Part, sides: &[Side]) -> Self {
+        let mut group: Vec<usize> = (0..part.faces.len()).collect();
+        let based = |edge: Id| {
+            let faces = part.faces.iter().enumerate();
+
+            faces
+                .filter(move |(_, face)| face.base_edge == Some(edge))
+                .map(|(index, _)| index)
+        };
+
+        for (before, after) in sides.iter().zip(sides.iter().cycle().skip(1)) {
+            if turn(before.1, after.1) > 0.0 {
+                let joined: Vec<usize> = based(before.0).chain(based(after.0)).collect();
+
+                join(&mut group, &joined);
+            }
+        }
+
+        let mut groups: Vec<Vec<usize>> = vec![Vec::new(); part.faces.len()];
+
+        for (face, &of) in group.iter().enumerate() {
+            if let Some(group) = groups.get_mut(of) {
+                group.push(face);
+            }
+        }
+
+        groups.retain(|group| !group.is_empty());
+
+        Self {
+            planes: part
+                .faces
+                .iter()
+                .map(|face| Plane::of(face, part, sides))
+                .collect(),
+            groups,
+            eave_height: part.eave_height,
+        }
+    }
+
+    fn plane(&self, face: usize) -> Plane {
+        let plane = self.planes.get(face).copied();
+
+        plane.unwrap_or_else(|| Plane::level(self.eave_height))
+    }
+
+    /// The face the roof is made of over `at`, and its height there.
+    fn over(&self, at: Flat) -> Option<(usize, f64)> {
+        let highest = |group: &Vec<usize>| {
+            group
+                .iter()
+                .map(|&face| (face, self.plane(face).at(at)))
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+        };
+
+        self.groups
+            .iter()
+            .filter_map(highest)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
+    fn height(&self, at: Flat) -> f64 {
+        self.over(at).map_or(self.eave_height, |(_, height)| height)
+    }
+
+    /// The pieces of `cells` over which `face` is the roof, raised onto its plane.
+    fn face(&self, cells: &[Vec<Flat>], face: usize) -> Vec<Vec<[f64; 3]>> {
+        let plane = self.plane(face);
+        let pieces = self.groups.iter().fold(cells.to_vec(), |pieces, group| {
+            let within = |piece: &Vec<Flat>| self.within(piece, group, face);
+
+            pieces.iter().flat_map(within).collect()
+        });
+        let raised = |piece: &Vec<Flat>| {
+            let corners = piece.iter().map(|&[x, z]| [x, plane.at([x, z]), z]);
+
+            corners.collect()
+        };
+
+        pieces
+            .iter()
+            .filter(|piece| piece.len() > 2)
+            .map(raised)
+            .collect()
+    }
+
+    /// The pieces of `piece` where `face` is no higher than `group`: under its highest plane,
+    /// or above every other plane of its own group.
+    fn within(&self, piece: &[Flat], group: &[usize], face: usize) -> Vec<Vec<Flat>> {
+        let plane = self.plane(face);
+        // Negative where `face` lies under `other`.
+        let under = |other: usize| move |at: Flat| plane.at(at) - self.plane(other).at(at);
+
+        if group.contains(&face) {
+            let others = group.iter().filter(|&&other| other != face);
+
+            vec![others.fold(piece.to_vec(), |piece, &other| {
+                clip(&piece, |at| -under(other)(at))
+            })]
+        } else {
+            below(piece, group, under)
+        }
+    }
+
+    /// How far along `from` to `to`, from 0 to 1, any two planes cross, in order.
+    fn crossings(&self, from: Flat, to: Flat) -> Vec<f64> {
+        let pairs = self.planes.iter().enumerate();
+        let pairs = pairs.flat_map(|(nth, first)| {
+            let later = self.planes.iter().skip(nth + 1);
+
+            later.map(move |second| (first, second))
+        });
+        let crossing = |(first, second): (&Plane, &Plane)| {
+            let (start, end) = (
+                first.at(from) - second.at(from),
+                first.at(to) - second.at(to),
+            );
+
+            start / (start - end)
+        };
+        let mut crossings: Vec<f64> = [0.0, 1.0]
+            .into_iter()
+            .chain(pairs.map(crossing).filter(|&t| t > 0.0 && t < 1.0))
+            .collect();
+
+        crossings.sort_by(f64::total_cmp);
+
+        crossings
+    }
+
+    /// The wall under the roof from `from` to `to`: its foot, then its top back from `to`.
+    fn wall(&self, [from, to]: [Flat; 2]) -> Vec<[f64; 3]> {
+        let along = |t: f64| {
+            [
+                from[0] + t * (to[0] - from[0]),
+                from[1] + t * (to[1] - from[1]),
+            ]
+        };
+        let crossings = self.crossings(from, to);
+        // A crossing is a corner of the wall only where the roof passes from one face to another.
+        let face = |a: f64, b: f64| self.over(along(f64::midpoint(a, b))).map(|(face, _)| face);
+        let corners = crossings.windows(3).filter_map(|window| match window {
+            &[before, t, after] if face(before, t) != face(t, after) => Some(t),
+            _ => None,
+        });
+        let raised = |t: f64| {
+            let [x, z] = along(t);
+
+            [x, self.height([x, z]), z]
+        };
+        let top = std::iter::once(1.0)
+            .chain(corners.rev())
+            .chain(std::iter::once(0.0));
+
+        [[from[0], 0.0, from[1]], [to[0], 0.0, to[1]]]
+            .into_iter()
+            .chain(top.map(raised))
+            .collect()
+    }
+}
+
+/// The pieces of `piece` where the face lies under the highest plane of `group`, each under
+/// one plane of it and above those before.
+fn below<F: Fn(Flat) -> f64>(
+    piece: &[Flat],
+    group: &[usize],
+    under: impl Fn(usize) -> F,
+) -> Vec<Vec<Flat>> {
+    (0..group.len())
+        .filter_map(|nth| {
+            let (before, rest) = group.split_at(nth);
+            let under_this = clip(piece, under(*rest.first()?));
+
+            Some(before.iter().fold(under_this, |piece, &other| {
+                let inner = under(other);
+
+                clip(&piece, |at| -inner(at))
+            }))
+        })
+        .collect()
+}
+
+/// Makes the faces named in `joined` one group.
+fn join(group: &mut [usize], joined: &[usize]) {
+    let of = |group: &[usize], face: &usize| group.get(*face).copied();
+    let Some(into) = joined.first().and_then(|face| of(group, face)) else {
+        return;
+    };
+    let from: Vec<usize> = joined.iter().filter_map(|face| of(group, face)).collect();
+
+    for label in group.iter_mut().filter(|label| from.contains(label)) {
+        *label = into;
+    }
+}
+
+/// The unit vector level and square to the edge `from`–`to`, pointing out of a wall line that
+/// runs counter-clockwise seen from above.
+fn outward(from: Flat, to: Flat) -> Flat {
+    let (x, z) = (to[0] - from[0], to[1] - from[1]);
+    let length = x.hypot(z);
+
+    [-z / length, x / length]
+}
+
+/// Positive where a wall line turns inward from side `before` into side `after`.
+fn turn(before: [Flat; 2], after: [Flat; 2]) -> f64 {
+    cross(before[0], before[1], after[1])
+}
+
+/// Twice the area of the triangle `a`, `b`, `c`: negative counter-clockwise seen from above.
+fn cross(a: Flat, b: Flat, c: Flat) -> f64 {
+    (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+}
+
+/// The roof outline: the wall line widened by each edge's overhang.
+fn outline(part: &Part, sides: &[Side]) -> Vec<Flat> {
+    let widened: Vec<(Flat, f64)> = sides
+        .iter()
+        .zip(&part.wall_line)
+        .map(|(&(_, [from, to]), side)| (outward(from, to), side.overhang))
+        .collect();
+    let before = widened.iter().cycle().skip(widened.len().saturating_sub(1));
+
+    sides
+        .iter()
+        .zip(before.zip(&widened))
+        .map(|(&(_, [corner, _]), (&(n1, o1), &(n2, o2)))| {
+            let det = n1[0] * n2[1] - n1[1] * n2[0];
+            // Where both edges' outer lines meet; along one line, square out from the corner.
+            let [x, z] = if det.abs() < f64::EPSILON {
+                [n2[0] * o2, n2[1] * o2]
+            } else {
+                [
+                    (o1 * n2[1] - o2 * n1[1]) / det,
+                    (o2 * n1[0] - o1 * n2[0]) / det,
+                ]
+            };
+
+            [corner[0] + x, corner[1] + z]
+        })
+        .collect()
+}
+
+/// `outline` as convex cells: itself where it is convex, else its triangles.
+fn cells(outline: &[Flat]) -> Vec<Vec<Flat>> {
+    let at = |index: usize| outline.get(index).copied().unwrap_or_default();
+    let corners = outline.iter().zip(outline.iter().cycle().skip(1));
+    let convex = corners
+        .zip(outline.iter().cycle().skip(2))
+        .all(|((&a, &b), &c)| cross(a, b, c) <= 0.0);
+
+    if convex {
+        vec![outline.to_vec()]
+    } else {
+        triangles(outline)
+            .into_iter()
+            .map(|corners| corners.map(at).to_vec())
+            .collect()
+    }
+}
+
+/// The part of the convex `polygon` where `side` is not positive.
+fn clip(polygon: &[Flat], side: impl Fn(Flat) -> f64) -> Vec<Flat> {
+    let mut kept = Vec::new();
+
+    for (&a, &b) in polygon.iter().zip(polygon.iter().cycle().skip(1)) {
+        let (at_a, at_b) = (side(a), side(b));
+
+        if at_a <= 0.0 {
+            kept.push(a);
+        }
+
+        if (at_a <= 0.0) != (at_b <= 0.0) {
+            let t = at_a / (at_a - at_b);
+
+            kept.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        }
+    }
+
+    kept
+}
+
+/// A polygon without holes as triangles of its corners, wound as it is: ears cut off one by
+/// one, a convex polygon's as a fan about its first corner.
+pub fn triangles(polygon: &[Flat]) -> Vec<[usize; 3]> {
+    let at = |index: usize| polygon.get(index).copied().unwrap_or_default();
+    let twice: f64 = (0..polygon.len())
+        .map(|index| {
+            cross(
+                [0.0, 0.0],
+                at(index),
+                at((index + 1) % polygon.len().max(1)),
+            )
+        })
+        .sum();
+    let mut left: Vec<usize> = (0..polygon.len()).collect();
+    let mut cut = Vec::new();
+
+    while left.len() > 2 {
+        let ear = |nth: usize| {
+            let corner = |nth: usize| left.get(nth % left.len()).copied().unwrap_or_default();
+            let ear = [corner(nth + left.len() - 1), corner(nth), corner(nth + 1)];
+            let [a, b, c] = ear.map(at);
+            let inside = |&other: &usize| {
+                let p = at(other);
+
+                !ear.contains(&other)
+                    && [cross(a, b, p), cross(b, c, p), cross(c, a, p)]
+                        .iter()
+                        .all(|area| area * twice >= 0.0)
+            };
+
+            (cross(a, b, c) * twice > 0.0 && !left.iter().any(inside)).then_some((nth, ear))
+        };
+        let Some((nth, ear)) = (1..=left.len()).find_map(ear) else {
+            break;
+        };
+
+        cut.push(ear);
+        left.remove(nth % left.len());
+    }
+
+    cut
+}

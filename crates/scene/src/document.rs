@@ -71,6 +71,17 @@ pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
         document.scene.buildings.iter().flat_map(dangling),
     )?;
 
+    refuse(
+        Code::NegativeOverhang,
+        document.scene.buildings.iter().flat_map(|building| {
+            let sides = building.parts.iter().flat_map(|part| &part.wall_line);
+
+            sides
+                .filter(|side| side.overhang < 0.0)
+                .map(|side| side.edge)
+        }),
+    )?;
+
     Ok((document.scene, document.next_id))
 }
 
@@ -94,15 +105,23 @@ fn twice(ids: &[Id]) -> BTreeSet<Id> {
         .collect()
 }
 
-/// The points an edge of `building` names and the edges a wall line names that it lacks.
+/// The points an edge of `building` names and the edges a wall line or a face names that it
+/// lacks.
 fn dangling(building: &Building) -> Vec<Id> {
     let ends = building.edges.iter().flat_map(|edge| [edge.from, edge.to]);
     let lined = building
         .parts
         .iter()
-        .flat_map(|part| part.wall_line.iter().copied());
+        .flat_map(|part| part.wall_line.iter().map(|side| side.edge));
+    // A base edge is one of its own part's wall line.
+    let based = building.parts.iter().flat_map(|part| {
+        let bases = part.faces.iter().filter_map(|face| face.base_edge);
+
+        bases.filter(|&id| part.wall_line.iter().all(|side| side.edge != id))
+    });
 
     ends.filter(|&id| building.points.iter().all(|point| point.id != id))
         .chain(lined.filter(|&id| building.edge(id).is_none()))
+        .chain(based)
         .collect()
 }

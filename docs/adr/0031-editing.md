@@ -59,6 +59,8 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | draw rectangle | two opposite corners, an eave height |
 | roof from lines | edge ids |
 | set overhang | a roof-outline edge id, metres |
+| set pitch | a face id, degrees |
+| place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
 | add | an object, its place |
 | fill face | a face id, fill rules (ADR 35) |
 | lay row | a face id, a start, an end |
@@ -76,6 +78,11 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *Load* answers as an operation does: every id before it deleted, every id of the document created, with the whole scene's meshes and values. *Read* gives the meshes and values of the ids it is asked for and of what they are made of.
 - *A refusal's code* is a stable lower-case name, such as `unknown_id` or `collapsing_face`; `crates/scene` lists them. A call the host got wrong, such as an operation the engine does not know, is an error and not a refusal.
 - *An operation's answer* is worked out by the engine from the scene before and after it, so an operation only edits the scene.
+
+**(amended 2026-11-27, spec #896 ticket 2)**
+- *Set pitch* is a typed pitch (ADR 30, *Pitch*): above 0° and under 90°, on a face with a base edge. Resize's pitch handle makes the same edit.
+- *Place roof* is ADR 35's ready roof as an operation.
+- *New codes:* `negative_overhang`, naming the edge, and `no_base_edge`, naming the face.
 
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.

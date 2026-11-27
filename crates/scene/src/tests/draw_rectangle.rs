@@ -23,7 +23,9 @@ fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
             r#"{"id":5,"x":0.0,"z":0.0},{"id":6,"x":4.0,"z":0.0}],"#,
             r#""edges":[{"id":7,"from":3,"to":4},{"id":8,"from":4,"to":5},"#,
             r#"{"id":9,"from":5,"to":6},{"id":10,"from":6,"to":3}],"#,
-            r#""parts":[{"id":2,"wallLine":[7,8,9,10],"eaveHeight":2.5,"#,
+            r#""parts":[{"id":2,"wallLine":[{"edge":7,"overhang":0.3},"#,
+            r#"{"edge":8,"overhang":0.3},{"edge":9,"overhang":0.3},"#,
+            r#"{"edge":10,"overhang":0.3}],"eaveHeight":2.5,"#,
             r#""faces":[{"id":11,"pitch":0.0,"height":2.5}]}]}]}}"#,
         )
     );
@@ -34,7 +36,7 @@ fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
     clippy::suboptimal_flops,
     reason = "a cross product as it is written down"
 )]
-fn normals(mesh: &Mesh) -> Vec<[f32; 3]> {
+pub(super) fn normals(mesh: &Mesh) -> Vec<[f32; 3]> {
     let corner = |index: u32| {
         let at = usize::try_from(index).unwrap() * 3;
 
@@ -64,6 +66,14 @@ fn normals(mesh: &Mesh) -> Vec<[f32; 3]> {
         .collect()
 }
 
+/// Whether each of a mesh's triangles faces straight up.
+fn up(mesh: &Mesh) -> Vec<bool> {
+    normals(mesh)
+        .iter()
+        .map(|&[x, y, z]| x == 0.0 && y > 0.0 && z == 0.0)
+        .collect()
+}
+
 #[test]
 fn a_rectangle_answers_with_its_ids_and_nothing_deleted() {
     let answer = Engine::default().apply(&rectangle()).unwrap();
@@ -78,12 +88,14 @@ fn a_rectangle_answers_with_a_flat_roof_face_wound_to_face_up() {
     let answer = Engine::default().apply(&rectangle()).unwrap();
     let roof = &answer.changed.meshes[&Id(11)];
 
+    // A flat roof's edges are verges: it reaches 0.3 m past every wall.
     assert_eq!(
         roof.positions,
-        [4.0, 2.5, -3.0, 0.0, 2.5, -3.0, 0.0, 2.5, 0.0, 4.0, 2.5, 0.0]
+        [
+            4.3, 2.5, -3.3, -0.3, 2.5, -3.3, -0.3, 2.5, 0.3, 4.3, 2.5, 0.3
+        ]
     );
-    // Two triangles of 6 m2 each, both facing up.
-    assert_eq!(normals(roof), [[0.0, 12.0, 0.0], [0.0, 12.0, 0.0]]);
+    assert_eq!(up(roof), [true, true]);
 }
 
 #[test]
@@ -128,7 +140,7 @@ fn a_rectangle_answers_with_its_derived_values() {
         derived[&Id(11)],
         Derived::Face {
             pitch: 0.0,
-            area: 12.0
+            area: 4.6 * 3.6
         }
     );
     assert_eq!(derived[&Id(7)], Derived::Edge { length: 4.0 });
@@ -150,10 +162,7 @@ fn a_rectangle_runs_counter_clockwise_whichever_corners_it_is_drawn_from() {
             }))
             .unwrap();
 
-        assert_eq!(
-            normals(&answer.changed.meshes[&Id(11)]),
-            [[0.0, 12.0, 0.0], [0.0, 12.0, 0.0]]
-        );
+        assert_eq!(up(&answer.changed.meshes[&Id(11)]), [true, true]);
     }
 }
 

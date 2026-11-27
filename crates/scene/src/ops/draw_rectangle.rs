@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 use crate::draft::Draft;
-use crate::scene::{Building, Edge, Face, Part, Point};
+use crate::scene::{Building, Face};
 use crate::{Code, Refusal};
 
 /// A new building of one flat-roofed part over a rectangle square to the axes.
@@ -33,26 +33,16 @@ impl DrawRectangle {
             return Err(Refusal::of(Code::CollapsingFace));
         };
 
-        let (id, part) = (draft.id(), draft.id());
-        let points = corners.map(|[x, z]| Point { id: draft.id(), x, z });
-        let edges: Vec<Edge> = points
-            .iter()
-            .zip(points.iter().cycle().skip(1))
-            .map(|(from, to)| Edge { id: draft.id(), from: from.id, to: to.id })
-            .collect();
-        let roof = Face { id: draft.id(), pitch: 0.0, height: self.eave_height };
+        let mut building = Building::walled(&corners, self.eave_height, || draft.id());
+        let roof = Face {
+            id: draft.id(),
+            pitch: 0.0,
+            base_edge: None,
+            height: Some(self.eave_height),
+        };
 
-        draft.scene.buildings.push(Building {
-            id,
-            points: points.into(),
-            parts: vec![Part {
-                id: part,
-                wall_line: edges.iter().map(|edge| edge.id).collect(),
-                eave_height: self.eave_height,
-                faces: vec![roof],
-            }],
-            edges,
-        });
+        building.parts.iter_mut().for_each(|part| part.faces.push(roof.clone()));
+        draft.scene.buildings.push(building);
 
         Ok(())
     }
