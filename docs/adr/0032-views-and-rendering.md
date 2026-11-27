@@ -29,6 +29,16 @@ It replaces ADR 20's flight in front of a face on a phone.
 - *Wiring.* The Verdrahtung filter opens no roof view: Wire selects modules across faces, and a zoomed Plan camera makes them large enough to hit on a phone.
 - *Touch.* One finger orbits in 3D and pans in the Plan camera, as ADR 35's *Touch* and the Navigation above say.
 
+**(amended 2026-11-27, spec #908 ticket 8, #927)** Settled while building the cameras:
+- *The views' button* offers the six presets on the 3D camera, "Norden oben" alone on the Plan camera, and gives way to Back in the roof view. Presets are the 3D camera's (ADR 35, *Rendering*).
+- *Flights.* A preset, "Norden oben" and "Ansicht ausrichten" fly in about 600 ms on the editor's injected clock, turning the short way; a hand on the camera takes over where the flight got to. Switching between 3D and 2D and entering or leaving the roof view are instant: no projection morph.
+- *Scale.* An orthographic view is as high as the perspective view is at its target, so switching cameras keeps the scale.
+- *"Ansicht ausrichten"* is offered on the Plan camera's menu where an edge lies within 12 px of the right click, found among the engine's snap candidates on the ground (`nearby`), until Edit shape lets an edge be selected. Of the two turns that lay it level, the smaller.
+- *The roof view* opens on a plain click that picks a roof face, which only a filter picking faces before their parts does (Module). It is left by Back, by Esc after the mode, by a change to a filter that picks no face first, and when its face is deleted. Back returns to the camera from before the first roof view, however many faces were jumped to. A level face's roof view is north up.
+- *Kept per browser* is each canvas's camera switch and its 3D and Plan cameras, written once the camera is at rest: no pointer down and no flight. A roof view is never kept.
+- *Navigation in every mode.* The middle button, a drag with Space held and two fingers navigate ahead of the mode; a second finger takes the first finger's gesture back from the mode. A pan moves the camera across its view. The wheel zooms about the ground under the cursor in 3D and about the cursor in an orthographic view; navigating never reaches the engine.
+- *Controller inputs.* Beside pointer, key, menu and typed input, the controller takes the wheel, a key let go (Space), and a frame while its view state says a camera flies.
+
 ## Considered options
 
 - **Separate navigations per canvas** (ADR 20, `orbit`, `plan`, `model`), and a studio per canvas (ADR 25, *Two views on one scene*). Replaced by one editor with two cameras.
