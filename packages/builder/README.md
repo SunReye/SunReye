@@ -119,7 +119,7 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `document?`: the stored document the scene opens on; none for an empty scene.
   - `refusal(code)`: a refusal's code in the consumer's words.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
-- `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
+- `BUILDER_SIZE`: the height classes of the editor and of `./frame`'s `Builder`, for a placeholder while either loads.
 - The host's shapes: `Store`, `LayoutVersion`, `Unkept`.
 
 ## `@sunreye/builder/canvas`
