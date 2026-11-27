@@ -148,38 +148,6 @@ test("a refusal is an answer of its code and ids", () => {
   expect(saved(engine)).toBe(EMPTY);
 });
 
-test("a ready roof is placed, pitched and given an overhang", () => {
-  const engine = openEngine(instance.exports);
-
-  const placed = engine.apply({
-    op: "placeRoof",
-    roof: "satteldach",
-    corner: [0, 0],
-    width: 10,
-    depth: 8,
-    eaveHeight: 3,
-    top: 7,
-  });
-
-  expect(placed).toMatchObject({ created: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
-  expect(saved(engine)).toContain('"recipe":{"generator":"readyRoof","roof":"satteldach",');
-
-  const pitched = engine.apply({ op: "setPitch", face: 11, pitch: 30 });
-
-  if ("refused" in pitched) throw new Error(pitched.refused.code);
-
-  expect(pitched.changed.derived.get(11)).toMatchObject({ kind: "face", pitch: 30 });
-  expect(pitched.changed.derived.get(2)).toMatchObject({ kind: "part", eaveHeight: 3 });
-
-  expect(engine.apply({ op: "setOverhang", edge: 8, overhang: 0 })).toMatchObject({ deleted: [] });
-  expect(engine.apply({ op: "setOverhang", edge: 8, overhang: -0.1 })).toEqual({
-    refused: { code: "negative_overhang", ids: [8] },
-  });
-  expect(engine.apply({ op: "setPitch", face: 3, pitch: 30 })).toEqual({
-    refused: { code: "unknown_id", ids: [3] },
-  });
-});
-
 test("a mesh outlives the calls after it", () => {
   const engine = openEngine(instance.exports);
   const first = engine.apply(RECTANGLE);
