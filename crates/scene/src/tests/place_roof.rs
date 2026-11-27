@@ -216,7 +216,7 @@ fn a_zeltdach_meets_in_one_apex_over_its_middle() {
 fn a_roofs_edge_is_an_eave_under_a_face_and_a_verge_elsewhere() {
     let overhangs = |roof| {
         let (engine, _) = placed(roof);
-        let saved = engine.save();
+        let saved = engine.save().unwrap();
 
         (7..=10)
             .map(|edge| {
@@ -246,7 +246,7 @@ fn a_placed_roof_stores_base_edges_pitches_and_its_recipe_and_no_height_of_a_poi
     let (engine, _) = placed(ReadyRoof::Satteldach);
 
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         concat!(
             r#"{"version":1,"nextId":13,"scene":{"buildings":[{"id":1,"#,
             r#""points":[{"id":3,"x":0.0,"z":0.0},{"id":4,"x":0.0,"z":8.0},"#,
@@ -304,7 +304,7 @@ fn refused(placing: PlaceRoof) -> Code {
     let refusal = engine.apply(&Operation::PlaceRoof(placing)).unwrap_err();
 
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         r#"{"version":1,"nextId":1,"scene":{"buildings":[]}}"#
     );
     assert_eq!(refusal.ids, []);
@@ -433,7 +433,7 @@ fn alike(one: &crate::Reading, other: &crate::Reading) {
 
 /// The building a fresh engine makes from the first building's saved recipe.
 fn regenerated(engine: &Engine) -> crate::Reading {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let mut recipe = saved["scene"]["buildings"][0]["recipe"].clone();
 
     assert_eq!(recipe["generator"], "readyRoof");
@@ -541,5 +541,5 @@ fn moving_some_of_a_buildings_points_drops_its_recipe() {
         }))
         .unwrap();
 
-    assert!(!engine.save().contains("recipe"));
+    assert!(!engine.save().unwrap().contains("recipe"));
 }

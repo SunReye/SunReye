@@ -22,7 +22,12 @@ fn a_moved_base_edge_point_moves_the_edge_and_its_faces_keep_their_pitch() {
     let reading = &answer.changed;
 
     assert_eq!((&answer.created, &answer.deleted), (&vec![], &vec![]));
-    assert!(engine.save().contains(r#"{"id":4,"x":0.0,"z":10.0}"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#"{"id":4,"x":0.0,"z":10.0}"#)
+    );
     assert_eq!(
         engine.read(&[Id(11)]).map(|read| face(&read, 11).0),
         Ok(45.0)
@@ -44,15 +49,15 @@ fn a_moved_base_edge_point_moves_the_edge_and_its_faces_keep_their_pitch() {
 fn a_moved_point_drops_its_buildings_recipe() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
 
-    assert!(engine.save().contains(r#""recipe""#));
+    assert!(engine.save().unwrap().contains(r#""recipe""#));
     apply(&mut engine, 4, [0.0, 10.0]).unwrap();
-    assert!(!engine.save().contains(r#""recipe""#));
+    assert!(!engine.save().unwrap().contains(r#""recipe""#));
 }
 
 #[test]
 fn a_move_of_no_point_or_to_no_place_is_refused() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let refused = |code, ids: &[u64]| {
         Err(Refusal {
             code,
@@ -72,7 +77,7 @@ fn a_move_of_no_point_or_to_no_place_is_refused() {
         apply(&mut engine, 4, [f64::INFINITY, 1.0]),
         refused(Code::InvalidNumber, &[])
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 /// A Satteldach with point 13 inserted where its ridge, 7 m up, meets the west gable.
@@ -115,7 +120,7 @@ fn a_moved_verge_point_under_one_face_leaves_its_pitch() {
 #[test]
 fn a_ridge_point_moved_past_an_eave_is_refused_naming_the_face_that_collapses() {
     let mut engine = peaked();
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     assert_eq!(
         apply(&mut engine, 13, [-1.0, 8.5]),
@@ -124,7 +129,7 @@ fn a_ridge_point_moved_past_an_eave_is_refused_naming_the_face_that_collapses() 
             ids: vec![Id(11)]
         })
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 fn refused(code: Code, ids: &[u64]) -> Result<Answer, Refusal> {
@@ -138,13 +143,13 @@ fn refused(code: Code, ids: &[u64]) -> Result<Answer, Refusal> {
 fn a_point_moved_across_its_wall_line_is_refused_naming_the_faces_that_cross_themselves() {
     // The flat face over a rectangle is its whole wall line.
     let mut flat = drawn();
-    let before = flat.save();
+    let before = flat.save().unwrap();
 
     assert_eq!(
         apply(&mut flat, 6, [2.0, -5.0]),
         refused(Code::CrossingFace, &[11])
     );
-    assert_eq!(flat.save(), before);
+    assert_eq!(flat.save().unwrap(), before);
 
     // The north eave carried across the south one: the faces rising from the two.
     let (mut gabled, _) = placed(ReadyRoof::Satteldach);

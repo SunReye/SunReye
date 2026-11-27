@@ -23,7 +23,7 @@ fn the_benchmarks_house_is_the_largest_special_construction() {
     let mut engine = Engine::default();
     let loaded = engine.load(HOUSE).unwrap();
 
-    assert_eq!(engine.save(), terraced.save());
+    assert_eq!(engine.save().unwrap(), terraced.save().unwrap());
     assert_eq!(loaded.created.len(), 34);
 }
 

@@ -7,7 +7,7 @@ fn document(from: &str, to: &str) -> String {
 
     engine.apply(&rectangle()).unwrap();
 
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert!(saved.contains(from), "{saved} lacks {from}");
 
@@ -25,7 +25,7 @@ fn a_saved_document_loads_back_to_the_same_document() {
 
     engine.load(&saved).unwrap();
 
-    assert_eq!(engine.save(), saved);
+    assert_eq!(engine.save().unwrap(), saved);
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn a_document_keeps_numbers_no_float_holds_exactly() {
 
     engine.load(&saved).unwrap();
 
-    assert_eq!(engine.save(), saved);
+    assert_eq!(engine.save().unwrap(), saved);
 }
 
 #[test]
@@ -186,14 +186,14 @@ fn a_refused_load_leaves_the_scene_as_it_was() {
 
     engine.apply(&rectangle()).unwrap();
 
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     engine.load(r#"{"version":7}"#).unwrap_err();
     engine
         .load(&document(r#""from":3,"to":4"#, r#""from":3,"to":2"#))
         .unwrap_err();
 
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]

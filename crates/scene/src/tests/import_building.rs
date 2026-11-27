@@ -88,7 +88,7 @@ const MANSARD: [[[f64; 3]; 4]; 4] = [
 #[test]
 fn imported_faces_a_base_edge_and_a_pitch_give_are_stored_as_those() {
     let (engine, answer) = imported(&[&SATTELDACH[0], &SATTELDACH[1]]);
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert_eq!(answer.created, (1..=12).map(Id).collect::<Vec<_>>());
     assert!(!saved.contains("fixedFaces"), "{saved}");
@@ -129,7 +129,7 @@ fn a_level_face_fits_as_a_flat_one_among_pitched_ones() {
         [[10.0, 3.0, 0.0], [0.0, 3.0, 0.0], top[3], top[2]],
     ];
     let (engine, answer) = imported(&[&sides[0], &sides[1], &sides[2], &sides[3], &top]);
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert!(!saved.contains("fixedFaces"), "{saved}");
     assert!(
@@ -146,7 +146,7 @@ fn a_level_face_fits_as_a_flat_one_among_pitched_ones() {
 #[test]
 fn a_face_within_a_millimetre_is_fitted_and_stored_exact() {
     let (engine, answer) = imported(&[&pultdach(0.0009)]);
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert!(!saved.contains("fixedFaces"), "{saved}");
     assert!(!saved.contains("0009"), "{saved}");
@@ -160,7 +160,7 @@ fn a_face_within_a_millimetre_is_fitted_and_stored_exact() {
 #[test]
 fn a_face_over_a_millimetre_off_is_kept_fixed_as_it_came() {
     let (engine, answer) = imported(&[&pultdach(0.0011)]);
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert!(
         saved.contains(concat!(
@@ -176,7 +176,7 @@ fn a_face_over_a_millimetre_off_is_kept_fixed_as_it_came() {
 #[test]
 fn faces_no_base_edge_gives_keep_their_whole_part_fixed() {
     let (engine, answer) = imported(&[&MANSARD[0], &MANSARD[1], &MANSARD[2], &MANSARD[3]]);
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     // The lower faces alone would fit, and be drawn up through the upper ones.
     assert!(
@@ -204,7 +204,7 @@ fn a_model_wound_the_other_way_is_stored_counter_clockwise() {
         eave_height: 3.0,
         faces: vec![turned],
     }));
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     answer.unwrap();
     assert!(
@@ -289,7 +289,7 @@ fn a_roof_with_a_valley_over_a_wall_line_turning_inward_fits() {
 
     engine.apply(&import).unwrap();
 
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert!(!saved.contains("fixedFaces"), "{saved}");
     assert!(
@@ -302,7 +302,7 @@ fn a_roof_with_a_valley_over_a_wall_line_turning_inward_fits() {
 fn a_face_the_engine_would_draw_larger_than_the_model_has_it_is_kept_fixed() {
     // The south face as a triangle: a base edge and a pitch give the whole slope.
     let south = [SATTELDACH[0][0], SATTELDACH[0][1], SATTELDACH[0][2]];
-    let saved = imported(&[&south, &SATTELDACH[1]]).0.save();
+    let saved = imported(&[&south, &SATTELDACH[1]]).0.save().unwrap();
 
     assert!(
         saved.contains(r#""faces":[],"fixedFaces":[{"id":11,"#),

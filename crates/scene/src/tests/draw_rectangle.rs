@@ -16,7 +16,7 @@ fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
 
     // From the first corner counter-clockwise seen from above (north is -z): NE, NW, SW, SE.
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         concat!(
             r#"{"version":1,"nextId":12,"scene":{"buildings":[{"id":1,"#,
             r#""points":[{"id":3,"x":4.0,"z":-3.0},{"id":4,"x":0.0,"z":-3.0},"#,
@@ -194,7 +194,7 @@ fn a_rectangle_without_area_is_refused_and_takes_no_id() {
         })
     );
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         r#"{"version":1,"nextId":1,"scene":{"buildings":[]}}"#
     );
 }

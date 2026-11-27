@@ -27,7 +27,7 @@ pub(super) fn on_a_satteldach(placing: PlaceDormer) -> (Engine, Result<Answer, R
 }
 
 fn part(engine: &Engine) -> serde_json::Value {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
 
     saved["scene"]["buildings"][0]["parts"][1].clone()
 }
@@ -43,7 +43,7 @@ fn refused(placing: PlaceDormer, code: Code, ids: &[u64]) {
             ids: ids.iter().map(|&id| Id(id)).collect()
         })
     );
-    assert_eq!(engine.save(), untouched.save());
+    assert_eq!(engine.save().unwrap(), untouched.save().unwrap());
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn a_dormer_placed_drops_its_buildings_recipe() {
     let (engine, answer) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, None));
 
     answer.unwrap();
-    assert!(!engine.save().contains("recipe"));
+    assert!(!engine.save().unwrap().contains("recipe"));
 }
 
 #[test]
@@ -337,11 +337,11 @@ fn every_ready_dormer_loads_back_to_the_same_document_and_reading() {
     for (at, (ready, eave_height)) in DORMERS.into_iter().enumerate() {
         let (engine, answer) = on_a_satteldach(dormer(ready, eave_height));
         let mut again = Engine::default();
-        let loaded = again.load(&engine.save()).unwrap();
+        let loaded = again.load(&engine.save().unwrap()).unwrap();
 
         answer.unwrap();
         assert_eq!(listed(ready), at);
-        assert_eq!(again.save(), engine.save(), "{ready:?}");
+        assert_eq!(again.save().unwrap(), engine.save().unwrap(), "{ready:?}");
         assert_eq!(loaded.changed, engine.read(&[Id(1)]).unwrap(), "{ready:?}");
     }
 }

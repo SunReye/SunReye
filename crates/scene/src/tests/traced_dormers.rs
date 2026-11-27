@@ -40,7 +40,7 @@ fn traced(
 
 /// The second part of an engine's first building: the dormer.
 fn part(engine: &Engine) -> Id {
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let buildings = saved["scene"]["buildings"].as_array().unwrap();
 
     // The drawing became a part of the house.
@@ -92,7 +92,7 @@ fn a_traced_schleppgaube_is_its_generators() {
 
     as_placed(&traced, ReadyDormer::Schleppgaube, Some(1.0));
     // A part more is no roof the house's recipe makes.
-    assert!(!traced.save().contains("recipe"));
+    assert!(!traced.save().unwrap().contains("recipe"));
 }
 
 #[test]

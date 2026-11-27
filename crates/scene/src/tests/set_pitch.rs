@@ -49,11 +49,11 @@ fn a_typed_pitch_keeps_the_base_edge_and_moves_the_ridge() {
 #[test]
 fn a_typed_pitch_is_stored_on_its_face_alone_and_drops_the_recipe() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     set(&mut engine, 11, 30.0).unwrap();
 
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
     let recipe = before.find(r#","recipe""#).unwrap();
 
     assert_eq!(
@@ -69,7 +69,7 @@ fn a_typed_pitch_is_stored_on_its_face_alone_and_drops_the_recipe() {
 #[test]
 fn a_face_without_a_base_edge_takes_no_pitch() {
     let (mut engine, _) = placed(ReadyRoof::Flachdach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     assert_eq!(
         set(&mut engine, 11, 30.0),
@@ -78,7 +78,7 @@ fn a_face_without_a_base_edge_takes_no_pitch() {
             ids: vec![Id(11)]
         })
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -110,7 +110,7 @@ fn a_document_whose_face_is_not_pitched_from_a_base_edge_or_level_at_a_height_is
     let face = r#"{"id":11,"pitch":45.0,"baseEdge":8}"#;
     let refusal = |to: &str, code| {
         assert_eq!(
-            Engine::default().load(&engine.save().replacen(face, to, 1)),
+            Engine::default().load(&engine.save().unwrap().replacen(face, to, 1)),
             Err(Refusal {
                 code,
                 ids: vec![Id(11)]

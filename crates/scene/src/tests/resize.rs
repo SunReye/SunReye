@@ -15,7 +15,7 @@ fn resized(engine: &mut Engine, call: &str) -> Result<Answer, Refusal> {
 #[test]
 fn an_edge_handle_rebuilds_a_ready_roof_wider_with_every_id_kept() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
     // The east edge, 2 m outward.
     let answer = resized(
         &mut engine,
@@ -26,7 +26,7 @@ fn an_edge_handle_rebuilds_a_ready_roof_wider_with_every_id_kept() {
     assert_eq!((&answer.created, &answer.deleted), (&vec![], &vec![]));
     // The points east go with it, the recipe is 12 m wide, and no id was taken.
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         before
             .replace(
                 r#"{"id":5,"x":10.0,"z":8.0}"#,
@@ -44,7 +44,7 @@ fn an_edge_handle_rebuilds_a_ready_roof_wider_with_every_id_kept() {
 #[test]
 fn the_west_and_the_north_edge_take_the_recipes_corner_along() {
     let (mut engine, _) = placed(ReadyRoof::Flachdach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     resized(
         &mut engine,
@@ -65,7 +65,7 @@ fn the_west_and_the_north_edge_take_the_recipes_corner_along() {
         )
     );
     assert_eq!(
-        engine.save().replace(&points(&engine), ""),
+        engine.save().unwrap().replace(&points(&engine), ""),
         before
             .replace(&points(&placed(ReadyRoof::Flachdach).0), "")
             .replace(
@@ -95,6 +95,7 @@ fn a_deeper_satteldach_keeps_its_top_and_takes_the_pitch_that_reaches_it() {
     assert!(
         engine
             .save()
+            .unwrap()
             .contains(r#""depth":10.0,"eaveHeight":3.0,"top":7.0"#)
     );
 }
@@ -111,7 +112,7 @@ fn a_rebuilt_roof_keeps_the_overhang_set_on_its_edge() {
     )
     .unwrap();
 
-    assert!(engine.save().contains(concat!(
+    assert!(engine.save().unwrap().contains(concat!(
         r#"[{"edge":7,"overhang":0.3},{"edge":8,"overhang":1.25},"#,
         r#"{"edge":9,"overhang":0.3},{"edge":10,"overhang":0.5}]"#
     )));
@@ -138,7 +139,7 @@ fn a_moved_and_turned_ready_roof_is_rebuilt_where_it_stands() {
             r#"{"id":5,"x":-9.0,"z":14.0},{"id":6,"x":-1.0,"z":14.0}]"#,
         )
     );
-    assert!(engine.save().contains(concat!(
+    assert!(engine.save().unwrap().contains(concat!(
         r#""recipe":{"generator":"readyRoof","roof":"satteldach","corner":[-1.0,2.0],"#,
         r#""width":12.0,"depth":8.0,"eaveHeight":3.0,"top":7.0,"turn":90.0}"#
     )));
@@ -147,7 +148,7 @@ fn a_moved_and_turned_ready_roof_is_rebuilt_where_it_stands() {
 #[test]
 fn an_edge_pulled_onto_or_past_the_one_across_is_refused() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     for value in ["-10.0", "-11.0"] {
         assert_eq!(
@@ -162,7 +163,7 @@ fn an_edge_pulled_onto_or_past_the_one_across_is_refused() {
         );
     }
 
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -231,6 +232,7 @@ fn a_corner_handle_rebuilds_a_ready_roof_with_the_corner_across_kept() {
     assert!(
         engine
             .save()
+            .unwrap()
             .contains(r#""corner":[-1.0,-2.0],"width":10.0,"depth":12.0"#)
     );
 }
@@ -238,7 +240,7 @@ fn a_corner_handle_rebuilds_a_ready_roof_with_the_corner_across_kept() {
 #[test]
 fn a_building_without_a_recipe_stretches_from_the_side_across() {
     let mut engine = drawn();
-    let before = engine.save();
+    let before = engine.save().unwrap();
     // The east edge 1 m outward, then the west one 2 m.
     let answer = resized(
         &mut engine,
@@ -261,7 +263,7 @@ fn a_building_without_a_recipe_stretches_from_the_side_across() {
         )
     );
     assert_eq!(
-        engine.save().replace(&points(&engine), ""),
+        engine.save().unwrap().replace(&points(&engine), ""),
         before.replace(&points(&drawn()), "")
     );
 }
@@ -274,7 +276,7 @@ fn a_stretched_roof_keeps_its_pitches() {
     // A typed pitch drops the recipe.
     engine.apply(&set).unwrap();
 
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let answer = resized(
         &mut engine,
         r#""id":1,"handle":"edge","edge":8,"value":2.0"#,
@@ -284,7 +286,7 @@ fn a_stretched_roof_keeps_its_pitches() {
     assert_eq!(face(&answer.changed, 11).0, 30.0);
     assert_eq!(face(&answer.changed, 12).0, 45.0);
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         before
             .replace(
                 r#"{"id":4,"x":0.0,"z":8.0}"#,
@@ -420,7 +422,7 @@ fn a_stretch_that_leaves_no_area_or_starts_from_an_edge_without_length_is_refuse
 
     // The south-east corner on the north-east one: the east edge has no direction. No edit
     // leaves an edge so, but a document may hold one.
-    let collapsed = engine.save().replacen(
+    let collapsed = engine.save().unwrap().replacen(
         r#"{"id":6,"x":4.0,"z":0.0}"#,
         r#"{"id":6,"x":4.0,"z":-3.0}"#,
         1,
@@ -457,8 +459,8 @@ fn the_pitch_handle_makes_the_edit_a_typed_pitch_makes() {
         ),
         typed.apply(&set)
     );
-    assert_eq!(engine.save(), typed.save());
-    assert!(!engine.save().contains("recipe"));
+    assert_eq!(engine.save().unwrap(), typed.save().unwrap());
+    assert!(!engine.save().unwrap().contains("recipe"));
 }
 
 #[test]
@@ -473,7 +475,7 @@ fn a_resize_of_what_is_no_building_or_by_a_handle_that_is_not_its_own_is_refused
 
     engine.apply(&rectangle()).unwrap();
 
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     for (call, refused) in [
         (
@@ -517,7 +519,7 @@ fn a_resize_of_what_is_no_building_or_by_a_handle_that_is_not_its_own_is_refused
         assert_eq!(resized(&mut engine, call), refused, "{call}");
     }
 
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -539,7 +541,7 @@ fn a_handle_takes_only_its_own_kind_of_value() {
 #[test]
 fn a_dragged_resize_is_its_last_preview_as_one_step() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let pull = |value: &str| {
         resize(&format!(
             r#""id":1,"handle":"edge","edge":7,"value":{value}"#
@@ -558,22 +560,22 @@ fn a_dragged_resize_is_its_last_preview_as_one_step() {
     let (mut once, _) = placed(ReadyRoof::Satteldach);
 
     once.apply(&pull("3.0")).unwrap();
-    assert_eq!(engine.save(), once.save());
+    assert_eq!(engine.save().unwrap(), once.save().unwrap());
 
     engine.undo().unwrap();
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
 fn a_cancelled_resize_leaves_the_document_as_it_was() {
     let mut engine = slanted();
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let corner = r#""id":1,"handle":"corner","corner":6,"value":[1.0,0.5]"#;
 
     engine.begin(&resize(corner)).unwrap();
     engine.cancel().unwrap();
 
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -585,23 +587,25 @@ fn a_rebuild_makes_what_the_recipe_has_and_the_building_lacks_and_drops_what_it_
     // A Satteldach stored without its north face.
     let mut lacking = Engine::default();
 
-    lacking.load(&engine.save().replace(north, "")).unwrap();
+    lacking
+        .load(&engine.save().unwrap().replace(north, ""))
+        .unwrap();
 
     let answer = resized(&mut lacking, pull).unwrap();
 
     assert_eq!((&answer.created, &answer.deleted), (&vec![Id(13)], &vec![]));
     assert!(
-        lacking.save().contains(
+        lacking.save().unwrap().contains(
             r#"{"id":11,"pitch":45.0,"baseEdge":8},{"id":13,"pitch":45.0,"baseEdge":10}"#
         )
     );
-    assert!(lacking.save().contains(r#""nextId":14"#));
+    assert!(lacking.save().unwrap().contains(r#""nextId":14"#));
 
     // Two faces stored under a Pultdach's recipe.
     let mut spare = Engine::default();
 
     spare
-        .load(&engine.save().replace("satteldach", "pultdach"))
+        .load(&engine.save().unwrap().replace("satteldach", "pultdach"))
         .unwrap();
 
     let answer = resized(&mut spare, pull).unwrap();
@@ -612,7 +616,7 @@ fn a_rebuild_makes_what_the_recipe_has_and_the_building_lacks_and_drops_what_it_
 
 /// The recipe's corner, width and depth as saved.
 fn recipe(engine: &Engine) -> String {
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
     let (_, recipe) = saved.split_once(r#""corner":"#).unwrap();
 
     recipe.split_once(r#","eaveHeight""#).unwrap().0.to_owned()
@@ -667,7 +671,7 @@ fn a_ready_roof_of_several_parts_is_sized_by_the_sides_of_its_whole_rectangle() 
 #[test]
 fn an_edge_inside_a_ready_roof_is_no_handle_of_its_size() {
     let (mut engine, _) = placed(ReadyRoof::VersetztesPultdach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     // The step: the south part's north edge 10, and the north part's south edge 18.
     for edge in [10, 18] {
@@ -694,5 +698,5 @@ fn an_edge_inside_a_ready_roof_is_no_handle_of_its_size() {
             ids: vec![Id(10)]
         })
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }

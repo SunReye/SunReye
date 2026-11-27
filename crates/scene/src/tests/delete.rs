@@ -42,7 +42,7 @@ fn a_deleted_part_takes_its_wall_line_along_and_the_last_one_its_building() {
     let answer = apply(&mut engine, &[2]).unwrap();
 
     assert_eq!(answer.deleted, (1..=11).map(Id).collect::<Vec<_>>());
-    assert_eq!(engine.save(), EMPTY);
+    assert_eq!(engine.save().unwrap(), EMPTY);
 }
 
 /// A house 4 m square with a garage 2 m wide against its east wall, edge 10, each under a
@@ -103,9 +103,10 @@ fn a_deleted_face_leaves_its_part_to_the_other_faces() {
     assert!(
         engine
             .save()
+            .unwrap()
             .contains(r#""faces":[{"id":12,"pitch":45.0,"baseEdge":10}]"#)
     );
-    assert!(!engine.save().contains(r#""recipe""#));
+    assert!(!engine.save().unwrap().contains(r#""recipe""#));
     reloads(&engine);
 }
 
@@ -120,7 +121,7 @@ fn a_deleted_edge_opens_its_wall_line_and_the_part_goes_leaving_lines() {
         answer.changed.meshes,
         [7, 8, 10].map(|id| (Id(id), Mesh::default())).into()
     );
-    assert!(engine.save().contains(concat!(
+    assert!(engine.save().unwrap().contains(concat!(
         r#""edges":[{"id":7,"from":3,"to":4},{"id":8,"from":4,"to":5},"#,
         r#"{"id":10,"from":6,"to":3}],"parts":[]"#
     )));
@@ -131,7 +132,7 @@ fn a_deleted_edge_opens_its_wall_line_and_the_part_goes_leaving_lines() {
         apply(&mut engine, &[7, 8, 10]).unwrap().deleted,
         [1, 3, 4, 5, 6, 7, 8, 10].map(Id)
     );
-    assert_eq!(engine.save(), EMPTY);
+    assert_eq!(engine.save().unwrap(), EMPTY);
 }
 
 #[test]
@@ -141,7 +142,7 @@ fn a_deleted_point_joins_its_edges_as_delete_point_does() {
     apply(&mut engine, &[5]).unwrap();
     other.apply(&point_deleted(5)).unwrap();
 
-    assert_eq!(engine.save(), other.save());
+    assert_eq!(engine.save().unwrap(), other.save().unwrap());
 }
 
 #[test]
@@ -152,13 +153,13 @@ fn elements_deleted_together_with_what_they_are_of_go_once() {
         apply(&mut engine, &[5, 11, 1, 9]).unwrap().deleted,
         (1..=11).map(Id).collect::<Vec<_>>()
     );
-    assert_eq!(engine.save(), EMPTY);
+    assert_eq!(engine.save().unwrap(), EMPTY);
 }
 
 #[test]
 fn a_delete_of_no_element_or_one_that_leaves_no_face_is_refused() {
     let mut engine = drawn();
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let refused = |code, id| {
         Err(Refusal {
             code,
@@ -172,5 +173,5 @@ fn a_delete_of_no_element_or_one_that_leaves_no_face_is_refused() {
         apply(&mut engine, &[5, 6]),
         refused(Code::CollapsingFace, 11)
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }

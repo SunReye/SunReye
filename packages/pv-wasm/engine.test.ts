@@ -179,6 +179,9 @@ test("an engine handle drags a move, commits it and takes it back", () => {
   expect(send(wasm.engine_apply, engine, RECTANGLE).header).toEqual({
     refused: { code: "drag_running", ids: [] },
   });
+  expect(frame(wasm.engine_save(engine)).header).toEqual({
+    refused: { code: "drag_running", ids: [] },
+  });
   expect(shown(send(wasm.engine_preview, engine, moved(2)))).toBe(6);
   // A refused preview leaves the last valid one shown.
   expect(send(wasm.engine_preview, engine, moved(2).replace("[1]", "[40]")).header).toEqual({

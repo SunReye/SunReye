@@ -104,12 +104,12 @@ export interface Rectangle {
 }
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
- * call but `preview`, `commit`, `cancel` and `save` is refused. */
+ * call but `preview`, `commit` and `cancel` is refused. */
 export interface Engine {
   /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;
-  /** The scene as one document: during a drag, as last previewed. */
-  save(): string;
+  /** The scene as one document. */
+  save(): string | Refused;
   /** One operation as one undo step. */
   apply(operation: Operation): Answer | Refused;
   /** Begins a drag of an operation and shows it. Refused, no drag begins. */

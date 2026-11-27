@@ -34,7 +34,7 @@ fn a_wall_item_stands_on_its_edge_and_its_building_keeps_its_recipe() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     let window = json!({"op": "addWallItem", "part": 2, "edge": 8, "offset": 2.0, "width": 1.0});
     let answer = apply(&mut engine, &window).unwrap();
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert_eq!((&answer.created, &answer.deleted), (&vec![Id(13)], &vec![]));
     assert!(answer.changed.meshes.is_empty());
@@ -80,7 +80,7 @@ fn a_wall_item_reaching_past_its_edges_end_is_added_needing_a_new_place() {
 #[test]
 fn a_wall_item_is_refused_off_a_wall_line_or_without_a_size() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let refused = |code, ids: &[u64]| {
         Err(Refusal {
             code,
@@ -124,7 +124,7 @@ fn a_wall_item_is_refused_off_a_wall_line_or_without_a_size() {
     });
 
     assert_eq!(engine.apply(&endless), refused(Code::InvalidNumber, &[]));
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 fn roof_item(face: u64, centre: [f64; 2]) -> Value {
@@ -136,7 +136,7 @@ fn a_roof_item_lies_on_its_face_and_its_building_keeps_its_recipe() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     // The south face, face 11.
     let answer = apply(&mut engine, &roof_item(11, [5.0, 6.0])).unwrap();
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert_eq!((&answer.created, &answer.deleted), (&vec![Id(13)], &vec![]));
     assert!(answer.changed.meshes.is_empty());
@@ -159,7 +159,7 @@ fn a_roof_item_lies_on_its_face_and_its_building_keeps_its_recipe() {
 #[test]
 fn a_roof_item_is_refused_off_its_parts_faces() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let refused = |code, id: u64| {
         Err(Refusal {
             code,
@@ -196,7 +196,7 @@ fn a_roof_item_is_refused_off_its_parts_faces() {
             ids: vec![]
         })
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 /// Where the wall item `id` stands and whether it needs a new place.
@@ -342,7 +342,7 @@ fn a_building_that_only_items_are_left_of_stays_until_it_is_deleted() {
 
     assert_eq!(answer.deleted, [1, 13, 14, 15].map(Id).to_vec());
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         r#"{"version":1,"nextId":16,"scene":{"buildings":[]}}"#
     );
 }
@@ -350,13 +350,13 @@ fn a_building_that_only_items_are_left_of_stays_until_it_is_deleted() {
 #[test]
 fn a_deleted_item_goes_alone_and_its_building_keeps_its_recipe() {
     let mut engine = furnished();
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let answer = engine.apply(&deleted(&[14])).unwrap();
 
     assert_eq!(answer.deleted, vec![Id(14)]);
     assert_eq!(answer.changed, crate::Reading::default());
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         before.replace(
             r#",{"kind":"wall","id":14,"part":2,"edge":9,"offset":1.0,"width":1.0}"#,
             ""
@@ -378,7 +378,7 @@ fn a_ready_roof_made_again_keeps_its_items_on_the_ids_that_survive() {
 
     assert_eq!((&answer.created, &answer.deleted), (&vec![], &vec![]));
     assert_eq!(items(&engine), before);
-    assert!(engine.save().contains(r#""width":12.0"#));
+    assert!(engine.save().unwrap().contains(r#""width":12.0"#));
     super::reloads(&engine);
 }
 
@@ -415,7 +415,7 @@ fn a_stretched_building_keeps_its_items() {
         .apply(&resize(r#""id":1,"handle":"edge","edge":9,"value":2.0"#))
         .unwrap();
 
-    assert!(!engine.save().contains(r#""recipe""#));
+    assert!(!engine.save().unwrap().contains(r#""recipe""#));
     assert_eq!([13, 14, 15].map(|id| item(&engine, id)), before);
 }
 
@@ -446,7 +446,7 @@ fn a_roof_item_goes_with_its_part_when_that_is_moved_or_turned() {
 
     apply(&mut engine, &turn).unwrap();
     assert_eq!(centre(&engine, 15), json!([-6.0, 5.0]));
-    assert!(engine.save().contains(r#""recipe""#));
+    assert!(engine.save().unwrap().contains(r#""recipe""#));
     assert!([13, 14, 15].iter().all(|&id| !needs_new_place(&engine, id)));
 }
 
@@ -466,7 +466,7 @@ fn a_roof_item_stays_where_only_some_of_its_parts_points_move() {
 
 #[test]
 fn a_document_whose_item_has_no_size_or_names_an_id_never_given_is_refused() {
-    let saved = windowed().save();
+    let saved = windowed().save().unwrap();
     let load = |from: &str, to: &str| {
         assert!(saved.contains(from));
 
@@ -580,7 +580,12 @@ fn a_roof_item_lies_on_a_fixed_face_as_on_any_other() {
     });
 
     apply(&mut engine, &model).unwrap();
-    assert!(engine.save().contains(r#""fixedFaces":[{"id":11,"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#""fixedFaces":[{"id":11,"#)
+    );
     apply(&mut engine, &roof_item(11, [5.0, 4.0])).unwrap();
     assert!(!needs_new_place(&engine, 12));
 
@@ -626,7 +631,7 @@ fn drawings_joined_by_a_line_keep_the_items_of_both() {
             .all(|&id| needs_new_place(&engine, id))
     );
 
-    let saved: Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let items = saved["scene"]["buildings"][0]["items"].as_array().unwrap();
     let ids: Vec<&Value> = items.iter().map(|item| &item["id"]).collect();
 

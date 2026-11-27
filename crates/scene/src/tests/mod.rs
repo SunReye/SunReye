@@ -111,6 +111,6 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
 fn reloads(engine: &Engine) {
     let mut loaded = Engine::default();
 
-    loaded.load(&engine.save()).unwrap();
-    assert_eq!(loaded.save(), engine.save());
+    loaded.load(&engine.save().unwrap()).unwrap();
+    assert_eq!(loaded.save().unwrap(), engine.save().unwrap());
 }

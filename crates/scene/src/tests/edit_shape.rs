@@ -7,17 +7,15 @@ use super::insert_point::inserted;
 use super::move_point::moved;
 use super::valley::house;
 use super::{placed, reloads};
-use crate::{Code, Engine, Id, Operation, ReadyRoof, Refusal};
+use crate::{Code, Derived, Engine, Id, Operation, ReadyRoof, Refusal};
 
 #[test]
 fn a_dragged_point_is_one_step_and_a_refused_preview_keeps_the_last_valid_one() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     engine.begin(&moved(4, [0.0, 9.0])).unwrap();
     engine.preview(&moved(4, [-1.0, 10.0])).unwrap();
-
-    let shown = engine.save();
 
     // Carried across the north eave.
     assert_eq!(
@@ -27,22 +25,21 @@ fn a_dragged_point_is_one_step_and_a_refused_preview_keeps_the_last_valid_one() 
             ids: vec![Id(11), Id(12)]
         })
     );
-    assert_eq!(engine.save(), shown);
     engine.commit().unwrap();
-    assert_eq!(engine.save(), {
+    assert_eq!(engine.save().unwrap(), {
         let (mut once, _) = placed(ReadyRoof::Satteldach);
 
         once.apply(&moved(4, [-1.0, 10.0])).unwrap();
-        once.save()
+        once.save().unwrap()
     });
     engine.undo().unwrap();
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
 fn a_dragged_insert_keeps_its_ids_from_preview_to_preview_and_a_cancel_takes_them_back() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     assert_eq!(
         engine.begin(&inserted(8, 2.0)).unwrap().created,
@@ -52,9 +49,13 @@ fn a_dragged_insert_keeps_its_ids_from_preview_to_preview_and_a_cancel_takes_the
     let slid = engine.preview(&inserted(8, 4.0)).unwrap();
 
     assert_eq!((&slid.created, &slid.deleted), (&vec![], &vec![]));
-    assert!(engine.save().contains(r#"{"id":13,"x":4.0,"z":8.0}"#));
+    // The start piece, from the south-west corner to the point slid along.
+    assert!(matches!(
+        slid.changed.derived[&Id(8)],
+        Derived::Edge { length: 4.0, .. }
+    ));
     assert_eq!(engine.cancel().unwrap().deleted, [13, 14].map(Id));
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -64,12 +65,12 @@ fn an_undone_delete_gives_the_same_ids_back_and_the_next_id_is_still_new() {
 
         engine.apply(&rectangle()).unwrap();
 
-        let before = engine.save();
+        let before = engine.save().unwrap();
         let gone = engine.begin(&delete).unwrap().deleted;
 
         engine.commit().unwrap();
         assert_eq!(engine.undo().unwrap().created, gone);
-        assert_eq!(engine.save(), before);
+        assert_eq!(engine.save().unwrap(), before);
         assert_eq!(engine.apply(&rectangle()).unwrap().created[0], Id(12));
     }
 }

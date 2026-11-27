@@ -148,7 +148,7 @@ fn every_corner_of_a_face_of_a_valleyed_roof_lies_on_its_plane() {
 #[test]
 fn a_gable_wall_under_a_traced_valleyed_roof_closes_up_to_its_ridge() {
     let (engine, _) = house();
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let wall_line = saved["scene"]["buildings"][0]["parts"][0]["wallLine"].clone();
     // West, south, then the east gable in its two pieces from the south.
     let gable = [2, 3].map(|nth| Id(wall_line[nth]["edge"].as_u64().unwrap()));
@@ -178,7 +178,7 @@ fn a_gable_wall_under_a_traced_valleyed_roof_closes_up_to_its_ridge() {
 fn a_valleyed_roof_covers_its_outline_once_whatever_each_eave_overhangs() {
     let (mut engine, reading) = house();
     let [west, south, yard_south, yard_west] = faces(&reading);
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let wall_line = &saved["scene"]["buildings"][0]["parts"][0]["wallLine"];
     // The eave south of the yard, fifth along the wall line, now reaches 1 m out and the one
     // west of it not at all: the roof's inner corner moves to (6, 6).

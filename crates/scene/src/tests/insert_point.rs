@@ -18,7 +18,7 @@ fn an_inserted_point_splits_its_edge_and_the_start_piece_keeps_the_id() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     // The south eave, from the south-west corner 4 to the south-east corner 5.
     let answer = apply(&mut engine, 8, 4.0).unwrap();
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     assert_eq!(
         (&answer.created, &answer.deleted),
@@ -84,7 +84,7 @@ fn a_point_inserted_into_an_eave_beside_a_valley_leaves_the_valley() {
 #[test]
 fn a_point_inserted_off_its_edge_or_into_no_edge_is_refused() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let refused = |code, ids: &[u64]| {
         Err(Refusal {
             code,
@@ -102,7 +102,7 @@ fn a_point_inserted_off_its_edge_or_into_no_edge_is_refused() {
         );
     }
 
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 #[test]

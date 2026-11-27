@@ -11,17 +11,17 @@ fn refusal(code: Code) -> Result<crate::Answer, Refusal> {
 #[test]
 fn undo_takes_back_one_step_and_redo_gives_it_again() {
     let mut engine = drawn();
-    let first = engine.save();
+    let first = engine.save().unwrap();
 
     engine.apply(&moved(&[1], [1.0, 0.0])).unwrap();
 
-    let second = engine.save();
+    let second = engine.save().unwrap();
 
     engine.undo().unwrap();
-    assert_eq!(engine.save(), first);
+    assert_eq!(engine.save().unwrap(), first);
 
     engine.redo().unwrap();
-    assert_eq!(engine.save(), second);
+    assert_eq!(engine.save().unwrap(), second);
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn an_id_is_never_reused_after_undo() {
 
     // The scene is back, the counter is not.
     assert_eq!(
-        engine.save(),
+        engine.save().unwrap(),
         r#"{"version":1,"nextId":12,"scene":{"buildings":[]}}"#
     );
     assert_eq!(
@@ -88,7 +88,7 @@ fn with_no_step_to_take_back_or_give_again_undo_and_redo_are_refused() {
     engine.undo().unwrap();
 
     assert_eq!(engine.undo(), refusal(Code::NothingToUndo));
-    assert_eq!(engine.save().replace("12", "1"), EMPTY);
+    assert_eq!(engine.save().unwrap().replace("12", "1"), EMPTY);
 }
 
 #[test]
@@ -115,19 +115,29 @@ fn the_last_200_steps_are_kept() {
 
     // The drawing and the first move are past taking back.
     assert_eq!(engine.undo(), refusal(Code::NothingToUndo));
-    assert!(engine.save().contains(r#"{"id":3,"x":5.0,"z":-3.0}"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#"{"id":3,"x":5.0,"z":-3.0}"#)
+    );
 
     for _ in 0..200 {
         engine.redo().unwrap();
     }
 
-    assert!(engine.save().contains(r#"{"id":3,"x":205.0,"z":-3.0}"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#"{"id":3,"x":205.0,"z":-3.0}"#)
+    );
 }
 
 #[test]
 fn loading_a_document_forgets_the_steps_before_it() {
     let mut engine = drawn();
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
 
     engine.apply(&moved(&[1], [1.0, 0.0])).unwrap();
     engine.undo().unwrap();

@@ -33,11 +33,11 @@ fn a_preview_runs_its_arguments_on_the_scene_from_before_the_drag() {
     engine.commit().unwrap();
 
     // Moved by the last offset, not by the three one after the other.
-    assert_eq!(engine.save(), {
+    assert_eq!(engine.save().unwrap(), {
         let mut once = drawn();
 
         once.apply(&moved(&[1], [3.0, 1.0])).unwrap();
-        once.save()
+        once.save().unwrap()
     });
 }
 
@@ -74,27 +74,30 @@ fn a_refused_preview_keeps_the_last_valid_one_and_returns_the_refusal() {
     engine.begin(&moved(&[1], [1.0, 0.0])).unwrap();
     engine.preview(&moved(&[1], [2.0, 0.0])).unwrap();
 
-    let shown = engine.save();
-
     assert_eq!(
         engine.preview(&moved(&[1], [f64::NAN, 0.0])),
         refusal(Code::InvalidNumber)
     );
-    assert_eq!(engine.save(), shown);
 
-    // The drag goes on from there, and commits the last valid preview.
+    // The drag goes on from the last valid preview, which the same arguments leave as it is,
+    // and commits it.
     assert_eq!(
         engine.preview(&moved(&[1], [2.0, 0.0])).unwrap(),
         Answer::default()
     );
     engine.commit().unwrap();
-    assert_eq!(engine.save(), shown);
+    assert_eq!(engine.save().unwrap(), {
+        let mut once = drawn();
+
+        once.apply(&moved(&[1], [2.0, 0.0])).unwrap();
+        once.save().unwrap()
+    });
 }
 
 #[test]
 fn a_committed_drag_is_one_undo_step() {
     let mut engine = drawn();
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     engine.begin(&moved(&[1], [1.0, 0.0])).unwrap();
     engine.preview(&moved(&[1], [2.0, 0.0])).unwrap();
@@ -103,19 +106,19 @@ fn a_committed_drag_is_one_undo_step() {
     // Committing changes nothing a host has not drawn.
     assert_eq!(engine.commit().unwrap(), Answer::default());
 
-    let after = engine.save();
+    let after = engine.save().unwrap();
 
     engine.undo().unwrap();
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 
     engine.redo().unwrap();
-    assert_eq!(engine.save(), after);
+    assert_eq!(engine.save().unwrap(), after);
 }
 
 #[test]
 fn a_cancelled_drag_leaves_the_saved_document_byte_identical() {
     let mut engine = drawn();
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     engine.begin(&drawing([14.0, 5.0])).unwrap();
     engine.preview(&drawing([16.0, 7.0])).unwrap();
@@ -123,7 +126,7 @@ fn a_cancelled_drag_leaves_the_saved_document_byte_identical() {
     let answer = engine.cancel().unwrap();
 
     // The id counter included: the drawn ids were never the scene's.
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
     assert_eq!(answer.deleted, (12..=22).map(Id).collect::<Vec<_>>());
     assert_eq!(answer.changed.meshes.len(), 0);
 }
@@ -131,7 +134,7 @@ fn a_cancelled_drag_leaves_the_saved_document_byte_identical() {
 #[test]
 fn a_cancelled_move_answers_with_the_meshes_back_in_place_and_is_no_step() {
     let mut engine = drawn();
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     engine.begin(&moved(&[1], [1.0, 0.0])).unwrap();
 
@@ -141,7 +144,7 @@ fn a_cancelled_move_answers_with_the_meshes_back_in_place_and_is_no_step() {
         answer.changed.meshes,
         drawn().read(&[Id(1)]).unwrap().meshes
     );
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 
     // The one step is the drawing.
     engine.undo().unwrap();
@@ -161,7 +164,12 @@ fn a_dragged_drawing_keeps_its_ids_from_preview_to_preview() {
 
     engine.commit().unwrap();
 
-    assert!(engine.save().starts_with(r#"{"version":1,"nextId":23,"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .starts_with(r#"{"version":1,"nextId":23,"#)
+    );
     assert_eq!(
         engine.apply(&rectangle()).unwrap().created,
         (23..=33).map(Id).collect::<Vec<_>>()
@@ -171,13 +179,11 @@ fn a_dragged_drawing_keeps_its_ids_from_preview_to_preview() {
 #[test]
 fn only_one_drag_runs_and_every_other_call_is_refused_meanwhile() {
     let mut engine = drawn();
-    let before = engine.save();
+    let before = engine.save().unwrap();
 
     engine.apply(&moved(&[1], [0.0, 1.0])).unwrap();
     engine.undo().unwrap();
     engine.begin(&moved(&[1], [1.0, 0.0])).unwrap();
-
-    let shown = engine.save();
 
     assert_eq!(
         engine.begin(&moved(&[1], [5.0, 0.0])),
@@ -194,13 +200,13 @@ fn only_one_drag_runs_and_every_other_call_is_refused_meanwhile() {
             ids: vec![]
         })
     );
-    // Saving cannot be refused: it gives the scene as shown.
-    assert_eq!(engine.save(), shown);
+    // A save mid-drag would write a scene no step stands for.
+    assert_eq!(engine.save(), Err(Refusal::of(Code::DragRunning)));
 
     engine.cancel().unwrap();
 
     // Nothing of the refused calls took hold, and the step taken back is still there.
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
     engine.redo().unwrap();
     engine.read(&[Id(1)]).unwrap();
 }
@@ -215,7 +221,7 @@ fn without_a_drag_preview_commit_and_cancel_are_refused() {
     );
     assert_eq!(engine.commit(), refusal(Code::NoDrag));
     assert_eq!(engine.cancel(), refusal(Code::NoDrag));
-    assert_eq!(engine.save(), drawn().save());
+    assert_eq!(engine.save().unwrap(), drawn().save().unwrap());
 
     engine.begin(&moved(&[1], [1.0, 0.0])).unwrap();
     engine.commit().unwrap();
@@ -249,5 +255,10 @@ fn a_preview_of_another_operation_than_the_drags_is_refused() {
     engine.commit().unwrap();
 
     assert!(points(&engine).starts_with(r#"[{"id":3,"x":5.0,"z":-3.0}"#));
-    assert!(engine.save().starts_with(r#"{"version":1,"nextId":12,"#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .starts_with(r#"{"version":1,"nextId":12,"#)
+    );
 }

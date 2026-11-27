@@ -287,7 +287,7 @@ fn a_traced_roof_stores_its_wall_line_base_edges_and_pitches_and_no_traced_line(
         ],
         Some(7.0),
     );
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let building = &saved["scene"]["buildings"][0];
     let part = &building["parts"][0];
 
@@ -310,9 +310,9 @@ fn a_traced_roof_stores_its_wall_line_base_edges_and_pitches_and_no_traced_line(
 
     let mut other = Engine::default();
 
-    other.load(&engine.save()).unwrap();
+    other.load(&engine.save().unwrap()).unwrap();
 
-    assert_eq!(other.save(), engine.save());
+    assert_eq!(other.save().unwrap(), engine.save().unwrap());
     assert_eq!(whole(&other), whole(&engine));
 }
 
@@ -419,7 +419,7 @@ fn a_refused_roof_leaves_its_lines_as_drawn() {
     draw(&mut engine, &round(west, north, east, south)).unwrap();
     draw(&mut engine, &[[west, 4.0], [east, 4.0]]).unwrap();
 
-    let before = engine.save();
+    let before = engine.save().unwrap();
     let roof = Operation::RoofFromLines(RoofFromLines {
         edges: lines(&engine),
         eaves: vec![],
@@ -431,7 +431,7 @@ fn a_refused_roof_leaves_its_lines_as_drawn() {
 
     // Neither loop has an eave: nothing changes.
     assert_eq!(engine.apply(&roof).unwrap_err().code, Code::NoBaseEdge);
-    assert_eq!(engine.save(), before);
+    assert_eq!(engine.save().unwrap(), before);
 }
 
 fn refusal(chains: &[&[Flat]], eaves: &[[Flat; 2]], top: Option<f64>) -> Refusal {
@@ -505,7 +505,7 @@ fn a_loop_without_an_eave_lies_on_the_face_it_shares_a_level_line_with() {
 
     answer.unwrap();
 
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let faces = &saved["scene"]["buildings"][0]["parts"][0]["faces"];
     let reading = whole(&engine);
     let (lower, upper) = (
@@ -690,7 +690,7 @@ fn a_point_on_a_straight_side_where_no_line_ends_is_no_corner_of_the_walls() {
     // The point 2 goes, and the line 7 that ran on from it: the west side is the line 6.
     assert_eq!(answer.deleted, [Id(2), Id(7)]);
 
-    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
     let part = &saved["scene"]["buildings"][0]["parts"][0];
 
     assert_eq!(part["wallLine"].as_array().unwrap().len(), 4);

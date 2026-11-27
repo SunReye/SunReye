@@ -19,7 +19,7 @@ pub(super) fn moved(ids: &[u64], offset: [f64; 2]) -> Operation {
 
 /// The saved points of the scene, as written.
 pub(super) fn points(engine: &Engine) -> String {
-    let saved = engine.save();
+    let saved = engine.save().unwrap();
     let (from, to) = (
         saved.find("[{\"id\":3").unwrap(),
         saved.find(",\"edges\"").unwrap(),
@@ -43,8 +43,8 @@ fn moving_a_building_writes_the_offset_into_its_points() {
     );
     // The building has no transform: the points are all that changed.
     assert_eq!(
-        engine.save().replace(&points(&engine), ""),
-        drawn().save().replace(&points(&drawn()), "")
+        engine.save().unwrap().replace(&points(&engine), ""),
+        drawn().save().unwrap().replace(&points(&drawn()), "")
     );
 }
 
@@ -115,8 +115,15 @@ fn a_group_of_buildings_moves_as_one() {
     engine.apply(&rectangle()).unwrap();
     engine.apply(&moved(&[1, 12], [0.0, 2.0])).unwrap();
 
-    assert_eq!(engine.save().matches(r#""x":4.0,"z":-1.0"#).count(), 2);
-    assert_eq!(engine.save().matches(r#""z":-3.0"#).count(), 0);
+    assert_eq!(
+        engine
+            .save()
+            .unwrap()
+            .matches(r#""x":4.0,"z":-1.0"#)
+            .count(),
+        2
+    );
+    assert_eq!(engine.save().unwrap().matches(r#""z":-3.0"#).count(), 0);
 }
 
 #[test]
@@ -130,7 +137,7 @@ fn a_move_of_an_id_the_scene_lacks_is_refused_and_moves_nothing() {
             ids: vec![Id(40), Id(41)]
         })
     );
-    assert_eq!(engine.save(), drawn().save());
+    assert_eq!(engine.save().unwrap(), drawn().save().unwrap());
 }
 
 #[test]
