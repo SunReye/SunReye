@@ -49,6 +49,7 @@ operations! {
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
     import_building::ImportBuilding,
+    place_dormer::PlaceDormer,
     place_roof::PlaceRoof,
     insert_point::InsertPoint,
     r#move::Move,
@@ -60,4 +61,5 @@ operations! {
     set_pitch::SetPitch,
 }
 
+pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;

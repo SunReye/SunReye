@@ -15,6 +15,7 @@ mod insert_point;
 mod items;
 mod r#move;
 mod move_point;
+mod place_dormer;
 mod place_roof;
 mod read;
 mod ready_roofs;

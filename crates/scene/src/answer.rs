@@ -105,6 +105,8 @@ pub enum Code {
     NothingToUndo,
     /// A preview names another operation than its drag began with.
     OtherOperation,
+    /// A dormer would not stand wholly on its face.
+    OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
     UnknownField,

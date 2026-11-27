@@ -61,6 +61,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
+| place dormer | a ready dormer, a face id, a middle, a width, a depth, a front eave height |
 | import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
 | fill face | a face id, fill rules (ADR 35) |

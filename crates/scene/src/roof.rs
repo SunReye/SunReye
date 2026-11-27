@@ -87,6 +87,39 @@ pub fn of(building: &Building, part: &Part) -> Roof {
     }
 }
 
+/// The level line the roof face `face` of `building` rises from, and its slope: a place on
+/// the line, the level direction up the face, one long, and its rise per metre. None for a
+/// level face, or where `building` has no such face.
+pub fn rising(building: &Building, face: Id) -> Option<(Flat, Flat, f64)> {
+    let part = building
+        .parts
+        .iter()
+        .find(|part| part.faces.iter().any(|held| held.id == face))?;
+    let face = part.faces.iter().find(|held| held.id == face)?;
+    let (origin, up, _) = line(face, part, &part.sides(building), part.faces.len())?;
+
+    Some((origin, up, face.pitch.to_radians().tan()))
+}
+
+/// Whether the place `at` lies, seen from above, on the roof face `face` of `building`, to a
+/// nanometre.
+pub fn covers(building: &Building, face: Id, at: Flat) -> bool {
+    let parts = building.parts.iter();
+    let roofs = parts.filter(|part| part.faces.iter().any(|held| held.id == face));
+    let mut pieces = roofs
+        .flat_map(|part| of(building, part).faces)
+        .filter(|drawn| drawn.0 == face)
+        .flat_map(|drawn| drawn.1);
+
+    pieces.any(|piece| {
+        let corners = piece.iter().zip(piece.iter().cycle().skip(1));
+
+        corners
+            .map(|(&[ax, _, az], &[bx, _, bz])| ([ax, az], [bx, bz]))
+            .all(|(a, b)| cross(a, b, at) <= 1e-9 * (b[0] - a[0]).hypot(b[1] - a[1]))
+    })
+}
+
 /// The area of the face `face`, drawn as `pieces`, that the wall lines of the parts standing
 /// on it take: no module lies there (ADR 35).
 pub fn stood_on(building: &Building, face: Id, pieces: &[Vec<[f64; 3]>]) -> f64 {
