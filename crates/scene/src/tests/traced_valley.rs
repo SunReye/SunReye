@@ -55,7 +55,8 @@ fn faces(reading: &Reading) -> [Id; 4] {
             Derived::Part { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
-            | Derived::RoofItem { .. } => None,
+            | Derived::RoofItem { .. }
+            | Derived::Point { .. } => None,
         });
 
     faces.collect::<Vec<_>>().try_into().unwrap()

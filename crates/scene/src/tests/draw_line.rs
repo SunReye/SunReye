@@ -13,8 +13,10 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
         .changed
         .derived
         .iter()
-        .map(|(id, value)| match value {
-            Derived::Edge { length } => (id.0, *length),
+        .filter_map(|(id, value)| match value {
+            Derived::Edge { length, .. } => Some((id.0, *length)),
+            // A line's ends are read with it.
+            Derived::Point { .. } => None,
             Derived::Part { .. }
             | Derived::Face { .. }
             | Derived::WallItem { .. }
@@ -245,7 +247,8 @@ fn a_chain_crossing_itself_is_split_where_it_crosses() {
     // The last line crosses the first at x = 8/3.
     assert_eq!(drawn(&engine)[0].1.len(), 5);
     assert_eq!(drawn(&engine)[0].2.len(), 5);
-    assert_eq!(answer.changed.derived.len(), 5);
+    // Its five points and five lines.
+    assert_eq!(answer.changed.derived.len(), 10);
 }
 
 #[test]

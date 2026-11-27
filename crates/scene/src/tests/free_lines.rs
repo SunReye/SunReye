@@ -57,14 +57,16 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => None,
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => None,
     });
     let ridge = derived.values().find_map(|value| match value {
         Derived::Part { ridge_height, .. } => Some(*ridge_height),
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => None,
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => None,
     });
 
     (faces.collect(), ridge.unwrap())
@@ -137,10 +139,10 @@ fn a_deleted_point_joins_its_two_lines_and_the_first_by_direction_keeps_its_id()
         drawn(&engine),
         [(6, vec![(1, 0.0, 0.0), (3, 4.0, 3.0)], vec![(4, 1, 3)])]
     );
-    assert_eq!(
+    assert!(matches!(
         answer.changed.derived[&Id(4)],
-        Derived::Edge { length: 5.0 }
-    );
+        Derived::Edge { length: 5.0, .. }
+    ));
     reloads(&engine);
 
     // Drawn the other way round the later line is the first by direction: the line 3 from 1
@@ -405,7 +407,8 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => None,
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => None,
     });
 
     assert_eq!(

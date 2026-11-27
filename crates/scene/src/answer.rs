@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::Id;
 use crate::flat::Flat;
+use crate::{Id, LevelLine};
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
 /// counter-clockwise seen from outside.
@@ -20,10 +20,7 @@ pub struct Mesh {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Derived {
     #[serde(rename_all = "camelCase")]
-    Part {
-        eave_height: f64,
-        ridge_height: f64,
-    },
+    Part { eave_height: f64, ridge_height: f64 },
     #[serde(rename_all = "camelCase")]
     Face {
         pitch: f64,
@@ -31,10 +28,18 @@ pub enum Derived {
         area: f64,
         /// Its area less the wall lines of the parts standing on it.
         module_area: f64,
+        /// The wall-line edge it rises from; none for a level face, a fixed one and one on a
+        /// level line.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        base_edge: Option<Id>,
+        /// The level line on another face it rises from, without a base edge.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        level_line: Option<LevelLine>,
     },
-    Edge {
-        length: f64,
-    },
+    /// The points an edge runs between, and how far.
+    Edge { from: Id, to: Id, length: f64 },
+    /// A point's plan position.
+    Point { x: f64, z: f64 },
     /// Where a wall item stands, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     WallItem {

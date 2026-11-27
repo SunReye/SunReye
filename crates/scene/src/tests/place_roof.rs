@@ -270,11 +270,19 @@ fn a_placed_roof_answers_with_its_edges_lengths() {
 
     assert_eq!(
         answer.changed.derived[&Id(7)],
-        Derived::Edge { length: 8.0 }
+        Derived::Edge {
+            from: Id(3),
+            to: Id(4),
+            length: 8.0
+        }
     );
     assert_eq!(
         answer.changed.derived[&Id(8)],
-        Derived::Edge { length: 10.0 }
+        Derived::Edge {
+            from: Id(4),
+            to: Id(5),
+            length: 10.0
+        }
     );
 }
 
@@ -410,7 +418,7 @@ fn alike(one: &crate::Reading, other: &crate::Reading) {
                 close(*pitch, *p);
                 assert!((area - a).abs() < 1e-6);
             }
-            (Derived::Edge { length }, Derived::Edge { length: l }) => {
+            (Derived::Edge { length, .. }, Derived::Edge { length: l, .. }) => {
                 assert!((length - l).abs() < 1e-6);
             }
             (
@@ -425,6 +433,10 @@ fn alike(one: &crate::Reading, other: &crate::Reading) {
             ) => {
                 close(*eave_height, *eave);
                 close(*ridge_height, *ridge);
+            }
+            (Derived::Point { x, z }, Derived::Point { x: there, z: south }) => {
+                close(*x, *there);
+                close(*z, *south);
             }
             (one, other) => assert_eq!(one, other),
         }

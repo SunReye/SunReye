@@ -160,7 +160,7 @@ pub struct Face {
 
 /// The level line a face without a base edge rises from (ADR 30): it lies on another face of
 /// its part, so it stores no height and no place of its own.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LevelLine {
     /// The face it lies on.

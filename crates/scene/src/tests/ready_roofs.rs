@@ -35,7 +35,8 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             Derived::Face { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
-            | Derived::RoofItem { .. } => None,
+            | Derived::RoofItem { .. }
+            | Derived::Point { .. } => None,
         })
         .collect();
 

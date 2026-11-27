@@ -90,7 +90,8 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => panic!("{id} is no face"),
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
 
@@ -103,7 +104,8 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
-        | Derived::RoofItem { .. } => panic!("{id} is no part"),
+        | Derived::RoofItem { .. }
+        | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }
 

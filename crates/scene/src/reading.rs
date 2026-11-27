@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crate::flat::{self, Flat, NEAR};
 use crate::polygon;
 use crate::roof::{self, Roof};
-use crate::scene::{Building, Edge, FixedFace, Item, Part, Scene};
+use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Answer, Code, Derived, Id, Mesh, Reading, Refusal};
 
 /// What turned `before` into `after`: the meshes and values that differ, building by building.
@@ -106,8 +106,10 @@ impl Reading {
             self.edge(building, edge);
         } else if let Some(item) = building.items.iter().find(|item| item.id() == id) {
             self.item(building, item);
+        } else if let Some(point) = building.points.iter().find(|point| point.id == id) {
+            self.point(point);
         } else {
-            return building.points.iter().any(|point| point.id == id);
+            return false;
         }
 
         true
@@ -116,6 +118,10 @@ impl Reading {
     fn building(&mut self, building: &Building) {
         for part in &building.parts {
             self.part(building, part);
+        }
+
+        for point in &building.points {
+            self.point(point);
         }
 
         for edge in &building.edges {
@@ -202,6 +208,17 @@ impl Reading {
         for (id, wall) in &roof.walls {
             self.wall(building, *id, wall);
         }
+
+        // Its wall line's points are part of it.
+        for edge in part
+            .wall_line
+            .iter()
+            .filter_map(|side| building.edge(side.edge))
+        {
+            let ends = building.points.iter().filter(|point| point.id == edge.from);
+
+            ends.for_each(|point| self.point(point));
+        }
     }
 
     fn face(&mut self, building: &Building, part: &Part, roof: &Roof, id: Id) {
@@ -222,6 +239,8 @@ impl Reading {
                     pitch: face.pitch,
                     area,
                     module_area: area - roof::stood_on(building, id, pieces),
+                    base_edge: face.base_edge,
+                    level_line: face.level_line,
                 },
             );
         }
@@ -242,6 +261,8 @@ impl Reading {
                 pitch: polygon::pitch(&face.polygon),
                 area: polygon::area(&face.polygon),
                 module_area: polygon::area(&face.polygon),
+                base_edge: None,
+                level_line: None,
             },
         );
     }
@@ -274,9 +295,19 @@ impl Reading {
     }
 
     fn length(&mut self, building: &Building, id: Id) {
-        if let Some(length) = long(building, id) {
-            self.derived.insert(id, Derived::Edge { length });
+        let edge = building.edge(id);
+
+        if let Some((edge, length)) = edge.zip(long(building, id)) {
+            let (from, to) = (edge.from, edge.to);
+
+            self.derived.insert(id, Derived::Edge { from, to, length });
         }
+    }
+
+    fn point(&mut self, point: &Point) {
+        let (x, z) = (point.x, point.z);
+
+        self.derived.insert(point.id, Derived::Point { x, z });
     }
 }
 

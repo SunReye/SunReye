@@ -51,8 +51,23 @@ fn an_inserted_point_changes_no_face() {
     assert_eq!(
         answer.changed.derived,
         [
-            (Id(8), Derived::Edge { length: 4.0 }),
-            (Id(14), Derived::Edge { length: 6.0 })
+            (
+                Id(8),
+                Derived::Edge {
+                    from: Id(4),
+                    to: Id(13),
+                    length: 4.0
+                }
+            ),
+            (Id(13), Derived::Point { x: 4.0, z: 8.0 }),
+            (
+                Id(14),
+                Derived::Edge {
+                    from: Id(13),
+                    to: Id(5),
+                    length: 6.0
+                }
+            )
         ]
         .into()
     );

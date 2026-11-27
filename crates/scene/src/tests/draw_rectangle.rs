@@ -137,12 +137,29 @@ fn a_rectangle_answers_with_its_derived_values() {
         Derived::Face {
             pitch: 0.0,
             area: 4.6 * 3.6,
-            module_area: 4.6 * 3.6
+            module_area: 4.6 * 3.6,
+            base_edge: None,
+            level_line: None
         }
     );
-    assert_eq!(derived[&Id(7)], Derived::Edge { length: 4.0 });
-    assert_eq!(derived[&Id(8)], Derived::Edge { length: 3.0 });
-    assert_eq!(derived.len(), 6);
+    assert_eq!(
+        derived[&Id(7)],
+        Derived::Edge {
+            from: Id(3),
+            to: Id(4),
+            length: 4.0
+        }
+    );
+    assert_eq!(
+        derived[&Id(8)],
+        Derived::Edge {
+            from: Id(4),
+            to: Id(5),
+            length: 3.0
+        }
+    );
+    // With its four points.
+    assert_eq!(derived.len(), 10);
 }
 
 #[test]

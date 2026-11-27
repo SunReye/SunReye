@@ -67,7 +67,8 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             Derived::Part { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
-            | Derived::RoofItem { .. } => None,
+            | Derived::RoofItem { .. }
+            | Derived::Point { .. } => None,
         });
 
     faces.collect()

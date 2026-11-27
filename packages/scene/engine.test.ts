@@ -65,7 +65,8 @@ test("an engine loads a document, draws a rectangle and saves", () => {
   });
   expect(answer.changed.derived.get(11)).toMatchObject({ kind: "face", pitch: 0 });
   expect(area(answer.changed.derived.get(11))).toBeCloseTo(4.6 * 3.6, 9);
-  expect(answer.changed.derived.get(8)).toEqual({ kind: "edge", length: 3 });
+  expect(answer.changed.derived.get(8)).toEqual({ kind: "edge", from: 4, to: 5, length: 3 });
+  expect(answer.changed.derived.get(4)).toEqual({ kind: "point", x: 0, z: -3 });
 
   const document = saved(engine);
 

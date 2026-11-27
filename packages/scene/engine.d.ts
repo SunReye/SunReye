@@ -11,7 +11,8 @@ export interface Mesh {
   readonly indices: Uint32Array<ArrayBuffer>;
 }
 
-/** The values the engine derives for an element: metres, square metres, degrees. A part's
+/** The values the engine reads for an element: metres, square metres, degrees. A point reads
+ * where it is and an edge its ends, so a host draws a drawing from its answers alone. A part's
  * heights are over its wall line, measured from what it stands on; a face's area is its own, sloped, overhang included. An item
  * reads where it is now, after every split, join and merge, and needs a new place where its
  * part, edge or face is gone or it reaches past its edge's end. */
@@ -24,8 +25,17 @@ export type Derived =
       readonly area: number;
       /** Its area less the wall lines of the parts standing on it. */
       readonly moduleArea: number;
+      /** The wall-line edge it rises from; none for a level face, a fixed one and one on a
+       * level line. */
+      readonly baseEdge?: Id;
+      /** Without a base edge: the face its level line lies on, and how far in from that face's
+       * own line. */
+      readonly levelLine?: { readonly face: Id; readonly inset: number };
     }
-  | { readonly kind: "edge"; readonly length: number }
+  /** The points an edge runs between, and how far. */
+  | { readonly kind: "edge"; readonly from: Id; readonly to: Id; readonly length: number }
+  /** A point's plan position. */
+  | { readonly kind: "point"; readonly x: number; readonly z: number }
   | {
       readonly kind: "wallItem";
       readonly part: Id;

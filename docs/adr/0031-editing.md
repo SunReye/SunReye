@@ -77,7 +77,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 **(amended 2026-11-27, spec #896 ticket 1)** What the first engine code settled:
 - *Draw rectangle* makes a new building of one part with a flat roof face at the eave height it is given: a wall line alone has no walls to draw.
 - *Meshes* are keyed by element id: a roof face's under the face's id, a wall's under its wall-line edge's.
-- *Load* answers as an operation does: every id before it deleted, every id of the document created, with the whole scene's meshes and values. *Read* gives the meshes and values of the ids it is asked for and of what they are made of.
+- *Load* answers as an operation does: every id before it deleted, every id of the document created, with the whole scene's meshes and values. *Read* gives the meshes and values of the ids it is asked for and of what they are made of. **(amended 2026-11-27, spec #896 review)** A point reads its plan position, an edge the two points it runs between beside its length, and a face the base edge or the level line it rises from, in a read and in every answer, so a host draws a drawing, which has no mesh, and places its handles without parsing a saved document. A moved point is a changed value.
 - *A refusal's code* is a stable lower-case name, such as `unknown_id` or `collapsing_face`; `crates/scene` lists them. A call the host got wrong, such as an operation the engine does not know, is an error and not a refusal.
 - *An operation's answer* is worked out by the engine from the scene before and after it, so an operation only edits the scene.
 

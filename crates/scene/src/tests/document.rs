@@ -54,7 +54,8 @@ fn loading_answers_with_the_whole_scene_in_place_of_the_one_before() {
         answer.changed.meshes.keys().copied().collect::<Vec<_>>(),
         [7, 8, 9, 10, 11].map(Id)
     );
-    assert_eq!(answer.changed.derived.len(), 6);
+    // The part, its face, its four points and its four edges.
+    assert_eq!(answer.changed.derived.len(), 10);
 }
 
 #[test]

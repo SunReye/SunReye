@@ -1,5 +1,5 @@
 use super::draw_rectangle::rectangle;
-use crate::{Code, Engine, Id, Move, Operation, Refusal};
+use crate::{Code, Derived, Engine, Id, Move, Operation, Refusal};
 
 /// A 4 m by 3 m rectangle, NE (4, -3), NW (0, -3), SW (0, 0), SE (4, 0), walls 2.5 m high.
 pub(super) fn drawn() -> Engine {
@@ -64,8 +64,15 @@ fn a_move_answers_with_the_moved_meshes_and_no_value_it_left_alone() {
             6.3, 2.5, -4.8, 1.7, 2.5, -4.8, 1.7, 2.5, -1.2, 6.3, 2.5, -1.2
         ]
     );
-    // Lengths, areas and heights are as they were.
-    assert_eq!(answer.changed.derived.len(), 0);
+    // Lengths, areas and heights are as they were: only the four points read anew.
+    assert_eq!(
+        answer.changed.derived.keys().copied().collect::<Vec<_>>(),
+        [3, 4, 5, 6].map(Id)
+    );
+    assert_eq!(
+        answer.changed.derived[&Id(3)],
+        Derived::Point { x: 6.0, z: -4.5 }
+    );
 }
 
 #[test]

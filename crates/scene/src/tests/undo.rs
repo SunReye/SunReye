@@ -33,7 +33,10 @@ fn undo_and_redo_answer_as_the_operation_that_would_do_the_same() {
     assert_eq!(back.created, []);
     assert_eq!(back.deleted, []);
     assert_eq!(back.changed.meshes, drawn().read(&[Id(1)]).unwrap().meshes);
-    assert_eq!(back.changed.derived.len(), 0);
+    assert_eq!(
+        back.changed.derived,
+        drawn().read(&[Id(3), Id(4), Id(5), Id(6)]).unwrap().derived
+    );
     assert_eq!(engine.redo().unwrap(), there);
 }
 
