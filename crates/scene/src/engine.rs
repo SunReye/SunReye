@@ -6,8 +6,8 @@ use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::{
-    Answer, Code, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal, Warning, document,
-    nearby, pick, reading,
+    Answer, Code, Derived, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal, Warning,
+    document, nearby, pick, reading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -271,7 +271,7 @@ impl Engine {
     /// nearest first. It edits nothing and is no step, and answers during a drag too.
     ///
     /// # Errors
-    /// A number that is not finite, or a radius under zero.
+    /// A number that is not finite, a radius under zero, or a level on no roof face.
     pub fn nearby(&self, reach: &Reach) -> Result<Nearby, Refusal> {
         nearby::around(&self.scene, reach, &self.left_out())
     }
@@ -290,8 +290,14 @@ impl Engine {
             .copied()
             .collect();
         let made_of = reading::of(&self.scene, &named).unwrap_or_default();
-        // What the drag drew, and what it reshaped beyond what it names: a moved point's edges.
+        // What the drag drew, and what it moved or reshaped beyond what it names: a moved
+        // point's edges. Not what only a value changed of, as the face a dormer stands on.
         let since = reading::between(&drag.scene, &self.scene);
+        let placed = since
+            .changed
+            .derived
+            .iter()
+            .filter(|(_, value)| matches!(value, Derived::Point { .. } | Derived::Edge { .. }));
 
         made_of
             .meshes
@@ -299,7 +305,7 @@ impl Engine {
             .chain(made_of.derived.keys())
             .chain(&since.created)
             .chain(since.changed.meshes.keys())
-            .chain(since.changed.derived.keys())
+            .chain(placed.map(|(id, _)| id))
             .copied()
             .collect()
     }

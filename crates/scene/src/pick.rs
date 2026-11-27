@@ -145,7 +145,8 @@ fn triangles(mesh: &Mesh) -> impl Iterator<Item = [[f64; 3]; 3]> + '_ {
 
 /// The part whose roof face or wall the mesh `id` is, and which of the two.
 fn owner(building: &Building, id: Id) -> Option<(&Part, Struck)> {
-    building.parts.iter().find_map(|part| {
+    // The last part over an edge, as its wall is the one drawn.
+    building.parts.iter().rev().find_map(|part| {
         let faces = part.faces.iter().map(|face| face.id);
         let mut faces = faces.chain(part.fixed_faces.iter().map(|face| face.id));
 

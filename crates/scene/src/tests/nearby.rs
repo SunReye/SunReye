@@ -2,7 +2,8 @@ use super::draw_rectangle::beside;
 use super::r#move::{drawn, moved};
 use super::standing::dormer;
 use crate::{
-    Code, DrawLine, Engine, Id, MovePoint, NearEdge, NearPoint, Nearby, Operation, Reach, Standing,
+    Code, DrawLine, Engine, Id, MovePoint, NearEdge, NearPoint, Nearby, Operation, Reach, Refusal,
+    Standing,
 };
 
 fn reach(place: [f64; 2], level: Standing, radius: f64) -> Reach {
@@ -122,4 +123,24 @@ fn during_a_drag_what_it_moves_and_is_made_of_is_left_out() {
     );
     assert!(engine.read(&[Id(1)]).is_err() && engine.save().is_err());
     assert!(engine.rectangle(&[Id(1)]).is_err());
+}
+
+#[test]
+fn a_level_on_no_roof_face_is_refused() {
+    let refused = |level: Standing| drawn().nearby(&reach([0.0, 0.0], level, 1.0)).unwrap_err();
+
+    assert_eq!(
+        refused(Standing::Face(Id(99))),
+        Refusal {
+            code: Code::UnknownId,
+            ids: vec![Id(99)]
+        }
+    );
+    assert_eq!(
+        refused(Standing::Face(Id(5))),
+        Refusal {
+            code: Code::WrongKind,
+            ids: vec![Id(5)]
+        }
+    );
 }

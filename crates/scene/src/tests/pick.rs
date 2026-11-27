@@ -1,7 +1,9 @@
 use super::draw_rectangle::beside;
 use super::r#move::{drawn, moved};
+use super::place_dormer::dormer as on_face;
+use super::placed;
 use super::standing::{dormer, standing};
-use crate::{Code, Engine, Hit, Id, Ray, Struck, WallSpot};
+use crate::{Code, Engine, Hit, Id, Operation, Ray, ReadyDormer, ReadyRoof, Struck, WallSpot};
 
 /// A ray from `origin` along `direction`.
 pub(super) const fn ray(origin: [f64; 3], direction: [f64; 3]) -> Ray {
@@ -176,4 +178,29 @@ fn picking_edits_nothing_and_is_no_step() {
     picked(&engine, &down(2.0, -1.5));
     engine.cancel().unwrap();
     assert_eq!(engine.save().unwrap(), saved);
+}
+
+#[test]
+fn during_a_drag_the_face_a_dormer_is_placed_or_moved_on_is_still_struck() {
+    let mut engine = placed(ReadyRoof::Satteldach).0;
+
+    // Beside the dormer, on the south face it stands on.
+    engine
+        .begin(&Operation::PlaceDormer(on_face(
+            ReadyDormer::Schleppgaube,
+            None,
+        )))
+        .unwrap();
+    assert_eq!(
+        picked(&engine, &down(8.0, 6.0)).map(|hit| hit.id),
+        Some(Id(11))
+    );
+
+    let mut engine = dormer();
+
+    engine.begin(&moved(&[21], [1.0, 0.0])).unwrap();
+    assert_eq!(
+        picked(&engine, &down(2.0, 6.0)).map(|hit| hit.id),
+        Some(Id(11))
+    );
 }

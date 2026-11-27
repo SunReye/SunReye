@@ -48,20 +48,9 @@ pub struct NearEdge {
 /// lie on what it stands on; a drawing's, on no part yet, lie on every level.
 ///
 /// # Errors
-/// A number that is not finite, or a radius under zero.
+/// A number that is not finite, a radius under zero, or a level on no roof face.
 pub fn around(scene: &Scene, reach: &Reach, left_out: &BTreeSet<Id>) -> Result<Nearby, Refusal> {
-    let level = match reach.level {
-        Standing::Height(height) => height.is_finite(),
-        Standing::Ground | Standing::Face(_) => true,
-    };
-
-    if !(reach.place.iter().all(|at| at.is_finite())
-        && level
-        && reach.radius.is_finite()
-        && reach.radius >= 0.0)
-    {
-        return Err(Refusal::of(Code::InvalidNumber));
-    }
+    taken(scene, reach)?;
 
     let mut points: Vec<(f64, NearPoint)> = Vec::new();
     let mut edges: Vec<(f64, NearEdge)> = Vec::new();
@@ -108,6 +97,41 @@ pub fn around(scene: &Scene, reach: &Reach, left_out: &BTreeSet<Id>) -> Result<N
         points: points.into_iter().map(|(_, point)| point).collect(),
         edges: edges.into_iter().map(|(_, edge)| edge).collect(),
     })
+}
+
+/// Refuses a number that is not finite, a radius under zero and a level on no roof face.
+fn taken(scene: &Scene, reach: &Reach) -> Result<(), Refusal> {
+    let level = match reach.level {
+        Standing::Height(height) => height.is_finite(),
+        Standing::Ground | Standing::Face(_) => true,
+    };
+
+    if !(reach.place.iter().all(|at| at.is_finite())
+        && level
+        && reach.radius.is_finite()
+        && reach.radius >= 0.0)
+    {
+        return Err(Refusal::of(Code::InvalidNumber));
+    }
+
+    if let Standing::Face(face) = reach.level {
+        let mut parts = scene.buildings.iter().flat_map(|building| &building.parts);
+
+        if !parts.any(|part| part.roofed(face)) {
+            let code = if scene.ids().contains(&face) {
+                Code::WrongKind
+            } else {
+                Code::UnknownId
+            };
+
+            return Err(Refusal {
+                code,
+                ids: vec![face],
+            });
+        }
+    }
+
+    Ok(())
 }
 
 /// Whether the edge `edge` of `building` lies on `level`: a wall-line edge where its part
