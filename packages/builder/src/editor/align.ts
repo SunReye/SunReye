@@ -1,6 +1,7 @@
 // "Ansicht ausrichten" (ADR 32 *Turning the Plan camera*): the edge a right click in the Plan
-// camera is on, found among the engine's snap candidates, and the turn that lays it level.
-import type { Engine, Flat } from "@sunreye/scene";
+// camera is on, found among the engine's snap candidates, else the wall-line edge the roof face
+// it strikes rises from, and the turn that lays it level.
+import type { Derived, Engine, Flat, Id } from "@sunreye/scene";
 import { onGround, type Ray } from "./camera.ts";
 
 /** How near the pointer an edge counts as the one it is on, in pixels. */
@@ -9,19 +10,46 @@ export const REACH_PX = 12;
 /** An edge's two ends, x and z. */
 export type Ends = readonly [Flat, Flat];
 
-/** The ends of the edge nearest where `ray` meets the ground, within `radius` metres of it. */
-export function edgeNear(
-  engine: Pick<Engine, "nearby">,
-  ray: Ray,
-  radius: number,
-): Ends | undefined {
+/** What finding an edge asks of the engine. */
+export type Edges = Pick<Engine, "nearby" | "pick" | "read">;
+
+/** The ends of the edge nearest where `ray` meets the ground, within `radius` metres of it;
+ * else of the edge the roof face `ray` strikes rises from, as the roof hides the wall below. */
+export function edgeNear(engine: Edges, ray: Ray, radius: number): Ends | undefined {
   const place = onGround(ray);
+  const near = place === undefined ? undefined : engine.nearby({ place, radius });
+  const ends = near === undefined || "refused" in near ? undefined : near.edges[0]?.ends;
 
-  if (place === undefined) return undefined;
+  return ends ?? baseOf(engine, ray);
+}
 
-  const near = engine.nearby({ place, radius });
+/** The ends of the wall-line edge the roof face `ray` strikes rises from. */
+function baseOf(engine: Edges, ray: Ray): Ends | undefined {
+  const hit = engine.pick(ray);
+  const struck = hit === null || "refused" in hit || hit.kind !== "face" ? undefined : hit.id;
+  const face = struck === undefined ? undefined : derived(engine, struck);
+  const base = face?.kind === "face" ? face.baseEdge : undefined;
+  const edge = base === undefined ? undefined : derived(engine, base);
 
-  return "refused" in near ? undefined : near.edges[0]?.ends;
+  if (edge?.kind !== "edge") return undefined;
+
+  return endsOf(derived(engine, edge.from), derived(engine, edge.to));
+}
+
+/** Two points' plan positions, as an edge's ends. */
+const endsOf = (from: Derived | undefined, to: Derived | undefined): Ends | undefined =>
+  from?.kind === "point" && to?.kind === "point"
+    ? [
+        [from.x, from.z],
+        [to.x, to.z],
+      ]
+    : undefined;
+
+/** What the engine reads for `id`. */
+function derived(engine: Edges, id: Id): Derived | undefined {
+  const reading = engine.read([id]);
+
+  return "refused" in reading ? undefined : reading.derived.get(id);
 }
 
 /** The Plan camera's turn nearest `azimuth` that shows `ends` level: of the two, 180° apart. */

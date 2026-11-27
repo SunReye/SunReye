@@ -136,6 +136,29 @@ test("in Select an edge's menu in the Plan camera turns it until the edge lies l
   expect(editor.view.camera.azimuth).toBe(0);
 });
 
+test("in Select a right click on a roof face in the Plan camera levels the edge it rises from", () => {
+  const { editor, later } = bench(turnedHouse());
+
+  // 2 m in from the north wall's middle, on the roof face that rises from it: far from any edge.
+  const inward = [-Math.sin(Math.PI / 6), Math.cos(Math.PI / 6)] as const;
+
+  const onRoof = [
+    (NORTH_WALL[0][0] + NORTH_WALL[1][0]) / 2 + 2 * inward[0],
+    0,
+    (NORTH_WALL[0][2] + NORTH_WALL[1][2]) / 2 + 2 * inward[1],
+  ] as const;
+
+  editor.look("plan");
+  clickAt(editor, onRoof, { button: 2 });
+
+  expect(editor.view.menu?.items.at(-1)).toEqual({ action: "alignView" });
+
+  editor.act("alignView");
+  later(600);
+
+  expect(editor.view.camera.azimuth).toBeCloseTo(330, 9);
+});
+
 /** A browser's keeping, counting what it was written. */
 class Browser {
   writes = 0;
