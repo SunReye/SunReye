@@ -46,6 +46,7 @@ export class Known {
   }
 
   /** The building of part `part`, read from the buildings named; none where none holds it. */
+  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `picks.known`.
   buildingOf(engine: Pick<Engine, "read">, part: Id): Id | undefined {
     for (const building of this.#buildings) {
       const reading = engine.read([building]);

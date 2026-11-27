@@ -25,7 +25,7 @@ export const READY_ROOFS: readonly ReadyRoof[] = [
 ];
 
 /** The ready dormers, as a face's menu shows them. */
-export const READY_DORMERS: readonly ReadyDormer[] = [
+const READY_DORMERS: readonly ReadyDormer[] = [
   "schleppgaube",
   "satteldachgaube",
   "walmgaube",

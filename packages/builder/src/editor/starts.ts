@@ -4,7 +4,7 @@ import type { Operation, Template } from "@sunreye/scene";
 
 /** Each template, as the offer lists them, and its wall line before any turn: width along x by
  * depth along z (ADR 35). */
-export const TEMPLATES: readonly (readonly [Template, number, number])[] = [
+const TEMPLATES: readonly (readonly [Template, number, number])[] = [
   ["detachedHouse", 10, 8],
   ["bungalow", 12, 10],
   ["hipRoofHouse", 11, 9],

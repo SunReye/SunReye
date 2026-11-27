@@ -10,7 +10,7 @@ import { isReady, madeBy, Readies, type Dormered, type Ready } from "./ready.ts"
 import { Session, type Saving, type Store } from "./session.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
-export type { Kept, Store, Unkept } from "./session.ts";
+export type { Store, Unkept } from "./session.ts";
 
 /** The inspector's drill-in levels (ADR 35 *Layout*), each by the action that opens it. */
 const LEVELS = {
@@ -21,7 +21,7 @@ const LEVELS = {
   "level.strings": "strings",
 } as const;
 
-type Drilled = keyof typeof LEVELS;
+export type Drilled = keyof typeof LEVELS;
 
 export type Level = (typeof LEVELS)[Drilled];
 

@@ -139,17 +139,14 @@ export class Picks {
     return this.#shown.selection;
   }
 
-  /** The selection, each with its kind. */
-  get picked(): readonly Picked[] {
-    return this.#selection;
-  }
-
   /** The elements the answers named. */
+  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
   get known(): Known {
     return this.#known;
   }
 
   /** Selects `picked` in place of the selection. */
+  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
   take(picked: readonly Picked[]): void {
     this.#select(picked);
   }
