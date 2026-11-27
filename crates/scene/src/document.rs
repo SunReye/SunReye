@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::scene::{Building, Scene};
+use crate::scene::{Building, Item, Scene};
 use crate::{Code, Id, Refusal};
 
 const VERSION: u64 = 1;
@@ -119,7 +119,38 @@ fn sound(document: &Document) -> Result<(), Refusal> {
         }),
     )?;
 
-    Ok(())
+    placed(document)
+}
+
+/// Refuses an item that could not have been added. One whose place is gone is read: it needs
+/// a new place (ADR 30).
+fn placed(document: &Document) -> Result<(), Refusal> {
+    let items = || {
+        let buildings = document.scene.buildings.iter();
+
+        buildings.flat_map(|building| &building.items)
+    };
+    // The part and the edge or face an item names.
+    let named = |item: &Item| match *item {
+        Item::Wall { part, edge, .. } => [part, edge],
+        Item::Roof { part, face, .. } => [part, face],
+    };
+    let sized = |item: &&Item| match **item {
+        Item::Wall { offset, width, .. } => offset >= 0.0 && width > 0.0,
+        Item::Roof { .. } => true,
+    };
+
+    // An id still to come would one day be another element's.
+    refuse(
+        Code::IdBeyondCounter,
+        items()
+            .filter(|item| named(item).iter().any(|id| id.0 >= document.next_id))
+            .map(Item::id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        items().filter(|item| !sized(item)).map(Item::id),
+    )
 }
 
 fn refuse(code: Code, ids: impl IntoIterator<Item = Id>) -> Result<(), Refusal> {

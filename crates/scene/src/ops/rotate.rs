@@ -33,6 +33,10 @@ impl Rotate {
             [point.x, point.z] = turned([point.x, point.z]);
         }
 
+        for centre in selection::centres(draft.scene, &self.ids) {
+            *centre = turned(*centre);
+        }
+
         selection::recipes(draft.scene, &self.ids, |recipe| {
             recipe.turn(&turned, self.angle);
         })

@@ -79,7 +79,10 @@ fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
             Derived::Face { pitch, area } => {
                 Some((fine(*pitch), fine(*area), sorted(&reading.meshes[id])))
             }
-            Derived::Part { .. } | Derived::Edge { .. } => None,
+            Derived::Part { .. }
+            | Derived::Edge { .. }
+            | Derived::WallItem { .. }
+            | Derived::RoofItem { .. } => None,
         });
     let mut faces: Vec<_> = faces.collect();
 
@@ -91,7 +94,10 @@ fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
 fn pitch(value: &Derived) -> Option<f64> {
     match value {
         Derived::Face { pitch, .. } => Some(*pitch),
-        Derived::Part { .. } | Derived::Edge { .. } => None,
+        Derived::Part { .. }
+        | Derived::Edge { .. }
+        | Derived::WallItem { .. }
+        | Derived::RoofItem { .. } => None,
     }
 }
 
@@ -99,7 +105,10 @@ fn pitch(value: &Derived) -> Option<f64> {
 fn part(reading: &Reading) -> (f64, f64) {
     let part = reading.derived.iter().find_map(|(id, value)| match value {
         Derived::Part { .. } => Some(id.0),
-        Derived::Face { .. } | Derived::Edge { .. } => None,
+        Derived::Face { .. }
+        | Derived::Edge { .. }
+        | Derived::WallItem { .. }
+        | Derived::RoofItem { .. } => None,
     });
 
     heights(reading, part.unwrap())

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::polygon;
 use crate::roof::{self, Flat, Roof};
-use crate::scene::{Building, Edge, FixedFace, Part, Scene};
+use crate::scene::{Building, Edge, FixedFace, Item, Part, Scene};
 use crate::{Answer, Code, Derived, Id, Mesh, Reading, Refusal};
 
 /// What turned `before` into `after`: the meshes and values that differ, building by building.
@@ -103,6 +103,8 @@ impl Reading {
             self.fixed(face);
         } else if let Some(edge) = building.edge(id) {
             self.edge(building, edge);
+        } else if let Some(item) = building.items.iter().find(|item| item.id() == id) {
+            self.item(building, item);
         } else {
             return building.points.iter().any(|point| point.id == id);
         }
@@ -117,6 +119,60 @@ impl Reading {
 
         for edge in &building.edges {
             self.length(building, edge.id);
+        }
+
+        for item in &building.items {
+            self.item(building, item);
+        }
+    }
+
+    /// An item needs a new place where its part, edge or face is gone, or it reaches past its
+    /// edge's end (ADR 30): judged here alone, so no edit can leave it wrong.
+    fn item(&mut self, building: &Building, item: &Item) {
+        let own = |part: Id| building.parts.iter().find(|own| own.id == part);
+
+        match *item {
+            Item::Wall {
+                id,
+                part,
+                edge,
+                offset,
+                width,
+            } => {
+                let lined = own(part)
+                    .is_some_and(|part| part.wall_line.iter().any(|side| side.edge == edge));
+                let fits =
+                    long(building, edge).is_some_and(|length| offset + width <= length + REACH);
+
+                self.derived.insert(
+                    id,
+                    Derived::WallItem {
+                        part,
+                        edge,
+                        offset,
+                        width,
+                        needs_new_place: !(lined && fits),
+                    },
+                );
+            }
+            Item::Roof {
+                id,
+                part,
+                face,
+                centre,
+            } => {
+                let roofed = own(part).is_some_and(|part| part.roofed(face));
+
+                self.derived.insert(
+                    id,
+                    Derived::RoofItem {
+                        part,
+                        face,
+                        centre,
+                        needs_new_place: !roofed,
+                    },
+                );
+            }
         }
     }
 
@@ -210,17 +266,20 @@ impl Reading {
     }
 
     fn length(&mut self, building: &Building, id: Id) {
-        let ends = building.edge(id).and_then(|edge| building.ends(edge));
-
-        if let Some([from, to]) = ends {
-            self.derived.insert(
-                id,
-                Derived::Edge {
-                    length: (to[0] - from[0]).hypot(to[1] - from[1]),
-                },
-            );
+        if let Some(length) = long(building, id) {
+            self.derived.insert(id, Derived::Edge { length });
         }
     }
+}
+
+/// An edge's length is worked out from its ends, so an item ending on its edge's end may seem
+/// to reach this far past it.
+const REACH: f64 = 1e-9;
+
+fn long(building: &Building, edge: Id) -> Option<f64> {
+    let [from, to] = building.ends(building.edge(edge)?)?;
+
+    Some((to[0] - from[0]).hypot(to[1] - from[1]))
 }
 
 /// The part whose roof face `id` is.

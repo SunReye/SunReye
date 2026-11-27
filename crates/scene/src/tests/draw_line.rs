@@ -15,7 +15,10 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
         .iter()
         .map(|(id, value)| match value {
             Derived::Edge { length } => (id.0, *length),
-            Derived::Part { .. } | Derived::Face { .. } => panic!("{id:?} is no edge"),
+            Derived::Part { .. }
+            | Derived::Face { .. }
+            | Derived::WallItem { .. }
+            | Derived::RoofItem { .. } => panic!("{id:?} is no edge"),
         });
 
     lengths.collect()

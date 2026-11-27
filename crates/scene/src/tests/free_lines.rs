@@ -52,11 +52,17 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
     let derived = whole(engine).derived;
     let faces = derived.values().filter_map(|value| match value {
         Derived::Face { pitch, area } => Some((*pitch, *area)),
-        Derived::Part { .. } | Derived::Edge { .. } => None,
+        Derived::Part { .. }
+        | Derived::Edge { .. }
+        | Derived::WallItem { .. }
+        | Derived::RoofItem { .. } => None,
     });
     let ridge = derived.values().find_map(|value| match value {
         Derived::Part { ridge_height, .. } => Some(*ridge_height),
-        Derived::Face { .. } | Derived::Edge { .. } => None,
+        Derived::Face { .. }
+        | Derived::Edge { .. }
+        | Derived::WallItem { .. }
+        | Derived::RoofItem { .. } => None,
     });
 
     (faces.collect(), ridge.unwrap())
@@ -394,7 +400,10 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
     let derived = whole(&engine).derived;
     let faces = derived.iter().filter_map(|(id, value)| match value {
         Derived::Face { .. } => Some(*id),
-        Derived::Part { .. } | Derived::Edge { .. } => None,
+        Derived::Part { .. }
+        | Derived::Edge { .. }
+        | Derived::WallItem { .. }
+        | Derived::RoofItem { .. } => None,
     });
 
     assert_eq!(

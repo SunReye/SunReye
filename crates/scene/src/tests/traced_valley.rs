@@ -52,7 +52,10 @@ fn faces(reading: &Reading) -> [Id; 4] {
         .iter()
         .filter_map(|(id, value)| match value {
             Derived::Face { .. } => Some(*id),
-            Derived::Part { .. } | Derived::Edge { .. } => None,
+            Derived::Part { .. }
+            | Derived::Edge { .. }
+            | Derived::WallItem { .. }
+            | Derived::RoofItem { .. } => None,
         });
 
     faces.collect::<Vec<_>>().try_into().unwrap()

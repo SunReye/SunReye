@@ -237,6 +237,7 @@ impl Sketch {
                 edges,
                 parts: Vec::new(),
                 recipe: None,
+                items: Vec::new(),
             });
         }
     }

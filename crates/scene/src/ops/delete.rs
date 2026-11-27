@@ -5,8 +5,11 @@ use crate::draft::Draft;
 use crate::scene::{Building, Point};
 use crate::{Code, Id, Refusal};
 
-/// Takes buildings, parts, faces, edges and points out. A part goes with its wall line, an
-/// edge with the parts whose wall line it leaves open, a point as delete point takes it.
+/// Takes buildings, parts, faces, edges, points and items out.
+///
+/// A part goes with its wall line, an edge with the parts whose wall line it leaves open, a
+/// point as delete point takes it. Only a building takes its items along: one whose place goes
+/// is kept (ADR 30).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Delete {
@@ -26,6 +29,11 @@ impl Delete {
         }
 
         draft.scene.buildings.retain(|building| !self.ids.contains(&building.id));
+
+        // An item goes alone: that is no edit of its building's shape.
+        for building in &mut draft.scene.buildings {
+            building.items.retain(|item| !self.ids.contains(&item.id()));
+        }
 
         let touched = |building: &Building| building.ids().any(|id| self.ids.contains(&id));
         let edited: Vec<Id> = draft.scene.buildings.iter().filter(|building| touched(building)).map(|building| building.id).collect();

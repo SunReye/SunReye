@@ -109,6 +109,19 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Deleting in a drawing.* A join that lands on a line already drawn is that line, and the joined line keeps its id; where the line it lands on is a wall line's edge, the wall stays and the joined line goes. A join that would cross, touch or run along another line is refused as a crossing face, naming the two lines. A drawing cut apart is one drawing for each piece: the piece with the drawing's first point keeps its id, each other is a new building.
 - *Tolerances for telling, none for storing.* Whether faces meet at a point is told to a nanometre, and whether edges run along one line to a billionth of their lengths. Nothing stored is rounded.
 
+**(amended 2026-11-27, spec #896 ticket 9)** What items settled:
+- *An item is its building's*, beside its parts, so that it outlives its part. It stores only its place: a wall item its part, wall-line edge, offset and width; a roof item its part, face and centre. The engine knows no kind of item yet.
+- *Offset and width.* A wall item's offset is from its edge's start to its near end, and it stands for its width along the edge from there. Adding one off its part's wall line, with an offset under 0 or without a width is refused; one reaching past the end is added.
+- *A roof item's centre* is a plan position, as a point's is: its height is its face's there. A Move or Rotate takes it along where its part's whole wall line goes, or, without a part, its whole building. Resize and an edit of some points leave it where it is. It may lie on a fixed face as on any other roof face.
+- *"Needs a new place" is told, never stored.* A wall item needs one where its part is gone, its edge is no longer of that part's wall line, or it reaches past the edge's end, to a nanometre since a length is worked out; a roof item where its part or face is gone. So an item names its gone element on, which no later element can be since no id is reused, and a wall made long enough again holds its item again. The engine reads an item's place and this flag with the derived values.
+- *A split edge* moves the wall items that begin at or after the new point to the end piece, measured from it; one across the point stays.
+- *A deleted point* adds the kept edge's old length to the offsets of the other edge's wall items. Roof items of the faces merged away lie on the larger one.
+- *A deleted edge, face or part* leaves its items, which need a new place. A building of which only items are left stays until it is deleted itself. Delete takes an item alone, which is no edit of its building's shape; only a deleted building takes its items along.
+- *Resize* from a recipe gives the building made again its items as they were: on an id that survives they stand as before.
+- *Adding or deleting an item* keeps the recipe.
+- *The document* stores a building's items; a building without any stores none. Loading refuses an item naming an id the counter has not reached, a wall item with an offset under 0 or no width, and reads one whose place is gone.
+- *Open: a split face.* No operation splits a face yet: a point inserted into a base edge leaves its face whole (ticket 5). The rule, the larger piece keeping the id and roof items going with the piece their centre is on, waits for the first operation that does.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);
