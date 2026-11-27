@@ -37,7 +37,7 @@ const ZOOM = 0.002;
 
 /** What the views are opened on. */
 export interface Seeing {
-  readonly engine: Pick<Engine, "read" | "nearby">;
+  readonly engine: Pick<Engine, "read" | "nearby" | "pick">;
   /** The host's canvases by name, each with the camera it opens on; one 3D canvas for none. */
   readonly canvases?: Readonly<Record<string, Look>> | undefined;
   /** Milliseconds since 1970. */
@@ -151,8 +151,11 @@ export class Views {
     this.#cameras.dragged(name, by);
   }
 
-  /** Shows `face`'s roof view on canvas `name`, framed as the engine reads the face now. */
+  /** Shows `face`'s roof view on canvas `name`, framed as the engine reads the face now; its own
+   * face clicked again, the view stays where it was panned. */
   roof(name: string, face: Id): void {
+    if (this.shown[name]?.face === face) return;
+
     const reading = this.#engine.read([face]);
     const mesh = "refused" in reading ? undefined : reading.meshes.get(face);
     const camera = mesh && roofCamera(mesh.positions, mesh.indices, this.sizeOf(name));

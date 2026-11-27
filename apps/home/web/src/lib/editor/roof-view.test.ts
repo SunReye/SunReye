@@ -111,6 +111,22 @@ test("in Select the roof view's orbit is locked: a drag pans it", () => {
   expect(shownAt(editor, EAVE[0])[1]).toBeCloseTo(eave[1] + 20, PX);
 });
 
+test("in Select a click on the roof view's own face keeps the camera where it was panned", () => {
+  const { editor } = onModule();
+
+  clickAt(editor, ON_SOUTH);
+  pointer(editor, "down", [400, 300]);
+  pointer(editor, "move", [440, 320]);
+  pointer(editor, "up", [440, 320]);
+
+  const panned = editor.view.camera;
+
+  clickAt(editor, ON_SOUTH);
+
+  expect(editor.view.selection).toEqual([SOUTH]);
+  expect(editor.view.camera).toEqual(panned);
+});
+
 test("in Select a click on a neighbouring face jumps to it; Back restores the camera", () => {
   const { editor } = onModule();
   const before = editor.view.camera;
