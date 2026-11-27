@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::scene::{Building, Point, Scene};
+use crate::scene::{Building, Point, Recipe, Scene};
 use crate::{Code, Id, Refusal};
 
 /// The points of the buildings, parts and points `ids` name, each once.
@@ -45,6 +45,20 @@ pub fn points<'scene>(
         .collect())
 }
 
+/// Takes each building's recipe along with the group `ids`: `carry` where the whole building
+/// goes, dropped where only some of its points do, as that edits its shape.
+pub fn recipes(scene: &mut Scene, ids: &[Id], carry: impl Fn(&mut Recipe)) {
+    for building in &mut scene.buildings {
+        let chosen = chosen(building, ids).len();
+
+        if chosen == building.points.len() {
+            building.recipe.iter_mut().for_each(&carry);
+        } else if chosen > 0 {
+            building.recipe = None;
+        }
+    }
+}
+
 /// The ids of `building` a group may name: its own, its parts' and its points'.
 fn groupable(building: &Building) -> impl Iterator<Item = Id> {
     std::iter::once(building.id)
@@ -60,7 +74,7 @@ fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
         .iter()
         .filter(|part| ids.contains(&part.id))
         .flat_map(|part| &part.wall_line)
-        .filter_map(|&id| building.edge(id))
+        .filter_map(|side| building.edge(side.edge))
         .flat_map(|edge| [edge.from, edge.to]);
     let points = building
         .points

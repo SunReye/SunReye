@@ -35,6 +35,11 @@ macro_rules! operations {
 // A new operation is its module and one line here, in alphabetical order.
 operations! {
     draw_rectangle::DrawRectangle,
+    place_roof::PlaceRoof,
     r#move::Move,
     rotate::Rotate,
+    set_overhang::SetOverhang,
+    set_pitch::SetPitch,
 }
+
+pub use place_roof::ReadyRoof;

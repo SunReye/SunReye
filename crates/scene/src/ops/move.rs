@@ -26,6 +26,10 @@ impl Move {
             point.z += z;
         }
 
+        selection::recipes(draft.scene, &self.ids, |recipe| {
+            recipe.turn(|[east, south]| [east + x, south + z], 0.0);
+        });
+
         Ok(())
     }
 }

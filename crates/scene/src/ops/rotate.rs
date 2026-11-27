@@ -16,10 +16,6 @@ pub struct Rotate {
 }
 
 impl Rotate {
-    #[expect(
-        clippy::suboptimal_flops,
-        reason = "a fused multiply is a library call in WASM"
-    )]
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let [x, z] = self.centre;
 
@@ -27,17 +23,33 @@ impl Rotate {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
-        let (sin, cos) = turn(self.angle);
+        let turned = about(self.centre, self.angle);
 
         for point in selection::points(draft.scene, &self.ids)? {
-            // North, -z, turns to east, +x.
-            let (east, south) = (point.x - x, point.z - z);
-
-            point.x = x + (east * cos - south * sin);
-            point.z = z + (east * sin + south * cos);
+            [point.x, point.z] = turned([point.x, point.z]);
         }
 
+        selection::recipes(draft.scene, &self.ids, |recipe| {
+            recipe.turn(&turned, self.angle);
+        });
+
         Ok(())
+    }
+}
+
+/// Where a plan position lands, turned `angle` degrees clockwise seen from above about `centre`.
+#[expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply is a library call in WASM"
+)]
+pub(super) fn about([x, z]: [f64; 2], angle: f64) -> impl Fn([f64; 2]) -> [f64; 2] {
+    let (sin, cos) = turn(angle);
+
+    move |[at_x, at_z]| {
+        // North, -z, turns to east, +x.
+        let (east, south) = (at_x - x, at_z - z);
+
+        [x + (east * cos - south * sin), z + (east * sin + south * cos)]
     }
 }
 

@@ -11,6 +11,7 @@ mod draft;
 mod engine;
 mod ops;
 mod reading;
+mod roof;
 mod scene;
 
 pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};

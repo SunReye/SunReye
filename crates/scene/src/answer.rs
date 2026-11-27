@@ -66,6 +66,10 @@ pub enum Code {
     InvalidNumber,
     /// A document is not this format's JSON.
     MalformedDocument,
+    /// An overhang under zero.
+    NegativeOverhang,
+    /// A face without a base edge has no pitch to set.
+    NoBaseEdge,
     /// No drag is running.
     NoDrag,
     /// No step is left to give again.

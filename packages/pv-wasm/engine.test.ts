@@ -100,7 +100,8 @@ const DRAWN =
   '{"id":5,"x":0.0,"z":0.0},{"id":6,"x":4.0,"z":0.0}],' +
   '"edges":[{"id":7,"from":3,"to":4},{"id":8,"from":4,"to":5},' +
   '{"id":9,"from":5,"to":6},{"id":10,"from":6,"to":3}],' +
-  '"parts":[{"id":2,"wallLine":[7,8,9,10],"eaveHeight":2.5,' +
+  '"parts":[{"id":2,"wallLine":[{"edge":7,"overhang":0.3},{"edge":8,"overhang":0.3},' +
+  '{"edge":9,"overhang":0.3},{"edge":10,"overhang":0.3}],"eaveHeight":2.5,' +
   '"faces":[{"id":11,"pitch":0.0,"height":2.5}]}]}]}}';
 
 const RECTANGLE = JSON.stringify({
@@ -133,7 +134,7 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
         { id: 8, kind: "edge", length: 3 },
         { id: 9, kind: "edge", length: 4 },
         { id: 10, kind: "edge", length: 3 },
-        { id: 11, kind: "face", pitch: 0, area: 12 },
+        { id: 11, kind: "face", pitch: 0 },
       ],
       meshes: [
         { id: 7, positions: [0, 12], indices: [48, 6] },
@@ -144,10 +145,11 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
       ],
     },
   });
-  // The meshes cross as bytes: the roof face's corners and its two triangles.
-  expect([...new Float32Array(payload.slice(288, 336).buffer)]).toEqual([
-    4, 2.5, -3, 0, 2.5, -3, 0, 2.5, 0, 4, 2.5, 0,
-  ]);
+  // The meshes cross as bytes: the roof face's corners, 0.3 m past the walls, and its two
+  // triangles.
+  expect([...new Float32Array(payload.slice(288, 336).buffer)]).toEqual(
+    [4.3, 2.5, -3.3, -0.3, 2.5, -3.3, -0.3, 2.5, 0.3, 4.3, 2.5, 0.3].map((at) => Math.fround(at)),
+  );
   expect([...new Uint32Array(payload.slice(336, 360).buffer)]).toEqual([0, 1, 2, 0, 2, 3]);
   expect(payload).toHaveLength(360);
 

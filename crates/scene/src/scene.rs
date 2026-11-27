@@ -1,6 +1,8 @@
-//! The stored scene (ADR 30). Walls, roof outlines and heights are derived, never stored.
+//! The stored scene (ADR 30). Walls, roof outlines, ridges and heights are derived, never stored.
 
 use serde::{Deserialize, Serialize};
+
+use crate::PlaceRoof;
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -20,6 +22,29 @@ pub struct Building {
     pub points: Vec<Point>,
     pub edges: Vec<Edge>,
     pub parts: Vec<Part>,
+    /// What generated it, until an edit of its shape drops it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipe: Option<Recipe>,
+}
+
+/// A generator and its arguments.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "generator", rename_all = "camelCase")]
+pub enum Recipe {
+    ReadyRoof(PlaceRoof),
+}
+
+impl Recipe {
+    /// Takes the recipe along with its building: `place` says where a plan position lands, and
+    /// `angle` how far the building turned, in degrees clockwise seen from above.
+    pub fn turn(&mut self, place: impl Fn([f64; 2]) -> [f64; 2], angle: f64) {
+        match self {
+            Self::ReadyRoof(roof) => {
+                roof.corner = place(roof.corner);
+                roof.turn = (roof.turn + angle).rem_euclid(360.0);
+            }
+        }
+    }
 }
 
 /// A plan position; its height comes from its faces' planes.
@@ -43,20 +68,38 @@ pub struct Edge {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Part {
     pub id: Id,
-    /// Edge ids, counter-clockwise seen from above.
-    pub wall_line: Vec<Id>,
+    /// Counter-clockwise seen from above.
+    pub wall_line: Vec<WallEdge>,
+    /// The walls' top, on the wall line.
     pub eave_height: f64,
     pub faces: Vec<Face>,
 }
 
-/// A roof face: a pitch in degrees, 0 for a flat face at `height`.
+/// An edge of a wall line and of the roof outline over it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WallEdge {
+    pub edge: Id,
+    /// How far, measured level, the roof reaches past the wall.
+    pub overhang: f64,
+}
+
+/// A roof face: a pitch in degrees rising from its base edge at its part's eave height, or
+/// pitch 0 at a height.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Face {
     pub id: Id,
     pub pitch: f64,
-    pub height: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_edge: Option<Id>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
 }
+
+/// The overhang a roof-outline edge starts with at an eave, and at a verge.
+pub const EAVE_OVERHANG: f64 = 0.5;
+pub const VERGE_OVERHANG: f64 = 0.3;
 
 impl Scene {
     /// Every element's id, in document order.
@@ -66,6 +109,42 @@ impl Scene {
 }
 
 impl Building {
+    /// A building of one part over the wall line `corners`, counter-clockwise seen from above,
+    /// with no roof face yet and every edge a verge.
+    pub fn walled(corners: &[[f64; 2]], eave_height: f64, mut id: impl FnMut() -> Id) -> Self {
+        let (building, part) = (id(), id());
+        let points: Vec<Point> = corners
+            .iter()
+            .map(|&[x, z]| Point { id: id(), x, z })
+            .collect();
+        let edges: Vec<Edge> = points
+            .iter()
+            .zip(points.iter().cycle().skip(1))
+            .map(|(from, to)| Edge {
+                id: id(),
+                from: from.id,
+                to: to.id,
+            })
+            .collect();
+        let wall_line = edges.iter().map(|edge| WallEdge {
+            edge: edge.id,
+            overhang: VERGE_OVERHANG,
+        });
+
+        Self {
+            id: building,
+            points,
+            parts: vec![Part {
+                id: part,
+                wall_line: wall_line.collect(),
+                eave_height,
+                faces: Vec::new(),
+            }],
+            edges,
+            recipe: None,
+        }
+    }
+
     fn ids(&self) -> impl Iterator<Item = Id> {
         let parts = self
             .parts
@@ -90,5 +169,15 @@ impl Building {
 
     pub fn edge(&self, id: Id) -> Option<&Edge> {
         self.edges.iter().find(|edge| edge.id == id)
+    }
+}
+
+impl Part {
+    /// Where each wall-line edge starts and ends, in the wall line's order.
+    pub fn sides(&self, building: &Building) -> Vec<(Id, [[f64; 2]; 2])> {
+        self.wall_line
+            .iter()
+            .filter_map(|side| Some((side.edge, building.ends(building.edge(side.edge)?)?)))
+            .collect()
     }
 }

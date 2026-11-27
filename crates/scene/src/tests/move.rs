@@ -61,7 +61,7 @@ fn a_move_answers_with_the_moved_meshes_and_no_value_it_left_alone() {
     assert_eq!(
         answer.changed.meshes[&Id(11)].positions,
         [
-            6.0, 2.5, -4.5, 2.0, 2.5, -4.5, 2.0, 2.5, -1.5, 6.0, 2.5, -1.5
+            6.3, 2.5, -4.8, 1.7, 2.5, -4.8, 1.7, 2.5, -1.2, 6.3, 2.5, -1.2
         ]
     );
     // Lengths, areas and heights are as they were.

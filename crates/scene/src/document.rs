@@ -57,6 +57,13 @@ pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
         })
     })?;
 
+    sound(&document)?;
+
+    Ok((document.scene, document.next_id))
+}
+
+/// Refuses a document that does not hold together.
+fn sound(document: &Document) -> Result<(), Refusal> {
     refuse(Code::DuplicateId, twice(&document.scene.ids()))?;
     refuse(
         Code::IdBeyondCounter,
@@ -71,7 +78,44 @@ pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
         document.scene.buildings.iter().flat_map(dangling),
     )?;
 
-    Ok((document.scene, document.next_id))
+    let faces = || {
+        let parts = document
+            .scene
+            .buildings
+            .iter()
+            .flat_map(|building| &building.parts);
+
+        parts.flat_map(|part| &part.faces)
+    };
+
+    // A face is pitched from a base edge or level at a height, never both or neither.
+    refuse(
+        Code::MalformedDocument,
+        faces()
+            .filter(|face| face.base_edge.is_some() == face.height.is_some())
+            .map(|face| face.id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        faces()
+            .filter(|face| match face.base_edge {
+                Some(_) => !(face.pitch > 0.0 && face.pitch < 90.0),
+                None => face.pitch.to_bits() != 0,
+            })
+            .map(|face| face.id),
+    )?;
+    refuse(
+        Code::NegativeOverhang,
+        document.scene.buildings.iter().flat_map(|building| {
+            let sides = building.parts.iter().flat_map(|part| &part.wall_line);
+
+            sides
+                .filter(|side| side.overhang < 0.0)
+                .map(|side| side.edge)
+        }),
+    )?;
+
+    Ok(())
 }
 
 fn refuse(code: Code, ids: impl IntoIterator<Item = Id>) -> Result<(), Refusal> {
@@ -94,15 +138,23 @@ fn twice(ids: &[Id]) -> BTreeSet<Id> {
         .collect()
 }
 
-/// The points an edge of `building` names and the edges a wall line names that it lacks.
+/// The points an edge of `building` names and the edges a wall line or a face names that it
+/// lacks.
 fn dangling(building: &Building) -> Vec<Id> {
     let ends = building.edges.iter().flat_map(|edge| [edge.from, edge.to]);
     let lined = building
         .parts
         .iter()
-        .flat_map(|part| part.wall_line.iter().copied());
+        .flat_map(|part| part.wall_line.iter().map(|side| side.edge));
+    // A base edge is one of its own part's wall line.
+    let based = building.parts.iter().flat_map(|part| {
+        let bases = part.faces.iter().filter_map(|face| face.base_edge);
+
+        bases.filter(|&id| part.wall_line.iter().all(|side| side.edge != id))
+    });
 
     ends.filter(|&id| building.points.iter().all(|point| point.id != id))
         .chain(lined.filter(|&id| building.edge(id).is_none()))
+        .chain(based)
         .collect()
 }

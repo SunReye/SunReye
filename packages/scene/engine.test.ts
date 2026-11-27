@@ -2,7 +2,7 @@
 // engine's own cases are the crate's tests; these prove the path through the WASM artifact.
 
 import { expect, test } from "bun:test";
-import type { Operation, Refused } from "./index.d.ts";
+import type { Derived, Operation, Refused } from "./index.d.ts";
 import { openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
@@ -21,9 +21,14 @@ const RECTANGLE: Operation = {
 };
 
 const ROOF = {
-  positions: new Float32Array([4, 2.5, -3, 0, 2.5, -3, 0, 2.5, 0, 4, 2.5, 0]),
+  // A flat roof reaches 0.3 m past its walls.
+  positions: new Float32Array([4.3, 2.5, -3.3, -0.3, 2.5, -3.3, -0.3, 2.5, 0.3, 4.3, 2.5, 0.3]),
   indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
 };
+
+/** A derived face's area. */
+const area = (face: Derived | undefined): number =>
+  face?.kind === "face" ? face.area : Number.NaN;
 
 test("an engine loads a document, draws a rectangle and saves", () => {
   const engine = openEngine(instance.exports);
@@ -49,7 +54,8 @@ test("an engine loads a document, draws a rectangle and saves", () => {
     eaveHeight: 2.5,
     ridgeHeight: 2.5,
   });
-  expect(answer.changed.derived.get(11)).toEqual({ kind: "face", pitch: 0, area: 12 });
+  expect(answer.changed.derived.get(11)).toMatchObject({ kind: "face", pitch: 0 });
+  expect(area(answer.changed.derived.get(11))).toBeCloseTo(4.6 * 3.6, 9);
   expect(answer.changed.derived.get(8)).toEqual({ kind: "edge", length: 3 });
 
   const saved = engine.save();
@@ -60,10 +66,13 @@ test("an engine loads a document, draws a rectangle and saves", () => {
 
   expect(again.load(saved)).toMatchObject({ created: answer.created, deleted: [] });
   expect(again.save()).toBe(saved);
-  expect(again.read([11])).toEqual({
-    meshes: new Map([[11, ROOF]]),
-    derived: new Map([[11, { kind: "face", pitch: 0, area: 12 }]]),
-  });
+
+  const read = again.read([11]);
+
+  if ("refused" in read) throw new Error(read.refused.code);
+
+  expect(read.meshes).toEqual(new Map([[11, ROOF]]));
+  expect(area(read.derived.get(11))).toBeCloseTo(4.6 * 3.6, 9);
 });
 
 /** As much of an answer as these tests read. */
@@ -75,9 +84,9 @@ interface Drawn {
   };
 }
 
-/** The roof face's first corner's x in an answer, or the code it was refused with. */
+/** The north wall's first corner's x in an answer, or the code it was refused with. */
 const east = (answer: Drawn | Refused) =>
-  "refused" in answer ? answer.refused.code : answer.changed.meshes.get(11)?.positions[0];
+  "refused" in answer ? answer.refused.code : answer.changed.meshes.get(7)?.positions[0];
 
 const turned = (angle: number): Operation => ({ op: "rotate", ids: [1], centre: [0, 0], angle });
 
@@ -123,6 +132,38 @@ test("a refusal is an answer of its code and ids", () => {
     refused: { code: "unknown_field", ids: [] },
   });
   expect(engine.save()).toBe(EMPTY);
+});
+
+test("a ready roof is placed, pitched and given an overhang", () => {
+  const engine = openEngine(instance.exports);
+
+  const placed = engine.apply({
+    op: "placeRoof",
+    roof: "satteldach",
+    corner: [0, 0],
+    width: 10,
+    depth: 8,
+    eaveHeight: 3,
+    top: 7,
+  });
+
+  expect(placed).toMatchObject({ created: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
+  expect(engine.save()).toContain('"recipe":{"generator":"readyRoof","roof":"satteldach",');
+
+  const pitched = engine.apply({ op: "setPitch", face: 11, pitch: 30 });
+
+  if ("refused" in pitched) throw new Error(pitched.refused.code);
+
+  expect(pitched.changed.derived.get(11)).toMatchObject({ kind: "face", pitch: 30 });
+  expect(pitched.changed.derived.get(2)).toMatchObject({ kind: "part", eaveHeight: 3 });
+
+  expect(engine.apply({ op: "setOverhang", edge: 8, overhang: 0 })).toMatchObject({ deleted: [] });
+  expect(engine.apply({ op: "setOverhang", edge: 8, overhang: -0.1 })).toEqual({
+    refused: { code: "negative_overhang", ids: [8] },
+  });
+  expect(engine.apply({ op: "setPitch", face: 3, pitch: 30 })).toEqual({
+    refused: { code: "unknown_id", ids: [3] },
+  });
 });
 
 test("a mesh outlives the calls after it", () => {

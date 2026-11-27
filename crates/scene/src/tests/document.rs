@@ -169,7 +169,10 @@ fn a_reference_to_no_element_is_refused() {
         }
     );
     assert_eq!(
-        refusal(&document(r#""wallLine":[7,"#, r#""wallLine":[5,"#)),
+        refusal(&document(
+            r#""wallLine":[{"edge":7,"#,
+            r#""wallLine":[{"edge":5,"#
+        )),
         Refusal {
             code: Code::UnknownId,
             ids: vec![Id(5)]

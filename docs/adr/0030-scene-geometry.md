@@ -63,6 +63,17 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Beside, then instead.* Until step 2's editor is on the engine, `@sunreye/scene` keeps its TypeScript operations and offers the engine beside them.
 - *The handle.* The glue crate names each engine by a number. A reply is a JSON header followed by the meshes' bytes, which the wrapper copies into typed arrays of its own. The wrapper takes an instance of the artifact, so that `pv` can later read the scene in the same memory.
 
+**(amended 2026-11-27, spec #896 ticket 2)** What the roof code settled:
+- *A face's plane.* A pitched face passes through its base edge at its part's eave height and rises inward at its pitch; a flat face is level at its height. A base edge is an edge of its own part's wall line. A face without a base edge takes no typed pitch.
+- *Where planes meet.* Over a part, the roof is the lowest of its faces' planes: they meet in ridges, hips and apexes. Faces whose base edges meet at a wall-line corner turned inward meet in a valley instead: there the higher of them is the roof. A face is the area of the roof outline over which its plane is the roof.
+- *A roof-outline edge* is named by the wall-line edge under it, and its overhang is stored with that edge's place in the wall line. It takes its starting overhang when it is made; a flat roof's edges are verges.
+- *Heights are over the wall line.* A part's ridge height is its roof's highest point over its wall line, as its eave height is its walls' top there, so no overhang changes either. A ready roof's top is that ridge height.
+- *Area.* A face's area is its own, sloped, its overhang included.
+- *Single precision.* Meshes are single precision, and corners that fall together there are one corner: a Zeltdach's two pitches miss one apex by a rounding. Stored geometry and derived values keep no tolerance.
+- *The recipe* is its building's: a ready roof's arguments. A typed pitch drops it; an overhang keeps it. A Move or Rotate of the whole building takes its corner and turn along; one of only some of its points edits its shape and drops it.
+- *The document* stores a wall line as its edges, each with its overhang; a face as its pitch and its base edge, or its height; a building's recipe. Loading also refuses a negative overhang, a base edge outside its part's wall line, a face with both or neither of a base edge and a height, and a pitch its face cannot have. It trusts a wall line to close and to run counter-clockwise.
+- *Standing* is not stored yet: every part stands on the ground until a part stands on a face (ticket 7).
+
 **(amended 2026-11-27, spec #896 ticket 3)**
 - *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
 

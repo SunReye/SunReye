@@ -57,7 +57,9 @@ fn a_preview_answers_with_what_changed_since_the_one_shown_before() {
     );
     assert_eq!(
         answer.changed.meshes[&Id(11)].positions,
-        [4.0, 2.5, -3.0, 0.0, 2.5, -3.0, 0.0, 2.5, 0.0, 4.0, 2.5, 0.0]
+        [
+            4.3, 2.5, -3.3, -0.3, 2.5, -3.3, -0.3, 2.5, 0.3, 4.3, 2.5, 0.3
+        ]
     );
 
     let same = engine.preview(&moved(&[12], [1.0, 0.0])).unwrap();
