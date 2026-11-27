@@ -1092,9 +1092,31 @@ const ROOFS: [ReadyRoof; 14] = [
     ReadyRoof::Tonnendach,
 ];
 
+/// Where `ready` stands in [`ROOFS`]: a new roof does not compile until it is listed.
+const fn listed(ready: ReadyRoof) -> usize {
+    match ready {
+        ReadyRoof::Satteldach => 0,
+        ReadyRoof::Pultdach => 1,
+        ReadyRoof::VersetztesPultdach => 2,
+        ReadyRoof::Flachdach => 3,
+        ReadyRoof::FlachdachMitAttika => 4,
+        ReadyRoof::Walmdach => 5,
+        ReadyRoof::Krueppelwalmdach => 6,
+        ReadyRoof::Zeltdach => 7,
+        ReadyRoof::Mansarddach => 8,
+        ReadyRoof::Mansardwalmdach => 9,
+        ReadyRoof::Schleppdach => 10,
+        ReadyRoof::Sheddach => 11,
+        ReadyRoof::Schmetterlingsdach => 12,
+        ReadyRoof::Tonnendach => 13,
+    }
+}
+
 #[test]
 fn every_ready_roof_loads_back_to_the_same_document_and_reading() {
-    for placing in ROOFS {
+    for (at, placing) in ROOFS.into_iter().enumerate() {
+        assert_eq!(listed(placing), at);
+
         let (engine, answer) = placed(placing);
         let mut again = Engine::default();
         let loaded = again.load(&engine.save()).unwrap();
