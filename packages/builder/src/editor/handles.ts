@@ -1,11 +1,38 @@
-// The gizmo drawn (ADR 32 *Editor look*, #924): Move's arrows and free drag and Rotate's ring as
-// lines after the model, through it, never in its shading. No index, so no mesh count grows.
+// The gizmo drawn (ADR 32 *Editor look*, #924, #925): Move's arrows and free drag, Rotate's ring
+// and Edit shape's edges as lines, Resize's handles and Edit shape's points as dots, all after
+// the model, through it, never in its shading. No index, so no mesh count grows.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws in place. */
-import { BufferAttribute, BufferGeometry, Group, LineBasicMaterial, LineSegments } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Points,
+  PointsMaterial,
+} from "three";
 import type { Vec3 } from "./camera.ts";
 import type { Handle } from "./gizmo.ts";
 
-const COLOURS = { x: 0xea580c, z: 0x2563eb, eave: 0x16a34a, free: 0x334155, ring: 0x2563eb };
+const COLOURS = {
+  x: 0xea580c,
+  z: 0x2563eb,
+  eave: 0x16a34a,
+  free: 0x334155,
+  ring: 0x2563eb,
+  edge: 0xea580c,
+  corner: 0x2563eb,
+  pitch: 0x16a34a,
+  eaveHeight: 0x9333ea,
+  point: 0x2563eb,
+  line: 0x2563eb,
+};
+
+/** What Edit shape has picked. */
+const PICKED = 0xf59e0b;
+
+/** A handle that stands at one place is a dot this many pixels across, however near. */
+const DOT = 12;
 
 /** The ring's segments, and the free drag's square as a part of an arrow's foot. */
 const STEPS = 64;
@@ -13,8 +40,14 @@ const STEPS = 64;
 /** An arrow's head, as a part of its length. */
 const HEAD = 0.18;
 
+/** A handle drawn as lines. */
+type Lined = Extract<Handle, { readonly handle: "arrow" | "free" | "ring" | "line" }>;
+
+const lined = (handle: Handle): handle is Lined =>
+  ["arrow", "free", "ring", "line"].includes(handle.handle);
+
 /** The pairs of points `handle` is drawn with. */
-function segmentsOf(handle: Handle): readonly Vec3[] {
+function segmentsOf(handle: Lined): readonly Vec3[] {
   if (handle.handle === "ring") {
     const { centre, radius } = handle;
 
@@ -42,6 +75,8 @@ function segmentsOf(handle: Handle): readonly Vec3[] {
 
   const { from, to } = handle;
 
+  if (handle.handle === "line") return [from, to];
+
   const [dx, dz] = [(to[0] - from[0]) * HEAD, (to[2] - from[2]) * HEAD];
 
   const barb = (side: number): Vec3 => [
@@ -53,63 +88,79 @@ function segmentsOf(handle: Handle): readonly Vec3[] {
   return [from, to, to, barb(1), to, barb(-1)];
 }
 
+const positioned = (points: readonly Vec3[]): BufferGeometry =>
+  new BufferGeometry().setAttribute(
+    "position",
+    new BufferAttribute(new Float32Array(points.flat()), 3),
+  );
+
 export class Handles {
   readonly group = new Group();
-  readonly #materials = new Map<number, LineBasicMaterial>();
-  readonly #lines: LineSegments<BufferGeometry, LineBasicMaterial>[] = [];
+  readonly #lines = new Map<number, LineBasicMaterial>();
+  readonly #dots = new Map<number, PointsMaterial>();
+  readonly #shown: (LineSegments | Points)[] = [];
   #drawn: readonly Handle[] = [];
+  #picked: number | undefined;
 
   constructor() {
     this.group.renderOrder = 3;
   }
 
-  /** Draws `handles` in place of those drawn; the same list again draws nothing new. */
-  draw(handles: readonly Handle[]): void {
-    if (handles === this.#drawn) return;
+  /** Draws `handles` in place of those drawn, the one on element `picked` in a colour of its
+   * own; the same list and pick again draw nothing new. */
+  draw(handles: readonly Handle[], picked?: number): void {
+    if (handles === this.#drawn && picked === this.#picked) return;
 
-    this.#drawn = handles;
+    [this.#drawn, this.#picked] = [handles, picked];
     this.#clear();
 
     for (const handle of handles) {
-      const points = segmentsOf(handle).flat();
+      const chosen = picked !== undefined && "id" in handle && handle.id === picked;
+      const own = COLOURS[handle.handle === "arrow" ? handle.axis : handle.handle];
+      const colour = chosen ? PICKED : own;
 
-      const geometry = new BufferGeometry().setAttribute(
-        "position",
-        new BufferAttribute(new Float32Array(points), 3),
-      );
+      const shown = lined(handle)
+        ? new LineSegments(positioned(segmentsOf(handle)), this.#line(colour))
+        : new Points(positioned([handle.at]), this.#dot(colour));
 
-      const line = new LineSegments(
-        geometry,
-        this.#material(COLOURS[handle.handle === "arrow" ? handle.axis : handle.handle]),
-      );
-
-      line.renderOrder = 3;
-      this.#lines.push(line);
-      this.group.add(line);
+      shown.renderOrder = 3;
+      this.#shown.push(shown);
+      this.group.add(shown);
     }
   }
 
   dispose(): void {
     this.#clear();
 
-    for (const material of this.#materials.values()) material.dispose();
+    for (const material of [...this.#lines.values(), ...this.#dots.values()]) material.dispose();
   }
 
-  #material(color: number): LineBasicMaterial {
-    let material = this.#materials.get(color);
+  #line(color: number): LineBasicMaterial {
+    let material = this.#lines.get(color);
 
     if (material === undefined) {
       material = new LineBasicMaterial({ color, depthTest: false });
-      this.#materials.set(color, material);
+      this.#lines.set(color, material);
+    }
+
+    return material;
+  }
+
+  #dot(color: number): PointsMaterial {
+    let material = this.#dots.get(color);
+
+    if (material === undefined) {
+      material = new PointsMaterial({ color, size: DOT, sizeAttenuation: false, depthTest: false });
+      this.#dots.set(color, material);
     }
 
     return material;
   }
 
   #clear(): void {
-    for (const line of this.#lines) line.geometry.dispose();
+    for (const shown of this.#shown) shown.geometry.dispose();
 
-    this.#lines.length = 0;
+    this.#shown.length = 0;
     this.group.clear();
   }
 }

@@ -85,9 +85,15 @@ export class Picks {
     if (picked === undefined || !this.#selection.some(({ id }) => id === picked.id))
       this.#select(picked === undefined ? [] : [picked]);
 
-    const items = [...itemsFor(this.#selection, modes), ...more];
+    const items = [...itemsFor(this.#selection, modes, this.#filter.pickable), ...more];
     this.#wallSpot = hit?.wallSpot;
     this.#menu = items.length > 0 ? { at, items } : undefined;
+    this.#changed();
+  }
+
+  /** Opens the menu of a mode's own `items` at `at`: the selection stays. */
+  open(at: Pixel, items: readonly Item[]): void {
+    this.#menu = { at, items };
     this.#changed();
   }
 
@@ -99,7 +105,10 @@ export class Picks {
     if (id === this.#hovered) return;
 
     this.#hovered = id;
-    this.#outline = { ...this.#outline, hovered: this.#meshesOf(id === undefined ? [] : [id]) };
+    this.#outline = {
+      ...this.#outline,
+      hovered: meshesIn(this.#read(id === undefined ? [] : [id])),
+    };
     this.#changed();
   }
 
@@ -140,13 +149,16 @@ export class Picks {
   }
 
   /** The elements the answers named. */
-  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
   get known(): Known {
     return this.#known;
   }
 
+  /** The selection, each with its kind. */
+  get picked(): readonly Picked[] {
+    return this.#selection;
+  }
+
   /** Selects `picked` in place of the selection. */
-  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
   take(picked: readonly Picked[]): void {
     this.#select(picked);
   }
@@ -164,11 +176,6 @@ export class Picks {
     this.#settled(result);
 
     return true;
-  }
-
-  /** Before a drag: what a refusal during it would draw red, read while reads answer. */
-  prepare(): void {
-    this.#known.prepare(this.#engine);
   }
 
   /** A drag's begin or preview: noted as a step is, but nothing is read, as the engine refuses
@@ -204,7 +211,7 @@ export class Picks {
     const ids = this.#refused?.ids ?? [];
 
     // Read before a drag during one, now outside one.
-    this.#red = this.#known.meshesOf(ids) ?? this.#meshesOf(ids);
+    this.#red = this.#known.meshesOf(ids) ?? meshesIn(this.#read(ids));
 
     if ("refused" in result) this.#changed();
 
@@ -259,11 +266,6 @@ export class Picks {
     this.#outline = { ...this.#outline, selected: meshesIn(reading) };
     this.#inspected = inspectedOf(selection, reading);
     this.#changed();
-  }
-
-  /** The ids of the meshes `ids` are drawn with. */
-  #meshesOf(ids: readonly Id[]): readonly Id[] {
-    return meshesIn(this.#read(ids));
   }
 
   /** What the engine reads of `ids`; none for none, or refused. */

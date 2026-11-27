@@ -23,6 +23,10 @@
     distance: { label: m.editor_field_distance, unit: "m", digits: 2 },
     direction: { label: m.editor_field_direction, unit: "°", digits: 1 },
     angle: { label: m.editor_field_angle, unit: "°", digits: 1 },
+    length: { label: m.editor_field_length, unit: "m", digits: 2 },
+    width: { label: m.editor_field_width, unit: "m", digits: 2 },
+    pitch: { label: m.editor_field_pitch, unit: "°", digits: 1 },
+    height: { label: m.editor_field_height, unit: "m", digits: 2 },
   } satisfies Record<Field["name"], { label: () => string; unit: string; digits: number }>;
 
   /** A typed number: a decimal comma as a point. */

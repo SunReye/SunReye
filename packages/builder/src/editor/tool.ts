@@ -4,6 +4,7 @@ import type { Id, Operation } from "@sunreye/scene";
 import type { Box } from "./box.ts";
 import type { Camera, Canvas, Pixel, Ray } from "./camera.ts";
 import type { Grip, Handle } from "./gizmo.ts";
+import type { Item } from "./menu.ts";
 
 /** The keys held with a pointer or a key. */
 export interface Modifiers {
@@ -46,12 +47,15 @@ export interface Shown {
   readonly values?: Values;
   /** How far a Move drag has moved the selection, x and z: the gizmo follows it. */
   readonly offset?: readonly [number, number];
+  /** The point or edge Edit shape has picked: what its menu and Delete act on. */
+  readonly picked?: Id;
 }
 
-/** One value of the value box: metres for a distance, degrees clockwise seen from above for a
- * direction (from north) and an angle (from where the drag began). */
+/** One value of the value box: metres for a distance, a length, a width and a height, degrees
+ * for a pitch, and degrees clockwise seen from above for a direction (from north) and an angle
+ * (from where the drag began). */
 export interface Field {
-  readonly name: "distance" | "direction" | "angle";
+  readonly name: "distance" | "direction" | "angle" | "length" | "width" | "pitch" | "height";
   readonly value: number;
 }
 
@@ -100,6 +104,12 @@ export interface Tool {
   readonly escape: (desk: Desk) => boolean;
   /** Values typed into the value box, one for each of its fields. */
   readonly type?: (values: readonly number[], desk: Desk) => void;
+  /** A right click let go where it was pressed: what the mode offers there, in place of the
+   * selection's verbs; none where it is on nothing of the mode's. */
+  readonly context?: (input: Pointed, desk: Desk) => readonly Item[] | undefined;
+  /** An action asked for: true where the mode takes it, as Edit shape takes Delete for the
+   * point it picked. */
+  readonly act?: (action: string, desk: Desk) => boolean;
   /** Another step was taken: what the mode held of the last one goes. */
   readonly forget?: () => void;
   /** What it shows now: another object whenever that changes, the same one while it does not. */
@@ -113,8 +123,9 @@ const STILL = 4;
 export const still = (from: Pixel, to: Pixel): boolean =>
   Math.hypot(to[0] - from[0], to[1] - from[1]) <= STILL;
 
-/** The right button: a click is a press let go where it was pressed. */
-export class RightButton {
+/** A button of the pointer, the right or the left: a click is a press let go where it was
+ * pressed. */
+export class Button {
   #pressed: { readonly id: number; readonly at: Pixel } | undefined;
 
   /** Answers whether `pointed` lets go of a press where it was pressed. */

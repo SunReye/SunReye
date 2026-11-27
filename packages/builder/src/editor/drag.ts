@@ -4,7 +4,9 @@
 // read before the drag, moved only by the drag's own values.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays, and picking is changed in place. */
 import type { Answer, Engine, Operation, Refused } from "@sunreye/scene";
-import { gripOf, type Grip } from "./gizmo.ts";
+import type { Mode } from "./filter.ts";
+import type { Grip } from "./gizmo.ts";
+import { Grips } from "./grips.ts";
 import type { Picks } from "./picks.ts";
 import type { Session } from "./session.ts";
 
@@ -17,47 +19,38 @@ export interface Reached {
 
 export class Drag {
   readonly #reached: Reached;
+  readonly #grips: Grips;
   #running = false;
-  /** What the grip was read for, and the grip. */
-  #gripped = "";
-  #grip: Grip | undefined;
 
   constructor(reached: Reached) {
     this.#reached = reached;
+    this.#grips = new Grips(reached.engine, reached.picks);
   }
 
   get running(): boolean {
     return this.#running;
   }
 
-  /** Where the gizmo stands for the selection, where the mode has one: read again only once the
-   * selection changed or an answer came; the last one while a drag runs. */
-  gripOf(gripped: boolean): Grip | undefined {
-    const { selected: ids, answers } = this.#reached.picks;
+  /** Where the handles of `mode` stand for the selection, where the mode has them: read again
+   * only once the selection or the mode changed or an answer came; while a drag runs, as its
+   * previews leave them. */
+  gripOf(mode: Mode, gripped: boolean): Grip | undefined {
+    const { selected, answers } = this.#reached.picks;
 
     if (!gripped) return undefined;
 
-    const key = `${answers}:${ids.join(",")}`;
-
-    if (this.#running || key === this.#gripped) return this.#grip;
-
-    this.#gripped = key;
-
-    const reading = ids.length === 0 ? undefined : this.#reached.engine.read(ids);
-
-    this.#grip = reading === undefined || "refused" in reading ? undefined : gripOf(reading);
-
-    return this.#grip;
+    return this.#running ? this.#grips.last : this.#grips.of(mode, selected, answers);
   }
 
   begin(operation: Operation): boolean {
     const { engine, picks } = this.#reached;
 
-    picks.prepare();
+    // What a refusal during the drag would draw red, read while reads answer.
+    picks.known.prepare(engine);
 
     const result = engine.begin(operation);
 
-    this.#running = picks.previewed(result);
+    this.#running = this.#shown(result);
 
     if (!this.#running) picks.ended(result, false);
 
@@ -65,7 +58,17 @@ export class Drag {
   }
 
   preview(operation: Operation): boolean {
-    return this.#reached.picks.previewed(this.#reached.engine.preview(operation));
+    return this.#shown(this.#reached.engine.preview(operation));
+  }
+
+  /** A begin's or a preview's answer, told to picking and to the handles standing on the
+   * object; answers whether the engine took it. */
+  #shown(result: Answer | Refused): boolean {
+    if (!this.#reached.picks.previewed(result)) return false;
+
+    this.#grips.fold(result);
+
+    return true;
   }
 
   /** The last valid preview as one step: a refusal before it stays shown. */

@@ -1,7 +1,7 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
-import type { Mode } from "./filter.ts";
-import type { Choice } from "./menu.ts";
+import type { Kind, Mode } from "./filter.ts";
+import { offered, type Choice } from "./menu.ts";
 import type { Surfaced } from "./surfaces.ts";
 import type { Modifiers } from "./tool.ts";
 
@@ -21,9 +21,12 @@ export const KEYS = new Map<string, Action | "back">([
   ["escape", "back"],
   ["m", "move"],
   ["r", "rotate"],
+  ["s", "resize"],
+  ["e", "editShape"],
   ["b", "rectangle"],
   ["delete", "delete"],
   ["backspace", "delete"],
+  ["mod+d", "duplicate"],
   ["mod+s", "save"],
   ["mod+z", "undo"],
   ["mod+shift+z", "redo"],
@@ -38,4 +41,31 @@ export function chordOf({
   const mod = ctrl || meta;
 
   return `${mod ? "mod+" : ""}${alt ? "alt+" : ""}${mod && shift ? "shift+" : ""}${key.toLowerCase()}`;
+}
+
+/** What an action is asked of: the filter in force and what is selected. */
+export interface Asked {
+  readonly filter: { readonly pickable: readonly Kind[] };
+  readonly selected: readonly unknown[];
+}
+
+/** The actions that are done to the selection, and need one. */
+const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
+  "delete",
+  "properties",
+  "duplicate",
+]);
+
+/** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
+ * on a selection, the history always. The surfaces offer their own. */
+export function offers(
+  action: Exclude<Action, "alignView" | Surfaced>,
+  modes: readonly Mode[],
+  { filter, selected }: Readonly<Asked>,
+): boolean {
+  if (action === "undo" || action === "redo") return true;
+
+  return (
+    offered(action, modes, filter.pickable) && (selected.length > 0 || !ON_SELECTION.has(action))
+  );
 }
