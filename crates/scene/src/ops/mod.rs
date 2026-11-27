@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::Refusal;
 use crate::draft::Draft;
 
+mod regenerate;
 mod selection;
 mod shape;
 
@@ -42,6 +43,7 @@ operations! {
     insert_point::InsertPoint,
     r#move::Move,
     move_point::MovePoint,
+    resize::Resize,
     rotate::Rotate,
     set_overhang::SetOverhang,
     set_pitch::SetPitch,

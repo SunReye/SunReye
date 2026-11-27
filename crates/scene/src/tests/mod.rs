@@ -11,6 +11,7 @@ mod r#move;
 mod move_point;
 mod place_roof;
 mod read;
+mod resize;
 mod rotate;
 mod set_overhang;
 mod set_pitch;

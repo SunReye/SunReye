@@ -91,6 +91,10 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read included. Save alone answers, with the scene as last previewed: it has no refusal to give. Preview, commit and cancel without a drag are refused (`no_drag`).
 - *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
 
+**(amended 2026-11-27, spec #896 ticket 8)**
+- *Resize* takes a building's id, a handle and its value: `edge` with a wall-line edge's id and metres outward; `corner` with a point's id and how far it goes along x and z; `pitch` with a face's id and degrees. A value of another shape than its handle's is the host's mistake, not a refusal. What each does is ADR 30's.
+- A handle that is not the building's is refused: `unknown_id` where the scene has no such element, `wrong_kind` where it has.
+
 **(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled (its geometry is ADR 30's):
 - *Move point, insert point, delete point and delete* are `movePoint` (a point, a plan position), `insertPoint` (an edge, metres from its start, inside it), `deletePoint` (a point) and `delete` (ids of buildings, parts, faces, edges and points; one that goes with another named beside it goes once).
 - *New code:* `crossing_face`. It and `collapsing_face` name the faces, and for an edge without length the edge, whose wall collapses.
