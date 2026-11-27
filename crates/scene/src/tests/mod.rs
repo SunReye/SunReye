@@ -3,6 +3,8 @@
 mod document;
 mod drag;
 mod draw_rectangle;
+mod fixed_face;
+mod import_building;
 mod r#move;
 mod place_roof;
 mod read;

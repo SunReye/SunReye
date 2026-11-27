@@ -77,6 +77,15 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 **(amended 2026-11-27, spec #896 ticket 3)**
 - *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
 
+**(amended 2026-11-27, spec #896 ticket 10)** What fixed faces and the fit settled:
+- *A fixed face* is its part's, stored beside its roof faces as its own corners in space, counter-clockwise seen from outside. It is drawn as that polygon and tells its pitch and area from it. No plane of its part's roof cuts it, and it cuts none.
+- *Not edited.* A fixed face goes with its part or building in a Move or Rotate of the whole wall line under it. Any other edit of its shape, or of the wall line under it, is refused; deleting it is not.
+- *The fit* takes all of a part's imported faces together. Each is guessed: pitched from the wall-line edge it lies on at the eave height, up to its corner farthest in; else level, midway between its lowest and highest corner. The guesses are kept where the roof worked out from them is the imported one within 1 mm: every corner of a face, drawn or imported, lies within 1 mm of the other's outline, and their areas differ by no more than 1 mm along the outline. They are stored exact, the imported corners gone.
+- *Together or not at all.* Where one face of a part does not fit, all of its faces are kept fixed: a roof is worked out from all of a part's faces, so the fitted ones would be drawn through a fixed neighbour.
+- *An imported building* has no overhang and no recipe. Its wall line and faces are turned counter-clockwise where the model winds them the other way.
+- *Walls under fixed faces* close up to the part's eave height only: a gable under a fixed face stays open until walls can follow a polygon.
+- *The tolerance* is the fit's alone. Loading a fixed face checks only that it has three corners.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);

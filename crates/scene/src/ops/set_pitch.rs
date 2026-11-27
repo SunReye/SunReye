@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::fixed;
 use crate::draft::Draft;
 use crate::{Code, Id, Refusal};
 
@@ -22,6 +23,8 @@ impl SetPitch {
         if !(self.pitch > 0.0 && self.pitch < 90.0) {
             return Err(Refusal::of(Code::InvalidNumber));
         }
+
+        fixed::unedited(draft.scene, &[self.face])?;
 
         for building in &mut draft.scene.buildings {
             let mut faces = building.parts.iter_mut().flat_map(|part| &mut part.faces);

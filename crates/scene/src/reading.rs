@@ -2,8 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use crate::polygon;
 use crate::roof::{self, Flat, Roof};
-use crate::scene::{Building, Edge, Part, Scene};
+use crate::scene::{Building, Edge, FixedFace, Part, Scene};
 use crate::{Answer, Code, Derived, Id, Mesh, Reading, Refusal};
 
 /// What turned `before` into `after`: the meshes and values that differ, building by building.
@@ -92,6 +93,8 @@ impl Reading {
             self.part(building, part);
         } else if let Some(part) = roofed(building, id) {
             self.face(part, &roof::of(building, part), id);
+        } else if let Some(face) = fixed(building, id) {
+            self.fixed(face);
         } else if let Some(edge) = building.edge(id) {
             self.edge(building, edge);
         } else {
@@ -113,17 +116,24 @@ impl Reading {
 
     fn part(&mut self, building: &Building, part: &Part) {
         let roof = roof::of(building, part);
+        let fixed = part.fixed_faces.iter().flat_map(|face| &face.polygon);
 
         self.derived.insert(
             part.id,
             Derived::Part {
                 eave_height: part.eave_height,
-                ridge_height: roof.ridge_height,
+                ridge_height: fixed
+                    .map(|corner| corner[1])
+                    .fold(roof.ridge_height, f64::max),
             },
         );
 
         for face in &part.faces {
             self.face(part, &roof, face.id);
+        }
+
+        for face in &part.fixed_faces {
+            self.fixed(face);
         }
 
         for (id, wall) in &roof.walls {
@@ -145,12 +155,28 @@ impl Reading {
                 id,
                 Derived::Face {
                     pitch: face.pitch,
-                    area: pieces.iter().map(|piece| area(piece)).sum(),
+                    area: pieces.iter().map(|piece| polygon::area(piece)).sum(),
                 },
             );
         }
 
         self.meshes.insert(id, mesh);
+    }
+
+    /// A fixed face is its own polygon: no plane of its part's roof cuts it.
+    fn fixed(&mut self, face: &FixedFace) {
+        let mut mesh = Mesh::default();
+        let level = polygon::level(&face.polygon);
+
+        mesh.add(&face.polygon, level);
+        self.meshes.insert(face.id, mesh);
+        self.derived.insert(
+            face.id,
+            Derived::Face {
+                pitch: polygon::pitch(&face.polygon),
+                area: polygon::area(&face.polygon),
+            },
+        );
     }
 
     fn wall(&mut self, building: &Building, id: Id, wall: &[[f64; 3]]) {
@@ -198,27 +224,11 @@ fn roofed(building: &Building, id: Id) -> Option<&Part> {
     building.parts.iter().find(has)
 }
 
-/// The area of a flat polygon in space.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-fn area(corners: &[[f64; 3]]) -> f64 {
-    let twice = corners
-        .iter()
-        .zip(corners.iter().cycle().skip(1))
-        .map(|(a, b)| {
-            [
-                a[1] * b[2] - a[2] * b[1],
-                a[2] * b[0] - a[0] * b[2],
-                a[0] * b[1] - a[1] * b[0],
-            ]
-        })
-        .fold([0.0; 3], |sum, part| {
-            [sum[0] + part[0], sum[1] + part[1], sum[2] + part[2]]
-        });
+/// The fixed face `id` of `building`.
+fn fixed(building: &Building, id: Id) -> Option<&FixedFace> {
+    let mut faces = building.parts.iter().flat_map(|part| &part.fixed_faces);
 
-    twice[0].hypot(twice[1]).hypot(twice[2]) / 2.0
+    faces.find(|face| face.id == id)
 }
 
 impl Mesh {

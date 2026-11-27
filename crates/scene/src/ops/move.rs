@@ -21,6 +21,11 @@ impl Move {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
+        for corner in selection::fixed(draft.scene, &self.ids)? {
+            corner[0] += x;
+            corner[2] += z;
+        }
+
         for point in selection::points(draft.scene, &self.ids)? {
             point.x += x;
             point.z += z;

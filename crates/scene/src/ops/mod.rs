@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::Refusal;
 use crate::draft::Draft;
 
+mod fixed;
 mod selection;
 
 /// Declares each operation's module, its place in [`Operation`] and its dispatch.
@@ -35,6 +36,7 @@ macro_rules! operations {
 // A new operation is its module and one line here, in alphabetical order.
 operations! {
     draw_rectangle::DrawRectangle,
+    import_building::ImportBuilding,
     place_roof::PlaceRoof,
     r#move::Move,
     rotate::Rotate,

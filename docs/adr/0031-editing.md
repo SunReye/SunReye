@@ -61,6 +61,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
+| import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
 | fill face | a face id, fill rules (ADR 35) |
 | lay row | a face id, a start, an end |
@@ -90,6 +91,10 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *Commit* changes nothing a host has not drawn: its answer is empty. *Cancel* answers with what goes back, and takes the id counter back too: a cancelled drag's ids were never the scene's, and the document is the one from before.
 - *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read included. Save alone answers, with the scene as last previewed: it has no refusal to give. Preview, commit and cancel without a drag are refused (`no_drag`).
 - *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
+
+**(amended 2026-11-27, spec #896 ticket 10)**
+- *Import building* makes a new building of one part from a building model's wall line and roof faces, fitted or kept fixed (ADR 30). Reading a model's file is not the engine's.
+- *New code:* `fixed_face`, naming the fixed faces. It refuses a typed pitch for one, a Resize of a building holding one, and a Move or Rotate of only some points of its part's wall line, which would leave it behind. Every edit of a shape runs this one check first.
 
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
