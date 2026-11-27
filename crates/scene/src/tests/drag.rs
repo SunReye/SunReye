@@ -1,6 +1,15 @@
 use super::draw_rectangle::{beside, rectangle};
 use super::r#move::{drawn, moved, points};
-use crate::{Answer, Code, DrawRectangle, Id, Operation, Refusal};
+use crate::{Answer, Code, DrawLine, DrawRectangle, Engine, Id, Operation, Refusal};
+
+/// A saved document's scene and its id counter, apart: a cancelled drag leaves the first as it
+/// was and the second no lower.
+pub(super) fn counted(document: &str) -> (serde_json::Value, u64) {
+    let mut document: serde_json::Value = serde_json::from_str(document).unwrap();
+    let counter = document["nextId"].take().as_u64().unwrap();
+
+    (document, counter)
+}
 
 fn refusal(code: Code) -> Result<Answer, Refusal> {
     Err(Refusal { code, ids: vec![] })
@@ -116,7 +125,7 @@ fn a_committed_drag_is_one_undo_step() {
 }
 
 #[test]
-fn a_cancelled_drag_leaves_the_saved_document_byte_identical() {
+fn a_cancelled_drag_leaves_the_saved_document_as_it_was_but_for_a_counter_no_lower() {
     let mut engine = drawn();
     let before = engine.save().unwrap();
 
@@ -124,11 +133,50 @@ fn a_cancelled_drag_leaves_the_saved_document_byte_identical() {
     engine.preview(&drawing([16.0, 7.0])).unwrap();
 
     let answer = engine.cancel().unwrap();
+    let ((scene, counter), (after, risen)) = (counted(&before), counted(&engine.save().unwrap()));
 
-    // The id counter included: the drawn ids were never the scene's.
-    assert_eq!(engine.save().unwrap(), before);
+    assert_eq!(after, scene);
+    assert!(risen >= counter, "{risen} is under {counter}");
     assert_eq!(answer.deleted, (12..=22).map(Id).collect::<Vec<_>>());
     assert_eq!(answer.changed.meshes.len(), 0);
+}
+
+#[test]
+fn no_id_a_cancelled_drag_showed_is_given_out_again() {
+    let mut engine = drawn();
+    let mut shown = engine.begin(&drawing([14.0, 5.0])).unwrap().created;
+
+    shown.extend(engine.preview(&drawing([16.0, 7.0])).unwrap().created);
+    engine.cancel().unwrap();
+
+    let created = engine.apply(&beside(20.0)).unwrap().created;
+
+    assert_eq!(shown, (12..=22).map(Id).collect::<Vec<_>>());
+    assert_eq!(created, (23..=33).map(Id).collect::<Vec<_>>());
+}
+
+#[test]
+fn no_id_an_earlier_preview_showed_is_given_out_again_after_a_smaller_one() {
+    let mut engine = Engine::default();
+    let line = |points: &[[f64; 2]]| {
+        Operation::DrawLine(DrawLine {
+            points: points.to_vec(),
+        })
+    };
+
+    engine.begin(&line(&[[0.0, 0.0], [1.0, 0.0]])).unwrap();
+
+    // Two lines more than the drag began with, then back to the one.
+    let longer = line(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
+    let shown = engine.preview(&longer).unwrap().created;
+
+    engine.preview(&line(&[[0.0, 0.0], [2.0, 0.0]])).unwrap();
+    engine.cancel().unwrap();
+
+    let created = engine.apply(&rectangle()).unwrap().created;
+
+    assert_eq!(shown.len(), 4);
+    assert!(created.iter().all(|id| !shown.contains(id) && id.0 > 4));
 }
 
 #[test]

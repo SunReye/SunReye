@@ -15,7 +15,8 @@ const STEPS: usize = 200;
 #[derive(Debug)]
 pub struct Engine {
     scene: Scene,
-    /// Only rises; outside the scene so that no snapshot of the scene can take it back.
+    /// Only rises, past every id an answer named; outside the scene so that no snapshot of the
+    /// scene can take it back.
     next_id: u64,
     /// The scene before each step, the latest last.
     done: VecDeque<Scene>,
@@ -29,7 +30,7 @@ pub struct Engine {
 struct Drag {
     operation: Discriminant<Operation>,
     scene: Scene,
-    /// A cancelled drag's ids were never the scene's, so the counter goes back with it.
+    /// Where each preview counts from, so that what a drag draws keeps its ids (ADR 31).
     next_id: u64,
 }
 
@@ -144,7 +145,8 @@ impl Engine {
         };
 
         self.scene = scene;
-        self.next_id = next_id;
+        // A larger preview before this one showed ids this one may not reach.
+        self.next_id = self.next_id.max(next_id);
 
         Ok(answer)
     }
@@ -163,7 +165,8 @@ impl Engine {
         Ok(Answer::default())
     }
 
-    /// Ends the drag with the scene and the id counter as before it began.
+    /// Ends the drag with the scene as before it began. The id counter stays: a host was shown
+    /// the drag's ids.
     ///
     /// # Errors
     /// A refusal where no drag is running.
@@ -172,7 +175,6 @@ impl Engine {
         let answer = reading::between(&self.scene, &drag.scene);
 
         self.scene = drag.scene;
-        self.next_id = drag.next_id;
 
         Ok(answer)
     }

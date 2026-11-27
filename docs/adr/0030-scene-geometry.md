@@ -39,7 +39,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 **Tracing.** Tracing is an operation that creates faces. A part narrower than its overhangs set in from both sides takes them shrunk to fit, with a warning.
 
 **Permanent ids.** Points, edges, faces, parts, buildings and objects have permanent ids, never their place in a list.
-- An id is an integer from one counter per scene, saved with the scene. The counter only rises, through undo too: an undo step holds the scene's state, not the counter, so no id is reused.
+- An id is an integer from one counter per scene, saved with the scene. The counter only rises, through undo and through a cancelled drag too: an undo step and a drag's beginning hold the scene's state, not the counter, so no id is reused.
 - A wall item (an opening, an equipment object, ADR 34) names its part, a wall-line edge by id and an offset in metres from that edge's start. An offset past the edge's end flags the item "needs a new place".
 - A roof item (a module field, a roof chimney, a roof window, existing PV) names its part and roof face by id.
 
@@ -75,7 +75,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Standing* is not stored yet: every part stands on the ground until a part stands on a face (ticket 7, which stores it).
 
 **(amended 2026-11-27, spec #896 ticket 3)**
-- *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
+- *The id counter and drags.* Within a drag each preview counts from where the drag began again (ADR 31). **(amended 2026-11-27, spec #896 owner ruling)** Nothing takes the counter back. A cancelled drag gives back the scene and leaves the counter past the highest id any of its previews answered, a larger preview before a smaller one included: a host was shown those ids, so none is given out again. This replaces ticket 3's exception, under which a cancelled drag took the counter back to where it began.
 
 **(amended 2026-11-27, spec #896 ticket 4)** What tracing settled:
 - *A drawing* is a building without a part: traced lines are its points and edges until Roof from lines makes its roof (ADR 31). It has no walls and no roof outline.

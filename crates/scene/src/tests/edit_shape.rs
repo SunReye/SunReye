@@ -2,6 +2,7 @@
 
 use super::delete::deleted;
 use super::delete_point::deleted as point_deleted;
+use super::drag::counted;
 use super::draw_rectangle::{beside, rectangle};
 use super::insert_point::inserted;
 use super::move_point::moved;
@@ -37,7 +38,7 @@ fn a_dragged_point_is_one_step_and_a_refused_preview_keeps_the_last_valid_one() 
 }
 
 #[test]
-fn a_dragged_insert_keeps_its_ids_from_preview_to_preview_and_a_cancel_takes_them_back() {
+fn a_dragged_insert_keeps_its_ids_from_preview_to_preview_and_a_cancel_takes_its_point_back() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     let before = engine.save().unwrap();
 
@@ -55,7 +56,9 @@ fn a_dragged_insert_keeps_its_ids_from_preview_to_preview_and_a_cancel_takes_the
         Derived::Edge { length: 4.0, .. }
     ));
     assert_eq!(engine.cancel().unwrap().deleted, [13, 14].map(Id));
-    assert_eq!(engine.save().unwrap(), before);
+    // The shape is back; the counter stays past the ids the drag showed.
+    assert_eq!(counted(&engine.save().unwrap()).0, counted(&before).0);
+    assert_eq!(counted(&engine.save().unwrap()).1, 15);
 }
 
 #[test]
