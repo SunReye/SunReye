@@ -2,6 +2,7 @@
 
 mod document;
 mod drag;
+mod draw_line;
 mod draw_rectangle;
 mod r#move;
 mod place_roof;

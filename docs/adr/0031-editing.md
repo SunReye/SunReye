@@ -91,6 +91,10 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read included. Save alone answers, with the scene as last previewed: it has no refusal to give. Preview, commit and cancel without a drag are refused (`no_drag`).
 - *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
 
+**(amended 2026-11-27, spec #896 ticket 4)** What tracing settled:
+- *Draw line* takes its clicks, each an x and z, as one chain. A click exactly on a point already drawn joins it: snapping is the editor's (ADR 32), so the engine joins only what is exactly there. A line of no length is refused (`invalid_number`).
+- *A drawing* is a building without a part: its lines are stored as points and edges until Roof from lines consumes them, and it has no meshes. Lines that touch, cross or lie on top of each other are one building, the first of them; a line that touches none is a new one. A line never meets a building that has a part.
+
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
 - *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.

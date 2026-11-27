@@ -9,6 +9,13 @@ export type ReadyRoof = "satteldach" | "pultdach" | "flachdach" | "walmdach" | "
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
   | {
+      /** A chain of lines from click to click, joined to the drawing it touches: a building
+       * without a part. Crossings split both lines; lines on top of each other are one. */
+      readonly op: "drawLine";
+      /** Each click's x and z. One exactly at a point already drawn joins it. */
+      readonly points: readonly (readonly [number, number])[];
+    }
+  | {
       readonly op: "drawRectangle";
       /** Two opposite corners, each x and z. */
       readonly corners: readonly [readonly [number, number], readonly [number, number]];
