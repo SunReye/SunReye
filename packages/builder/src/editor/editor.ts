@@ -7,7 +7,7 @@ import { Drag } from "./drag.ts";
 import { chordOf, KEYS, type Action, type KeyInput } from "./keys.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
-import { isSurfaced, Surfaces, type Kept, type Store, type Unkept } from "./surfaces.ts";
+import { isSurfaced, Surfaces, type Entry, type Store, type Unkept } from "./surfaces.ts";
 import {
   builtOf,
   GRIPPED,
@@ -24,9 +24,7 @@ import {
 import { Published, type Parts, type View } from "./view.ts";
 import { Views, type Asked, type Canvas, type Look, type WheelInput } from "./views.ts";
 
-export type { Action, Kept, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
-
-export type { Drafts } from "./draft.ts";
+export type { Action, Entry, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
 
 export class Editor {
   readonly #engine: Readonly<Engine>;
@@ -185,9 +183,11 @@ export class Editor {
     this.#publish();
   }
 
-  /** The day the layout applies from, chosen in the inspector's foot: `YYYY-MM-DD`. */
-  day(day: string): void {
-    this.#surfaces.session.day(day);
+  /** A value entered in the inspector: an element's number, one undo step, or its foot's day. */
+  enter(entry: Entry): void {
+    if (this.#drag.running) return;
+
+    this.#surfaces.enter(entry);
     this.#publish();
   }
 

@@ -10,10 +10,10 @@ import {
   type Canvas,
   type Pixel,
 } from "../../../../../../packages/builder/src/editor/camera.ts";
+import type { Drafts } from "../../../../../../packages/builder/src/editor/draft.ts";
+import type { Kept } from "../../../../../../packages/builder/src/editor/session.ts";
 import {
   Editor,
-  type Drafts,
-  type Kept,
   type Modifiers,
   type Opening,
   type PointerInput,

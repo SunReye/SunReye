@@ -128,7 +128,7 @@ test("the day chosen in the inspector's foot is the day the layout applies from"
   // Today, until another day is chosen.
   expect(editor.view.day).toBe("2026-11-27");
 
-  editor.day("2026-11-01");
+  editor.enter({ day: "2026-11-01" });
   editor.act("save");
 
   expect(editor.view.day).toBe("2026-11-01");

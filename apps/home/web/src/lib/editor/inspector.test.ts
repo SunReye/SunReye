@@ -2,8 +2,10 @@
 // The inspector (#908 *Shell*, #928): its drill-in levels choose the filter (ADR 31 *Filters*),
 // it shows the selection's exact numbers, and each edit in it is one undo step. Every test names
 // its mode (ADR 31).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import { bench, clickAt, named } from "./editor.harness.ts";
+import type { Handle } from "../../../../../../packages/builder/src/editor/gizmo.ts";
+import { bench, clickAt, key, named, saved } from "./editor.harness.ts";
 import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 
 test("in Select each level puts its filter in force; the root and an empty scene's first open are Dach", () => {
@@ -60,4 +62,80 @@ test("in Select the Modules level drills to a roof face with its pitch and area"
   expect(editor.view.inspected).toMatchObject([
     { id: A.face, kind: "face", values: { kind: "face", pitch: 0 } },
   ]);
+});
+
+/** The heights the gizmo's arrows stand at. */
+const arrowsAt = (handles: readonly Handle[]): number[] =>
+  handles.flatMap((handle) => (handle.handle === "arrow" ? [handle.from[1]] : []));
+
+test("in Move an eave height typed in the inspector is one undo step and moves the handles", () => {
+  const { editor, engine, calls } = bench(twoHouses());
+  const before = saved(engine);
+
+  clickAt(editor, ON_A);
+  key(editor, "m");
+
+  expect(arrowsAt(editor.view.handles)).toEqual([3, 3]);
+
+  calls.length = 0;
+  editor.enter({ id: A.part, field: "eaveHeight", value: 4.5 });
+
+  const applied = calls.filter(({ name }) => name !== "read");
+
+  expect(named(applied)).toEqual(["apply"]);
+  expect(applied[0]?.args).toEqual([
+    { op: "resize", id: A.building, handle: "eaveHeight", part: A.part, value: 4.5 },
+  ]);
+  expect(editor.view.inspected).toEqual([
+    { id: A.part, kind: "part", values: { kind: "part", eaveHeight: 4.5, ridgeHeight: 4.5 } },
+  ]);
+  expect(arrowsAt(editor.view.handles)).toEqual([4.5, 4.5]);
+  expect(editor.view).toMatchObject({ mode: "move", unsaved: true });
+
+  editor.act("undo");
+
+  expect(saved(engine)).toBe(before);
+  expect(arrowsAt(editor.view.handles)).toEqual([3, 3]);
+});
+
+test("in Select a pitch typed for a roof face in the Modules level sets it, one undo step", () => {
+  const { engine } = bench();
+
+  engine.apply({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
+
+  const { editor, calls } = bench(saved(engine));
+
+  editor.act("level.modules");
+  clickAt(editor, [0, 4, 2.5]);
+
+  const [face] = editor.view.inspected;
+
+  expect(face).toMatchObject({ kind: "face", values: { pitch: 35 } });
+
+  const id = face?.id ?? NaN;
+
+  calls.length = 0;
+  editor.enter({ id, field: "pitch", value: 40 });
+
+  const applied = calls.filter(({ name }) => name !== "read");
+
+  expect(named(applied)).toEqual(["apply"]);
+  expect(applied[0]?.args).toEqual([{ op: "setPitch", face: id, pitch: 40 }]);
+  expect(editor.view.inspected).toMatchObject([{ values: { pitch: 40 } }]);
+
+  editor.act("undo");
+
+  expect(editor.view.inspected).toMatchObject([{ values: { pitch: 35 } }]);
+});
+
+test("in Select a value the engine refuses changes nothing and says why", () => {
+  const { editor, engine } = bench(twoHouses());
+  const before = saved(engine);
+
+  clickAt(editor, ON_A);
+  editor.enter({ id: A.part, field: "eaveHeight", value: -1 });
+
+  expect(saved(engine)).toBe(before);
+  expect(editor.view.refused?.code).toBe("invalid_number");
+  expect(editor.view.unsaved).toBe(false);
 });

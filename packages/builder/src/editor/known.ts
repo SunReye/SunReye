@@ -7,6 +7,8 @@ import type { Answer, Engine, Id } from "@sunreye/scene";
 export class Known {
   /** The buildings and parts named. A building is the one element without a value. */
   readonly #owners = new Set<Id>();
+  /** The buildings named: the elements created without a value. */
+  readonly #buildings = new Set<Id>();
   /** The parts and faces named, for the box. */
   readonly #boxable = new Map<Id, "part" | "face">();
   /** Each owner's meshes, read before the drag under way. */
@@ -16,10 +18,16 @@ export class Known {
   learn({ created, deleted, changed }: Answer): void {
     for (const id of deleted) {
       this.#owners.delete(id);
+      this.#buildings.delete(id);
       this.#boxable.delete(id);
     }
 
-    for (const id of created) if (!changed.derived.has(id)) this.#owners.add(id);
+    for (const id of created) {
+      if (changed.derived.has(id)) continue;
+
+      this.#owners.add(id);
+      this.#buildings.add(id);
+    }
 
     for (const [id, { kind }] of changed.derived) {
       if (kind === "part") this.#owners.add(id);
@@ -35,6 +43,17 @@ export class Known {
     for (const [id, each] of this.#boxable) if (each === kind) ids.push(id);
 
     return ids;
+  }
+
+  /** The building of part `part`, read from the buildings named; none where none holds it. */
+  buildingOf(engine: Pick<Engine, "read">, part: Id): Id | undefined {
+    for (const building of this.#buildings) {
+      const reading = engine.read([building]);
+
+      if (!("refused" in reading) && reading.derived.get(part)?.kind === "part") return building;
+    }
+
+    return undefined;
   }
 
   /** Reads what each owner is drawn with, before a drag. */
