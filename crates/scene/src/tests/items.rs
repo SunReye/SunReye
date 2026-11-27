@@ -595,3 +595,41 @@ fn a_roof_item_lies_on_a_fixed_face_as_on_any_other() {
     assert!(needs_new_place(&engine, 12));
     super::reloads(&engine);
 }
+
+#[test]
+fn drawings_joined_by_a_line_keep_the_items_of_both() {
+    let mut engine = furnished();
+    let second = json!({
+        "op": "placeRoof", "roof": "satteldach", "corner": [20.0, 0.0],
+        "width": 10.0, "depth": 8.0, "eaveHeight": 3.0, "top": 7.0,
+    });
+
+    // A second house, 16, east of the first: its south wall 23 takes the item 28.
+    apply(&mut engine, &second).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "addWallItem", "part": 17, "edge": 23, "offset": 2.0, "width": 1.0}),
+    )
+    .unwrap();
+    // Both lose their south wall and so their part: two drawings that hold items.
+    engine.apply(&deleted(&[8])).unwrap();
+    engine.apply(&deleted(&[23])).unwrap();
+
+    // A line from the first's north-east corner to the second's north-west one makes them one.
+    let line = json!({"op": "drawLine", "points": [[10.0, 0.0], [20.0, 0.0]]});
+    let answer = apply(&mut engine, &line).unwrap();
+
+    assert_eq!(answer.deleted, [Id(16)]);
+    assert!(
+        [13, 14, 15, 28]
+            .iter()
+            .all(|&id| needs_new_place(&engine, id))
+    );
+
+    let saved: Value = serde_json::from_str(&engine.save()).unwrap();
+    let items = saved["scene"]["buildings"][0]["items"].as_array().unwrap();
+    let ids: Vec<&Value> = items.iter().map(|item| &item["id"]).collect();
+
+    assert_eq!(ids, [13, 14, 15, 28]);
+    super::reloads(&engine);
+}

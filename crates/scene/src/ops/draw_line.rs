@@ -218,16 +218,25 @@ impl Sketch {
         // The first it touched is the lowest, so taking the others out leaves it in its place.
         let first = touched.first().copied();
         let mut index = 0;
+        // The items of the drawings that go are the first's now: they outlive their part.
+        let mut items = Vec::new();
 
-        draft.scene.buildings.retain(|_| {
+        draft.scene.buildings.retain_mut(|building| {
             index += 1;
 
-            Some(index - 1) == first || !touched.contains(&(index - 1))
+            let stays = Some(index - 1) == first || !touched.contains(&(index - 1));
+
+            if !stays {
+                items.append(&mut building.items);
+            }
+
+            stays
         });
 
         if let Some(building) = first.and_then(|first| draft.scene.buildings.get_mut(first)) {
             building.points = points;
             building.edges = edges;
+            building.items.append(&mut items);
         } else {
             let id = draft.id();
 
