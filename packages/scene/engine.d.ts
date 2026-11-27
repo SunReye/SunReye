@@ -131,7 +131,7 @@ export interface Engine {
   preview(operation: Operation): Answer | Refused;
   /** Ends the drag as one undo step; the answer is empty. */
   commit(): Answer | Refused;
-  /** Ends the drag with the scene as before it began. */
+  /** Ends the drag with the scene as before it began. No id it showed is given out again. */
   cancel(): Answer | Refused;
   /** Takes back one of the last 200 steps. No id it deletes is given out again. */
   undo(): Answer | Refused;

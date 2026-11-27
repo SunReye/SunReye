@@ -89,7 +89,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 **(amended 2026-11-27, spec #896 ticket 3)** What undo, drags, Move and Rotate settled:
 - *Move and Rotate* take buildings, parts and points, each point once however often it is selected; any other element is refused (`wrong_kind`). A rotation's angle is in degrees, clockwise seen from above; a whole quarter turn is exact.
 - *Begin* shows its operation and answers as the operation does; a refused begin begins no drag. *A preview* runs on the scene from before the drag, with the id counter from before it, so an element a drag draws keeps its id from preview to preview. Its answer is what changed since the scene last shown. A preview of another operation than the drag's is refused (`other_operation`).
-- *Commit* changes nothing a host has not drawn: its answer is empty. *Cancel* answers with what goes back, and takes the id counter back too: a cancelled drag's ids were never the scene's, and the document is the one from before.
+- *Commit* changes nothing a host has not drawn: its answer is empty. *Cancel* answers with what goes back. **(amended 2026-11-27, spec #896 owner ruling:** cancel took the id counter back too, so the document was the one from before**)** The id counter stays where the drag's previews took it, past the highest id any of them answered (ADR 30): the document is the one from before but for `nextId`, which may be higher. A committed drag's counter is as high.
 - *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read and save included **(amended 2026-11-27, spec #896 review:** save was the one call that answered, with the scene as last previewed; a document of a drag no step stands for is one undo could not reach, so it is refused like the rest**)**. Preview, commit and cancel without a drag are refused (`no_drag`).
 - *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
 
@@ -117,6 +117,9 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *Set pitch* also takes a face on a level line (ADR 30): only a level face has no pitch to type (`no_base_edge`).
 - *Roof from lines* also takes the steps among its lines, and makes one part: its lines are free lines of one building, with or without parts (ADR 30). A step or an eave inside the outline is refused (`wrong_kind`), as is an edge a wall stands on.
 - *The smallest rectangle* around a wall line (ADR 35) is a call of its own, `rectangle`, beside read: it takes ids of buildings, parts or points, as Move does, and answers a corner, a width, a depth and a turn as Place roof takes them. It edits nothing, is no undo step and is refused during a drag. Ids that bound no area are refused (`no_outline`).
+
+**(amended 2026-11-27, spec #896 review; accepted by the owner)**
+- *New codes:* `touching_building`, naming the building in the way, where a building made would touch another, and `overlapping_part`, naming the parts, where a part placed or traced onto a face would share ground with another part on it (ADR 35).
 
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.

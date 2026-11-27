@@ -1,3 +1,4 @@
+use super::drag::counted;
 use crate::{Answer, Code, Derived, DrawLine, Engine, Id, Operation, Refusal};
 
 /// Draws one chain of lines from click to click.
@@ -314,7 +315,7 @@ fn a_line_of_no_length_or_a_single_click_is_refused() {
 }
 
 #[test]
-fn a_dragged_line_keeps_its_ids_from_preview_to_preview_and_cancels_to_nothing() {
+fn a_dragged_line_keeps_its_ids_from_preview_to_preview_and_cancels_to_no_line() {
     let mut engine = Engine::default();
     let line = |to: [f64; 2]| {
         Operation::DrawLine(DrawLine {
@@ -335,7 +336,9 @@ fn a_dragged_line_keeps_its_ids_from_preview_to_preview_and_cancels_to_nothing()
 
     engine.cancel().unwrap();
 
-    assert_eq!(engine.save().unwrap(), before);
+    // Nothing is left but the counter, past the ids the drag showed.
+    assert_eq!(counted(&engine.save().unwrap()).0, counted(&before).0);
+    assert_eq!(counted(&engine.save().unwrap()).1, 5);
 }
 
 #[test]
