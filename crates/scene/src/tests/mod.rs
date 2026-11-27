@@ -33,6 +33,7 @@ mod traced_dormers;
 mod traced_valley;
 mod undo;
 mod valley;
+mod wire;
 
 /// A plan position: x and z.
 type Flat = [f64; 2];

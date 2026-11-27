@@ -17,6 +17,8 @@ pub struct Mesh {
 
 /// The values the engine derives for an element: metres, square metres, degrees.
 #[derive(Clone, Debug, PartialEq, Serialize)]
+// Read only by the test that holds the wrapper's declarations against these names.
+#[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Derived {
     #[serde(rename_all = "camelCase")]
@@ -79,6 +81,7 @@ pub struct Answer {
 
 /// Why the engine refused, worded by the host. Stable: a code is never renamed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(rename_all = "snake_case")]
 pub enum Code {
     /// A face would have no area.
