@@ -670,6 +670,56 @@ mod exports {
         leak_bytes(crate::engine::read(engine, input))
     }
 
+    /// Begins a drag of an operation on engine `engine`.
+    ///
+    /// # Safety
+    /// `input`/`input_len` name a live buffer from `reserve`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn engine_begin(engine: u32, input: *const u8, input_len: usize) -> u64 {
+        // SAFETY: the caller guarantees the buffer, written through `reserve`.
+        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
+        leak_bytes(crate::engine::begin(engine, input))
+    }
+
+    /// Shows the drag of engine `engine` with new arguments.
+    ///
+    /// # Safety
+    /// `input`/`input_len` name a live buffer from `reserve`.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn engine_preview(
+        engine: u32,
+        input: *const u8,
+        input_len: usize,
+    ) -> u64 {
+        // SAFETY: the caller guarantees the buffer, written through `reserve`.
+        let input = unsafe { std::slice::from_raw_parts(input, input_len) };
+        leak_bytes(crate::engine::preview(engine, input))
+    }
+
+    /// Ends the drag of engine `engine` as one undo step.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_commit(engine: u32) -> u64 {
+        leak_bytes(crate::engine::commit(engine))
+    }
+
+    /// Ends the drag of engine `engine` with the scene as before it.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_cancel(engine: u32) -> u64 {
+        leak_bytes(crate::engine::cancel(engine))
+    }
+
+    /// Takes back the last step of engine `engine`.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_undo(engine: u32) -> u64 {
+        leak_bytes(crate::engine::undo(engine))
+    }
+
+    /// Gives the last step taken back of engine `engine` again.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_redo(engine: u32) -> u64 {
+        leak_bytes(crate::engine::redo(engine))
+    }
+
     /// Hands a reply to the host as `ptr << 32 | len`; the host releases it.
     fn leak(reply: String) -> u64 {
         leak_bytes(reply.into_bytes())

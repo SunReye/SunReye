@@ -5,6 +5,8 @@ import { expect, test } from "bun:test";
 
 type Call = (engine: number, input: number, inputLen: number) => bigint;
 
+type Ended = (engine: number) => bigint;
+
 interface Handle {
   readonly memory: WebAssembly.Memory;
   readonly reserve: (len: number) => number;
@@ -13,7 +15,13 @@ interface Handle {
   readonly engine_load: Call;
   readonly engine_apply: Call;
   readonly engine_read: Call;
-  readonly engine_save: (engine: number) => bigint;
+  readonly engine_begin: Call;
+  readonly engine_preview: Call;
+  readonly engine_save: Ended;
+  readonly engine_commit: Ended;
+  readonly engine_cancel: Ended;
+  readonly engine_undo: Ended;
+  readonly engine_redo: Ended;
 }
 
 interface Reply {
@@ -21,13 +29,27 @@ interface Reply {
   readonly payload: Uint8Array;
 }
 
-const CALLS = ["reserve", "release", "engine_open", "engine_load", "engine_apply", "engine_read"];
+const CALLS = [
+  "reserve",
+  "release",
+  "engine_open",
+  "engine_load",
+  "engine_apply",
+  "engine_read",
+  "engine_begin",
+  "engine_preview",
+  "engine_save",
+  "engine_commit",
+  "engine_cancel",
+  "engine_undo",
+  "engine_redo",
+];
 
 const isHandle = (
   exports: Readonly<WebAssembly.Exports>,
 ): exports is Readonly<WebAssembly.Exports> & Handle =>
   exports["memory"] instanceof WebAssembly.Memory &&
-  [...CALLS, "engine_save"].every((name) => exports[name] !== undefined);
+  CALLS.every((name) => exports[name] !== undefined);
 
 function handle(exports: Readonly<WebAssembly.Exports>): Handle {
   if (!isHandle(exports)) throw new TypeError("pv WASM lacks the engine handle");
@@ -130,6 +152,51 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
   expect(payload).toHaveLength(360);
 
   expect(frame(wasm.engine_save(engine)).header).toEqual({ ok: DRAWN });
+});
+
+const moved = (east: number) => JSON.stringify({ op: "move", ids: [1], offset: [east, 0] });
+
+/** Where a reply's first mesh, the north wall, starts: its first corner's x. */
+const shown = ({ payload }: Reply) => new Float32Array(payload.slice(0, 4).buffer)[0];
+
+test("an engine handle drags a move, commits it and takes it back", () => {
+  const engine = wasm.engine_open();
+
+  send(wasm.engine_apply, engine, RECTANGLE);
+
+  expect(shown(send(wasm.engine_begin, engine, moved(1)))).toBe(5);
+  expect(send(wasm.engine_apply, engine, RECTANGLE).header).toEqual({
+    refused: { code: "drag_running", ids: [] },
+  });
+  expect(shown(send(wasm.engine_preview, engine, moved(2)))).toBe(6);
+  // A refused preview leaves the last valid one shown.
+  expect(send(wasm.engine_preview, engine, moved(2).replace("[1]", "[40]")).header).toEqual({
+    refused: { code: "unknown_id", ids: [40] },
+  });
+  expect(frame(wasm.engine_commit(engine)).header).toEqual({
+    ok: { created: [], deleted: [], meshes: [], derived: [], warnings: [] },
+  });
+  expect(frame(wasm.engine_save(engine)).header).toEqual({
+    ok: DRAWN.replace('"x":4.0,"z":-3.0', '"x":6.0,"z":-3.0')
+      .replace('"x":0.0,"z":-3.0', '"x":2.0,"z":-3.0')
+      .replace('"x":0.0,"z":0.0', '"x":2.0,"z":0.0')
+      .replace('"x":4.0,"z":0.0', '"x":6.0,"z":0.0'),
+  });
+
+  expect(shown(frame(wasm.engine_undo(engine)))).toBe(4);
+  expect(frame(wasm.engine_save(engine)).header).toEqual({ ok: DRAWN });
+  expect(shown(frame(wasm.engine_redo(engine)))).toBe(6);
+  expect(frame(wasm.engine_redo(engine)).header).toEqual({
+    refused: { code: "nothing_to_redo", ids: [] },
+  });
+
+  send(wasm.engine_begin, engine, moved(-9));
+
+  expect(shown(frame(wasm.engine_cancel(engine)))).toBe(6);
+  expect(frame(wasm.engine_cancel(engine)).header).toEqual({
+    refused: { code: "no_drag", ids: [] },
+  });
+  expect(frame(wasm.engine_undo(99)).header).toEqual({ error: "no such engine" });
 });
 
 test("each engine handle owns its own scene", () => {
