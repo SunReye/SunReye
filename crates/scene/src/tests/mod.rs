@@ -6,6 +6,7 @@ mod draw_rectangle;
 mod r#move;
 mod place_roof;
 mod read;
+mod resize;
 mod rotate;
 mod set_overhang;
 mod set_pitch;

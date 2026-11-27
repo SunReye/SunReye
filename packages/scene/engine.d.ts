@@ -22,6 +22,34 @@ export type Operation =
       /** Along x and z. */
       readonly offset: readonly [number, number];
     }
+  | ({
+      /** Sizes a building: made again from its recipe where it has one, every element that
+       * survives keeping its id, and stretched from its far side where it has none. */
+      readonly op: "resize";
+      readonly id: Id;
+    } & (
+      | {
+          readonly handle: "edge";
+          /** A wall-line edge, moved square to itself. */
+          readonly edge: Id;
+          /** Metres outward; inward under zero. */
+          readonly value: number;
+        }
+      | {
+          readonly handle: "corner";
+          /** A wall-line point, moved with the two edges that meet in it. */
+          readonly corner: Id;
+          /** How far it goes along x and z. */
+          readonly value: readonly [number, number];
+        }
+      | {
+          /** The edit `setPitch` makes. */
+          readonly handle: "pitch";
+          readonly face: Id;
+          /** Above 0 and under 90. */
+          readonly value: number;
+        }
+    ))
   | {
       readonly op: "rotate";
       /** Buildings, parts and points, turned as one group. */

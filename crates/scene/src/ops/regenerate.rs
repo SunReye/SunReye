@@ -1,0 +1,102 @@
+//! A building made again from its recipe (ADR 30), every element that survives keeping its id.
+
+use std::collections::BTreeMap;
+
+use crate::draft::Draft;
+use crate::scene::{Building, Recipe};
+use crate::{Id, Refusal};
+
+/// `old` as `recipe` makes it. An element survives where the building made again has one of its
+/// kind in its place; one it lacked takes a new id. Overhangs are not a recipe's: each surviving
+/// roof-outline edge keeps its own.
+pub fn rebuilt(
+    old: &Building,
+    recipe: &Recipe,
+    draft: &mut Draft<'_>,
+) -> Result<Building, Refusal> {
+    let mut scratch = 0;
+    let mut building = match recipe {
+        Recipe::ReadyRoof(roof) => roof.building(|| {
+            scratch += 1;
+
+            Id(scratch)
+        })?,
+    };
+    let kept: BTreeMap<Id, Id> = kinds(&building)
+        .into_iter()
+        .zip(kinds(old).into_iter().chain(std::iter::repeat(Vec::new())))
+        .flat_map(|(made, was)| {
+            let mut was = was.into_iter();
+
+            made.into_iter()
+                .map(|id| (id, was.next().unwrap_or_else(|| draft.id())))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+
+    rename(&mut building, |id| kept.get(&id).copied().unwrap_or(id));
+
+    let overhangs: BTreeMap<Id, f64> = old
+        .parts
+        .iter()
+        .flat_map(|part| &part.wall_line)
+        .map(|side| (side.edge, side.overhang))
+        .collect();
+
+    for side in building
+        .parts
+        .iter_mut()
+        .flat_map(|part| &mut part.wall_line)
+    {
+        if let Some(&overhang) = overhangs.get(&side.edge) {
+            side.overhang = overhang;
+        }
+    }
+
+    Ok(building)
+}
+
+/// A building's ids by kind, each kind in the building's order: itself, its points, its edges,
+/// its parts, then each part's faces.
+fn kinds(building: &Building) -> Vec<Vec<Id>> {
+    let faces = building
+        .parts
+        .iter()
+        .map(|part| part.faces.iter().map(|face| face.id).collect());
+
+    [
+        vec![building.id],
+        building.points.iter().map(|point| point.id).collect(),
+        building.edges.iter().map(|edge| edge.id).collect(),
+        building.parts.iter().map(|part| part.id).collect(),
+    ]
+    .into_iter()
+    .chain(faces)
+    .collect()
+}
+
+/// Gives every id `building` holds or names the one `to` answers.
+fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
+    building.id = to(building.id);
+
+    for point in &mut building.points {
+        point.id = to(point.id);
+    }
+
+    for edge in &mut building.edges {
+        (edge.id, edge.from, edge.to) = (to(edge.id), to(edge.from), to(edge.to));
+    }
+
+    for part in &mut building.parts {
+        part.id = to(part.id);
+
+        for side in &mut part.wall_line {
+            side.edge = to(side.edge);
+        }
+
+        for face in &mut part.faces {
+            face.id = to(face.id);
+            face.base_edge = face.base_edge.map(&to);
+        }
+    }
+}
