@@ -123,6 +123,9 @@ export type Operation =
       readonly offset: number;
     }
   | {
+      /** Refused where it makes a building touch another it stood clear of (`touching_building`,
+       * naming the buildings in the way), and where it lays a part onto another standing on its
+       * face (`overlapping_part`, naming both). */
       readonly op: "move";
       /** Buildings, parts and points, moved as one group. */
       readonly ids: readonly Id[];
@@ -131,7 +134,9 @@ export type Operation =
     }
   | ({
       /** Sizes a building: made again from its recipe where it has one, every element that
-       * survives keeping its id, and stretched from its far side where it has none. */
+       * survives keeping its id, and stretched from its far side where it has none. Refused
+       * where it makes the building touch another it stood clear of (`touching_building`,
+       * naming the buildings in the way). */
       readonly op: "resize";
       readonly id: Id;
     } & (
@@ -198,6 +203,8 @@ export type Operation =
       readonly to: readonly [number, number];
     }
   | {
+      /** Refused where it makes a building touch another it stood clear of (`touching_building`,
+       * naming the buildings in the way). */
       readonly op: "rotate";
       /** Buildings, parts and points, turned as one group. */
       readonly ids: readonly Id[];
