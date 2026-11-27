@@ -51,6 +51,7 @@ mod r#move;
 mod move_point;
 mod place_dormer;
 mod place_roof;
+mod place_template;
 mod resize;
 mod roof_from_lines;
 mod rotate;
@@ -70,6 +71,7 @@ operations! {
     move_point::MovePoint,
     place_dormer::PlaceDormer,
     place_roof::PlaceRoof,
+    place_template::PlaceTemplate,
     resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
@@ -79,3 +81,4 @@ operations! {
 
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
+pub use place_template::{LHouse, Template};

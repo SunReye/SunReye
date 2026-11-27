@@ -66,6 +66,7 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
             "movePoint",
             "placeDormer",
             "placeRoof",
+            "placeTemplate",
             "resize",
             "roofFromLines",
             "rotate",

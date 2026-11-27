@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
 
-use crate::{Code, Derived, Operation, ReadyDormer, ReadyRoof};
+use crate::{Code, Derived, Operation, ReadyDormer, ReadyRoof, Resize, Template};
 
 const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
@@ -63,6 +63,19 @@ fn the_wrapper_declares_the_ready_roofs_and_dormers_the_engine_reads() {
     assert_eq!(
         union(OPERATIONS, "ReadyDormer"),
         read::<ReadyDormer>(r#""?""#)
+    );
+}
+
+#[test]
+fn the_wrapper_declares_the_templates_the_engine_reads() {
+    assert_eq!(union(OPERATIONS, "Template"), read::<Template>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_handles_resize_takes() {
+    assert_eq!(
+        tagged(OPERATIONS, "handle"),
+        read::<Resize>(r#"{"handle":"?"}"#)
     );
 }
 

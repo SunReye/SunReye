@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::PlaceRoof;
 use crate::flat::Flat;
+use crate::{LHouse, PlaceRoof};
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -66,30 +66,67 @@ impl Item {
 #[serde(tag = "generator", rename_all = "camelCase")]
 pub enum Recipe {
     ReadyRoof(PlaceRoof),
+    LHouse(LHouse),
+}
+
+/// The rectangle a recipe's building is made over, and its heights.
+pub struct Frame<'recipe> {
+    /// Its north-west corner, before any turn.
+    pub corner: &'recipe mut Flat,
+    pub width: &'recipe mut f64,
+    pub depth: &'recipe mut f64,
+    pub eave_height: &'recipe mut f64,
+    pub top: &'recipe mut f64,
+    /// Degrees it is turned about its corner, clockwise seen from above.
+    pub turn: &'recipe mut f64,
 }
 
 impl Recipe {
+    /// What every generator takes: where its building stands, how large and how high.
+    pub const fn frame(&mut self) -> Frame<'_> {
+        match self {
+            Self::ReadyRoof(PlaceRoof {
+                corner,
+                width,
+                depth,
+                eave_height,
+                top,
+                turn,
+                ..
+            })
+            | Self::LHouse(LHouse {
+                corner,
+                width,
+                depth,
+                eave_height,
+                top,
+                turn,
+            }) => Frame {
+                corner,
+                width,
+                depth,
+                eave_height,
+                top,
+                turn,
+            },
+        }
+    }
+
     /// Takes the recipe along with its building: `place` says where a plan position lands, and
     /// `angle` how far the building turned, in degrees clockwise seen from above.
     pub fn turn(&mut self, place: impl Fn(Flat) -> Flat, angle: f64) {
-        match self {
-            Self::ReadyRoof(roof) => {
-                roof.corner = place(roof.corner);
-                roof.turn = (roof.turn + angle).rem_euclid(360.0);
-            }
-        }
-    }
-}
+        let frame = self.frame();
 
-impl Recipe {
+        *frame.corner = place(*frame.corner);
+        *frame.turn = (*frame.turn + angle).rem_euclid(360.0);
+    }
+
     /// Lifts everything it makes by `by` metres: its pitches stay.
     pub fn lift(&mut self, by: f64) {
-        match self {
-            Self::ReadyRoof(roof) => {
-                roof.eave_height += by;
-                roof.top += by;
-            }
-        }
+        let frame = self.frame();
+
+        *frame.eave_height += by;
+        *frame.top += by;
     }
 }
 

@@ -32,6 +32,15 @@ export type ReadyDormer =
   | "flachdachgaube"
   | "zwerchhaus";
 
+/** A template (ADR 35): a starting scene's building at its own size, placed by `placeTemplate`.
+ * - `detachedHouse`: a Satteldach over 10 m by 8 m, its eaves 3 m high, at 35°.
+ * - `bungalow`: a Flachdach over 12 m by 10 m, 3 m high.
+ * - `hipRoofHouse`: a Walmdach over 11 m by 9 m, its eaves 5.5 m high, at 25°.
+ * - `lHouse`: one building of two parts over 12 m by 12 m: a gabled house over the north two
+ *   thirds, its eaves 5.5 m high, at 35°, and a lower wing south of its east half.
+ * - `terraceEnd`: a Satteldach over 6 m by 10 m, its eaves 6 m high, at 40°. */
+export type Template = "detachedHouse" | "bungalow" | "hipRoofHouse" | "lHouse" | "terraceEnd";
+
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
   | {
@@ -136,6 +145,16 @@ export type Operation =
           /** Above 0 and under 90. */
           readonly value: number;
         }
+      | {
+          /** A part's walls' top. Its faces keep their pitch, so its ridges go as far; a building
+           * with a recipe is made again with every height gone as far. Refused for a part under
+           * a fixed face (`fixed_face`). */
+          readonly handle: "eaveHeight";
+          readonly part: Id;
+          /** The part's new eave height above what it stands on, as `read` gives it: above 0,
+           * or 0 for a part on a face. */
+          readonly value: number;
+        }
     ))
   | {
       /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them
@@ -211,6 +230,17 @@ export type Operation =
       readonly eaveHeight: number;
       /** The roof's highest point over the wall line; a Flachdach has none. */
       readonly top: number;
+      /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
+      readonly turn?: number;
+    }
+  | {
+      /** A new building from a template, made by a generator whose recipe it keeps: Resize makes
+       * it again. Refused where its walls would touch another building's (`touching_building`,
+       * naming that building). An empty scene needs no call. */
+      readonly op: "placeTemplate";
+      readonly template: Template;
+      /** Its wall line's north-west corner, before any turn. */
+      readonly corner: readonly [number, number];
       /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
       readonly turn?: number;
     }

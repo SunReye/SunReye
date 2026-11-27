@@ -6,7 +6,7 @@ use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{ALIGNED, Flat};
 use crate::scene::{Building, Edge, Point, Recipe, Standing};
-use crate::{Code, Id, PlaceRoof, Refusal, SetPitch};
+use crate::{Code, Id, Refusal, SetPitch};
 
 /// Sizes the building `id` by one of its handles (ADR 31). A building with a recipe is made
 /// again from it with the new size; one without stretches.
@@ -154,24 +154,22 @@ fn resized(
     held: Id,
     draft: &mut Draft<'_>,
 ) -> Result<Option<Building>, Refusal> {
-    match &building.recipe {
-        Some(Recipe::ReadyRoof(roof)) => {
-            let roof = sized(roof, pulls)?;
+    if let Some(recipe) = &building.recipe {
+        let mut recipe = sized(recipe, pulls)?;
+        let frame = recipe.frame();
 
-            if !(roof.width > 0.0 && roof.depth > 0.0) {
-                return Ok(None);
-            }
-
-            rebuilt(&building, &Recipe::ReadyRoof(roof), draft).map(Some)
+        if !(*frame.width > 0.0 && *frame.depth > 0.0) {
+            return Ok(None);
         }
-        None => {
-            let whole = pulls
-                .iter()
-                .all(|pull| stretch(&mut building.points, held, pull));
 
-            Ok(whole.then_some(building))
-        }
+        return rebuilt(&building, &recipe, draft).map(Some);
     }
+
+    let whole = pulls
+        .iter()
+        .all(|pull| stretch(&mut building.points, held, pull));
+
+    Ok(whole.then_some(building))
 }
 
 /// `building` with the eaves of its part `part` at `value`: made again from its recipe, whose
@@ -270,23 +268,24 @@ fn shared(mut into: Pull, mut out: Pull, [x, z]: Flat) -> Vec<Pull> {
     vec![into, out]
 }
 
-/// `roof` with its sides pulled: the west, south, east and north sides of its rectangle, its
-/// corner going with the west and the north one. An edge of the roof that lies on none of
-/// them, as a step between two of its parts, is no handle of its size.
-fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
-    let mut sized = roof.clone();
-    let turned = about([0.0, 0.0], roof.turn);
-    let back = about([0.0, 0.0], -roof.turn);
-    let near =
-        |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + roof.width + roof.depth);
+/// `recipe` with its rectangle's sides pulled: the west, south, east and north sides, its corner
+/// going with the west and the north one. An edge of the building that lies on none of them,
+/// as a step between two of its parts, is no handle of its size.
+fn sized(recipe: &Recipe, pulls: &[Pull]) -> Result<Recipe, Refusal> {
+    let mut sized = recipe.clone();
+    let frame = sized.frame();
+    let (corner, width, depth) = (*frame.corner, *frame.width, *frame.depth);
+    let turned = about([0.0, 0.0], *frame.turn);
+    let back = about([0.0, 0.0], -*frame.turn);
+    let near = |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + width + depth);
 
     for pull in pulls {
         let [out_x, out_z] = back(pull.outward);
-        let [x, z] = back([pull.from[0] - roof.corner[0], pull.from[1] - roof.corner[1]]);
+        let [x, z] = back([pull.from[0] - corner[0], pull.from[1] - corner[1]]);
         let sides = [
             near(out_x, -1.0) && near(x, 0.0),
-            near(out_z, 1.0) && near(z, roof.depth),
-            near(out_x, 1.0) && near(x, roof.width),
+            near(out_z, 1.0) && near(z, depth),
+            near(out_x, 1.0) && near(x, width),
             near(out_z, -1.0) && near(z, 0.0),
         ];
         let side = sides.iter().position(|side| *side).ok_or_else(|| Refusal {
@@ -301,12 +300,12 @@ fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
         let [east, south] = turned(shift);
 
         if side % 2 == 0 {
-            sized.width += pull.amount;
+            *frame.width += pull.amount;
         } else {
-            sized.depth += pull.amount;
+            *frame.depth += pull.amount;
         }
 
-        sized.corner = [sized.corner[0] + east, sized.corner[1] + south];
+        *frame.corner = [frame.corner[0] + east, frame.corner[1] + south];
     }
 
     Ok(sized)

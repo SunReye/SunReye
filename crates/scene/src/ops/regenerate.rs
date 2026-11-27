@@ -15,12 +15,14 @@ pub fn rebuilt(
     draft: &mut Draft<'_>,
 ) -> Result<Building, Refusal> {
     let mut scratch = 0;
-    let mut building = match recipe {
-        Recipe::ReadyRoof(roof) => roof.building(|| {
-            scratch += 1;
+    let mut id = || {
+        scratch += 1;
 
-            Id(scratch)
-        })?,
+        Id(scratch)
+    };
+    let mut building = match recipe {
+        Recipe::ReadyRoof(roof) => roof.building(&mut id)?,
+        Recipe::LHouse(house) => house.building(&mut id)?,
     };
     let kept: BTreeMap<Id, Id> = kinds(&building)
         .into_iter()
