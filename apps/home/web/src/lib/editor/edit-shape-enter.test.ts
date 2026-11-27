@@ -9,6 +9,9 @@ import { gabled, GABLED, ON_GABLED } from "./shapes.harness.ts";
 
 const RIGHT = { button: 2 } as const;
 
+/** A place on the gabled house's south roof face, near its west end. */
+const WEST_END = [-4.5, 3.75, 3] as const;
+
 test("in Select a double click on an object selects it and enters Edit shape", () => {
   const { editor, later } = bench(gabled());
 
@@ -57,8 +60,9 @@ test("in Move a double click on an object enters Edit shape, and in Edit shape k
   const { editor } = bench(gabled());
 
   key(editor, "m");
-  clickAt(editor, ON_GABLED);
-  clickAt(editor, ON_GABLED);
+  // On the south face's west end, clear of the gizmo over the house's middle.
+  clickAt(editor, WEST_END);
+  clickAt(editor, WEST_END);
 
   expect(editor.view.mode).toBe("editShape");
 
@@ -67,6 +71,20 @@ test("in Move a double click on an object enters Edit shape, and in Edit shape k
   pointer(editor, "up", dragHandle(editor, "point", 5));
 
   expect(editor.view).toMatchObject({ mode: "editShape", picked: 5 });
+});
+
+test("in Resize two presses on a handle keep the mode and its value box", () => {
+  const { editor, later } = bench(gabled());
+
+  clickAt(editor, ON_GABLED);
+  later(600);
+  key(editor, "s");
+  // A press on a handle begins its drag: it is no click on the object.
+  pointer(editor, "up", dragHandle(editor, "edge", GABLED.east));
+  pointer(editor, "up", dragHandle(editor, "edge", GABLED.east));
+
+  expect(editor.view.mode).toBe("resize");
+  expect(editor.view.values?.fields).toEqual([{ name: "length", value: 10 }]);
 });
 
 test("in Rectangle a double click is the tool's two clicks and enters no mode", () => {

@@ -133,7 +133,7 @@ export class Editor {
 
       this.#tool.pointer(pointed, this.#desk(canvas));
 
-      if (this.#clicks.doubled(pointed)) this.#entered();
+      if (this.#clicks.doubled(pointed, this.#steps.drag.running)) this.#entered();
     }
 
     this.#publish();
@@ -221,7 +221,7 @@ export class Editor {
     return offers(action, this.#modes, this.#picks);
   }
 
-  /** A double click on an object enters Edit shape with it selected (ADR 31). */
+  /** A double click on an object, no press that drags a handle, enters Edit shape (ADR 31). */
   #entered(): void {
     if (ENTERING.includes(this.#mode) && this.#picks.selected.length > 0) this.act("editShape");
   }

@@ -20,9 +20,10 @@ export class Clicks {
     this.#now = now;
   }
 
-  /** Answers whether `pointed` lets go of the second click of a double click. */
-  doubled(pointed: Readonly<Pointed>): boolean {
-    if (!this.#left.clicked(pointed)) return false;
+  /** Answers whether `pointed` lets go of the second click of a double click. A press that
+   * began a drag, one `dragging`, is on a handle and no click. */
+  doubled(pointed: Readonly<Pointed>, dragging: boolean): boolean {
+    if (dragging || !this.#left.clicked(pointed)) return false;
 
     const first = adding(pointed.modifiers) ? undefined : { at: pointed.pixel, time: this.#now() };
     const second = first !== undefined && this.#follows(first);
