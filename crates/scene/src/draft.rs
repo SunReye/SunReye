@@ -1,16 +1,21 @@
-use crate::Id;
 use crate::scene::Scene;
+use crate::{Code, Id, Warning};
 
 /// The scene an operation edits. The engine keeps it only if the operation goes through, and
 /// works out the answer from what changed.
 pub struct Draft<'a> {
     pub scene: &'a mut Scene,
     next_id: &'a mut u64,
+    warnings: Vec<Warning>,
 }
 
 impl<'a> Draft<'a> {
     pub const fn new(scene: &'a mut Scene, next_id: &'a mut u64) -> Self {
-        Self { scene, next_id }
+        Self {
+            scene,
+            next_id,
+            warnings: Vec::new(),
+        }
     }
 
     /// A new element's id.
@@ -20,5 +25,15 @@ impl<'a> Draft<'a> {
         *self.next_id += 1;
 
         id
+    }
+
+    /// Tells the person something about an operation that goes through.
+    pub fn warn(&mut self, code: Code, ids: Vec<Id>) {
+        self.warnings.push(Warning { code, ids });
+    }
+
+    /// What the operation warned of.
+    pub fn warnings(self) -> Vec<Warning> {
+        self.warnings
     }
 }

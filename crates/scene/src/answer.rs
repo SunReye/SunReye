@@ -73,7 +73,7 @@ pub struct Answer {
 pub enum Code {
     /// A face would have no area.
     CollapsingFace,
-    /// A face's outline would cross or touch itself.
+    /// A face's outline would cross or touch itself, or a drawing's line another.
     CrossingFace,
     /// A drag is running: only its preview, commit and cancel are taken.
     DragRunning,
@@ -93,12 +93,16 @@ pub enum Code {
     NoBaseEdge,
     /// No drag is running.
     NoDrag,
+    /// Lines that close no loop, or whose loops make no single outline.
+    NoOutline,
     /// No step is left to give again.
     NothingToRedo,
     /// No step is left to take back.
     NothingToUndo,
     /// A preview names another operation than its drag began with.
     OtherOperation,
+    /// A warning: a part narrower than its overhangs took them shrunk to fit.
+    OverhangShrunk,
     UnknownField,
     UnknownFormatVersion,
     UnknownId,

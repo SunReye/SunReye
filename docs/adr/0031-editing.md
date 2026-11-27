@@ -57,7 +57,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | delete | ids |
 | draw line | points |
 | draw rectangle | two opposite corners, an eave height |
-| roof from lines | edge ids |
+| roof from lines | edge ids, the eaves among them, an eave height, a top |
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
@@ -92,13 +92,20 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read included. Save alone answers, with the scene as last previewed: it has no refusal to give. Preview, commit and cancel without a drag are refused (`no_drag`).
 - *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
 
+**(amended 2026-11-27, spec #896 ticket 4)** What tracing settled:
+- *Draw line* takes its clicks, each an x and z, as one chain. A click exactly on a point already drawn joins it: snapping is the editor's (ADR 32), so the engine joins only what is exactly there. A line of no length is refused (`invalid_number`).
+- *Roof from lines* takes more than ADR 31's table gave it, edge ids: the lines, which of them are eaves, an eave height and, with eaves, a top. A rectangle's four lines alone are a Flachdach as much as a Pultdach, and the drawing has no heights (ADR 30). Its lines are those of one drawing; any other edge is refused (`wrong_kind`), as is an eave inside the outline.
+- *New codes:* `no_outline`, naming the lines, where they close no loop or their loops make no single outline; `no_base_edge` also for a loop no eave bounds, naming its lines; the warning `overhang_shrunk`.
+- *Warnings* are an operation's own: the engine adds them to the answer it works out.
+- *A drawing* is a building without a part: its lines are stored as points and edges until Roof from lines consumes them, and it has no meshes. Lines that touch, cross or lie on top of each other are one building, the first of them; a line that touches none is a new one. A line never meets a building that has a part.
+
 **(amended 2026-11-27, spec #896 ticket 8)**
 - *Resize* takes a building's id, a handle and its value: `edge` with a wall-line edge's id and metres outward; `corner` with a point's id and how far it goes along x and z; `pitch` with a face's id and degrees. A value of another shape than its handle's is the host's mistake, not a refusal. What each does is ADR 30's.
 - A handle that is not the building's is refused: `unknown_id` where the scene has no such element, `wrong_kind` where it has.
 
 **(amended 2026-11-27, spec #896 ticket 10)**
 - *Import building* makes a new building of one part from a building model's wall line and roof faces, fitted or kept fixed (ADR 30). Reading a model's file is not the engine's.
-- *New code:* `fixed_face`, naming the fixed faces. It refuses a typed pitch for one, a Resize of a building holding one, a moved, inserted or deleted point on its part's wall line, and a Move or Rotate of only some points of that wall line, which would leave it behind. Every edit of a shape runs this one check first.
+- *New code:* `fixed_face`, naming the fixed faces. It refuses a typed pitch for one, a Resize of a building holding one, a moved, inserted or deleted point on its part's wall line, and a Move or Rotate of only some points of that wall line, which would leave it behind, and a Roof from lines naming an edge of that wall line. Every edit of a shape runs this one check first. Draw line names no element and meets only drawings, so it runs none: lines left in a building that holds a part are neither met nor made a roof.
 - *Delete* takes a fixed face out like any face, and with its part. A point named for deleting on the wall line under a fixed face is refused the same way, unless the face or its part is named with it.
 **(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled (its geometry is ADR 30's):
 - *Move point, insert point, delete point and delete* are `movePoint` (a point, a plan position), `insertPoint` (an edge, metres from its start, inside it), `deletePoint` (a point) and `delete` (ids of buildings, parts, faces, edges and points; one that goes with another named beside it goes once).

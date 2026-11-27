@@ -47,12 +47,15 @@ impl Delete {
 
         for building in &mut draft.scene.buildings {
             if edited.contains(&building.id) {
+                let joined = shape::ending(building, &self.ids);
+
                 self.points(building);
+                shape::uncrossed(building, &joined)?;
                 shape::edited(building)?;
             }
         }
 
-        shape::tidy(draft.scene);
+        shape::tidy(draft);
 
         Ok(())
     }

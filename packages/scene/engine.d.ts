@@ -43,6 +43,13 @@ export type Operation =
       readonly point: Id;
     }
   | {
+      /** A chain of lines from click to click, joined to the drawing it touches: a building
+       * without a part. Crossings split both lines; lines on top of each other are one. */
+      readonly op: "drawLine";
+      /** Each click's x and z. One exactly at a point already drawn joins it. */
+      readonly points: readonly (readonly [number, number])[];
+    }
+  | {
       readonly op: "drawRectangle";
       /** Two opposite corners, each x and z. */
       readonly corners: readonly [readonly [number, number], readonly [number, number]];
@@ -102,6 +109,20 @@ export type Operation =
           readonly value: number;
         }
     ))
+  | {
+      /** Makes a drawing's roof: every closed loop of the lines is a face, the lines round them
+       * all the roof outline, the walls set in from it by each edge's overhang. The lines inside
+       * solve the faces' pitches and are deleted. */
+      readonly op: "roofFromLines";
+      /** Lines of one drawing. */
+      readonly edges: readonly Id[];
+      /** The outline's lines that are eaves, each the base edge of the face it bounds; none
+       * for a level roof. */
+      readonly eaves?: readonly Id[];
+      readonly eaveHeight: number;
+      /** The roof's highest point over the wall line; a level roof has none. */
+      readonly top?: number;
+    }
   | {
       /** A point on a base edge moves that edge and its faces keep their pitch; a point on a
        * computed line keeps its height and its faces' pitches are solved. */
@@ -201,9 +222,11 @@ export type Code =
   | "negative_overhang"
   | "no_base_edge"
   | "no_drag"
+  | "no_outline"
   | "nothing_to_redo"
   | "nothing_to_undo"
   | "other_operation"
+  | "overhang_shrunk"
   | "unknown_field"
   | "unknown_format_version"
   | "unknown_id"

@@ -6,6 +6,7 @@ use crate::Refusal;
 use crate::draft::Draft;
 
 mod fixed;
+mod loops;
 mod regenerate;
 mod selection;
 mod shape;
@@ -41,6 +42,7 @@ operations! {
     add_wall_item::AddWallItem,
     delete::Delete,
     delete_point::DeletePoint,
+    draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
     import_building::ImportBuilding,
     place_roof::PlaceRoof,
@@ -48,6 +50,7 @@ operations! {
     r#move::Move,
     move_point::MovePoint,
     resize::Resize,
+    roof_from_lines::RoofFromLines,
     rotate::Rotate,
     set_overhang::SetOverhang,
     set_pitch::SetPitch,

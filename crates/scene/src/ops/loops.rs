@@ -1,0 +1,135 @@
+//! The closed loops traced lines make, seen from above (ADR 35, *Tracing*).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::Id;
+use crate::roof::{Flat, cross};
+use crate::scene::{Building, Edge};
+
+pub struct Loops {
+    /// The one outline round every loop, run counter-clockwise seen from above: each edge and
+    /// the point it starts at, from the edge of the lowest id.
+    pub outline: Vec<(Id, Id)>,
+    /// Each loop's edges.
+    pub loops: Vec<Vec<Id>>,
+}
+
+/// A line run one way: its edge, the point it leaves and the point it reaches.
+type Run = (Id, Id, Id);
+
+/// The loops the lines `named` of `building` close; none where they close no loop or their
+/// loops make no single outline. A line that ends in the open bounds nothing and is left out.
+pub fn of(building: &Building, named: &[Id]) -> Option<Loops> {
+    let lines = closing(building, named);
+    let fans = fans(building, &lines)?;
+    let rounds = rounds(&fans)?;
+    let area = |round: &[Run]| -> f64 {
+        let twice = round.iter().filter_map(|&(_, from, to)| {
+            Some(cross(
+                [0.0, 0.0],
+                place(building, from)?,
+                place(building, to)?,
+            ))
+        });
+
+        twice.sum()
+    };
+    // Each loop comes out clockwise seen from above, and what lies round them all the other way.
+    let (outer, loops): (Vec<&Vec<Run>>, _) = rounds.iter().partition(|round| area(round) < 0.0);
+    let [outline] = outer.as_slice() else {
+        return None;
+    };
+    let corners: BTreeSet<Id> = outline.iter().map(|run| run.1).collect();
+    let first = outline.iter().enumerate().min_by_key(|(_, run)| run.0)?.0;
+
+    (corners.len() == outline.len()).then(|| Loops {
+        outline: outline
+            .iter()
+            .cycle()
+            .skip(first)
+            .take(outline.len())
+            .map(|&(edge, from, _)| (edge, from))
+            .collect(),
+        loops: loops
+            .iter()
+            .map(|round| round.iter().map(|run| run.0).collect())
+            .collect(),
+    })
+}
+
+pub fn place(building: &Building, id: Id) -> Option<Flat> {
+    let point = building.points.iter().find(|point| point.id == id)?;
+
+    Some([point.x, point.z])
+}
+
+/// The named lines without those that end in the open, taken out one after the other.
+fn closing(building: &Building, named: &[Id]) -> Vec<Edge> {
+    let named = building
+        .edges
+        .iter()
+        .filter(|edge| named.contains(&edge.id));
+    let mut lines: Vec<Edge> = named.cloned().collect();
+
+    loop {
+        let ends: Vec<Id> = lines.iter().flat_map(|line| [line.from, line.to]).collect();
+        let open = |id: Id| ends.iter().filter(|&&end| end == id).count() < 2;
+        let before = lines.len();
+
+        lines.retain(|line| !open(line.from) && !open(line.to));
+
+        if lines.len() == before {
+            return lines;
+        }
+    }
+}
+
+/// At each point, the lines leaving it in the order of their directions.
+fn fans(building: &Building, lines: &[Edge]) -> Option<BTreeMap<Id, Vec<Run>>> {
+    let mut fans: BTreeMap<Id, Vec<(f64, Run)>> = BTreeMap::new();
+
+    for line in lines {
+        for (from, to) in [(line.from, line.to), (line.to, line.from)] {
+            let ([x, z], [to_x, to_z]) = (place(building, from)?, place(building, to)?);
+            let angle = (to_z - z).atan2(to_x - x);
+
+            fans.entry(from)
+                .or_default()
+                .push((angle, (line.id, from, to)));
+        }
+    }
+
+    let sorted = fans.into_iter().map(|(point, mut fan)| {
+        fan.sort_by(|a, b| a.0.total_cmp(&b.0));
+
+        (point, fan.into_iter().map(|(_, run)| run).collect())
+    });
+
+    Some(sorted.collect())
+}
+
+/// Every way round: each run followed, at the point it reaches, by the run next to the way
+/// back, until it comes round. None without any.
+fn rounds(fans: &BTreeMap<Id, Vec<Run>>) -> Option<Vec<Vec<Run>>> {
+    let next = |&(edge, from, to): &Run| -> Option<Run> {
+        let fan = fans.get(&to)?;
+        let back = fan.iter().position(|run| run.0 == edge && run.2 == from)?;
+
+        fan.iter().cycle().nth(back + fan.len() - 1).copied()
+    };
+    let mut left: BTreeSet<Run> = fans.values().flatten().copied().collect();
+    let mut rounds = Vec::new();
+
+    while let Some(mut run) = left.first().copied() {
+        let mut round = Vec::new();
+
+        while left.remove(&run) {
+            round.push(run);
+            run = next(&run)?;
+        }
+
+        rounds.push(round);
+    }
+
+    (!rounds.is_empty()).then_some(rounds)
+}
