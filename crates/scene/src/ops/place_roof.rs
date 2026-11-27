@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::rotate::about;
 use crate::draft::Draft;
 use crate::scene::{Building, EAVE_OVERHANG, Face, Recipe};
-use crate::{Code, Refusal};
+use crate::{Code, Id, Refusal};
 
 /// A ready roof (ADR 35) as a new building of one part over a rectangle square to the axes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,6 +40,15 @@ pub enum ReadyRoof {
 
 impl PlaceRoof {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let building = self.building(|| draft.id())?;
+
+        draft.scene.buildings.push(building);
+
+        Ok(())
+    }
+
+    /// The building this roof makes, its ids taken from `id`.
+    pub(super) fn building(&self, mut id: impl FnMut() -> Id) -> Result<Building, Refusal> {
         let (width, depth) = (self.width, self.depth);
         let sloped = self.roof != ReadyRoof::Flachdach;
         let [x, z] = self.corner;
@@ -66,16 +75,15 @@ impl PlaceRoof {
 
             [x + east, z + south]
         });
-        let mut building = Building::walled(&corners, self.eave_height, || draft.id());
+        let mut building = Building::walled(&corners, self.eave_height, &mut id);
 
         for (side, run) in self.runs() {
-            self.face(&mut building, side, run, draft);
+            self.face(&mut building, side, run, id());
         }
 
         building.recipe = Some(Recipe::ReadyRoof(self.clone()));
-        draft.scene.buildings.push(building);
 
-        Ok(())
+        Ok(building)
     }
 
     /// Each face's side of the wall line, counted from the west one, and how far in from it the
@@ -98,7 +106,7 @@ impl PlaceRoof {
         }
     }
 
-    fn face(&self, building: &mut Building, side: usize, run: Option<f64>, draft: &mut Draft<'_>) {
+    fn face(&self, building: &mut Building, side: usize, run: Option<f64>, id: Id) {
         let Some(part) = building.parts.first_mut() else {
             return;
         };
@@ -110,7 +118,7 @@ impl PlaceRoof {
         let rise = self.top - self.eave_height;
 
         part.faces.push(Face {
-            id: draft.id(),
+            id,
             pitch: run.map_or(0.0, |run| (rise / run).atan().to_degrees()),
             base_edge,
             height: base_edge.is_none().then_some(self.eave_height),
