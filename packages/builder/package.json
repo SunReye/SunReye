@@ -19,6 +19,11 @@
       "svelte": "./src/entries/frame.ts",
       "default": "./src/entries/frame.ts"
     },
+    "./editor": {
+      "types": "./src/entries/editor.ts",
+      "svelte": "./src/entries/editor.ts",
+      "default": "./src/entries/editor.ts"
+    },
     "./canvas": {
       "types": "./src/entries/canvas.ts",
       "svelte": "./src/entries/canvas.ts",

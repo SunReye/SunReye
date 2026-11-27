@@ -1,10 +1,12 @@
 //! The PV layout (ADR 17): module types and strings wired to inverters' MPPT inputs.
 //!
 //! The layout module owns the `module_type`, `pv_string`, `layout`, `layout_string`,
-//! `layout_scene` and `layout_types` tables. Ids are never reused; a layout keeps one version per
-//! instant it applies from, and each stored change appends to the change log (ADR 19). A version
-//! with a scene (ADR 20) derives its strings' planes and module counts from it. Its devices'
-//! inverter and battery types are copied into it by value (ADR 27).
+//! `layout_scene`, `layout_document` and `layout_types` tables. Ids are never reused; a layout
+//! keeps one version per instant it applies from, and each stored change appends to the change
+//! log (ADR 19). A version with a scene (ADR 20) derives its strings' planes and module counts
+//! from it. Its devices' inverter and battery types are copied into it by value (ADR 27). The
+//! geometry engine's document (ADR 30) is stored beside the scene until the editor on it replaces
+//! the old builder.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, RwLock};
@@ -78,17 +80,27 @@ enum Refusal {
     Overlap,
     /// A module overlaps a roof chimney, a roof window or existing PV.
     Covered,
+    /// The geometry engine does not read the document: an unknown format version or field, or
+    /// one that does not hold together (ADR 30).
+    Document,
 }
 
 impl From<Refusal> for Refused {
     fn from(refusal: Refusal) -> Self {
-        let pointer = if let Refusal::Value { string, field } = refusal {
-            Some(string.map_or_else(
+        let pointer = match refusal {
+            Refusal::Value { string, field } => Some(string.map_or_else(
                 || format!("/{field}"),
                 |at| format!("/strings/{at}/{field}"),
-            ))
-        } else {
-            None
+            )),
+            Refusal::Document => Some("/document".to_owned()),
+            Refusal::Device
+            | Refusal::Input
+            | Refusal::String
+            | Refusal::ModuleType
+            | Refusal::Scene
+            | Refusal::Setback
+            | Refusal::Overlap
+            | Refusal::Covered => None,
         };
         Self {
             problem: refusal.into(),
@@ -110,6 +122,7 @@ impl From<Refusal> for Problem {
             Refusal::Setback => Code::LayoutSetback,
             Refusal::Overlap => Code::LayoutOverlap,
             Refusal::Covered => Code::LayoutCovered,
+            Refusal::Document => Code::LayoutDocument,
         };
         Self {
             status: StatusCode::UNPROCESSABLE_ENTITY,
@@ -285,16 +298,20 @@ pub struct Draft {
     /// Its modules name their string by position in `strings`.
     pub scene: Option<Scene>,
     pub types: Types,
+    /// The geometry engine's document (ADR 30); without one the version keeps the document in
+    /// force at its instant, so the old builder's save takes none away.
+    pub document: Option<String>,
 }
 
 impl Draft {
-    /// A change without types.
+    /// A change without types or a document.
     #[must_use]
     pub fn new(strings: Vec<StringDraft>, scene: Option<Scene>) -> Self {
         Self {
             strings,
             scene,
             types: Types::default(),
+            document: None,
         }
     }
 }
@@ -307,6 +324,8 @@ pub struct Version {
     /// Its modules name their string by id.
     pub scene: Option<Scene>,
     pub types: Types,
+    /// The geometry engine's document, as the engine saves it.
+    pub document: Option<String>,
 }
 
 impl Version {
@@ -425,8 +444,8 @@ impl Layouts {
     /// it equals the version in force then; new strings get fresh ids.
     ///
     /// # Errors
-    /// A string names an unknown inverter, MPPT input, string id or module type, or a value is
-    /// out of range, or the file cannot be written.
+    /// A string names an unknown inverter, MPPT input, string id or module type, a value is out
+    /// of range, the engine does not read the document, or the file cannot be written.
     pub async fn change(
         &self,
         applies_from: SystemTime,
@@ -437,7 +456,13 @@ impl Layouts {
             mut strings,
             scene,
             types,
+            document,
         } = draft;
+        let document = document
+            .as_deref()
+            .map(engine_saved)
+            .transpose()
+            .map_err(Refused::from)?;
         if let Some(pointer) = types.unphysical() {
             return Err(Refused {
                 problem: VALUE,
@@ -458,6 +483,7 @@ impl Layouts {
             strings,
             scene,
             types,
+            document,
         };
         let stored = self
             .database
@@ -613,6 +639,7 @@ fn insert_version(
         strings: drafts,
         scene,
         types,
+        document,
     } = draft;
     let tx = db.unchecked_transaction()?;
     let strings = match issue(&tx, drafts)? {
@@ -627,9 +654,12 @@ fn insert_version(
         })
     });
     let versions = read_versions(&tx)?;
-    if let Some(current) = in_force(&versions, applies_from)
+    let current = in_force(&versions, applies_from);
+    let document = document.or_else(|| current.and_then(|version| version.document.clone()));
+    if let Some(current) = current
         && same(current, &strings, scene.as_ref())
         && current.types == types
+        && current.document == document
     {
         return Ok(Ok((current.clone(), false)));
     }
@@ -638,6 +668,7 @@ fn insert_version(
         strings,
         scene,
         types,
+        document,
     };
     write_version(&tx, &version, changed)?;
     tx.commit()?;
@@ -687,6 +718,12 @@ fn write_version(db: &Connection, version: &Version, changed: SystemTime) -> rus
             params![layout, json],
         )?;
     }
+    if let Some(document) = &version.document {
+        db.execute(
+            "INSERT INTO layout_document (layout, document) VALUES (?1, ?2)",
+            params![layout, document],
+        )?;
+    }
     if !version.types.is_empty() {
         let json = serde_json::to_string(&version.types)
             .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
@@ -710,6 +747,14 @@ fn write_version(db: &Connection, version: &Version, changed: SystemTime) -> rus
         applies_from: version.applies_from,
     };
     changes::append(db, &entry)
+}
+
+/// The document as the native engine saves it again, so what is stored is what an engine wrote:
+/// refused where the engine does not read it (ADR 30, *Start fresh*).
+fn engine_saved(document: &str) -> Result<String, Refusal> {
+    let mut engine = sunreye_scene::Engine::default();
+    engine.load(document).map_err(|_| Refusal::Document)?;
+    engine.save().map_err(|_| Refusal::Document)
 }
 
 /// Degrees within which a derived plane is the same: a scene's planes may differ in their last
@@ -769,6 +814,7 @@ fn replace_layout(
     )?;
     db.execute("DELETE FROM layout_string WHERE layout = ?1", [layout])?;
     db.execute("DELETE FROM layout_scene WHERE layout = ?1", [layout])?;
+    db.execute("DELETE FROM layout_document WHERE layout = ?1", [layout])?;
     db.execute("DELETE FROM layout_types WHERE layout = ?1", [layout])?;
     Ok((layout, Action::Change))
 }
@@ -826,53 +872,71 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
     Ok(versions)
 }
 
+/// A layout's row with what is stored beside it, each still as text.
+struct Stored {
+    id: i64,
+    applies_from: i64,
+    scene: Option<String>,
+    types: Option<String>,
+    document: Option<String>,
+}
+
 fn read_stored(db: &Connection) -> rusqlite::Result<Vec<Version>> {
     let mut strings = db.prepare(
         "SELECT string, name, module_type, device, input, modules, optimized, tilt, azimuth, loss
          FROM layout_string WHERE layout = ?1 ORDER BY string",
     )?;
-    let layouts: Vec<(i64, i64, Option<String>, Option<String>)> = db
+    let layouts: Vec<Stored> = db
         .prepare(
-            "SELECT id, applies_from, scene, types FROM layout
+            "SELECT id, applies_from, scene, types, document FROM layout
              LEFT JOIN layout_scene ON layout_scene.layout = id
              LEFT JOIN layout_types ON layout_types.layout = id
+             LEFT JOIN layout_document ON layout_document.layout = id
              ORDER BY applies_from, id",
         )?
         .query_map([], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            Ok(Stored {
+                id: row.get(0)?,
+                applies_from: row.get(1)?,
+                scene: row.get(2)?,
+                types: row.get(3)?,
+                document: row.get(4)?,
+            })
         })?
         .collect::<rusqlite::Result<_>>()?;
     layouts
         .into_iter()
-        .map(|(id, applies_from, scene, types)| {
-            let scene = parsed(scene, 2)?;
-            let types = parsed(types, 3)?.unwrap_or_default();
+        .map(|stored| {
             let strings = strings
-                .query_map([id], |row| {
-                    Ok(PvString {
-                        id: row.get(0)?,
-                        wiring: Wiring {
-                            name: row.get(1)?,
-                            module_type: row.get(2)?,
-                            device: row.get(3)?,
-                            input: row.get(4)?,
-                            modules: row.get(5)?,
-                            optimized: row.get(6)?,
-                            tilt: row.get(7)?,
-                            azimuth: row.get(8)?,
-                            loss: row.get(9)?,
-                        },
-                    })
-                })?
+                .query_map([stored.id], read_string)?
                 .collect::<rusqlite::Result<_>>()?;
             Ok(Version {
-                applies_from: time(applies_from),
+                applies_from: time(stored.applies_from),
                 strings,
-                scene,
-                types,
+                scene: parsed(stored.scene, 2)?,
+                types: parsed(stored.types, 3)?.unwrap_or_default(),
+                document: stored.document,
             })
         })
         .collect()
+}
+
+/// A `layout_string` row as its string.
+fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<PvString> {
+    Ok(PvString {
+        id: row.get(0)?,
+        wiring: Wiring {
+            name: row.get(1)?,
+            module_type: row.get(2)?,
+            device: row.get(3)?,
+            input: row.get(4)?,
+            modules: row.get(5)?,
+            optimized: row.get(6)?,
+            tilt: row.get(7)?,
+            azimuth: row.get(8)?,
+            loss: row.get(9)?,
+        },
+    })
 }
 
 /// A stored JSON column read as `T`.
@@ -949,6 +1013,9 @@ struct Layout {
     scene: Option<Scene>,
     #[serde(flatten)]
     types: Types,
+    /// The geometry engine's document (ADR 30), as the engine saves it: the editor loads it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    document: Option<String>,
     warnings: Vec<Warning>,
 }
 
@@ -968,6 +1035,7 @@ impl Layout {
                 .as_ref()
                 .map(|scene| scene::renumber(scene, position)),
             types: version.types.clone(),
+            document: version.document.clone(),
             warnings,
         }
     }
@@ -1014,6 +1082,10 @@ struct LayoutChange {
     /// By battery device.
     #[serde(default)]
     battery_types: BTreeMap<u32, pv::BatteryType>,
+    /// The geometry engine's document (ADR 30), as the engine saves it. One of a format version
+    /// or with a field the engine does not know is refused. Without one the layout keeps the
+    /// document in force at `appliesFrom`.
+    document: Option<String>,
 }
 
 /// Changes the layout from an instant on; new strings get fresh ids.
@@ -1034,6 +1106,7 @@ async fn change_layout(
             inverter_types: change.inverter_types,
             battery_types: change.battery_types,
         },
+        document: change.document,
     };
     let version = layouts.change(applies_from, draft, clock()).await?;
     let warnings = layouts.warnings(&version).await.map_err(internal)?;

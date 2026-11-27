@@ -1,16 +1,22 @@
 // A route page rendered on its own: a fake core in place of the root layout's, so no request
 // reaches the test server.
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { connect } from "../lib/api/core.ts";
+import { connect, type Transport } from "../lib/api/core.ts";
 import { BASE, problem } from "../lib/api/core.harness.ts";
 import { coreContext } from "../lib/shell/core.ts";
 
+/** A core that answers each request with `fetch`, as a page's context. */
+export function fakeCore(fetch: Transport["fetch"]): Map<symbol, unknown> {
+  return coreContext(connect({ base: BASE, fetch }));
+}
+
 /** A core that knows nothing: it refuses every call, as a core before setup does. */
 export function emptyCore(): Map<symbol, unknown> {
-  return coreContext(
-    connect({ base: BASE, fetch: () => Promise.resolve(problem(404, "not.found")) }),
-  );
+  return fakeCore(() => Promise.resolve(problem(404, "not.found")));
 }
+
+/** A core without a layout yet. */
+export const noLayout = (): Response => problem(404, "layout.none");
 
 /** The API requests that went over the network since the test began. */
 function apiRequests(): string[] {

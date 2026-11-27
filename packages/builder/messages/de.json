@@ -322,5 +322,10 @@
   "builder_trace_place_dormer": "Tippe auf die Dachfläche für: {name}",
   "builder_trace_cancel": "Abbrechen",
   "builder_trace_dormer_eaves": "Gaube Traufe",
-  "builder_trace_dormer_ridge": "Gaube First"
+  "builder_trace_dormer_ridge": "Gaube First",
+  "editor_canvas": "Gebäude-Editor",
+  "editor_mode_select": "Auswählen",
+  "editor_mode_rectangle": "Rechteck",
+  "editor_unsaved": "Ungespeicherte Änderungen",
+  "editor_save_lost": "Nicht gespeichert: Der Core ist nicht erreichbar."
 }

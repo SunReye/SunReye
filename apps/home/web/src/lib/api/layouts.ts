@@ -3,6 +3,7 @@
 import { carBodies, type CarBodies } from "./car-bodies";
 import { refusal, type Client, type Problem } from "./client";
 import { body, type LayoutChange } from "./layout-change";
+import { layoutDocument, type LayoutDocument } from "./layout-document";
 import { pvModel, type PvModel } from "./model";
 import type { Layout } from "@sunreye/scene";
 import type { components } from "./schema";
@@ -12,7 +13,7 @@ export type ModuleType = components["schemas"]["ModuleType"];
 /** What the admin enters for a module type (ADR 17). */
 export type Datasheet = components["schemas"]["Datasheet"];
 
-export interface Layouts extends CarBodies, PvModel {
+export interface Layouts extends CarBodies, PvModel, LayoutDocument {
   /** The PV layout in force now. */
   layout(): Promise<Layout | Problem>;
   /** Every module type. */
@@ -27,6 +28,7 @@ export function layouts(client: Client): Layouts {
   return {
     ...carBodies(client),
     ...pvModel(client),
+    ...layoutDocument(client),
     layout: async () => {
       const { data, error, response } = await client.GET("/api/v1/layout");
 

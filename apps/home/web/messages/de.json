@@ -35,6 +35,7 @@
   "problem_layout_setback": "Ein Modul liegt außerhalb des Randabstands seiner Dachfläche.",
   "problem_layout_overlap": "Zwei Module überlappen sich.",
   "problem_layout_covered": "Ein Modul liegt auf einem Schornstein, Dachfenster oder bestehenden Modulen.",
+  "problem_layout_document": "Das Gebäudemodell hat ein Format, das dieser Core nicht liest.",
   "problem_topology_none": "Es ist noch keine Anlagentopologie angelegt.",
   "problem_topology_tree": "Die Messpunkte bilden keinen Baum mit dem Netzanschluss als Wurzel.",
   "problem_topology_point": "Eine Messpunkt-ID ist unbekannt oder doppelt vergeben.",

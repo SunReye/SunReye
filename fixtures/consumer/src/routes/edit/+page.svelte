@@ -1,12 +1,7 @@
 <!-- The builder's frame on the same house, its writes kept in memory. -->
 <script lang="ts">
-  import {
-    Builder,
-    BUILDER_SIZE,
-    emptyDraft,
-    type Host,
-    type Keeper,
-  } from "@sunreye/builder/frame";
+  import { Builder, emptyDraft, type Host, type Keeper } from "@sunreye/builder/frame";
+  import { BUILDER_SIZE } from "@sunreye/builder/editor";
   import { fetchPv } from "@sunreye/builder/canvas";
   import { MODULE, scene } from "#lib/house.ts";
 

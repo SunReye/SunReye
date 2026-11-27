@@ -5,6 +5,7 @@
 export const SCENE = [
   "src/routes/**/*.svelte.test.ts",
   "src/lib/builder/**/*.svelte.test.ts",
+  "src/lib/editor/**/*.svelte.test.ts",
   "src/lib/scene/**/*.svelte.test.ts",
   "src/lib/live/**/*.svelte.test.ts",
   "src/lib/cars/**/*.svelte.test.ts",

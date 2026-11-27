@@ -4,8 +4,6 @@
 
 export { default as Builder } from "../builder/Builder.svelte";
 
-export { BUILDER_SIZE } from "../builder/size.ts";
-
 export { emptyDraft, type Draft } from "../builder/modules.ts";
 
 export type { Limits } from "../builder/checks.ts";

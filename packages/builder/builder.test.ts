@@ -224,8 +224,8 @@ function reached(entry: string): Promise<string[]> {
   return walk(normalize(entry));
 }
 
-test("only the canvas and its frame load three.js: the others serve screens that draw no scene", async () => {
-  const others = KEYS.filter((key) => key !== "." && key !== "./frame");
+test("only the canvas, its frame and the editor load three.js: the others serve screens that draw no scene", async () => {
+  const others = KEYS.filter((key) => key !== "." && key !== "./frame" && key !== "./editor");
 
   const three = await Promise.all(
     others.map(async (key) =>

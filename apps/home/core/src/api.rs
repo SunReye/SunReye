@@ -556,6 +556,10 @@ pub enum Code {
     /// A module overlaps a roof chimney, a roof window or existing PV.
     #[serde(rename = "layout.covered")]
     LayoutCovered,
+    /// The geometry engine does not read the layout's document: an unknown format version or
+    /// field (ADR 30).
+    #[serde(rename = "layout.document")]
+    LayoutDocument,
     /// An uploaded car body past 20 MB.
     #[serde(rename = "car.size")]
     CarSize,
