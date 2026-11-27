@@ -356,6 +356,10 @@ _Avoid_: Polygon, surface
 A roof face's lowest level outline edge, which its pitch rises from; an outline edge that is one is an eave, any other a verge.
 _Avoid_: Hinge, axis
 
+**Step**:
+A roof-outline edge beyond which another part of the same building stands: the roof has no overhang there. A wall between two parts' roofs at different heights rises over one.
+_Avoid_: Party line, inner edge
+
 **Level line**:
 The level line through the lowest point of a roof face without a base edge, which its pitch rises from: it lies on the face below, a set distance in from that face's own line.
 _Avoid_: Break line, virtual eave

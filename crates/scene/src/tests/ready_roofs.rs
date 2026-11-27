@@ -1223,3 +1223,37 @@ fn a_face_on_a_face_that_merges_away_lies_on_the_one_that_keeps_its_id() {
     );
     super::reloads(&engine);
 }
+
+#[test]
+fn a_point_of_any_ready_roof_moved_to_where_it_is_is_taken_and_changes_no_mesh() {
+    for placing in ROOFS {
+        let (mut engine, _) = placed(placing);
+        let before = all(&engine);
+        let points = drawn(&engine)[0].1.clone();
+
+        for (point, x, z) in points {
+            let moving = Operation::MovePoint(crate::MovePoint {
+                point: Id(point),
+                to: [x, z],
+            });
+
+            assert!(engine.apply(&moving).is_ok(), "{placing:?} point {point}");
+        }
+
+        assert_eq!(all(&engine), before, "{placing:?}");
+        super::reloads(&engine);
+    }
+}
+
+#[test]
+fn a_deleted_part_of_a_ready_roof_drops_its_recipe() {
+    let (mut engine, _) = placed(ReadyRoof::FlachdachMitAttika);
+
+    assert!(engine.save().contains(r#""recipe""#));
+    // The parapet's west part.
+    engine
+        .apply(&Operation::Delete(crate::Delete { ids: vec![Id(2)] }))
+        .unwrap();
+    assert!(!engine.save().contains(r#""recipe""#));
+    assert_eq!(held(&engine)[3], 4);
+}
