@@ -46,6 +46,17 @@ const RECTANGLE = {
   ],
 } as const;
 
+/** A gabled house 10 m by 8 m round the origin. */
+const GABLE = {
+  op: "placeRoof",
+  roof: "satteldach",
+  corner: [-5, -4],
+  width: 10,
+  depth: 8,
+  eaveHeight: 3,
+  top: 6,
+} as const;
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -84,6 +95,51 @@ test("a drawing's lines are drawn from their values, styled as Roof from lines m
 
   // Walls stand on the lines now: they are no longer drawn as lines.
   expect(corners()).toEqual([]);
+
+  renderer.dispose();
+});
+
+test("a wall line's edge without a wall, as a dormer's back, is no line; one a step left open is", () => {
+  const renderer = new Renderer(document.createElement("canvas"));
+  const engine = openEngine(wasm);
+  const corners = watchedLines();
+
+  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.look({ camera: OPENING });
+
+  const house = done(engine.apply(GABLE));
+
+  const south = house.created.find((id) => {
+    const value = house.changed.derived.get(id);
+
+    return value?.kind === "face" && value.pitch > 0;
+  });
+
+  renderer.show(house);
+  renderer.show(
+    done(
+      engine.apply({
+        op: "placeDormer",
+        dormer: "schleppgaube",
+        face: south ?? 0,
+        middle: [0, 2],
+        width: 2,
+        depth: 1.5,
+      }),
+    ),
+  );
+  played();
+
+  // The dormer's back lies on its face with no wall over it: no line.
+  expect(corners()).toEqual([]);
+
+  const edge = house.created.find((id) => house.changed.derived.get(id)?.kind === "edge");
+
+  renderer.show(done(engine.apply({ op: "delete", ids: [edge ?? 0] })));
+  played();
+
+  // The house's other three edges stay as lines, their walls gone.
+  expect(corners()).toEqual([6]);
 
   renderer.dispose();
 });

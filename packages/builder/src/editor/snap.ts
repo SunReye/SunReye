@@ -20,7 +20,8 @@ export type Segment = readonly [Flat, Flat];
 export interface Snapping {
   /** Where the pointer is, x and z. */
   readonly place: Flat;
-  /** The candidates `nearby` answered within `radius`. */
+  /** The candidates `nearby` answered: those within `radius` snap the place; further ones only
+   * the direction, parallel or square to them. */
   readonly nearby: Nearby;
   /** Metres, seen from above. */
   readonly radius: number;

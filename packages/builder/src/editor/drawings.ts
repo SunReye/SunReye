@@ -69,8 +69,12 @@ export class Drawings {
       if (value.kind === "point") this.#points.set(id, [value.x, value.z]);
       else if (value.kind === "edge") this.#edges.set(id, [value.from, value.to]);
 
+    // An empty wall is a wall line's edge without a wall over it, as a dormer's back, unless the
+    // answer took a part out: then its edges' walls went and they stay as lines.
+    const freed = deleted.length > 0;
+
     for (const [id, { indices }] of changed.meshes)
-      if (indices.length > 0) this.#walled.add(id);
+      if (indices.length > 0 || !freed) this.#walled.add(id);
       else this.#walled.delete(id);
   }
 

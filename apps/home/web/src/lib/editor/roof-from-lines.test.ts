@@ -147,7 +147,7 @@ test("in Roof from lines the menu marks a step, and the roof takes it", () => {
 const onSouthFace = (x: number, z: number) => [x, 6 - z * 0.75, z] as const;
 
 test("in Roof from lines a drawing on a face of the part selected makes a part standing on it", () => {
-  const { editor, calls } = bench(gabled());
+  const { editor, engine, calls } = bench(gabled());
 
   clickAt(editor, ON_GABLED);
   key(editor, "l");
@@ -171,6 +171,19 @@ test("in Roof from lines a drawing on a face of the part selected makes a part s
   );
 
   expect(roofs.at(-1)).toMatchObject({ standing: { face: GABLED.faces[0] }, eaveHeight: 3 });
+
+  const [part] = editor.view.selection;
+  const reading = engine.read(part === undefined ? [] : [part]);
+
+  const pitches: readonly number[] =
+    "refused" in reading
+      ? []
+      : [...reading.derived.values()].flatMap((value) =>
+          value.kind === "face" ? [value.pitch] : [],
+        );
+
+  // Its own face rises at 35°, whatever the face it stands on.
+  expect(pitches).toEqual([expect.closeTo(35, 9)]);
   expect(editor.view.mode).toBe("resize");
   expect(editor.view.refused).toBeUndefined();
   expect(editor.view.selection).toHaveLength(1);

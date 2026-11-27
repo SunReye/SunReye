@@ -69,6 +69,30 @@ test("Space on a focused button presses it: it holds no pan", async () => {
   await expect.poll(() => saves).toBe(1);
 });
 
+test("Enter on a focused button presses it, where Roof from lines would take Enter", async () => {
+  let saves = 0;
+
+  const counting: Store = {
+    save: () => {
+      saves += 1;
+
+      return Promise.resolve("kept");
+    },
+  };
+
+  const drawing = [
+    { name: "dach", pickable: ["part"], modes: ["select", "roofFromLines"] },
+  ] as const;
+
+  await render(Editor, { wasm, store: counting, filters: drawing, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+
+  page.getByRole("button", { name: "Speichern" }).element().focus();
+  await userEvent.keyboard("{Enter}");
+
+  await expect.poll(() => saves).toBe(1);
+});
+
 test("side by side, the Plan and the 3D camera are two canvases and the switch is gone", async () => {
   await render(Editor, { wasm, store, filters: FILTERS, refusal, cameras: "both" });
   await settle(() => page.getByRole("toolbar").query() !== null);

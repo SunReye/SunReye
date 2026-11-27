@@ -17,6 +17,9 @@ export interface Level {
 /** Pixels around the pointer within which a candidate snaps. */
 const REACH = 16;
 
+/** How many times as far an edge still sets a direction, parallel or square to it. */
+const ALIGNING = 6;
+
 const GROUND: Level = { standing: "ground", height: 0 };
 
 /** What the engine reads of element `id`; nothing where it refuses. */
@@ -107,7 +110,7 @@ export function penned(
 
   const nearby = off
     ? { points: [], edges: [] }
-    : desk.reads.nearby({ place, level: level.standing, radius });
+    : desk.reads.nearby({ place, level: level.standing, radius: radius * ALIGNING });
 
   if ("refused" in nearby) return { place };
 

@@ -66,12 +66,16 @@ function roofOf(picked: Picked, top: number | undefined): Operation {
 /** The top at which the trial's steepest face would rise at 35°: every face's slope grows with
  * the rise by one factor (ADR 35 *Pulling up*). */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
-function topOf({ changed }: Answer): number | undefined {
+function topOf({ created, changed }: Answer): number | undefined {
   let steepest = 0;
 
-  for (const value of changed.derived.values())
-    if (value.kind === "face")
+  // Its own faces: a face it stands on changes too.
+  for (const id of created) {
+    const value = changed.derived.get(id);
+
+    if (value?.kind === "face")
       steepest = Math.max(steepest, Math.tan((value.pitch * Math.PI) / 180));
+  }
 
   return steepest > 0
     ? EAVE_HEIGHT + (TRIAL_RISE * Math.tan((PITCH * Math.PI) / 180)) / steepest
