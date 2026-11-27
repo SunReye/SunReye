@@ -6,7 +6,10 @@
     reason = "a fused multiply is a library call in WASM"
 )]
 
-use crate::scene::{Building, Edge, Face, Part, Scene};
+use std::collections::{BTreeSet, VecDeque};
+
+use crate::draft::Draft;
+use crate::scene::{Building, Edge, Face, Part, Point, Scene};
 use crate::{Code, Id, Refusal, reading, roof};
 
 /// The building that `has` the element `id`, to edit; refused where the scene has no such
@@ -113,11 +116,139 @@ pub fn loose(building: &mut Building) {
     building.points.retain(|point| held(point.id));
 }
 
-/// Drops the buildings an edit left nothing of.
-pub fn tidy(scene: &mut Scene) {
-    scene
-        .buildings
-        .retain(|building| !building.points.is_empty());
+/// Drops the buildings an edit left nothing of, and makes a drawing an edit cut apart one
+/// drawing for each piece: the piece with its first point keeps its id (ADR 30).
+pub fn tidy(draft: &mut Draft<'_>) {
+    let mut buildings = std::mem::take(&mut draft.scene.buildings);
+
+    buildings.retain(|building| !building.points.is_empty());
+
+    let mut rests: VecDeque<_> = buildings.iter_mut().filter_map(cut).collect();
+
+    while let Some((points, edges)) = rests.pop_front() {
+        let mut rest = Building {
+            id: draft.id(),
+            points,
+            edges,
+            parts: Vec::new(),
+            recipe: None,
+        };
+
+        rests.extend(cut(&mut rest));
+        buildings.push(rest);
+    }
+
+    draft.scene.buildings = buildings;
+}
+
+/// Takes out of a drawing the points and lines that no line joins to its first point.
+fn cut(drawing: &mut Building) -> Option<(Vec<Point>, Vec<Edge>)> {
+    let mut joined: BTreeSet<Id> = drawing
+        .points
+        .first()
+        .map(|point| point.id)
+        .into_iter()
+        .collect();
+    let mut before = 0;
+
+    while joined.len() > before {
+        before = joined.len();
+
+        for edge in &drawing.edges {
+            if joined.contains(&edge.from) || joined.contains(&edge.to) {
+                joined.extend([edge.from, edge.to]);
+            }
+        }
+    }
+
+    if !drawing.parts.is_empty() || joined.len() == drawing.points.len() {
+        return None;
+    }
+
+    let points = std::mem::take(&mut drawing.points).into_iter();
+    let edges = std::mem::take(&mut drawing.edges).into_iter();
+    let (points, far) = points.partition(|point| joined.contains(&point.id));
+    let (edges, loose) = edges.partition(|edge| joined.contains(&edge.from));
+
+    (drawing.points, drawing.edges) = (points, edges);
+
+    Some((far, loose))
+}
+
+/// The lines that end at one of `points`: those a join there may make longer.
+pub fn ending(building: &Building, points: &[Id]) -> Vec<Id> {
+    let ends = |edge: &&Edge| points.contains(&edge.from) || points.contains(&edge.to);
+
+    building
+        .edges
+        .iter()
+        .filter(ends)
+        .map(|edge| edge.id)
+        .collect()
+}
+
+/// Refuses where one of `lines`, joined from two, crosses, touches or lies along another line:
+/// a drawing's lines never do (ADR 35). A wall line's edges are judged by [`edited`].
+///
+/// # Errors
+/// A refusal naming the two lines.
+pub fn uncrossed(building: &Building, lines: &[Id]) -> Result<(), Refusal> {
+    let walled = |id: Id| {
+        let mut sides = building.parts.iter().flat_map(|part| &part.wall_line);
+
+        sides.any(|side| side.edge == id)
+    };
+    let joined = building
+        .edges
+        .iter()
+        .filter(|edge| lines.contains(&edge.id) && !walled(edge.id));
+    let pairs = joined.flat_map(|line| {
+        let others = building.edges.iter().filter(|other| other.id != line.id);
+
+        others.map(move |other| (line, other))
+    });
+    // A line run away from `point`, one of its ends.
+    let from = |edge: &Edge, point: Id| {
+        let [from, to] = building.ends(edge)?;
+
+        Some(if edge.to == point {
+            [to, from]
+        } else {
+            [from, to]
+        })
+    };
+    let crossed = pairs.filter(|(line, other)| {
+        let mut ends = [line.from, line.to].into_iter();
+        let shared = ends.find(|end| [other.from, other.to].contains(end));
+
+        shared.map_or_else(
+            || {
+                let ends = building.ends(line).zip(building.ends(other));
+
+                ends.is_some_and(|(one, two)| crosses(one, two))
+            },
+            // Lines that end at one point cross only by running along each other from it.
+            |point| {
+                let ends = from(line, point).zip(from(other, point));
+
+                ends.is_some_and(|(one, two)| {
+                    let [[ax, az], [bx, bz]] = [along(one), along(two)];
+
+                    parallel(one, two) && ax * bx + az * bz > 0.0
+                })
+            },
+        )
+    });
+    let ids = crossed
+        .map(|(line, other)| vec![line.id.min(other.id), line.id.max(other.id)])
+        .next();
+
+    ids.map_or(Ok(()), |ids| {
+        Err(Refusal {
+            code: Code::CrossingFace,
+            ids,
+        })
+    })
 }
 
 /// Makes the edges `kept` and `gone`, which meet at `point`, the one edge `kept`.
@@ -150,6 +281,15 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
 
         *end = far;
     }
+
+    // Where a line already runs between the joined line's ends they are that one line: lines
+    // on top of each other are one (ADR 35).
+    let ends = building.edge(kept).map(|edge| [edge.from, edge.to]);
+    let same = |a: [Id; 2], b: [Id; 2]| a == b || a == [b[1], b[0]];
+
+    building.edges.retain(|edge| {
+        edge.id == kept || ends.is_none_or(|ends| !same(ends, [edge.from, edge.to]))
+    });
 
     for part in &mut building.parts {
         part.wall_line.retain(|side| side.edge != gone);

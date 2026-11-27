@@ -421,7 +421,7 @@ A line traced along a roof seen from above: an eave, ridge, hip, valley or verge
 _Avoid_: Stroke
 
 **Drawing**:
-Roof lines traced and not yet made a roof: a building of points and edges without a part.
+Roof lines traced and not yet made a roof: a building of points and edges without a part, every line joined to the others.
 _Avoid_: Sketch, open outline
 
 **Pulling up**:

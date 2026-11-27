@@ -56,7 +56,7 @@ pub struct Answer {
 pub enum Code {
     /// A face would have no area.
     CollapsingFace,
-    /// A face's outline would cross or touch itself.
+    /// A face's outline would cross or touch itself, or a drawing's line another.
     CrossingFace,
     /// A drag is running: only its preview, commit and cancel are taken.
     DragRunning,

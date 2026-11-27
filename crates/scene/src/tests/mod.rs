@@ -7,6 +7,7 @@ mod drag;
 mod draw_line;
 mod draw_rectangle;
 mod edit_shape;
+mod free_lines;
 mod insert_point;
 mod r#move;
 mod move_point;

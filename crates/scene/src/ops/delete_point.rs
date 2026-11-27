@@ -18,9 +18,12 @@ impl DeletePoint {
             building.points.iter().any(|point| point.id == self.point)
         })?;
 
+        let joined = shape::ending(building, &[self.point]);
+
         shape::remove_point(building, self.point);
+        shape::uncrossed(building, &joined)?;
         shape::edited(building)?;
-        shape::tidy(draft.scene);
+        shape::tidy(draft);
 
         Ok(())
     }
