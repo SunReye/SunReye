@@ -18,6 +18,10 @@ SunReye's scene and layout types, generated from the crates, and the pure operat
 
 - `load(document)`, `save()`: the whole scene as one versioned JSON document.
 - `apply(operation)`: one named edit as one undo step: `{ op: "drawRectangle", corners, eaveHeight }`, `{ op: "move", ids, offset }`, `{ op: "rotate", ids, centre, angle }`.
+  - `{ op: "placeTemplate", template, corner, turn? }`: a template's building at its own size, which keeps its generator's recipe. `Template` names them: `detachedHouse`, `bungalow`, `hipRoofHouse`, `lHouse`, `terraceEnd`. To centre one, place it and ask `rectangle` for its size, or take the sizes from `Template`'s declaration.
+  - `{ op: "duplicate", ids }`: copies of buildings and parts 1 m east past the originals, or past what stands in the way; the answer's `created` names the copies' ids. Never refused for its place.
+  - `{ op: "resize", id, handle: "eaveHeight", part, value }`: a part's new eave height; its faces keep their pitch.
+  - `move`, `rotate` and `resize` are refused with `touching_building` where they make a building touch another, and `move` with `overlapping_part` where it lays a dormer onto another.
 - `begin(operation)`, `preview(operation)`, `commit()`, `cancel()`: a drag. Each preview runs the operation with new arguments on the scene from before the drag and answers what changed since the last one shown; a refused preview keeps the last valid one. Commit is one undo step, cancel the scene as before. During a drag every other call but `pick` and `nearby` is refused with `drag_running`.
 - `undo()`, `redo()`: the last 200 steps. An id is never given out twice, through undo too.
 - `read(ids)`: the current meshes and derived values of those elements and of what they are made of.

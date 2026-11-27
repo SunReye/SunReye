@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::selection;
+use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::{Code, Id, Refusal};
@@ -22,6 +22,10 @@ impl Move {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
+        let moved = selection::moved(draft.scene, &self.ids);
+        let touching = shape::touching(draft.scene, &moved);
+        let overlapping = shape::overlapping(draft.scene, &moved);
+
         for corner in selection::fixed(draft.scene, &self.ids)? {
             corner[0] += x;
             corner[2] += z;
@@ -38,6 +42,9 @@ impl Move {
 
         selection::recipes(draft.scene, &self.ids, |recipe| {
             recipe.turn(|[east, south]| [east + x, south + z], 0.0);
-        })
+        })?;
+
+        shape::untouched(draft.scene, &moved, &touching)?;
+        shape::unlapped(draft.scene, &moved, &overlapping)
     }
 }

@@ -47,12 +47,14 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "deletePoint", "point": 2}),
         outline.clone(),
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
+        json!({"op": "duplicate", "ids": [25]}),
         model,
         json!({"op": "insertPoint", "edge": 24, "offset": 3}),
         json!({"op": "move", "ids": [25], "offset": [1, 1]}),
         json!({"op": "movePoint", "point": 10, "to": [10.5, 8.5]}),
         json!({"op": "placeDormer", "dormer": "walmgaube", "face": 30, "middle": [5, 2], "width": 2, "depth": 2, "eaveHeight": 1}),
         json!({"op": "placeRoof", "roof": "krueppelwalmdach", "corner": [20, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
+        json!({"op": "placeTemplate", "template": "lHouse", "corner": [20, 0]}),
         json!({"op": "resize", "id": 25, "handle": "edge", "edge": 22, "value": 1}),
         json!({"op": "roofFromLines", "edges": [41, 42, 43, 44], "eaves": [42], "eaveHeight": 3, "top": 5}),
         json!({"op": "rotate", "ids": [25], "centre": [0, 0], "angle": 30}),
@@ -83,12 +85,14 @@ const fn traces(operation: &Operation) -> bool {
         | Operation::DeletePoint(_)
         | Operation::DrawLine(_)
         | Operation::DrawRectangle(_)
+        | Operation::Duplicate(_)
         | Operation::ImportBuilding(_)
         | Operation::InsertPoint(_)
         | Operation::Move(_)
         | Operation::MovePoint(_)
         | Operation::PlaceDormer(_)
         | Operation::PlaceRoof(_)
+        | Operation::PlaceTemplate(_)
         | Operation::Resize(_)
         | Operation::Rotate(_)
         | Operation::SetOverhang(_)
@@ -116,12 +120,14 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::DeletePoint(_) => "deletePoint",
         Operation::DrawLine(_) => "drawLine",
         Operation::DrawRectangle(_) => "drawRectangle",
+        Operation::Duplicate(_) => "duplicate",
         Operation::ImportBuilding(_) => "importBuilding",
         Operation::InsertPoint(_) => "insertPoint",
         Operation::Move(_) => "move",
         Operation::MovePoint(_) => "movePoint",
         Operation::PlaceDormer(_) => "placeDormer",
         Operation::PlaceRoof(_) => "placeRoof",
+        Operation::PlaceTemplate(_) => "placeTemplate",
         Operation::Resize(_) => "resize",
         Operation::RoofFromLines(_) => "roofFromLines",
         Operation::Rotate(_) => "rotate",

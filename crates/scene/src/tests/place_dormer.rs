@@ -379,17 +379,20 @@ fn a_dormer_cheek_to_cheek_with_another_is_taken() {
 }
 
 #[test]
-fn dormers_moved_onto_each_other_take_the_place_they_share_out_of_the_module_area_once() {
+fn dormers_turned_onto_each_other_take_the_place_they_share_out_of_the_module_area_once() {
     let (mut engine, _) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, Some(1.0)));
 
     engine.apply(&beside(2.0)).unwrap();
 
-    // A move is not refused between parts: the second dormer, part 23, goes 1 m west onto
-    // the first. Seen from above their walls stand on 3 m by 2 m of the face, not on 2 by 2
-    // twice; the face rises 1 m per metre.
-    let moved = engine
-        .apply(&super::r#move::moved(&[23], [-1.0, 0.0]))
-        .unwrap();
+    // A turn is not refused between parts: half a turn about (6.5, 6) lays the second dormer,
+    // part 23, 1 m west onto the first. Seen from above their walls stand on 3 m by 2 m of the
+    // face, not on 2 by 2 twice; the face rises 1 m per metre.
+    let turned = crate::Rotate {
+        ids: vec![Id(23)],
+        centre: [6.5, 6.0],
+        angle: 180.0,
+    };
+    let moved = engine.apply(&Operation::Rotate(turned)).unwrap();
     let crate::Derived::Face {
         area, module_area, ..
     } = moved.changed.derived[&Id(11)]

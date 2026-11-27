@@ -134,6 +134,35 @@ test("an engine drags a rotation, commits it and takes it back", () => {
   expect(east(engine.apply({ op: "move", ids: [11], offset: [1, 0] }))).toBe("wrong_kind");
 });
 
+test("a template is placed, copied beside itself, raised and refused back onto its original", () => {
+  const engine = openEngine(instance.exports);
+
+  const applied = (operation: Operation) => {
+    const answer = engine.apply(operation);
+
+    if ("refused" in answer) throw new Error(answer.refused.code);
+
+    return answer;
+  };
+
+  // A Satteldach over 10 m by 8 m: building 1 with ids to 12.
+  applied({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
+
+  const copy = applied({ op: "duplicate", ids: [1] });
+
+  expect(copy.created).toEqual([13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
+
+  // The copy's part, 14: its eaves from 3 m to 4 m.
+  const raised = applied({ op: "resize", id: 13, handle: "eaveHeight", part: 14, value: 4 });
+  const part = raised.changed.derived.get(14);
+
+  expect(part?.kind === "part" && part.eaveHeight).toBe(4);
+  // The copy stands 1 m east of its original.
+  expect(engine.apply({ op: "move", ids: [13], offset: [-3, 0] })).toEqual({
+    refused: { code: "touching_building", ids: [1] },
+  });
+});
+
 // Straight down onto the rectangle's flat roof.
 const ROOF_RAY = { origin: [2, 10, -1.5], direction: [0, -1, 0] } as const;
 

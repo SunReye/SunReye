@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::selection;
+use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::{Code, Id, Refusal};
@@ -25,6 +25,8 @@ impl Rotate {
         }
 
         let turned = about(self.centre, self.angle);
+        let moved = selection::moved(draft.scene, &self.ids);
+        let touching = shape::touching(draft.scene, &moved);
 
         for corner in selection::fixed(draft.scene, &self.ids)? {
             [corner[0], corner[2]] = turned([corner[0], corner[2]]);
@@ -40,7 +42,9 @@ impl Rotate {
 
         selection::recipes(draft.scene, &self.ids, |recipe| {
             recipe.turn(&turned, self.angle);
-        })
+        })?;
+
+        shape::untouched(draft.scene, &moved, &touching)
     }
 }
 
