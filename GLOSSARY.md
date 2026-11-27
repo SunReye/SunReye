@@ -428,6 +428,10 @@ _Avoid_: Bent face (a face is always planar), vertex edit
 The camera facing one roof face square on, orthographic, eave level at the bottom, orbit locked, for placing modules on it.
 _Avoid_: Face view, fly-in
 
+**Plan camera**:
+The editor's orthographic camera from above, turned so a chosen edge lies level or north up; the same editor, selection and undo as the 3D camera.
+_Avoid_: 2D (alone; the dashboard's is the 2D flow), plan view, north-up plan
+
 **Site context**:
 The aerial image, terrain and, later, neighbouring buildings around the plant, loaded from a state's public data on request.
 _Avoid_: Surroundings (ground surfaces and fences), map, environment

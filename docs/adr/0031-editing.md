@@ -22,10 +22,10 @@ ADR 20's editor moved, turned and sized by what a press landed on: a picked obje
 | Resize | S | sizes edges, corners and pitch |
 | Edit shape | E, or double click | moves, inserts and deletes points and edges |
 | Line | L | draws lines |
-| Rectangle | | draws a rectangle |
-| Roof from lines | | makes roof faces from drawn lines |
-| Lay row | | on the selected roof face, in its roof view: a tap lays one module, a drag a row |
-| Wire | | selects modules in a drag's order to wire them (ADR 35) |
+| Rectangle | B | draws a rectangle |
+| Roof from lines | F | makes roof faces from drawn lines, then pulls them up |
+| Lay row | P | on the selected roof face, in its roof view: a tap lays one module, a drag a row |
+| Wire | W | selects modules in a drag's order to wire them (ADR 35) |
 
 Move, Rotate, Resize and Edit shape chosen with nothing selected ask the person to pick an object, and Lay row a roof face. Drawing tools and Wire need no selection.
 
@@ -42,7 +42,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 **Snapping.** Magnetic only: to points, edges, midpoints, the eave, perpendicular and parallel. Angles, a rotation's included, snap to 0°, 45°, 90° and the eave's within 3°, and are free between. There is no length grid. Alt turns snapping off. The snap that caught is named beside the pointer.
 
-**Drawing.** Drawing tools are modes and end with Esc. They work in 2D and 3D, on the ground or at the level of a picked part.
+**Drawing.** Drawing tools are modes and end with Esc. They work in the Plan camera and 3D, on the ground or at the level of a picked part.
 
 **Operations.** Every edit is one named operation of the geometry engine (ADR 30), reached through `@sunreye/scene`; the editor, its tools and the host use the same ones. The modes' operations:
 
@@ -123,15 +123,15 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
-- *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.
+- *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash. **(amended 2026-11-27, spec #908)** The draft is mirrored after each committed step, a drag, a typed value or a menu action, once the page is idle, never during a drag's previews, and dropped on Save.
 
 **Benchmark.** Each operation completes within one frame (16 ms) on a large house on a mid-range laptop. It is a benchmark, not a time a test asserts.
 
-**(amended 2026-11-27, spec #896 ticket 11)** The benchmark is `bun run bench:scene`, a bench target of `crates/scene` that no test and no gate step runs. It runs natively, not in WASM, on the machine at hand. Until step 2 names the house, the large house is the largest special construction by count of elements: the house with a terrace cut into its roof (ADR 35), 34 elements, kept as a saved document beside the benchmark. Each operation is measured alone on that house loaded afresh, what it needs first (the lines Roof from lines names) left outside the measurement; so are the smallest rectangle and a drag of the whole house over 60 previews. It reports each one's median and longest time and judges none. The crate's tests run each of the benchmark's operations and its drag once, read no clock, and check that the document is that special construction, so the benchmark cannot fall behind the engine.
+**(amended 2026-11-27, spec #896 ticket 11)** The benchmark is `bun run bench:scene`, a bench target of `crates/scene` that no test and no gate step runs. It runs natively, not in WASM, on the machine at hand. Until step 2 names the house, the large house is the largest special construction by count of elements: the house with a terrace cut into its roof (ADR 35), 34 elements, kept as a saved document beside the benchmark. **(amended 2026-11-27, spec #908)** Step 2 names it: an L-house with a hip roof, four dormers, two chimneys and a garage, about 150 elements, kept as a saved document beside the benchmark. The browser's drag frame, one preview, one mesh update and one redraw, is measured on a reference laptop the owner names; until then in Chromium at 4× CPU throttling, reported and judged by no one, as this host has no GPU. Each operation is measured alone on that house loaded afresh, what it needs first (the lines Roof from lines names) left outside the measurement; so are the smallest rectangle and a drag of the whole house over 60 previews. It reports each one's median and longest time and judges none. The crate's tests run each of the benchmark's operations and its drag once, read no clock, and check that the document is that special construction, so the benchmark cannot fall behind the engine.
 
 **One user.** No multiplayer for now: one person edits a plant at a time, without reservations or locks.
 
-**Touch.** A long press stands for the right click, the wall spot's menu (ADR 35) included. On a module it lifts the module after 300 ms as a held click does: a finger that then moves drags it, and one lifted without moving opens the menu. The modes are buttons in a mode bar. A Snap toggle stands for Alt.
+**Touch.** A long press stands for the right click, the wall spot's menu (ADR 35) included. On a module it lifts the module after 300 ms as a held click does: a finger that then moves drags it, and one lifted without moving opens the menu. The modes are buttons in a mode bar. A Snap toggle stands for Alt. **(amended 2026-11-27, spec #908)** A *Mehrfach* toggle stands for Shift: while on, a tap adds an object to the selection or takes it out and a one-finger drag draws a selection box; Esc or a mode change turns it off. Both toggles sit at the foot of the mode bar (ADR 35, *Zones*).
 
 **Filters.** The host restricts what is pickable and which modes exist, by stage of work. Home's:
 
@@ -144,15 +144,27 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 Everything else stays visible and is not pickable.
 
+**(amended 2026-11-27, spec #908)** Home's builder levels (ADR 35, *Layout*) choose the filter: Buildings and Surroundings choose Dach, Modules Module, Strings Verdrahtung, Equipment Equipment; drilling into an object keeps its filter, and there is no other filter control. Neighbours (ADR 33) are pickable in Dach.
+
+**(amended 2026-11-27, spec #908)** What the editor's step settled:
+- *Keys.* Rectangle B, Roof from lines F, Lay row P, Wire W, Duplicate Ctrl+D. A key works only in a filter that offers its mode.
+- *Esc* takes back the innermost thing, one press each: a running drag is cancelled; then an open menu or value box closes; then an open drawing chain ends, its unclosed building taken out, the drawing tool kept; then the mode returns to Select; then the roof view is left (ADR 32).
+- *Hover.* With a mouse or pen, the nearest pickable object under the pointer is outlined faintly before a click; touch has none.
+- *Rotation's zero.* Rotate's value box shows and takes the angle turned since the drag began, in degrees, clockwise seen from above, as the engine's rotate. It carries no absolute heading; a face's azimuth stays in the inspector (ADR 17).
+- *Shallow views.* An arrow or ring seen within 15° of end-on is hidden, and the free drag on the ground is hidden while the camera is under 15° above it: there a small pointer move throws the object far.
+- *Pulling up* is Roof from lines run as one drag, not an operation of its own. A tap on a line picks its drawing's lines; the outline's outer lines are eaves and the inner ones ridges, hips and valleys; a tap on an outer line turns it between eave and verge, and the menu marks a step. Enter or "Höhe ziehen" begins the drag on an up-arrow handle: a first press, drag and release sets the eave height, a second the ridges, or a pitch is typed. The second release commits, one undo step; the value box takes both heights.
+- *Duplicate* (Dach only: buildings, parts, obstacles, ground items) is an operation run as a drag: the copy follows the pointer with snapping, a click commits it, one undo step, and the copy is selected. It is refused where the copy would touch another building. An equipment object names its own device and is not duplicated; modules are ADR 35's.
+- *Engine reads and operations added:*
+  - `pick`, a ray: the nearest element struck, its kind and the point struck, and on a wall the wall spot. What lies in front blocks: the editor drops a hit the filter does not let pick, and never picks through it.
+  - `nearby`, a place, a level and a radius: the points and edges within reach, the snap candidates. The editor keeps no geometry and no index of its own.
+  - `placeTemplate`, a template, a corner and a turn: ADR 35's templates as generators, the L-house one building of two parts, each building keeping its recipe.
+  - `duplicate`, ids and an offset.
+  - Move, Rotate, Resize and Duplicate refuse a building made to touch another (`touching_building`), and Move a dormer onto another (`overlapping_part`). The checks are the engine's, as the editor holds no geometry.
+
 ## Open
 
-- **Other operations** (step 2). The names and arguments of ADR 35's other edits: pulling up, duplicating, clearing a face, keeping an auto-string proposal, attaching an optimizer or micro-inverter.
-- **Home's filters** (step 2). How Home's builder levels (ADR 35, *Layout*) choose a filter, and which filter picks neighbours.
-- **Multi-select on touch** (step 2). What stands for Shift-click and the selection box.
-- **Rotation's zero** (step 2). The direction and sense a typed rotation is measured from.
-- **Benchmark house** (step 2). The large house and the reference laptop the benchmark runs on. Until then it is the largest special construction (above), a small house: its times say little about a large one.
-- **Shortcuts** (step 2). Keys for Rectangle, Roof from lines, Lay row and Wire.
-- **Shallow views** (step 2). Whether ADR 20's rule for drags seen from under 15° carries over to Move's arrows.
+- **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.
+- **Reference laptop** (owner). The machine the browser's drag frame is judged on.
 
 ## Considered options
 
