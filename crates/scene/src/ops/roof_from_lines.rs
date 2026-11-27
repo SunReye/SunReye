@@ -88,7 +88,7 @@ impl RoofFromLines {
         // Every face's rise grows with the same factor until the roof reaches its top.
         let reached = roof::of(&building, &part).ridge_height - self.eave_height;
 
-        if !raised(&mut part.faces, rise / reached) {
+        if !raised(&mut part.faces, rise, reached) {
             return Err(refused(Code::CollapsingFace));
         }
 
@@ -435,13 +435,14 @@ impl RoofFromLines {
     }
 }
 
-/// Scales every sloped face's rise by `share`; false where a pitch leaves 0° to 90°.
-fn raised(faces: &mut [Face], share: f64) -> bool {
+/// Scales every sloped face's rise so that a roof that `reached` this high rises by `rise`;
+/// false where a pitch leaves 0° to 90°.
+fn raised(faces: &mut [Face], rise: f64, reached: f64) -> bool {
     faces
         .iter_mut()
         .filter(|face| face.height.is_none())
         .all(|face| {
-            let slope = face.pitch.to_radians().tan() * share;
+            let slope = face.pitch.to_radians().tan() * rise / reached;
 
             face.pitch = slope.atan().to_degrees();
 

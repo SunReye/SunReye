@@ -2,8 +2,8 @@
 //!
 //! Metres, right-handed: +x east, -z north, +y up. Every element has a permanent [`Id`].
 //!
-//! The [`Engine`] is the whole interface. An operation is one module under `ops`, registered by
-//! one line in `ops/mod.rs`.
+//! The [`Engine`] is the whole interface. An operation is one module under `ops`, declared and
+//! listed in `ops/mod.rs`.
 
 #![expect(
     clippy::suboptimal_flops,
