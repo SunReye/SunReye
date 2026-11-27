@@ -28,6 +28,9 @@ const COLOURS = {
   line: 0x2563eb,
 };
 
+/** What Edit shape has picked. */
+const PICKED = 0xf59e0b;
+
 /** A handle that stands at one place is a dot this many pixels across, however near. */
 const DOT = 12;
 
@@ -97,20 +100,24 @@ export class Handles {
   readonly #dots = new Map<number, PointsMaterial>();
   readonly #shown: (LineSegments | Points)[] = [];
   #drawn: readonly Handle[] = [];
+  #picked: number | undefined;
 
   constructor() {
     this.group.renderOrder = 3;
   }
 
-  /** Draws `handles` in place of those drawn; the same list again draws nothing new. */
-  draw(handles: readonly Handle[]): void {
-    if (handles === this.#drawn) return;
+  /** Draws `handles` in place of those drawn, the one on element `picked` in a colour of its
+   * own; the same list and pick again draw nothing new. */
+  draw(handles: readonly Handle[], picked?: number): void {
+    if (handles === this.#drawn && picked === this.#picked) return;
 
-    this.#drawn = handles;
+    [this.#drawn, this.#picked] = [handles, picked];
     this.#clear();
 
     for (const handle of handles) {
-      const colour = COLOURS[handle.handle === "arrow" ? handle.axis : handle.handle];
+      const chosen = picked !== undefined && "id" in handle && handle.id === picked;
+      const own = COLOURS[handle.handle === "arrow" ? handle.axis : handle.handle];
+      const colour = chosen ? PICKED : own;
 
       const shown = lined(handle)
         ? new LineSegments(positioned(segmentsOf(handle)), this.#line(colour))
