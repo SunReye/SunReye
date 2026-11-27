@@ -84,6 +84,13 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *Place roof* is ADR 35's ready roof as an operation.
 - *New codes:* `negative_overhang`, naming the edge, and `no_base_edge`, naming the face.
 
+**(amended 2026-11-27, spec #896 ticket 3)** What undo, drags, Move and Rotate settled:
+- *Move and Rotate* take buildings, parts and points, each point once however often it is selected; any other element is refused (`wrong_kind`). A rotation's angle is in degrees, clockwise seen from above; a whole quarter turn is exact.
+- *Begin* shows its operation and answers as the operation does; a refused begin begins no drag. *A preview* runs on the scene from before the drag, with the id counter from before it, so an element a drag draws keeps its id from preview to preview. Its answer is what changed since the scene last shown. A preview of another operation than the drag's is refused (`other_operation`).
+- *Commit* changes nothing a host has not drawn: its answer is empty. *Cancel* answers with what goes back, and takes the id counter back too: a cancelled drag's ids were never the scene's, and the document is the one from before.
+- *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read included. Save alone answers, with the scene as last previewed: it has no refusal to give. Preview, commit and cancel without a drag are refused (`no_drag`).
+- *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
+
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
 - *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.

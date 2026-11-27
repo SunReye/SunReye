@@ -1,8 +1,8 @@
-// The geometry engine through its typed wrapper (ADRs 30, 31): load, one operation, save. The
+// The geometry engine through its typed wrapper (ADRs 30, 31): load, one operation, one drag, save. The
 // engine's own cases are the crate's tests; these prove the path through the WASM artifact.
 
 import { expect, test } from "bun:test";
-import type { Derived, Operation } from "./index.d.ts";
+import type { Derived, Operation, Refused } from "./index.d.ts";
 import { openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
@@ -73,6 +73,52 @@ test("an engine loads a document, draws a rectangle and saves", () => {
 
   expect(read.meshes).toEqual(new Map([[11, ROOF]]));
   expect(area(read.derived.get(11))).toBeCloseTo(4.6 * 3.6, 9);
+});
+
+/** As much of an answer as these tests read. */
+interface Drawn {
+  readonly changed: {
+    readonly meshes: {
+      readonly get: (id: number) => { readonly positions: ArrayLike<number> } | undefined;
+    };
+  };
+}
+
+/** The north wall's first corner's x in an answer, or the code it was refused with. */
+const east = (answer: Drawn | Refused) =>
+  "refused" in answer ? answer.refused.code : answer.changed.meshes.get(7)?.positions[0];
+
+const turned = (angle: number): Operation => ({ op: "rotate", ids: [1], centre: [0, 0], angle });
+
+test("an engine drags a rotation, commits it and takes it back", () => {
+  const engine = openEngine(instance.exports);
+  engine.apply(RECTANGLE);
+
+  const drawn = engine.save();
+
+  // The north-east corner, (4, -3), turns clockwise seen from above.
+  expect(east(engine.begin(turned(90)))).toBe(3);
+  expect(east(engine.undo())).toBe("drag_running");
+  expect(east(engine.preview(turned(180)))).toBe(-4);
+  expect(east(engine.preview({ op: "move", ids: [1], offset: [1, 0] }))).toBe("other_operation");
+  expect(engine.commit()).toEqual({
+    created: [],
+    deleted: [],
+    changed: { meshes: new Map(), derived: new Map() },
+    warnings: [],
+  });
+  expect(engine.save()).toContain('{"id":3,"x":-4.0,"z":3.0}');
+
+  expect(east(engine.undo())).toBe(4);
+  expect(engine.save()).toBe(drawn);
+  expect(east(engine.redo())).toBe(-4);
+  expect(east(engine.redo())).toBe("nothing_to_redo");
+
+  engine.begin({ op: "move", ids: [2], offset: [1, 0] });
+
+  expect(east(engine.cancel())).toBe(-4);
+  expect(east(engine.cancel())).toBe("no_drag");
+  expect(east(engine.apply({ op: "move", ids: [11], offset: [1, 0] }))).toBe("wrong_kind");
 });
 
 test("a refusal is an answer of its code and ids", () => {

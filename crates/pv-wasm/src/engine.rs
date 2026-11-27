@@ -44,6 +44,36 @@ pub fn apply(handle: u32, operation: &[u8]) -> Vec<u8> {
     })
 }
 
+pub fn begin(handle: u32, operation: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Operation>(operation) {
+        Ok(operation) => changed(engine.begin(&operation)),
+        Err(reply) => reply,
+    })
+}
+
+pub fn preview(handle: u32, operation: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Operation>(operation) {
+        Ok(operation) => changed(engine.preview(&operation)),
+        Err(reply) => reply,
+    })
+}
+
+pub fn commit(handle: u32) -> Vec<u8> {
+    with(handle, |engine| changed(engine.commit()))
+}
+
+pub fn cancel(handle: u32) -> Vec<u8> {
+    with(handle, |engine| changed(engine.cancel()))
+}
+
+pub fn undo(handle: u32) -> Vec<u8> {
+    with(handle, |engine| changed(engine.undo()))
+}
+
+pub fn redo(handle: u32) -> Vec<u8> {
+    with(handle, |engine| changed(engine.redo()))
+}
+
 pub fn read(handle: u32, ids: &[u8]) -> Vec<u8> {
     with(handle, |engine| match parsed::<Vec<Id>>(ids) {
         Ok(ids) => match engine.read(&ids) {

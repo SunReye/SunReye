@@ -2,9 +2,11 @@
 // in linear memory, `ptr << 32 | len`: the header's length, the header as JSON and the meshes'
 // bytes, which a mesh in the header names by byte offset and count.
 
-/** @import { Answer, Derived, Engine, Id, Mesh, Notice, Reading, Refused } from "./engine.d.ts" */
+/** @import { Answer, Derived, Engine, Id, Mesh, Notice, Operation, Reading, Refused } from "./engine.d.ts" */
 
 /** @typedef {(engine: number, input: number, inputLen: number) => bigint} Call */
+
+/** @typedef {(engine: number) => bigint} Ended A call without arguments. */
 
 /**
  * The engine handle's ABI in crates/pv-wasm.
@@ -13,10 +15,16 @@
  * @property {(len: number) => number} reserve
  * @property {(ptr: number, len: number) => void} release
  * @property {() => number} engine_open
- * @property {(engine: number) => bigint} engine_save
+ * @property {Ended} engine_save
  * @property {Call} engine_load
  * @property {Call} engine_apply
  * @property {Call} engine_read
+ * @property {Call} engine_begin
+ * @property {Call} engine_preview
+ * @property {Ended} engine_commit
+ * @property {Ended} engine_cancel
+ * @property {Ended} engine_undo
+ * @property {Ended} engine_redo
  */
 
 /** @typedef {readonly [offset: number, count: number]} Span Bytes after the header. */
@@ -59,6 +67,12 @@ const CALLS = [
   "engine_load",
   "engine_apply",
   "engine_read",
+  "engine_begin",
+  "engine_preview",
+  "engine_commit",
+  "engine_cancel",
+  "engine_undo",
+  "engine_redo",
 ];
 
 /**
@@ -194,10 +208,22 @@ export function openEngine(exports) {
     return receive(packed, guard);
   };
 
+  /** @type {(call: Call) => (operation: Operation) => Answer | Refused} */
+  const edit = (call) => (operation) => answer(send(call, JSON.stringify(operation), isAnswer));
+
+  /** @type {(call: Ended) => () => Answer | Refused} */
+  const end = (call) => () => answer(receive(call(engine), isAnswer));
+
   return {
     load: (document) => answer(send(exports.engine_load, document, isAnswer)),
     save: () => receive(exports.engine_save(engine), isSaved).header.ok,
-    apply: (operation) => answer(send(exports.engine_apply, JSON.stringify(operation), isAnswer)),
+    apply: edit(exports.engine_apply),
+    begin: edit(exports.engine_begin),
+    preview: edit(exports.engine_preview),
+    commit: end(exports.engine_commit),
+    cancel: end(exports.engine_cancel),
+    undo: end(exports.engine_undo),
+    redo: end(exports.engine_redo),
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
   };
 }

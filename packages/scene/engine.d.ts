@@ -16,18 +16,36 @@ export type Operation =
       readonly eaveHeight: number;
     }
   | {
+      readonly op: "move";
+      /** Buildings, parts and points, moved as one group. */
+      readonly ids: readonly Id[];
+      /** Along x and z. */
+      readonly offset: readonly [number, number];
+    }
+  | {
+      readonly op: "rotate";
+      /** Buildings, parts and points, turned as one group. */
+      readonly ids: readonly Id[];
+      /** x and z. */
+      readonly centre: readonly [number, number];
+      /** Degrees, clockwise seen from above. */
+      readonly angle: number;
+    }
+  | {
       /** A new building under a ready roof, which it keeps as its recipe. */
       readonly op: "placeRoof";
       readonly roof: ReadyRoof;
-      /** The wall line's corner of least x and z. */
+      /** The wall line's north-west corner, before any turn. */
       readonly corner: readonly [number, number];
-      /** The wall line's size along x. */
+      /** The wall line's size along x, before any turn. */
       readonly width: number;
-      /** The wall line's size along z. */
+      /** The wall line's size along z, before any turn. */
       readonly depth: number;
       readonly eaveHeight: number;
       /** The roof's highest point over the wall line; a Flachdach has none. */
       readonly top: number;
+      /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
+      readonly turn?: number;
     }
   | {
       readonly op: "setOverhang";
@@ -68,15 +86,21 @@ export interface Reading {
 /** Why the engine refused, for the host to word. */
 export type Code =
   | "collapsing_face"
+  | "drag_running"
   | "duplicate_id"
   | "id_beyond_counter"
   | "invalid_number"
   | "malformed_document"
   | "negative_overhang"
   | "no_base_edge"
+  | "no_drag"
+  | "nothing_to_redo"
+  | "nothing_to_undo"
+  | "other_operation"
   | "unknown_field"
   | "unknown_format_version"
-  | "unknown_id";
+  | "unknown_id"
+  | "wrong_kind";
 
 /** A code and the elements it is about. */
 export interface Notice {
@@ -97,13 +121,27 @@ export interface Refused {
   readonly refused: Notice;
 }
 
-/** One scene in the engine's memory. A call the engine cannot read throws. */
+/** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
+ * call but `preview`, `commit`, `cancel` and `save` is refused. */
 export interface Engine {
-  /** Replaces the scene with a saved document's. */
+  /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;
-  /** The scene as one document. */
+  /** The scene as one document: during a drag, as last previewed. */
   save(): string;
+  /** One operation as one undo step. */
   apply(operation: Operation): Answer | Refused;
+  /** Begins a drag of an operation and shows it. Refused, no drag begins. */
+  begin(operation: Operation): Answer | Refused;
+  /** Shows the drag's operation with new arguments, run on the scene from before the drag; the
+   * answer is what changed since the last one shown. Refused, the last valid preview stays. */
+  preview(operation: Operation): Answer | Refused;
+  /** Ends the drag as one undo step; the answer is empty. */
+  commit(): Answer | Refused;
+  /** Ends the drag with the scene as before it began. */
+  cancel(): Answer | Refused;
+  /** Takes back one of the last 200 steps. No id it deletes is given out again. */
+  undo(): Answer | Refused;
+  redo(): Answer | Refused;
   /** The current meshes and values of `ids` and of what they are made of. */
   read(ids: readonly Id[]): Reading | Refused;
 }

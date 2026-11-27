@@ -34,6 +34,19 @@ pub enum Recipe {
     ReadyRoof(PlaceRoof),
 }
 
+impl Recipe {
+    /// Takes the recipe along with its building: `place` says where a plan position lands, and
+    /// `angle` how far the building turned, in degrees clockwise seen from above.
+    pub fn turn(&mut self, place: impl Fn([f64; 2]) -> [f64; 2], angle: f64) {
+        match self {
+            Self::ReadyRoof(roof) => {
+                roof.corner = place(roof.corner);
+                roof.turn = (roof.turn + angle).rem_euclid(360.0);
+            }
+        }
+    }
+}
+
 /// A plan position; its height comes from its faces' planes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

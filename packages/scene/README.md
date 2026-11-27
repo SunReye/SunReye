@@ -17,10 +17,12 @@ SunReye's scene and layout types, generated from the crates, and the pure operat
 `openEngine(exports)` gives a new engine with an empty scene, in an instance of the `pv` WASM artifact (`@sunreye/pv-wasm/pv.wasm`): `WebAssembly.instantiate` the bytes and pass `instance.exports`. The engine holds the scene (ADRs 30, 31); its ids are permanent.
 
 - `load(document)`, `save()`: the whole scene as one versioned JSON document.
-- `apply(operation)`: one named edit, such as `{ op: "drawRectangle", corners, eaveHeight }`.
+- `apply(operation)`: one named edit as one undo step: `{ op: "drawRectangle", corners, eaveHeight }`, `{ op: "move", ids, offset }`, `{ op: "rotate", ids, centre, angle }`.
+- `begin(operation)`, `preview(operation)`, `commit()`, `cancel()`: a drag. Each preview runs the operation with new arguments on the scene from before the drag and answers what changed since the last one shown; a refused preview keeps the last valid one. Commit is one undo step, cancel the scene as before. During a drag every other call but `save` is refused with `drag_running`.
+- `undo()`, `redo()`: the last 200 steps. An id is never given out twice, through undo too.
 - `read(ids)`: the current meshes and derived values of those elements and of what they are made of.
 
-`load` and `apply` answer `{ created, deleted, changed, warnings }`: `changed.meshes` and `changed.derived` are maps by element id, a mesh being a `Float32Array` of positions and a `Uint32Array` of indices. A refused call answers `{ refused: { code, ids } }` and leaves the scene as it was; a call the engine cannot read throws.
+Every call but `save` and `read` answers `{ created, deleted, changed, warnings }`: `changed.meshes` and `changed.derived` are maps by element id, a mesh being a `Float32Array` of positions and a `Uint32Array` of indices. A refused call answers `{ refused: { code, ids } }` and leaves the scene as it was; a call the engine cannot read throws.
 
 ## Tracing a roof
 

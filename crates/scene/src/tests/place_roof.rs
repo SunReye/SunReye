@@ -259,7 +259,7 @@ fn a_placed_roof_stores_base_edges_pitches_and_its_recipe_and_no_height_of_a_poi
             r#""faces":[{"id":11,"pitch":45.0,"baseEdge":8},"#,
             r#"{"id":12,"pitch":45.0,"baseEdge":10}]}],"#,
             r#""recipe":{"generator":"readyRoof","roof":"satteldach","corner":[0.0,0.0],"#,
-            r#""width":10.0,"depth":8.0,"eaveHeight":3.0,"top":7.0}}]}}"#,
+            r#""width":10.0,"depth":8.0,"eaveHeight":3.0,"top":7.0,"turn":0.0}}]}}"#,
         )
     );
 }
@@ -404,4 +404,155 @@ fn an_unknown_ready_roof_is_no_operation() {
 
     assert!(unknown.is_err());
     assert!(matches!(known, Ok(Operation::PlaceRoof(_))));
+}
+
+/// Asserts two readings are of the same roof, to a micrometre in every value.
+fn alike(one: &crate::Reading, other: &crate::Reading) {
+    assert_eq!(
+        one.meshes.keys().collect::<Vec<_>>(),
+        other.meshes.keys().collect::<Vec<_>>()
+    );
+
+    for (id, mesh) in &one.meshes {
+        assert_eq!(corners(mesh), corners(&other.meshes[id]));
+    }
+
+    for (id, value) in &one.derived {
+        match (value, &other.derived[id]) {
+            (Derived::Face { pitch, area }, Derived::Face { pitch: p, area: a }) => {
+                close(*pitch, *p);
+                assert!((area - a).abs() < 1e-6);
+            }
+            (Derived::Edge { length }, Derived::Edge { length: l }) => {
+                assert!((length - l).abs() < 1e-6);
+            }
+            (
+                Derived::Part {
+                    eave_height,
+                    ridge_height,
+                },
+                Derived::Part {
+                    eave_height: eave,
+                    ridge_height: ridge,
+                },
+            ) => {
+                close(*eave_height, *eave);
+                close(*ridge_height, *ridge);
+            }
+            (one, other) => assert_eq!(one, other),
+        }
+    }
+}
+
+/// The building a fresh engine makes from the first building's saved recipe.
+fn regenerated(engine: &Engine) -> crate::Reading {
+    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let mut recipe = saved["scene"]["buildings"][0]["recipe"].clone();
+
+    assert_eq!(recipe["generator"], "readyRoof");
+    recipe["op"] = "placeRoof".into();
+    recipe.as_object_mut().unwrap().remove("generator");
+
+    let placing: Operation = serde_json::from_value(recipe).unwrap();
+
+    Engine::default().apply(&placing).unwrap().changed
+}
+
+#[test]
+fn a_roof_placed_turned_is_turned_clockwise_about_its_corner() {
+    let mut engine = Engine::default();
+    let placing = PlaceRoof {
+        corner: [2.0, 1.0],
+        turn: 90.0,
+        ..roof(ReadyRoof::Satteldach)
+    };
+    let answer = engine.apply(&Operation::PlaceRoof(placing)).unwrap();
+
+    // Its width runs south from the corner and its depth west: the west gable wall is now
+    // the north one.
+    assert_eq!(
+        corners(&answer.changed.meshes[&Id(7)]),
+        [
+            [2000, 0, 1000],
+            [-6000, 0, 1000],
+            [-6000, 3000, 1000],
+            [-2000, 7000, 1000],
+            [2000, 3000, 1000]
+        ]
+    );
+}
+
+#[test]
+fn a_roof_turned_off_the_axes_keeps_its_pitches_heights_and_areas() {
+    let (_, square) = placed(ReadyRoof::Satteldach);
+    let mut engine = Engine::default();
+    let placing = PlaceRoof {
+        turn: 30.0,
+        ..roof(ReadyRoof::Satteldach)
+    };
+    let turned = engine
+        .apply(&Operation::PlaceRoof(placing))
+        .unwrap()
+        .changed;
+
+    for id in [11, 12] {
+        close(face(&turned, id).0, 45.0);
+        assert!((face(&turned, id).1 - face(&square.changed, id).1).abs() < 1e-9);
+    }
+
+    close(heights(&turned, 2).1, 7.0);
+
+    // Each gable wall still closes up to the one ridge.
+    for wall in [7, 9] {
+        let gable = corners(&turned.meshes[&Id(wall)]);
+
+        assert_eq!(gable.len(), 5);
+        assert_eq!(gable[3][1], 7000);
+    }
+
+    // The south-west corner of the wall line, 8 m from the corner, 30° on from south.
+    assert_eq!(corners(&turned.meshes[&Id(8)])[0], [-4000, 0, 6928]);
+}
+
+#[test]
+fn a_moved_or_rotated_building_takes_its_recipe_along() {
+    let (mut engine, _) = placed(ReadyRoof::Walmdach);
+
+    engine
+        .apply(&Operation::Move(crate::Move {
+            ids: vec![Id(1)],
+            offset: [2.0, -1.5],
+        }))
+        .unwrap();
+    alike(&engine.read(&[Id(1)]).unwrap(), &regenerated(&engine));
+
+    engine
+        .apply(&Operation::Rotate(crate::Rotate {
+            ids: vec![Id(2)],
+            centre: [-3.0, 4.0],
+            angle: 40.0,
+        }))
+        .unwrap();
+    engine
+        .apply(&Operation::Rotate(crate::Rotate {
+            ids: vec![Id(1)],
+            centre: [1.0, 1.0],
+            angle: 350.0,
+        }))
+        .unwrap();
+    alike(&engine.read(&[Id(1)]).unwrap(), &regenerated(&engine));
+}
+
+#[test]
+fn moving_some_of_a_buildings_points_drops_its_recipe() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    engine
+        .apply(&Operation::Move(crate::Move {
+            ids: vec![Id(3), Id(4)],
+            offset: [-1.0, 0.0],
+        }))
+        .unwrap();
+
+    assert!(!engine.save().contains("recipe"));
 }

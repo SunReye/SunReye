@@ -1,11 +1,15 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
 mod document;
+mod drag;
 mod draw_rectangle;
+mod r#move;
 mod place_roof;
 mod read;
+mod rotate;
 mod set_overhang;
 mod set_pitch;
+mod undo;
 mod valley;
 
 use crate::{Answer, Derived, Engine, Id, Mesh, Operation, PlaceRoof, Reading, ReadyRoof};
@@ -19,6 +23,7 @@ fn roof(roof: ReadyRoof) -> PlaceRoof {
         depth: 8.0,
         eave_height: 3.0,
         top: 7.0,
+        turn: 0.0,
     }
 }
 

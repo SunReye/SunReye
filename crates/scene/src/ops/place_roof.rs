@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use super::rotate::about;
 use crate::draft::Draft;
 use crate::scene::{Building, EAVE_OVERHANG, Face, Recipe};
 use crate::{Code, Refusal};
@@ -9,16 +10,19 @@ use crate::{Code, Refusal};
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PlaceRoof {
     pub roof: ReadyRoof,
-    /// The wall line's corner of least x and z.
+    /// The wall line's north-west corner, before any turn.
     pub corner: [f64; 2],
-    /// The wall line's size along x.
+    /// The wall line's size along x, before any turn.
     pub width: f64,
-    /// The wall line's size along z.
+    /// The wall line's size along z, before any turn.
     pub depth: f64,
     pub eave_height: f64,
     /// The roof's highest point over the wall line: a ridge, an apex or a Pultdach's high side.
     /// A Flachdach has none.
     pub top: f64,
+    /// Degrees it is turned about its corner, clockwise seen from above.
+    #[serde(default)]
+    pub turn: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,7 +42,8 @@ impl PlaceRoof {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let (width, depth) = (self.width, self.depth);
         let sloped = self.roof != ReadyRoof::Flachdach;
-        let sound = [width, depth, self.eave_height, self.top, self.corner[0], self.corner[1]]
+        let [x, z] = self.corner;
+        let sound = [width, depth, self.eave_height, self.top, x, z, self.turn]
             .iter()
             .all(|number| number.is_finite());
 
@@ -54,9 +59,13 @@ impl PlaceRoof {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
-        let [x, z] = self.corner;
+        let turned = about([0.0, 0.0], self.turn);
         // North-west, south-west, south-east, north-east: the west, south, east and north sides.
-        let corners = [[x, z], [x, z + depth], [x + width, z + depth], [x + width, z]];
+        let corners = [[0.0, 0.0], [0.0, depth], [width, depth], [width, 0.0]].map(|corner| {
+            let [east, south] = turned(corner);
+
+            [x + east, z + south]
+        });
         let mut building = Building::walled(&corners, self.eave_height, || draft.id());
 
         for (side, run) in self.runs() {
