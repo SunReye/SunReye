@@ -50,6 +50,9 @@ pub enum ReadyRoof {
     Mansardwalmdach,
     /// Six flat faces on the arc through both eaves and the top, its ridge along x.
     Tonnendach,
+    /// Two Pultdach parts, eaves north and south, that step over the middle: the south one
+    /// rises to the top, the north one two thirds as high.
+    VersetztesPultdach,
 }
 
 /// How a face of a part being made rises.
@@ -69,6 +72,8 @@ struct Shape {
     corners: Vec<Flat>,
     eave_height: f64,
     faces: Vec<Rise>,
+    /// The sides another part of the roof stands on: no overhang.
+    steps: Vec<usize>,
 }
 
 impl Shape {
@@ -80,6 +85,18 @@ impl Shape {
             corners: vec![[0.0, 0.0], [0.0, depth], [width, depth], [width, 0.0]],
             eave_height: roof.eave_height,
             faces,
+            steps: Vec::new(),
+        }
+    }
+
+    /// A rectangle from `north` to `south` along z across the roof's whole width: its sides
+    /// west, south, east and north.
+    fn band(roof: &PlaceRoof, [north, south]: [f64; 2], faces: Vec<Rise>, steps: &[usize]) -> Self {
+        Self {
+            corners: vec![[0.0, north], [0.0, south], [roof.width, south], [roof.width, north]],
+            eave_height: roof.eave_height,
+            faces,
+            steps: steps.to_vec(),
         }
     }
 
@@ -87,7 +104,9 @@ impl Shape {
     fn overhang(&self, side: usize) -> f64 {
         let eave = |rise: &Rise| matches!(*rise, Rise::Base(based, _) if based == side);
 
-        if self.faces.iter().any(eave) {
+        if self.steps.contains(&side) {
+            0.0
+        } else if self.faces.iter().any(eave) {
             EAVE_OVERHANG
         } else {
             VERGE_OVERHANG
@@ -255,6 +274,16 @@ impl PlaceRoof {
                 broken(&[0, 1, 2, 3], inset, rise, hipped - inset)
             }
             ReadyRoof::Tonnendach => self.barrel(),
+            ReadyRoof::VersetztesPultdach => {
+                // The south part to the top over the middle, the north part two thirds as high.
+                let high = vec![Rise::Base(1, rise / along)];
+                let low = vec![Rise::Base(3, rise * 2.0 / 3.0 / along)];
+
+                return vec![
+                    Shape::band(self, [along, self.depth], high, &[3]),
+                    Shape::band(self, [0.0, along], low, &[1]),
+                ];
+            }
         };
 
         vec![Shape::rectangle(self, faces)]

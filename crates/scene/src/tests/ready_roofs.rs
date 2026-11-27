@@ -333,6 +333,7 @@ fn a_traced_mansarddach_is_its_lines_with_the_break_given_its_pitches() {
         .apply(&Operation::RoofFromLines(RoofFromLines {
             edges,
             eaves: eaves.to_vec(),
+            steps: Vec::new(),
             eave_height: 3.0,
             top: Some(7.0),
         }))
@@ -371,6 +372,7 @@ fn traced(engine: &mut Engine, eaves: &[[Flat; 2]], slopes: &[f64]) {
     let roof = RoofFromLines {
         edges: lines(engine),
         eaves: eaves.iter().map(|&[a, b]| edge(engine, a, b)).collect(),
+        steps: Vec::new(),
         eave_height: 3.0,
         top: Some(7.0),
     };
@@ -459,4 +461,150 @@ fn a_traced_tonnendach_is_its_strips_each_given_its_pitch() {
         ],
     );
     as_placed(&engine, ReadyRoof::Tonnendach);
+}
+
+/// One part of a roof, as its lines are named for Roof from lines: its lines, the eaves and
+/// the steps among them, each between two places, and its eave height and top.
+struct Traced<'a> {
+    lines: &'a [[Flat; 2]],
+    eaves: &'a [[Flat; 2]],
+    steps: &'a [[Flat; 2]],
+    heights: (f64, Option<f64>),
+}
+
+impl Traced<'_> {
+    /// Makes the part, and answers its faces' ids in the order they are stored.
+    fn roofed(&self, engine: &mut Engine) -> Vec<Id> {
+        let ids = |lines: &[[Flat; 2]]| lines.iter().map(|&[a, b]| edge(engine, a, b)).collect();
+        let roof = RoofFromLines {
+            edges: ids(self.lines),
+            eaves: ids(self.eaves),
+            steps: ids(self.steps),
+            eave_height: self.heights.0,
+            top: self.heights.1,
+        };
+        let answer = engine.apply(&Operation::RoofFromLines(roof)).unwrap();
+        let faces = answer
+            .created
+            .iter()
+            .copied()
+            .filter(|id| matches!(answer.changed.derived.get(id), Some(Derived::Face { .. })));
+
+        assert_eq!(answer.warnings, []);
+
+        faces.collect()
+    }
+}
+
+/// How many buildings, points, edges and parts the saved scene holds.
+fn held(engine: &Engine) -> [usize; 4] {
+    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let buildings = saved["scene"]["buildings"].as_array().unwrap();
+    let count = |of: &str| -> usize {
+        let each = buildings
+            .iter()
+            .map(|building| building[of].as_array().unwrap().len());
+
+        each.sum()
+    };
+
+    [
+        buildings.len(),
+        count("points"),
+        count("edges"),
+        count("parts"),
+    ]
+}
+
+#[test]
+fn a_versetztes_pultdach_is_two_parts_that_step_where_their_high_sides_meet() {
+    let (engine, answer) = placed(ReadyRoof::VersetztesPultdach);
+    let reading = &answer.changed;
+
+    // The south part 2 with its points, edges and face 11, then the north part 12 with face 21.
+    assert_eq!(answer.created, (1..=21).map(Id).collect::<Vec<_>>());
+    assert_eq!(held(&engine), [1, 8, 8, 2]);
+    // The south part rises from its eave to the top over the middle, the north part two thirds
+    // as high: the step between them is the south part's north wall.
+    close(face(reading, 11).0, 45.0);
+    close(face(reading, 21).0, (2.0_f64 / 3.0).atan().to_degrees());
+    close(heights(reading, 2).0, 3.0);
+    close(heights(reading, 2).1, 7.0);
+    close(heights(reading, 12).0, 3.0);
+    close(heights(reading, 12).1, 3.0 + 8.0 / 3.0);
+    // Neither roof reaches past the step.
+    assert_eq!(
+        sorted(&reading.meshes[&Id(11)]),
+        [
+            [-300, 2500, 8500],
+            [-300, 7000, 4000],
+            [10300, 2500, 8500],
+            [10300, 7000, 4000]
+        ]
+    );
+    assert_eq!(
+        sorted(&reading.meshes[&Id(21)]),
+        [
+            [-300, 2667, -500],
+            [-300, 5667, 4000],
+            [10300, 2667, -500],
+            [10300, 5667, 4000]
+        ]
+    );
+    // The south part's north wall, edge 10, stands to the top.
+    assert_eq!(
+        sorted(&reading.meshes[&Id(10)]),
+        [
+            [0, 0, 4000],
+            [0, 7000, 4000],
+            [10000, 0, 4000],
+            [10000, 7000, 4000]
+        ]
+    );
+    super::reloads(&engine);
+}
+
+#[test]
+fn a_traced_versetztes_pultdach_is_two_parts_of_one_drawing_made_one_after_the_other() {
+    let mut engine = Engine::default();
+    let step = across(4.0);
+
+    draw(&mut engine, &GABLED).unwrap();
+    draw(&mut engine, &step).unwrap();
+
+    let south = Traced {
+        lines: &[
+            [[WEST, 4.0], [WEST, SOUTH]],
+            across(SOUTH),
+            [[EAST, SOUTH], [EAST, 4.0]],
+            step,
+        ],
+        eaves: &[across(SOUTH)],
+        steps: &[step],
+        heights: (3.0, Some(7.0)),
+    };
+    let north = Traced {
+        lines: &[
+            [[WEST, NORTH], [WEST, 4.0]],
+            across(NORTH),
+            [[EAST, 4.0], [EAST, NORTH]],
+            step,
+        ],
+        eaves: &[across(NORTH)],
+        steps: &[step],
+        heights: (3.0, Some(7.0)),
+    };
+
+    south.roofed(&mut engine);
+    // The step's line and the north half's stay lines of the same building: the south part
+    // takes a point at each end of the step and an edge along it of its own.
+    assert_eq!(held(&engine), [1, 8, 8, 1]);
+
+    let lower = north.roofed(&mut engine)[0];
+
+    assert_eq!(held(&engine), [1, 8, 8, 2]);
+    // The lines do not tell that the north part ends lower: its pitch does.
+    pitch(&mut engine, lower.0, (2.0_f64 / 3.0).atan().to_degrees()).unwrap();
+    as_placed(&engine, ReadyRoof::VersetztesPultdach);
+    super::reloads(&engine);
 }

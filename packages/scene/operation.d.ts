@@ -12,7 +12,8 @@ export type ReadyRoof =
   | "zeltdach"
   | "mansarddach"
   | "mansardwalmdach"
-  | "tonnendach";
+  | "tonnendach"
+  | "versetztesPultdach";
 
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
@@ -118,15 +119,17 @@ export type Operation =
         }
     ))
   | {
-      /** Makes a drawing's roof: every closed loop of the lines is a face, the lines round them
+      /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them
        * all the roof outline, the walls set in from it by each edge's overhang. The lines inside
-       * solve the faces' pitches and are deleted. */
+       * solve the faces' pitches and are deleted; lines not named stay for a further part. */
       readonly op: "roofFromLines";
-      /** Lines of one drawing. */
+      /** Lines of one building that no wall stands on. */
       readonly edges: readonly Id[];
       /** The outline's lines that are eaves, each the base edge of the face it bounds; none
        * for a level roof. */
       readonly eaves?: readonly Id[];
+      /** The outline's lines another part stands beyond: no overhang there. */
+      readonly steps?: readonly Id[];
       readonly eaveHeight: number;
       /** The roof's highest point over the wall line; a level roof has none. */
       readonly top?: number;

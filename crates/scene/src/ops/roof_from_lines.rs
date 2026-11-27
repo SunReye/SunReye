@@ -25,6 +25,10 @@ pub struct RoofFromLines {
     /// for a level roof.
     #[serde(default)]
     pub eaves: Vec<Id>,
+    /// The outline's lines that are steps: another part of the building stands, or will, on the
+    /// other side, so the roof does not reach past the wall there.
+    #[serde(default)]
+    pub steps: Vec<Id>,
     /// The walls' top above the ground.
     pub eave_height: f64,
     /// The roof's highest point over the wall line; a level roof has none.
@@ -41,7 +45,7 @@ impl RoofFromLines {
             code,
             ids: self.edges.clone(),
         };
-        let named = [self.edges.as_slice(), &self.eaves].concat();
+        let named = [self.edges.as_slice(), &self.eaves, &self.steps].concat();
 
         fixed::unedited(draft.scene, &named)?;
 
@@ -54,7 +58,7 @@ impl RoofFromLines {
         let (corners, overhangs, halvings) = self
             .set_in(&drawing, &traced)
             .ok_or_else(|| refused(Code::CollapsingFace))?;
-        let mut building = walled(&drawing, &traced, &corners);
+        let building = walled(&drawing, &traced, &corners);
         let mut part = Part {
             id: draft.id(),
             wall_line: traced.outline.iter().zip(overhangs).map(wall_edge).collect(),
@@ -87,10 +91,10 @@ impl RoofFromLines {
             draft.warn(Code::OverhangShrunk, vec![part.id]);
         }
 
-        building.parts.push(part);
+        let settled = self.settled(&drawing, (building, part), &traced, draft);
 
         if let Some(drawn) = draft.scene.buildings.get_mut(index) {
-            *drawn = building;
+            *drawn = settled;
         }
 
         Ok(())
@@ -149,11 +153,10 @@ impl RoofFromLines {
     /// The place in the scene of the drawing whose lines are named.
     fn drawing(&self, scene: &Scene) -> Result<usize, Refusal> {
         let all = scene.ids();
-        let named = || self.edges.iter().chain(&self.eaves).copied();
+        let named = || self.edges.iter().chain(&self.eaves).chain(&self.steps).copied();
         let home = |id: Id| {
-            let drawn = |building: &Building| {
-                building.parts.is_empty() && building.edge(id).is_some()
-            };
+            // A line: an edge no part's walls stand on.
+            let drawn = |building: &Building| building.edge(id).is_some() && free(building, id);
 
             scene.buildings.iter().position(drawn)
         };
@@ -174,17 +177,80 @@ impl RoofFromLines {
 
     /// The eaves as sides of the outline: a piece of a straight run is its side.
     fn eaves(&self, traced: &Loops) -> Vec<Id> {
-        let side = |eave: &Id| traced.joined.get(eave).copied().unwrap_or(*eave);
+        self.eaves.iter().map(|eave| traced.side(*eave)).collect()
+    }
 
-        self.eaves.iter().map(side).collect()
+    /// The building with the new part: `walls` are the part's points and edges, which were the
+    /// drawing's. A line with another loop of lines beyond it stays a line for that loop's
+    /// part, as does every line not named; where a line or a point stays, the part's is new.
+    fn settled(
+        &self,
+        drawing: &Building,
+        (mut walls, mut part): (Building, Part),
+        traced: &Loops,
+        draft: &mut Draft<'_>,
+    ) -> Building {
+        let lines = drawing.edges.iter().map(|edge| edge.id);
+        let lines: Vec<Id> = lines.filter(|&id| free(drawing, id)).collect();
+        let loops = loops::bounded(drawing, &lines);
+        let sided = |id: &Id| traced.outline.iter().any(|side| side.0 == traced.side(*id));
+        let stays = |id: &Id| {
+            let beyond = loops.iter().filter(|round| round.contains(id)).count() > 1;
+
+            !self.edges.contains(id) || (sided(id) && beyond)
+        };
+        let mut building = drawing.clone();
+
+        building.edges.retain(|edge| stays(&edge.id));
+
+        let ends = |edge: &Edge| [edge.from, edge.to];
+        let kept: BTreeSet<Id> = building.edges.iter().flat_map(ends).collect();
+        let mut renamed: BTreeMap<Id, Id> = BTreeMap::new();
+
+        for id in walls.edges.iter().map(|edge| edge.id).filter(|id| stays(id)) {
+            renamed.insert(id, draft.id());
+        }
+
+        for id in walls.points.iter().map(|point| point.id).filter(|id| kept.contains(id)) {
+            renamed.insert(id, draft.id());
+        }
+
+        let name = |id: Id| renamed.get(&id).copied().unwrap_or(id);
+
+        for point in &mut walls.points {
+            point.id = name(point.id);
+        }
+
+        for edge in &mut walls.edges {
+            (edge.id, edge.from, edge.to) = (name(edge.id), name(edge.from), name(edge.to));
+        }
+
+        for side in &mut part.wall_line {
+            side.edge = name(side.edge);
+        }
+
+        for face in &mut part.faces {
+            face.base_edge = face.base_edge.map(name);
+        }
+
+        // A point the walls took goes from where it was drawn; one no line ends at any more goes.
+        let walled: BTreeSet<Id> = walls.points.iter().map(|point| point.id).collect();
+
+        building.points.retain(|point| kept.contains(&point.id) && !walled.contains(&point.id));
+        building.points.extend(walls.points);
+        building.edges.extend(walls.edges);
+        building.parts.push(part);
+
+        building
     }
 
     /// Each loop's base edge: the first of the eaves that bounds it. A level roof is one loop
     /// without any.
     fn bases(&self, traced: &Loops) -> Result<Vec<Option<Id>>, Refusal> {
         let eaves = self.eaves(traced);
-        let outline = |id: &Id| traced.outline.iter().any(|side| side.0 == *id);
-        let inside: Vec<Id> = eaves.iter().filter(|id| !outline(id)).copied().collect();
+        let outline = |id: &Id| traced.outline.iter().any(|side| side.0 == traced.side(*id));
+        let named = self.eaves.iter().chain(&self.steps);
+        let inside: Vec<Id> = named.filter(|id| !outline(id)).copied().collect();
 
         if !inside.is_empty() {
             return Err(Refusal {
@@ -263,8 +329,11 @@ impl RoofFromLines {
             .collect();
         let sides = round(&corners?);
         let eaves = self.eaves(traced);
+        let steps: Vec<Id> = self.steps.iter().map(|step| traced.side(*step)).collect();
         let overhang = |&(edge, _): &(Id, Id)| {
-            if eaves.contains(&edge) {
+            if steps.contains(&edge) {
+                0.0
+            } else if eaves.contains(&edge) {
                 EAVE_OVERHANG
             } else {
                 VERGE_OVERHANG
@@ -284,6 +353,13 @@ impl RoofFromLines {
 
 const fn wall_edge((&(edge, _), overhang): (&(Id, Id), f64)) -> WallEdge {
     WallEdge { edge, overhang }
+}
+
+/// Whether the edge `id` of `building` is a line: no part's wall stands on it.
+fn free(building: &Building, id: Id) -> bool {
+    let mut walls = building.parts.iter().flat_map(|part| &part.wall_line);
+
+    walls.all(|side| side.edge != id)
 }
 
 /// The sides of an outline given by its corners.
@@ -332,6 +408,7 @@ fn walled(drawing: &Building, traced: &Loops, corners: &[Flat]) -> Building {
         .collect();
     let mut building = drawing.clone();
 
+    building.parts.clear();
     building.points.retain_mut(|point| {
         let place = places.get(&point.id);
 

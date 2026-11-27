@@ -54,6 +54,7 @@ pub fn traced(
     let roof = RoofFromLines {
         edges: lines(&engine),
         eaves: eaves.iter().map(|&[a, b]| edge(&engine, a, b)).collect(),
+        steps: Vec::new(),
         eave_height: 3.0,
         top,
     };
@@ -314,6 +315,19 @@ fn a_traced_roof_stores_its_wall_line_base_edges_and_pitches_and_no_traced_line(
     assert_eq!(whole(&other), whole(&engine));
 }
 
+/// An engine with a Satteldach placed turned by `turn` degrees.
+fn turned(turn: f64) -> Engine {
+    let mut placed = Engine::default();
+    let turned = PlaceRoof {
+        turn,
+        ..super::roof(ReadyRoof::Satteldach)
+    };
+
+    placed.apply(&Operation::PlaceRoof(turned)).unwrap();
+
+    placed
+}
+
 #[test]
 fn a_roof_traced_askew_is_the_ready_roof_turned() {
     let [west, north, east, south] = outline([false, true, false, true]);
@@ -351,19 +365,14 @@ fn a_roof_traced_askew_is_the_ready_roof_turned() {
     let answer = engine.apply(&Operation::RoofFromLines(RoofFromLines {
         edges: lines(&engine),
         eaves: eaves.to_vec(),
+        steps: Vec::new(),
         eave_height: 3.0,
         top: Some(7.0),
     }));
 
     assert_eq!(answer.unwrap().warnings, []);
 
-    let mut placed = Engine::default();
-    let turned = PlaceRoof {
-        turn: 30.0,
-        ..super::roof(ReadyRoof::Satteldach)
-    };
-
-    placed.apply(&Operation::PlaceRoof(turned)).unwrap();
+    let placed = turned(30.0);
 
     let (traced, placed) = (whole(&engine), whole(&placed));
 
@@ -412,6 +421,7 @@ fn a_refused_roof_leaves_its_lines_as_drawn() {
     let roof = Operation::RoofFromLines(RoofFromLines {
         edges: lines(&engine),
         eaves: vec![],
+        steps: Vec::new(),
         eave_height: 3.0,
         top: None,
     });
@@ -554,6 +564,7 @@ fn only_lines_of_one_drawing_make_a_roof() {
         Operation::RoofFromLines(RoofFromLines {
             edges: edges.iter().copied().map(Id).collect(),
             eaves: Vec::new(),
+            steps: Vec::new(),
             eave_height: 3.0,
             top: None,
         })

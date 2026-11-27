@@ -17,6 +17,13 @@ pub struct Loops {
     pub joined: BTreeMap<Id, Id>,
 }
 
+impl Loops {
+    /// The outline's side the line `id` is, or is a piece of.
+    pub fn side(&self, id: Id) -> Id {
+        self.joined.get(&id).copied().unwrap_or(id)
+    }
+}
+
 /// A line run one way: its edge, the point it leaves and the point it reaches.
 type Run = (Id, Id, Id);
 
@@ -120,6 +127,32 @@ fn straightened(building: &Building, lines: &[Edge], traced: Loops) -> Loops {
         rounds: loops.collect(),
         joined,
     }
+}
+
+/// Every loop the lines `named` of `building` close, whatever lies round them: each loop's
+/// edges, a straight run's pieces each by itself.
+pub fn bounded(building: &Building, named: &[Id]) -> Vec<Vec<Id>> {
+    let lines = closing(building, named);
+    let rounds = fans(building, &lines).and_then(|fans| rounds(&fans));
+    let twice = |round: &Vec<Run>| -> f64 {
+        let areas = round.iter().filter_map(|&(_, from, to)| {
+            Some(cross(
+                [0.0, 0.0],
+                place(building, from)?,
+                place(building, to)?,
+            ))
+        });
+
+        areas.sum()
+    };
+    let inner = rounds
+        .into_iter()
+        .flatten()
+        .filter(|round| twice(round) >= 0.0);
+
+    inner
+        .map(|round| round.iter().map(|run| run.0).collect())
+        .collect()
 }
 
 pub fn place(building: &Building, id: Id) -> Option<Flat> {

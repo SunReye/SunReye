@@ -42,6 +42,7 @@ fn roofed(engine: &mut Engine, edges: &[Id], eaves: &[Id]) -> Result<Answer, Ref
     engine.apply(&Operation::RoofFromLines(RoofFromLines {
         edges: edges.to_vec(),
         eaves: eaves.to_vec(),
+        steps: Vec::new(),
         eave_height: 3.0,
         top: (!eaves.is_empty()).then_some(7.0),
     }))
@@ -447,21 +448,11 @@ fn beside_a_fixed_face() -> Engine {
 }
 
 #[test]
-fn lines_left_beside_a_fixed_face_make_no_roof_and_meet_no_drawn_line() {
+fn lines_left_beside_a_fixed_face_meet_no_drawn_line_and_make_a_part_of_their_own() {
     let mut engine = beside_a_fixed_face();
     let before = engine.save();
     let scene = before.split_once(r#""scene""#).unwrap().1;
     let building = scene.strip_suffix("]}}").unwrap();
-
-    // The building is no drawing: its lines are not made a roof, which would take its part.
-    assert_eq!(
-        roofed(&mut engine, &[16, 17, 18].map(Id), &[]),
-        Err(Refusal {
-            code: Code::WrongKind,
-            ids: [16, 17, 18].map(Id).to_vec(),
-        })
-    );
-    assert_eq!(engine.save(), before);
 
     // A line through the fixed face's walls and one from a point left there are a drawing
     // of their own.
@@ -471,6 +462,21 @@ fn lines_left_beside_a_fixed_face_make_no_roof_and_meet_no_drawn_line() {
     assert!(engine.save().contains(building));
     assert_eq!(engine.read(&[Id(1)]).unwrap().meshes.len(), 6);
     assert_eq!(drawn(&engine).len(), 3);
+
+    // The lines left are made a roof as a drawing's are: a further part of their building,
+    // which leaves the part under the fixed face as it was.
+    let fixed = engine.read(&[Id(2)]).unwrap();
+    let answer = roofed(&mut engine, &[16, 17, 18].map(Id), &[]).unwrap();
+    let parts = answer
+        .changed
+        .derived
+        .values()
+        .filter(|value| matches!(value, crate::Derived::Part { .. }));
+
+    assert_eq!(parts.count(), 1);
+    assert_eq!(answer.deleted, []);
+    assert_eq!(engine.read(&[Id(2)]).unwrap(), fixed);
+    assert_eq!(engine.read(&[Id(1)]).unwrap().meshes.len(), 6 + 4);
 }
 
 #[test]

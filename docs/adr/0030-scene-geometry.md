@@ -129,6 +129,12 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Traced.* A loop no eave bounds lies on a face already told where it shares a line with it that runs level on that face, further in than the face's own line: to a billionth of its depth. Until it is given a pitch it rises as the face below; a line two such faces share tells one's pitch from the other's. A loop that shares no such line has no base edge and is refused, as before; one loop without any eave is still a level roof.
 - *Deleted.* A deleted face takes the faces that lie on it. Merged faces carry the faces that lay on the one that goes.
 - *Loading* refuses a face with more or fewer than one of a base edge, a height and a level line; a level line on no face of its part, with an inset under 0, or that reaches no base edge down its stack.
+- *Parts of one roof.* A ready roof of several parts gives each part its own points and edges: two parts that meet have each an edge along their line, each running counter-clockwise round its own part. A roof-outline edge over a step, where another part of the building stands on the other side, has no overhang.
+- *Tracing part by part.* Roof from lines makes one part of the loops its lines close, in the building its lines are of, which may hold parts already: eaves at different heights, and steps, are traced as one drawing and made a roof one part after the other. This replaces ticket 4's rule that every other line of the building goes, and its rule that a building with a part is no drawing to make a roof of.
+  - The person names the outline's steps as they name its eaves; nothing is guessed. A step is set in by no overhang; it may be an eave as well.
+  - A named line of the outline stays a line where another loop of the building's lines lies beyond it, for that loop's part; every line not named stays. Where a line stays, the part takes a new edge along it; where a line still ends at an outline point, the part takes a new point. Every other named line goes or becomes the part's, as before, and a point no line ends at goes.
+  - So the last part made on a line takes the line. A loop made a part before the loops round it leaves its lines to them.
+- *Resize of a ready roof of several parts.* The handles are the edges and corners on its whole rectangle's sides, told by where an edge lies and faces: an edge inside the roof, as a step's, is no handle of its size (`wrong_kind`).
 
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
