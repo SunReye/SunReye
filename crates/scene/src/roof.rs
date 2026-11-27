@@ -7,6 +7,7 @@
 )]
 
 use crate::Id;
+use crate::arms::{self, Arm};
 use crate::scene::{Building, Face, Part};
 
 /// A plan position: x and z.
@@ -31,31 +32,41 @@ struct Plane {
     height: f64,
 }
 
-/// The planes of a part's faces, and which of them meet in valleys.
+/// The planes of a part's faces, and the arms they roof.
 struct Surface {
     planes: Vec<Plane>,
     /// For a face on a level line: the face below, and the line as a place on it and the
     /// level direction the face rises in. The face is the roof only from its line on, and the
     /// face below only up to it: there they meet, whichever is steeper.
     lines: Vec<Option<(usize, Flat, Flat)>>,
-    /// The roof is the lowest group's height, a group's the highest of its planes: faces whose
-    /// base edges meet at a corner turned inward meet in a valley, all others in a ridge or hip.
-    groups: Vec<Vec<usize>>,
+    /// A arm's roof is the lowest of its faces' planes, and the roof over a place the highest
+    /// of the roofs of the arms it lies in: arms meet in valleys, a arm's faces in a ridge
+    /// or hip.
+    arms: Vec<(Arm, Vec<usize>)>,
+    /// For each face, the lines that bound where it may be the roof: a place on each, and the
+    /// level direction out of that area.
+    limits: Vec<Vec<(Flat, Flat)>>,
     eave_height: f64,
+}
+
+/// A piece of the roof outline and the arms whose roofs count over it.
+struct Zone {
+    area: Vec<Flat>,
+    arms: Vec<usize>,
 }
 
 pub fn of(building: &Building, part: &Part) -> Roof {
     let sides = part.sides(building);
     let surface = Surface::of(part, &sides);
-    let wall_line: Vec<Flat> = sides.iter().map(|&(_, [from, _])| from).collect();
-    let over = |outline: &[Flat]| -> Vec<Vec<Vec<[f64; 3]>>> {
-        let cells = cells(outline);
+    let over = |reach: Option<&[f64]>| -> Vec<Vec<Vec<[f64; 3]>>> {
+        let zones = surface.zones(&sides, reach);
 
         (0..part.faces.len())
-            .map(|face| surface.face(&cells, face))
+            .map(|face| surface.face(&zones, face))
             .collect()
     };
-    let ridge_height = over(&wall_line)
+    let reach: Vec<f64> = part.wall_line.iter().map(|side| side.overhang).collect();
+    let ridge_height = over(None)
         .iter()
         .flatten()
         .flatten()
@@ -65,7 +76,7 @@ pub fn of(building: &Building, part: &Part) -> Roof {
     let faces = part.faces.iter().map(|face| face.id);
 
     Roof {
-        faces: faces.zip(over(&outline(part, &sides))).collect(),
+        faces: faces.zip(over(Some(&reach))).collect(),
         walls: sides
             .iter()
             .map(|&(id, ends)| (id, surface.wall(ends)))
@@ -79,18 +90,27 @@ pub fn of(building: &Building, part: &Part) -> Roof {
 pub fn meeting(building: &Building, part: &Part, at: Flat) -> (f64, Vec<Id>) {
     let surface = Surface::of(part, &part.sides(building));
     let height = surface.height(at);
-    let there = |face: &usize| (surface.plane(*face).at(at) - height).abs() <= 1e-9;
-    let faces = surface
-        .groups
+    let mut faces: Vec<usize> = surface
+        .arms
         .iter()
-        // In a valley only the highest plane is the roof.
-        .filter(|group| {
-            group
-                .iter()
-                .all(|face| surface.plane(*face).at(at) <= height + 1e-9)
+        .filter(|(arm, _)| arm.holds(at))
+        // Of the arms over the place only the highest is the roof.
+        .filter(|(_, faces)| {
+            let lowest = surface.lowest(faces, at);
+
+            lowest.is_some_and(|(_, lowest)| (lowest - height).abs() <= 1e-9)
         })
-        .flatten()
-        .filter(|face| there(face))
+        .flat_map(|(_, faces)| faces)
+        .copied()
+        .filter(|&face| surface.bounds(face).all(|bound| bound(at) <= 0.0))
+        .filter(|&face| (surface.plane(face).at(at) - height).abs() <= 1e-9)
+        .collect();
+
+    faces.sort_unstable();
+    faces.dedup();
+
+    let faces = faces
+        .iter()
         .filter_map(|&face| Some(part.faces.get(face)?.id))
         .collect();
 
@@ -166,28 +186,7 @@ pub fn pitched(building: &Building, part: &Part, face: &Face) -> bool {
 
 impl Surface {
     fn of(part: &Part, sides: &[Side]) -> Self {
-        let mut group: Vec<usize> = (0..part.faces.len()).collect();
-        for (nth, (before, after)) in sides.iter().zip(sides.iter().cycle().skip(1)).enumerate() {
-            if turn(before.1, after.1) > 0.0 {
-                let joined = [
-                    eave(part, sides, nth, true),
-                    eave(part, sides, nth + 1, false),
-                ]
-                .concat();
-
-                join(&mut group, &joined);
-            }
-        }
-
-        let mut groups: Vec<Vec<usize>> = vec![Vec::new(); part.faces.len()];
-
-        for (face, &of) in group.iter().enumerate() {
-            if let Some(group) = groups.get_mut(of) {
-                group.push(face);
-            }
-        }
-
-        groups.retain(|group| !group.is_empty());
+        let arms = roofed(part, sides);
 
         let lined = |face: &Face| {
             let below = face.level_line.as_ref()?.face;
@@ -197,14 +196,25 @@ impl Surface {
             Some((below, origin, inward))
         };
 
+        let planes: Vec<Plane> = part
+            .faces
+            .iter()
+            .map(|face| Plane::of(face, part, sides))
+            .collect();
+        let stacks: Vec<Option<(usize, Flat, Flat)>> = part.faces.iter().map(lined).collect();
+        let limits = (0..part.faces.len()).map(|face| {
+            let stacked = stacks.iter().enumerate();
+            let stacked =
+                stacked.filter_map(|(above, line)| parted_at(line.as_ref()?, above, face));
+
+            stacked.chain(twins(part, sides, &planes, face)).collect()
+        });
+
         Self {
-            planes: part
-                .faces
-                .iter()
-                .map(|face| Plane::of(face, part, sides))
-                .collect(),
-            lines: part.faces.iter().map(lined).collect(),
-            groups,
+            limits: limits.collect(),
+            planes,
+            lines: stacks,
+            arms,
             eave_height: part.eave_height,
         }
     }
@@ -215,98 +225,184 @@ impl Surface {
         plane.unwrap_or_else(|| Plane::level(self.eave_height))
     }
 
+    /// The lowest of `faces` over `at`, of those that may be the roof there.
+    fn lowest(&self, faces: &[usize], at: Flat) -> Option<(usize, f64)> {
+        faces
+            .iter()
+            .filter(|&&face| self.bounds(face).all(|bound| bound(at) <= 0.0))
+            .map(|&face| (face, self.plane(face).at(at)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
     /// The face the roof is made of over `at`, and its height there.
     fn over(&self, at: Flat) -> Option<(usize, f64)> {
-        let highest = |group: &Vec<usize>| {
-            group
-                .iter()
-                .filter(|&&face| self.bounds(face).all(|bound| bound(at) <= 0.0))
-                .map(|&face| (face, self.plane(face).at(at)))
-                .max_by(|a, b| a.1.total_cmp(&b.1))
-        };
+        let over = self.arms.iter().filter(|(arm, _)| arm.holds(at));
 
-        self.groups
-            .iter()
-            .filter_map(highest)
-            .min_by(|a, b| a.1.total_cmp(&b.1))
+        over.filter_map(|(_, faces)| self.lowest(faces, at))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
     }
 
     fn height(&self, at: Flat) -> f64 {
         self.over(at).map_or(self.eave_height, |(_, height)| height)
     }
 
-    /// The pieces of `cells` over which `face` is the roof, raised onto its plane.
-    fn face(&self, cells: &[Vec<Flat>], face: usize) -> Vec<Vec<[f64; 3]>> {
+    /// The pieces of `zones` over which `face` is the roof, raised onto its plane.
+    fn face(&self, zones: &[Zone], face: usize) -> Vec<Vec<[f64; 3]>> {
         let plane = self.plane(face);
-        let bounded = cells.iter().map(|cell| {
-            self.bounds(face)
-                .fold(cell.clone(), |piece, bound| clip(&piece, bound))
-        });
-        let pieces = self
-            .groups
-            .iter()
-            .fold(bounded.collect(), |pieces: Vec<Vec<Flat>>, group| {
-                let within = |piece: &Vec<Flat>| self.within(piece, group, face);
-
-                pieces.iter().flat_map(within).collect()
-            });
         let raised = |piece: &Vec<Flat>| {
             let corners = piece.iter().map(|&[x, z]| [x, plane.at([x, z]), z]);
 
             corners.collect()
         };
+        let pieces = zones.iter().flat_map(|zone| self.within(zone, face));
+        // Where arms meet, a face's plane touches another arm's roof along a line: no piece.
+        let joined = self.arms.len() > 1;
 
         pieces
-            .iter()
-            .filter(|piece| piece.len() > 2)
-            .map(raised)
+            .filter(|piece| piece.len() > 2 && !(joined && area(piece) <= 1e-12))
+            .map(|piece| raised(&piece))
             .collect()
     }
 
-    /// The pieces of `piece` where `face` is no higher than `group`: under its highest plane,
-    /// or above every other plane of its own group.
-    fn within(&self, piece: &[Flat], group: &[usize], face: usize) -> Vec<Vec<Flat>> {
+    /// The pieces of `zone` where `face` is the roof: the lowest plane of a arm it roofs, and
+    /// no lower than any other arm's roof.
+    fn within(&self, zone: &Zone, face: usize) -> Vec<Vec<Flat>> {
         let plane = self.plane(face);
         // Negative where `face` lies under `other`.
         let under = |other: usize| move |at: Flat| plane.at(at) - self.plane(other).at(at);
-
+        let over = |other: usize| move |at: Flat| self.plane(other).at(at) - plane.at(at);
+        let (with, without): (Vec<_>, Vec<_>) = self
+            .roofs(zone)
+            .into_iter()
+            .partition(|roof| roof.contains(&face));
         // Faces one on the other part at their line, not where one plane is the lower.
-        let group: Vec<usize> = group
+        let with: Vec<Vec<usize>> = with
             .iter()
-            .copied()
-            .filter(|&other| other == face || !self.stacked(face, other))
+            .map(|roof| {
+                let others = roof.iter().copied();
+
+                others
+                    .filter(|&other| other != face && !self.stacked(face, other))
+                    .collect()
+            })
             .collect();
-        let group = group.as_slice();
+        let bounded = self
+            .bounds(face)
+            .fold(zone.area.clone(), |piece, bound| clip(&piece, bound));
+        let above = without.iter().fold(vec![bounded], |pieces, roof| {
+            let above = |piece: &Vec<Flat>| below(piece, roof, over);
 
-        if group.is_empty() {
-            vec![piece.to_vec()]
-        } else if group.contains(&face) {
-            let others = group.iter().filter(|&&other| other != face);
+            pieces.iter().flat_map(above).collect()
+        });
+        let lowest = |nth: usize, others: &Vec<usize>| {
+            let lowest = |piece: &Vec<Flat>| {
+                others
+                    .iter()
+                    .fold(piece.clone(), |piece, &other| clip(&piece, under(other)))
+            };
+            // Less what an earlier arm's roof already gave it.
+            with.iter().take(nth).fold(
+                above.iter().map(lowest).collect(),
+                |pieces: Vec<Vec<Flat>>, earlier| {
+                    let fresh = |piece: &Vec<Flat>| below(piece, earlier, over);
 
-            vec![others.fold(piece.to_vec(), |piece, &other| {
-                clip(&piece, |at| -under(other)(at))
-            })]
-        } else {
-            below(piece, group, under)
+                    pieces.iter().flat_map(fresh).collect()
+                },
+            )
+        };
+
+        with.iter()
+            .enumerate()
+            .flat_map(|(nth, others)| lowest(nth, others))
+            .collect()
+    }
+
+    /// The roofs that count over `zone`, each the faces of a arm; none that holds all the
+    /// faces of another, under which it lies everywhere.
+    fn roofs(&self, zone: &Zone) -> Vec<Vec<usize>> {
+        let roofs = zone.arms.iter().filter_map(|&arm| self.arms.get(arm));
+        let roofs: Vec<&Vec<usize>> = roofs.map(|(_, faces)| faces).collect();
+        let holds =
+            |roof: &Vec<usize>, other: &Vec<usize>| other.iter().all(|face| roof.contains(face));
+        let kept = roofs.iter().enumerate().filter(|&(nth, roof)| {
+            !roofs.iter().enumerate().any(|(other, lesser)| {
+                other != nth && holds(roof, lesser) && (lesser.len() < roof.len() || other < nth)
+            })
+        });
+
+        kept.map(|(_, roof)| (*roof).clone()).collect()
+    }
+
+    /// The roof outline, or without a `reach` the wall line, in convex pieces, each with the
+    /// arms it lies in.
+    fn zones(&self, sides: &[Side], reach: Option<&[f64]>) -> Vec<Zone> {
+        let walls: Vec<[Flat; 2]> = sides.iter().map(|side| side.1).collect();
+        let wall_line: Vec<Flat> = walls.iter().map(|&[from, _]| from).collect();
+
+        if self.arms.len() < 2 {
+            let outline = reach.map_or(wall_line, |reach| widened(&walls, reach));
+            let arms: Vec<usize> = (0..self.arms.len()).collect();
+            let zone = |area| Zone {
+                area,
+                arms: arms.clone(),
+            };
+
+            return cells(&outline).into_iter().map(zone).collect();
         }
+
+        let cuts: Vec<(Flat, Flat)> = self
+            .arms
+            .iter()
+            .flat_map(|(arm, _)| arm.cuts.clone())
+            .collect();
+        let holding = |at: Flat| -> Vec<usize> {
+            let arms = self.arms.iter().enumerate();
+
+            arms.filter(|(_, (arm, _))| arm.holds(at))
+                .map(|(nth, _)| nth)
+                .collect()
+        };
+        // Inside the walls: each arm's pieces between the cuts, less those of a arm before.
+        let inside = self.arms.iter().enumerate().flat_map(|(nth, (arm, _))| {
+            let pieces = cells(&arm.corners)
+                .into_iter()
+                .flat_map(|cell| parted(cell, &cuts));
+            let fresh = pieces.filter(move |piece| holding(middle(piece)).first() == Some(&nth));
+
+            fresh.map(|area| Zone {
+                arms: holding(middle(&area)),
+                area,
+            })
+        });
+        let mut zones: Vec<Zone> = inside.collect();
+
+        for (side, eave) in reach
+            .map(|reach| eaves(&walls, &widened(&walls, reach)))
+            .unwrap_or_default()
+        {
+            for area in parted(eave, &cuts) {
+                let mut arms: Vec<usize> = beside(&walls, side, &area)
+                    .into_iter()
+                    .flat_map(&holding)
+                    .collect();
+
+                arms.sort_unstable();
+                arms.dedup();
+                zones.push(Zone { area, arms });
+            }
+        }
+
+        zones
     }
 
     /// What bounds the area `face` may be the roof of, each not positive inside it: its own
-    /// level line, and the line of each face that lies on it.
+    /// level line, the line of each face that lies on it, and its side of the middle between
+    /// it and a face that shares its plane.
     fn bounds(&self, face: usize) -> impl Iterator<Item = impl Fn(Flat) -> f64> {
-        let lines = self.lines.iter().enumerate();
+        let limits = self.limits.get(face).map_or(&[][..], Vec::as_slice);
 
-        lines.filter_map(move |(above, line)| {
-            let &(below, origin, [x, z]) = line.as_ref()?;
-            let side = if above == face {
-                -1.0
-            } else if below == face {
-                1.0
-            } else {
-                return None;
-            };
-
-            Some(move |at: Flat| side * ((at[0] - origin[0]) * x + (at[1] - origin[1]) * z))
+        limits.iter().map(|&(origin, [x, z])| {
+            move |at: Flat| (at[0] - origin[0]) * x + (at[1] - origin[1]) * z
         })
     }
 
@@ -343,9 +439,21 @@ impl Surface {
 
             start / (start - end)
         };
+        // Where a arm ends on the wall, another's roof may begin.
+        let corners = self.arms.iter().flat_map(|(arm, _)| &arm.corners);
+        let ended = corners.map(|at| {
+            let (x, z) = (to[0] - from[0], to[1] - from[1]);
+
+            ((at[0] - from[0]) * x + (at[1] - from[1]) * z) / (x * x + z * z)
+        });
         let mut crossings: Vec<f64> = [0.0, 1.0]
             .into_iter()
-            .chain(pairs.map(crossing).filter(|&t| t > 0.0 && t < 1.0))
+            .chain(
+                pairs
+                    .map(crossing)
+                    .chain(ended)
+                    .filter(|&t| t > 0.0 && t < 1.0),
+            )
             .collect();
 
         crossings.sort_by(f64::total_cmp);
@@ -432,17 +540,191 @@ fn below<F: Fn(Flat) -> f64>(
         .collect()
 }
 
-/// Makes the faces named in `joined` one group.
-fn join(group: &mut [usize], joined: &[usize]) {
-    let of = |group: &[usize], face: &usize| group.get(*face).copied();
-    let Some(into) = joined.first().and_then(|face| of(group, face)) else {
-        return;
-    };
-    let from: Vec<usize> = joined.iter().filter_map(|face| of(group, face)).collect();
+/// The line that parts `face` from the face on it or under it: the face `above` rising from
+/// `line` on the face below.
+fn parted_at(line: &(usize, Flat, Flat), above: usize, face: usize) -> Option<(Flat, Flat)> {
+    let &(below, origin, [x, z]) = line;
 
-    for label in group.iter_mut().filter(|label| from.contains(label)) {
-        *label = into;
+    if above == face {
+        Some((origin, [-x, -z]))
+    } else {
+        (below == face).then_some((origin, [x, z]))
     }
+}
+
+/// A part's arms, each with the faces that roof it; none without a face.
+fn roofed(part: &Part, sides: &[Side]) -> Vec<(Arm, Vec<usize>)> {
+    let walls: Vec<[Flat; 2]> = sides.iter().map(|side| side.1).collect();
+    let eave = |side: usize| {
+        !eave(part, sides, side, true).is_empty() || !eave(part, sides, side, false).is_empty()
+    };
+    // The faces that roof a arm: those rising from the sides that bound it, the faces
+    // lying on them, and every level face.
+    let roofing = |arm: &Arm| -> Vec<usize> {
+        let bounds = |edge: Id| {
+            let side = sides.iter().position(|side| side.0 == edge);
+
+            side.is_some_and(|side| arm.sides.contains(&side))
+        };
+        let faces = part.faces.iter().enumerate();
+
+        faces
+            .filter(|(_, face)| bottom(part, face).is_none_or(bounds))
+            .map(|(index, _)| index)
+            .collect()
+    };
+    arms::of(&walls, eave)
+        .into_iter()
+        .map(|arm| {
+            let faces = roofing(&arm);
+
+            (arm, faces)
+        })
+        .filter(|(_, faces)| !faces.is_empty())
+        .collect()
+}
+
+/// Where `face` ends against each face that shares its plane, rising from another stretch of
+/// one line, as the two stems of a cross do: midway between their base edges.
+fn twins(part: &Part, sides: &[Side], planes: &[Plane], face: usize) -> Vec<(Flat, Flat)> {
+    let based = |face: usize| {
+        let base = part.faces.get(face)?.base_edge?;
+
+        sides.iter().find(|side| side.0 == base).map(|side| side.1)
+    };
+    let Some(([from, to], plane)) = based(face).zip(planes.get(face)) else {
+        return Vec::new();
+    };
+    let long = (to[0] - from[0]).hypot(to[1] - from[1]);
+    let [x, z] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    let along = |at: Flat| (at[0] - from[0]) * x + (at[1] - from[1]) * z;
+    let on = |along: f64| [from[0] + along * x, from[1] + along * z];
+    let twin = |other: usize| {
+        let ([start, end], twin) = based(other).zip(planes.get(other))?;
+        let one = [start, end, [start[0] - z, start[1] + x]]
+            .iter()
+            .all(|&at| (plane.at(at) - twin.at(at)).abs() <= 1e-9);
+        let (near, far) = (along(start).min(along(end)), along(start).max(along(end)));
+
+        if other == face || !one {
+            None
+        } else if near >= long {
+            Some((on(f64::midpoint(long, near)), [x, z]))
+        } else if far <= 0.0 {
+            Some((on(far / 2.0), [-x, -z]))
+        } else {
+            None
+        }
+    };
+
+    (0..part.faces.len()).filter_map(twin).collect()
+}
+
+/// The edge of its part's wall line under `face`: its base edge, or that of the face at the
+/// bottom of the faces it lies on. None for a level face.
+fn bottom(part: &Part, face: &Face) -> Option<Id> {
+    let mut face = face;
+
+    for _ in 0..part.faces.len() {
+        let Some(line) = face.level_line.as_ref() else {
+            break;
+        };
+
+        face = part.faces.iter().find(|below| below.id == line.face)?;
+    }
+
+    face.base_edge
+}
+
+/// `piece` cut along every one of `cuts`.
+fn parted(piece: Vec<Flat>, cuts: &[(Flat, Flat)]) -> Vec<Vec<Flat>> {
+    cuts.iter().fold(vec![piece], |pieces, &(on, [x, z])| {
+        let side = move |at: Flat| (at[0] - on[0]) * z - (at[1] - on[1]) * x;
+        let halves = pieces
+            .iter()
+            .flat_map(|piece| [clip(piece, side), clip(piece, move |at| -side(at))]);
+
+        halves.filter(|half| area(half) > 1e-12).collect()
+    })
+}
+
+/// The area a polygon encloses.
+fn area(polygon: &[Flat]) -> f64 {
+    let corners = polygon.iter().zip(polygon.iter().cycle().skip(1));
+
+    (corners.map(|(a, b)| a[0] * b[1] - a[1] * b[0]).sum::<f64>() / 2.0).abs()
+}
+
+fn middle(polygon: &[Flat]) -> Flat {
+    #[expect(clippy::cast_precision_loss, reason = "a polygon's few corners")]
+    let count = polygon.len().max(1) as f64;
+    let sum = polygon
+        .iter()
+        .fold([0.0, 0.0], |sum, at| [sum[0] + at[0], sum[1] + at[1]]);
+
+    [sum[0] / count, sum[1] / count]
+}
+
+/// The roof outline beyond each side of the wall line: its place, and the piece between the
+/// wall and the roof's edge, where the roof reaches past it.
+fn eaves(walls: &[[Flat; 2]], outline: &[Flat]) -> Vec<(usize, Vec<Flat>)> {
+    let edges = outline.iter().zip(outline.iter().cycle().skip(1));
+    let pieces =
+        walls
+            .iter()
+            .zip(edges)
+            .enumerate()
+            .flat_map(|(side, (&[from, to], (&out, &next)))| {
+                cells(&[from, out, next, to])
+                    .into_iter()
+                    .map(move |cell| (side, cell))
+            });
+
+    pieces.filter(|(_, cell)| area(cell) > 1e-12).collect()
+}
+
+/// Places just inside the wall line that the piece `area` of the roof beyond side `side`
+/// lies beside: under its own side, and round a corner turned inward that it reaches.
+fn beside(walls: &[[Flat; 2]], side: usize, area: &[Flat]) -> Vec<Flat> {
+    let wall = |nth: usize| walls.get(nth % walls.len().max(1)).copied();
+    // A place on a wall this share along it, a hair inside.
+    let inside = |[from, to]: [Flat; 2], share: f64| {
+        let [x, z] = outward(from, to);
+
+        [
+            from[0] + share * (to[0] - from[0]) - 1e-7 * x,
+            from[1] + share * (to[1] - from[1]) - 1e-7 * z,
+        ]
+    };
+    let Some([from, to]) = wall(side) else {
+        return Vec::new();
+    };
+    let (run, at) = ([to[0] - from[0], to[1] - from[1]], middle(area));
+    let long = run[0].hypot(run[1]);
+    let share = ((at[0] - from[0]) * run[0] + (at[1] - from[1]) * run[1]) / long.powi(2);
+    let hair = 1e-6 / long;
+    let reaches = |corner: Flat| {
+        area.iter()
+            .any(|at| (at[0] - corner[0]).hypot(at[1] - corner[1]) <= 1e-9)
+    };
+    let before = wall(side + walls.len() - 1)
+        .filter(|&before| reaches(from) && turn(before, [from, to]) > 0.0);
+    let after = wall(side + 1).filter(|&after| reaches(to) && turn([from, to], after) > 0.0);
+
+    std::iter::once(inside([from, to], share.clamp(hair, 1.0 - hair)))
+        .chain(before.map(|before| {
+            inside(
+                before,
+                1.0 - 1e-6 / (before[1][0] - before[0][0]).hypot(before[1][1] - before[0][1]),
+            )
+        }))
+        .chain(after.map(|after| {
+            inside(
+                after,
+                1e-6 / (after[1][0] - after[0][0]).hypot(after[1][1] - after[0][1]),
+            )
+        }))
+        .collect()
 }
 
 /// The unit vector level and square to the edge `from`–`to`, pointing out of a wall line that
@@ -470,14 +752,6 @@ pub fn straight(one: [Flat; 2], other: [Flat; 2]) -> bool {
 /// Twice the area of the triangle `a`, `b`, `c`: negative counter-clockwise seen from above.
 pub fn cross(a: Flat, b: Flat, c: Flat) -> f64 {
     (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
-}
-
-/// The roof outline: the wall line widened by each edge's overhang.
-fn outline(part: &Part, sides: &[Side]) -> Vec<Flat> {
-    let ends: Vec<[Flat; 2]> = sides.iter().map(|side| side.1).collect();
-    let reach: Vec<f64> = part.wall_line.iter().map(|side| side.overhang).collect();
-
-    widened(&ends, &reach)
 }
 
 /// The corners of the outline `sides` run round, counter-clockwise seen from above, with each
@@ -515,7 +789,7 @@ pub fn widened(sides: &[[Flat; 2]], reach: &[f64]) -> Vec<Flat> {
 }
 
 /// `outline` as convex cells: itself where it is convex, else its triangles.
-fn cells(outline: &[Flat]) -> Vec<Vec<Flat>> {
+pub fn cells(outline: &[Flat]) -> Vec<Vec<Flat>> {
     let at = |index: usize| outline.get(index).copied().unwrap_or_default();
     let corners = outline.iter().zip(outline.iter().cycle().skip(1));
     let convex = corners

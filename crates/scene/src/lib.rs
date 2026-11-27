@@ -6,6 +6,7 @@
 //! one line in `ops/mod.rs`.
 
 mod answer;
+mod arms;
 mod document;
 mod draft;
 mod engine;

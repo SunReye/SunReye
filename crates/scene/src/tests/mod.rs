@@ -1,5 +1,6 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
+mod arms;
 mod delete;
 mod delete_point;
 mod document;

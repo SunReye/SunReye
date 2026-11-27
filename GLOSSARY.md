@@ -400,6 +400,10 @@ _Avoid_: Stage, workspace, layer
 A piece of a building with its own wall line and roof faces, standing on the ground, at a height or on a roof face; parts touch or stack and move with their building. A separate garage is its own building, not a part.
 _Avoid_: Block, section, wing
 
+**Arm**:
+A stretch of one part's wall line under a roof of its own, such as the bar or the stem of a T-shaped house; the arms of a part meet in valleys. Worked out from the wall line, never stored.
+_Avoid_: Wing, block
+
 **Module field**:
 Modules on one roof face grouped as one object, made by a fill and joined by modules placed on that face, each module keeping its own place and any override. German UI: Modulfeld.
 _Avoid_: Module grid, array, panel layout
