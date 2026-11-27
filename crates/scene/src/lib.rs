@@ -7,6 +7,7 @@
 
 mod answer;
 mod document;
+mod draft;
 mod engine;
 mod ops;
 mod reading;

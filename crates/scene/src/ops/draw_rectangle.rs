@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::Draft;
+use crate::draft::Draft;
 use crate::scene::{Building, Edge, Face, Part, Point};
 use crate::{Code, Refusal};
 

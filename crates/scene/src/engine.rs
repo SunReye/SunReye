@@ -1,4 +1,4 @@
-use crate::ops::Draft;
+use crate::draft::Draft;
 use crate::scene::Scene;
 use crate::{Answer, Id, Operation, Reading, Refusal, document, reading};
 
