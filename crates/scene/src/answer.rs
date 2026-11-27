@@ -56,6 +56,8 @@ pub struct Answer {
 pub enum Code {
     /// A face would have no area.
     CollapsingFace,
+    /// A drag is running: only its preview, commit and cancel are taken.
+    DragRunning,
     /// A document names one id twice.
     DuplicateId,
     /// A document holds an id its counter has not reached.
@@ -64,9 +66,19 @@ pub enum Code {
     InvalidNumber,
     /// A document is not this format's JSON.
     MalformedDocument,
+    /// No drag is running.
+    NoDrag,
+    /// No step is left to give again.
+    NothingToRedo,
+    /// No step is left to take back.
+    NothingToUndo,
+    /// A preview names another operation than its drag began with.
+    OtherOperation,
     UnknownField,
     UnknownFormatVersion,
     UnknownId,
+    /// An id names an element of a kind the operation does not take.
+    WrongKind,
 }
 
 /// A refused call: the scene is as before it.

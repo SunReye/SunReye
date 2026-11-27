@@ -4,13 +4,30 @@
 export type Id = number;
 
 /** A named edit of the scene. Metres; +x east, -z north, +y up. */
-export type Operation = {
-  readonly op: "drawRectangle";
-  /** Two opposite corners, each x and z. */
-  readonly corners: readonly [readonly [number, number], readonly [number, number]];
-  /** The walls' top above the ground. */
-  readonly eaveHeight: number;
-};
+export type Operation =
+  | {
+      readonly op: "drawRectangle";
+      /** Two opposite corners, each x and z. */
+      readonly corners: readonly [readonly [number, number], readonly [number, number]];
+      /** The walls' top above the ground. */
+      readonly eaveHeight: number;
+    }
+  | {
+      readonly op: "move";
+      /** Buildings, parts and points, moved as one group. */
+      readonly ids: readonly Id[];
+      /** Along x and z. */
+      readonly offset: readonly [number, number];
+    }
+  | {
+      readonly op: "rotate";
+      /** Buildings, parts and points, turned as one group. */
+      readonly ids: readonly Id[];
+      /** x and z. */
+      readonly centre: readonly [number, number];
+      /** Degrees, clockwise seen from above. */
+      readonly angle: number;
+    };
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -35,13 +52,19 @@ export interface Reading {
 /** Why the engine refused, for the host to word. */
 export type Code =
   | "collapsing_face"
+  | "drag_running"
   | "duplicate_id"
   | "id_beyond_counter"
   | "invalid_number"
   | "malformed_document"
+  | "no_drag"
+  | "nothing_to_redo"
+  | "nothing_to_undo"
+  | "other_operation"
   | "unknown_field"
   | "unknown_format_version"
-  | "unknown_id";
+  | "unknown_id"
+  | "wrong_kind";
 
 /** A code and the elements it is about. */
 export interface Notice {
@@ -62,13 +85,27 @@ export interface Refused {
   readonly refused: Notice;
 }
 
-/** One scene in the engine's memory. A call the engine cannot read throws. */
+/** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
+ * call but `preview`, `commit`, `cancel` and `save` is refused. */
 export interface Engine {
-  /** Replaces the scene with a saved document's. */
+  /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;
-  /** The scene as one document. */
+  /** The scene as one document: during a drag, as last previewed. */
   save(): string;
+  /** One operation as one undo step. */
   apply(operation: Operation): Answer | Refused;
+  /** Begins a drag of an operation and shows it. Refused, no drag begins. */
+  begin(operation: Operation): Answer | Refused;
+  /** Shows the drag's operation with new arguments, run on the scene from before the drag; the
+   * answer is what changed since the last one shown. Refused, the last valid preview stays. */
+  preview(operation: Operation): Answer | Refused;
+  /** Ends the drag as one undo step; the answer is empty. */
+  commit(): Answer | Refused;
+  /** Ends the drag with the scene as before it began. */
+  cancel(): Answer | Refused;
+  /** Takes back one of the last 200 steps. No id it deletes is given out again. */
+  undo(): Answer | Refused;
+  redo(): Answer | Refused;
   /** The current meshes and values of `ids` and of what they are made of. */
   read(ids: readonly Id[]): Reading | Refused;
 }

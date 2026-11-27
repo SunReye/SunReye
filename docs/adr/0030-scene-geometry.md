@@ -63,6 +63,9 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Beside, then instead.* Until step 2's editor is on the engine, `@sunreye/scene` keeps its TypeScript operations and offers the engine beside them.
 - *The handle.* The glue crate names each engine by a number. A reply is a JSON header followed by the meshes' bytes, which the wrapper copies into typed arrays of its own. The wrapper takes an instance of the artifact, so that `pv` can later read the scene in the same memory.
 
+**(amended 2026-11-27, spec #896 ticket 3)**
+- *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);
