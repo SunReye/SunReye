@@ -137,7 +137,7 @@ function cornerHandles(lined: Lined, sides: readonly Side[]): Sizer[] {
 }
 
 /** The middle of a mesh's corners, which lies on its face, and how far above its lowest. */
-function middleOf(mesh: Mesh): { readonly at: Vec3; readonly rise: number } | undefined {
+export function middleOf(mesh: Mesh): { readonly at: Vec3; readonly rise: number } | undefined {
   if (mesh.positions.length === 0) return undefined;
 
   const at: Vec3 = [mean(mesh, 0), mean(mesh, 1), mean(mesh, 2)];

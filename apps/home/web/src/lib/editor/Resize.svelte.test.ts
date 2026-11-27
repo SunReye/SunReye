@@ -100,7 +100,7 @@ async function mounted(
     save: ({ document }) => {
       keep(document);
 
-      return Promise.resolve("kept");
+      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
     },
   };
 

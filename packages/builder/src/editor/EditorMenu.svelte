@@ -1,6 +1,7 @@
 <!--
   The in-scene context menu (ADR 31, #923): beside the pointer, the verbs for the selection the
-  filter offers; one that cannot be done here says why instead of being chosen.
+  filter offers and, on a sloped roof face, the ready dormers, on empty ground where the filter
+  draws, the ready roofs (#928); one that cannot be done here says why instead of being chosen.
 -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
@@ -8,9 +9,10 @@
   import type { Action } from "./editor.ts";
   import { OUTLINING } from "./filter.ts";
   import type { Choice, Menu } from "./menu.ts";
+  import { READY_WORDS } from "./ready-words.ts";
   import { worded } from "./words.ts";
 
-  let { menu, onact }: { menu: Menu; onact: (action: Action) => void } = $props();
+  let { menu, onact }: { menu: Menu; onact: (action: Action, chosen: "menu") => void } = $props();
 
   const LABELS = {
     move: m.editor_menu_move,
@@ -22,6 +24,7 @@
     properties: m.editor_menu_properties,
     alignView: m.editor_menu_align_view,
     insertPoint: m.editor_menu_insert_point,
+    ...READY_WORDS,
   } satisfies Record<Choice, () => string>;
 </script>
 
@@ -40,7 +43,7 @@
         role="menuitem"
         class="justify-start"
         onclick={() => {
-          onact(action);
+          onact(action, "menu");
         }}
       >
         {LABELS[action]()}

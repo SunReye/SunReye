@@ -28,7 +28,7 @@ export class Steps {
 
   /** Runs `operation` as one undo step; refused, nothing changed. */
   edit(operation: Operation): boolean {
-    return this.#stepped(this.#reached.engine.apply(operation));
+    return this.stepped(this.#reached.engine.apply(operation));
   }
 
   /** Takes the step `action` names; answers whether it was taken. */
@@ -37,16 +37,16 @@ export class Steps {
 
     if (action === "delete") return this.edit({ op: "delete", ids: picks.selected });
 
-    return action === "duplicate" ? this.#duplicate() : this.#stepped(engine[action]());
+    return action === "duplicate" ? this.#duplicate() : this.stepped(engine[action]());
   }
 
   /** Copies the selection beside it, a part with its building unless it is a dormer (ADR 31 *Duplicate*) and selects the copies. */
   #duplicate(): boolean {
     const { engine, picks } = this.#reached;
-    const originals = wholesOf(engine, picks.picked, (id) => picks.buildingOf(id));
+    const originals = wholesOf(engine, picks.picked, (id) => picks.known.buildingOf(engine, id));
     const result = engine.apply({ op: "duplicate", ids: originals.map(({ id }) => id) });
 
-    if (!this.#stepped(result)) return false;
+    if (!this.stepped(result)) return false;
 
     picks.take(copiesOf(engine, originals, result));
 
@@ -54,7 +54,7 @@ export class Steps {
   }
 
   /** What a step answered, told to picking; a step taken is one more unsaved. */
-  #stepped(result: Answer | Refused): result is Answer {
+  stepped(result: Answer | Refused): result is Answer {
     if (!this.#reached.picks.answered(result)) return false;
 
     this.#taken(result.deleted);

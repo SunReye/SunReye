@@ -10,6 +10,8 @@ import {
   type Canvas,
   type Pixel,
 } from "../../../../../../packages/builder/src/editor/camera.ts";
+import type { Drafts } from "../../../../../../packages/builder/src/editor/draft.ts";
+import type { Kept } from "../../../../../../packages/builder/src/editor/session.ts";
 import {
   Editor,
   type Modifiers,
@@ -19,7 +21,7 @@ import {
   type Unkept,
 } from "../../../../../../packages/builder/src/editor/editor.ts";
 import { observed, type Call } from "../../../../../../packages/builder/src/editor/observed.ts";
-import { HOME_FILTERS } from "./filters.ts";
+import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(
@@ -35,12 +37,39 @@ const NOW = new Date(2026, 10, 27, 14, 30).getTime();
 
 const PLAIN: Modifiers = { shift: false, ctrl: false, alt: false, meta: false };
 
+/** The core's answer to a Save it kept, without warnings. */
+export const KEPT: Kept = { appliesFrom: new Date(2026, 10, 27).toISOString(), warnings: [] };
+
+/** A browser's storage for drafts, held by the test: a crash leaves it as it was. */
+export interface Storage extends Drafts {
+  /** What is mirrored now; none where nothing is. */
+  readonly text: string | null;
+}
+
+/** An empty storage. */
+export function storage(): Storage {
+  let text: string | null = null;
+
+  return {
+    get text() {
+      return text;
+    },
+    read: () => text,
+    write: (written) => {
+      text = written;
+    },
+    drop: () => {
+      text = null;
+    },
+  };
+}
+
 /** One Save the store was asked for, answered by the test. */
 export interface Asked {
   readonly document: string;
   readonly appliesFrom: string;
   /** Answers it: kept, or not kept and why. */
-  readonly answer: (answer: "kept" | Unkept) => void;
+  readonly answer: (answer: Kept | Unkept) => void;
   /** Loses the core: the request fails. */
   readonly lose: () => void;
 }
@@ -55,41 +84,51 @@ export interface Bench {
   readonly asked: Asked[];
   /** Moves the clock on by `ms` and plays the frame the host would draw then. */
   readonly later: (ms: number) => void;
+  /** The page goes idle: what waited for it runs. */
+  readonly idle: () => void;
 }
 
 /** What a test may open an editor with beside its document. */
-export type Benched = Partial<Pick<Opening, "canvases" | "views" | "filters">>;
+export type Benched = Partial<Pick<Opening, "canvases" | "views" | "filters" | "drafts">>;
 
 /** An editor on a fresh engine, opened on `document` where one is stored. */
+/** A store that asks the test for each Save's answer, noting each in `asked`. */
+const storeAsking = (asked: Asked[]): Store => ({
+  save: (change) => {
+    const { promise, resolve, reject } = Promise.withResolvers<Kept | Unkept>();
+
+    asked.push({
+      ...change,
+      answer: resolve,
+      lose: () => {
+        reject(new TypeError("Failed to fetch"));
+      },
+    });
+
+    return promise;
+  },
+});
+
 export function bench(document?: string, opening: Benched = {}): Bench {
   const engine = openEngine(instance.exports);
   const calls: Call[] = [];
   const asked: Asked[] = [];
+  const waiting: (() => void)[] = [];
   let now = NOW;
-
-  const store: Store = {
-    save: (change) => {
-      const { promise, resolve, reject } = Promise.withResolvers<"kept" | Unkept>();
-
-      asked.push({
-        ...change,
-        answer: resolve,
-        lose: () => {
-          reject(new TypeError("Failed to fetch"));
-        },
-      });
-
-      return promise;
-    },
-  };
 
   const editor = new Editor({
     engine: observed(engine, (call) => {
       calls.push(call);
     }),
-    clock: { now: () => now },
-    store,
+    clock: {
+      now: () => now,
+      idle: (then) => {
+        waiting.push(then);
+      },
+    },
+    store: storeAsking(asked),
     filters: HOME_FILTERS,
+    levels: HOME_LEVELS,
     ...(document !== undefined && { document }),
     ...opening,
   });
@@ -104,6 +143,9 @@ export function bench(document?: string, opening: Benched = {}): Bench {
     later: (ms) => {
       now += ms;
       editor.tick();
+    },
+    idle: () => {
+      for (const then of waiting.splice(0)) then();
     },
   };
 }

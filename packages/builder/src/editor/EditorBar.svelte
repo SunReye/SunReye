@@ -1,7 +1,7 @@
 <!--
   The editor's bar over its canvas (#908): the modes the filter offers, each a button that shows
-  whether it is chosen, the unsaved-changes dot and Save, and under it why the last step was
-  refused, its warnings, and why the last Save was not kept.
+  whether it is chosen, and under it why the last step was refused and its warnings. Save is the
+  inspector's foot's (#928).
 -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
@@ -12,13 +12,10 @@
   let {
     view,
     onact,
-    refusal,
   }: {
     view: View;
-    /** A mode or Save, asked for. */
+    /** A mode, asked for. */
     onact: (action: Action) => void;
-    /** A refusal's code in the host's words (ADR 9). */
-    refusal: (code: string) => string;
   } = $props();
 
   const MODES = [
@@ -41,15 +38,6 @@
       ),
     ),
   ]);
-
-  /** Why the last Save was not kept: the core's reason, or that it was not reached. */
-  const unkept = $derived(
-    view.unkept === undefined
-      ? undefined
-      : view.unkept.problem === undefined
-        ? m.editor_save_lost()
-        : refusal(view.unkept.problem),
-  );
 </script>
 
 <div class="absolute top-3 left-3 flex flex-col items-start gap-1.5">
@@ -70,22 +58,6 @@
         {label()}
       </Button>
     {/each}
-    {#if view.unsaved}
-      <span
-        role="status"
-        aria-label={m.editor_unsaved()}
-        class="mx-1 size-2 rounded-full bg-primary"
-      ></span>
-    {/if}
-    <Button
-      size="sm"
-      disabled={view.saving}
-      onclick={() => {
-        onact("save");
-      }}
-    >
-      {m.builder_save()}
-    </Button>
   </div>
   {#if view.asks !== undefined}
     <p role="status" class="canvas-chip rounded-md px-2.5 py-1.5 text-sm ring-1 ring-border/60">
@@ -100,12 +72,4 @@
       {notice}
     </p>
   {/each}
-  {#if unkept !== undefined}
-    <p
-      role="alert"
-      class="canvas-chip rounded-md px-2.5 py-1.5 text-sm text-destructive ring-1 ring-border/60"
-    >
-      {unkept}
-    </p>
-  {/if}
 </div>

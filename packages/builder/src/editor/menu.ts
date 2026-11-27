@@ -4,6 +4,7 @@
 import type { Code } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { OUTLINING, type Kind, type Mode, type Picked } from "./filter.ts";
+import type { Ready } from "./ready.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -19,8 +20,9 @@ export type Verb =
 export type Why = Code | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
- * Plan camera (ADR 32), or a point inserted where an edge was pressed in Edit shape. */
-export type Choice = Verb | "alignView" | "insertPoint";
+ * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
+ * on a sloped roof face, or a ready roof on empty ground. */
+export type Choice = Verb | "alignView" | "insertPoint" | Ready;
 
 export interface Item {
   readonly action: Choice;

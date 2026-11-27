@@ -3,7 +3,7 @@
   import { Button } from "@sunreye/ui/button";
   import { Skeleton } from "#lib/components/ui/skeleton/index.js";
   import { BUILDER_SIZE, Editor, fetchWasm } from "@sunreye/builder/editor";
-  import { HOME_FILTERS } from "../../lib/editor/filters.ts";
+  import { HOME_FILTERS, HOME_LEVELS } from "../../lib/editor/filters.ts";
   import { homeStore } from "../../lib/editor/store.ts";
   import { problemText } from "../../lib/i18n/problems.ts";
   import { m } from "../../lib/paraglide/messages.js";
@@ -31,7 +31,14 @@
         aria-label={m.builder_loading()}
       />
     {:then { wasm, stored }}
-      <Editor {wasm} {store} filters={HOME_FILTERS} document={stored} refusal={problemText} />
+      <Editor
+        {wasm}
+        {store}
+        filters={HOME_FILTERS}
+        levels={HOME_LEVELS}
+        document={stored}
+        refusal={problemText}
+      />
     {/await}
   {:else}
     <div class="flex flex-col items-start gap-3 p-6">

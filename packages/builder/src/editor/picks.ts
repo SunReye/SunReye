@@ -2,15 +2,20 @@
 // hovered object, the wall spot, the menu and the last refusal. Every edit's answer passes
 // through here, so the selection keeps only ids that still exist. Ids only: no geometry is kept.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Hit, Id, Notice, Ray, Refused, WallSpot } from "@sunreye/scene";
+import type { Answer, Hit, Id, Notice, Ray, Reading, Refused, WallSpot } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
-import type { Engines, Outline, Picking } from "./picking.ts";
-
-const byId = (a: Id, b: Id): number => a - b;
+import {
+  inspectedOf,
+  meshesIn,
+  type Engines,
+  type Inspected,
+  type Outline,
+  type Picking,
+} from "./picking.ts";
 
 export class Picks {
   readonly #engine: Engines;
@@ -19,6 +24,7 @@ export class Picks {
   #selection: readonly Picked[] = [];
   #hovered: Id | undefined;
   #outline: Outline = { selected: [], hovered: [] };
+  #inspected: readonly Inspected[] = [];
   #menu: Menu | undefined;
   #wallSpot: WallSpot | undefined;
   #properties: readonly Id[] | undefined;
@@ -99,7 +105,10 @@ export class Picks {
     if (id === this.#hovered) return;
 
     this.#hovered = id;
-    this.#outline = { ...this.#outline, hovered: this.#meshesOf(id === undefined ? [] : [id]) };
+    this.#outline = {
+      ...this.#outline,
+      hovered: meshesIn(this.#read(id === undefined ? [] : [id])),
+    };
     this.#changed();
   }
 
@@ -128,6 +137,7 @@ export class Picks {
   }
 
   /** Properties: the selection, for the inspector. */
+  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
   inspect(): void {
     this.#menu = undefined;
     this.#properties = this.#selection.map(({ id }) => id);
@@ -139,14 +149,14 @@ export class Picks {
     return this.#shown.selection;
   }
 
+  /** The elements the answers named. */
+  get known(): Known {
+    return this.#known;
+  }
+
   /** The selection, each with its kind. */
   get picked(): readonly Picked[] {
     return this.#selection;
-  }
-
-  /** The building `id` is, or is a part of. */
-  buildingOf(id: Id): Id | undefined {
-    return this.#known.buildingOf(this.#engine, id);
   }
 
   /** Selects `picked` in place of the selection. */
@@ -167,11 +177,6 @@ export class Picks {
     this.#settled(result);
 
     return true;
-  }
-
-  /** Before a drag: what a refusal during it would draw red, read while reads answer. */
-  prepare(): void {
-    this.#known.prepare(this.#engine);
   }
 
   /** A drag's begin or preview: noted as a step is, but nothing is read, as the engine refuses
@@ -207,7 +212,7 @@ export class Picks {
     const ids = this.#refused?.ids ?? [];
 
     // Read before a drag during one, now outside one.
-    this.#red = this.#known.meshesOf(ids) ?? this.#meshesOf(ids);
+    this.#red = this.#known.meshesOf(ids) ?? meshesIn(this.#read(ids));
 
     if ("refused" in result) this.#changed();
 
@@ -254,19 +259,23 @@ export class Picks {
     return without.length < this.#selection.length ? without : [...this.#selection, picked];
   }
 
+  /** Selects `selection`: one read outlines it and gives the inspector its values. */
   #select(selection: readonly Picked[]): void {
+    const reading = this.#read(selection.map(({ id }) => id));
+
     this.#selection = selection;
-    this.#outline = { ...this.#outline, selected: this.#meshesOf(selection.map(({ id }) => id)) };
+    this.#outline = { ...this.#outline, selected: meshesIn(reading) };
+    this.#inspected = inspectedOf(selection, reading);
     this.#changed();
   }
 
-  /** The ids of the meshes `ids` are drawn with. */
-  #meshesOf(ids: readonly Id[]): readonly Id[] {
-    if (ids.length === 0) return [];
+  /** What the engine reads of `ids`; none for none, or refused. */
+  #read(ids: readonly Id[]): Reading | undefined {
+    if (ids.length === 0) return undefined;
 
     const reading = this.#engine.read(ids);
 
-    return "refused" in reading ? [] : [...reading.meshes.keys()].toSorted(byId);
+    return "refused" in reading ? undefined : reading;
   }
 
   #made(): Picking {
@@ -274,6 +283,7 @@ export class Picks {
       filter: this.#filter.name,
       selection: this.#selection.map(({ id }) => id),
       outline: this.#outline,
+      inspected: this.#inspected,
       warnings: this.#warnings,
       red: this.#red,
       ...(this.#menu !== undefined && { menu: this.#menu }),

@@ -2,11 +2,12 @@
 // does: a mode's in a filter that offers it.
 import type { Kind, Mode, Picked } from "./filter.ts";
 import { offered, roofKept, type Choice } from "./menu.ts";
+import type { Surfaced } from "./surfaces.ts";
 import type { Modifiers } from "./tool.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
  * step through the history. */
-export type Action = Mode | Choice | "save" | "undo" | "redo";
+export type Action = Mode | Choice | Surfaced | "save" | "undo" | "redo";
 
 /** A key going down. */
 export interface KeyInput {
@@ -55,14 +56,17 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
   "duplicate",
 ]);
 
+/** What the controller's modes and steps take: neither the cameras' nor the surfaces'. */
+export type Taken = Exclude<Action, "alignView" | Surfaced>;
+
 /** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
- * on a selection, Save and the history always. */
+ * on a selection, the history always. The surfaces offer their own. */
 export function offers(
-  action: Exclude<Action, "alignView">,
+  action: Taken,
   modes: readonly Mode[],
   { filter, picked }: Readonly<Asked>,
 ): boolean {
-  if (action === "save" || action === "undo" || action === "redo") return true;
+  if (action === "undo" || action === "redo") return true;
 
   if (!offered(action, modes, filter.pickable)) return false;
 
