@@ -17,7 +17,7 @@ export type Verb =
   | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
-export type Why = Code | "one_object";
+export type Why = Code | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
  * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
@@ -80,12 +80,25 @@ export function offered(
   return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
 }
 
-/** Why `verb` cannot be done on `selection`; none where it can. Properties takes any kind. */
-function whyNot(verb: Verb, selection: readonly Picked[]): Why | undefined {
+/** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick
+ * parts. A stage never touches what it does not own, and Module's is modules (ADR 31). */
+export function roofKept(selection: readonly Picked[], pickable: readonly Kind[]): boolean {
+  return !pickable.includes("part") && selection.some(({ kind }) => kind === "face");
+}
+
+/** Why `verb` cannot be done on `selection`, a filter letting `pickable` pick; none where it
+ * can. Properties takes any kind. */
+function whyNot(
+  verb: Verb,
+  selection: readonly Picked[],
+  pickable: readonly Kind[],
+): Why | undefined {
   const takes = TAKES[verb];
 
   if (verb !== "properties" && selection.some(({ kind }) => !takes.includes(kind)))
     return "wrong_kind";
+
+  if (verb === "delete" && roofKept(selection, pickable)) return "roof_not_here";
 
   return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
@@ -102,7 +115,7 @@ export function itemsFor(
   return VERBS.flatMap((action): Item[] => {
     if (!offered(action, modes, pickable)) return [];
 
-    const why = whyNot(action, selection);
+    const why = whyNot(action, selection, pickable);
 
     return [why === undefined ? { action } : { action, why }];
   });

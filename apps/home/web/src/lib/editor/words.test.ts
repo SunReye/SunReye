@@ -31,6 +31,7 @@ const WHYS: readonly Why[] = [
   "unknown_id",
   "wrong_kind",
   "one_object",
+  "roof_not_here",
 ];
 
 test("a refusal is worded in German, and in English when the app speaks it", () => {

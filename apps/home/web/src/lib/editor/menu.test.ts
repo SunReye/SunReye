@@ -79,12 +79,13 @@ test("the menu offers the verbs of the modes offered, and says why one cannot be
     action: "resize",
     why: "one_object",
   });
-  // A roof face is not moved, turned or sized, and where only roof faces are picked not copied.
+  // A roof face is not moved, turned or sized, and where only roof faces are picked not copied
+  // nor deleted: that stage's own objects are modules.
   expect(itemsFor([face], TRANSFORMS, ROOFS)).toEqual([
     { action: "move", why: "wrong_kind" },
     { action: "rotate", why: "wrong_kind" },
     { action: "resize", why: "wrong_kind" },
-    { action: "delete" },
+    { action: "delete", why: "roof_not_here" },
     { action: "properties" },
   ]);
   expect(itemsFor([face], TRANSFORMS, HOUSES)).toContainEqual({
@@ -136,12 +137,12 @@ test("in Select in Module a right click on a roof selects its face and offers it
   clickAt(editor, ON_A, RIGHT);
 
   expect(editor.view.selection).toEqual([A.face]);
-  // A roof face is not moved, turned or sized.
+  // A roof face is not moved, turned or sized, and Module never deletes it.
   expect(editor.view.menu?.items).toEqual([
     { action: "move", why: "wrong_kind" },
     { action: "rotate", why: "wrong_kind" },
     { action: "resize", why: "wrong_kind" },
-    { action: "delete" },
+    { action: "delete", why: "roof_not_here" },
     { action: "properties" },
   ]);
 });
