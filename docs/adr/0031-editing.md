@@ -124,6 +124,8 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 **Benchmark.** Each operation completes within one frame (16 ms) on a large house on a mid-range laptop. It is a benchmark, not a time a test asserts.
 
+**(amended 2026-11-27, spec #896 ticket 11)** The benchmark is `bun run bench:scene`, a bench target of `crates/scene` that no test and no gate step runs. It runs natively, not in WASM, on the machine at hand. Until step 2 names the house, the large house is the largest special construction by count of elements: the house with a terrace cut into its roof (ADR 35), 34 elements, kept as a saved document beside the benchmark. Each operation is measured alone on that house loaded afresh, what it needs first (the lines Roof from lines names) left outside the measurement; so are the smallest rectangle and a drag of the whole house over 60 previews. It reports each one's median and longest time and judges none. The crate's tests run each of the benchmark's operations and its drag once, read no clock, and check that the document is that special construction, so the benchmark cannot fall behind the engine.
+
 **One user.** No multiplayer for now: one person edits a plant at a time, without reservations or locks.
 
 **Touch.** A long press stands for the right click, the wall spot's menu (ADR 35) included. On a module it lifts the module after 300 ms as a held click does: a finger that then moves drags it, and one lifted without moving opens the menu. The modes are buttons in a mode bar. A Snap toggle stands for Alt.
@@ -145,7 +147,7 @@ Everything else stays visible and is not pickable.
 - **Home's filters** (step 2). How Home's builder levels (ADR 35, *Layout*) choose a filter, and which filter picks neighbours.
 - **Multi-select on touch** (step 2). What stands for Shift-click and the selection box.
 - **Rotation's zero** (step 2). The direction and sense a typed rotation is measured from.
-- **Benchmark house** (step 2). The large house and the reference laptop the benchmark runs on.
+- **Benchmark house** (step 2). The large house and the reference laptop the benchmark runs on. Until then it is the largest special construction (above), a small house: its times say little about a large one.
 - **Shortcuts** (step 2). Keys for Rectangle, Roof from lines, Lay row and Wire.
 - **Shallow views** (step 2). Whether ADR 20's rule for drags seen from under 15° carries over to Move's arrows.
 
