@@ -207,10 +207,19 @@ Everything else stays visible and is not pickable.
 - *Shallow views* are judged on the line of sight to the gizmo, on the selection's top, rather than to the camera's target: what counts is how the handle is seen.
 - *Not yet:* a roof item's ring in its face waits for roof items in the engine (#909); the engine's rotate takes buildings, parts and points.
 
+**(amended 2026-11-27, spec #908 ticket 9)** What the inspector, templates and the draft settled:
+- *Drilling.* The selection is what the inspector shows: picking in the canvas drills to it, and clearing it drills back to the level it was picked in. Back goes out one step: from the selection to its level, from a level to the root. The level stays while a selection comes and goes, and its filter with it. A host without levels has no root list.
+- *The inspector's numbers* are the engine's values for the selection, read with the read that outlines it, so they cost no call of their own. A part's eave height and a roof face's pitch take a typed value, one undo step each: the eave height as Resize's `eaveHeight` handle, the pitch as `setPitch`. A value the engine refuses changes nothing and says why. The others are shown.
+- *Save's answer.* The host's store answers a kept Save with the instant the layout applies from and its warnings in the host's words; the foot shows them until the next Save. The day chosen in the foot is the layout's from its midnight where the person is.
+- *The draft mirror* is written by the first idle moment after a committed step; one that comes during a drag writes nothing and waits for the next. It is dropped once a Save is kept with no step made since; a step made while a Save is under way keeps it. The offer to restore it is answered by Restore, which loads it as a step, so the dot shows, or by Discard, which drops it; a step taken instead of answering writes over it and so declines it.
+- *Templates* are offered in the inspector, not over the canvas, while the scene opened empty and no step was taken; "Leer beginnen" calls no engine. A template's building is selected and Resize chosen, once that mode is built (#925).
+- *Ready roofs* come from the Buildings level's list, at 10 × 8 m, eaves 3 m, top 7 m, unturned: centred on the origin in an empty scene, else with their west wall 1 m east of every building's easternmost point, so none is in the way. *Ready dormers* come from the menu of a right click on a sloped roof face where parts are picked, 2 × 1.5 m, their middle where the face was struck. What either made is selected.
+
 ## Open
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.
 - **Reference laptop** (owner). The machine the browser's drag frame is judged on.
+- **A ready roof from the menu** (owner, #928). A right click on nothing opens no menu (ticket 4), so a ready roof is added from the Buildings level only; a menu on the ground offering ready roofs where it was clicked would reverse that.
 
 ## Considered options
 
