@@ -1,7 +1,8 @@
 <!--
   The inspector (ADR 35 *Layout*, #928): the drill-in levels, each choosing the filter (ADR 31);
-  the selection's exact numbers once something is picked; the Buildings level's ready roofs to
-  add; and the foot with redo, the day and Save. Back drills out one step at a time.
+  the selection's exact numbers once something is picked, and the ready dormers for one sloped
+  roof face; the Buildings level's ready roofs to add; and the foot with redo, the day and Save.
+  Back drills out one step at a time.
 -->
 <script lang="ts">
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
@@ -12,7 +13,7 @@
   import EditorFields from "./EditorFields.svelte";
   import EditorFoot from "./EditorFoot.svelte";
   import EditorStart from "./EditorStart.svelte";
-  import EditorRoofs from "./EditorRoofs.svelte";
+  import EditorReady from "./EditorReady.svelte";
   import type { Level } from "./surfaces.ts";
 
   let {
@@ -70,6 +71,9 @@
     <EditorStart {view} {onact} />
     {#if view.inspected.length > 0}
       <EditorFields inspected={view.inspected} {onenter} />
+      {#if view.dormers}
+        <EditorReady kind="dormer" {onact} />
+      {/if}
     {:else if view.level === undefined && drillable}
       <nav class="flex flex-col">
         {#each LEVELS as [level, label] (level)}
@@ -86,7 +90,7 @@
         {/each}
       </nav>
     {:else if view.level === "buildings"}
-      <EditorRoofs {onact} />
+      <EditorReady kind="roof" {onact} />
     {:else if view.level !== undefined}
       <p class="text-sm text-muted-foreground">{m.editor_level_empty()}</p>
     {/if}

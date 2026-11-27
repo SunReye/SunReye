@@ -407,6 +407,7 @@
   "editor_level_modules": "Modules",
   "editor_level_strings": "Strings",
   "editor_level_empty": "Nothing here yet.",
+  "editor_add_dormer": "Add a dormer",
   "editor_add_roof": "Add a ready roof",
   "editor_selected": "{count} selected",
   "editor_kind_building": "Building",

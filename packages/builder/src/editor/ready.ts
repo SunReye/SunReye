@@ -1,13 +1,18 @@
 // Ready shapes (ADR 35 *Ready shapes*, #928): a ready roof from the Buildings level's add list,
-// placed in the first free place at its default size, and a ready dormer from a sloped roof
-// face's menu, standing where the face was clicked. What each made is selected.
+// placed in the first free place at its default size, or from the ground's menu, centred where
+// the ground was clicked; a ready dormer from a sloped roof face's menu, standing where the face
+// was clicked, or from the add list, in the middle of the one sloped face selected. What each
+// made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id, Operation, Ray, ReadyDormer, ReadyRoof } from "@sunreye/scene";
-import type { Picked } from "./filter.ts";
+import { onGround } from "./camera.ts";
+import type { Filter, Mode, Picked } from "./filter.ts";
 import type { Known } from "./known.ts";
+import type { Inspected } from "./picking.ts";
+import { middleOf, type Flat } from "./sizing.ts";
 
 /** The ready roofs, as the add list shows them. */
-export const READY_ROOFS: readonly ReadyRoof[] = [
+const READY_ROOFS: readonly ReadyRoof[] = [
   "satteldach",
   "pultdach",
   "flachdach",
@@ -24,7 +29,7 @@ export const READY_ROOFS: readonly ReadyRoof[] = [
   "krueppelwalmdach",
 ];
 
-/** The ready dormers, as a face's menu shows them. */
+/** The ready dormers, as a face's menu and the add list show them. */
 const READY_DORMERS: readonly ReadyDormer[] = [
   "schleppgaube",
   "satteldachgaube",
@@ -33,11 +38,23 @@ const READY_DORMERS: readonly ReadyDormer[] = [
   "zwerchhaus",
 ];
 
-/** A ready dormer from the menu, by what it asks for. */
-export type Dormered = `dormer.${ReadyDormer}`;
+/** A ready dormer, by what it asks for. */
+type Dormered = `dormer.${ReadyDormer}`;
 
-/** A ready shape asked for: a roof from the add list, a dormer from the menu. */
+/** A ready shape asked for: a roof or a dormer, from the add list or the menu. */
 export type Ready = `roof.${ReadyRoof}` | Dormered;
+
+/** The ready roofs and dormers by what each asks for, in the lists' and the menu's order. */
+export const ROOF_ACTIONS = READY_ROOFS.map((roof) => `roof.${roof}` as const);
+
+export const DORMER_ACTIONS = READY_DORMERS.map((dormer) => `dormer.${dormer}` as const);
+
+const ROOF_ITEMS = ROOF_ACTIONS.map((action) => ({ action }));
+
+const DORMER_ITEMS = DORMER_ACTIONS.map((action) => ({ action }));
+
+/** The modes that draw on the ground: a filter offering one offers the ready roofs there. */
+const DRAWING: ReadonlySet<Mode> = new Set(["line", "rectangle", "roofFromLines"]);
 
 const ROOFS = new Map(READY_ROOFS.map((roof) => [`roof.${roof}`, roof]));
 
@@ -55,11 +72,14 @@ const DORMER = { width: 2, depth: 1.5 } as const;
 /** Metres between a ready roof's walls and the buildings already there. */
 const CLEAR = 1;
 
-/** Where a right click struck a sloped roof face: a dormer from the menu stands there. */
-interface Spot {
+/** Where a dormer stands on a sloped roof face. */
+interface OnFace {
   readonly face: Id;
-  readonly middle: readonly [number, number];
+  readonly middle: Flat;
 }
+
+/** Where the menu's right click struck: a sloped roof face, or the ground a roof is centred on. */
+type Spot = OnFace | { readonly ground: Flat };
 
 /** What ready shapes reach of the editor. */
 export interface Readying {
@@ -75,6 +95,24 @@ function pitchOf(engine: Readying["engine"], face: Id): number | undefined {
   return value?.kind === "face" ? value.pitch : undefined;
 }
 
+/** The one sloped roof face `inspected` holds; none for anything else. */
+export function slopedOf(inspected: readonly Inspected[]): Id | undefined {
+  const [only] = inspected;
+
+  return inspected.length === 1 && only?.values?.kind === "face" && only.values.pitch > 0
+    ? only.id
+    : undefined;
+}
+
+/** Where a dormer stands on `face` from the add list: the middle of its mesh. */
+function middleOn(engine: Readying["engine"], face: Id): OnFace | undefined {
+  const reading = engine.read([face]);
+  const mesh = "refused" in reading ? undefined : reading.meshes.get(face);
+  const at = mesh === undefined ? undefined : middleOf(mesh)?.at;
+
+  return at === undefined ? undefined : { face, middle: [at[0], at[2]] };
+}
+
 export class Readies {
   readonly #reach: Readying;
   #spot: Spot | undefined;
@@ -83,45 +121,58 @@ export class Readies {
     this.#reach = reach;
   }
 
-  /** A right click along `ray` where parts are picked: on a sloped roof face it offers the
-   * ready dormers. */
-  menu(ray: Ray, parts: boolean): readonly { readonly action: Dormered }[] {
-    const hit = parts ? this.#reach.engine.pick(ray) : null;
-
-    const face =
-      hit instanceof Object && !("refused" in hit) && hit.kind === "face" ? hit : undefined;
-
+  /** A right click along `ray` under `filter`: on a sloped roof face where parts are picked it
+   * offers the ready dormers, on empty ground where the filter draws the ready roofs. */
+  menu(ray: Ray, { pickable, modes }: Filter): readonly { readonly action: Ready }[] {
+    const hit = this.#reach.engine.pick(ray);
+    const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
+    const drawing = modes.some((mode) => DRAWING.has(mode));
+    const ground = struck === undefined && drawing ? onGround(ray) : undefined;
+    const face = struck?.kind === "face" && pickable.includes("part") ? struck : undefined;
     const sloped = face !== undefined && (pitchOf(this.#reach.engine, face.id) ?? 0) > 0;
 
     this.#spot = sloped ? { face: face.id, middle: [face.at[0], face.at[2]] } : undefined;
 
-    return sloped ? READY_DORMERS.map((dormer) => ({ action: `dormer.${dormer}` as const })) : [];
+    if (ground !== undefined) this.#spot = { ground };
+
+    if (this.#spot === undefined) return [];
+
+    return "face" in this.#spot ? DORMER_ITEMS : ROOF_ITEMS;
   }
 
-  /** Whether `ready` is offered: a roof always, a dormer where the menu offered it. */
-  offers(ready: Ready): boolean {
-    return ROOFS.has(ready) || this.#spot !== undefined;
+  /** Whether `ready` is offered: a roof always, a dormer where the open `menu` offered it or on
+   * the one sloped face `selected`. */
+  offers(ready: Ready, menu: boolean, selected: Id | undefined): boolean {
+    return ROOFS.has(ready) || (menu && this.#spot !== undefined) || selected !== undefined;
   }
 
-  /** The operation placing `ready`; none for a dormer the menu did not offer. */
-  operationOf(ready: Ready): Operation | undefined {
+  /** The operation placing `ready`, chosen from the menu or else from the add list, a dormer on
+   * the one sloped face `selected`; none for a dormer with no face to stand on. */
+  operationOf(ready: Ready, menu: boolean, selected: Id | undefined): Operation | undefined {
+    const spot = menu ? this.#spot : undefined;
     const roof = ROOFS.get(ready);
-
-    if (roof !== undefined) return { op: "placeRoof", roof, corner: this.#corner(), ...ROOF };
-
-    const dormer = DORMERS.get(ready);
-    const spot = this.#spot;
 
     this.#spot = undefined;
 
-    return dormer === undefined || spot === undefined
+    if (roof !== undefined) return { op: "placeRoof", roof, corner: this.#corner(spot), ...ROOF };
+
+    const dormer = DORMERS.get(ready);
+    const engine = this.#reach.engine;
+    const fromList = selected === undefined ? undefined : middleOn(engine, selected);
+    const on = spot !== undefined && "face" in spot ? spot : fromList;
+
+    return dormer === undefined || on === undefined
       ? undefined
-      : { op: "placeDormer", dormer, face: spot.face, middle: spot.middle, ...DORMER };
+      : { op: "placeDormer", dormer, face: on.face, middle: on.middle, ...DORMER };
   }
 
-  /** The north-west corner of the first free place: centred on the origin in an empty scene,
-   * else 1 m east past every building there. */
-  #corner(): readonly [number, number] {
+  /** The north-west corner of a ready roof: centred on the ground the menu was opened on; else
+   * the first free place, centred on the origin in an empty scene, else 1 m east past every
+   * building there. */
+  #corner(spot: Spot | undefined): readonly [number, number] {
+    if (spot !== undefined && "ground" in spot)
+      return [spot.ground[0] - ROOF.width / 2, spot.ground[1] - ROOF.depth / 2];
+
     const east = this.#reach.known.eastOf(this.#reach.engine);
 
     return [east === undefined ? -ROOF.width / 2 : east + CLEAR, -ROOF.depth / 2];

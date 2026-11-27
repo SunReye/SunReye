@@ -1,29 +1,15 @@
 /// <reference types="bun" />
 // Ready roofs and ready dormers (ADR 35 *Ready shapes*, #928): a ready roof from the Buildings
-// level's add list goes in the first free place, a ready dormer from a roof face's menu where it
-// was clicked; each one undo step, what it made selected. Every test names its mode (ADR 31).
+// level's add list goes in the first free place, one from the ground's menu where the ground was
+// clicked; a ready dormer from a roof face's menu where it was clicked, from the add list in the
+// middle of the one sloped face selected; each one undo step, what it made selected. Every test
+// names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import type { ReadyDormer, ReadyRoof } from "@sunreye/scene";
+import type { ReadyDormer } from "@sunreye/scene";
 import { bench, clickAt, named, saved } from "./editor.harness.ts";
+import { applied, house, ON_SOUTH, ROOFS } from "./ready.harness.ts";
 import { ON_A, twoHouses } from "./selecting.harness.ts";
-
-const ROOFS: readonly ReadyRoof[] = [
-  "satteldach",
-  "pultdach",
-  "flachdach",
-  "walmdach",
-  "zeltdach",
-  "mansarddach",
-  "mansardwalmdach",
-  "tonnendach",
-  "versetztesPultdach",
-  "sheddach",
-  "schmetterlingsdach",
-  "schleppdach",
-  "flachdachMitAttika",
-  "krueppelwalmdach",
-];
 
 const DORMERS: readonly ReadyDormer[] = [
   "schleppgaube",
@@ -32,10 +18,6 @@ const DORMERS: readonly ReadyDormer[] = [
   "flachdachgaube",
   "zwerchhaus",
 ];
-
-/** The operations applied. */
-const applied = (calls: ReturnType<typeof bench>["calls"]): unknown[] =>
-  calls.flatMap(({ name, args }) => (name === "apply" ? [args[0]] : []));
 
 test("in Select a ready roof in an empty scene stands centred on the origin, selected", () => {
   const { editor, engine, calls } = bench();
@@ -78,18 +60,6 @@ test("in Select a ready roof goes 1 m east past the buildings there are", () => 
   expect(applied(calls)).toMatchObject([{ op: "placeRoof", corner: [11, -4] }]);
   expect(editor.view.refused).toBeUndefined();
 });
-
-/** A detached house's document: its south face rises from z = 4 to its ridge at z = 0. */
-function house(): string {
-  const { engine } = bench();
-
-  engine.apply({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
-
-  return saved(engine);
-}
-
-/** A place on the house's south roof face, 1 m in from its eave at x = 1. */
-const ON_SOUTH = [1, 3 + Math.tan((35 * Math.PI) / 180) * 1.5, 2.5] as const;
 
 test("in Select a right click on a sloped roof face offers the ready dormers", () => {
   const { editor } = bench(house());

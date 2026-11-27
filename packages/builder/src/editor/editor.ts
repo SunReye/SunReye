@@ -176,10 +176,10 @@ export class Editor {
   act(action: Action): void {
     if (this.#steps.drag.running || !this.#offers(action)) return;
 
-    this.#picks.close();
+    const menu = this.#picks.close();
 
     if (action === "alignView") this.#cameras.align();
-    else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action));
+    else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action, menu));
     else if (action === "properties") this.#picks.inspect();
     else if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true)
       this.#tool.forget?.();

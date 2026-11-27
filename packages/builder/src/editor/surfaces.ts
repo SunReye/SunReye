@@ -5,8 +5,9 @@
 import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import type { Drafts } from "./draft.ts";
 import type { Mode } from "./filter.ts";
+import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
-import { isReady, madeBy, Readies, type Dormered, type Ready } from "./ready.ts";
+import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { Session, type Saving, type Store } from "./session.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
@@ -53,6 +54,8 @@ export interface Shell extends Saving {
   readonly level?: Level;
   /** An empty scene offers the templates, until one is chosen or a step taken. */
   readonly templates: boolean;
+  /** The add list offers the ready dormers: one sloped roof face is selected. */
+  readonly dormers: boolean;
 }
 
 /** What the surfaces are opened on. */
@@ -67,7 +70,7 @@ export interface Surfacing {
   /** The stored document the scene opens on; none for an empty scene. */
   readonly document?: string | undefined;
   /** Told what the document's load answered; knows what a part is of. */
-  readonly picks: Pick<Picks, "answered" | "known" | "take" | "filter" | "selected">;
+  readonly picks: Pick<Picks, "answered" | "known" | "take" | "filter" | "selected" | "shown">;
   /** The filter in force at the root. */
   readonly root: string;
   /** Told when a Save's answer changes what shows. */
@@ -85,8 +88,9 @@ export class Surfaces {
   #level: Level | undefined;
   /** The scene opened empty and no template was declined. */
   #templates: boolean;
-  /** The session's state the shell was last made of. */
+  /** The session's state and the selection the shell was last made of. */
   #saving: Saving;
+  #inspected: readonly Inspected[] = [];
   #shown: Shell;
 
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
@@ -110,7 +114,11 @@ export class Surfaces {
 
   /** What they show now: another object whenever that changes. */
   get shown(): Shell {
-    if (this.#saving !== this.session.shown) this.#shown = this.#made();
+    if (
+      this.#saving !== this.session.shown ||
+      this.#inspected !== this.#reach.picks.shown.inspected
+    )
+      this.#shown = this.#made();
 
     return this.#shown;
   }
@@ -121,7 +129,8 @@ export class Surfaces {
 
     if (isStart(surfaced)) return this.#shown.templates;
 
-    if (isReady(surfaced)) return this.#ready.offers(surfaced);
+    if (isReady(surfaced))
+      return this.#ready.offers(surfaced, this.#reach.picks.shown.menu !== undefined, this.#sloped);
 
     if (surfaced === "back")
       return this.#reach.picks.selected.length > 0 || this.#level !== undefined;
@@ -129,11 +138,12 @@ export class Surfaces {
     return surfaced === "save" || this.#reach.levels !== undefined;
   }
 
-  /** Does what `surfaced` asks; answers the mode it leaves the editor in, where it chooses one. */
-  act(surfaced: Surfaced): Mode | undefined {
+  /** Does what `surfaced` asks, chosen from the `menu` or not; answers the mode it leaves the
+   * editor in, where it chooses one. */
+  act(surfaced: Surfaced, menu: boolean): Mode | undefined {
     if (isStart(surfaced)) return this.#start(surfaced);
 
-    if (isReady(surfaced)) this.#place(this.#ready.operationOf(surfaced));
+    if (isReady(surfaced)) this.#place(this.#ready.operationOf(surfaced, menu, this.#sloped));
     else if (surfaced === "back") this.#back();
     else if (surfaced === "save") this.session.save();
     else if (surfaced === "decline") this.session.decline();
@@ -143,10 +153,15 @@ export class Surfaces {
     return undefined;
   }
 
-  /** The ready dormers a right click along `ray` offers: on a sloped roof face where parts are
-   * picked. */
-  menu(ray: Ray): readonly { readonly action: Dormered }[] {
-    return this.#ready.menu(ray, this.#reach.picks.filter.pickable.includes("part"));
+  /** The ready shapes a right click along `ray` offers: dormers on a sloped roof face where
+   * parts are picked, roofs on empty ground where the filter draws. */
+  menu(ray: Ray): readonly { readonly action: Ready }[] {
+    return this.#ready.menu(ray, this.#reach.picks.filter);
+  }
+
+  /** The one sloped roof face selected. */
+  get #sloped(): Id | undefined {
+    return slopedOf(this.#reach.picks.shown.inspected);
   }
 
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */
@@ -225,10 +240,12 @@ export class Surfaces {
     const level = this.#level;
 
     this.#saving = this.session.shown;
+    this.#inspected = this.#reach.picks.shown.inspected;
 
     return {
       ...this.#saving,
       templates: this.#templates && this.session.untouched,
+      dormers: slopedOf(this.#inspected) !== undefined,
       ...(level !== undefined && { level }),
     };
   }

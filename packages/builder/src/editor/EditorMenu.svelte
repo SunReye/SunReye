@@ -1,7 +1,7 @@
 <!--
   The in-scene context menu (ADR 31, #923): beside the pointer, the verbs for the selection the
-  filter offers and, on a sloped roof face, the ready dormers (#928); one that cannot be done here
-  says why instead of being chosen.
+  filter offers and, on a sloped roof face, the ready dormers, on empty ground where the filter
+  draws, the ready roofs (#928); one that cannot be done here says why instead of being chosen.
 -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
@@ -9,6 +9,7 @@
   import type { Action } from "./editor.ts";
   import { OUTLINING } from "./filter.ts";
   import type { Choice, Menu } from "./menu.ts";
+  import { READY_WORDS } from "./ready-words.ts";
   import { worded } from "./words.ts";
 
   let { menu, onact }: { menu: Menu; onact: (action: Action) => void } = $props();
@@ -23,11 +24,7 @@
     properties: m.editor_menu_properties,
     alignView: m.editor_menu_align_view,
     insertPoint: m.editor_menu_insert_point,
-    "dormer.schleppgaube": m.editor_menu_dormer_schleppgaube,
-    "dormer.satteldachgaube": m.editor_menu_dormer_satteldachgaube,
-    "dormer.walmgaube": m.editor_menu_dormer_walmgaube,
-    "dormer.flachdachgaube": m.editor_menu_dormer_flachdachgaube,
-    "dormer.zwerchhaus": m.editor_menu_dormer_zwerchhaus,
+    ...READY_WORDS,
   } satisfies Record<Choice, () => string>;
 </script>
 
