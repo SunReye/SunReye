@@ -219,7 +219,7 @@ Everything else stays visible and is not pickable.
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.
 - **Reference laptop** (owner). The machine the browser's drag frame is judged on.
-- **A ready roof from the menu** (owner, #928). A right click on nothing opens no menu (ticket 4), so a ready roof is added from the Buildings level only; a menu on the ground offering ready roofs where it was clicked would reverse that.
+- **Ready shapes from both the add list and the menu** (owner, #928). A right click on nothing opens no menu (ticket 4), so a ready roof is added from the Buildings level only; a menu on the ground offering ready roofs where it was clicked would reverse that. A ready dormer comes from a face's menu only: an add list has no face or place to give it until a face is selected there.
 
 ## Considered options
 

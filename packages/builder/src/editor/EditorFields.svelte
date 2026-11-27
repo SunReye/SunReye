@@ -30,7 +30,7 @@
     return text.trim() === "" || !Number.isFinite(value) ? undefined : value;
   }
 
-  /** Sends the field's value where it differs from the one shown. */
+  /** Sends the field's value where it differs from the one shown, then shows the value in force. */
   function sent(
     event: Event & { currentTarget: HTMLInputElement },
     id: number,
@@ -40,6 +40,9 @@
     const value = numberOf(event.currentTarget.value);
 
     if (value !== undefined && value !== was) onenter({ id, field, value });
+
+    // The value in force: a taken one comes back as the engine read it, a refused one leaves it.
+    event.currentTarget.value = shown(was, field === "pitch" ? 1 : 2);
   }
 </script>
 
