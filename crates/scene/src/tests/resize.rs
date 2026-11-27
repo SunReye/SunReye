@@ -123,9 +123,8 @@ fn a_moved_and_turned_ready_roof_is_rebuilt_where_it_stands() {
     let turn = r#"{"op":"rotate","ids":[1],"centre":[0.0,0.0],"angle":90.0}"#;
 
     engine.apply(&moved(&[1], [2.0, 1.0])).unwrap();
-    engine.apply(&moved(&[1], [-2.0, -1.0])).unwrap();
     engine.apply(&serde_json::from_str(turn).unwrap()).unwrap();
-    // Its east edge now faces south, along z = 10.
+    // Its north-west corner is at (-1, 2) now, and its east edge faces south, along z = 12.
     resized(
         &mut engine,
         r#""id":1,"handle":"edge","edge":9,"value":2.0"#,
@@ -135,13 +134,14 @@ fn a_moved_and_turned_ready_roof_is_rebuilt_where_it_stands() {
     assert_eq!(
         points(&engine),
         concat!(
-            r#"[{"id":3,"x":0.0,"z":0.0},{"id":4,"x":-8.0,"z":0.0},"#,
-            r#"{"id":5,"x":-8.0,"z":12.0},{"id":6,"x":0.0,"z":12.0}]"#,
+            r#"[{"id":3,"x":-1.0,"z":2.0},{"id":4,"x":-9.0,"z":2.0},"#,
+            r#"{"id":5,"x":-9.0,"z":14.0},{"id":6,"x":-1.0,"z":14.0}]"#,
         )
     );
-    assert!(engine.save().contains(
-        r#""recipe":{"generator":"readyRoof","roof":"satteldach","corner":[0.0,0.0],"width":12.0,"depth":8.0,"eaveHeight":3.0,"top":7.0,"turn":90.0}"#
-    ));
+    assert!(engine.save().contains(concat!(
+        r#""recipe":{"generator":"readyRoof","roof":"satteldach","corner":[-1.0,2.0],"#,
+        r#""width":12.0,"depth":8.0,"eaveHeight":3.0,"top":7.0,"turn":90.0}"#
+    )));
 }
 
 #[test]
@@ -167,20 +167,34 @@ fn an_edge_pulled_onto_or_past_the_one_across_is_refused() {
 
 #[test]
 fn a_value_that_is_no_number_is_refused() {
-    let (mut engine, _) = placed(ReadyRoof::Satteldach);
-    let pull = Operation::Resize(Resize::Edge {
-        id: Id(1),
-        edge: Id(9),
-        value: f64::NAN,
-    });
+    let mut engine = drawn();
+    let pulls = [
+        Resize::Edge {
+            id: Id(1),
+            edge: Id(10),
+            value: f64::NAN,
+        },
+        Resize::Edge {
+            id: Id(1),
+            edge: Id(10),
+            value: f64::INFINITY,
+        },
+        Resize::Corner {
+            id: Id(1),
+            corner: Id(6),
+            value: [1.0, f64::INFINITY],
+        },
+    ];
 
-    assert_eq!(
-        engine.apply(&pull),
-        Err(Refusal {
-            code: Code::InvalidNumber,
-            ids: vec![]
-        })
-    );
+    for pull in pulls {
+        assert_eq!(
+            engine.apply(&Operation::Resize(pull)),
+            Err(Refusal {
+                code: Code::InvalidNumber,
+                ids: vec![]
+            })
+        );
+    }
 }
 
 #[test]
