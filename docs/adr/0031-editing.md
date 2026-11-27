@@ -118,6 +118,9 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *Roof from lines* also takes the steps among its lines, and makes one part: its lines are free lines of one building, with or without parts (ADR 30). A step or an eave inside the outline is refused (`wrong_kind`), as is an edge a wall stands on.
 - *The smallest rectangle* around a wall line (ADR 35) is a call of its own, `rectangle`, beside read: it takes ids of buildings, parts or points, as Move does, and answers a corner, a width, a depth and a turn as Place roof takes them. It edits nothing, is no undo step and is refused during a drag. Ids that bound no area are refused (`no_outline`).
 
+**(amended 2026-11-27, spec #896 review; accepted by the owner)**
+- *New codes:* `touching_building`, naming the building in the way, where a building made would touch another, and `overlapping_part`, naming the parts, where a part placed or traced onto a face would share ground with another part on it (ADR 35).
+
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
 - *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.
