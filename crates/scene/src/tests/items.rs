@@ -567,3 +567,31 @@ fn a_moved_part_takes_only_its_own_roof_items_along() {
     assert_eq!(centre(&engine, 19), json!([2.0, 2.0]));
     assert_eq!(centre(&engine, 20), json!([6.0, 2.0]));
 }
+
+#[test]
+fn a_roof_item_lies_on_a_fixed_face_as_on_any_other() {
+    let mut engine = Engine::default();
+    // A model whose one face is a millimetre off flat: kept fixed, face 11.
+    let model = json!({
+        "op": "importBuilding",
+        "wallLine": [[0.0, 0.0], [0.0, 8.0], [10.0, 8.0], [10.0, 0.0]],
+        "eaveHeight": 3.0,
+        "faces": [[[0.0, 3.0011, 8.0], [10.0, 3.0, 8.0], [10.0, 7.0, 0.0], [0.0, 7.0, 0.0]]]
+    });
+
+    apply(&mut engine, &model).unwrap();
+    assert!(engine.save().contains(r#""fixedFaces":[{"id":11,"#));
+    apply(&mut engine, &roof_item(11, [5.0, 4.0])).unwrap();
+    assert!(!needs_new_place(&engine, 12));
+
+    // The whole building moved takes it along; the fixed face deleted leaves it without a place.
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [1], "offset": [1.0, 1.0]}),
+    )
+    .unwrap();
+    assert_eq!(centre(&engine, 12), json!([6.0, 5.0]));
+    engine.apply(&deleted(&[11])).unwrap();
+    assert!(needs_new_place(&engine, 12));
+    super::reloads(&engine);
+}

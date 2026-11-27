@@ -61,6 +61,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
+| import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
 | fill face | a face id, fill rules (ADR 35) |
 | lay row | a face id, a start, an end |
@@ -95,6 +96,10 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *Resize* takes a building's id, a handle and its value: `edge` with a wall-line edge's id and metres outward; `corner` with a point's id and how far it goes along x and z; `pitch` with a face's id and degrees. A value of another shape than its handle's is the host's mistake, not a refusal. What each does is ADR 30's.
 - A handle that is not the building's is refused: `unknown_id` where the scene has no such element, `wrong_kind` where it has.
 
+**(amended 2026-11-27, spec #896 ticket 10)**
+- *Import building* makes a new building of one part from a building model's wall line and roof faces, fitted or kept fixed (ADR 30). Reading a model's file is not the engine's.
+- *New code:* `fixed_face`, naming the fixed faces. It refuses a typed pitch for one, a Resize of a building holding one, a moved, inserted or deleted point on its part's wall line, and a Move or Rotate of only some points of that wall line, which would leave it behind. Every edit of a shape runs this one check first.
+- *Delete* takes a fixed face out like any face, and with its part. A point named for deleting on the wall line under a fixed face is refused the same way, unless the face or its part is named with it.
 **(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled (its geometry is ADR 30's):
 - *Move point, insert point, delete point and delete* are `movePoint` (a point, a plan position), `insertPoint` (an edge, metres from its start, inside it), `deletePoint` (a point) and `delete` (ids of buildings, parts, faces, edges and points; one that goes with another named beside it goes once).
 - *New code:* `crossing_face`. It and `collapsing_face` name the faces, and for an edge without length the edge, whose wall collapses.

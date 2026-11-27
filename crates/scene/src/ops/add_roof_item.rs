@@ -10,7 +10,7 @@ use crate::{Code, Id, Refusal};
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AddRoofItem {
     pub part: Id,
-    /// A roof face of the part.
+    /// A roof face of the part, or a fixed one.
     pub face: Id,
     /// x and z; its height is its face's there.
     pub centre: [f64; 2],
@@ -23,12 +23,9 @@ impl AddRoofItem {
         let building = shape::owner(draft.scene, self.part, |building| {
             building.parts.iter().any(|part| part.id == self.part)
         })?;
-        let roofs = building.parts.iter().filter(|part| part.id == self.part);
+        let mut roofs = building.parts.iter().filter(|part| part.id == self.part);
 
-        if !roofs
-            .flat_map(|part| &part.faces)
-            .any(|face| face.id == self.face)
-        {
+        if !roofs.any(|part| part.roofed(self.face)) {
             return Err(Refusal {
                 code: if known {
                     Code::WrongKind

@@ -83,6 +83,48 @@ pub fn centres<'scene>(scene: &'scene mut Scene, ids: &[Id]) -> Vec<&'scene mut 
     centres
 }
 
+/// The corners of the fixed faces that go with the group `ids`: those of each part whose whole
+/// wall line goes. Where only some of it does, its fixed faces would stay behind: refused.
+pub fn fixed<'scene>(
+    scene: &'scene mut Scene,
+    ids: &[Id],
+) -> Result<Vec<&'scene mut [f64; 3]>, Refusal> {
+    let mut corners = Vec::new();
+    let mut behind = Vec::new();
+
+    for building in &mut scene.buildings {
+        let chosen = chosen(building, ids);
+        let edges = &building.edges;
+
+        for part in &mut building.parts {
+            let sides = part.wall_line.iter();
+            let ends = sides.filter_map(|side| edges.iter().find(|edge| edge.id == side.edge));
+            let (gone, all) = ends.fold((0, 0), |(gone, all), edge| {
+                (gone + usize::from(chosen.contains(&edge.from)), all + 1)
+            });
+
+            if gone == all {
+                corners.extend(
+                    part.fixed_faces
+                        .iter_mut()
+                        .flat_map(|face| &mut face.polygon),
+                );
+            } else if gone > 0 {
+                behind.extend(part.fixed_faces.iter().map(|face| face.id));
+            }
+        }
+    }
+
+    if behind.is_empty() {
+        Ok(corners)
+    } else {
+        Err(Refusal {
+            code: Code::FixedFace,
+            ids: behind,
+        })
+    }
+}
+
 /// Takes each building's recipe along with the group `ids`: `carry` where the whole building
 /// goes; where only some of its points do, that edits its shape.
 ///

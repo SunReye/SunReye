@@ -6,6 +6,8 @@ mod document;
 mod drag;
 mod draw_rectangle;
 mod edit_shape;
+mod fixed_face;
+mod import_building;
 mod insert_point;
 mod items;
 mod r#move;

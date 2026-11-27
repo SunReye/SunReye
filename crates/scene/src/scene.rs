@@ -106,6 +106,9 @@ pub struct Part {
     /// The walls' top, on the wall line.
     pub eave_height: f64,
     pub faces: Vec<Face>,
+    /// Faces no base edge and pitch give, beside the roof worked out from `faces`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixed_faces: Vec<FixedFace>,
 }
 
 /// An edge of a wall line and of the roof outline over it.
@@ -128,6 +131,15 @@ pub struct Face {
     pub base_edge: Option<Id>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f64>,
+}
+
+/// A roof face kept as it was imported (ADR 30): drawn and shading, never edited.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FixedFace {
+    pub id: Id,
+    /// Its corners, each x, y, z, counter-clockwise seen from outside.
+    pub polygon: Vec<[f64; 3]>,
 }
 
 /// The overhang a roof-outline edge starts with at an eave, and at a verge.
@@ -172,6 +184,7 @@ impl Building {
                 wall_line: wall_line.collect(),
                 eave_height,
                 faces: Vec::new(),
+                fixed_faces: Vec::new(),
             }],
             edges,
             recipe: None,
@@ -181,10 +194,11 @@ impl Building {
 
     /// Its own id and every element's, in document order.
     pub fn ids(&self) -> impl Iterator<Item = Id> {
-        let parts = self
-            .parts
-            .iter()
-            .flat_map(|part| std::iter::once(part.id).chain(part.faces.iter().map(|face| face.id)));
+        let parts = self.parts.iter().flat_map(|part| {
+            std::iter::once(part.id)
+                .chain(part.faces.iter().map(|face| face.id))
+                .chain(part.fixed_faces.iter().map(|face| face.id))
+        });
 
         std::iter::once(self.id)
             .chain(self.points.iter().map(|point| point.id))
@@ -209,6 +223,17 @@ impl Building {
 }
 
 impl Part {
+    /// Whether `face` is one of its roof faces, fixed ones included: what a roof item lies on.
+    pub fn roofed(&self, face: Id) -> bool {
+        let fixed = self.fixed_faces.iter().map(|face| face.id);
+
+        self.faces
+            .iter()
+            .map(|face| face.id)
+            .chain(fixed)
+            .any(|id| id == face)
+    }
+
     /// Where each wall-line edge starts and ends, in the wall line's order.
     pub fn sides(&self, building: &Building) -> Vec<(Id, [[f64; 2]; 2])> {
         self.wall_line
