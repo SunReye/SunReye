@@ -29,6 +29,17 @@ export type Operation =
       readonly eaveHeight: number;
     }
   | {
+      /** A new building of one part taken from a building model. Its roof faces are stored as
+       * base edges and pitches where those give the model's roof within 1 mm, else kept fixed:
+       * drawn, and refused in every edit of their shape (`fixed_face`). */
+      readonly op: "importBuilding";
+      /** The walls' corners in order, each x and z. */
+      readonly wallLine: readonly (readonly [number, number])[];
+      readonly eaveHeight: number;
+      /** Each roof face's corners in order, each x, y, z. */
+      readonly faces: readonly (readonly (readonly [number, number, number])[])[];
+    }
+  | {
       /** Splits an edge with a new point: the start piece keeps the edge's id. */
       readonly op: "insertPoint";
       readonly edge: Id;
@@ -145,6 +156,7 @@ export type Code =
   | "crossing_face"
   | "drag_running"
   | "duplicate_id"
+  | "fixed_face"
   | "id_beyond_counter"
   | "invalid_number"
   | "malformed_document"

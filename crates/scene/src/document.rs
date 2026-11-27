@@ -78,15 +78,12 @@ fn sound(document: &Document) -> Result<(), Refusal> {
         document.scene.buildings.iter().flat_map(dangling),
     )?;
 
-    let faces = || {
-        let parts = document
-            .scene
-            .buildings
-            .iter()
-            .flat_map(|building| &building.parts);
+    let parts = || {
+        let buildings = document.scene.buildings.iter();
 
-        parts.flat_map(|part| &part.faces)
+        buildings.flat_map(|building| &building.parts)
     };
+    let faces = || parts().flat_map(|part| &part.faces);
 
     // A face is pitched from a base edge or level at a height, never both or neither.
     refuse(
@@ -102,6 +99,13 @@ fn sound(document: &Document) -> Result<(), Refusal> {
                 Some(_) => !(face.pitch > 0.0 && face.pitch < 90.0),
                 None => face.pitch.to_bits() != 0,
             })
+            .map(|face| face.id),
+    )?;
+    refuse(
+        Code::MalformedDocument,
+        parts()
+            .flat_map(|part| &part.fixed_faces)
+            .filter(|face| face.polygon.len() < 3)
             .map(|face| face.id),
     )?;
     refuse(

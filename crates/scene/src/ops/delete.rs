@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
-use super::shape;
+use super::{fixed, shape};
 use crate::draft::Draft;
-use crate::scene::Building;
+use crate::scene::{Building, Point};
 use crate::{Code, Id, Refusal};
 
 /// Takes buildings, parts, faces, edges and points out. A part goes with its wall line, an
@@ -27,9 +27,19 @@ impl Delete {
 
         draft.scene.buildings.retain(|building| !self.ids.contains(&building.id));
 
+        let touched = |building: &Building| building.ids().any(|id| self.ids.contains(&id));
+        let edited: Vec<Id> = draft.scene.buildings.iter().filter(|building| touched(building)).map(|building| building.id).collect();
+
         for building in &mut draft.scene.buildings {
-            if building.ids().any(|id| self.ids.contains(&id)) {
-                self.from(building);
+            self.whole(building);
+        }
+
+        // Of what the ids name only points are left: one under a fixed face that stays.
+        fixed::unedited(draft.scene, &self.ids)?;
+
+        for building in &mut draft.scene.buildings {
+            if edited.contains(&building.id) {
+                self.points(building);
                 shape::edited(building)?;
             }
         }
@@ -39,13 +49,12 @@ impl Delete {
         Ok(())
     }
 
-    /// Takes what the ids name out of `building`: an element that went with another is gone.
-    fn from(&self, building: &mut Building) {
+    /// Takes the parts, faces and edges the ids name out of `building`.
+    fn whole(&self, building: &mut Building) {
         let named = |id: &Id| self.ids.contains(id);
         let ids = |ids: &mut dyn Iterator<Item = Id>| ids.filter(named).collect::<Vec<Id>>();
         let parts = ids(&mut building.parts.iter().map(|part| part.id));
         let edges = ids(&mut building.edges.iter().map(|edge| edge.id));
-        let points = ids(&mut building.points.iter().map(|point| point.id));
 
         for part in parts {
             shape::remove_part(building, part);
@@ -53,12 +62,18 @@ impl Delete {
 
         for part in &mut building.parts {
             part.faces.retain(|face| !named(&face.id));
+            part.fixed_faces.retain(|face| !named(&face.id));
         }
 
         for edge in edges {
             shape::remove_edge(building, edge);
         }
+    }
 
+    /// Takes the points the ids name out of `building`: one that went with another is gone.
+    fn points(&self, building: &mut Building) {
+        let named = |point: &&Point| self.ids.contains(&point.id);
+        let points: Vec<Id> = building.points.iter().filter(named).map(|point| point.id).collect();
         let left = |building: &Building, id: Id| building.points.iter().any(|point| point.id == id);
 
         for point in points {
