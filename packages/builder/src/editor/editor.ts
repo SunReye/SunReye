@@ -1,13 +1,13 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
-import type { Answer, Engine, Operation, Refused } from "@sunreye/scene";
+import type { Engine } from "@sunreye/scene";
 import { OPENING, pixelOfRay, type Canvas, type Pixel } from "./camera.ts";
-import { Drag } from "./drag.ts";
 import type { Filter, Mode } from "./filter.ts";
 import { chordOf, KEYS, type Action, type KeyInput } from "./keys.ts";
 import { Picks } from "./picks.ts";
 import { openSession, type Session, type Store, type Unkept } from "./session.ts";
+import { Steps } from "./steps.ts";
 import { still, type Desk, type Modifiers, type PointerInput, type Tool } from "./tool.ts";
 import { builtOf, GRIPPED, select, TOOLS } from "./tools.ts";
 import { unchanged, viewOf, type Parts, type View } from "./view.ts";
@@ -32,10 +32,9 @@ export interface Opening {
 }
 
 export class Editor {
-  readonly #engine: Readonly<Engine>;
   readonly #session: Session;
   readonly #picks: Picks;
-  readonly #drag: Drag;
+  readonly #steps: Steps;
   readonly #listeners = new Set<(view: View) => void>();
   #mode: Mode = "select";
   #modes: readonly Mode[];
@@ -50,7 +49,6 @@ export class Editor {
   /** An editor on `engine`, its scene loaded from `document`. A stored document the engine does
    * not read throws its refusal's code: nothing is edited over a layout that cannot be shown. */
   constructor({ engine, clock, store, filters, document }: Readonly<Opening>) {
-    this.#engine = engine;
     this.#picks = new Picks(engine, filters);
 
     if (document !== undefined) {
@@ -70,7 +68,7 @@ export class Editor {
         this.#publish();
       },
     });
-    this.#drag = new Drag({ engine, picks: this.#picks, session: this.#session });
+    this.#steps = new Steps({ engine, picks: this.#picks, session: this.#session });
     this.#parts = this.#made();
     this.#view = viewOf(this.#parts);
   }
@@ -99,7 +97,7 @@ export class Editor {
   // fallow-ignore-next-line unused-class-member -- the host's call: Home's builder levels choose the filter (#928).
   filter(name: string): void {
     // A drag runs until it is committed or cancelled.
-    if (this.#drag.running) return;
+    if (this.#steps.drag.running) return;
 
     this.#picks.choose(name);
     this.#tool.forget?.();
@@ -116,7 +114,7 @@ export class Editor {
     if (pixel === undefined) return;
 
     if (input.button === 2) {
-      if (!this.#drag.running) this.#rightClick({ ...input, pixel });
+      if (!this.#steps.drag.running) this.#rightClick({ ...input, pixel });
     } else {
       if (input.phase === "down") this.#picks.close();
 
@@ -142,7 +140,7 @@ export class Editor {
     }
 
     // During a drag every action is refused, and none is the browser's.
-    if (this.#drag.running) return true;
+    if (this.#steps.drag.running) return true;
 
     if (!this.#offers(asked)) return false;
 
@@ -153,7 +151,7 @@ export class Editor {
 
   /** What a menu item, a button or a key asks for. One not offered here does nothing. */
   act(action: Action): void {
-    if (this.#drag.running || !this.#offers(action)) return;
+    if (this.#steps.drag.running || !this.#offers(action)) return;
 
     this.#picks.close();
 
@@ -173,8 +171,8 @@ export class Editor {
 
   /** A step from the history or Delete: what the mode held of the last step goes. */
   #step(action: "undo" | "redo" | "delete"): void {
-    if (action === "delete") this.#edit({ op: "delete", ids: this.#picks.selected });
-    else this.#stepped(this.#engine[action]());
+    if (action === "delete") this.#steps.delete();
+    else this.#steps.history(action);
 
     this.#tool.forget?.();
   }
@@ -209,7 +207,7 @@ export class Editor {
       look: (camera) => {
         this.#camera = camera;
       },
-      edit: (operation) => this.#edit(operation),
+      edit: (operation) => this.#steps.edit(operation),
       click: (ray, adding) => {
         this.#picks.click(ray, adding);
       },
@@ -222,15 +220,15 @@ export class Editor {
       selection: this.#picks.selected,
       grip: this.#parts.grip,
       handles: this.#view.handles,
-      begin: (operation) => this.#drag.begin(operation),
-      preview: (operation) => this.#drag.preview(operation),
+      begin: (operation) => this.#steps.drag.begin(operation),
+      preview: (operation) => this.#steps.drag.preview(operation),
       commit: () => {
-        this.#drag.commit();
+        this.#steps.drag.commit();
       },
       cancel: () => {
-        this.#drag.cancel();
+        this.#steps.drag.cancel();
       },
-      amend: (operation) => this.#drag.amend(operation),
+      amend: (operation) => this.#steps.drag.amend(operation),
     };
   }
 
@@ -255,21 +253,6 @@ export class Editor {
     this.#tool = tool();
   }
 
-  /** Runs `operation` as one undo step; refused, nothing changed. */
-  #edit(operation: Operation): boolean {
-    return this.#stepped(this.#engine.apply(operation));
-  }
-
-  /** What a step answered, told to picking; a step taken is one more unsaved. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
-  #stepped(result: Answer | Refused): boolean {
-    if (!this.#picks.answered(result)) return false;
-
-    this.#session.edited();
-
-    return true;
-  }
-
   #made(): Parts {
     return {
       mode: this.#mode,
@@ -279,7 +262,7 @@ export class Editor {
       shown: this.#tool.shown,
       picking: this.#picks.shown,
       grip: GRIPPED.includes(this.#mode)
-        ? this.#drag.gripOf(this.#picks.selected, this.#picks.answers)
+        ? this.#steps.drag.gripOf(this.#picks.selected, this.#picks.answers)
         : undefined,
     };
   }
