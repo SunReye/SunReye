@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
-use super::fixed;
 use super::regenerate::rebuilt;
 use super::rotate::about;
+use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{ALIGNED, Flat};
 use crate::scene::{Building, Edge, Point, Recipe};
@@ -84,13 +84,15 @@ impl Resize {
             ids: vec![handle],
         })?;
 
+        let touching = shape::touching(draft.scene, &[id]);
+
         for building in &mut draft.scene.buildings {
             if building.id == id {
                 building.clone_from(&resized);
             }
         }
 
-        Ok(())
+        shape::untouched(draft.scene, &[id], &touching)
     }
 
     /// The edges the handle moves and the point it holds; nothing where `building` has no such

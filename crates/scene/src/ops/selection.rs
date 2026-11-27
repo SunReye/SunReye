@@ -126,6 +126,14 @@ pub fn recipes(scene: &mut Scene, ids: &[Id], carry: impl Fn(&mut Recipe)) -> Re
     Ok(())
 }
 
+/// The buildings of which some point goes with the group `ids`.
+pub fn moved(scene: &Scene, ids: &[Id]) -> Vec<Id> {
+    let buildings = scene.buildings.iter();
+    let moved = buildings.filter(|building| !chosen(building, ids).is_empty());
+
+    moved.map(|building| building.id).collect()
+}
+
 /// Refuses ids that are no building, part or point.
 fn kinds(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
     let all = scene.ids();

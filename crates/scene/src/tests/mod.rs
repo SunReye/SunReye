@@ -3,6 +3,7 @@
 mod alone;
 mod arms;
 mod benchmark;
+mod collide;
 mod delete;
 mod delete_point;
 mod document;
