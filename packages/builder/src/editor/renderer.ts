@@ -19,23 +19,25 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  PerspectiveCamera,
   Scene,
   WebGLRenderer,
 } from "three";
-import { FOV, frameOf, type Camera, type Canvas } from "./camera.ts";
+import { frameOf, type Camera, type Canvas } from "./camera.ts";
 import type { Handle } from "./gizmo.ts";
 import { Handles } from "./handles.ts";
+import { Lens } from "./lens.ts";
 import type { Outline } from "./picks.ts";
 import type { Shown } from "./tool.ts";
 
 /** What the renderer draws from: the camera, what the mode shows, what picking outlines, the
- * mode's handles and the meshes a refusal names. */
+ * mode's handles, the meshes a refusal names, and the roof view's face, the others drawn at half
+ * opacity. */
 export type Look = {
   readonly camera: Camera;
   readonly outline?: Outline;
   readonly handles?: readonly Handle[];
   readonly red?: readonly Id[];
+  readonly face?: Id;
 } & Shown;
 
 const NONE: readonly never[] = [];
@@ -65,7 +67,10 @@ function floor(): Mesh {
 export class Renderer {
   readonly #renderer: WebGLRenderer;
   readonly #scene = new Scene();
-  readonly #camera = new PerspectiveCamera(FOV, 1, 0.1, 2000);
+  readonly #lens = new Lens();
+  #camera = this.#lens.aim();
+  /** The roof view's face; none outside it. */
+  #face: Id | undefined;
   /** The engine's meshes by element id. */
   readonly #solids = new Map<Id, Mesh>();
 
@@ -76,6 +81,15 @@ export class Renderer {
     side: DoubleSide,
   });
 
+  /** The roof view's other faces and walls: at half opacity. */
+  readonly #faded = new MeshLambertMaterial({
+    color: 0xffffff,
+    flatShading: true,
+    side: DoubleSide,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+  });
   /** A refusal's meshes. */
   readonly #red = new MeshLambertMaterial({ color: 0xef4444, flatShading: true, side: DoubleSide });
   #reddened: readonly Id[] = NONE;
@@ -134,7 +148,7 @@ export class Renderer {
           .setAttribute("position", new BufferAttribute(positions, 3))
           .setIndex(new BufferAttribute(indices, 1));
 
-        const solid = new Mesh(geometry, this.#reddened.includes(id) ? this.#red : this.#clay);
+        const solid = new Mesh(geometry, this.#materialOf(id));
 
         this.#solids.set(id, solid);
         this.#scene.add(solid);
@@ -146,9 +160,11 @@ export class Renderer {
   }
 
   /** Draws from where the controller's camera stands, with what its mode shows. */
-  look({ camera, rectangle, outline = NO_OUTLINE, handles = NONE, red = NONE }: Look): void {
+  look({ camera, rectangle, outline = NO_OUTLINE, handles = NONE, red = NONE, face }: Look): void {
     const { eye, up, ahead } = frameOf(camera);
 
+    this.#camera = this.#lens.aim(camera);
+    this.#paint(red, face);
     this.#camera.position.set(...eye);
     this.#camera.up.set(...up);
     this.#camera.lookAt(eye[0] + ahead[0], eye[1] + ahead[1], eye[2] + ahead[2]);
@@ -167,13 +183,6 @@ export class Renderer {
 
     this.#handles.draw(handles);
 
-    if (red !== this.#reddened) {
-      this.#reddened = red;
-
-      for (const [id, solid] of this.#solids)
-        solid.material = red.includes(id) ? this.#red : this.#clay;
-    }
-
     if (outline !== this.#outlined) {
       this.#outlined = outline;
       this.#traceOutlines();
@@ -186,9 +195,24 @@ export class Renderer {
   resize({ width, height }: Canvas, ratio: number): void {
     this.#renderer.setPixelRatio(ratio);
     this.#renderer.setSize(width, height, false);
-    this.#camera.aspect = width / height;
-    this.#camera.updateProjectionMatrix();
+    this.#lens.resize(width / height);
     this.#ask();
+  }
+
+  /** A refusal's meshes red, and in the roof view every mesh but its face's at half opacity. */
+  #paint(red: readonly Id[], face: Id | undefined): void {
+    if (red === this.#reddened && face === this.#face) return;
+
+    this.#reddened = red;
+    this.#face = face;
+
+    for (const [id, solid] of this.#solids) solid.material = this.#materialOf(id);
+  }
+
+  #materialOf(id: Id): MeshLambertMaterial {
+    if (this.#reddened.includes(id)) return this.#red;
+
+    return this.#face === undefined || id === this.#face ? this.#clay : this.#faded;
   }
 
   dispose(): void {
@@ -199,6 +223,7 @@ export class Renderer {
     this.#outlined = NO_OUTLINE;
     this.#traceOutlines();
     this.#clay.dispose();
+    this.#faded.dispose();
     this.#red.dispose();
     this.#handles.dispose();
     this.#selected.dispose();

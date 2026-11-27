@@ -2,7 +2,7 @@
 <script lang="ts">
   import Box from "@lucide/svelte/icons/box";
   import { Button } from "@sunreye/ui/button";
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import type { View } from "../live/dashboard.ts";
   import { m } from "../paraglide/messages.js";
 

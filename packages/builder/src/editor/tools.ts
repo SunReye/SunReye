@@ -3,10 +3,19 @@
 import type { Filter, Mode } from "./filter.ts";
 import { rectangle } from "./rectangle.ts";
 import { select } from "./select.ts";
-import type { Tool } from "./tool.ts";
+import {
+  RightButton,
+  type Desk,
+  type Modifiers,
+  type PointerInput,
+  type Pointed,
+  type Tool,
+} from "./tool.ts";
 import { transform } from "./transform.ts";
 
-export { select };
+export { RightButton, select };
+
+export type { Desk, Modifiers, Mode, PointerInput, Pointed, Tool };
 
 export const TOOLS: Partial<Record<Mode, () => Tool>> = {
   select,

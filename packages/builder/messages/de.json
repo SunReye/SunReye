@@ -364,5 +364,11 @@
   "editor_menu_rotate": "Drehen",
   "editor_menu_resize": "Größe ändern",
   "editor_menu_delete": "Löschen",
-  "editor_menu_properties": "Eigenschaften"
+  "editor_menu_properties": "Eigenschaften",
+  "editor_menu_align_view": "Ansicht ausrichten",
+  "editor_view_north_up": "Norden oben",
+  "editor_view_back": "Zurück",
+  "editor_cameras": "Kamera",
+  "editor_camera_3d": "3D",
+  "editor_camera_plan": "2D"
 }

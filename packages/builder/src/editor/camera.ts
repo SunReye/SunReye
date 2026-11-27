@@ -11,6 +11,16 @@ export type Pixel = readonly [number, number];
 export interface Canvas {
   readonly width: number;
   readonly height: number;
+  /** The fixed zones along its sides (ADR 35 *Zones*), in pixels: none where it names none. */
+  readonly zones?: Zones;
+}
+
+/** How far a canvas's fixed zones reach in from each side, in pixels. */
+export interface Zones {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
 }
 
 /** A half-line in scene coordinates; `direction` has length 1. */
@@ -19,7 +29,8 @@ export interface Ray {
   readonly direction: Vec3;
 }
 
-/** The orbit camera's pose. */
+/** A camera's pose: an orbit about its target, the 3D camera's seen in perspective, the Plan
+ * camera's and the roof view's orthographic (ADR 32). */
 export interface Camera {
   /** What it looks at and turns about. */
   readonly target: Vec3;
@@ -27,8 +38,10 @@ export interface Camera {
   readonly azimuth: number;
   /** Degrees above the ground, 0 to 90. */
   readonly elevation: number;
-  /** Metres from the target. */
+  /** Metres from the target; orthographic, the view is as high as a perspective one there. */
   readonly distance: number;
+  /** Rays run parallel along its view; the eye stands far back, so it sees what is near. */
+  readonly orthographic?: boolean;
 }
 
 /** The camera's vertical field of view, in degrees. */
@@ -58,14 +71,18 @@ export interface Frame {
   readonly ahead: Vec3;
 }
 
+/** How far back an orthographic camera's eye stands from its target, in metres: clear of any
+ * house, so a ray from it meets the scene from in front and the ground from above. */
+export const BACK = 1000;
+
 /** The frame of `camera`. Worked out from its angles, so looking straight down has an up too. */
-export function frameOf({ target, azimuth, elevation, distance }: Camera): Frame {
+export function frameOf({ target, azimuth, elevation, distance, orthographic }: Camera): Frame {
   const [sinA, cosA] = [Math.sin(radians(azimuth)), Math.cos(radians(azimuth))];
   const [sinE, cosE] = [Math.sin(radians(elevation)), Math.cos(radians(elevation))];
   const ahead: Vec3 = [-sinA * cosE, -sinE, -cosA * cosE];
 
   return {
-    eye: add(target, scaled(ahead, -distance)),
+    eye: add(target, scaled(ahead, orthographic === true ? -BACK : -distance)),
     right: [cosA, 0, -sinA],
     up: [-sinA * sinE, cosE, -cosA * sinE],
     ahead,
@@ -84,13 +101,15 @@ export function rayThrough(camera: Camera, canvas: Canvas, [x, y]: Pixel): Ray {
   const { eye, right, up, ahead } = frameOf(camera);
   const [halfHeight, halfWidth] = halves(canvas);
 
-  const through = add(
-    ahead,
-    add(
-      scaled(right, ((2 * x) / canvas.width - 1) * halfWidth),
-      scaled(up, (1 - (2 * y) / canvas.height) * halfHeight),
-    ),
+  const across = add(
+    scaled(right, ((2 * x) / canvas.width - 1) * halfWidth),
+    scaled(up, (1 - (2 * y) / canvas.height) * halfHeight),
   );
+
+  if (camera.orthographic === true)
+    return { origin: add(eye, scaled(across, camera.distance)), direction: ahead };
+
+  const through = add(ahead, across);
 
   return { origin: eye, direction: scaled(through, 1 / Math.hypot(...through)) };
 }
@@ -104,11 +123,28 @@ export function pixelOf(camera: Camera, canvas: Canvas, point: Vec3): Pixel | un
   if (depth <= 0) return undefined;
 
   const [halfHeight, halfWidth] = halves(canvas);
+  // Orthographic, every depth is shown at the target's.
+  const scale = camera.orthographic === true ? camera.distance : depth;
 
   return [
-    ((dot(from, right) / (depth * halfWidth) + 1) / 2) * canvas.width,
-    ((1 - dot(from, up) / (depth * halfHeight)) / 2) * canvas.height,
+    ((dot(from, right) / (scale * halfWidth) + 1) / 2) * canvas.width,
+    ((1 - dot(from, up) / (scale * halfHeight)) / 2) * canvas.height,
   ];
+}
+
+/** Metres at the target a pixel of `canvas` spans. */
+export const metresPerPixel = ({ distance }: Camera, { height }: Canvas): number =>
+  (2 * distance * Math.tan(radians(FOV / 2))) / height;
+
+/** `camera` moved across its view so the scene follows a drag of `by` pixels on its `canvas`. */
+export function panned(camera: Camera, canvas: Canvas, [dx, dy]: Pixel): Camera {
+  const { right, up } = frameOf(camera);
+  const metres = metresPerPixel(camera, canvas);
+
+  return {
+    ...camera,
+    target: add(camera.target, add(scaled(right, -dx * metres), scaled(up, dy * metres))),
+  };
 }
 
 /** Where `camera` shows the place one metre along `ray`, a ray through the camera. */
@@ -135,4 +171,34 @@ export function orbited(camera: Camera, [dx, dy]: Pixel, height: number): Camera
     azimuth: (((camera.azimuth - (dx * 360) / height) % 360) + 360) % 360,
     elevation: Math.min(90, Math.max(0, camera.elevation + (dy * 360) / height)),
   };
+}
+
+/** How near and how far a camera may zoom, in metres from its target. */
+const REACH = [1, 500] as const;
+
+/** The point of `ray` nearest `point`. */
+function nearestOn({ origin, direction }: Ray, point: Vec3): Vec3 {
+  return add(origin, scaled(direction, dot(add(point, scaled(origin, -1)), direction)));
+}
+
+/** `camera` zoomed by `factor`, under 1 nearer, keeping what `ray` points at where it shows: the
+ * ground it meets in perspective, else its point level with the target. */
+export function zoomed(camera: Camera, ray: Ray, factor: number): Camera {
+  const ground = camera.orthographic === true ? undefined : groundOf(ray);
+  const anchor = ground ?? nearestOn(ray, camera.target);
+  const distance = Math.min(REACH[1], Math.max(REACH[0], camera.distance * factor));
+  const by = distance / camera.distance;
+
+  return {
+    ...camera,
+    distance,
+    target: add(anchor, scaled(add(camera.target, scaled(anchor, -1)), by)),
+  };
+}
+
+/** Where `ray` meets the ground; none where it does not. */
+function groundOf(ray: Ray): Vec3 | undefined {
+  const place = onGround(ray);
+
+  return place === undefined ? undefined : [place[0], 0, place[1]];
 }

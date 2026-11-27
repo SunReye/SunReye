@@ -1,19 +1,16 @@
 <!--
-  The editor (ADRs 31, 32, #908): one canvas of the controller, its modes and Save over it. The
+  The editor (ADRs 31, 32, #908): one canvas of the controller, or the Plan and the 3D camera side
+  by side, each a canvas of the one controller, with its modes, its views and Save over them. Each
   canvas draws the meshes the engine answers; every press and key goes to the controller, and
   everything shown is its view state.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { openEngine } from "@sunreye/scene";
   import { BUILDER_SIZE } from "../builder/size.ts";
-  import { m } from "../paraglide/messages.js";
-  import { Editor, type Action, type Opening, type Store, type View } from "./editor.ts";
+  import type { Action, Editor, Look, Opening, View } from "./editor.ts";
   import EditorBar from "./EditorBar.svelte";
-  import EditorOverlays from "./EditorOverlays.svelte";
-  import { changeOf, observed } from "./observed.ts";
-  import { watchPointers } from "./pointers.ts";
-  import { Renderer } from "./renderer.ts";
+  import EditorCanvas from "./EditorCanvas.svelte";
+  import { mounted } from "./canvases.ts";
 
   let {
     wasm,
@@ -21,68 +18,69 @@
     filters,
     document: stored,
     refusal,
+    cameras = "one",
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
-    store: Store;
+    store: Opening["store"];
     /** The host's filters (ADR 31): the first is in force at the start. */
     filters: Opening["filters"];
     /** The stored document the scene opens on; none for an empty scene. */
     document?: string | undefined;
     /** A refusal's code in the host's words (ADR 9). */
     refusal: (code: string) => string;
+    /** One canvas switched between the cameras, or the Plan and the 3D camera side by side. */
+    cameras?: "one" | "both";
   } = $props();
 
-  /** The controller, once its canvas is there, and the view state it last published. */
+  /** The fixed zones along a canvas's sides (ADR 35 *Zones*): the bars across its top. */
+  const ZONES = { top: 64, right: 0, bottom: 0, left: 0 } as const;
+
+  /** The canvases each layout shows, by name, and the camera each opens on. */
+  const LAYOUTS = {
+    one: { main: "3d" },
+    both: { plan: "plan", model: "3d" },
+  } as const satisfies Record<string, Record<string, Look>>;
+
+  const canvases = $derived(Object.keys(LAYOUTS[cameras]));
+
+  /** The controller, once its canvases are there, and the view state it last published. */
   let editor: Editor | undefined;
   let view = $state.raw<View>();
 
+  /** The canvas last pressed: the menu and the box show over it. */
+  let pressed = $state<string>();
+
   /**
-   * The editor on `canvas`: its renderer draws each answer of an engine of its own. What it opens
-   * on is read once: a host that renders again must not open the scene anew over unsaved edits.
+   * The editor on the canvases in `frame`. What it opens on is read once: a host that renders
+   * again must not open the scene anew over unsaved edits.
    */
-  function mount(canvas: HTMLCanvasElement) {
-    const renderer = new Renderer(canvas);
-    const opening = untrack(() => ({ wasm, store, filters, stored }));
+  function mount(frame: HTMLElement) {
+    const opening = untrack(() => ({ wasm, store, filters, stored, cameras }));
 
-    const engine = observed(openEngine(opening.wasm), (call) => {
-      const change = changeOf(call);
-
-      if (change !== undefined) renderer.show(change);
-    });
-
-    const made = new Editor({
-      engine,
-      clock: { now: () => Date.now() },
+    const { editor: made, stop } = mounted([...frame.querySelectorAll("canvas")], {
+      wasm: opening.wasm,
       store: opening.store,
       filters: opening.filters,
+      canvases: LAYOUTS[opening.cameras],
+      kept: `sunreye.editor.views.${opening.cameras}`,
+      zones: ZONES,
+      pressed: (name) => {
+        pressed = name;
+      },
       ...(opening.stored !== undefined && { document: opening.stored }),
-    });
-
-    const sized = new ResizeObserver(() => {
-      const size = { width: canvas.clientWidth, height: canvas.clientHeight };
-
-      made.canvas(size);
-      renderer.resize(size, devicePixelRatio);
     });
 
     const unsubscribe = made.subscribe((next) => {
       view = next;
-      renderer.look(next);
     });
 
-    const unwatch = watchPointers(canvas, made);
-
-    sized.observe(canvas);
-    renderer.look(made.view);
     editor = made;
     view = made.view;
 
     return () => {
-      sized.disconnect();
-      unwatch();
       unsubscribe();
-      renderer.dispose();
+      stop();
     };
   }
 
@@ -103,18 +101,24 @@
     });
   }
 
-  /** A key for the editor, unless it is typed into a field. */
-  function typed(event: KeyboardEvent) {
-    const { target } = event;
-
-    // Backspace and Delete in a field edit the field, not the scene.
-    if (
+  /** Whether a key is typed into a field: Backspace and Delete there edit the field. */
+  function inField({ target }: KeyboardEvent): boolean {
+    return (
       target instanceof HTMLInputElement ||
       target instanceof HTMLTextAreaElement ||
       target instanceof HTMLSelectElement ||
       (target instanceof HTMLElement && target.isContentEditable)
-    )
-      return;
+    );
+  }
+
+  /** Whether a key goes to a control that has focus, as Space presses a focused button. */
+  function onControl({ target }: KeyboardEvent): boolean {
+    return target instanceof HTMLElement && target.tabIndex >= 0;
+  }
+
+  /** A key for the editor, unless it is typed into a field or presses a focused control. */
+  function typed(event: KeyboardEvent) {
+    if (inField(event) || (event.key === " " && onControl(event))) return;
 
     const taken = editor?.key({
       key: event.key,
@@ -128,15 +132,39 @@
 
     if (taken === true) event.preventDefault();
   }
+
+  /** A key let go; leaving the window lets go of Space too. */
+  function released(key: string) {
+    editor?.keyUp({ key, modifiers: { shift: false, ctrl: false, alt: false, meta: false } });
+  }
 </script>
 
-<svelte:window onkeydown={typed} />
+<svelte:window
+  onkeydown={typed}
+  onkeyup={(event) => {
+    released(event.key);
+  }}
+  onblur={() => {
+    released(" ");
+  }}
+/>
 
-<div class={["relative", BUILDER_SIZE]}>
-  <canvas class="block size-full touch-none" aria-label={m.editor_canvas()} {@attach mount}
-  ></canvas>
+<div class={["relative grid", cameras === "both" && "grid-cols-2", BUILDER_SIZE]} {@attach mount}>
+  {#each canvases as name (name)}
+    <EditorCanvas
+      {name}
+      {view}
+      pressed={(pressed ?? canvases[0]) === name}
+      switchable={cameras === "one"}
+      onact={act}
+      ontype={type}
+      onescape={escape}
+      onlook={(asked) => {
+        editor?.look(asked, name);
+      }}
+    />
+  {/each}
   {#if view !== undefined}
-    <EditorOverlays {view} onact={act} ontype={type} onescape={escape} />
     <EditorBar {view} {refusal} onact={act} />
   {/if}
 </div>

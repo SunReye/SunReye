@@ -11,7 +11,6 @@ test("a toggle group outside the segmented control is a copy, with its line", ()
   expect(copies(`${LIB}history/Compare.svelte`, source)).toEqual([
     { rule: "toggle group outside the segmented control", line: 2 },
   ]);
-  expect(rules("components/segmented.svelte", source)).toEqual([]);
   expect(rules("components/ui/toggle-group/toggle-group.svelte", source)).toEqual([]);
 });
 

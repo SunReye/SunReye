@@ -24,6 +24,8 @@ export interface PointerInput {
   readonly modifiers: Modifiers;
   /** From the camera through the pointer. */
   readonly ray: Ray;
+  /** The canvas it is on, by the host's name; none, the editor's first. */
+  readonly canvas?: string;
 }
 
 /** A pointer input and where the camera shows it on the canvas. */
@@ -62,8 +64,8 @@ export interface Values {
 export interface Desk {
   readonly camera: Camera;
   readonly canvas: Canvas;
-  /** Moves the camera. */
-  readonly look: (camera: Camera) => void;
+  /** A drag that navigates, by `by` pixels: it orbits the 3D camera and pans the Plan camera. */
+  readonly drag: (by: Pixel) => void;
   /** Runs `operation` as one undo step. Refused, it changes nothing and answers false. */
   readonly edit: (operation: Operation) => boolean;
   /** Selects what `ray` strikes, as the filter lets pick it; `adding` adds it or takes it out. */
@@ -110,6 +112,21 @@ const STILL = 4;
 /** Whether a press at `from` let go at `to` is a click. */
 export const still = (from: Pixel, to: Pixel): boolean =>
   Math.hypot(to[0] - from[0], to[1] - from[1]) <= STILL;
+
+/** The right button: a click is a press let go where it was pressed. */
+export class RightButton {
+  #pressed: { readonly id: number; readonly at: Pixel } | undefined;
+
+  /** Answers whether `pointed` lets go of a press where it was pressed. */
+  clicked({ phase, id, pixel }: Readonly<Pointed>): boolean {
+    const pressed = this.#pressed;
+
+    if (phase === "down") this.#pressed = { id, at: pixel };
+    else if (phase !== "move" && pressed?.id === id) this.#pressed = undefined;
+
+    return phase === "up" && pressed?.id === id && still(pressed.at, pixel);
+  }
+}
 
 /** A mode that shows nothing. */
 export const NOTHING: Shown = {};
