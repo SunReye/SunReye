@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 // Templates (#908, ADR 35 *Templates*): an empty scene offers the five and empty; one is placed
-// centred on the origin, its main eave south, in one undo step, and left selected.
+// centred on the origin, its main eave south, in one undo step, and left selected in Resize.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import type { Template } from "@sunreye/scene";
@@ -50,6 +50,16 @@ test.each(SIZES)(
     expect(saved(engine)).toContain('"buildings":[]');
   },
 );
+
+test("in Select a placed template is left selected in Resize, its handles shown", () => {
+  const { editor } = bench();
+
+  editor.act("template.detachedHouse");
+
+  expect(editor.view.mode).toBe("resize");
+  expect(editor.view.selection).toHaveLength(1);
+  expect(editor.view.handles.length).toBeGreaterThan(0);
+});
 
 test("in Select the detached house's eaves run along x: its main eave faces south", () => {
   const { editor, engine } = bench();
