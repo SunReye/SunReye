@@ -6,6 +6,7 @@ use crate::Refusal;
 use crate::draft::Draft;
 
 mod loops;
+mod regenerate;
 mod selection;
 
 /// Declares each operation's module, its place in [`Operation`] and its dispatch.
@@ -39,6 +40,7 @@ operations! {
     draw_rectangle::DrawRectangle,
     place_roof::PlaceRoof,
     r#move::Move,
+    resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
     set_overhang::SetOverhang,

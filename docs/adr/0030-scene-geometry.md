@@ -86,6 +86,11 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Valleys* (ticket 2's rule) hold for wings of unequal pitch and under overhangs. A valley runs on from the walls' inner corner to the roof's edge; where the two eaves overhang unequally, the face that is higher there reaches past its own wall, under the other's overhang. The rule is wrong for a T-shaped house: at an inward corner where one edge carries no face, as the far piece of the bar's eave, the stem's face is taken as lowest over the bar and falls under the eaves. Open for ticket 7.
 - *Nearly straight corners.* A traced line split by another leaves two edges a rounding off one line. The roof outline's corner between them is computed so that it loses nothing to that rounding where both overhang alike.
 
+**(amended 2026-11-27, spec #896 ticket 8)** What Resize settled:
+- *From a recipe.* A ready roof's edge or corner handle changes its width, its depth and, with a west or north side, its corner; its eave height and top stay, so its pitch follows. The building is made again from the new arguments, which it keeps as its recipe. An element survives where the building made again has one of its kind in its place, and keeps its id; one the building lacked takes a new id, one the recipe no longer makes goes. Each surviving roof-outline edge keeps its overhang.
+- *Stretching.* Without a recipe every point of the building moves along the pulled edge's outward direction: the edge by the amount, the point farthest behind it not at all, each other by its share of the way out. Pitches, base edges and heights stay. A corner is the two edges meeting in it, pulled so that it lands on its offset; where they lie on one line, one pull. An edge not square to its neighbours tilts them.
+- *Refused* (`collapsing_face`) where no area would be left, naming the handle, or where a pulled edge has no length, naming it.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);
