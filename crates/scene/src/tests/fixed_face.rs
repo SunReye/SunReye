@@ -1,4 +1,7 @@
+use std::ops::Add;
+
 use super::r#move::moved;
+use super::resize::resize;
 use super::{close, corners, face, heights, placed};
 use crate::{Code, Engine, Id, Operation, ReadyRoof, Refusal, Rotate, SetPitch};
 
@@ -158,4 +161,36 @@ fn moving_some_points_of_a_part_would_leave_its_fixed_face_behind_and_is_refused
     // Every point of the part is the part.
     engine.apply(&moved(&[3, 4, 5, 6], [1.0, 0.0])).unwrap();
     assert!(engine.save().contains("[[1.0,4.0,8.0],[11.0,4.0,8.0],"));
+}
+
+#[test]
+fn a_building_holding_a_fixed_face_is_not_resized() {
+    let mut engine = fixed();
+    let before = engine.save();
+
+    // From its recipe by an edge, and stretched by a corner once the recipe is gone.
+    assert_eq!(
+        engine.apply(&resize(r#""id":1,"handle":"edge","edge":9,"value":2.0"#)),
+        Err(refused(&[12]))
+    );
+    assert_eq!(engine.save(), before);
+
+    engine
+        .load(
+            &before[..before.find(r#","recipe""#).unwrap()]
+                .to_owned()
+                .add("}]}}"),
+        )
+        .unwrap();
+
+    assert_eq!(
+        engine.apply(&resize(
+            r#""id":1,"handle":"corner","corner":5,"value":[1.0,1.0]"#
+        )),
+        Err(refused(&[12]))
+    );
+    assert_eq!(
+        engine.apply(&resize(r#""id":1,"handle":"pitch","face":12,"value":30.0"#)),
+        Err(refused(&[12]))
+    );
 }
