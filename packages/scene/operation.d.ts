@@ -20,6 +20,18 @@ export type ReadyRoof =
   | "flachdachMitAttika"
   | "krueppelwalmdach";
 
+/** What a part stands on: the ground, a level this far above it, or a roof face of another
+ * part of its building. */
+export type Standing = "ground" | { readonly height: number } | { readonly face: Id };
+
+/** A ready dormer (ADR 35), by its German name. */
+export type ReadyDormer =
+  | "schleppgaube"
+  | "satteldachgaube"
+  | "walmgaube"
+  | "flachdachgaube"
+  | "zwerchhaus";
+
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
   | {
@@ -138,6 +150,10 @@ export type Operation =
       readonly eaveHeight: number;
       /** The roof's highest point over the wall line; a level roof has none. */
       readonly top?: number;
+      /** What the part stands on, from where its eave height and top are measured; the ground
+       * without one. On a face the part becomes its building's, with what is left of the
+       * drawing, and may have an eave height of 0. */
+      readonly standing?: Standing;
     }
   | {
       /** A point on a base edge moves that edge and its faces keep their pitch; a point on a
@@ -155,6 +171,25 @@ export type Operation =
       readonly centre: readonly [number, number];
       /** Degrees, clockwise seen from above. */
       readonly angle: number;
+    }
+  | {
+      /** A new part standing on a roof face of another part, its front toward the face's low
+       * side and its top meeting the face at its back. Its building's recipe goes. Refused off
+       * its face (`off_face`), on a face without slope (`wrong_kind`) or not fitting its size
+       * (`invalid_number`). */
+      readonly op: "placeDormer";
+      readonly dormer: ReadyDormer;
+      readonly face: Id;
+      /** The middle of its wall line, x and z. A Zwerchhaus stands on the face's eave: its
+       * middle tells only where along it. */
+      readonly middle: readonly [number, number];
+      /** Across the face's slope. */
+      readonly width: number;
+      /** Up the face, measured level. */
+      readonly depth: number;
+      /** Its front eave above the face under it, between the face and its top; halfway
+       * without one. A Flachdachgaube and a Zwerchhaus take none. */
+      readonly eaveHeight?: number;
     }
   | {
       /** A new building under a ready roof, which it keeps as its recipe. */

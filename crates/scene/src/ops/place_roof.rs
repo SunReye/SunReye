@@ -9,7 +9,7 @@ use super::rotate::about;
 use crate::draft::Draft;
 use crate::roof::Flat;
 use crate::scene::{
-    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, VERGE_OVERHANG, WallEdge,
+    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, Standing, VERGE_OVERHANG, WallEdge,
 };
 use crate::{Code, Id, Refusal};
 
@@ -70,7 +70,7 @@ pub enum ReadyRoof {
 const PARAPET: f64 = 0.3;
 
 /// How a face of a part being made rises.
-enum Rise {
+pub(super) enum Rise {
     /// Level at the eave height.
     Level,
     /// From the wall line's side of this place, by this much per metre in.
@@ -81,13 +81,13 @@ enum Rise {
 
 /// A part being made, in the roof's own frame: x along its width and z along its depth from
 /// its corner.
-struct Shape {
+pub(super) struct Shape {
     /// Counter-clockwise seen from above.
-    corners: Vec<Flat>,
-    eave_height: f64,
-    faces: Vec<Rise>,
+    pub corners: Vec<Flat>,
+    pub eave_height: f64,
+    pub faces: Vec<Rise>,
     /// The sides another part of the roof stands on: no overhang.
-    steps: Vec<usize>,
+    pub steps: Vec<usize>,
 }
 
 impl Shape {
@@ -123,6 +123,55 @@ impl Shape {
             faces: vec![rise],
             steps: (1..corners.len()).collect(),
         }
+    }
+
+    /// Adds the part to `building`, standing on `standing`: the part, its points where `place`
+    /// puts its corners, its edges, its faces.
+    pub(super) fn part(
+        &self,
+        building: &mut Building,
+        standing: Standing,
+        place: impl Fn(Flat) -> Flat,
+        mut id: impl FnMut() -> Id,
+    ) {
+        let part = id();
+        let points: Vec<Point> = self
+            .corners
+            .iter()
+            .map(|&corner| {
+                let [x, z] = place(corner);
+
+                Point { id: id(), x, z }
+            })
+            .collect();
+        let edges: Vec<Edge> = points
+            .iter()
+            .zip(points.iter().cycle().skip(1))
+            .map(|(from, to)| Edge {
+                id: id(),
+                from: from.id,
+                to: to.id,
+            })
+            .collect();
+        let faces = self.faces(&edges, &mut id);
+
+        building.parts.push(Part {
+            id: part,
+            standing,
+            wall_line: edges
+                .iter()
+                .enumerate()
+                .map(|(side, edge)| WallEdge {
+                    edge: edge.id,
+                    overhang: self.overhang(side),
+                })
+                .collect(),
+            eave_height: self.eave_height,
+            faces,
+            fixed_faces: Vec::new(),
+        });
+        building.points.extend(points);
+        building.edges.extend(edges);
     }
 
     /// A side's overhang as it is made: an eave's under a face, else a verge's.
@@ -222,56 +271,17 @@ impl PlaceRoof {
         };
 
         for shape in self.shapes() {
-            self.part(&mut building, &shape, &mut id);
+            let turned = about([0.0, 0.0], self.turn);
+            let place = |corner: Flat| {
+                let [east, south] = turned(corner);
+
+                [self.corner[0] + east, self.corner[1] + south]
+            };
+
+            shape.part(&mut building, Standing::Ground, place, &mut id);
         }
 
         Ok(building)
-    }
-
-    /// Adds the part `shape` tells to `building`: the part, its points, its edges, its faces.
-    fn part(&self, building: &mut Building, shape: &Shape, mut id: impl FnMut() -> Id) {
-        let turned = about([0.0, 0.0], self.turn);
-        let part = id();
-        let points: Vec<Point> = shape
-            .corners
-            .iter()
-            .map(|&corner| {
-                let [east, south] = turned(corner);
-
-                Point {
-                    id: id(),
-                    x: self.corner[0] + east,
-                    z: self.corner[1] + south,
-                }
-            })
-            .collect();
-        let edges: Vec<Edge> = points
-            .iter()
-            .zip(points.iter().cycle().skip(1))
-            .map(|(from, to)| Edge {
-                id: id(),
-                from: from.id,
-                to: to.id,
-            })
-            .collect();
-        let faces = shape.faces(&edges, &mut id);
-
-        building.parts.push(Part {
-            id: part,
-            wall_line: edges
-                .iter()
-                .enumerate()
-                .map(|(side, edge)| WallEdge {
-                    edge: edge.id,
-                    overhang: shape.overhang(side),
-                })
-                .collect(),
-            eave_height: shape.eave_height,
-            faces,
-            fixed_faces: Vec::new(),
-        });
-        building.points.extend(points);
-        building.edges.extend(edges);
     }
 
     /// The parts this roof is made of.

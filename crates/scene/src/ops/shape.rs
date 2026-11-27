@@ -9,7 +9,7 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;
-use crate::scene::{Building, Edge, Face, Item, Part, Point, Scene};
+use crate::scene::{Building, Edge, Face, Item, Part, Point, Scene, Standing};
 use crate::{Code, Id, Refusal, polygon, roof};
 
 /// The building that `has` the element `id`, to edit; refused where the scene has no such
@@ -47,11 +47,30 @@ pub const fn by_hand(building: &mut Building) {
 /// A refusal where the edit leaves a face collapsed or crossing itself.
 pub fn edited(building: &mut Building) -> Result<(), Refusal> {
     by_hand(building);
+    unstood(building);
 
     building
         .parts
         .iter()
         .try_for_each(|part| sound(building, part))
+}
+
+/// Takes out the parts that stood on a face that is gone, and those on theirs: a dormer goes
+/// with the face it stands on (ADR 30).
+fn unstood(building: &mut Building) {
+    let gone = |building: &Building| {
+        let faces = || building.parts.iter().flat_map(|part| &part.faces);
+        let lost = |part: &&Part| match part.standing {
+            Standing::Face(face) => faces().all(|held| held.id != face),
+            Standing::Ground | Standing::Height(_) => false,
+        };
+
+        building.parts.iter().find(lost).map(|part| part.id)
+    };
+
+    while let Some(part) = gone(building) {
+        remove_part(building, part);
+    }
 }
 
 /// Takes `point` out of `building`. Where it joins two edges they become one, and the first
@@ -306,6 +325,8 @@ fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
         area.map_or(0.0, |area| area.1)
     };
 
+    let mut moved: Vec<(Id, Option<Id>)> = Vec::new();
+
     for part in &mut building.parts {
         part.wall_line.retain(|side| side.edge != gone);
 
@@ -353,6 +374,22 @@ fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
         }
 
         part.faces.retain(|face| !merged(face));
+        moved.extend(part_merged.into_iter().zip(std::iter::repeat(larger)));
+    }
+
+    restand(building, &moved);
+}
+
+/// Stands each part that stood on a face merged away on the larger face it became.
+fn restand(building: &mut Building, moved: &[(Id, Option<Id>)]) {
+    for part in &mut building.parts {
+        let on = moved
+            .iter()
+            .find(|(gone, _)| part.standing == Standing::Face(*gone));
+
+        if let Some(&(_, Some(larger))) = on {
+            part.standing = Standing::Face(larger);
+        }
     }
 }
 

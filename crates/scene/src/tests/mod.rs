@@ -1,5 +1,6 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
+mod arms;
 mod delete;
 mod delete_point;
 mod document;
@@ -14,6 +15,7 @@ mod insert_point;
 mod items;
 mod r#move;
 mod move_point;
+mod place_dormer;
 mod place_roof;
 mod read;
 mod ready_roofs;
@@ -23,6 +25,9 @@ mod roof_from_lines;
 mod rotate;
 mod set_overhang;
 mod set_pitch;
+mod specials;
+mod standing;
+mod traced_dormers;
 mod traced_valley;
 mod undo;
 mod valley;
@@ -77,7 +82,7 @@ fn close(value: f64, to: f64) {
 
 fn face(reading: &Reading, id: u64) -> (f64, f64) {
     match reading.derived[&Id(id)] {
-        Derived::Face { pitch, area } => (pitch, area),
+        Derived::Face { pitch, area, .. } => (pitch, area),
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }

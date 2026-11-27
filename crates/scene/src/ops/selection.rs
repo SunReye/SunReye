@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::shape;
-use crate::scene::{Building, Item, Point, Recipe, Scene};
+use crate::scene::{Building, Item, Part, Point, Recipe, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
 /// The points of the buildings, parts and points `ids` name, each once.
@@ -177,10 +177,28 @@ fn groupable(building: &Building) -> impl Iterator<Item = Id> {
 /// The ids of `building`'s points that `ids` select.
 fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
     let whole = ids.contains(&building.id);
+    // A part goes with the part whose face it stands on.
+    let mut named: Vec<Id> = Vec::new();
+
+    for _ in 0..=building.parts.len() {
+        let carried = |part: &&Part| match part.standing {
+            Standing::Face(face) => building.parts.iter().any(|host| {
+                named.contains(&host.id) && host.faces.iter().any(|held| held.id == face)
+            }),
+            Standing::Ground | Standing::Height(_) => false,
+        };
+        let more = building
+            .parts
+            .iter()
+            .filter(|part| ids.contains(&part.id) || carried(part));
+
+        named = more.map(|part| part.id).collect();
+    }
+
     let parts = building
         .parts
         .iter()
-        .filter(|part| ids.contains(&part.id))
+        .filter(|part| named.contains(&part.id))
         .flat_map(|part| &part.wall_line)
         .filter_map(|side| building.edge(side.edge))
         .flat_map(|edge| [edge.from, edge.to]);

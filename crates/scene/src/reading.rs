@@ -98,7 +98,7 @@ impl Reading {
         } else if let Some(part) = building.parts.iter().find(|part| part.id == id) {
             self.part(building, part);
         } else if let Some(part) = roofed(building, id) {
-            self.face(part, &roof::of(building, part), id);
+            self.face(building, part, &roof::of(building, part), id);
         } else if let Some(face) = fixed(building, id) {
             self.fixed(face);
         } else if let Some(edge) = building.edge(id) {
@@ -191,7 +191,7 @@ impl Reading {
         );
 
         for face in &part.faces {
-            self.face(part, &roof, face.id);
+            self.face(building, part, &roof, face.id);
         }
 
         for face in &part.fixed_faces {
@@ -203,7 +203,7 @@ impl Reading {
         }
     }
 
-    fn face(&mut self, part: &Part, roof: &Roof, id: Id) {
+    fn face(&mut self, building: &Building, part: &Part, roof: &Roof, id: Id) {
         let pieces = roof.faces.iter().find(|face| face.0 == id);
         let pieces = pieces.map_or(&[][..], |face| &face.1);
         let mut mesh = Mesh::default();
@@ -213,11 +213,14 @@ impl Reading {
         }
 
         if let Some(face) = part.faces.iter().find(|face| face.id == id) {
+            let area = pieces.iter().map(|piece| polygon::area(piece)).sum::<f64>();
+
             self.derived.insert(
                 id,
                 Derived::Face {
                     pitch: face.pitch,
-                    area: pieces.iter().map(|piece| polygon::area(piece)).sum(),
+                    area,
+                    module_area: area - roof::stood_on(building, id, pieces),
                 },
             );
         }
@@ -237,16 +240,20 @@ impl Reading {
             Derived::Face {
                 pitch: polygon::pitch(&face.polygon),
                 area: polygon::area(&face.polygon),
+                module_area: polygon::area(&face.polygon),
             },
         );
     }
 
-    fn wall(&mut self, building: &Building, id: Id, wall: &[[f64; 3]]) {
+    fn wall(&mut self, building: &Building, id: Id, wall: &[Vec<[f64; 3]>]) {
         let mut mesh = Mesh::default();
-        let [foot_x, _, foot_z] = wall.first().copied().unwrap_or_default();
+        let first = wall.first().and_then(|piece| piece.first());
+        let [foot_x, _, foot_z] = first.copied().unwrap_or_default();
 
         // Seen from outside a wall-line edge runs left to right, so this faces out.
-        mesh.add(wall, |&[x, y, z]| [(x - foot_x).hypot(z - foot_z), y]);
+        for piece in wall {
+            mesh.add(piece, |&[x, y, z]| [(x - foot_x).hypot(z - foot_z), y]);
+        }
         self.meshes.insert(id, mesh);
         self.length(building, id);
     }

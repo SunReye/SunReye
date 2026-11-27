@@ -140,7 +140,8 @@ fn a_rectangle_answers_with_its_derived_values() {
         derived[&Id(11)],
         Derived::Face {
             pitch: 0.0,
-            area: 4.6 * 3.6
+            area: 4.6 * 3.6,
+            module_area: 4.6 * 3.6
         }
     );
     assert_eq!(derived[&Id(7)], Derived::Edge { length: 4.0 });

@@ -57,10 +57,11 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | delete | ids |
 | draw line | points |
 | draw rectangle | two opposite corners, an eave height |
-| roof from lines | edge ids, the eaves among them, an eave height, a top |
+| roof from lines | edge ids, the eaves among them, an eave height, a top, a standing |
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
+| place dormer | a ready dormer, a face id, a middle, a width, a depth, a front eave height |
 | import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
 | fill face | a face id, fill rules (ADR 35) |

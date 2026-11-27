@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::roof;
-use crate::scene::{Building, Face, Item, Scene};
+use crate::scene::{Building, Face, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
 const VERSION: u64 = 1;
@@ -85,6 +85,10 @@ fn sound(document: &Document) -> Result<(), Refusal> {
         buildings.flat_map(|building| &building.parts)
     };
     faced(document)?;
+    refuse(
+        Code::MalformedDocument,
+        document.scene.buildings.iter().flat_map(unfounded),
+    )?;
 
     refuse(
         Code::MalformedDocument,
@@ -238,9 +242,51 @@ fn dangling(building: &Building) -> Vec<Id> {
             .filter(|&id| part.faces.iter().all(|face| face.id != id))
     });
 
+    let faces = || building.parts.iter().flat_map(|part| &part.faces);
+    let stood = building
+        .parts
+        .iter()
+        .filter_map(|part| match part.standing {
+            Standing::Face(face) => Some(face),
+            Standing::Ground | Standing::Height(_) => None,
+        });
+    let stood = stood.filter(|&id| faces().all(|face| face.id != id));
+
     ends.filter(|&id| building.points.iter().all(|point| point.id != id))
+        .chain(stood)
         .chain(lined.filter(|&id| building.edge(id).is_none()))
         .chain(based)
         .chain(rested)
+        .collect()
+}
+
+/// The parts of `building` that stand on nothing in the end: on a face of their own, or on
+/// one of a part that stands on theirs.
+fn unfounded(building: &Building) -> Vec<Id> {
+    let below = |part: &Part| match part.standing {
+        Standing::Face(face) => building
+            .parts
+            .iter()
+            .find(|host| host.faces.iter().any(|held| held.id == face)),
+        Standing::Ground | Standing::Height(_) => None,
+    };
+    let founded = |part: &&Part| {
+        let mut part = *part;
+
+        for _ in 0..building.parts.len() {
+            match below(part) {
+                Some(host) => part = host,
+                None => return true,
+            }
+        }
+
+        false
+    };
+
+    building
+        .parts
+        .iter()
+        .filter(|part| !founded(part))
+        .map(|part| part.id)
         .collect()
 }
