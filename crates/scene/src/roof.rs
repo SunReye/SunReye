@@ -296,7 +296,7 @@ fn join(group: &mut [usize], joined: &[usize]) {
 
 /// The unit vector level and square to the edge `from`–`to`, pointing out of a wall line that
 /// runs counter-clockwise seen from above.
-fn outward(from: Flat, to: Flat) -> Flat {
+pub fn outward(from: Flat, to: Flat) -> Flat {
     let (x, z) = (to[0] - from[0], to[1] - from[1]);
     let length = x.hypot(z);
 
@@ -309,32 +309,42 @@ fn turn(before: [Flat; 2], after: [Flat; 2]) -> f64 {
 }
 
 /// Twice the area of the triangle `a`, `b`, `c`: negative counter-clockwise seen from above.
-fn cross(a: Flat, b: Flat, c: Flat) -> f64 {
+pub fn cross(a: Flat, b: Flat, c: Flat) -> f64 {
     (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
 }
 
 /// The roof outline: the wall line widened by each edge's overhang.
 fn outline(part: &Part, sides: &[Side]) -> Vec<Flat> {
+    let ends: Vec<[Flat; 2]> = sides.iter().map(|side| side.1).collect();
+    let reach: Vec<f64> = part.wall_line.iter().map(|side| side.overhang).collect();
+
+    widened(&ends, &reach)
+}
+
+/// The corners of the outline `sides` run round, counter-clockwise seen from above, with each
+/// side moved out by its `reach`, or in by a negative one.
+pub fn widened(sides: &[[Flat; 2]], reach: &[f64]) -> Vec<Flat> {
     let widened: Vec<(Flat, f64)> = sides
         .iter()
-        .zip(&part.wall_line)
-        .map(|(&(_, [from, to]), side)| (outward(from, to), side.overhang))
+        .zip(reach)
+        .map(|(&[from, to], &reach)| (outward(from, to), reach))
         .collect();
     let before = widened.iter().cycle().skip(widened.len().saturating_sub(1));
 
     sides
         .iter()
         .zip(before.zip(&widened))
-        .map(|(&(_, [corner, _]), (&(n1, o1), &(n2, o2)))| {
-            let det = n1[0] * n2[1] - n1[1] * n2[0];
-            // Where both edges' outer lines meet.
-            let met = [
-                (o1 * n2[1] - o2 * n1[1]) / det,
-                (o2 * n1[0] - o1 * n2[0]) / det,
-            ];
+        .map(|(&[corner, _], (&(n1, o1), &(n2, o2)))| {
+            let (turn, lean) = (n1[0] * n2[1] - n1[1] * n2[0], n1[0] * n2[0] + n1[1] * n2[1]);
+            let apart = o2 - o1;
+            // How far along the first edge both edges' moved lines meet. Written so that two
+            // edges all but along one line, as a traced line's split leaves them, lose nothing
+            // to rounding where their reaches are one.
+            let along =
+                if apart.abs() > 0.0 { apart / turn } else { 0.0 } + o1 * turn / (1.0 + lean);
             // Two edges along one line have no such place: square out from the corner.
-            let [x, z] = if met.iter().all(|at| at.is_finite()) {
-                met
+            let [x, z] = if along.is_finite() {
+                [o1 * n1[0] - along * n1[1], o1 * n1[1] + along * n1[0]]
             } else {
                 [n2[0] * o2, n2[1] * o2]
             };

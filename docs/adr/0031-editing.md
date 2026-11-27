@@ -57,7 +57,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | delete | ids |
 | draw line | points |
 | draw rectangle | two opposite corners, an eave height |
-| roof from lines | edge ids |
+| roof from lines | edge ids, the eaves among them, an eave height, a top |
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
@@ -93,6 +93,9 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 **(amended 2026-11-27, spec #896 ticket 4)** What tracing settled:
 - *Draw line* takes its clicks, each an x and z, as one chain. A click exactly on a point already drawn joins it: snapping is the editor's (ADR 32), so the engine joins only what is exactly there. A line of no length is refused (`invalid_number`).
+- *Roof from lines* takes more than ADR 31's table gave it, edge ids: the lines, which of them are eaves, an eave height and, with eaves, a top. A rectangle's four lines alone are a Flachdach as much as a Pultdach, and the drawing has no heights (ADR 30). Its lines are those of one drawing; any other edge is refused (`wrong_kind`), as is an eave inside the outline.
+- *New codes:* `no_outline`, naming the lines, where they close no loop or their loops make no single outline; `no_base_edge` also for a loop no eave bounds, naming its lines; the warning `overhang_shrunk`.
+- *Warnings* are an operation's own: the engine adds them to the answer it works out.
 - *A drawing* is a building without a part: its lines are stored as points and edges until Roof from lines consumes them, and it has no meshes. Lines that touch, cross or lie on top of each other are one building, the first of them; a line that touches none is a new one. A line never meets a building that has a part.
 
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.

@@ -3,7 +3,7 @@ use std::mem::{self, Discriminant};
 
 use crate::draft::Draft;
 use crate::scene::Scene;
-use crate::{Answer, Code, Id, Operation, Reading, Refusal, document, reading};
+use crate::{Answer, Code, Id, Operation, Reading, Refusal, Warning, document, reading};
 
 /// The steps undo keeps (ADR 31).
 const STEPS: usize = 200;
@@ -86,8 +86,11 @@ impl Engine {
     pub fn apply(&mut self, operation: &Operation) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id) = ran(operation, &self.scene, self.next_id)?;
-        let answer = reading::between(&self.scene, &scene);
+        let (scene, next_id, warnings) = ran(operation, &self.scene, self.next_id)?;
+        let answer = Answer {
+            warnings,
+            ..reading::between(&self.scene, &scene)
+        };
 
         self.step(scene);
         self.next_id = next_id;
@@ -128,8 +131,11 @@ impl Engine {
             return Err(Refusal::of(Code::OtherOperation));
         }
 
-        let (scene, next_id) = ran(operation, &drag.scene, drag.next_id)?;
-        let answer = reading::between(&self.scene, &scene);
+        let (scene, next_id, warnings) = ran(operation, &drag.scene, drag.next_id)?;
+        let answer = Answer {
+            warnings,
+            ..reading::between(&self.scene, &scene)
+        };
 
         self.scene = scene;
         self.next_id = next_id;
@@ -228,11 +234,18 @@ impl Engine {
     }
 }
 
-/// `scene` and its id counter after `operation`.
-fn ran(operation: &Operation, scene: &Scene, next_id: u64) -> Result<(Scene, u64), Refusal> {
+/// `scene` and its id counter after `operation`, and what it warned of.
+fn ran(
+    operation: &Operation,
+    scene: &Scene,
+    next_id: u64,
+) -> Result<(Scene, u64, Vec<Warning>), Refusal> {
     let (mut scene, mut next_id) = (scene.clone(), next_id);
+    let mut draft = Draft::new(&mut scene, &mut next_id);
 
-    operation.run(&mut Draft::new(&mut scene, &mut next_id))?;
+    operation.run(&mut draft)?;
 
-    Ok((scene, next_id))
+    let warnings = draft.warnings();
+
+    Ok((scene, next_id, warnings))
 }

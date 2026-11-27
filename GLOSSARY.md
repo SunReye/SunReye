@@ -420,6 +420,10 @@ _Avoid_: Eave depth, soffit
 A line traced along a roof seen from above: an eave, ridge, hip, valley or verge. Every closed loop of them is a roof face.
 _Avoid_: Stroke
 
+**Drawing**:
+Roof lines traced and not yet made a roof: a building of points and edges without a part.
+_Avoid_: Sketch, open outline
+
 **Pulling up**:
 Giving a traced roof its heights: its eaves to one height, then its ridges to theirs, which sets its faces' pitches. German UI: Höhe ziehen.
 _Avoid_: Extrude, lift

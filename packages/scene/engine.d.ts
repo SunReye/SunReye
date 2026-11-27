@@ -30,6 +30,20 @@ export type Operation =
       readonly offset: readonly [number, number];
     }
   | {
+      /** Makes a drawing's roof: every closed loop of the lines is a face, the lines round them
+       * all the roof outline, the walls set in from it by each edge's overhang. The lines inside
+       * solve the faces' pitches and are deleted. */
+      readonly op: "roofFromLines";
+      /** Lines of one drawing. */
+      readonly edges: readonly Id[];
+      /** The outline's lines that are eaves, each the base edge of the face it bounds; none
+       * for a level roof. */
+      readonly eaves?: readonly Id[];
+      readonly eaveHeight: number;
+      /** The roof's highest point over the wall line; a level roof has none. */
+      readonly top?: number;
+    }
+  | {
       readonly op: "rotate";
       /** Buildings, parts and points, turned as one group. */
       readonly ids: readonly Id[];
@@ -101,9 +115,11 @@ export type Code =
   | "negative_overhang"
   | "no_base_edge"
   | "no_drag"
+  | "no_outline"
   | "nothing_to_redo"
   | "nothing_to_undo"
   | "other_operation"
+  | "overhang_shrunk"
   | "unknown_field"
   | "unknown_format_version"
   | "unknown_id"

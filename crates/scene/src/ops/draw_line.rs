@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use crate::draft::Draft;
-use crate::roof::Flat;
+use crate::roof::{Flat, cross};
 use crate::scene::{Building, Edge, Point, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -245,12 +245,6 @@ impl Sketch {
 /// Whether two numbers are one, a negative zero being zero.
 fn same(a: f64, b: f64) -> bool {
     (a - b).abs() <= 0.0
-}
-
-/// Twice the area of the triangle `a`, `b`, `c`: zero where they lie in one line.
-#[expect(clippy::suboptimal_flops, reason = "a fused multiply is a library call in WASM")]
-fn cross(a: Flat, b: Flat, c: Flat) -> f64 {
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 }
 
 /// How far along `line` the place `at` on it lies: 0 at its start, 1 at its end.

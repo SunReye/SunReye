@@ -77,6 +77,15 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 **(amended 2026-11-27, spec #896 ticket 3)**
 - *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
 
+**(amended 2026-11-27, spec #896 ticket 4)** What tracing settled:
+- *A drawing* is a building without a part: traced lines are its points and edges until Roof from lines makes its roof (ADR 31). It has no walls and no roof outline.
+- *From lines to faces.* The lines round every loop are the roof outline; every loop is one face. The person names the outline's eaves: an eave is the base edge of the loop it bounds, the first named where it bounds several. A loop no eave bounds is a level face at the eave height, and only where it is the only loop: a face without a base edge is not stored yet (ticket 6). Nothing is guessed from the lines' shape.
+- *Solved pitches.* A line two loops share lies where their planes meet. At its end deeper inside both, the two rises over their base edges are one height, which tells one face's pitch from the other's. All pitches then grow together until the roof's highest point over the wall line is the top given. Faces no line joins to the others rise alike.
+- *Set in.* The wall line is the traced outline with each side moved in by its overhang, an eave's or a verge's; the outline's points and edges become the wall line's and keep their ids, running counter-clockwise. Every other traced point and line is deleted, the building's unnamed ones too. A point where a traced ridge ended stays a point of its wall.
+- *Shrunk to fit.* Overhangs fit where the wall line set in by them still runs as its outline does and crosses itself nowhere. Where they do not, all of the part's are halved, again until they fit; the answer warns (`overhang_shrunk`) and names the part.
+- *Valleys* (ticket 2's rule) hold for wings of unequal pitch and under overhangs. A valley runs on from the walls' inner corner to the roof's edge; where the two eaves overhang unequally, the face that is higher there reaches past its own wall, under the other's overhang. The rule is wrong for a T-shaped house: at an inward corner where one edge carries no face, as the far piece of the bar's eave, the stem's face is taken as lowest over the bar and falls under the eaves. Open for ticket 7.
+- *Nearly straight corners.* A traced line split by another leaves two edges a rounding off one line. The roof outline's corner between them is computed so that it loses nothing to that rounding where both overhang alike.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);
