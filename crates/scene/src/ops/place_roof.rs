@@ -53,7 +53,21 @@ pub enum ReadyRoof {
     /// Two Pultdach parts, eaves north and south, that step over the middle: the south one
     /// rises to the top, the north one two thirds as high.
     VersetztesPultdach,
+    /// Three Pultdach parts in a row along z, each stepping down to the next one's eave.
+    Sheddach,
+    /// Two Pultdach parts whose eaves meet over the middle, their high sides north and south.
+    Schmetterlingsdach,
+    /// A Satteldach over the north two thirds, its eaves a third of the way up, and a part
+    /// that drags its south face on to the eave height at half the pitch.
+    Schleppdach,
+    /// A level roof at the eave height inside a parapet up to the top: four mitred parts.
+    FlachdachMitAttika,
+    /// A Satteldach whose gables each end in a hip, a part of its own with its eave halfway up.
+    Krueppelwalmdach,
 }
+
+/// How wide a parapet is.
+const PARAPET: f64 = 0.3;
 
 /// How a face of a part being made rises.
 enum Rise {
@@ -97,6 +111,17 @@ impl Shape {
             eave_height: roof.eave_height,
             faces,
             steps: steps.to_vec(),
+        }
+    }
+
+    /// A part whose first side alone is no step: a parapet's piece, level at `height`, or a
+    /// hip rising from that side.
+    fn flanked(corners: &[Flat], height: f64, rise: Rise) -> Self {
+        Self {
+            corners: corners.to_vec(),
+            eave_height: height,
+            faces: vec![rise],
+            steps: (1..corners.len()).collect(),
         }
     }
 
@@ -181,7 +206,9 @@ impl PlaceRoof {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
-        if width * depth <= 0.0 {
+        let walled = self.roof == ReadyRoof::FlachdachMitAttika;
+
+        if width * depth <= 0.0 || (walled && width.min(depth) <= 2.0 * PARAPET) {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
@@ -274,19 +301,143 @@ impl PlaceRoof {
                 broken(&[0, 1, 2, 3], inset, rise, hipped - inset)
             }
             ReadyRoof::Tonnendach => self.barrel(),
+            ReadyRoof::VersetztesPultdach
+            | ReadyRoof::Sheddach
+            | ReadyRoof::Schmetterlingsdach
+            | ReadyRoof::Schleppdach
+            | ReadyRoof::FlachdachMitAttika
+            | ReadyRoof::Krueppelwalmdach => return self.parts(),
+        };
+
+        vec![Shape::rectangle(self, faces)]
+    }
+
+    /// The parts of a roof that is more than one.
+    fn parts(&self) -> Vec<Shape> {
+        let rise = self.top - self.eave_height;
+        let (along, depth) = (self.depth / 2.0, self.depth);
+
+        match self.roof {
             ReadyRoof::VersetztesPultdach => {
                 // The south part to the top over the middle, the north part two thirds as high.
                 let high = vec![Rise::Base(1, rise / along)];
                 let low = vec![Rise::Base(3, rise * 2.0 / 3.0 / along)];
 
-                return vec![
-                    Shape::band(self, [along, self.depth], high, &[3]),
+                vec![
+                    Shape::band(self, [along, depth], high, &[3]),
                     Shape::band(self, [0.0, along], low, &[1]),
-                ];
+                ]
             }
+            ReadyRoof::Sheddach => {
+                let tooth = depth / 3.0;
+                let teeth = [(0.0, vec![1]), (1.0, vec![1, 3]), (2.0, vec![3])];
+
+                teeth
+                    .into_iter()
+                    .map(|(nth, steps)| {
+                        let faces = vec![Rise::Base(1, rise / tooth)];
+
+                        Shape::band(self, [nth * tooth, (nth + 1.0) * tooth], faces, &steps)
+                    })
+                    .collect()
+            }
+            ReadyRoof::Schmetterlingsdach => vec![
+                Shape::band(self, [0.0, along], vec![Rise::Base(1, rise / along)], &[1]),
+                Shape::band(self, [along, depth], vec![Rise::Base(3, rise / along)], &[3]),
+            ],
+            ReadyRoof::Schleppdach => {
+                let third = depth / 3.0;
+                let gabled = vec![Rise::Base(1, 2.0 * rise / depth), Rise::Base(3, 2.0 * rise / depth)];
+                let dragged = vec![Rise::Base(1, rise / depth)];
+
+                vec![
+                    Shape {
+                        eave_height: self.eave_height + rise / 3.0,
+                        ..Shape::band(self, [0.0, 2.0 * third], gabled, &[1])
+                    },
+                    Shape::band(self, [2.0 * third, depth], dragged, &[3]),
+                ]
+            }
+            ReadyRoof::FlachdachMitAttika => self.parapet(),
+            ReadyRoof::Krueppelwalmdach => self.half_hipped(),
+            ReadyRoof::Satteldach
+            | ReadyRoof::Pultdach
+            | ReadyRoof::Flachdach
+            | ReadyRoof::Walmdach
+            | ReadyRoof::Zeltdach
+            | ReadyRoof::Mansarddach
+            | ReadyRoof::Mansardwalmdach
+            | ReadyRoof::Tonnendach => Vec::new(),
+        }
+    }
+
+    /// A parapet's west, south, east and north parts, mitred at the corners and level at the
+    /// top, then the roof inside them, level at the eave height.
+    fn parapet(&self) -> Vec<Shape> {
+        let (width, depth) = (self.width, self.depth);
+        let outer = [[0.0, 0.0], [0.0, depth], [width, depth], [width, 0.0]];
+        let inner = [
+            [PARAPET, PARAPET],
+            [PARAPET, depth - PARAPET],
+            [width - PARAPET, depth - PARAPET],
+            [width - PARAPET, PARAPET],
+        ];
+        let corner = |of: &[Flat; 4], nth: usize| of.get(nth % 4).copied().unwrap_or_default();
+        let pieces = (0..4).map(|side| {
+            let round = [
+                corner(&outer, side),
+                corner(&outer, side + 1),
+                corner(&inner, side + 1),
+                corner(&inner, side),
+            ];
+
+            Shape::flanked(&round, self.top, Rise::Level)
+        });
+        let roof = Shape {
+            corners: inner.to_vec(),
+            eave_height: self.eave_height,
+            faces: vec![Rise::Level],
+            steps: (0..4).collect(),
         };
 
-        vec![Shape::rectangle(self, faces)]
+        pieces.chain([roof]).collect()
+    }
+
+    /// A Krüppelwalmdach's parts: the Satteldach, its wall line cut in at each gable to the
+    /// ridge's end, and in each cut a hip from halfway up the gable.
+    fn half_hipped(&self) -> Vec<Shape> {
+        let (width, depth) = (self.width, self.depth);
+        let rise = self.top - self.eave_height;
+        let hip = width.min(depth) / 4.0;
+        let (near, middle, far) = (depth / 4.0, depth / 2.0, depth * 3.0 / 4.0);
+        let (west, east) = ([hip, middle], [width - hip, middle]);
+        let gabled = Shape {
+            corners: vec![
+                [0.0, 0.0],
+                [0.0, near],
+                west,
+                [0.0, far],
+                [0.0, depth],
+                [width, depth],
+                [width, far],
+                east,
+                [width, near],
+                [width, 0.0],
+            ],
+            eave_height: self.eave_height,
+            faces: vec![Rise::Base(4, rise / middle), Rise::Base(9, rise / middle)],
+            steps: vec![1, 2, 6, 7],
+        };
+        let halfway = self.eave_height + rise / 2.0;
+        let hipped = |corners: [Flat; 3]| {
+            Shape::flanked(&corners, halfway, Rise::Base(0, rise / 2.0 / hip))
+        };
+
+        vec![
+            gabled,
+            hipped([[0.0, near], [0.0, far], west]),
+            hipped([[width, far], [width, near], east]),
+        ]
     }
 
     /// A Tonnendach's faces: from each eave three strips a sixth of the depth wide, each on the

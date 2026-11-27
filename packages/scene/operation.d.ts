@@ -13,7 +13,12 @@ export type ReadyRoof =
   | "mansarddach"
   | "mansardwalmdach"
   | "tonnendach"
-  | "versetztesPultdach";
+  | "versetztesPultdach"
+  | "sheddach"
+  | "schmetterlingsdach"
+  | "schleppdach"
+  | "flachdachMitAttika"
+  | "krueppelwalmdach";
 
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =

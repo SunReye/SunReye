@@ -135,6 +135,8 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
   - A named line of the outline stays a line where another loop of the building's lines lies beyond it, for that loop's part; every line not named stays. Where a line stays, the part takes a new edge along it; where a line still ends at an outline point, the part takes a new point. Every other named line goes or becomes the part's, as before, and a point no line ends at goes.
   - So the last part made on a line takes the line. A loop made a part before the loops round it leaves its lines to them.
 - *Resize of a ready roof of several parts.* The handles are the edges and corners on its whole rectangle's sides, told by where an edge lies and faces: an edge inside the roof, as a step's, is no handle of its size (`wrong_kind`).
+- *Parts by the rules above.* A base edge is an edge of its own part's wall line, and its part's eave height is its height. So a Schmetterlingsdach, whose eaves meet over the middle, is two parts with a base edge each on that line; a Schleppdach is a Satteldach and a part with lower eaves; a Krüppelwalmdach's hips, whose eaves lie halfway up the gables, are parts standing in a cut of the Satteldach's wall line; a parapet is four parts round the roof it bounds.
+- *Open.* Faces on level lines are not looked at where a wall line turns inward (the valley rule), and a point moved on a computed line solves only the faces with a base edge. Stretching a building without a recipe leaves an inset as it is.
 
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
