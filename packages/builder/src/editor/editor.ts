@@ -252,7 +252,7 @@ export class Editor {
   #menu(pointed: Readonly<Pointed>, canvas: string): void {
     const { ray, pixel } = pointed;
 
-    if (!this.#right.clicked(pointed) || this.#drag.running) return;
+    if (this.#drag.running || !this.#right.clicked(pointed)) return;
 
     this.#picks.menu(ray, pixel, this.#modes, this.#cameras.menu(canvas, ray));
     this.#tool.forget?.();
