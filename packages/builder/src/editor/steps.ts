@@ -2,14 +2,20 @@
 // Delete and Duplicate. Every step's answer is told to picking, so the selection keeps only what
 // still exists, and a step taken is one more unsaved. It holds the controller's one drag.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Id, Operation, Refused } from "@sunreye/scene";
+import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
 import { copiesOf } from "./copies.ts";
 import { Drag, type Reached } from "./drag.ts";
+import type { Mode } from "./filter.ts";
+import type { Grip } from "./gizmo.ts";
+import { GRIPPED } from "./tools.ts";
 
 /** The actions that are one step each. */
 const STEPS = ["undo", "redo", "delete", "duplicate"] as const;
 
 export type Step = (typeof STEPS)[number];
+
+/** What a mode may read of the engine. */
+export type Reads = Pick<Readonly<Engine>, "pick" | "nearby" | "read">;
 
 export const isStep = (action: string): action is Step => STEPS.some((step) => step === action);
 
@@ -27,7 +33,28 @@ export class Steps {
 
   /** Runs `operation` as one undo step; refused, nothing changed. */
   edit(operation: Operation): boolean {
-    return this.#stepped(this.#reached.engine.apply(operation));
+    return this.answer(operation) !== undefined;
+  }
+
+  /** Runs `operation` as one undo step and answers what it changed; refused, nothing. */
+  answer(operation: Operation): Answer | undefined {
+    const result = this.#reached.engine.apply(operation);
+
+    return this.#stepped(result) ? result : undefined;
+  }
+
+  /** The engine's reads: they edit nothing. */
+  get reads(): Reads {
+    return this.#reached.engine;
+  }
+
+  /** Where the handles of `mode` stand for the selection; none for a mode without them. */
+  gripOf(mode: Mode): Grip | undefined {
+    const { picks } = this.#reached;
+
+    return GRIPPED.includes(mode)
+      ? this.drag.gripOf(mode, picks.selected, picks.answers)
+      : undefined;
   }
 
   /** Takes the step `action` names; answers whether it was taken. */

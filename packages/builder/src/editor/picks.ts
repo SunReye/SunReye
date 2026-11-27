@@ -149,6 +149,11 @@ export class Picks {
     return this.#known.buildingOf(this.#engine, id);
   }
 
+  /** The buildings the answers named. */
+  get buildings(): readonly Id[] {
+    return this.#known.buildings();
+  }
+
   /** Selects `picked` in place of the selection. */
   take(picked: readonly Picked[]): void {
     this.#select(picked);

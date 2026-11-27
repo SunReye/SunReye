@@ -54,6 +54,11 @@ export class Known {
     return undefined;
   }
 
+  /** The buildings named. */
+  buildings(): Id[] {
+    return [...this.#owners].filter((id) => this.#boxable.get(id) !== "part");
+  }
+
   /** The parts or the faces named. */
   boxable(kind: "part" | "face"): Id[] {
     const ids: Id[] = [];

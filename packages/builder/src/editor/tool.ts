@@ -1,10 +1,12 @@
 // What a mode is to the editor's controller (ADR 31, #908 Modes): one small state machine, made
 // anew each time its mode is chosen, that says what a press, a move and a release do.
-import type { Id, Operation } from "@sunreye/scene";
+import type { Answer, Id, Operation } from "@sunreye/scene";
 import type { Box } from "./box.ts";
+import type { Mode, Picked } from "./filter.ts";
 import type { Camera, Canvas, Pixel, Ray } from "./camera.ts";
 import type { Grip, Handle } from "./gizmo.ts";
 import type { Item } from "./menu.ts";
+import type { Reads } from "./steps.ts";
 
 /** The keys held with a pointer or a key. */
 export interface Modifiers {
@@ -72,6 +74,18 @@ export interface Desk {
   readonly drag: (by: Pixel) => void;
   /** Runs `operation` as one undo step. Refused, it changes nothing and answers false. */
   readonly edit: (operation: Operation) => boolean;
+  /** Runs `operation` as one undo step and answers what it changed; refused, nothing. */
+  readonly step: (operation: Operation) => Answer | undefined;
+  /** The engine's reads, as it answers them: nothing is picked or kept. */
+  readonly reads: Reads;
+  /** The buildings the engine's answers named. */
+  readonly buildings: () => readonly Id[];
+  /** The building `id` is, or is of. */
+  readonly buildingOf: (id: Id) => Id | undefined;
+  /** Selects `picked` in place of the selection. */
+  readonly take: (picked: readonly Picked[]) => void;
+  /** Chooses `mode`, made anew: this mode is left. */
+  readonly choose: (mode: Mode) => void;
   /** Selects what `ray` strikes, as the filter lets pick it; `adding` adds it or takes it out. */
   readonly click: (ray: Ray, adding: boolean) => void;
   /** Adds what shows wholly inside `box` to the selection. */

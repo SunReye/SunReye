@@ -56,12 +56,16 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
 ]);
 
 /** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
- * on a selection, Save and the history always. */
+ * on a selection, Save and the history always, and aligning the view where it is `aligning`. */
 export function offers(
-  action: Exclude<Action, "alignView">,
+  action: Action,
   modes: readonly Mode[],
   { filter, selected }: Readonly<Asked>,
+  aligning: boolean,
 ): boolean {
+  // "Ansicht ausrichten" is the Plan camera's, on an edge (ADR 32).
+  if (action === "alignView") return aligning;
+
   if (action === "save" || action === "undo" || action === "redo") return true;
 
   return (

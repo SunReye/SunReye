@@ -11,7 +11,6 @@ import { isStep, Steps, type Step } from "./steps.ts";
 import {
   builtOf,
   ENTERING,
-  GRIPPED,
   Button,
   select,
   TOOLS,
@@ -216,9 +215,7 @@ export class Editor {
 
   /** Whether `action` is offered here: a built mode of the filter, a verb on a selection. */
   #offers(action: Action): boolean {
-    if (action === "alignView") return this.#cameras.aligning;
-
-    return offers(action, this.#modes, this.#picks);
+    return offers(action, this.#modes, this.#picks, this.#cameras.aligning);
   }
 
   /** A double click on an object, no press that drags a handle, enters Edit shape (ADR 31). */
@@ -231,9 +228,11 @@ export class Editor {
     return deskOf(name, {
       cameras: this.#cameras,
       picks: this.#picks,
-      drag: this.#steps.drag,
+      steps: this.#steps,
       published: this.#published,
-      edit: (operation) => this.#steps.edit(operation),
+      choose: (mode) => {
+        this.#choose(mode);
+      },
     });
   }
 
@@ -287,9 +286,7 @@ export class Editor {
       saving: this.#session.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,
-      grip: GRIPPED.includes(this.#mode)
-        ? this.#steps.drag.gripOf(this.#mode, this.#picks.selected, this.#picks.answers)
-        : undefined,
+      grip: this.#steps.gripOf(this.#mode),
     };
   }
 
