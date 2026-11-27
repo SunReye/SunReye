@@ -116,7 +116,7 @@ fn house() -> Vec<PointDraft> {
     ]
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_plant_publishes_the_house_load_and_each_points_own_consumption() {
     let mut site = site();
     let ids = site.topology(0, house()).await;
@@ -131,7 +131,7 @@ async fn the_plant_publishes_the_house_load_and_each_points_own_consumption() {
         .await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_plant_publishes_what_is_bought_fed_in_and_met_on_site() {
     let mut site = site();
     site.topology(0, house()).await;
@@ -145,7 +145,7 @@ async fn the_plant_publishes_what_is_bought_fed_in_and_met_on_site() {
     site.published("self.supply.power", 2200.0, 0).await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_plant_publishes_what_charges_the_battery_and_what_it_gives() {
     let mut site = site();
     site.topology(0, house()).await;
@@ -156,7 +156,7 @@ async fn the_plant_publishes_what_charges_the_battery_and_what_it_gives() {
     site.published("battery.discharge.power", 0.0, 0).await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_topology_change_applies_from_its_date() {
     let mut site = site();
     let mut before = house();
@@ -177,7 +177,7 @@ async fn a_topology_change_applies_from_its_date() {
         .await;
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_plants_aggregates_are_stored_and_rolled_up() {
     let mut site = site();
     site.topology(0, house()).await;

@@ -51,7 +51,8 @@ async fn a_viewer_signs_in_with_name_and_password_and_reads_live_values() {
     );
 }
 
-#[tokio::test]
+// Paused: the backoff is a second, and hashing a password can take longer on a loaded machine.
+#[tokio::test(start_paused = true)]
 async fn a_viewer_with_a_wrong_password_is_refused_and_backs_off() {
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = Core::signed_in(&dir.path().join("core.sqlite")).await;

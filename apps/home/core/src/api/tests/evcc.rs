@@ -91,10 +91,7 @@ impl Loadpoint {
     /// Waits until the retained state reached the loadpoint.
     async fn until_read(&self) {
         let uri = format!("/api/v1/roles/ev.battery.boost?device={}", self.id);
-        until("the retained state", async || {
-            (self.ask(get(&uri)).await.0 == StatusCode::OK).then_some(())
-        })
-        .await;
+        until(async || (self.ask(get(&uri)).await.0 == StatusCode::OK).then_some(())).await;
     }
 
     async fn write(&self, key: &str, value: f64) -> (StatusCode, Value) {

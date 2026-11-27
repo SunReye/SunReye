@@ -546,7 +546,7 @@ async fn a_clock_between_seconds_still_compares_the_stored_hours() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_layout_change_stores_the_last_30_days_again_at_once() {
     let plant = plant().await;
     let modelled = plant.modelled("pv.mppt.power", Some(1)).await;
