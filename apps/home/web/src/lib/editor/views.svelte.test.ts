@@ -49,6 +49,26 @@ test("the views' button offers the presets in 3D and Norden oben once the switch
   expect(localStorage.getItem("sunreye.editor.views.one")).toContain('"look":"plan"');
 });
 
+test("Space on a focused button presses it: it holds no pan", async () => {
+  let saves = 0;
+
+  const counting: Store = {
+    save: () => {
+      saves += 1;
+
+      return Promise.resolve("kept");
+    },
+  };
+
+  await render(Editor, { wasm, store: counting, filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+
+  page.getByRole("button", { name: "Speichern" }).element().focus();
+  await userEvent.keyboard(" ");
+
+  await expect.poll(() => saves).toBe(1);
+});
+
 test("side by side, the Plan and the 3D camera are two canvases and the switch is gone", async () => {
   await render(Editor, { wasm, store, filters: FILTERS, refusal, cameras: "both" });
   await settle(() => page.getByRole("toolbar").query() !== null);
