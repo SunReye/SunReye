@@ -614,21 +614,9 @@ impl Surface {
 
             start / (start - end)
         };
-        // Where a arm ends on the wall, another's roof may begin.
-        let corners = self.arms.iter().flat_map(|(arm, _)| &arm.corners);
-        let ended = corners.map(|at| {
-            let (x, z) = (to[0] - from[0], to[1] - from[1]);
-
-            ((at[0] - from[0]) * x + (at[1] - from[1]) * z) / (x * x + z * z)
-        });
         let mut crossings: Vec<f64> = [0.0, 1.0]
             .into_iter()
-            .chain(
-                pairs
-                    .map(crossing)
-                    .chain(ended)
-                    .filter(|&t| t > 0.0 && t < 1.0),
-            )
+            .chain(pairs.map(crossing).filter(|&t| t > 0.0 && t < 1.0))
             .collect();
 
         crossings.sort_by(f64::total_cmp);
@@ -645,7 +633,7 @@ impl Surface {
         let open = |a: f64, b: f64| {
             let at = along(f64::midpoint(a, b));
 
-            matches!(self.foot, Foot::Level(_)) || self.height(at) > self.foot.at(at) + 1e-9
+            self.height(at) > self.foot.at(at) + 1e-9
         };
         let place = |t: f64, height: f64| {
             let [x, z] = along(t);

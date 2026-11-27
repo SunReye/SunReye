@@ -174,6 +174,14 @@ fn a_valley_under_overhangs_runs_on_from_the_walls_corner_to_the_roofs_edge() {
         assert!(corners.contains(&[8000, 3000, 6000]), "{corners:?}");
         assert!(corners.contains(&[8500, 2500, 6500]), "{corners:?}");
     }
+
+    // And west of it, the same between the bar's south face and the stem's west face.
+    for id in [20, 21] {
+        let corners = super::sorted(&reading.meshes[&Id(id)]);
+
+        assert!(corners.contains(&[4000, 3000, 6000]), "{corners:?}");
+        assert!(corners.contains(&[3500, 2500, 6500]), "{corners:?}");
+    }
 }
 
 #[test]
@@ -249,6 +257,17 @@ fn a_stem_on_a_gable_wall_ends_the_bars_ridge_at_that_wall() {
 
     never_under_its_eaves(&reading, 10..18);
     close(covered(&reading, 19..23), 72.0 + 8.0);
+    // The bar's north gable closes at its own ridge, 6 m up, over where the stem would run.
+    assert_eq!(
+        corners(&reading.meshes[&Id(17)]),
+        [
+            [6000, 0, 0],
+            [0, 0, 0],
+            [0, 3000, 0],
+            [3000, 6000, 0],
+            [6000, 3000, 0]
+        ]
+    );
     // The stem's own gable closes at its ridge, 4 m up: the bar's, 6 m up, does not run on.
     assert_eq!(
         corners(&reading.meshes[&Id(13)]),
@@ -288,4 +307,17 @@ fn a_turned_t_shaped_house_is_roofed_as_one_square_to_the_axes() {
     }
 
     close(heights(&turned, 18).1, heights(&square, 18).1);
+}
+
+#[test]
+fn a_face_reaches_past_its_wall_under_the_other_arms_overhang_at_either_corner() {
+    // West of the stem the bar's south eave does not overhang and the stem's reaches 0.5 m:
+    // there the bar's south face, the higher of the two, runs on to the stem's roof edge.
+    let overhangs = [0.3, 0.0, 0.5, 0.3, 0.5, 0.5, 0.3, 0.5];
+    let reading = t_house(&overhangs, [45.0; 4]);
+    let south = super::sorted(&reading.meshes[&Id(20)]);
+
+    assert!(south.contains(&[3500, 3000, 6000]), "{south:?}");
+    assert!(south.contains(&[3500, 2500, 6500]), "{south:?}");
+    never_under_its_eaves(&reading, 10..18);
 }

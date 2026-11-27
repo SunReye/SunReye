@@ -91,6 +91,8 @@ fn a_traced_schleppgaube_is_its_generators() {
     );
 
     as_placed(&traced, ReadyDormer::Schleppgaube, Some(1.0));
+    // A part more is no roof the house's recipe makes.
+    assert!(!traced.save().contains("recipe"));
 }
 
 #[test]
