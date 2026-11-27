@@ -56,6 +56,16 @@ export interface Shown {
   readonly line?: { readonly from: Vec3; readonly to: Vec3 };
   /** The snap that caught, named beside the pointer. */
   readonly snap?: { readonly at: Pixel; readonly name: SnapName };
+  /** Roof from lines' drawing picked: its lines, and the outer ones as eaves, gable ends and
+   * steps. */
+  readonly traced?: {
+    readonly lines: readonly Id[];
+    readonly eaves: readonly Id[];
+    readonly gables: readonly Id[];
+    readonly steps: readonly Id[];
+  };
+  /** What a tap made an outer line, named beside the pointer. */
+  readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
 
 /** One value of the value box: metres for a distance, a length, a width and a height, degrees
@@ -110,9 +120,9 @@ export interface Desk {
   readonly commit: () => void;
   /** Ends the drag with the scene as before it. */
   readonly cancel: () => void;
-  /** Takes the last step back and runs `operation` in its place, one undo step. Refused, the last
-   * step stands and it answers false. */
-  readonly amend: (operation: Operation) => boolean;
+  /** Takes the last step back and runs `operation` in its place, one undo step, answering what it
+   * changed. Refused, the last step stands and it answers nothing. */
+  readonly amend: (operation: Operation) => Answer | undefined;
 }
 
 /** One mode while it is chosen. */
@@ -127,7 +137,7 @@ export interface Tool {
    * selection's verbs; none where it is on nothing of the mode's. */
   readonly context?: (input: Pointed, desk: Desk) => readonly Item[] | undefined;
   /** An action asked for: true where the mode takes it, as Edit shape takes Delete for the
-   * point it picked. */
+   * point it picked. What the mode held of it is the mode's to forget. */
   readonly act?: (action: string, desk: Desk) => boolean;
   /** Another step was taken: what the mode held of the last one goes. */
   readonly forget?: () => void;

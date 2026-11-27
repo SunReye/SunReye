@@ -11,6 +11,7 @@ import { isStep, Steps, type Step } from "./steps.ts";
 import {
   builtOf,
   ENTERING,
+  isMode,
   Button,
   select,
   TOOLS,
@@ -192,9 +193,10 @@ export class Editor {
   /** An action the mode takes for itself, as Edit shape takes Delete for the point it picked;
    * else a step, or a mode chosen. */
   #taken(action: Exclude<Action, "alignView" | "save" | "properties">): void {
-    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) this.#tool.forget?.();
-    else if (isStep(action)) this.#step(action);
-    else if (action !== "insertPoint") this.#choose(action);
+    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) return;
+
+    if (isStep(action)) this.#step(action);
+    else if (isMode(action)) this.#choose(action);
   }
 
   /** Values typed into the value box, one for each of its fields, taken together. */

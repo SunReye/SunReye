@@ -88,7 +88,7 @@ class Transform implements Tool {
     const operation = box.gesture.operation(values);
 
     if (this.#drag === undefined) {
-      if (!(box.stepped ? desk.amend(operation) : desk.edit(operation))) return;
+      if (!(box.stepped ? desk.amend(operation) !== undefined : desk.edit(operation))) return;
     } else {
       if (!desk.preview(operation)) return;
 

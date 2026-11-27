@@ -27,7 +27,9 @@
     ["rotate", m.editor_mode_rotate],
     ["resize", m.editor_mode_resize],
     ["editShape", m.editor_mode_edit_shape],
+    ["line", m.editor_mode_line],
     ["rectangle", m.editor_mode_rectangle],
+    ["roofFromLines", m.editor_mode_roof_from_lines],
   ] as const satisfies readonly (readonly [Mode, () => string])[];
 
   /** The modes the filter offers, as the bar shows them. */

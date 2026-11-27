@@ -4,6 +4,7 @@ import { OUTLINING, type Filter, type Mode } from "./filter.ts";
 import { line } from "./line.ts";
 import { outlining } from "./outlining.ts";
 import { rectangle } from "./rectangle.ts";
+import { roofing } from "./roofing.ts";
 import { select } from "./select.ts";
 import {
   Button,
@@ -27,7 +28,11 @@ export const TOOLS: Partial<Record<Mode, () => Tool>> = {
   [OUTLINING]: outlining,
   line,
   rectangle,
+  roofFromLines: roofing,
 };
+
+/** Whether `action` names a mode that is built. */
+export const isMode = (action: string): action is Mode => Object.hasOwn(TOOLS, action);
 
 /** The modes of `filter` that are built. */
 export const builtOf = ({ modes }: Readonly<Filter>): readonly Mode[] =>

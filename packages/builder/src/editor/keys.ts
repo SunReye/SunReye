@@ -24,6 +24,8 @@ export const KEYS = new Map<string, Action | "back">([
   ["e", "editShape"],
   ["l", "line"],
   ["b", "rectangle"],
+  ["f", "roofFromLines"],
+  ["enter", "makeRoof"],
   ["delete", "delete"],
   ["backspace", "delete"],
   ["mod+d", "duplicate"],

@@ -74,25 +74,25 @@ export class Drag {
     this.#end(true);
   }
 
-  /** Takes the last step back and runs `operation` in its place. Refused, the step taken back is
-   * made again and the refusal shows. */
-  amend(operation: Operation): boolean {
+  /** Takes the last step back and runs `operation` in its place, answering what it changed.
+   * Refused, the step taken back is made again and the refusal shows. */
+  amend(operation: Operation): Answer | undefined {
     const { engine, picks } = this.#reached;
 
-    if (!this.#stepped(engine.undo())) return false;
+    if (!this.#stepped(engine.undo())) return undefined;
 
     const result = engine.apply(operation);
 
-    if (this.#stepped(result)) return true;
+    if (this.#stepped(result)) return result;
 
     this.#stepped(engine.redo());
     picks.answered(result);
 
-    return false;
+    return undefined;
   }
 
   /** A step's answer, told to picking; taken, one more unsaved. */
-  #stepped(result: Answer | Refused): boolean {
+  #stepped(result: Answer | Refused): result is Answer {
     const taken = this.#reached.picks.answered(result);
 
     if (taken) this.#reached.session.edited();

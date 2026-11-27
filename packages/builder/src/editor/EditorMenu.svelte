@@ -22,6 +22,8 @@
     properties: m.editor_menu_properties,
     alignView: m.editor_menu_align_view,
     insertPoint: m.editor_menu_insert_point,
+    step: m.editor_menu_step,
+    makeRoof: m.editor_menu_make_roof,
   } satisfies Record<Choice, () => string>;
 </script>
 

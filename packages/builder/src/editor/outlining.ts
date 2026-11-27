@@ -97,6 +97,8 @@ class Outlining implements Tool {
     if (operation === undefined) return false;
 
     desk.edit(operation);
+    // The step taken is no longer about what was picked.
+    this.forget();
 
     return true;
   }
