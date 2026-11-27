@@ -3,6 +3,7 @@ use serde::Deserialize;
 use super::selection;
 use crate::draft::Draft;
 use crate::{Code, Id, Refusal};
+use crate::flat::Flat;
 
 /// Turns a group of buildings, parts and points about a centre: written into their points.
 #[derive(Clone, Debug, Deserialize)]
@@ -10,7 +11,7 @@ use crate::{Code, Id, Refusal};
 pub struct Rotate {
     pub ids: Vec<Id>,
     /// x and z.
-    pub centre: [f64; 2],
+    pub centre: Flat,
     /// Degrees, clockwise seen from above.
     pub angle: f64,
 }
@@ -44,7 +45,7 @@ impl Rotate {
 }
 
 /// Where a plan position lands, turned `angle` degrees clockwise seen from above about `centre`.
-pub(super) fn about([x, z]: [f64; 2], angle: f64) -> impl Fn([f64; 2]) -> [f64; 2] {
+pub(super) fn about([x, z]: Flat, angle: f64) -> impl Fn(Flat) -> Flat {
     let (sin, cos) = turn(angle);
 
     move |[at_x, at_z]| {

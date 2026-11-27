@@ -15,6 +15,7 @@ mod arms;
 mod document;
 mod draft;
 mod engine;
+mod flat;
 mod ops;
 mod polygon;
 mod reading;

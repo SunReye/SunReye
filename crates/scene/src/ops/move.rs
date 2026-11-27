@@ -3,6 +3,7 @@ use serde::Deserialize;
 use super::selection;
 use crate::draft::Draft;
 use crate::{Code, Id, Refusal};
+use crate::flat::Flat;
 
 /// Moves a group of buildings, parts and points: the offset is written into their points.
 #[derive(Clone, Debug, Deserialize)]
@@ -10,7 +11,7 @@ use crate::{Code, Id, Refusal};
 pub struct Move {
     pub ids: Vec<Id>,
     /// Along x and z.
-    pub offset: [f64; 2],
+    pub offset: Flat,
 }
 
 impl Move {

@@ -2,10 +2,7 @@
 //! runs into the corner, the wall line is cut along each of the corner's two walls, run on.
 //! The largest pieces so cut are its arms, each under a roof of its own.
 
-use crate::roof::{Flat, cells, cross};
-
-/// Whether places are one, and lines one line: a nanometre.
-const NEAR: f64 = 1e-9;
+use crate::flat::{ALIGNED, Flat, NEAR, cells, cross, length, unit};
 
 pub struct Arm {
     /// Counter-clockwise seen from above.
@@ -99,7 +96,7 @@ fn cut(piece: &Round, eave: &impl Fn(usize) -> bool, left: usize, kept: &mut Vec
             return false;
         };
         let turned = cross(before.0, here.0, after.0)
-            > NEAR * length(before.0, here.0) * length(here.0, after.0);
+            > ALIGNED * length(before.0, here.0) * length(here.0, after.0);
 
         turned && [before.1, here.1].iter().flatten().any(|&side| eave(side))
     };
@@ -195,16 +192,6 @@ fn inside(larger: &Round, piece: &Round) -> bool {
     };
 
     piece.iter().all(|&(at, _)| within(at))
-}
-
-fn length(from: Flat, to: Flat) -> f64 {
-    (to[0] - from[0]).hypot(to[1] - from[1])
-}
-
-fn unit(from: Flat, to: Flat) -> Flat {
-    let length = length(from, to);
-
-    [(to[0] - from[0]) / length, (to[1] - from[1]) / length]
 }
 
 /// How long a stretch two edges on one line share; under zero where they lie apart.

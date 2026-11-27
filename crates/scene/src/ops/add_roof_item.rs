@@ -4,6 +4,7 @@ use super::shape;
 use crate::draft::Draft;
 use crate::scene::Item;
 use crate::{Code, Id, Refusal};
+use crate::flat::Flat;
 
 /// A new roof item (ADR 30): only its place, no rule of its kind. It keeps a recipe.
 #[derive(Clone, Debug, Deserialize)]
@@ -13,7 +14,7 @@ pub struct AddRoofItem {
     /// A roof face of the part, or a fixed one.
     pub face: Id,
     /// x and z; its height is its face's there.
-    pub centre: [f64; 2],
+    pub centre: Flat,
 }
 
 impl AddRoofItem {

@@ -3,7 +3,8 @@ use serde::Deserialize;
 use super::place_roof::{Rise, Shape};
 use super::shape;
 use crate::draft::Draft;
-use crate::roof::{self, Flat};
+use crate::flat::Flat;
+use crate::roof;
 use crate::scene::Standing;
 use crate::{Code, Id, Refusal};
 
@@ -16,7 +17,7 @@ pub struct PlaceDormer {
     /// A roof face with a slope.
     pub face: Id,
     /// The middle of its wall line, seen from above.
-    pub middle: [f64; 2],
+    pub middle: Flat,
     /// Its wall line's size across the face's slope.
     pub width: f64,
     /// Its wall line's size up the face, measured level.

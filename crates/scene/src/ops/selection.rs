@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::shape;
+use crate::flat::Flat;
 use crate::scene::{Building, Item, Part, Point, Recipe, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
@@ -29,7 +30,7 @@ pub fn points<'scene>(
 
 /// The centres of the roof items that go with the group `ids`: those of each part whose whole
 /// wall line goes, and those without a part where their whole building does.
-pub fn centres<'scene>(scene: &'scene mut Scene, ids: &[Id]) -> Vec<&'scene mut [f64; 2]> {
+pub fn centres<'scene>(scene: &'scene mut Scene, ids: &[Id]) -> Vec<&'scene mut Flat> {
     let mut centres = Vec::new();
 
     for building in &mut scene.buildings {
@@ -152,7 +153,7 @@ fn kinds(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
 }
 
 /// The plan positions of the points `ids` name, as [`points`] takes them.
-pub fn places(scene: &Scene, ids: &[Id]) -> Result<Vec<[f64; 2]>, Refusal> {
+pub fn places(scene: &Scene, ids: &[Id]) -> Result<Vec<Flat>, Refusal> {
     kinds(scene, ids)?;
 
     let places = scene.buildings.iter().flat_map(|building| {

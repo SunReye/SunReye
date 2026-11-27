@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::roof::{Flat, cross};
+use crate::flat::{Flat, cross};
 
 /// A rectangle on the ground as Place roof takes it.
 #[derive(Clone, Debug, PartialEq, Serialize)]

@@ -1,5 +1,7 @@
 //! A flat polygon in space, by its corners x, y, z.
 
+use crate::flat::Flat;
+
 /// Square to the polygon and twice its area long: upward where its corners run
 /// counter-clockwise seen from above.
 pub fn normal(corners: &[[f64; 3]]) -> [f64; 3] {
@@ -32,7 +34,7 @@ pub fn pitch(corners: &[[f64; 3]]) -> f64 {
 }
 
 /// Lays a corner flat without folding the polygon: seen along the axis it faces most.
-pub fn level(corners: &[[f64; 3]]) -> impl Fn(&[f64; 3]) -> [f64; 2] + use<> {
+pub fn level(corners: &[[f64; 3]]) -> impl Fn(&[f64; 3]) -> Flat + use<> {
     let [x, y, z] = normal(corners).map(f64::abs);
 
     move |&[at_x, at_y, at_z]| {

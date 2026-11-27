@@ -4,6 +4,7 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;
+use crate::flat::{Flat, NEAR, length, parallel, run, span};
 use crate::scene::{Building, Edge, Face, Item, Part, Point, Scene, Standing};
 use crate::{Code, Id, Refusal, polygon, roof};
 
@@ -247,7 +248,7 @@ pub fn uncrossed(building: &Building, lines: &[Id]) -> Result<(), Refusal> {
                 let ends = from(line, point).zip(from(other, point));
 
                 ends.is_some_and(|(one, two)| {
-                    let [[ax, az], [bx, bz]] = [along(one), along(two)];
+                    let [[ax, az], [bx, bz]] = [run(one), run(two)];
 
                     parallel(one, two) && ax * bx + az * bz > 0.0
                 })
@@ -285,7 +286,9 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
     let run = building
         .edge(kept)
         .filter(|edge| onward && edge.to == point);
-    let before = run.and_then(|edge| building.ends(edge)).map(length);
+    let before = run
+        .and_then(|edge| building.ends(edge))
+        .map(|[from, to]| length(from, to));
 
     building.edges.retain(|edge| edge.id != gone);
 
@@ -440,7 +443,7 @@ fn areas(building: &Building) -> Vec<(Id, f64)> {
         .collect()
 }
 
-type Side = (Id, [[f64; 2]; 2]);
+type Side = (Id, [Flat; 2]);
 
 /// Refuses a part whose wall line no longer bounds faces: only that is no shape (ADR 30).
 fn sound(building: &Building, part: &Part) -> Result<(), Refusal> {
@@ -462,7 +465,10 @@ fn sound(building: &Building, part: &Part) -> Result<(), Refusal> {
         return refused(Code::CollapsingFace, all());
     }
 
-    if let Some(&(edge, _)) = sides.iter().find(|side| length(side.1) <= 0.0) {
+    if let Some(&(edge, _)) = sides
+        .iter()
+        .find(|&&(_, [from, to])| length(from, to) <= 0.0)
+    {
         // The wall under the edge, and the face rising from it.
         return refused(Code::CollapsingFace, [vec![edge], rising(&[edge])].concat());
     }
@@ -479,7 +485,7 @@ fn sound(building: &Building, part: &Part) -> Result<(), Refusal> {
     // Counter-clockwise seen from above encloses a negative area.
     if sides
         .iter()
-        .map(|&(_, [from, to])| cross(from, to))
+        .map(|&(_, [from, to])| span(from, to))
         .sum::<f64>()
         >= 0.0
     {
@@ -501,7 +507,7 @@ fn crossing(sides: &[Side]) -> Option<[Id; 2]> {
         .filter(|&(apart, one, other)| {
             // Neighbours share a corner, and only cross by running back along each other.
             if apart == 1 || apart + 1 == sides.len() {
-                let [[ax, az], [bx, bz]] = [along(one.1), along(other.1)];
+                let [[ax, az], [bx, bz]] = [run(one.1), run(other.1)];
 
                 parallel(one.1, other.1) && ax * bx + az * bz < 0.0
             } else {
@@ -512,43 +518,22 @@ fn crossing(sides: &[Side]) -> Option<[Id; 2]> {
         .next()
 }
 
-fn along([from, to]: [[f64; 2]; 2]) -> [f64; 2] {
-    [to[0] - from[0], to[1] - from[1]]
-}
-
-fn length(side: [[f64; 2]; 2]) -> f64 {
-    let [x, z] = along(side);
-
-    x.hypot(z)
-}
-
-fn cross(a: [f64; 2], b: [f64; 2]) -> f64 {
-    a[0] * b[1] - a[1] * b[0]
-}
-
-/// Whether two sides run along one direction, to a billionth of their lengths.
-fn parallel(one: [[f64; 2]; 2], other: [[f64; 2]; 2]) -> bool {
-    let [[ax, az], [bx, bz]] = [along(one), along(other)];
-
-    cross([ax, az], [bx, bz]).abs() <= 1e-9 * length(one) * length(other)
-}
-
 /// Whether two sides that share no corner have a place in common.
-fn crosses(one: [[f64; 2]; 2], other: [[f64; 2]; 2]) -> bool {
-    let [[ax, az], [bx, bz]] = [along(one), along(other)];
+fn crosses(one: [Flat; 2], other: [Flat; 2]) -> bool {
+    let [[ax, az], [bx, bz]] = [run(one), run(other)];
     let within = |at: f64| (0.0..=1.0).contains(&at);
     // From the one's start to each end of the other.
     let [near, far] = other.map(|[x, z]| [x - one[0][0], z - one[0][1]]);
 
     if parallel(one, other) {
-        let reach = |to: [f64; 2]| (to[0] * ax + to[1] * az) / (ax * ax + az * az);
+        let reach = |to: Flat| (to[0] * ax + to[1] * az) / (ax * ax + az * az);
         let (first, last) = (reach(near).min(reach(far)), reach(near).max(reach(far)));
 
         // On one line, to a nanometre, and overlapping along it.
-        cross(near, [ax, az]).abs() <= 1e-9 * length(one) && first <= 1.0 && last >= 0.0
+        span(near, [ax, az]).abs() <= NEAR * length(one[0], one[1]) && first <= 1.0 && last >= 0.0
     } else {
-        let turn = cross([ax, az], [bx, bz]);
+        let turn = span([ax, az], [bx, bz]);
 
-        within(cross(near, [bx, bz]) / turn) && within(cross(near, [ax, az]) / turn)
+        within(span(near, [bx, bz]) / turn) && within(span(near, [ax, az]) / turn)
     }
 }

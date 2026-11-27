@@ -3,13 +3,14 @@ use serde::Deserialize;
 use crate::draft::Draft;
 use crate::scene::{Building, Face};
 use crate::{Code, Refusal};
+use crate::flat::Flat;
 
 /// A new building of one flat-roofed part over a rectangle square to the axes.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawRectangle {
     /// Two opposite corners, each x and z.
-    pub corners: [[f64; 2]; 2],
+    pub corners: [Flat; 2],
     /// The walls' top above the ground.
     pub eave_height: f64,
 }

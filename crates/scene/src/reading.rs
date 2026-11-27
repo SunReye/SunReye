@@ -2,8 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use crate::flat::{self, Flat, NEAR};
 use crate::polygon;
-use crate::roof::{self, Flat, Roof};
+use crate::roof::{self, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Scene};
 use crate::{Answer, Code, Derived, Id, Mesh, Reading, Refusal};
 
@@ -142,7 +143,7 @@ impl Reading {
                 let lined = own(part)
                     .is_some_and(|part| part.wall_line.iter().any(|side| side.edge == edge));
                 let fits =
-                    long(building, edge).is_some_and(|length| offset + width <= length + REACH);
+                    long(building, edge).is_some_and(|length| offset + width <= length + NEAR);
 
                 self.derived.insert(
                     id,
@@ -279,14 +280,10 @@ impl Reading {
     }
 }
 
-/// An edge's length is worked out from its ends, so an item ending on its edge's end may seem
-/// to reach this far past it.
-const REACH: f64 = 1e-9;
-
 fn long(building: &Building, edge: Id) -> Option<f64> {
     let [from, to] = building.ends(building.edge(edge)?)?;
 
-    Some((to[0] - from[0]).hypot(to[1] - from[1]))
+    Some(flat::length(from, to))
 }
 
 /// The part whose roof face `id` is.
@@ -334,7 +331,7 @@ impl Mesh {
                 .flat_map(|corner| drawn(corner).map(f32::from_bits)),
         );
         self.indices.extend(
-            roof::triangles(&outline)
+            flat::triangles(&outline)
                 .iter()
                 .flatten()
                 .map(|&corner| first + u32::try_from(corner).unwrap_or_default()),

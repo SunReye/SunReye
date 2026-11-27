@@ -33,6 +33,9 @@ mod traced_valley;
 mod undo;
 mod valley;
 
+/// A plan position: x and z.
+type Flat = [f64; 2];
+
 use crate::{Answer, Derived, Engine, Id, Mesh, Operation, PlaceRoof, Reading, ReadyRoof};
 
 /// A ready roof 10 m along x and 8 m along z from the origin, eaves at 3 m, top at 7 m.

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::Id;
+use crate::flat::Flat;
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
 /// counter-clockwise seen from outside.
@@ -48,7 +49,7 @@ pub enum Derived {
     RoofItem {
         part: Id,
         face: Id,
-        centre: [f64; 2],
+        centre: Flat,
         needs_new_place: bool,
     },
 }

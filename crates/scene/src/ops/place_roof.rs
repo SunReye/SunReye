@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::rotate::about;
 use crate::draft::Draft;
-use crate::roof::Flat;
+use crate::flat::Flat;
 use crate::scene::{
     Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, Standing, VERGE_OVERHANG, WallEdge,
 };
@@ -14,7 +14,7 @@ use crate::{Code, Id, Refusal};
 pub struct PlaceRoof {
     pub roof: ReadyRoof,
     /// The wall line's north-west corner, before any turn.
-    pub corner: [f64; 2],
+    pub corner: Flat,
     /// The wall line's size along x, before any turn.
     pub width: f64,
     /// The wall line's size along z, before any turn.
@@ -100,7 +100,7 @@ impl Shape {
 
     /// A rectangle from `north` to `south` along z across the roof's whole width: its sides
     /// west, south, east and north.
-    fn band(roof: &PlaceRoof, [north, south]: [f64; 2], faces: Vec<Rise>, steps: &[usize]) -> Self {
+    fn band(roof: &PlaceRoof, [north, south]: Flat, faces: Vec<Rise>, steps: &[usize]) -> Self {
         Self {
             corners: vec![[0.0, north], [0.0, south], [roof.width, south], [roof.width, north]],
             eave_height: roof.eave_height,

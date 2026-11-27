@@ -7,7 +7,7 @@ use crate::{
     RoofFromLines, Rotate, Warning,
 };
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// The edge drawn between two places, whichever way it runs.
 pub fn edge(engine: &Engine, a: Flat, b: Flat) -> Id {

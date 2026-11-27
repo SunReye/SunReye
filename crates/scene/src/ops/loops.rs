@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Id;
-use crate::roof::{Flat, cross, straight};
+use crate::flat::{Flat, cross, straight};
 use crate::scene::{Building, Edge};
 
 pub struct Loops {

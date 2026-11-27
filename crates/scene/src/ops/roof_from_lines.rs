@@ -5,7 +5,8 @@ use serde::Deserialize;
 use super::fixed;
 use super::loops::{self, Loops, place};
 use crate::draft::Draft;
-use crate::roof::{self, Flat, cross, outward, widened};
+use crate::flat::{Flat, NEAR, cross, outward, widened};
+use crate::roof;
 use crate::scene::{
     Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Scene, Standing, VERGE_OVERHANG, WallEdge,
 };
@@ -562,7 +563,7 @@ impl Lines<'_> {
                 (true, true) | (false, false) => return None,
             };
             let (from, to) = (self.depth(below, line.from)?, self.depth(below, line.to)?);
-            let level = (from - to).abs() <= 1e-9 * from.abs().max(1.0);
+            let level = (from - to).abs() <= NEAR * from.abs().max(1.0);
 
             (told.get(below) == Some(&true) && level && from > 0.0).then_some(Rises::On(below, from))
         })

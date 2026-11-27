@@ -1,7 +1,8 @@
 use serde::Deserialize;
 
 use crate::draft::Draft;
-use crate::roof::{self, Flat};
+use crate::flat::Flat;
+use crate::roof;
 use crate::scene::{Building, Face, FixedFace, Part};
 use crate::{Code, Id, Refusal, polygon};
 
@@ -15,7 +16,7 @@ const FIT: f64 = 0.001;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImportBuilding {
     /// The walls' corners in order, each x and z.
-    pub wall_line: Vec<[f64; 2]>,
+    pub wall_line: Vec<Flat>,
     /// The walls' top above the ground.
     pub eave_height: f64,
     /// Each roof face's corners in order, each x, y, z.

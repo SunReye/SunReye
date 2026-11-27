@@ -3,10 +3,11 @@
 
 use crate::Id;
 use crate::arms::{self, Arm};
+use crate::flat::{
+    Flat, INSIDE, NEAR, OFF_CORNER, SLIVER, area, between, cells, clip, cross, length, middle,
+    outward, straight, widened,
+};
 use crate::scene::{Building, Face, Part, Standing};
-
-/// A plan position: x and z.
-pub type Flat = [f64; 2];
 
 pub struct Roof {
     /// Each face's convex pieces: corners x, y, z, counter-clockwise seen from above.
@@ -111,7 +112,7 @@ pub fn covers(building: &Building, face: Id, at: Flat) -> bool {
 
         corners
             .map(|(&[ax, _, az], &[bx, _, bz])| ([ax, az], [bx, bz]))
-            .all(|(a, b)| cross(a, b, at) <= 1e-9 * (b[0] - a[0]).hypot(b[1] - a[1]))
+            .all(|(a, b)| cross(a, b, at) <= NEAR * length(a, b))
     })
 }
 
@@ -246,12 +247,12 @@ pub fn meeting(building: &Building, part: &Part, at: Flat) -> (f64, Vec<Id>) {
         .filter(|(_, faces)| {
             let lowest = surface.lowest(faces, at);
 
-            lowest.is_some_and(|(_, lowest)| (lowest - height).abs() <= 1e-9)
+            lowest.is_some_and(|(_, lowest)| (lowest - height).abs() <= NEAR)
         })
         .flat_map(|(_, faces)| faces)
         .copied()
         .filter(|&face| surface.bounds(face).all(|bound| bound(at) <= 0.0))
-        .filter(|&face| (surface.plane(face).at(at) - height).abs() <= 1e-9)
+        .filter(|&face| (surface.plane(face).at(at) - height).abs() <= NEAR)
         .collect();
 
     faces.sort_unstable();
@@ -421,7 +422,7 @@ impl Surface {
         let joined = self.arms.len() > 1;
 
         pieces
-            .filter(|piece| piece.len() > 2 && !(joined && area(piece) <= 1e-12))
+            .filter(|piece| piece.len() > 2 && !(joined && area(piece) <= SLIVER))
             .map(|piece| raised(&piece))
             .collect()
     }
@@ -628,7 +629,7 @@ impl Surface {
         let open = |a: f64, b: f64| {
             let at = along(f64::midpoint(a, b));
 
-            self.height(at) > self.foot.at(at) + 1e-9
+            self.height(at) > self.foot.at(at) + NEAR
         };
         let place = |t: f64, height: f64| {
             let [x, z] = along(t);
@@ -683,14 +684,6 @@ impl Surface {
 
         walls
     }
-}
-
-/// The place this share of the way from `from` to `to`.
-fn between(from: Flat, to: Flat, share: f64) -> Flat {
-    [
-        from[0] + share * (to[0] - from[0]),
-        from[1] + share * (to[1] - from[1]),
-    ]
 }
 
 /// The faces whose eave runs into the corner after side `from` (`back`) or out of the one
@@ -796,7 +789,7 @@ fn twins(part: &Part, sides: &[Side], planes: &[Plane], face: usize) -> Vec<(Fla
     let Some(([from, to], plane)) = based(face).zip(planes.get(face)) else {
         return Vec::new();
     };
-    let long = (to[0] - from[0]).hypot(to[1] - from[1]);
+    let long = length(from, to);
     let [x, z] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
     let along = |at: Flat| (at[0] - from[0]) * x + (at[1] - from[1]) * z;
     let on = |along: f64| [from[0] + along * x, from[1] + along * z];
@@ -804,7 +797,7 @@ fn twins(part: &Part, sides: &[Side], planes: &[Plane], face: usize) -> Vec<(Fla
         let ([start, end], twin) = based(other).zip(planes.get(other))?;
         let one = [start, end, [start[0] - z, start[1] + x]]
             .iter()
-            .all(|&at| (plane.at(at) - twin.at(at)).abs() <= 1e-9);
+            .all(|&at| (plane.at(at) - twin.at(at)).abs() <= NEAR);
         let (near, far) = (along(start).min(along(end)), along(start).max(along(end)));
 
         if other == face || !one {
@@ -845,25 +838,8 @@ fn parted(piece: Vec<Flat>, cuts: &[(Flat, Flat)]) -> Vec<Vec<Flat>> {
             .iter()
             .flat_map(|piece| [clip(piece, side), clip(piece, move |at| -side(at))]);
 
-        halves.filter(|half| area(half) > 1e-12).collect()
+        halves.filter(|half| area(half) > SLIVER).collect()
     })
-}
-
-/// The area a polygon encloses.
-fn area(polygon: &[Flat]) -> f64 {
-    let corners = polygon.iter().zip(polygon.iter().cycle().skip(1));
-
-    (corners.map(|(a, b)| a[0] * b[1] - a[1] * b[0]).sum::<f64>() / 2.0).abs()
-}
-
-fn middle(polygon: &[Flat]) -> Flat {
-    #[expect(clippy::cast_precision_loss, reason = "a polygon's few corners")]
-    let count = polygon.len().max(1) as f64;
-    let sum = polygon
-        .iter()
-        .fold([0.0, 0.0], |sum, at| [sum[0] + at[0], sum[1] + at[1]]);
-
-    [sum[0] / count, sum[1] / count]
 }
 
 /// The roof outline beyond each side of the wall line: its place, and the piece between the
@@ -881,7 +857,7 @@ fn eaves(walls: &[[Flat; 2]], outline: &[Flat]) -> Vec<(usize, Vec<Flat>)> {
                     .map(move |cell| (side, cell))
             });
 
-    pieces.filter(|(_, cell)| area(cell) > 1e-12).collect()
+    pieces.filter(|(_, cell)| area(cell) > SLIVER).collect()
 }
 
 /// Places just inside the wall line that the piece `area` of the roof beyond side `side`
@@ -893,8 +869,8 @@ fn beside(walls: &[[Flat; 2]], side: usize, area: &[Flat]) -> Vec<Flat> {
         let [x, z] = outward(from, to);
 
         [
-            from[0] + share * (to[0] - from[0]) - 1e-7 * x,
-            from[1] + share * (to[1] - from[1]) - 1e-7 * z,
+            from[0] + share * (to[0] - from[0]) - INSIDE * x,
+            from[1] + share * (to[1] - from[1]) - INSIDE * z,
         ]
     };
     let Some([from, to]) = wall(side) else {
@@ -903,170 +879,19 @@ fn beside(walls: &[[Flat; 2]], side: usize, area: &[Flat]) -> Vec<Flat> {
     let (run, at) = ([to[0] - from[0], to[1] - from[1]], middle(area));
     let long = run[0].hypot(run[1]);
     let share = ((at[0] - from[0]) * run[0] + (at[1] - from[1]) * run[1]) / long.powi(2);
-    let hair = 1e-6 / long;
-    let reaches = |corner: Flat| {
-        area.iter()
-            .any(|at| (at[0] - corner[0]).hypot(at[1] - corner[1]) <= 1e-9)
-    };
+    let hair = OFF_CORNER / long;
+    let reaches = |corner: Flat| area.iter().any(|at| length(corner, *at) <= NEAR);
     let before = wall(side + walls.len() - 1)
         .filter(|&before| reaches(from) && turn(before, [from, to]) > 0.0);
     let after = wall(side + 1).filter(|&after| reaches(to) && turn([from, to], after) > 0.0);
 
     std::iter::once(inside([from, to], share.clamp(hair, 1.0 - hair)))
-        .chain(before.map(|before| {
-            inside(
-                before,
-                1.0 - 1e-6 / (before[1][0] - before[0][0]).hypot(before[1][1] - before[0][1]),
-            )
-        }))
-        .chain(after.map(|after| {
-            inside(
-                after,
-                1e-6 / (after[1][0] - after[0][0]).hypot(after[1][1] - after[0][1]),
-            )
-        }))
+        .chain(before.map(|before| inside(before, 1.0 - OFF_CORNER / length(before[0], before[1]))))
+        .chain(after.map(|after| inside(after, OFF_CORNER / length(after[0], after[1]))))
         .collect()
-}
-
-/// The unit vector level and square to the edge `from`–`to`, pointing out of a wall line that
-/// runs counter-clockwise seen from above.
-pub fn outward(from: Flat, to: Flat) -> Flat {
-    let (x, z) = (to[0] - from[0], to[1] - from[1]);
-    let length = x.hypot(z);
-
-    [-z / length, x / length]
 }
 
 /// Positive where a wall line turns inward from side `before` into side `after`.
 fn turn(before: [Flat; 2], after: [Flat; 2]) -> f64 {
     cross(before[0], before[1], after[1])
-}
-
-/// Whether two sides run along one line, the same way: to a billionth of their lengths.
-pub fn straight(one: [Flat; 2], other: [Flat; 2]) -> bool {
-    let along = |[from, to]: [Flat; 2]| [to[0] - from[0], to[1] - from[1]];
-    let ([ax, az], [bx, bz]) = (along(one), along(other));
-
-    (ax * bz - az * bx).abs() <= 1e-9 * ax.hypot(az) * bx.hypot(bz) && ax * bx + az * bz > 0.0
-}
-
-/// Twice the area of the triangle `a`, `b`, `c`: negative counter-clockwise seen from above.
-pub fn cross(a: Flat, b: Flat, c: Flat) -> f64 {
-    (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
-}
-
-/// The corners of the outline `sides` run round, counter-clockwise seen from above, with each
-/// side moved out by its `reach`, or in by a negative one.
-pub fn widened(sides: &[[Flat; 2]], reach: &[f64]) -> Vec<Flat> {
-    let widened: Vec<(Flat, f64)> = sides
-        .iter()
-        .zip(reach)
-        .map(|(&[from, to], &reach)| (outward(from, to), reach))
-        .collect();
-    let before = widened.iter().cycle().skip(widened.len().saturating_sub(1));
-
-    sides
-        .iter()
-        .zip(before.zip(&widened))
-        .map(|(&[corner, _], (&(n1, o1), &(n2, o2)))| {
-            let (turn, lean) = (n1[0] * n2[1] - n1[1] * n2[0], n1[0] * n2[0] + n1[1] * n2[1]);
-            let apart = o2 - o1;
-            // How far along the first edge both edges' moved lines meet. Written so that two
-            // edges all but along one line, as a traced line's split leaves them, lose nothing
-            // to rounding where their reaches are one.
-            let along =
-                if apart.abs() > 0.0 { apart / turn } else { 0.0 } + o1 * turn / (1.0 + lean);
-            // Two edges along one line, to a billionth, have no such place: square out from
-            // the corner.
-            let [x, z] = if turn.abs() > 1e-9 && along.is_finite() {
-                [o1 * n1[0] - along * n1[1], o1 * n1[1] + along * n1[0]]
-            } else {
-                [n2[0] * o2, n2[1] * o2]
-            };
-
-            [corner[0] + x, corner[1] + z]
-        })
-        .collect()
-}
-
-/// `outline` as convex cells: itself where it is convex, else its triangles.
-pub fn cells(outline: &[Flat]) -> Vec<Vec<Flat>> {
-    let at = |index: usize| outline.get(index).copied().unwrap_or_default();
-    let corners = outline.iter().zip(outline.iter().cycle().skip(1));
-    let convex = corners
-        .zip(outline.iter().cycle().skip(2))
-        .all(|((&a, &b), &c)| cross(a, b, c) <= 0.0);
-
-    if convex {
-        vec![outline.to_vec()]
-    } else {
-        triangles(outline)
-            .into_iter()
-            .map(|corners| corners.map(at).to_vec())
-            .collect()
-    }
-}
-
-/// The part of the convex `polygon` where `side` is not positive.
-fn clip(polygon: &[Flat], side: impl Fn(Flat) -> f64) -> Vec<Flat> {
-    let mut kept = Vec::new();
-
-    for (&a, &b) in polygon.iter().zip(polygon.iter().cycle().skip(1)) {
-        let (at_a, at_b) = (side(a), side(b));
-
-        if at_a <= 0.0 {
-            kept.push(a);
-        }
-
-        if (at_a <= 0.0) != (at_b <= 0.0) {
-            let t = at_a / (at_a - at_b);
-
-            kept.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
-        }
-    }
-
-    kept
-}
-
-/// A polygon without holes as triangles of its corners, wound as it is: ears cut off one by
-/// one, a convex polygon's as a fan about its first corner.
-pub fn triangles(polygon: &[Flat]) -> Vec<[usize; 3]> {
-    let at = |index: usize| polygon.get(index).copied().unwrap_or_default();
-    let twice: f64 = (0..polygon.len())
-        .map(|index| {
-            cross(
-                [0.0, 0.0],
-                at(index),
-                at((index + 1) % polygon.len().max(1)),
-            )
-        })
-        .sum();
-    let mut left: Vec<usize> = (0..polygon.len()).collect();
-    let mut cut = Vec::new();
-
-    while left.len() > 2 {
-        let ear = |nth: usize| {
-            let corner = |nth: usize| left.get(nth % left.len()).copied().unwrap_or_default();
-            let ear = [corner(nth + left.len() - 1), corner(nth), corner(nth + 1)];
-            let [a, b, c] = ear.map(at);
-            let inside = |&other: &usize| {
-                let p = at(other);
-
-                !ear.contains(&other)
-                    && [cross(a, b, p), cross(b, c, p), cross(c, a, p)]
-                        .iter()
-                        .all(|area| area * twice >= 0.0)
-            };
-
-            (cross(a, b, c) * twice > 0.0 && !left.iter().any(inside)).then_some((nth, ear))
-        };
-        let Some((nth, ear)) = (1..=left.len()).find_map(ear) else {
-            break;
-        };
-
-        cut.push(ear);
-        left.remove(nth % left.len());
-    }
-
-    cut
 }

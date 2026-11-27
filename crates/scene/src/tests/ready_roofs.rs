@@ -8,7 +8,7 @@ use crate::{
     Code, Derived, Engine, Id, Operation, Reading, ReadyRoof, Refusal, RoofFromLines, SetPitch,
 };
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// Everything in an engine.
 fn all(engine: &Engine) -> Reading {

@@ -4,7 +4,7 @@ use super::roof_from_lines::{traced, whole};
 use super::{close, corners, sorted};
 use crate::{Derived, Engine, Id, Operation, Reading, SetOverhang};
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// An L-shaped house traced along its roof's edge. Its walls stand on (0, 0), (0, 12),
 /// (12, 12), (12, 7), (6, 7), (6, 0): a wing 6 m wide running north and one 5 m deep running

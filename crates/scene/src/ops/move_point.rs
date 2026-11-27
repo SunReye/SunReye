@@ -4,6 +4,7 @@ use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::scene::{Building, Part};
 use crate::{Code, Id, Refusal, roof};
+use crate::flat::Flat;
 
 /// Edit shape's moved point (ADR 30).
 ///
@@ -14,7 +15,7 @@ use crate::{Code, Id, Refusal, roof};
 pub struct MovePoint {
     pub point: Id,
     /// x and z.
-    pub to: [f64; 2],
+    pub to: Flat,
 }
 
 impl MovePoint {

@@ -6,7 +6,7 @@ use super::roof_from_lines::{edge, faces, lines};
 use super::{close, heights, placed, reloads};
 use crate::{Engine, Id, Operation, ReadyDormer, ReadyRoof, RoofFromLines, Standing};
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// A dormer traced on the south face, 11, of the Satteldach: `chains` drawn, then a roof made
 /// of all their lines, standing on the face.

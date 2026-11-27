@@ -8,7 +8,7 @@ use super::roof_from_lines::{lines, whole};
 use super::{close, reloads};
 use crate::{Answer, Code, Derived, Engine, Id, Operation, Refusal, RoofFromLines};
 
-type Flat = [f64; 2];
+use super::Flat;
 
 /// An engine with each chain drawn.
 fn sketch(chains: &[&[Flat]]) -> Engine {

@@ -7,7 +7,7 @@ use super::roof_from_lines::edge;
 use super::{close, corners, face, heights, placed, reloads, sorted};
 use crate::{Derived, Engine, Id, Operation, Reading, ReadyRoof, RoofFromLines, Standing};
 
-type Flat = [f64; 2];
+use super::Flat;
 type Line = [Flat; 2];
 
 /// One part made of drawn lines.
