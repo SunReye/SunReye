@@ -137,6 +137,7 @@ export class Picks {
   }
 
   /** Properties: the selection, for the inspector. */
+  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
   inspect(): void {
     this.#menu = undefined;
     this.#properties = this.#selection.map(({ id }) => id);

@@ -113,6 +113,7 @@ export class Session {
   }
 
   /** A step was made: an operation, a committed drag, an undo. */
+  // fallow-ignore-next-line unused-class-member -- reached by the steps and the drag through `Pick<Session>`.
   edited(): void {
     this.#made += 1;
     this.#mirror.stepped();

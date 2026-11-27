@@ -4,7 +4,16 @@
 // was clicked, or from the add list, in the middle of the one sloped face selected. What each
 // made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id, Operation, Ray, ReadyDormer, ReadyRoof } from "@sunreye/scene";
+import type {
+  Answer,
+  Engine,
+  Hit,
+  Id,
+  Operation,
+  Ray,
+  ReadyDormer,
+  ReadyRoof,
+} from "@sunreye/scene";
 import { onGround } from "./camera.ts";
 import type { Filter, Mode, Picked } from "./filter.ts";
 import type { Known } from "./known.ts";
@@ -38,11 +47,8 @@ const READY_DORMERS: readonly ReadyDormer[] = [
   "zwerchhaus",
 ];
 
-/** A ready dormer, by what it asks for. */
-type Dormered = `dormer.${ReadyDormer}`;
-
 /** A ready shape asked for: a roof or a dormer, from the add list or the menu. */
-export type Ready = `roof.${ReadyRoof}` | Dormered;
+export type Ready = `roof.${ReadyRoof}` | `dormer.${ReadyDormer}`;
 
 /** The ready roofs and dormers by what each asks for, in the lists' and the menu's order. */
 export const ROOF_ACTIONS = READY_ROOFS.map((roof) => `roof.${roof}` as const);
@@ -95,6 +101,13 @@ function pitchOf(engine: Readying["engine"], face: Id): number | undefined {
   return value?.kind === "face" ? value.pitch : undefined;
 }
 
+/** Where `ray` struck the ground, where `filter` draws: a ready roof is centred there. */
+function groundOf(ray: Ray, { modes }: Filter): Spot | undefined {
+  const ground = modes.some((mode) => DRAWING.has(mode)) ? onGround(ray) : undefined;
+
+  return ground === undefined ? undefined : { ground };
+}
+
 /** The one sloped roof face `inspected` holds; none for anything else. */
 export function slopedOf(inspected: readonly Inspected[]): Id | undefined {
   const [only] = inspected;
@@ -123,21 +136,25 @@ export class Readies {
 
   /** A right click along `ray` under `filter`: on a sloped roof face where parts are picked it
    * offers the ready dormers, on empty ground where the filter draws the ready roofs. */
-  menu(ray: Ray, { pickable, modes }: Filter): readonly { readonly action: Ready }[] {
+  menu(ray: Ray, filter: Filter): readonly { readonly action: Ready }[] {
     const hit = this.#reach.engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
-    const drawing = modes.some((mode) => DRAWING.has(mode));
-    const ground = struck === undefined && drawing ? onGround(ray) : undefined;
-    const face = struck?.kind === "face" && pickable.includes("part") ? struck : undefined;
-    const sloped = face !== undefined && (pitchOf(this.#reach.engine, face.id) ?? 0) > 0;
 
-    this.#spot = sloped ? { face: face.id, middle: [face.at[0], face.at[2]] } : undefined;
-
-    if (ground !== undefined) this.#spot = { ground };
+    this.#spot = struck === undefined ? groundOf(ray, filter) : this.#faceOf(struck, filter);
 
     if (this.#spot === undefined) return [];
 
     return "face" in this.#spot ? DORMER_ITEMS : ROOF_ITEMS;
+  }
+
+  /** Where a dormer from the menu stands on what `hit` struck: a sloped roof face, where parts
+   * are picked. */
+  #faceOf({ kind, id, at }: Hit, { pickable }: Filter): OnFace | undefined {
+    if (kind !== "face" || !pickable.includes("part")) return undefined;
+
+    return (pitchOf(this.#reach.engine, id) ?? 0) > 0
+      ? { face: id, middle: [at[0], at[2]] }
+      : undefined;
   }
 
   /** Whether `ready` is offered: a roof always, a dormer where the open `menu` offered it or on

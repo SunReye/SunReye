@@ -3,10 +3,10 @@
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
 import { Clicks } from "./clicks.ts";
 import { deskOf } from "./desk.ts";
-import { chordOf, KEYS, offers, type Action, type KeyInput } from "./keys.ts";
+import { chordOf, KEYS, offers, type Action, type KeyInput, type Taken } from "./keys.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
-import { isStep, Steps, type Step } from "./steps.ts";
+import { isStep, Steps } from "./steps.ts";
 import { isSurfaced, Surfaces, type Entry, type Store, type Unkept } from "./surfaces.ts";
 import {
   builtOf,
@@ -180,11 +180,7 @@ export class Editor {
 
     if (action === "alignView") this.#cameras.align();
     else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action, menu));
-    else if (action === "properties") this.#picks.inspect();
-    else if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true)
-      this.#tool.forget?.();
-    else if (isStep(action)) this.#step(action);
-    else if (action !== "insertPoint") this.#choose(action);
+    else this.#taken(action);
 
     this.#publish();
   }
@@ -203,13 +199,13 @@ export class Editor {
     this.#publish();
   }
 
-  /** Undo, redo, Delete or Duplicate: the mode forgets, and a copy is selected in Move (ADR 31). */
-  #step(action: Step): void {
-    const taken = this.#steps.take(action);
-
-    this.#tool.forget?.();
-
-    if (taken && action === "duplicate") this.#choose("move");
+  /** An action the mode takes for itself; else a step, Undo, redo, Delete or Duplicate, after
+   * which the mode forgets and a copy is selected in Move (ADR 31); else a mode chosen. */
+  #taken(action: Taken): void {
+    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) this.#tool.forget?.();
+    else if (!isStep(action)) this.#choose(action === "insertPoint" ? undefined : action);
+    else if (this.#steps.take(action) && action === "duplicate") this.#choose("move");
+    else this.#tool.forget?.();
   }
 
   /** Whether `action` is offered here: by the cameras, the surfaces or the filter's modes. */

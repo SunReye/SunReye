@@ -29,11 +29,20 @@ export type Level = (typeof LEVELS)[Drilled];
 /** The filter each level puts in force, by the host's name for it. */
 export type Levels = Readonly<Record<Level, string>>;
 
-/** What the surfaces ask for without a value: a level, the root, Back, Save, the draft's offer, a
- * template, a ready shape. */
-export type Surfaced = Drilled | "root" | "back" | "save" | "restore" | "decline" | Start | Ready;
+/** What the surfaces ask for without a value: a level, the root, Back, Properties, Save, the
+ * draft's offer, a template, a ready shape. */
+export type Surfaced =
+  | Drilled
+  | "root"
+  | "back"
+  | "properties"
+  | "save"
+  | "restore"
+  | "decline"
+  | Start
+  | Ready;
 
-const OTHERS = new Set<string>(["root", "back", "save", "restore", "decline"]);
+const OTHERS = new Set<string>(["root", "back", "properties", "save", "restore", "decline"]);
 
 export const isSurfaced = (action: string): action is Surfaced =>
   action in LEVELS || OTHERS.has(action) || isStart(action) || isReady(action);
@@ -70,7 +79,10 @@ export interface Surfacing {
   /** The stored document the scene opens on; none for an empty scene. */
   readonly document?: string | undefined;
   /** Told what the document's load answered; knows what a part is of. */
-  readonly picks: Pick<Picks, "answered" | "known" | "take" | "filter" | "selected" | "shown">;
+  readonly picks: Pick<
+    Picks,
+    "answered" | "known" | "take" | "filter" | "selected" | "shown" | "inspect"
+  >;
   /** The filter in force at the root. */
   readonly root: string;
   /** Told when a Save's answer changes what shows. */
@@ -132,6 +144,8 @@ export class Surfaces {
     if (isReady(surfaced))
       return this.#ready.offers(surfaced, this.#reach.picks.shown.menu !== undefined, this.#sloped);
 
+    if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
+
     if (surfaced === "back")
       return this.#reach.picks.selected.length > 0 || this.#level !== undefined;
 
@@ -145,6 +159,7 @@ export class Surfaces {
 
     if (isReady(surfaced)) this.#place(this.#ready.operationOf(surfaced, menu, this.#sloped));
     else if (surfaced === "back") this.#back();
+    else if (surfaced === "properties") this.#reach.picks.inspect();
     else if (surfaced === "save") this.session.save();
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();

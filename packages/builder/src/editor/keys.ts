@@ -56,10 +56,13 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
   "duplicate",
 ]);
 
+/** What the controller's modes and steps take: neither the cameras' nor the surfaces'. */
+export type Taken = Exclude<Action, "alignView" | Surfaced>;
+
 /** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
  * on a selection, the history always. The surfaces offer their own. */
 export function offers(
-  action: Exclude<Action, "alignView" | Surfaced>,
+  action: Taken,
   modes: readonly Mode[],
   { filter, picked }: Readonly<Asked>,
 ): boolean {
