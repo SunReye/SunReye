@@ -91,10 +91,7 @@ export class Cameras {
     for (const name of names)
       this.#held.set(name, {
         size: { width: 1, height: 1 },
-        look: canvases[name] ?? "3d",
-        orbit: OPENING,
-        plan: PLAN,
-        ...kept[name],
+        ...(kept[name] ?? { look: canvases[name] ?? "3d", orbit: OPENING, plan: PLAN }),
       });
 
     this.#changed();
