@@ -2,52 +2,47 @@
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
 import type { Answer, Engine, Operation, Refused } from "@sunreye/scene";
-import { boxedKind, type Mode } from "./filter.ts";
+import { deskOf } from "./desk.ts";
+import { Drag } from "./drag.ts";
 import { chordOf, KEYS, type Action, type KeyInput } from "./keys.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
 import { openSession, type Session, type Store, type Unkept } from "./session.ts";
-import type { Desk, Modifiers, PointerInput, Tool } from "./tool.ts";
-import { builtOf, TOOLS } from "./tools.ts";
-import { unchanged, viewOf, type Parts, type View } from "./view.ts";
+import {
+  builtOf,
+  GRIPPED,
+  RightButton,
+  select,
+  TOOLS,
+  type Desk,
+  type Mode,
+  type Modifiers,
+  type PointerInput,
+  type Pointed,
+  type Tool,
+} from "./tools.ts";
+import { Published, type Parts, type View } from "./view.ts";
 import { Views, type Asked, type Canvas, type Look, type WheelInput } from "./views.ts";
 
-export type {
-  Action,
-  KeyInput,
-  Look,
-  Mode,
-  Modifiers,
-  Opening,
-  PointerInput,
-  Store,
-  Unkept,
-  View,
-  WheelInput,
-};
+export type { Action, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
 
 export class Editor {
   readonly #engine: Readonly<Engine>;
   readonly #session: Session;
   readonly #picks: Picks;
-  readonly #listeners = new Set<(view: View) => void>();
+  readonly #drag: Drag;
+  readonly #cameras: Views;
+  readonly #published: Published;
+  readonly #right = new RightButton();
   #mode: Mode = "select";
   #modes: readonly Mode[];
-  #tool: Tool = TOOLS.select();
-  readonly #cameras: Views;
-  #parts: Parts;
-  #view: View;
+  #tool: Tool = select();
 
   /** An editor on `engine`, its scene loaded from `document`. A stored document the engine does
    * not read throws its refusal's code: nothing is edited over a layout that cannot be shown. */
   constructor({ engine, clock, store, filters, document, canvases, views }: Readonly<Opening>) {
     this.#engine = engine;
-    this.#cameras = new Views({
-      engine,
-      canvases: canvases ?? { main: "3d" },
-      now: clock.now,
-      keeping: views,
-    });
+    this.#cameras = new Views({ engine, canvases, now: clock.now, keeping: views });
     this.#picks = new Picks(engine, filters);
 
     if (document !== undefined) {
@@ -67,32 +62,26 @@ export class Editor {
         this.#publish();
       },
     });
-    this.#parts = this.#made();
-    this.#view = viewOf(this.#parts);
+    this.#drag = new Drag({ engine, picks: this.#picks, session: this.#session });
+    this.#published = new Published(this.#made());
   }
 
   /** The view state now. */
   get view(): View {
-    return this.#view;
+    return this.#published.view;
   }
 
   /** Tells `listener` each new view state; the answer stops it. */
   subscribe(listener: (view: View) => void): () => void {
-    this.#listeners.add(listener);
-
-    return () => {
-      this.#listeners.delete(listener);
-    };
+    return this.#published.subscribe(listener);
   }
 
-  /** The size of canvas `name`, the first where it names none: screen distances are judged on
-   * it. */
+  /** Canvas `name`'s size, the first's where none is named: screen distances are judged on it. */
   canvas(canvas: Canvas, name = this.#cameras.first): void {
     this.#cameras.resize(name, canvas);
   }
 
-  /** Switches canvas `name`, the first where it names none, between its cameras, or flies it to
-   * a preset view. */
+  /** Switches canvas `name`, the first by default, between cameras, or flies it to a preset. */
   look(asked: Asked, name = this.#cameras.first): void {
     this.#cameras.look(name, asked);
     this.#publish();
@@ -108,11 +97,13 @@ export class Editor {
    * it does not offer for Select. */
   // fallow-ignore-next-line unused-class-member -- the host's call: Home's builder levels choose the filter (#928).
   filter(name: string): void {
-    this.#picks.choose(name);
-    this.#modes = builtOf(this.#picks.filter);
+    // A drag runs until it is committed or cancelled.
+    if (this.#drag.running) return;
 
-    // A filter whose click picks no face has no roof view.
-    if (boxedKind(this.#picks.filter) !== "face") this.#cameras.leave();
+    this.#picks.choose(name);
+    this.#tool.forget?.();
+    this.#modes = builtOf(this.#picks.filter);
+    this.#cameras.filtered(this.#picks.filter);
 
     if (!this.#modes.includes(this.#mode)) this.#choose("select");
 
@@ -132,8 +123,7 @@ export class Editor {
       this.#tool.pointer({ ...pointed, id: hands.dropped, phase: "cancel" }, this.#desk(canvas));
 
     if (hands.taken) this.#picks.close();
-    else if (input.button === 2)
-      this.#picks.right(pointed, this.#modes, () => this.#cameras.menu(canvas, input.ray));
+    else if (input.button === 2) this.#menu(pointed, canvas);
     else {
       if (input.phase === "down") this.#picks.close();
 
@@ -149,8 +139,7 @@ export class Editor {
     this.#publish();
   }
 
-  /** Answers whether it took the key: one it has no use for, or whose action is not offered, is
-   * the browser's. */
+  /** Answers whether it took the key: one it has no use for or does not offer is the browser's. */
   key(input: Readonly<KeyInput>): boolean {
     // Space held pans: a left drag navigates until it is let go.
     if (this.#cameras.space(chordOf(input), true)) return true;
@@ -167,6 +156,9 @@ export class Editor {
       return taken;
     }
 
+    // During a drag every action is refused, and none is the browser's.
+    if (this.#drag.running) return true;
+
     if (!this.#offers(asked)) return false;
 
     this.act(asked);
@@ -174,29 +166,40 @@ export class Editor {
     return true;
   }
 
-  /** A key let go. */
   keyUp({ key }: Readonly<KeyInput>): void {
     this.#cameras.space(key, false);
   }
 
   /** What a menu item, a button or a key asks for. One not offered here does nothing. */
   act(action: Action): void {
-    if (!this.#offers(action)) return;
+    if (this.#drag.running || !this.#offers(action)) return;
 
     this.#picks.close();
 
     if (action === "alignView") this.#cameras.align();
     else if (action === "save") this.#session.save();
-    else if (action === "undo" || action === "redo") this.#stepped(this.#engine[action]());
-    else if (action === "delete") this.#edit({ op: "delete", ids: this.#picks.selected });
     else if (action === "properties") this.#picks.inspect();
+    else if (action === "undo" || action === "redo" || action === "delete") this.#step(action);
     else this.#choose(action);
 
     this.#publish();
   }
 
-  /** Whether `action` can be asked for here: a mode the filter offers and is built, a verb on a
-   * selection. */
+  /** Values typed into the value box, one for each of its fields, taken together. */
+  type(values: readonly number[]): void {
+    this.#tool.type?.(values, this.#desk(this.#cameras.first));
+    this.#publish();
+  }
+
+  /** A step from the history or Delete: what the mode held of the last step goes. */
+  #step(action: "undo" | "redo" | "delete"): void {
+    if (action === "delete") this.#edit({ op: "delete", ids: this.#picks.selected });
+    else this.#stepped(this.#engine[action]());
+
+    this.#tool.forget?.();
+  }
+
+  /** Whether `action` is offered here: a built mode of the filter, a verb on a selection. */
   #offers(action: Action): boolean {
     if (action === "delete" || action === "properties") return this.#picks.selected.length > 0;
 
@@ -207,37 +210,21 @@ export class Editor {
     return this.#modes.includes(action);
   }
 
+  /** What a mode reaches of the editor, on canvas `name`. */
   #desk(name: string): Desk {
-    const camera = this.#cameras.cameraOf(name);
-    const canvas = this.#cameras.sizeOf(name);
-
-    return {
-      camera,
-      canvas,
-      drag: (by) => {
-        this.#cameras.dragged(name, by);
-      },
+    return deskOf(name, {
+      cameras: this.#cameras,
+      picks: this.#picks,
+      drag: this.#drag,
+      published: this.#published,
       edit: (operation) => this.#edit(operation),
-      click: (ray, adding) => {
-        const picked = this.#picks.click(ray, adding);
-
-        // A roof face clicked opens its roof view (ADR 32): only a filter that picks faces
-        // before their parts does.
-        if (!adding && picked?.kind === "face") this.#cameras.roof(name, picked.id);
-      },
-      box: (box) => {
-        this.#picks.box(box, { camera, canvas });
-      },
-      hover: (ray) => {
-        this.#picks.hover(ray);
-      },
-    };
+    });
   }
 
   /** Esc takes back the innermost thing (ADR 31): the menu, what the mode holds, the mode, then
    * the roof view. */
   #escape(): boolean {
-    if (this.#picks.close() || this.#tool.escape()) return true;
+    if (this.#picks.close() || this.#tool.escape(this.#desk(this.#cameras.first))) return true;
 
     if (this.#mode === "select") return this.#cameras.leave();
 
@@ -261,6 +248,16 @@ export class Editor {
     return this.#stepped(this.#engine.apply(operation));
   }
 
+  /** The right button let go where it was pressed opens the menu: what the mode held goes. */
+  #menu(pointed: Readonly<Pointed>, canvas: string): void {
+    const { ray, pixel } = pointed;
+
+    if (!this.#right.clicked(pointed) || this.#drag.running) return;
+
+    this.#picks.menu(ray, pixel, this.#modes, this.#cameras.menu(canvas, ray));
+    this.#tool.forget?.();
+  }
+
   /** What a step answered, told to picking; a step taken is one more unsaved. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
   #stepped(result: Answer | Refused): boolean {
@@ -282,19 +279,14 @@ export class Editor {
       saving: this.#session.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,
+      grip: GRIPPED.includes(this.#mode)
+        ? this.#drag.gripOf(this.#picks.selected, this.#picks.answers)
+        : undefined,
     };
   }
 
   /** Publishes the view state where a part of it changed. */
   #publish(): void {
-    const before = this.#parts;
-    const parts = this.#made();
-
-    if (unchanged(before, parts)) return;
-
-    this.#parts = parts;
-    this.#view = viewOf(parts);
-
-    for (const listener of this.#listeners) listener(this.#view);
+    this.#published.publish(this.#made());
   }
 }

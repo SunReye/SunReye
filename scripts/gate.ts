@@ -51,7 +51,12 @@ const WASM32 =
     " ",
   );
 
-const CLIPPY = "cargo clippy --workspace --all-targets --locked -- -D warnings".split(" ");
+// Its own folder: clippy and the tests' compile would otherwise queue on one build lock.
+const CLIPPY =
+  "cargo clippy --workspace --all-targets --locked --target-dir target/clippy -- -D warnings".split(
+    " ",
+  );
+
 const OXLINT = ["oxlint", "-c", ".oxlintrc.base.json", "--deny-warnings"] as const;
 const RSVELTE_LINT = ["rsvelte", "lint", "--deny-warnings"] as const;
 
@@ -141,7 +146,7 @@ function cargoTestStep(pr?: Readonly<PrPlan>): Step[] {
     return [
       {
         id: "cargo-test",
-        after: ["web-build", "cargo-clippy"],
+        after: ["web-build"],
         run: ["cargo", "test", "--workspace", "--locked"],
         reads: CORE,
       },
@@ -155,14 +160,14 @@ function cargoTestStep(pr?: Readonly<PrPlan>): Step[] {
   return [
     {
       id: "cargo-test",
-      after: needsSpa ? ["web-build", "cargo-clippy"] : ["cargo-clippy"],
+      after: needsSpa ? ["web-build"] : [],
       run: ["cargo", "test", "--locked", ...pr.crates.flatMap((name) => ["-p", name])],
     },
   ];
 }
 
-// Chromium's software WebGL shards starve if launched beside bundlers/compilers/linters; start
-// once those finish and overlap cleanly with I/O-bound `cargo test`.
+// Chromium's software WebGL shards starve if launched beside bundlers and linters; start once
+// those finish. Clippy, in its own build folder, runs beside them as `cargo test` does.
 const BEFORE_COMPONENTS = [
   "web-sync",
   "pv-wasm",
@@ -171,7 +176,6 @@ const BEFORE_COMPONENTS = [
   "web-typecheck",
   "bun-test",
   "consumer",
-  "cargo-clippy",
 ] as const;
 
 function componentTestStep(pr?: Readonly<PrPlan>): Step[] {

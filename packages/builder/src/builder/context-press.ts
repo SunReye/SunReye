@@ -7,7 +7,7 @@
 const STILL = 5;
 
 /** Milliseconds a still finger asks for the menu after. */
-export const LONG_PRESS = 500;
+const LONG_PRESS = 500;
 
 /** Where on the page, in CSS pixels, and on the canvas, −1 to 1 across with y up. */
 export interface Asked {

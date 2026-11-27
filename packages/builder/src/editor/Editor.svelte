@@ -88,6 +88,19 @@
     editor?.act(action);
   }
 
+  /** Values typed into the value box, one for each field. */
+  function type(values: readonly number[]) {
+    editor?.type(values);
+  }
+
+  /** Esc from a field of the value box: it backs out as on the canvas. */
+  function escape() {
+    editor?.key({
+      key: "Escape",
+      modifiers: { shift: false, ctrl: false, alt: false, meta: false },
+    });
+  }
+
   /** Whether a key is typed into a field: Backspace and Delete there edit the field. */
   function inField({ target }: KeyboardEvent): boolean {
     return (
@@ -98,9 +111,14 @@
     );
   }
 
-  /** A key for the editor, unless it is typed into a field. */
+  /** Whether a key goes to a control that has focus, as Space presses a focused button. */
+  function onControl({ target }: KeyboardEvent): boolean {
+    return target instanceof HTMLElement && target.tabIndex >= 0;
+  }
+
+  /** A key for the editor, unless it is typed into a field or presses a focused control. */
   function typed(event: KeyboardEvent) {
-    if (inField(event)) return;
+    if (inField(event) || (event.key === " " && onControl(event))) return;
 
     const taken = editor?.key({
       key: event.key,
@@ -139,6 +157,8 @@
       pressed={(pressed ?? canvases[0]) === name}
       switchable={cameras === "one"}
       onact={act}
+      ontype={type}
+      onescape={escape}
       onlook={(asked) => {
         editor?.look(asked, name);
       }}

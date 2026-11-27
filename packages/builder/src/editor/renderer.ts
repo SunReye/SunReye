@@ -19,22 +19,28 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  OrthographicCamera,
-  PerspectiveCamera,
   Scene,
   WebGLRenderer,
 } from "three";
-import { BACK, FOV, frameOf, type Camera, type Canvas } from "./camera.ts";
+import { frameOf, type Camera, type Canvas } from "./camera.ts";
+import type { Handle } from "./gizmo.ts";
+import { Handles } from "./handles.ts";
+import { Lens } from "./lens.ts";
 import type { Outline } from "./picks.ts";
 import type { Shown } from "./tool.ts";
 
-/** What the renderer draws from: the camera, what the mode shows, what picking outlines, and the
- * roof view's face, the others drawn at half opacity. */
+/** What the renderer draws from: the camera, what the mode shows, what picking outlines, the
+ * mode's handles, the meshes a refusal names, and the roof view's face, the others drawn at half
+ * opacity. */
 export type Look = {
   readonly camera: Camera;
   readonly outline?: Outline;
+  readonly handles?: readonly Handle[];
+  readonly red?: readonly Id[];
   readonly face?: Id;
 } & Shown;
+
+const NONE: readonly never[] = [];
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };
 
@@ -61,15 +67,10 @@ function floor(): Mesh {
 export class Renderer {
   readonly #renderer: WebGLRenderer;
   readonly #scene = new Scene();
-  readonly #perspective = new PerspectiveCamera(FOV, 1, 0.1, 2000);
-  /** The Plan camera's and the roof view's: its eye stands `BACK` from what it looks at. */
-  readonly #orthographic = new OrthographicCamera(-1, 1, 1, -1, 1, BACK + 2000);
-  #camera: PerspectiveCamera | OrthographicCamera = this.#perspective;
-  #aspect = 1;
+  readonly #lens = new Lens();
+  #camera = this.#lens.aim();
   /** The roof view's face; none outside it. */
   #face: Id | undefined;
-  /** The camera last looked through, for a resize to fit again. */
-  #seen: Camera | undefined;
   /** The engine's meshes by element id. */
   readonly #solids = new Map<Id, Mesh>();
 
@@ -89,6 +90,10 @@ export class Renderer {
     opacity: 0.5,
     depthWrite: false,
   });
+  /** A refusal's meshes. */
+  readonly #red = new MeshLambertMaterial({ color: 0xef4444, flatShading: true, side: DoubleSide });
+  #reddened: readonly Id[] = NONE;
+  readonly #handles = new Handles();
 
   /** Rectangle's outline on the ground, drawn after the model and through it. */
   readonly #outline = new LineLoop(
@@ -126,6 +131,7 @@ export class Renderer {
       floor(),
       this.#outline,
       this.#outlines,
+      this.#handles.group,
     );
   }
 
@@ -154,11 +160,11 @@ export class Renderer {
   }
 
   /** Draws from where the controller's camera stands, with what its mode shows. */
-  look({ camera, rectangle, outline = NO_OUTLINE, face }: Look): void {
+  look({ camera, rectangle, outline = NO_OUTLINE, handles = NONE, red = NONE, face }: Look): void {
     const { eye, up, ahead } = frameOf(camera);
 
-    this.#project(camera);
-    this.#fade(face);
+    this.#camera = this.#lens.aim(camera);
+    this.#paint(red, face);
     this.#camera.position.set(...eye);
     this.#camera.up.set(...up);
     this.#camera.lookAt(eye[0] + ahead[0], eye[1] + ahead[1], eye[2] + ahead[2]);
@@ -175,6 +181,8 @@ export class Renderer {
       corners.needsUpdate = true;
     }
 
+    this.#handles.draw(handles);
+
     if (outline !== this.#outlined) {
       this.#outlined = outline;
       this.#traceOutlines();
@@ -187,48 +195,23 @@ export class Renderer {
   resize({ width, height }: Canvas, ratio: number): void {
     this.#renderer.setPixelRatio(ratio);
     this.#renderer.setSize(width, height, false);
-    this.#aspect = width / height;
-    this.#perspective.aspect = this.#aspect;
-    this.#perspective.updateProjectionMatrix();
-
-    if (this.#seen !== undefined) this.#project(this.#seen);
-
+    this.#lens.resize(width / height);
     this.#ask();
   }
 
-  /** Draws through the camera `camera` is seen with: orthographic as high as a perspective
-   * view is at its target. */
-  #project(camera: Camera): void {
-    const { orthographic, distance } = camera;
+  /** A refusal's meshes red, and in the roof view every mesh but its face's at half opacity. */
+  #paint(red: readonly Id[], face: Id | undefined): void {
+    if (red === this.#reddened && face === this.#face) return;
 
-    this.#seen = camera;
-
-    if (orthographic !== true) {
-      this.#camera = this.#perspective;
-
-      return;
-    }
-
-    const half = distance * Math.tan((FOV / 2) * (Math.PI / 180));
-
-    this.#orthographic.top = half;
-    this.#orthographic.bottom = -half;
-    this.#orthographic.left = -half * this.#aspect;
-    this.#orthographic.right = half * this.#aspect;
-    this.#orthographic.updateProjectionMatrix();
-    this.#camera = this.#orthographic;
-  }
-
-  /** In the roof view every mesh but its face's at half opacity. */
-  #fade(face: Id | undefined): void {
-    if (face === this.#face) return;
-
+    this.#reddened = red;
     this.#face = face;
 
     for (const [id, solid] of this.#solids) solid.material = this.#materialOf(id);
   }
 
   #materialOf(id: Id): MeshLambertMaterial {
+    if (this.#reddened.includes(id)) return this.#red;
+
     return this.#face === undefined || id === this.#face ? this.#clay : this.#faded;
   }
 
@@ -241,6 +224,8 @@ export class Renderer {
     this.#traceOutlines();
     this.#clay.dispose();
     this.#faded.dispose();
+    this.#red.dispose();
+    this.#handles.dispose();
     this.#selected.dispose();
     this.#hovered.dispose();
     this.#renderer.dispose();

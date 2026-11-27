@@ -1,0 +1,64 @@
+// The elements the engine's answers named (#923, #924), by id only: the editor keeps no index of
+// the scene's geometry. The box looks among the parts and faces; a refusal's buildings and parts,
+// which have no mesh of their own, are drawn red with the meshes read before a drag, as the
+// engine refuses every read during one.
+import type { Answer, Engine, Id } from "@sunreye/scene";
+
+export class Known {
+  /** The buildings and parts named. A building is the one element without a value. */
+  readonly #owners = new Set<Id>();
+  /** The parts and faces named, for the box. */
+  readonly #boxable = new Map<Id, "part" | "face">();
+  /** Each owner's meshes, read before the drag under way. */
+  #read: ReadonlyMap<Id, readonly Id[]> | undefined;
+
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
+  learn({ created, deleted, changed }: Answer): void {
+    for (const id of deleted) {
+      this.#owners.delete(id);
+      this.#boxable.delete(id);
+    }
+
+    for (const id of created) if (!changed.derived.has(id)) this.#owners.add(id);
+
+    for (const [id, { kind }] of changed.derived) {
+      if (kind === "part") this.#owners.add(id);
+
+      if (kind === "part" || kind === "face") this.#boxable.set(id, kind);
+    }
+  }
+
+  /** The parts or the faces named. */
+  boxable(kind: "part" | "face"): Id[] {
+    const ids: Id[] = [];
+
+    for (const [id, each] of this.#boxable) if (each === kind) ids.push(id);
+
+    return ids;
+  }
+
+  /** Reads what each owner is drawn with, before a drag. */
+  prepare(engine: Pick<Engine, "read">): void {
+    const read = new Map<Id, readonly Id[]>();
+
+    for (const id of this.#owners) {
+      const reading = engine.read([id]);
+
+      if (!("refused" in reading)) read.set(id, [...reading.meshes.keys()]);
+    }
+
+    this.#read = read;
+  }
+
+  /** The drag ended: reads answer again. */
+  ended(): void {
+    this.#read = undefined;
+  }
+
+  /** The meshes `ids` are drawn with, during a drag; none outside one. */
+  meshesOf(ids: readonly Id[]): readonly Id[] | undefined {
+    const read = this.#read;
+
+    return read && [...new Set(ids.flatMap((id) => read.get(id) ?? []))].toSorted((a, b) => a - b);
+  }
+}

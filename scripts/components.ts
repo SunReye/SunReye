@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { Glob } from "bun";
 import { planComponents } from "./component-cache.ts";
 import { readEnv } from "./gate-cache.ts";
+import { renderer, SOFTWARE_ONLY } from "../apps/home/web/gpu.ts";
 import { SCENE } from "../apps/home/web/scene-tests.ts";
 
 export interface Timed {
@@ -173,6 +174,17 @@ const root = join(import.meta.dirname, "..");
 /** A file's path from the repo root, where the cache keys it. */
 const inRepo = (file: string) => `apps/home/web/${file}`;
 
+/**
+ * How many test pages each shard's vitest runs at once: `raw` (`VITEST_MAX_WORKERS`), else its
+ * share of the cores and one more, as vitest's own default is every core but one per process, and
+ * six shards of that oversubscribe the machine into timeouts.
+ */
+export function workersPerShard(raw: string | undefined, cores: number, shards: number): number {
+  if (raw !== undefined && raw !== "") return Number(raw);
+
+  return Math.max(2, Math.ceil(cores / shards) + 1);
+}
+
 /** A file never timed counts as a typical one of its kind. */
 const UNTIMED_MS = { scene: 10_000, dom: 2000 };
 
@@ -180,6 +192,10 @@ if (import.meta.main) {
   const web = `${import.meta.dirname}/../apps/home/web`;
 
   const n = shardCount(process.env["COMPONENT_SHARDS"], availableParallelism());
+
+  // Set before the cache plans, so a file's green on one renderer never stands for the other.
+  process.env["SUNREYE_GL"] = renderer(process.env);
+  process.stderr.write(`components: drawing with ${process.env["SUNREYE_GL"]}\n`);
 
   const recorded = await readRecordedTimes(web);
   const times = mergeTimes(recorded, await lastTimes(web));
@@ -220,18 +236,40 @@ if (import.meta.main) {
   const vitestEnv = {
     ...process.env,
     PATH: `${web}/node_modules/.bin:${process.env["PATH"] ?? ""}`,
+    VITEST_MAX_WORKERS: String(
+      workersPerShard(process.env["VITEST_MAX_WORKERS"], availableParallelism(), n),
+    ),
   };
 
-  const runs = deal(files, n)
-    .filter((shard: readonly string[]) => shard.length > 0)
-    .map(
-      (shard: readonly string[]) =>
-        Bun.spawn(["vitest", "run", ...shard, ...options], {
-          cwd: web,
-          env: vitestEnv,
-          stdio: ["ignore", "inherit", "inherit"],
-        }).exited,
-    );
+  // The files that hang on the GPU run in a vitest of their own, in software.
+  const software = new Set(SOFTWARE_ONLY);
+  const onGpu: Timed[] = [];
+  const inSoftware: string[] = [];
+
+  for (const timed of files) {
+    if (software.has(timed.file)) inSoftware.push(timed.file);
+    else onGpu.push(timed);
+  }
+
+  const shards: [readonly string[], Record<string, string | undefined>][] = [
+    [inSoftware, { ...vitestEnv, SUNREYE_GL: "software" }],
+  ];
+
+  for (const shard of deal(onGpu, n)) shards.push([shard, vitestEnv]);
+
+  const runs: Promise<number>[] = [];
+
+  for (const [shard, env] of shards) {
+    if (shard.length === 0) continue;
+
+    const vitest = Bun.spawn(["vitest", "run", ...shard, ...options], {
+      cwd: web,
+      env,
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+
+    runs.push(vitest.exited);
+  }
 
   const codes = await Promise.all(runs);
   const code = codes.find((c) => c !== 0) ?? 0;

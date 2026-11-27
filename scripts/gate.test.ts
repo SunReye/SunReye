@@ -184,3 +184,12 @@ test("DAG stops active siblings and skips dependents on first failure", async ()
   expect(code).toBe(7);
   expect(await readFile(join(dir, "log"), "utf8").catch(() => "")).toBe("");
 });
+
+test("clippy builds in a folder of its own, so the tests' compile and the components do not wait for it", () => {
+  const steps = gateSteps(dir);
+  const step = (id: string) => steps.find((s) => s.id === id);
+
+  expect(step("cargo-clippy")?.run).toContain("--target-dir");
+  expect(step("cargo-test")?.after).not.toContain("cargo-clippy");
+  expect(step("components")?.after).not.toContain("cargo-clippy");
+});

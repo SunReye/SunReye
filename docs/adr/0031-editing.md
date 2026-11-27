@@ -196,6 +196,17 @@ Everything else stays visible and is not pickable.
 - *Forgetting.* An edit, undo or redo drops deleted ids from the selection, the hover outline and what Properties names. The wall spot goes with any step taken, a left click, a box and a filter change. A filter change also drops the hover outline and closes the menu.
 - *Hover* is Select's: a mouse or pen moving with no press under way; it goes when the pointer leaves the canvas.
 
+**(amended 2026-11-27, spec #908 ticket 5)** What Move, Rotate and undo settled:
+- *The gizmo* stands over the middle of the selection's extent, on its top, read from the engine before each drag and after every step; during a drag it follows the drag's own values, as reads are refused then. The eave arrow follows the selection's first eave, the lowest face with a base edge, and is left out where it runs within 1° of a ground axis, so a flat roof shows the ground axes only. Rotate turns about that middle. An arrow starts 30 % of its length out from the middle, which is the free drag's.
+- *A press anywhere but a handle* does what it does in Select: it selects, Shift adds, a Shift-drag boxes, a drag orbits. A handle takes a press within its 44 px target; where two are in reach, the nearer.
+- *The value box's fields.* An arrow's drag has one, the distance along it in metres; the free drag two, the distance and the direction it went, degrees clockwise from north; Rotate one, the angle. Every value counts from the press.
+- *Typed values* go together: Enter in any field sends every field, so a pair half typed is never applied, and leaving a field applies nothing. They are one undo step each way: during a drag it is previewed and committed, ending the drag; after a drag it takes that drag's step back and runs in its place, so the drag and the typing are one step and an angle typed is exact; with no step behind the box, as after a press on a handle that never moved, it is a step of its own. Values the engine refuses leave the step before them and show why. The box closes on Esc, a press off the handles, a right click, a filter change, another step (undo, redo, Delete) and a mode change.
+- *A press on a handle that never moves* begins and cancels its drag: no step, and the value box opens at 0 to type into.
+- *A refusal's ids red.* A refusal names buildings and parts, which have no mesh of their own, and a drag refuses reads; so before a drag begins the controller reads, element by element, the meshes of every building and part the answers named, ids only, for that drag. A release after a refused preview commits the last valid shape and keeps the reason and the red until the next step.
+- *During a drag* the controller refuses Save, undo, redo, Delete, a mode, a filter change and the right button without calling the engine, and takes their keys from the browser. A second pointer going down cancels the drag, as Esc and a cancelled pointer do. Two-finger navigation is the touch ticket's.
+- *Shallow views* are judged on the line of sight to the gizmo, on the selection's top, rather than to the camera's target: what counts is how the handle is seen.
+- *Not yet:* a roof item's ring in its face waits for roof items in the engine (#909); the engine's rotate takes buildings, parts and points.
+
 ## Open
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.

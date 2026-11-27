@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { frameKnown } from "./browser-commands.ts";
+import { launchOptions, renderer } from "./gpu.ts";
 import { SCENE } from "./scene-tests.ts";
 import { touchFiles } from "./touch-tests.ts";
 
@@ -87,7 +88,7 @@ export default defineConfig({
       headless: true,
       // A page opened while every project's dependencies are bundled cold, on a loaded machine.
       connectTimeout: 120_000,
-      provider: playwright(),
+      provider: playwright({ launchOptions: launchOptions(renderer(process.env)) }),
       instances: [{ browser: "chromium" }],
       commands: { frameKnown },
     },

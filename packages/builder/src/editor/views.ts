@@ -6,7 +6,7 @@ import type { Engine, Id } from "@sunreye/scene";
 import { edgeNear, levelled, REACH_PX, type Ends } from "./align.ts";
 import {
   metresPerPixel,
-  pixelOf,
+  pixelOfRay,
   type Camera,
   type Canvas,
   type Pixel,
@@ -15,6 +15,7 @@ import {
 import { Cameras, type Asked, type Look, type Seen } from "./cameras.ts";
 import { Hands, type Taken } from "./hands.ts";
 import { keptOf, type Keeping } from "./kept-views.ts";
+import { boxedKind, type Filter } from "./filter.ts";
 import type { Item } from "./menu.ts";
 import { roofCamera } from "./roof.ts";
 import type { Pointed } from "./tool.ts";
@@ -37,8 +38,8 @@ const ZOOM = 0.002;
 /** What the views are opened on. */
 export interface Seeing {
   readonly engine: Pick<Engine, "read" | "nearby">;
-  /** The host's canvases by name, each with the camera it opens on. */
-  readonly canvases: Readonly<Record<string, Look>>;
+  /** The host's canvases by name, each with the camera it opens on; one 3D canvas for none. */
+  readonly canvases?: Readonly<Record<string, Look>> | undefined;
   /** Milliseconds since 1970. */
   readonly now: () => number;
   readonly keeping?: Keeping | undefined;
@@ -60,7 +61,11 @@ export class Views {
   constructor({ engine, canvases, now, keeping }: Readonly<Seeing>) {
     this.#engine = engine;
     this.#keeping = keeping;
-    this.#cameras = new Cameras({ canvases, now, kept: keptOf(keeping?.read() ?? null) });
+    this.#cameras = new Cameras({
+      canvases: canvases ?? { main: "3d" },
+      now,
+      kept: keptOf(keeping?.read() ?? null),
+    });
     this.#kept = this.#cameras.shown;
   }
 
@@ -87,12 +92,8 @@ export class Views {
   }
 
   /** Where canvas `name` shows the pointer `ray` runs from; none for one not ahead of it. */
-  pixelOf(name: string, { origin, direction }: Ray): Pixel | undefined {
-    return pixelOf(this.cameraOf(name), this.sizeOf(name), [
-      origin[0] + direction[0],
-      origin[1] + direction[1],
-      origin[2] + direction[2],
-    ]);
+  pixelOf(name: string, ray: Ray): Pixel | undefined {
+    return pixelOfRay(this.cameraOf(name), this.sizeOf(name), ray);
   }
 
   resize(name: string, size: Canvas): void {
@@ -167,6 +168,11 @@ export class Views {
     this.#keep();
 
     return left;
+  }
+
+  /** A filter put in force: one whose click picks no face has no roof view. */
+  filtered(filter: Readonly<Filter>): void {
+    if (boxedKind(filter) !== "face") this.leave();
   }
 
   /** What a right click along `ray` on canvas `name` adds to the menu: in the Plan camera, an

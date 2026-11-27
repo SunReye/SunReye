@@ -3,9 +3,11 @@
 import type { Camera } from "./camera.ts";
 import type { Seen } from "./cameras.ts";
 import type { Mode } from "./filter.ts";
+import { handlesOf, movedBy, type Grip, type Handle } from "./gizmo.ts";
 import type { Picking } from "./picks.ts";
 import type { Saving } from "./session.ts";
 import type { Shown } from "./tool.ts";
+import { GRIPPED } from "./tools.ts";
 
 /** Everything a surface of the editor draws from. */
 export interface View extends Shown, Saving, Picking {
@@ -18,6 +20,10 @@ export interface View extends Shown, Saving, Picking {
   readonly cameras: Readonly<Record<string, Seen>>;
   /** A camera flies: the host asks for frames until none does. */
   readonly flying: boolean;
+  /** The mode's handles the camera shows, in scene coordinates. */
+  readonly handles: readonly Handle[];
+  /** What the mode waits for: an object picked. */
+  readonly asks?: "object";
 }
 
 /** What the view state is made of. */
@@ -30,6 +36,8 @@ export interface Parts {
   readonly saving: Saving;
   readonly shown: Shown;
   readonly picking: Picking;
+  /** Where the gizmo stands; none outside Move and Rotate and without a selection. */
+  readonly grip: Grip | undefined;
 }
 
 const PARTS: readonly (keyof Parts)[] = [
@@ -41,17 +49,76 @@ const PARTS: readonly (keyof Parts)[] = [
   "saving",
   "shown",
   "picking",
+  "grip",
 ];
 
 /** Whether no part of `after` is another object than in `before`. */
-export const unchanged = (before: Parts, after: Parts): boolean =>
+const unchanged = (before: Parts, after: Parts): boolean =>
   PARTS.every((part) => after[part] === before[part]);
 
-export const viewOf = ({ mode, modes, saving, shown, picking, ...cameras }: Parts): View => ({
+function viewOf({
   mode,
   modes,
-  ...cameras,
-  ...saving,
-  ...picking,
-  ...shown,
-});
+  camera,
+  cameras,
+  flying,
+  saving,
+  shown,
+  picking,
+  grip,
+}: Parts): View {
+  const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
+  const asks = GRIPPED.includes(mode) && picking.selection.length === 0;
+
+  return {
+    mode,
+    modes,
+    camera,
+    cameras,
+    flying,
+    ...saving,
+    ...picking,
+    ...shown,
+    handles: handlesOf(mode, moved, camera),
+    ...(asks && { asks: "object" }),
+  };
+}
+
+/** The view state published: told to each listener whenever a part of it changed. */
+export class Published {
+  #parts: Parts;
+  #view: View;
+  readonly #listeners = new Set<(view: View) => void>();
+
+  constructor(parts: Parts) {
+    this.#parts = parts;
+    this.#view = viewOf(parts);
+  }
+
+  get view(): View {
+    return this.#view;
+  }
+
+  get parts(): Parts {
+    return this.#parts;
+  }
+
+  /** Tells `listener` each new view state; the answer stops it. */
+  subscribe(listener: (view: View) => void): () => void {
+    this.#listeners.add(listener);
+
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  /** Publishes `parts` where a part of them changed. */
+  publish(parts: Parts): void {
+    if (unchanged(this.#parts, parts)) return;
+
+    this.#parts = parts;
+    this.#view = viewOf(parts);
+
+    for (const listener of this.#listeners) listener(this.#view);
+  }
+}
