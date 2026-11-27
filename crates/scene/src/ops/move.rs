@@ -1,0 +1,31 @@
+use serde::Deserialize;
+
+use super::selection;
+use crate::draft::Draft;
+use crate::{Code, Id, Refusal};
+
+/// Moves a group of buildings, parts and points: the offset is written into their points.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Move {
+    pub ids: Vec<Id>,
+    /// Along x and z.
+    pub offset: [f64; 2],
+}
+
+impl Move {
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let [x, z] = self.offset;
+
+        if !x.is_finite() || !z.is_finite() {
+            return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        for point in selection::points(draft.scene, &self.ids)? {
+            point.x += x;
+            point.z += z;
+        }
+
+        Ok(())
+    }
+}

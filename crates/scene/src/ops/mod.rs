@@ -5,6 +5,8 @@ use serde::Deserialize;
 use crate::Refusal;
 use crate::draft::Draft;
 
+mod selection;
+
 /// Declares each operation's module, its place in [`Operation`] and its dispatch.
 macro_rules! operations {
     ($($module:ident :: $name:ident),* $(,)?) => {
@@ -33,4 +35,6 @@ macro_rules! operations {
 // A new operation is its module and one line here, in alphabetical order.
 operations! {
     draw_rectangle::DrawRectangle,
+    r#move::Move,
+    rotate::Rotate,
 }

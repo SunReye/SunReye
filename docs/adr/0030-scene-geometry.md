@@ -39,7 +39,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 **Tracing.** Tracing is an operation that creates faces. A part narrower than its overhangs set in from both sides takes them shrunk to fit, with a warning.
 
 **Permanent ids.** Points, edges, faces, parts, buildings and objects have permanent ids, never their place in a list.
-- An id is an integer from one counter per scene, saved with the scene. The counter only rises, through undo too: an undo step holds the scene's state, not the counter, so no id is reused.
+- An id is an integer from one counter per scene, saved with the scene. The counter only rises, through undo too: an undo step holds the scene's state, not the counter, so no id is reused. Only a cancelled drag takes it back, to where the drag began (ADR 31): what it drew was never in the scene.
 - A wall item (an opening, an equipment object, ADR 34) names its part, a wall-line edge by id and an offset in metres from that edge's start. An offset past the edge's end flags the item "needs a new place".
 - A roof item (a module field, a roof chimney, a roof window, existing PV) names its part and roof face by id.
 
