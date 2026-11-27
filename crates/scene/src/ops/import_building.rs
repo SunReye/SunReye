@@ -128,10 +128,6 @@ fn guess(face: &FixedFace, sides: &[(Id, [Flat; 2])], eave_height: f64) -> Face 
     let pitched = base.and_then(|&(edge, [from, to])| {
         let (along, length) = ([to[0] - from[0], to[1] - from[1]], apart(from, to));
         // How far in from the edge a corner is, and how far above it.
-        #[expect(
-            clippy::suboptimal_flops,
-            reason = "a fused multiply is a library call in WASM"
-        )]
         let risen = |&[x, y, z]: &[f64; 3]| {
             let run = (along[1] * (x - from[0]) - along[0] * (z - from[1])) / length;
 

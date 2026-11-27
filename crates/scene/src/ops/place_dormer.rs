@@ -1,8 +1,3 @@
-#![expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-
 use serde::Deserialize;
 
 use super::place_roof::{Rise, Shape};

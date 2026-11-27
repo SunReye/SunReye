@@ -1,11 +1,6 @@
 //! A part's roof, worked out from its faces' planes (ADR 30): the roof outline, each face's
 //! area of it, the walls' tops and the ridge height. Nothing here is stored.
 
-#![expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-
 use crate::Id;
 use crate::arms::{self, Arm};
 use crate::scene::{Building, Face, Part, Standing};

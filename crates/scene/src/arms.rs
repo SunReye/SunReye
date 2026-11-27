@@ -2,11 +2,6 @@
 //! runs into the corner, the wall line is cut along each of the corner's two walls, run on.
 //! The largest pieces so cut are its arms, each under a roof of its own.
 
-#![expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-
 use crate::roof::{Flat, cells, cross};
 
 /// Whether places are one, and lines one line: a nanometre.

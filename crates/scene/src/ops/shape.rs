@@ -1,11 +1,6 @@
 //! What every edit of a building's shape or topology shares (ADR 30): the recipe goes, and an
 //! edit that leaves a face collapsed or crossing itself is refused.
 
-#![expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-
 use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;

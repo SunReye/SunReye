@@ -1,10 +1,5 @@
 //! A flat polygon in space, by its corners x, y, z.
 
-#![expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-
 /// Square to the polygon and twice its area long: upward where its corners run
 /// counter-clockwise seen from above.
 pub fn normal(corners: &[[f64; 3]]) -> [f64; 3] {

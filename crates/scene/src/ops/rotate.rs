@@ -44,10 +44,6 @@ impl Rotate {
 }
 
 /// Where a plan position lands, turned `angle` degrees clockwise seen from above about `centre`.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
 pub(super) fn about([x, z]: [f64; 2], angle: f64) -> impl Fn([f64; 2]) -> [f64; 2] {
     let (sin, cos) = turn(angle);
 

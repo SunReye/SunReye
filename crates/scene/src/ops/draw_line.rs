@@ -258,7 +258,6 @@ fn same(a: f64, b: f64) -> bool {
 }
 
 /// How far along `line` the place `at` on it lies: 0 at its start, 1 at its end.
-#[expect(clippy::suboptimal_flops, reason = "a fused multiply is a library call in WASM")]
 fn along([from, to]: [Flat; 2], at: Flat) -> f64 {
     let (x, z) = (to[0] - from[0], to[1] - from[1]);
 
@@ -266,7 +265,6 @@ fn along([from, to]: [Flat; 2], at: Flat) -> f64 {
 }
 
 /// The place `along` the `line`.
-#[expect(clippy::suboptimal_flops, reason = "a fused multiply is a library call in WASM")]
 fn between([from, to]: [Flat; 2], along: f64) -> Flat {
     [from[0] + along * (to[0] - from[0]), from[1] + along * (to[1] - from[1])]
 }

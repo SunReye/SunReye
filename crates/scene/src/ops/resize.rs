@@ -191,10 +191,6 @@ fn pull(building: &Building, wall: &Edge, amount: f64) -> Result<Pull, Refusal> 
 
 /// The pulls of the two edges meeting in a corner that goes `offset`: together they take it
 /// exactly there. Edges on one line are one pull.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
 fn shared(mut into: Pull, mut out: Pull, [x, z]: [f64; 2]) -> Vec<Pull> {
     let ([in_x, in_z], [out_x, out_z]) = (into.outward, out.outward);
     let across = in_x * out_z - in_z * out_x;
@@ -254,10 +250,6 @@ fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
 
 /// Stretches `points` along a pull: the point `held` goes the pull's amount, the point farthest
 /// behind it stays, and each other its share by how far out it is. False where no depth is left.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
 fn stretch(points: &mut [Point], held: Id, pull: &Pull) -> bool {
     let [x, z] = pull.outward;
     let out = |point: &Point| point.x * x + point.z * z;

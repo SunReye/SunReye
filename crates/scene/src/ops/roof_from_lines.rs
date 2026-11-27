@@ -426,7 +426,6 @@ fn round(corners: &[Flat]) -> Vec<[Flat; 2]> {
 
 /// Whether a wall line set in from `outline` still stands: each side runs as its outline's
 /// does, and no two cross.
-#[expect(clippy::suboptimal_flops, reason = "a fused multiply is a library call in WASM")]
 fn fits(outline: &[[Flat; 2]], walls: &[[Flat; 2]]) -> bool {
     let run = |[from, to]: [Flat; 2]| [to[0] - from[0], to[1] - from[1]];
     let along = outline.iter().zip(walls).all(|(&outline, &wall)| {
@@ -525,10 +524,6 @@ struct Lines<'a> {
     rises: Vec<Rises>,
 }
 
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
 impl Lines<'_> {
     /// How far in from the line loop `nth`'s face rises from the point `id` lies.
     fn depth(&self, nth: usize, id: Id) -> Option<f64> {

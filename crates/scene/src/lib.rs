@@ -5,6 +5,11 @@
 //! The [`Engine`] is the whole interface. An operation is one module under `ops`, registered by
 //! one line in `ops/mod.rs`.
 
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply is a library call in WASM, so the geometry is written without one"
+)]
+
 mod answer;
 mod arms;
 mod document;

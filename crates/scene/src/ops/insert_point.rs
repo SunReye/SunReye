@@ -15,10 +15,6 @@ pub struct InsertPoint {
 }
 
 impl InsertPoint {
-    #[expect(
-        clippy::suboptimal_flops,
-        reason = "a fused multiply is a library call in WASM"
-    )]
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         fixed::unedited(draft.scene, &[self.edge])?;
 

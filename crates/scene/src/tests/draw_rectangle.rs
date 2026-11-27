@@ -32,10 +32,6 @@ fn a_rectangle_is_saved_as_a_building_with_one_flat_roofed_part() {
 }
 
 /// The outward normal of a mesh's every triangle, scaled by twice its area.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a cross product as it is written down"
-)]
 pub(super) fn normals(mesh: &Mesh) -> Vec<[f32; 3]> {
     let corner = |index: u32| {
         let at = usize::try_from(index).unwrap() * 3;
