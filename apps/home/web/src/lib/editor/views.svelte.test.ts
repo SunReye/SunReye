@@ -1,0 +1,59 @@
+// The editor's views on the page (#927): the 3D/2D switch beside the views' button, its menu
+// closed until asked for, and the Plan and the 3D camera side by side without the switch. The
+// cameras' own cases are `cameras.test.ts` and `views.test.ts`; nothing here judges a pixel.
+import "../../app.css";
+import { afterEach, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { render } from "vitest-browser-svelte";
+import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
+import { settle } from "../motion/clock.harness.ts";
+
+const wasm = await fetchWasm();
+
+const store: Store = { save: () => Promise.resolve("kept") };
+
+const FILTERS = [{ name: "dach", pickable: ["part"], modes: ["select", "rectangle"] }] as const;
+
+const refusal = (code: string): string => code;
+
+afterEach(() => {
+  // The views are kept per browser: each test opens on its own.
+  localStorage.clear();
+});
+
+test("the views' button offers the presets in 3D and Norden oben once the switch shows 2D", async () => {
+  await render(Editor, { wasm, store, filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+
+  const views = page.getByRole("button", { name: "Ansichten" });
+
+  // Closed until asked for.
+  await expect.element(page.getByRole("menuitem", { name: "Isometrisch" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("radio", { name: "3D" })).toBeChecked();
+
+  await userEvent.click(views);
+
+  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Isometrisch" })).toBeVisible();
+
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(page.getByRole("radio", { name: "2D" }));
+
+  await expect.element(page.getByRole("radio", { name: "2D" })).toBeChecked();
+
+  await userEvent.click(views);
+
+  await expect.element(page.getByRole("menuitem", { name: "Norden oben" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "Isometrisch" })).not.toBeInTheDocument();
+  // The camera shown is kept for the next visit.
+  expect(localStorage.getItem("sunreye.editor.views.one")).toContain('"look":"plan"');
+});
+
+test("side by side, the Plan and the 3D camera are two canvases and the switch is gone", async () => {
+  await render(Editor, { wasm, store, filters: FILTERS, refusal, cameras: "both" });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+
+  expect(page.getByLabelText("Gebäude-Editor").all()).toHaveLength(2);
+  expect(page.getByRole("button", { name: "Ansichten" }).all()).toHaveLength(2);
+  await expect.element(page.getByRole("radio", { name: "2D" })).not.toBeInTheDocument();
+});

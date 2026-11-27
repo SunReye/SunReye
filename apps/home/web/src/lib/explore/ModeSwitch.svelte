@@ -1,6 +1,6 @@
 <!-- Series · Overlay · Fold (ADR 22): which job the chart does for the chosen series. -->
 <script lang="ts">
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import { modeLabel } from "./labels.ts";
   import { MODES, type Mode } from "./view.ts";

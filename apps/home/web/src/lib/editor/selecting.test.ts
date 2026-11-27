@@ -61,7 +61,9 @@ test("in Select in Module a click on a roof selects its face, one on a wall noth
   expect(editor.view.selection).toEqual([A.face]);
   expect(editor.view.outline.selected).toEqual([A.face]);
 
-  // The wall is struck first and is not the filter's: nothing behind it is picked.
+  // The click opened the roof view (#927): Esc leaves it for the wall to be seen again. The wall
+  // is struck first and is not the filter's: nothing behind it is picked.
+  key(editor, "Escape");
   clickAt(editor, A_WALL);
 
   expect(editor.view.selection).toEqual([]);

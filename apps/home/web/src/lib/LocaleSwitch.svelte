@@ -1,6 +1,6 @@
 <!-- The language, where Settings › Display is out of reach: sign-in and setup. -->
 <script lang="ts">
-  import Segmented from "./components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { endonym, language } from "./i18n/language.svelte.ts";
   import { m } from "./paraglide/messages.js";
   import { locales, type Locale } from "./paraglide/runtime.js";

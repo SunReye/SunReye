@@ -1,0 +1,219 @@
+// The controller's one door to its cameras (ADR 32, #908 *Cameras*, #927): navigation ahead of
+// the mode, the views' button, the roof view and "Ansicht ausrichten", and each canvas's last view
+// kept in the browser once it comes to rest. It reads the engine only to frame a face and to find
+// an edge; navigating never reaches it.
+import type { Engine, Id } from "@sunreye/scene";
+import { edgeNear, levelled, REACH_PX, type Ends } from "./align.ts";
+import {
+  metresPerPixel,
+  pixelOf,
+  type Camera,
+  type Canvas,
+  type Pixel,
+  type Ray,
+} from "./camera.ts";
+import { Cameras, type Asked, type Look, type Seen } from "./cameras.ts";
+import { Hands, type Taken } from "./hands.ts";
+import { keptOf, type Keeping } from "./kept-views.ts";
+import type { Item } from "./menu.ts";
+import { roofCamera } from "./roof.ts";
+import type { Pointed } from "./tool.ts";
+
+export type { Asked, Canvas, Keeping, Look, Seen };
+
+/** The wheel turned over a canvas, or a trackpad's pinch, which the browser tells as one. */
+export interface WheelInput {
+  /** From the camera through the pointer. */
+  readonly ray: Ray;
+  /** Pixels it scrolled: under none zooms in. */
+  readonly delta: number;
+  /** The canvas it is on, by the host's name; none, the editor's first. */
+  readonly canvas?: string;
+}
+
+/** How much a pixel of wheel zooms: 120, a mouse's notch, about a quarter. */
+const ZOOM = 0.002;
+
+/** What the views are opened on. */
+export interface Seeing {
+  readonly engine: Pick<Engine, "read" | "nearby">;
+  /** The host's canvases by name, each with the camera it opens on. */
+  readonly canvases: Readonly<Record<string, Look>>;
+  /** Milliseconds since 1970. */
+  readonly now: () => number;
+  readonly keeping?: Keeping | undefined;
+}
+
+export class Views {
+  readonly #engine: Seeing["engine"];
+  readonly #cameras: Cameras;
+  readonly #hands = new Hands();
+  readonly #keeping: Keeping | undefined;
+  /** The pointers down on any canvas: no view is kept while a hand is on one. */
+  readonly #down = new Set<number>();
+  /** What showed when the views were last kept, or found kept, and what was written then. */
+  #kept: Readonly<Record<string, Seen>>;
+  #written: string | undefined;
+  /** The edge the menu's "Ansicht ausrichten" levels, on the canvas it was opened on. */
+  #aligning: { readonly canvas: string; readonly ends: Ends } | undefined;
+
+  constructor({ engine, canvases, now, keeping }: Readonly<Seeing>) {
+    this.#engine = engine;
+    this.#keeping = keeping;
+    this.#cameras = new Cameras({ canvases, now, kept: keptOf(keeping?.read() ?? null) });
+    this.#kept = this.#cameras.shown;
+  }
+
+  /** What each canvas shows: another object whenever that changes. */
+  get shown(): Readonly<Record<string, Seen>> {
+    return this.#cameras.shown;
+  }
+
+  get flying(): boolean {
+    return this.#cameras.flying;
+  }
+
+  /** The name of the canvas an input that names none is on. */
+  get first(): string {
+    return this.#cameras.first;
+  }
+
+  cameraOf(name: string): Camera {
+    return this.#cameras.cameraOf(name);
+  }
+
+  sizeOf(name: string): Canvas {
+    return this.#cameras.sizeOf(name);
+  }
+
+  /** Where canvas `name` shows the pointer `ray` runs from; none for one not ahead of it. */
+  pixelOf(name: string, { origin, direction }: Ray): Pixel | undefined {
+    return pixelOf(this.cameraOf(name), this.sizeOf(name), [
+      origin[0] + direction[0],
+      origin[1] + direction[1],
+      origin[2] + direction[2],
+    ]);
+  }
+
+  resize(name: string, size: Canvas): void {
+    this.#cameras.resize(name, size);
+  }
+
+  /** What canvas `name`'s views' button, camera switch or Back asks for. */
+  look(name: string, asked: Asked): void {
+    this.#cameras.look(name, asked);
+    this.#keep();
+  }
+
+  /** A frame: the flights play to the clock's now. */
+  tick(): void {
+    this.#cameras.tick();
+    this.#keep();
+  }
+
+  /** The wheel: zooms to the cursor. */
+  wheel(input: Readonly<WheelInput>): void {
+    this.#cameras.zoom(input.canvas ?? this.first, input.ray, Math.exp(input.delta * ZOOM));
+    this.#keep();
+  }
+
+  /** A key pressed or let go: Space held makes a left drag pan. Answers whether it was Space. */
+  space(key: string, held: boolean): boolean {
+    if (key !== " ") return false;
+
+    this.#hands.space(held);
+
+    return true;
+  }
+
+  /** A pointer on canvas `name`: answers whether it navigated, in any mode. */
+  pointer(name: string, input: Pointed): Taken {
+    if (input.phase === "down") this.#down.add(input.id);
+    else if (input.phase !== "move") this.#down.delete(input.id);
+
+    const taken = this.#hands.pointer(input, {
+      pan: (by) => {
+        this.#cameras.pan(name, by);
+      },
+      pinch: (from, to) => {
+        this.#cameras.pinch(name, from, to);
+      },
+    });
+
+    this.#keep();
+
+    return taken;
+  }
+
+  /** A mode's drag that navigates: it orbits in 3D and pans the Plan camera and roof view. */
+  dragged(name: string, by: readonly [number, number]): void {
+    this.#cameras.dragged(name, by);
+  }
+
+  /** Shows `face`'s roof view on canvas `name`, framed as the engine reads the face now. */
+  roof(name: string, face: Id): void {
+    const reading = this.#engine.read([face]);
+    const mesh = "refused" in reading ? undefined : reading.meshes.get(face);
+    const camera = mesh && roofCamera(mesh.positions, mesh.indices, this.sizeOf(name));
+
+    if (camera !== undefined) this.#cameras.roof(name, face, camera);
+  }
+
+  /** Leaves the roof views whose face `leaving` names, every one where it names none; answers
+   * whether one was left. */
+  leave(leaving?: (face: Id) => boolean): boolean {
+    const left = this.#cameras.leave(leaving);
+
+    this.#keep();
+
+    return left;
+  }
+
+  /** What a right click along `ray` on canvas `name` adds to the menu: in the Plan camera, an
+   * edge near it offers to lay it level. */
+  menu(name: string, ray: Ray): readonly Item[] {
+    const ends =
+      this.shown[name]?.kind === "plan"
+        ? edgeNear(
+            this.#engine,
+            ray,
+            REACH_PX * metresPerPixel(this.cameraOf(name), this.sizeOf(name)),
+          )
+        : undefined;
+
+    this.#aligning = ends && { canvas: name, ends };
+
+    return ends === undefined ? [] : [{ action: "alignView" }];
+  }
+
+  /** Whether the menu's "Ansicht ausrichten" has an edge to level. */
+  get aligning(): boolean {
+    return this.#aligning !== undefined;
+  }
+
+  /** "Ansicht ausrichten": the Plan camera turns the least that lays the menu's edge level. */
+  align(): void {
+    const aligning = this.#aligning;
+
+    if (aligning !== undefined)
+      this.#cameras.turn(aligning.canvas, (azimuth) => levelled(azimuth, aligning.ends));
+  }
+
+  /** Keeps each canvas's view in the browser once it changed and has come to rest: no hand on a
+   * canvas and no camera flying. */
+  #keep(): void {
+    const { shown } = this.#cameras;
+
+    if (this.#keeping === undefined || this.#kept === shown) return;
+
+    if (this.#down.size > 0 || this.flying) return;
+
+    const text = JSON.stringify(this.#cameras.kept());
+
+    // A roof view opened or left changes what shows, not what is kept.
+    if (text !== this.#written) this.#keeping.write(text);
+
+    this.#written = text;
+    this.#kept = shown;
+  }
+}

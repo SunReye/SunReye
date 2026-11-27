@@ -40,7 +40,6 @@ export const RULES: readonly Rule[] = [
     found: first(/ui\/toggle-group/u),
     owners: {
       "components/ui/": KIT,
-      "components/segmented.svelte": "The segmented control itself.",
       "gallery/": GALLERY,
       "shell/Bar.svelte": "Navigation, which is no choice of a few (ADR 21).",
       "builder/ColourRow.svelte": "Swatches: each is a figure, not a word (ADR 21).",

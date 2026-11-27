@@ -2,41 +2,29 @@
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
 import type { Answer, Engine, Operation, Refused } from "@sunreye/scene";
-import { OPENING, pixelOf, type Canvas, type Pixel } from "./camera.ts";
-import type { Filter, Mode } from "./filter.ts";
+import { boxedKind, type Mode } from "./filter.ts";
 import { chordOf, KEYS, type Action, type KeyInput } from "./keys.ts";
+import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
-import { rectangle } from "./rectangle.ts";
-import { select } from "./select.ts";
 import { openSession, type Session, type Store, type Unkept } from "./session.ts";
-import { still, type Desk, type Modifiers, type PointerInput, type Tool } from "./tool.ts";
+import type { Desk, Modifiers, PointerInput, Tool } from "./tool.ts";
+import { builtOf, TOOLS } from "./tools.ts";
 import { unchanged, viewOf, type Parts, type View } from "./view.ts";
+import { Views, type Asked, type Canvas, type Look, type WheelInput } from "./views.ts";
 
-export type { Action, KeyInput, Mode, Modifiers, PointerInput, Store, Unkept, View };
-
-/** The time, held by the host so that a test holds it. */
-export interface Clock {
-  /** Milliseconds since 1970. */
-  readonly now: () => number;
-}
-
-export interface Opening {
-  /** An engine of its own: the editor edits the scene it holds. */
-  readonly engine: Readonly<Engine>;
-  readonly clock: Clock;
-  readonly store: Store;
-  /** The host's filters (ADR 31): the first is in force at the start. */
-  readonly filters: readonly [Filter, ...Filter[]];
-  /** The stored document the scene opens on; none for an empty scene. */
-  readonly document?: string;
-}
-
-/** The modes built so far: each later mode registers its tool here. */
-const TOOLS: Partial<Record<Mode, () => Tool>> = { select, rectangle };
-
-/** The modes of `filter` that are built. */
-const builtOf = ({ modes }: Readonly<Filter>): readonly Mode[] =>
-  modes.filter((mode) => TOOLS[mode] !== undefined);
+export type {
+  Action,
+  KeyInput,
+  Look,
+  Mode,
+  Modifiers,
+  Opening,
+  PointerInput,
+  Store,
+  Unkept,
+  View,
+  WheelInput,
+};
 
 export class Editor {
   readonly #engine: Readonly<Engine>;
@@ -45,18 +33,21 @@ export class Editor {
   readonly #listeners = new Set<(view: View) => void>();
   #mode: Mode = "select";
   #modes: readonly Mode[];
-  #tool: Tool = select();
-  #camera = OPENING;
-  #canvas: Canvas = { width: 1, height: 1 };
-  /** The right button's press, until it is let go. */
-  #right: { readonly id: number; readonly at: Pixel } | undefined;
+  #tool: Tool = TOOLS.select();
+  readonly #cameras: Views;
   #parts: Parts;
   #view: View;
 
   /** An editor on `engine`, its scene loaded from `document`. A stored document the engine does
    * not read throws its refusal's code: nothing is edited over a layout that cannot be shown. */
-  constructor({ engine, clock, store, filters, document }: Readonly<Opening>) {
+  constructor({ engine, clock, store, filters, document, canvases, views }: Readonly<Opening>) {
     this.#engine = engine;
+    this.#cameras = new Views({
+      engine,
+      canvases: canvases ?? { main: "3d" },
+      now: clock.now,
+      keeping: views,
+    });
     this.#picks = new Picks(engine, filters);
 
     if (document !== undefined) {
@@ -94,9 +85,23 @@ export class Editor {
     };
   }
 
-  /** The size of the canvas the camera draws on: screen distances are judged on it. */
-  canvas(canvas: Canvas): void {
-    this.#canvas = canvas;
+  /** The size of canvas `name`, the first where it names none: screen distances are judged on
+   * it. */
+  canvas(canvas: Canvas, name = this.#cameras.first): void {
+    this.#cameras.resize(name, canvas);
+  }
+
+  /** Switches canvas `name`, the first where it names none, between its cameras, or flies it to
+   * a preset view. */
+  look(asked: Asked, name = this.#cameras.first): void {
+    this.#cameras.look(name, asked);
+    this.#publish();
+  }
+
+  /** A frame the host draws while a camera flies: the flights play to the clock's now. */
+  tick(): void {
+    this.#cameras.tick();
+    this.#publish();
   }
 
   /** Puts the filter named `name` in force: what it cannot pick leaves the selection, and a mode
@@ -106,35 +111,50 @@ export class Editor {
     this.#picks.choose(name);
     this.#modes = builtOf(this.#picks.filter);
 
+    // A filter whose click picks no face has no roof view.
+    if (boxedKind(this.#picks.filter) !== "face") this.#cameras.leave();
+
     if (!this.#modes.includes(this.#mode)) this.#choose("select");
 
     this.#publish();
   }
 
   pointer(input: Readonly<PointerInput>): void {
-    const { origin, direction } = input.ray;
-
-    const pixel = pixelOf(this.#camera, this.#canvas, [
-      origin[0] + direction[0],
-      origin[1] + direction[1],
-      origin[2] + direction[2],
-    ]);
+    const canvas = input.canvas ?? this.#cameras.first;
+    const pixel = this.#cameras.pixelOf(canvas, input.ray);
 
     if (pixel === undefined) return;
 
-    if (input.button === 2) this.#rightClick({ ...input, pixel });
+    const pointed = { ...input, pixel };
+    const hands = this.#cameras.pointer(canvas, pointed);
+
+    if (hands.dropped !== undefined)
+      this.#tool.pointer({ ...pointed, id: hands.dropped, phase: "cancel" }, this.#desk(canvas));
+
+    if (hands.taken) this.#picks.close();
+    else if (input.button === 2)
+      this.#picks.right(pointed, this.#modes, () => this.#cameras.menu(canvas, input.ray));
     else {
       if (input.phase === "down") this.#picks.close();
 
-      this.#tool.pointer({ ...input, pixel }, this.#desk());
+      this.#tool.pointer(pointed, this.#desk(canvas));
     }
 
+    this.#publish();
+  }
+
+  /** The wheel or a trackpad's pinch: zooms to the cursor. */
+  wheel(input: Readonly<WheelInput>): void {
+    this.#cameras.wheel(input);
     this.#publish();
   }
 
   /** Answers whether it took the key: one it has no use for, or whose action is not offered, is
    * the browser's. */
   key(input: Readonly<KeyInput>): boolean {
+    // Space held pans: a left drag navigates until it is let go.
+    if (this.#cameras.space(chordOf(input), true)) return true;
+
     const asked = KEYS.get(chordOf(input));
 
     if (asked === undefined) return false;
@@ -154,13 +174,19 @@ export class Editor {
     return true;
   }
 
+  /** A key let go. */
+  keyUp({ key }: Readonly<KeyInput>): void {
+    this.#cameras.space(key, false);
+  }
+
   /** What a menu item, a button or a key asks for. One not offered here does nothing. */
   act(action: Action): void {
     if (!this.#offers(action)) return;
 
     this.#picks.close();
 
-    if (action === "save") this.#session.save();
+    if (action === "alignView") this.#cameras.align();
+    else if (action === "save") this.#session.save();
     else if (action === "undo" || action === "redo") this.#stepped(this.#engine[action]());
     else if (action === "delete") this.#edit({ op: "delete", ids: this.#picks.selected });
     else if (action === "properties") this.#picks.inspect();
@@ -174,34 +200,33 @@ export class Editor {
   #offers(action: Action): boolean {
     if (action === "delete" || action === "properties") return this.#picks.selected.length > 0;
 
+    if (action === "alignView") return this.#cameras.aligning;
+
     if (action === "save" || action === "undo" || action === "redo") return true;
 
     return this.#modes.includes(action);
   }
 
-  /** The right button: let go where it was pressed, it selects and opens the menu. */
-  #rightClick({ phase, id, ray, pixel }: PointerInput & { readonly pixel: Pixel }): void {
-    if (phase === "down") this.#right = { id, at: pixel };
-    else if (phase !== "move" && this.#right?.id === id) {
-      if (phase === "up" && still(this.#right.at, pixel)) this.#picks.menu(ray, pixel, this.#modes);
+  #desk(name: string): Desk {
+    const camera = this.#cameras.cameraOf(name);
+    const canvas = this.#cameras.sizeOf(name);
 
-      this.#right = undefined;
-    }
-  }
-
-  #desk(): Desk {
     return {
-      camera: this.#camera,
-      canvas: this.#canvas,
-      look: (camera) => {
-        this.#camera = camera;
+      camera,
+      canvas,
+      drag: (by) => {
+        this.#cameras.dragged(name, by);
       },
       edit: (operation) => this.#edit(operation),
       click: (ray, adding) => {
-        this.#picks.click(ray, adding);
+        const picked = this.#picks.click(ray, adding);
+
+        // A roof face clicked opens its roof view (ADR 32): only a filter that picks faces
+        // before their parts does.
+        if (!adding && picked?.kind === "face") this.#cameras.roof(name, picked.id);
       },
       box: (box) => {
-        this.#picks.box(box, { camera: this.#camera, canvas: this.#canvas });
+        this.#picks.box(box, { camera, canvas });
       },
       hover: (ray) => {
         this.#picks.hover(ray);
@@ -209,11 +234,12 @@ export class Editor {
     };
   }
 
-  /** Esc takes back the innermost thing (ADR 31): the menu, what the mode holds, then the mode. */
+  /** Esc takes back the innermost thing (ADR 31): the menu, what the mode holds, the mode, then
+   * the roof view. */
   #escape(): boolean {
     if (this.#picks.close() || this.#tool.escape()) return true;
 
-    if (this.#mode === "select") return false;
+    if (this.#mode === "select") return this.#cameras.leave();
 
     this.#choose("select");
 
@@ -240,6 +266,7 @@ export class Editor {
   #stepped(result: Answer | Refused): boolean {
     if (!this.#picks.answered(result)) return false;
 
+    this.#cameras.leave((face) => result.deleted.includes(face));
     this.#session.edited();
 
     return true;
@@ -249,7 +276,9 @@ export class Editor {
     return {
       mode: this.#mode,
       modes: this.#modes,
-      camera: this.#camera,
+      camera: this.#cameras.cameraOf(this.#cameras.first),
+      cameras: this.#cameras.shown,
+      flying: this.#cameras.flying,
       saving: this.#session.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,

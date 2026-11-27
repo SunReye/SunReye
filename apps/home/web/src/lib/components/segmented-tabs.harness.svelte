@@ -1,6 +1,6 @@
 <!-- Test harness: segmented tabs that switch content, beside a segmented control of the same words. -->
 <script lang="ts">
-  import Segmented from "./segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import * as Tabs from "./ui/tabs/index.js";
 
   let { value, onchange }: { value: string; onchange: (next: string) => void } = $props();

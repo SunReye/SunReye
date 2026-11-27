@@ -1,4 +1,4 @@
-// The editor canvas's pointers (#908): each of the browser's pointer events told to the
+// The editor canvas's pointers (#908): each of the browser's pointer and wheel events told to the
 // controller in scene coordinates, as a ray from the camera it last published through the
 // pointer. The controller decides what a press does; nothing is decided here.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM, listened to in place. */
@@ -17,18 +17,36 @@ const PHASES = [
 const kindOf = (type: string): PointerInput["kind"] =>
   type === "touch" || type === "pen" ? type : "mouse";
 
-/** Tells `editor` the pointers on `canvas`; the answer stops it. */
-export function watchPointers(canvas: HTMLCanvasElement, editor: Editor): () => void {
+/** Pixels a wheel's line and page scroll, as `deltaMode` names them. */
+const WHEEL_UNITS = [1, 16, 800] as const;
+
+/** Tells `editor` the pointers and the wheel on `canvas`, the host's canvas `name`, and the host
+ * each press on it; the answer stops it. */
+export function watchPointers(
+  canvas: HTMLCanvasElement,
+  editor: Editor,
+  name: string,
+  pressed: (name: string) => void,
+): () => void {
   const stop = new AbortController();
+
+  /** The ray from the camera this canvas last showed through `event`'s place on it. */
+  function rayOf(event: MouseEvent): PointerInput["ray"] {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const camera = editor.view.cameras[name]?.camera ?? editor.view.camera;
+
+    return rayThrough(camera, { width, height }, [event.clientX - left, event.clientY - top]);
+  }
 
   for (const [type, phase] of PHASES)
     canvas.addEventListener(
       type,
       (event) => {
-        const { left, top, width, height } = canvas.getBoundingClientRect();
-
         // A drag that leaves the canvas stays this canvas's.
-        if (phase === "down") canvas.setPointerCapture(event.pointerId);
+        if (phase === "down") {
+          canvas.setPointerCapture(event.pointerId);
+          pressed(name);
+        }
 
         editor.pointer({
           phase,
@@ -41,25 +59,46 @@ export function watchPointers(canvas: HTMLCanvasElement, editor: Editor): () => 
             alt: event.altKey,
             meta: event.metaKey,
           },
-          ray: rayThrough(editor.view.camera, { width, height }, [
-            event.clientX - left,
-            event.clientY - top,
-          ]),
+          ray: rayOf(event),
+          canvas: name,
         });
       },
       { signal: stop.signal },
     );
 
-  // The right button opens the editor's menu, not the browser's.
+  wheelAndMenu(canvas, editor, name, rayOf, stop.signal);
+
+  return () => {
+    stop.abort();
+  };
+}
+
+/** The wheel and a trackpad's pinch zoom the camera, not the page; the right button opens the
+ * editor's menu, not the browser's. */
+function wheelAndMenu(
+  canvas: HTMLCanvasElement,
+  editor: Editor,
+  name: string,
+  rayOf: (event: MouseEvent) => PointerInput["ray"],
+  signal: AbortSignal,
+): void {
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      editor.wheel({
+        ray: rayOf(event),
+        delta: event.deltaY * (WHEEL_UNITS[event.deltaMode] ?? 1),
+        canvas: name,
+      });
+    },
+    { signal, passive: false },
+  );
   canvas.addEventListener(
     "contextmenu",
     (event) => {
       event.preventDefault();
     },
-    { signal: stop.signal },
+    { signal },
   );
-
-  return () => {
-    stop.abort();
-  };
 }

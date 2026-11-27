@@ -4,14 +4,16 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor under test, driven in place. */
 import { openEngine, type Engine } from "@sunreye/scene";
 import {
-  frameOf,
+  pixelOf,
   rayThrough,
+  type Camera,
   type Canvas,
   type Pixel,
 } from "../../../../../../packages/builder/src/editor/camera.ts";
 import {
   Editor,
   type Modifiers,
+  type Opening,
   type PointerInput,
   type Store,
   type Unkept,
@@ -26,7 +28,7 @@ const { instance } = await WebAssembly.instantiate(
 );
 
 /** The canvas every test draws on, in CSS pixels. */
-const CANVAS: Canvas = { width: 800, height: 600 };
+export const CANVAS: Canvas = { width: 800, height: 600 };
 
 /** 27 November 2026, 14:30 where the test runs. */
 const NOW = new Date(2026, 10, 27, 14, 30).getTime();
@@ -51,13 +53,19 @@ export interface Bench {
   readonly calls: Call[];
   /** Every Save the controller asked the store for, in order. */
   readonly asked: Asked[];
+  /** Moves the clock on by `ms` and plays the frame the host would draw then. */
+  readonly later: (ms: number) => void;
 }
 
+/** What a test may open an editor with beside its document. */
+export type Benched = Partial<Pick<Opening, "canvases" | "views" | "filters">>;
+
 /** An editor on a fresh engine, opened on `document` where one is stored. */
-export function bench(document?: string): Bench {
+export function bench(document?: string, opening: Benched = {}): Bench {
   const engine = openEngine(instance.exports);
   const calls: Call[] = [];
   const asked: Asked[] = [];
+  let now = NOW;
 
   const store: Store = {
     save: (change) => {
@@ -79,15 +87,25 @@ export function bench(document?: string): Bench {
     engine: observed(engine, (call) => {
       calls.push(call);
     }),
-    clock: { now: () => NOW },
+    clock: { now: () => now },
     store,
     filters: HOME_FILTERS,
     ...(document !== undefined && { document }),
+    ...opening,
   });
 
-  editor.canvas(CANVAS);
+  for (const name of Object.keys(opening.canvases ?? { main: "3d" })) editor.canvas(CANVAS, name);
 
-  return { editor, engine, calls, asked };
+  return {
+    editor,
+    engine,
+    calls,
+    asked,
+    later: (ms) => {
+      now += ms;
+      editor.tick();
+    },
+  };
 }
 
 /** The names of the calls made. */
@@ -96,10 +114,17 @@ export const named = (calls: readonly Call[]): string[] => calls.map(({ name }) 
 /** What the calls were made with. */
 export const made = (calls: readonly Call[]): unknown[][] => calls.map(({ args }) => [...args]);
 
-/** What a test may say of a pointer: its button, kind and id, and the keys held. */
-export type Init = Partial<Pick<PointerInput, "button" | "kind" | "id">> & {
+/** What a test may say of a pointer: its button, kind, id and canvas, and the keys held. */
+export type Init = Partial<Pick<PointerInput, "button" | "kind" | "id" | "canvas">> & {
   readonly held?: Partial<Modifiers>;
 };
+
+/** The camera canvas `name` shows, the first's where it names none. */
+function cameraOf(editor: Editor, name: string | undefined): Camera {
+  const seen = name === undefined ? undefined : editor.view.cameras[name];
+
+  return seen?.camera ?? editor.view.camera;
+}
 
 /** A pointer input from `init`, a left mouse button without keys unless it says otherwise. */
 const input = (
@@ -123,27 +148,30 @@ export function pointer(
   pixel: Pixel,
   init: Init = {},
 ): void {
-  editor.pointer(input(phase, rayThrough(editor.view.camera, CANVAS, pixel), init));
+  editor.pointer(input(phase, rayThrough(cameraOf(editor, init.canvas), CANVAS, pixel), init));
 }
 
-/** A pointer aimed at a place in the scene, x, y and z, from the camera now published. */
+/** Where the camera now published shows a place in the scene, x, y and z. */
+export function shownAt(
+  editor: Editor,
+  place: readonly [number, number, number],
+  canvas?: string,
+): Pixel {
+  const pixel = pixelOf(cameraOf(editor, canvas), CANVAS, place);
+
+  if (pixel === undefined) throw new RangeError(`${place.join(" ")} is behind the camera`);
+
+  return pixel;
+}
+
+/** A pointer aimed at a place in the scene, x, y and z, through the camera now published. */
 export function aimedAt(
   editor: Editor,
   phase: PointerInput["phase"],
-  [x, y, z]: readonly [number, number, number],
+  place: readonly [number, number, number],
   init: Init = {},
 ): void {
-  const { eye } = frameOf(editor.view.camera);
-  const toward = [x - eye[0], y - eye[1], z - eye[2]] as const;
-  const length = Math.hypot(...toward);
-
-  editor.pointer(
-    input(
-      phase,
-      { origin: eye, direction: [toward[0] / length, toward[1] / length, toward[2] / length] },
-      init,
-    ),
-  );
+  pointer(editor, phase, shownAt(editor, place, init.canvas), init);
 }
 
 /** A left mouse button aimed at a place on the ground, x and z, from the camera now published. */
@@ -176,6 +204,11 @@ export function key(editor: Editor, name: string, held: Partial<Modifiers> = {})
   return editor.key({ key: name, modifiers: { ...PLAIN, ...held } });
 }
 
+/** A key let go. */
+export function keyUp(editor: Editor, name: string): void {
+  editor.keyUp({ key: name, modifiers: PLAIN });
+}
+
 /** The engine's scene as a document. */
 export function saved(engine: Readonly<Engine>): string {
   const document = engine.save();
@@ -197,4 +230,13 @@ export async function answered(editor: Editor): Promise<void> {
 
   await promise;
   stop();
+}
+
+/** The wheel turned by `delta` pixels at `pixel`: less than none zooms in. */
+export function wheel(editor: Editor, pixel: Pixel, delta: number, canvas?: string): void {
+  editor.wheel({
+    ray: rayThrough(cameraOf(editor, canvas), CANVAS, pixel),
+    delta,
+    ...(canvas !== undefined && { canvas }),
+  });
 }
