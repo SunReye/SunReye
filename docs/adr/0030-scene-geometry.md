@@ -39,7 +39,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 **Tracing.** Tracing is an operation that creates faces. A part narrower than its overhangs set in from both sides takes them shrunk to fit, with a warning.
 
 **Permanent ids.** Points, edges, faces, parts, buildings and objects have permanent ids, never their place in a list.
-- An id is an integer from one counter per scene, saved with the scene. The counter only rises, through undo too: an undo step holds the scene's state, not the counter, so no id is reused. Only a cancelled drag takes it back, to where the drag began (ADR 31): what it drew was never in the scene.
+- An id is an integer from one counter per scene, saved with the scene. The counter only rises, through undo too: an undo step holds the scene's state, not the counter, so no id is reused.
 - A wall item (an opening, an equipment object, ADR 34) names its part, a wall-line edge by id and an offset in metres from that edge's start. An offset past the edge's end flags the item "needs a new place".
 - A roof item (a module field, a roof chimney, a roof window, existing PV) names its part and roof face by id.
 
@@ -62,6 +62,9 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *The document* is JSON of `version` (1), `nextId` and `scene`. Beside an unknown version and an unknown field, loading refuses an id named twice, an id the counter has not reached and a reference to no element.
 - *Beside, then instead.* Until step 2's editor is on the engine, `@sunreye/scene` keeps its TypeScript operations and offers the engine beside them.
 - *The handle.* The glue crate names each engine by a number. A reply is a JSON header followed by the meshes' bytes, which the wrapper copies into typed arrays of its own. The wrapper takes an instance of the artifact, so that `pv` can later read the scene in the same memory.
+
+**(amended 2026-11-27, spec #896 ticket 3)**
+- *The id counter and drags.* Only a cancelled drag takes the counter back, to where the drag began (ADR 31): what it drew was never in the scene. Within a drag each preview counts from there again.
 
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
