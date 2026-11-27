@@ -66,6 +66,18 @@ function areaOf(halves: readonly Half[], places: ReadonlyMap<Id, Flat>): number 
   return area;
 }
 
+/** The round of halves from `start` back to it, none of them `seen` before: each is seen now. */
+function roundFrom(start: Half, fans: ReadonlyMap<Id, readonly Half[]>, seen: Set<Half>): Half[] {
+  const round: Half[] = [];
+
+  for (let half: Half | undefined = start; half && !seen.has(half); half = nextOf(half, fans)) {
+    seen.add(half);
+    round.push(half);
+  }
+
+  return round;
+}
+
 /** The lines on the outer round of their drawing: a round that encloses nothing, anticlockwise,
  * is a loop's inside. */
 export function outerOf(lines: readonly Drawn[], places: ReadonlyMap<Id, Flat>): Id[] {
@@ -73,18 +85,12 @@ export function outerOf(lines: readonly Drawn[], places: ReadonlyMap<Id, Flat>):
   const seen = new Set<Half>();
   const outer = new Set<Id>();
 
-  for (const fan of fans.values())
-    for (const start of fan) {
-      const round: Half[] = [];
+  for (const start of [...fans.values()].flat()) {
+    const round = roundFrom(start, fans, seen);
 
-      for (let half: Half | undefined = start; half && !seen.has(half); half = nextOf(half, fans)) {
-        seen.add(half);
-        round.push(half);
-      }
-
-      if (round.length > 0 && areaOf(round, places) <= 0)
-        for (const { line } of round) outer.add(line);
-    }
+    if (round.length > 0 && areaOf(round, places) <= 0)
+      for (const { line } of round) outer.add(line);
+  }
 
   return lines.flatMap(({ id }) => (outer.has(id) ? [id] : []));
 }

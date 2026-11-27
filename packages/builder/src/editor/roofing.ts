@@ -25,9 +25,6 @@ interface Picked {
   readonly steps: readonly Id[];
 }
 
-/** What a line of the outline is: an eave until marked. */
-export type LineName = "eave" | "gable" | "step";
-
 /** The free lines of the drawing `building`: the edges no wall stands on, and the outer ones. */
 function linesOf(building: Id, { reads }: Desk): Pick<Picked, "lines" | "outer"> | undefined {
   const read = reads.read([building]);

@@ -59,16 +59,21 @@ function drawnBy({ created, changed }: Answer): Id | undefined {
 
 const same = (a: Flat, b: Flat): boolean => a[0] === b[0] && a[1] === b[1];
 
+/** The line from the chain's last point to where the pointer snapped. */
+function lineOf({ level, from }: Chain, { place }: Snapped): NonNullable<Shown["line"]> {
+  const to: Vec3 = [place[0], level.height, place[1]];
+
+  return { from: [from[0], level.height, from[1]], to };
+}
+
 /** What shows: the line from the chain's last point to the pointer, and the snap that caught. */
 function shownOf(chain: Chain | undefined, at: Snapped | undefined, pixel: Pixel): Shown {
-  const height = chain?.level.height ?? 0;
-  const to: Vec3 | undefined = at && [at.place[0], height, at.place[1]];
-  const line = chain && to && { from: [chain.from[0], height, chain.from[1]] as const, to };
-  const snap = at?.name && { at: pixel, name: at.name };
+  if (at === undefined || (chain === undefined && at.name === undefined)) return NOTHING;
 
-  if (line === undefined && snap === undefined) return NOTHING;
-
-  return { ...(line && { line }), ...(snap && { snap }) };
+  return {
+    ...(chain && { line: lineOf(chain, at) }),
+    ...(at.name && { snap: { at: pixel, name: at.name } }),
+  };
 }
 
 class Line implements Tool {
@@ -84,21 +89,37 @@ class Line implements Tool {
   pointer(input: Pointed, desk: Desk): void {
     const { phase, id, button } = input;
 
-    if (phase === "down") {
-      if (button === 0) this.#held = id;
+    if (phase === "down") this.#held = button === 0 ? id : this.#held;
+    else if (phase === "move") this.#moved(input, desk);
+    else {
+      const clicked = phase === "up" && this.#held === id;
 
-      return;
+      this.#held = undefined;
+      this.#shown = NOTHING;
+
+      if (clicked) this.#clicked(input, desk);
     }
+  }
 
-    const level = this.#chain?.level ?? levelOf(input.ray, desk);
+  /** The chain follows the pointer, and the snap that caught is named. */
+  #moved(input: Pointed, desk: Desk): void {
+    this.#shown = shownOf(
+      this.#chain,
+      this.#pointed(input, this.#levelAt(input, desk), desk),
+      input.pixel,
+    );
+  }
+
+  /** The chain's level, or where one started at `input` would be drawn. */
+  #levelAt({ ray }: Pointed, desk: Desk): Level {
+    return this.#chain?.level ?? levelOf(ray, desk);
+  }
+
+  /** Where `input` points on `level`, snapped from the chain's last point unless Alt is held. */
+  #pointed({ ray, modifiers }: Pointed, level: Level, desk: Desk): Snapped | undefined {
     const from = this.#chain?.from;
-    const at = penned(input.ray, level, desk, { off: input.modifiers.alt, ...(from && { from }) });
 
-    if (phase === "up" && this.#held === id && at !== undefined) this.#clicked(at, level, desk);
-
-    if (phase !== "move") this.#held = undefined;
-
-    this.#shown = shownOf(this.#chain, phase === "move" ? at : undefined, input.pixel);
+    return penned(ray, level, desk, { off: modifiers.alt, ...(from && { from }) });
   }
 
   /** Esc ends the chain under way, taking its drawing out where it is left open. */
@@ -117,24 +138,35 @@ class Line implements Tool {
     this.#shown = NOTHING;
   }
 
-  #clicked(at: Snapped, level: Level, desk: Desk): void {
+  #clicked(input: Pointed, desk: Desk): void {
+    const level = this.#levelAt(input, desk);
+    const at = this.#pointed(input, level, desk);
     const chain = this.#chain;
 
-    if (chain === undefined) {
-      const on = at.point ?? at.edge;
+    if (at === undefined) return;
 
-      tidied(on === undefined ? undefined : desk.buildingOf(on), desk);
-      this.#chain = { level, from: at.place };
-    } else if (same(at.place, chain.from)) this.#ended(desk);
-    else {
-      const answer = desk.step({ op: "drawLine", points: [chain.from, at.place] });
+    if (chain === undefined) this.#started(at, level, desk);
+    else if (same(at.place, chain.from)) this.#ended(desk);
+    else this.#drawn(chain, at.place, desk);
+  }
 
-      if (answer === undefined) return;
+  /** A chain's first click: the drawings left open go, but the one it starts on. */
+  #started({ place, point, edge }: Snapped, level: Level, desk: Desk): void {
+    const on = point ?? edge;
 
-      const edge = drawnBy(answer) ?? chain.edge;
+    tidied(on === undefined ? undefined : desk.buildingOf(on), desk);
+    this.#chain = { level, from: place };
+  }
 
-      this.#chain = { level, from: at.place, ...(edge !== undefined && { edge }) };
-    }
+  /** A line from the chain's last point to `place`, one step; refused, the chain stays. */
+  #drawn(chain: Chain, place: Flat, desk: Desk): void {
+    const answer = desk.step({ op: "drawLine", points: [chain.from, place] });
+
+    if (answer === undefined) return;
+
+    const edge = drawnBy(answer) ?? chain.edge;
+
+    this.#chain = { ...chain, from: place, ...(edge !== undefined && { edge }) };
   }
 
   /** Ends the chain: its drawing goes where it closes no loop. */

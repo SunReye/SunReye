@@ -14,10 +14,11 @@ export interface Gesture {
   readonly at: (ray: Ray) => readonly number[] | undefined;
   readonly operation: (values: readonly number[]) => Operation;
   /** The values snapped, unless `off`, and the snap that caught; none where it never snaps. */
-  readonly snap?: (values: readonly number[], off: boolean) => Snapped;
+  readonly snap?: (values: readonly number[], off: boolean) => Caught;
 }
 
-export interface Snapped {
+/** Values snapped, and the snap that caught. */
+export interface Caught {
   readonly values: readonly number[];
   readonly name?: SnapName;
 }

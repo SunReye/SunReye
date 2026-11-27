@@ -19,30 +19,30 @@ const REACH = 16;
 
 const GROUND: Level = { standing: "ground", height: 0 };
 
-/** The plan place of point `id` in `derived`. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a value's arrays are the engine's.
-function placeOf(derived: ReadonlyMap<Id, Derived>, id: Id): Flat | undefined {
-  const point = derived.get(id);
+/** What the engine reads of element `id`; nothing where it refuses. */
+function valueOf({ reads }: Desk, id: Id): Derived | undefined {
+  const read = reads.read([id]);
+
+  return "refused" in read ? undefined : read.derived.get(id);
+}
+
+/** The plan place of point `id`. */
+function placeOf(desk: Desk, id: Id): Flat | undefined {
+  const point = valueOf(desk, id);
 
   return point?.kind === "point" ? [point.x, point.z] : undefined;
 }
 
-/** The eave of face `face`: its base edge's two ends; none for a face without one. */
-function eaveOf(face: Id, { reads }: Desk): Segment | undefined {
-  const read = reads.read([face]);
-  const derived = "refused" in read ? undefined : read.derived.get(face);
-  const base = derived?.kind === "face" ? derived.baseEdge : undefined;
-  const edge = base === undefined ? undefined : reads.read([base]);
+/** The eave of face `face`: its base edge's two ends; none for a face without one. An edge reads
+ * the points it runs between, not their places. */
+function eaveOf(face: Id, desk: Desk): Segment | undefined {
+  const value = valueOf(desk, face);
+  const base = value?.kind === "face" ? value.baseEdge : undefined;
+  const line = base === undefined ? undefined : valueOf(desk, base);
 
-  if (base === undefined || edge === undefined || "refused" in edge) return undefined;
+  if (line?.kind !== "edge") return undefined;
 
-  const line = edge.derived.get(base);
-  // An edge reads the points it runs between, not their places.
-  const ends = line?.kind === "edge" ? reads.read([line.from, line.to]) : undefined;
-
-  if (line?.kind !== "edge" || ends === undefined || "refused" in ends) return undefined;
-
-  const [from, to] = [placeOf(ends.derived, line.from), placeOf(ends.derived, line.to)];
+  const [from, to] = [placeOf(desk, line.from), placeOf(desk, line.to)];
 
   return from && to && [from, to];
 }

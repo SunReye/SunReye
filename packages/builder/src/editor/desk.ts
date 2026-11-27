@@ -22,7 +22,6 @@ export interface Reach {
 export function deskOf(name: string, { cameras, picks, steps, published, choose }: Reach): Desk {
   const camera = cameras.cameraOf(name);
   const canvas = cameras.sizeOf(name);
-  const { drag } = steps;
 
   return {
     camera,
@@ -55,14 +54,14 @@ export function deskOf(name: string, { cameras, picks, steps, published, choose 
     selection: picks.selected,
     grip: published.parts.grip,
     handles: published.view.handles,
-    begin: (operation) => drag.begin(operation),
-    preview: (operation) => drag.preview(operation),
+    begin: (operation) => steps.drag.begin(operation),
+    preview: (operation) => steps.drag.preview(operation),
     commit: () => {
-      drag.commit();
+      steps.drag.commit();
     },
     cancel: () => {
-      drag.cancel();
+      steps.drag.cancel();
     },
-    amend: (operation) => drag.amend(operation),
+    amend: (operation) => steps.drag.amend(operation),
   };
 }
