@@ -225,3 +225,20 @@ pub fn triangles(polygon: &[Flat]) -> Vec<[usize; 3]> {
 
     cut
 }
+
+/// Whether two outlines, each counter-clockwise seen from above, share ground: more than a
+/// [`SLIVER`], so two that only touch along a side or at a corner share none.
+pub fn shared(one: &[Flat], other: &[Flat]) -> bool {
+    let cut = cells(other);
+
+    cells(one).iter().any(|cell| {
+        cut.iter().any(|within| {
+            let sides = within.iter().zip(within.iter().cycle().skip(1));
+            let common = sides.fold(cell.clone(), |piece, (&from, &to)| {
+                clip(&piece, |at| cross(from, to, at))
+            });
+
+            area(&common) > SLIVER
+        })
+    })
+}

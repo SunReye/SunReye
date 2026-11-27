@@ -91,23 +91,42 @@ pub fn stood_on(building: &Building, face: Id, pieces: &[Vec<[f64; 3]>]) -> f64 
         .parts
         .iter()
         .filter(|part| part.standing == Standing::Face(face));
-    let walls = stood.flat_map(|part| {
-        let corners: Vec<Flat> = part.sides(building).iter().map(|side| side.1[0]).collect();
-
-        cells(&corners)
+    let walls = stood.flat_map(|part| cells(&part.corners(building)));
+    // What no wall stands on: each wall's cell taken out of what the walls before it left, so
+    // ground two parts share is taken once.
+    let free = walls.fold(pieces.to_vec(), |pieces, wall| {
+        pieces
+            .iter()
+            .flat_map(|piece| beside(piece, &wall))
+            .collect()
     });
-    let taken = walls.flat_map(|wall| {
-        pieces.iter().map(move |piece| {
-            let sides = wall.iter().zip(wall.iter().cycle().skip(1));
-            let under = sides.fold(piece.clone(), |piece, (&from, &to)| {
+    let area = |pieces: &[Vec<[f64; 3]>]| -> f64 {
+        pieces.iter().map(|piece| crate::polygon::area(piece)).sum()
+    };
+
+    area(pieces) - area(&free)
+}
+
+/// The convex `piece` in space less what lies, seen from above, in the convex `wall`: for each
+/// of the wall's sides, what is inside those before it and outside it.
+fn beside(piece: &[[f64; 3]], wall: &[Flat]) -> Vec<Vec<[f64; 3]>> {
+    let sides: Vec<(Flat, Flat)> = wall
+        .iter()
+        .copied()
+        .zip(wall.iter().copied().cycle().skip(1))
+        .collect();
+    let outside = sides.iter().enumerate().map(|(nth, &(from, to))| {
+        let within = sides
+            .iter()
+            .take(nth)
+            .fold(piece.to_vec(), |piece, &(from, to)| {
                 behind(&piece, from, to)
             });
 
-            crate::polygon::area(&under)
-        })
+        behind(&within, to, from)
     });
 
-    taken.sum()
+    outside.filter(|piece| piece.len() > 2).collect()
 }
 
 /// The part of the convex `piece` in space that lies, seen from above, on the inner side of

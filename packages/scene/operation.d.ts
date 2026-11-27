@@ -175,8 +175,9 @@ export type Operation =
   | {
       /** A new part standing on a roof face of another part, its front toward the face's low
        * side and its top meeting the face at its back. Its building's recipe goes. Refused off
-       * its face (`off_face`), on a face without slope (`wrong_kind`) or not fitting its size
-       * (`invalid_number`). */
+       * its face (`off_face`), on a face without slope (`wrong_kind`), not fitting its size
+       * (`invalid_number`) or where its walls would stand on ground another part on the face
+       * stands on (`overlapping_part`, naming those parts). */
       readonly op: "placeDormer";
       readonly dormer: ReadyDormer;
       readonly face: Id;

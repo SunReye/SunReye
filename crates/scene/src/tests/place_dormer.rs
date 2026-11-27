@@ -345,3 +345,57 @@ fn every_ready_dormer_loads_back_to_the_same_document_and_reading() {
         assert_eq!(loaded.changed, engine.read(&[Id(1)]).unwrap(), "{ready:?}");
     }
 }
+
+/// The dormer of these tests `east` metres further east.
+fn beside(east: f64) -> Operation {
+    Operation::PlaceDormer(PlaceDormer {
+        middle: [5.0 + east, 6.0],
+        ..dormer(ReadyDormer::Schleppgaube, Some(1.0))
+    })
+}
+
+#[test]
+fn a_dormer_overlapping_another_on_its_face_is_refused() {
+    let (mut engine, _) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, Some(1.0)));
+    let before = engine.save().unwrap();
+
+    // Half its width east: the two would share 1 m by 2 m of the face.
+    assert_eq!(
+        engine.apply(&beside(1.0)),
+        Err(Refusal {
+            code: Code::OverlappingPart,
+            ids: vec![Id(13)]
+        })
+    );
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
+fn a_dormer_cheek_to_cheek_with_another_is_taken() {
+    let (mut engine, _) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, Some(1.0)));
+
+    assert_eq!(engine.apply(&beside(2.0)).unwrap().created[0], Id(23));
+    reloads(&engine);
+}
+
+#[test]
+fn dormers_moved_onto_each_other_take_the_place_they_share_out_of_the_module_area_once() {
+    let (mut engine, _) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, Some(1.0)));
+
+    engine.apply(&beside(2.0)).unwrap();
+
+    // A move is not refused between parts: the second dormer, part 23, goes 1 m west onto
+    // the first. Seen from above their walls stand on 3 m by 2 m of the face, not on 2 by 2
+    // twice; the face rises 1 m per metre.
+    let moved = engine
+        .apply(&super::r#move::moved(&[23], [-1.0, 0.0]))
+        .unwrap();
+    let crate::Derived::Face {
+        area, module_area, ..
+    } = moved.changed.derived[&Id(11)]
+    else {
+        panic!("11 is no face");
+    };
+
+    close(area - module_area, 6.0 * std::f64::consts::SQRT_2);
+}

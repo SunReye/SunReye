@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;
-use crate::flat::{Flat, NEAR, length, parallel, run, span};
+use crate::flat::{Flat, NEAR, length, parallel, run, shared, span};
 use crate::scene::{Building, Edge, Face, Item, Part, Point, Scene, Standing};
 use crate::{Code, Id, Refusal, polygon, roof};
 
@@ -441,6 +441,25 @@ fn areas(building: &Building) -> Vec<(Id, f64)> {
         .flat_map(|roof| roof.faces)
         .map(|(id, pieces)| (id, pieces.iter().map(|piece| polygon::area(piece)).sum()))
         .collect()
+}
+
+/// Refuses a part whose wall line would run round `walls` on `face` where another part of
+/// `building` stands on that face: a module's place is taken once (ADR 35). Parts that only
+/// touch, cheek to cheek, stand apart.
+pub fn apart(building: &Building, face: Id, walls: &[Flat]) -> Result<(), Refusal> {
+    let stood = building.parts.iter().filter(|part| {
+        part.standing == Standing::Face(face) && shared(walls, &part.corners(building))
+    });
+    let ids: Vec<Id> = stood.map(|part| part.id).collect();
+
+    if ids.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal {
+            code: Code::OverlappingPart,
+            ids,
+        })
+    }
 }
 
 type Side = (Id, [Flat; 2]);

@@ -271,6 +271,11 @@ impl Part {
             .any(|id| id == face)
     }
 
+    /// Its wall line's corners, in the wall line's order.
+    pub fn corners(&self, building: &Building) -> Vec<Flat> {
+        self.sides(building).iter().map(|side| side.1[0]).collect()
+    }
+
     /// Where each wall-line edge starts and ends, in the wall line's order.
     pub fn sides(&self, building: &Building) -> Vec<(Id, [Flat; 2])> {
         self.wall_line

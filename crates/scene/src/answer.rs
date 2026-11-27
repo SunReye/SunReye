@@ -115,6 +115,8 @@ pub enum Code {
     OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
+    /// A part would stand where another part on the same face stands.
+    OverlappingPart,
     UnknownField,
     UnknownFormatVersion,
     UnknownId,

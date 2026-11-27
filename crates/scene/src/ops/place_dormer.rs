@@ -88,6 +88,10 @@ impl PlaceDormer {
             });
         }
 
+        let walls: Vec<Flat> = shape.corners.iter().map(|&corner| place(corner)).collect();
+
+        shape::apart(building, self.face, &walls)?;
+
         let mut building = building.clone();
 
         // A part more is no roof its recipe makes.

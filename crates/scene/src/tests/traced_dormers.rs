@@ -4,7 +4,9 @@ use super::draw_line::draw;
 use super::place_dormer::{dormer, on_a_satteldach};
 use super::roof_from_lines::{edge, faces, lines};
 use super::{close, heights, placed, reloads};
-use crate::{Engine, Id, Operation, ReadyDormer, ReadyRoof, RoofFromLines, Standing};
+use crate::{
+    Code, Engine, Id, Operation, ReadyDormer, ReadyRoof, Refusal, RoofFromLines, Standing,
+};
 
 use super::Flat;
 
@@ -206,4 +208,40 @@ fn only_a_part_on_a_face_may_have_its_eaves_on_what_it_stands_on() {
     assert_eq!(stood(Standing::Height(2.0), 0.0), invalid);
     stood(Standing::Height(2.0), 3.0).unwrap();
     stood(Standing::Face(Id(11)), 0.0).unwrap();
+}
+
+#[test]
+fn a_dormer_traced_over_another_on_its_face_is_refused() {
+    // The ready dormer's walls stand from x = 4 to 6; the traced one's, 0.3 m in from its
+    // lines, from 5.3 to 7.7.
+    let (mut engine, _) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, Some(1.0)));
+
+    draw(&mut engine, &round(5.0, 5.0, 8.0, 7.0)).unwrap();
+
+    let before = engine.save().unwrap();
+    let level = |engine: &Engine| {
+        Operation::RoofFromLines(RoofFromLines {
+            edges: lines(engine),
+            eaves: Vec::new(),
+            steps: Vec::new(),
+            eave_height: 2.0,
+            top: None,
+            standing: Standing::Face(Id(11)),
+        })
+    };
+
+    assert_eq!(
+        engine.apply(&level(&engine)),
+        Err(Refusal {
+            code: Code::OverlappingPart,
+            ids: vec![Id(13)]
+        })
+    );
+    assert_eq!(engine.save().unwrap(), before);
+
+    // Beside it, from 6.3 on, it is taken.
+    let (mut engine, _) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, Some(1.0)));
+
+    draw(&mut engine, &round(6.0, 5.0, 8.0, 7.0)).unwrap();
+    engine.apply(&level(&engine)).unwrap();
 }

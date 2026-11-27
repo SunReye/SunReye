@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
-use super::fixed;
 use super::loops::{self, Loops, place};
+use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{Flat, NEAR, cross, outward, widened};
 use crate::roof;
@@ -96,7 +96,7 @@ impl RoofFromLines {
             draft.warn(Code::OverhangShrunk, vec![part.id]);
         }
 
-        let host = self.host(draft.scene)?;
+        let host = self.host(draft.scene, &corners)?;
         let settled = self.settled(&drawing, (building, part), &traced, draft);
 
         if let Some(drawn) = draft.scene.buildings.get_mut(index) {
@@ -151,8 +151,9 @@ impl RoofFromLines {
         faces
     }
 
-    /// The place in the scene of the building whose face the part stands on.
-    fn host(&self, scene: &Scene) -> Result<Option<usize>, Refusal> {
+    /// The place in the scene of the building whose face the part stands on, its wall line
+    /// round `walls`: refused where another part stands there on that face.
+    fn host(&self, scene: &Scene, walls: &[Flat]) -> Result<Option<usize>, Refusal> {
         let Standing::Face(face) = self.standing else {
             return Ok(None);
         };
@@ -167,6 +168,9 @@ impl RoofFromLines {
             Code::UnknownId
         };
         let host = scene.buildings.iter().position(holds);
+        let building = host.and_then(|host| scene.buildings.get(host));
+
+        building.map_or(Ok(()), |building| shape::apart(building, face, walls))?;
 
         host.map(Some).ok_or_else(|| Refusal {
             code,

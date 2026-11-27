@@ -78,6 +78,7 @@ export type Code =
   | "off_face"
   | "other_operation"
   | "overhang_shrunk"
+  | "overlapping_part"
   | "unknown_field"
   | "unknown_format_version"
   | "unknown_id"
