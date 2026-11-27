@@ -42,12 +42,10 @@ export function chordOf({
   return `${mod ? "mod+" : ""}${alt ? "alt+" : ""}${mod && shift ? "shift+" : ""}${key.toLowerCase()}`;
 }
 
-/** Where an action is asked for: the built modes and kinds of the filter in force, and how many
- * objects are selected. */
-export interface Here {
-  readonly modes: readonly Mode[];
-  readonly pickable: readonly Kind[];
-  readonly selected: number;
+/** What an action is asked of: the filter in force and what is selected. */
+export interface Asked {
+  readonly filter: { readonly pickable: readonly Kind[] };
+  readonly selected: readonly unknown[];
 }
 
 /** The actions that are done to the selection, and need one. */
@@ -57,13 +55,16 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
   "duplicate",
 ]);
 
-/** Whether `action` can be asked for `here`: a mode the filter offers and is built, a verb on a
- * selection, Save and the history always. */
+/** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
+ * on a selection, Save and the history always. */
 export function offers(
   action: Exclude<Action, "alignView">,
-  { modes, pickable, selected }: Readonly<Here>,
+  modes: readonly Mode[],
+  { filter, selected }: Readonly<Asked>,
 ): boolean {
   if (action === "save" || action === "undo" || action === "redo") return true;
 
-  return offered(action, modes, pickable) && (selected > 0 || !ON_SELECTION.has(action));
+  return (
+    offered(action, modes, filter.pickable) && (selected.length > 0 || !ON_SELECTION.has(action))
+  );
 }

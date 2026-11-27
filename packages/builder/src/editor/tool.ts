@@ -123,8 +123,9 @@ const STILL = 4;
 export const still = (from: Pixel, to: Pixel): boolean =>
   Math.hypot(to[0] - from[0], to[1] - from[1]) <= STILL;
 
-/** The right button: a click is a press let go where it was pressed. */
-export class RightButton {
+/** A button of the pointer, the right or the left: a click is a press let go where it was
+ * pressed. */
+export class Button {
   #pressed: { readonly id: number; readonly at: Pixel } | undefined;
 
   /** Answers whether `pointed` lets go of a press where it was pressed. */

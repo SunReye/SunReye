@@ -4,15 +4,12 @@
 // refuses reads while one runs.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import type { Mode } from "./filter.ts";
+import { OUTLINING, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { outlineHandles } from "./outline.ts";
 import type { Picks } from "./picks.ts";
 import { sizers } from "./sizing.ts";
 import { folded, stoodOn, type Stood } from "./stood.ts";
-
-/** Edit shape, as a filter names it. */
-const OUTLINING = "editShape" satisfies Mode;
 
 /** The modes whose handles stand on the one selected object, and what makes them. */
 const STANDING: Partial<Record<Mode, (stood: Stood) => readonly Handle[]>> = {

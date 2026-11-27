@@ -369,6 +369,7 @@
   "editor_menu_move": "Move",
   "editor_menu_rotate": "Rotate",
   "editor_menu_resize": "Resize",
+  "editor_menu_edit_shape": "Edit shape",
   "editor_menu_duplicate": "Duplicate",
   "editor_menu_insert_point": "Insert point",
   "editor_menu_delete": "Delete",

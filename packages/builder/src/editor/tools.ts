@@ -1,11 +1,11 @@
 // The modes built so far (ADR 31, #908): each later mode registers its tool here, and its verb
 // shows in the menu once it does.
-import type { Filter, Mode } from "./filter.ts";
+import { OUTLINING, type Filter, type Mode } from "./filter.ts";
 import { outlining } from "./outlining.ts";
 import { rectangle } from "./rectangle.ts";
 import { select } from "./select.ts";
 import {
-  RightButton,
+  Button,
   type Desk,
   type Modifiers,
   type PointerInput,
@@ -14,12 +14,9 @@ import {
 } from "./tool.ts";
 import { transform } from "./transform.ts";
 
-export { RightButton, select };
+export { Button, select };
 
 export type { Desk, Modifiers, Mode, PointerInput, Pointed, Tool };
-
-/** Edit shape, as a filter names it. */
-const OUTLINING = "editShape" satisfies Mode;
 
 export const TOOLS: Partial<Record<Mode, () => Tool>> = {
   select,

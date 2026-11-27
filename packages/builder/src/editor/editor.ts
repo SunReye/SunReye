@@ -1,6 +1,7 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
+import { Clicks } from "./clicks.ts";
 import { deskOf } from "./desk.ts";
 import { chordOf, KEYS, offers, type Action, type KeyInput } from "./keys.ts";
 import type { Opening } from "./opening.ts";
@@ -10,7 +11,7 @@ import { isStep, Steps, type Step } from "./steps.ts";
 import {
   builtOf,
   GRIPPED,
-  RightButton,
+  Button,
   select,
   TOOLS,
   type Desk,
@@ -31,7 +32,8 @@ export class Editor {
   readonly #steps: Steps;
   readonly #cameras: Views;
   readonly #published: Published;
-  readonly #right = new RightButton();
+  readonly #right = new Button();
+  readonly #clicks: Clicks;
   #mode: Mode = "select";
   #modes: readonly Mode[];
   #tool: Tool = select();
@@ -41,6 +43,7 @@ export class Editor {
   constructor({ engine, clock, store, filters, document, canvases, views }: Readonly<Opening>) {
     this.#cameras = new Views({ engine, canvases, now: clock.now, keeping: views });
     this.#picks = new Picks(engine, filters);
+    this.#clicks = new Clicks(clock.now);
 
     if (document !== undefined) {
       const loaded = engine.load(document);
@@ -128,6 +131,8 @@ export class Editor {
       if (input.phase === "down") this.#picks.close();
 
       this.#tool.pointer(pointed, this.#desk(canvas));
+
+      if (this.#clicks.doubled(pointed)) this.#entered();
     }
 
     this.#publish();
@@ -210,15 +215,14 @@ export class Editor {
 
   /** Whether `action` is offered here: a built mode of the filter, a verb on a selection. */
   #offers(action: Action): boolean {
-    const { filter, selected } = this.#picks;
-
     if (action === "alignView") return this.#cameras.aligning;
 
-    return offers(action, {
-      modes: this.#modes,
-      pickable: filter.pickable,
-      selected: selected.length,
-    });
+    return offers(action, this.#modes, this.#picks);
+  }
+
+  /** A double click on an object enters Edit shape with it selected (ADR 31). */
+  #entered(): void {
+    if (this.#mode !== "editShape" && this.#picks.selected.length > 0) this.act("editShape");
   }
 
   /** What a mode reaches of the editor, on canvas `name`. */

@@ -3,10 +3,17 @@
 // bring objects add their kinds to the verbs that take them (#909, #910).
 import type { Code } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
-import type { Kind, Mode, Picked } from "./filter.ts";
+import { OUTLINING, type Kind, type Mode, type Picked } from "./filter.ts";
 
 /** What the menu offers for a selection. */
-export type Verb = "move" | "rotate" | "resize" | "duplicate" | "delete" | "properties";
+export type Verb =
+  | "move"
+  | "rotate"
+  | "resize"
+  | "editShape"
+  | "duplicate"
+  | "delete"
+  | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
 export type Why = Code | "one_object";
@@ -28,13 +35,25 @@ export interface Menu {
 }
 
 /** In the menu's order. */
-const VERBS: readonly Verb[] = ["move", "rotate", "resize", "duplicate", "delete", "properties"];
+const VERBS: readonly Verb[] = [
+  "move",
+  "rotate",
+  "resize",
+  "editShape",
+  "duplicate",
+  "delete",
+  "properties",
+];
+
+/** The verbs that take one object. */
+const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
   move: ["building", "part", "point"],
   rotate: ["building", "part", "point"],
   resize: ["building", "part"],
+  [OUTLINING]: ["building", "part"],
   // Obstacles and ground items join it with the engine's (#909).
   duplicate: ["building", "part"],
   delete: ["building", "part", "face", "edge", "point"],
@@ -66,7 +85,7 @@ function whyNot(verb: Verb, selection: readonly Picked[]): Why | undefined {
   if (verb !== "properties" && selection.some(({ kind }) => !takes.includes(kind)))
     return "wrong_kind";
 
-  return verb === "resize" && selection.length > 1 ? "one_object" : undefined;
+  return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
 
 /** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
