@@ -30,6 +30,23 @@ pub enum Derived {
     Edge {
         length: f64,
     },
+    /// Where a wall item stands, and whether it has lost that place.
+    #[serde(rename_all = "camelCase")]
+    WallItem {
+        part: Id,
+        edge: Id,
+        offset: f64,
+        width: f64,
+        needs_new_place: bool,
+    },
+    /// Where a roof item lies, and whether it has lost that place.
+    #[serde(rename_all = "camelCase")]
+    RoofItem {
+        part: Id,
+        face: Id,
+        centre: [f64; 2],
+        needs_new_place: bool,
+    },
 }
 
 /// Meshes and derived values by element id. A roof face's mesh is under the face's id, a wall's

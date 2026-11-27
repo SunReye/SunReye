@@ -368,6 +368,18 @@ _Avoid_: Footprint (of a building or part), eave line
 A building's side over one edge of its part's wall line, from the ground up to the roof above it, gable and step included.
 _Avoid_: Facade
 
+**Wall item**:
+Something standing on one wall of a part, at an offset along that wall's edge: an opening or an equipment object.
+_Avoid_: Wall object, attachment
+
+**Roof item**:
+Something lying on one roof face of a part: a module field, a roof chimney, a roof window, existing PV.
+_Avoid_: Roof object
+
+**Needs a new place**:
+What an item is when the wall or roof face it was on is gone or too short for it: kept, and shown to be placed again.
+_Avoid_: Orphaned, detached, invalid
+
 **Filter**:
 What the editor lets a person pick, and which modes it offers, at one stage of work: in Home Dach, Module, Verdrahtung and Equipment.
 _Avoid_: Stage, workspace, layer

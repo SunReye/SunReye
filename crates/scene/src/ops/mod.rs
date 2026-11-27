@@ -36,6 +36,8 @@ macro_rules! operations {
 
 // A new operation is its module and one line here, in alphabetical order.
 operations! {
+    add_roof_item::AddRoofItem,
+    add_wall_item::AddWallItem,
     delete::Delete,
     delete_point::DeletePoint,
     draw_rectangle::DrawRectangle,

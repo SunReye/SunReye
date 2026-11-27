@@ -7,8 +7,8 @@ use crate::scene::{Building, Recipe};
 use crate::{Id, Refusal};
 
 /// `old` as `recipe` makes it. An element survives where the building made again has one of its
-/// kind in its place; one it lacked takes a new id. Overhangs are not a recipe's: each surviving
-/// roof-outline edge keeps its own.
+/// kind in its place; one it lacked takes a new id. Overhangs and items are not a recipe's: each
+/// surviving roof-outline edge keeps its own overhang, and the building its items.
 pub fn rebuilt(
     old: &Building,
     recipe: &Recipe,
@@ -52,6 +52,9 @@ pub fn rebuilt(
             side.overhang = overhang;
         }
     }
+
+    // Items name ids: on a surviving one they stay placed, on one that went they need a new place.
+    building.items.clone_from(&old.items);
 
     Ok(building)
 }

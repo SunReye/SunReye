@@ -25,6 +25,39 @@ pub struct Building {
     /// What generated it, until an edit of its shape drops it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipe: Option<Recipe>,
+    /// What stands on its walls and lies on its roof faces.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<Item>,
+}
+
+/// Something anchored to a wall or a roof face by ids (ADR 30). It is kept when its place goes.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Item {
+    /// Stands on its part's wall over `edge`, from `offset` metres after the edge's start, for
+    /// `width` metres along it.
+    Wall {
+        id: Id,
+        part: Id,
+        edge: Id,
+        offset: f64,
+        width: f64,
+    },
+    /// Lies on the roof face `face` of its part, about the plan position `centre`.
+    Roof {
+        id: Id,
+        part: Id,
+        face: Id,
+        centre: [f64; 2],
+    },
+}
+
+impl Item {
+    pub const fn id(&self) -> Id {
+        match *self {
+            Self::Wall { id, .. } | Self::Roof { id, .. } => id,
+        }
+    }
 }
 
 /// A generator and its arguments.
@@ -142,6 +175,7 @@ impl Building {
             }],
             edges,
             recipe: None,
+            items: Vec::new(),
         }
     }
 
@@ -156,6 +190,7 @@ impl Building {
             .chain(self.points.iter().map(|point| point.id))
             .chain(self.edges.iter().map(|edge| edge.id))
             .chain(parts)
+            .chain(self.items.iter().map(Item::id))
     }
 
     /// The plan position an edge starts at and the one it ends at.

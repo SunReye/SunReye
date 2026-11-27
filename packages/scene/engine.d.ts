@@ -9,10 +9,31 @@ export type ReadyRoof = "satteldach" | "pultdach" | "flachdach" | "walmdach" | "
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
   | {
+      /** A new roof item: only its place, no rule of its kind. Its building keeps its recipe. */
+      readonly op: "addRoofItem";
+      readonly part: Id;
+      /** A roof face of the part. */
+      readonly face: Id;
+      /** x and z; its height is its face's there. */
+      readonly centre: readonly [number, number];
+    }
+  | {
+      /** A new wall item: only its place, no rule of its kind. Its building keeps its recipe. One
+       * that reaches past its edge's end is added needing a new place. */
+      readonly op: "addWallItem";
+      readonly part: Id;
+      /** An edge of the part's wall line. */
+      readonly edge: Id;
+      /** Metres from the edge's start to the item's near end. */
+      readonly offset: number;
+      /** Metres along the edge, above 0. */
+      readonly width: number;
+    }
+  | {
       /** Takes elements out: a part with its wall line, an edge with the parts whose wall line it
        * leaves open (their other edges stay as lines), a point as `deletePoint` does. */
       readonly op: "delete";
-      /** Buildings, parts, faces, edges and points. */
+      /** Buildings, parts, faces, edges, points and items. Only a building takes its items along. */
       readonly ids: readonly Id[];
     }
   | {
@@ -126,11 +147,28 @@ export interface Mesh {
 }
 
 /** The values the engine derives for an element: metres, square metres, degrees. A part's
- * heights are over its wall line; a face's area is its own, sloped, overhang included. */
+ * heights are over its wall line; a face's area is its own, sloped, overhang included. An item
+ * reads where it is now, after every split, join and merge, and needs a new place where its
+ * part, edge or face is gone or it reaches past its edge's end. */
 export type Derived =
   | { readonly kind: "part"; readonly eaveHeight: number; readonly ridgeHeight: number }
   | { readonly kind: "face"; readonly pitch: number; readonly area: number }
-  | { readonly kind: "edge"; readonly length: number };
+  | { readonly kind: "edge"; readonly length: number }
+  | {
+      readonly kind: "wallItem";
+      readonly part: Id;
+      readonly edge: Id;
+      readonly offset: number;
+      readonly width: number;
+      readonly needsNewPlace: boolean;
+    }
+  | {
+      readonly kind: "roofItem";
+      readonly part: Id;
+      readonly face: Id;
+      readonly centre: readonly [number, number];
+      readonly needsNewPlace: boolean;
+    };
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
  * under its wall-line edge's. */
