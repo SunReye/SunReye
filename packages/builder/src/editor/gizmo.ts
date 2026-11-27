@@ -97,28 +97,32 @@ function eaveOf({ derived }: Reading): Vec3 | undefined {
   return undefined;
 }
 
-/** The extent of `reading`'s meshes and points, as lowest and highest x, top and z. */
+/** Lowest and highest x, the top, lowest and highest z, widened as places are seen. */
+class Extent {
+  readonly bounds = [Infinity, -Infinity, 0, Infinity, -Infinity];
+
+  /** Widens it to the plan place `x`, `z`, `y` high. */
+  see(x: number, y: number, z: number): void {
+    const { bounds } = this;
+
+    [bounds[0], bounds[1]] = [Math.min(bounds[0] ?? x, x), Math.max(bounds[1] ?? x, x)];
+    bounds[2] = Math.max(bounds[2] ?? y, y);
+    [bounds[3], bounds[4]] = [Math.min(bounds[3] ?? z, z), Math.max(bounds[4] ?? z, z)];
+  }
+}
+
+/** The extent of `reading`'s meshes and points; none where it has neither. A running bound, as
+ * a large selection's vertices are too many to spread into one call. */
 function extentOf({ meshes, derived }: Reading): readonly number[] | undefined {
-  const xs: number[] = [];
-  const zs: number[] = [];
-  let top = 0;
+  const extent = new Extent();
 
   for (const { positions } of meshes.values())
-    for (let at = 0; at < positions.length; at += 3) {
-      xs.push(positions[at] ?? 0);
-      top = Math.max(top, positions[at + 1] ?? 0);
-      zs.push(positions[at + 2] ?? 0);
-    }
+    for (let at = 0; at < positions.length; at += 3)
+      extent.see(positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0);
 
-  for (const value of derived.values())
-    if (value.kind === "point") {
-      xs.push(value.x);
-      zs.push(value.z);
-    }
+  for (const value of derived.values()) if (value.kind === "point") extent.see(value.x, 0, value.z);
 
-  if (xs.length === 0) return undefined;
-
-  return [Math.min(...xs), Math.max(...xs), top, Math.min(...zs), Math.max(...zs)];
+  return Number.isFinite(extent.bounds[0]) ? extent.bounds : undefined;
 }
 
 /** Where the gizmo stands for the selection `reading` reads; none where it has no extent. */

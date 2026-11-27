@@ -102,6 +102,7 @@ export class Editor {
     if (this.#drag.running) return;
 
     this.#picks.choose(name);
+    this.#tool.forget?.();
     this.#modes = builtOf(this.#picks.filter);
 
     if (!this.#modes.includes(this.#mode)) this.#choose("select");
@@ -164,9 +165,9 @@ export class Editor {
     this.#publish();
   }
 
-  /** A value typed into field `at` of the value box. */
-  type(at: number, value: number): void {
-    this.#tool.type?.(at, value, this.#desk());
+  /** Values typed into the value box, one for each of its fields, taken together. */
+  type(values: readonly number[]): void {
+    this.#tool.type?.(values, this.#desk());
     this.#publish();
   }
 
@@ -192,7 +193,10 @@ export class Editor {
   #rightClick({ phase, id, ray, pixel }: PointerInput & { readonly pixel: Pixel }): void {
     if (phase === "down") this.#right = { id, at: pixel };
     else if (phase !== "move" && this.#right?.id === id) {
-      if (phase === "up" && still(this.#right.at, pixel)) this.#picks.menu(ray, pixel, this.#modes);
+      if (phase === "up" && still(this.#right.at, pixel)) {
+        this.#picks.menu(ray, pixel, this.#modes);
+        this.#tool.forget?.();
+      }
 
       this.#right = undefined;
     }

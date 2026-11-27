@@ -262,3 +262,35 @@ test("in Move a turned roof shows an arrow along its eave", () => {
 
   expect(shownHandles(editor)).toEqual(["x", "z", "eave", "free"]);
 });
+
+test("in Move a right click or a filter change elsewhere closes the value box", () => {
+  const { editor } = bench(twoHouses());
+
+  clickAt(editor, ON_A);
+  key(editor, "m");
+  pointer(editor, "up", dragArrow(editor, "x", [1]));
+  clickAt(editor, ON_B, { button: 2 });
+
+  // B is selected now: the values were A's.
+  expect(editor.view.selection).toEqual([B.part]);
+  expect(editor.view.values).toBeUndefined();
+
+  pointer(editor, "up", dragArrow(editor, "x", [1]));
+  editor.filter("module");
+
+  expect(editor.view.values).toBeUndefined();
+});
+
+test("in Move a house brought back by undo turns red when a drag runs into it", () => {
+  const { editor } = bench(twoHouses());
+
+  clickAt(editor, ON_B);
+  key(editor, "Delete");
+  key(editor, "z", { ctrl: true });
+  clickAt(editor, ON_A);
+  key(editor, "m");
+  dragArrow(editor, "x", [5]);
+
+  expect(editor.view.refused).toEqual({ code: "touching_building", ids: [B.building] });
+  expect(editor.view.red).toEqual(B.meshes);
+});

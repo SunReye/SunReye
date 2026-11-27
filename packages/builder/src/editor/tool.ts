@@ -96,8 +96,8 @@ export interface Tool {
   /** Esc: takes back what the mode holds, innermost first. False where it holds nothing, and the
    * editor returns to Select. */
   readonly escape: (desk: Desk) => boolean;
-  /** A value typed into field `at` of the value box. */
-  readonly type?: (at: number, value: number, desk: Desk) => void;
+  /** Values typed into the value box, one for each of its fields. */
+  readonly type?: (values: readonly number[], desk: Desk) => void;
   /** Another step was taken: what the mode held of the last one goes. */
   readonly forget?: () => void;
   /** What it shows now: another object whenever that changes, the same one while it does not. */

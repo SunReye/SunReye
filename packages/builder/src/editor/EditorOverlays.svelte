@@ -15,8 +15,8 @@
   }: {
     view: View;
     onact: (action: Action) => void;
-    /** A value typed into field `at` of the value box. */
-    ontype: (at: number, value: number) => void;
+    /** Values typed into the value box, one for each field. */
+    ontype: (values: readonly number[]) => void;
     /** Esc from a field of the value box. */
     onescape: () => void;
   } = $props();

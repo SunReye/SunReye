@@ -90,9 +90,9 @@
     editor?.act(action);
   }
 
-  /** A value typed into the value box. */
-  function type(at: number, value: number) {
-    editor?.type(at, value);
+  /** Values typed into the value box, one for each field. */
+  function type(values: readonly number[]) {
+    editor?.type(values);
   }
 
   /** Esc from a field of the value box: it backs out as on the canvas. */

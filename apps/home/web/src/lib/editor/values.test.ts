@@ -43,6 +43,25 @@ test("in Rotate a drag on the ring turns clockwise seen from above, the angle si
   expect(fieldsOf(editor)).toEqual([["angle", 300]]);
 });
 
+/** House A's corner at (2, -1). */
+const NORTH_EAST = 5;
+
+test("in Rotate a quarter turn on the ring takes the north-east corner south-east", () => {
+  const { editor, engine } = bench(twoHouses());
+
+  clickAt(editor, ON_A);
+  key(editor, "r");
+  pointer(editor, "up", dragRing(editor, [45, 90]));
+
+  const reading = engine.read([NORTH_EAST]);
+  const corner = "refused" in reading ? undefined : reading.derived.get(NORTH_EAST);
+
+  // (2, -1) about (0, 0.5), clockwise seen from above: east of the middle and south of it.
+  expect(
+    corner?.kind === "point" && [corner.x, corner.z].map((v) => Math.round(v * 1e6) / 1e6),
+  ).toEqual([1.5, 2.5]);
+});
+
 test("in Rotate typing 90 in the value box turns by exactly 90° in one undo step", () => {
   const { editor, engine } = bench(twoHouses());
   const turned = reference({ op: "rotate", ids: [A.part], centre: [0, 0.5], angle: 90 });
@@ -58,7 +77,7 @@ test("in Rotate typing 90 in the value box turns by exactly 90° in one undo ste
   expect(fieldsOf(editor)).toEqual([["angle", 0]]);
   expect(saved(engine)).toBe(before);
 
-  editor.type(0, 90);
+  editor.type([90]);
 
   expect(saved(engine)).toBe(turned);
   expect(fieldsOf(editor)).toEqual([["angle", 90]]);
@@ -78,7 +97,7 @@ test("in Rotate a value typed after a drag takes the drag's place: one undo step
   const before = saved(engine);
 
   pointer(editor, "up", dragRing(editor, [20, 33]));
-  editor.type(0, 90);
+  editor.type([90]);
 
   expect(saved(engine)).toBe(turned);
 
@@ -97,7 +116,7 @@ test("in Move a value typed during a drag ends it there as one undo step", () =>
   const before = saved(engine);
   const last = dragArrow(editor, "x", [1]);
 
-  editor.type(0, 3);
+  editor.type([3]);
 
   expect(saved(engine)).toBe(moved);
 
@@ -112,7 +131,7 @@ test("in Move a value typed during a drag ends it there as one undo step", () =>
   expect(saved(engine)).toBe(before);
 });
 
-test("in Move the free drag shows how far and which way, and a refused value keeps the step", () => {
+test("in Move the free drag shows how far and which way, and its fields are typed together", () => {
   const { editor, engine } = bench(twoHouses());
 
   clickAt(editor, ON_A);
@@ -130,16 +149,15 @@ test("in Move the free drag shows how far and which way, and a refused value kee
 
   const after = saved(engine);
 
-  // Due east lays A onto B.
-  editor.type(1, 90);
+  // 5 m due east lays A onto B.
+  editor.type([5, 90]);
 
   expect(editor.view.refused?.code).toBe("touching_building");
   expect(saved(engine)).toBe(after);
   expect(fieldsOf(editor)?.[1]).toEqual(["direction", 143.130102]);
 
-  // Typed one field after the other, each one step in the place of the last.
-  editor.type(0, 2);
-  editor.type(1, 90);
+  // Both fields go at once: 2 m due east is clear, though 5 m was not. One step in the drag's place.
+  editor.type([2, 90]);
 
   expect(fieldsOf(editor)).toEqual([
     ["distance", 2],

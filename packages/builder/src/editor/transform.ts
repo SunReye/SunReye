@@ -75,14 +75,13 @@ class Transform implements Tool {
     return taken;
   }
 
-  /** A value typed into field `at`: during a drag it ends the drag there; after one it takes
-   * that step's place; without one it is a step of its own. One undo step each way. */
-  type(at: number, value: number, desk: Desk): void {
+  /** Values typed into every field: during a drag they end the drag there; after one they take
+   * that step's place; without one they are a step of their own. One undo step each way. */
+  type(values: readonly number[], desk: Desk): void {
     const box = this.#box;
 
-    if (box === undefined) return;
+    if (box === undefined || values.length !== box.values.length) return;
 
-    const values = box.values.map((each, field) => (field === at ? value : each));
     const operation = box.gesture.operation(values);
 
     if (this.#drag === undefined) {

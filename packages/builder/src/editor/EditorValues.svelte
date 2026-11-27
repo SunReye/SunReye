@@ -1,7 +1,7 @@
 <!--
   The value box (ADR 31, #924): beside the pointer, the drag's live values, each a field that takes
-  a typed value on Enter. Tab moves between the fields. Esc in a field backs out as it does on
-  the canvas.
+  typed values: Enter in any field sends every field's value at once, so a pair half typed is never
+  applied. Tab moves between the fields. Esc in a field backs out as it does on the canvas.
 -->
 <script lang="ts">
   import { Input } from "@sunreye/ui/input";
@@ -14,8 +14,8 @@
     onescape,
   }: {
     values: Values;
-    /** A value typed into field `at`. */
-    ontype: (at: number, value: number) => void;
+    /** Values typed, one for each field. */
+    ontype: (values: readonly number[]) => void;
     onescape: () => void;
   } = $props();
 
@@ -28,17 +28,30 @@
   /** A typed number: a decimal comma as a point. */
   const numberOf = (text: string): number => Number(text.trim().replace(",", "."));
 
-  function typed(at: number, { currentTarget }: Event & { currentTarget: HTMLInputElement }) {
-    const value = numberOf(currentTarget.value);
+  /** Every field's typed number in the box `input` is in; none while one is empty or no number. */
+  function typed(input: HTMLInputElement): readonly number[] | undefined {
+    const texts = [...(input.closest("[role=group]")?.querySelectorAll("input") ?? [])].map(
+      (field) => field.value.trim(),
+    );
 
-    if (currentTarget.value.trim() !== "" && Number.isFinite(value)) ontype(at, value);
+    const numbers = texts.map((text) => numberOf(text));
+
+    return texts.includes("") || numbers.some((value) => !Number.isFinite(value))
+      ? undefined
+      : numbers;
   }
 
-  function key(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
+  function key(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onescape();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
 
-    event.preventDefault();
-    onescape();
+      const numbers = typed(event.currentTarget);
+
+      if (numbers !== undefined) ontype(numbers);
+    }
   }
 </script>
 
@@ -49,7 +62,7 @@
   style:left="{values.at[0] + 16}px"
   style:top="{values.at[1] + 16}px"
 >
-  {#each values.fields as { name, value }, at (name)}
+  {#each values.fields as { name, value } (name)}
     {@const { label, unit, digits } = FIELDS[name]}
     <label class="flex items-center gap-1">
       <span class="text-muted-foreground">{label()}</span>
@@ -57,9 +70,6 @@
         class="h-7 w-20 tabular-nums"
         inputmode="decimal"
         value={value.toFixed(digits)}
-        onchange={(event) => {
-          typed(at, event);
-        }}
         onkeydown={key}
       />
       <span class="text-muted-foreground">{unit}</span>

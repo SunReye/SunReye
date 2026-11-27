@@ -99,7 +99,7 @@ async function mounted(store: Store): Promise<readonly [number, number]> {
   return [canvas.left + x, canvas.top + y];
 }
 
-test("in Move the value box takes a typed distance, moves between fields on Tab, closes on Esc", async () => {
+test("in Move the value box takes its fields together on Enter, moves between them on Tab, closes on Esc", async () => {
   const kept: string[] = [];
 
   const top = await mounted({
@@ -127,9 +127,12 @@ test("in Move the value box takes a typed distance, moves between fields on Tab,
 
   expect(document.activeElement).toBe(direction.element());
 
-  // 3 m due east.
+  // 3 m due east, the direction typed first: leaving its field applies nothing.
   await userEvent.fill(direction, "90");
   await userEvent.click(distance);
+
+  await expect.element(unsaved).not.toBeInTheDocument();
+
   await userEvent.fill(distance, "3");
   await userEvent.keyboard("{Enter}");
 
