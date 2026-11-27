@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::shape;
+use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::scene::{Building, Part};
 use crate::{Code, Id, Refusal, roof};
@@ -22,6 +22,8 @@ impl MovePoint {
         if !self.to.iter().all(|at| at.is_finite()) {
             return Err(Refusal::of(Code::InvalidNumber));
         }
+
+        fixed::unedited(draft.scene, &[self.point])?;
 
         let building = shape::owner(draft.scene, self.point, |building| {
             building.points.iter().any(|point| point.id == self.point)

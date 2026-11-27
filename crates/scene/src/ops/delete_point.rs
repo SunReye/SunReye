@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::shape;
+use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::{Id, Refusal};
 
@@ -14,6 +14,8 @@ pub struct DeletePoint {
 
 impl DeletePoint {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        fixed::unedited(draft.scene, &[self.point])?;
+
         let building = shape::owner(draft.scene, self.point, |building| {
             building.points.iter().any(|point| point.id == self.point)
         })?;

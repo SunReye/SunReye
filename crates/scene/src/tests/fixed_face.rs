@@ -1,6 +1,10 @@
 use std::ops::Add;
 
+use super::delete::deleted;
+use super::delete_point::deleted as point_deleted;
+use super::insert_point::inserted;
 use super::r#move::moved;
+use super::move_point::moved as point_moved;
 use super::resize::resize;
 use super::{close, corners, face, heights, placed};
 use crate::{Code, Engine, Id, Operation, ReadyRoof, Refusal, Rotate, SetPitch};
@@ -150,11 +154,20 @@ fn a_cancelled_drag_puts_a_fixed_face_back() {
 }
 
 #[test]
-fn moving_some_points_of_a_part_would_leave_its_fixed_face_behind_and_is_refused() {
+fn moving_or_turning_some_points_of_a_part_would_leave_its_fixed_face_behind_and_is_refused() {
     let mut engine = fixed();
 
     assert_eq!(
         engine.apply(&moved(&[3, 4], [1.0, 0.0])),
+        Err(refused(&[12]))
+    );
+    assert_eq!(engine.save(), document(POLYGON));
+    assert_eq!(
+        engine.apply(&Operation::Rotate(Rotate {
+            ids: vec![Id(3), Id(4)],
+            centre: [0.0, 0.0],
+            angle: 10.0,
+        })),
         Err(refused(&[12]))
     );
     assert_eq!(engine.save(), document(POLYGON));
@@ -193,4 +206,53 @@ fn a_building_holding_a_fixed_face_is_not_resized() {
         engine.apply(&resize(r#""id":1,"handle":"pitch","face":12,"value":30.0"#)),
         Err(refused(&[12]))
     );
+}
+
+#[test]
+fn a_point_of_the_wall_line_under_a_fixed_face_is_not_moved() {
+    let mut engine = fixed();
+
+    assert_eq!(
+        engine.apply(&point_moved(3, [-1.0, 0.0])),
+        Err(refused(&[12]))
+    );
+    assert_eq!(engine.save(), document(POLYGON));
+}
+
+#[test]
+fn an_edge_of_the_wall_line_under_a_fixed_face_takes_no_new_point() {
+    let mut engine = fixed();
+
+    assert_eq!(engine.apply(&inserted(7, 2.0)), Err(refused(&[12])));
+    assert_eq!(engine.save(), document(POLYGON));
+}
+
+#[test]
+fn a_point_of_the_wall_line_under_a_fixed_face_is_not_deleted() {
+    let mut engine = fixed();
+
+    assert_eq!(engine.apply(&point_deleted(3)), Err(refused(&[12])));
+    assert_eq!(engine.save(), document(POLYGON));
+}
+
+#[test]
+fn a_fixed_face_is_deleted_and_leaves_its_part() {
+    let mut engine = fixed();
+    let answer = engine.apply(&deleted(&[12])).unwrap();
+
+    assert_eq!(answer.deleted, [Id(12)]);
+    assert!(!engine.save().contains("fixedFaces"), "{}", engine.save());
+    assert_eq!(heights(&engine.read(&[Id(2)]).unwrap(), 2), (3.0, 3.0));
+}
+
+#[test]
+fn deleting_a_point_of_the_wall_line_under_a_fixed_face_takes_the_face_too_or_is_refused() {
+    let mut engine = fixed();
+
+    assert_eq!(engine.apply(&deleted(&[3])), Err(refused(&[12])));
+    assert_eq!(engine.save(), document(POLYGON));
+
+    let answer = engine.apply(&deleted(&[3, 12])).unwrap();
+
+    assert_eq!(answer.deleted, [Id(3), Id(7), Id(12)]);
 }

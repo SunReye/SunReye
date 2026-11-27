@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-use super::shape;
+use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::scene::{Edge, Point, WallEdge};
 use crate::{Code, Id, Refusal};
@@ -20,6 +20,8 @@ impl InsertPoint {
         reason = "a fused multiply is a library call in WASM"
     )]
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        fixed::unedited(draft.scene, &[self.edge])?;
+
         let (point, piece) = (draft.id(), draft.id());
         let building = shape::owner(draft.scene, self.edge, |building| {
             building.edge(self.edge).is_some()

@@ -4,7 +4,7 @@ use crate::scene::{Building, Part, Scene};
 use crate::{Code, Id, Refusal};
 
 /// Refuses an edit of the shape of what `ids` name where that is a fixed face or would leave one
-/// behind: the building or part it is in, an edge of that part's wall line or a point such an
+/// behind: the building it is in, an edge of its part's wall line or a point such an
 /// edge ends at. The refusal names the fixed faces.
 pub fn unedited(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
     let fixed: Vec<Id> = scene
@@ -29,12 +29,12 @@ pub fn unedited(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
     }
 }
 
-/// Whether `ids` name `part`, an edge of its wall line or an end of one.
+/// Whether `ids` name an edge of `part`'s wall line or an end of one.
 fn shaped(building: &Building, part: &Part, ids: &[Id]) -> bool {
     let sides = part.wall_line.iter();
     let mut named = sides
         .filter_map(|side| building.edge(side.edge))
         .flat_map(|edge| [edge.id, edge.from, edge.to]);
 
-    ids.contains(&part.id) || named.any(|id| ids.contains(&id))
+    named.any(|id| ids.contains(&id))
 }

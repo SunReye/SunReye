@@ -98,7 +98,8 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 **(amended 2026-11-27, spec #896 ticket 10)**
 - *Import building* makes a new building of one part from a building model's wall line and roof faces, fitted or kept fixed (ADR 30). Reading a model's file is not the engine's.
-- *New code:* `fixed_face`, naming the fixed faces. It refuses a typed pitch for one, a Resize of a building holding one, and a Move or Rotate of only some points of its part's wall line, which would leave it behind. Every edit of a shape runs this one check first.
+- *New code:* `fixed_face`, naming the fixed faces. It refuses a typed pitch for one, a Resize of a building holding one, a moved, inserted or deleted point on its part's wall line, and a Move or Rotate of only some points of that wall line, which would leave it behind. Every edit of a shape runs this one check first.
+- *Delete* takes a fixed face out like any face, and with its part. A point named for deleting on the wall line under a fixed face is refused the same way, unless the face or its part is named with it.
 **(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled (its geometry is ADR 30's):
 - *Move point, insert point, delete point and delete* are `movePoint` (a point, a plan position), `insertPoint` (an edge, metres from its start, inside it), `deletePoint` (a point) and `delete` (ids of buildings, parts, faces, edges and points; one that goes with another named beside it goes once).
 - *New code:* `crossing_face`. It and `collapsing_face` name the faces, and for an edge without length the edge, whose wall collapses.
