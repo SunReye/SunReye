@@ -94,6 +94,17 @@ export type Operation =
       readonly eaveHeight: number;
     }
   | {
+      /** Copies buildings and parts, each under ids of its own, which the answer names as
+       * created. The copies stand 1 m east past the originals' far side, or 1 m past whatever
+       * building stands in the way there, and so on: a place is never refused. A copied
+       * building keeps its recipe and its items; a copied part stays a part of its building,
+       * whose recipe goes, and takes the parts standing on its faces along. A dormer's copy
+       * stands on the same face, past any part there it would share ground with. */
+      readonly op: "duplicate";
+      /** Buildings and parts, copied as one group; anything else is refused (`wrong_kind`). */
+      readonly ids: readonly Id[];
+    }
+  | {
       /** A new building of one part taken from a building model. Its roof faces are stored as
        * base edges and pitches where those give the model's roof within 1 mm, else kept fixed:
        * drawn, and refused in every edit of their shape (`fixed_face`). */

@@ -45,6 +45,7 @@ mod delete;
 mod delete_point;
 mod draw_line;
 mod draw_rectangle;
+mod duplicate;
 mod import_building;
 mod insert_point;
 mod r#move;
@@ -65,6 +66,7 @@ operations! {
     delete_point::DeletePoint,
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
+    duplicate::Duplicate,
     import_building::ImportBuilding,
     insert_point::InsertPoint,
     r#move::Move,

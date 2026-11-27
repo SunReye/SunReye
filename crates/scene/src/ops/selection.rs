@@ -183,10 +183,9 @@ fn groupable(building: &Building) -> impl Iterator<Item = Id> {
         .chain(building.points.iter().map(|point| point.id))
 }
 
-/// The ids of `building`'s points that `ids` select.
-fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
-    let whole = ids.contains(&building.id);
-    // A part goes with the part whose face it stands on.
+/// The parts of `building` that go with the group `ids`: those it names, and each part
+/// standing on a face of one that goes.
+pub fn parts(building: &Building, ids: &[Id]) -> Vec<Id> {
     let mut named: Vec<Id> = Vec::new();
 
     for _ in 0..=building.parts.len() {
@@ -204,6 +203,13 @@ fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
         named = more.map(|part| part.id).collect();
     }
 
+    named
+}
+
+/// The ids of `building`'s points that `ids` select.
+fn chosen(building: &Building, ids: &[Id]) -> BTreeSet<Id> {
+    let whole = ids.contains(&building.id);
+    let named = parts(building, ids);
     let parts = building
         .parts
         .iter()

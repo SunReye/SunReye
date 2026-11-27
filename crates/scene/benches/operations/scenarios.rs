@@ -47,6 +47,7 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "deletePoint", "point": 2}),
         outline.clone(),
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
+        json!({"op": "duplicate", "ids": [25]}),
         model,
         json!({"op": "insertPoint", "edge": 24, "offset": 3}),
         json!({"op": "move", "ids": [25], "offset": [1, 1]}),
@@ -84,6 +85,7 @@ const fn traces(operation: &Operation) -> bool {
         | Operation::DeletePoint(_)
         | Operation::DrawLine(_)
         | Operation::DrawRectangle(_)
+        | Operation::Duplicate(_)
         | Operation::ImportBuilding(_)
         | Operation::InsertPoint(_)
         | Operation::Move(_)
@@ -118,6 +120,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::DeletePoint(_) => "deletePoint",
         Operation::DrawLine(_) => "drawLine",
         Operation::DrawRectangle(_) => "drawRectangle",
+        Operation::Duplicate(_) => "duplicate",
         Operation::ImportBuilding(_) => "importBuilding",
         Operation::InsertPoint(_) => "insertPoint",
         Operation::Move(_) => "move",
