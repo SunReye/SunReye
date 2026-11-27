@@ -53,7 +53,9 @@ pub fn centres<'scene>(scene: &'scene mut Scene, ids: &[Id]) -> Vec<&'scene mut 
 
     for building in &mut scene.buildings {
         let chosen = chosen(building, ids);
-        let whole = chosen.len() == building.points.len();
+        // A building of only items has no point to choose: it goes by its id alone.
+        let whole = ids.contains(&building.id)
+            || (!chosen.is_empty() && chosen.len() == building.points.len());
         let gone: Vec<Id> = building
             .parts
             .iter()

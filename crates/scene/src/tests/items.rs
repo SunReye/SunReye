@@ -503,3 +503,67 @@ fn a_document_whose_item_has_no_size_or_names_an_id_never_given_is_refused() {
         Code::UnknownField
     );
 }
+
+#[test]
+fn a_building_of_only_items_stays_put_when_another_is_moved() {
+    let mut engine = furnished();
+
+    engine.apply(&deleted(&[2])).unwrap();
+    // Another building, 16.
+    apply(
+        &mut engine,
+        &json!({"op": "drawRectangle", "corners": [[20.0, 0.0], [24.0, 4.0]], "eaveHeight": 3.0}),
+    )
+    .unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [16], "offset": [3.0, -2.0]}),
+    )
+    .unwrap();
+
+    assert_eq!(centre(&engine, 15), json!([5.0, 6.0]));
+
+    // Its own id still takes its items along.
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [1], "offset": [3.0, -2.0]}),
+    )
+    .unwrap();
+
+    assert_eq!(centre(&engine, 15), json!([8.0, 4.0]));
+}
+
+#[test]
+fn a_wall_item_ending_on_the_end_of_a_turned_wall_stands() {
+    for turn in [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0] {
+        let mut engine = Engine::default();
+        let roof = json!({
+            "op": "placeRoof", "roof": "satteldach", "corner": [0.0, 0.0], "width": 10.0,
+            "depth": 8.0, "eaveHeight": 3.0, "top": 7.0, "turn": turn
+        });
+
+        apply(&mut engine, &roof).unwrap();
+        // A length is worked out from its ends: 10 m may come out a rounding short.
+        apply(&mut engine, &wall_item(8, 9.0, 1.0)).unwrap();
+
+        assert!(!needs_new_place(&engine, 13), "turned {turn}");
+    }
+}
+
+#[test]
+fn a_moved_part_takes_only_its_own_roof_items_along() {
+    // A house, part 15 under face 17, and its garage, part 16 under face 18.
+    let mut engine = super::delete::garaged();
+    let on = |part: u64, face: u64, centre: [f64; 2]| json!({"op": "addRoofItem", "part": part, "face": face, "centre": centre});
+
+    apply(&mut engine, &on(15, 17, [2.0, 2.0])).unwrap();
+    apply(&mut engine, &on(16, 18, [5.0, 2.0])).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [16], "offset": [1.0, 0.0]}),
+    )
+    .unwrap();
+
+    assert_eq!(centre(&engine, 19), json!([2.0, 2.0]));
+    assert_eq!(centre(&engine, 20), json!([6.0, 2.0]));
+}
