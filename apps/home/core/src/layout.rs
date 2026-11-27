@@ -93,7 +93,14 @@ impl From<Refusal> for Refused {
                 |at| format!("/strings/{at}/{field}"),
             )),
             Refusal::Document => Some("/document".to_owned()),
-            _ => None,
+            Refusal::Device
+            | Refusal::Input
+            | Refusal::String
+            | Refusal::ModuleType
+            | Refusal::Scene
+            | Refusal::Setback
+            | Refusal::Overlap
+            | Refusal::Covered => None,
         };
         Self {
             problem: refusal.into(),
@@ -865,12 +872,21 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
     Ok(versions)
 }
 
+/// A layout's row with what is stored beside it, each still as text.
+struct Stored {
+    id: i64,
+    applies_from: i64,
+    scene: Option<String>,
+    types: Option<String>,
+    document: Option<String>,
+}
+
 fn read_stored(db: &Connection) -> rusqlite::Result<Vec<Version>> {
     let mut strings = db.prepare(
         "SELECT string, name, module_type, device, input, modules, optimized, tilt, azimuth, loss
          FROM layout_string WHERE layout = ?1 ORDER BY string",
     )?;
-    let layouts: Vec<(i64, i64, Option<String>, Option<String>, Option<String>)> = db
+    let layouts: Vec<Stored> = db
         .prepare(
             "SELECT id, applies_from, scene, types, document FROM layout
              LEFT JOIN layout_scene ON layout_scene.layout = id
@@ -879,47 +895,48 @@ fn read_stored(db: &Connection) -> rusqlite::Result<Vec<Version>> {
              ORDER BY applies_from, id",
         )?
         .query_map([], |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get(2)?,
-                row.get(3)?,
-                row.get(4)?,
-            ))
+            Ok(Stored {
+                id: row.get(0)?,
+                applies_from: row.get(1)?,
+                scene: row.get(2)?,
+                types: row.get(3)?,
+                document: row.get(4)?,
+            })
         })?
         .collect::<rusqlite::Result<_>>()?;
     layouts
         .into_iter()
-        .map(|(id, applies_from, scene, types, document)| {
-            let scene = parsed(scene, 2)?;
-            let types = parsed(types, 3)?.unwrap_or_default();
+        .map(|stored| {
             let strings = strings
-                .query_map([id], |row| {
-                    Ok(PvString {
-                        id: row.get(0)?,
-                        wiring: Wiring {
-                            name: row.get(1)?,
-                            module_type: row.get(2)?,
-                            device: row.get(3)?,
-                            input: row.get(4)?,
-                            modules: row.get(5)?,
-                            optimized: row.get(6)?,
-                            tilt: row.get(7)?,
-                            azimuth: row.get(8)?,
-                            loss: row.get(9)?,
-                        },
-                    })
-                })?
+                .query_map([stored.id], read_string)?
                 .collect::<rusqlite::Result<_>>()?;
             Ok(Version {
-                applies_from: time(applies_from),
+                applies_from: time(stored.applies_from),
                 strings,
-                scene,
-                types,
-                document,
+                scene: parsed(stored.scene, 2)?,
+                types: parsed(stored.types, 3)?.unwrap_or_default(),
+                document: stored.document,
             })
         })
         .collect()
+}
+
+/// A `layout_string` row as its string.
+fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<PvString> {
+    Ok(PvString {
+        id: row.get(0)?,
+        wiring: Wiring {
+            name: row.get(1)?,
+            module_type: row.get(2)?,
+            device: row.get(3)?,
+            input: row.get(4)?,
+            modules: row.get(5)?,
+            optimized: row.get(6)?,
+            tilt: row.get(7)?,
+            azimuth: row.get(8)?,
+            loss: row.get(9)?,
+        },
+    })
 }
 
 /// A stored JSON column read as `T`.

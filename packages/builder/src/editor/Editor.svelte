@@ -4,6 +4,7 @@
   everything shown is its view state.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { openEngine } from "@sunreye/scene";
   import { BUILDER_SIZE } from "../builder/size.ts";
   import { m } from "../paraglide/messages.js";
@@ -32,11 +33,15 @@
   let editor: Editor | undefined;
   let view = $state.raw<View>();
 
-  /** The editor on `canvas`: its renderer draws each answer of an engine of its own. */
+  /**
+   * The editor on `canvas`: its renderer draws each answer of an engine of its own. What it opens
+   * on is read once: a host that renders again must not open the scene anew over unsaved edits.
+   */
   function mount(canvas: HTMLCanvasElement) {
     const renderer = new Renderer(canvas);
+    const opening = untrack(() => ({ wasm, store, stored }));
 
-    const engine = observed(openEngine(wasm), (call) => {
+    const engine = observed(openEngine(opening.wasm), (call) => {
       const change = changeOf(call);
 
       if (change !== undefined) renderer.show(change);
@@ -45,8 +50,8 @@
     const made = new Editor({
       engine,
       clock: { now: () => Date.now() },
-      store,
-      ...(stored !== undefined && { document: stored }),
+      store: opening.store,
+      ...(opening.stored !== undefined && { document: opening.stored }),
     });
 
     const sized = new ResizeObserver(() => {
