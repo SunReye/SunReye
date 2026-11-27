@@ -81,6 +81,18 @@ impl Recipe {
     }
 }
 
+impl Recipe {
+    /// Lifts everything it makes by `by` metres: its pitches stay.
+    pub fn lift(&mut self, by: f64) {
+        match self {
+            Self::ReadyRoof(roof) => {
+                roof.eave_height += by;
+                roof.top += by;
+            }
+        }
+    }
+}
+
 /// A plan position; its height comes from its faces' planes.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

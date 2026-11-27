@@ -10,6 +10,7 @@ mod document;
 mod drag;
 mod draw_line;
 mod draw_rectangle;
+mod eave_height;
 mod edit_shape;
 mod fixed_face;
 mod free_lines;

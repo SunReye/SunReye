@@ -5,7 +5,7 @@ use super::rotate::about;
 use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{ALIGNED, Flat};
-use crate::scene::{Building, Edge, Point, Recipe};
+use crate::scene::{Building, Edge, Point, Recipe, Standing};
 use crate::{Code, Id, PlaceRoof, Refusal, SetPitch};
 
 /// Sizes the building `id` by one of its handles (ADR 31). A building with a recipe is made
@@ -35,6 +35,13 @@ pub enum Resize {
         /// Degrees.
         value: f64,
     },
+    /// A part's eave height: its faces keep their pitch, and its ridges go with it.
+    EaveHeight {
+        id: Id,
+        part: Id,
+        /// Metres above what the part stands on.
+        value: f64,
+    },
 }
 
 /// A wall-line edge that moves square to itself.
@@ -53,6 +60,7 @@ impl Resize {
             Self::Edge { id, edge, .. } => (id, edge),
             Self::Corner { id, corner, .. } => (id, corner),
             Self::Pitch { id, face, .. } => (id, face),
+            Self::EaveHeight { id, part, .. } => (id, part),
         };
         let scene = &draft.scene;
         let missing = |id| Refusal {
@@ -68,22 +76,23 @@ impl Resize {
         let building = found.cloned().ok_or_else(|| missing(id))?;
         let (pulls, held) = self.pulls(&building)?.ok_or_else(|| missing(handle))?;
 
-        if let Self::Pitch { face, value, .. } = *self {
-            return SetPitch { face, pitch: value }.run(draft);
-        }
+        let resized = match *self {
+            Self::Pitch { face, value, .. } => return SetPitch { face, pitch: value }.run(draft),
+            Self::EaveHeight { part, value, .. } => raised(building, part, value, draft)?,
+            Self::Edge { .. } | Self::Corner { .. } => {
+                // Made again or stretched, the building would lose or leave behind a fixed face.
+                fixed::unedited(draft.scene, &[id])?;
 
-        // Made again or stretched, the building would lose or leave behind a fixed face.
-        fixed::unedited(draft.scene, &[id])?;
+                if !pulls.iter().all(|pull| pull.amount.is_finite()) {
+                    return Err(Refusal::of(Code::InvalidNumber));
+                }
 
-        if !pulls.iter().all(|pull| pull.amount.is_finite()) {
-            return Err(Refusal::of(Code::InvalidNumber));
-        }
-
-        let resized = resized(building, &pulls, held, draft)?.ok_or_else(|| Refusal {
-            code: Code::CollapsingFace,
-            ids: vec![handle],
-        })?;
-
+                resized(building, &pulls, held, draft)?.ok_or_else(|| Refusal {
+                    code: Code::CollapsingFace,
+                    ids: vec![handle],
+                })?
+            }
+        };
         let touching = shape::touching(draft.scene, &[id]);
 
         for building in &mut draft.scene.buildings {
@@ -128,6 +137,11 @@ impl Resize {
                         .then(|| (Vec::new(), face)),
                 )
             }
+            Self::EaveHeight { part, .. } => {
+                let mut parts = building.parts.iter();
+
+                Ok(parts.any(|own| own.id == part).then(|| (Vec::new(), part)))
+            }
         }
     }
 }
@@ -158,6 +172,51 @@ fn resized(
             Ok(whole.then_some(building))
         }
     }
+}
+
+/// `building` with the eaves of its part `part` at `value`: made again from its recipe, whose
+/// heights all go by as much, or the part's own heights written without one.
+fn raised(
+    mut building: Building,
+    part: Id,
+    value: f64,
+    draft: &mut Draft<'_>,
+) -> Result<Building, Refusal> {
+    let Some(own) = building.parts.iter_mut().find(|own| own.id == part) else {
+        return Ok(building);
+    };
+    // A part on a face may have its eaves on it, as a Zwerchhaus has.
+    let on_face = matches!(own.standing, Standing::Face(_));
+
+    if !(value.is_finite() && (value > 0.0 || (on_face && value >= 0.0))) {
+        return Err(Refusal::of(Code::InvalidNumber));
+    }
+
+    let by = value - own.eave_height;
+
+    if let Some(recipe) = &building.recipe {
+        let mut recipe = recipe.clone();
+
+        recipe.lift(by);
+
+        return rebuilt(&building, &recipe, draft);
+    }
+
+    // A fixed face's corners are its own: it would be left where it is.
+    if !own.fixed_faces.is_empty() {
+        return Err(Refusal {
+            code: Code::FixedFace,
+            ids: own.fixed_faces.iter().map(|face| face.id).collect(),
+        });
+    }
+
+    own.eave_height = value;
+
+    for height in own.faces.iter_mut().filter_map(|face| face.height.as_mut()) {
+        *height += by;
+    }
+
+    Ok(building)
 }
 
 /// The wall-line edges of `building`.
