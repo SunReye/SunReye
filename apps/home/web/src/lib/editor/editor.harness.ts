@@ -17,6 +17,7 @@ import {
   type Unkept,
 } from "../../../../../../packages/builder/src/editor/editor.ts";
 import { observed, type Call } from "../../../../../../packages/builder/src/editor/observed.ts";
+import { HOME_FILTERS } from "./filters.ts";
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(
@@ -80,6 +81,7 @@ export function bench(document?: string): Bench {
     }),
     clock: { now: () => NOW },
     store,
+    filters: HOME_FILTERS,
     ...(document !== undefined && { document }),
   });
 
@@ -94,22 +96,54 @@ export const named = (calls: readonly Call[]): string[] => calls.map(({ name }) 
 /** What the calls were made with. */
 export const made = (calls: readonly Call[]): unknown[][] => calls.map(({ args }) => [...args]);
 
+/** What a test may say of a pointer: its button, kind and id, and the keys held. */
+export type Init = Partial<Pick<PointerInput, "button" | "kind" | "id">> & {
+  readonly held?: Partial<Modifiers>;
+};
+
+/** A pointer input from `init`, a left mouse button without keys unless it says otherwise. */
+const input = (
+  phase: PointerInput["phase"],
+  ray: PointerInput["ray"],
+  { held, ...init }: Init,
+): PointerInput => ({
+  phase,
+  id: 1,
+  kind: "mouse",
+  button: 0,
+  modifiers: { ...PLAIN, ...held },
+  ray,
+  ...init,
+});
+
 /** A left mouse button at `pixel` of the canvas, as a ray through the camera now published. */
 export function pointer(
   editor: Editor,
   phase: PointerInput["phase"],
   pixel: Pixel,
-  init: Partial<Pick<PointerInput, "button" | "kind" | "id">> = {},
+  init: Init = {},
 ): void {
-  editor.pointer({
-    phase,
-    id: 1,
-    kind: "mouse",
-    button: 0,
-    modifiers: PLAIN,
-    ray: rayThrough(editor.view.camera, CANVAS, pixel),
-    ...init,
-  });
+  editor.pointer(input(phase, rayThrough(editor.view.camera, CANVAS, pixel), init));
+}
+
+/** A pointer aimed at a place in the scene, x, y and z, from the camera now published. */
+export function aimedAt(
+  editor: Editor,
+  phase: PointerInput["phase"],
+  [x, y, z]: readonly [number, number, number],
+  init: Init = {},
+): void {
+  const { eye } = frameOf(editor.view.camera);
+  const toward = [x - eye[0], y - eye[1], z - eye[2]] as const;
+  const length = Math.hypot(...toward);
+
+  editor.pointer(
+    input(
+      phase,
+      { origin: eye, direction: [toward[0] / length, toward[1] / length, toward[2] / length] },
+      init,
+    ),
+  );
 }
 
 /** A left mouse button aimed at a place on the ground, x and z, from the camera now published. */
@@ -118,27 +152,23 @@ export function aimed(
   phase: PointerInput["phase"],
   [x, z]: readonly [number, number],
 ): void {
-  const { eye } = frameOf(editor.view.camera);
-  const toward = [x - eye[0], -eye[1], z - eye[2]] as const;
-  const length = Math.hypot(...toward);
-
-  editor.pointer({
-    phase,
-    id: 1,
-    kind: "mouse",
-    button: 0,
-    modifiers: PLAIN,
-    ray: {
-      origin: eye,
-      direction: [toward[0] / length, toward[1] / length, toward[2] / length],
-    },
-  });
+  aimedAt(editor, phase, [x, 0, z]);
 }
 
 /** A click on a place on the ground. */
 export function clickOn(editor: Editor, place: readonly [number, number]): void {
   aimed(editor, "down", place);
   aimed(editor, "up", place);
+}
+
+/** A click, with what `init` says, on a place in the scene. */
+export function clickAt(
+  editor: Editor,
+  place: readonly [number, number, number],
+  init: Init = {},
+): void {
+  aimedAt(editor, "down", place, init);
+  aimedAt(editor, "up", place, init);
 }
 
 /** A key without modifiers, or with those named. Answers whether the editor took it. */

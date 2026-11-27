@@ -188,6 +188,14 @@ Everything else stays visible and is not pickable.
 - *Rectangle* takes two releases on the ground, each a corner, and draws on the second with one `drawRectangle` at 3 m eaves. The first corner is the mode's, not an engine drag: nothing blocks Save or undo between the clicks. A second corner the engine refuses leaves the first; Esc drops it.
 - *Save.* One Save runs at a time. The host's store answers that the version is kept, or why not: the core's code, or none where the core was not reached. A step made while a Save is under way keeps the dot. The layout applies from the midnight that began today where the person is, until the inspector's foot chooses the day.
 
+**(amended 2026-11-27, spec #908 ticket 4)** What selecting, the filters and the menu settled:
+- *A click picks* from `pick`'s hit the first kind the filter lets pick of its part, its building and, on a roof face, the face: in Dach the part, in Module the roof face. A wall offers no face, so in Module it picks nothing, and nothing behind it.
+- *The box* takes, of the parts (Dach) or roof faces (Module) whose meshes show wholly inside it, those not yet selected, and adds them to the selection; it never takes a building, as no answer names one's kind. The editor looks among the ids and kinds of parts and faces the engine's answers named, with no geometry of its own; their meshes are read when the box is let go. An engine call listing elements would replace that list (owner's ruling pending, against "no index of its own").
+- *A right click* on an object already selected keeps the selection; on another it selects that one; on nothing it clears it, and no menu opens. It keeps a wall's spot even where the filter picks nothing there.
+- *The menu* offers Move, Rotate and Resize once their modes are built and the filter offers them, Delete and Properties in every filter. A verb whose operation does not take every selected kind says `wrong_kind`; Resize on several objects says the editor's own `one_object`. Every engine code and `one_object` is worded in German and English.
+- *Forgetting.* An edit, undo or redo drops deleted ids from the selection, the hover outline and what Properties names. The wall spot goes with any step taken, a left click, a box and a filter change. A filter change also drops the hover outline and closes the menu.
+- *Hover* is Select's: a mouse or pen moving with no press under way; it goes when the pointer leaves the canvas.
+
 ## Open
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.

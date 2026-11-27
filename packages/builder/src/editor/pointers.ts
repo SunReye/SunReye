@@ -10,6 +10,8 @@ const PHASES = [
   ["pointermove", "move"],
   ["pointerup", "up"],
   ["pointercancel", "cancel"],
+  // Gone off the canvas: taken away, as far as hovering goes.
+  ["pointerleave", "cancel"],
 ] as const;
 
 const kindOf = (type: string): PointerInput["kind"] =>
@@ -47,6 +49,15 @@ export function watchPointers(canvas: HTMLCanvasElement, editor: Editor): () => 
       },
       { signal: stop.signal },
     );
+
+  // The right button opens the editor's menu, not the browser's.
+  canvas.addEventListener(
+    "contextmenu",
+    (event) => {
+      event.preventDefault();
+    },
+    { signal: stop.signal },
+  );
 
   return () => {
     stop.abort();

@@ -10,9 +10,12 @@ import {
   CircleGeometry,
   DirectionalLight,
   DoubleSide,
+  EdgesGeometry,
+  Group,
   HemisphereLight,
   LineBasicMaterial,
   LineLoop,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -21,7 +24,13 @@ import {
   WebGLRenderer,
 } from "three";
 import { FOV, frameOf, type Camera, type Canvas } from "./camera.ts";
+import type { Outline } from "./picks.ts";
 import type { Shown } from "./tool.ts";
+
+/** What the renderer draws from: the camera, what the mode shows, what picking outlines. */
+export type Look = { readonly camera: Camera; readonly outline?: Outline } & Shown;
+
+const NO_OUTLINE: Outline = { selected: [], hovered: [] };
 
 /** Metres of floor around the origin. */
 const FLOOR = 60;
@@ -63,6 +72,18 @@ export class Renderer {
     new LineBasicMaterial({ color: 0x2563eb, depthTest: false }),
   );
 
+  /** The outlines over the model, drawn through it: the selection's, and the hovered faintly. */
+  readonly #outlines = new Group();
+  readonly #lines: LineSegments<EdgesGeometry, LineBasicMaterial>[] = [];
+  #outlined = NO_OUTLINE;
+  readonly #selected = new LineBasicMaterial({ color: 0x2563eb, depthTest: false });
+  readonly #hovered = new LineBasicMaterial({
+    color: 0x2563eb,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.35,
+  });
+
   /** The frame asked for, until it is drawn. */
   #asked: number | undefined;
 
@@ -74,7 +95,14 @@ export class Renderer {
     sun.position.set(30, 50, 20);
     this.#outline.visible = false;
     this.#outline.renderOrder = 1;
-    this.#scene.add(new HemisphereLight(0xffffff, 0xb8b8b0, 1.6), sun, floor(), this.#outline);
+    this.#outlines.renderOrder = 2;
+    this.#scene.add(
+      new HemisphereLight(0xffffff, 0xb8b8b0, 1.6),
+      sun,
+      floor(),
+      this.#outline,
+      this.#outlines,
+    );
   }
 
   /** Draws what an engine call changed: each changed mesh in place of the one of its id, and
@@ -97,11 +125,12 @@ export class Renderer {
       }
     }
 
+    this.#traceOutlines();
     this.#ask();
   }
 
   /** Draws from where the controller's camera stands, with what its mode shows. */
-  look({ camera, rectangle }: { readonly camera: Camera } & Shown): void {
+  look({ camera, rectangle, outline = NO_OUTLINE }: Look): void {
     const { eye, up, ahead } = frameOf(camera);
 
     this.#camera.position.set(...eye);
@@ -118,6 +147,11 @@ export class Renderer {
       corners.setXYZ(2, to[0], OVER, to[1]);
       corners.setXYZ(3, from[0], OVER, to[1]);
       corners.needsUpdate = true;
+    }
+
+    if (outline !== this.#outlined) {
+      this.#outlined = outline;
+      this.#traceOutlines();
     }
 
     this.#ask();
@@ -137,8 +171,38 @@ export class Renderer {
 
     for (const id of this.#solids.keys()) this.#drop(id);
 
+    this.#outlined = NO_OUTLINE;
+    this.#traceOutlines();
     this.#clay.dispose();
+    this.#selected.dispose();
+    this.#hovered.dispose();
     this.#renderer.dispose();
+  }
+
+  /** Outlines the meshes picking names, each drawn without an index so no mesh count grows. */
+  #traceOutlines(): void {
+    for (const line of this.#lines) line.geometry.dispose();
+
+    this.#lines.length = 0;
+    this.#outlines.clear();
+
+    const { selected, hovered } = this.#outlined;
+
+    for (const [ids, material] of [
+      [hovered, this.#hovered],
+      [selected, this.#selected],
+    ] as const)
+      for (const id of ids) {
+        const solid = this.#solids.get(id);
+
+        if (solid === undefined) continue;
+
+        const line = new LineSegments(new EdgesGeometry(solid.geometry), material);
+
+        line.renderOrder = 2;
+        this.#lines.push(line);
+        this.#outlines.add(line);
+      }
   }
 
   #drop(id: Id): void {

@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Answer, type Engine, type Refused } from "@sunreye/scene";
@@ -106,12 +106,58 @@ test("the renderer draws each answered mesh in place of the one of its id, a fra
   renderer.dispose();
 });
 
+test("the renderer outlines the selection over the model and what is hovered, a frame a change", () => {
+  const canvas = document.createElement("canvas");
+  const renderer = new Renderer(canvas);
+  const engine: Engine = openEngine(wasm);
+  const drawn = watched();
+  const lines = vi.spyOn(WebGL2RenderingContext.prototype, "drawArrays");
+  const house = done(engine.apply(HOUSE));
+  const walls = house.created.slice(6, 10);
+  const roof = house.created.slice(10);
+
+  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.show(house);
+  renderer.look({ camera: OPENING, outline: { selected: [], hovered: [] } });
+  played();
+  drawn();
+
+  // The floor alone is drawn without an index.
+  const floor = lines.mock.calls.length;
+
+  lines.mockClear();
+  renderer.look({ camera: OPENING, outline: { selected: walls, hovered: roof } });
+  played();
+
+  // The meshes once each, and an outline over each of the four walls and the roof.
+  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  expect(lines.mock.calls.length).toBe(floor + 5);
+
+  lines.mockClear();
+  renderer.look({ camera: OPENING, outline: { selected: walls, hovered: [] } });
+  played();
+
+  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  expect(lines.mock.calls.length).toBe(floor + 4);
+
+  renderer.dispose();
+});
+
 const refusal = (code: string): string => code;
+
+/** One filter, Dach's modes so far. */
+const FILTERS = [{ name: "dach", pickable: ["part"], modes: ["select", "rectangle"] }] as const;
 
 test("the canvas draws the stored document and draws again only on a change", async () => {
   const drawn = watched();
 
-  await render(Editor, { wasm, store: keeping(), document: stored(), refusal });
+  await render(Editor, {
+    wasm,
+    store: keeping(),
+    filters: FILTERS,
+    document: stored(),
+    refusal,
+  });
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
 
@@ -140,7 +186,7 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
   const drawn = watched();
   const store = keeping();
 
-  await render(Editor, { wasm, store, document: stored(), refusal });
+  await render(Editor, { wasm, store, filters: FILTERS, document: stored(), refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
 
@@ -172,4 +218,45 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
   expect(store.kept).toHaveLength(1);
   expect(store.kept[0]).toContain('"buildings":[{"id":1,');
   expect(store.kept[0]).toContain('{"id":12,');
+});
+
+test("a right click on the house opens the menu beside it, and Delete there removes it", async () => {
+  const drawn = watched();
+  const store = keeping();
+
+  await render(Editor, { wasm, store, filters: FILTERS, document: stored(), refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+
+  // The house stands in the middle of the opening view.
+  const [x, y] = onCanvas(0.5, 0.5);
+  const right = { button: "right", x, y, clickCount: 1 } as const;
+
+  await cdp().send("Input.dispatchMouseEvent", { ...right, type: "mousePressed" });
+  await cdp().send("Input.dispatchMouseEvent", { ...right, type: "mouseReleased" });
+
+  const menu = page.getByRole("menu", { name: "Kontextmenü" });
+
+  await expect.element(menu).toBeVisible();
+  expect(menu.element().getBoundingClientRect().left).toBeCloseTo(x, 0);
+
+  await userEvent.click(menu.getByRole("menuitem", { name: "Löschen" }));
+  played();
+
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(page.getByRole("status")).toBeVisible();
+  drawn();
+
+  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+
+  expect(store.kept).toEqual(['{"version":1,"nextId":12,"scene":{"buildings":[]}}']);
+});
+
+test("a refused step is named in the bar", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, document: stored(), refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+
+  await userEvent.keyboard("{Control>}y{/Control}");
+
+  await expect.element(page.getByText("Nichts zu wiederholen.")).toBeVisible();
 });

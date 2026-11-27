@@ -8,8 +8,9 @@
   import { openEngine } from "@sunreye/scene";
   import { BUILDER_SIZE } from "../builder/size.ts";
   import { m } from "../paraglide/messages.js";
-  import { Editor, type Action, type Store, type View } from "./editor.ts";
+  import { Editor, type Action, type Opening, type Store, type View } from "./editor.ts";
   import EditorBar from "./EditorBar.svelte";
+  import EditorMenu from "./EditorMenu.svelte";
   import { changeOf, observed } from "./observed.ts";
   import { watchPointers } from "./pointers.ts";
   import { Renderer } from "./renderer.ts";
@@ -17,12 +18,15 @@
   let {
     wasm,
     store,
+    filters,
     document: stored,
     refusal,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
     store: Store;
+    /** The host's filters (ADR 31): the first is in force at the start. */
+    filters: Opening["filters"];
     /** The stored document the scene opens on; none for an empty scene. */
     document?: string | undefined;
     /** A refusal's code in the host's words (ADR 9). */
@@ -39,7 +43,7 @@
    */
   function mount(canvas: HTMLCanvasElement) {
     const renderer = new Renderer(canvas);
-    const opening = untrack(() => ({ wasm, store, stored }));
+    const opening = untrack(() => ({ wasm, store, filters, stored }));
 
     const engine = observed(openEngine(opening.wasm), (call) => {
       const change = changeOf(call);
@@ -51,6 +55,7 @@
       engine,
       clock: { now: () => Date.now() },
       store: opening.store,
+      filters: opening.filters,
       ...(opening.stored !== undefined && { document: opening.stored }),
     });
 
@@ -87,7 +92,15 @@
 
   /** A key for the editor, unless it is typed into a field. */
   function typed(event: KeyboardEvent) {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+    const { target } = event;
+
+    // Backspace and Delete in a field edit the field, not the scene.
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement ||
+      (target instanceof HTMLElement && target.isContentEditable)
+    )
       return;
 
     const taken = editor?.key({
@@ -110,6 +123,19 @@
   <canvas class="block size-full touch-none" aria-label={m.editor_canvas()} {@attach mount}
   ></canvas>
   {#if view !== undefined}
+    {#if view.box !== undefined}
+      {@const { from, to } = view.box}
+      <div
+        class="pointer-events-none absolute border border-primary bg-primary/10"
+        style:left="{Math.min(from[0], to[0])}px"
+        style:top="{Math.min(from[1], to[1])}px"
+        style:width="{Math.abs(to[0] - from[0])}px"
+        style:height="{Math.abs(to[1] - from[1])}px"
+      ></div>
+    {/if}
+    {#if view.menu !== undefined}
+      <EditorMenu menu={view.menu} onact={act} />
+    {/if}
     <EditorBar {view} {refusal} onact={act} />
   {/if}
 </div>

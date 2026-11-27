@@ -1,11 +1,13 @@
 <!--
-  The editor's bar over its canvas (#908): the modes, each a button that shows whether it is
-  chosen, the unsaved-changes dot and Save, and under it why the last Save was not kept.
+  The editor's bar over its canvas (#908): the modes the filter offers, each a button that shows
+  whether it is chosen, the unsaved-changes dot and Save, and under it why the last step was
+  refused, its warnings, and why the last Save was not kept.
 -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
   import type { Action, Mode, View } from "./editor.ts";
+  import { worded } from "./words.ts";
 
   let {
     view,
@@ -24,6 +26,18 @@
     ["rectangle", m.editor_mode_rectangle],
   ] as const satisfies readonly (readonly [Mode, () => string])[];
 
+  /** The modes the filter offers, as the bar shows them. */
+  const offered = $derived(MODES.filter(([mode]) => view.modes.includes(mode)));
+
+  /** Why the last step was refused, and its warnings, in words. */
+  const notices = $derived([
+    ...new Set(
+      [...(view.refused === undefined ? [] : [view.refused]), ...view.warnings].map(({ code }) =>
+        worded(code),
+      ),
+    ),
+  ]);
+
   /** Why the last Save was not kept: the core's reason, or that it was not reached. */
   const unkept = $derived(
     view.unkept === undefined
@@ -40,7 +54,7 @@
     aria-label={m.builder_tools()}
     class="canvas-chip flex items-center gap-0.5 rounded-md p-0.5 ring-1 ring-border/60 elevation-1"
   >
-    {#each MODES as [mode, label] (mode)}
+    {#each offered as [mode, label] (mode)}
       <Button
         variant={view.mode === mode ? "secondary" : "ghost"}
         size="sm"
@@ -69,6 +83,14 @@
       {m.builder_save()}
     </Button>
   </div>
+  {#each notices as notice (notice)}
+    <p
+      aria-live="polite"
+      class="canvas-chip rounded-md px-2.5 py-1.5 text-sm ring-1 ring-border/60"
+    >
+      {notice}
+    </p>
+  {/each}
   {#if unkept !== undefined}
     <p
       role="alert"
