@@ -6,7 +6,7 @@ use crate::{Code, Engine, Id, Reading, Refusal};
 /// An L-shaped house, eaves at 3 m, every face at 45°: faces 15 west, 16 south, 17 south of
 /// the yard (its base edge 11) and 18 west of it (base edge 12); the east and north ends are
 /// gables. No overhang.
-fn house() -> String {
+pub(super) fn house() -> String {
     let points = [[0, 0], [0, 12], [12, 12], [12, 6], [6, 6], [6, 0]];
     let points: Vec<String> = (2..)
         .zip(points)

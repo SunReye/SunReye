@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use super::shape;
 use crate::scene::{Building, Point, Recipe, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -46,17 +47,22 @@ pub fn points<'scene>(
 }
 
 /// Takes each building's recipe along with the group `ids`: `carry` where the whole building
-/// goes, dropped where only some of its points do, as that edits its shape.
-pub fn recipes(scene: &mut Scene, ids: &[Id], carry: impl Fn(&mut Recipe)) {
+/// goes; where only some of its points do, that edits its shape.
+///
+/// # Errors
+/// A refusal where some points leave a face collapsed or crossing itself.
+pub fn recipes(scene: &mut Scene, ids: &[Id], carry: impl Fn(&mut Recipe)) -> Result<(), Refusal> {
     for building in &mut scene.buildings {
         let chosen = chosen(building, ids).len();
 
         if chosen == building.points.len() {
             building.recipe.iter_mut().for_each(&carry);
         } else if chosen > 0 {
-            building.recipe = None;
+            shape::edited(building)?;
         }
     }
+
+    Ok(())
 }
 
 /// The ids of `building` a group may name: its own, its parts' and its points'.

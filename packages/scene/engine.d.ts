@@ -9,11 +9,31 @@ export type ReadyRoof = "satteldach" | "pultdach" | "flachdach" | "walmdach" | "
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
   | {
+      /** Takes elements out: a part with its wall line, an edge with the parts whose wall line it
+       * leaves open (their other edges stay as lines), a point as `deletePoint` does. */
+      readonly op: "delete";
+      /** Buildings, parts, faces, edges and points. */
+      readonly ids: readonly Id[];
+    }
+  | {
+      /** Joins the two edges at a point: the first by direction keeps its id, and faces that rose
+       * from the two merge, the larger keeping its id. */
+      readonly op: "deletePoint";
+      readonly point: Id;
+    }
+  | {
       readonly op: "drawRectangle";
       /** Two opposite corners, each x and z. */
       readonly corners: readonly [readonly [number, number], readonly [number, number]];
       /** The walls' top above the ground. */
       readonly eaveHeight: number;
+    }
+  | {
+      /** Splits an edge with a new point: the start piece keeps the edge's id. */
+      readonly op: "insertPoint";
+      readonly edge: Id;
+      /** Metres from the edge's start, inside the edge. */
+      readonly offset: number;
     }
   | {
       readonly op: "move";
@@ -50,6 +70,14 @@ export type Operation =
           readonly value: number;
         }
     ))
+  | {
+      /** A point on a base edge moves that edge and its faces keep their pitch; a point on a
+       * computed line keeps its height and its faces' pitches are solved. */
+      readonly op: "movePoint";
+      readonly point: Id;
+      /** x and z. */
+      readonly to: readonly [number, number];
+    }
   | {
       readonly op: "rotate";
       /** Buildings, parts and points, turned as one group. */
@@ -114,6 +142,7 @@ export interface Reading {
 /** Why the engine refused, for the host to word. */
 export type Code =
   | "collapsing_face"
+  | "crossing_face"
   | "drag_running"
   | "duplicate_id"
   | "id_beyond_counter"
@@ -136,7 +165,8 @@ export interface Notice {
   readonly ids: readonly Id[];
 }
 
-/** What a call changed: the changed meshes and the touched elements' values. */
+/** What a call changed: the changed meshes and the touched elements' values. An empty mesh is
+ * one that went while its element stays, as the wall over an edge whose part was deleted. */
 export interface Answer {
   readonly created: readonly Id[];
   readonly deleted: readonly Id[];

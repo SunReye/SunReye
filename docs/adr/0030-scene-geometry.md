@@ -82,6 +82,15 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Stretching.* Without a recipe every point of the building moves along the pulled edge's outward direction: the edge by the amount, the point farthest behind it not at all, each other by its share of the way out. Pitches, base edges and heights stay. A corner is the two edges meeting in it, pulled so that it lands on its offset; where they lie on one line, one pull. An edge not square to its neighbours tilts them.
 - *Refused* (`collapsing_face`) where no area would be left, naming the handle, or where a pulled edge has no length, naming it.
 
+**(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled:
+- *A point on a base edge* is an end of an edge some face rises from. Moving it only writes its place: the faces keep their pitch and the roof follows.
+- *A point on a computed line* is any other point of a wall line over which two or more faces are the roof, such as a point inserted where a ridge meets a gable. It keeps its height: each face meeting there keeps its base edge and takes the pitch that reaches the point's new place at that height. A level face is left. Any other point, as a verge corner under one face, only moves, and its face's plane goes on to it.
+- *Collapse and crossing* are judged on a part's wall line, which bounds its faces. A face collapses where an edge loses its length (the wall under it, and the face rising from it), where a wall line has fewer than three edges or no longer runs counter-clockwise, or where a solved pitch would leave 0° to 90°. A face crosses itself where two edges of its wall line cross, touch, or run back along each other: named are the faces rising from the two, or, where neither is a base edge, every face of the part. Only these are refused, by Move and Rotate of some points too; nothing is refused between parts or buildings.
+- *An inserted point* splits its edge at an offset inside it. The new piece takes the next place in the wall line and the same overhang. A face that rose from the edge rises from the start piece; where the pieces run straight on, the roof is as before, a valley beside them included.
+- *A deleted point* joins its two edges into the first by direction. A face that rose from the other rises from the joined edge; faces that rose from the two merge, and the larger keeps its id and pitch. A point that does not join two edges takes its edges along.
+- *A deleted edge* opens its wall line, and a part without a closed wall line goes with its faces; its other edges stay as lines to close again. A deleted part takes the edges no other part stands on. A deleted face leaves its part to the others, and a part may have none. A point without an edge and a building without a point go.
+- *Tolerances for telling, none for storing.* Whether faces meet at a point is told to a nanometre, and whether edges run along one line to a billionth of their lengths. Nothing stored is rounded.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);

@@ -70,6 +70,42 @@ pub fn of(building: &Building, part: &Part) -> Roof {
     }
 }
 
+/// The roof's height over `at`, and the faces whose planes are the roof there to a nanometre:
+/// two or more where `at` is on a computed line.
+pub fn meeting(building: &Building, part: &Part, at: Flat) -> (f64, Vec<Id>) {
+    let surface = Surface::of(part, &part.sides(building));
+    let height = surface.height(at);
+    let there = |face: &usize| (surface.plane(*face).at(at) - height).abs() <= 1e-9;
+    let faces = surface
+        .groups
+        .iter()
+        // In a valley only the highest plane is the roof.
+        .filter(|group| {
+            group
+                .iter()
+                .all(|face| surface.plane(*face).at(at) <= height + 1e-9)
+        })
+        .flatten()
+        .filter(|face| there(face))
+        .filter_map(|&face| Some(part.faces.get(face)?.id))
+        .collect();
+
+    (height, faces)
+}
+
+/// The pitch, in degrees, at which a face based on `edge` passes `height` over `at`: above 0 and
+/// under 90 only where `at` lies inward of the edge and `height` above the eave.
+pub fn pitch_through(building: &Building, part: &Part, edge: Id, at: Flat, height: f64) -> f64 {
+    let sides = part.sides(building);
+    let Some(&(_, [from, to])) = sides.iter().find(|side| side.0 == edge) else {
+        return f64::NAN;
+    };
+    let [x, z] = outward(from, to);
+    let inward = -(x * (at[0] - from[0]) + z * (at[1] - from[1]));
+
+    (height - part.eave_height).atan2(inward).to_degrees()
+}
+
 impl Plane {
     fn at(&self, [x, z]: Flat) -> f64 {
         self.height + self.slope[0] * (x - self.origin[0]) + self.slope[1] * (z - self.origin[1])
@@ -102,17 +138,13 @@ impl Plane {
 impl Surface {
     fn of(part: &Part, sides: &[Side]) -> Self {
         let mut group: Vec<usize> = (0..part.faces.len()).collect();
-        let based = |edge: Id| {
-            let faces = part.faces.iter().enumerate();
-
-            faces
-                .filter(move |(_, face)| face.base_edge == Some(edge))
-                .map(|(index, _)| index)
-        };
-
-        for (before, after) in sides.iter().zip(sides.iter().cycle().skip(1)) {
+        for (nth, (before, after)) in sides.iter().zip(sides.iter().cycle().skip(1)).enumerate() {
             if turn(before.1, after.1) > 0.0 {
-                let joined: Vec<usize> = based(before.0).chain(based(after.0)).collect();
+                let joined = [
+                    eave(part, sides, nth, true),
+                    eave(part, sides, nth + 1, false),
+                ]
+                .concat();
 
                 join(&mut group, &joined);
             }
@@ -260,6 +292,33 @@ impl Surface {
     }
 }
 
+/// The faces whose eave runs into the corner after side `from` (`back`) or out of the one
+/// before it: based on that side, or on one further along a straight run of the wall line, as
+/// a point inserted into an eave leaves its face based on the start piece.
+fn eave(part: &Part, sides: &[Side], from: usize, back: bool) -> Vec<usize> {
+    let side = |nth: usize| {
+        let steps = if back { sides.len() - nth } else { nth };
+
+        sides.iter().cycle().nth(from + steps)
+    };
+    let based = |side: &Side| -> Vec<usize> {
+        let faces = part.faces.iter().enumerate();
+        let based = faces.filter(|(_, face)| face.base_edge == Some(side.0));
+
+        based.map(|(index, _)| index).collect()
+    };
+    let run = (0..sides.len()).take_while(|&nth| {
+        let pair = side(nth.saturating_sub(1)).zip(side(nth));
+
+        nth == 0 || pair.is_some_and(|(near, far)| straight(near.1, far.1))
+    });
+
+    run.filter_map(side)
+        .map(based)
+        .find(|faces| !faces.is_empty())
+        .unwrap_or_default()
+}
+
 /// The pieces of `piece` where the face lies under the highest plane of `group`, each under
 /// one plane of it and above those before.
 fn below<F: Fn(Flat) -> f64>(
@@ -308,6 +367,14 @@ fn turn(before: [Flat; 2], after: [Flat; 2]) -> f64 {
     cross(before[0], before[1], after[1])
 }
 
+/// Whether two sides run along one line, the same way: to a billionth of their lengths.
+fn straight(one: [Flat; 2], other: [Flat; 2]) -> bool {
+    let along = |[from, to]: [Flat; 2]| [to[0] - from[0], to[1] - from[1]];
+    let ([ax, az], [bx, bz]) = (along(one), along(other));
+
+    (ax * bz - az * bx).abs() <= 1e-9 * ax.hypot(az) * bx.hypot(bz) && ax * bx + az * bz > 0.0
+}
+
 /// Twice the area of the triangle `a`, `b`, `c`: negative counter-clockwise seen from above.
 fn cross(a: Flat, b: Flat, c: Flat) -> f64 {
     (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
@@ -332,8 +399,9 @@ fn outline(part: &Part, sides: &[Side]) -> Vec<Flat> {
                 (o1 * n2[1] - o2 * n1[1]) / det,
                 (o2 * n1[0] - o1 * n2[0]) / det,
             ];
-            // Two edges along one line have no such place: square out from the corner.
-            let [x, z] = if met.iter().all(|at| at.is_finite()) {
+            // Two edges along one line, to a billionth, have no such place: square out from
+            // the corner.
+            let [x, z] = if det.abs() > 1e-9 && met.iter().all(|at| at.is_finite()) {
                 met
             } else {
                 [n2[0] * o2, n2[1] * o2]
