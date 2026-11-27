@@ -4,7 +4,7 @@
 // without one, and undo over the last 200 steps. Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import { bench, clickAt, key, named, pointer, saved } from "./editor.harness.ts";
+import { bench, clickAt, documentOf, key, named, pointer, saved } from "./editor.harness.ts";
 import { A, ON_A, twoHouses } from "./selecting.harness.ts";
 import {
   dragArrow,
@@ -41,6 +41,59 @@ test("in Rotate a drag on the ring turns clockwise seen from above, the angle si
     ),
   ).toEqual([30, 200, 300]);
   expect(fieldsOf(editor)).toEqual([["angle", 300]]);
+});
+
+/** The angles Rotate previewed, to the micrometre. */
+const anglesOf = (calls: Parameters<typeof named>[0]): number[] =>
+  calls.flatMap((call) =>
+    call.name === "preview" && call.args[0].op === "rotate"
+      ? [Math.round(call.args[0].angle * 1e6) / 1e6]
+      : [],
+  );
+
+test("in Rotate the ring snaps within 3° of 90° and names the snap; Alt held turns it free", () => {
+  const { editor, calls } = bench(twoHouses());
+
+  clickAt(editor, ON_A);
+  key(editor, "r");
+  calls.length = 0;
+  const released = dragRing(editor, [30, 88]);
+
+  expect(anglesOf(calls)).toEqual([30, 90]);
+  expect(editor.view.snap?.name).toBe("angle");
+  expect(fieldsOf(editor)).toEqual([["angle", 90]]);
+
+  pointer(editor, "up", released);
+  calls.length = 0;
+  dragRing(editor, [88], { held: { alt: true } });
+
+  expect(anglesOf(calls)).toEqual([88]);
+  expect(editor.view.snap).toBeUndefined();
+});
+
+test("in Rotate the ring snaps to the turn that lays the eave on a ground axis, named the eave", () => {
+  // A house turned 10° clockwise: a turn of -10° squares it.
+  const { editor, calls } = bench(
+    documentOf({
+      op: "placeRoof",
+      roof: "satteldach",
+      corner: [-5, -4],
+      width: 10,
+      depth: 8,
+      eaveHeight: 3,
+      top: 6,
+      turn: 10,
+    }),
+  );
+
+  // The gabled house's south face, turned with it.
+  clickAt(editor, [-4.072, 4.5, 2.256]);
+  key(editor, "r");
+  calls.length = 0;
+  dragRing(editor, [-12]);
+
+  expect(anglesOf(calls)).toEqual([-10]);
+  expect(editor.view.snap?.name).toBe("eave");
 });
 
 /** House A's corner at (2, -1). */

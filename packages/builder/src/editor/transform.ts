@@ -44,6 +44,8 @@ class Transform implements Tool {
   readonly #selecting = select();
   #drag: Drag | undefined;
   #box: Box | undefined;
+  /** The snap that caught the drag's last move. */
+  #snap: Shown["snap"];
   #shown: Shown = NOTHING;
   #made: readonly unknown[] = [];
 
@@ -131,10 +133,15 @@ class Transform implements Tool {
     else if (input.phase === "cancel") this.#cancelled(desk);
   }
 
-  #moved(drag: Drag, { ray, pixel }: Pointed, desk: Desk): void {
-    const values = drag.gesture.at(ray);
+  #moved(drag: Drag, { ray, pixel, modifiers }: Pointed, desk: Desk): void {
+    const reached = drag.gesture.at(ray);
 
-    if (values === undefined) return;
+    if (reached === undefined) return;
+
+    const snapped = drag.gesture.snap?.(reached, modifiers.alt);
+    const values = snapped?.values ?? reached;
+
+    this.#snap = snapped?.name && { at: pixel, name: snapped.name };
 
     const taken = desk.preview(drag.gesture.operation(values));
     const now = { ...drag, previewed: true, ...(taken && { values }) };
@@ -150,19 +157,21 @@ class Transform implements Tool {
     else desk.cancel();
 
     this.#drag = undefined;
+    this.#snap = undefined;
     this.#box = { gesture, values, at: this.#box?.at ?? from, stepped: previewed };
   }
 
   #cancelled(desk: Desk): void {
     desk.cancel();
     this.#drag = undefined;
+    this.#snap = undefined;
     this.#box = undefined;
   }
 
   /** What shows: Select's box, the value box, and the offset the gizmo follows during a drag;
    * another object only once one of them changed. */
   #refresh(): void {
-    const from = [this.#selecting.shown, this.#box, this.#drag?.values];
+    const from = [this.#selecting.shown, this.#box, this.#drag?.values, this.#snap];
 
     if (from.every((part, at) => part === this.#made[at])) return;
 
@@ -174,6 +183,7 @@ class Transform implements Tool {
       ...this.#selecting.shown,
       ...(this.#box !== undefined && { values: valuesOf(this.#box) }),
       ...(offset !== undefined && { offset }),
+      ...(this.#snap !== undefined && { snap: this.#snap }),
     };
   }
 }

@@ -6,6 +6,7 @@ import type { Ray } from "./camera.ts";
 import type { Grip, Handle, OutlineHandle } from "./gizmo.ts";
 import { along, heading, onLevel } from "./rays.ts";
 import { sized } from "./sizes.ts";
+import { turnSnapped } from "./snap.ts";
 import type { Gesture } from "./gesture.ts";
 
 /** An arrow's drag: the distance along it the pointer went. */
@@ -86,8 +87,8 @@ function outlined(handle: Readonly<OutlineHandle>, ray: Ray): Gesture | undefine
 }
 
 /** The ring's drag: the angle turned about its centre since the press, clockwise from above,
- * counted on past a whole turn. */
-function turned(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undefined {
+ * counted on past a whole turn, snapped to the ground angles and the eave's (ADR 31). */
+function turned(ids: readonly Id[], { centre, eave }: Grip, ray: Ray): Gesture | undefined {
   const headingAt = (now: Ray): number | undefined => {
     const reached = onLevel(now, centre[1]);
 
@@ -116,6 +117,11 @@ function turned(ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undef
       return reached === undefined || last === undefined ? undefined : step(reached, last);
     },
     operation: ([angle = 0]) => ({ op: "rotate", ids, centre: [centre[0], centre[2]], angle }),
+    snap: ([angle = 0], off) => {
+      const { angle: snapped, name } = turnSnapped(angle, eave && heading(eave[0], eave[2]), off);
+
+      return { values: [snapped], ...(name && { name }) };
+    },
   };
 }
 
