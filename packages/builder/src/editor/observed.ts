@@ -2,7 +2,19 @@
 // is told with what it answered. The editor's canvas draws from the answers; the controller's
 // tests record the calls.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id, Operation, Reading, Rectangle, Refused } from "@sunreye/scene";
+import type {
+  Answer,
+  Engine,
+  Hit,
+  Id,
+  Nearby,
+  Operation,
+  Ray,
+  Reach,
+  Reading,
+  Rectangle,
+  Refused,
+} from "@sunreye/scene";
 
 /** One call of the engine and what it answered. */
 export type Call =
@@ -27,7 +39,9 @@ export type Call =
       readonly name: "rectangle";
       readonly args: readonly [readonly Id[]];
       readonly result: Rectangle | Refused;
-    };
+    }
+  | { readonly name: "pick"; readonly args: readonly [Ray]; readonly result: Hit | null | Refused }
+  | { readonly name: "nearby"; readonly args: readonly [Reach]; readonly result: Nearby | Refused };
 
 /** Told each call once it has answered. */
 export type Observe = (call: Call) => void;
@@ -58,7 +72,7 @@ const edited =
 const reads = (
   engine: Readonly<Engine>,
   observe: Observe,
-): Pick<Engine, "save" | "read" | "rectangle"> => ({
+): Pick<Engine, "save" | "read" | "rectangle" | "pick" | "nearby"> => ({
   save: () => {
     const result = engine.save();
 
@@ -77,6 +91,20 @@ const reads = (
     const result = engine.rectangle(ids);
 
     observe({ name: "rectangle", args: [ids], result });
+
+    return result;
+  },
+  pick: (ray) => {
+    const result = engine.pick(ray);
+
+    observe({ name: "pick", args: [ray], result });
+
+    return result;
+  },
+  nearby: (reach) => {
+    const result = engine.nearby(reach);
+
+    observe({ name: "nearby", args: [reach], result });
 
     return result;
   },
@@ -104,9 +132,8 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
   };
 }
 
-/** What `call` changed in the scene shown; none for a read, a save and a refused call. */
-export function changeOf(call: Call): Answer | undefined {
-  if (call.name === "save" || call.name === "read" || call.name === "rectangle") return undefined;
-
-  return "refused" in call.result ? undefined : call.result;
+/** What `call` changed in the scene shown; none for a read, a save and a refused call: only an
+ * answer names what changed. */
+export function changeOf({ result }: Call): Answer | undefined {
+  return result instanceof Object && "changed" in result ? result : undefined;
 }
