@@ -12,6 +12,8 @@
     "vite.config.ts",
     "scene-tests.ts",
     "touch-tests.ts",
-    "touch-tests.test.ts"
+    "touch-tests.test.ts",
+    "gpu.ts",
+    "gpu.test.ts"
   ]
 }

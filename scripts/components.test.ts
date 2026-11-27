@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { deal, mergeTimes, picked, shardCount } from "./components.ts";
+import { deal, mergeTimes, picked, shardCount, workersPerShard } from "./components.ts";
 
 const scene = (file: string, ms: number) => ({ file, ms, scene: true });
 const dom = (file: string, ms: number) => ({ file, ms, scene: false });
@@ -87,4 +87,10 @@ test("the shard count is a whole number of at least one, else the run is refused
   expect(shardCount("4", 18)).toBe(4);
 
   for (const bad of ["0", "", "x", "2.5", "-1"]) expect(() => shardCount(bad, 18)).toThrow();
+});
+
+test("each shard's vitest opens about its share of the cores in pages, at least two", () => {
+  expect(workersPerShard(undefined, 18, 6)).toBe(4);
+  expect(workersPerShard(undefined, 2, 1)).toBe(3);
+  expect(workersPerShard("8", 18, 6)).toBe(8);
 });
