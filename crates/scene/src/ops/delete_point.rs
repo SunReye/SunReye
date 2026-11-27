@@ -1,0 +1,27 @@
+use serde::Deserialize;
+
+use super::shape;
+use crate::draft::Draft;
+use crate::{Id, Refusal};
+
+/// Takes a point out. The two edges it joins become one, the first by direction keeping its
+/// id (ADR 30); faces that rose from the two merge, the larger keeping its id.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DeletePoint {
+    pub point: Id,
+}
+
+impl DeletePoint {
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let building = shape::owner(draft.scene, self.point, |building| {
+            building.points.iter().any(|point| point.id == self.point)
+        })?;
+
+        shape::remove_point(building, self.point);
+        shape::edited(building)?;
+        shape::tidy(draft.scene);
+
+        Ok(())
+    }
+}

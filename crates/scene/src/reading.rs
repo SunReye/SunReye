@@ -19,6 +19,12 @@ pub fn between(before: &Scene, after: &Scene) -> Answer {
             let then = was.map(whole).unwrap_or_default();
             let now = whole(building);
 
+            // An element that stays while its mesh goes, as an edge whose wall does, is drawn
+            // again as nothing.
+            let gone = then.meshes.keys().filter(|id| new.contains(id));
+            let gone = gone.filter(|id| !now.meshes.contains_key(id));
+
+            changed.meshes.extend(gone.map(|&id| (id, Mesh::default())));
             changed.meshes.extend(
                 now.meshes
                     .into_iter()
@@ -203,7 +209,7 @@ fn roofed(building: &Building, id: Id) -> Option<&Part> {
     clippy::suboptimal_flops,
     reason = "a fused multiply is a library call in WASM"
 )]
-fn area(corners: &[[f64; 3]]) -> f64 {
+pub fn area(corners: &[[f64; 3]]) -> f64 {
     let twice = corners
         .iter()
         .zip(corners.iter().cycle().skip(1))

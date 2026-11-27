@@ -91,6 +91,11 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *During a drag* every call but preview, commit and cancel is refused (`drag_running`), read included. Save alone answers, with the scene as last previewed: it has no refusal to give. Preview, commit and cancel without a drag are refused (`no_drag`).
 - *Undo and redo* answer as an operation does and are refused with no step left (`nothing_to_undo`, `nothing_to_redo`). A step after an undo drops what could be redone. A refused call and a cancelled drag are no step. An operation or a committed drag that changed nothing is one. Load forgets the history.
 
+**(amended 2026-11-27, spec #896 ticket 5)** What Edit shape settled (its geometry is ADR 30's):
+- *Move point, insert point, delete point and delete* are `movePoint` (a point, a plan position), `insertPoint` (an edge, metres from its start, inside it), `deletePoint` (a point) and `delete` (ids of buildings, parts, faces, edges and points; one that goes with another named beside it goes once).
+- *New code:* `crossing_face`. It and `collapsing_face` name the faces, and for an edge without length the edge, whose wall collapses.
+- *A mesh that goes while its element stays,* as the wall over an edge whose part was deleted, is answered as an empty mesh.
+
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.
 - *Undo.* One history covers geometry and wiring alike: a snapshot per step, the last 200 kept.
 - *Save* serialises the whole scene once and writes it as a new snapshot. A host shows unsaved changes with a dot, saves on Ctrl+S, and mirrors the draft in the browser's storage, offering "Restore unsaved changes" after a crash.

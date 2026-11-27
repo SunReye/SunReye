@@ -1,0 +1,74 @@
+use serde::Deserialize;
+
+use super::shape;
+use crate::draft::Draft;
+use crate::scene::{Edge, Point, WallEdge};
+use crate::{Code, Id, Refusal};
+
+/// A new point on an edge, splitting it: the start piece keeps the edge's id (ADR 30).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InsertPoint {
+    pub edge: Id,
+    /// Metres from the edge's start, inside the edge.
+    pub offset: f64,
+}
+
+impl InsertPoint {
+    #[expect(
+        clippy::suboptimal_flops,
+        reason = "a fused multiply is a library call in WASM"
+    )]
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let (point, piece) = (draft.id(), draft.id());
+        let building = shape::owner(draft.scene, self.edge, |building| {
+            building.edge(self.edge).is_some()
+        })?;
+        let split = building.edges.iter().position(|edge| edge.id == self.edge);
+        let ends = split
+            .and_then(|at| building.edges.get(at))
+            .and_then(|edge| Some((edge.to, building.ends(edge)?)));
+        let (Some(at), Some((end, [from, to]))) = (split, ends) else {
+            return Err(Refusal::of(Code::UnknownId));
+        };
+        let along = self.offset / (to[0] - from[0]).hypot(to[1] - from[1]);
+
+        if !(along > 0.0 && along < 1.0) {
+            return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        building.points.push(Point {
+            id: point,
+            x: from[0] + along * (to[0] - from[0]),
+            z: from[1] + along * (to[1] - from[1]),
+        });
+
+        for edge in building.edges.iter_mut().filter(|edge| edge.id == self.edge) {
+            edge.to = point;
+        }
+
+        let rest = Edge {
+            id: piece,
+            from: point,
+            to: end,
+        };
+
+        building.edges.insert(at + 1, rest);
+
+        for part in &mut building.parts {
+            let side = part.wall_line.iter().position(|side| side.edge == self.edge);
+            let lined = side.and_then(|at| Some((at, part.wall_line.get(at)?.overhang)));
+
+            if let Some((at, overhang)) = lined {
+                let side = WallEdge {
+                    edge: piece,
+                    overhang,
+                };
+
+                part.wall_line.insert(at + 1, side);
+            }
+        }
+
+        shape::edited(building)
+    }
+}

@@ -1,9 +1,14 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
+mod delete;
+mod delete_point;
 mod document;
 mod drag;
 mod draw_rectangle;
+mod edit_shape;
+mod insert_point;
 mod r#move;
+mod move_point;
 mod place_roof;
 mod read;
 mod rotate;
@@ -75,4 +80,12 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         } => (eave_height, ridge_height),
         Derived::Face { .. } | Derived::Edge { .. } => panic!("{id} is no part"),
     }
+}
+
+/// The saved document is one the engine loads again, and saves the same.
+fn reloads(engine: &Engine) {
+    let mut loaded = Engine::default();
+
+    loaded.load(&engine.save()).unwrap();
+    assert_eq!(loaded.save(), engine.save());
 }

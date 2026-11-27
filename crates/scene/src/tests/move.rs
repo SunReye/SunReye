@@ -156,3 +156,16 @@ fn a_move_by_no_finite_offset_is_refused() {
         );
     }
 }
+
+#[test]
+fn moving_some_points_across_their_wall_line_is_refused() {
+    let mut engine = drawn();
+
+    assert_eq!(
+        engine.apply(&moved(&[6], [-2.0, -5.0])),
+        Err(Refusal {
+            code: Code::CrossingFace,
+            ids: vec![Id(11)]
+        })
+    );
+}
