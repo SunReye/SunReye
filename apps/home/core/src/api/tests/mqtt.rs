@@ -22,7 +22,7 @@ fn broker(fake: &Fake) -> Value {
 impl Core {
     /// The listed connections once `holds` holds for the first.
     async fn until(&self, set_cookie: &str, holds: impl Fn(&Value) -> bool + Sync) -> Value {
-        until("the first connection", async || {
+        until(async || {
             let (_, listed) = self.ask(set_cookie, get("/api/v1/connections")).await;
             holds(&listed["connections"][0]).then_some(listed)
         })
@@ -182,7 +182,7 @@ async fn an_evcc_loadpoint_is_read_by_its_index_under_the_topic_root() {
 impl Core {
     /// The value at `uri` once it is live.
     pub(super) async fn read_role(&self, set_cookie: &str, uri: &str) -> Value {
-        until(uri, async || {
+        until(async || {
             let (status, body) = self.ask(set_cookie, get(uri)).await;
             (status == StatusCode::OK).then_some(body)
         })

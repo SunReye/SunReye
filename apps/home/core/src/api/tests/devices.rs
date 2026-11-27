@@ -347,17 +347,13 @@ async fn devices_behind_one_endpoint_share_one_task_and_their_readings_are_store
     // Some connection reads both unit ids: one task polls both devices.
     let mut units: HashMap<usize, BTreeSet<u8>> = HashMap::new();
     let both = BTreeSet::from([0, 1]);
-    tokio::time::timeout(Duration::from_secs(20), async {
-        let mut done = false;
-        while !done {
-            let read = device.reads.recv().await.unwrap();
-            let seen = units.entry(read.connection).or_default();
-            seen.insert(read.unit);
-            done = *seen == both;
-        }
-    })
-    .await
-    .unwrap();
+    let mut done = false;
+    while !done {
+        let read = device.reads.recv().await.unwrap();
+        let seen = units.entry(read.connection).or_default();
+        seen.insert(read.unit);
+        done = *seen == both;
+    }
     let mut polled = BTreeSet::new();
     while polled.len() < 2 {
         polled.insert(readings.recv().await.unwrap().device.0);
@@ -399,14 +395,10 @@ async fn a_quantity_stored_nowhere_is_published_live_and_never_written() {
     let voltage = core.bus.intern("battery.voltage", None);
 
     let mut live = BTreeSet::new();
-    tokio::time::timeout(Duration::from_secs(20), async {
-        while live.len() < 2 {
-            let series = readings.recv().await.unwrap().series;
-            live.extend([internal, voltage].into_iter().filter(|s| *s == series));
-        }
-    })
-    .await
-    .unwrap();
+    while live.len() < 2 {
+        let series = readings.recv().await.unwrap().series;
+        live.extend([internal, voltage].into_iter().filter(|s| *s == series));
+    }
     let now = SystemTime::now();
     core.storage
         .tick(now + Duration::from_secs(120))
@@ -430,14 +422,8 @@ async fn a_device_behind_a_solarman_stick_is_polled_at_its_unit_id() {
     let connection = core.connection(&set_cookie, &connection).await;
     let device = core.deye(&set_cookie, &connection, 1).await;
 
-    let (_probe, read) = tokio::time::timeout(Duration::from_secs(20), async {
-        (
-            stick.reads.recv().await.unwrap(),
-            stick.reads.recv().await.unwrap(),
-        )
-    })
-    .await
-    .unwrap();
+    let _probe = stick.reads.recv().await.unwrap();
+    let read = stick.reads.recv().await.unwrap();
     assert_eq!(read.unit, 1);
     assert_eq!(readings.recv().await.unwrap().device.0, id(&device));
 }
@@ -453,10 +439,7 @@ async fn a_device_behind_an_rtu_gateway_is_polled_at_its_unit_id() {
     let connection = core.connection(&set_cookie, &connection).await;
     let device = core.deye(&set_cookie, &connection, 1).await;
 
-    let read = tokio::time::timeout(Duration::from_secs(20), gateway.reads.recv())
-        .await
-        .unwrap()
-        .unwrap();
+    let read = gateway.reads.recv().await.unwrap();
     assert_eq!(read.unit, 1);
     assert_eq!(readings.recv().await.unwrap().device.0, id(&device));
     let (_, listed) = core.ask(&set_cookie, get("/api/v1/connections")).await;
@@ -618,11 +601,7 @@ async fn a_changed_poll_cycle_applies_at_once() {
     );
     assert_eq!(core.ask(&set_cookie, put).await.0, StatusCode::OK);
 
-    tokio::time::timeout(Duration::from_secs(20), async {
-        while device.reads.recv().await.unwrap().connection == 0 {}
-        // A group's seconds round up to the cycle, so every reading now carries a minute.
-        while readings.recv().await.unwrap().cadence != Duration::from_mins(1) {}
-    })
-    .await
-    .expect("a new task at the new cycle");
+    while device.reads.recv().await.unwrap().connection == 0 {}
+    // A group's seconds round up to the cycle, so every reading now carries a minute.
+    while readings.recv().await.unwrap().cadence != Duration::from_mins(1) {}
 }

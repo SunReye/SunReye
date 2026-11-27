@@ -17,11 +17,12 @@ use crate::storage::{Policy, Problem};
 const SECOND: Duration = Duration::from_secs(1);
 const MINUTE: Duration = Duration::from_secs(60);
 
-/// A signed-in core with paused time.
+/// A signed-in core with paused time, from before its live task starts: the task's ticks are
+/// then whole seconds from the first, however long the setup took.
 async fn core() -> (TempDir, Core, String) {
+    tokio::time::pause();
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    tokio::time::pause();
     (dir, core, set_cookie)
 }
 
@@ -162,7 +163,9 @@ async fn a_change_arrives_within_one_tick() {
 
     core.publish(7, "battery.power", None, -1000.0);
 
-    let delta = tokio::time::timeout(SECOND, events.next()).await.unwrap();
+    let published = tokio::time::Instant::now();
+    let delta = events.next().await;
+    assert!(published.elapsed() <= SECOND, "{:?}", published.elapsed());
     assert_eq!(
         delta,
         (

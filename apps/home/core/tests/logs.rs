@@ -6,9 +6,6 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
-
-const WAIT: Duration = Duration::from_secs(30);
 
 /// One HTTP/1.1 request; returns the raw response.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
@@ -101,7 +98,7 @@ fn the_core_logs_to_stderr_and_its_buffer_and_writes_no_log_file() {
     let dir = tempfile::tempdir().unwrap();
     let address = free();
     let (core, logged) = start(dir.path(), address);
-    let serving = logged.recv_timeout(WAIT).unwrap();
+    let serving = logged.recv().unwrap();
     assert!(serving.contains("serving"), "{serving}");
 
     let response = request(address, "GET", "/api/v1/logs", &sign_in(address), "");

@@ -5,10 +5,13 @@
 // gate step; `bun scripts/fake-time.ts` lists the real-time calls in component tests and their
 // harnesses.
 //
+// Rust tests are held to it in `fake-time-rust.ts`.
+//
 // It reads source text, a block at a time, so it cannot see: a timer reached through a helper in
 // another file, a budget computed at run time, or a wait a library makes on its own clock.
 
 import { Glob } from "bun";
+import { realTimeRust } from "./fake-time-rust.ts";
 
 const SRC = "apps/home/web/src/";
 
@@ -214,23 +217,43 @@ export function realTime(path: string, source: string): RealTime[] {
 if (import.meta.main) {
   const root = new URL("..", import.meta.url).pathname;
 
-  const paths = [
-    ...new Glob(`${SRC}**/*.{svelte.test.ts,harness.ts,harness.svelte.ts,harness.svelte}`).scanSync(
-      root,
-    ),
-  ].toSorted();
+  const read = (pattern: string) =>
+    Promise.all(
+      [...new Glob(pattern).scanSync(root)]
+        .toSorted()
+        .map(async (path) => ({ path, source: await Bun.file(`${root}${path}`).text() })),
+    );
 
-  const sources = await Promise.all(paths.map((path) => Bun.file(`${root}${path}`).text()));
-
-  const findings = paths.flatMap((path, index) =>
-    realTime(path, sources[index] ?? "").map((found) => `${path}:${found.line} ${found.call}`),
+  const component = await read(
+    `${SRC}**/*.{svelte.test.ts,harness.ts,harness.svelte.ts,harness.svelte}`,
   );
+
+  const rust = (
+    await Promise.all(
+      ["apps/home/core/**/*.rs", "crates/**/*.rs", "packages/catalogue/**/*.rs"].map((pattern) =>
+        read(pattern),
+      ),
+    )
+  ).flat();
+
+  const findings = [
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a file, only read.
+    ...component.flatMap(({ path, source }) =>
+      realTime(path, source).map((found) => `${path}:${found.line} ${found.call}`),
+    ),
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a file, only read.
+    ...rust.flatMap(({ path, source }) =>
+      realTimeRust(path, source).map(
+        (found) => `${path}:${found.line} ${found.call} in ${found.name}`,
+      ),
+    ),
+  ];
 
   for (const finding of findings) process.stderr.write(`${finding}\n`);
 
   if (findings.length > 0) {
     process.stderr.write(
-      `\n${findings.length} real-time calls in component tests: fake the timers and advance them.\n`,
+      `\n${findings.length} real-time calls in tests: fake the timers (Rust: pause tokio's clock) and advance them.\n`,
     );
     process.exitCode = 1;
   }
