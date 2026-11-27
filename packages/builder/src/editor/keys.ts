@@ -1,12 +1,12 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
 import type { Mode } from "./filter.ts";
-import type { Verb } from "./menu.ts";
+import type { Choice } from "./menu.ts";
 import type { Modifiers } from "./tool.ts";
 
-/** What a menu item, a button or a key asks for: a mode by its name, a verb, Save, or a step
- * through the history. */
-export type Action = Mode | Verb | "save" | "undo" | "redo";
+/** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
+ * step through the history. */
+export type Action = Mode | Choice | "save" | "undo" | "redo";
 
 /** A key going down. */
 export interface KeyInput {

@@ -3,7 +3,7 @@
   day … custom, arrows or a swipe on the label step. It holds no state: its model owns the range.
 -->
 <script lang="ts">
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import CustomBounds from "./CustomBounds.svelte";
   import type { Kind, Ranged } from "./range.ts";

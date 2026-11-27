@@ -6,7 +6,7 @@
   import * as Select from "../../components/ui/select/index.js";
   import { Slider } from "@sunreye/ui/slider";
   import { Switch } from "../../components/ui/switch/index.js";
-  import Segmented from "../../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import Demo from "../Demo.svelte";
 
   const ZONES = [

@@ -40,7 +40,6 @@ export const RULES: readonly Rule[] = [
     found: first(/ui\/toggle-group/u),
     owners: {
       "components/ui/": KIT,
-      "components/segmented.svelte": "The segmented control itself.",
       "gallery/": GALLERY,
       "shell/Bar.svelte": "Navigation, which is no choice of a few (ADR 21).",
       "builder/ColourRow.svelte": "Swatches: each is a figure, not a word (ADR 21).",
@@ -162,7 +161,7 @@ export const RULES: readonly Rule[] = [
       "components/ui/": KIT,
       "gallery/": GALLERY,
       "builder/SceneCanvas.svelte": "The 3D scene's canvas is no chart.",
-      "editor/Editor.svelte": "The editor's canvas is no chart.",
+      "editor/EditorCanvas.svelte": "The editor's canvas is no chart.",
       "dashboard/SceneStandIn.svelte": "The 3D scene's stand-in is no chart.",
     },
   },
