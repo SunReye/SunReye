@@ -16,6 +16,16 @@ export const GABLED = {
   faces: [11, 12],
 } as const;
 
+/** Two dormers side by side on the gabled house's south face, west and east of its middle: parts
+ * 13 and 23, each with its walls and roof face. */
+export const DORMERS = {
+  west: { part: 13, meshes: [18, 19, 20, 21, 22] },
+  east: { part: 23, meshes: [28, 29, 30, 31, 32] },
+} as const;
+
+/** A place on the west dormer's roof. */
+export const ON_WEST_DORMER = [-2, 4.8, 2] as const;
+
 /** A place on the gabled house's south roof face, beside its dormer. */
 export const ON_GABLED = [-3, 4.5, 2] as const;
 
@@ -45,9 +55,41 @@ function scene(operations: readonly Operation[]): Engine {
 /** The scene after `operations`, as one stored document. */
 const stored = (operations: readonly Operation[]): string => saved(scene(operations));
 
-/** The gabled house with a Schleppgaube on its south face. */
-export const dormered = (): string =>
+const dormerAt = (x: number): Operation => ({
+  op: "placeDormer",
+  dormer: "schleppgaube",
+  face: 11,
+  middle: [x, 2],
+  width: 2,
+  depth: 1.5,
+});
+
+/** The gabled house with two Schleppgauben on its south face, 2 m apart. */
+export const twoDormers = (): string => stored([GABLE, dormerAt(-2), dormerAt(2)]);
+
+/** House A of the selecting tests and a neighbour 0.4 m east of it: building 12, walls 18–21,
+ * roof face 22. */
+export const NEIGHBOUR = { building: 12, meshes: [18, 19, 20, 21, 22] } as const;
+
+export const neighbours = (): string =>
   stored([
-    GABLE,
-    { op: "placeDormer", dormer: "schleppgaube", face: 11, middle: [0, 2], width: 2, depth: 1.5 },
+    {
+      op: "drawRectangle",
+      corners: [
+        [-2, 2],
+        [2, -1],
+      ],
+      eaveHeight: 3,
+    },
+    {
+      op: "drawRectangle",
+      corners: [
+        [2.4, 2],
+        [6, -1],
+      ],
+      eaveHeight: 3,
+    },
   ]);
+
+/** The gabled house with a Schleppgaube on its south face. */
+export const dormered = (): string => stored([GABLE, dormerAt(0)]);
