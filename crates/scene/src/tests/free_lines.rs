@@ -405,3 +405,83 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         })
     );
 }
+
+/// The building 1 with a fixed face 12 over its part, and three lines left beside it: the
+/// points 13 to 15 and the lines 16 to 18.
+fn beside_a_fixed_face() -> Engine {
+    let (points, edges) = (
+        r#"{"id":6,"x":10.0,"z":0.0}]"#,
+        r#"{"id":10,"from":6,"to":3}]"#,
+    );
+    let saved =
+        super::fixed_face::document("[[0.0,4.0,8.0],[10.0,4.0,8.0],[10.0,6.0,4.0],[0.0,6.0,4.0]]");
+
+    assert!(saved.contains(points) && saved.contains(edges), "{saved}");
+
+    let left = concat!(
+        r#"{"id":6,"x":10.0,"z":0.0},{"id":13,"x":20.0,"z":0.0},"#,
+        r#"{"id":14,"x":24.0,"z":0.0},{"id":15,"x":24.0,"z":3.0}]"#
+    );
+    let lines = concat!(
+        r#"{"id":10,"from":6,"to":3},{"id":16,"from":13,"to":14},"#,
+        r#"{"id":17,"from":14,"to":15},{"id":18,"from":15,"to":13}]"#
+    );
+    let saved = saved
+        .replacen(points, left, 1)
+        .replacen(edges, lines, 1)
+        .replacen(r#""nextId":13"#, r#""nextId":19"#, 1);
+    let mut engine = Engine::default();
+
+    engine.load(&saved).unwrap();
+
+    engine
+}
+
+#[test]
+fn lines_left_beside_a_fixed_face_make_no_roof_and_meet_no_drawn_line() {
+    let mut engine = beside_a_fixed_face();
+    let before = engine.save();
+    let scene = before.split_once(r#""scene""#).unwrap().1;
+    let building = scene.strip_suffix("]}}").unwrap();
+
+    // The building is no drawing: its lines are not made a roof, which would take its part.
+    assert_eq!(
+        roofed(&mut engine, &[16, 17, 18].map(Id), &[]),
+        Err(Refusal {
+            code: Code::WrongKind,
+            ids: [16, 17, 18].map(Id).to_vec(),
+        })
+    );
+    assert_eq!(engine.save(), before);
+
+    // A line through the fixed face's walls and one from a point left there are a drawing
+    // of their own.
+    draw(&mut engine, &[[-5.0, 4.0], [15.0, 4.0]]).unwrap();
+    draw(&mut engine, &[[20.0, 0.0], [20.0, -5.0]]).unwrap();
+
+    assert!(engine.save().contains(building));
+    assert_eq!(engine.read(&[Id(1)]).unwrap().meshes.len(), 6);
+    assert_eq!(drawn(&engine).len(), 3);
+}
+
+#[test]
+fn a_roof_from_the_wall_line_under_a_fixed_face_is_refused_naming_the_face() {
+    let mut engine = beside_a_fixed_face();
+    let before = engine.save();
+
+    assert_eq!(
+        roofed(&mut engine, &[7, 8, 9, 10].map(Id), &[]),
+        Err(Refusal {
+            code: Code::FixedFace,
+            ids: vec![Id(12)],
+        })
+    );
+    assert_eq!(
+        roofed(&mut engine, &[16, 17, 18].map(Id), &[Id(8)]),
+        Err(Refusal {
+            code: Code::FixedFace,
+            ids: vec![Id(12)],
+        })
+    );
+    assert_eq!(engine.save(), before);
+}

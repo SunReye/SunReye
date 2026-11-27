@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
+use super::fixed;
 use super::loops::{self, Loops, place};
 use crate::draft::Draft;
 use crate::roof::{self, Flat, cross, outward, widened};
@@ -38,6 +39,10 @@ impl RoofFromLines {
             code,
             ids: self.edges.clone(),
         };
+        let named = [self.edges.as_slice(), &self.eaves].concat();
+
+        fixed::unedited(draft.scene, &named)?;
+
         let rise = self.rise()?;
         let index = self.drawing(draft.scene)?;
         let drawing = draft.scene.buildings.get(index).cloned();
