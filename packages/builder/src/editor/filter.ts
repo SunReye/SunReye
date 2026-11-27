@@ -1,0 +1,78 @@
+// Filters (ADR 31 *Filters*, #908): what a host lets a person pick, and which modes it offers, at
+// one stage of work. The host names its own; the editor resolves what a pointer strikes through
+// the filter in force.
+import type { Hit, Id } from "@sunreye/scene";
+
+/** The modes (ADR 31), each registered by the ticket that builds it. */
+export type Mode =
+  | "select"
+  | "move"
+  | "rotate"
+  | "resize"
+  | "editShape"
+  | "line"
+  | "rectangle"
+  | "roofFromLines"
+  | "layRow"
+  | "wire";
+
+/** What a filter can let pick (ADR 31 *Filters*): the scene's elements and the objects later
+ * specs bring (#909, #910, #912). */
+export type Kind =
+  | "building"
+  | "part"
+  | "face"
+  | "edge"
+  | "point"
+  | "opening"
+  | "obstacle"
+  | "groundSurface"
+  | "fence"
+  | "carPlace"
+  | "groundRackField"
+  | "neighbour"
+  | "module"
+  | "moduleField"
+  | "roofItem"
+  | "optimizer"
+  | "microInverter"
+  | "string"
+  | "acCircuit"
+  | "inverter"
+  | "battery"
+  | "meter"
+  | "wallbox";
+
+export interface Filter {
+  /** The host's name for it. */
+  readonly name: string;
+  readonly pickable: readonly Kind[];
+  /** Select among them: Esc returns there. */
+  readonly modes: readonly Mode[];
+}
+
+/** One selected element and what kind it is: a building has no value of its own to tell it. */
+export interface Picked {
+  readonly id: Id;
+  readonly kind: Kind;
+}
+
+/** What a hit picks, nearest the object first: a part before its building, a face last, so a
+ * click in Dach picks the part, in Module the roof face. A wall picks no face. */
+export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
+  const candidates: readonly Picked[] = [
+    { id: hit.part, kind: "part" },
+    { id: hit.building, kind: "building" },
+    ...(hit.kind === "face" ? [{ id: hit.id, kind: "face" as const }] : []),
+  ];
+
+  return candidates.find(({ kind }) => pickable.includes(kind));
+}
+
+/** The kind a box selects: what a click on a roof face would pick. Buildings are never boxed:
+ * no answer names one's kind, so the editor cannot list them. */
+export function boxedKind({ pickable }: Readonly<Filter>): "part" | "face" | undefined {
+  if (pickable.includes("part")) return "part";
+
+  return !pickable.includes("building") && pickable.includes("face") ? "face" : undefined;
+}
