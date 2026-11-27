@@ -1,175 +1,8 @@
 // The geometry engine's calls and answers (ADRs 30, 31), as `crates/scene` gives them.
 
-/** An element's permanent id. */
-export type Id = number;
+import type { Id, Operation } from "./operation.d.ts";
 
-/** A ready roof (ADR 35), by its German name. */
-export type ReadyRoof = "satteldach" | "pultdach" | "flachdach" | "walmdach" | "zeltdach";
-
-/** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
-export type Operation =
-  | {
-      /** A new roof item: only its place, no rule of its kind. Its building keeps its recipe. */
-      readonly op: "addRoofItem";
-      readonly part: Id;
-      /** A roof face of the part, or a fixed one. */
-      readonly face: Id;
-      /** x and z; its height is its face's there. */
-      readonly centre: readonly [number, number];
-    }
-  | {
-      /** A new wall item: only its place, no rule of its kind. Its building keeps its recipe. One
-       * that reaches past its edge's end is added needing a new place. */
-      readonly op: "addWallItem";
-      readonly part: Id;
-      /** An edge of the part's wall line. */
-      readonly edge: Id;
-      /** Metres from the edge's start to the item's near end. */
-      readonly offset: number;
-      /** Metres along the edge, above 0. */
-      readonly width: number;
-    }
-  | {
-      /** Takes elements out: a part with its wall line, an edge with the parts whose wall line it
-       * leaves open (their other edges stay as lines), a point as `deletePoint` does. */
-      readonly op: "delete";
-      /** Buildings, parts, faces, edges, points and items. Only a building takes its items along. */
-      readonly ids: readonly Id[];
-    }
-  | {
-      /** Joins the two edges at a point: the first by direction keeps its id, and faces that rose
-       * from the two merge, the larger keeping its id. */
-      readonly op: "deletePoint";
-      readonly point: Id;
-    }
-  | {
-      /** A chain of lines from click to click, joined to the drawing it touches: a building
-       * without a part. Crossings split both lines; lines on top of each other are one. */
-      readonly op: "drawLine";
-      /** Each click's x and z. One exactly at a point already drawn joins it. */
-      readonly points: readonly (readonly [number, number])[];
-    }
-  | {
-      readonly op: "drawRectangle";
-      /** Two opposite corners, each x and z. */
-      readonly corners: readonly [readonly [number, number], readonly [number, number]];
-      /** The walls' top above the ground. */
-      readonly eaveHeight: number;
-    }
-  | {
-      /** A new building of one part taken from a building model. Its roof faces are stored as
-       * base edges and pitches where those give the model's roof within 1 mm, else kept fixed:
-       * drawn, and refused in every edit of their shape (`fixed_face`). */
-      readonly op: "importBuilding";
-      /** The walls' corners in order, each x and z. */
-      readonly wallLine: readonly (readonly [number, number])[];
-      readonly eaveHeight: number;
-      /** Each roof face's corners in order, each x, y, z. */
-      readonly faces: readonly (readonly (readonly [number, number, number])[])[];
-    }
-  | {
-      /** Splits an edge with a new point: the start piece keeps the edge's id. */
-      readonly op: "insertPoint";
-      readonly edge: Id;
-      /** Metres from the edge's start, inside the edge. */
-      readonly offset: number;
-    }
-  | {
-      readonly op: "move";
-      /** Buildings, parts and points, moved as one group. */
-      readonly ids: readonly Id[];
-      /** Along x and z. */
-      readonly offset: readonly [number, number];
-    }
-  | ({
-      /** Sizes a building: made again from its recipe where it has one, every element that
-       * survives keeping its id, and stretched from its far side where it has none. */
-      readonly op: "resize";
-      readonly id: Id;
-    } & (
-      | {
-          readonly handle: "edge";
-          /** A wall-line edge, moved square to itself. */
-          readonly edge: Id;
-          /** Metres outward; inward under zero. */
-          readonly value: number;
-        }
-      | {
-          readonly handle: "corner";
-          /** A wall-line point, moved with the two edges that meet in it. */
-          readonly corner: Id;
-          /** How far it goes along x and z. */
-          readonly value: readonly [number, number];
-        }
-      | {
-          /** The edit `setPitch` makes. */
-          readonly handle: "pitch";
-          readonly face: Id;
-          /** Above 0 and under 90. */
-          readonly value: number;
-        }
-    ))
-  | {
-      /** Makes a drawing's roof: every closed loop of the lines is a face, the lines round them
-       * all the roof outline, the walls set in from it by each edge's overhang. The lines inside
-       * solve the faces' pitches and are deleted. */
-      readonly op: "roofFromLines";
-      /** Lines of one drawing. */
-      readonly edges: readonly Id[];
-      /** The outline's lines that are eaves, each the base edge of the face it bounds; none
-       * for a level roof. */
-      readonly eaves?: readonly Id[];
-      readonly eaveHeight: number;
-      /** The roof's highest point over the wall line; a level roof has none. */
-      readonly top?: number;
-    }
-  | {
-      /** A point on a base edge moves that edge and its faces keep their pitch; a point on a
-       * computed line keeps its height and its faces' pitches are solved. */
-      readonly op: "movePoint";
-      readonly point: Id;
-      /** x and z. */
-      readonly to: readonly [number, number];
-    }
-  | {
-      readonly op: "rotate";
-      /** Buildings, parts and points, turned as one group. */
-      readonly ids: readonly Id[];
-      /** x and z. */
-      readonly centre: readonly [number, number];
-      /** Degrees, clockwise seen from above. */
-      readonly angle: number;
-    }
-  | {
-      /** A new building under a ready roof, which it keeps as its recipe. */
-      readonly op: "placeRoof";
-      readonly roof: ReadyRoof;
-      /** The wall line's north-west corner, before any turn. */
-      readonly corner: readonly [number, number];
-      /** The wall line's size along x, before any turn. */
-      readonly width: number;
-      /** The wall line's size along z, before any turn. */
-      readonly depth: number;
-      readonly eaveHeight: number;
-      /** The roof's highest point over the wall line; a Flachdach has none. */
-      readonly top: number;
-      /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
-      readonly turn?: number;
-    }
-  | {
-      readonly op: "setOverhang";
-      /** A roof-outline edge, named by the wall-line edge under it. */
-      readonly edge: Id;
-      /** How far the roof reaches past the wall, measured level; never negative. */
-      readonly overhang: number;
-    }
-  | {
-      /** Keeps the face's base edge and moves the ridge; drops the building's recipe. */
-      readonly op: "setPitch";
-      readonly face: Id;
-      /** Above 0 and under 90. */
-      readonly pitch: number;
-    };
+export type { Id, Operation, ReadyRoof } from "./operation.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -252,8 +85,6 @@ export interface Refused {
   readonly refused: Notice;
 }
 
-/** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
- * call but `preview`, `commit`, `cancel` and `save` is refused. */
 /** A rectangle on the ground as `placeRoof` takes it. */
 export interface Rectangle {
   /** Its north-west corner before any turn: x and z. */
@@ -264,6 +95,8 @@ export interface Rectangle {
   readonly turn: number;
 }
 
+/** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
+ * call but `preview`, `commit`, `cancel` and `save` is refused. */
 export interface Engine {
   /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;

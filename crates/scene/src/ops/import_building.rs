@@ -145,6 +145,7 @@ fn guess(face: &FixedFace, sides: &[(Id, [Flat; 2])], eave_height: f64) -> Face 
             pitch,
             base_edge: Some(edge),
             height: None,
+            level_line: None,
         })
     });
     let heights = || face.polygon.iter().map(|corner| corner[1]);
@@ -158,6 +159,7 @@ fn guess(face: &FixedFace, sides: &[(Id, [Flat; 2])], eave_height: f64) -> Face 
         pitch: 0.0,
         base_edge: None,
         height: Some(f64::midpoint(low, high)),
+        level_line: None,
     })
 }
 

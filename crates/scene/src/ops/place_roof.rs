@@ -1,11 +1,19 @@
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply is a library call in WASM"
+)]
+
 use serde::{Deserialize, Serialize};
 
 use super::rotate::about;
 use crate::draft::Draft;
-use crate::scene::{Building, EAVE_OVERHANG, Face, Recipe};
+use crate::roof::Flat;
+use crate::scene::{
+    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Point, Recipe, VERGE_OVERHANG, WallEdge,
+};
 use crate::{Code, Id, Refusal};
 
-/// A ready roof (ADR 35) as a new building of one part over a rectangle square to the axes.
+/// A ready roof (ADR 35) as a new building over a rectangle, square to the axes before any turn.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PlaceRoof {
@@ -26,7 +34,7 @@ pub struct PlaceRoof {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum ReadyRoof {
     /// Its ridge along x.
     Satteldach,
@@ -36,7 +44,97 @@ pub enum ReadyRoof {
     /// Its ridge along the longer side, every face at one pitch.
     Walmdach,
     Zeltdach,
+    /// A Satteldach whose faces break a sixth of the depth in, two thirds of the way up.
+    Mansarddach,
+    /// A Walmdach on a break all round, a sixth of the shorter side in, two thirds of the way up.
+    Mansardwalmdach,
+    /// Six flat faces on the arc through both eaves and the top, its ridge along x.
+    Tonnendach,
 }
+
+/// How a face of a part being made rises.
+enum Rise {
+    /// Level at the eave height.
+    Level,
+    /// From the wall line's side of this place, by this much per metre in.
+    Base(usize, f64),
+    /// From the level line this far in on the part's face of this place, by this much per metre.
+    On(usize, f64, f64),
+}
+
+/// A part being made, in the roof's own frame: x along its width and z along its depth from
+/// its corner.
+struct Shape {
+    /// Counter-clockwise seen from above.
+    corners: Vec<Flat>,
+    eave_height: f64,
+    faces: Vec<Rise>,
+}
+
+impl Shape {
+    /// The rectangle from the roof's corner, its sides west, south, east and north.
+    fn rectangle(roof: &PlaceRoof, faces: Vec<Rise>) -> Self {
+        let (width, depth) = (roof.width, roof.depth);
+
+        Self {
+            corners: vec![[0.0, 0.0], [0.0, depth], [width, depth], [width, 0.0]],
+            eave_height: roof.eave_height,
+            faces,
+        }
+    }
+
+    /// A side's overhang as it is made: an eave's under a face, else a verge's.
+    fn overhang(&self, side: usize) -> f64 {
+        let eave = |rise: &Rise| matches!(*rise, Rise::Base(based, _) if based == side);
+
+        if self.faces.iter().any(eave) {
+            EAVE_OVERHANG
+        } else {
+            VERGE_OVERHANG
+        }
+    }
+
+    /// Its faces as stored, on the wall line's `edges`.
+    fn faces(&self, edges: &[Edge], mut id: impl FnMut() -> Id) -> Vec<Face> {
+        let shape = self;
+        let mut faces: Vec<Face> = Vec::new();
+
+        for rise in &shape.faces {
+            let pitch = |slope: f64| slope.atan().to_degrees();
+            let face = Face {
+                id: id(),
+                pitch: 0.0,
+                base_edge: None,
+                height: None,
+                level_line: None,
+            };
+
+            faces.push(match *rise {
+                Rise::Level => Face {
+                    height: Some(shape.eave_height),
+                    ..face
+                },
+                Rise::Base(side, slope) => Face {
+                    pitch: pitch(slope),
+                    base_edge: edges.get(side).map(|edge| edge.id),
+                    ..face
+                },
+                Rise::On(below, inset, slope) => Face {
+                    pitch: pitch(slope),
+                    level_line: faces.get(below).map(|below| LevelLine {
+                        face: below.id,
+                        inset,
+                    }),
+                    ..face
+                },
+            });
+        }
+
+        faces
+    }
+}
+
+
 
 impl PlaceRoof {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
@@ -68,60 +166,132 @@ impl PlaceRoof {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
-        let turned = about([0.0, 0.0], self.turn);
-        // North-west, south-west, south-east, north-east: the west, south, east and north sides.
-        let corners = [[0.0, 0.0], [0.0, depth], [width, depth], [width, 0.0]].map(|corner| {
-            let [east, south] = turned(corner);
+        let mut building = Building {
+            id: id(),
+            points: Vec::new(),
+            edges: Vec::new(),
+            parts: Vec::new(),
+            recipe: Some(Recipe::ReadyRoof(self.clone())),
+            items: Vec::new(),
+        };
 
-            [x + east, z + south]
-        });
-        let mut building = Building::walled(&corners, self.eave_height, &mut id);
-
-        for (side, run) in self.runs() {
-            self.face(&mut building, side, run, id());
+        for shape in self.shapes() {
+            self.part(&mut building, &shape, &mut id);
         }
-
-        building.recipe = Some(Recipe::ReadyRoof(self.clone()));
 
         Ok(building)
     }
 
-    /// Each face's side of the wall line, counted from the west one, and how far in from it the
-    /// face reaches the top; nothing for a level face.
-    fn runs(&self) -> Vec<(usize, Option<f64>)> {
+    /// Adds the part `shape` tells to `building`: the part, its points, its edges, its faces.
+    fn part(&self, building: &mut Building, shape: &Shape, mut id: impl FnMut() -> Id) {
+        let turned = about([0.0, 0.0], self.turn);
+        let part = id();
+        let points: Vec<Point> = shape
+            .corners
+            .iter()
+            .map(|&corner| {
+                let [east, south] = turned(corner);
+
+                Point {
+                    id: id(),
+                    x: self.corner[0] + east,
+                    z: self.corner[1] + south,
+                }
+            })
+            .collect();
+        let edges: Vec<Edge> = points
+            .iter()
+            .zip(points.iter().cycle().skip(1))
+            .map(|(from, to)| Edge {
+                id: id(),
+                from: from.id,
+                to: to.id,
+            })
+            .collect();
+        let faces = shape.faces(&edges, &mut id);
+
+        building.parts.push(Part {
+            id: part,
+            wall_line: edges
+                .iter()
+                .enumerate()
+                .map(|(side, edge)| WallEdge {
+                    edge: edge.id,
+                    overhang: shape.overhang(side),
+                })
+                .collect(),
+            eave_height: shape.eave_height,
+            faces,
+            fixed_faces: Vec::new(),
+        });
+        building.points.extend(points);
+        building.edges.extend(edges);
+    }
+
+    /// The parts this roof is made of.
+    fn shapes(&self) -> Vec<Shape> {
+        let rise = self.top - self.eave_height;
         let (across, along) = (self.width / 2.0, self.depth / 2.0);
         let hipped = across.min(along);
-
-        match self.roof {
-            ReadyRoof::Satteldach => vec![(1, Some(along)), (3, Some(along))],
-            ReadyRoof::Pultdach => vec![(1, Some(self.depth))],
-            ReadyRoof::Flachdach => vec![(0, None)],
-            ReadyRoof::Walmdach => (0..4).map(|side| (side, Some(hipped))).collect(),
+        let faces = match self.roof {
+            ReadyRoof::Satteldach => vec![Rise::Base(1, rise / along), Rise::Base(3, rise / along)],
+            ReadyRoof::Pultdach => vec![Rise::Base(1, rise / self.depth)],
+            ReadyRoof::Flachdach => vec![Rise::Level],
+            ReadyRoof::Walmdach => (0..4).map(|side| Rise::Base(side, rise / hipped)).collect(),
             ReadyRoof::Zeltdach => vec![
-                (0, Some(across)),
-                (1, Some(along)),
-                (2, Some(across)),
-                (3, Some(along)),
+                Rise::Base(0, rise / across),
+                Rise::Base(1, rise / along),
+                Rise::Base(2, rise / across),
+                Rise::Base(3, rise / along),
             ],
-        }
-    }
+            ReadyRoof::Mansarddach => {
+                let inset = self.depth / 6.0;
 
-    fn face(&self, building: &mut Building, side: usize, run: Option<f64>, id: Id) {
-        let Some(part) = building.parts.first_mut() else {
-            return;
+                broken(&[1, 3], inset, rise, along - inset)
+            }
+            ReadyRoof::Mansardwalmdach => {
+                let inset = self.width.min(self.depth) / 6.0;
+
+                broken(&[0, 1, 2, 3], inset, rise, hipped - inset)
+            }
+            ReadyRoof::Tonnendach => self.barrel(),
         };
-        let eave = run.and_then(|_| part.wall_line.get_mut(side));
-        let base_edge = eave.map(|eave| {
-            eave.overhang = EAVE_OVERHANG;
-            eave.edge
-        });
-        let rise = self.top - self.eave_height;
 
-        part.faces.push(Face {
-            id,
-            pitch: run.map_or(0.0, |run| (rise / run).atan().to_degrees()),
-            base_edge,
-            height: base_edge.is_none().then_some(self.eave_height),
-        });
+        vec![Shape::rectangle(self, faces)]
     }
+
+    /// A Tonnendach's faces: from each eave three strips a sixth of the depth wide, each on the
+    /// one below, their edges on the arc through both eaves and the top.
+    fn barrel(&self) -> Vec<Rise> {
+        let (rise, half) = (self.top - self.eave_height, self.depth / 2.0);
+        let radius = (half * half + rise * rise) / (2.0 * rise);
+        let strip = self.depth / 6.0;
+        // How high over the eaves the arc is this far in from one.
+        let over = |inset: f64| {
+            let off = half - inset;
+
+            rise - (radius - (radius * radius - off * off).sqrt())
+        };
+        let slope = |nth: f64| (over(nth * strip) - over((nth - 1.0) * strip)) / strip;
+
+        vec![
+            Rise::Base(1, slope(1.0)),
+            Rise::Base(3, slope(1.0)),
+            Rise::On(0, strip, slope(2.0)),
+            Rise::On(1, strip, slope(2.0)),
+            Rise::On(2, strip, slope(3.0)),
+            Rise::On(3, strip, slope(3.0)),
+        ]
+    }
+}
+
+/// A Mansard roof's faces: from each of `sides` a face up to the break `inset` in, two thirds of
+/// `rise` up, then one on it over the `run` left to the top.
+fn broken(sides: &[usize], inset: f64, rise: f64, run: f64) -> Vec<Rise> {
+    let lower = sides
+        .iter()
+        .map(|&side| Rise::Base(side, rise * 2.0 / 3.0 / inset));
+    let upper = (0..sides.len()).map(|below| Rise::On(below, inset, rise / 3.0 / run));
+
+    lower.chain(upper).collect()
 }

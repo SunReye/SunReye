@@ -16,6 +16,7 @@ mod r#move;
 mod move_point;
 mod place_roof;
 mod read;
+mod ready_roofs;
 mod rectangle;
 mod resize;
 mod roof_from_lines;

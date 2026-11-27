@@ -39,6 +39,7 @@ impl DrawRectangle {
             pitch: 0.0,
             base_edge: None,
             height: Some(self.eave_height),
+            level_line: None,
         };
 
         building.parts.iter_mut().for_each(|part| part.faces.push(roof.clone()));

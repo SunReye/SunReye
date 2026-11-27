@@ -34,6 +34,10 @@ struct Plane {
 /// The planes of a part's faces, and which of them meet in valleys.
 struct Surface {
     planes: Vec<Plane>,
+    /// For a face on a level line: the face below, and the line as a place on it and the
+    /// level direction the face rises in. The face is the roof only from its line on, and the
+    /// face below only up to it: there they meet, whichever is steeper.
+    lines: Vec<Option<(usize, Flat, Flat)>>,
     /// The roof is the lowest group's height, a group's the highest of its planes: faces whose
     /// base edges meet at a corner turned inward meet in a valley, all others in a ridge or hip.
     groups: Vec<Vec<usize>>,
@@ -120,19 +124,44 @@ impl Plane {
     }
 
     fn of(face: &Face, part: &Part, sides: &[Side]) -> Self {
-        let base = sides.iter().find(|&&(id, _)| Some(id) == face.base_edge);
-        let Some(&(_, [from, to])) = base else {
+        let Some((origin, [x, z], height)) = line(face, part, sides, part.faces.len()) else {
             return Self::level(face.height.unwrap_or(part.eave_height));
         };
         let rise = face.pitch.to_radians().tan();
-        let [x, z] = outward(from, to);
 
         Self {
-            origin: from,
-            slope: [-x * rise, -z * rise],
-            height: part.eave_height,
+            origin,
+            slope: [x * rise, z * rise],
+            height,
         }
     }
+}
+
+/// The level line a pitched face rises from: a place on it, the level direction it rises in,
+/// one long, and its height. A base edge at the eave height, or a line on the face below,
+/// followed down for at most `left` faces. None for a level face.
+fn line(face: &Face, part: &Part, sides: &[Side], left: usize) -> Option<(Flat, Flat, f64)> {
+    if let Some(&(_, [from, to])) = sides.iter().find(|&&(id, _)| Some(id) == face.base_edge) {
+        let [x, z] = outward(from, to);
+
+        return Some((from, [-x, -z], part.eave_height));
+    }
+
+    let on = face.level_line.as_ref()?;
+    let below = part.faces.iter().find(|below| below.id == on.face)?;
+    let (origin, [x, z], height) = line(below, part, sides, left.checked_sub(1)?)?;
+
+    Some((
+        [origin[0] + x * on.inset, origin[1] + z * on.inset],
+        [x, z],
+        height + below.pitch.to_radians().tan() * on.inset,
+    ))
+}
+
+/// Whether `face` rises from a line the roof can work out: a base edge of its part's wall line
+/// under it, however many faces down.
+pub fn pitched(building: &Building, part: &Part, face: &Face) -> bool {
+    line(face, part, &part.sides(building), part.faces.len()).is_some()
 }
 
 impl Surface {
@@ -160,12 +189,21 @@ impl Surface {
 
         groups.retain(|group| !group.is_empty());
 
+        let lined = |face: &Face| {
+            let below = face.level_line.as_ref()?.face;
+            let below = part.faces.iter().position(|face| face.id == below)?;
+            let (origin, inward, _) = line(face, part, sides, part.faces.len())?;
+
+            Some((below, origin, inward))
+        };
+
         Self {
             planes: part
                 .faces
                 .iter()
                 .map(|face| Plane::of(face, part, sides))
                 .collect(),
+            lines: part.faces.iter().map(lined).collect(),
             groups,
             eave_height: part.eave_height,
         }
@@ -182,6 +220,7 @@ impl Surface {
         let highest = |group: &Vec<usize>| {
             group
                 .iter()
+                .filter(|&&face| self.bounds(face).all(|bound| bound(at) <= 0.0))
                 .map(|&face| (face, self.plane(face).at(at)))
                 .max_by(|a, b| a.1.total_cmp(&b.1))
         };
@@ -199,11 +238,18 @@ impl Surface {
     /// The pieces of `cells` over which `face` is the roof, raised onto its plane.
     fn face(&self, cells: &[Vec<Flat>], face: usize) -> Vec<Vec<[f64; 3]>> {
         let plane = self.plane(face);
-        let pieces = self.groups.iter().fold(cells.to_vec(), |pieces, group| {
-            let within = |piece: &Vec<Flat>| self.within(piece, group, face);
-
-            pieces.iter().flat_map(within).collect()
+        let bounded = cells.iter().map(|cell| {
+            self.bounds(face)
+                .fold(cell.clone(), |piece, bound| clip(&piece, bound))
         });
+        let pieces = self
+            .groups
+            .iter()
+            .fold(bounded.collect(), |pieces: Vec<Vec<Flat>>, group| {
+                let within = |piece: &Vec<Flat>| self.within(piece, group, face);
+
+                pieces.iter().flat_map(within).collect()
+            });
         let raised = |piece: &Vec<Flat>| {
             let corners = piece.iter().map(|&[x, z]| [x, plane.at([x, z]), z]);
 
@@ -224,7 +270,17 @@ impl Surface {
         // Negative where `face` lies under `other`.
         let under = |other: usize| move |at: Flat| plane.at(at) - self.plane(other).at(at);
 
-        if group.contains(&face) {
+        // Faces one on the other part at their line, not where one plane is the lower.
+        let group: Vec<usize> = group
+            .iter()
+            .copied()
+            .filter(|&other| other == face || !self.stacked(face, other))
+            .collect();
+        let group = group.as_slice();
+
+        if group.is_empty() {
+            vec![piece.to_vec()]
+        } else if group.contains(&face) {
             let others = group.iter().filter(|&&other| other != face);
 
             vec![others.fold(piece.to_vec(), |piece, &other| {
@@ -233,6 +289,42 @@ impl Surface {
         } else {
             below(piece, group, under)
         }
+    }
+
+    /// What bounds the area `face` may be the roof of, each not positive inside it: its own
+    /// level line, and the line of each face that lies on it.
+    fn bounds(&self, face: usize) -> impl Iterator<Item = impl Fn(Flat) -> f64> {
+        let lines = self.lines.iter().enumerate();
+
+        lines.filter_map(move |(above, line)| {
+            let &(below, origin, [x, z]) = line.as_ref()?;
+            let side = if above == face {
+                -1.0
+            } else if below == face {
+                1.0
+            } else {
+                return None;
+            };
+
+            Some(move |at: Flat| side * ((at[0] - origin[0]) * x + (at[1] - origin[1]) * z))
+        })
+    }
+
+    /// Whether one of two faces lies on the other, however many faces between.
+    fn stacked(&self, one: usize, other: usize) -> bool {
+        let under = |mut face: usize, below: usize| {
+            for _ in 0..self.lines.len() {
+                match self.lines.get(face) {
+                    Some(&Some((next, ..))) if next == below => return true,
+                    Some(&Some((next, ..))) => face = next,
+                    Some(None) | None => return false,
+                }
+            }
+
+            false
+        };
+
+        under(one, other) || under(other, one)
     }
 
     /// How far along `from` to `to`, from 0 to 1, any two planes cross, in order.

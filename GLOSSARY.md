@@ -356,6 +356,10 @@ _Avoid_: Polygon, surface
 A roof face's lowest level outline edge, which its pitch rises from; an outline edge that is one is an eave, any other a verge.
 _Avoid_: Hinge, axis
 
+**Level line**:
+The level line through the lowest point of a roof face without a base edge, which its pitch rises from: it lies on the face below, a set distance in from that face's own line.
+_Avoid_: Break line, virtual eave
+
 **Fixed face**:
 A roof face taken from a building model that no base edge and pitch give, kept as its own corners: drawn and shading, never edited.
 _Avoid_: Locked face, frozen face, imported face

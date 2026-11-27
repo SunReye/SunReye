@@ -272,6 +272,9 @@ fn every_ready_roof_loads_back_to_the_same_document_and_reading() {
         ReadyRoof::Flachdach,
         ReadyRoof::Walmdach,
         ReadyRoof::Zeltdach,
+        ReadyRoof::Mansarddach,
+        ReadyRoof::Mansardwalmdach,
+        ReadyRoof::Tonnendach,
     ] {
         let (engine, answer) = placed(placing);
         let mut again = Engine::default();

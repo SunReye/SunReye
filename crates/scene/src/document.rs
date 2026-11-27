@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::scene::{Building, Item, Scene};
+use crate::roof;
+use crate::scene::{Building, Face, Item, Scene};
 use crate::{Code, Id, Refusal};
 
 const VERSION: u64 = 1;
@@ -83,24 +84,8 @@ fn sound(document: &Document) -> Result<(), Refusal> {
 
         buildings.flat_map(|building| &building.parts)
     };
-    let faces = || parts().flat_map(|part| &part.faces);
+    faced(document)?;
 
-    // A face is pitched from a base edge or level at a height, never both or neither.
-    refuse(
-        Code::MalformedDocument,
-        faces()
-            .filter(|face| face.base_edge.is_some() == face.height.is_some())
-            .map(|face| face.id),
-    )?;
-    refuse(
-        Code::InvalidNumber,
-        faces()
-            .filter(|face| match face.base_edge {
-                Some(_) => !(face.pitch > 0.0 && face.pitch < 90.0),
-                None => face.pitch.to_bits() != 0,
-            })
-            .map(|face| face.id),
-    )?;
     refuse(
         Code::MalformedDocument,
         parts()
@@ -120,6 +105,61 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     )?;
 
     placed(document)
+}
+
+/// Refuses a face that is not one of pitched from a base edge, pitched from a level line and
+/// level at a height.
+fn faced(document: &Document) -> Result<(), Refusal> {
+    let parts = || {
+        let buildings = document.scene.buildings.iter();
+
+        buildings.flat_map(|building| &building.parts)
+    };
+    let faces = || parts().flat_map(|part| &part.faces);
+    let given = |face: &Face| {
+        let given = [
+            face.base_edge.is_some(),
+            face.height.is_some(),
+            face.level_line.is_some(),
+        ];
+
+        given.iter().filter(|given| **given).count()
+    };
+
+    refuse(
+        Code::MalformedDocument,
+        faces().filter(|face| given(face) != 1).map(|face| face.id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        faces()
+            .filter(|face| {
+                let inset = face.level_line.as_ref().map_or(0.0, |line| line.inset);
+                let sloped = face.height.is_none();
+
+                if sloped {
+                    !(face.pitch > 0.0 && face.pitch < 90.0 && inset >= 0.0 && inset.is_finite())
+                } else {
+                    face.pitch.to_bits() != 0
+                }
+            })
+            .map(|face| face.id),
+    )?;
+    // A level line lies on a face that rises from a base edge, however many faces down.
+    refuse(
+        Code::MalformedDocument,
+        document.scene.buildings.iter().flat_map(|building| {
+            building.parts.iter().flat_map(move |part| {
+                let lined = part.faces.iter().filter(|face| face.level_line.is_some());
+
+                lined
+                    .filter(move |face| !roof::pitched(building, part, face))
+                    .map(|face| face.id)
+            })
+        }),
+    )?;
+
+    Ok(())
 }
 
 /// Refuses an item that could not have been added. One whose place is gone is read: it needs
@@ -187,9 +227,20 @@ fn dangling(building: &Building) -> Vec<Id> {
 
         bases.filter(|&id| part.wall_line.iter().all(|side| side.edge != id))
     });
+    let rested = building.parts.iter().flat_map(|part| {
+        let below = part
+            .faces
+            .iter()
+            .filter_map(|face| face.level_line.as_ref());
+
+        below
+            .map(|line| line.face)
+            .filter(|&id| part.faces.iter().all(|face| face.id != id))
+    });
 
     ends.filter(|&id| building.points.iter().all(|point| point.id != id))
         .chain(lined.filter(|&id| building.edge(id).is_none()))
         .chain(based)
+        .chain(rested)
         .collect()
 }

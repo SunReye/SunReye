@@ -69,7 +69,7 @@ pub fn whole(engine: &Engine) -> Reading {
 
 /// Each face as its pitch and area, to a nanometre, and its mesh's corners in millimetres,
 /// sorted: what a face is, whatever its id.
-fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
+pub fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
     #[expect(clippy::cast_possible_truncation, reason = "a house in nanometres")]
     let fine = |value: f64| (value * 1e9).round() as i64;
     let faces = reading
@@ -411,12 +411,12 @@ fn a_refused_roof_leaves_its_lines_as_drawn() {
     let before = engine.save();
     let roof = Operation::RoofFromLines(RoofFromLines {
         edges: lines(&engine),
-        eaves: vec![edge(&engine, [west, south], [east, south])],
+        eaves: vec![],
         eave_height: 3.0,
-        top: Some(7.0),
+        top: None,
     });
 
-    // Its north loop has no eave: nothing changes.
+    // Neither loop has an eave: nothing changes.
     assert_eq!(engine.apply(&roof).unwrap_err().code, Code::NoBaseEdge);
     assert_eq!(engine.save(), before);
 }
@@ -457,20 +457,60 @@ fn loops_that_meet_in_one_point_make_no_single_outline() {
 #[test]
 fn a_loop_no_eave_bounds_has_no_base_edge_unless_it_is_the_only_one() {
     let [west, north, east, south] = outline([false, true, false, true]);
-    let chains: [&[Flat]; 2] = [
+    let ridged: [&[Flat]; 2] = [
         &round(west, north, east, south),
         &[[west, 4.0], [east, 4.0]],
     ];
+    let halved: [&[Flat]; 2] = [
+        &round(west, north, east, south),
+        &[[west, north], [east, south]],
+    ];
 
-    // The north loop: the outline's north side 8, the gables' north pieces and the ridge.
+    // The north-east half: the outline's east side 7 and north side 8, and the line across 10,
+    // which runs level on no face.
     assert_eq!(
-        refusal(&chains, &[[[west, south], [east, south]]], Some(7.0)),
+        refusal(&halved, &[[[west, south], [east, south]]], Some(7.0)),
         Refusal {
             code: Code::NoBaseEdge,
-            ids: [5, 8, 13, 14].map(Id).to_vec()
+            ids: [7, 8, 10].map(Id).to_vec()
         }
     );
-    assert_eq!(refusal(&chains, &[], None).code, Code::NoBaseEdge);
+    assert_eq!(refusal(&ridged, &[], None).code, Code::NoBaseEdge);
+}
+
+#[test]
+fn a_loop_without_an_eave_lies_on_the_face_it_shares_a_level_line_with() {
+    let [west, north, east, south] = outline([false, false, false, true]);
+    let (engine, answer) = traced(
+        &[
+            &round(west, north, east, south),
+            &[[west, 4.0], [east, 4.0]],
+        ],
+        &[[[west, south], [east, south]]],
+        Some(7.0),
+    );
+
+    answer.unwrap();
+
+    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let faces = &saved["scene"]["buildings"][0]["parts"][0]["faces"];
+    let reading = whole(&engine);
+    let (lower, upper) = (
+        faces[0]["id"].as_u64().unwrap(),
+        faces[1]["id"].as_u64().unwrap(),
+    );
+
+    // The line across, 4 m in from the south wall, is where the upper face begins: it rises as
+    // the face below until it is given a pitch of its own, and each is its own side of the line.
+    assert_eq!(
+        faces[1]["levelLine"].to_string(),
+        format!(r#"{{"face":{lower},"inset":4.0}}"#)
+    );
+    close(face(&reading, lower).0, 0.5_f64.atan().to_degrees());
+    close(face(&reading, upper).0, 0.5_f64.atan().to_degrees());
+    close(face(&reading, lower).1, 10.6 * 4.5 * 1.25_f64.sqrt());
+    close(face(&reading, upper).1, 10.6 * 4.3 * 1.25_f64.sqrt());
+    close(part(&reading).1, 7.0);
 }
 
 #[test]

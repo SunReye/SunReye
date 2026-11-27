@@ -6,7 +6,9 @@ use super::fixed;
 use super::loops::{self, Loops, place};
 use crate::draft::Draft;
 use crate::roof::{self, Flat, cross, outward, widened};
-use crate::scene::{Building, EAVE_OVERHANG, Edge, Face, Part, Scene, VERGE_OVERHANG, WallEdge};
+use crate::scene::{
+    Building, EAVE_OVERHANG, Edge, Face, LevelLine, Part, Scene, VERGE_OVERHANG, WallEdge,
+};
 use crate::{Code, Id, Refusal};
 
 /// Turns a drawing into a roofed building (ADR 35, *Tracing*).
@@ -60,21 +62,18 @@ impl RoofFromLines {
             faces: Vec::new(),
             fixed_faces: Vec::new(),
         };
-        let slopes = slopes(&drawing, &building, &traced, &bases);
-
-        for (base, slope) in ordered(&traced, &bases, &slopes) {
-            part.faces.push(Face {
-                id: draft.id(),
-                pitch: base.map_or(0.0, |_| slope.atan().to_degrees()),
-                base_edge: base,
-                height: base.is_none().then_some(self.eave_height),
-            });
-        }
+        let lines = Lines {
+            drawing: &drawing,
+            building: &building,
+            shared: shared(&drawing, &traced),
+            rises: self.rises(&drawing, &building, &traced, &bases)?,
+        };
+        part.faces = self.faces(&lines, &traced, draft);
 
         // Every face's rise grows with the same factor until the roof reaches its top.
         let reached = roof::of(&building, &part).ridge_height - self.eave_height;
 
-        for face in part.faces.iter_mut().filter(|face| face.base_edge.is_some()) {
+        for face in part.faces.iter_mut().filter(|face| face.height.is_none()) {
             let slope = face.pitch.to_radians().tan() * rise / reached;
 
             face.pitch = slope.atan().to_degrees();
@@ -95,6 +94,44 @@ impl RoofFromLines {
         }
 
         Ok(())
+    }
+
+    /// The loops' faces as stored, each rising as the lines tell before the top scales them.
+    fn faces(&self, lines: &Lines<'_>, traced: &Loops, draft: &mut Draft<'_>) -> Vec<Face> {
+        let slopes = lines.slopes();
+        let mut made: BTreeMap<usize, Id> = BTreeMap::new();
+        let mut faces = Vec::new();
+
+        for nth in lines.ordered(traced) {
+            let (id, pitch) = (draft.id(), slopes.get(nth).map_or(0.0, |slope| slope.atan().to_degrees()));
+            let face = Face {
+                id,
+                pitch: 0.0,
+                base_edge: None,
+                height: None,
+                level_line: None,
+            };
+
+            made.insert(nth, id);
+            faces.push(match lines.rises.get(nth) {
+                Some(&Rises::Base(edge)) => Face {
+                    pitch,
+                    base_edge: Some(edge),
+                    ..face
+                },
+                Some(&Rises::On(below, inset)) => Face {
+                    pitch,
+                    level_line: made.get(&below).map(|&face| LevelLine { face, inset }),
+                    ..face
+                },
+                Some(Rises::Level) | None => Face {
+                    height: Some(self.eave_height),
+                    ..face
+                },
+            });
+        }
+
+        faces
     }
 
     /// How far the roof rises above its eaves; nothing for a level roof.
@@ -157,13 +194,57 @@ impl RoofFromLines {
         }
 
         let base = |round: &Vec<Id>| eaves.iter().find(|eave| round.contains(eave)).copied();
-        let bases: Vec<Option<Id>> = traced.rounds.iter().map(base).collect();
-        let level = self.eaves.is_empty() && bases.len() == 1;
-        let open = traced.rounds.iter().zip(&bases).filter(|(_, base)| base.is_none());
+
+        Ok(traced.rounds.iter().map(base).collect())
+    }
+
+    /// How each loop's face rises: from its base edge; else from a line it shares with a face
+    /// already told, where that line runs level on it, further in than its own; a level roof
+    /// is one loop without any. A loop none of these tells has no base edge.
+    fn rises(
+        &self,
+        drawing: &Building,
+        building: &Building,
+        traced: &Loops,
+        bases: &[Option<Id>],
+    ) -> Result<Vec<Rises>, Refusal> {
+        if self.eaves.is_empty() && bases.len() == 1 {
+            return Ok(vec![Rises::Level]);
+        }
+
+        let mut lines = Lines {
+            drawing,
+            building,
+            shared: shared(drawing, traced),
+            rises: bases.iter().map(|base| base.map_or(Rises::Level, Rises::Base)).collect(),
+        };
+        let mut told: Vec<bool> = bases.iter().map(Option::is_some).collect();
+
+        loop {
+            // Only on faces told before this round: two faces that share a ridge lie on the
+            // faces below them, never on each other.
+            let found: Vec<(usize, Rises)> = (0..told.len())
+                .filter(|&nth| told.get(nth) == Some(&false))
+                .filter_map(|nth| Some((nth, lines.resting(nth, &told)?)))
+                .collect();
+
+            if found.is_empty() {
+                break;
+            }
+
+            for (nth, rises) in found {
+                if let (Some(rise), Some(told)) = (lines.rises.get_mut(nth), told.get_mut(nth)) {
+                    *rise = rises;
+                    *told = true;
+                }
+            }
+        }
+
+        let open = traced.rounds.iter().zip(&told).filter(|(_, told)| !**told);
         let open: BTreeSet<Id> = open.flat_map(|(round, _)| round).copied().collect();
 
-        if level || open.is_empty() {
-            Ok(bases)
+        if open.is_empty() {
+            Ok(lines.rises)
         } else {
             Err(Refusal {
                 code: Code::NoBaseEdge,
@@ -278,40 +359,6 @@ fn walled(drawing: &Building, traced: &Loops, corners: &[Flat]) -> Building {
     building
 }
 
-/// Each loop's rise per metre in from its base edge, as a share of the first's: a line two
-/// loops share lies where their planes meet, so its end tells one's rise from the other's.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "a fused multiply is a library call in WASM"
-)]
-fn slopes(drawing: &Building, building: &Building, traced: &Loops, bases: &[Option<Id>]) -> Vec<f64> {
-    // A point of the outline is where its walls now stand.
-    let at = |id: Id| place(building, id).or_else(|| place(drawing, id));
-    let depth = |nth: usize, id: Id| -> Option<f64> {
-        let base = building.edge(bases.get(nth).copied()??)?;
-        let ([from, to], [x, z]) = (building.ends(base)?, at(id)?);
-        let [out_x, out_z] = outward(from, to);
-
-        Some(-((x - from[0]) * out_x + (z - from[1]) * out_z))
-    };
-    let shared = shared(drawing, traced);
-    let mut slopes: Vec<Option<f64>> = vec![None; traced.rounds.len()];
-
-    for root in 0..slopes.len() {
-        if let Some(slope @ None) = slopes.get_mut(root) {
-            *slope = Some(1.0);
-        }
-
-        while let Some((nth, slope)) = shared.iter().find_map(|line| told(line, &slopes, &depth)) {
-            if let Some(told) = slopes.get_mut(nth) {
-                *told = Some(slope);
-            }
-        }
-    }
-
-    slopes.into_iter().map(|slope| slope.unwrap_or(1.0)).collect()
-}
-
 /// A line inside the outline and the two loops it parts.
 type Shared = (Edge, usize, usize);
 
@@ -326,32 +373,171 @@ fn shared(drawing: &Building, traced: &Loops) -> Vec<Shared> {
     drawing.edges.iter().filter_map(beside).collect()
 }
 
-/// The slope a shared line tells: of the loop on one side that has none yet, from the other's,
-/// at the line's end that lies deeper in both.
-fn told(
-    (line, one, other): &Shared,
-    slopes: &[Option<f64>],
-    depth: &impl Fn(usize, Id) -> Option<f64>,
-) -> Option<(usize, f64)> {
-    let slope = |nth: usize| slopes.get(nth).copied().flatten();
-    let (known, asked) = match (slope(*one), slope(*other)) {
-        (Some(_), None) => (*one, *other),
-        (None, Some(_)) => (*other, *one),
-        (Some(_), Some(_)) | (None, None) => return None,
-    };
-    let ends = [line.from, line.to].into_iter();
-    let depths = ends.filter_map(|end| Some((depth(known, end)?, depth(asked, end)?)));
-    let (run, asked_run) = depths.max_by(|a, b| a.0.min(a.1).total_cmp(&b.0.min(b.1)))?;
-
-    (run > 0.0 && asked_run > 0.0).then(|| (asked, slope(known).unwrap_or(1.0) * run / asked_run))
+/// How a loop's face rises.
+#[derive(Clone, Copy)]
+enum Rises {
+    /// Level, at the eave height.
+    Level,
+    /// From its base edge.
+    Base(Id),
+    /// From the level line this far in on the face of the loop of this place.
+    On(usize, f64),
 }
 
-/// Each face's base edge and slope, in the order of the base edges along the wall line.
-fn ordered(traced: &Loops, bases: &[Option<Id>], slopes: &[f64]) -> Vec<(Option<Id>, f64)> {
-    let place = |base: &Option<Id>| traced.outline.iter().position(|side| Some(side.0) == *base);
-    let mut faces: Vec<(Option<Id>, f64)> = bases.iter().copied().zip(slopes.iter().copied()).collect();
+/// The traced loops as faces being told.
+struct Lines<'a> {
+    drawing: &'a Building,
+    /// The drawing's outline as walls: a point of the outline is where its wall now stands.
+    building: &'a Building,
+    shared: Vec<Shared>,
+    rises: Vec<Rises>,
+}
 
-    faces.sort_by_key(|(base, _)| place(base));
+#[expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply is a library call in WASM"
+)]
+impl Lines<'_> {
+    /// How far in from the line loop `nth`'s face rises from the point `id` lies.
+    fn depth(&self, nth: usize, id: Id) -> Option<f64> {
+        let at = |id: Id| place(self.building, id).or_else(|| place(self.drawing, id));
+        let mut depth = 0.0;
+        let mut nth = nth;
 
-    faces
+        // Down the faces it lies on, to the one with a base edge.
+        for _ in 0..=self.rises.len() {
+            match *self.rises.get(nth)? {
+                Rises::Level => return None,
+                Rises::On(below, inset) => {
+                    depth -= inset;
+                    nth = below;
+                }
+                Rises::Base(edge) => {
+                    let base = self.building.edge(edge)?;
+                    let ([from, to], [x, z]) = (self.building.ends(base)?, at(id)?);
+                    let [out_x, out_z] = outward(from, to);
+
+                    return Some(depth - ((x - from[0]) * out_x + (z - from[1]) * out_z));
+                }
+            }
+        }
+
+        None
+    }
+
+    /// The face loop `nth` lies on, where it has no base edge: one told before, with which it
+    /// shares a line that runs level on it and further in than its own.
+    fn resting(&self, nth: usize, told: &[bool]) -> Option<Rises> {
+        self.shared.iter().find_map(|(line, one, other)| {
+            let below = match (*one == nth, *other == nth) {
+                (true, false) => *other,
+                (false, true) => *one,
+                (true, true) | (false, false) => return None,
+            };
+            let (from, to) = (self.depth(below, line.from)?, self.depth(below, line.to)?);
+            let level = (from - to).abs() <= 1e-9 * from.abs().max(1.0);
+
+            (told.get(below) == Some(&true) && level && from > 0.0).then_some(Rises::On(below, from))
+        })
+    }
+
+    /// How high over the eaves the line loop `nth`'s face rises from lies; nothing while a
+    /// face below it has no slope yet.
+    fn floor(&self, nth: usize, slopes: &[Option<f64>]) -> Option<f64> {
+        let mut floor = 0.0;
+        let mut nth = nth;
+
+        for _ in 0..=self.rises.len() {
+            match *self.rises.get(nth)? {
+                Rises::Level => return None,
+                Rises::Base(_) => return Some(floor),
+                Rises::On(below, inset) => {
+                    floor += slopes.get(below).copied()?? * inset;
+                    nth = below;
+                }
+            }
+        }
+
+        None
+    }
+
+    /// Each loop's rise per metre in from its line, as a share of the first's: a line two loops
+    /// share lies where their planes meet, so its end tells one's rise from the other's. A face
+    /// no line tells rises as the first does, or as the face it lies on.
+    fn slopes(&self) -> Vec<f64> {
+        let mut slopes: Vec<Option<f64>> = vec![None; self.rises.len()];
+
+        for root in self.order() {
+            let alike = match self.rises.get(root) {
+                Some(&Rises::On(below, _)) => slopes.get(below).copied().flatten(),
+                Some(Rises::Base(_) | Rises::Level) | None => None,
+            };
+
+            if let Some(slope @ None) = slopes.get_mut(root) {
+                *slope = Some(alike.unwrap_or(1.0));
+            }
+
+            while let Some((nth, slope)) = self.shared.iter().find_map(|line| self.told(line, &slopes)) {
+                if let Some(told) = slopes.get_mut(nth) {
+                    *told = Some(slope);
+                }
+            }
+        }
+
+        slopes.into_iter().map(|slope| slope.unwrap_or(1.0)).collect()
+    }
+
+    /// The loops with those a face lies on before it.
+    fn order(&self) -> Vec<usize> {
+        let below = |nth: usize| {
+            let mut steps = 0;
+            let mut nth = nth;
+
+            while let Some(&Rises::On(under, _)) = self.rises.get(nth)
+                && steps <= self.rises.len()
+            {
+                steps += 1;
+                nth = under;
+            }
+
+            steps
+        };
+        let mut order: Vec<usize> = (0..self.rises.len()).collect();
+
+        order.sort_by_key(|&nth| below(nth));
+
+        order
+    }
+
+    /// The loops as their faces are stored: by their base edges along the wall line, then
+    /// those on other faces, each after the face it lies on.
+    fn ordered(&self, traced: &Loops) -> Vec<usize> {
+        let along = |nth: &usize| match self.rises.get(*nth) {
+            Some(&Rises::Base(edge)) => traced.outline.iter().position(|side| side.0 == edge),
+            Some(Rises::On(..) | Rises::Level) | None => None,
+        };
+        let mut order = self.order();
+
+        order.sort_by_key(|nth| (matches!(self.rises.get(*nth), Some(Rises::On(..))), along(nth)));
+
+        order
+    }
+
+    /// The slope a shared line tells: of the loop on one side that has none yet, from the
+    /// other's, at the line's end that lies deeper in both.
+    fn told(&self, (line, one, other): &Shared, slopes: &[Option<f64>]) -> Option<(usize, f64)> {
+        let slope = |nth: usize| slopes.get(nth).copied().flatten();
+        let (known, asked) = match (slope(*one), slope(*other)) {
+            (Some(_), None) => (*one, *other),
+            (None, Some(_)) => (*other, *one),
+            (Some(_), Some(_)) | (None, None) => return None,
+        };
+        let ends = [line.from, line.to].into_iter();
+        let depths = ends.filter_map(|end| Some((self.depth(known, end)?, self.depth(asked, end)?)));
+        let (run, asked_run) = depths.max_by(|a, b| a.0.min(a.1).total_cmp(&b.0.min(b.1)))?;
+        let height = self.floor(known, slopes)? + slope(known)? * run;
+        let told = (height - self.floor(asked, slopes)?) / asked_run;
+
+        (run > 0.0 && asked_run > 0.0 && told > 0.0).then_some((asked, told))
+    }
 }

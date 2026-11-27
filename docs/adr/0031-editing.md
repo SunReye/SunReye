@@ -113,6 +113,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 - *A mesh that goes while its element stays,* as the wall over an edge whose part was deleted, is answered as an empty mesh.
 
 **(amended 2026-11-27, spec #896 ticket 6)**
+- *Set pitch* also takes a face on a level line (ADR 30): only a level face has no pitch to type (`no_base_edge`).
 - *The smallest rectangle* around a wall line (ADR 35) is a call of its own, `rectangle`, beside read: it takes ids of buildings, parts or points, as Move does, and answers a corner, a width, a depth and a turn as Place roof takes them. It edits nothing, is no undo step and is refused during a drag. Ids that bound no area are refused (`no_outline`).
 
 **In memory.** The engine holds the scene and its undo history; no edit or drag sends a request.

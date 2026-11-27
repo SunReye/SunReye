@@ -64,7 +64,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *The handle.* The glue crate names each engine by a number. A reply is a JSON header followed by the meshes' bytes, which the wrapper copies into typed arrays of its own. The wrapper takes an instance of the artifact, so that `pv` can later read the scene in the same memory.
 
 **(amended 2026-11-27, spec #896 ticket 2)** What the roof code settled:
-- *A face's plane.* A pitched face passes through its base edge at its part's eave height and rises inward at its pitch; a flat face is level at its height. A base edge is an edge of its own part's wall line. A face without a base edge takes no typed pitch.
+- *A face's plane.* A pitched face passes through its base edge at its part's eave height and rises inward at its pitch; a flat face is level at its height. A base edge is an edge of its own part's wall line. A face without a base edge takes no typed pitch (lifted by ticket 6 for a face on a level line).
 - *Where planes meet.* Over a part, the roof is the lowest of its faces' planes: they meet in ridges, hips and apexes. Faces whose base edges meet at a wall-line corner turned inward meet in a valley instead: there the higher of them is the roof. A face is the area of the roof outline over which its plane is the roof.
 - *A roof-outline edge* is named by the wall-line edge under it, and its overhang is stored with that edge's place in the wall line. It takes its starting overhang when it is made; a flat roof's edges are verges.
 - *Heights are over the wall line.* A part's ridge height is its roof's highest point over its wall line, as its eave height is its walls' top there, so no overhang changes either. A ready roof's top is that ridge height.
@@ -124,6 +124,11 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 
 **(amended 2026-11-27, spec #896 ticket 6)** What the other ready roofs settled:
 - *A point on a straight side.* A traced outline's point where its two lines run straight on and no other named line ends is no corner: Roof from lines makes the run one side, the first line by direction keeping its id, and the point and the lines after it go. Set in, such a point near a corner would stand behind it, and the overhangs were halved for nothing.
+- *A face without a base edge* stores its level line: the face of its part it lies on, and how far in from that face's own line, its base edge or its level line, the line runs. Its plane passes through the line at the height of the face below there and rises on inward at its own pitch. It stores no height and no place, so Move, Rotate and Resize carry it with the wall line, and a typed pitch below it moves the break's height, never its place. Its pitch is typed like any other and keeps the line.
+- *Stacked faces part at their line.* A face on a level line is the roof only from the line on, the face below only up to it, whichever is the steeper: a break may bend down, as a Mansard roof's, or up. Against every other face the lowest plane counts as before; a break that bends up is right only against its own stack.
+- *Traced.* A loop no eave bounds lies on a face already told where it shares a line with it that runs level on that face, further in than the face's own line: to a billionth of its depth. Until it is given a pitch it rises as the face below; a line two such faces share tells one's pitch from the other's. A loop that shares no such line has no base edge and is refused, as before; one loop without any eave is still a level roof.
+- *Deleted.* A deleted face takes the faces that lie on it. Merged faces carry the faces that lay on the one that goes.
+- *Loading* refuses a face with more or fewer than one of a base edge, a height and a level line; a level line on no face of its part, with an inset under 0, or that reaches no base edge down its stack.
 
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
