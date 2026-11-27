@@ -207,3 +207,21 @@ fn dormers_laid_over_each_other_by_a_turn_are_moved_while_they_share_ground() {
         Err(refusal(Code::OverlappingPart, &[13, 23]))
     );
 }
+
+#[test]
+fn a_part_or_some_points_moved_onto_another_building_are_refused_as_the_whole_is() {
+    let mut engine = two();
+
+    // The second building's part, then only the ends of its west wall, points 15 and 16:
+    // either way that wall would stand at x = 3, inside the other's walls.
+    assert_eq!(
+        engine.apply(&moved(&[13], [-3.0, 0.0])),
+        Err(refusal(Code::TouchingBuilding, &[1]))
+    );
+    assert_eq!(
+        engine.apply(&moved(&[15, 16], [-3.0, 0.0])),
+        Err(refusal(Code::TouchingBuilding, &[1]))
+    );
+    // Short of the other they are taken.
+    engine.apply(&moved(&[15, 16], [-1.0, 0.0])).unwrap();
+}
