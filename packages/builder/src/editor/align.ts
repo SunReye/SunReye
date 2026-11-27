@@ -25,15 +25,21 @@ export function edgeNear(engine: Edges, ray: Ray, radius: number): Ends | undefi
 
 /** The ends of the wall-line edge the roof face `ray` strikes rises from. */
 function baseOf(engine: Edges, ray: Ray): Ends | undefined {
-  const hit = engine.pick(ray);
-  const struck = hit === null || "refused" in hit || hit.kind !== "face" ? undefined : hit.id;
-  const face = struck === undefined ? undefined : derived(engine, struck);
-  const base = face?.kind === "face" ? face.baseEdge : undefined;
+  const base = baseEdgeOf(engine, ray);
   const edge = base === undefined ? undefined : derived(engine, base);
 
   if (edge?.kind !== "edge") return undefined;
 
   return endsOf(derived(engine, edge.from), derived(engine, edge.to));
+}
+
+/** The wall-line edge the roof face `ray` strikes rises from. */
+function baseEdgeOf(engine: Edges, ray: Ray): Id | undefined {
+  const hit = engine.pick(ray);
+  const face = hit === null || "refused" in hit || hit.kind !== "face" ? undefined : hit.id;
+  const read = face === undefined ? undefined : derived(engine, face);
+
+  return read?.kind === "face" ? read.baseEdge : undefined;
 }
 
 /** Two points' plan positions, as an edge's ends. */
