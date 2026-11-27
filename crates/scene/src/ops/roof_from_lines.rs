@@ -135,11 +135,19 @@ impl RoofFromLines {
         first.ok_or(Refusal::of(Code::NoOutline))
     }
 
+    /// The eaves as sides of the outline: a piece of a straight run is its side.
+    fn eaves(&self, traced: &Loops) -> Vec<Id> {
+        let side = |eave: &Id| traced.joined.get(eave).copied().unwrap_or(*eave);
+
+        self.eaves.iter().map(side).collect()
+    }
+
     /// Each loop's base edge: the first of the eaves that bounds it. A level roof is one loop
     /// without any.
     fn bases(&self, traced: &Loops) -> Result<Vec<Option<Id>>, Refusal> {
+        let eaves = self.eaves(traced);
         let outline = |id: &Id| traced.outline.iter().any(|side| side.0 == *id);
-        let inside: Vec<Id> = self.eaves.iter().filter(|id| !outline(id)).copied().collect();
+        let inside: Vec<Id> = eaves.iter().filter(|id| !outline(id)).copied().collect();
 
         if !inside.is_empty() {
             return Err(Refusal {
@@ -148,10 +156,10 @@ impl RoofFromLines {
             });
         }
 
-        let base = |round: &Vec<Id>| self.eaves.iter().find(|eave| round.contains(eave)).copied();
-        let bases: Vec<Option<Id>> = traced.loops.iter().map(base).collect();
+        let base = |round: &Vec<Id>| eaves.iter().find(|eave| round.contains(eave)).copied();
+        let bases: Vec<Option<Id>> = traced.rounds.iter().map(base).collect();
         let level = self.eaves.is_empty() && bases.len() == 1;
-        let open = traced.loops.iter().zip(&bases).filter(|(_, base)| base.is_none());
+        let open = traced.rounds.iter().zip(&bases).filter(|(_, base)| base.is_none());
         let open: BTreeSet<Id> = open.flat_map(|(round, _)| round).copied().collect();
 
         if level || open.is_empty() {
@@ -173,8 +181,9 @@ impl RoofFromLines {
             .map(|&(_, from)| place(drawing, from))
             .collect();
         let sides = round(&corners?);
+        let eaves = self.eaves(traced);
         let overhang = |&(edge, _): &(Id, Id)| {
-            if self.eaves.contains(&edge) {
+            if eaves.contains(&edge) {
                 EAVE_OVERHANG
             } else {
                 VERGE_OVERHANG
@@ -286,7 +295,7 @@ fn slopes(drawing: &Building, building: &Building, traced: &Loops, bases: &[Opti
         Some(-((x - from[0]) * out_x + (z - from[1]) * out_z))
     };
     let shared = shared(drawing, traced);
-    let mut slopes: Vec<Option<f64>> = vec![None; traced.loops.len()];
+    let mut slopes: Vec<Option<f64>> = vec![None; traced.rounds.len()];
 
     for root in 0..slopes.len() {
         if let Some(slope @ None) = slopes.get_mut(root) {
@@ -309,7 +318,7 @@ type Shared = (Edge, usize, usize);
 fn shared(drawing: &Building, traced: &Loops) -> Vec<Shared> {
     let beside = |edge: &Edge| {
         let has = |round: &&Vec<Id>| round.contains(&edge.id);
-        let mut beside = traced.loops.iter().enumerate().filter(|(_, round)| has(round));
+        let mut beside = traced.rounds.iter().enumerate().filter(|(_, round)| has(round));
 
         Some((edge.clone(), beside.next()?.0, beside.next()?.0))
     };

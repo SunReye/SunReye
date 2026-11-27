@@ -368,7 +368,7 @@ fn turn(before: [Flat; 2], after: [Flat; 2]) -> f64 {
 }
 
 /// Whether two sides run along one line, the same way: to a billionth of their lengths.
-fn straight(one: [Flat; 2], other: [Flat; 2]) -> bool {
+pub fn straight(one: [Flat; 2], other: [Flat; 2]) -> bool {
     let along = |[from, to]: [Flat; 2]| [to[0] - from[0], to[1] - from[1]];
     let ([ax, az], [bx, bz]) = (along(one), along(other));
 

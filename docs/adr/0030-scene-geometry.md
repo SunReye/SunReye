@@ -122,6 +122,9 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *The document* stores a building's items; a building without any stores none. Loading refuses an item naming an id the counter has not reached, a wall item with an offset under 0 or no width, and reads one whose place is gone.
 - *Open: a split face.* No operation splits a face yet: a point inserted into a base edge leaves its face whole (ticket 5). The rule, the larger piece keeping the id and roof items going with the piece their centre is on, waits for the first operation that does.
 
+**(amended 2026-11-27, spec #896 ticket 6)** What the other ready roofs settled:
+- *A point on a straight side.* A traced outline's point where its two lines run straight on and no other named line ends is no corner: Roof from lines makes the run one side, the first line by direction keeping its id, and the point and the lines after it go. Set in, such a point near a corner would stand behind it, and the overhangs were halved for nothing.
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);

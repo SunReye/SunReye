@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::Id;
-use crate::roof::{Flat, cross};
+use crate::roof::{Flat, cross, straight};
 use crate::scene::{Building, Edge};
 
 pub struct Loops {
@@ -11,7 +11,10 @@ pub struct Loops {
     /// the point it starts at, from the edge of the lowest id.
     pub outline: Vec<(Id, Id)>,
     /// Each loop's edges.
-    pub loops: Vec<Vec<Id>>,
+    pub rounds: Vec<Vec<Id>>,
+    /// Each outline edge that ran straight on from another, at a point where no other named
+    /// line ends, and the edge it is one side with: such a point is no corner.
+    pub joined: BTreeMap<Id, Id>,
 }
 
 /// A line run one way: its edge, the point it leaves and the point it reaches.
@@ -42,19 +45,81 @@ pub fn of(building: &Building, named: &[Id]) -> Option<Loops> {
     let corners: BTreeSet<Id> = outline.iter().map(|run| run.1).collect();
     let first = outline.iter().enumerate().min_by_key(|(_, run)| run.0)?.0;
 
-    (corners.len() == outline.len()).then(|| Loops {
-        outline: outline
-            .iter()
-            .cycle()
-            .skip(first)
-            .take(outline.len())
-            .map(|&(edge, from, _)| (edge, from))
-            .collect(),
-        loops: loops
-            .iter()
-            .map(|round| round.iter().map(|run| run.0).collect())
-            .collect(),
+    (corners.len() == outline.len()).then(|| {
+        let outline = outline.iter().cycle().skip(first).take(outline.len());
+        let loops = loops.iter();
+
+        straightened(
+            building,
+            &lines,
+            Loops {
+                outline: outline.map(|&(edge, from, _)| (edge, from)).collect(),
+                rounds: loops
+                    .map(|round| round.iter().map(|run| run.0).collect())
+                    .collect(),
+                joined: BTreeMap::new(),
+            },
+        )
     })
+}
+
+/// `traced` with each straight run of its outline one side: the first edge, by direction, of
+/// a run keeps its id, where the run's points end no other of `lines`.
+fn straightened(building: &Building, lines: &[Edge], traced: Loops) -> Loops {
+    let count = traced.outline.len();
+    let side = |nth: usize| {
+        let (_, from) = traced.outline.get(nth % count)?;
+        let (_, to) = traced.outline.get((nth + 1) % count)?;
+
+        Some([place(building, *from)?, place(building, *to)?])
+    };
+    let ending = |point: Id| {
+        lines
+            .iter()
+            .filter(move |line| line.from == point || line.to == point)
+    };
+    let runs_on = |nth: usize| {
+        let before = side(nth + count - 1).zip(side(nth));
+        let corner = traced.outline.get(nth).map(|side| side.1);
+
+        before.is_some_and(|(before, after)| straight(before, after))
+            && corner.is_some_and(|corner| ending(corner).count() == 2)
+    };
+    let Some(start) = (0..count).find(|&nth| !runs_on(nth)) else {
+        return traced;
+    };
+    let mut outline: Vec<(Id, Id)> = Vec::new();
+    let mut joined = BTreeMap::new();
+
+    for nth in (0..count).map(|nth| (start + nth) % count) {
+        match (traced.outline.get(nth), outline.last()) {
+            (Some(&(edge, _)), Some(&(kept, _))) if runs_on(nth) => {
+                joined.insert(edge, kept);
+            }
+            (Some(&side), _) => outline.push(side),
+            (None, _) => {}
+        }
+    }
+
+    let first = outline.iter().enumerate().min_by_key(|(_, side)| side.0);
+    let first = first.map_or(0, |(nth, _)| nth);
+
+    outline.rotate_left(first);
+
+    let kept = |edge: &Id| joined.get(edge).copied().unwrap_or(*edge);
+    let loops = traced.rounds.iter().map(|round| {
+        let mut round: Vec<Id> = round.iter().map(kept).collect();
+
+        round.dedup();
+
+        round
+    });
+
+    Loops {
+        outline,
+        rounds: loops.collect(),
+        joined,
+    }
 }
 
 pub fn place(building: &Building, id: Id) -> Option<Flat> {

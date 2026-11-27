@@ -615,3 +615,30 @@ fn a_part_with_room_for_its_overhangs_warns_of_nothing() {
 
     assert_eq!(answer.unwrap().warnings, []);
 }
+
+#[test]
+fn a_point_on_a_straight_side_where_no_line_ends_is_no_corner_of_the_walls() {
+    let [west, north, east, south] = outline([false, false, false, true]);
+    // A click 0.2 m from the north-west corner: nearer than the north side's overhang.
+    let clicked = [
+        [west, north],
+        [west, north + 0.2],
+        [west, south],
+        [east, south],
+        [east, north],
+        [west, north],
+    ];
+    let (engine, answer) = traced(&[&clicked], &[[[west, south], [east, south]]], Some(7.0));
+    let answer = answer.unwrap();
+
+    assert_eq!(answer.warnings, []);
+    // The point 2 goes, and the line 7 that ran on from it: the west side is the line 6.
+    assert_eq!(answer.deleted, [Id(2), Id(7)]);
+
+    let saved: serde_json::Value = serde_json::from_str(&engine.save()).unwrap();
+    let part = &saved["scene"]["buildings"][0]["parts"][0];
+
+    assert_eq!(part["wallLine"].as_array().unwrap().len(), 4);
+    assert_eq!(part["wallLine"][0]["overhang"], 0.3);
+    as_placed(&engine, ReadyRoof::Pultdach);
+}
