@@ -36,3 +36,6 @@ export const SINGLE: readonly Mode[] = ["resize", "editShape"];
 
 /** The modes that act on the selection: chosen with none, they ask for one. */
 export const GRIPPED: readonly Mode[] = ["move", "rotate", "resize", "editShape"];
+
+/** The modes a double click leaves for Edit shape: those whose click selects. */
+export const ENTERING: readonly Mode[] = ["select", "move", "rotate", "resize"];

@@ -10,6 +10,7 @@ import { openSession, type Session, type Store, type Unkept } from "./session.ts
 import { isStep, Steps, type Step } from "./steps.ts";
 import {
   builtOf,
+  ENTERING,
   GRIPPED,
   Button,
   select,
@@ -222,7 +223,7 @@ export class Editor {
 
   /** A double click on an object enters Edit shape with it selected (ADR 31). */
   #entered(): void {
-    if (this.#mode !== "editShape" && this.#picks.selected.length > 0) this.act("editShape");
+    if (ENTERING.includes(this.#mode) && this.#picks.selected.length > 0) this.act("editShape");
   }
 
   /** What a mode reaches of the editor, on canvas `name`. */

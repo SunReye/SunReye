@@ -69,6 +69,17 @@ test("in Move a double click on an object enters Edit shape, and in Edit shape k
   expect(editor.view).toMatchObject({ mode: "editShape", picked: 5 });
 });
 
+test("in Rectangle a double click is the tool's two clicks and enters no mode", () => {
+  const { editor } = bench(twoHouses());
+
+  clickAt(editor, ON_A);
+  key(editor, "b");
+  clickAt(editor, EMPTY);
+  clickAt(editor, EMPTY);
+
+  expect(editor.view).toMatchObject({ mode: "rectangle", selection: [A.part] });
+});
+
 test("in Select in Module, which offers no Edit shape, a double click enters no mode", () => {
   const { editor } = bench(twoHouses());
 
