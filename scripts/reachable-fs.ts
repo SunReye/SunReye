@@ -235,11 +235,15 @@ function gitLines(root: string, args: readonly string[]): string[] {
  * The merge-base for a PR diff (explicit `--base`, else `staging`); undefined when
  * none resolves, as a diff against HEAD alone would scope the run to almost nothing.
  */
-export function resolveBaseRef(root: string, explicit?: string): string | undefined {
+export function resolveBaseRef(
+  root: string,
+  explicit?: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | undefined {
   const candidates = explicit === undefined ? ["origin/staging", "staging"] : [explicit];
 
   for (const ref of candidates) {
-    const run = Bun.spawnSync(["git", "merge-base", ref, "HEAD"], { cwd: root });
+    const run = Bun.spawnSync(["git", "merge-base", ref, "HEAD"], { cwd: root, env });
 
     if (run.exitCode === 0) {
       const sha = new TextDecoder().decode(run.stdout).trim();

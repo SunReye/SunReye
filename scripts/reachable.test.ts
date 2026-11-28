@@ -175,15 +175,26 @@ test("a change to what every component test shares reaches them all", () => {
 test("without a base to diff against there is no PR scope", async () => {
   const repo = await mkdtemp(join(tmpdir(), "reachable-"));
 
+  // A commit hook's git names its repository in the environment: handed on, the git below would
+  // commit to that one, and `init` would mark it bare.
+  const env = Object.fromEntries(
+    Object.keys(process.env)
+      .filter((name) => !name.startsWith("GIT_"))
+      .map((name) => [name, process.env[name]]),
+  );
+
   const git = (...args: readonly string[]) =>
-    Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
+    Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      cwd: repo,
+      env,
+    });
 
   try {
     git("init", "-q", "-b", "main");
     git("commit", "-q", "--allow-empty", "-m", "one");
 
-    expect(resolveBaseRef(repo, "no-such-branch")).toBeUndefined();
-    expect(resolveBaseRef(repo, "main")).toMatch(/^[0-9a-f]{40}$/u);
+    expect(resolveBaseRef(repo, "no-such-branch", env)).toBeUndefined();
+    expect(resolveBaseRef(repo, "main", env)).toMatch(/^[0-9a-f]{40}$/u);
   } finally {
     await rm(repo, { recursive: true });
   }
