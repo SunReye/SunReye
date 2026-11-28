@@ -6,7 +6,7 @@ mod scenarios;
 
 use scenarios::{AIM, AROUND, HOUSE, MISS, STEPS, drag, name, scenarios};
 
-use crate::{Answer, Engine, Id, Operation};
+use crate::{Answer, Engine, Id, Kind, Operation, Standing};
 
 fn house() -> Engine {
     let mut engine = Engine::default();
@@ -17,14 +17,34 @@ fn house() -> Engine {
 }
 
 #[test]
-fn the_benchmarks_house_is_the_largest_special_construction() {
-    // The terrace cut into a roof: 34 elements, more than any other special construction.
-    let (terraced, ..) = super::specials::terraced();
+fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_garage() {
     let mut engine = Engine::default();
     let loaded = engine.load(HOUSE).unwrap();
+    let elements = engine.elements();
+    let count = |kind| {
+        elements
+            .iter()
+            .filter(|element| element.kind == kind)
+            .count()
+    };
+    let on_a_face = |element: &&crate::Element| {
+        element.kind == Kind::Part && matches!(element.standing, Some(Standing::Face(_)))
+    };
 
-    assert_eq!(engine.save().unwrap(), terraced.save().unwrap());
-    assert_eq!(loaded.created.len(), 34);
+    assert_eq!(loaded.created.len(), 75);
+    assert_eq!(count(Kind::Building), 2);
+    // The house's part, the garage's, and the four dormers on the house's roof.
+    assert_eq!(count(Kind::Part), 6);
+    assert_eq!(elements.iter().filter(on_a_face).count(), 4);
+
+    // The L's six walls under six roof faces: a hip at each outer corner, a valley at the inner.
+    let house = Id(AROUND);
+    let walls = elements
+        .iter()
+        .filter(|e| e.building == house && e.part == Some(Id(26)));
+
+    assert_eq!(walls.clone().filter(|e| e.kind == Kind::Face).count(), 6);
+    assert_eq!(walls.filter(|e| e.kind == Kind::Edge).count(), 6);
 }
 
 #[test]
@@ -111,13 +131,13 @@ fn the_benchmarks_drag_is_sixty_previews_that_each_move_the_house() {
 fn the_benchmarks_smallest_rectangle_is_the_one_around_the_house() {
     let rectangle = house().rectangle(&[Id(AROUND)]).unwrap();
 
-    assert_eq!((rectangle.width, rectangle.depth), (10.0, 8.0));
+    assert_eq!((rectangle.width, rectangle.depth), (12.0, 12.0));
 }
 
 #[test]
-fn the_benchmarks_pick_strikes_the_houses_south_face() {
+fn the_benchmarks_pick_strikes_the_houses_north_face() {
     let hit = house().pick(&AIM).unwrap().unwrap();
 
-    assert_eq!((hit.id, hit.part), (Id(29), Id(28)));
+    assert_eq!((hit.id, hit.part), (Id(28), Id(26)));
     assert_eq!(house().pick(&MISS).unwrap(), None);
 }
