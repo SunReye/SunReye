@@ -307,12 +307,12 @@ impl Engine {
         nearby::around(&self.scene, reach, self.left_out())
     }
 
-    /// Every element of the scene by id, its kind, building and part, each part's standing and
-    /// whether a wall stands over an edge. It edits nothing and is no step, and answers during a
-    /// drag too, the scene as last previewed, leaving nothing out.
+    /// Every element of the scene by id: its kind, building and part, and each part's standing.
+    /// It edits nothing and is no step, and answers during a drag too, the scene as last
+    /// previewed, leaving nothing out.
     #[must_use]
     pub fn elements(&self) -> Vec<Element> {
-        elements::listed(&self.scene, &self.kept)
+        elements::listed(&self.scene)
     }
 
     /// What a drag leaves out of `pick` and `nearby`; none without a drag.

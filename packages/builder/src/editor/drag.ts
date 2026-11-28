@@ -44,10 +44,6 @@ export class Drag {
 
   begin(operation: Operation): boolean {
     const { engine, picks } = this.#reached;
-
-    // What a refusal during the drag would draw red, read while reads answer.
-    picks.known.prepare(engine);
-
     const result = engine.begin(operation);
 
     this.#running = this.#shown(result);

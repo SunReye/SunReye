@@ -244,7 +244,7 @@ test("an engine lists its elements, their owners and each part's standing, durin
     { id: 1, kind: "building", building: 1 },
     { id: 2, kind: "part", building: 1, standing: "ground" },
     ...[3, 4, 5, 6].map((id) => of(id, "point")),
-    ...[7, 8, 9, 10].map((id) => of(id, "edge", { wall: true })),
+    ...[7, 8, 9, 10].map((id) => of(id, "edge")),
     of(11, "face"),
   ]);
 

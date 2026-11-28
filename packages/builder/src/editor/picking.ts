@@ -41,7 +41,7 @@ export interface Picking {
 }
 
 /** What picking asks of the engine. */
-export type Engines = Pick<Engine, "pick" | "read">;
+export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 
 /** The ids of the meshes `reading` holds, in order. */
 export const meshesIn = (reading: Reading | undefined): readonly Id[] =>

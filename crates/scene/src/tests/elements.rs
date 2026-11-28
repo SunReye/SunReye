@@ -19,14 +19,6 @@ const fn of(id: u64, kind: Kind, part: Option<u64>) -> Element {
             None => None,
         },
         standing: None,
-        wall: false,
-    }
-}
-
-const fn walled(id: u64, part: u64) -> Element {
-    Element {
-        wall: true,
-        ..of(id, Kind::Edge, Some(part))
     }
 }
 
@@ -48,12 +40,10 @@ fn every_element_is_listed_with_its_kind_building_and_part_and_each_part_with_it
         [
             vec![of(1, Kind::Building, None), part(2, Standing::Ground)],
             (3..=6).map(point).collect(),
-            (7..=10).map(|id| walled(id, 2)).collect(),
+            (7..=10).map(|id| of(id, Kind::Edge, Some(2))).collect(),
             vec![face(11), face(12)],
             (13..=16).map(point).collect(),
-            // The dormer's back meets the face it stands on: no wall stands over it.
-            vec![walled(17, 21), walled(18, 21), walled(19, 21)],
-            vec![of(20, Kind::Edge, Some(21))],
+            (17..=20).map(|id| of(id, Kind::Edge, Some(21))).collect(),
             vec![part(21, Standing::Face(Id(11))), face(22)],
         ]
         .concat()

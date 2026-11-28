@@ -190,7 +190,7 @@ export class Readies {
     if (spot !== undefined && "ground" in spot)
       return [spot.ground[0] - ROOF.width / 2, spot.ground[1] - ROOF.depth / 2];
 
-    const east = this.#reach.known.eastOf(this.#reach.engine);
+    const east = this.#reach.known.eastOf();
 
     return [east === undefined ? -ROOF.width / 2 : east + CLEAR, -ROOF.depth / 2];
   }

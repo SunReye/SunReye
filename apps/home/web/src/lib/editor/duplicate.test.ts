@@ -4,7 +4,7 @@
 // test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import { bench, clickAt, key, made, saved } from "./editor.harness.ts";
+import { bench, clickAt, key, made, named, saved } from "./editor.harness.ts";
 import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 import {
   dormered,
@@ -39,6 +39,10 @@ test("in Select Ctrl+D copies the selected part's whole building beside it, sele
     [{ op: "duplicate", ids: [A.building] }],
   ]);
   expect(saved(engine)).toBe(reference({ op: "duplicate", ids: [A.building] }));
+  // The engine's list names the part's building and standing: nothing is read or saved for it.
+  const names = named(calls);
+
+  expect(names.slice(0, names.indexOf("apply"))).toEqual(["elements"]);
   // The copy is what Move's gizmo now stands on.
   expect(editor.view.selection).toEqual([A_COPY]);
   expect(editor.view.mode).toBe("move");

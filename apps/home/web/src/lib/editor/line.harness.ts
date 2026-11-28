@@ -25,8 +25,9 @@ export function pointsOf(
 export const lastNearby = (calls: readonly Call[]): Reach | undefined =>
   calls.flatMap((call) => (call.name === "nearby" ? [call.args[0]] : [])).at(-1);
 
-/** The names of the calls that edit: reads, picks and snap candidates left out. */
+/** The calls that only read: reads, picks, snap candidates and the scene's list. */
+const READS: ReadonlySet<string> = new Set(["read", "pick", "nearby", "elements"]);
+
+/** The names of the calls that edit: reads, picks, snap candidates and the list left out. */
 export const writes = (calls: readonly Call[]): string[] =>
-  calls.flatMap(({ name }) =>
-    name === "read" || name === "pick" || name === "nearby" ? [] : [name],
-  );
+  calls.flatMap(({ name }) => (READS.has(name) ? [] : [name]));

@@ -80,7 +80,8 @@ test("in Move an eave height typed in the inspector is one undo step and moves t
   calls.length = 0;
   editor.enter({ id: A.part, field: "eaveHeight", value: 4.5 });
 
-  const applied = calls.filter(({ name }) => name !== "read");
+  // The part's building comes from the engine's list.
+  const applied = calls.filter(({ name }) => name !== "read" && name !== "elements");
 
   expect(named(applied)).toEqual(["apply"]);
   expect(applied[0]?.args).toEqual([

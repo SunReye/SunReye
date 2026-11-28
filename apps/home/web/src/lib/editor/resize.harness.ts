@@ -70,9 +70,11 @@ export function dragHandle(
   return last;
 }
 
-/** The calls that edit: everything but reads, picks and snap candidates. */
+/** The calls that edit: everything but reads, picks, snap candidates and the scene's list. */
 export const edits = (calls: readonly Call[]): Call[] =>
-  calls.filter(({ name }) => name !== "read" && name !== "pick" && name !== "nearby");
+  calls.filter(
+    ({ name }) => name !== "read" && name !== "pick" && name !== "nearby" && name !== "elements",
+  );
 
 /** The operations `calls` began or previewed. */
 export const dragged = (calls: readonly Call[]): unknown[] =>

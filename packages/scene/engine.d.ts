@@ -183,13 +183,11 @@ export interface Element {
   /** The building it is of; a building names itself. */
   readonly building: Id;
   /** The part it is of: a roof face's (a fixed one's too), a wall-line edge's (the last part over
-   * it, whose wall is drawn), its points', an item's. None for a building, a part and a drawing's
-   * lines and points. */
+   * it, whose wall is drawn under the edge's id, empty where nothing of it shows), its points', an
+   * item's. None for a building, a part and a drawing's lines and points. */
   readonly part?: Id;
   /** A part's: what it stands on. */
   readonly standing?: Standing;
-  /** An edge's: a wall stands over it, its mesh under the edge's id. */
-  readonly wall?: true;
 }
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
@@ -226,8 +224,8 @@ export interface Engine {
    * nothing and is no undo step. During a drag it answers the scene as last previewed, leaving
    * out what the drag moves, its ids and what they are made of. */
   nearby(reach: Reach): Nearby | Refused;
-  /** Every element of the scene by id: its kind, building and part, each part's standing and
-   * whether a wall stands over an edge. It edits nothing and is no undo step. During a drag it
+  /** Every element of the scene by id: its kind, building and part, and each part's standing.
+   * It edits nothing and is no undo step. During a drag it
    * lists the scene as last previewed and leaves nothing out. */
   elements(): readonly Element[];
 }

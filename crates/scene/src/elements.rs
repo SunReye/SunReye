@@ -4,7 +4,6 @@
 
 use serde::Serialize;
 
-use crate::kept::Kept;
 use crate::scene::{Building, Item, Part, Scene};
 use crate::{Id, Standing};
 
@@ -17,16 +16,13 @@ pub struct Element {
     /// The building it is of; a building names itself.
     pub building: Id,
     /// The part it is of: a roof face's, a wall-line edge's (the last part over it, whose wall
-    /// is drawn), its points', an item's. None for a building, a part and a drawing's lines and
-    /// points.
+    /// is drawn under the edge's id), its points', an item's. None for a building, a part and a
+    /// drawing's lines and points.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub part: Option<Id>,
     /// A part's: what it stands on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<Standing>,
-    /// An edge's: a wall stands over it, drawn under the edge's id.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub wall: bool,
 }
 
 /// What kind of element: a building, or what `Derived` names.
@@ -44,13 +40,9 @@ pub enum Kind {
     RoofItem,
 }
 
-/// Every element of `scene`, drawn as `kept`, by id.
-pub fn listed(scene: &Scene, kept: &Kept) -> Vec<Element> {
-    let mut elements: Vec<Element> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| of(building, kept))
-        .collect();
+/// Every element of `scene`, by id.
+pub fn listed(scene: &Scene) -> Vec<Element> {
+    let mut elements: Vec<Element> = scene.buildings.iter().flat_map(of).collect();
 
     elements.sort_unstable_by_key(|element| element.id);
 
@@ -58,20 +50,13 @@ pub fn listed(scene: &Scene, kept: &Kept) -> Vec<Element> {
 }
 
 /// The elements of `building`.
-fn of(building: &Building, kept: &Kept) -> Vec<Element> {
+fn of(building: &Building) -> Vec<Element> {
     let element = |id, kind, part| Element {
         id,
         kind,
         building: building.id,
         part,
         standing: None,
-        wall: false,
-    };
-    let drawn = kept.drawn(building.id).map(|drawn| &drawn.reading.meshes);
-    let walled = |id| {
-        drawn
-            .and_then(|meshes| meshes.get(&id))
-            .is_some_and(|mesh| !mesh.indices.is_empty())
     };
     let mut elements = vec![element(building.id, Kind::Building, None)];
 
@@ -89,10 +74,7 @@ fn of(building: &Building, kept: &Kept) -> Vec<Element> {
     for edge in &building.edges {
         let part = over(building, edge.id).map(|part| part.id);
 
-        elements.push(Element {
-            wall: part.is_some() && walled(edge.id),
-            ..element(edge.id, Kind::Edge, part)
-        });
+        elements.push(element(edge.id, Kind::Edge, part));
     }
 
     for point in &building.points {

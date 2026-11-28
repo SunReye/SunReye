@@ -3,7 +3,7 @@
 // another, and Move that would lay a dormer onto another, keep the last valid shape and show the
 // reason with the offending objects red. Every test names its mode (ADR 31).
 import { expect, test } from "bun:test";
-import { bench, clickAt, key, pointer } from "./editor.harness.ts";
+import { bench, clickAt, key, named, pointer } from "./editor.harness.ts";
 import { ON_A } from "./selecting.harness.ts";
 import { DORMERS, neighbours, NEIGHBOUR, ON_WEST_DORMER, twoDormers } from "./shapes.harness.ts";
 import { dragArrow, dragRing, fieldsOf } from "./transform.harness.ts";
@@ -67,4 +67,18 @@ test("in Rotate a house turned into its neighbour is refused with the neighbour 
   // (2, -1) turned 10° clockwise seen from above about the house's middle, (0, 0.5).
   expect(corner?.kind === "point" ? corner.x : NaN).toBeCloseTo(2.23, 3);
   expect(corner?.kind === "point" ? corner.z : NaN).toBeCloseTo(-0.63, 3);
+});
+
+test("in Move a drag reads nothing before it begins: what it draws red comes from the engine's list", () => {
+  const { editor, calls } = bench(twoDormers());
+
+  clickAt(editor, ON_WEST_DORMER);
+  key(editor, "m");
+  calls.length = 0;
+  dragArrow(editor, "x", [1, 3.5]);
+
+  const names = named(calls);
+
+  expect(names.slice(0, names.indexOf("begin"))).not.toContain("read");
+  expect(editor.view.red).toEqual([...DORMERS.west.meshes, ...DORMERS.east.meshes]);
 });

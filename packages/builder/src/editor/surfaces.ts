@@ -225,7 +225,7 @@ export class Surfaces {
   }: Exclude<Entry, { readonly day: string }>): Operation | undefined {
     if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
 
-    const building = this.#reach.picks.known.buildingOf(this.#reach.engine, id);
+    const building = this.#reach.picks.known.buildingOf(id);
 
     return building === undefined
       ? undefined
