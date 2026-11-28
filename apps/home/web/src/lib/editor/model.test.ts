@@ -113,11 +113,18 @@ test("an answered mesh is drawn in place of the one of its id, and the trim foll
   expect(solids(model)).toHaveLength(4);
 });
 
-/** The sphere the renderer culls `solid` by: worked out once, and kept until cleared. */
-function seen(solid: Mesh): Sphere {
-  if (solid.geometry.boundingSphere === null) solid.geometry.computeBoundingSphere();
+/** The spheres the renderer culls the model's meshes and trim by: each worked out once, and kept
+ * until cleared. */
+function spheres(model: Model): Sphere[] {
+  for (const solid of solids(model))
+    if (solid.geometry.boundingSphere === null) solid.geometry.computeBoundingSphere();
 
-  return solid.geometry.boundingSphere ?? new Sphere();
+  for (const run of trims(model)) if (run.boundingSphere === null) run.computeBoundingSphere();
+
+  return [
+    ...solids(model).map((solid) => solid.geometry.boundingSphere),
+    ...trims(model).map((run) => run.boundingSphere),
+  ].map((sphere) => sphere ?? new Sphere());
 }
 
 test("a mesh moved by a drag is drawn where it went, and is seen there and not where it was", () => {
@@ -130,10 +137,7 @@ test("a mesh moved by a drag is drawn where it went, and is seen there and not w
   const bounds = (): Box3 => new Box3().setFromObject(model.group);
   const before = bounds();
 
-  for (const solid of solids(model)) seen(solid);
-
-  for (const run of trims(model)) run.computeBoundingSphere();
-
+  spheres(model);
   done(engine.begin({ op: "move", ids: [building], offset: [0, 0] }));
 
   // Further each time than the house is wide: nothing of where it stood is where it went.
@@ -144,20 +148,9 @@ test("a mesh moved by a drag is drawn where it went, and is seen there and not w
 
     expect(after.min.x).toBeCloseTo(before.min.x + east, 3);
     expect(after.max.x).toBeCloseTo(before.max.x + east, 3);
-
-    for (const solid of solids(model)) {
-      const { center } = seen(solid);
-
-      expect(center.x).toBeGreaterThan(after.min.x);
-      expect(center.x).toBeLessThan(after.max.x);
-    }
-
-    // A run of trim is culled by its instances' sphere, kept the same way.
-    for (const run of trims(model)) {
-      if (run.boundingSphere === null) run.computeBoundingSphere();
-
-      expect(run.boundingSphere?.center.x).toBeGreaterThan(after.min.x);
-    }
+    expect(
+      spheres(model).every(({ center }) => center.x > after.min.x && center.x < after.max.x),
+    ).toBe(true);
   }
 
   engine.commit();
