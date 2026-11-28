@@ -84,27 +84,33 @@
 
 <svg class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
   {#each placed as { label, tip } (label.id)}
-    <line
-      x1={label.at[0]}
-      y1={label.at[1]}
-      x2={tip[0]}
-      y2={tip[1]}
-      class="stroke-foreground/35"
-      stroke-width="1"
-    />
-    <circle
-      cx={label.at[0]}
-      cy={label.at[1]}
-      r="3"
-      class="fill-background stroke-foreground/60"
-      stroke-width="1.25"
-    />
+    {#if sizes[label.id] !== undefined}
+      <line
+        x1={label.at[0]}
+        y1={label.at[1]}
+        x2={tip[0]}
+        y2={tip[1]}
+        class="stroke-foreground/35"
+        stroke-width="1"
+      />
+      <circle
+        cx={label.at[0]}
+        cy={label.at[1]}
+        r="3"
+        class="fill-background stroke-foreground/60"
+        stroke-width="1.25"
+      />
+    {/if}
   {/each}
 </svg>
 <ul class="pointer-events-none absolute inset-0" aria-label={m.editor_labels()}>
   {#each placed as { label, box } (label.id)}
     <li
-      class="canvas-chip absolute top-0 left-0 flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap ring-1 ring-border/60 elevation-1"
+      class={[
+        "canvas-chip absolute top-0 left-0 flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap ring-1 ring-border/60 elevation-1",
+        // Laid from a guess until measured: hidden, so no two show overlapping.
+        sizes[label.id] === undefined && "invisible",
+      ]}
       style:transform="translate({box.x}px, {box.y}px) translate(-50%, -50%)"
       bind:offsetWidth={null, (w) => measured(label.id, { w })}
       bind:offsetHeight={null, (h) => measured(label.id, { h })}
