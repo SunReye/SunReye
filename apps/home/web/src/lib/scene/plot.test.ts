@@ -28,6 +28,19 @@ test("the fog starts four radii past the plot", () => {
   expect([plot.fog.near, plot.fog.far]).toEqual([80, 320]);
 });
 
+test("a camera that stands far back, a parallel one, has the fog start as far past it", () => {
+  const plot = new Plot();
+
+  plot.fit(0, 0, 10);
+  plot.behind(1000);
+
+  expect([plot.fog.near, plot.fog.far]).toEqual([1080, 1320]);
+
+  plot.behind(0);
+
+  expect([plot.fog.near, plot.fog.far]).toEqual([80, 320]);
+});
+
 /** How much of a thing `metres` from the camera the fog takes, 0 to 1. */
 function veiled({ near, far }: Readonly<{ near: number; far: number }>, metres: number): number {
   return Math.min(1, Math.max(0, (metres - near) / (far - near)));

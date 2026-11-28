@@ -28,6 +28,9 @@ export class Plot {
   /** How far the weather's fog has closed in, 0 to 1. */
   #mist = 0;
 
+  /** Metres the camera stands back from what it frames. */
+  #back = 0;
+
   /** Far ground and trees melt into its colour, the page's. */
   readonly fog = new Fog(0xffffff);
 
@@ -50,6 +53,13 @@ export class Plot {
     weathered(this.floor, weather);
   }
 
+  /** The camera stands `metres` farther from the plot than it frames it from: a parallel camera
+   * draws what it looks at from far back, and the air starts that much past it. */
+  behind(metres: number): void {
+    this.#back = metres;
+    this.#reach();
+  }
+
   /** Closes the fog in `density` of the way, 0 to 1. */
   mist(density: number): void {
     this.#mist = density;
@@ -65,7 +75,7 @@ export class Plot {
     const clear = at(CLEAR.far);
     const far = Math.min(clear, Math.max(fogMetres(this.#mist) * WHOLE, at(VEILED)));
 
-    this.fog.far = far;
-    this.fog.near = at(CLEAR.near) * (far / clear) ** 2;
+    this.fog.far = far + this.#back;
+    this.fog.near = at(CLEAR.near) * (far / clear) ** 2 + this.#back;
   }
 }

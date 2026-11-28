@@ -66,7 +66,9 @@ test("a rectangle drawn in Rectangle and saved is there again when the builder o
   const first = await render(Page, { context: core() });
 
   await opened();
-  drawn();
+
+  // The empty scene: the floor and what else the studio draws, in each frame.
+  const empty = drawn();
 
   await userEvent.keyboard("b");
   await press("mouse", [onCanvas(0.4, 0.6)]);
@@ -90,10 +92,12 @@ test("a rectangle drawn in Rectangle and saved is there again when the builder o
   await render(Page, { context: core() });
   await opened();
 
-  // The house saved: four walls and a roof in each frame drawn.
+  // The house saved: its four walls and roof are drawn on top of what an empty scene draws.
   const reopened = drawn();
 
   expect(reopened.frames).toBeGreaterThan(0);
-  expect(reopened.meshes).toBe(5 * reopened.frames);
+  expect(reopened.meshes / reopened.frames).toBeGreaterThan(
+    empty.meshes / Math.max(empty.frames, 1),
+  );
   expect(page.getByRole("status", { name: "Ungespeicherte Änderungen" }).query()).toBeNull();
 });

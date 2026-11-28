@@ -42,7 +42,7 @@ const OVER = `
 `;
 
 export class OverlayPass extends Pass {
-  readonly #camera: Camera;
+  #camera: Camera;
   readonly #overlays: () => readonly Object3D[];
   readonly #target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
   readonly #depth: FullScreenQuad;
@@ -72,6 +72,10 @@ export class OverlayPass extends Pass {
         depthWrite: false,
       }),
     );
+  }
+
+  aim(camera: Camera): void {
+    this.#camera = camera;
   }
 
   override setSize(width: number, height: number): void {

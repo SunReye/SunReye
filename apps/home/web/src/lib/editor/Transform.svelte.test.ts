@@ -57,12 +57,18 @@ test("the renderer draws the gizmo as lines after the model, a frame a change", 
   const drawn = watched();
   const lines = vi.spyOn(WebGL2RenderingContext.prototype, "drawArrays");
 
-  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.resize({ width: 400, height: 300 });
   renderer.show(done(openEngine(wasm).apply(HOUSE)));
   renderer.look({ camera: OPENING });
   played();
   drawn();
 
+  // A frame that changes no mesh leaves the sun's shadow as it is: this is what each draws.
+  lines.mockClear();
+  renderer.look({ camera: OPENING });
+  played();
+
+  const plainFrame = drawn();
   const floor = lines.mock.calls.length;
   const handles = handlesOf("move", { centre: TOP }, OPENING);
 
@@ -71,7 +77,7 @@ test("the renderer draws the gizmo as lines after the model, a frame a change", 
   played();
 
   // Two arrows and the free drag, each one line draw; the model's meshes once each.
-  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  expect(drawn()).toEqual(plainFrame);
   expect(lines.mock.calls.length).toBe(floor + 3);
 
   // Gone, the frame draws the floor alone.

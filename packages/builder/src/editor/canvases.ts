@@ -42,7 +42,7 @@ function drawn(
     const size = { width: canvas.clientWidth, height: canvas.clientHeight };
 
     editor.canvas({ ...size, zones }, name);
-    renderer.resize(size, devicePixelRatio);
+    renderer.resize(size);
   });
 
   const unsubscribe = editor.subscribe((next) => {

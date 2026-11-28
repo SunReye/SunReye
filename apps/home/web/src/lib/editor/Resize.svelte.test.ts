@@ -68,12 +68,18 @@ test("the renderer draws Resize's and Edit shape's handles as dots and lines aft
   const drawn = watched();
   const plain = vi.spyOn(WebGL2RenderingContext.prototype, "drawArrays");
 
-  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.resize({ width: 400, height: 300 });
   renderer.show(done(openEngine(wasm).apply(HOUSE)));
   renderer.look({ camera: OPENING });
   played();
   drawn();
 
+  // A frame that changes no mesh leaves the sun's shadow as it is: this is what each draws.
+  plain.mockClear();
+  renderer.look({ camera: OPENING });
+  played();
+
+  const plainFrame = drawn();
   const floor = plain.mock.calls.length;
 
   plain.mockClear();
@@ -81,7 +87,7 @@ test("the renderer draws Resize's and Edit shape's handles as dots and lines aft
   played();
 
   // Each handle one draw without an index; the model's meshes once each.
-  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  expect(drawn()).toEqual(plainFrame);
   expect(plain.mock.calls.length).toBe(floor + HANDLES.length);
 
   // The same handles again draw nothing.

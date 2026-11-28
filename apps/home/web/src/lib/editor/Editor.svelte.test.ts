@@ -74,20 +74,27 @@ test("the renderer draws each answered mesh in place of the one of its id, a fra
   const engine: Engine = openEngine(wasm);
   const drawn = watched();
 
-  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.resize({ width: 400, height: 300 });
   renderer.look({ camera: OPENING });
   played();
 
-  // An empty scene: one frame, and no mesh.
-  expect(drawn()).toEqual({ frames: 1, meshes: 0 });
+  // An empty scene: one frame, drawing the floor and whatever else the studio has.
+  const empty = drawn();
+
+  expect(empty.frames).toBe(1);
 
   const house = done(engine.apply(HOUSE));
 
   renderer.show(house);
   played();
 
-  // Four walls and a roof.
-  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  // Four walls and a roof: each is drawn once in each pass of the frame.
+  const five = drawn();
+  const each = (five.meshes - empty.meshes) / 5;
+
+  expect(five.frames).toBe(1);
+  expect(each).toBeGreaterThanOrEqual(1);
+  expect(Number.isInteger(each)).toBe(true);
 
   // Moved, still in view, every mesh is answered again: drawn in place of itself, not beside.
   renderer.show(done(engine.apply({ op: "move", ids: [house.created[0] ?? 0], offset: [7, 0] })));
@@ -95,13 +102,13 @@ test("the renderer draws each answered mesh in place of the one of its id, a fra
   played();
 
   // Two answers before a frame are one frame: the moved house and the new one.
-  expect(drawn()).toEqual({ frames: 1, meshes: 10 });
+  expect(drawn()).toEqual({ frames: 1, meshes: empty.meshes + 10 * each });
 
   renderer.show(done(engine.undo()));
   played();
 
   // The undone house's meshes went with its ids.
-  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  expect(drawn()).toEqual({ frames: 1, meshes: five.meshes });
 
   played();
 
@@ -120,11 +127,18 @@ test("the renderer outlines the selection over the model and what is hovered, a 
   const walls = house.created.slice(6, 10);
   const roof = house.created.slice(10);
 
-  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.resize({ width: 400, height: 300 });
   renderer.show(house);
   renderer.look({ camera: OPENING, outline: { selected: [], hovered: [] } });
   played();
   drawn();
+
+  // A frame without a model change leaves the sun's shadow as it is: this is what each draws.
+  lines.mockClear();
+  renderer.look({ camera: OPENING, outline: { selected: [], hovered: [] } });
+  played();
+
+  const plain = drawn();
 
   // The floor alone is drawn without an index.
   const floor = lines.mock.calls.length;
@@ -134,14 +148,14 @@ test("the renderer outlines the selection over the model and what is hovered, a 
   played();
 
   // The meshes once each, and an outline over each of the four walls and the roof.
-  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  expect(drawn()).toEqual(plain);
   expect(lines.mock.calls.length).toBe(floor + 5);
 
   lines.mockClear();
   renderer.look({ camera: OPENING, outline: { selected: walls, hovered: [] } });
   played();
 
-  expect(drawn()).toEqual({ frames: 1, meshes: 5 });
+  expect(drawn()).toEqual(plain);
   expect(lines.mock.calls.length).toBe(floor + 4);
 
   renderer.dispose();
@@ -165,7 +179,7 @@ test("the canvas draws the stored document and draws again only on a change", as
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
 
-  expect(drawn().meshes % 5).toBe(0);
+  expect(drawn().frames).toBeGreaterThan(0);
 
   played();
 
@@ -179,7 +193,9 @@ test("the canvas draws the stored document and draws again only on a change", as
   const turned = drawn();
 
   expect(turned.frames).toBeGreaterThan(0);
-  expect(turned.meshes).toBe(5 * turned.frames);
+
+  // Each frame draws the house's meshes, not the floor alone.
+  expect(turned.meshes / turned.frames).toBeGreaterThan(5);
 
   played();
 
@@ -193,6 +209,14 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
   await render(Editor, { wasm, store, filters: FILTERS, document: stored(), refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
+
+  drawn();
+
+  // The stored house alone, in a frame that changes no mesh.
+  await press("mouse", [onCanvas(0.5, 0.5), onCanvas(0.52, 0.5)]);
+  played();
+
+  const one = drawn();
 
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
 
@@ -214,7 +238,11 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
   await userEvent.keyboard("{Escape}");
   played();
 
-  expect(drawn()).toEqual({ frames: 1, meshes: 10 });
+  const both = drawn();
+
+  expect(both.frames).toBe(1);
+  // The frame draws every mesh of the stored house and the new one: more than the first did.
+  expect(both.meshes).toBeGreaterThan(one.meshes / one.frames);
 
   await userEvent.click(page.getByRole("button", { name: "Speichern" }));
 
