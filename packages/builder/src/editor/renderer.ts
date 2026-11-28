@@ -23,6 +23,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { frameOf, type Camera, type Canvas } from "./camera.ts";
+import { Drawings } from "./drawings.ts";
 import type { Handle } from "./gizmo.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
@@ -94,6 +95,9 @@ export class Renderer {
   readonly #red = new MeshLambertMaterial({ color: 0xef4444, flatShading: true, side: DoubleSide });
   #reddened: readonly Id[] = NONE;
   readonly #handles = new Handles();
+  readonly #drawings = new Drawings();
+  /** What the mode showed last: drawings are drawn again with it after an answer. */
+  #shown: Shown = {};
 
   /** Rectangle's outline on the ground, drawn after the model and through it. */
   readonly #outline = new LineLoop(
@@ -131,13 +135,16 @@ export class Renderer {
       floor(),
       this.#outline,
       this.#outlines,
+      this.#drawings.group,
       this.#handles.group,
     );
   }
 
   /** Draws what an engine call changed: each changed mesh in place of the one of its id, and
    * none for an element that went or whose mesh is empty. */
-  show({ changed, deleted }: Answer): void {
+  show(answer: Answer): void {
+    const { changed, deleted } = answer;
+
     for (const id of deleted) this.#drop(id);
 
     for (const [id, { positions, indices }] of changed.meshes) {
@@ -155,6 +162,8 @@ export class Renderer {
       }
     }
 
+    this.#drawings.learn(answer);
+    this.#drawings.draw(this.#solids.values(), this.#shown.traced);
     this.#traceOutlines();
     this.#ask();
   }
@@ -183,6 +192,12 @@ export class Renderer {
     }
 
     this.#handles.draw(handles, look.picked);
+
+    if (look.traced !== this.#shown.traced) this.#drawings.draw(this.#solids.values(), look.traced);
+
+    if (look.line !== this.#shown.line) this.#drawings.chain(look.line);
+
+    this.#shown = look;
 
     if (outline !== this.#outlined) {
       this.#outlined = outline;
@@ -227,6 +242,7 @@ export class Renderer {
     this.#faded.dispose();
     this.#red.dispose();
     this.#handles.dispose();
+    this.#drawings.dispose();
     this.#selected.dispose();
     this.#hovered.dispose();
     this.#renderer.dispose();

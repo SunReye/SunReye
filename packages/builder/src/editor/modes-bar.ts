@@ -2,11 +2,11 @@
 import MousePointer2 from "@lucide/svelte/icons/mouse-pointer-2";
 import Move from "@lucide/svelte/icons/move";
 import PenLine from "@lucide/svelte/icons/pen-line";
-import RectangleHorizontal from "@lucide/svelte/icons/rectangle-horizontal";
 import RotateCw from "@lucide/svelte/icons/rotate-cw";
 import Scaling from "@lucide/svelte/icons/scaling";
 import type { Component } from "svelte";
 import { m } from "../paraglide/messages.js";
+import { DRAWING_MODES } from "./drawing-modes.ts";
 import type { Mode } from "./filter.ts";
 
 export const MODES = [
@@ -15,5 +15,5 @@ export const MODES = [
   ["rotate", m.editor_mode_rotate, RotateCw],
   ["resize", m.editor_mode_resize, Scaling],
   ["editShape", m.editor_mode_edit_shape, PenLine],
-  ["rectangle", m.editor_mode_rectangle, RectangleHorizontal],
+  ...DRAWING_MODES,
 ] as const satisfies readonly (readonly [Mode, () => string, Component])[];

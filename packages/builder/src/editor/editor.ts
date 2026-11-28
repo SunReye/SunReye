@@ -11,6 +11,7 @@ import { isSurfaced, Surfaces, type Entry, type Store, type Unkept } from "./sur
 import {
   builtOf,
   GRIPPED,
+  isMode,
   select,
   TOOLS,
   type Desk,
@@ -193,11 +194,13 @@ export class Editor {
     this.#publish();
   }
 
-  /** An action the mode takes for itself; else a step, Undo, redo, Delete or Duplicate, after
-   * which the mode forgets and a copy is selected in Move (ADR 31); else a mode chosen. */
+  /** An action the mode takes itself, and forgets what it held of; else a step, Undo, redo, Delete
+   * or Duplicate, after which the mode forgets and a copy is selected in Move (ADR 31); else a
+   * mode chosen. */
   #taken(action: Taken): void {
-    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) this.#tool.forget?.();
-    else if (!isStep(action)) this.#choose(action === "insertPoint" ? undefined : action);
+    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) return;
+
+    if (!isStep(action)) this.#choose(isMode(action) ? action : undefined);
     else if (this.#steps.take(action) && action === "duplicate") this.#choose("move");
     else this.#tool.forget?.();
   }
@@ -218,9 +221,11 @@ export class Editor {
     return deskOf(name, {
       cameras: this.#cameras,
       picks: this.#picks,
-      drag: this.#steps.drag,
+      steps: this.#steps,
       published: this.#published,
-      edit: (operation) => this.#steps.edit(operation),
+      choose: (mode) => {
+        this.#choose(mode);
+      },
     });
   }
 

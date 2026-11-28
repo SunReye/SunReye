@@ -142,9 +142,11 @@
     return target instanceof HTMLElement && target.tabIndex >= 0;
   }
 
-  /** A key for the editor, unless it is typed into a field or presses a focused control. */
+  /** A key for the editor, unless it is typed into a field or presses a focused control: Space
+   * and Enter press a focused button. */
   function typed(event: KeyboardEvent) {
-    if (inField(event) || (event.key === " " && onControl(event))) return;
+    if (inField(event) || ((event.key === " " || event.key === "Enter") && onControl(event)))
+      return;
 
     const taken = editor?.key({
       key: event.key,

@@ -1,10 +1,12 @@
 <!--
   What the editor shows over its canvas beside the pointer (#908): Select's box while it is drawn,
-  the value box (#924) and the context menu (#923).
+  the snap that caught or what a tap made a line (#926), the value box (#924) and the context menu
+  (#923).
 -->
 <script lang="ts">
   import type { Action, View } from "./editor.ts";
   import EditorMenu from "./EditorMenu.svelte";
+  import EditorNamed from "./EditorNamed.svelte";
   import EditorValues from "./EditorValues.svelte";
 
   let {
@@ -32,6 +34,11 @@
     style:width="{Math.abs(to[0] - from[0])}px"
     style:height="{Math.abs(to[1] - from[1])}px"
   ></div>
+{/if}
+{#if view.snap !== undefined}
+  <EditorNamed at={view.snap.at} name={view.snap.name} />
+{:else if view.label !== undefined}
+  <EditorNamed at={view.label.at} name={view.label.name} />
 {/if}
 {#if view.values !== undefined}
   <EditorValues values={view.values} {ontype} {onescape} />

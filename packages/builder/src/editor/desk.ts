@@ -1,8 +1,8 @@
 // What a mode reaches of its editor (#908 *Modes*): the camera of the canvas it is pressed on,
-// navigation, picking, the drag and one-step edits.
-import type { Operation } from "@sunreye/scene";
-import type { Drag } from "./drag.ts";
+// navigation, picking, the engine's reads, the drag, one-step edits and the mode chosen.
+import type { Mode } from "./filter.ts";
 import type { Picks } from "./picks.ts";
+import type { Steps } from "./steps.ts";
 import type { Desk } from "./tool.ts";
 import type { Published } from "./view.ts";
 import type { Views } from "./views.ts";
@@ -11,15 +11,15 @@ import type { Views } from "./views.ts";
 export interface Reach {
   readonly cameras: Views;
   readonly picks: Picks;
-  readonly drag: Drag;
+  readonly steps: Steps;
   readonly published: Published;
-  /** Runs `operation` as one undo step; refused, nothing changed. */
-  readonly edit: (operation: Operation) => boolean;
+  /** Chooses `mode`, made anew. */
+  readonly choose: (mode: Mode) => void;
 }
 
 /** The desk of a mode pressed on canvas `name`. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the editor's parts change in place.
-export function deskOf(name: string, { cameras, picks, drag, published, edit }: Reach): Desk {
+export function deskOf(name: string, { cameras, picks, steps, published, choose }: Reach): Desk {
   const camera = cameras.cameraOf(name);
   const canvas = cameras.sizeOf(name);
 
@@ -29,7 +29,15 @@ export function deskOf(name: string, { cameras, picks, drag, published, edit }: 
     drag: (by) => {
       cameras.dragged(name, by);
     },
-    edit,
+    edit: (operation) => steps.edit(operation),
+    step: (operation) => steps.answer(operation),
+    reads: steps.reads,
+    buildings: () => picks.known.buildings(),
+    buildingOf: (id) => picks.known.buildingOf(steps.reads, id),
+    take: (picked) => {
+      picks.take(picked);
+    },
+    choose,
     click: (ray, adding) => {
       const picked = picks.click(ray, adding);
 
@@ -46,14 +54,14 @@ export function deskOf(name: string, { cameras, picks, drag, published, edit }: 
     selection: picks.selected,
     grip: published.parts.grip,
     handles: published.view.handles,
-    begin: (operation) => drag.begin(operation),
-    preview: (operation) => drag.preview(operation),
+    begin: (operation) => steps.drag.begin(operation),
+    preview: (operation) => steps.drag.preview(operation),
     commit: () => {
-      drag.commit();
+      steps.drag.commit();
     },
     cancel: () => {
-      drag.cancel();
+      steps.drag.cancel();
     },
-    amend: (operation) => drag.amend(operation),
+    amend: (operation) => steps.drag.amend(operation),
   };
 }

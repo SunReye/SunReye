@@ -21,8 +21,9 @@ export type Why = Code | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
  * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
- * on a sloped roof face, or a ready roof on empty ground. */
-export type Choice = Verb | "alignView" | "insertPoint" | Ready;
+ * on a sloped roof face, a ready roof on empty ground, or, in Roof from lines, a step marked or
+ * the roof made. */
+export type Choice = Verb | "alignView" | "insertPoint" | Ready | "step" | "makeRoof";
 
 export interface Item {
   readonly action: Choice;
@@ -66,7 +67,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
  * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
  * moved, which of Home's filters only Dach does (ADR 31). */
 export function offered(
-  action: Mode | Verb | "insertPoint",
+  action: Mode | Verb | "insertPoint" | "step" | "makeRoof",
   modes: readonly Mode[],
   pickable: readonly Kind[],
 ): boolean {
@@ -74,6 +75,9 @@ export function offered(
 
   // A point is inserted in Edit shape, on the edge it picked.
   if (action === "insertPoint") return modes.includes("editShape");
+
+  // Roof from lines marks a step and makes the roof of the lines it picked.
+  if (action === "step" || action === "makeRoof") return modes.includes("roofFromLines");
 
   if (action !== "duplicate") return modes.includes(action);
 

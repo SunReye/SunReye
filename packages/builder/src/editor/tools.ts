@@ -1,8 +1,10 @@
 // The modes built so far (ADR 31, #908): each later mode registers its tool here, and its verb
 // shows in the menu once it does.
 import { OUTLINING, type Filter, type Mode } from "./filter.ts";
+import { line } from "./line.ts";
 import { outlining } from "./outlining.ts";
 import { rectangle } from "./rectangle.ts";
+import { roofing } from "./roofing.ts";
 import { select } from "./select.ts";
 import { type Desk, type Modifiers, type PointerInput, type Pointed, type Tool } from "./tool.ts";
 import { transform } from "./transform.ts";
@@ -17,8 +19,13 @@ export const TOOLS: Partial<Record<Mode, () => Tool>> = {
   rotate: transform,
   resize: transform,
   [OUTLINING]: outlining,
+  line,
   rectangle,
+  roofFromLines: roofing,
 };
+
+/** Whether `action` names a mode that is built. */
+export const isMode = (action: string): action is Mode => Object.hasOwn(TOOLS, action);
 
 /** The modes of `filter` that are built. */
 export const builtOf = ({ modes }: Readonly<Filter>): readonly Mode[] =>
