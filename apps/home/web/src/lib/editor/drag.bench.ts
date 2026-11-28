@@ -126,7 +126,7 @@ interface Samples {
 }
 
 /** The drag of the house: each step is timed as one preview, one mesh update and one redraw. */
-async function dragged({ renderer, engine, studio, probe }: Rig): Promise<Samples> {
+function dragged({ renderer, engine, studio, probe }: Rig): Samples {
   const samples: Samples = { preview: [], show: [], redraw: [], total: [], script: [], gpu: [] };
 
   done(engine.begin(drag(0)));
@@ -151,10 +151,9 @@ async function dragged({ renderer, engine, studio, probe }: Rig): Promise<Sample
     samples.script.push(probe.last?.script ?? Number.NaN);
 
     // Outside the time: the GPU finishes this frame before the next begins, so no draw call waits
-    // on a queue the last frames filled, and its own time has arrived where the browser measures it.
+    // on a queue the last frames filled, and its own time has arrived where the browser measures
+    // it. No pause between frames: an idle machine slows its clocks, and a drag does not idle.
     studio.renderer.getContext().finish();
-    // oxlint-disable-next-line eslint/no-await-in-loop -- one frame at a time, by design.
-    await later();
 
     if (probe.gpu !== null) samples.gpu.push(probe.gpu);
   }
@@ -209,7 +208,7 @@ test("a drag frame on the benchmark house", async () => {
   await later();
 
   const calibrated = spread(Array.from({ length: 30 }, calibration)).median;
-  const samples = await dragged(bench);
+  const samples = dragged(bench);
 
   await cdp().send("Emulation.setCPUThrottlingRate", { rate: 1 });
 
