@@ -5,6 +5,7 @@ use super::draw_rectangle::{beside, rectangle};
 use super::r#move::moved;
 use super::pick::down;
 use crate::kept::{self, built};
+use crate::pick::tested;
 use crate::{Engine, Reach, Standing};
 
 /// Two 4 m by 3 m rectangles 10 m apart: building 1 (part 2) and building 12.
@@ -135,4 +136,13 @@ fn picking_and_snap_candidates_build_no_meshes() {
     engine.begin(&moved(&[1], [0.0, 1.0])).unwrap();
 
     assert_eq!(asked(&engine), 0);
+}
+
+#[test]
+fn a_ray_that_passes_every_building_by_tests_no_triangle() {
+    let engine = two();
+    let before = tested();
+
+    assert_eq!(engine.pick(&down(30.0, 30.0)).unwrap(), None);
+    assert_eq!(tested() - before, 0);
 }

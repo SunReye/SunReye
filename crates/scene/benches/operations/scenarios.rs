@@ -19,6 +19,12 @@ pub const AIM: Ray = Ray {
     direction: [0.0, -1.0, 0.0],
 };
 
+/// A ray that passes the house by, as hover over empty ground casts one.
+pub const MISS: Ray = Ray {
+    origin: [30.0, 20.0, 30.0],
+    direction: [0.0, -1.0, 0.0],
+};
+
 /// The previews of the benchmark's drag.
 pub const STEPS: u32 = 60;
 

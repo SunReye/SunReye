@@ -7,7 +7,7 @@ mod scenarios;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use scenarios::{AIM, AROUND, HOUSE, STEPS, drag, name, scenarios};
+use scenarios::{AIM, AROUND, HOUSE, MISS, STEPS, drag, name, scenarios};
 use sunreye_scene::{Engine, Id, Operation, Ray};
 
 /// How often each row is measured, each time on the house loaded afresh.
@@ -139,6 +139,12 @@ fn main() -> Result<(), String> {
         "pick",
         sampled("pick", &[], |engine| {
             black_box(engine.pick(black_box(&AIM))).is_ok_and(|hit| hit.is_some())
+        })?,
+    );
+    row(
+        "pick: a miss",
+        sampled("pick: a miss", &[], |engine| {
+            black_box(engine.pick(black_box(&MISS))).is_ok_and(|hit| hit.is_none())
         })?,
     );
     row("drag: one preview", previews);

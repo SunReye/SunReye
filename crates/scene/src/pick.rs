@@ -115,9 +115,11 @@ fn first(
     surfaces.mesh.bvh().traverse(|node| {
         let best = found.map_or(limit, |(distance, _)| distance);
 
-        // Not parry's own best-first cast: it passes by a box entered as far as the best hit,
-        // which may hold a hit equally near.
-        if node.cast_ray(cast, f64::MAX) > best + NEAR {
+        let entered = node.cast_ray(cast, f64::MAX);
+
+        // A box missed answers the largest number. Not parry's own best-first cast: it passes by
+        // a box entered as far as the best hit, which may hold a hit equally near.
+        if entered >= f64::MAX || entered > best + NEAR {
             return TraversalAction::Prune;
         }
 
@@ -191,9 +193,23 @@ fn spot(building: &Building, part: &Part, wall: Id, [x, y, z]: [f64; 3]) -> Opti
     })
 }
 
+#[cfg(test)]
+thread_local! {
+    static TESTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many triangles this thread has tested a ray against.
+#[cfg(test)]
+pub fn tested() -> usize {
+    TESTED.with(std::cell::Cell::get)
+}
+
 /// How far along `ray`, in its direction's lengths, it passes through `triangle`, from either
 /// side: none where it misses or the triangle lies behind it.
 fn through(ray: &Ray, [corner, next, last]: [[f64; 3]; 3]) -> Option<f64> {
+    #[cfg(test)]
+    TESTED.with(|tested| tested.set(tested.get() + 1));
+
     let minus = |p: [f64; 3], q: [f64; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
     let cross = |p: [f64; 3], q: [f64; 3]| {
         [
