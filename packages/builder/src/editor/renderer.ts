@@ -1,8 +1,9 @@
-// The editor's renderer (ADR 35 *Rendering* and *Look*, #908, #930): the engine's meshes drawn in
-// the studio's light, each under its element's id and replaced only when an answer names it; what
-// the controller shows beside the model (handles, rings, outlines, drawings) is drawn after it, in
-// no shade of it. It draws one frame after a change, never more than the frame limit allows, and
-// none without one, and holds nothing the controller needs.
+// The editor's renderer (ADR 35 *Rendering* and *Look*, #908, #930, #939): the engine's meshes
+// drawn in the studio's light, each under its element's id and replaced only when an answer names
+// it; what the controller shows beside the model (handles, rings, outlines, drawings) is drawn
+// after it, in no shade of it. It draws one frame after a change, never more than the frame limit
+// allows, and none without one, then Ultra's refining burst on the picture it settled on, but not
+// while a drag runs; it holds nothing the controller needs.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws on the canvas, and an answer's meshes are typed arrays. */
 import type { Answer } from "@sunreye/scene";
 import { frameLimit } from "../scene/frame-limit.svelte.ts";
@@ -34,17 +35,26 @@ export class Renderer {
   readonly #pace = frameLimit.pace();
   /** The frame asked for, until it is drawn. */
   #asked: number | undefined;
+  /** While a drag runs: its next preview is due, and the picture it stands on is not refined. */
+  #dragging = false;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.#stage = new Stage(canvas, this.#lens.aim(), () => {
-      this.#ask();
-    });
+    this.#stage = new Stage(
+      canvas,
+      this.#lens.aim(),
+      () => {
+        this.#ask();
+      },
+      () => this.#dragging,
+    );
     // Over the model rather than in it: out of its shadows and its occlusion (ADR 35 Look).
     this.#stage.studio.scene.add(this.#model.group, ...this.#marks.overlays);
   }
 
-  /** Draws what an engine call changed. */
-  show(answer: Answer): void {
+  /** Draws what an engine call changed; `dragging` while it is a drag's, which goes on. */
+  show(answer: Answer, dragging = false): void {
+    this.#dragging = dragging;
+
     if (this.#model.show(answer)) this.#stage.fit(this.#model.group);
 
     this.#drawings.learn(answer);
@@ -100,6 +110,7 @@ export class Renderer {
 
   /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
   #ask(): void {
+    this.#stage.rest();
     this.#asked ??= requestAnimationFrame((now) => {
       this.#asked = undefined;
 
@@ -109,8 +120,7 @@ export class Renderer {
         return;
       }
 
-      this.#stage.studio.render();
-      this.#stage.settle();
+      this.#stage.draw();
     });
   }
 }
