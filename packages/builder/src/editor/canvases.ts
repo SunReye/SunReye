@@ -3,7 +3,7 @@
 // views kept in the browser, and a flight's frames played while one flies.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
-import { read, write } from "../kept.ts";
+import { forget, read, write } from "../kept.ts";
 import type { Zones } from "./camera.ts";
 import { Editor, type Look, type Opening } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
@@ -11,13 +11,15 @@ import { watchPointers } from "./pointers.ts";
 import { Renderer } from "./renderer.ts";
 
 /** What the host opens the editor on. */
-export type Hosted = Pick<Opening, "store" | "filters" | "document"> & {
+export type Hosted = Pick<Opening, "store" | "filters" | "levels" | "document"> & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;
   /** The canvases by name and the camera each opens on. */
   readonly canvases: Readonly<Record<string, Look>>;
   /** Where the browser keeps the views. */
   readonly kept: string;
+  /** Where the browser mirrors the draft. */
+  readonly draft: string;
   readonly zones: Zones;
   /** Told the canvas each press is on: its menu and box show over it. */
   readonly pressed: (name: string) => void;
@@ -78,6 +80,19 @@ function flown(editor: Editor): () => void {
   };
 }
 
+/** Runs `then` once the page is idle, where the browser cannot tell after the frames due, while
+ * `live` holds: an editor taken off its canvases writes no draft after. */
+function idler(live: () => boolean): (then: () => void) => void {
+  return (then) => {
+    const run = () => {
+      if (live()) then();
+    };
+
+    if ("requestIdleCallback" in globalThis) requestIdleCallback(run);
+    else setTimeout(run, 100);
+  };
+}
+
 /** An editor on its canvases, and how to take it off them. */
 export interface Mounted {
   readonly editor: Editor;
@@ -87,9 +102,11 @@ export interface Mounted {
 /** The editor on the `canvases`, each marked with its name in `data-camera`. */
 export function mounted(
   canvases: readonly HTMLCanvasElement[],
-  { wasm, canvases: layout, kept, zones, pressed, ...opening }: Hosted,
+  { wasm, canvases: layout, kept, draft, zones, pressed, ...opening }: Hosted,
 ): Mounted {
   const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
+  /** Taken off its canvases: nothing waits on the page for it. */
+  let stopped = false;
 
   const engine = observed(openEngine(wasm), (call) => {
     const change = changeOf(call);
@@ -100,7 +117,16 @@ export function mounted(
   const editor = new Editor({
     ...opening,
     engine,
-    clock: { now: () => Date.now() },
+    clock: { now: () => Date.now(), idle: idler(() => !stopped) },
+    drafts: {
+      read: () => read(draft),
+      write: (text) => {
+        write(draft, text);
+      },
+      drop: () => {
+        forget(draft);
+      },
+    },
     canvases: layout,
     views: {
       read: () => read(kept),
@@ -118,6 +144,8 @@ export function mounted(
   return {
     editor,
     stop: () => {
+      stopped = true;
+
       for (const stop of stops) stop();
     },
   };

@@ -1,5 +1,5 @@
 // Home's filters (ADR 31 *Filters*): the builder's levels choose one (#928); Dach opens.
-import type { Filter } from "@sunreye/builder/editor";
+import type { Filter, Levels } from "@sunreye/builder/editor";
 
 export const HOME_FILTERS = [
   {
@@ -45,3 +45,12 @@ export const HOME_FILTERS = [
     modes: ["select", "move", "rotate"],
   },
 ] as const satisfies readonly [Filter, ...Filter[]];
+
+/** The filter each of the builder's levels puts in force (ADR 31): Dach at the root. */
+export const HOME_LEVELS: Levels = {
+  buildings: "dach",
+  surroundings: "dach",
+  equipment: "equipment",
+  modules: "module",
+  strings: "verdrahtung",
+};

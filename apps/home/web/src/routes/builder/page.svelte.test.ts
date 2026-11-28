@@ -17,8 +17,9 @@ afterEach(() => {
 });
 
 /**
- * A core that keeps the layout it was last sent and reads it back as sent: the route reads only
- * what a change holds too, its strings and its document.
+ * A core that keeps the layout it was last sent and reads it back as sent, without warnings: the
+ * route reads only what a change holds too, its strings and its document, and the warnings a
+ * layout answers with.
  */
 function keeping() {
   const puts: string[] = [];
@@ -31,7 +32,9 @@ function keeping() {
 
       return stored === undefined
         ? noLayout()
-        : new Response(stored, { headers: { "content-type": "application/json" } });
+        : new Response(stored.replace(/\}$/u, ',"warnings":[]}'), {
+            headers: { "content-type": "application/json" },
+          });
     });
 
   return { puts, core };

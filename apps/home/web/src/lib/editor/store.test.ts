@@ -51,7 +51,10 @@ const methods = (requests: readonly Request[]): string[] =>
 test("a Save writes the document with the strings, scene and types in force", async () => {
   const core = scripted(json("Layout", IN_FORCE), json("Layout", IN_FORCE));
 
-  expect(await homeStore(connect(core)).save(VERSION)).toBe("kept");
+  expect(await homeStore(connect(core)).save(VERSION)).toEqual({
+    appliesFrom: IN_FORCE.appliesFrom,
+    warnings: [],
+  });
   expect(methods(core.requests)).toEqual(["GET", "PUT"]);
 
   const put: unknown = await core.requests[1]?.json();
@@ -72,11 +75,28 @@ test("without a layout yet, a Save writes the document alone", async () => {
     json("Layout", { appliesFrom: "2026-11-26T23:00:00Z", strings: [], warnings: [] }),
   );
 
-  expect(await homeStore(connect(core)).save(VERSION)).toBe("kept");
+  expect(await homeStore(connect(core)).save(VERSION)).toEqual({
+    appliesFrom: "2026-11-26T23:00:00Z",
+    warnings: [],
+  });
 
   const put: unknown = await core.requests[1]?.json();
 
   expect(put).toEqual({ appliesFrom: VERSION.appliesFrom, strings: [], document: DOCUMENT });
+});
+
+test("a kept Save answers the layout's warnings, each worded with its string's name", async () => {
+  const warned = {
+    ...IN_FORCE,
+    warnings: [{ string: 5, openCircuitVoltage: 640.4, maxInputVoltage: 600 }],
+  };
+
+  const core = scripted(json("Layout", IN_FORCE), json("Layout", warned));
+
+  expect(await homeStore(connect(core)).save(VERSION)).toEqual({
+    appliesFrom: IN_FORCE.appliesFrom,
+    warnings: ["Süd: 640 V Leerlaufspannung bei −10 °C übersteigen die 600 V des Wechselrichters."],
+  });
 });
 
 test("a Save the core refuses is not kept, with the core's code", async () => {

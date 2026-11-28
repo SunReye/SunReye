@@ -8,6 +8,8 @@ export { fetchWasm } from "../editor/wasm.ts";
 
 export { BUILDER_SIZE } from "../builder/size.ts";
 
-export type { LayoutVersion, Store, Unkept } from "../editor/session.ts";
+export type { Kept, LayoutVersion, Store, Unkept } from "../editor/session.ts";
 
 export type { Filter } from "../editor/filter.ts";
+
+export type { Level, Levels } from "../editor/surfaces.ts";

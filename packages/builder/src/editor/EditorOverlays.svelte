@@ -16,7 +16,8 @@
     onescape,
   }: {
     view: View;
-    onact: (action: Action) => void;
+    /** An action asked for, `chosen` from the menu. */
+    onact: (action: Action, chosen?: "menu") => void;
     /** Values typed into the value box, one for each field. */
     ontype: (values: readonly number[]) => void;
     /** Esc from a field of the value box. */

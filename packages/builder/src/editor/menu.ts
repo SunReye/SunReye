@@ -4,6 +4,7 @@
 import type { Code } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { OUTLINING, type Kind, type Mode, type Picked } from "./filter.ts";
+import type { Ready } from "./ready.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -19,9 +20,10 @@ export type Verb =
 export type Why = Code | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
- * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, or, in Roof
- * from lines, a step marked or the roof made. */
-export type Choice = Verb | "alignView" | "insertPoint" | "step" | "makeRoof";
+ * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
+ * on a sloped roof face, a ready roof on empty ground, or, in Roof from lines, a step marked or
+ * the roof made. */
+export type Choice = Verb | "alignView" | "insertPoint" | Ready | "step" | "makeRoof";
 
 export interface Item {
   readonly action: Choice;
@@ -65,7 +67,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
  * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
  * moved, which of Home's filters only Dach does (ADR 31). */
 export function offered(
-  action: Exclude<Choice, "alignView"> | Mode,
+  action: Mode | Verb | "insertPoint" | "step" | "makeRoof",
   modes: readonly Mode[],
   pickable: readonly Kind[],
 ): boolean {

@@ -3,14 +3,15 @@
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
 import { Clicks } from "./clicks.ts";
 import { deskOf } from "./desk.ts";
-import { chordOf, KEYS, offers, type Action, type KeyInput } from "./keys.ts";
+import { chordOf, KEYS, offers, type Action, type KeyInput, type Taken } from "./keys.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
-import { openSession, type Session, type Store, type Unkept } from "./session.ts";
-import { isStep, Steps, type Step } from "./steps.ts";
+import { isStep, Steps } from "./steps.ts";
+import { isSurfaced, Surfaces, type Entry, type Store, type Unkept } from "./surfaces.ts";
 import {
   builtOf,
   ENTERING,
+  GRIPPED,
   isMode,
   Button,
   select,
@@ -25,10 +26,10 @@ import {
 import { Published, type Parts, type View } from "./view.ts";
 import { Views, type Asked, type Canvas, type Look, type WheelInput } from "./views.ts";
 
-export type { Action, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
+export type { Action, Entry, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
 
 export class Editor {
-  readonly #session: Session;
+  readonly #surfaces: Surfaces;
   readonly #picks: Picks;
   readonly #steps: Steps;
   readonly #cameras: Views;
@@ -39,32 +40,30 @@ export class Editor {
   #modes: readonly Mode[];
   #tool: Tool = select();
 
-  /** An editor on `engine`, its scene loaded from `document`. A stored document the engine does
-   * not read throws its refusal's code: nothing is edited over a layout that cannot be shown. */
-  constructor({ engine, clock, store, filters, document, canvases, views }: Readonly<Opening>) {
+  /** An editor on `engine` and `document`: one the engine does not read throws its refusal. */
+  constructor({ engine, clock, filters, canvases, views, ...opening }: Readonly<Opening>) {
     this.#cameras = new Views({ engine, canvases, now: clock.now, keeping: views });
     this.#picks = new Picks(engine, filters);
     this.#clicks = new Clicks(clock.now);
-
-    if (document !== undefined) {
-      const loaded = engine.load(document);
-
-      if ("refused" in loaded) throw new Error(loaded.refused.code);
-
-      this.#picks.answered(loaded);
-    }
-
-    this.#modes = builtOf(this.#picks.filter);
-    this.#session = openSession({
+    this.#surfaces = new Surfaces({
+      ...opening,
+      ...clock,
       engine,
-      store,
-      now: clock.now,
+      picks: this.#picks,
+      root: filters[0].name,
       changed: () => {
         this.#publish();
       },
+      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- typed arrays.
+      stepped: (result) => this.#steps.stepped(result),
+      inForce: (name) => {
+        // oxlint-disable-next-line unicorn/no-array-callback-reference -- the editor's own filter.
+        this.filter(name);
+      },
     });
-    this.#steps = new Steps({ engine, picks: this.#picks, session: this.#session }, (deleted) => {
-      // A roof view whose face a step took out is left.
+    this.#modes = builtOf(this.#picks.filter);
+    const reached = { engine, picks: this.#picks, session: this.#surfaces.session };
+    this.#steps = new Steps(reached, (deleted) => {
       this.#cameras.leave((face) => deleted.includes(face));
     });
     this.#published = new Published(this.#made());
@@ -97,9 +96,7 @@ export class Editor {
     this.#publish();
   }
 
-  /** Puts the filter named `name` in force: what it cannot pick leaves the selection, and a mode
-   * it does not offer for Select. */
-  // fallow-ignore-next-line unused-class-member -- the host's call: Home's builder levels choose the filter (#928).
+  /** Puts filter `name` in force: what it cannot pick is unselected, a mode it lacks Select's. */
   filter(name: string): void {
     // A drag runs until it is committed or cancelled.
     if (this.#steps.drag.running) return;
@@ -176,27 +173,26 @@ export class Editor {
     this.#cameras.space(key, false);
   }
 
-  /** What a menu item, a button or a key asks for. One not offered here does nothing. */
-  act(action: Action): void {
+  /** What a menu item, `chosen` from the menu, a button or a key asks for. One not offered here
+   * does nothing. */
+  act(action: Action, chosen?: "menu"): void {
     if (this.#steps.drag.running || !this.#offers(action)) return;
 
     this.#picks.close();
 
     if (action === "alignView") this.#cameras.align();
-    else if (action === "save") this.#session.save();
-    else if (action === "properties") this.#picks.inspect();
+    else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action, chosen === "menu"));
     else this.#taken(action);
 
     this.#publish();
   }
 
-  /** An action the mode takes for itself, as Edit shape takes Delete for the point it picked;
-   * else a step, or a mode chosen. */
-  #taken(action: Exclude<Action, "alignView" | "save" | "properties">): void {
-    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) return;
+  /** A value entered in the inspector: an element's number, one undo step, or its foot's day. */
+  enter(entry: Entry): void {
+    if (this.#steps.drag.running) return;
 
-    if (isStep(action)) this.#step(action);
-    else if (isMode(action)) this.#choose(action);
+    this.#surfaces.enter(entry);
+    this.#publish();
   }
 
   /** Values typed into the value box, one for each of its fields, taken together. */
@@ -205,19 +201,23 @@ export class Editor {
     this.#publish();
   }
 
-  /** A step from the history, Delete or Duplicate: what the mode held of the last step goes, and
-   * a copy is left selected in Move (ADR 31). */
-  #step(action: Step): void {
-    const taken = this.#steps.take(action);
+  /** An action the mode takes itself; else a step, after which the mode forgets and a copy is
+   * selected in Move (ADR 31); else a mode chosen. */
+  #taken(action: Taken): void {
+    if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) return;
 
-    this.#tool.forget?.();
-
-    if (taken && action === "duplicate") this.#choose("move");
+    if (!isStep(action)) this.#choose(isMode(action) ? action : undefined);
+    else if (this.#steps.take(action) && action === "duplicate") this.#choose("move");
+    else this.#tool.forget?.();
   }
 
-  /** Whether `action` is offered here: a built mode of the filter, a verb on a selection. */
+  /** Whether `action` is offered here: by the cameras, the surfaces or the filter's modes. */
   #offers(action: Action): boolean {
-    return offers(action, this.#modes, this.#picks, this.#cameras.aligning);
+    if (action === "alignView") return this.#cameras.aligning;
+
+    if (isSurfaced(action)) return this.#surfaces.offers(action);
+
+    return offers(action, this.#modes, this.#picks);
   }
 
   /** A double click on an object, no press that drags a handle, enters Edit shape (ADR 31). */
@@ -238,8 +238,7 @@ export class Editor {
     });
   }
 
-  /** Esc takes back the innermost thing (ADR 31): the menu, what the mode holds, the mode, then
-   * the roof view. */
+  /** Esc takes back the innermost (ADR 31): menu, what the mode holds, mode, roof view. */
   #escape(): boolean {
     if (this.#picks.close() || this.#tool.escape(this.#desk(this.#cameras.first))) return true;
 
@@ -251,10 +250,10 @@ export class Editor {
   }
 
   /** Chooses `mode`, made anew: what the mode before held is gone. */
-  #choose(mode: Mode): void {
-    const tool = TOOLS[mode];
+  #choose(mode: Mode | undefined): void {
+    const tool = mode === undefined ? undefined : TOOLS[mode];
 
-    if (tool === undefined) return;
+    if (mode === undefined || tool === undefined) return;
 
     this.#mode = mode;
     this.#tool = tool();
@@ -274,7 +273,9 @@ export class Editor {
       return;
     }
 
-    this.#picks.menu(ray, pixel, this.#modes, this.#cameras.menu(canvas, ray));
+    const more = [...this.#surfaces.menu(ray), ...this.#cameras.menu(canvas, ray)];
+
+    this.#picks.menu(ray, pixel, this.#modes, more);
     this.#tool.forget?.();
   }
 
@@ -285,10 +286,10 @@ export class Editor {
       camera: this.#cameras.cameraOf(this.#cameras.first),
       cameras: this.#cameras.shown,
       flying: this.#cameras.flying,
-      saving: this.#session.shown,
+      saving: this.#surfaces.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,
-      grip: this.#steps.gripOf(this.#mode),
+      grip: this.#steps.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),
     };
   }
 

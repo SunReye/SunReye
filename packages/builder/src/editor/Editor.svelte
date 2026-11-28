@@ -7,15 +7,17 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { BUILDER_SIZE } from "../builder/size.ts";
-  import type { Action, Editor, Look, Opening, View } from "./editor.ts";
+  import type { Action, Editor, Entry, Look, Opening, View } from "./editor.ts";
   import EditorBar from "./EditorBar.svelte";
   import EditorCanvas from "./EditorCanvas.svelte";
+  import EditorInspector from "./EditorInspector.svelte";
   import { mounted } from "./canvases.ts";
 
   let {
     wasm,
     store,
     filters,
+    levels,
     document: stored,
     refusal,
     cameras = "one",
@@ -25,6 +27,8 @@
     store: Opening["store"];
     /** The host's filters (ADR 31): the first is in force at the start. */
     filters: Opening["filters"];
+    /** The filter each of the inspector's levels puts in force; none without levels. */
+    levels?: Opening["levels"];
     /** The stored document the scene opens on; none for an empty scene. */
     document?: string | undefined;
     /** A refusal's code in the host's words (ADR 9). */
@@ -56,14 +60,16 @@
    * again must not open the scene anew over unsaved edits.
    */
   function mount(frame: HTMLElement) {
-    const opening = untrack(() => ({ wasm, store, filters, stored, cameras }));
+    const opening = untrack(() => ({ wasm, store, filters, levels, stored, cameras }));
 
     const { editor: made, stop } = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
       store: opening.store,
       filters: opening.filters,
+      ...(opening.levels !== undefined && { levels: opening.levels }),
       canvases: LAYOUTS[opening.cameras],
       kept: `sunreye.editor.views.${opening.cameras}`,
+      draft: "sunreye.editor.draft",
       zones: ZONES,
       pressed: (name) => {
         pressed = name;
@@ -84,8 +90,13 @@
     };
   }
 
-  function act(action: Action) {
-    editor?.act(action);
+  function act(action: Action, chosen?: "menu") {
+    editor?.act(action, chosen);
+  }
+
+  /** A value entered in the inspector. */
+  function enter(entry: Entry) {
+    editor?.enter(entry);
   }
 
   /** Values typed into the value box, one for each field. */
@@ -151,22 +162,36 @@
   }}
 />
 
-<div class={["relative grid", cameras === "both" && "grid-cols-2", BUILDER_SIZE]} {@attach mount}>
-  {#each canvases as name (name)}
-    <EditorCanvas
-      {name}
-      {view}
-      pressed={(pressed ?? canvases[0]) === name}
-      switchable={cameras === "one"}
-      onact={act}
-      ontype={type}
-      onescape={escape}
-      onlook={(asked) => {
-        editor?.look(asked, name);
-      }}
-    />
-  {/each}
+<div class={["flex max-md:flex-col", BUILDER_SIZE]}>
+  <div
+    class={["relative grid min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
+    {@attach mount}
+  >
+    {#each canvases as name (name)}
+      <EditorCanvas
+        {name}
+        {view}
+        pressed={(pressed ?? canvases[0]) === name}
+        switchable={cameras === "one"}
+        onact={act}
+        ontype={type}
+        onescape={escape}
+        onlook={(asked) => {
+          editor?.look(asked, name);
+        }}
+      />
+    {/each}
+    {#if view !== undefined}
+      <EditorBar {view} onact={act} />
+    {/if}
+  </div>
   {#if view !== undefined}
-    <EditorBar {view} {refusal} onact={act} />
+    <EditorInspector
+      {view}
+      {refusal}
+      drillable={levels !== undefined}
+      onact={act}
+      onenter={enter}
+    />
   {/if}
 </div>

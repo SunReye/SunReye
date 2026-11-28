@@ -10,7 +10,9 @@ import { settle } from "../motion/clock.harness.ts";
 
 const wasm = await fetchWasm();
 
-const store: Store = { save: () => Promise.resolve("kept") };
+const store: Store = {
+  save: () => Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] }),
+};
 
 const FILTERS = [{ name: "dach", pickable: ["part"], modes: ["select", "rectangle"] }] as const;
 
@@ -56,7 +58,7 @@ test("Space on a focused button presses it: it holds no pan", async () => {
     save: () => {
       saves += 1;
 
-      return Promise.resolve("kept");
+      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
     },
   };
 
@@ -76,7 +78,7 @@ test("Enter on a focused button presses it, where Roof from lines would take Ent
     save: () => {
       saves += 1;
 
-      return Promise.resolve("kept");
+      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
     },
   };
 

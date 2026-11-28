@@ -5,9 +5,6 @@
 import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
 import { copiesOf } from "./copies.ts";
 import { Drag, type Reached } from "./drag.ts";
-import type { Mode } from "./filter.ts";
-import type { Grip } from "./gizmo.ts";
-import { GRIPPED } from "./tools.ts";
 import { wholesOf } from "./wholes.ts";
 
 /** The actions that are one step each. */
@@ -41,21 +38,12 @@ export class Steps {
   answer(operation: Operation): Answer | undefined {
     const result = this.#reached.engine.apply(operation);
 
-    return this.#stepped(result) ? result : undefined;
+    return this.stepped(result) ? result : undefined;
   }
 
   /** The engine's reads: they edit nothing. */
   get reads(): Reads {
     return this.#reached.engine;
-  }
-
-  /** Where the handles of `mode` stand for the selection; none for a mode without them. */
-  gripOf(mode: Mode): Grip | undefined {
-    const { picks } = this.#reached;
-
-    return GRIPPED.includes(mode)
-      ? this.drag.gripOf(mode, picks.selected, picks.answers)
-      : undefined;
   }
 
   /** Takes the step `action` names; answers whether it was taken. */
@@ -64,16 +52,16 @@ export class Steps {
 
     if (action === "delete") return this.edit({ op: "delete", ids: picks.selected });
 
-    return action === "duplicate" ? this.#duplicate() : this.#stepped(engine[action]());
+    return action === "duplicate" ? this.#duplicate() : this.stepped(engine[action]());
   }
 
   /** Copies the selection beside it, a part with its building unless it is a dormer (ADR 31 *Duplicate*) and selects the copies. */
   #duplicate(): boolean {
     const { engine, picks } = this.#reached;
-    const originals = wholesOf(engine, picks.picked, (id) => picks.buildingOf(id));
+    const originals = wholesOf(engine, picks.picked, (id) => picks.known.buildingOf(engine, id));
     const result = engine.apply({ op: "duplicate", ids: originals.map(({ id }) => id) });
 
-    if (!this.#stepped(result)) return false;
+    if (!this.stepped(result)) return false;
 
     picks.take(copiesOf(engine, originals, result));
 
@@ -81,7 +69,7 @@ export class Steps {
   }
 
   /** What a step answered, told to picking; a step taken is one more unsaved. */
-  #stepped(result: Answer | Refused): result is Answer {
+  stepped(result: Answer | Refused): result is Answer {
     if (!this.#reached.picks.answered(result)) return false;
 
     this.#taken(result.deleted);

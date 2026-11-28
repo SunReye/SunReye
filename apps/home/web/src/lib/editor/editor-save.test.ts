@@ -2,7 +2,17 @@
 // The editor's session through its controller (#908, #922): Save serialises once, writes one
 // layout version, and the unsaved dot clears only once the store kept it.
 import { expect, test } from "bun:test";
-import { answered, bench, clickOn, key, made, named, saved, type Bench } from "./editor.harness.ts";
+import {
+  answered,
+  bench,
+  clickOn,
+  KEPT,
+  key,
+  made,
+  named,
+  saved,
+  type Bench,
+} from "./editor.harness.ts";
 
 /** A bench in Rectangle with one building drawn: something unsaved. */
 function drawn(): Bench {
@@ -29,7 +39,7 @@ test("Save serialises the scene once and asks for one layout version from today"
   // Not kept yet: the dot stays.
   expect(editor.view).toMatchObject({ unsaved: true, saving: true });
 
-  asked[0]?.answer("kept");
+  asked[0]?.answer(KEPT);
   await answered(editor);
 
   expect(editor.view).toMatchObject({ unsaved: false, saving: false });
@@ -41,7 +51,7 @@ test("Ctrl+S and Cmd+S save as Save does", () => {
   const { editor, calls, asked } = drawn();
 
   expect(key(editor, "s", { ctrl: true })).toBe(true);
-  asked[0]?.answer("kept");
+  asked[0]?.answer(KEPT);
   expect(key(editor, "S", { meta: true })).toBe(true);
 
   // One Save at a time: the second waits for no answer and asks for nothing.
@@ -66,7 +76,7 @@ test("the dot stays where the core refuses the save, with its reason until the n
 
   expect(editor.view.unkept).toBeUndefined();
 
-  asked[1]?.answer("kept");
+  asked[1]?.answer(KEPT);
   await answered(editor);
 
   expect(editor.view).toMatchObject({ unsaved: false, saving: false });
@@ -88,7 +98,7 @@ test("in Rectangle an edit made while a save is under way keeps the dot", async 
   editor.act("save");
   clickOn(editor, [10, 10]);
   clickOn(editor, [14, 7]);
-  asked[0]?.answer("kept");
+  asked[0]?.answer(KEPT);
   await answered(editor);
 
   expect(editor.view).toMatchObject({ unsaved: true, saving: false });
@@ -110,4 +120,41 @@ test("a stored document the engine does not read fails the open", () => {
   expect(() => bench('{"version":2,"nextId":1,"scene":{"buildings":[]}}')).toThrow(
     "unknown_format_version",
   );
+});
+
+test("the day chosen in the inspector's foot is the day the layout applies from", () => {
+  const { editor, asked } = drawn();
+
+  // Today, until another day is chosen.
+  expect(editor.view.day).toBe("2026-11-27");
+
+  editor.enter({ day: "2026-11-01" });
+  editor.act("save");
+
+  expect(editor.view.day).toBe("2026-11-01");
+  expect(asked[0]?.appliesFrom).toBe(new Date(2026, 10, 1).toISOString());
+});
+
+test("after Save the core's answer shows: the day it applies from and its warnings", async () => {
+  const { editor, asked } = drawn();
+
+  editor.act("save");
+  asked[0]?.answer({ appliesFrom: "2026-10-31T23:00:00Z", warnings: ["Süd: 640 V > 600 V"] });
+  await answered(editor);
+
+  expect(editor.view.kept).toEqual({
+    appliesFrom: "2026-10-31T23:00:00Z",
+    warnings: ["Süd: 640 V > 600 V"],
+  });
+
+  // A refusal replaces it.
+  editor.act("save");
+
+  expect(editor.view.kept).toBeUndefined();
+
+  asked[1]?.answer({ problem: "layout.document" });
+  await answered(editor);
+
+  expect(editor.view).toMatchObject({ unkept: { problem: "layout.document" } });
+  expect(editor.view.kept).toBeUndefined();
 });

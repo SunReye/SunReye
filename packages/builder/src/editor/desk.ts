@@ -32,8 +32,8 @@ export function deskOf(name: string, { cameras, picks, steps, published, choose 
     edit: (operation) => steps.edit(operation),
     step: (operation) => steps.answer(operation),
     reads: steps.reads,
-    buildings: () => picks.buildings,
-    buildingOf: (id) => picks.buildingOf(id),
+    buildings: () => picks.known.buildings(),
+    buildingOf: (id) => picks.known.buildingOf(steps.reads, id),
     take: (picked) => {
       picks.take(picked);
     },
