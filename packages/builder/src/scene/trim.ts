@@ -31,10 +31,15 @@ export interface Trim {
 }
 
 /** A point to the millimetre: the crate gives a shared corner twice, a rounding apart. */
-const key = (point: Point): string => point.map((v) => Math.round(v * 1000)).join(",");
+const key = ([x, y, z]: Point): string =>
+  `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
 
 /** An edge's key, whichever way it runs. */
-const span = (from: Point, to: Point): string => [key(from), key(to)].toSorted().join("|");
+function span(from: Point, to: Point): string {
+  const [a, b] = [key(from), key(to)];
+
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
 
 /** An edge with its face's corners and lowest height. */
 type Side = Edge & { readonly low: number; readonly face: readonly Point[] };
@@ -80,7 +85,11 @@ export function edges(faces: readonly Face[]): Trim {
   const all = sides(faces);
   const met = new Map<string, number>();
 
-  for (const { from, to } of all) met.set(span(from, to), (met.get(span(from, to)) ?? 0) + 1);
+  for (const { from, to } of all) {
+    const at = span(from, to);
+
+    met.set(at, (met.get(at) ?? 0) + 1);
+  }
 
   const first = new Map<string, Side>();
 

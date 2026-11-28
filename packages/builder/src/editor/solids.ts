@@ -52,7 +52,9 @@ export function surfaceOf(mesh: Mesh): Surface {
 
 /** A corner to the millimetre: two triangles of a mesh give a shared one twice, a rounding apart. */
 function keyed(positions: Float32Array, i: number): string {
-  return [0, 1, 2].map((axis) => Math.round((positions[3 * i + axis] ?? 0) * 1000)).join(",");
+  const at = (axis: number): number => Math.round((positions[3 * i + axis] ?? 0) * 1000);
+
+  return `${at(0)},${at(1)},${at(2)}`;
 }
 
 /** A side by its two corners, whichever way it runs. */
