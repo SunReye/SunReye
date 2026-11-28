@@ -17,30 +17,33 @@ import { ON_A, twoHouses } from "./selecting.harness.ts";
 
 const NO_ZONES = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
-/** Where canvas `name`'s camera shows every corner of every mesh the engine holds. */
-function corners(editor: Editor, engine: Engine, canvas: Canvas, name = "main"): Pixel[] {
+/** Every corner of every mesh the engine holds, x, y and z. */
+function places(engine: Engine): (readonly [number, number, number])[] {
   const buildings = engine.elements().filter(({ kind }) => kind === "building");
   const reading = engine.read(buildings.map(({ id }) => id));
 
   if ("refused" in reading) throw new Error(reading.refused.code);
 
+  return [...reading.meshes.values()].flatMap(({ positions }) =>
+    Array.from({ length: positions.length / 3 }, (_, i) => {
+      const [x = 0, y = 0, z = 0] = positions.slice(i * 3, i * 3 + 3);
+
+      return [x, y, z] as const;
+    }),
+  );
+}
+
+/** Where canvas `name`'s camera shows every corner of every mesh the engine holds. */
+function corners(editor: Editor, engine: Engine, canvas: Canvas, name = "main"): Pixel[] {
   const camera = editor.view.cameras[name]?.camera ?? editor.view.camera;
-  const seen: Pixel[] = [];
 
-  for (const { positions } of reading.meshes.values())
-    for (let i = 0; i + 2 < positions.length; i += 3) {
-      const pixel = pixelOf(camera, canvas, [
-        positions[i] ?? 0,
-        positions[i + 1] ?? 0,
-        positions[i + 2] ?? 0,
-      ]);
+  return places(engine).map((place) => {
+    const pixel = pixelOf(camera, canvas, place);
 
-      if (pixel === undefined) throw new RangeError("a corner is behind the camera");
+    if (pixel === undefined) throw new RangeError("a corner is behind the camera");
 
-      seen.push(pixel);
-    }
-
-  return seen;
+    return pixel;
+  });
 }
 
 /** That the model fills `canvas` between its zones: every corner at least 24 px inside, and the

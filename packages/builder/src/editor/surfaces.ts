@@ -57,7 +57,6 @@ export type Entry =
       readonly value: number;
     };
 
-/** What the surfaces show. */
 export interface Shell extends Saving {
   /** The level the inspector is drilled into; none at its root. */
   readonly level?: Level;
@@ -67,7 +66,6 @@ export interface Shell extends Saving {
   readonly dormers: boolean;
 }
 
-/** What the surfaces are opened on. */
 export interface Surfacing {
   readonly engine: Readonly<Engine>;
   readonly store: Store;
@@ -137,7 +135,6 @@ export class Surfaces {
     return this.#shown;
   }
 
-  /** Whether `surfaced` is offered now. */
   offers(surfaced: Surfaced): boolean {
     if (surfaced === "restore" || surfaced === "decline") return this.session.shown.restore;
 

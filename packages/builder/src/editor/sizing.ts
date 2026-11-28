@@ -14,7 +14,6 @@ export type Edge = Extract<Derived, { readonly kind: "edge" }>;
 /** Edges on one line cross by less than this. */
 const ALIGNED = 1e-9;
 
-/** The plan places of the points `reading` reads. */
 export function placesOf({ derived }: Reading): Map<Id, Flat> {
   const places = new Map<Id, Flat>();
 
@@ -23,11 +22,9 @@ export function placesOf({ derived }: Reading): Map<Id, Flat> {
   return places;
 }
 
-/** The edges `reading` reads. */
 export const edgesOf = ({ derived }: Reading): (readonly [Id, Edge])[] =>
   [...derived].flatMap(([id, value]) => (value.kind === "edge" ? [[id, value] as const] : []));
 
-/** The heights of a mesh's corners. */
 const heightsOf = ({ positions }: Mesh): number[] =>
   Array.from({ length: positions.length / 3 }, (_, at) => positions[at * 3 + 1] ?? 0);
 
@@ -174,7 +171,6 @@ function eaveHandle({ building, places, level: y }: Lined, part: Id, height: num
   return [{ handle: "eaveHeight", id: part, building, at: [middle(0), y, middle(1)], height }];
 }
 
-/** The handles of one part of `stood`. */
 function partHandles({ building, all }: Stood, part: Id, reading: Reading): Sizer[] {
   const value = reading.derived.get(part);
 

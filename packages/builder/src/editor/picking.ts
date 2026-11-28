@@ -19,9 +19,7 @@ export interface Inspected {
   readonly values?: Derived;
 }
 
-/** What picking shows. */
 export interface Picking {
-  /** The name of the filter in force. */
   readonly filter: string;
   readonly selection: readonly Id[];
   readonly outline: Outline;
@@ -36,11 +34,9 @@ export interface Picking {
   readonly refused?: Notice;
   /** The meshes the refusal's ids are drawn with, drawn red. */
   readonly red: readonly Id[];
-  /** The last step's warnings. */
   readonly warnings: readonly Notice[];
 }
 
-/** What picking asks of the engine. */
 export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 
 /** The ids of the meshes `reading` holds, in order. */

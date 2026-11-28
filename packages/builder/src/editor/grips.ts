@@ -4,9 +4,9 @@
 // refuses reads while one runs.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import { OUTLINING, type Mode } from "./filter.ts";
+import { EDIT_POINTS, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
-import { outlineHandles } from "./outline.ts";
+import { editHandles } from "./edit-shape-handles.ts";
 import type { Picks } from "./picks.ts";
 import { sizers } from "./sizing.ts";
 import { folded, stoodOn, type Stood } from "./stood.ts";
@@ -14,7 +14,7 @@ import { folded, stoodOn, type Stood } from "./stood.ts";
 /** The modes whose handles stand on the one selected object, and what makes them. */
 const STANDING: Partial<Record<Mode, (stood: Stood) => readonly Handle[]>> = {
   resize: sizers,
-  [OUTLINING]: outlineHandles,
+  [EDIT_POINTS]: editHandles,
 };
 
 export class Grips {
@@ -31,7 +31,6 @@ export class Grips {
     this.#picks = picks;
   }
 
-  /** The grip last read. */
   get last(): Grip | undefined {
     return this.#grip;
   }

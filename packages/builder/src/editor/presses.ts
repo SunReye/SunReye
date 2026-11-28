@@ -4,12 +4,11 @@
 // editor's clock, so a test holds the time.
 import { Clicks } from "./clicks.ts";
 import type { Toggle } from "./keys.ts";
-import { Button, still, type Modifiers, type PointerInput, type Pointed } from "./tool.ts";
+import { Button, still, type Modifiers, type PointerInput, type Pointed } from "./mode.ts";
 
 /** Milliseconds a finger is held, without moving, for a long press. */
 const LONG = 500;
 
-/** What the touch surfaces show. */
 export interface Toggles {
   /** Mehrfach is on: a tap adds or takes out, a one-finger drag draws a box. */
   readonly multiple: boolean;
@@ -51,7 +50,6 @@ export class Presses {
     return this.#shown;
   }
 
-  /** Turns `toggle` over. */
   toggle(toggle: Toggle): void {
     if (toggle === "multiple") this.#multiple = !this.#multiple;
     else this.#snapping = !this.#snapping;

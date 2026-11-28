@@ -2,7 +2,7 @@
 // a double click takes. Judged on the editor's clock, so a test holds the time. A click with a
 // modifier held adds or takes out, and is none.
 import type { Pixel } from "./camera.ts";
-import { Button, still, type Modifiers, type Pointed } from "./tool.ts";
+import { Button, still, type Modifiers, type Pointed } from "./mode.ts";
 
 /** Milliseconds from one click to the next of a double click. */
 const DOUBLE = 400;

@@ -3,7 +3,7 @@
 // bring objects add their kinds to the verbs that take them (#909, #910).
 import type { Code } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
-import { OUTLINING, type Kind, type Mode, type Picked } from "./filter.ts";
+import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
 
 /** What the menu offers for a selection. */
@@ -56,7 +56,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
   move: ["building", "part", "point"],
   rotate: ["building", "part", "point"],
   resize: ["building", "part"],
-  [OUTLINING]: ["building", "part"],
+  [EDIT_POINTS]: ["building", "part"],
   // Obstacles and ground items join it with the engine's (#909).
   duplicate: ["building", "part"],
   delete: ["building", "part", "face", "edge", "point"],

@@ -145,7 +145,6 @@ export class Picks {
     this.#changed();
   }
 
-  /** The selected ids. */
   get selected(): readonly Id[] {
     return this.#shown.selection;
   }
@@ -160,12 +159,10 @@ export class Picks {
     return this.#selection;
   }
 
-  /** Selects `picked` in place of the selection. */
   take(picked: readonly Picked[]): void {
     this.#select(picked);
   }
 
-  /** How many answers came. */
   get answers(): number {
     return this.#answers;
   }

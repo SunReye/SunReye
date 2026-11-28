@@ -18,7 +18,7 @@ import { keptOf, type Keeping } from "./kept-views.ts";
 import { boxedKind, type Filter } from "./filter.ts";
 import type { Item } from "./menu.ts";
 import { roofCamera } from "./roof.ts";
-import type { Pointed } from "./tool.ts";
+import type { Pointed } from "./mode.ts";
 
 export type { Asked, Canvas, Keeping, Look, Seen };
 
@@ -35,7 +35,6 @@ export interface WheelInput {
 /** How much a pixel of wheel zooms: 120, a mouse's notch, about a quarter. */
 const ZOOM = 0.002;
 
-/** What the views are opened on. */
 export interface Seeing {
   readonly engine: Pick<Engine, "read" | "nearby" | "pick" | "elements">;
   /** The host's canvases by name, each with the camera it opens on; one 3D canvas for none. */

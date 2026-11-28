@@ -11,7 +11,6 @@ export interface Drafts {
   readonly drop: () => void;
 }
 
-/** What a mirror is opened on. */
 export interface Mirroring {
   readonly engine: Pick<Engine, "save">;
   /** None where the host keeps no draft. */

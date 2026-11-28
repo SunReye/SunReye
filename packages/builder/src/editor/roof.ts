@@ -16,7 +16,6 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [
 
 const degrees = (radians: number): number => (radians * 180) / Math.PI;
 
-/** The mesh's corners. */
 function cornersOf(positions: ArrayLike<number>): Vec3[] {
   const corners: Vec3[] = [];
 

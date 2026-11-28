@@ -12,7 +12,6 @@ export interface Keeping {
 /** Each canvas's view as kept, by its name. */
 export type KeptViews = Readonly<Record<string, Kept>>;
 
-/** One canvas's view as kept. */
 export interface Kept {
   readonly look: "3d" | "plan";
   readonly orbit: Camera;

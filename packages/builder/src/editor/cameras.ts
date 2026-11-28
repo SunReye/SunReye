@@ -44,7 +44,6 @@ const PLAN: Camera = {
   orthographic: true,
 };
 
-/** What the cameras are opened on. */
 export interface Opened {
   readonly canvases: Readonly<Record<string, Look>>;
   /** Milliseconds since 1970. */
@@ -55,7 +54,6 @@ export interface Opened {
   readonly engine: Pick<Engine, "elements" | "read">;
 }
 
-/** One canvas's cameras. */
 interface Held {
   readonly size: Canvas;
   readonly look: Look;
@@ -192,7 +190,6 @@ export class Cameras {
     this.#changed();
   }
 
-  /** Plays the flights to the clock's now. */
   tick(): void {
     for (const [name, { flight }] of this.#held)
       if (flight !== undefined) {
@@ -242,7 +239,6 @@ export class Cameras {
     this.#changed();
   }
 
-  /** Flies the camera canvas `name` shows to `to`. */
   #fly(name: string, to: Camera): void {
     const from = this.cameraOf(name);
 

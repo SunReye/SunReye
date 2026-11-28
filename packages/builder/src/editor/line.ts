@@ -6,7 +6,7 @@ import type { Answer, Flat, Id } from "@sunreye/scene";
 import type { Pixel, Vec3 } from "./camera.ts";
 import { levelOf, penned, type Level } from "./pen.ts";
 import type { Snapped } from "./snap.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
+import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
 /** The chain under way: what it is drawn on, its last point, and the last line it drew. */
 interface Chain {
@@ -47,8 +47,9 @@ function open(building: Id, { reads }: Desk): boolean {
 
 /** Takes out, each as one delete, the drawings left open but `kept`. */
 function tidied(kept: Id | undefined, desk: Desk): void {
-  for (const building of desk.buildings())
-    if (building !== kept && open(building, desk)) desk.step({ op: "delete", ids: [building] });
+  for (const building of desk.known.buildings())
+    if (building !== kept && open(building, desk))
+      desk.steps.answer({ op: "delete", ids: [building] });
 }
 
 /** A line `answer` drew, where it drew one. */
@@ -76,7 +77,7 @@ function shownOf(chain: Chain | undefined, at: Snapped | undefined, pixel: Pixel
   };
 }
 
-class Line implements Tool {
+class Line implements ChosenMode {
   #chain: Chain | undefined;
   /** The pointer that went down. */
   #held: number | undefined;
@@ -154,13 +155,13 @@ class Line implements Tool {
   #started({ place, point, edge }: Snapped, level: Level, desk: Desk): void {
     const on = point ?? edge;
 
-    tidied(on === undefined ? undefined : desk.buildingOf(on), desk);
+    tidied(on === undefined ? undefined : desk.known.buildingOf(on), desk);
     this.#chain = { level, from: place };
   }
 
   /** A line from the chain's last point to `place`, one step; refused, the chain stays. */
   #drawn(chain: Chain, place: Flat, desk: Desk): void {
-    const answer = desk.step({ op: "drawLine", points: [chain.from, place] });
+    const answer = desk.steps.answer({ op: "drawLine", points: [chain.from, place] });
 
     if (answer === undefined) return;
 
@@ -172,13 +173,13 @@ class Line implements Tool {
   /** Ends the chain: its drawing goes where it closes no loop. */
   #ended(desk: Desk): void {
     const edge = this.#chain?.edge;
-    const building = edge === undefined ? undefined : desk.buildingOf(edge);
+    const building = edge === undefined ? undefined : desk.known.buildingOf(edge);
 
     this.#chain = undefined;
 
     if (building !== undefined && open(building, desk))
-      desk.step({ op: "delete", ids: [building] });
+      desk.steps.answer({ op: "delete", ids: [building] });
   }
 }
 
-export const line = (): Tool => new Line();
+export const line = (): ChosenMode => new Line();

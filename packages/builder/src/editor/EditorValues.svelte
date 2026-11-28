@@ -7,7 +7,7 @@
   import { Input } from "@sunreye/ui/input";
   import { m } from "../paraglide/messages.js";
   import { shownNumber } from "./numbers.ts";
-  import type { Field, Values } from "./tool.ts";
+  import type { Field, Values } from "./mode.ts";
 
   let {
     values,

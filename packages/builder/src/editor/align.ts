@@ -51,7 +51,6 @@ const endsOf = (from: Derived | undefined, to: Derived | undefined): Ends | unde
       ]
     : undefined;
 
-/** What the engine reads for `id`. */
 function derived(engine: Edges, id: Id): Derived | undefined {
   const reading = engine.read([id]);
 

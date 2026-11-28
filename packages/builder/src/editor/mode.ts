@@ -1,13 +1,15 @@
 // What a mode is to the editor's controller (ADR 31, #908 Modes): one small state machine, made
 // anew each time its mode is chosen, that says what a press, a move and a release do.
-import type { Answer, Id, Operation } from "@sunreye/scene";
+import type { Engine, Id } from "@sunreye/scene";
 import type { Box } from "./box.ts";
 import type { Mode, Picked } from "./filter.ts";
 import type { Camera, Canvas, Pixel, Ray, Vec3 } from "./camera.ts";
 import type { Grip, Handle } from "./gizmo.ts";
 import type { Item } from "./menu.ts";
 import type { SnapName } from "./snap.ts";
-import type { Reads } from "./steps.ts";
+import type { Dragging } from "./drag.ts";
+import type { Known } from "./known.ts";
+import type { Steps } from "./steps.ts";
 
 /** The keys held with a pointer or a key. */
 export interface Modifiers {
@@ -86,17 +88,15 @@ export interface Desk {
   readonly camera: Camera;
   readonly canvas: Canvas;
   /** A drag that navigates, by `by` pixels: it orbits the 3D camera and pans the Plan camera. */
-  readonly drag: (by: Pixel) => void;
-  /** Runs `operation` as one undo step. Refused, it changes nothing and answers false. */
-  readonly edit: (operation: Operation) => boolean;
-  /** Runs `operation` as one undo step and answers what it changed; refused, nothing. */
-  readonly step: (operation: Operation) => Answer | undefined;
+  readonly navigate: (by: Pixel) => void;
+  /** One-step edits: refused, one changes nothing. */
+  readonly steps: Readonly<Steps>;
   /** The engine's reads, as it answers them: nothing is picked or kept. */
-  readonly reads: Reads;
-  /** The buildings the engine's answers named. */
-  readonly buildings: () => readonly Id[];
-  /** The building `id` is, or is of. */
-  readonly buildingOf: (id: Id) => Id | undefined;
+  readonly reads: Pick<Readonly<Engine>, "pick" | "nearby" | "read">;
+  /** The buildings the engine holds, and the building an element is of. */
+  readonly known: Pick<Known, "buildings" | "buildingOf">;
+  /** The controller's one drag: begun, shown again, then committed or cancelled. */
+  readonly drag: Dragging;
   /** Selects `picked` in place of the selection. */
   readonly take: (picked: readonly Picked[]) => void;
   /** Chooses `mode`, made anew: this mode is left. */
@@ -110,23 +110,11 @@ export interface Desk {
   readonly selection: readonly Id[];
   /** Where the gizmo stands; none without a selection. */
   readonly grip: Grip | undefined;
-  /** The mode's handles shown now. */
   readonly handles: readonly Handle[];
-  /** Begins a drag of `operation`. Refused, no drag begins and it answers false. */
-  readonly begin: (operation: Operation) => boolean;
-  /** Shows the drag with new arguments. Refused, the last valid one stays and it answers false. */
-  readonly preview: (operation: Operation) => boolean;
-  /** Ends the drag as one undo step: the last valid preview. */
-  readonly commit: () => void;
-  /** Ends the drag with the scene as before it. */
-  readonly cancel: () => void;
-  /** Takes the last step back and runs `operation` in its place, one undo step, answering what it
-   * changed. Refused, the last step stands and it answers nothing. */
-  readonly amend: (operation: Operation) => Answer | undefined;
 }
 
 /** One mode while it is chosen. */
-export interface Tool {
+export interface ChosenMode {
   readonly pointer: (input: Pointed, desk: Desk) => void;
   /** Esc: takes back what the mode holds, innermost first. False where it holds nothing, and the
    * editor returns to Select. */

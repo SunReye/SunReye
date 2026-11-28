@@ -3,7 +3,7 @@
 import type { Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import type { SnapName } from "./snap.ts";
-import type { Desk, Field } from "./tool.ts";
+import type { Desk, Field } from "./mode.ts";
 
 export interface Gesture {
   readonly names: readonly Field["name"][];

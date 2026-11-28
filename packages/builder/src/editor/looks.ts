@@ -5,7 +5,7 @@ import type { Id } from "@sunreye/scene";
 import type { Camera } from "./camera.ts";
 import type { Handle } from "./gizmo.ts";
 import type { Outline } from "./picking.ts";
-import type { Shown } from "./tool.ts";
+import type { Shown } from "./mode.ts";
 
 export type Look = {
   readonly camera: Camera;

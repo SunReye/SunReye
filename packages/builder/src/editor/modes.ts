@@ -1,35 +1,29 @@
-// The modes built so far (ADR 31, #908): each later mode registers its tool here, and its verb
+// The modes built so far (ADR 31, #908): each later mode registers itself here, and its verb
 // shows in the menu once it does.
-import { OUTLINING, type Filter, type Mode } from "./filter.ts";
+import { EDIT_POINTS, type Filter, type Mode } from "./filter.ts";
 import { line } from "./line.ts";
-import { outlining } from "./outlining.ts";
+import { editPoints } from "./edit-shape.ts";
 import { rectangle } from "./rectangle.ts";
-import { roofing } from "./roofing.ts";
+import { roofFromLines } from "./roof-from-lines.ts";
 import { select } from "./select.ts";
-import { type Desk, type Modifiers, type PointerInput, type Pointed, type Tool } from "./tool.ts";
+import type { ChosenMode } from "./mode.ts";
 import { transform } from "./transform.ts";
 
-export { select };
-
-export type { Desk, Modifiers, Mode, PointerInput, Pointed, Tool };
-
-export const TOOLS: Partial<Record<Mode, () => Tool>> = {
+export const MODES: Partial<Record<Mode, () => ChosenMode>> & { select: () => ChosenMode } = {
   select,
   move: transform,
   rotate: transform,
   resize: transform,
-  [OUTLINING]: outlining,
+  [EDIT_POINTS]: editPoints,
   line,
   rectangle,
-  roofFromLines: roofing,
+  roofFromLines,
 };
 
-/** Whether `action` names a mode that is built. */
-export const isMode = (action: string): action is Mode => Object.hasOwn(TOOLS, action);
+export const isMode = (action: string): action is Mode => Object.hasOwn(MODES, action);
 
-/** The modes of `filter` that are built. */
 export const builtOf = ({ modes }: Readonly<Filter>): readonly Mode[] =>
-  modes.filter((mode) => TOOLS[mode] !== undefined);
+  modes.filter((mode) => MODES[mode] !== undefined);
 
 /** The modes that take one object: with several selected they ask for one. */
 export const SINGLE: readonly Mode[] = ["resize", "editShape"];

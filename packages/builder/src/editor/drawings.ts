@@ -15,7 +15,7 @@ import {
   Vector3,
   type Mesh,
 } from "three";
-import type { Shown } from "./tool.ts";
+import type { Shown } from "./mode.ts";
 
 /** Metres a line lies over what it is drawn on, so that does not cut it. */
 const OVER = 0.02;
@@ -107,7 +107,6 @@ export class Drawings {
     }
   }
 
-  /** Takes the drawn lines away. */
   #clear(): void {
     for (const lines of this.#drawn) lines.geometry.dispose();
 

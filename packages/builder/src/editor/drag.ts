@@ -10,21 +10,33 @@ import { Grips } from "./grips.ts";
 import type { Picks } from "./picks.ts";
 import type { Session } from "./session.ts";
 
-/** What a drag reaches of its editor. */
-export interface Reached {
-  readonly engine: Readonly<Engine>;
-  readonly picks: Picks;
-  readonly session: Pick<Session, "edited">;
+/** The drag as a mode holds it: begun, shown again, then committed or cancelled. */
+export interface Dragging {
+  /** Begins a drag of `operation`. Refused, no drag begins and it answers false. */
+  readonly begin: (operation: Operation) => boolean;
+  /** Shows the drag with new arguments. Refused, the last valid one stays and it answers false. */
+  readonly preview: (operation: Operation) => boolean;
+  /** Ends the drag as one undo step: the last valid preview. */
+  readonly commit: () => void;
+  /** Ends the drag with the scene as before it. */
+  readonly cancel: () => void;
+  /** Takes the last step back and runs `operation` in its place, one undo step, answering what it
+   * changed. Refused, the last step stands and it answers nothing. */
+  readonly amend: (operation: Operation) => Answer | undefined;
 }
 
-export class Drag {
-  readonly #reached: Reached;
+export class Drag implements Dragging {
+  readonly #engine: Readonly<Engine>;
+  readonly #picks: Picks;
+  readonly #session: Pick<Session, "edited">;
   readonly #grips: Grips;
   #running = false;
 
-  constructor(reached: Reached) {
-    this.#reached = reached;
-    this.#grips = new Grips(reached.engine, reached.picks);
+  constructor(engine: Readonly<Engine>, picks: Picks, session: Pick<Session, "edited">) {
+    this.#engine = engine;
+    this.#picks = picks;
+    this.#session = session;
+    this.#grips = new Grips(engine, picks);
   }
 
   get running(): boolean {
@@ -35,7 +47,7 @@ export class Drag {
    * only once the selection or the mode changed or an answer came; while a drag runs, as its
    * previews leave them. */
   gripOf(mode: Mode, gripped: boolean): Grip | undefined {
-    const { selected, answers } = this.#reached.picks;
+    const { selected, answers } = this.#picks;
 
     if (!gripped) return undefined;
 
@@ -43,7 +55,8 @@ export class Drag {
   }
 
   begin(operation: Operation): boolean {
-    const { engine, picks } = this.#reached;
+    const engine = this.#engine;
+    const picks = this.#picks;
     const result = engine.begin(operation);
 
     this.#running = this.#shown(result);
@@ -54,13 +67,13 @@ export class Drag {
   }
 
   preview(operation: Operation): boolean {
-    return this.#shown(this.#reached.engine.preview(operation));
+    return this.#shown(this.#engine.preview(operation));
   }
 
   /** A begin's or a preview's answer, told to picking and to the handles standing on the
    * object; answers whether the engine took it. */
   #shown(result: Answer | Refused): boolean {
-    if (!this.#reached.picks.previewed(result)) return false;
+    if (!this.#picks.previewed(result)) return false;
 
     this.#grips.fold(result);
 
@@ -79,7 +92,8 @@ export class Drag {
   /** Takes the last step back and runs `operation` in its place, answering what it changed.
    * Refused, the step taken back is made again and the refusal shows. */
   amend(operation: Operation): Answer | undefined {
-    const { engine, picks } = this.#reached;
+    const engine = this.#engine;
+    const picks = this.#picks;
 
     if (!this.#stepped(engine.undo())) return undefined;
 
@@ -95,15 +109,17 @@ export class Drag {
 
   /** A step's answer, told to picking; taken, one more unsaved. */
   #stepped(result: Answer | Refused): result is Answer {
-    const taken = this.#reached.picks.answered(result);
+    const taken = this.#picks.answered(result);
 
-    if (taken) this.#reached.session.edited();
+    if (taken) this.#session.edited();
 
     return taken;
   }
 
   #end(cancelled: boolean): void {
-    const { engine, picks, session } = this.#reached;
+    const engine = this.#engine;
+    const picks = this.#picks;
+    const session = this.#session;
 
     if (!this.#running) return;
 

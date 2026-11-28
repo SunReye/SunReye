@@ -32,11 +32,9 @@ export interface Store {
   readonly save: (version: LayoutVersion) => Promise<Kept | Unkept>;
 }
 
-/** What the session shows. */
 export interface Saving {
   /** The unsaved-changes dot. */
   readonly unsaved: boolean;
-  /** A Save is under way. */
   readonly saving: boolean;
   /** What the last Save's answer kept, until the next Save. */
   readonly kept?: Kept;
@@ -48,7 +46,6 @@ export interface Saving {
   readonly restore: boolean;
 }
 
-/** What a session is opened on. */
 export interface Opened {
   readonly engine: Readonly<Engine>;
   readonly store: Store;

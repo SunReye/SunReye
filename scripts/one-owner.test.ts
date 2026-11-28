@@ -36,7 +36,7 @@ test("haptics are owned by named file, not by folder", () => {
   const source = `import { haptics } from "../haptics.ts";`;
   const rule = "haptics outside a shared component";
 
-  expect(rules("editor/tool.ts", source)).toEqual([rule]);
+  expect(rules("editor/mode.ts", source)).toEqual([rule]);
   expect(rules("editor/EditorFoot.svelte", source)).toEqual([rule]);
   expect(rules("range/Label.svelte", source)).toEqual([rule]);
   expect(rules("range/Stepper.svelte", source)).toEqual([]);

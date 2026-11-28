@@ -5,7 +5,7 @@ import type { Derived, Flat, Id, Standing } from "@sunreye/scene";
 import { onGround, pixelOf, type Ray, type Vec3 } from "./camera.ts";
 import { onLevel } from "./rays.ts";
 import { snapped, type Segment, type Snapped } from "./snap.ts";
-import type { Desk } from "./tool.ts";
+import type { Desk } from "./mode.ts";
 
 /** What a chain is drawn on: what its part will stand on, how high, and its eave. */
 export interface Level {
@@ -29,7 +29,6 @@ function valueOf({ reads }: Desk, id: Id): Derived | undefined {
   return "refused" in read ? undefined : read.derived.get(id);
 }
 
-/** The plan place of point `id`. */
 function placeOf(desk: Desk, id: Id): Flat | undefined {
   const point = valueOf(desk, id);
 

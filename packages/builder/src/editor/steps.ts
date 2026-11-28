@@ -1,32 +1,31 @@
 // The controller's steps (ADR 31, #924, #925): an operation run as one undo step, undo and redo,
 // Delete and Duplicate. Every step's answer is told to picking, so the selection keeps only what
-// still exists, and a step taken is one more unsaved. It holds the controller's one drag.
+// still exists, and a step taken is one more unsaved.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
 import { copiesOf } from "./copies.ts";
-import { Drag, type Reached } from "./drag.ts";
 import { wholesOf } from "./wholes.ts";
-
-/** The actions that are one step each. */
-const STEPS = ["undo", "redo", "delete", "duplicate"] as const;
-
-export type Step = (typeof STEPS)[number];
-
-/** What a mode may read of the engine. */
-export type Reads = Pick<Readonly<Engine>, "pick" | "nearby" | "read">;
-
-export const isStep = (action: string): action is Step => STEPS.some((step) => step === action);
+import type { Step } from "./keys.ts";
+import type { Picks } from "./picks.ts";
+import type { Session } from "./session.ts";
 
 export class Steps {
-  readonly drag: Drag;
-  readonly #reached: Reached;
+  readonly #engine: Readonly<Engine>;
+  readonly #picks: Picks;
+  readonly #session: Pick<Session, "edited">;
   readonly #taken: (deleted: readonly Id[]) => void;
 
   /** `taken` is told what each step deleted, once picking has its answer. */
-  constructor(reached: Reached, taken: (deleted: readonly Id[]) => void) {
-    this.#reached = reached;
+  constructor(
+    engine: Readonly<Engine>,
+    picks: Picks,
+    session: Pick<Session, "edited">,
+    taken: (deleted: readonly Id[]) => void,
+  ) {
+    this.#engine = engine;
+    this.#picks = picks;
+    this.#session = session;
     this.#taken = taken;
-    this.drag = new Drag(reached);
   }
 
   /** Runs `operation` as one undo step; refused, nothing changed. */
@@ -36,19 +35,15 @@ export class Steps {
 
   /** Runs `operation` as one undo step and answers what it changed; refused, nothing. */
   answer(operation: Operation): Answer | undefined {
-    const result = this.#reached.engine.apply(operation);
+    const result = this.#engine.apply(operation);
 
     return this.stepped(result) ? result : undefined;
   }
 
-  /** The engine's reads: they edit nothing. */
-  get reads(): Reads {
-    return this.#reached.engine;
-  }
-
   /** Takes the step `action` names; answers whether it was taken. */
   take(action: Step): boolean {
-    const { engine, picks } = this.#reached;
+    const engine = this.#engine;
+    const picks = this.#picks;
 
     if (action === "delete") return this.edit({ op: "delete", ids: picks.selected });
 
@@ -57,7 +52,8 @@ export class Steps {
 
   /** Copies the selection beside it, a part with its building unless it is a dormer (ADR 31 *Duplicate*) and selects the copies. */
   #duplicate(): boolean {
-    const { engine, picks } = this.#reached;
+    const engine = this.#engine;
+    const picks = this.#picks;
     const originals = wholesOf(picks.picked, picks.known);
     const result = engine.apply({ op: "duplicate", ids: originals.map(({ id }) => id) });
 
@@ -70,10 +66,10 @@ export class Steps {
 
   /** What a step answered, told to picking; a step taken is one more unsaved. */
   stepped(result: Answer | Refused): result is Answer {
-    if (!this.#reached.picks.answered(result)) return false;
+    if (!this.#picks.answered(result)) return false;
 
     this.#taken(result.deleted);
-    this.#reached.session.edited();
+    this.#session.edited();
 
     return true;
   }

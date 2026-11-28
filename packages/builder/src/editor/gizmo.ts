@@ -56,7 +56,7 @@ export type Sizer =
     };
 
 /** A handle of Edit shape (ADR 31): a point, or an edge between its two points. */
-export type OutlineHandle =
+export type EditHandle =
   | { readonly handle: "point"; readonly id: Id; readonly at: Vec3 }
   | {
       readonly handle: "line";
@@ -77,7 +77,7 @@ export type Handle =
   | { readonly handle: "free"; readonly at: Vec3; readonly size: number }
   | { readonly handle: "ring"; readonly centre: Vec3; readonly radius: number }
   | Sizer
-  | OutlineHandle;
+  | EditHandle;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;

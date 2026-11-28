@@ -7,7 +7,7 @@ import type { Pixel } from "./camera.ts";
 import type { Item } from "./menu.ts";
 import { outerOf, type Drawn } from "./outer.ts";
 import { levelOf, penned } from "./pen.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
+import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
 /** A roof's eaves and its pitch as it is made: Resize pulls it from there. */
 const EAVE_HEIGHT = 3;
@@ -87,7 +87,7 @@ function topOf({ created, changed }: Answer): number | undefined {
 const partOf = ({ created, changed }: Answer): Id | undefined =>
   created.find((id) => changed.derived.get(id)?.kind === "part");
 
-class Roofing implements Tool {
+class RoofFromLines implements ChosenMode {
   #picked: Picked | undefined;
   /** The line a right click was on, for the menu's step. */
   #pointed: Id | undefined;
@@ -178,7 +178,7 @@ class Roofing implements Tool {
       return;
     }
 
-    const building = desk.buildingOf(line);
+    const building = desk.known.buildingOf(line);
     const lines = building === undefined ? undefined : linesOf(building, desk);
 
     if (lines === undefined) return;
@@ -202,12 +202,12 @@ class Roofing implements Tool {
   /** The roof made at once: a trial at a rise of 1 m tells the top at 35°, and the roof at that
    * top takes its place, one undo step; it is left selected in Resize. */
   #made(picked: Picked, desk: Desk): void {
-    const trial = desk.step(roofOf(picked, EAVE_HEIGHT + TRIAL_RISE));
+    const trial = desk.steps.answer(roofOf(picked, EAVE_HEIGHT + TRIAL_RISE));
 
     if (trial === undefined) return;
 
     const top = topOf(trial);
-    const made = top === undefined ? trial : desk.amend(roofOf(picked, top));
+    const made = top === undefined ? trial : desk.drag.amend(roofOf(picked, top));
     const part = made && partOf(made);
 
     if (part === undefined) return;
@@ -234,4 +234,4 @@ class Roofing implements Tool {
   }
 }
 
-export const roofing = (): Tool => new Roofing();
+export const roofFromLines = (): ChosenMode => new RoofFromLines();

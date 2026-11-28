@@ -7,8 +7,8 @@ import { handlesOf, movedBy, type Grip, type Handle } from "./gizmo.ts";
 import type { Picking } from "./picking.ts";
 import type { Toggles } from "./presses.ts";
 import type { Shell } from "./surfaces.ts";
-import type { Shown } from "./tool.ts";
-import { GRIPPED, SINGLE } from "./tools.ts";
+import type { Shown } from "./mode.ts";
+import { GRIPPED, SINGLE } from "./modes.ts";
 
 /** Everything a surface of the editor draws from. */
 export interface View extends Shown, Shell, Picking, Toggles {
@@ -27,7 +27,6 @@ export interface View extends Shown, Shell, Picking, Toggles {
   readonly asks?: "object";
 }
 
-/** What the view state is made of. */
 export interface Parts {
   readonly mode: Mode;
   readonly modes: readonly Mode[];
