@@ -23,6 +23,8 @@ async fn core() -> (TempDir, Core, String) {
     tokio::time::pause();
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    // The live task subscribes to the bus on its first poll; a reading before it is lost.
+    tokio::task::yield_now().await;
     (dir, core, set_cookie)
 }
 
@@ -36,6 +38,16 @@ impl Core {
             time: SystemTime::now(),
             cadence: crate::endpoint::CADENCE,
         });
+    }
+
+    /// Runs `publish`, then waits for the live task's tick to fold its readings in, which a
+    /// delta announces: a new connection's snapshot then holds them. The clock cannot stand in
+    /// for the fold, for a sleep ends on the tick's own instant.
+    async fn publishing(&self, set_cookie: &str, publish: impl FnOnce(&Self)) {
+        let mut watcher = self.live(set_cookie).await;
+        watcher.next().await;
+        publish(self);
+        watcher.next().await;
     }
 
     async fn live(&self, set_cookie: &str) -> Events {
@@ -98,10 +110,12 @@ fn parse(event: &str) -> Option<(String, Value)> {
 #[tokio::test]
 async fn a_client_gets_a_full_snapshot_on_connect() {
     let (_dir, core, set_cookie) = core().await;
-    core.publish(7, "battery.power", None, -1000.0);
-    core.publish(7, "pv.mppt.power", Some(1), 1234.0);
-    core.publish(8, "grid.power", None, 50.0);
-    tokio::time::sleep(SECOND).await;
+    core.publishing(&set_cookie, |core| {
+        core.publish(7, "battery.power", None, -1000.0);
+        core.publish(7, "pv.mppt.power", Some(1), 1234.0);
+        core.publish(8, "grid.power", None, 50.0);
+    })
+    .await;
 
     let mut events = core.live(&set_cookie).await;
 
@@ -120,9 +134,11 @@ async fn a_client_gets_a_full_snapshot_on_connect() {
 #[tokio::test]
 async fn a_tick_sends_only_the_last_value_of_each_series_changed_in_it() {
     let (_dir, core, set_cookie) = core().await;
-    core.publish(7, "battery.power", None, -1000.0);
-    core.publish(7, "grid.power", None, 10.0);
-    tokio::time::sleep(SECOND).await;
+    core.publishing(&set_cookie, |core| {
+        core.publish(7, "battery.power", None, -1000.0);
+        core.publish(7, "grid.power", None, 10.0);
+    })
+    .await;
     let mut events = core.live(&set_cookie).await;
     events.next().await;
 
@@ -142,8 +158,10 @@ async fn a_tick_sends_only_the_last_value_of_each_series_changed_in_it() {
 #[tokio::test]
 async fn a_tick_without_a_change_sends_nothing() {
     let (_dir, core, set_cookie) = core().await;
-    core.publish(7, "battery.power", None, -1000.0);
-    tokio::time::sleep(SECOND).await;
+    core.publishing(&set_cookie, |core| {
+        core.publish(7, "battery.power", None, -1000.0);
+    })
+    .await;
     let mut events = core.live(&set_cookie).await;
     events.next().await;
 
@@ -181,9 +199,11 @@ async fn a_change_arrives_within_one_tick() {
 #[tokio::test]
 async fn a_value_past_the_gap_threshold_is_marked_stale_with_its_age() {
     let (_dir, core, set_cookie) = core().await;
-    core.publish(7, "grid.power", None, 300.0);
-    core.publish(7, "battery.power", None, -1000.0);
-    tokio::time::sleep(SECOND).await;
+    core.publishing(&set_cookie, |core| {
+        core.publish(7, "grid.power", None, 300.0);
+        core.publish(7, "battery.power", None, -1000.0);
+    })
+    .await;
     let mut events = core.live(&set_cookie).await;
     events.next().await;
     tokio::time::sleep(SECOND * 10).await;
@@ -290,8 +310,10 @@ async fn live_values_flow_while_the_disk_is_full() {
         [Problem::StorageFull]
     );
 
-    core.publish(7, "battery.power", None, -1000.0);
-    tokio::time::sleep(SECOND).await;
+    core.publishing(&set_cookie, |core| {
+        core.publish(7, "battery.power", None, -1000.0);
+    })
+    .await;
     let mut events = core.live(&set_cookie).await;
 
     assert_eq!(
