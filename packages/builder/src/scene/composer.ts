@@ -33,12 +33,22 @@ export class Composer extends EffectComposer {
   /** The overlays this frame hides from the scene's passes, for the pass that draws them. */
   #overlays: readonly Object3D[] = [];
 
+  readonly #scene: RenderPass;
+
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
   constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera) {
     super(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
     this.#studio = scene;
-    this.addPass(new RenderPass(scene, camera));
+    this.#scene = new RenderPass(scene, camera);
+    this.addPass(this.#scene);
     this.overlay = new OverlayPass(camera, this.depth, () => this.#overlays);
+  }
+
+  /** The scene and the overlays are drawn through `camera` from the next frame on. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+  aim(camera: Camera): void {
+    this.#scene.camera = camera;
+    this.overlay.aim(camera);
   }
 
   /** Draws the overlays this frame holds back from the scene's passes; added where they belong. */

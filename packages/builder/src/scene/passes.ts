@@ -24,7 +24,7 @@ export type { Focus } from "./focus-pass.ts";
 
 export class Passes {
   readonly #renderer: WebGLRenderer;
-  readonly #camera: PerspectiveCamera | OrthographicCamera;
+  #camera: PerspectiveCamera | OrthographicCamera;
   readonly #composer: Composer;
   readonly #occlusion: OcclusionPass;
   readonly #focus: FocusPass;
@@ -67,6 +67,15 @@ export class Passes {
   /** Whether the ambient-occlusion pass runs. */
   get occlusion(): boolean {
     return this.#occlusion.enabled;
+  }
+
+  /** Every pass draws through `camera` from the next frame on. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+  aim(camera: PerspectiveCamera | OrthographicCamera): void {
+    this.#camera = camera;
+    this.#composer.aim(camera);
+    this.#occlusion.aim(camera);
+    this.#focus.aim(camera);
   }
 
   /** The target the scene pass draws into: a program differs by it. */

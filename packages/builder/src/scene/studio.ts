@@ -41,7 +41,7 @@ export class Studio {
   readonly #centre = new Vector3();
   #radius = 10;
   readonly #toward = new Vector3(0, 1, 0);
-  readonly camera: PerspectiveCamera | OrthographicCamera;
+  #camera: PerspectiveCamera | OrthographicCamera;
   #size: readonly [number, number] = [1, 1];
 
   /** `look` is asked once, with the GPU this canvas draws on, where the browser tells. */
@@ -52,7 +52,7 @@ export class Studio {
     camera: PerspectiveCamera | OrthographicCamera,
     look: (gpu: string | null) => Look,
   ) {
-    this.camera = camera;
+    this.#camera = camera;
     this.renderer = new WebGLRenderer({
       canvas,
       // The scene is antialiased in its own target (passes.ts); the canvas takes the picture alone.
@@ -78,10 +78,25 @@ export class Studio {
       this.#plot.fog,
       // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the pass samples the target's texture.
       (source, frame) => {
-        this.#fall.drawOver(this.renderer, camera, source, frame);
+        this.#fall.drawOver(this.renderer, this.#camera, source, frame);
       },
     );
     this.#apply();
+  }
+
+  /** The camera it draws through. */
+  get camera(): PerspectiveCamera | OrthographicCamera {
+    return this.#camera;
+  }
+
+  /** Draws through `camera` from the next frame on, in place of the one it drew through: a
+   * canvas that shows a perspective and a parallel view needs one studio. `back` is how many
+   * metres farther from the plot than its frame the camera stands: the air starts that far on. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+  aim(camera: PerspectiveCamera | OrthographicCamera, back = 0): void {
+    this.#camera = camera;
+    this.#plot.behind(back);
+    this.#passes.aim(camera);
   }
 
   /** Whether the ambient-occlusion pass runs. */
@@ -223,7 +238,7 @@ export class Studio {
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js compiles it.
   compile(part: Object3D, scene: Scene = this.scene): void {
     this.renderer.setRenderTarget(this.#passes.target);
-    this.renderer.compile(part, this.camera, scene);
+    this.renderer.compile(part, this.#camera, scene);
     this.renderer.setRenderTarget(null);
   }
 
@@ -232,7 +247,7 @@ export class Studio {
   async compileAsync(scene: Scene = this.scene): Promise<void> {
     this.renderer.setRenderTarget(this.#passes.target);
 
-    const ready = this.renderer.compileAsync(scene, this.camera, scene);
+    const ready = this.renderer.compileAsync(scene, this.#camera, scene);
 
     this.renderer.setRenderTarget(null);
     await ready;
