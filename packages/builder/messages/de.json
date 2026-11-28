@@ -435,5 +435,10 @@
   "editor_template_hip_roof_house": "Haus mit Walmdach",
   "editor_template_l_house": "L-Haus",
   "editor_template_terrace_end": "Reihenendhaus",
-  "editor_template_empty": "Leer beginnen"
+  "editor_template_empty": "Leer beginnen",
+  "editor_multiple": "Mehrfach",
+  "editor_snap": "Snap",
+  "editor_inspector_pull": "Inspektor aufziehen",
+  "editor_add_draw": "Zeichnen",
+  "editor_status": "Status"
 }

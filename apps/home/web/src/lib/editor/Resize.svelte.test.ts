@@ -12,9 +12,11 @@ import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/
 import type { Handle } from "../../../../../../packages/builder/src/editor/gizmo.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "../builder/pointer.harness.ts";
-import { played, watched } from "./canvas.harness.ts";
+import { onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
+
+onDesktop();
 
 /** A house round the origin, 4 m long and 3 m wide, its flat roof 3 m up: building 1, its east
  * wall over edge 8, whose handle stands on the eaves at (2, 3, 0.5). */

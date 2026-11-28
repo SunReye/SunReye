@@ -11,9 +11,12 @@ import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { press } from "../builder/pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
+import { onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
+
+onDesktop();
 
 const refusal = (code: string): string => code;
 

@@ -147,6 +147,7 @@ export const RULES: readonly Rule[] = [
       "builder/hover.svelte.ts": "What a press on the canvas would do, shown under the mouse.",
       "builder/pointing.svelte.ts":
         "The canvas's press, told its consumer before the drags hear it.",
+      "editor/EditorGrip.svelte": "The editor inspector sheet's handle: a tap or a pull.",
       "editor/pointers.ts": "The editor canvas's pointers, told its controller as rays.",
       "components/drill-in/push.svelte.ts": "The drill-in's edge-swipe back.",
       "components/value-editor/wheel.svelte": "The value editor's wheel.",

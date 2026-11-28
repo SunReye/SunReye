@@ -5,12 +5,13 @@ import type { Seen } from "./cameras.ts";
 import type { Mode } from "./filter.ts";
 import { handlesOf, movedBy, type Grip, type Handle } from "./gizmo.ts";
 import type { Picking } from "./picking.ts";
+import type { Toggles } from "./presses.ts";
 import type { Shell } from "./surfaces.ts";
 import type { Shown } from "./tool.ts";
 import { GRIPPED, SINGLE } from "./tools.ts";
 
 /** Everything a surface of the editor draws from. */
-export interface View extends Shown, Shell, Picking {
+export interface View extends Shown, Shell, Picking, Toggles {
   readonly mode: Mode;
   /** The modes the filter offers that are built, Select first. */
   readonly modes: readonly Mode[];
@@ -34,6 +35,7 @@ export interface Parts {
   readonly cameras: Readonly<Record<string, Seen>>;
   readonly flying: boolean;
   readonly saving: Shell;
+  readonly presses: Toggles;
   readonly shown: Shown;
   readonly picking: Picking;
   /** Where the gizmo stands; none outside Move and Rotate and without a selection. */
@@ -47,6 +49,7 @@ const PARTS: readonly (keyof Parts)[] = [
   "cameras",
   "flying",
   "saving",
+  "presses",
   "shown",
   "picking",
   "grip",
@@ -63,6 +66,7 @@ function viewOf({
   cameras,
   flying,
   saving,
+  presses,
   shown,
   picking,
   grip,
@@ -78,6 +82,7 @@ function viewOf({
     cameras,
     flying,
     ...saving,
+    ...presses,
     ...picking,
     ...shown,
     handles: handlesOf(mode, moved, camera),

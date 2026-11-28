@@ -62,8 +62,8 @@
 <div
   role="group"
   aria-label={m.editor_value_box()}
-  class="canvas-chip absolute flex gap-2 rounded-md p-1.5 text-sm ring-1 ring-border/60 elevation-1"
-  style:left="{values.at[0] + 16}px"
+  class="canvas-chip absolute flex max-w-[calc(100%-1rem)] flex-wrap gap-2 rounded-md p-1.5 text-sm ring-1 ring-border/60 elevation-1"
+  style:left="min({values.at[0] + 16}px, calc(100% - 12rem))"
   style:top="{values.at[1] + 16}px"
 >
   {#each values.fields as { name, value } (name)}

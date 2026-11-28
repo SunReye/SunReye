@@ -12,9 +12,11 @@ import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/
 import { handlesOf } from "../../../../../../packages/builder/src/editor/gizmo.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "../builder/pointer.harness.ts";
-import { played, watched } from "./canvas.harness.ts";
+import { onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
+
+onDesktop();
 
 /** A house round the origin, its flat roof 3 m up: the gizmo stands on it at (0, 3, 0.5). */
 const HOUSE = {
