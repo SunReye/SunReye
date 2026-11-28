@@ -4,17 +4,8 @@
 // the scene, never as pixels drawn. Every test names its mode (ADR 31).
 import { expect, test } from "bun:test";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
-import {
-  bench,
-  clickAt,
-  key,
-  keyUp,
-  made,
-  named,
-  pointer,
-  shownAt,
-  wheel,
-} from "./editor.harness.ts";
+import { bench, clickAt, key, keyUp, named, pointer, shownAt, wheel } from "./editor.harness.ts";
+import { edits as editsOf, writes } from "./line.harness.ts";
 import { A, ON_A, twoHouses } from "./selecting.harness.ts";
 
 /** That `pixel` is `expected` to a millionth of a pixel. */
@@ -186,7 +177,7 @@ test("in Rectangle a second finger takes the gesture back, and two fingers pan a
 
   // No corner was set by either finger, and nothing reached the engine.
   expect(editor.view.rectangle).toBeUndefined();
-  expect(named(calls)).toEqual([]);
+  expect(writes(calls)).toEqual([]);
 });
 
 test("in Rectangle in the Plan camera, turned, two clicks draw a building at the places clicked", () => {
@@ -206,7 +197,7 @@ test("in Rectangle in the Plan camera, turned, two clicks draw a building at the
   pointer(editor, "down", shownAt(editor, [1, 0, -2]));
   pointer(editor, "up", shownAt(editor, [1, 0, -2]));
 
-  expect(made(calls)).toEqual([
+  expect(editsOf(calls)).toEqual([
     [
       {
         op: "drawRectangle",

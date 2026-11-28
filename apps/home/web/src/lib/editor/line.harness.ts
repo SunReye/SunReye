@@ -24,3 +24,9 @@ export function pointsOf(
 /** The last place snap candidates were asked for. */
 export const lastNearby = (calls: readonly Call[]): Reach | undefined =>
   calls.flatMap((call) => (call.name === "nearby" ? [call.args[0]] : [])).at(-1);
+
+/** The names of the calls that edit: reads, picks and snap candidates left out. */
+export const writes = (calls: readonly Call[]): string[] =>
+  calls.flatMap(({ name }) =>
+    name === "read" || name === "pick" || name === "nearby" ? [] : [name],
+  );

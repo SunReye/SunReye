@@ -1,7 +1,12 @@
 // Rectangle (ADR 31): a drawing tool. Two clicks on the ground, each a corner, draw a building as
 // one undo step; the mode owns its drag, so none orbits. Nothing is held in the engine between
-// the clicks: the first corner is the mode's until the second, Esc or another mode.
-import { onGround } from "./camera.ts";
+// the clicks: the first corner is the mode's until the second, Esc or another mode. Each corner
+// snaps to the points, middles and lines in reach (ADR 31 *Snapping*, #938), unless Alt is held.
+// The engine's rectangle is axis-aligned, so no direction is snapped from the first corner: that
+// would collapse a thin one.
+import type { Pixel } from "./camera.ts";
+import { GROUND, penned } from "./pen.ts";
+import type { Snapped } from "./snap.ts";
 import { NOTHING, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
 
 /** The walls' top a rectangle is drawn with, in metres: Resize's eave-height handle pulls it
@@ -22,11 +27,20 @@ function cornered(shown: Shown, place: Place, { edit }: Desk): Shown {
     : shown;
 }
 
-/** The pointer's place follows it while a first corner waits. */
-const followed = (shown: Shown, place: Place | undefined): Shown =>
-  shown.rectangle === undefined || place === undefined
-    ? shown
-    : { rectangle: { ...shown.rectangle, to: place } };
+/** What shows with the pointer at `at`: the first corner's rectangle following it, and the snap
+ * that caught, named beside it. */
+function followed(shown: Shown, at: Snapped | undefined, pixel: Pixel): Shown {
+  if (at === undefined) return shown;
+
+  return {
+    ...(shown.rectangle && { rectangle: { ...shown.rectangle, to: at.place } }),
+    ...(at.name && { snap: { at: pixel, name: at.name } }),
+  };
+}
+
+/** The ground at `ray`, snapped unless Alt is held. */
+const placed = ({ ray, modifiers }: Pointed, desk: Desk): Snapped | undefined =>
+  penned(ray, GROUND, desk, { off: modifiers.alt });
 
 export function rectangle(): Tool {
   /** The pointer that went down. */
@@ -34,19 +48,22 @@ export function rectangle(): Tool {
   let shown: Shown = NOTHING;
 
   /** A release ends the press: a corner where it is the pointer's that went down, on the ground. */
-  function released({ phase, id, ray }: Pointed, desk: Desk): void {
-    if (held !== id) return;
+  function released(input: Pointed, desk: Desk): void {
+    if (held !== input.id) return;
 
     held = undefined;
 
-    const place = onGround(ray);
+    const at = placed(input, desk);
 
-    if (phase === "up" && place !== undefined) shown = cornered(shown, place, desk);
+    if (input.phase === "up" && at) shown = cornered(shown, at.place, desk);
+
+    // A corner set names no snap: the first corner's rectangle stays.
+    shown = shown.rectangle ? { rectangle: shown.rectangle } : NOTHING;
   }
 
   return {
     pointer: (input, desk) => {
-      if (input.phase === "move") shown = followed(shown, onGround(input.ray));
+      if (input.phase === "move") shown = followed(shown, placed(input, desk), input.pixel);
       else if (input.phase !== "down") released(input, desk);
       else if (input.button === 0) held = input.id;
     },

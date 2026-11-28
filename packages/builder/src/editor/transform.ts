@@ -138,12 +138,12 @@ class Transform implements Tool {
 
     if (reached === undefined) return;
 
-    const snapped = drag.gesture.snap?.(reached, modifiers.alt);
+    const snapped = drag.gesture.snap?.(reached, { off: modifiers.alt, desk });
     const values = snapped?.values ?? reached;
 
     this.#snap = snapped?.name && { at: pixel, name: snapped.name };
 
-    const taken = desk.preview(drag.gesture.operation(values));
+    const taken = desk.preview(snapped?.operation ?? drag.gesture.operation(values));
     const now = { ...drag, previewed: true, ...(taken && { values }) };
 
     this.#drag = now;

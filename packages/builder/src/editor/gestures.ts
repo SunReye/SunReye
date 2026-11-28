@@ -1,10 +1,11 @@
 // What a drag of each of the gizmo's handles makes of the pointer (ADR 31, #924): the value box's
 // values, and the operation they ask of the engine. Every value counts from the press, so a
 // preview's arguments run on the scene from before the drag.
-import type { Id, Operation } from "@sunreye/scene";
+import type { Flat, Id, Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import type { Grip, Handle, OutlineHandle } from "./gizmo.ts";
 import { along, heading, onLevel } from "./rays.ts";
+import { offsetOf, polar, slideSnapped, type Slide } from "./slides.ts";
 import { sized } from "./sizes.ts";
 import { turnSnapped } from "./snap.ts";
 import type { Gesture } from "./gesture.ts";
@@ -37,22 +38,33 @@ function arrowed(
   };
 }
 
-/** How far and which way the plan offset `x`, `z` goes. */
-const polar = (x: number, z: number): readonly number[] => [
-  Math.hypot(x, z),
-  x === 0 && z === 0 ? 0 : heading(x, z),
-];
+/** What a drag that snaps grabs: the place that snaps, the press where none, and what asks the
+ * engine for a place exactly. */
+interface Grab {
+  readonly base?: Flat;
+  readonly put?: (place: Flat) => Operation;
+  readonly skip?: readonly Id[];
+}
 
 /** A drag on the level `height`: how far and which way, clockwise from north, the pointer went,
- * and what `asks` the engine for that offset, x and z. */
+ * and what `asks` the engine for that offset, x and z. It snaps where it has a `grab`. */
 function slid(
   height: number,
   ray: Ray,
   asks: (offset: readonly [number, number]) => Operation,
+  grab?: Grab,
 ): Gesture | undefined {
   const start = onLevel(ray, height);
 
   if (start === undefined) return undefined;
+
+  const slide: Slide = {
+    height,
+    base: grab?.base ?? start,
+    asks,
+    ...(grab?.put && { put: grab.put }),
+    ...(grab?.skip && { skip: grab.skip }),
+  };
 
   return {
     names: ["distance", "direction"],
@@ -62,28 +74,33 @@ function slid(
 
       return reached && polar(reached[0] - start[0], reached[1] - start[1]);
     },
-    operation: ([distance = 0, direction = 0]) => {
-      const turn = (direction * Math.PI) / 180;
-
-      // Plus 0: no offset is ever minus nothing.
-      return asks([Math.sin(turn) * distance + 0, -Math.cos(turn) * distance + 0]);
-    },
+    operation: (values) => asks(offsetOf(values)),
+    ...(grab && { snap: (values, snapping) => slideSnapped(slide, values, snapping) }),
   };
 }
 
 /** The free drag: the selection moved on the gizmo's level. */
 const freed = (ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undefined =>
-  slid(centre[1], ray, (offset) => ({ op: "move", ids, offset }));
+  slid(centre[1], ray, (offset) => ({ op: "move", ids, offset }), {});
 
 /** Edit shape's drags (ADR 31): an edge's moves its two points together, a point's moves it from
  * where the engine read it. */
-function outlined(handle: Readonly<OutlineHandle>, ray: Ray): Gesture | undefined {
+function outlined(handle: Readonly<OutlineHandle>, ray: Ray, grip: Grip): Gesture | undefined {
   if (handle.handle === "line")
     return slid(handle.from[1], ray, (offset) => ({ op: "move", ids: handle.ends, offset }));
 
   const { id: point, at } = handle;
+  const lines = grip.fixed ?? [];
 
-  return slid(at[1], ray, ([x, z]) => ({ op: "movePoint", point, to: [at[0] + x, at[2] + z] }));
+  const skip = lines.flatMap((each) =>
+    each.handle === "line" && each.ends.includes(point) ? [each.id] : [],
+  );
+
+  return slid(at[1], ray, ([x, z]) => ({ op: "movePoint", point, to: [at[0] + x, at[2] + z] }), {
+    base: [at[0], at[2]],
+    put: (to) => ({ op: "movePoint", point, to }),
+    skip,
+  });
 }
 
 /** The ring's drag: the angle turned about its centre since the press, clockwise from above,
@@ -117,7 +134,7 @@ function turned(ids: readonly Id[], { centre, eave }: Grip, ray: Ray): Gesture |
       return reached === undefined || last === undefined ? undefined : step(reached, last);
     },
     operation: ([angle = 0]) => ({ op: "rotate", ids, centre: [centre[0], centre[2]], angle }),
-    snap: ([angle = 0], off) => {
+    snap: ([angle = 0], { off }) => {
       const { angle: snapped, name } = turnSnapped(angle, eave && heading(eave[0], eave[2]), off);
 
       return { values: [snapped], ...(name && { name }) };
@@ -140,6 +157,6 @@ export function gestureOf(
   if (handle.handle === "ring") return turned(ids, grip, ray);
 
   return handle.handle === "point" || handle.handle === "line"
-    ? outlined(handle, ray)
+    ? outlined(handle, ray, grip)
     : sized(handle, ray);
 }
