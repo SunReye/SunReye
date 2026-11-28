@@ -1,0 +1,78 @@
+// Where the label layer's objects stand (#908 *Labels*, #942): each labelled object's top centre,
+// its leader's end, and the box round them all, from the read that outlines the selection. Pure.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
+import type { Element, Id, Reading } from "@sunreye/scene";
+import type { Vec3 } from "./camera.ts";
+
+/** The least and the most of x, y and z seen. */
+class Extent {
+  readonly low = [Infinity, Infinity, Infinity];
+  readonly high = [-Infinity, -Infinity, -Infinity];
+
+  see(positions: Float32Array): void {
+    for (let at = 0; at + 2 < positions.length; at += 3)
+      for (const axis of [0, 1, 2] as const) {
+        const value = positions[at + axis] ?? 0;
+
+        this.low[axis] = Math.min(this.low[axis] ?? value, value);
+        this.high[axis] = Math.max(this.high[axis] ?? value, value);
+      }
+  }
+
+  get empty(): boolean {
+    return !Number.isFinite(this.low[0]);
+  }
+
+  /** The middle of its top. */
+  get top(): Vec3 {
+    const [west = 0, , north = 0] = this.low;
+    const [east = 0, top = 0, south = 0] = this.high;
+
+    return [(west + east) / 2, top, (north + south) / 2];
+  }
+
+  get corners(): Vec3[] {
+    const [lowX = 0, lowY = 0, lowZ = 0] = this.low;
+    const [highX = 0, highY = 0, highZ = 0] = this.high;
+
+    return [lowX, highX].flatMap((x) =>
+      [lowY, highY].flatMap((y) => [lowZ, highZ].map((z): Vec3 => [x, y, z])),
+    );
+  }
+}
+
+export interface Places {
+  /** Each object's top centre, by id; none for one without a mesh. */
+  readonly tops: ReadonlyMap<Id, Vec3>;
+  /** The corners of the box round them all. */
+  readonly corners: readonly Vec3[];
+}
+
+/** Whether the mesh of element `mesh` is of object `id`: its own, or one of its part or building. */
+const isOf = (id: Id, mesh: Element | undefined): boolean =>
+  mesh !== undefined && (mesh.id === id || mesh.part === id || mesh.building === id);
+
+/** Where the objects `ids` stand, from `reading`, their meshes'; with several, `elementOf` says
+ * whose a mesh is. */
+export function placesOf(
+  ids: readonly Id[],
+  reading: Reading | undefined,
+  elementOf: (id: Id) => Element | undefined,
+): Places {
+  const all = new Extent();
+  const tops = new Map<Id, Vec3>();
+
+  for (const id of ids) {
+    const own = new Extent();
+
+    for (const [mesh, { positions }] of reading?.meshes ?? [])
+      if (ids.length === 1 || isOf(id, elementOf(mesh))) {
+        own.see(positions);
+        all.see(positions);
+      }
+
+    if (!own.empty) tops.set(id, own.top);
+  }
+
+  return { tops, corners: all.empty ? [] : all.corners };
+}

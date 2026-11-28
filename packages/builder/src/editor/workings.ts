@@ -2,6 +2,7 @@
 // order and each takes of this one bundle what it needs, so nothing forwards for another.
 import type { Engine } from "@sunreye/scene";
 import type { Drag } from "./drag.ts";
+import type { Labels } from "./labels.ts";
 import type { Mode } from "./filter.ts";
 import type { ChosenMode } from "./mode.ts";
 import type { Picks } from "./picks.ts";
@@ -18,6 +19,7 @@ export interface Workings {
   readonly drag: Drag;
   readonly steps: Steps;
   readonly surfaces: Surfaces;
+  readonly labels: Labels;
   /** Milliseconds since 1970. */
   readonly now: () => number;
   /** The mode chosen now, by name and as it runs, and the modes the filter offers. */
