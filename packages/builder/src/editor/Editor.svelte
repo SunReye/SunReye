@@ -88,6 +88,9 @@
     });
 
     const unsubscribe = made.subscribe((next) => {
+      // A template chosen: the sheet pulled up to offer them goes down, and the house shows.
+      if (view?.templates === true && !next.templates) open = false;
+
       view = next;
     });
 

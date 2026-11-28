@@ -1,7 +1,8 @@
 // Shared by the editor's component tests: what its canvas drew, counted on WebGL's own calls, and
 // where a pointer lands on it.
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
+import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { playFrame } from "../motion/clock.harness.ts";
 
@@ -47,5 +48,23 @@ export function onDesktop(): void {
   });
   afterEach(async () => {
     await page.viewport(414, 896);
+  });
+}
+
+/** The browser kept the one canvas's view at the opening camera: the editor opens there and does
+ * not frame the house, so a test aims at the scene through `OPENING`. Cleared after the test. */
+export function keepOpening(): void {
+  localStorage.setItem(
+    "sunreye.editor.views.one",
+    JSON.stringify({
+      main: {
+        look: "3d",
+        orbit: OPENING,
+        plan: { ...OPENING, azimuth: 0, elevation: 90, orthographic: true },
+      },
+    }),
+  );
+  onTestFinished(() => {
+    localStorage.removeItem("sunreye.editor.views.one");
   });
 }

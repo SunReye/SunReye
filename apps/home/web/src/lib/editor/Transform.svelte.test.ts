@@ -12,7 +12,7 @@ import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/
 import { handlesOf } from "../../../../../../packages/builder/src/editor/gizmo.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "./pointer.harness.ts";
-import { onDesktop, played, watched } from "./canvas.harness.ts";
+import { keepOpening, onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
 
@@ -92,6 +92,7 @@ test("the renderer draws the gizmo as lines after the model, a frame a change", 
 
 /** The editor on the house, Dach offering Move, and where the gizmo stands on the page. */
 async function mounted(store: Store): Promise<readonly [number, number]> {
+  keepOpening();
   await render(Editor, {
     wasm,
     store,

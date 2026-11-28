@@ -12,7 +12,7 @@ import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/
 import type { Handle } from "../../../../../../packages/builder/src/editor/gizmo.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "./pointer.harness.ts";
-import { onDesktop, played, watched } from "./canvas.harness.ts";
+import { keepOpening, onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
 
@@ -112,6 +112,7 @@ async function mounted(
     },
   };
 
+  keepOpening();
   await render(Editor, {
     wasm,
     store,

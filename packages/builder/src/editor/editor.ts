@@ -51,6 +51,9 @@ export class Editor {
       },
       // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- typed arrays.
       stepped: (result) => this.#steps.stepped(result),
+      framed: () => {
+        this.#cameras.frame();
+      },
       inForce: (name) => {
         // oxlint-disable-next-line unicorn/no-array-callback-reference -- the editor's own filter.
         this.filter(name);
@@ -91,6 +94,7 @@ export class Editor {
   /** Canvas `name`'s size, the first's where none is named: screen distances are judged on it. */
   canvas(canvas: Canvas, name = this.#cameras.first): void {
     this.#cameras.resize(name, canvas);
+    this.#publish();
   }
 
   /** Switches canvas `name`, the first by default, between cameras, or flies it to a preset. */

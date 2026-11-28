@@ -11,6 +11,8 @@ import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 test("in Select each level puts its filter in force; the root and an empty scene's first open are Dach", () => {
   const { editor, calls } = bench();
 
+  calls.length = 0;
+
   expect(editor.view).toMatchObject({ filter: "dach", mode: "select" });
   expect(editor.view.level).toBeUndefined();
 

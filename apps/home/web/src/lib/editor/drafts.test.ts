@@ -4,6 +4,7 @@
 // a new controller over the same storage offers "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
+import { writes } from "./line.harness.ts";
 import {
   answered,
   bench,
@@ -117,7 +118,8 @@ test("after a crash a new controller over the same storage offers to restore; re
   calls.length = 0;
   editor.act("restore");
 
-  expect(named(calls)).toEqual(["load"]);
+  // Loaded, then only read, to frame it.
+  expect(writes(calls)).toEqual(["load"]);
   expect(saved(engine)).toBe(draft);
   // Restored is not saved: the dot shows and the draft stays mirrored.
   expect(editor.view).toMatchObject({ restore: false, unsaved: true });

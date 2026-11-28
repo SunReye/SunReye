@@ -9,6 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
+import { keepOpening } from "./canvas.harness.ts";
 import { tap } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
@@ -87,6 +88,7 @@ test("on a touch device Snap and Mehrfach stand at the foot of the mode bar and 
 });
 
 test("a finger held on a house opens its menu once the long press is reached, and lifting leaves it", async () => {
+  keepOpening();
   await opened(house());
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 

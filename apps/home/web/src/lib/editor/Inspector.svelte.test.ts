@@ -11,7 +11,7 @@ import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { onDesktop } from "./canvas.harness.ts";
+import { keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -126,6 +126,7 @@ test("a sloped roof face picked in Modules offers the ready dormers; one chosen 
 
   if (house instanceof Object) throw new TypeError(house.refused.code);
 
+  keepOpening();
   await opened(keeping(), house);
   await userEvent.click(page.getByRole("button", { name: "Module" }));
 

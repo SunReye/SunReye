@@ -89,6 +89,8 @@ export interface Surfacing {
   readonly changed: () => void;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
+  /** A whole scene came, a template's or a restored draft's: the cameras frame it. */
+  readonly framed: () => void;
   /** Puts the filter named so in force. */
   readonly inForce: (name: string) => void;
 }
@@ -186,7 +188,11 @@ export class Surfaces {
     this.#templates = false;
     this.#shown = this.#made();
 
-    return operation !== undefined && this.#place(operation) ? "resize" : undefined;
+    if (operation === undefined || !this.#place(operation)) return undefined;
+
+    this.#reach.framed();
+
+    return "resize";
   }
 
   /** Runs `operation` as one undo step and selects what it made, where the filter picks it, else
@@ -242,7 +248,8 @@ export class Surfaces {
   #restore(): void {
     const draft = this.session.take();
 
-    if (draft !== undefined) this.#reach.stepped(this.#reach.engine.load(draft));
+    if (draft !== undefined && this.#reach.stepped(this.#reach.engine.load(draft)))
+      this.#reach.framed();
   }
 
   /** Drills the inspector into `level`, or back to its root, and puts its filter in force. */

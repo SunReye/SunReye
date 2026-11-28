@@ -5,7 +5,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import type { Call } from "../../../../../../packages/builder/src/editor/observed.ts";
+import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { bench, clickAt, key, named, pointer, saved } from "./editor.harness.ts";
+import { keptAt } from "./kept.harness.ts";
 import { A, B, ON_A, ON_B, twoHouses } from "./selecting.harness.ts";
 import { dragArrow, dragRing, fieldsOf, shownHandles } from "./transform.harness.ts";
 
@@ -233,7 +235,8 @@ test("Esc backs out one step at a time: the drag, the value box, then Move for S
 });
 
 test("in Move and Rotate a handle seen within 15° of end-on, or the ground drag under 15°, hides", () => {
-  const { editor } = bench(twoHouses());
+  // House A at the middle of the view: end-on is judged along the camera's own line.
+  const { editor } = bench(twoHouses(), { views: keptAt(OPENING) });
 
   clickAt(editor, ON_A);
   key(editor, "m");

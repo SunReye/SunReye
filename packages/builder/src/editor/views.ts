@@ -37,7 +37,7 @@ const ZOOM = 0.002;
 
 /** What the views are opened on. */
 export interface Seeing {
-  readonly engine: Pick<Engine, "read" | "nearby" | "pick">;
+  readonly engine: Pick<Engine, "read" | "nearby" | "pick" | "elements">;
   /** The host's canvases by name, each with the camera it opens on; one 3D canvas for none. */
   readonly canvases?: Readonly<Record<string, Look>> | undefined;
   /** Milliseconds since 1970. */
@@ -57,15 +57,24 @@ export class Views {
   #written: string | undefined;
   /** The edge the menu's "Ansicht ausrichten" levels, on the canvas it was opened on. */
   #aligning: { readonly canvas: string; readonly ends: Ends } | undefined;
+  /** The canvases whose size is known, and those to frame once it is: a size comes after the
+   * scene, and a view the browser kept is never framed over. */
+  readonly #sized = new Set<string>();
+  readonly #unframed: Set<string>;
 
   constructor({ engine, canvases, now, keeping }: Readonly<Seeing>) {
     this.#engine = engine;
     this.#keeping = keeping;
+    const kept = keptOf(keeping?.read() ?? null);
+    const opened = canvases ?? { main: "3d" };
+
     this.#cameras = new Cameras({
-      canvases: canvases ?? { main: "3d" },
+      canvases: opened,
       now,
-      kept: keptOf(keeping?.read() ?? null),
+      kept,
+      engine,
     });
+    this.#unframed = new Set(Object.keys(opened).filter((name) => kept[name] === undefined));
     this.#kept = this.#cameras.shown;
   }
 
@@ -98,6 +107,19 @@ export class Views {
 
   resize(name: string, size: Canvas): void {
     this.#cameras.resize(name, size);
+    this.#sized.add(name);
+
+    if (this.#unframed.delete(name)) this.#cameras.frame(name);
+  }
+
+  /** A whole scene came, a template's or a restored draft's: every canvas frames it, and no
+   * roof view of what was there stays. */
+  frame(): void {
+    this.#cameras.leave();
+
+    for (const name of Object.keys(this.shown))
+      if (this.#sized.has(name)) this.#cameras.frame(name);
+      else this.#unframed.add(name);
   }
 
   /** What canvas `name`'s views' button, camera switch or Back asks for. */

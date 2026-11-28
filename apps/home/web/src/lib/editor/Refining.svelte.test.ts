@@ -10,7 +10,7 @@ import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/
 import { quality } from "../../../../../../packages/builder/src/scene/quality.svelte.ts";
 import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
 import { fakeFrames, playFrame, realTimers } from "../motion/clock.harness.ts";
-import { onDesktop } from "./canvas.harness.ts";
+import { keepOpening, onDesktop } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
 
@@ -56,6 +56,7 @@ async function mouse(
 
 /** The editor on the house, its roof picked and Move on: where the gizmo stands on the page. */
 async function moving(): Promise<readonly [number, number]> {
+  keepOpening();
   await render(Editor, {
     wasm,
     store: { save: () => Promise.resolve({ appliesFrom: "", warnings: [] }) },

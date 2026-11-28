@@ -14,12 +14,15 @@ test("an editor opens in Select with nothing unsaved, on the camera every editor
   const { editor, calls } = bench();
 
   expect(editor.view).toMatchObject({ mode: "select", unsaved: false, camera: OPENING });
-  expect(calls).toEqual([]);
+  // It may ask what stands there to frame it; it edits nothing.
+  expect(writes(calls)).toEqual([]);
 });
 
 test("in Select a drag orbits the camera and makes no engine call", () => {
   const { editor, calls } = bench();
   const seen: number[] = [];
+
+  calls.length = 0;
 
   const stop = editor.subscribe((view) => {
     seen.push(view.camera.azimuth);

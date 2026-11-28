@@ -115,16 +115,16 @@ test("in Rectangle the middle button and a drag with Space held pan the 3D camer
 
   editor.act("rectangle");
 
-  const { azimuth, elevation } = editor.view.camera;
-  const target = shownAt(editor, [0, 0, 0]);
+  const { azimuth, elevation, target: aimed } = editor.view.camera;
+  const target = shownAt(editor, aimed);
 
   calls.length = 0;
   pointer(editor, "down", [400, 300], { button: 1 });
   pointer(editor, "move", [450, 280], { button: 1 });
   pointer(editor, "up", [450, 280], { button: 1 });
 
-  // The target went with the pointer; the camera did not turn.
-  at(shownAt(editor, [0, 0, 0]), [target[0] + 50, target[1] - 20]);
+  // What the camera looked at went with the pointer; the camera did not turn.
+  at(shownAt(editor, aimed), [target[0] + 50, target[1] - 20]);
   expect(editor.view.camera).toMatchObject({ azimuth, elevation });
 
   expect(key(editor, " ")).toBe(true);
@@ -134,7 +134,7 @@ test("in Rectangle the middle button and a drag with Space held pan the 3D camer
 
   keyUp(editor, " ");
 
-  at(shownAt(editor, [0, 0, 0]), [target[0] + 30, target[1] - 20]);
+  at(shownAt(editor, aimed), [target[0] + 30, target[1] - 20]);
   expect(editor.view).toMatchObject({ mode: "rectangle" });
   expect(editor.view.rectangle).toBeUndefined();
   expect(named(calls)).toEqual([]);
