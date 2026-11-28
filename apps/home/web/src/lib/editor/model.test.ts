@@ -12,7 +12,7 @@ import {
   type Operation,
   type Refused,
 } from "@sunreye/scene";
-import { Mesh, MeshStandardMaterial, type InstancedMesh } from "three";
+import { Box3, Mesh, MeshStandardMaterial, Sphere, type InstancedMesh } from "three";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
 import { TONE } from "../../../../../../packages/builder/src/scene/materials.ts";
 
@@ -111,6 +111,49 @@ test("an answered mesh is drawn in place of the one of its id, and the trim foll
 
   expect(trims(model)).toHaveLength(0);
   expect(solids(model)).toHaveLength(4);
+});
+
+/** The spheres the renderer culls the model's meshes and trim by: each worked out once, and kept
+ * until cleared. */
+function spheres(model: Model): Sphere[] {
+  for (const solid of solids(model))
+    if (solid.geometry.boundingSphere === null) solid.geometry.computeBoundingSphere();
+
+  for (const run of trims(model)) if (run.boundingSphere === null) run.computeBoundingSphere();
+
+  return [
+    ...solids(model).map((solid) => solid.geometry.boundingSphere),
+    ...trims(model).map((run) => run.boundingSphere),
+  ].map((sphere) => sphere ?? new Sphere());
+}
+
+test("a mesh moved by a drag is drawn where it went, and is seen there and not where it was", () => {
+  const engine = openEngine(instance.exports);
+  const model = new Model();
+
+  model.show(done(engine.apply(SATTELDACH)));
+
+  const building = engine.elements().find((element) => element.kind === "building")?.id ?? 0;
+  const bounds = (): Box3 => new Box3().setFromObject(model.group);
+  const before = bounds();
+
+  spheres(model);
+  done(engine.begin({ op: "move", ids: [building], offset: [0, 0] }));
+
+  // Further each time than the house is wide: nothing of where it stood is where it went.
+  for (const east of [30, 60]) {
+    model.show(done(engine.preview({ op: "move", ids: [building], offset: [east, 0] })));
+
+    const after = bounds();
+
+    expect(after.min.x).toBeCloseTo(before.min.x + east, 3);
+    expect(after.max.x).toBeCloseTo(before.max.x + east, 3);
+    expect(
+      spheres(model).every(({ center }) => center.x > after.min.x && center.x < after.max.x),
+    ).toBe(true);
+  }
+
+  engine.commit();
 });
 
 test("an answer that names no mesh leaves the model as it is", () => {

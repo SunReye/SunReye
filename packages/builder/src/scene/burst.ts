@@ -1,4 +1,3 @@
-// fallow-ignore-file unused-file -- #939 wires Ultra's refining burst into the editor.
 // Ultra's refining burst as frames (ADR 20 Rendering quality): once a picture has settled, one
 // more frame of it in each of the display's, until the studio has had its fill.
 import { gpuIdle } from "./prepare.ts";

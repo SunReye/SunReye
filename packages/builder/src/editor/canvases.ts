@@ -7,7 +7,7 @@ import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
 import type { Zones } from "./camera.ts";
 import { Editor, type Look, type Opening } from "./editor.ts";
-import { changeOf, observed } from "./observed.ts";
+import { changeOf, observed, type Observe } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer } from "./renderer.ts";
 
@@ -124,6 +124,17 @@ function idler(live: () => boolean): (then: () => void) => void {
   };
 }
 
+/** Tells each of the `renderers` what an engine call changed. A drag's answers (begin, preview)
+ * are told as such until it is committed or cancelled: no refining burst between them. */
+function shownOn(renderers: readonly Renderer[]): Observe {
+  return (call) => {
+    const change = changeOf(call);
+    const dragging = call.name === "begin" || call.name === "preview";
+
+    if (change !== undefined) for (const renderer of renderers) renderer.show(change, dragging);
+  };
+}
+
 /** An editor on its canvases, and how to take it off them. */
 export interface Mounted {
   readonly editor: Editor;
@@ -139,11 +150,7 @@ export function mounted(
   /** Taken off its canvases: nothing waits on the page for it. */
   let stopped = false;
 
-  const engine = observed(openEngine(wasm), (call) => {
-    const change = changeOf(call);
-
-    if (change !== undefined) for (const { renderer } of drawing) renderer.show(change);
-  });
+  const engine = observed(openEngine(wasm), shownOn(drawing.map(({ renderer }) => renderer)));
 
   const editor = new Editor({
     ...opening,

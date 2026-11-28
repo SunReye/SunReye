@@ -1,9 +1,10 @@
-// The studio the editor draws in (#930, ADR 35 Look): the model in white clay under the fixed afternoon sun,
-// on a floor that fades into the page, in this browser's 3D quality, with tilt-shift and depth of
-// field off. It draws when told and keeps no loop; what it asks for is a redraw, which the
-// renderer paces.
+// The studio the editor draws in (#930, #939, ADR 35 Look): the model in white clay under the fixed
+// afternoon sun, on a floor that fades into the page, in this browser's 3D quality, with tilt-shift
+// and depth of field off, and Ultra's refining burst on each picture it settles on. It draws when
+// told and keeps no loop; what it asks for is a redraw, which the renderer paces.
 import { Box3, Sphere, type Group, type OrthographicCamera, type PerspectiveCamera } from "three";
 import { cssColour } from "../scene/backdrop.ts";
+import { Burst } from "../scene/burst.ts";
 import { daylight, theme } from "../scene/light.ts";
 import { openStudio, type Opened } from "../scene/studio-look.svelte.ts";
 import type { Studio } from "../scene/studio.ts";
@@ -20,9 +21,11 @@ export class Stage {
   readonly #opened: Opened;
   readonly #watch: MutationObserver;
   readonly #stop: () => void;
+  readonly #burst: Burst;
 
   /** A studio on `canvas` through `camera`, with tilt-shift and depth of field off while
-   * `editing`; `changed` asks for a redraw when its look does. */
+   * `editing`; `changed` asks for a redraw when its look does; no picture is refined while
+   * `held`. */
   constructor(
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws on it.
     canvas: HTMLCanvasElement,
@@ -30,9 +33,11 @@ export class Stage {
     camera: PerspectiveCamera | OrthographicCamera,
     editing: boolean,
     changed: () => void,
+    held: () => boolean,
   ) {
     this.#opened = openStudio(canvas, camera);
     this.studio = this.#opened.studio;
+    this.#burst = new Burst(this.studio, held);
     this.#light();
     // Light and dark mode are the root element's class.
     this.#watch = new MutationObserver(() => {
@@ -52,12 +57,20 @@ export class Stage {
     });
   }
 
-  /** The first frame is drawn: the frame watch (ADR 21) judges the device from here, and not by
-   * the compiling that came first. The editor draws on a change and runs no loop of its own, so
-   * the watch's own idle frames are the evidence, and a drag that strains the device steps Auto's
-   * 3D quality down as it does the dashboard's. */
-  settle(): void {
+  /** Draws a frame, then refines it in Ultra's burst unless held or changed first. From the first
+   * frame on the frame watch (ADR 21) judges the device, and not by the compiling that came
+   * first. The editor draws on a change and runs no loop of its own, so the watch's own idle
+   * frames are the evidence, and a drag that strains the device steps Auto's 3D quality down as
+   * it does the dashboard's. */
+  draw(): void {
+    this.studio.render();
     this.#opened.settle();
+    this.#burst.start();
+  }
+
+  /** The picture is about to change: what refined the last one is void. */
+  rest(): void {
+    this.#burst.rest();
   }
 
   /** Draws through `camera` from the next frame on, `back` metres farther from the plot than it
@@ -79,6 +92,7 @@ export class Stage {
   }
 
   dispose(): void {
+    this.#burst.rest();
     this.#stop();
     this.#watch.disconnect();
     this.#opened.close();

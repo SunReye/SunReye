@@ -1,6 +1,6 @@
-// The model the editor draws (#930, ADR 35 Look): the engine's meshes in matte clay, walls
-// off-white and roof faces a cooler grey, each under its element's id and replaced when an answer
-// names it; the trim along the roof faces, drawn only; a refusal's meshes in red and, in the roof
+// The model the editor draws (#930, #939, ADR 35 Look): the engine's meshes in matte clay, walls
+// off-white and roof faces a cooler grey, each under its element's id and redrawn when an answer
+// names it, in place where it kept its corners, so a drag's frames make nothing new on the GPU; the trim along the roof faces, drawn only; a refusal's meshes in red and, in the roof
 // view, all but its face at half opacity. It holds what the engine answered and nothing it could
 // be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
@@ -61,6 +61,9 @@ export class Model {
     roof: finished(roofing, { wall: false, faded: false }),
     wallFaded: finished(clay, { wall: true, faded: true }),
     roofFaded: finished(roofing, { wall: false, faded: true }),
+    /** The trim's, kept across answers: a material three.js lets go of takes its program along,
+     * and the next frame compiles it again. */
+    trim: new MeshStandardMaterial({ roughness: 0.92 }),
     red: finished(() => new MeshStandardMaterial({ color: RED, roughness: 0.92 }), {
       wall: false,
       faded: false,
@@ -83,10 +86,13 @@ export class Model {
     for (const id of deleted) moved = this.#drop(id) || moved;
 
     for (const [id, mesh] of changed.meshes) {
-      this.#drop(id);
       moved = true;
 
-      if (mesh.indices.length > 0) this.#add(id, mesh);
+      if (mesh.indices.length === 0) this.#drop(id);
+      else if (!this.#refill(id, mesh)) {
+        this.#drop(id);
+        this.#add(id, mesh);
+      }
     }
 
     if (moved) this.#retrim();
@@ -110,14 +116,13 @@ export class Model {
   dispose(): void {
     for (const id of this.solids.keys()) this.#drop(id);
 
-    this.#shed();
+    this.#shed(this.#trim);
+    this.#trim = [];
 
     for (const finish of Object.values(this.#finishes)) finish.dispose();
   }
 
   #add(id: Id, mesh: Answered): void {
-    const surface = surfaceOf(mesh);
-
     const geometry = new BufferGeometry()
       .setAttribute("position", new BufferAttribute(mesh.positions, 3))
       .setIndex(new BufferAttribute(mesh.indices, 1));
@@ -127,13 +132,52 @@ export class Model {
 
     const solid = new Mesh(geometry);
 
-    this.#surfaces.set(id, surface);
     solid.castShadow = solid.receiveShadow = true;
     this.solids.set(id, solid);
-    solid.material = this.#materialOf(id);
+    this.#learn(id, mesh);
     this.group.add(solid);
+  }
+
+  /** What `mesh` is, wall or roof, so its clay, and a roof face's outline, for the solid of `id`. */
+  #learn(id: Id, mesh: Answered): void {
+    const surface = surfaceOf(mesh);
+    const solid = this.solids.get(id);
+
+    this.#surfaces.set(id, surface);
 
     if (surface === "roof") this.#outlines.set(id, outlineOf(mesh));
+    else this.#outlines.delete(id);
+
+    if (solid !== undefined) solid.material = this.#materialOf(id);
+  }
+
+  /** Lays `mesh` into the geometry drawn for `id` where it has as many corners and triangles: a
+   * drag's previews move them, and the GPU's buffers are refilled, not made again. False where
+   * there is none such. */
+  #refill(id: Id, mesh: Answered): boolean {
+    const geometry = this.solids.get(id)?.geometry;
+    const position = geometry?.getAttribute("position");
+    const index = geometry?.getIndex();
+
+    if (
+      geometry === undefined ||
+      !(position instanceof BufferAttribute) ||
+      index === null ||
+      index === undefined ||
+      position.array.length !== mesh.positions.length ||
+      index.array.length !== mesh.indices.length
+    )
+      return false;
+
+    position.array = mesh.positions;
+    index.array = mesh.indices;
+    position.needsUpdate = index.needsUpdate = true;
+    geometry.computeVertexNormals();
+    // Worked out again where next asked: culling and the shadow's fit read them.
+    geometry.boundingBox = geometry.boundingSphere = null;
+    this.#learn(id, mesh);
+
+    return true;
   }
 
   /** Whether there was a mesh of `id` to drop. */
@@ -163,21 +207,19 @@ export class Model {
   }
 
   #retrim(): void {
-    this.#shed();
-    this.#trim = trimmed([...this.#outlines.values()]);
+    const kept = this.#trim;
 
-    if (this.#trim.length > 0) this.group.add(...this.#trim);
+    this.#trim = trimmed([...this.#outlines.values()], this.#finishes.trim, kept);
+    this.#shed(kept.filter((run) => !this.#trim.includes(run)));
+
+    for (const run of this.#trim) if (!kept.includes(run)) this.group.add(run);
   }
 
-  #shed(): void {
-    for (const run of this.#trim) {
+  #shed(runs: readonly InstancedMesh[]): void {
+    for (const run of runs) {
       this.group.remove(run);
       run.geometry.dispose();
       run.dispose();
-
-      if (run.material instanceof MeshStandardMaterial) run.material.dispose();
     }
-
-    this.#trim = [];
   }
 }

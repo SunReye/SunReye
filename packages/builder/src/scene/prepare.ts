@@ -1,4 +1,3 @@
-// fallow-ignore-file unused-file -- Ultra's refining burst waits on it; #939 wires the burst into the editor.
 // The GPU asked nothing until it is idle (ADR 35 Loading), ported from the prototype.
 import type { WebGLRenderer } from "three";
 
