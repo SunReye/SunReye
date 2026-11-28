@@ -3,6 +3,7 @@
 // studio the canvas has. Nothing here judges a pixel.
 import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
+import { motion } from "../../../../../../packages/builder/src/motion/tier.svelte.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { frameLimit } from "../../../../../../packages/builder/src/scene/frame-limit.svelte.ts";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
@@ -117,6 +118,23 @@ test("a canvas draws a parallel camera and its perspective one again, each a fra
   renderer.look({ camera: OPENING });
   screen.run(2);
   expect(drew()).toBe(1);
+
+  renderer.dispose();
+});
+
+test("the frame watch is held until the first frame is drawn, and not after it", () => {
+  const release = vi.fn(() => {});
+
+  vi.spyOn(motion, "hold").mockImplementation(() => release);
+
+  const screen = display();
+  const { renderer } = opened();
+
+  renderer.look({ camera: OPENING });
+  expect(release).not.toHaveBeenCalled();
+
+  screen.run(2);
+  expect(release).toHaveBeenCalled();
 
   renderer.dispose();
 });

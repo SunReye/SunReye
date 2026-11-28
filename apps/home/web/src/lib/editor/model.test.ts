@@ -4,7 +4,14 @@
 // off-white and roofs a cooler grey, shading and shaded, with the trim drawn only; replaced under
 // their ids; red for a refusal, half opacity round the roof view's face.
 import { expect, test } from "bun:test";
-import { openEngine, type Answer, type Id, type Operation, type Refused } from "@sunreye/scene";
+import {
+  openEngine,
+  type Answer,
+  type Engine,
+  type Id,
+  type Operation,
+  type Refused,
+} from "@sunreye/scene";
 import { Mesh, MeshStandardMaterial, type InstancedMesh } from "three";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
 import { TONE } from "../../../../../../packages/builder/src/scene/materials.ts";
@@ -139,4 +146,104 @@ test("a refusal's meshes are red, and the roof view's other meshes are at half o
 
   expect(opacity(face)).toBe(1);
   expect(opacity(wall)).toBe(0.5);
+});
+
+const ROOFS = [
+  "satteldach",
+  "pultdach",
+  "flachdach",
+  "walmdach",
+  "zeltdach",
+  "mansarddach",
+  "mansardwalmdach",
+  "tonnendach",
+  "versetztesPultdach",
+  "sheddach",
+  "schmetterlingsdach",
+  "schleppdach",
+  "flachdachMitAttika",
+  "krueppelwalmdach",
+] as const;
+
+const TEMPLATES = ["detachedHouse", "bungalow", "hipRoofHouse", "lHouse", "terraceEnd"] as const;
+
+const DORMERS = [
+  "schleppgaube",
+  "satteldachgaube",
+  "walmgaube",
+  "flachdachgaube",
+  "zwerchhaus",
+] as const;
+
+/** Whether the model draws each of the answer's meshes in the clay of what the engine says it is:
+ * a face is a roof, a wall-line edge's mesh a wall. A mismatch is the elements it names. */
+function mismatched(engine: Engine, answer: Answer): string[] {
+  const kinds = new Map(engine.elements().map((element) => [element.id, element.kind]));
+  const model = new Model();
+
+  model.show(answer);
+
+  // A dormer's back has a wall of no triangles: nothing is drawn for it.
+  const solid = [...answer.changed.meshes].filter(([, mesh]) => mesh.indices.length > 0);
+
+  return solid.flatMap(([id]) => {
+    const kind = kinds.get(id);
+    const clayed = colour(model.solids.get(id));
+    const wanted = kind === "face" ? TONE.roof : TONE.clay;
+
+    return clayed === wanted ? [] : [`${id} is a ${kind}`];
+  });
+}
+
+test("every ready roof and template is drawn in the clay of what the engine says each mesh is", () => {
+  for (const roof of ROOFS) {
+    const engine = openEngine(instance.exports);
+
+    const answer = done(
+      engine.apply({ ...SATTELDACH, op: "placeRoof", roof, top: roof === "flachdach" ? 3 : 6 }),
+    );
+
+    expect([roof, mismatched(engine, answer)]).toEqual([roof, []]);
+  }
+
+  for (const template of TEMPLATES) {
+    const engine = openEngine(instance.exports);
+    const answer = done(engine.apply({ op: "placeTemplate", template, corner: [0, 0] }));
+
+    expect([template, mismatched(engine, answer)]).toEqual([template, []]);
+  }
+});
+
+test("every ready dormer, on a roof face, is drawn in the clay of what the engine says each mesh is", () => {
+  for (const dormer of DORMERS) {
+    const engine = openEngine(instance.exports);
+    const house = done(engine.apply(SATTELDACH));
+
+    const face = [...house.changed.meshes].find(([id]) =>
+      engine.elements().some((element) => element.id === id && element.kind === "face"),
+    );
+
+    const places = face?.[1].positions ?? new Float32Array(0);
+    const corners = places.length / 3;
+
+    const [east, south] = [0, 2].map((axis) =>
+      Array.from({ length: corners }, (_, i) => places[3 * i + axis] ?? 0).reduce(
+        (sum, value) => sum + value / corners,
+        0,
+      ),
+    );
+
+    const answer = done(
+      engine.apply({
+        op: "placeDormer",
+        dormer,
+        face: face?.[0] ?? 0,
+        middle: [east ?? 0, south ?? 0],
+        width: 2,
+        depth: 2,
+      }),
+    );
+
+    expect([dormer, mismatched(engine, answer)]).toEqual([dormer, []]);
+  }
 });

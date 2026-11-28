@@ -1,4 +1,4 @@
-// The studio the editor draws in (#930, ADR 35 Look): the model in white clay under a noon sun,
+// The studio the editor draws in (#930, ADR 35 Look): the model in white clay under the fixed afternoon sun,
 // on a floor that fades into the page, in this browser's 3D quality, with tilt-shift and depth of
 // field off. It draws when told and keeps no loop; what it asks for is a redraw, which the
 // renderer paces.
@@ -48,6 +48,14 @@ export class Stage {
         changed();
       });
     });
+  }
+
+  /** The first frame is drawn: the frame watch (ADR 21) judges the device from here, and not by
+   * the compiling that came first. The editor draws on a change and runs no loop of its own, so
+   * the watch's own idle frames are the evidence, and a drag that strains the device steps Auto's
+   * 3D quality down as it does the dashboard's. */
+  settle(): void {
+    this.#opened.settle();
   }
 
   /** Draws through `camera` from the next frame on, `back` metres farther from the plot than it

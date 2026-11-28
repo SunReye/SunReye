@@ -193,7 +193,9 @@ test("the canvas draws the stored document and draws again only on a change", as
   const turned = drawn();
 
   expect(turned.frames).toBeGreaterThan(0);
-  expect(turned.meshes).toBeGreaterThan(0);
+
+  // Each frame draws the house's meshes, not the floor alone.
+  expect(turned.meshes / turned.frames).toBeGreaterThan(5);
 
   played();
 
@@ -206,6 +208,12 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
 
   await render(Editor, { wasm, store, filters: FILTERS, document: stored(), refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+
+  drawn();
+
+  // The stored house alone, in a frame that changes no mesh.
+  await press("mouse", [onCanvas(0.5, 0.5), onCanvas(0.52, 0.5)]);
   played();
 
   const one = drawn();

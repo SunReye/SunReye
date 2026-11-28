@@ -110,6 +110,7 @@ export class Renderer {
       }
 
       this.#stage.studio.render();
+      this.#stage.settle();
     });
   }
 }
