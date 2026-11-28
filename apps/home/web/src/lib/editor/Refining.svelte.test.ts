@@ -100,10 +100,12 @@ test("Ultra refines the picture a Move drag ends on, and nothing while the point
 
   await mouse("mouseReleased", [x + 30, y]);
 
-  // The burst's frames, each once the GPU has drawn the last, until the studio has had its fill.
+  // The burst's frames, each once the GPU has drawn the last, until the studio has had its fill. A
+  // frame is played only when one is asked for: the fake clock stands still while the GPU draws,
+  // so no burst frame looks slow for a loaded machine.
   await expect
     .poll(() => {
-      playFrame();
+      if (vi.getTimerCount() > 0) playFrame();
 
       // Its last frame answers that none is due.
       return refined.mock.results.at(-1)?.value === false;
