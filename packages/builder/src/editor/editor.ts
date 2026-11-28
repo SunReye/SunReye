@@ -245,6 +245,7 @@ export class Editor {
       shown: this.#chosen.shown,
       picking: this.#parts.picks.shown,
       grip: this.#parts.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),
+      labels: this.#parts.labels.shown,
     };
   }
 

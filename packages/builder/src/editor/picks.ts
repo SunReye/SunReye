@@ -25,6 +25,7 @@ export class Picks {
   #hovered: Id | undefined;
   #outline: Outline = { selected: [], hovered: [] };
   #inspected: readonly Inspected[] = [];
+  #reading: Reading | undefined;
   #menu: Menu | undefined;
   #wallSpot: WallSpot | undefined;
   #properties: readonly Id[] | undefined;
@@ -145,6 +146,11 @@ export class Picks {
     this.#changed();
   }
 
+  /** The read that outlines the selection: another object after each pick and answer. */
+  get reading(): Reading | undefined {
+    return this.#reading;
+  }
+
   get selected(): readonly Id[] {
     return this.#shown.selection;
   }
@@ -258,7 +264,7 @@ export class Picks {
   #select(selection: readonly Picked[]): void {
     const reading = this.#read(selection.map(({ id }) => id));
 
-    this.#selection = selection;
+    [this.#selection, this.#reading] = [selection, reading];
     this.#outline = { ...this.#outline, selected: meshesIn(reading) };
     this.#inspected = inspectedOf(selection, reading);
     this.#changed();

@@ -4,6 +4,7 @@ import type { Camera } from "./camera.ts";
 import type { Seen } from "./cameras.ts";
 import type { Mode } from "./filter.ts";
 import { handlesOf, movedBy, type Grip, type Handle } from "./gizmo.ts";
+import type { Labelled } from "./labels.ts";
 import type { Picking } from "./picking.ts";
 import type { Toggles } from "./presses.ts";
 import type { Shell } from "./surfaces.ts";
@@ -25,6 +26,8 @@ export interface View extends Shown, Shell, Picking, Toggles {
   readonly handles: readonly Handle[];
   /** What the mode waits for: an object picked, and in Resize and Edit shape only one. */
   readonly asks?: "object";
+  /** Each canvas's labels, by the host's name for it. */
+  readonly labels: Readonly<Record<string, Labelled>>;
 }
 
 export interface Parts {
@@ -39,6 +42,7 @@ export interface Parts {
   readonly picking: Picking;
   /** Where the gizmo stands; none outside Move and Rotate and without a selection. */
   readonly grip: Grip | undefined;
+  readonly labels: Readonly<Record<string, Labelled>>;
 }
 
 const PARTS: readonly (keyof Parts)[] = [
@@ -52,6 +56,7 @@ const PARTS: readonly (keyof Parts)[] = [
   "shown",
   "picking",
   "grip",
+  "labels",
 ];
 
 /** Whether no part of `after` is another object than in `before`. */
@@ -69,6 +74,7 @@ function viewOf({
   shown,
   picking,
   grip,
+  labels,
 }: Parts): View {
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
   const several = SINGLE.includes(mode) && picking.selection.length > 1;
@@ -85,6 +91,7 @@ function viewOf({
     ...picking,
     ...shown,
     handles: handlesOf(mode, moved, camera),
+    labels,
     ...(asks && { asks: "object" }),
   };
 }
