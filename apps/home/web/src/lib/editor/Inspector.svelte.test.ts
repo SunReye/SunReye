@@ -144,7 +144,7 @@ test("a sloped roof face picked in Modules offers the ready dormers; one chosen 
     .toBeVisible();
 });
 
-test("the selection's numbers show the language's decimal comma", async () => {
+test("the selection's numbers show the language's decimal comma, and a typed comma is taken", async () => {
   const engine = openEngine(wasm);
 
   engine.apply({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
@@ -163,6 +163,36 @@ test("the selection's numbers show the language's decimal comma", async () => {
 
   await press("mouse", [[canvas.left + x, canvas.top + y]]);
 
-  await expect.element(page.getByRole("textbox")).toHaveValue("35,0");
+  const pitch = page.getByRole("textbox");
+
+  await expect.element(pitch).toHaveValue("35,0");
   await expect.element(page.getByText("58,2 m²").first()).toBeVisible();
+
+  await userEvent.fill(pitch, "40,5");
+  await userEvent.keyboard("{Tab}");
+
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .toBeVisible();
+  await expect.element(pitch).toHaveValue("40,5");
+});
+
+test("a stored house away from the origin opens in the middle of the canvas between its zones", async () => {
+  const engine = openEngine(wasm);
+
+  engine.apply({ op: "placeTemplate", template: "detachedHouse", corner: [40, 30] });
+
+  const house = engine.save();
+
+  if (house instanceof Object) throw new TypeError(house.refused.code);
+
+  await opened(keeping(), house);
+
+  // The bars take 64 px along the top and the rail 64 px down the left (ADR 35 *Zones*).
+  const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
+  const middle = [64 + (canvas.width - 64) / 2, 64 + (canvas.height - 64) / 2] as const;
+
+  await press("mouse", [[canvas.left + middle[0], canvas.top + middle[1]]]);
+
+  await expect.element(page.getByRole("region", { name: "Baukörper" })).toBeVisible();
 });
