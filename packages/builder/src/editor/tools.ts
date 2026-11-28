@@ -4,17 +4,10 @@ import { OUTLINING, type Filter, type Mode } from "./filter.ts";
 import { outlining } from "./outlining.ts";
 import { rectangle } from "./rectangle.ts";
 import { select } from "./select.ts";
-import {
-  Button,
-  type Desk,
-  type Modifiers,
-  type PointerInput,
-  type Pointed,
-  type Tool,
-} from "./tool.ts";
+import { type Desk, type Modifiers, type PointerInput, type Pointed, type Tool } from "./tool.ts";
 import { transform } from "./transform.ts";
 
-export { Button, select };
+export { select };
 
 export type { Desk, Modifiers, Mode, PointerInput, Pointed, Tool };
 

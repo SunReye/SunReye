@@ -7,8 +7,11 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { settle } from "../motion/clock.harness.ts";
+import { onDesktop } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
+
+onDesktop();
 
 const store: Store = {
   save: () => Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] }),

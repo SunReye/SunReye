@@ -1,6 +1,6 @@
 // Shared by the editor's component tests: what its canvas drew, counted on WebGL's own calls, and
 // where a pointer lands on it.
-import { vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { page } from "vitest/browser";
 import { playFrame } from "../motion/clock.harness.ts";
 
@@ -33,4 +33,16 @@ export function onCanvas(across: number, down: number): [number, number] {
     .getBoundingClientRect();
 
   return [left + across * width, top + down * height];
+}
+
+/** Runs the file's tests on a landscape laptop screen: the inspector a column beside the canvas.
+ * The page's 414 px width is a phone's, where it is a sheet that peeks (#929); the tab's viewport
+ * goes back after each test, as the next file starts on it. */
+export function onDesktop(): void {
+  beforeEach(async () => {
+    await page.viewport(1280, 800);
+  });
+  afterEach(async () => {
+    await page.viewport(414, 896);
+  });
 }
