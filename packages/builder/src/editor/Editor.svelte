@@ -117,6 +117,11 @@
     editor?.enter(entry);
   }
 
+  /** A row of the inspector's list clicked: its object is selected. */
+  function select(id: number) {
+    editor?.select(id);
+  }
+
   /** Values typed into the value box, one for each field. */
   function type(values: readonly number[]) {
     editor?.type(values);
@@ -219,6 +224,7 @@
       }}
       onact={act}
       onenter={enter}
+      onselect={select}
     />
   {/if}
 </div>

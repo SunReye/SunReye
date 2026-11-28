@@ -159,5 +159,18 @@
   "editor_snap": "Snap",
   "editor_inspector_pull": "Pull up the inspector",
   "editor_add_draw": "Draw",
-  "editor_status": "Status"
+  "editor_status": "Status",
+  "editor_row_building": "Building {number}",
+  "editor_row_drawing": "Drawing {number}",
+  "editor_row_part": "Part {number}",
+  "editor_row_dormer": "Dormer {number}",
+  "editor_row_face": "Roof face {number}",
+  "editor_selected_count": "{count} objects",
+  "editor_field_east": "East",
+  "editor_field_south": "South",
+  "editor_turn_by": "Turn by",
+  "editor_size": "Size",
+  "editor_place": "Position",
+  "editor_roof": "Roof",
+  "editor_level_list": "Objects"
 }

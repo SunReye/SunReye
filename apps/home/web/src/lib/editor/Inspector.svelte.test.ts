@@ -111,8 +111,9 @@ test("the Buildings level adds a ready roof; Back goes out to the root", async (
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
 
-  await userEvent.click(page.getByRole("button", { name: "Zurück" }));
-  await userEvent.click(page.getByRole("button", { name: "Zurück" }));
+  // Back names the page above: the level, then the root.
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Inspektor" }));
 
   await expect.element(page.getByRole("button", { name: "Module" })).toBeVisible();
 });
@@ -163,7 +164,7 @@ test("the selection's numbers show the language's decimal comma, and a typed com
 
   await press("mouse", [[canvas.left + x, canvas.top + y]]);
 
-  const pitch = page.getByRole("textbox");
+  const pitch = page.getByRole("textbox", { name: "Neigung" });
 
   await expect.element(pitch).toHaveValue("35,0");
   await expect.element(page.getByText("58,2 m²").first()).toBeVisible();

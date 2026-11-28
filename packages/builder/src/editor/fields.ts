@@ -1,0 +1,79 @@
+// The inspector's rows of numbers for one selected element (ADR 31 *The inspector's numbers*,
+// #941): what each shows, in which group, and which a value can be typed into.
+import { m } from "../paraglide/messages.js";
+import type { Measure, Measured } from "./measures.ts";
+import type { Inspected } from "./picking.ts";
+
+export type Field = "eaveHeight" | "pitch" | Measure;
+
+/** One row: a number shown with `digits` decimals, typed into where it has a field. */
+export interface Shown {
+  readonly label: string;
+  readonly field?: Field;
+  readonly value: number;
+  readonly digits: number;
+  readonly unit: string;
+}
+
+export interface Group {
+  readonly title: string;
+  readonly rows: readonly Shown[];
+}
+
+const metres = (label: string, value: number, field?: Field): Shown => ({
+  label,
+  value,
+  digits: 2,
+  unit: "m",
+  ...(field !== undefined && { field }),
+});
+
+/** A building's or part's length and width, and its eave and ridge heights. */
+function sizeOf({ values }: Inspected, measured: Measured | undefined): Shown[] {
+  return [
+    ...(measured?.length === undefined
+      ? []
+      : [metres(m.editor_field_length(), measured.length, "length")]),
+    ...(measured?.width === undefined
+      ? []
+      : [metres(m.editor_field_width(), measured.width, "width")]),
+    ...(values?.kind === "part"
+      ? [
+          metres(m.editor_eave_height(), values.eaveHeight, "eaveHeight"),
+          metres(m.editor_ridge_height(), values.ridgeHeight),
+        ]
+      : []),
+  ];
+}
+
+/** Where a building or part stands, and a turn to make: none is stored, so it shows 0. */
+const placeOf = ({ east, south }: Measured): Shown[] => [
+  { label: m.editor_field_east(), field: "east", value: east, digits: 2, unit: "m" },
+  { label: m.editor_field_south(), field: "south", value: south, digits: 2, unit: "m" },
+  { label: m.editor_turn_by(), field: "turn", value: 0, digits: 1, unit: "°" },
+];
+
+/** The groups of rows `one` shows, with `measured` where it measures it. */
+export function groupsOf(one: Inspected, measured: Measured | undefined): readonly Group[] {
+  const { values } = one;
+
+  if (values?.kind === "face")
+    return [
+      {
+        title: m.editor_roof(),
+        rows: [
+          { label: m.editor_pitch(), field: "pitch", value: values.pitch, digits: 1, unit: "°" },
+          { label: m.editor_area(), value: values.area, digits: 1, unit: "m²" },
+          { label: m.editor_module_area(), value: values.moduleArea, digits: 1, unit: "m²" },
+        ],
+      },
+    ];
+
+  const own = measured?.id === one.id ? measured : undefined;
+  const size = sizeOf(one, own);
+
+  return [
+    ...(size.length > 0 ? [{ title: m.editor_size(), rows: size }] : []),
+    ...(own === undefined ? [] : [{ title: m.editor_place(), rows: placeOf(own) }]),
+  ];
+}

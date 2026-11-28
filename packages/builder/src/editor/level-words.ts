@@ -1,4 +1,10 @@
-// The inspector's drill-in levels by their names (ADR 35 *Layout*, #928).
+// The inspector's drill-in levels by their names and icons (ADR 35 *Layout*, #928, #941).
+import type { Component } from "svelte";
+import Cable from "@lucide/svelte/icons/cable";
+import House from "@lucide/svelte/icons/house";
+import PlugZap from "@lucide/svelte/icons/plug-zap";
+import SolarPanel from "@lucide/svelte/icons/solar-panel";
+import Trees from "@lucide/svelte/icons/trees";
 import { m } from "../paraglide/messages.js";
 import type { Level } from "./surfaces.ts";
 
@@ -14,5 +20,13 @@ export const LEVELS = [
 const NAMES = new Map<Level, () => string>(LEVELS);
 
 /** The title of the inspector drilled into `level`, or at its root. */
-export const titleOf = (level: Level | undefined): string =>
+export const titleOf = (level?: Level): string =>
   (level === undefined ? undefined : NAMES.get(level)?.()) ?? m.editor_inspector();
+
+export const LEVEL_ICONS: Readonly<Record<Level, Component<{ class?: string }>>> = {
+  buildings: House,
+  surroundings: Trees,
+  equipment: PlugZap,
+  modules: SolarPanel,
+  strings: Cable,
+};
