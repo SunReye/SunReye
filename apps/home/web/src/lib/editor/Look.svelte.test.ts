@@ -1,8 +1,11 @@
-// The editor's look in the browser (#930, ADR 35 Look): the renderer's frames are held to the
+// The editor's look in the browser (#930, #939, ADR 35 Look): the renderer's frames are held to the
 // browser's frame limit and a change is never lost to it; a parallel camera is drawn by the one
-// studio the canvas has. Nothing here judges a pixel.
+// studio the canvas has; a drag's frames make nothing the GPU already holds. Nothing here judges a
+// pixel.
 import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
+import { openEngine, type Answer, type Operation, type Refused } from "@sunreye/scene";
+import { fetchWasm } from "@sunreye/builder/editor";
 import { motion } from "../../../../../../packages/builder/src/motion/tier.svelte.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { frameLimit } from "../../../../../../packages/builder/src/scene/frame-limit.svelte.ts";
@@ -136,5 +139,60 @@ test("the frame watch is held until the first frame is drawn, and not after it",
   screen.run(2);
   expect(release).toHaveBeenCalled();
 
+  renderer.dispose();
+});
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
+function done(answer: Answer | Refused): Answer {
+  if ("refused" in answer) throw new TypeError(answer.refused.code);
+
+  return answer;
+}
+
+/** A gable house: moved, each of its meshes keeps its corners, and each run of its trim. */
+const SATTELDACH: Operation = {
+  op: "placeRoof",
+  roof: "satteldach",
+  corner: [0, 0],
+  width: 10,
+  depth: 8,
+  eaveHeight: 3,
+  top: 5,
+};
+
+test("a drag's frames compile no program and make no buffer for a mesh that keeps its corners", async () => {
+  const screen = display();
+  const { renderer } = opened();
+  const engine = openEngine(await fetchWasm());
+
+  renderer.look({ camera: { target: [5, 0, -4], azimuth: 35, elevation: 35, distance: 30 } });
+  renderer.show(done(engine.apply(SATTELDACH)));
+
+  const building = engine.elements().find((element) => element.kind === "building")?.id ?? 0;
+
+  const moved = (step: number): Operation => ({
+    op: "move",
+    ids: [building],
+    offset: [step / 10, 0],
+  });
+
+  done(engine.begin(moved(0)));
+
+  // The first preview and its frame: everything a drag draws is made once.
+  renderer.show(done(engine.preview(moved(1))));
+  screen.run(2);
+
+  const linked = vi.spyOn(WebGL2RenderingContext.prototype, "linkProgram");
+  const buffers = vi.spyOn(WebGL2RenderingContext.prototype, "createBuffer");
+
+  for (let step = 2; step < 12; step++) {
+    renderer.show(done(engine.preview(moved(step))));
+    screen.run(2);
+  }
+
+  expect(linked).not.toHaveBeenCalled();
+  expect(buffers).not.toHaveBeenCalled();
+
+  engine.commit();
   renderer.dispose();
 });

@@ -12,7 +12,7 @@ import {
   type Operation,
   type Refused,
 } from "@sunreye/scene";
-import { Mesh, MeshStandardMaterial, type InstancedMesh } from "three";
+import { Box3, Mesh, MeshStandardMaterial, Sphere, type InstancedMesh } from "three";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
 import { TONE } from "../../../../../../packages/builder/src/scene/materials.ts";
 
@@ -111,6 +111,56 @@ test("an answered mesh is drawn in place of the one of its id, and the trim foll
 
   expect(trims(model)).toHaveLength(0);
   expect(solids(model)).toHaveLength(4);
+});
+
+/** The sphere the renderer culls `solid` by: worked out once, and kept until cleared. */
+function seen(solid: Mesh): Sphere {
+  if (solid.geometry.boundingSphere === null) solid.geometry.computeBoundingSphere();
+
+  return solid.geometry.boundingSphere ?? new Sphere();
+}
+
+test("a mesh moved by a drag is drawn where it went, and is seen there and not where it was", () => {
+  const engine = openEngine(instance.exports);
+  const model = new Model();
+
+  model.show(done(engine.apply(SATTELDACH)));
+
+  const building = engine.elements().find((element) => element.kind === "building")?.id ?? 0;
+  const bounds = (): Box3 => new Box3().setFromObject(model.group);
+  const before = bounds();
+
+  for (const solid of solids(model)) seen(solid);
+
+  for (const run of trims(model)) run.computeBoundingSphere();
+
+  done(engine.begin({ op: "move", ids: [building], offset: [0, 0] }));
+
+  // Further each time than the house is wide: nothing of where it stood is where it went.
+  for (const east of [30, 60]) {
+    model.show(done(engine.preview({ op: "move", ids: [building], offset: [east, 0] })));
+
+    const after = bounds();
+
+    expect(after.min.x).toBeCloseTo(before.min.x + east, 3);
+    expect(after.max.x).toBeCloseTo(before.max.x + east, 3);
+
+    for (const solid of solids(model)) {
+      const { center } = seen(solid);
+
+      expect(center.x).toBeGreaterThan(after.min.x);
+      expect(center.x).toBeLessThan(after.max.x);
+    }
+
+    // A run of trim is culled by its instances' sphere, kept the same way.
+    for (const run of trims(model)) {
+      if (run.boundingSphere === null) run.computeBoundingSphere();
+
+      expect(run.boundingSphere?.center.x).toBeGreaterThan(after.min.x);
+    }
+  }
+
+  engine.commit();
 });
 
 test("an answer that names no mesh leaves the model as it is", () => {

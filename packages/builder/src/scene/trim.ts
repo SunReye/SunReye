@@ -124,15 +124,11 @@ const HUNG = 0.05;
 const toThree = ([east, north, up]: Point): Vector3 => new Vector3(east, up, 0 - north);
 
 /** An edge with its round's radius and how far the round hangs under it. */
-type Round = Edge & { readonly radius: number; readonly drop: number };
+export type Round = Edge & { readonly radius: number; readonly drop: number };
 
-/** Rounds laid along `run` in one instanced mesh. */
-function rounds(
-  run: readonly Round[],
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
-  material: MeshStandardMaterial,
-): InstancedMesh {
-  const mesh = new InstancedMesh(new CylinderGeometry(1, 1, 1, 8, 1, true), material, run.length);
+/** Lays `run` into `mesh`'s instances, which hold at least as many; it draws that many. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+export function lay(mesh: InstancedMesh, run: readonly Round[]): void {
   const [matrix, turn, up] = [new Matrix4(), new Quaternion(), new Vector3(0, 1, 0)];
 
   for (const [i, { from, to, colour, radius, drop }] of run.entries()) {
@@ -146,6 +142,24 @@ function rounds(
     mesh.setColorAt(i, new Color(colour ?? ROOF));
   }
 
+  mesh.count = run.length;
+  mesh.instanceMatrix.needsUpdate = true;
+
+  if (mesh.instanceColor !== null) mesh.instanceColor.needsUpdate = true;
+
+  // Worked out again where next asked: culling reads them.
+  mesh.boundingBox = mesh.boundingSphere = null;
+}
+
+/** Rounds laid along `run` in one instanced mesh. */
+export function rounds(
+  run: readonly Round[],
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+  material: MeshStandardMaterial,
+): InstancedMesh {
+  const mesh = new InstancedMesh(new CylinderGeometry(1, 1, 1, 8, 1, true), material, run.length);
+
+  lay(mesh, run);
   mesh.name = "trim";
 
   return mesh;
@@ -155,9 +169,9 @@ const round = (edge: Edge, radius: number): Round => Object.assign({ radius, dro
 
 const matte = (): MeshStandardMaterial => new MeshStandardMaterial({ roughness: 0.92 });
 
-/** The trim of the pitched roofs among `faces`: caps and verges in the roof's colour, and
- * gutters in the roof's own tone, all matte; nothing without any. */
-export function trim(faces: readonly Face[]): InstancedMesh[] {
+/** The rounds of the trim of the pitched roofs among `faces`: a run of caps and verges in the
+ * roof's colour, and one of gutters in the roof's own tone; none that is empty. */
+export function runs(faces: readonly Face[]): (readonly Round[])[] {
   const { ridges, eaves, verges } = edges(faces);
 
   const caps: Round[] = [
@@ -167,8 +181,11 @@ export function trim(faces: readonly Face[]): InstancedMesh[] {
 
   const gutters = eaves.map(({ from, to }) => ({ from, to, radius: GUTTER, drop: HUNG }));
 
-  return [
-    ...(caps.length === 0 ? [] : [rounds(caps, matte())]),
-    ...(gutters.length === 0 ? [] : [rounds(gutters, matte())]),
-  ];
+  return [caps, gutters].filter((run: readonly Round[]) => run.length > 0);
+}
+
+/** The trim of the pitched roofs among `faces`: caps and verges in the roof's colour, and
+ * gutters in the roof's own tone, all matte; nothing without any. */
+export function trim(faces: readonly Face[]): InstancedMesh[] {
+  return runs(faces).map((run) => rounds(run, matte()));
 }
