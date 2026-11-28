@@ -46,6 +46,12 @@ It replaces ADR 20's flight in front of a face on a phone.
 - Nothing else frames: a ready shape goes where it was asked for, and an edit, a resize of the canvas or an undo never moves the camera.
 - *Zoom and air.* The zoom reaches from 1 m to 500 m. The air (ADR 35, *Look*) starts no nearer than the far side of the plot from wherever the camera stands, so no reachable distance fogs the model out.
 
+**(amended 2026-11-28, spec #908 *Labels*, #942)** *Labels in the editor.* The editor's labels are canvas chips (ADR 21) over each canvas, laid as ADR 35's *Labels*: in rows round the labelled objects, each row in its objects' order across the canvas, wrapping when too wide, never overlapping and inside the canvas between its zones.
+- Until #910 and #911 bring module and string labels, a label stands for each selected object and says its kind and the engine's numbers for it (a part its eave and ridge heights, a roof face its pitch and area).
+- The rows lie above the labelled objects, or below them where there is no room above. A leader runs from a ring at the object's top to the chip's nearer edge.
+- The 16 px rule is judged per canvas by the controller: each object's place across the canvas, and each side of the box round the labelled objects, are held until the camera or an edit has moved them more than 16 px, then pulled along to 16 px behind. A new selection or canvas size lays the rows afresh. The leader's object end always follows its object.
+- While a drag runs no label shows: the value box speaks for the drag, and the engine reads nothing until it ends.
+
 ## Considered options
 
 - **Separate navigations per canvas** (ADR 20, `orbit`, `plan`, `model`), and a studio per canvas (ADR 25, *Two views on one scene*). Replaced by one editor with two cameras.

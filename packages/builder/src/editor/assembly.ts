@@ -2,6 +2,7 @@
 // handed of them. The controller holds the mode chosen and the view state; the rest is here.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's parts change in place. */
 import { Drag } from "./drag.ts";
+import { Labels } from "./labels.ts";
 import type { Desk } from "./mode.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
@@ -49,7 +50,9 @@ export function assembled(
     views.leave((face) => deleted.includes(face));
   });
 
-  return { ...own, engine, picks, session, views, drag, steps, surfaces, now: clock.now };
+  const labels = new Labels({ picks, views, running: () => drag.running });
+
+  return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, now: clock.now };
 }
 
 /** The desk of a mode pressed on canvas `name`. */
