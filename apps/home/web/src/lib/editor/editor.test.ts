@@ -1,9 +1,11 @@
 /// <reference types="bun" />
 // The editor's controller (#908, #922): pointer rays, keys and actions in; engine calls, the view
 // state and the saved document out. Every editing test names its mode (ADR 31).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
-import { aimed, bench, clickOn, key, made, named, pointer, saved } from "./editor.harness.ts";
+import { aimed, bench, clickOn, key, named, pointer, saved } from "./editor.harness.ts";
+import { asked, writes } from "./line.harness.ts";
 
 /** An empty scene's document once a rectangle's eleven ids were handed out and taken back. */
 const UNDONE = '{"version":1,"nextId":12,"scene":{"buildings":[]}}';
@@ -62,13 +64,13 @@ test("in Rectangle, chosen with B, two clicks draw a building as one undo step",
 
   clickOn(editor, [0, 0]);
 
-  expect(named(calls)).toEqual([]);
+  expect(writes(calls)).toEqual([]);
   expect(editor.view.unsaved).toBe(false);
 
   clickOn(editor, [4, -3]);
 
-  expect(named(calls)).toEqual(["apply"]);
-  expect(made(calls)).toEqual([
+  expect(writes(calls)).toEqual(["apply"]);
+  expect(asked(calls)).toEqual([
     [
       {
         op: "drawRectangle",
@@ -126,7 +128,7 @@ test("in Rectangle a click above the horizon sets no corner", () => {
   pointer(editor, "up", [400, 100]);
 
   expect(editor.view.rectangle).toBeUndefined();
-  expect(named(calls)).toEqual([]);
+  expect(writes(calls)).toEqual([]);
 });
 
 test("in Rectangle a second click the engine refuses draws nothing and keeps the corner", () => {
@@ -137,8 +139,8 @@ test("in Rectangle a second click the engine refuses draws nothing and keeps the
   clickOn(editor, [2, 2]);
   clickOn(editor, [2, 2]);
 
-  expect(named(calls)).toEqual(["apply"]);
-  expect(calls[0]?.result).toHaveProperty("refused");
+  expect(writes(calls)).toEqual(["apply"]);
+  expect(calls.find(({ name }) => name === "apply")?.result).toHaveProperty("refused");
   expect(saved(engine)).toBe(empty);
   expect(editor.view.unsaved).toBe(false);
   expect(editor.view.rectangle).toBeDefined();
@@ -158,7 +160,7 @@ test("Esc takes back one step at a time: Rectangle's corner, then the mode", () 
   expect(editor.view.mode).toBe("select");
 
   expect(key(editor, "Escape")).toBe(false);
-  expect(named(calls)).toEqual([]);
+  expect(writes(calls)).toEqual([]);
 });
 
 test("a mode is chosen as an action too, and leaving Rectangle drops its corner", () => {

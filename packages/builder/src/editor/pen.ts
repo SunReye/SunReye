@@ -20,7 +20,7 @@ const REACH = 16;
 /** How many times as far an edge still sets a direction, parallel or square to it. */
 const ALIGNING = 6;
 
-const GROUND: Level = { standing: "ground", height: 0 };
+export const GROUND: Level = { standing: "ground", height: 0 };
 
 /** What the engine reads of element `id`; nothing where it refuses. */
 function valueOf({ reads }: Desk, id: Id): Derived | undefined {
@@ -95,17 +95,18 @@ function radiusAt([x, z]: Flat, { height }: Level, { camera, canvas }: Desk): nu
   return REACH / Math.max(Math.min(across(east), across(south)), Number.EPSILON);
 }
 
-/** Where `ray` points on `level`, snapped unless `off`, from the chain's last point `from`. */
-export function penned(
-  ray: Ray,
+/** `place` on `level`, snapped unless `off`, from the chain's last point `from`; the edges `skip`
+ * names are no candidates (a dragged point's own: the engine leaves out only what is moved). */
+export function snappedAt(
+  place: Flat,
   level: Level,
   desk: Desk,
-  { from, off }: { readonly from?: Flat; readonly off: boolean },
-): Snapped | undefined {
-  const place = placeOn(ray, level, desk);
-
-  if (place === undefined) return undefined;
-
+  {
+    from,
+    off,
+    skip = [],
+  }: { readonly from?: Flat; readonly off: boolean; readonly skip?: readonly Id[] },
+): Snapped {
   const radius = radiusAt(place, level, desk);
 
   const nearby = off
@@ -116,10 +117,22 @@ export function penned(
 
   return snapped({
     place,
-    nearby,
+    nearby: { ...nearby, edges: nearby.edges.filter(({ id }) => !skip.includes(id)) },
     radius,
     off,
     ...(from && { from }),
     ...(level.eave && { eave: level.eave }),
   });
+}
+
+/** Where `ray` points on `level`, snapped unless `off`, from the chain's last point `from`. */
+export function penned(
+  ray: Ray,
+  level: Level,
+  desk: Desk,
+  snapping: { readonly from?: Flat; readonly off: boolean },
+): Snapped | undefined {
+  const place = placeOn(ray, level, desk);
+
+  return place && snappedAt(place, level, desk, snapping);
 }

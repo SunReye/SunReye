@@ -6,7 +6,7 @@ import { expect, test } from "bun:test";
 import type { Editor } from "../../../../../../packages/builder/src/editor/editor.ts";
 import type { Call } from "../../../../../../packages/builder/src/editor/observed.ts";
 import { aimed, bench, clickOn, documentOf, key, named, saved } from "./editor.harness.ts";
-import { applied, edits, pointsOf } from "./line.harness.ts";
+import { applied, asked, pointsOf } from "./line.harness.ts";
 
 /** A closed triangle drawn, left by no chain: nothing takes it out. */
 const TRIANGLE = documentOf({
@@ -32,7 +32,7 @@ test("in Line, chosen with L, each click after the first draws a line from the l
   clickOn(editor, [4, -3]);
   clickOn(editor, [4, -7]);
 
-  expect(edits(calls)).toEqual([
+  expect(asked(calls)).toEqual([
     [
       {
         op: "drawLine",
@@ -66,7 +66,7 @@ test("in Line a click near a point drawn snaps to its exact place and names the 
 
   clickOn(editor, [1.3, -2.3]);
 
-  expect(edits(calls)).toEqual([
+  expect(asked(calls)).toEqual([
     [
       {
         op: "drawLine",
@@ -90,7 +90,7 @@ test("in Line, Alt held draws where the pointer is and names no snap", () => {
 
   clickOn(editor, [1.3, -2.3], { held: { alt: true } });
 
-  expect(edits(calls)).toEqual([
+  expect(asked(calls)).toEqual([
     [
       {
         op: "drawLine",
