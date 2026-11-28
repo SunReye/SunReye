@@ -5,6 +5,7 @@
 import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import type { Drafts } from "./draft.ts";
 import type { Mode } from "./filter.ts";
+import { Listing, type Row } from "./listing.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
@@ -64,6 +65,8 @@ export interface Shell extends Saving {
   readonly templates: boolean;
   /** The add list offers the ready dormers: one sloped roof face is selected. */
   readonly dormers: boolean;
+  /** The objects the level lists; none at the root. */
+  readonly listed: readonly Row[];
 }
 
 export interface Surfacing {
@@ -77,10 +80,7 @@ export interface Surfacing {
   /** The stored document the scene opens on; none for an empty scene. */
   readonly document?: string | undefined;
   /** Told what the document's load answered; knows what a part is of. */
-  readonly picks: Pick<
-    Picks,
-    "answered" | "known" | "take" | "filter" | "selected" | "shown" | "inspect"
-  >;
+  readonly picks: Picks;
   /** The filter in force at the root. */
   readonly root: string;
   /** Told when a Save's answer changes what shows. */
@@ -97,6 +97,8 @@ export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
   readonly #ready: Readies;
+  /** The level's list, and what a row clicked selects. */
+  readonly listing: Listing;
   #level: Level | undefined;
   /** The scene opened empty and no template was declined. */
   #templates: boolean;
@@ -118,6 +120,7 @@ export class Surfaces {
 
     this.#reach = reach;
     this.#ready = new Readies({ engine, known: picks.known });
+    this.listing = new Listing(picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
     this.#saving = this.session.shown;
@@ -128,7 +131,8 @@ export class Surfaces {
   get shown(): Shell {
     if (
       this.#saving !== this.session.shown ||
-      this.#inspected !== this.#reach.picks.shown.inspected
+      this.#inspected !== this.#reach.picks.shown.inspected ||
+      this.#listed() !== this.#shown.listed
     )
       this.#shown = this.#made();
 
@@ -207,6 +211,11 @@ export class Surfaces {
     return true;
   }
 
+  /** The rows of the level in force. */
+  #listed(): readonly Row[] {
+    return this.listing.rows(this.#level);
+  }
+
   /** A value entered: the day, or an element's number as one undo step. */
   enter(entry: Entry): void {
     if ("day" in entry) {
@@ -268,6 +277,7 @@ export class Surfaces {
       ...this.#saving,
       templates: this.#templates && this.session.untouched,
       dormers: slopedOf(this.#inspected) !== undefined,
+      listed: this.#listed(),
       ...(level !== undefined && { level }),
     };
   }

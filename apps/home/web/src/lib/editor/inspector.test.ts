@@ -33,7 +33,8 @@ test("in Select each level puts its filter in force; the root and an empty scene
 
   expect(editor.view.level).toBeUndefined();
   expect(editor.view.filter).toBe("dach");
-  expect(named(calls)).toEqual([]);
+  // A level's list reads the elements; nothing is edited.
+  expect(named(calls).filter((name) => name !== "elements")).toEqual([]);
 });
 
 test("in Select a click on a house drills the inspector to its part with its numbers, and back", () => {
@@ -120,7 +121,7 @@ test("in Select a pitch typed for a roof face in the Modules level sets it, one 
   calls.length = 0;
   editor.enter({ id, field: "pitch", value: 40 });
 
-  const applied = calls.filter(({ name }) => name !== "read");
+  const applied = calls.filter(({ name }) => name !== "read" && name !== "elements");
 
   expect(named(applied)).toEqual(["apply"]);
   expect(applied[0]?.args).toEqual([{ op: "setPitch", face: id, pitch: 40 }]);
