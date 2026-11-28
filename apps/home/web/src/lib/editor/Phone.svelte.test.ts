@@ -23,7 +23,7 @@ const keeping: Store = {
 };
 
 /** The editor as Home opens it, on `document` where one is stored. */
-async function opened(document?: string): Promise<void> {
+async function mount(document?: string): Promise<void> {
   await render(Editor, {
     wasm,
     store: keeping,
@@ -32,8 +32,11 @@ async function opened(document?: string): Promise<void> {
     refusal,
     ...(document !== undefined && { document }),
   });
-  await settle(() => page.getByRole("toolbar").query() !== null);
+  await settle(() => page.getByRole("complementary").query() !== null);
 }
+
+/** The editor on a house standing, unless `document` is another. */
+const opened = (document = house()) => mount(document);
 
 afterEach(async () => {
   document.documentElement.style.removeProperty("--bar-clear");
@@ -57,6 +60,20 @@ function house(): string {
 
   return stored;
 }
+
+test("on a phone an empty scene's templates are in reach at once: the sheet starts pulled up", async () => {
+  await mount();
+
+  await expect.element(grip()).toHaveAttribute("aria-expanded", "true");
+  await expect
+    .element(page.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }))
+    .toBeVisible();
+
+  await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
+  await userEvent.click(grip());
+
+  await expect.element(grip()).toHaveAttribute("aria-expanded", "false");
+});
 
 test("on a phone the inspector peeks at its header; pulled up it opens and hides the lower zones", async () => {
   await opened();

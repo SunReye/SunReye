@@ -55,7 +55,7 @@ async function opened(document?: string): Promise<void> {
 }
 
 test("on a touch device Snap and Mehrfach stand at the foot of the mode bar and turn over", async () => {
-  await opened();
+  await opened(house());
 
   const names = page
     .getByRole("toolbar")

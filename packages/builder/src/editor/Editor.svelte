@@ -62,7 +62,7 @@
   /** The inspector sheet is pulled up. */
   let open = $state(false);
 
-  /** The lower zones show unless a pulled-up sheet takes their place. */
+  /** The rail and the lower zones show unless a pulled-up sheet takes their place. */
   const lower = $derived(!(layout.sheeted && open));
 
   /**
@@ -93,6 +93,8 @@
 
     editor = made;
     view = made.view;
+    // Templates and a draft to restore are the inspector's body: a sheet starts pulled up for them.
+    open = made.view.templates || made.view.restore;
 
     return () => {
       unsubscribe();
@@ -101,6 +103,9 @@
   }
 
   function act(action: Action, chosen?: "menu") {
+    // Properties are the inspector's body: a sheet is pulled up to show them.
+    if (action === "properties") open = true;
+
     editor?.act(action, chosen);
   }
 
@@ -191,7 +196,9 @@
       />
     {/each}
     {#if view !== undefined}
-      <EditorRail {view} touch={layout.touch} onact={act} />
+      {#if lower}
+        <EditorRail {view} touch={layout.touch} onact={act} />
+      {/if}
       <EditorZones {view} {lower} onact={act} />
     {/if}
   </div>

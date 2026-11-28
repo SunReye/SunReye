@@ -16,6 +16,9 @@
 
   let adding = $state(false);
 
+  /** The filter draws, so ready roofs and a rectangle can be added where nothing is selected. */
+  const drawing = $derived(view.modes.includes("rectangle"));
+
   /** An addition chosen: the sheet closes, and the item is placed. */
   function add(action: Action) {
     adding = false;
@@ -56,8 +59,8 @@
     {#if view.dormers}
       <EditorReady kind="dormer" onact={add} />
     {/if}
-    <EditorReady kind="roof" onact={add} />
-    {#if view.modes.includes("rectangle")}
+    {#if drawing}
+      <EditorReady kind="roof" onact={add} />
       <section class="flex flex-col gap-1" aria-label={m.editor_add_draw()}>
         <h3 class="text-sm font-medium">{m.editor_add_draw()}</h3>
         <Button
@@ -71,6 +74,9 @@
           {m.editor_mode_rectangle()}
         </Button>
       </section>
+    {/if}
+    {#if !view.dormers && !drawing}
+      <p class="text-sm text-muted-foreground">{m.editor_level_empty()}</p>
     {/if}
   </div>
 </ResponsiveSheet>

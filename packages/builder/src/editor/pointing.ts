@@ -73,9 +73,16 @@ export class Pointing {
 
   /** A finger held long enough stands for the right click: the mode gives its press up. */
   held(): void {
+    // A drag that began under the finger is the finger's: it is no long press.
+    if (this.#reach.steps.drag.running) {
+      this.#presses.drop();
+
+      return;
+    }
+
     const due = this.#presses.due();
 
-    if (due === undefined || this.#reach.steps.drag.running) return;
+    if (due === undefined) return;
 
     const canvas = due.canvas ?? this.#reach.cameras.first;
 
@@ -87,14 +94,13 @@ export class Pointing {
    * on an object, no press that drags a handle. */
   #pressed(pointed: Readonly<Pointed>, canvas: string): void {
     const { picks, tool, desk, steps, mode, enter } = this.#reach;
-    const dragging = steps.drag.running;
 
     if (pointed.phase === "down") picks.close();
 
     tool().pointer(pointed, desk(canvas));
     this.#presses.watch(pointed, steps.drag.running);
 
-    if (this.#presses.doubled(pointed, dragging) && ENTERING.includes(mode())) enter();
+    if (this.#presses.doubled(pointed, steps.drag.running) && ENTERING.includes(mode())) enter();
   }
 
   /** The right button let go where it was pressed opens the menu. */
