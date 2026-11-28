@@ -95,6 +95,8 @@ export interface Surfacing {
   readonly framed: () => void;
   /** Puts the filter named so in force. */
   readonly inForce: (name: string) => void;
+  /** A drag runs. */
+  readonly running: () => boolean;
 }
 
 export class Surfaces {
@@ -125,7 +127,7 @@ export class Surfaces {
 
     this.#reach = reach;
     this.#ready = new Readies({ engine, known: picks.known });
-    this.listing = new Listing(picks);
+    this.listing = new Listing(picks, reach.running);
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);

@@ -112,19 +112,25 @@ function rowsOf(
 const NONE: readonly Row[] = [];
 
 /** The rows shown, made again only once the level, the filter or the scene's elements changed,
- * and the selection a row clicked makes. */
+ * never while a drag runs, and the selection a row clicked makes. */
 export class Listing {
   readonly #picks: Picks;
+  readonly #running: () => boolean;
   #rows = NONE;
   #of: readonly unknown[] = [];
 
-  constructor(picks: Picks) {
+  /** `running` holds while a drag runs: its previews keep the list as it was. */
+  constructor(picks: Picks, running: () => boolean) {
     this.#picks = picks;
+    this.#running = running;
   }
 
   rows(level: Level | undefined): readonly Row[] {
     // The root and a level without kinds read no list.
     if (level === undefined || UNDER[level] === undefined) return NONE;
+
+    // A drag's previews would read the list again at every one; its end does.
+    if (this.#running() && level === this.#of[0]) return this.#rows;
 
     const { elements } = this.#picks.known;
     const { pickable } = this.#picks.filter;

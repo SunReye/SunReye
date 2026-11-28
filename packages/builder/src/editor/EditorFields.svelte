@@ -89,6 +89,10 @@
 
 {#each inspected as one (one.id)}
   <section class="flex flex-col gap-3" aria-label={kindWords(one.kind)}>
+    <!-- Several selected: each is named over its numbers. -->
+    {#if inspected.length > 1}
+      <h3 class="px-1 text-sm font-medium">{kindWords(one.kind)}</h3>
+    {/if}
     {#each groupsOf(one, measured) as { title, rows } (title)}
       <div class="flex flex-col gap-1.5">
         <h3 class="px-1 text-xs font-medium text-muted-foreground">{title}</h3>

@@ -3,7 +3,8 @@
 // from the engine's `elements`, and a row clicked selects its object as a click in the canvas
 // would. Every test names its mode (ADR 31).
 import { expect, test } from "bun:test";
-import { bench, clickAt, documentOf } from "./editor.harness.ts";
+import { bench, clickAt, documentOf, key, named, pointer } from "./editor.harness.ts";
+import { dragArrow } from "./transform.harness.ts";
 import { A, B, ON_A, twoHouses } from "./selecting.harness.ts";
 import { dormered, DORMERS, GABLED } from "./shapes.harness.ts";
 
@@ -137,4 +138,17 @@ test("in Select a row the filter does not pick selects nothing", () => {
   editor.select(A.building);
 
   expect(editor.view.selection).toEqual([]);
+});
+
+test("in Move a drag in a level reads the scene's list once, at its end", () => {
+  const { editor, calls } = bench(twoHouses());
+
+  editor.act("level.buildings");
+  clickAt(editor, ON_A);
+  key(editor, "m");
+  calls.length = 0;
+  pointer(editor, "up", dragArrow(editor, "x", [0.5, 1, 1.5, 2]));
+
+  // Its previews leave the list as it was; the commit reads it again.
+  expect(named(calls).filter((name) => name === "elements")).toHaveLength(1);
 });
