@@ -14,8 +14,8 @@ test("in Select a click on a house selects its part in Dach and outlines its mes
 
   expect(editor.view.selection).toEqual([A.part]);
   expect(editor.view.outline.selected).toEqual(A.meshes);
-  // Picked on the release, not the press; nothing edited.
-  expect(named(calls)).toEqual(["pick", "read"]);
+  // Picked on the release, not the press; nothing edited. The inspector reads the part's lengths.
+  expect(named(calls).filter((name) => name !== "read" && name !== "elements")).toEqual(["pick"]);
   expect(editor.view.unsaved).toBe(false);
 
   clickAt(editor, A_WALL);

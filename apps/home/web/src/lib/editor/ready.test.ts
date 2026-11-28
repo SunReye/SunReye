@@ -89,7 +89,7 @@ test("in Select a ready dormer from the menu stands where the face was clicked, 
     width: 2,
     depth: 1.5,
   });
-  expect(named(calls).filter((name) => name !== "read")).toEqual(["apply"]);
+  expect(named(calls).filter((name) => name !== "read" && name !== "elements")).toEqual(["apply"]);
   expect(editor.view.refused).toBeUndefined();
   expect(editor.view.menu).toBeUndefined();
 

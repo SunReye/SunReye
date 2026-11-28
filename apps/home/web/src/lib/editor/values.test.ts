@@ -26,7 +26,7 @@ test("in Rotate a drag on the ring turns clockwise seen from above, the angle si
   calls.length = 0;
   dragRing(editor, [30, 200, 300]);
 
-  const [begin, ...previews] = calls.filter(({ name }) => name !== "read");
+  const [begin, ...previews] = calls.filter(({ name }) => name !== "read" && name !== "elements");
 
   // About the middle of the house, on its top: a turn past south keeps counting.
   expect(begin).toMatchObject({
@@ -177,7 +177,7 @@ test("in Move a value typed during a drag ends it there as one undo step", () =>
   calls.length = 0;
   pointer(editor, "up", last);
 
-  expect(named(calls).filter((name) => name !== "read")).toEqual([]);
+  expect(named(calls).filter((name) => name !== "read" && name !== "elements")).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 

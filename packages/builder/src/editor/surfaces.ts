@@ -6,6 +6,7 @@ import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene
 import type { Drafts } from "./draft.ts";
 import type { Mode } from "./filter.ts";
 import { Listing, type Row } from "./listing.ts";
+import { Measuring, type Measure, type Measured } from "./measures.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
@@ -53,8 +54,9 @@ export type Entry =
   | { readonly day: string }
   | {
       readonly id: Id;
-      /** A part's eave height above what it stands on, or a roof face's pitch. */
-      readonly field: "eaveHeight" | "pitch";
+      /** A part's eave height above what it stands on, a roof face's pitch, or a building's or
+       * part's measure. */
+      readonly field: "eaveHeight" | "pitch" | Measure;
       readonly value: number;
     };
 
@@ -67,6 +69,8 @@ export interface Shell extends Saving {
   readonly dormers: boolean;
   /** The objects the level lists; none at the root. */
   readonly listed: readonly Row[];
+  /** The one building or part selected: its lengths and position. */
+  readonly measured?: Measured;
 }
 
 export interface Surfacing {
@@ -99,6 +103,7 @@ export class Surfaces {
   readonly #ready: Readies;
   /** The level's list, and what a row clicked selects. */
   readonly listing: Listing;
+  readonly #measuring: Measuring;
   #level: Level | undefined;
   /** The scene opened empty and no template was declined. */
   #templates: boolean;
@@ -121,6 +126,7 @@ export class Surfaces {
     this.#reach = reach;
     this.#ready = new Readies({ engine, known: picks.known });
     this.listing = new Listing(picks);
+    this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
     this.#saving = this.session.shown;
@@ -237,6 +243,8 @@ export class Surfaces {
   }: Exclude<Entry, { readonly day: string }>): Operation | undefined {
     if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
 
+    if (field !== "eaveHeight") return this.#measuring.operationOf(id, field, value);
+
     const building = this.#reach.picks.known.buildingOf(id);
 
     return building === undefined
@@ -269,6 +277,7 @@ export class Surfaces {
 
   #made(): Shell {
     const level = this.#level;
+    const measured = this.#measuring.measured;
 
     this.#saving = this.session.shown;
     this.#inspected = this.#reach.picks.shown.inspected;
@@ -278,6 +287,7 @@ export class Surfaces {
       templates: this.#templates && this.session.untouched,
       dormers: slopedOf(this.#inspected) !== undefined,
       listed: this.#listed(),
+      ...(measured !== undefined && { measured }),
       ...(level !== undefined && { level }),
     };
   }

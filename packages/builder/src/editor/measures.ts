@@ -1,0 +1,162 @@
+// The inspector's lengths, position and turn (ADR 31 *Lengths*, *Position*, *Rotation*, #941): one
+// selected building's or part's length and width as Resize's handles read them, and its middle
+// where Move's gizmo stands. A typed one is the operation its handle's drag sends.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
+import type { Engine, Id, Operation, Reading } from "@sunreye/scene";
+import type { Picked } from "./filter.ts";
+import type { Sizer } from "./gizmo.ts";
+import type { Inspected } from "./picking.ts";
+import type { Picks } from "./picks.ts";
+import { placesOf, sizers } from "./sizing.ts";
+import { stoodOn } from "./stood.ts";
+
+/** One selected building's or part's numbers beside the engine's values: metres. */
+export interface Measured {
+  readonly id: Id;
+  /** How far it reaches behind its most easterly wall-line edge. */
+  readonly length?: number;
+  /** How far it reaches behind its most southerly wall-line edge. */
+  readonly width?: number;
+  /** The middle of its points' extent, east and south of the scene's origin: where Move's gizmo
+   * stands, but for overhangs. */
+  readonly east: number;
+  readonly south: number;
+}
+
+/** What the inspector types beside the engine's values: `turn` is an angle to turn by. */
+export type Measure = "length" | "width" | "east" | "south" | "turn";
+
+type Edge = Extract<Sizer, { readonly handle: "edge" }>;
+
+interface Measures {
+  readonly measured: Measured;
+  readonly building: Id;
+  readonly length?: Edge | undefined;
+  readonly width?: Edge | undefined;
+}
+
+/** Outward directions closer than this go as far. */
+const EVEN = 1e-9;
+
+/** Whether `a` goes further along `axis` than `b`, or as far and reaches further. */
+const beyond = (a: Edge, b: Edge, axis: 0 | 2): boolean =>
+  a.outward[axis] > b.outward[axis] + EVEN ||
+  (Math.abs(a.outward[axis] - b.outward[axis]) <= EVEN && a.length > b.length);
+
+/** The edge handle that goes most along `axis`, x east or z south. */
+function sideAlong(handles: readonly Sizer[], axis: 0 | 2): Edge | undefined {
+  let side: Edge | undefined;
+
+  for (const handle of handles)
+    if (handle.handle === "edge" && (side === undefined || beyond(handle, side, axis)))
+      side = handle;
+
+  return side !== undefined && side.outward[axis] > EVEN ? side : undefined;
+}
+
+/** The middle of the extent of `reading`'s points, x and z: exact, where a mesh's corners are
+ * single floats. */
+function middleOf(reading: Reading): readonly [number, number] | undefined {
+  const places = [...placesOf(reading).values()];
+
+  if (places.length === 0) return undefined;
+
+  const middle = (axis: 0 | 1): number => {
+    const all = places.map((place) => place[axis]);
+
+    return (Math.min(...all) + Math.max(...all)) / 2;
+  };
+
+  return [middle(0), middle(1)];
+}
+
+/** The one building or part `selection` holds; none for anything else. */
+function oneOf(selection: readonly Picked[]): Picked | undefined {
+  const [one, ...more] = selection;
+
+  return more.length === 0 && (one?.kind === "building" || one?.kind === "part") ? one : undefined;
+}
+
+function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {
+  const one = oneOf(picks.picked);
+  const building = one && picks.known.buildingOf(one.id);
+  const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;
+
+  if (one === undefined || building === undefined || stood === undefined) return undefined;
+
+  const reading = one.kind === "building" ? stood.all : stood.parts.get(one.id);
+  const centre = reading && middleOf(reading);
+
+  if (centre === undefined) return undefined;
+
+  const handles = sizers(stood);
+  const [length, width] = [sideAlong(handles, 0), sideAlong(handles, 2)];
+
+  return {
+    building,
+    length,
+    width,
+    measured: {
+      id: one.id,
+      ...(length && { length: length.length }),
+      ...(width && { width: width.length }),
+      east: centre[0],
+      south: centre[1],
+    },
+  };
+}
+
+/** The selection's measures, read once per selection the picks show: never during a drag, whose
+ * previews change no selection. */
+export class Measuring {
+  readonly #engine: Pick<Engine, "read">;
+  readonly #picks: Picks;
+  #for: readonly Inspected[] | undefined;
+  #measures: Measures | undefined;
+
+  constructor(engine: Pick<Engine, "read">, picks: Picks) {
+    this.#engine = engine;
+    this.#picks = picks;
+  }
+
+  /** What shows of the selection the picks show now. */
+  get measured(): Measured | undefined {
+    const { inspected } = this.#picks.shown;
+
+    if (inspected !== this.#for) {
+      this.#for = inspected;
+      this.#measures = measuresOf(this.#engine, this.#picks);
+    }
+
+    return this.#measures?.measured;
+  }
+
+  /** The operation that gives `id`'s `field` the `value` typed; none where it is not measured. */
+  operationOf(id: Id, field: Measure, value: number): Operation | undefined {
+    const measures = this.measured?.id === id ? this.#measures : undefined;
+
+    if (measures === undefined) return undefined;
+
+    const { measured, building } = measures;
+    const ids = [id];
+
+    if (field === "turn")
+      return { op: "rotate", ids, centre: [measured.east, measured.south], angle: value };
+
+    if (field === "east") return { op: "move", ids, offset: [value - measured.east, 0] };
+
+    if (field === "south") return { op: "move", ids, offset: [0, value - measured.south] };
+
+    const side = measures[field];
+
+    return (
+      side && {
+        op: "resize",
+        id: building,
+        handle: "edge",
+        edge: side.id,
+        value: value - side.length,
+      }
+    );
+  }
+}
