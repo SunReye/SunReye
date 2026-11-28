@@ -4,9 +4,9 @@
 // are answered while every read is refused.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Mesh } from "@sunreye/scene";
-import type { InstancedMesh } from "three";
+import type { InstancedMesh, MeshStandardMaterial } from "three";
 import type { Face, Point } from "../builder/pv.ts";
-import { trim } from "../scene/trim.ts";
+import { lay, rounds, runs } from "../scene/trim.ts";
 
 export type Surface = "wall" | "roof";
 
@@ -52,7 +52,9 @@ export function surfaceOf(mesh: Mesh): Surface {
 
 /** A corner to the millimetre: two triangles of a mesh give a shared one twice, a rounding apart. */
 function keyed(positions: Float32Array, i: number): string {
-  return [0, 1, 2].map((axis) => Math.round((positions[3 * i + axis] ?? 0) * 1000)).join(",");
+  const at = (axis: number): number => Math.round((positions[3 * i + axis] ?? 0) * 1000);
+
+  return `${at(0)},${at(1)},${at(2)}`;
 }
 
 /** A side by its two corners, whichever way it runs. */
@@ -167,15 +169,39 @@ export function outlineOf(mesh: Mesh): Point[] {
 }
 
 /** The trim of the roof faces whose outlines are `outlines`: ridge caps and verge rounds, gutters
- * along the eaves. Drawn only: none of it shades. */
-export function trimmed(outlines: readonly (readonly Point[])[]): InstancedMesh[] {
+ * along the eaves, in `finish`. Drawn only: none of it shades. A run of the `kept` trim with room
+ * for a new one's rounds, the least such, is laid again, so a drag's previews refill the GPU's
+ * buffers rather than make new ones; what is not used of it is left out. */
+export function trimmed(
+  outlines: readonly (readonly Point[])[],
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+  finish: MeshStandardMaterial,
+  kept: readonly InstancedMesh[] = [],
+): InstancedMesh[] {
   const faces = outlines.flatMap((corners): Face[] =>
     corners.length > 2 ? [{ surface: "roof", corners }] : [],
   );
 
-  const rounds = trim(faces);
+  const spare = [...kept];
 
-  for (const run of rounds) run.castShadow = run.receiveShadow = false;
+  return runs(faces).map((run) => {
+    const room = spare
+      .filter((mesh) => mesh.instanceMatrix.count >= run.length)
+      .toSorted((a, b) => a.instanceMatrix.count - b.instanceMatrix.count);
 
-  return rounds;
+    const [reused] = room;
+
+    if (reused !== undefined) {
+      spare.splice(spare.indexOf(reused), 1);
+      lay(reused, run);
+
+      return reused;
+    }
+
+    const made = rounds(run, finish);
+
+    made.castShadow = made.receiveShadow = false;
+
+    return made;
+  });
 }

@@ -4,11 +4,14 @@
 // in, and where a roof face's edges run, so where its trim lies.
 import { expect, test } from "bun:test";
 import type { Mesh } from "@sunreye/scene";
+import { MeshStandardMaterial } from "three";
 import {
   outlineOf,
   surfaceOf,
   trimmed,
 } from "../../../../../../packages/builder/src/editor/solids.ts";
+
+const FINISH = new MeshStandardMaterial();
 
 /** A mesh of `corners`, each x, y, z (y up), fanned from the first. */
 function mesh(corners: readonly (readonly [number, number, number])[]): Mesh {
@@ -111,22 +114,30 @@ test("pieces that do not make one loop have no outline", () => {
   expect(outlineOf({ positions: new Float32Array(0), indices: new Uint32Array(0) })).toEqual([]);
 });
 
-test("a gable roof's faces are trimmed with a ridge cap, gutters and verges", () => {
+/** A gable roof's two faces, `east` metres east. */
+function pitched(east = 0): Mesh[] {
   const north = mesh([
-    [0, 3, -8],
-    [10, 3, -8],
-    [10, 5, -4],
-    [0, 5, -4],
+    [east, 3, -8],
+    [east + 10, 3, -8],
+    [east + 10, 5, -4],
+    [east, 5, -4],
   ]);
 
   const south = mesh([
-    [10, 3, 0],
-    [0, 3, 0],
-    [0, 5, -4],
-    [10, 5, -4],
+    [east + 10, 3, 0],
+    [east, 3, 0],
+    [east, 5, -4],
+    [east + 10, 5, -4],
   ]);
 
-  const rounds = trimmed([north, south].map((each) => outlineOf(each)));
+  return [north, south];
+}
+
+test("a gable roof's faces are trimmed with a ridge cap, gutters and verges", () => {
+  const rounds = trimmed(
+    pitched().map((each) => outlineOf(each)),
+    FINISH,
+  );
 
   // Caps (the ridge and four verges) in one instanced mesh, gutters in another.
   expect(rounds).toHaveLength(2);
@@ -136,5 +147,43 @@ test("a gable roof's faces are trimmed with a ridge cap, gutters and verges", ()
 });
 
 test("a flat roof has no trim", () => {
-  expect(trimmed([FLAT].map((each) => outlineOf(each)))).toEqual([]);
+  expect(
+    trimmed(
+      [FLAT].map((each) => outlineOf(each)),
+      FINISH,
+    ),
+  ).toEqual([]);
+});
+
+test("kept trim with room for a run is laid again where the roof went, and the rest is made anew", () => {
+  const kept = trimmed(
+    pitched().map((each) => outlineOf(each)),
+    FINISH,
+  );
+
+  // The ridge, the verges and the gutters, 20 m east: the runs of before have room for them.
+  const moved = trimmed(
+    pitched(20).map((each) => outlineOf(each)),
+    FINISH,
+    kept,
+  );
+
+  expect(moved.toSorted((a, b) => a.id - b.id)).toEqual(kept.toSorted((a, b) => a.id - b.id));
+
+  for (const run of moved) {
+    run.computeBoundingSphere();
+    expect(run.boundingSphere?.center.x).toBeCloseTo(25, 0);
+  }
+
+  // A single run with room for only two rounds: the caps' five need a run of their own.
+  const [, gutters] = kept;
+
+  const again = trimmed(
+    pitched().map((each) => outlineOf(each)),
+    FINISH,
+    gutters === undefined ? [] : [gutters],
+  );
+
+  expect(again.map((run) => run.count)).toEqual([5, 2]);
+  expect(again.filter((run) => run === gutters)).toHaveLength(1);
 });

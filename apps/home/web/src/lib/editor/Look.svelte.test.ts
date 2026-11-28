@@ -1,16 +1,22 @@
-// The editor's look in the browser (#930, ADR 35 Look): the renderer's frames are held to the
+// The editor's look in the browser (#930, #939, ADR 35 Look): the renderer's frames are held to the
 // browser's frame limit and a change is never lost to it; a parallel camera is drawn by the one
-// studio the canvas has. Nothing here judges a pixel.
+// studio the canvas has; a drag's frames make nothing the GPU already holds; Ultra refines the
+// picture a drag ends on, and not while it runs. Nothing here judges a pixel.
 import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
+import { openEngine, type Answer, type Operation, type Refused } from "@sunreye/scene";
+import { fetchWasm } from "@sunreye/builder/editor";
 import { motion } from "../../../../../../packages/builder/src/motion/tier.svelte.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { frameLimit } from "../../../../../../packages/builder/src/scene/frame-limit.svelte.ts";
+import { quality } from "../../../../../../packages/builder/src/scene/quality.svelte.ts";
+import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 
 afterEach(() => {
   frameLimit.choice = "unlimited";
+  quality.choice = "auto";
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -135,6 +141,112 @@ test("the frame watch is held until the first frame is drawn, and not after it",
 
   screen.run(2);
   expect(release).toHaveBeenCalled();
+
+  renderer.dispose();
+});
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
+function done(answer: Answer | Refused): Answer {
+  if ("refused" in answer) throw new TypeError(answer.refused.code);
+
+  return answer;
+}
+
+/** A gable house: moved, each of its meshes keeps its corners, and each run of its trim. */
+const SATTELDACH: Operation = {
+  op: "placeRoof",
+  roof: "satteldach",
+  corner: [0, 0],
+  width: 10,
+  depth: 8,
+  eaveHeight: 3,
+  top: 5,
+};
+
+test("a drag's frames compile no program and make no buffer for a mesh that keeps its corners", async () => {
+  const screen = display();
+  const { renderer } = opened();
+  const engine = openEngine(await fetchWasm());
+
+  renderer.look({ camera: { target: [5, 0, -4], azimuth: 35, elevation: 35, distance: 30 } });
+  renderer.show(done(engine.apply(SATTELDACH)));
+
+  const building = engine.elements().find((element) => element.kind === "building")?.id ?? 0;
+
+  const moved = (step: number): Operation => ({
+    op: "move",
+    ids: [building],
+    offset: [step / 10, 0],
+  });
+
+  done(engine.begin(moved(0)));
+
+  // The first preview and its frame: everything a drag draws is made once.
+  renderer.show(done(engine.preview(moved(1))));
+  screen.run(2);
+
+  const linked = vi.spyOn(WebGL2RenderingContext.prototype, "linkProgram");
+  const buffers = vi.spyOn(WebGL2RenderingContext.prototype, "createBuffer");
+
+  for (let step = 2; step < 12; step++) {
+    renderer.show(done(engine.preview(moved(step))));
+    screen.run(2);
+  }
+
+  expect(linked).not.toHaveBeenCalled();
+  expect(buffers).not.toHaveBeenCalled();
+
+  engine.commit();
+  renderer.dispose();
+});
+
+test("Ultra refines the picture a drag ends on in a burst, and nothing while the drag runs", async () => {
+  quality.choice = "ultra";
+
+  const screen = display();
+  const { renderer } = opened();
+  const engine = openEngine(await fetchWasm());
+  const refined = vi.spyOn(Studio.prototype, "refine");
+
+  renderer.look({ camera: { target: [5, 0, -4], azimuth: 35, elevation: 35, distance: 30 } });
+  renderer.show(done(engine.apply(SATTELDACH)));
+
+  const building = engine.elements().find((element) => element.kind === "building")?.id ?? 0;
+
+  /** The burst's frames, each once the GPU has drawn the last, a frame given per look, until the
+   * studio has had its fill; then no more. */
+  const burst = async (): Promise<void> => {
+    await expect
+      .poll(() => {
+        screen.run(1);
+
+        // Its last frame answers that none is due.
+        return refined.mock.results.at(-1)?.value === false;
+      })
+      .toBe(true);
+
+    const frames = refined.mock.calls.length;
+
+    screen.run(30);
+    expect(frames).toBeGreaterThan(1);
+    expect(refined).toHaveBeenCalledTimes(frames);
+    refined.mockClear();
+  };
+
+  await burst();
+
+  // A drag: its frames are drawn, and none of them is refined, however long it holds still.
+  renderer.show(done(engine.begin({ op: "move", ids: [building], offset: [0, 0] })), true);
+
+  for (let step = 1; step < 4; step++) {
+    renderer.show(done(engine.preview({ op: "move", ids: [building], offset: [step, 0] })), true);
+    screen.run(30);
+  }
+
+  expect(refined).not.toHaveBeenCalled();
+
+  renderer.show(done(engine.commit()));
+  await burst();
 
   renderer.dispose();
 });
