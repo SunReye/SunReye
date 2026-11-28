@@ -121,12 +121,17 @@ export function relief(choice: Quality, device: Device): boolean {
 /** Software rasterisers, and GPU families too slow for Hoch. */
 const WEAK = /swiftshader|llvmpipe|software|basic render|mali-[t4]|powervr|videocore|vivante/iu;
 
-/** Discrete cards, Apple's own, and integrated or mobile GPUs of recent years. */
+/** Discrete cards, Apple's own, and integrated or mobile GPUs of recent years. Intel's Xe
+ * generation (11th gen on, the reference laptop's) is Iris Xe, Arc, Xe Graphics, UHD Graphics from
+ * 710 or unnumbered (an Iris Xe on one memory channel), or on Linux Mesa's name for its chip; UHD
+ * Graphics 6xx and P630 are the generation before. */
 const STRONG = [
   /nvidia|geforce|quadro|rtx|gtx/iu,
   /radeon|\bamd\b/iu,
   /apple (?:gpu|m\d)|apple, /iu,
-  /\biris\b|\barc\b/iu,
+  /\biris\b|\barc\b|\bxe graphics\b/iu,
+  /\buhd graphics(?: 7\d\d\b|(?! p?\d))/iu,
+  /intel.*\((?:tgl|adl|rpl|mtl|arl|lnl)\b/iu,
   /adreno \(tm\) [6-9]\d\d/iu,
   /mali-g(?:7[1-9]|[6-9]1\d|[6-9]2\d|7\d\d)/iu,
 ] as const;
