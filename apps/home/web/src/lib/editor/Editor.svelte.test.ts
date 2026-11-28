@@ -11,7 +11,7 @@ import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Answer, type Engine, type Refused } from "@sunreye/scene";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
-import { press } from "../builder/pointer.harness.ts";
+import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { onCanvas, onDesktop, played, watched } from "./canvas.harness.ts";
 

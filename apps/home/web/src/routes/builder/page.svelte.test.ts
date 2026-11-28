@@ -4,7 +4,7 @@ import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { press } from "../../lib/builder/pointer.harness.ts";
+import { press } from "../../lib/editor/pointer.harness.ts";
 import { onCanvas, onDesktop, played, watched } from "../../lib/editor/canvas.harness.ts";
 import { settle } from "../../lib/motion/clock.harness.ts";
 import { emptyCore, fakeCore, keepOffline, noLayout } from "../route.harness.ts";

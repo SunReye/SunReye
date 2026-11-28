@@ -5,7 +5,6 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SCENE_SCHEMA, SCENE_SCHEMA_VERSION, roofFaceKey } from "./index.js";
 
 const here = new URL(".", import.meta.url).pathname;
 const tsrs = join(here, "../../node_modules/.bin/tsrs");
@@ -78,43 +77,6 @@ async function check(consumer: string): Promise<Checked> {
   return { code, said: stdout + stderr };
 }
 
-const HOUSE = `
-import type { Scene } from "@sunreye/scene";
-
-export const house: Scene = {
-  north: 180,
-  blocks: [
-    { x: 0, z: 0, width: 10, depth: 8, eave: 6, rotation: 0, roof: { kind: "gable", pitch: 35 } },
-  ],
-  obstacles: [{ kind: "tree", x: 14, z: 3, radius: 2, height: 9 }],
-  grids: [
-    {
-      block: 0,
-      face: 1,
-      moduleType: 1,
-      landscape: false,
-      setback: 0.3,
-      modules: [{ across: 0, up: 0, landscape: false, string: 0 }],
-    },
-  ],
-};
-`;
-
-test("a consumer types a scene with the published types", async () => {
-  expect(await check(HOUSE)).toEqual(CHECKS);
-});
-
-test("the published types refuse what the core refuses", async () => {
-  const unknown = HOUSE.replace("north: 180,", "north: 180, south: 0,");
-  const dome = HOUSE.replace('"gable"', '"dome"');
-  const [unknownOut, domeOut] = await Promise.all([check(unknown), check(dome)]);
-
-  expect(unknownOut.code).not.toBe(0);
-  expect(unknownOut.said).toContain("'south' does not exist in type");
-  expect(domeOut.code).not.toBe(0);
-  expect(domeOut.said).toContain(`Type '"dome"' is not assignable`);
-});
-
 test("a consumer types a module type with its datasheet", async () => {
   const sheet = `
 import type { ModuleType } from "@sunreye/scene";
@@ -125,56 +87,17 @@ export const moduleType: Pick<ModuleType, "id" | "width" | "height"> = { id: 1, 
   expect(await check(sheet)).toEqual(CHECKS);
 });
 
-/** A module namespace has a null prototype, so `instanceof Object` cannot narrow it. */
-function isScene(module: unknown): module is { readonly roofFaceKey: typeof roofFaceKey } {
-  return Object.prototype.hasOwnProperty.call(module, "roofFaceKey");
-}
-
-/** The roof face key, as a consumer imports it. */
-async function shipped(): Promise<typeof roofFaceKey> {
-  const module: unknown = await import(Bun.resolveSync("@sunreye/scene", out));
-
-  if (!isScene(module)) throw new TypeError("@sunreye/scene exports no roofFaceKey");
-
-  return module.roofFaceKey;
-}
-
-test("a roof face has one key, whichever view selected it", async () => {
-  const key = await shipped();
-  const grid = { block: 0, face: 1, moduleType: 1, landscape: false, setback: 0.3, modules: [] };
-
-  expect(key({ block: 0, face: 1 })).toBe(roofFaceKey(grid));
-  expect(key({ block: 0, face: 1 })).not.toBe(key({ block: 1, face: 0 }));
-  expect(key({ block: 1, face: 10 })).not.toBe(key({ block: 11, face: 0 }));
-});
-
-test("a consumer traces a roof with the shipped operations, typed", async () => {
+test("a consumer opens the geometry engine with the shipped wrapper, typed", async () => {
   const consumer = `
-import { addLine, type Edited, type Scene } from "@sunreye/scene";
+import { openEngine, type Engine, type Operation } from "@sunreye/scene";
 
-const empty: Scene = { north: 0, blocks: [], obstacles: [] };
+export const house: Operation = { op: "drawRectangle", corners: [[0, 0], [4, -3]], eaveHeight: 3 };
 
-export const edited: Edited = addLine(empty, { x: 0, z: 0 }, { x: 0, z: 4 }, 0.3);
+export const open = (exports: WebAssembly.Exports): Engine => openEngine(exports);
 `;
 
   const module: unknown = await import(Bun.resolveSync("@sunreye/scene", out));
 
-  expect(await check(consumer)).toEqual(CHECKS);
-  expect(Object.prototype.hasOwnProperty.call(module, "addLine")).toBe(true);
-});
-
-test("a consumer reads the scene's JSON Schema and the version it was made at from the package", async () => {
-  const module: unknown = await import(Bun.resolveSync("@sunreye/scene", out));
-  const schema: unknown = Object.getOwnPropertyDescriptor(module, "SCENE_SCHEMA")?.value;
-  const version: unknown = Object.getOwnPropertyDescriptor(module, "SCENE_SCHEMA_VERSION")?.value;
-  const manifest: unknown = await Bun.file(new URL("package.json", import.meta.url)).json();
-
-  expect(schema).toMatchObject({
-    $schema: "https://json-schema.org/draft/2020-12/schema",
-    $ref: "#/$defs/Scene",
-    $defs: { Scene: { required: ["north", "blocks", "obstacles"] } },
-  });
-  expect(JSON.stringify(schema)).not.toContain("#/components/schemas/");
-  expect(manifest).toMatchObject({ version });
-  expect([schema, version]).toEqual([SCENE_SCHEMA, SCENE_SCHEMA_VERSION]);
+  expect(await check(consumer)).toEqual({ ...CHECKS });
+  expect(Object.prototype.hasOwnProperty.call(module, "openEngine")).toBe(true);
 });

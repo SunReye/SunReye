@@ -21,12 +21,14 @@ export class Stage {
   readonly #watch: MutationObserver;
   readonly #stop: () => void;
 
-  /** A studio on `canvas` through `camera`; `changed` asks for a redraw when its look does. */
+  /** A studio on `canvas` through `camera`, with tilt-shift and depth of field off while
+   * `editing`; `changed` asks for a redraw when its look does. */
   constructor(
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws on it.
     canvas: HTMLCanvasElement,
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
     camera: PerspectiveCamera | OrthographicCamera,
+    editing: boolean,
     changed: () => void,
   ) {
     this.#opened = openStudio(canvas, camera);
@@ -44,7 +46,7 @@ export class Stage {
     // The 3D quality is the browser's choice and the frame watch's: each change draws again.
     this.#stop = $effect.root(() => {
       $effect(() => {
-        this.#opened.follow(true);
+        this.#opened.follow(editing);
         changed();
       });
     });

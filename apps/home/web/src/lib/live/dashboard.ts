@@ -1,6 +1,5 @@
 // Which dashboard a browser opens on (ADR 11, 20).
 import type { Core, Layout } from "../api/core.ts";
-import type { Scene } from "@sunreye/scene";
 
 export type View = "3d" | "2d";
 
@@ -33,8 +32,8 @@ export function dashboard({ scene, webgl2, lowPower, choice }: Means): Shown {
   return { shows: toggles && choice !== "2d" ? "3d" : "2d", toggles };
 }
 
-/** A layout that has a scene. */
-export type SceneLayout = Layout & { readonly scene: Scene };
+/** A layout that has a scene: the geometry engine's document (ADR 30). */
+export type SceneLayout = Layout & { readonly document: string };
 
 /** The layout in force when it has a scene; viewers read it too (ADR 20). */
 export async function sceneLayout(
@@ -42,7 +41,7 @@ export async function sceneLayout(
 ): Promise<SceneLayout | null> {
   const read = await core.layout().catch(() => null);
 
-  return read === null || "problem" in read || read.scene === undefined || read.scene === null
+  return read === null || "problem" in read || read.document === undefined || read.document === null
     ? null
-    : { ...read, scene: read.scene };
+    : { ...read, document: read.document };
 }

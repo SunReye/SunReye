@@ -9,8 +9,8 @@ import {
   Quaternion,
   Vector3,
 } from "three";
-import type { Face, Point } from "../builder/pv.ts";
-import { dot, normal } from "../builder/vector.ts";
+import type { Face, Point } from "./geometry.ts";
+import { dot, normal } from "./vector.ts";
 import { TONE } from "./materials.ts";
 import { level } from "./surfaces.ts";
 

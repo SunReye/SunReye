@@ -45,13 +45,7 @@ const LAYOUT = {
   appliesFrom: "2026-11-01T00:00:00Z",
   strings: [STRING],
   warnings: [],
-  scene: {
-    north: 0,
-    blocks: [
-      { x: 0, z: 0, width: 10, depth: 8, eave: 3, rotation: 0, roof: { kind: "gable", pitch: 35 } },
-    ],
-    obstacles: [],
-  },
+  document: '{"version":1,"nextId":1,"scene":{"buildings":[]}}',
 } satisfies Schema<"Layout">;
 
 const ANSWERS = new Map<string, () => Response>([
@@ -153,9 +147,6 @@ test("the dashboard opens on one read of each thing it shows", async () => {
     devices: 1,
     layout: 1,
     timezone: 1,
-    capabilities: 1,
-    "module-types": 1,
-    location: 1,
     "sun-tint": 1,
     live: 1,
     costs: 1,
@@ -189,7 +180,7 @@ test("History opened from the dashboard reads nothing the dashboard already read
   await expect.element(dashboard.getByRole("group", { name: "Heute" })).toBeVisible();
   await sceneMayMount();
   await settled(() => urls.length);
-  expect(tally(urls)).toMatchObject({ capabilities: 1, "module-types": 1 });
+  expect(tally(urls)).toMatchObject({ layout: 1 });
   await dashboard.unmount();
   urls.length = 0;
 
@@ -198,8 +189,10 @@ test("History opened from the dashboard reads nothing the dashboard already read
   await expect.element(screen.getByRole("heading", { name: "Verlauf" })).toBeVisible();
   await settled(() => urls.length);
 
-  // The range's figures alone: the layout, capabilities and module types are known already.
+  // The range's figures, and what its strings are read with: the layout is known already.
   expect(tally(urls)).toEqual({
+    capabilities: 1,
+    "module-types": 1,
     records: 1,
     payback: 1,
     corrections: 1,

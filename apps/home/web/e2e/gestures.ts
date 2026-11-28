@@ -18,15 +18,15 @@ export async function inTurn<T>(
   }
 }
 
-/** The dashboard's 3D scene has faded in and parked its car. */
+/** The dashboard's 3D scene has faded in. */
 export async function sceneShown(page: Page): Promise<void> {
   await page.locator("figure.shown").waitFor({ timeout: 120_000 });
   await land(page, 3000);
 }
 
-/** The builder's scene was prepared and drawn. */
-export async function builderShown(page: Page): Promise<void> {
-  await page.getByLabel("3D-Szene des Hauses").waitFor({ timeout: 60_000 });
+/** The editor's engine is loaded and its scene drawn. */
+export async function editorShown(page: Page): Promise<void> {
+  await page.getByLabel("Gebäude-Editor").waitFor({ timeout: 60_000 });
   await land(page, 8000);
 }
 

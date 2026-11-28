@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Mesh } from "@sunreye/scene";
 import type { InstancedMesh } from "three";
-import type { Face, Point } from "../builder/pv.ts";
+import type { Face, Point } from "../scene/geometry.ts";
 import { trim } from "../scene/trim.ts";
 
 export type Surface = "wall" | "roof";

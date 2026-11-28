@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BUILDER_SIZE } from "../builder/size.ts";
+  import { BUILDER_SIZE } from "./size.ts";
   import type { Action, Editor, Entry, Look, Opening, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";

@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
-import { press } from "../builder/pointer.harness.ts";
+import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";

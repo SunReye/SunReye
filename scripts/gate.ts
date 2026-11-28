@@ -141,6 +141,21 @@ function docsSteps(): Step[] {
   ];
 }
 
+/**
+ * The editor's journey in Home's app (spec #908): the core binary serves the SPA it embeds, and
+ * Chromium draws a rectangle in the builder, saves it and opens it again.
+ */
+function journeyStep(): Step[] {
+  return [
+    {
+      id: "journey",
+      after: ["core-bin"],
+      run: ["bun", "scripts/journey.ts"],
+      reads: { ...ALL, built: ["target/debug/sunreye"] },
+    },
+  ];
+}
+
 function cargoTestStep(pr?: Readonly<PrPlan>): Step[] {
   if (pr === undefined || pr.crates === "all") {
     return [
@@ -176,6 +191,7 @@ const BEFORE_COMPONENTS = [
   "web-typecheck",
   "bun-test",
   "consumer",
+  "journey",
 ] as const;
 
 function componentTestStep(pr?: Readonly<PrPlan>): Step[] {
@@ -221,6 +237,7 @@ export function gateSteps(timingsDir: string, pr?: Readonly<PrPlan>): readonly S
     ...cargoTestStep(pr),
     ...bunTestStep(timingsDir),
     ...docsSteps(),
+    ...journeyStep(),
     ...consumerStep(pr),
     ...componentTestStep(pr),
   ];

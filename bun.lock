@@ -33,7 +33,6 @@
         "@internationalized/date": "3.12.4",
         "@lucide/svelte": "1.71.0",
         "@sunreye/builder": "workspace:*",
-        "@sunreye/catalogue": "workspace:*",
         "@sunreye/pv-wasm": "workspace:*",
         "@sunreye/scene": "workspace:*",
         "@sunreye/tokens": "workspace:*",
@@ -86,7 +85,6 @@
       "peerDependencies": {
         "@internationalized/date": "^3.12.4",
         "@lucide/svelte": "^1.71.0",
-        "@sunreye/catalogue": "^5.0.0",
         "@sunreye/pv-wasm": "^5.0.0",
         "@sunreye/scene": "^5.0.0",
         "@sunreye/ui": "^5.0.0",
@@ -102,9 +100,6 @@
     "packages/pv-wasm": {
       "name": "@sunreye/pv-wasm",
       "version": "5.0.0",
-      "peerDependencies": {
-        "@sunreye/scene": "^5.0.0",
-      },
     },
     "packages/scene": {
       "name": "@sunreye/scene",

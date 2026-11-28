@@ -42,12 +42,12 @@ function serving(answer?: string) {
 }
 
 test("only a layout with a scene opens the 3D scene; none, a refusal or no core opens none", async () => {
-  const scene = { north: 0, blocks: [], obstacles: [] };
+  const document = '{"version":1,"nextId":1,"scene":{"buildings":[]}}';
   const layout = { appliesFrom: "2026-11-01T00:00:00Z", strings: [], warnings: [] };
 
-  expect(await sceneLayout(serving(JSON.stringify({ ...layout, scene })))).toEqual({
+  expect(await sceneLayout(serving(JSON.stringify({ ...layout, document })))).toEqual({
     ...layout,
-    scene,
+    document,
   });
   expect(await sceneLayout(serving(JSON.stringify(layout)))).toBeNull();
   expect(await sceneLayout(serving())).toBeNull();

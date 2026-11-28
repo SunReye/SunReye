@@ -35,8 +35,10 @@ export class Renderer {
   /** The frame asked for, until it is drawn. */
   #asked: number | undefined;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.#stage = new Stage(canvas, this.#lens.aim(), () => {
+  /** A renderer on `canvas`: of a scene `edited`, or of one only `shown`, which is drawn under
+   * the camera effects the editor leaves off (ADR 32 *Editor look*). */
+  constructor(canvas: HTMLCanvasElement, use: "edited" | "shown" = "edited") {
+    this.#stage = new Stage(canvas, this.#lens.aim(), use === "edited", () => {
       this.#ask();
     });
     // Over the model rather than in it: out of its shadows and its occlusion (ADR 35 Look).

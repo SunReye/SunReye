@@ -12,6 +12,7 @@
     "gate:fast": "bun scripts/gate.ts --fast",
     "gate:pr": "bun scripts/gate.ts --pr",
     "hook": "bun scripts/hook.ts",
+    "journey": "bun scripts/journey.ts",
     "prepare": "husky",
     "image:smoke": "bun scripts/image-smoke.ts",
     "bench": "bun scripts/bench.ts",

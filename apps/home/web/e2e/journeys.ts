@@ -2,11 +2,10 @@
 // `ready` runs at full speed; `act` runs throttled while the probe records.
 
 import type { CDPSession, Page } from "playwright";
-import { aim } from "./aim.ts";
 import { EXPLORE, EXPLORE_LANES, FOLD, OVERLAY } from "./explore.ts";
 import {
   back,
-  builderShown,
+  editorShown,
   centre,
   drag,
   inTurn,
@@ -87,13 +86,6 @@ const DESK: readonly Journey[] = [
       ),
   },
   {
-    name: "camera flight between the builder's views",
-    route: "builder",
-    ready: builderShown,
-    act: (page) =>
-      inTurn(["Norden", "Osten", "Von oben", "Isometrisch"], (view) => tap(page, view)),
-  },
-  {
     name: "live tick on the 3D dashboard",
     route: "",
     storage: THREE_D,
@@ -128,74 +120,19 @@ const DESK: readonly Journey[] = [
     },
   },
   {
-    name: "builder: drag a block's width handle",
+    name: "editor: orbit the camera over the house",
     route: "builder",
-    ready: async (page) => {
-      await builderShown(page);
-      await tap(page, "Gebäude");
-      await tap(page, "Baukörper 1");
-    },
+    ready: editorShown,
     act: async (page) => {
-      const [from, to] = await aim(page);
+      const box = await page.getByLabel("Gebäude-Editor").boundingBox();
+
+      if (box === null) throw new Error("no editor canvas");
+
+      const from = [box.x + box.width * 0.4, box.y + box.height * 0.5] as const;
+      const to = [box.x + box.width * 0.7, box.y + box.height * 0.4] as const;
 
       await drag(page, from, to);
       await drag(page, to, from);
-    },
-  },
-  {
-    name: "builder: drag a window's width handle",
-    route: "builder",
-    ready: async (page) => {
-      await builderShown(page);
-      await tap(page, "Gebäude");
-      await tap(page, "Fenster hinzufügen");
-    },
-    act: async (page) => {
-      const [from, to] = await aim(page, "window");
-
-      await drag(page, from, to);
-      await drag(page, to, from);
-    },
-  },
-  {
-    name: "builder: drag a chimney over its roof",
-    route: "builder",
-    ready: async (page) => {
-      await builderShown(page);
-      await tap(page, "Gebäude");
-      await tap(page, "Schornstein hinzufügen");
-    },
-    act: async (page) => {
-      const [from, to] = await aim(page, "chimney");
-
-      await drag(page, from, to);
-      await drag(page, to, from);
-    },
-  },
-  {
-    name: "builder: paint a stroke across a face's cells",
-    route: "builder",
-    ready: async (page) => {
-      await builderShown(page);
-      await tap(page, "Module");
-      await tap(page, "Baukörper 1, Fläche 2");
-    },
-    act: async (page) => {
-      const cells = page.locator("[data-row][data-column]");
-
-      const middle = async (n: number) => {
-        const box = await cells.nth(n).boundingBox();
-
-        if (box === null) throw new Error("no cells");
-
-        return [box.x + box.width / 2, box.y + box.height / 2] as const;
-      };
-
-      const a = await middle(0);
-      const b = await middle((await cells.count()) - 1);
-
-      await drag(page, a, b);
-      await drag(page, b, a);
     },
   },
   {

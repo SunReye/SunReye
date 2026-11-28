@@ -171,8 +171,9 @@ function seedWebFiles(changed: readonly string[]): string[] {
   const seeds = new Set(changed);
 
   for (const file of changed) {
-    if (file.startsWith("crates/pv/") || file.startsWith("crates/pv-wasm/"))
-      seeds.add("packages/pv-wasm/index.js");
+    // The browser's artifact is built from the geometry engine's crate and its glue.
+    if (file.startsWith("crates/scene/") || file.startsWith("crates/pv-wasm/"))
+      seeds.add("packages/pv-wasm/dist/pv.wasm");
 
     if (file.startsWith("packages/catalogue/")) seeds.add("packages/catalogue/index.js");
   }
@@ -208,7 +209,7 @@ export function reachableComponents(
 
 const touchesConsumer = (file: string): boolean =>
   file.startsWith("packages/") ||
-  file.startsWith("crates/pv/") ||
+  file.startsWith("crates/scene/") ||
   file.startsWith("crates/pv-wasm/") ||
   file.startsWith("fixtures/consumer/") ||
   file === "package.json" ||

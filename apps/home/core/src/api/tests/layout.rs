@@ -1,12 +1,14 @@
 //! The PV layout (ADR 17): module types and strings with stable ids, applying from a date.
 
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use axum::response::IntoResponse;
 use serde_json::{Value, json};
 
-use super::{Core, HOME, from, get, json, problem, with_cookie};
+use super::{Core, HOME, from, get, json, with_cookie};
+use crate::layout::Draft;
 
 /// The owner's module, made up where the ticket is silent.
 fn datasheet() -> Value {
@@ -62,15 +64,43 @@ impl Core {
         body["id"].clone()
     }
 
+    /// What a layout change of `strings` and `types` from `applies_from` answers: the layout as
+    /// the API reads it then, or the refusal as it answers one. Set through the layout module:
+    /// the route takes the scene alone (#931).
+    pub(super) async fn try_layout(
+        &self,
+        set_cookie: &str,
+        applies_from: &str,
+        strings: &[Value],
+        types: Value,
+    ) -> (StatusCode, Value) {
+        let draft = Draft {
+            strings: serde_json::from_value(json!(strings)).unwrap(),
+            types: serde_json::from_value(types).unwrap(),
+            ..Draft::new(Vec::new())
+        };
+        let from: jiff::Timestamp = applies_from.parse().unwrap();
+        let now = self.clock.lock().unwrap().unwrap_or_else(SystemTime::now);
+        match self.layouts.change(from.into(), draft, now).await {
+            Ok(_) => {
+                let read = get(&format!("/api/v1/layout?at={applies_from}"));
+                self.call(set_cookie, read).await
+            }
+            Err(refused) => {
+                let response = refused.into_response();
+                (response.status(), json(response).await)
+            }
+        }
+    }
+
     pub(super) async fn put_layout(
         &self,
         set_cookie: &str,
         applies_from: &str,
         strings: &[Value],
     ) -> Value {
-        let body = json!({ "appliesFrom": applies_from, "strings": strings });
         let (status, body) = self
-            .call(set_cookie, send("PUT", "/api/v1/layout", &body))
+            .try_layout(set_cookie, applies_from, strings, json!({}))
             .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         body
@@ -181,14 +211,10 @@ async fn strings_wire_to_a_known_inverters_mppt_inputs_and_known_ids() {
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let module = core.module_type(&set_cookie).await;
     let refused = async |strings: Vec<Value>| {
-        let body = json!({ "appliesFrom": "2026-11-01T00:00:00Z", "strings": strings });
-        let response = core
-            .send(with_cookie(
-                &set_cookie,
-                send("PUT", "/api/v1/layout", &body),
-            ))
+        let (status, body) = core
+            .try_layout(&set_cookie, "2026-11-01T00:00:00Z", &strings, json!({}))
             .await;
-        problem(response).await
+        (status, body["code"].as_str().unwrap().to_owned())
     };
     let mut elsewhere = string(None, "south", &module, 1, 0.0);
     elsewhere["device"] = json!(9);
@@ -241,328 +267,6 @@ async fn capabilities_mark_parallel_strings_estimated() {
     assert_eq!(body["devices"]["1"]["maxInputVoltage"], json!(800.0));
 }
 
-/// A 10 m × 8 m gable house at 35°; face 1 faces south.
-fn house(module_type: &Value, modules: &[Value]) -> Value {
-    json!({
-        "north": 0.0,
-        "blocks": [{
-            "x": 0.0, "z": 0.0, "width": 10.0, "depth": 8.0, "eave": 3.0, "rotation": 0.0,
-            "roof": { "kind": "gable", "pitch": 35.0 },
-        }],
-        "obstacles": [],
-        "grids": [{
-            "block": 0, "face": 1, "moduleType": module_type, "landscape": false, "setback": 0.3,
-            "modules": modules,
-        }],
-    })
-}
-
-/// A portrait module where a grid of rows and columns laid it: its lower left corner a module
-/// and 2 cm on per column and row from the 0.3 m setback.
-fn cell(row: u32, column: u32, string: Option<u32>, optimized: bool) -> Value {
-    let mut cell = json!({
-        "across": 1.154f64.mul_add(f64::from(column), 0.3),
-        "up": 1.742f64.mul_add(f64::from(row), 0.3),
-        "landscape": false,
-        "optimized": optimized,
-    });
-    if let Some(string) = string {
-        cell["string"] = json!(string);
-    }
-    cell
-}
-
-impl Core {
-    async fn put_scene(
-        &self,
-        set_cookie: &str,
-        strings: &[Value],
-        scene: &Value,
-    ) -> (StatusCode, Value) {
-        let body =
-            json!({ "appliesFrom": "2026-11-01T00:00:00Z", "strings": strings, "scene": scene });
-        self.call(set_cookie, send("PUT", "/api/v1/layout", &body))
-            .await
-    }
-}
-
-#[tokio::test]
-async fn a_scene_derives_its_strings_planes_and_module_counts() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    // The browser's numbers are not trusted: the scene decides.
-    let mut south = string(None, "south", &module, 1, 90.0);
-    south["tilt"] = json!(5.0);
-    let scene = house(
-        &module,
-        &[
-            cell(0, 0, Some(0), false),
-            cell(0, 1, Some(0), true),
-            cell(1, 0, Some(0), false),
-            cell(1, 1, None, false),
-        ],
-    );
-
-    let (status, saved) = core.put_scene(&set_cookie, &[south], &scene).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    let string = &saved["strings"][0];
-    assert_eq!(
-        (&string["modules"], &string["optimized"]),
-        (&json!(3), &json!(1))
-    );
-    assert!(
-        (string["tilt"].as_f64().unwrap() - 35.0).abs() < 1e-9,
-        "{string}"
-    );
-    assert!(string["azimuth"].as_f64().unwrap().abs() < 1e-9, "{string}");
-    assert_eq!(saved["scene"], scene);
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    assert_eq!(read["scene"], scene);
-}
-
-#[tokio::test]
-async fn a_strings_wiring_order_is_kept_with_its_modules() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let wired = |row, column, order| {
-        let mut wired = cell(row, column, Some(0), false);
-        wired["order"] = json!(order);
-        wired
-    };
-    let scene = house(&module, &[wired(1, 1, 0), wired(0, 0, 2), wired(0, 1, 1)]);
-
-    let (status, saved) = core
-        .put_scene(
-            &set_cookie,
-            &[string(None, "south", &module, 1, 0.0)],
-            &scene,
-        )
-        .await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["scene"], scene);
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    assert_eq!(read["scene"], scene);
-}
-
-#[tokio::test]
-async fn saving_refuses_modules_outside_the_setback_or_overlapping_or_unknown() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let refused = async |modules: &[Value]| {
-        let (status, body) = core
-            .put_scene(&set_cookie, &strings, &house(&module, modules))
-            .await;
-        (status, body["code"].as_str().unwrap_or_default().to_owned())
-    };
-    let unprocessable = |code: &str| (StatusCode::UNPROCESSABLE_ENTITY, code.to_owned());
-
-    // Two rows of portrait modules fit inside the setback.
-    assert_eq!(
-        refused(&[cell(2, 0, Some(0), false)]).await,
-        unprocessable("layout.setback")
-    );
-    assert_eq!(
-        refused(&[cell(0, 0, Some(0), false), cell(0, 0, None, false)]).await,
-        unprocessable("layout.overlap")
-    );
-    assert_eq!(
-        refused(&[cell(0, 0, Some(1), false)]).await,
-        unprocessable("layout.scene")
-    );
-}
-
-#[tokio::test]
-async fn saving_refuses_a_module_that_overlaps_a_roof_chimney() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    // The first module spans 0.3 m to 1.434 m across and 0.3 m to 2.022 m up the slope.
-    let chimneyed = |across: f64| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["chimneys"] = json!([{
-            "block": 0, "face": 1, "across": across, "up": 1.0, "width": 0.6, "depth": 0.6,
-            "height": 1.2,
-        }]);
-        scene
-    };
-
-    let (beside, _) = core.put_scene(&set_cookie, &strings, &chimneyed(2.0)).await;
-    let (status, body) = core.put_scene(&set_cookie, &strings, &chimneyed(1.0)).await;
-
-    assert_eq!(beside, StatusCode::OK);
-    assert_eq!(
-        (status, body["code"].as_str()),
-        (StatusCode::UNPROCESSABLE_ENTITY, Some("layout.covered"))
-    );
-}
-
-#[tokio::test]
-async fn a_roof_window_is_saved_with_its_scene_and_no_module_or_chimney_may_lie_on_it() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    // The first module spans 0.3 m to 1.434 m across and 0.3 m to 2.022 m up the slope.
-    let glazed = |across: f64, chimney: Option<f64>| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["roofWindows"] = json!([{
-            "block": 0, "face": 1, "across": across, "up": 2.0, "width": 0.78, "length": 1.18,
-        }]);
-        if let Some(at) = chimney {
-            scene["chimneys"] = json!([{
-                "block": 0, "face": 1, "across": at, "up": 2.0, "width": 0.6, "depth": 0.6,
-                "height": 1.2,
-            }]);
-        }
-        scene
-    };
-    let refused = async |scene: Value| {
-        let (status, body) = core.put_scene(&set_cookie, &strings, &scene).await;
-        (status, body["code"].as_str().unwrap_or_default().to_owned())
-    };
-    let unprocessable = |code: &str| (StatusCode::UNPROCESSABLE_ENTITY, code.to_owned());
-
-    let (status, saved) = core
-        .put_scene(&set_cookie, &strings, &glazed(5.0, None))
-        .await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["scene"], glazed(5.0, None));
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    assert_eq!(
-        read["scene"]["roofWindows"],
-        glazed(5.0, None)["roofWindows"]
-    );
-    // On the module; under a chimney; and past the verge.
-    assert_eq!(
-        refused(glazed(1.0, None)).await,
-        unprocessable("layout.covered")
-    );
-    assert_eq!(
-        refused(glazed(5.0, Some(5.3))).await,
-        unprocessable("layout.scene")
-    );
-    assert_eq!(
-        refused(glazed(9.8, None)).await,
-        unprocessable("layout.scene")
-    );
-}
-
-#[tokio::test]
-async fn existing_pv_is_saved_with_its_scene_and_no_module_or_roof_window_may_lie_on_it() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    // The first module spans 0.3 m to 1.434 m across and 0.3 m to 2.022 m up the slope.
-    let fielded = |across: f64, window: Option<f64>| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["existingPv"] = json!([{
-            "block": 0, "face": 1, "across": across, "up": 2.0, "width": 2.0, "length": 1.8,
-        }]);
-        if let Some(at) = window {
-            scene["roofWindows"] = json!([{
-                "block": 0, "face": 1, "across": at, "up": 2.0, "width": 0.78, "length": 1.18,
-            }]);
-        }
-        scene
-    };
-    let refused = async |scene: Value| {
-        let (status, body) = core.put_scene(&set_cookie, &strings, &scene).await;
-        (status, body["code"].as_str().unwrap_or_default().to_owned())
-    };
-    let unprocessable = |code: &str| (StatusCode::UNPROCESSABLE_ENTITY, code.to_owned());
-
-    let (status, saved) = core
-        .put_scene(&set_cookie, &strings, &fielded(5.0, None))
-        .await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["scene"], fielded(5.0, None));
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    assert_eq!(
-        read["scene"]["existingPv"],
-        fielded(5.0, None)["existingPv"]
-    );
-    // Under the module; under a roof window; and past the verge.
-    assert_eq!(
-        refused(fielded(1.5, None)).await,
-        unprocessable("layout.covered")
-    );
-    assert_eq!(
-        refused(fielded(5.0, Some(5.5))).await,
-        unprocessable("layout.scene")
-    );
-    assert_eq!(
-        refused(fielded(9.5, None)).await,
-        unprocessable("layout.scene")
-    );
-}
-
-/// Each module's lower left corner on its face, in millimetres.
-fn corners(scene: &Value) -> Vec<(i64, i64)> {
-    let mm = |metres: &Value| (metres.as_f64().unwrap() * 1000.0).round().to_string();
-    scene["grids"][0]["modules"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|m| {
-            assert_eq!(
-                (m.get("row"), m["landscape"].as_bool()),
-                (None, Some(false)),
-                "{m}"
-            );
-            (
-                mm(&m["across"]).parse().unwrap(),
-                mm(&m["up"]).parse().unwrap(),
-            )
-        })
-        .collect()
-}
-
-#[tokio::test]
-async fn a_scene_with_rows_and_columns_is_saved_and_read_with_each_module_at_its_cells_corner() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("core.sqlite");
-    let (core, set_cookie) = Core::signed_in(&path).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let rows = json!([
-        { "row": 0, "column": 0, "string": 0, "optimized": true, "order": 1 },
-        { "row": 1, "column": 3, "string": 0 },
-    ]);
-    let scene = house(&module, rows.as_array().unwrap());
-
-    let (status, saved) = core.put_scene(&set_cookie, &strings, &scene).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(corners(&saved["scene"]), [(300, 300), (3762, 2042)]);
-    let first = &saved["scene"]["grids"][0]["modules"][0];
-    assert_eq!(
-        (&first["optimized"], &first["order"]),
-        (&json!(true), &json!(1))
-    );
-    assert_eq!(saved["strings"][0]["modules"], json!(2));
-
-    // As a layout saved before modules had places is stored: it reads with places too.
-    let mut stored = scene;
-    stored["grids"][0]["modules"] = json!([{ "row": 0, "column": 1, "string": 1 }]);
-    rusqlite::Connection::open(&path)
-        .unwrap()
-        .execute("UPDATE layout_scene SET scene = ?1", [stored.to_string()])
-        .unwrap();
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    assert_eq!(corners(&read["scene"]), [(1454, 300)]);
-    assert_eq!(read["scene"]["grids"][0]["modules"][0]["string"], json!(0));
-}
-
 #[tokio::test]
 async fn a_string_too_long_for_the_inverter_in_the_cold_is_saved_with_a_warning() {
     let dir = tempfile::tempdir().unwrap();
@@ -585,117 +289,6 @@ async fn a_string_too_long_for_the_inverter_in_the_cold_is_saved_with_a_warning(
     assert_eq!(warnings[0]["string"], saved["strings"][0]["id"]);
     assert!((warnings[0]["openCircuitVoltage"].as_f64().unwrap() - 807.741).abs() < 1e-6);
     assert_eq!(warnings[0]["maxInputVoltage"], json!(800.0));
-}
-
-#[tokio::test]
-async fn equipment_markers_are_saved_with_the_scene_and_one_off_its_wall_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let with = |along: f64| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["equipment"] = json!([{
-            "device": 1, "kind": "inverter", "block": 0, "wall": "front", "along": along,
-            "inside": false,
-        }]);
-        scene
-    };
-
-    let (status, saved) = core.put_scene(&set_cookie, &strings, &with(2.0)).await;
-    let (refused, body) = core.put_scene(&set_cookie, &strings, &with(11.0)).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["scene"], with(2.0));
-    // The front wall is 10 m long.
-    assert_eq!(
-        (refused, &body["code"]),
-        (StatusCode::UNPROCESSABLE_ENTITY, &json!("layout.scene"))
-    );
-}
-
-#[tokio::test]
-async fn surroundings_are_saved_with_the_scene_and_a_flat_surface_or_a_one_point_fence_is_refused()
-{
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let with = |depth: f64, points: serde_json::Value| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["obstacles"] = json!([
-            { "kind": "tree", "x": -5.0, "z": 10.0, "radius": 2.0, "height": 8.0,
-              "crown": "conifer" },
-            { "kind": "hedge", "x": 0.0, "z": 14.0, "length": 8.0, "depth": 0.8, "height": 1.8,
-              "rotation": 0.0 },
-        ]);
-        scene["surfaces"] = json!([{
-            "x": 0.0, "z": 9.0, "width": 4.0, "depth": depth, "rotation": 0.0, "finish": "driveway",
-        }]);
-        scene["fences"] = json!([{ "points": points, "height": 1.2, "finish": "wood" }]);
-        scene
-    };
-    let line = json!([{ "x": 0.0, "z": 15.0 }, { "x": 10.0, "z": 15.0 }]);
-
-    let (status, saved) = core
-        .put_scene(&set_cookie, &strings, &with(5.0, line.clone()))
-        .await;
-    let (flat, flat_body) = core
-        .put_scene(&set_cookie, &strings, &with(0.0, line.clone()))
-        .await;
-    let (point, point_body) = core
-        .put_scene(
-            &set_cookie,
-            &strings,
-            &with(5.0, json!([{ "x": 0.0, "z": 15.0 }])),
-        )
-        .await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["scene"], with(5.0, line));
-    for (refused, body) in [(flat, flat_body), (point, point_body)] {
-        assert_eq!(
-            (refused, &body["code"]),
-            (StatusCode::UNPROCESSABLE_ENTITY, &json!("layout.scene"))
-        );
-    }
-}
-
-#[tokio::test]
-async fn a_car_place_under_a_carport_is_saved_and_the_carports_modules_join_a_string() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "carport", &module, 1, 0.0)];
-    let with = |colour: &str| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["blocks"].as_array_mut().unwrap().push(json!({
-            "x": 12.0, "z": 0.0, "width": 3.0, "depth": 5.0, "eave": 2.2, "rotation": 0.0,
-            "roof": { "kind": "flat" }, "open": true,
-        }));
-        scene["grids"].as_array_mut().unwrap().push(json!({
-            "block": 1, "face": 0, "moduleType": module, "landscape": false, "setback": 0.1,
-            "modules": [cell(0, 0, Some(0), false), cell(0, 1, Some(0), false)],
-        }));
-        scene["carPlaces"] = json!([{
-            "device": 2, "x": 12.25, "z": 0.0, "width": 2.5, "length": 5.0, "rotation": 0.0,
-            "colour": colour,
-        }]);
-        scene
-    };
-
-    let (status, saved) = core
-        .put_scene(&set_cookie, &strings, &with("#f2f2ee"))
-        .await;
-    let (refused, body) = core.put_scene(&set_cookie, &strings, &with("pearl")).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["scene"], with("#f2f2ee"));
-    assert_eq!(saved["strings"][0]["modules"], json!(3));
-    assert_eq!(
-        (refused, &body["code"]),
-        (StatusCode::UNPROCESSABLE_ENTITY, &json!("layout.scene"))
-    );
 }
 
 #[tokio::test]
@@ -725,123 +318,6 @@ async fn the_module_catalogue_serves_each_sheet_with_its_datasheet() {
 }
 
 #[tokio::test]
-async fn overhangs_chimneys_and_colours_are_saved_and_a_bad_one_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let with = |eave: f64, colour: &str, across: f64| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        let block = &mut scene["blocks"][0];
-        block["overhang"] = json!({ "eave": eave, "verge": 0.3 });
-        block["roofColour"] = json!(colour);
-        block["wallColour"] = json!("#f2f0eb");
-        scene["chimneys"] = json!([{
-            "block": 0, "face": 1, "across": across, "up": 3.0, "width": 0.6, "depth": 0.6,
-            "height": 1.2,
-        }]);
-        scene
-    };
-
-    let (status, saved) = core
-        .put_scene(&set_cookie, &strings, &with(0.5, "#9c4a32", 5.0))
-        .await;
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(read["scene"], with(0.5, "#9c4a32", 5.0));
-    // The south face is 10.6 m wide with the verges; a chimney at 10.5 m stands off it.
-    for scene in [
-        with(-0.1, "#9c4a32", 5.0),
-        with(0.5, "red", 5.0),
-        with(0.5, "#9c4a32", 10.5),
-    ] {
-        let (refused, body) = core.put_scene(&set_cookie, &strings, &scene).await;
-        assert_eq!(
-            (refused, &body["code"]),
-            (StatusCode::UNPROCESSABLE_ENTITY, &json!("layout.scene"))
-        );
-    }
-}
-
-#[tokio::test]
-async fn a_face_detail_is_saved_and_one_naming_no_face_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let with = |face: usize| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["faceDetails"] =
-            json!([{ "block": 0, "face": face, "covering": "slate", "pitchConfirmed": true }]);
-        scene
-    };
-
-    let (status, saved) = core.put_scene(&set_cookie, &strings, &with(1)).await;
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    let (refused, body) = core.put_scene(&set_cookie, &strings, &with(2)).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(read["scene"], with(1));
-    assert_eq!(
-        (refused, &body["code"]),
-        (StatusCode::UNPROCESSABLE_ENTITY, &json!("layout.scene"))
-    );
-}
-
-#[tokio::test]
-async fn a_free_form_roof_is_saved_with_its_modules_and_a_bent_face_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    // The gable house's two faces given by their corners; `lift` raises one eave corner.
-    let with = |lift: f64| {
-        let ridge = 4f64.mul_add(35f64.to_radians().tan(), 3.0);
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["blocks"][0]["freeForm"] = json!({
-            "footprint": [[0.0, 0.0], [10.0, 0.0], [10.0, 8.0], [0.0, 8.0]],
-            "faces": [
-                [[0.0, 3.0, 0.0], [0.0, ridge, 4.0], [10.0, ridge, 4.0], [10.0, 3.0, 0.0]],
-                [[0.0, 3.0, 8.0], [10.0, 3.0 + lift, 8.0], [10.0, ridge, 4.0], [0.0, ridge, 4.0]],
-            ],
-        });
-        scene
-    };
-
-    let (status, saved) = core.put_scene(&set_cookie, &strings, &with(0.0)).await;
-    let (_, read) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    let (refused, body) = core.put_scene(&set_cookie, &strings, &with(0.5)).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(read["scene"], with(0.0));
-    assert_eq!(read["strings"][0]["modules"], json!(1));
-    assert!((read["strings"][0]["tilt"].as_f64().unwrap() - 35.0).abs() < 1e-6);
-    assert_eq!(
-        (refused, &body["code"]),
-        (StatusCode::UNPROCESSABLE_ENTITY, &json!("layout.scene"))
-    );
-}
-
-#[tokio::test]
-async fn a_string_no_module_is_painted_into_is_refused_naming_its_module_count() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    // The owner's save (#743): modules placed, a string added, none painted into it.
-    let scene = house(&module, &[cell(0, 0, None, false), cell(0, 1, None, false)]);
-    let strings = [string(None, "S1", &module, 1, 0.0)];
-
-    let (status, body) = core.put_scene(&set_cookie, &strings, &scene).await;
-
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(
-        (&body["code"], &body["pointer"]),
-        (&json!("layout.value"), &json!("/strings/0/modules"))
-    );
-}
-
-#[tokio::test]
 async fn each_value_refusal_points_at_its_field() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
@@ -856,8 +332,12 @@ async fn each_value_refusal_points_at_its_field() {
         let mut second = string(None, "b", &module, 1, 0.0);
         second[field] = value;
         let strings = [string(None, "a", &module, 1, 0.0), second];
-        let body = json!({ "appliesFrom": "2026-11-01T00:00:00Z", "strings": strings });
-        pointer("PUT", "/api/v1/layout", body).await
+        let (status, body) = core
+            .try_layout(&set_cookie, "2026-11-01T00:00:00Z", &strings, json!({}))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+        assert_eq!(body["code"], json!("layout.value"));
+        body["pointer"].as_str().unwrap_or_default().to_owned()
     };
 
     assert_eq!(wired("modules", json!(0)).await, "/strings/1/modules");
@@ -870,53 +350,6 @@ async fn each_value_refusal_points_at_its_field() {
         sheet[field] = json!(0.0);
         let at = pointer("POST", "/api/v1/module-types", sheet).await;
         assert_eq!(at, format!("/{field}"));
-    }
-}
-
-#[tokio::test]
-async fn openings_are_saved_with_the_scene_and_one_off_its_wall_or_overlapping_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let window = |along: f64| {
-        json!({
-            "kind": "window", "block": 0, "wall": "front",
-            "along": along, "width": 1.2, "height": 1.4, "sill": 0.9,
-        })
-    };
-    let with = |second: serde_json::Value| {
-        let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-        scene["openings"] = json!([
-            { "kind": "frontDoor", "block": 0, "wall": "front",
-              "along": 4.0, "width": 1.0, "height": 2.1 },
-            window(1.0),
-            second,
-        ]);
-        scene
-    };
-
-    let (status, saved) = core
-        .put_scene(&set_cookie, &strings, &with(window(6.0)))
-        .await;
-    let (read, layout) = core.call(&set_cookie, get("/api/v1/layout")).await;
-    // The front wall is 10 m long; 1.5 m overlaps the window at 1 m.
-    let (off, off_body) = core
-        .put_scene(&set_cookie, &strings, &with(window(9.5)))
-        .await;
-    let (overlapping, overlapping_body) = core
-        .put_scene(&set_cookie, &strings, &with(window(1.5)))
-        .await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved["scene"], with(window(6.0)));
-    assert_eq!(read, StatusCode::OK);
-    assert_eq!(layout["scene"]["openings"], with(window(6.0))["openings"]);
-    for (refused, body) in [(off, off_body), (overlapping, overlapping_body)] {
-        assert_eq!(
-            (refused, &body["code"]),
-            (StatusCode::UNPROCESSABLE_ENTITY, &json!("layout.scene"))
-        );
     }
 }
 
@@ -972,29 +405,4 @@ async fn each_stored_layout_change_is_logged_with_its_counts_and_an_equal_one_is
         ids(&read),
         [("south".to_owned(), south), ("east".to_owned(), east)]
     );
-}
-
-#[tokio::test]
-async fn an_openings_night_light_is_saved_with_the_scene_and_read_back() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "south", &module, 1, 0.0)];
-    let window = |along: f64| {
-        json!({
-            "kind": "window", "block": 0, "wall": "front",
-            "along": along, "width": 1.2, "height": 1.4, "sill": 0.9,
-        })
-    };
-    let mut scene = house(&module, &[cell(0, 0, Some(0), false)]);
-    let mut dark = window(1.0);
-    dark["light"] = json!("off");
-    // The rule's choice is not stored: an opening without one comes back without one.
-    scene["openings"] = json!([dark, window(6.0)]);
-
-    let (status, saved) = core.put_scene(&set_cookie, &strings, &scene).await;
-    let (_, layout) = core.call(&set_cookie, get("/api/v1/layout")).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(layout["scene"]["openings"], scene["openings"]);
 }

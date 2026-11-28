@@ -10,7 +10,7 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from "three";
-import { toThree } from "../builder/scene.ts";
+import { toThree } from "./vector.ts";
 import { aim, backdrop, sky } from "./backdrop.ts";
 import type { Daylight, Theme } from "./light.ts";
 import { skyStep } from "./sky-step.ts";

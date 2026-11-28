@@ -130,10 +130,9 @@ const CHANGES: readonly (readonly [string, Change, readonly string[]])[] = [
   [
     "a layout change",
     (core) =>
-      core.changeLayout({
+      core.saveDocument({
         appliesFrom: NOW,
-        strings: [],
-        scene: { north: 0, blocks: [], obstacles: [] },
+        document: '{"version":1,"nextId":1,"scene":{"buildings":[]}}',
       }),
     ["layout", "capabilities"],
   ],

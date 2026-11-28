@@ -26,16 +26,14 @@ export type Hosted = Pick<Opening, "store" | "filters" | "levels" | "document"> 
   readonly pressed: (name: string) => void;
 };
 
-/** What a canvas is drawn with beside its renderer. */
-type Drawing = Pick<Hosted, "zones" | "pressed">;
-
-/** Draws `canvas`, the host's `name`, and tells `editor` its pointers and size. */
-function drawn(
+/** Draws `canvas`, the host's `name`, as `editor` shows it and tells `editor` its size; the answer
+ * stops it and frees the renderer. */
+export function shown(
   editor: Editor,
   renderer: Renderer,
   canvas: HTMLCanvasElement,
-  { zones, pressed }: Drawing,
-) {
+  zones: Zones,
+): () => void {
   const name = canvas.dataset["camera"] ?? "main";
 
   const sized = new ResizeObserver(() => {
@@ -49,16 +47,32 @@ function drawn(
     renderer.look({ ...next, ...next.cameras[name] });
   });
 
-  const unwatch = watchPointers(canvas, editor, name, pressed);
-
   sized.observe(canvas);
   renderer.look({ ...editor.view, ...editor.view.cameras[name] });
 
   return () => {
     sized.disconnect();
-    unwatch();
     unsubscribe();
     renderer.dispose();
+  };
+}
+
+/** What a canvas is drawn with beside its renderer. */
+type Drawing = Pick<Hosted, "zones" | "pressed">;
+
+/** Draws `canvas`, the host's `name`, and tells `editor` its pointers and size. */
+function drawn(
+  editor: Editor,
+  renderer: Renderer,
+  canvas: HTMLCanvasElement,
+  { zones, pressed }: Drawing,
+) {
+  const unwatch = watchPointers(canvas, editor, canvas.dataset["camera"] ?? "main", pressed);
+  const unshow = shown(editor, renderer, canvas, zones);
+
+  return () => {
+    unwatch();
+    unshow();
   };
 }
 
@@ -66,8 +80,8 @@ function drawn(
 const HOLD_POLL = 50;
 
 /** Plays a flight's frames while one flies, a frame at a time, and ticks while a finger is held
- * for a long press. The answer stops it. */
-function flown(editor: Editor): () => void {
+ * for a long press, unless nothing here opens on one (`holds` false). The answer stops it. */
+export function flown(editor: Editor, holds = true): () => void {
   let asked: number | undefined;
   let waiting: ReturnType<typeof setTimeout> | undefined;
 
@@ -86,7 +100,7 @@ function flown(editor: Editor): () => void {
         editor.tick();
       });
 
-    if (holding) waiting ??= setTimeout(held, HOLD_POLL);
+    if (holds && holding) waiting ??= setTimeout(held, HOLD_POLL);
   });
 
   return () => {

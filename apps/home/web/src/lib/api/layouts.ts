@@ -2,7 +2,6 @@
 // is set against (ADR 17, 20).
 import { carBodies, type CarBodies } from "./car-bodies";
 import { refusal, type Client, type Problem } from "./client";
-import { body, type LayoutChange } from "./layout-change";
 import { layoutDocument, type LayoutDocument } from "./layout-document";
 import { pvModel, type PvModel } from "./model";
 import type { Layout } from "@sunreye/scene";
@@ -20,8 +19,6 @@ export interface Layouts extends CarBodies, PvModel, LayoutDocument {
   moduleTypes(): Promise<readonly ModuleType[] | Problem>;
   /** Adds a module type from its datasheet; admin only. */
   addModuleType(datasheet: Readonly<Datasheet>): Promise<ModuleType | Problem>;
-  /** Changes the PV layout from an instant on; admin only. */
-  changeLayout(change: LayoutChange): Promise<Layout | Problem>;
 }
 
 export function layouts(client: Client): Layouts {
@@ -43,11 +40,6 @@ export function layouts(client: Client): Layouts {
       const { data, error, response } = await client.POST("/api/v1/module-types", {
         body: datasheet,
       });
-
-      return data ?? refusal(error, response.status);
-    },
-    changeLayout: async (change) => {
-      const { data, error, response } = await client.PUT("/api/v1/layout", { body: body(change) });
 
       return data ?? refusal(error, response.status);
     },

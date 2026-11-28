@@ -1,4 +1,4 @@
-import type { Lens } from "../builder/lens.ts";
+import type { Lens } from "./lens.ts";
 import { DEPTH_METRES, depthDefines } from "./depth-metres.ts";
 import {
   type DepthTexture,

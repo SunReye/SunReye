@@ -2,19 +2,15 @@
 // flat tones, so its form comes from the light alone; only the modules' dark glass and the panes
 // reflect. Two maps are generated in code, a module's cells and the light a lit opening spills.
 import {
-  AdditiveBlending,
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
-  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   NoColorSpace,
   RepeatWrapping,
-  ShaderChunk,
   SRGBColorSpace,
 } from "three";
-import type { FenceFinish, GroundFinish } from "../builder/pv.ts";
 import { GROUPS, type GroupName, type Pixels } from "./pixels.ts";
 import { warmed } from "./warm.ts";
 
@@ -86,43 +82,8 @@ export const clay = (colour?: string): MeshStandardMaterial => matte(TONE.clay, 
 /** A roof face, pitched or flat, in its block's roof colour. */
 export const roofing = (colour?: string): MeshStandardMaterial => matte(TONE.roof, colour);
 
-/** A crown or a hedge. */
-export const foliage = (): MeshStandardMaterial => matte(TONE.foliage);
-
-/** A tree's trunk. */
-export const trunk = (): MeshStandardMaterial => matte(TONE.wood);
-
 /** The studio floor the plot stands on. */
 export const floor = (): MeshStandardMaterial => matte(TONE.floor);
-
-/** Ground surfaces: flat greys a step apart from the floor and from each other. */
-const GROUND_TONE: Readonly<Record<GroundFinish, number>> = {
-  lawn: 0xb2b6b0,
-  paving: 0xdcdddd,
-  driveway: 0xacadaf,
-  gravel: 0xc4c4c1,
-  path: 0xd6d5d2,
-};
-
-export const GROUND: Readonly<Record<GroundFinish, () => MeshStandardMaterial>> = {
-  lawn: () => matte(GROUND_TONE.lawn),
-  paving: () => matte(GROUND_TONE.paving),
-  driveway: () => matte(GROUND_TONE.driveway),
-  gravel: () => matte(GROUND_TONE.gravel),
-  path: () => matte(GROUND_TONE.path),
-};
-
-/** Fences: boards, bars, a wall. */
-export const FENCE: Readonly<Record<FenceFinish, () => MeshStandardMaterial>> = {
-  wood: () => matte(TONE.wood),
-  metal: () => matte(TONE.metal),
-  wall: () => clay(),
-};
-
-/** A wall-hung box: inverter or battery. */
-export function equipment(): MeshStandardMaterial {
-  return new MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.4, metalness: 0.05 });
-}
 
 /**
  * A full-black module: black cells and backsheet under glass that mirrors the sky. Its emissive
@@ -144,50 +105,4 @@ export function module(): MeshPhysicalMaterial {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
-}
-
-/** A pane: dark glass that mirrors the sky by day; its emissive is a lit room's glow, out until
- * the lamps come on. */
-export function darkGlass(): MeshPhysicalMaterial {
-  return new MeshPhysicalMaterial({
-    color: 0x151b22,
-    roughness: 0.06,
-    metalness: 0,
-    envMapIntensity: GLASS,
-    emissive: 0xffc478,
-    emissiveIntensity: 0,
-  });
-}
-
-/** Existing PV: a matte near-black field, apart from the plant's own mirroring modules. */
-export const existingField = (): MeshStandardMaterial => matte(0x2a2f36);
-
-/** A door's leaf: a darker grey than its frame. */
-export const leaf = (): MeshStandardMaterial => matte(TONE.metal);
-
-/** Light on the ground from a lit opening: added to what lies there, each patch at the strength
- * in its vertex colours, and out by day. */
-export function spilled(): MeshBasicMaterial {
-  const material = new MeshBasicMaterial({
-    map: map("spill", "map"),
-    vertexColors: true,
-    transparent: true,
-    opacity: 0,
-    blending: AdditiveBlending,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -8,
-    polygonOffsetUnits: -8,
-  });
-
-  // The landing already carries the fog colour. The additive decal contributes light alone.
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js patches it in place.
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <fog_fragment>",
-      ShaderChunk.fog_fragment.replace("fogColor", "vec3(0.0)"),
-    );
-  };
-
-  return material;
 }

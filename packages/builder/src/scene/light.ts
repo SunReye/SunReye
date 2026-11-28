@@ -1,5 +1,5 @@
 // The studio's light for a sun and a theme (ADR 20 Look). Pure: the studio applies it.
-import type { Point } from "../builder/pv.ts";
+import type { Point } from "./geometry.ts";
 import { blend, linear, luma, mix, smoothstep, type Rgb } from "./colour.ts";
 import { CLEAR, CLOSED, skylight } from "./skylight.ts";
 

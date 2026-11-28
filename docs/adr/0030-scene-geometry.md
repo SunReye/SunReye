@@ -162,6 +162,12 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 - *Read natively.* The core loads the document with `crates/scene` and stores what that engine saves again, so a stored document is always one an engine wrote. One the engine refuses, an unknown format version or field among them, is refused whole (`layout.document`), and nothing is stored.
 - *A change without a document* keeps the document in force at its instant: the old builder sends none, and its save takes none away. Every other member a change sets as before, so the editor's Save sends the strings, the old scene and the types back as it read them. Both rules go with the old builder.
 
+**(amended 2026-11-28, spec #908 ticket 931)** What the switch-over settled:
+- *One shape.* A layout version holds the engine's document and no other scene. The layout route's change is `appliesFrom` and `document`, both required, and any other member is refused (`request.body`); "Beside the old scene" and "A change without a document" above are superseded. The old scene's table is dropped by a migration, so a scene stored in the old shape is gone.
+- *Strings and types are carried.* A document stored takes the strings and the inverter types in force at its instant with it, in the same write. No route writes either until strings are drawn on the engine's scene (ADR 34); the core's layout module still takes them, for its own callers.
+- *One implementation.* The TypeScript operations of `@sunreye/scene` and the old builder are removed: the package is the engine's wrapper and the generated types. Until `crates/pv` reads the engine's scene (build order, step 3), the WASM artifact holds the engine alone and the forecast shades nothing: a string is one plane without occluders.
+- *Shown as drawn.* The dashboard shows the document through the editor's renderer with a controller that selects and edits nothing (ADR 32).
+
 **Build order.** The core is rebuilt in Home from the ground up:
 1. `crates/scene`: the geometry engine;
 2. the one editor, 3D with a 2D view, on it (ADRs 31, 32);

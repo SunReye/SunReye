@@ -3,6 +3,7 @@
 import { expect } from "vitest";
 import { page } from "vitest/browser";
 import { connect, type Device, type Layout } from "../lib/api/core.ts";
+import { HOUSE } from "../lib/live/live-scene.harness.ts";
 import type { ScanReport } from "../lib/api/setup.ts";
 import { json, problem } from "../lib/api/core.harness.ts";
 import { motion } from "../../../../../packages/builder/src/motion/tier.svelte.ts";
@@ -16,18 +17,12 @@ const DASHBOARD = "sunreye.dashboard";
 const WEBGL2 = "sunreye.webgl2";
 const LOW_POWER = "sunreye.low-power";
 
-/** A 10 m × 8 m gable house with nothing on its roof. */
+/** A 10 m × 8 m gabled house with nothing on its roof. */
 const withScene: Layout = {
   appliesFrom: "2026-11-01T00:00:00Z",
   strings: [],
   warnings: [],
-  scene: {
-    north: 0,
-    blocks: [
-      { x: 0, z: 0, width: 10, depth: 8, eave: 3, rotation: 0, roof: { kind: "gable", pitch: 35 } },
-    ],
-    obstacles: [],
-  },
+  document: HOUSE,
 };
 
 /** The paths the page asked the core for, in order. */

@@ -1,7 +1,7 @@
 // The scene's weather at an instant (ADR 23 "Scene weather"): how far the fog closes in, how wet
 // the ground is, whether snow lies and covers the modules, thunder, and what falls. Pure: the studio and the
 // drawn scene apply it, and nothing here moves. Its consumer reads it from a weather series.
-import type { Point } from "../builder/pv.ts";
+import type { Point } from "./geometry.ts";
 import { mix } from "./colour.ts";
 import type { Triple } from "./tone.ts";
 

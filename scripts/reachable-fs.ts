@@ -39,14 +39,13 @@ function tryResolveFile(root: string, base: string): string | null {
 
 const WORKSPACE_ENTRIES = new Map<string, string>([
   ["@sunreye/builder", "packages/builder/src/index.ts"],
-  ["@sunreye/builder/frame", "packages/builder/src/entries/frame.ts"],
+  ["@sunreye/builder/editor", "packages/builder/src/entries/editor.ts"],
   ["@sunreye/builder/canvas", "packages/builder/src/entries/canvas.ts"],
   ["@sunreye/builder/motion", "packages/builder/src/entries/motion.ts"],
   ["@sunreye/builder/settings", "packages/builder/src/entries/settings.ts"],
   ["@sunreye/builder/controls", "packages/builder/src/entries/controls.ts"],
   ["@sunreye/builder/values", "packages/builder/src/entries/values.ts"],
   ["@sunreye/catalogue", "packages/catalogue/index.js"],
-  ["@sunreye/pv-wasm", "packages/pv-wasm/index.js"],
   ["@sunreye/scene", "packages/scene/index.js"],
   ["@sunreye/sdk", "packages/sdk/src/index.ts"],
   ["@sunreye/tokens", "packages/tokens/index.css"],

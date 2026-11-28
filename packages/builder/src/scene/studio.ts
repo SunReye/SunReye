@@ -6,7 +6,6 @@ import {
   DirectionalLight,
   HemisphereLight,
   NeutralToneMapping,
-  type Object3D,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -14,7 +13,7 @@ import {
   type OrthographicCamera,
   type PerspectiveCamera,
 } from "three";
-import { toThree } from "../builder/scene.ts";
+import { toThree } from "./vector.ts";
 import { Environment } from "./environment.ts";
 import { Fall } from "./falling.ts";
 import type { Daylight, Theme } from "./light.ts";
@@ -234,15 +233,8 @@ export class Studio {
     return this.#passes.refine();
   }
 
-  /** Compiles what `part` needs for the target the scene pass draws into: a program differs by it. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js compiles it.
-  compile(part: Object3D, scene: Scene = this.scene): void {
-    this.renderer.setRenderTarget(this.#passes.target);
-    this.renderer.compile(part, this.#camera, scene);
-    this.renderer.setRenderTarget(null);
-  }
-
-  /** The same for the whole scene, compiled in parallel; resolves once ready. */
+  /** Compiles what `scene` needs for the target the scene pass draws into, in parallel: a
+   * program differs by it. Resolves once ready. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js compiles it.
   async compileAsync(scene: Scene = this.scene): Promise<void> {
     this.renderer.setRenderTarget(this.#passes.target);
@@ -254,6 +246,7 @@ export class Studio {
   }
 
   /** Makes the environment held since: its programs first, used on a map of a few pixels. */
+  // fallow-ignore-next-line unused-class-member -- the old canvas's background load opened it; the editor's stage does not yet.
   async environ(): Promise<void> {
     await this.compileAsync(this.#environment.sky);
     this.#environment.open();
