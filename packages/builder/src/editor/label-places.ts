@@ -52,6 +52,15 @@ export interface Places {
 const isOf = (id: Id, mesh: Element | undefined): boolean =>
   mesh !== undefined && (mesh.id === id || mesh.part === id || mesh.building === id);
 
+/** The extent of the meshes in `reading` that `mine` says are of the object. */
+function extentOf(reading: Reading | undefined, mine: (mesh: Id) => boolean): Extent {
+  const extent = new Extent();
+
+  for (const [mesh, { positions }] of reading?.meshes ?? []) if (mine(mesh)) extent.see(positions);
+
+  return extent;
+}
+
 /** Where the objects `ids` stand, from `reading`, their meshes'; with several, `elementOf` says
  * whose a mesh is. */
 export function placesOf(
@@ -59,20 +68,13 @@ export function placesOf(
   reading: Reading | undefined,
   elementOf: (id: Id) => Element | undefined,
 ): Places {
-  const all = new Extent();
-  const tops = new Map<Id, Vec3>();
+  const all = extentOf(reading, () => true);
 
-  for (const id of ids) {
-    const own = new Extent();
+  const tops = ids.flatMap((id): [Id, Vec3][] => {
+    const own = extentOf(reading, (mesh) => ids.length === 1 || isOf(id, elementOf(mesh)));
 
-    for (const [mesh, { positions }] of reading?.meshes ?? [])
-      if (ids.length === 1 || isOf(id, elementOf(mesh))) {
-        own.see(positions);
-        all.see(positions);
-      }
+    return own.empty ? [] : [[id, own.top]];
+  });
 
-    if (!own.empty) tops.set(id, own.top);
-  }
-
-  return { tops, corners: all.empty ? [] : all.corners };
+  return { tops: new Map(tops), corners: all.empty ? [] : all.corners };
 }

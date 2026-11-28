@@ -6,12 +6,12 @@ import { describe, expect, test } from "bun:test";
 import {
   arrange,
   type Box,
-  type Frame,
+  type Room,
   type Placing,
 } from "../../../../../../packages/builder/src/editor/label-rows.ts";
 
 /** A phone's canvas: the bars across its top, the rail on its left, a house in its middle. */
-const PHONE: Frame = {
+const PHONE: Room = {
   width: 414,
   height: 600,
   zones: { top: 64, right: 0, bottom: 76, left: 64 },
@@ -24,7 +24,7 @@ function overlaps(a: Box, b: Box): boolean {
   return Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
 }
 
-function inside(box: Box, { width, height, zones }: Frame): boolean {
+function inside(box: Box, { width, height, zones }: Room): boolean {
   return (
     box.x - box.w / 2 >= zones.left &&
     box.x + box.w / 2 <= width - zones.right &&

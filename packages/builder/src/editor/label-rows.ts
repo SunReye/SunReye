@@ -21,7 +21,7 @@ export interface Placing {
 }
 
 /** The canvas the labels share with their objects. */
-export interface Frame {
+export interface Room {
   readonly width: number;
   readonly height: number;
   readonly zones: Zones;
@@ -49,8 +49,8 @@ interface Item {
 const byX = (a: Seat, b: Seat): number => a.x - b.x;
 
 /** Each label's box, by position in `labels`. */
-export function arrange(labels: readonly Placing[], frame: Frame): Box[] {
-  const { width, height, zones, around } = frame;
+export function arrange(labels: readonly Placing[], room: Room): Box[] {
+  const { width, height, zones, around } = room;
   const seats = labels.map((label, at): Seat => ({ ...label, at })).toSorted(byX);
   const rows = wrap(seats, width - zones.left - zones.right - 2 * EDGE);
   const heights = rows.map((row) => Math.max(...row.map(({ h }) => h)));

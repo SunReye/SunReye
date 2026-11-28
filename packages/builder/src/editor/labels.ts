@@ -45,7 +45,7 @@ export interface Labelled {
 
 /** What the labels are made from. */
 export interface Labelling {
-  readonly picks: Pick<Picks, "picked" | "reading" | "known">;
+  readonly picks: Picks;
   readonly views: {
     readonly shown: Readonly<Record<string, Seen>>;
     sizeOf: (name: string) => Canvas;
