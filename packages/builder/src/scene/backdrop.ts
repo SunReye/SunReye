@@ -59,15 +59,13 @@ export function backdrop(page: Color, exposure: number): DataTexture {
   return texture;
 }
 
-/** The floor fade's uniforms: the plot's centre on the ground and its radius in metres. */
+/** The floor fade's uniforms: the plot's centre on the ground, and how far from it, in metres,
+ * the fade starts and ends. */
 export interface Fade {
   readonly centre: { value: Vector2 };
-  readonly radius: { value: number };
+  readonly start: { value: number };
+  readonly end: { value: number };
 }
-
-/** The fade starts at this share of the plot's radius and ends at `END` of it, plus `PAST`
- * metres: wide, so the floor has no edge, and long shadows still land on it. */
-const FADE = { start: 0.8, end: 2.1, past: 10 } as const;
 
 /** The studio floor, faded with distance from the plot's centre into the backdrop. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- shared with the shader.
@@ -78,7 +76,8 @@ export function ground(fade: Fade): Mesh {
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js patches it in place.
   material.onBeforeCompile = (shader) => {
     shader.uniforms["uFadeCentre"] = fade.centre;
-    shader.uniforms["uFadeRadius"] = fade.radius;
+    shader.uniforms["uFadeStart"] = fade.start;
+    shader.uniforms["uFadeEnd"] = fade.end;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vFadeWorld;")
       .replace(
@@ -88,11 +87,11 @@ export function ground(fade: Fade): Mesh {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vFadeWorld;\nuniform vec2 uFadeCentre;\nuniform float uFadeRadius;",
+        "#include <common>\nvarying vec3 vFadeWorld;\nuniform vec2 uFadeCentre;\nuniform float uFadeStart;\nuniform float uFadeEnd;",
       )
       .replace(
         "#include <alphatest_fragment>",
-        `#include <alphatest_fragment>\ndiffuseColor.a *= 1.0 - smoothstep(uFadeRadius * ${FADE.start.toFixed(2)}, uFadeRadius * ${FADE.end.toFixed(2)} + ${FADE.past.toFixed(1)}, length(vFadeWorld.xz - uFadeCentre));`,
+        "#include <alphatest_fragment>\ndiffuseColor.a *= 1.0 - smoothstep(uFadeStart, uFadeEnd, length(vFadeWorld.xz - uFadeCentre));",
       );
   };
 

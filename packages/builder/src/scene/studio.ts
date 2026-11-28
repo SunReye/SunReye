@@ -18,7 +18,7 @@ import { Environment } from "./environment.ts";
 import { Fall } from "./falling.ts";
 import type { Daylight, Theme } from "./light.ts";
 import { Passes, type Focus } from "./passes.ts";
-import { Plot } from "./plot.ts";
+import { EMPTY, Plot } from "./plot.ts";
 import { gpuOf, type Look } from "./quality.ts";
 import { shade, shadowFor, soften } from "./sun-shadow.ts";
 import { DRY, fogColour, type Falling, type Glass, type SceneWeather } from "./weather.ts";
@@ -38,7 +38,7 @@ export class Studio {
   readonly #fall = new Fall();
   /** The plot's centre in three.js's frame and its radius in metres. */
   readonly #centre = new Vector3();
-  #radius = 10;
+  #radius = EMPTY;
   readonly #toward = new Vector3(0, 1, 0);
   #camera: PerspectiveCamera | OrthographicCamera;
   #size: readonly [number, number] = [1, 1];
@@ -89,12 +89,10 @@ export class Studio {
   }
 
   /** Draws through `camera` from the next frame on, in place of the one it drew through: a
-   * canvas that shows a perspective and a parallel view needs one studio. `back` is how many
-   * metres farther from the plot than its frame the camera stands: the air starts that far on. */
+   * canvas that shows a perspective and a parallel view needs one studio. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
-  aim(camera: PerspectiveCamera | OrthographicCamera, back = 0): void {
+  aim(camera: PerspectiveCamera | OrthographicCamera): void {
     this.#camera = camera;
-    this.#plot.behind(back);
     this.#passes.aim(camera);
   }
 
@@ -212,8 +210,9 @@ export class Studio {
     this.#fall.size(height * this.pixelRatio);
   }
 
-  /** Draws the scene as it is now. */
+  /** Draws the scene as it is now, the air starting no nearer than the camera stands. */
   render(): void {
+    this.#plot.stand(this.#camera.position.distanceTo(this.#centre));
     this.#passes.render();
   }
 

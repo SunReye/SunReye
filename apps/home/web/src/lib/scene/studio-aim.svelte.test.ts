@@ -112,3 +112,20 @@ test("aimed back at a perspective camera it draws as before", () => {
 
   expect(picture(first)).toEqual(before);
 });
+
+test("a camera zoomed far out still shows the house: the air starts past the plot's far side", () => {
+  const camera = new PerspectiveCamera(40, 1, 0.1, 2000);
+  const studio = open(camera);
+
+  // 500 m off, the farthest the editor's zoom reaches: clear air ends 320 m from a framing camera.
+  camera.position.set(0, 0, 500);
+  camera.lookAt(0, 0, 0);
+  picture(studio);
+
+  expect(studio.scene.fog).toMatchObject({ near: 510 });
+
+  camera.position.set(0, 0, 35);
+  picture(studio);
+
+  expect(studio.scene.fog).toMatchObject({ near: 80, far: 320 });
+});

@@ -28,18 +28,45 @@ test("the fog starts four radii past the plot", () => {
   expect([plot.fog.near, plot.fog.far]).toEqual([80, 320]);
 });
 
-test("a camera that stands far back, a parallel one, has the fog start as far past it", () => {
+test("a camera that frames the plot leaves the fog where clear air has it", () => {
   const plot = new Plot();
 
   plot.fit(0, 0, 10);
-  plot.behind(1000);
-
-  expect([plot.fog.near, plot.fog.far]).toEqual([1080, 1320]);
-
-  plot.behind(0);
+  // 3.5 radii from the plot's middle.
+  plot.stand(35);
 
   expect([plot.fog.near, plot.fog.far]).toEqual([80, 320]);
 });
+
+test("a camera farther off, zoomed out or a parallel one's far eye, has the fog start past the plot's far side", () => {
+  const plot = new Plot();
+
+  plot.fit(0, 0, 10);
+  plot.stand(1000);
+
+  expect([plot.fog.near, plot.fog.far]).toEqual([1010, 1250]);
+
+  plot.stand(0);
+
+  expect([plot.fog.near, plot.fog.far]).toEqual([80, 320]);
+});
+
+test.each([5, 7, 40])(
+  "no distance a camera reaches fogs a plot of %d m radius: the fog starts past its far side",
+  (radius) => {
+    const plot = new Plot();
+
+    plot.fit(0, 0, radius);
+
+    // The zoom reaches 500 m from its target, which a pan may have moved off the plot.
+    for (const metres of [1, 25, 100, 272, 500, 900]) {
+      plot.stand(metres);
+
+      expect(plot.fog.near).toBeGreaterThanOrEqual(metres + radius);
+      expect(plot.fog.far).toBeGreaterThan(plot.fog.near);
+    }
+  },
+);
 
 /** How much of a thing `metres` from the camera the fog takes, 0 to 1. */
 function veiled({ near, far }: Readonly<{ near: number; far: number }>, metres: number): number {
@@ -83,6 +110,21 @@ test("mist a kilometre deep and more leaves the plot's own distances as in clear
   expect([plot.fog.near, plot.fog.far]).toEqual([120, 480]);
   plot.mist(0);
   expect([plot.fog.near, plot.fog.far]).toEqual([120, 480]);
+});
+
+test("an empty plot's floor is a house's: it fades from four fifths of 7 m", () => {
+  const { start, end } = new Plot().faded;
+
+  expect(start).toBeCloseTo(5.6, 9);
+  expect(end).toBe(14);
+});
+
+test("the floor fades from four fifths of the plot's radius to twice it (ADR 35)", () => {
+  const plot = new Plot();
+
+  plot.fit(3, 4, 10);
+
+  expect(plot.faded).toEqual({ start: 8, end: 20 });
 });
 
 test("the floor is named, so the weather finds it", () => {

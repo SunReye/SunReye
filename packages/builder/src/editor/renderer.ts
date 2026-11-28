@@ -7,7 +7,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws on the canvas, and an answer's meshes are typed arrays. */
 import type { Answer } from "@sunreye/scene";
 import { frameLimit } from "../scene/frame-limit.svelte.ts";
-import { BACK, frameOf, type Canvas } from "./camera.ts";
+import { frameOf, type Canvas } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
@@ -72,8 +72,7 @@ export class Renderer {
     const { eye, up, ahead } = frameOf(camera);
     const lens = this.#lens.aim(camera);
 
-    // A parallel camera's eye stands far back (camera.ts): the air starts that far on.
-    this.#stage.aim(lens, camera.orthographic === true ? BACK : 0);
+    this.#stage.aim(lens);
     this.#model.paint(look.red ?? NONE, look.face);
     lens.position.set(...eye);
     lens.up.set(...up);
