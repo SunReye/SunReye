@@ -186,3 +186,30 @@ test("in Select deleting the last house leaves the camera where it was", () => {
 
   expect(editor.view.camera).toBe(before);
 });
+
+test("in Select a framed view is not the browser's to keep: the next open frames what stands then", () => {
+  const views = storage();
+  const { editor } = bench(twoHouses(), { views });
+
+  // Any pointer makes the views look at what to keep.
+  pointer(editor, "move", [400, 300]);
+
+  expect(views.text).toBeNull();
+
+  const empty = storage();
+  const started = bench(undefined, { views: empty });
+
+  started.editor.act("template.detachedHouse");
+  pointer(started.editor, "move", [400, 300]);
+
+  expect(empty.text).toBeNull();
+});
+
+test("in Select a canvas with no room frames nothing and keeps its camera", () => {
+  const { editor } = bench();
+
+  editor.canvas({ width: 0, height: 0 });
+  editor.act("template.detachedHouse");
+
+  expect(editor.view.camera).toEqual(OPENING);
+});

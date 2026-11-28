@@ -106,9 +106,13 @@ export class Views {
 
   resize(name: string, size: Canvas): void {
     this.#cameras.resize(name, size);
+
+    // A canvas not laid out yet has no size to frame for.
+    if (size.width <= 0 || size.height <= 0) return;
+
     this.#sized.add(name);
 
-    if (this.#unframed.delete(name)) this.#cameras.frame(name);
+    if (this.#unframed.delete(name)) this.#framed(name);
   }
 
   /** A whole scene came, a template's or a restored draft's: every canvas frames it, and no
@@ -117,8 +121,15 @@ export class Views {
     this.#cameras.leave();
 
     for (const name of Object.keys(this.shown))
-      if (this.#sized.has(name)) this.#cameras.frame(name);
+      if (this.#sized.has(name)) this.#framed(name);
       else this.#unframed.add(name);
+  }
+
+  /** Frames canvas `name`. A framed view is the editor's, not the user's last: it is not kept,
+   * so the next open frames what stands there then. */
+  #framed(name: string): void {
+    this.#cameras.frame(name);
+    this.#kept = this.#cameras.shown;
   }
 
   /** What canvas `name`'s views' button, camera switch or Back asks for. */

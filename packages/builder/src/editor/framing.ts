@@ -74,6 +74,12 @@ function fitted({ along, depths, low, high }: Across) {
 /** `facing` at its turn, moved and zoomed so `corners` fill `canvas` between its zones. */
 export function framed(facing: Camera, corners: readonly Vec3[], canvas: Canvas): Camera {
   const { width, height, zones = NO_ZONES } = canvas;
+
+  // A canvas not laid out, or zones that leave no room: nothing to fit into.
+  if (width - zones.left - zones.right <= 2 * MARGIN) return facing;
+
+  if (height - zones.top - zones.bottom <= 2 * MARGIN) return facing;
+
   const { right, up, ahead } = frameOf(facing);
   const half = Math.tan((FOV / 2) * (Math.PI / 180));
   const deep = corners.map((corner) => dot(corner, ahead));

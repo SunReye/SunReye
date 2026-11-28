@@ -40,7 +40,7 @@ It replaces ADR 20's flight in front of a face on a phone.
 - *Controller inputs.* Beside pointer, key, menu and typed input, the controller takes the wheel, a key let go (Space), and a frame while its view state says a camera flies.
 
 **(amended 2026-11-28, review of #908)** *Framing the scene.* A camera frames the scene by moving and zooming, at the turn it has, until the box round every mesh fills its canvas between the fixed zones (ADR 35, *Zones*) with the roof view's 24 px margin and 4 m floor.
-- A canvas with no view kept in the browser opens framing the stored scene, its 3D and its Plan camera each; a kept view opens as it was kept. This replaces "they open at the same scale" above: each camera opens on what fills it.
+- A canvas with no view kept in the browser opens framing the stored scene, its 3D and its Plan camera each; a kept view opens as it was kept. A framed view is not kept, only one the user moved, so the next open frames what stands there then. This replaces "they open at the same scale" above: each camera opens on what fills it.
 - A template placed and a draft restored are framed on every canvas, at once and without a flight, and leave any roof view.
 - A preset view flies to the scene framed from its side, not round the old target at the old distance. In an empty scene it only turns.
 - Nothing else frames: a ready shape goes where it was asked for, and an edit, a resize of the canvas or an undo never moves the camera.
