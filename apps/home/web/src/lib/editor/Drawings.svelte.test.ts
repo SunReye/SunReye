@@ -66,7 +66,7 @@ test("a drawing's lines are drawn from their values, styled as Roof from lines m
   const engine = openEngine(wasm);
   const corners = watchedLines();
 
-  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.resize({ width: 400, height: 300 });
   renderer.look({ camera: OPENING });
 
   const drawing = done(engine.apply(RECTANGLE));
@@ -104,7 +104,7 @@ test("a wall line's edge without a wall, as a dormer's back, is no line; one a s
   const engine = openEngine(wasm);
   const corners = watchedLines();
 
-  renderer.resize({ width: 400, height: 300 }, 1);
+  renderer.resize({ width: 400, height: 300 });
   renderer.look({ camera: OPENING });
 
   const house = done(engine.apply(GABLE));

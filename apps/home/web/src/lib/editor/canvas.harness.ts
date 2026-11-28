@@ -2,18 +2,21 @@
 // where a pointer lands on it.
 import { afterEach, beforeEach, vi } from "vitest";
 import { page } from "vitest/browser";
+import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { playFrame } from "../motion/clock.harness.ts";
 
-/** The frames drawn and the meshes they drew since it was last asked: three.js clears once for
- * each frame and makes one indexed draw for each of the engine's meshes. */
+/** The frames drawn and the indexed draws they made since it was last asked: the studio's
+ * composer renders once for each frame, and a frame draws each of the engine's meshes in each of
+ * its passes (the sun's shadow, the occlusion's normals, the picture), so a frame's draws are the
+ * same however often it is drawn, and grow with the meshes. */
 export function watched(): () => { frames: number; meshes: number } {
-  const clears = vi.spyOn(WebGL2RenderingContext.prototype, "clear");
+  const frames = vi.spyOn(Composer.prototype, "render");
   const draws = vi.spyOn(WebGL2RenderingContext.prototype, "drawElements");
 
   return () => {
-    const seen = { frames: clears.mock.calls.length, meshes: draws.mock.calls.length };
+    const seen = { frames: frames.mock.calls.length, meshes: draws.mock.calls.length };
 
-    clears.mockClear();
+    frames.mockClear();
     draws.mockClear();
 
     return seen;
