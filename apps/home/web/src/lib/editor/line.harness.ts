@@ -8,7 +8,7 @@ export const applied = (calls: readonly Call[]): Operation[] =>
   calls.flatMap((call) => (call.name === "apply" ? [call.args[0]] : []));
 
 /** The calls that edit, with what they were made with. */
-export const edits = (calls: readonly Call[]): (readonly [Operation])[] =>
+export const asked = (calls: readonly Call[]): (readonly [Operation])[] =>
   applied(calls).map((operation) => [operation]);
 
 /** The points the `nth` line drawn was drawn through. */

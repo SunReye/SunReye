@@ -2,7 +2,7 @@
 // transaction, begin, a preview per pointer move and commit on release; a press anywhere else
 // selects and navigates as Select does. The value box shows the drag's values and takes typed ones.
 import type { Pixel } from "./camera.ts";
-import type { Gesture } from "./gesture.ts";
+import type { Caught, Gesture } from "./gesture.ts";
 import { gestureOf } from "./gestures.ts";
 import { handleAt } from "./reach.ts";
 import { select } from "./select.ts";
@@ -39,6 +39,24 @@ const valuesOf = ({ at, gesture, values }: Box): NonNullable<Shown["values"]> =>
   at,
   fields: gesture.names.map((name, field) => ({ name, value: values[field] ?? 0 })),
 });
+
+/** The values a drag reached, snapped unless `off`, the snap that caught and the operation they
+ * ask: a snap's own where it has one, as exact as it found. */
+function stepOf(
+  gesture: Gesture,
+  reached: readonly number[],
+  off: boolean,
+  desk: Desk,
+): Required<Pick<Caught, "values" | "operation">> & Pick<Caught, "name"> {
+  const caught = gesture.snap?.(reached, { off, desk });
+  const values = caught?.values ?? reached;
+
+  return {
+    values,
+    operation: caught?.operation ?? gesture.operation(values),
+    ...(caught?.name && { name: caught.name }),
+  };
+}
 
 class Transform implements Tool {
   readonly #selecting = select();
@@ -138,12 +156,11 @@ class Transform implements Tool {
 
     if (reached === undefined) return;
 
-    const snapped = drag.gesture.snap?.(reached, { off: modifiers.alt, desk });
-    const values = snapped?.values ?? reached;
+    const { values, name, operation } = stepOf(drag.gesture, reached, modifiers.alt, desk);
 
-    this.#snap = snapped?.name && { at: pixel, name: snapped.name };
+    this.#snap = name && { at: pixel, name };
 
-    const taken = desk.preview(snapped?.operation ?? drag.gesture.operation(values));
+    const taken = desk.preview(operation);
     const now = { ...drag, previewed: true, ...(taken && { values }) };
 
     this.#drag = now;

@@ -2,7 +2,7 @@
 // snapping it asks (#938): the place that is dragged goes to the points, middles and lines in
 // reach, and the drag's values are the offset that reaches it.
 import type { Flat, Id, Operation } from "@sunreye/scene";
-import type { Caught, Snapping } from "./gesture.ts";
+import type { Caught, Asking } from "./gesture.ts";
 import { snappedAt } from "./pen.ts";
 import { heading } from "./rays.ts";
 
@@ -38,7 +38,7 @@ export interface Slide {
 export function slideSnapped(
   { height, base, asks, put, skip }: Slide,
   values: readonly number[],
-  { off, desk }: Snapping,
+  { off, desk }: Asking,
 ): Caught {
   const [x, z] = offsetOf(values);
 

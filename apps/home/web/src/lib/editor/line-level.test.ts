@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import { aimed, aimedAt, bench, clickAt, clickOn, documentOf, key } from "./editor.harness.ts";
-import { edits, lastNearby, pointsOf } from "./line.harness.ts";
+import { asked, lastNearby, pointsOf } from "./line.harness.ts";
 import { GABLED, ON_GABLED, gabled } from "./shapes.harness.ts";
 
 /** A place on the gabled house's south face 0.2 m in from its eave, its height there. */
@@ -27,7 +27,7 @@ test("in Line a chain started on a face of the part selected is drawn on it, sna
   // Straight up the face from the eave: square to it.
   clickAt(editor, [2.1, 4.5, 2]);
 
-  expect(edits(calls)).toEqual([
+  expect(asked(calls)).toEqual([
     [
       {
         op: "drawLine",
@@ -64,7 +64,7 @@ test("in Line the Plan camera draws as the 3D one does, snapping to a ground ang
   // 1° off north.
   clickOn(editor, [0.07, -4]);
 
-  expect(edits(calls)).toEqual([
+  expect(asked(calls)).toEqual([
     [{ op: "drawLine", points: [[expect.closeTo(0, 9), expect.closeTo(0, 9)], expect.anything()] }],
   ]);
 

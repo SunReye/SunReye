@@ -5,7 +5,7 @@
 import { expect, test } from "bun:test";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { bench, clickAt, key, keyUp, named, pointer, shownAt, wheel } from "./editor.harness.ts";
-import { edits as editsOf, writes } from "./line.harness.ts";
+import { asked, writes } from "./line.harness.ts";
 import { A, ON_A, twoHouses } from "./selecting.harness.ts";
 
 /** That `pixel` is `expected` to a millionth of a pixel. */
@@ -197,7 +197,7 @@ test("in Rectangle in the Plan camera, turned, two clicks draw a building at the
   pointer(editor, "down", shownAt(editor, [1, 0, -2]));
   pointer(editor, "up", shownAt(editor, [1, 0, -2]));
 
-  expect(editsOf(calls)).toEqual([
+  expect(asked(calls)).toEqual([
     [
       {
         op: "drawRectangle",

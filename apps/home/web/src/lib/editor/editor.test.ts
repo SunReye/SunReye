@@ -5,7 +5,7 @@
 import { expect, test } from "bun:test";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { aimed, bench, clickOn, key, named, pointer, saved } from "./editor.harness.ts";
-import { edits, writes } from "./line.harness.ts";
+import { asked, writes } from "./line.harness.ts";
 
 /** An empty scene's document once a rectangle's eleven ids were handed out and taken back. */
 const UNDONE = '{"version":1,"nextId":12,"scene":{"buildings":[]}}';
@@ -70,7 +70,7 @@ test("in Rectangle, chosen with B, two clicks draw a building as one undo step",
   clickOn(editor, [4, -3]);
 
   expect(writes(calls)).toEqual(["apply"]);
-  expect(edits(calls)).toEqual([
+  expect(asked(calls)).toEqual([
     [
       {
         op: "drawRectangle",

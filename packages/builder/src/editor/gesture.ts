@@ -14,11 +14,11 @@ export interface Gesture {
   readonly at: (ray: Ray) => readonly number[] | undefined;
   readonly operation: (values: readonly number[]) => Operation;
   /** The values snapped, unless `off`, and the snap that caught; none where it never snaps. */
-  readonly snap?: (values: readonly number[], snapping: Snapping) => Caught;
+  readonly snap?: (values: readonly number[], snapping: Asking) => Caught;
 }
 
 /** What snapping a drag reads: Alt held (or Snap off), and the editor's engine reads. */
-export interface Snapping {
+export interface Asking {
   readonly off: boolean;
   readonly desk: Desk;
 }
