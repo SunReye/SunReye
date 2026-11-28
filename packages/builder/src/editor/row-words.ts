@@ -1,0 +1,53 @@
+// The inspector's rows and drilled objects by their names (ADR 31 *Lists*, #941).
+import { m } from "../paraglide/messages.js";
+import type { View } from "./editor.ts";
+import type { Kind } from "./filter.ts";
+import { titleOf } from "./level-words.ts";
+import type { Row, RowName } from "./listing.ts";
+import type { Inspected } from "./picking.ts";
+
+const ROWS = {
+  building: m.editor_row_building,
+  drawing: m.editor_row_drawing,
+  part: m.editor_row_part,
+  dormer: m.editor_row_dormer,
+  face: m.editor_row_face,
+} satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
+
+/** What a row calls its object. */
+export const rowWords = ({ name, number }: Pick<Row, "name" | "number">): string =>
+  ROWS[name]({ number });
+
+/** What the inspector calls an element of `kind`. */
+export function kindWords(kind: Kind): string {
+  if (kind === "building") return m.editor_kind_building();
+
+  if (kind === "part") return m.editor_kind_part();
+
+  return kind === "face" ? m.editor_kind_face() : m.editor_kind_other();
+}
+
+export interface Titles {
+  readonly title: string;
+  /** The page above's, on the back button; none at the root. */
+  readonly back?: string;
+}
+
+/** The title of the inspector's page that `view` shows, and the title of the page above it. */
+export function titlesOf({ inspected, level, listed }: View): Titles {
+  if (inspected.length > 0) return { title: objectTitle(inspected, listed), back: titleOf(level) };
+
+  return level === undefined ? { title: titleOf() } : { title: titleOf(level), back: titleOf() };
+}
+
+/** The title of the inspector drilled to `inspected`: its row's name where the level lists it. */
+function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): string {
+  const [one, ...more] = inspected;
+
+  if (one === undefined || more.length > 0)
+    return m.editor_selected_count({ count: inspected.length });
+
+  const row = listed.find(({ id }) => id === one.id);
+
+  return row === undefined ? kindWords(one.kind) : rowWords(row);
+}

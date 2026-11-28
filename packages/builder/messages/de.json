@@ -121,7 +121,6 @@
   "editor_roof_flachdach_mit_attika": "Flachdach mit Attika",
   "editor_roof_krueppelwalmdach": "Krüppelwalmdach",
   "editor_inspector": "Inspektor",
-  "editor_back": "Zurück",
   "editor_level_buildings": "Gebäude",
   "editor_level_surroundings": "Umgebung",
   "editor_level_equipment": "Geräte",
@@ -162,5 +161,18 @@
   "editor_snap": "Snap",
   "editor_inspector_pull": "Inspektor aufziehen",
   "editor_add_draw": "Zeichnen",
-  "editor_status": "Status"
+  "editor_status": "Status",
+  "editor_row_building": "Gebäude {number}",
+  "editor_row_drawing": "Zeichnung {number}",
+  "editor_row_part": "Baukörper {number}",
+  "editor_row_dormer": "Gaube {number}",
+  "editor_row_face": "Dachfläche {number}",
+  "editor_selected_count": "{count} Objekte",
+  "editor_field_east": "Ost",
+  "editor_field_south": "Süd",
+  "editor_turn_by": "Drehen um",
+  "editor_size": "Größe",
+  "editor_place": "Lage",
+  "editor_roof": "Dach",
+  "editor_level_list": "Objekte"
 }

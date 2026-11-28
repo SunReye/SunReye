@@ -1,26 +1,31 @@
 <!--
-  The selection's exact numbers in the inspector (ADR 35 *Inspector*, #928): a part's eave height
-  and a roof face's pitch take a typed value, Enter or leaving the field sends it as one undo
-  step; the other numbers are shown.
+  The selection's exact numbers in the inspector (ADR 31 *The inspector's numbers*, #928, #941):
+  one building's or part's length, width, position and a turn to make, a part's eave height and a
+  roof face's pitch take a typed value, Enter or leaving the field sends it as one undo step; the
+  other numbers are shown. Why the last step was refused shows under them.
 -->
 <script lang="ts">
   import { tick } from "svelte";
+  import type { Id, Notice } from "@sunreye/scene";
   import { Input } from "@sunreye/ui/input";
-  import { m } from "../paraglide/messages.js";
+  import * as Item from "@sunreye/ui/item";
   import type { Entry, View } from "./editor.ts";
+  import { groupsOf, type Field, type Shown } from "./fields.ts";
   import { shownNumber } from "./numbers.ts";
+  import { kindWords } from "./row-words.ts";
+  import { worded } from "./words.ts";
 
-  let { inspected, onenter }: { inspected: View["inspected"]; onenter: (entry: Entry) => void } =
-    $props();
-
-  /** What the inspector calls an element of `kind`. */
-  function named(kind: string): string {
-    if (kind === "building") return m.editor_kind_building();
-
-    if (kind === "part") return m.editor_kind_part();
-
-    return kind === "face" ? m.editor_kind_face() : m.editor_kind_other();
-  }
+  let {
+    inspected,
+    measured,
+    refused,
+    onenter,
+  }: {
+    inspected: View["inspected"];
+    measured: View["measured"];
+    refused: Notice | undefined;
+    onenter: (entry: Entry) => void;
+  } = $props();
 
   /** A typed number: a decimal comma as a point; none where it is no number. */
   function numberOf(text: string): number | undefined {
@@ -30,20 +35,19 @@
   }
 
   /** The number in force of `field` of element `id`, as shown; none once it is not inspected. */
-  function inForce(id: number, field: "eaveHeight" | "pitch"): string | undefined {
-    const values = inspected.find((each) => each.id === id)?.values;
+  function inForce(id: Id, field: Field): string | undefined {
+    const one = inspected.find((each) => each.id === id);
+    const shown = one && groupsOf(one, measured).flatMap(({ rows }) => rows);
+    const row = shown?.find((each) => each.field === field);
 
-    if (field === "pitch")
-      return values?.kind === "face" ? shownNumber(values.pitch, 1) : undefined;
-
-    return values?.kind === "part" ? shownNumber(values.eaveHeight, 2) : undefined;
+    return row && shownNumber(row.value, row.digits);
   }
 
   /** Sends the field's value where it differs from the one shown, then shows the value in force. */
   async function sent(
     event: Event & { currentTarget: HTMLInputElement },
-    id: number,
-    field: "eaveHeight" | "pitch",
+    id: Id,
+    field: Field,
     was: number,
   ) {
     const input = event.currentTarget;
@@ -59,46 +63,48 @@
   }
 </script>
 
-{#snippet number(label: string, value: string, unit: string)}
-  <div class="flex items-center justify-between gap-2 text-sm">
-    <span class="text-muted-foreground">{label}</span>
-    <span class="tabular-nums">{value} {unit}</span>
-  </div>
+{#snippet row(id: Id, { label, field, value, digits, unit }: Shown)}
+  <Item.Root size="sm" class="min-h-11 rounded-none border-0 px-4 py-1.5">
+    <Item.Content>
+      <Item.Title class="font-normal text-muted-foreground">{label}</Item.Title>
+    </Item.Content>
+    <Item.Actions class="gap-1">
+      {#if field === undefined}
+        <span class="tabular-nums">{shownNumber(value, digits)}</span>
+      {:else}
+        <Input
+          aria-label={label}
+          class="h-8 w-24 text-right tabular-nums"
+          inputmode="decimal"
+          value={shownNumber(value, digits)}
+          onchange={(event) => {
+            void sent(event, id, field, value);
+          }}
+        />
+      {/if}
+      <span class="w-5 text-muted-foreground">{unit}</span>
+    </Item.Actions>
+  </Item.Root>
 {/snippet}
 
-{#snippet typed(
-  id: number,
-  field: "eaveHeight" | "pitch",
-  value: number,
-  label: string,
-  unit: string,
-)}
-  <label class="flex items-center justify-between gap-2 text-sm">
-    <span class="text-muted-foreground">{label}</span>
-    <span class="flex items-center gap-1">
-      <Input
-        class="h-8 w-24 text-right tabular-nums"
-        inputmode="decimal"
-        value={shownNumber(value, field === "pitch" ? 1 : 2)}
-        onchange={(event) => {
-          void sent(event, id, field, value);
-        }}
-      />
-      <span class="w-4 text-muted-foreground">{unit}</span>
-    </span>
-  </label>
-{/snippet}
-
-{#each inspected as { id, kind, values } (id)}
-  <section class="flex flex-col gap-2" aria-label={named(kind)}>
-    <h3 class="text-sm font-medium">{named(kind)}</h3>
-    {#if values?.kind === "part"}
-      {@render typed(id, "eaveHeight", values.eaveHeight, m.editor_eave_height(), "m")}
-      {@render number(m.editor_ridge_height(), shownNumber(values.ridgeHeight, 2), "m")}
-    {:else if values?.kind === "face"}
-      {@render typed(id, "pitch", values.pitch, m.editor_pitch(), "°")}
-      {@render number(m.editor_area(), shownNumber(values.area, 1), "m²")}
-      {@render number(m.editor_module_area(), shownNumber(values.moduleArea, 1), "m²")}
+{#each inspected as one (one.id)}
+  <section class="flex flex-col gap-3" aria-label={kindWords(one.kind)}>
+    <!-- Several selected: each is named over its numbers. -->
+    {#if inspected.length > 1}
+      <h3 class="px-1 text-sm font-medium">{kindWords(one.kind)}</h3>
     {/if}
+    {#each groupsOf(one, measured) as { title, rows } (title)}
+      <div class="flex flex-col gap-1.5">
+        <h3 class="px-1 text-xs font-medium text-muted-foreground">{title}</h3>
+        <Item.Group class="gap-0 divide-y divide-border/60 rounded-lg ring-1 ring-border/60">
+          {#each rows as shown (shown.label)}
+            {@render row(one.id, shown)}
+          {/each}
+        </Item.Group>
+      </div>
+    {/each}
   </section>
 {/each}
+{#if refused !== undefined}
+  <p role="alert" class="px-1 text-sm text-destructive">{worded(refused.code)}</p>
+{/if}

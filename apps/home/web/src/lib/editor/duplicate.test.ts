@@ -39,10 +39,10 @@ test("in Select Ctrl+D copies the selected part's whole building beside it, sele
     [{ op: "duplicate", ids: [A.building] }],
   ]);
   expect(saved(engine)).toBe(reference({ op: "duplicate", ids: [A.building] }));
-  // The engine's list names the part's building and standing: nothing is read or saved for it.
+  // The engine's list names the part's building and standing: no document is saved for it.
   const names = named(calls);
 
-  expect(names.slice(0, names.indexOf("apply"))).toEqual(["elements"]);
+  expect(names.slice(0, names.indexOf("apply"))).not.toContain("save");
   // The copy is what Move's gizmo now stands on.
   expect(editor.view.selection).toEqual([A_COPY]);
   expect(editor.view.mode).toBe("move");

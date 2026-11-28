@@ -8,6 +8,7 @@ import type { Call } from "../../../../../../packages/builder/src/editor/observe
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { bench, clickAt, key, named, pointer, saved } from "./editor.harness.ts";
 import { keptAt } from "./kept.harness.ts";
+import { writes } from "./line.harness.ts";
 import { A, B, ON_A, ON_B, twoHouses } from "./selecting.harness.ts";
 import { dragArrow, dragRing, fieldsOf, shownHandles } from "./transform.harness.ts";
 
@@ -58,7 +59,7 @@ test("in Move a drag on an arrow is begin, a preview per move and one commit, un
 
   pointer(editor, "up", last);
 
-  const [begin, ...moved] = calls.filter(({ name }) => name !== "read");
+  const [begin, ...moved] = calls.filter(({ name }) => name !== "read" && name !== "elements");
 
   expect(begin).toMatchObject({
     name: "begin",
@@ -92,7 +93,7 @@ test("in Move Esc or a second finger during a drag cancels it and the scene is a
   calls.length = 0;
   // Esc backs out one step at a time: first the drag.
   expect(key(editor, "Escape")).toBe(true);
-  expect(named(calls).filter((name) => name !== "read")).toEqual(["cancel"]);
+  expect(writes(calls)).toEqual(["cancel"]);
   expect(saved(engine)).toBe(before);
   expect(editor.view.mode).toBe("move");
   expect(editor.view.values).toBeUndefined();
@@ -107,7 +108,7 @@ test("in Move Esc or a second finger during a drag cancels it and the scene is a
   calls.length = 0;
   pointer(editor, "up", [100, 100], { kind: "touch" });
 
-  expect(named(calls).filter((name) => name !== "pick" && name !== "read")).toEqual([]);
+  expect(writes(calls)).toEqual([]);
 });
 
 test("in Move a refused preview keeps the last valid shape and draws the offending house red", () => {
@@ -131,7 +132,7 @@ test("in Move a refused preview keeps the last valid shape and draws the offendi
   pointer(editor, "up", last);
 
   // The last valid shape is one step, and the reason stays shown.
-  expect(named(calls).filter((name) => name !== "read")).toEqual(["commit"]);
+  expect(writes(calls)).toEqual(["commit"]);
   expect(editor.view.refused?.code).toBe("touching_building");
   expect(editor.view.red).toEqual(B.meshes);
 

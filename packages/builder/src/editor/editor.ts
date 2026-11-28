@@ -166,6 +166,18 @@ export class Editor {
     this.#publish();
   }
 
+  /** A row of the inspector's list clicked: its object selected as a click on it would, a roof
+   * face's roof view opened. */
+  select(id: View["selection"][number]): void {
+    if (this.#parts.drag.running) return;
+
+    const { views, surfaces } = this.#parts;
+
+    if (surfaces.listing.select(id)?.kind === "face") views.roof(views.first, id);
+
+    this.#publish();
+  }
+
   /** Values typed into the value box, one for each of its fields, taken together. */
   type(values: readonly number[]): void {
     this.#chosen.type?.(values, this.#desk(this.#parts.views.first));

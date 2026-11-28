@@ -4,10 +4,15 @@
 // drawn red with their faces and walls. The list answers during a drag too.
 import type { Element, Engine, Id } from "@sunreye/scene";
 
+interface Listed {
+  readonly elements: readonly Element[];
+  readonly byId: ReadonlyMap<Id, Element>;
+}
+
 export class Known {
   readonly #engine: Pick<Engine, "elements" | "read">;
-  /** The list as last read; none once an answer may have changed it. */
-  #listed: ReadonlyMap<Id, Element> | undefined;
+  /** The list as last read, and by id; none once an answer may have changed it. */
+  #listed: Listed | undefined;
 
   constructor(engine: Pick<Engine, "elements" | "read">) {
     this.#engine = engine;
@@ -18,10 +23,23 @@ export class Known {
     this.#listed = undefined;
   }
 
-  #elements(): ReadonlyMap<Id, Element> {
-    this.#listed ??= new Map(this.#engine.elements().map((element) => [element.id, element]));
+  #read(): Listed {
+    if (this.#listed === undefined) {
+      const elements = this.#engine.elements();
+
+      this.#listed = { elements, byId: new Map(elements.map((element) => [element.id, element])) };
+    }
 
     return this.#listed;
+  }
+
+  #elements(): ReadonlyMap<Id, Element> {
+    return this.#read().byId;
+  }
+
+  /** Every element, sorted by id: the same object until an answer may have changed it. */
+  get elements(): readonly Element[] {
+    return this.#read().elements;
   }
 
   /** Element `id`; none where the scene has none. */
