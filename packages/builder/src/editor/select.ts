@@ -2,9 +2,8 @@
 // selects what it is on, Shift or Ctrl adds or takes out, a Shift-drag draws a box, and any other
 // drag navigates the camera without reaching the engine.
 import type { Pixel } from "./camera.ts";
-import { NOTHING, still, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
+import { NOTHING, still, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
-/** The press under way. */
 interface Held {
   readonly id: number;
   readonly from: Pixel;
@@ -31,16 +30,16 @@ function hovering({ phase, kind, ray }: Pointed, desk: Desk): void {
   if (kind !== "touch" && phase !== "up") desk.hover(phase === "move" ? ray : undefined);
 }
 
-export function select(): Tool {
+export function select(): ChosenMode {
   let held: Held | undefined;
   let shown: Shown = NOTHING;
 
   /** A move of the press: a box drawn, or the camera turned, once it left where it was. */
-  function dragged(press: Held, { pixel }: Pointed, { drag }: Desk): Held {
+  function dragged(press: Held, { pixel }: Pointed, { navigate }: Desk): Held {
     if (!press.dragged && still(press.from, pixel)) return press;
 
     if (press.boxing) shown = { box: { from: press.from, to: pixel } };
-    else drag([pixel[0] - press.at[0], pixel[1] - press.at[1]]);
+    else navigate([pixel[0] - press.at[0], pixel[1] - press.at[1]]);
 
     return { ...press, at: pixel, dragged: true };
   }

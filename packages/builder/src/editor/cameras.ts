@@ -5,7 +5,7 @@ import {
   OPENING,
   orbited,
   panned,
-  rayThrough,
+  pinched,
   zoomed,
   type Camera,
   type Canvas,
@@ -14,7 +14,8 @@ import {
 } from "./camera.ts";
 import { flownAt, isPreset, presetOf, type Flight, type Preset } from "./flight.ts";
 import type { Kept, KeptViews } from "./kept-views.ts";
-import type { Id } from "@sunreye/scene";
+import type { Engine, Id } from "@sunreye/scene";
+import { framingOf } from "./framing.ts";
 
 /** What a canvas can be switched to show (ADR 32 *Switching*). */
 export type Look = "3d" | "plan";
@@ -25,12 +26,6 @@ export type Asked = Look | Preset | "northUp" | "back";
 
 /** Which camera a canvas shows: the 3D, the Plan camera or the roof view. */
 export type Shows = Look | "roof";
-
-const middleOf = ([a, b]: readonly [Pixel, Pixel]): Pixel => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-
-/** How far apart two fingers are; never none, so a ratio of two stays finite. */
-const spreadOf = ([a, b]: readonly [Pixel, Pixel]): number =>
-  Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
 
 /** What a canvas shows, as the view state publishes it. */
 export interface Seen {
@@ -49,16 +44,16 @@ const PLAN: Camera = {
   orthographic: true,
 };
 
-/** What the cameras are opened on. */
 export interface Opened {
   readonly canvases: Readonly<Record<string, Look>>;
   /** Milliseconds since 1970. */
   readonly now: () => number;
   /** What the browser kept of each canvas. */
   readonly kept: KeptViews;
+  /** Read to frame the scene. */
+  readonly engine: Pick<Engine, "elements" | "read">;
 }
 
-/** One canvas's cameras. */
 interface Held {
   readonly size: Canvas;
   readonly look: Look;
@@ -74,12 +69,14 @@ export class Cameras {
   readonly #held = new Map<string, Held>();
   readonly #first: string;
   readonly #now: () => number;
+  readonly #engine: Opened["engine"];
   #shown: Readonly<Record<string, Seen>> = {};
 
   /** The canvases by name, each with the camera it opens on unless the browser `kept` another;
    * the first is the one an input that names none is on. */
-  constructor({ canvases, now, kept }: Readonly<Opened>) {
+  constructor({ canvases, now, kept, engine }: Readonly<Opened>) {
     this.#now = now;
+    this.#engine = engine;
 
     const names = Object.keys(canvases);
     const [first] = names;
@@ -107,12 +104,10 @@ export class Cameras {
     return this.#first;
   }
 
-  /** Canvas `name`'s size in CSS pixels. */
   sizeOf(name: string): Canvas {
     return this.#of(name).size;
   }
 
-  /** The camera canvas `name` shows. */
   cameraOf(name: string): Camera {
     const { roof, look, orbit, plan } = this.#of(name);
 
@@ -152,7 +147,18 @@ export class Cameras {
     return [...this.#held.values()].some(({ flight }) => flight !== undefined);
   }
 
-  /** Switches canvas `name` to show a camera, or flies its 3D camera to a preset. */
+  /** Puts canvas `name`'s 3D and Plan cameras where they frame the scene, each at its turn. */
+  frame(name: string): void {
+    const { flight: _landed, ...held } = this.#of(name);
+    const fit = framingOf(this.#engine);
+    const [orbit, plan] = [fit(held.orbit, held.size), fit(held.plan, held.size)];
+
+    this.#held.set(name, { ...held, orbit, plan });
+    this.#changed();
+  }
+
+  /** Switches canvas `name` to show a camera, or flies its 3D camera to a preset, which frames
+   * the scene from its side. */
   look(name: string, asked: Asked): void {
     const held = this.#of(name);
     const { flight, roof, ...still } = held;
@@ -160,7 +166,13 @@ export class Cameras {
     if (asked === "back") this.leave((face) => face === roof?.face);
     else if (isPreset(asked)) {
       if (held.look === "3d" && roof === undefined)
-        this.#fly(name, presetOf(flight === undefined ? held.orbit : flight.to, asked));
+        this.#fly(
+          name,
+          framingOf(this.#engine)(
+            presetOf(flight === undefined ? held.orbit : flight.to, asked),
+            held.size,
+          ),
+        );
     } else if (asked === "northUp") this.turn(name, () => 0);
     else this.#held.set(name, { ...still, look: asked });
 
@@ -178,7 +190,6 @@ export class Cameras {
     this.#changed();
   }
 
-  /** Plays the flights to the clock's now. */
   tick(): void {
     for (const [name, { flight }] of this.#held)
       if (flight !== undefined) {
@@ -215,18 +226,11 @@ export class Cameras {
     this.#move(name, (camera) => panned(camera, size, by));
   }
 
-  /** Two fingers on canvas `name` moved from `from` to `to`: what was under their middle follows
-   * it, and the scene grows as they spread. */
+  /** Two fingers on canvas `name` moved from `from` to `to`. */
   pinch(name: string, from: readonly [Pixel, Pixel], to: readonly [Pixel, Pixel]): void {
     const { size } = this.#of(name);
-    const [before, after] = [middleOf(from), middleOf(to)];
 
-    this.#move(name, (camera) => {
-      const moved = panned(camera, size, [after[0] - before[0], after[1] - before[1]]);
-      const ray = rayThrough(moved, size, after);
-
-      return zoomed(moved, ray, spreadOf(from) / spreadOf(to));
-    });
+    this.#move(name, (camera) => pinched(camera, size, from, to));
   }
 
   /** Changes the camera canvas `name` shows by hand: a flight stops where it got to. */
@@ -235,7 +239,6 @@ export class Cameras {
     this.#changed();
   }
 
-  /** Flies the camera canvas `name` shows to `to`. */
   #fly(name: string, to: Camera): void {
     const from = this.cameraOf(name);
 

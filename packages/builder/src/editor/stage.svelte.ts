@@ -2,10 +2,18 @@
 // afternoon sun, on a floor that fades into the page, in this browser's 3D quality, with tilt-shift
 // and depth of field off, and Ultra's refining burst on each picture it settles on. It draws when
 // told and keeps no loop; what it asks for is a redraw, which the renderer paces.
-import { Box3, Sphere, type Group, type OrthographicCamera, type PerspectiveCamera } from "three";
+import {
+  Box3,
+  Sphere,
+  Vector3,
+  type Group,
+  type OrthographicCamera,
+  type PerspectiveCamera,
+} from "three";
 import { cssColour } from "../scene/backdrop.ts";
 import { Burst } from "../scene/burst.ts";
 import { daylight, theme } from "../scene/light.ts";
+import { EMPTY } from "../scene/plot.ts";
 import { openStudio, type Opened } from "../scene/studio-look.svelte.ts";
 import type { Studio } from "../scene/studio.ts";
 
@@ -73,22 +81,19 @@ export class Stage {
     this.#burst.rest();
   }
 
-  /** Draws through `camera` from the next frame on, `back` metres farther from the plot than it
-   * frames it. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
-  aim(camera: PerspectiveCamera | OrthographicCamera, back: number): void {
-    if (camera !== this.studio.camera) this.studio.aim(camera, back);
+  aim(camera: PerspectiveCamera | OrthographicCamera): void {
+    if (camera !== this.studio.camera) this.studio.aim(camera);
   }
 
-  /** Fits the sun's shadow and the floor's fade to what `model` holds, and draws the sun's
-   * shadow again: something that casts one changed. */
+  /** Fits the sun's shadow and the floor's fade to what `model` holds, an empty plot's where it
+   * holds nothing, and draws the sun's shadow again: something that casts one changed. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js measures it.
   fit(model: Group): void {
     const bounds = new Box3().setFromObject(model).getBoundingSphere(new Sphere());
 
-    if (bounds.isEmpty()) bounds.center.set(0, 0, 0);
-
-    this.studio.frame(bounds.center, bounds.radius);
+    if (bounds.isEmpty()) this.studio.frame(new Vector3(), EMPTY);
+    else this.studio.frame(bounds.center, bounds.radius);
   }
 
   dispose(): void {

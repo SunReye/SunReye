@@ -105,7 +105,7 @@ test("in Move a drag away from every candidate is free", () => {
 });
 
 /** The gabled house and the triangle, its south-east corner (point 5) selected in Edit shape. */
-function outlining(): ReturnType<typeof bench> {
+function editPoints(): ReturnType<typeof bench> {
   const made = bench(
     documentOf(
       {
@@ -137,7 +137,7 @@ function outlining(): ReturnType<typeof bench> {
 }
 
 test("in Edit shape a point's drag snaps its new place to a point, handed on exactly", () => {
-  const { editor, calls } = outlining();
+  const { editor, calls } = editPoints();
 
   // The corner (5, 4) ends 2.7 m east and 0.45 m south: near the drawn point.
   dragHandle(editor, "point", 5, [[2.7, 0, 0.45]]);
@@ -147,7 +147,7 @@ test("in Edit shape a point's drag snaps its new place to a point, handed on exa
 });
 
 test("in Edit shape a point's drag never snaps to the point itself or its own edges", () => {
-  const { editor, calls } = outlining();
+  const { editor, calls } = editPoints();
 
   // 0.2 m east and south of where the corner stands: in reach of its old place and its walls.
   dragHandle(editor, "point", 5, [[0.2, 0, 0.2]]);
@@ -162,7 +162,7 @@ test("in Edit shape a point's drag never snaps to the point itself or its own ed
 
 test("in Edit shape Alt held, or Snap off, a point's drag lands where the pointer is", () => {
   for (const off of ["alt", "toggle"] as const) {
-    const { editor, calls } = outlining();
+    const { editor, calls } = editPoints();
 
     if (off === "toggle") editor.act("snap");
 
@@ -177,7 +177,7 @@ test("in Edit shape Alt held, or Snap off, a point's drag lands where the pointe
 });
 
 test("in Edit shape an edge's drag stays free", () => {
-  const { editor, calls } = outlining();
+  const { editor, calls } = editPoints();
 
   dragHandle(editor, "line", GABLED.east, [[2.7, 0, 0.45]]);
 

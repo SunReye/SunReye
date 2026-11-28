@@ -16,7 +16,6 @@ const LEAN = 0.05;
 
 type Vec = readonly [number, number, number];
 
-/** Vertex `i` of `positions`. */
 function vertex(positions: Float32Array, i: number): Vec {
   return [positions[3 * i] ?? 0, positions[3 * i + 1] ?? 0, positions[3 * i + 2] ?? 0];
 }

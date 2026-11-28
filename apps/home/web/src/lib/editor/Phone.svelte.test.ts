@@ -9,6 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
+import { keepOpening } from "./canvas.harness.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
@@ -70,9 +71,19 @@ test("on a phone an empty scene's templates are in reach at once: the sheet star
     .toBeVisible();
 
   await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
-  await userEvent.click(grip());
 
   await expect.element(grip()).toHaveAttribute("aria-expanded", "false");
+});
+
+test("on a phone a template chosen sends the sheet back to its peek: the house shows", async () => {
+  await mount();
+
+  await expect.element(grip()).toHaveAttribute("aria-expanded", "true");
+
+  await userEvent.click(page.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }));
+
+  await expect.element(grip()).toHaveAttribute("aria-expanded", "false");
+  await expect.element(page.getByRole("button", { name: "Rückgängig" })).toBeVisible();
 });
 
 test("on a phone the inspector peeks at its header; pulled up it opens and hides the lower zones", async () => {
@@ -164,6 +175,7 @@ test('"+" opens a sheet of the ready roofs; one chosen is added and the sheet cl
 });
 
 test('"+" offers the ready dormers while one sloped roof face is selected', async () => {
+  keepOpening();
   await opened(house());
   await userEvent.click(grip());
   await userEvent.click(page.getByRole("button", { name: "Module" }));

@@ -16,7 +16,7 @@ import {
 } from "three";
 import { asOverlay } from "../scene/overlays.ts";
 import type { Outline } from "./picking.ts";
-import type { Shown } from "./tool.ts";
+import type { Shown } from "./mode.ts";
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };
 

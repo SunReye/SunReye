@@ -10,7 +10,7 @@ import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/
 import { quality } from "../../../../../../packages/builder/src/scene/quality.svelte.ts";
 import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
 import { fakeFrames, playFrame, realTimers } from "../motion/clock.harness.ts";
-import { onDesktop } from "./canvas.harness.ts";
+import { keepOpening, onDesktop } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
 
@@ -56,6 +56,7 @@ async function mouse(
 
 /** The editor on the house, its roof picked and Move on: where the gizmo stands on the page. */
 async function moving(): Promise<readonly [number, number]> {
+  keepOpening();
   await render(Editor, {
     wasm,
     store: { save: () => Promise.resolve({ appliesFrom: "", warnings: [] }) },
@@ -98,18 +99,26 @@ test("Ultra refines the picture a Move drag ends on, and nothing while the point
 
   expect(refined).not.toHaveBeenCalled();
 
+  // The frames asked for while nothing changes: the studio's frame watch asks for one at all times.
+  const standing = vi.getTimerCount();
+
   await mouse("mouseReleased", [x + 30, y]);
 
-  // The burst's frames, each once the GPU has drawn the last, until the studio has had its fill. A
-  // frame is played only when one is asked for: the fake clock stands still while the GPU draws,
-  // so no burst frame looks slow for a loaded machine.
-  await expect
-    .poll(() => {
-      if (vi.getTimerCount() > 0) playFrame();
+  // The burst's frames, each once the GPU has drawn the last, until the studio has had its fill:
+  // its last frame answers that none is due. A frame is played only when one is asked for beside
+  // the standing ones, so the fake clock stands still while the GPU draws and no burst frame
+  // looks slow for a loaded machine. Waited for by turns of the browser, not `expect.poll`: that
+  // moves a faked clock on by its interval at every look, the 50 ms a burst frame may take.
+  const canvas = page.getByLabelText("Gebäude-Editor").element();
+  const gl = canvas instanceof HTMLCanvasElement ? canvas.getContext("webgl2") : null;
 
-      // Its last frame answers that none is due.
-      return refined.mock.results.at(-1)?.value === false;
-    })
-    .toBe(true);
+  while (refined.mock.results.at(-1)?.value !== false) {
+    if (vi.getTimerCount() > standing) playFrame();
+
+    gl?.finish();
+    // oxlint-disable-next-line no-await-in-loop -- the burst's next frame is asked for in between.
+    await cdp().send("Runtime.evaluate", { expression: "0" });
+  }
+
   expect(refined.mock.calls.length).toBeGreaterThan(1);
 });

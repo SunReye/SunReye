@@ -87,7 +87,6 @@ interface OnFace {
 /** Where the menu's right click struck: a sloped roof face, or the ground a roof is centred on. */
 type Spot = OnFace | { readonly ground: Flat };
 
-/** What ready shapes reach of the editor. */
 export interface Readying {
   readonly engine: Pick<Engine, "apply" | "pick" | "read">;
   readonly known: Known;

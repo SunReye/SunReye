@@ -6,9 +6,8 @@ import type { Caught, Gesture } from "./gesture.ts";
 import { gestureOf } from "./gestures.ts";
 import { handleAt } from "./reach.ts";
 import { select } from "./select.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
+import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
-/** The drag under way. */
 interface Drag {
   readonly id: number;
   readonly gesture: Gesture;
@@ -58,7 +57,7 @@ function stepOf(
   };
 }
 
-class Transform implements Tool {
+class Transform implements ChosenMode {
   readonly #selecting = select();
   #drag: Drag | undefined;
   #box: Box | undefined;
@@ -106,11 +105,12 @@ class Transform implements Tool {
     const operation = box.gesture.operation(values);
 
     if (this.#drag === undefined) {
-      if (!(box.stepped ? desk.amend(operation) !== undefined : desk.edit(operation))) return;
+      if (!(box.stepped ? desk.drag.amend(operation) !== undefined : desk.steps.edit(operation)))
+        return;
     } else {
-      if (!desk.preview(operation)) return;
+      if (!desk.drag.preview(operation)) return;
 
-      desk.commit();
+      desk.drag.commit();
       this.#drag = undefined;
     }
 
@@ -134,7 +134,7 @@ class Transform implements Tool {
 
     const gesture = gestureOf(handle, ray, desk.selection, desk.grip);
 
-    if (gesture !== undefined && desk.begin(gesture.operation(gesture.start))) {
+    if (gesture !== undefined && desk.drag.begin(gesture.operation(gesture.start))) {
       this.#drag = { id, gesture, from: pixel, values: gesture.start, previewed: false };
       this.#box = { gesture, values: this.#drag.values, at: pixel, stepped: false };
     }
@@ -160,7 +160,7 @@ class Transform implements Tool {
 
     this.#snap = name && { at: pixel, name };
 
-    const taken = desk.preview(operation);
+    const taken = desk.drag.preview(operation);
     const now = { ...drag, previewed: true, ...(taken && { values }) };
 
     this.#drag = now;
@@ -170,8 +170,8 @@ class Transform implements Tool {
   /** The drag let go: the last values the engine took are one step. A press that never moved is
    * none, and leaves the value box to type into. */
   #released({ gesture, values, previewed, from }: Drag, desk: Desk): void {
-    if (previewed) desk.commit();
-    else desk.cancel();
+    if (previewed) desk.drag.commit();
+    else desk.drag.cancel();
 
     this.#drag = undefined;
     this.#snap = undefined;
@@ -179,7 +179,7 @@ class Transform implements Tool {
   }
 
   #cancelled(desk: Desk): void {
-    desk.cancel();
+    desk.drag.cancel();
     this.#drag = undefined;
     this.#snap = undefined;
     this.#box = undefined;
@@ -205,4 +205,4 @@ class Transform implements Tool {
   }
 }
 
-export const transform = (): Tool => new Transform();
+export const transform = (): ChosenMode => new Transform();

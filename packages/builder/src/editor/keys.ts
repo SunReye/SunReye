@@ -3,7 +3,7 @@
 import type { Kind, Mode, Picked } from "./filter.ts";
 import { offered, roofKept, type Choice } from "./menu.ts";
 import type { Surfaced } from "./surfaces.ts";
-import type { Modifiers } from "./tool.ts";
+import type { Modifiers } from "./mode.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
  * step through the history. */
@@ -14,6 +14,13 @@ export type Toggle = "multiple" | "snap";
 
 export const isToggle = (action: string): action is Toggle =>
   action === "multiple" || action === "snap";
+
+/** The actions that are one step each. */
+const STEPS = ["undo", "redo", "delete", "duplicate"] as const;
+
+export type Step = (typeof STEPS)[number];
+
+export const isStep = (action: string): action is Step => STEPS.some((step) => step === action);
 
 /** A key going down. */
 export interface KeyInput {

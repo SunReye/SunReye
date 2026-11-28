@@ -7,7 +7,7 @@
 import type { Pixel } from "./camera.ts";
 import { GROUND, penned } from "./pen.ts";
 import type { Snapped } from "./snap.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
+import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
 /** The walls' top a rectangle is drawn with, in metres: Resize's eave-height handle pulls it
  * from there. */
@@ -17,12 +17,12 @@ type Place = readonly [number, number];
 
 /** What shows after a release at `place`: the first corner, or nothing once the second drew. A
  * second corner the engine refuses leaves the first. */
-function cornered(shown: Shown, place: Place, { edit }: Desk): Shown {
+function cornered(shown: Shown, place: Place, { steps }: Desk): Shown {
   const from = shown.rectangle?.from;
 
   if (from === undefined) return { rectangle: { from: place, to: place } };
 
-  return edit({ op: "drawRectangle", corners: [from, place], eaveHeight: EAVE_HEIGHT })
+  return steps.edit({ op: "drawRectangle", corners: [from, place], eaveHeight: EAVE_HEIGHT })
     ? NOTHING
     : shown;
 }
@@ -42,7 +42,7 @@ function followed(shown: Shown, at: Snapped | undefined, pixel: Pixel): Shown {
 const placed = ({ ray, modifiers }: Pointed, desk: Desk): Snapped | undefined =>
   penned(ray, GROUND, desk, { off: modifiers.alt });
 
-export function rectangle(): Tool {
+export function rectangle(): ChosenMode {
   /** The pointer that went down. */
   let held: number | undefined;
   let shown: Shown = NOTHING;

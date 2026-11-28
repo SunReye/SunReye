@@ -2,7 +2,7 @@
 // drag with Space held pan, two fingers pan and zoom, in every mode. A second finger takes the
 // gesture the first began back from the mode. What is not taken here is the mode's.
 import type { Pixel } from "./camera.ts";
-import type { Pointed } from "./tool.ts";
+import type { Pointed } from "./mode.ts";
 
 /** What the hands do to a canvas's camera. */
 export interface Steer {
@@ -34,7 +34,6 @@ export class Hands {
   /** Two fingers came down: the fingers navigate until all are lifted. */
   #pinching = false;
 
-  /** Space pressed or let go. */
   space(held: boolean): void {
     this.#space = held;
   }

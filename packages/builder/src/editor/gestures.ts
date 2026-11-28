@@ -3,7 +3,7 @@
 // preview's arguments run on the scene from before the drag.
 import type { Flat, Id, Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
-import type { Grip, Handle, OutlineHandle } from "./gizmo.ts";
+import type { Grip, Handle, EditHandle } from "./gizmo.ts";
 import { along, heading, onLevel } from "./rays.ts";
 import { offsetOf, polar, slideSnapped, type Slide } from "./slides.ts";
 import { sized } from "./sizes.ts";
@@ -85,7 +85,7 @@ const freed = (ids: readonly Id[], { centre }: Grip, ray: Ray): Gesture | undefi
 
 /** Edit shape's drags (ADR 31): an edge's moves its two points together, a point's moves it from
  * where the engine read it. */
-function outlined(handle: Readonly<OutlineHandle>, ray: Ray, grip: Grip): Gesture | undefined {
+function editing(handle: Readonly<EditHandle>, ray: Ray, grip: Grip): Gesture | undefined {
   if (handle.handle === "line")
     return slid(handle.from[1], ray, (offset) => ({ op: "move", ids: handle.ends, offset }));
 
@@ -157,6 +157,6 @@ export function gestureOf(
   if (handle.handle === "ring") return turned(ids, grip, ray);
 
   return handle.handle === "point" || handle.handle === "line"
-    ? outlined(handle, ray, grip)
+    ? editing(handle, ray, grip)
     : sized(handle, ray);
 }

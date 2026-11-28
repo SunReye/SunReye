@@ -34,7 +34,6 @@ export class Known {
     return this.elementOf(id)?.building;
   }
 
-  /** The scene's buildings. */
   buildings(): Id[] {
     return this.ofKind("building");
   }

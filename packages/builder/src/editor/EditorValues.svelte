@@ -6,7 +6,8 @@
 <script lang="ts">
   import { Input } from "@sunreye/ui/input";
   import { m } from "../paraglide/messages.js";
-  import type { Field, Values } from "./tool.ts";
+  import { shownNumber } from "./numbers.ts";
+  import type { Field, Values } from "./mode.ts";
 
   let {
     values,
@@ -73,7 +74,7 @@
       <Input
         class="h-7 w-20 tabular-nums"
         inputmode="decimal"
-        value={value.toFixed(digits)}
+        value={shownNumber(value, digits)}
         onkeydown={key}
       />
       <span class="text-muted-foreground">{unit}</span>

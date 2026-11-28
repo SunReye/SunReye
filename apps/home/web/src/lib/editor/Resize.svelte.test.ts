@@ -12,7 +12,7 @@ import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/
 import type { Handle } from "../../../../../../packages/builder/src/editor/gizmo.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "./pointer.harness.ts";
-import { onDesktop, played, watched } from "./canvas.harness.ts";
+import { keepOpening, onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
 
@@ -112,6 +112,7 @@ async function mounted(
     },
   };
 
+  keepOpening();
   await render(Editor, {
     wasm,
     store,
@@ -149,12 +150,12 @@ test("in Resize the value box names the house's length and a typed one moves the
   const length = box.getByRole("textbox");
 
   await expect.element(box).toHaveTextContent("Länge m");
-  await expect.element(length).toHaveValue("4.00");
+  await expect.element(length).toHaveValue("4,00");
 
   await userEvent.fill(length, "5");
   await userEvent.keyboard("{Enter}");
 
-  await expect.element(length).toHaveValue("5.00");
+  await expect.element(length).toHaveValue("5,00");
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();

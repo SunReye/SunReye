@@ -3,24 +3,21 @@
 // Delete act on what is picked: a point inserted where an edge was pressed, a point or an edge
 // taken out. A press anywhere else selects and navigates as Select does.
 import type { Operation } from "@sunreye/scene";
-import type { OutlineHandle } from "./gizmo.ts";
+import type { EditHandle } from "./gizmo.ts";
 import type { Item } from "./menu.ts";
 import { along } from "./rays.ts";
 import { handleAt } from "./reach.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type Tool } from "./tool.ts";
+import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 import { transform } from "./transform.ts";
 
 /** The point or edge picked, and for an edge how far from its start it was pressed, metres. */
 interface Picked {
-  readonly handle: OutlineHandle;
+  readonly handle: EditHandle;
   readonly spot: number;
 }
 
 /** How far from its start the edge `handle` is pressed: its middle where the ray runs along it. */
-function spotOn(
-  { from, to }: Extract<OutlineHandle, { handle: "line" }>,
-  { ray }: Pointed,
-): number {
+function spotOn({ from, to }: Extract<EditHandle, { handle: "line" }>, { ray }: Pointed): number {
   const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
   const axis = [(to[0] - from[0]) / length, 0, (to[2] - from[2]) / length] as const;
 
@@ -51,7 +48,7 @@ function asked(action: string, { handle, spot }: Picked): Operation | undefined 
 const ON_EDGE: readonly Item[] = [{ action: "insertPoint" }, { action: "delete" }];
 const ON_POINT: readonly Item[] = [{ action: "delete" }];
 
-class Outlining implements Tool {
+class EditPoints implements ChosenMode {
   readonly #moving = transform();
   #picked: Picked | undefined;
   #shown: Shown = NOTHING;
@@ -96,7 +93,7 @@ class Outlining implements Tool {
 
     if (operation === undefined) return false;
 
-    desk.edit(operation);
+    desk.steps.edit(operation);
     // The step taken is no longer about what was picked.
     this.forget();
 
@@ -124,4 +121,4 @@ class Outlining implements Tool {
   }
 }
 
-export const outlining = (): Tool => new Outlining();
+export const editPoints = (): ChosenMode => new EditPoints();

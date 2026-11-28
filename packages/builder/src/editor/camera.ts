@@ -202,3 +202,23 @@ function groundOf(ray: Ray): Vec3 | undefined {
 
   return place === undefined ? undefined : [place[0], 0, place[1]];
 }
+
+const middleOf = ([a, b]: readonly [Pixel, Pixel]): Pixel => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+/** How far apart two fingers are; never none, so a ratio of two stays finite. */
+const spreadOf = ([a, b]: readonly [Pixel, Pixel]): number =>
+  Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1]));
+
+/** `camera` after two fingers on its `canvas` moved from `from` to `to`: what was under their
+ * middle follows it, and the scene grows as they spread. */
+export function pinched(
+  camera: Camera,
+  canvas: Canvas,
+  from: readonly [Pixel, Pixel],
+  to: readonly [Pixel, Pixel],
+): Camera {
+  const [before, after] = [middleOf(from), middleOf(to)];
+  const moved = panned(camera, canvas, [after[0] - before[0], after[1] - before[1]]);
+
+  return zoomed(moved, rayThrough(moved, canvas, after), spreadOf(from) / spreadOf(to));
+}

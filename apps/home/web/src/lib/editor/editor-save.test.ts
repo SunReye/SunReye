@@ -2,17 +2,8 @@
 // The editor's session through its controller (#908, #922): Save serialises once, writes one
 // layout version, and the unsaved dot clears only once the store kept it.
 import { expect, test } from "bun:test";
-import {
-  answered,
-  bench,
-  clickOn,
-  KEPT,
-  key,
-  made,
-  named,
-  saved,
-  type Bench,
-} from "./editor.harness.ts";
+import { writes } from "./line.harness.ts";
+import { answered, bench, clickOn, KEPT, key, named, saved, type Bench } from "./editor.harness.ts";
 
 /** A bench in Rectangle with one building drawn: something unsaved. */
 function drawn(): Bench {
@@ -110,8 +101,9 @@ test("an editor opened on a stored document loads it and has nothing unsaved", (
 
   const reopened = bench(document);
 
-  expect(named(reopened.calls)).toEqual(["load"]);
-  expect(made(reopened.calls)).toEqual([[document]]);
+  // Loaded, then only read, to frame it.
+  expect(writes(reopened.calls)).toEqual(["load"]);
+  expect(reopened.calls[0]?.args).toEqual([document]);
   expect(saved(reopened.engine)).toBe(document);
   expect(reopened.editor.view).toMatchObject({ mode: "select", unsaved: false });
 });

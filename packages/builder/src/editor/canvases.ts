@@ -11,7 +11,6 @@ import { changeOf, observed, type Observe } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer } from "./renderer.ts";
 
-/** What the host opens the editor on. */
 export type Hosted = Pick<Opening, "store" | "filters" | "levels" | "document"> & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;

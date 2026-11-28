@@ -6,7 +6,6 @@ import type { Camera, Vec3 } from "./camera.ts";
 /** How long a flight takes, in milliseconds. */
 const FLIGHT_MS = 600;
 
-/** A flight under way. */
 export interface Flight {
   readonly from: Camera;
   readonly to: Camera;
@@ -57,7 +56,6 @@ const PRESETS: Record<Preset, readonly [number | undefined, number]> = {
   isometric: [45, (Math.atan(Math.SQRT1_2) * 180) / Math.PI],
 };
 
-/** Whether `asked` names a preset. */
 export const isPreset = (asked: string): asked is Preset => Object.hasOwn(PRESETS, asked);
 
 /** `camera` turned to `preset`, round the same target at the same distance. */

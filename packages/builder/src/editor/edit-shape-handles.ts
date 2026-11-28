@@ -3,17 +3,17 @@
 // building's lines that no part stands on, on the ground.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { Id, Reading } from "@sunreye/scene";
-import type { OutlineHandle } from "./gizmo.ts";
+import type { EditHandle } from "./gizmo.ts";
 import { eavesOf, edgesOf, placesOf } from "./sizing.ts";
 import type { Stood } from "./stood.ts";
 
 /** The points and edges `reading` reads as handles `height` above the ground, but those `seen`
  * already: the edges first, so that a press on a corner takes its point. */
-function handlesAt(reading: Reading, height: number, seen: Set<Id>): OutlineHandle[][] {
+function handlesAt(reading: Reading, height: number, seen: Set<Id>): EditHandle[][] {
   const places = placesOf(reading);
   const fresh = (id: Id): boolean => !seen.has(id) && seen.add(id).has(id);
 
-  const lines = edgesOf(reading).flatMap(([id, { from, to }]): OutlineHandle[] => {
+  const lines = edgesOf(reading).flatMap(([id, { from, to }]): EditHandle[] => {
     const [start, end] = [places.get(from), places.get(to)];
 
     if (start === undefined || end === undefined || !fresh(id)) return [];
@@ -31,7 +31,7 @@ function handlesAt(reading: Reading, height: number, seen: Set<Id>): OutlineHand
     ];
   });
 
-  const points = [...places].flatMap(([id, [x, z]]): OutlineHandle[] =>
+  const points = [...places].flatMap(([id, [x, z]]): EditHandle[] =>
     fresh(id) ? [{ handle: "point", id, at: [x, height, z] }] : [],
   );
 
@@ -39,7 +39,7 @@ function handlesAt(reading: Reading, height: number, seen: Set<Id>): OutlineHand
 }
 
 /** Edit shape's handles on `stood`: every edge, then every point. */
-export function outlineHandles({ parts, all, whole }: Stood): OutlineHandle[] {
+export function editHandles({ parts, all, whole }: Stood): EditHandle[] {
   const seen = new Set<Id>();
 
   const made = [...parts].map(([part, reading]) =>
