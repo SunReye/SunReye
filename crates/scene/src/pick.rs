@@ -4,9 +4,14 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use parry3d_f64::math::Vector;
+use parry3d_f64::partitioning::TraversalAction;
+use parry3d_f64::query::Ray as Cast;
+
 use crate::flat::{self, NEAR};
+use crate::kept::{Kept, Surfaces};
 use crate::scene::{Building, Part, Scene};
-use crate::{Code, Id, Mesh, Refusal, reading, roof};
+use crate::{Code, Id, Refusal, roof};
 
 /// A ray in the scene: where it starts and the way it runs, x, y, z.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -56,11 +61,16 @@ pub struct WallSpot {
     pub height: f64,
 }
 
-/// What `ray` strikes first in `scene`, passing through the elements `left_out`.
+/// What `ray` strikes first in `scene`, drawn as `kept`, passing through the elements `left_out`.
 ///
 /// # Errors
 /// A ray with a number that is not finite, or with no direction.
-pub fn struck(scene: &Scene, ray: &Ray, left_out: &BTreeSet<Id>) -> Result<Option<Hit>, Refusal> {
+pub fn struck(
+    scene: &Scene,
+    kept: &Kept,
+    ray: &Ray,
+    left_out: &BTreeSet<Id>,
+) -> Result<Option<Hit>, Refusal> {
     let mut numbers = ray.origin.iter().chain(&ray.direction);
 
     if !numbers.all(|number| number.is_finite()) || ray.direction.iter().all(|&along| along == 0.0)
@@ -68,96 +78,104 @@ pub fn struck(scene: &Scene, ray: &Ray, left_out: &BTreeSet<Id>) -> Result<Optio
         return Err(Refusal::of(Code::InvalidNumber));
     }
 
-    let buildings = scene.buildings.iter();
-    let hits = buildings
-        .filter(|building| !left_out.contains(&building.id))
-        .flat_map(|building| hits(building, ray, left_out));
+    let cast = Cast::new(
+        Vector::from_array(ray.origin),
+        Vector::from_array(ray.direction),
+    );
+    let mut nearest: Option<(f64, Hit)> = None;
 
-    // Of hits equally near, the first.
-    Ok(hits
-        .min_by(|one, other| one.0.total_cmp(&other.0))
-        .map(|(_, hit)| hit))
+    for building in &scene.buildings {
+        let surfaces = kept
+            .drawn(building.id)
+            .and_then(|drawn| drawn.surfaces.as_ref());
+        let Some(surfaces) = surfaces.filter(|_| !left_out.contains(&building.id)) else {
+            continue;
+        };
+        let best = nearest.as_ref().map_or(f64::MAX, |(distance, _)| *distance);
+
+        // Of hits equally near, the first building's.
+        if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
+            nearest = Some((distance, hit(building, ray, distance, owner)));
+        }
+    }
+
+    Ok(nearest.map(|(_, hit)| hit))
 }
 
-/// Each roof face and wall of `building` that `ray` strikes, but those `left_out`, and how far
-/// along the ray.
-fn hits(building: &Building, ray: &Ray, left_out: &BTreeSet<Id>) -> Vec<(f64, Hit)> {
-    let drawn = reading::whole(building);
+/// The roof face or wall of `surfaces` that `ray` strikes first, nearer than `limit`, but those
+/// `left_out` and those of a part left out; of those equally near, the lowest id, and how far.
+fn first(
+    surfaces: &Surfaces,
+    (ray, cast): (&Ray, &Cast),
+    limit: f64,
+    left_out: &BTreeSet<Id>,
+) -> Option<(f64, (Id, Id, Struck))> {
+    let mut found: Option<(f64, (Id, Id, Struck))> = None;
 
-    drawn
-        .meshes
-        .iter()
-        .filter_map(|(&id, mesh)| {
-            let (part, kind) = owner(building, id)?;
+    surfaces.mesh.bvh().traverse(|node| {
+        let best = found.map_or(limit, |(distance, _)| distance);
 
-            if left_out.contains(&id) || left_out.contains(&part.id) {
-                return None;
-            }
+        // Not parry's own best-first cast: it passes by a box entered as far as the best hit,
+        // which may hold a hit equally near.
+        if node.cast_ray(cast, f64::MAX) > best + NEAR {
+            return TraversalAction::Prune;
+        }
 
-            let distance = triangles(mesh)
-                .filter_map(|triangle| through(ray, triangle))
-                .reduce(f64::min)?;
-            let ([x, y, z], [along_x, along_y, along_z]) = (ray.origin, ray.direction);
-            let at = [
-                x + distance * along_x,
-                y + distance * along_y,
-                z + distance * along_z,
-            ];
-            let wall_spot = match kind {
-                Struck::Wall => spot(building, part, id, at),
-                Struck::Face => None,
-            };
+        let owner = node.leaf_data().and_then(|triangle| {
+            let owner = *surfaces.owners.get(usize::try_from(triangle).ok()?)?;
+            let corners = surfaces.mesh.triangle(triangle);
 
             Some((
-                distance,
-                Hit {
-                    id,
-                    kind,
-                    building: building.id,
-                    part: part.id,
-                    at,
-                    wall_spot,
-                },
+                owner,
+                [corners.a, corners.b, corners.c].map(|at| at.to_array()),
             ))
-        })
-        .collect()
+        });
+        let struck =
+            owner.filter(|((id, part, _), _)| !left_out.contains(id) && !left_out.contains(part));
+
+        if let Some((owner, distance)) =
+            struck.and_then(|(owner, corners)| Some((owner, through(ray, corners)?)))
+        {
+            let nearer = found.map_or(distance < limit, |(best, (id, ..))| {
+                distance.total_cmp(&best).then(owner.0.cmp(&id)).is_lt()
+            });
+
+            if nearer {
+                found = Some((distance, owner));
+            }
+        }
+
+        TraversalAction::Continue
+    });
+
+    found
 }
 
-/// A mesh's triangles, as it is drawn.
-fn triangles(mesh: &Mesh) -> impl Iterator<Item = [[f64; 3]; 3]> + '_ {
-    let corner = |index: u32| -> Option<[f64; 3]> {
-        let at = usize::try_from(index).ok()?.checked_mul(3)?;
-
-        match *mesh.positions.get(at..at.checked_add(3)?)? {
-            [x, y, z] => Some([x, y, z].map(f64::from)),
-            _ => None,
-        }
+/// The hit on the roof face or wall `id` of `part` in `building`, `distance` along `ray`.
+fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id, Struck)) -> Hit {
+    let ([x, y, z], [along_x, along_y, along_z]) = (ray.origin, ray.direction);
+    let at = [
+        x + distance * along_x,
+        y + distance * along_y,
+        z + distance * along_z,
+    ];
+    let wall_spot = match kind {
+        Struck::Wall => building
+            .parts
+            .iter()
+            .find(|own| own.id == part)
+            .and_then(|own| spot(building, own, id, at)),
+        Struck::Face => None,
     };
 
-    mesh.indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .filter_map(move |&[first, second, third]| {
-            Some([corner(first)?, corner(second)?, corner(third)?])
-        })
-}
-
-/// The part whose roof face or wall the mesh `id` is, and which of the two.
-fn owner(building: &Building, id: Id) -> Option<(&Part, Struck)> {
-    // The last part over an edge, as its wall is the one drawn.
-    building.parts.iter().rev().find_map(|part| {
-        let faces = part.faces.iter().map(|face| face.id);
-        let mut faces = faces.chain(part.fixed_faces.iter().map(|face| face.id));
-
-        if faces.any(|face| face == id) {
-            Some((part, Struck::Face))
-        } else if part.wall_line.iter().any(|side| side.edge == id) {
-            Some((part, Struck::Wall))
-        } else {
-            None
-        }
-    })
+    Hit {
+        id,
+        kind,
+        building: building.id,
+        part,
+        at,
+        wall_spot,
+    }
 }
 
 /// The wall spot at `at` on the wall over the edge `wall` of `part`.

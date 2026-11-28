@@ -1,5 +1,5 @@
-//! The engine's benchmark (ADR 31): every operation, the smallest rectangle and a drag of 60
-//! previews on the large house, natively. It reports how long each took and judges nothing:
+//! The engine's benchmark (ADR 31): every operation, the smallest rectangle, a pick and a drag of
+//! 60 previews on the large house, natively. It reports how long each took and judges nothing:
 //! `bun run bench:scene`.
 
 mod scenarios;
@@ -7,8 +7,8 @@ mod scenarios;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use scenarios::{AROUND, HOUSE, STEPS, drag, name, scenarios};
-use sunreye_scene::{Engine, Id, Operation};
+use scenarios::{AIM, AROUND, HOUSE, STEPS, drag, name, scenarios};
+use sunreye_scene::{Engine, Id, Operation, Ray};
 
 /// How often each row is measured, each time on the house loaded afresh.
 const SAMPLES: usize = 200;
@@ -133,6 +133,12 @@ fn main() -> Result<(), String> {
         "rectangle",
         sampled("rectangle", &[], |engine| {
             black_box(engine.rectangle(black_box(&around))).is_ok()
+        })?,
+    );
+    row(
+        "pick",
+        sampled("pick", &[], |engine| {
+            black_box(engine.pick(black_box(&AIM))).is_ok_and(|hit| hit.is_some())
         })?,
     );
     row("drag: one preview", previews);

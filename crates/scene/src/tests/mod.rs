@@ -18,6 +18,7 @@ mod free_lines;
 mod import_building;
 mod insert_point;
 mod items;
+mod kept;
 mod r#move;
 mod move_point;
 mod nearby;

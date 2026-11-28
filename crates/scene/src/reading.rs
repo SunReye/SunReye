@@ -1,63 +1,10 @@
 //! Meshes and derived values, worked out from the stored scene.
 
-use std::collections::BTreeSet;
-
 use crate::flat::{self, Flat, NEAR};
 use crate::polygon;
 use crate::roof::{self, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
-use crate::{Answer, Code, Derived, Id, Mesh, Reading, Refusal};
-
-/// What turned `before` into `after`: the meshes and values that differ, building by building.
-pub fn between(before: &Scene, after: &Scene) -> Answer {
-    let old: BTreeSet<Id> = before.ids().into_iter().collect();
-    let new: BTreeSet<Id> = after.ids().into_iter().collect();
-    let mut changed = Reading::default();
-
-    for building in &after.buildings {
-        let was = before.buildings.iter().find(|was| was.id == building.id);
-
-        if was != Some(building) {
-            let then = was.map(whole).unwrap_or_default();
-            let now = whole(building);
-
-            // An element that stays while its mesh goes, as an edge whose wall does, is drawn
-            // again as nothing.
-            let gone = then.meshes.keys().filter(|id| new.contains(id));
-            let gone = gone.filter(|id| !now.meshes.contains_key(id));
-
-            changed.meshes.extend(gone.map(|&id| (id, Mesh::default())));
-            changed.meshes.extend(
-                now.meshes
-                    .into_iter()
-                    .filter(|(id, mesh)| then.meshes.get(id) != Some(mesh)),
-            );
-            changed.derived.extend(
-                now.derived
-                    .into_iter()
-                    .filter(|(id, value)| then.derived.get(id) != Some(value)),
-            );
-        }
-    }
-
-    Answer {
-        created: new.difference(&old).copied().collect(),
-        deleted: old.difference(&new).copied().collect(),
-        changed,
-        warnings: Vec::new(),
-    }
-}
-
-/// Everything in the scene, as a host draws it from nothing.
-pub fn all(scene: &Scene) -> Reading {
-    let mut reading = Reading::default();
-
-    for building in &scene.buildings {
-        reading.building(building);
-    }
-
-    reading
-}
+use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
 
 /// The meshes and values of `ids` and of what they are made of.
 pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
@@ -336,6 +283,9 @@ impl Mesh {
     /// Adds the polygon `corners` as triangles wound as it is; `flat` lays a corner into the
     /// polygon's plane. Corners that fall together in single precision are one corner.
     fn add(&mut self, corners: &[[f64; 3]], flat: impl Fn(&[f64; 3]) -> Flat) {
+        #[cfg(test)]
+        crate::kept::build();
+
         #[expect(
             clippy::cast_possible_truncation,
             reason = "meshes are drawn in single precision"

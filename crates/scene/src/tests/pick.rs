@@ -102,6 +102,15 @@ fn what_lies_in_front_blocks() {
 }
 
 #[test]
+fn of_faces_struck_equally_near_the_first_is_answered() {
+    // Straight down onto the ridge, 4 m north of the south eave: both faces meet there.
+    let (engine, _) = placed(ReadyRoof::Satteldach);
+    let ridge = picked(&engine, &down(5.0, 4.0)).unwrap();
+
+    assert_eq!((ridge.id, ridge.at), (Id(11), [5.0, 7.0, 4.0]));
+}
+
+#[test]
 fn a_ray_that_strikes_nothing_answers_none() {
     assert_eq!(
         picked(&drawn(), &ray([2.0, 10.0, -1.5], [0.0, 1.0, 0.0])),

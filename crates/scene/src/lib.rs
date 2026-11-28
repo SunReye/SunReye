@@ -16,6 +16,7 @@ mod document;
 mod draft;
 mod engine;
 mod flat;
+mod kept;
 mod nearby;
 mod ops;
 mod pick;
