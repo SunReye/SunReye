@@ -139,13 +139,11 @@ test("a discrete or recent integrated GPU is capable; software and old mobile GP
     "Apple GPU",
     "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)",
     "ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)",
-    // Intel's Xe generation (11th gen on), as UHD Graphics: on the desktop, numbered from 710;
-    // in a laptop on one memory channel, the reference class's Iris Xe, unnumbered; and on Linux,
-    // as Mesa names it, by its chip.
+    // Intel's Xe generation (11th gen on): UHD Graphics numbered from 710 on the desktop, and on
+    // Linux any of its chips, which Mesa names.
     "ANGLE (Intel, Intel(R) UHD Graphics 770 Direct3D11 vs_5_0 ps_5_0, D3D11)",
     "ANGLE (Intel, Mesa Intel(R) UHD Graphics 770 (ADL-S GT1), OpenGL ES 3.2)",
-    "ANGLE (Intel, Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)",
-    "Mesa Intel(R) Xe Graphics (TGL GT2)",
+    "Mesa Intel(R) UHD Graphics (TGL GT1)",
     "ANGLE (Intel, Mesa Intel(R) Graphics (ADL GT2), OpenGL ES 3.2)",
     "Mesa Intel(R) Graphics (RPL-P)",
     "Adreno (TM) 740",
@@ -165,6 +163,11 @@ test("a discrete or recent integrated GPU is capable; software and old mobile GP
     "Mesa Intel(R) UHD Graphics 620 (KBL GT2)",
     "Mesa Intel(R) UHD Graphics 600 (GLK 2)",
     "Mesa Intel(R) HD Graphics 530 (SKL GT2)",
+    // Unnumbered, UHD Graphics is a 10th-gen Comet Lake or an Atom as well as an Xe on one memory
+    // channel: the name does not tell them apart (Mesa's PCI ids).
+    "ANGLE (Intel, Intel(R) UHD Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "Mesa Intel(R) UHD Graphics (CML GT2)",
+    "Mesa Intel(R) UHD Graphics (JSL)",
     "Adreno (TM) 506",
     "Mali-G52",
     "Mali-T830",

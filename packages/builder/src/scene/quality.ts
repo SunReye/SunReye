@@ -122,16 +122,15 @@ export function relief(choice: Quality, device: Device): boolean {
 const WEAK = /swiftshader|llvmpipe|software|basic render|mali-[t4]|powervr|videocore|vivante/iu;
 
 /** Discrete cards, Apple's own, and integrated or mobile GPUs of recent years. Intel's Xe
- * generation (11th gen on, the reference laptop's) is Iris Xe, Arc, Xe Graphics, UHD Graphics from
- * 710 or unnumbered (an Iris Xe on one memory channel), or on Linux Mesa's name for its chip; UHD
- * Graphics 6xx and P630 are the generation before. */
+ * generation (11th gen on, the reference laptop's) is Iris Xe, Arc, UHD Graphics from 710, or on
+ * Linux any chip Mesa names from Tiger Lake on. An unnumbered UHD Graphics is not: the name is a
+ * 10th-gen Comet Lake or an Atom as well (Mesa's PCI ids). */
 const STRONG = [
   /nvidia|geforce|quadro|rtx|gtx/iu,
   /radeon|\bamd\b/iu,
   /apple (?:gpu|m\d)|apple, /iu,
-  /\biris\b|\barc\b|\bxe graphics\b/iu,
-  /\buhd graphics(?: 7\d\d\b|(?! p?\d))/iu,
-  /intel.*\((?:tgl|adl|rpl|mtl|arl|lnl)\b/iu,
+  /\biris\b|\barc\b|\buhd graphics 7\d\d\b/iu,
+  /intel.*\((?:tgl|rkl|adl|rpl|dg\d|mtl|arl|lnl|bmg|ptl|wcl|nvl)\b/iu,
   /adreno \(tm\) [6-9]\d\d/iu,
   /mali-g(?:7[1-9]|[6-9]1\d|[6-9]2\d|7\d\d)/iu,
 ] as const;
