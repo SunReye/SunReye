@@ -14,6 +14,7 @@ mod answer;
 mod arms;
 mod document;
 mod draft;
+mod elements;
 mod engine;
 mod flat;
 mod kept;
@@ -27,6 +28,7 @@ mod roof;
 mod scene;
 
 pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
+pub use elements::{Element, Kind};
 pub use engine::Engine;
 pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;

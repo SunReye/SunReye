@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
 
-use crate::{Code, Derived, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template};
+use crate::{Code, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template};
 
 const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
@@ -93,4 +93,9 @@ fn the_wrapper_declares_the_kinds_of_value_the_engine_derives() {
 #[test]
 fn the_wrapper_declares_the_kinds_of_element_a_ray_strikes() {
     assert_eq!(union(ANSWERS, "Struck"), read::<Struck>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_kinds_of_element_the_engine_lists() {
+    assert_eq!(union(ANSWERS, "ElementKind"), read::<Kind>(r#""?""#));
 }

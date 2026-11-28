@@ -7,8 +7,8 @@ use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::{
-    Answer, Code, Derived, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal, Warning,
-    document, nearby, pick, reading,
+    Answer, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal,
+    Warning, document, elements, nearby, pick, reading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -307,6 +307,14 @@ impl Engine {
         nearby::around(&self.scene, reach, self.left_out())
     }
 
+    /// Every element of the scene by id, its kind, building and part, each part's standing and
+    /// whether a wall stands over an edge. It edits nothing and is no step, and answers during a
+    /// drag too, the scene as last previewed, leaving nothing out.
+    #[must_use]
+    pub fn elements(&self) -> Vec<Element> {
+        elements::listed(&self.scene, &self.kept)
+    }
+
     /// What a drag leaves out of `pick` and `nearby`; none without a drag.
     fn left_out(&self) -> &BTreeSet<Id> {
         static NONE: BTreeSet<Id> = BTreeSet::new();
@@ -326,7 +334,7 @@ impl Engine {
     }
 
     /// Refuses during a drag: only its preview, commit and cancel are taken then, and the reads
-    /// `pick` and `nearby`.
+    /// `pick`, `nearby` and `elements`.
     const fn idle(&self) -> Result<(), Refusal> {
         if self.drag.is_some() {
             Err(Refusal::of(Code::DragRunning))

@@ -2,7 +2,7 @@
 // engine's own cases are the crate's tests; these prove the path through the WASM artifact.
 
 import { expect, test } from "bun:test";
-import type { Derived, Engine, Operation, Refused } from "./index.d.ts";
+import type { Derived, Element, ElementKind, Engine, Id, Operation, Refused } from "./index.d.ts";
 import { openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
@@ -223,6 +223,34 @@ test("during a drag pick and nearby leave the drag's building out; other reads s
   expect(engine.nearby({ place: [0, 0], radius: -1 })).toEqual({
     refused: { code: "invalid_number", ids: [] },
   });
+});
+
+/** Element `id` of the rectangle's part. */
+const of = (id: Id, kind: ElementKind, more: Partial<Element> = {}): Element => ({
+  id,
+  kind,
+  building: 1,
+  part: 2,
+  ...more,
+});
+
+test("an engine lists its elements, their owners and each part's standing, during a drag too", () => {
+  const engine = openEngine(instance.exports);
+  engine.apply(RECTANGLE);
+
+  const listed = engine.elements();
+
+  expect(listed).toEqual([
+    { id: 1, kind: "building", building: 1 },
+    { id: 2, kind: "part", building: 1, standing: "ground" },
+    ...[3, 4, 5, 6].map((id) => of(id, "point")),
+    ...[7, 8, 9, 10].map((id) => of(id, "edge", { wall: true })),
+    of(11, "face"),
+  ]);
+
+  engine.begin({ op: "move", ids: [1], offset: [0, 0] });
+
+  expect(engine.elements()).toEqual(listed);
 });
 
 test("a refusal is an answer of its code and ids", () => {
