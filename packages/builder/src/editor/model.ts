@@ -14,7 +14,7 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from "three";
-import type { Point } from "../builder/pv.ts";
+import type { Point } from "../scene/geometry.ts";
 import { clay, roofing } from "../scene/materials.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 

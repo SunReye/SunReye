@@ -19,7 +19,7 @@ import {
   type WebGLRenderer,
   type WebGLRenderTarget,
 } from "three";
-import { toThree } from "../builder/scene.ts";
+import { toThree } from "./vector.ts";
 import { field } from "./falling-field.ts";
 import { RAIN, RAIN_BOKEH, SNOW } from "./falling-shaders.ts";
 import type { FocusFrame } from "./focus-shader.ts";

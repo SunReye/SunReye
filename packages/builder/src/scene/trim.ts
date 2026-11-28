@@ -5,12 +5,12 @@ import {
   CylinderGeometry,
   InstancedMesh,
   Matrix4,
-  MeshStandardMaterial,
+  type MeshStandardMaterial,
   Quaternion,
   Vector3,
 } from "three";
-import type { Face, Point } from "../builder/pv.ts";
-import { dot, normal } from "../builder/vector.ts";
+import type { Face, Point } from "./geometry.ts";
+import { dot, normal } from "./vector.ts";
 import { TONE } from "./materials.ts";
 import { level } from "./surfaces.ts";
 
@@ -176,8 +176,6 @@ export function rounds(
 
 const round = (edge: Edge, radius: number): Round => Object.assign({ radius, drop: 0 }, edge);
 
-const matte = (): MeshStandardMaterial => new MeshStandardMaterial({ roughness: 0.92 });
-
 /** The rounds of the trim of the pitched roofs among `faces`: a run of caps and verges in the
  * roof's colour, and one of gutters in the roof's own tone; none that is empty. */
 export function runs(faces: readonly Face[]): (readonly Round[])[] {
@@ -191,10 +189,4 @@ export function runs(faces: readonly Face[]): (readonly Round[])[] {
   const gutters = eaves.map(({ from, to }) => ({ from, to, radius: GUTTER, drop: HUNG }));
 
   return [caps, gutters].filter((run: readonly Round[]) => run.length > 0);
-}
-
-/** The trim of the pitched roofs among `faces`: caps and verges in the roof's colour, and
- * gutters in the roof's own tone, all matte; nothing without any. */
-export function trim(faces: readonly Face[]): InstancedMesh[] {
-  return runs(faces).map((run) => rounds(run, matte()));
 }

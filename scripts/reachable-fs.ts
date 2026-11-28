@@ -39,14 +39,13 @@ function tryResolveFile(root: string, base: string): string | null {
 
 const WORKSPACE_ENTRIES = new Map<string, string>([
   ["@sunreye/builder", "packages/builder/src/index.ts"],
-  ["@sunreye/builder/frame", "packages/builder/src/entries/frame.ts"],
+  ["@sunreye/builder/editor", "packages/builder/src/entries/editor.ts"],
   ["@sunreye/builder/canvas", "packages/builder/src/entries/canvas.ts"],
   ["@sunreye/builder/motion", "packages/builder/src/entries/motion.ts"],
   ["@sunreye/builder/settings", "packages/builder/src/entries/settings.ts"],
   ["@sunreye/builder/controls", "packages/builder/src/entries/controls.ts"],
   ["@sunreye/builder/values", "packages/builder/src/entries/values.ts"],
   ["@sunreye/catalogue", "packages/catalogue/index.js"],
-  ["@sunreye/pv-wasm", "packages/pv-wasm/index.js"],
   ["@sunreye/scene", "packages/scene/index.js"],
   ["@sunreye/sdk", "packages/sdk/src/index.ts"],
   ["@sunreye/tokens", "packages/tokens/index.css"],
@@ -235,11 +234,15 @@ function gitLines(root: string, args: readonly string[]): string[] {
  * The merge-base for a PR diff (explicit `--base`, else `staging`); undefined when
  * none resolves, as a diff against HEAD alone would scope the run to almost nothing.
  */
-export function resolveBaseRef(root: string, explicit?: string): string | undefined {
+export function resolveBaseRef(
+  root: string,
+  explicit?: string,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | undefined {
   const candidates = explicit === undefined ? ["origin/staging", "staging"] : [explicit];
 
   for (const ref of candidates) {
-    const run = Bun.spawnSync(["git", "merge-base", ref, "HEAD"], { cwd: root });
+    const run = Bun.spawnSync(["git", "merge-base", ref, "HEAD"], { cwd: root, env });
 
     if (run.exitCode === 0) {
       const sha = new TextDecoder().decode(run.stdout).trim();

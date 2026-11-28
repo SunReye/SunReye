@@ -1,0 +1,40 @@
+<!--
+  Home's editor (#908, #931): the editor on the geometry engine, opened on the stored document of
+  the layout in force, its Save written through the core's layout route. The builder route and
+  setup's layout step show it.
+-->
+<script lang="ts">
+  import type { Core } from "../api/core.ts";
+  import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+  import { BUILDER_SIZE, Editor, fetchWasm } from "@sunreye/builder/editor";
+  import { problemText } from "../i18n/problems.ts";
+  import { m } from "../paraglide/messages.js";
+  import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
+  import { homeStore } from "./store.ts";
+
+  let { core }: { core: Core } = $props();
+
+  /** The engine's artifact and the stored document of the layout in force; none without one. */
+  async function load(from: Core) {
+    const [wasm, layout] = await Promise.all([fetchWasm(), from.layout()]);
+
+    return {
+      wasm,
+      store: homeStore(from),
+      stored: "problem" in layout ? undefined : (layout.document ?? undefined),
+    };
+  }
+</script>
+
+{#await load(core)}
+  <Skeleton class={["rounded-none", BUILDER_SIZE]} role="status" aria-label={m.builder_loading()} />
+{:then { wasm, store, stored }}
+  <Editor
+    {wasm}
+    {store}
+    filters={HOME_FILTERS}
+    levels={HOME_LEVELS}
+    document={stored}
+    refusal={problemText}
+  />
+{/await}

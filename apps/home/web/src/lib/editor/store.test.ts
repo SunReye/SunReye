@@ -1,7 +1,6 @@
 /// <reference types="bun" />
-// Home's store for the editor (#922): a Save writes the engine's document through the core's
-// layout route (ADR 9), which sets every member, so the strings, the old scene and the types in
-// force go back as they were read.
+// Home's store for the editor (#922, #931): a Save writes the engine's document through the
+// core's layout route (ADR 9), which takes the instant it applies from and the document alone.
 import { expect, test } from "bun:test";
 import { connect } from "../api/core.ts";
 import { json, problem, scripted, type Frozen, type Schema } from "../api/core.harness.ts";
@@ -24,11 +23,10 @@ const SOUTH = {
   loss: 2,
 };
 
-/** The layout in force: a string, the old builder's scene and an inverter's type. */
+/** The layout the core answers a Save with: its string and an inverter's type carried on. */
 const IN_FORCE: Frozen<Schema<"Layout">> = {
   appliesFrom: "2026-11-01T00:00:00Z",
   strings: [SOUTH],
-  scene: { north: 0, blocks: [], obstacles: [] },
   inverterTypes: {
     "1": {
       maker: "Maker",
@@ -48,41 +46,18 @@ const IN_FORCE: Frozen<Schema<"Layout">> = {
 const methods = (requests: readonly Request[]): string[] =>
   requests.map((request) => request.method);
 
-test("a Save writes the document with the strings, scene and types in force", async () => {
-  const core = scripted(json("Layout", IN_FORCE), json("Layout", IN_FORCE));
+test("a Save writes the instant and the document alone, in one request", async () => {
+  const core = scripted(json("Layout", IN_FORCE));
 
   expect(await homeStore(connect(core)).save(VERSION)).toEqual({
     appliesFrom: IN_FORCE.appliesFrom,
     warnings: [],
   });
-  expect(methods(core.requests)).toEqual(["GET", "PUT"]);
+  expect(methods(core.requests)).toEqual(["PUT"]);
 
-  const put: unknown = await core.requests[1]?.json();
+  const put: unknown = await core.requests[0]?.json();
 
-  expect(put).toEqual({
-    appliesFrom: VERSION.appliesFrom,
-    strings: [SOUTH],
-    scene: IN_FORCE.scene,
-    inverterTypes: IN_FORCE.inverterTypes,
-    batteryTypes: {},
-    document: DOCUMENT,
-  });
-});
-
-test("without a layout yet, a Save writes the document alone", async () => {
-  const core = scripted(
-    problem(404, "layout.none"),
-    json("Layout", { appliesFrom: "2026-11-26T23:00:00Z", strings: [], warnings: [] }),
-  );
-
-  expect(await homeStore(connect(core)).save(VERSION)).toEqual({
-    appliesFrom: "2026-11-26T23:00:00Z",
-    warnings: [],
-  });
-
-  const put: unknown = await core.requests[1]?.json();
-
-  expect(put).toEqual({ appliesFrom: VERSION.appliesFrom, strings: [], document: DOCUMENT });
+  expect(put).toEqual({ appliesFrom: VERSION.appliesFrom, document: DOCUMENT });
 });
 
 test("a kept Save answers the layout's warnings, each worded with its string's name", async () => {
@@ -91,7 +66,7 @@ test("a kept Save answers the layout's warnings, each worded with its string's n
     warnings: [{ string: 5, openCircuitVoltage: 640.4, maxInputVoltage: 600 }],
   };
 
-  const core = scripted(json("Layout", IN_FORCE), json("Layout", warned));
+  const core = scripted(json("Layout", warned));
 
   expect(await homeStore(connect(core)).save(VERSION)).toEqual({
     appliesFrom: IN_FORCE.appliesFrom,
@@ -100,18 +75,9 @@ test("a kept Save answers the layout's warnings, each worded with its string's n
 });
 
 test("a Save the core refuses is not kept, with the core's code", async () => {
-  const core = scripted(problem(404, "layout.none"), problem(422, "layout.document"));
+  const core = scripted(problem(422, "layout.document"));
 
   expect(await homeStore(connect(core)).save(VERSION)).toEqual({
     problem: "layout.document",
   });
-});
-
-test("a layout that cannot be read is not written over", async () => {
-  const core = scripted(problem(500, "internal"));
-
-  expect(await homeStore(connect(core)).save(VERSION)).toEqual({
-    problem: "internal",
-  });
-  expect(methods(core.requests)).toEqual(["GET"]);
 });

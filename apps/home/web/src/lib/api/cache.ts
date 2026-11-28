@@ -149,7 +149,6 @@ export function remembering(
     topology: kept.topology.read,
     moduleTypes: kept.moduleTypes.read,
     location: kept.location.read,
-    changeLayout: changing(core.changeLayout, ["layout", "capabilities"]),
     saveDocument: changing(core.saveDocument, ["layout", "capabilities"]),
     addModuleType: changing(core.addModuleType, ["moduleTypes"]),
     setTimezone: changing(core.setTimezone, ["timezone"]),

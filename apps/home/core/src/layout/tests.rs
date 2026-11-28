@@ -81,11 +81,7 @@ async fn a_change_from_a_date_that_has_a_version_replaces_it() {
     let plant = plant().await;
     let first = plant
         .layouts
-        .change(
-            day(1),
-            Draft::new(vec![plant.string(None, 1, 16)], None),
-            day(1),
-        )
+        .change(day(1), Draft::new(vec![plant.string(None, 1, 16)]), day(1))
         .await
         .unwrap();
     let kept = first.strings[0].id;
@@ -94,10 +90,10 @@ async fn a_change_from_a_date_that_has_a_version_replaces_it() {
         .layouts
         .change(
             day(1),
-            Draft::new(
-                vec![plant.string(Some(kept), 1, 14), plant.string(None, 2, 10)],
-                None,
-            ),
+            Draft::new(vec![
+                plant.string(Some(kept), 1, 14),
+                plant.string(None, 2, 10),
+            ]),
             day(2),
         )
         .await
@@ -118,11 +114,7 @@ async fn a_change_equal_to_the_version_in_force_stores_nothing() {
     let plant = plant().await;
     let first = plant
         .layouts
-        .change(
-            day(1),
-            Draft::new(vec![plant.string(None, 1, 16)], None),
-            day(1),
-        )
+        .change(day(1), Draft::new(vec![plant.string(None, 1, 16)]), day(1))
         .await
         .unwrap();
     let kept = first.strings[0].id;
@@ -133,7 +125,7 @@ async fn a_change_equal_to_the_version_in_force_stores_nothing() {
         .layouts
         .change(
             day(3),
-            Draft::new(vec![plant.string(Some(kept), 1, 16)], None),
+            Draft::new(vec![plant.string(Some(kept), 1, 16)]),
             day(3),
         )
         .await
@@ -150,11 +142,7 @@ async fn a_plane_within_rounding_of_the_version_in_force_stores_nothing() {
     let plant = plant().await;
     let first = plant
         .layouts
-        .change(
-            day(1),
-            Draft::new(vec![plant.string(None, 1, 16)], None),
-            day(1),
-        )
+        .change(day(1), Draft::new(vec![plant.string(None, 1, 16)]), day(1))
         .await
         .unwrap();
     let mut same = plant.string(Some(first.strings[0].id), 1, 16);
@@ -163,7 +151,7 @@ async fn a_plane_within_rounding_of_the_version_in_force_stores_nothing() {
 
     plant
         .layouts
-        .change(day(1), Draft::new(vec![same], None), day(2))
+        .change(day(1), Draft::new(vec![same]), day(2))
         .await
         .unwrap();
 

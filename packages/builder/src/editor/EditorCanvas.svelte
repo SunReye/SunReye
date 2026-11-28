@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
+  import PerfOverlay from "../scene/PerfOverlay.svelte";
   import type { Action, View } from "./editor.ts";
   import EditorOverlays from "./EditorOverlays.svelte";
   import EditorViews from "./EditorViews.svelte";
@@ -40,6 +41,7 @@
 <div class="relative min-h-0 min-w-0">
   <canvas class="block size-full touch-none" data-camera={name} aria-label={m.editor_canvas()}
   ></canvas>
+  <PerfOverlay />
   {#if view !== undefined && pressed}
     <EditorOverlays {view} {onact} {ontype} {onescape} />
   {/if}

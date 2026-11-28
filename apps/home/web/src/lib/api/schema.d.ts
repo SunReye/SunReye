@@ -456,7 +456,7 @@ export interface paths {
         };
         /** The layout in force at an instant. */
         get: operations["layout"];
-        /** Changes the layout from an instant on; new strings get fresh ids. */
+        /** Changes the layout's scene from an instant on. */
         put: operations["change_layout"];
         post?: never;
         delete?: never;
@@ -1163,41 +1163,6 @@ export interface components {
          * @enum {string}
          */
         BiddingZone: "DE-LU";
-        /**
-         * @description A rectangular footprint with one roof. Its width runs along x and its depth along z from its
-         *     corner, before it turns.
-         */
-        Block: {
-            /** Format: double */
-            depth: number;
-            /**
-             * Format: double
-             * @description The walls' height under the roof.
-             */
-            eave: number;
-            freeForm?: components["schemas"]["FreeForm"] | null;
-            /** @description What the person calls it, as "Garage"; numbered by its place without one. */
-            name?: string | null;
-            /** @description A carport: a post at each corner instead of walls. */
-            open?: boolean;
-            /** @description How far the roof reaches past the walls; none when stored without it. */
-            overhang?: components["schemas"]["Overhang"];
-            roof: components["schemas"]["Roof"];
-            /** @description `#rrggbb`; the generated finish's own colour without one. */
-            roofColour?: string | null;
-            /**
-             * Format: double
-             * @description Degrees clockwise about the corner, seen from above.
-             */
-            rotation: number;
-            wallColour?: string | null;
-            /** Format: double */
-            width: number;
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
-        };
         /** @description The inclusive bounds of a setting's value. */
         Bounds: {
             /** Format: double */
@@ -1259,37 +1224,6 @@ export interface components {
             /** Format: double */
             kwh: number;
         };
-        /**
-         * @description A parking footprint: its width runs along x and its length along z from its corner, before
-         *     it turns.
-         */
-        CarPlace: {
-            /** @description The default body's paint, `#rrggbb`; the browser's own grey without one. */
-            colour?: string | null;
-            /**
-             * Format: int32
-             * @description The EVCC loadpoint device's id (ADR 10).
-             */
-            device: number;
-            /**
-             * Format: double
-             * @description An uploaded body is scaled to it.
-             */
-            length: number;
-            /** @description The uploaded GLB's id, its SHA-256 in hex; it replaces the default body. */
-            model?: string | null;
-            /**
-             * Format: double
-             * @description Degrees clockwise about the corner, seen from above.
-             */
-            rotation: number;
-            /** Format: double */
-            width: number;
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
-        };
         CatalogDevice: {
             /** Format: int32 */
             id: number;
@@ -1329,40 +1263,6 @@ export interface components {
             /** @description The root first, each parent before its children. */
             points: components["schemas"]["PointDraft"][];
         };
-        /**
-         * @description An upright box standing on a block's roof face, placed in the face's outline like its module
-         *     grid: metres across the slope and up it from the face's lowest corner on the left.
-         */
-        Chimney: {
-            /**
-             * Format: double
-             * @description Its centre on the face.
-             */
-            across: number;
-            /** @description The block's index in the scene. */
-            block: number;
-            /** Format: double */
-            depth: number;
-            /** @description The roof face's index in its block, as module grids name it. */
-            face: number;
-            /**
-             * Format: double
-             * @description Its level top stands this high over the roof where its upper side meets it.
-             */
-            height: number;
-            /**
-             * Format: double
-             * @description Degrees it is turned in its face, clockwise seen from above; none stored unturned.
-             */
-            turn?: number;
-            /** Format: double */
-            up: number;
-            /**
-             * Format: double
-             * @description Its level size: across the slope, and along the fall line seen from above.
-             */
-            width: number;
-        };
         /** @description A device measuring a point, by the power role it measures there. */
         Claim: {
             /**
@@ -1377,7 +1277,7 @@ export interface components {
          * @description Every stable machine code the core answers with; the SPA maps each to text (ADR 11).
          * @enum {string}
          */
-        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.scene" | "layout.setback" | "layout.overlap" | "layout.covered" | "layout.document" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
+        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.document" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
         Condition: {
             /** @description A stable machine code, such as `clock.unsynced`. */
             code: components["schemas"]["Code"];
@@ -1418,11 +1318,6 @@ export interface components {
             days: components["schemas"]["CostDay"][];
             total: components["schemas"]["Money"];
         };
-        /**
-         * @description What a roof face is covered with.
-         * @enum {string}
-         */
-        Covering: "tiles" | "slate" | "metal" | "bitumen";
         /** @description A token just created: the only time the token is shown. */
         Created: {
             /** Format: int32 */
@@ -1439,11 +1334,6 @@ export interface components {
             name?: string | null;
             password: string;
         };
-        /**
-         * @description A tree's crown, by its leaves.
-         * @enum {string}
-         */
-        Crown: "broadleaf" | "conifer";
         /** @description A PV module model's datasheet values. */
         Datasheet: {
             /** Format: int32 */
@@ -1627,82 +1517,6 @@ export interface components {
              */
             via?: string | null;
         };
-        /** @description A marker linked to its device, placed on a block's wall. */
-        Equipment: {
-            /**
-             * Format: double
-             * @description Metres from the wall's left end, seen from outside.
-             */
-            along: number;
-            /** @description The block's index in the scene. */
-            block: number;
-            /**
-             * Format: int32
-             * @description The device's id.
-             */
-            device: number;
-            /** @description Behind the wall, in the building. */
-            inside: boolean;
-            kind: components["schemas"]["EquipmentKind"];
-            wall: components["schemas"]["EquipmentWall"];
-        };
-        /**
-         * @description What a marker stands for; a hybrid inverter may carry one of each.
-         * @enum {string}
-         */
-        EquipmentKind: "inverter" | "battery";
-        /** @description The wall a marker hangs on: one of a block's four, or a side of a free-form block's footprint. */
-        EquipmentWall: components["schemas"]["Wall"] | components["schemas"]["FootprintSide"];
-        /**
-         * @description Modules already on a block's roof face, placed in the face's outline like a roof window:
-         *     metres across the slope and up it from the face's lowest corner on the left.
-         */
-        ExistingPv: {
-            /**
-             * Format: double
-             * @description Its centre on the face.
-             */
-            across: number;
-            /** @description The block's index in the scene. */
-            block: number;
-            /** @description The roof face's index in its block, as module grids name it. */
-            face: number;
-            /** Format: double */
-            length: number;
-            /** Format: double */
-            up: number;
-            /**
-             * Format: double
-             * @description Its size: across the slope, and up it.
-             */
-            width: number;
-        };
-        /** @description A roof face's covering and pitch, named by block and face as a module grid names it. */
-        FaceDetail: {
-            /** @description The block's index in the scene. */
-            block: number;
-            covering?: components["schemas"]["Covering"] | null;
-            /** @description The roof face's index in its block, as module grids name it. */
-            face: number;
-            /** @description Its pitch was confirmed, not estimated. */
-            pitchConfirmed?: boolean;
-        };
-        /** @description A polyline on the ground through `points`. */
-        Fence: {
-            finish: components["schemas"]["FenceFinish"];
-            /** Format: double */
-            height: number;
-            points: components["schemas"]["FencePoint"][];
-        };
-        /** @enum {string} */
-        FenceFinish: "wood" | "metal" | "wall";
-        /** @description A point on the ground in the scene's frame. */
-        FencePoint: {
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
-        };
         /** @description One period's figures: a measurement's, or a counter's delta. */
         Figures: {
             /** @description The plant-local date the period begins on, `YYYY-MM-DD`. */
@@ -1750,10 +1564,6 @@ export interface components {
             /** Format: double */
             selfSupply: number;
         };
-        /** @description A side of a free-form block's footprint: from its corner `side` to the next. */
-        FootprintSide: {
-            side: number;
-        };
         ForecastPoint: {
             /** @description When the value was issued, RFC 3339, UTC. */
             issued: string;
@@ -1798,60 +1608,6 @@ export interface components {
                     [key: string]: number;
                 };
             };
-        };
-        /** @description A footprint and the faces over it, in the scene's frame before the compass turns it. */
-        FreeForm: {
-            /** @description Each face's corners as x, y and z, in metres, counter-clockwise seen from above. */
-            faces: number[][][];
-            /** @description Corners as x and z, in metres. */
-            footprint: number[][];
-            traced?: components["schemas"]["Traced"] | null;
-        };
-        /** @description A module on a roof face. */
-        GridModule: {
-            /**
-             * Format: double
-             * @description Its lower left corner across and up the face's outline, in metres, seen from the front.
-             */
-            across: number;
-            /** @description Long side across the slope. */
-            landscape: boolean;
-            optimized?: boolean;
-            /**
-             * Format: int32
-             * @description Its place along its string's wiring, which runs through the string's modules from the
-             *     lowest; a module without one follows them.
-             */
-            order?: number | null;
-            /**
-             * Format: int32
-             * @description The string it is painted into; unassigned, it produces nothing.
-             */
-            string?: number | null;
-            /** Format: double */
-            up: number;
-        };
-        /** @enum {string} */
-        GroundFinish: "lawn" | "paving" | "driveway" | "gravel" | "path";
-        /**
-         * @description A rectangle on the plot: its width runs along x and its depth along z from its corner,
-         *     before it turns.
-         */
-        GroundSurface: {
-            /** Format: double */
-            depth: number;
-            finish: components["schemas"]["GroundFinish"];
-            /**
-             * Format: double
-             * @description Degrees clockwise about the corner, seen from above.
-             */
-            rotation: number;
-            /** Format: double */
-            width: number;
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
         };
         /** @description Time-weighted means of one series over a range, at the tier the server picked. */
         History: {
@@ -2019,35 +1775,26 @@ export interface components {
         Layout: components["schemas"]["Types"] & {
             /** @description RFC 3339, UTC. */
             appliesFrom: string;
-            /** @description The geometry engine's document (ADR 30), as the engine saves it: the editor loads it. */
+            /**
+             * @description The geometry engine's document (ADR 30), as the engine saves it: the editor loads it.
+             *     None in a layout stored before it.
+             */
             document?: string | null;
-            scene?: components["schemas"]["Scene"] | null;
             strings: components["schemas"]["PvString"][];
             warnings: components["schemas"]["Warning"][];
         };
         /**
-         * @description A layout change: every string, applying from an instant on. A member this core does not know
-         *     is refused, not dropped (ADR 25).
+         * @description A layout change: the scene from an instant on. The strings and the devices' types in force
+         *     then carry on. A member this core does not know is refused, not dropped (ADR 25).
          */
         LayoutChange: {
             /** @description RFC 3339. */
             appliesFrom: string;
-            /** @description By battery device. */
-            batteryTypes?: {
-                [key: string]: components["schemas"]["BatteryType"];
-            };
             /**
              * @description The geometry engine's document (ADR 30), as the engine saves it. One of a format version
-             *     or with a field the engine does not know is refused. Without one the layout keeps the
-             *     document in force at `appliesFrom`.
+             *     or with a field the engine does not know is refused.
              */
-            document?: string | null;
-            /** @description By inverter device: read before its profile (ADR 27). */
-            inverterTypes?: {
-                [key: string]: components["schemas"]["InverterType"];
-            };
-            scene?: components["schemas"]["Scene"] | null;
-            strings: components["schemas"]["StringDraft"][];
+            document: string;
         };
         /** @description The multiplier for a plant-local month and hour. */
         LearnedCell: {
@@ -2064,11 +1811,6 @@ export interface components {
              */
             month: number;
         };
-        /**
-         * @description An opening's light at night (ADR 20 Night).
-         * @enum {string}
-         */
-        Light: "auto" | "on" | "off";
         /** @description The core's last log lines. */
         Lines: {
             /** @description Oldest first, as written to stderr. */
@@ -2136,26 +1878,6 @@ export interface components {
         ModuleCatalogue: {
             sheets: components["schemas"]["Sheet"][];
         };
-        /** @description The modules on one roof face, all of one module type. */
-        ModuleGrid: {
-            /** @description The block's index in the scene. */
-            block: number;
-            /** @description The roof face's index in its block, in the order the `pv` crate lists a block's roof faces. */
-            face: number;
-            /** @description The orientation a new module takes: its long side across the slope. */
-            landscape: boolean;
-            /**
-             * Format: int32
-             * @description The id of the module type, which sizes the modules.
-             */
-            moduleType: number;
-            modules: components["schemas"]["GridModule"][];
-            /**
-             * Format: double
-             * @description Metres kept free along every edge of the face.
-             */
-            setback: number;
-        };
         ModuleType: components["schemas"]["Datasheet"] & {
             /**
              * Format: int32
@@ -2213,110 +1935,17 @@ export interface components {
             /** @description The `index.json` URL. */
             url: string;
         };
-        /** @description Opaque things that cast shade. Positions are a box's corner, else the foot's centre. */
-        Obstacle: {
-            /** Format: double */
-            depth: number;
-            /** Format: double */
-            height: number;
-            /** @enum {string} */
-            kind: "box";
-            /** Format: double */
-            rotation: number;
-            /** Format: double */
-            width: number;
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
-        } | {
-            /** Format: double */
-            height: number;
-            /** @enum {string} */
-            kind: "cylinder";
-            /** Format: double */
-            radius: number;
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
-        } | {
-            crown?: components["schemas"]["Crown"];
-            /** Format: double */
-            height: number;
-            /** @enum {string} */
-            kind: "tree";
-            /** Format: double */
-            radius: number;
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
-        } | {
-            /** Format: double */
-            depth: number;
-            /** Format: double */
-            height: number;
-            /** @enum {string} */
-            kind: "hedge";
-            /** Format: double */
-            length: number;
-            /** Format: double */
-            rotation: number;
-            /** Format: double */
-            x: number;
-            /** Format: double */
-            z: number;
-        };
         /** @description One entry of an index and what became of it. */
         Offer: {
             id: string;
             status: components["schemas"]["Status"];
             version: string;
         };
-        /** @description A window or a door in a block's wall. */
-        Opening: {
-            /**
-             * Format: double
-             * @description Metres from the wall's left end to the opening's left edge, seen from outside.
-             */
-            along: number;
-            /** @description The block's index in the scene. */
-            block: number;
-            /** Format: double */
-            height: number;
-            kind: components["schemas"]["OpeningKind"];
-            /**
-             * @description Whether it glows at night; the rule's choice is not stored, so a scene stored before the
-             *     choice existed loads and saves as it was.
-             */
-            light?: components["schemas"]["Light"];
-            /**
-             * Format: double
-             * @description Metres from the ground to its lower edge; a door's is 0.
-             */
-            sill?: number;
-            wall: components["schemas"]["Wall"];
-            /** Format: double */
-            width: number;
-        };
-        /** @enum {string} */
-        OpeningKind: "window" | "frenchWindow" | "frontDoor" | "garageDoor";
         /**
          * @description How a write ended.
          * @enum {string}
          */
         Outcome: "verified" | "mismatch" | "unknown" | "partial" | "unchanged" | "refused";
-        /**
-         * @description Metres a roof reaches past the walls, measured level: at the eaves (Traufe) and at the gable
-         *     ends or verges (Ortgang). A flat or hip roof has eaves all round.
-         */
-        Overhang: {
-            /** Format: double */
-            eave: number;
-            /** Format: double */
-            verge: number;
-        };
         /** @description A deadband override, in the role's unit. */
         Override: {
             /** Format: double */
@@ -2554,55 +2183,6 @@ export interface components {
             role: string;
             source: components["schemas"]["DeadbandSource"];
         };
-        /** @description Pitches in degrees from horizontal. */
-        Roof: {
-            /** @enum {string} */
-            kind: "flat";
-        } | {
-            /** @enum {string} */
-            kind: "monoPitch";
-            /** Format: double */
-            pitch: number;
-        } | {
-            /** @enum {string} */
-            kind: "gable";
-            /** Format: double */
-            pitch: number;
-        } | {
-            /** @enum {string} */
-            kind: "hip";
-            /** Format: double */
-            pitch: number;
-        };
-        /**
-         * @description A window lying flush in a block's roof face, placed in the face's outline like a chimney:
-         *     metres across the slope and up it from the face's lowest corner on the left.
-         */
-        RoofWindow: {
-            /**
-             * Format: double
-             * @description Its centre on the face.
-             */
-            across: number;
-            /** @description The block's index in the scene. */
-            block: number;
-            /** @description The roof face's index in its block, as module grids name it. */
-            face: number;
-            /** Format: double */
-            length: number;
-            /**
-             * Format: double
-             * @description Degrees it is turned in its face, clockwise seen from above; none stored unturned.
-             */
-            turn?: number;
-            /** Format: double */
-            up: number;
-            /**
-             * Format: double
-             * @description Its size: across the slope, and up it.
-             */
-            width: number;
-        };
         /** @description A saved view. */
         SavedView: {
             /** Format: int32 */
@@ -2635,38 +2215,6 @@ export interface components {
              *     the core's own address.
              */
             subnet?: string | null;
-        };
-        /** @description The geometry of a plant and where its modules sit. */
-        Scene: {
-            blocks: components["schemas"]["Block"][];
-            carPlaces?: components["schemas"]["CarPlace"][];
-            /** @description Rectangular chimneys standing on roof faces. */
-            chimneys?: components["schemas"]["Chimney"][];
-            /** @description Markers for inverters and batteries. */
-            equipment?: components["schemas"]["Equipment"][];
-            /** @description Modules already on roof faces that stay. Drawn only; they never shade and produce nothing. */
-            existingPv?: components["schemas"]["ExistingPv"][];
-            /**
-             * @description What is known of roof faces: their covering and whether their pitch is confirmed. A face
-             *     without one has an unknown covering and an estimated pitch.
-             */
-            faceDetails?: components["schemas"]["FaceDetail"][];
-            /** @description Drawn only; they never shade. */
-            fences?: components["schemas"]["Fence"][];
-            /** @description At most one per roof face. */
-            grids?: components["schemas"]["ModuleGrid"][];
-            /**
-             * Format: double
-             * @description The compass bearing, in degrees clockwise from true north, of the scene's forward axis, −z.
-             */
-            north: number;
-            obstacles: components["schemas"]["Obstacle"][];
-            /** @description Windows and doors on the blocks' walls. Drawn only; they never shade. */
-            openings?: components["schemas"]["Opening"][];
-            /** @description Windows lying flush in roof faces. Drawn only; they never shade. */
-            roofWindows?: components["schemas"]["RoofWindow"][];
-            /** @description Drawn in order, each over the last; without any the plot is lawn. They never shade. */
-            surfaces?: components["schemas"]["GroundSurface"][];
         };
         /** @description One flow's prices. */
         ScheduleView: {
@@ -2783,13 +2331,6 @@ export interface components {
          * @enum {string}
          */
         Status: "loaded" | "available" | "current" | "newer-core" | "old-schema" | "unreachable" | "hash" | "signature" | "invalid";
-        StringDraft: components["schemas"]["Wiring"] & {
-            /**
-             * Format: int32
-             * @description A string kept from an earlier version; absent for a new string.
-             */
-            id?: number | null;
-        };
         /** @description The sun tint over the plant, without its location. */
         SunTint: {
             tint?: components["schemas"]["Tint"] | null;
@@ -2872,21 +2413,6 @@ export interface components {
             /** @description Each parent before its children, the root first. */
             points: components["schemas"]["PointView"][];
         };
-        /** @description A traced roof's source (ADR 20): its points and lines, and the points each face's corners are. */
-        Traced: {
-            /** @description The points the person made eaves: a pull of the eaves raises them. */
-            eaves?: number[];
-            /** @description For each face, in the order of the faces, the points its corners are. */
-            faces: number[][];
-            /** @description Each line's two points. */
-            lines: number[][];
-            /** @description Each point as x, y and z, in metres; y is its height now. */
-            points: number[][];
-            /** @description The points the person made ridges: a pull of the ridges raises them. */
-            ridges?: number[];
-            /** @description The points whose height was set, by the person or by a surface: no pull changes it. */
-            set?: number[];
-        };
         /**
          * @description The wire framing on a connection's endpoint.
          * @enum {string}
@@ -2940,11 +2466,6 @@ export interface components {
             viewers: components["schemas"]["Viewer"][];
         };
         /**
-         * @description A side of a block's footprint: the front along +z, the right along +x.
-         * @enum {string}
-         */
-        Wall: "front" | "right" | "back" | "left";
-        /**
          * @description A string whose open-circuit voltage in the cold exceeds its inverter's maximum DC input
          *     voltage: saved all the same, since the plant may already exist (ADR 20).
          */
@@ -2962,10 +2483,7 @@ export interface components {
             /** Format: int32 */
             string: number;
         };
-        /**
-         * @description Where a string sits and what it is made of. With a scene, its module counts and plane are
-         *     derived: the plane is that of its first module.
-         */
+        /** @description Where a string sits and what it is made of. */
         Wiring: {
             /**
              * Format: double

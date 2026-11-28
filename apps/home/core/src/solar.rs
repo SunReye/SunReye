@@ -369,9 +369,6 @@ struct InputPlace {
     strings: Vec<u32>,
 }
 
-/// The scene's modules by string id.
-type Placed = HashMap<u32, Vec<pv::Module>>;
-
 /// A version's strings by inverter device, then MPPT input.
 type Wired<'a> = BTreeMap<u32, BTreeMap<u32, Vec<&'a PvString>>>;
 
@@ -382,7 +379,6 @@ impl Model {
         inverters: &Inverters,
         location: Location,
     ) -> Self {
-        let (by_string, occluders) = scene(version, module_types);
         let mut wired: Wired<'_> = BTreeMap::new();
         for string in &version.strings {
             let w = &string.wiring;
@@ -403,9 +399,7 @@ impl Model {
                     .unwrap_or_default();
                 let (inputs, places) = inputs
                     .into_iter()
-                    .map(|(index, strings)| {
-                        input(index, &strings, declared, module_types, &by_string)
-                    })
+                    .map(|(index, strings)| input(index, &strings, declared, module_types))
                     .unzip();
                 let inverter = pv::Inverter { inputs, ac: None };
                 let place = InverterPlace {
@@ -423,7 +417,8 @@ impl Model {
             layout: pv::Layout {
                 location,
                 inverters,
-                occluders,
+                // Nothing shades until the engine's document gives the model its scene (#911).
+                occluders: Vec::new(),
             },
             places,
         }
@@ -448,31 +443,6 @@ impl Model {
     }
 }
 
-/// The modules the version's scene places, by string id, and what shades them.
-fn scene(
-    version: &Version,
-    module_types: &HashMap<u32, pv::ModuleType>,
-) -> (Placed, Vec<pv::Occluder>) {
-    let Some(scene) = &version.scene else {
-        return (HashMap::new(), Vec::new());
-    };
-    let size = |id| {
-        let m: &pv::ModuleType = module_types.get(&id)?;
-        Some(pv::Size {
-            width: m.width,
-            height: m.height,
-        })
-    };
-    let mut by_string: Placed = HashMap::new();
-    // Saving checked the scene, so it places every module.
-    for placed in scene.modules(size).unwrap_or_default() {
-        if let Some(id) = placed.string {
-            by_string.entry(id).or_default().push(placed.module);
-        }
-    }
-    (by_string, scene.occluders())
-}
-
 /// One MPPT input of the model, with its limits from the inverter type or else the profile
 /// (ADR 5, 27), and its place.
 fn input(
@@ -480,7 +450,6 @@ fn input(
     strings: &[&PvString],
     declared: &[pv::MpptLimits],
     module_types: &HashMap<u32, pv::ModuleType>,
-    placed: &Placed,
 ) -> (pv::Input, InputPlace) {
     let limits = usize::try_from(index)
         .ok()
@@ -488,12 +457,7 @@ fn input(
         .copied();
     let modelled: Vec<(u32, pv::PvString)> = strings
         .iter()
-        .filter_map(|s| {
-            Some((
-                s.id,
-                string(s, *module_types.get(&s.wiring.module_type)?, placed),
-            ))
-        })
+        .filter_map(|s| Some((s.id, string(s, *module_types.get(&s.wiring.module_type)?))))
         .collect();
     let place = InputPlace {
         index,
@@ -506,17 +470,9 @@ fn input(
     (input, place)
 }
 
-/// A string with its modules where the scene places them (ADR 20); entered by form, on one
-/// plane with a count of optimized modules (ADR 17).
-fn string(string: &PvString, module: pv::ModuleType, placed: &Placed) -> pv::PvString {
+/// A string on its one plane, with its count of optimized modules (ADR 17).
+fn string(string: &PvString, module: pv::ModuleType) -> pv::PvString {
     let w = &string.wiring;
-    if let Some(modules) = placed.get(&string.id) {
-        return pv::PvString {
-            module,
-            modules: modules.clone(),
-            loss: w.loss,
-        };
-    }
     let plane = pv::Plane {
         tilt: w.tilt,
         azimuth: w.azimuth,

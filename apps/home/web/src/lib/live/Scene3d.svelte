@@ -1,67 +1,37 @@
 <script lang="ts">
-  // The glue crate's release build, which the SPA build makes first (ADR 2, 20).
-  import type { Core } from "../api/core.ts";
-  import type { SceneFailure } from "@sunreye/builder/canvas";
-  import { warm } from "@sunreye/builder/canvas";
+  // The glue crate's release build, which the SPA build makes first (ADR 2).
+  import type { SceneFailure } from "@sunreye/builder";
+  import { fetchWasm } from "@sunreye/builder/canvas";
   import type { SceneLayout } from "./dashboard.ts";
-  import { LiveSky } from "./sky.svelte.ts";
 
   let {
-    core,
     layout,
     locked,
-    top,
-    onselect,
     onready,
     onerror,
   }: {
-    core: Core;
     layout: SceneLayout;
     locked: boolean;
-    /** Pixels at the top the chips leave free. */
-    top: number;
-    onselect: (id: string) => void;
     /** The first frame is on screen and the scene has started to fade in. */
     onready: () => void;
     onerror: (reason: SceneFailure) => void;
   } = $props();
 
-  /** The weather now lights the scene (ADR 20). */
-  const sky = new LiveSky(() => core);
-
-  /** three.js, the crate, the worker's textures and what the scene needs: loaded once mounted.
-   * Null when any of it failed, which the hero is told. */
+  /** three.js and the engine: loaded once mounted. Null when either failed, which the hero is
+   * told. */
   async function load() {
     try {
-      return await loaded();
+      const [{ default: LiveScene }, wasm] = await Promise.all([
+        import("./LiveScene.svelte"),
+        fetchWasm(),
+      ]);
+
+      return { LiveScene, wasm };
     } catch {
       onerror("failed");
 
       return null;
     }
-  }
-
-  async function loaded() {
-    const [{ default: LiveScene }, { modelLoader }, pv, moduleTypes, capabilities, location] =
-      await Promise.all([
-        import("./LiveScene.svelte"),
-        import("../cars/models.ts"),
-        import("@sunreye/builder/canvas").then(({ fetchPv }) => fetchPv()),
-        core.moduleTypes(),
-        core.capabilities(),
-        // The admin's (ADR 9): for a viewer the sun stays put.
-        core.location().catch(() => null),
-        warm().textures,
-      ]);
-
-    return {
-      LiveScene,
-      model: modelLoader(core),
-      pv,
-      moduleTypes: "problem" in moduleTypes ? [] : moduleTypes,
-      capabilities: "problem" in capabilities ? undefined : capabilities,
-      location: location === null || "problem" in location ? undefined : location,
-    };
   }
 </script>
 
@@ -69,23 +39,8 @@
 <div class="size-full">
   {#await load() then scene}
     {#if scene !== null}
-      {@const { LiveScene, model, pv, moduleTypes, capabilities, location } = scene}
-      <LiveScene
-        {pv}
-        {layout}
-        scene={layout.scene}
-        {moduleTypes}
-        {capabilities}
-        {model}
-        {location}
-        diffuse={sky.weather.cloud}
-        weather={sky.scene}
-        {locked}
-        {top}
-        {onselect}
-        {onready}
-        {onerror}
-      />
+      {@const { LiveScene, wasm } = scene}
+      <LiveScene {wasm} document={layout.document} {locked} {onready} {onerror} />
     {/if}
   {/await}
 </div>

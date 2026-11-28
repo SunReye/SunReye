@@ -76,10 +76,11 @@ async fn plant() -> Plant {
     let version = layouts
         .change(
             at(0),
-            Draft::new(
-                vec![string(1, 0.0, 16), string(1, 180.0, 16), string(2, 0.0, 14)],
-                None,
-            ),
+            Draft::new(vec![
+                string(1, 0.0, 16),
+                string(1, 180.0, 16),
+                string(2, 0.0, 14),
+            ]),
             at(0),
         )
         .await

@@ -32,22 +32,22 @@ test("haptics outside their owners is a copy", () => {
   expect(rules("range/RangePane.svelte", source)).toEqual([]);
 });
 
-test("the builder and the range own haptics by named file, not by folder", () => {
+test("haptics are owned by named file, not by folder", () => {
   const source = `import { haptics } from "../haptics.ts";`;
   const rule = "haptics outside a shared component";
 
-  expect(rules("builder/wall-actions.ts", source)).toEqual([rule]);
-  expect(rules("builder/BuildingLevel.svelte", source)).toEqual([rule]);
+  expect(rules("editor/tool.ts", source)).toEqual([rule]);
+  expect(rules("editor/EditorFoot.svelte", source)).toEqual([rule]);
   expect(rules("range/Label.svelte", source)).toEqual([rule]);
-  expect(rules("builder/gestures.ts", source)).toEqual([]);
+  expect(rules("range/Stepper.svelte", source)).toEqual([]);
 });
 
 test("a chart's pointer is read by named files alone: a drag elsewhere in the builder is a copy", () => {
   const rule = "pointer reading outside the one pointer reading";
 
-  expect(rules("builder/View.svelte", `<div onpointerdown={down}>`)).toEqual([rule]);
+  expect(rules("editor/EditorZones.svelte", `<div onpointerdown={down}>`)).toEqual([rule]);
   expect(rules("components/segmented.svelte", `<div onpointermove={move}>`)).toEqual([rule]);
-  expect(rules("builder/drawing.svelte.ts", `onpointermove: move,`)).toEqual([]);
+  expect(rules("editor/EditorGrip.svelte", `<div onpointermove={move}>`)).toEqual([]);
   expect(rules("components/value-editor/wheel.svelte", `<div onpointerdown={down}>`)).toEqual([]);
 });
 
@@ -274,8 +274,6 @@ test("a radio pick outside the select field and the named menus is a copy", () =
   expect(rules("setup/MoveField.svelte", radios)).toEqual(["pick list outside the select field"]);
   expect(rules("components/select-field.svelte", menu)).toEqual([]);
   expect(rules("gallery/sections/Choices.svelte", radios)).toEqual([]);
-  // A canvas toolbar's menu, not a form.
-  expect(rules("builder/WeatherMenu.svelte", menu)).toEqual([]);
 });
 
 test("a range control outside a screen's header or a sheet's head is a copy", () => {

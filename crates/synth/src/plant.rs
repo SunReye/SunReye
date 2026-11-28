@@ -20,7 +20,7 @@ use sunreye_core::correction::Corrections;
 use sunreye_core::devices::Devices;
 use sunreye_core::identity::Identity;
 use sunreye_core::import::Imports;
-use sunreye_core::layout::{Datasheet, Inverters, Layouts};
+use sunreye_core::layout::{Datasheet, Draft, Inverters, Layouts, StringDraft};
 use sunreye_core::live::Live;
 use sunreye_core::location::PlantLocation;
 use sunreye_core::logs::Logs;
@@ -323,22 +323,18 @@ pub async fn register(
         })
         .collect();
     let from = jiff::Timestamp::try_from(at).map_err(|e| Error::Setup(e.to_string()))?;
-    let layout = json!({ "appliesFrom": from.to_string(), "strings": strings });
-    let layout = admin.put("/api/v1/layout", &layout).await?;
+    // No route writes strings since the editor's switch-over (ADR 30): the layout module takes them.
+    let strings: Vec<StringDraft> =
+        serde_json::from_value(Value::Array(strings)).map_err(|e| Error::Setup(e.to_string()))?;
+    let layout = layouts
+        .change(at, Draft::new(strings), at)
+        .await
+        .map_err(|_| Error::Setup("the layout was refused".into()))?;
     let strings = layout
-        .get("strings")
-        .and_then(Value::as_array)
-        .map(|strings| {
-            strings
-                .iter()
-                .filter_map(|s| {
-                    let id = s.get("id")?.as_u64()?;
-                    let input = s.get("input")?.as_u64()?;
-                    Some((u32::try_from(id).ok()?, u32::try_from(input).ok()?))
-                })
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        .strings
+        .iter()
+        .map(|s| (s.id, s.wiring.input))
+        .collect::<Vec<_>>();
     let devices = ids
         .iter()
         .filter_map(|id| u32::try_from(id.as_u64()?).ok())

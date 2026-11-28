@@ -11,7 +11,7 @@ import { openEngine, type Answer, type Refused } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import type { Handle } from "../../../../../../packages/builder/src/editor/gizmo.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
-import { press } from "../builder/pointer.harness.ts";
+import { press } from "./pointer.harness.ts";
 import { onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();

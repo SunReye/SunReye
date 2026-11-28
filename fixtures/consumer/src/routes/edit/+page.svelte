@@ -1,36 +1,37 @@
-<!-- The builder's frame on the same house, its writes kept in memory. -->
+<!-- The editor on the same house, the Plan and the 3D camera side by side, its saves kept in memory. -->
 <script lang="ts">
-  import { Builder, emptyDraft, type Host, type Keeper } from "@sunreye/builder/frame";
-  import { BUILDER_SIZE } from "@sunreye/builder/editor";
-  import { fetchPv } from "@sunreye/builder/canvas";
-  import { MODULE, scene } from "#lib/house.ts";
+  import { Editor, fetchWasm, type Filter, type Store } from "@sunreye/builder/editor";
+  import { HOUSE } from "#lib/house.ts";
 
-  const core: Keeper = {
-    changeLayout: async ({ appliesFrom, scene: saved }) => ({
-      appliesFrom,
-      scene: saved,
-      strings: [],
-      warnings: [],
-    }),
-    addModuleType: async (datasheet) => ({ ...datasheet, id: MODULE.id + 1 }),
-  };
+  const FILTERS: readonly [Filter] = [
+    {
+      name: "roof",
+      pickable: ["building", "part", "face", "edge", "point"],
+      modes: ["select", "move", "rotate", "resize", "editShape", "line", "rectangle"],
+    },
+  ];
 
-  const host: Host = {
-    refusal: (code) => code,
-    confirmed: () => {},
-    uploadCarBody: async () => ({ problem: "car.unsupported" }),
+  let saved = $state(0);
+
+  const store: Store = {
+    save: async ({ appliesFrom }) => {
+      saved += 1;
+
+      return { appliesFrom, warnings: [] };
+    },
   };
 </script>
 
-<main class={BUILDER_SIZE}>
-  {#await fetchPv() then pv}
-    <Builder
-      {pv}
-      {core}
-      {host}
-      start={{ ...emptyDraft(), scene }}
-      moduleTypes={[MODULE]}
-      devices={[]}
+<main>
+  <p role="status">Saved {saved} times</p>
+  {#await fetchWasm() then wasm}
+    <Editor
+      {wasm}
+      {store}
+      filters={FILTERS}
+      document={HOUSE}
+      refusal={(code) => code}
+      cameras="both"
     />
   {/await}
 </main>

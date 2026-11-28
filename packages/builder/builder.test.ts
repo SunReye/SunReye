@@ -1,4 +1,4 @@
-// The package as npm would ship it (ADR 25): the canvas resolves from its entry, every shipped file
+// The package as npm would ship it (ADR 25): the scene view resolves from its entry, every shipped file
 // compiles, and each imports only what the package ships or declares, its siblings as peers.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
@@ -79,14 +79,13 @@ function script(file: string): Promise<string> {
   return built;
 }
 
-test("the scene canvas resolves from the package's entry, as a consumer imports it", () => {
+test("the scene view resolves from the package's entry, as a consumer imports it", () => {
   expect(Bun.resolveSync("@sunreye/builder", out)).toBe(join(installed, "src", "index.ts"));
 });
 
-test("ships sources and the car's body alone: no test, no harness, and every file compiles", async () => {
+test("ships sources alone: no test, no harness, and every file compiles", async () => {
   expect(shipped.filter((file) => /\.(?:test|harness)\./u.test(file))).toEqual([]);
-  expect(shipped).toContain(join("src", "cars", "car.glb"));
-  expect(shipped).toContain(join("src", "builder", "SceneCanvas.svelte"));
+  expect(shipped).toContain(join("src", "editor", "SceneView.svelte"));
 
   await Promise.all(scripts().map((file) => script(file)));
 });
@@ -125,7 +124,6 @@ const siblings = (names: readonly string[]) => names.filter((name) => name.start
 
 test("its sibling packages are peers, never dependencies (ADR 25)", () => {
   expect(siblings(Object.keys(manifest.peerDependencies)).toSorted()).toEqual([
-    "@sunreye/catalogue",
     "@sunreye/pv-wasm",
     "@sunreye/scene",
     "@sunreye/ui",
@@ -224,8 +222,8 @@ function reached(entry: string): Promise<string[]> {
   return walk(normalize(entry));
 }
 
-test("only the canvas, its frame and the editor load three.js: the others serve screens that draw no scene", async () => {
-  const others = KEYS.filter((key) => key !== "." && key !== "./frame" && key !== "./editor");
+test("only the scene view and the editor load three.js: the others serve screens that draw no scene", async () => {
+  const others = KEYS.filter((key) => key !== "." && key !== "./editor");
 
   const three = await Promise.all(
     others.map(async (key) =>
@@ -236,12 +234,10 @@ test("only the canvas, its frame and the editor load three.js: the others serve 
   expect(three).toEqual(others.map(() => []));
 });
 
-test("the root entry reaches none of the frame, so a screen that shows the scene leaves it out", async () => {
+test("the root entry reaches none of the editor's surfaces, so a screen that shows the scene leaves them out", async () => {
   const files = await reached(FILES.get(".") ?? "");
 
-  expect(
-    files.filter((file) => /\/(Builder|View|Stage|InspectorPane|TimeSlider)\.svelte$/u.test(file)),
-  ).toEqual([]);
+  expect(files.filter((file) => /\/Editor[A-Za-z]*\.svelte$/u.test(file))).toEqual([]);
 });
 
 test("the canvas and values entries load no Svelte either, so a unit test reaches them", async () => {
@@ -254,28 +250,4 @@ test("the canvas and values entries load no Svelte either, so a unit test reache
   );
 
   expect(svelte).toEqual([[], []]);
-});
-
-test("its root entry gives a string's colour, so a second consumer draws its strings alike", async () => {
-  expect(await exported(FILES.get(".") ?? "")).toContain("stringCss");
-});
-
-test("its values entry gives a string's colour without three.js, for a list that draws no scene", async () => {
-  const file = FILES.get("./values") ?? "";
-
-  const names = ["STRINGS", "UNASSIGNED", "stringColour", "stringCss"];
-  const given = await exported(file);
-
-  expect(names.filter((name) => !given.includes(name))).toEqual([]);
-  expect((await reached(file)).filter((p) => p.startsWith("three"))).toEqual([]);
-});
-
-test("its values entry turns a view to a heading without three.js, for a plan's own camera", async () => {
-  const file = FILES.get("./values") ?? "";
-
-  const names = ["headingOf", "withHeading", "eaveHeading", "detent"];
-  const given = await exported(file);
-
-  expect(names.filter((name) => !given.includes(name))).toEqual([]);
-  expect((await reached(file)).filter((p) => p.startsWith("three"))).toEqual([]);
 });

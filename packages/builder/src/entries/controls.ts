@@ -3,7 +3,7 @@
 // field, the sheets, the input a page is used with and
 // the haptic a refusal plays. Loads no three.js.
 
-export { default as ValueRow } from "../builder/ValueRow.svelte";
+export { default as ValueRow } from "../components/value-row.svelte";
 
 export { default as DateField } from "../components/date-field.svelte";
 

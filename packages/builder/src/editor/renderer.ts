@@ -38,10 +38,13 @@ export class Renderer {
   /** While a drag runs: its next preview is due, and the picture it stands on is not refined. */
   #dragging = false;
 
-  constructor(canvas: HTMLCanvasElement) {
+  /** A renderer on `canvas`: of a scene `edited`, or of one only `shown`, which is drawn under
+   * the camera effects the editor leaves off (ADR 32 *Editor look*). */
+  constructor(canvas: HTMLCanvasElement, use: "edited" | "shown" = "edited") {
     this.#stage = new Stage(
       canvas,
       this.#lens.aim(),
+      use === "edited",
       () => {
         this.#ask();
       },

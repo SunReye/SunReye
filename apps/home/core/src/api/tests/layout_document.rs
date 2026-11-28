@@ -1,5 +1,5 @@
-//! The engine's document in the PV layout (ADR 30): read by the native engine, stored beside the
-//! old scene and returned with the layout.
+//! The layout route (ADR 30, #931): a change is the instant it applies from and the engine's
+//! document, read by the native engine; the strings and the types in force carry on.
 
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -20,38 +20,24 @@ fn drawn(width: f64) -> String {
     engine.save().unwrap()
 }
 
-/// The old builder's scene: one block and no module, so no string.
-fn old_scene() -> Value {
-    json!({
-        "north": 0.0,
-        "blocks": [{
-            "x": 0.0, "z": 0.0, "width": 10.0, "depth": 8.0, "eave": 3.0, "rotation": 0.0,
-            "roof": { "kind": "gable", "pitch": 35.0 },
-        }],
-        "obstacles": [],
-    })
-}
-
 impl Core {
-    /// The answer to a layout change from `applies_from` with `extra` members.
-    async fn put_with(
+    /// The answer to a layout change of `body`.
+    async fn put(&self, set_cookie: &str, body: &Value) -> (StatusCode, Value) {
+        let response = self
+            .send(with_cookie(set_cookie, send("PUT", "/api/v1/layout", body)))
+            .await;
+        (response.status(), body_of(response).await)
+    }
+
+    /// The answer to a layout change of `document` from `applies_from`.
+    async fn put_document(
         &self,
         set_cookie: &str,
         applies_from: &str,
-        strings: &[Value],
-        extra: Value,
+        document: &str,
     ) -> (StatusCode, Value) {
-        let mut body = json!({ "appliesFrom": applies_from, "strings": strings });
-        for (key, value) in extra.as_object().unwrap() {
-            body[key] = value.clone();
-        }
-        let response = self
-            .send(with_cookie(
-                set_cookie,
-                send("PUT", "/api/v1/layout", &body),
-            ))
-            .await;
-        (response.status(), body_of(response).await)
+        let body = json!({ "appliesFrom": applies_from, "document": document });
+        self.put(set_cookie, &body).await
     }
 
     async fn layout(&self, set_cookie: &str) -> (StatusCode, Value) {
@@ -66,36 +52,18 @@ const FIRST: &str = "2026-11-01T00:00:00Z";
 const SECOND: &str = "2026-11-02T00:00:00Z";
 
 #[tokio::test]
-async fn the_engines_document_is_stored_beside_the_scene_and_returned_byte_for_byte() {
+async fn the_engines_document_is_stored_and_returned_byte_for_byte() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let document = drawn(4.0);
 
-    let (status, saved) = core
-        .put_with(
-            &set_cookie,
-            FIRST,
-            &[],
-            json!({ "scene": old_scene(), "document": document }),
-        )
-        .await;
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
 
     assert_eq!(status, StatusCode::OK, "{saved}");
     assert_eq!(saved["document"], json!(document));
+    assert_eq!(saved["strings"], json!([]));
     let (_, read) = core.layout(&set_cookie).await;
     assert_eq!(read["document"], json!(document));
-    assert_eq!(read["scene"]["blocks"], old_scene()["blocks"]);
-}
-
-#[tokio::test]
-async fn a_layout_without_a_document_answers_none() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-
-    let (status, saved) = core.put_with(&set_cookie, FIRST, &[], json!({})).await;
-
-    assert_eq!(status, StatusCode::OK, "{saved}");
-    assert_eq!(saved.get("document"), None);
 }
 
 #[tokio::test]
@@ -109,9 +77,7 @@ async fn a_document_of_an_unknown_format_version_or_with_an_unknown_field_is_ref
     ];
 
     for document in refused {
-        let (status, problem) = core
-            .put_with(&set_cookie, FIRST, &[], json!({ "document": document }))
-            .await;
+        let (status, problem) = core.put_document(&set_cookie, FIRST, document).await;
 
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{document}");
         assert_eq!(problem["code"], "layout.document", "{document}");
@@ -125,37 +91,81 @@ async fn a_document_of_an_unknown_format_version_or_with_an_unknown_field_is_ref
 async fn a_second_save_from_the_same_day_replaces_the_document() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    core.put_with(&set_cookie, FIRST, &[], json!({ "document": drawn(4.0) }))
-        .await;
+    core.put_document(&set_cookie, FIRST, &drawn(4.0)).await;
 
-    let (status, saved) = core
-        .put_with(&set_cookie, FIRST, &[], json!({ "document": drawn(6.0) }))
-        .await;
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &drawn(6.0)).await;
 
     assert_eq!(status, StatusCode::OK, "{saved}");
     let (_, read) = core.layout(&set_cookie).await;
     assert_eq!(read["document"], json!(drawn(6.0)));
 }
 
-/// The old builder sends none (ADR 30, *Beside, then instead*): its save keeps the new editor's.
+/// The old builder's scene, its strings and the types are no members of a change (ADR 30,
+/// *Start fresh*): a member the core does not know is refused, not dropped (ADR 25).
 #[tokio::test]
-async fn a_change_without_a_document_keeps_the_one_in_force() {
+async fn a_change_takes_only_the_engines_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let scene = json!({ "north": 0.0, "blocks": [], "obstacles": [] });
+    let refused = [
+        json!({ "appliesFrom": FIRST, "document": drawn(4.0), "scene": scene }),
+        json!({ "appliesFrom": FIRST, "document": drawn(4.0), "strings": [] }),
+        json!({ "appliesFrom": FIRST, "document": drawn(4.0), "inverterTypes": {} }),
+        json!({ "appliesFrom": FIRST }),
+        json!({ "appliesFrom": FIRST, "strings": [] }),
+    ];
+
+    for body in refused {
+        let (status, problem) = core.put(&set_cookie, &body).await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(problem["code"], "request.body", "{body}");
+    }
+    let (status, _) = core.layout(&set_cookie).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Until the engine's document holds the wiring (#910), a save of the house keeps the plant's
+/// strings: the forecast and each string's history hang on their ids (ADR 17).
+#[tokio::test]
+async fn a_change_keeps_the_strings_and_the_types_in_force() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let module = core.module_type(&set_cookie).await;
-    core.put_with(&set_cookie, FIRST, &[], json!({ "document": drawn(4.0) }))
-        .await;
-
-    let (status, saved) = core
-        .put_with(
+    let wired = core
+        .put_layout(
             &set_cookie,
-            SECOND,
+            FIRST,
             &[string(None, "south", &module, 1, 0.0)],
-            json!({}),
         )
         .await;
 
+    let (status, saved) = core.put_document(&set_cookie, SECOND, &drawn(4.0)).await;
+
     assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["appliesFrom"], SECOND);
     assert_eq!(saved["document"], json!(drawn(4.0)));
-    assert_eq!(saved["strings"][0]["name"], "south");
+    assert_eq!(saved["strings"], wired["strings"]);
+}
+
+/// Stored before this format, a scene of the old builder's is not read (ADR 30, *Start fresh*).
+#[tokio::test]
+async fn a_scene_stored_in_the_old_shape_is_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("core.sqlite");
+    let (core, set_cookie) = Core::signed_in(&path).await;
+
+    core.put_document(&set_cookie, FIRST, &drawn(4.0)).await;
+
+    let tables: i64 = rusqlite::Connection::open(&path)
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'layout_scene'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(tables, 0);
+    let (_, read) = core.layout(&set_cookie).await;
+    assert_eq!(read.get("scene"), None);
 }

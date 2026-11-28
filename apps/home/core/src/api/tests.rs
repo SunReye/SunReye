@@ -120,6 +120,9 @@ struct Core {
     logs: Logs,
     /// The API's clock when set, else the wall clock.
     clock: Arc<Mutex<Option<SystemTime>>>,
+    /// The layout module the API serves: strings and types are set through it, as no route
+    /// takes them until the engine's document holds the wiring (#910).
+    layouts: Layouts,
     router: Router,
 }
 
@@ -169,7 +172,7 @@ impl Core {
             problems: watched,
             history: storage.reader(),
             corrections: Corrections::new(layouts.clone(), weather::DEVICE, &storage),
-            layouts,
+            layouts: layouts.clone(),
             // Its own inverters: the layout tests wire to the Deye above as device 1.
             devices: devices(&storage, &profiles, &bus).await.scanning(scanner),
             changes: Changes::new(storage.database()),
@@ -193,6 +196,7 @@ impl Core {
             problems,
             logs,
             clock,
+            layouts,
             storage,
         }
     }

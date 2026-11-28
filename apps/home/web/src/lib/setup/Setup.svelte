@@ -72,7 +72,6 @@
   {#if shown === "layout"}
     <LayoutStep
       {core}
-      {devices}
       step={next + 1}
       count={list.length}
       onback={() => {

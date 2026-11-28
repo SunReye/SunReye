@@ -13,7 +13,7 @@ import { realTimers } from "../motion/clock.harness.ts";
 
 const layout: SceneLayout = {
   appliesFrom: "2026-11-01T00:00:00Z",
-  scene: { north: 0, blocks: [], obstacles: [], grids: [] },
+  document: '{"version":1,"nextId":1,"scene":{"buildings":[]}}',
   strings: [],
   warnings: [],
 };
@@ -105,7 +105,6 @@ test.each([
   await frame();
 
   expect(page.getByRole("figure", { name: "Live-Ansicht des Hauses" }).elements()).toHaveLength(0);
-  expect(asked).not.toContain("/api/v1/module-types");
   expect(threeLoaded()).toBe(false);
   expect(page.getByText("3D-Ansicht lädt …").elements()).toHaveLength(0);
 });

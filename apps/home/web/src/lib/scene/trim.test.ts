@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
-import type { Face } from "../../../../../../packages/builder/src/builder/pv.ts";
+import type { Face } from "../../../../../../packages/builder/src/scene/geometry.ts";
 import { edges } from "../../../../../../packages/builder/src/scene/trim.ts";
 
 /** A gable roof over 10 × 8 m: eaves at 3 m along east–west, the ridge at 5 m. */

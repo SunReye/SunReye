@@ -3,44 +3,40 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { connect, type Transport } from "../api/core.ts";
-import { MODULE, press } from "../builder/builder.harness.ts";
-import { layout, scene } from "../live/live-scene.harness.ts";
+import { press } from "../editor/pointer.harness.ts";
+import { layout } from "../live/live-scene.harness.ts";
 import Hero from "./Hero.svelte";
 import { settle } from "../motion/clock.harness.ts";
-import { json } from "../api/core.harness.ts";
 
-/** How the core answers the scene's module types: at once, never, or not at all. */
+/** How the engine's artifact loads: at once, never, or not at all. */
 let types: "answer" | "hold" | "fail" = "answer";
 let held = Promise.withResolvers<void>();
 
-/** Whether the scene has asked for its module types: its load, begun in idle time, has started. */
+/** Whether the scene has asked for the engine: its load, begun in idle time, has started. */
 let loading = false;
 
-async function moduleTypes(): Promise<Response> {
+const pass = globalThis.fetch.bind(globalThis);
+
+/** The page's fetch, the engine's artifact held or failed as the test says. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- fetch's own parameters are mutable.
+async function fetched(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  if (!String(input instanceof Request ? input.url : input).includes("pv.wasm")) {
+    return pass(input, init);
+  }
+
   loading = true;
 
   if (types === "fail") throw new TypeError("offline");
 
   if (types === "hold") await held.promise;
 
-  return json("ModuleTypes", { moduleTypes: [MODULE] });
+  return pass(input, init);
 }
 
 const transport: Transport = {
   base: "http://core.test/",
-  fetch: (request) => {
-    const path = new URL(request.url).pathname;
-
-    if (path === "/api/v1/module-types") return moduleTypes();
-
-    // A viewer's: no location, no capabilities.
-    if (path === "/api/v1/location" || path === "/api/v1/capabilities") {
-      return Promise.resolve(Response.json({ code: "auth.forbidden" }, { status: 403 }));
-    }
-
-    // The live stream and the layout stay silent.
-    return Promise.withResolvers<Response>().promise;
-  },
+  // The live stream stays silent.
+  fetch: () => Promise.withResolvers<Response>().promise,
 };
 
 beforeEach(async () => {
@@ -48,18 +44,20 @@ beforeEach(async () => {
   types = "answer";
   held = Promise.withResolvers();
   loading = false;
+  vi.spyOn(globalThis, "fetch").mockImplementation(fetched);
   await page.viewport(1000, 800);
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   held.resolve();
 });
 
 const hero = () =>
   render(Hero, {
     core: connect(transport),
-    layout: { ...layout, scene },
+    layout,
     admin: true,
     live: undefined,
     plant: undefined,

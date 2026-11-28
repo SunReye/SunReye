@@ -23,13 +23,15 @@ export class Stage {
   readonly #stop: () => void;
   readonly #burst: Burst;
 
-  /** A studio on `canvas` through `camera`; `changed` asks for a redraw when its look does; no
-   * picture is refined while `held`. */
+  /** A studio on `canvas` through `camera`, with tilt-shift and depth of field off while
+   * `editing`; `changed` asks for a redraw when its look does; no picture is refined while
+   * `held`. */
   constructor(
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws on it.
     canvas: HTMLCanvasElement,
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
     camera: PerspectiveCamera | OrthographicCamera,
+    editing: boolean,
     changed: () => void,
     held: () => boolean,
   ) {
@@ -49,7 +51,7 @@ export class Stage {
     // The 3D quality is the browser's choice and the frame watch's: each change draws again.
     this.#stop = $effect.root(() => {
       $effect(() => {
-        this.#opened.follow(true);
+        this.#opened.follow(editing);
         changed();
       });
     });

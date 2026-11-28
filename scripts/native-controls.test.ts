@@ -44,6 +44,6 @@ test("the rule covers every Svelte file of the SPA outside the kit", () => {
 });
 
 test("the rule covers the builder package's Svelte files too: it is drawn with the kit (ADR 25)", () => {
-  expect(covered("packages/builder/src/builder/Builder.svelte")).toBe(true);
-  expect(covered("packages/builder/src/scene/stage.svelte.ts")).toBe(false);
+  expect(covered("packages/builder/src/editor/Editor.svelte")).toBe(true);
+  expect(covered("packages/builder/src/editor/stage.svelte.ts")).toBe(false);
 });

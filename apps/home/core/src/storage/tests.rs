@@ -735,7 +735,15 @@ async fn a_layout_keeps_its_newest_version_per_date() {
     };
     assert_eq!(ids("layout", "id"), [4, 5]);
     assert_eq!(ids("layout_string", "layout"), [4, 5]);
-    assert_eq!(ids("layout_scene", "layout"), [4, 5]);
+    // The old builder's scenes went with a later migration (ADR 30, *Start fresh*).
+    let scenes: i64 = db
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'layout_scene'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(scenes, 0);
 }
 
 /// A device removed before tombstones (ADR 22) is named by its last logged state; one the log

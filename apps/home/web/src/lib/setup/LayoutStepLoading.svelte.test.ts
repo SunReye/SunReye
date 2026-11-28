@@ -4,7 +4,6 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { connect } from "../api/core.ts";
-import { DEVICES } from "../builder/builder.harness.ts";
 import LayoutStep from "./LayoutStep.svelte";
 
 test("while the builder loads, its placeholder takes the room under the header", async () => {
@@ -18,7 +17,6 @@ test("while the builder loads, its placeholder takes the room under the header",
 
   await render(LayoutStep, {
     core,
-    devices: DEVICES,
     step: 4,
     count: 5,
     onback: () => {},

@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { Glob } from "bun";
 import { planComponents } from "./component-cache.ts";
 import { readEnv } from "./gate-cache.ts";
-import { renderer, SOFTWARE_ONLY } from "../apps/home/web/gpu.ts";
+import { renderer } from "../apps/home/web/gpu.ts";
 import { SCENE } from "../apps/home/web/scene-tests.ts";
 
 export interface Timed {
@@ -241,30 +241,16 @@ if (import.meta.main) {
     ),
   };
 
-  // The files that hang on the GPU run in a vitest of their own, in software.
-  const software = new Set(SOFTWARE_ONLY);
-  const onGpu: Timed[] = [];
-  const inSoftware: string[] = [];
-
-  for (const timed of files) {
-    if (software.has(timed.file)) inSoftware.push(timed.file);
-    else onGpu.push(timed);
-  }
-
-  const shards: [readonly string[], Record<string, string | undefined>][] = [
-    [inSoftware, { ...vitestEnv, SUNREYE_GL: "software" }],
-  ];
-
-  for (const shard of deal(onGpu, n)) shards.push([shard, vitestEnv]);
+  const shards = deal(files, n);
 
   const runs: Promise<number>[] = [];
 
-  for (const [shard, env] of shards) {
+  for (const shard of shards) {
     if (shard.length === 0) continue;
 
     const vitest = Bun.spawn(["vitest", "run", ...shard, ...options], {
       cwd: web,
-      env,
+      env: vitestEnv,
       stdio: ["ignore", "inherit", "inherit"],
     });
 

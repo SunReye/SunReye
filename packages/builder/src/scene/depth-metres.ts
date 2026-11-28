@@ -1,7 +1,7 @@
 // Metres from the camera of a depth the scene drew, for either lens (ADR 20 "Navigation"): a plan's
 // parallel camera stores depth linearly, a perspective one does not. Needs `<packing>`.
 import { OrthographicCamera } from "three";
-import type { Lens } from "../builder/lens.ts";
+import type { Lens } from "./lens.ts";
 
 export const DEPTH_METRES = `
   float metresAt(float depth, float near, float far) {

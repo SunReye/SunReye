@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import { Color, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Vector3 } from "three";
-import { TRIAL_WEATHER } from "../../../../../../packages/builder/src/builder/trials.ts";
+import { TRIAL_WEATHER } from "./trials.harness.ts";
 import { daylight, theme } from "../../../../../../packages/builder/src/scene/light.ts";
 import { drawn } from "../../../../../../packages/builder/src/scene/quality.ts";
 import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";

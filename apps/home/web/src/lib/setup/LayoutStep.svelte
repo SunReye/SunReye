@@ -1,56 +1,30 @@
 <!--
-  Setup's PV layout step (ADR 20, 21): the 3D builder fills the screen under the setup's progress and
+  Setup's PV layout step (ADR 21, 35): the editor fills the screen under the setup's progress and
   back. "Done" always carries on, a layout saved or not: without 3D it is the only way on.
 -->
 <script lang="ts">
   import * as Card from "@sunreye/ui/card";
-  import { Skeleton } from "#lib/components/ui/skeleton/index.js";
   import { DrillHeader } from "@sunreye/builder/controls";
-  // The glue crate's release build, which the SPA build makes first (ADR 2, 20).
-  import type { Core, Device } from "../api/core.ts";
-  import { homeBuilder } from "../builder/host.ts";
-  import { fetchPv } from "@sunreye/builder/canvas";
-  import { stream } from "../live/stream.svelte.ts";
+  import type { Core } from "../api/core.ts";
+  import { Skeleton } from "#lib/components/ui/skeleton/index.js";
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
 
   let {
     core,
-    devices,
     step,
     count,
     onback,
     ondone,
   }: {
     core: Core;
-    devices: readonly Device[];
     step: number;
     count: number;
     onback: () => void;
     ondone: () => void;
   } = $props();
 
-  // Setup shows no shell, whose layout follows the stream elsewhere: the builder's cars need it.
-  $effect(() => stream.follow(core));
-
   const webgl2 = document.createElement("canvas").getContext("webgl2") !== null;
-
-  /** The builder, its crate and the module types; the first run starts from an empty layout. */
-  async function load() {
-    const [{ Builder, emptyDraft }, pv, moduleTypes] = await Promise.all([
-      // Lazy, so three.js loads up front only on the builder route (ADR 20).
-      import("@sunreye/builder/frame"),
-      fetchPv(),
-      core.moduleTypes(),
-    ]);
-
-    return {
-      Builder,
-      start: emptyDraft(),
-      pv,
-      moduleTypes: "problem" in moduleTypes ? [] : moduleTypes,
-    };
-  }
 </script>
 
 <main class="flex h-dvh flex-col">
@@ -68,10 +42,11 @@
   <!-- The builder sizes itself to the screen; here it takes what the header leaves. -->
   <div class="min-h-0 flex-1 [&>div]:h-full">
     {#if webgl2}
-      {#await load()}
-        <Skeleton class="rounded-none" role="status" aria-label={m.builder_loading()} />
-      {:then { Builder, start, pv, moduleTypes }}
-        <Builder {pv} {core} {...homeBuilder(core)} {start} {moduleTypes} {devices} />
+      <!-- Loaded when the step shows, so the steps before it carry no three.js. -->
+      {#await import("../editor/HomeEditor.svelte")}
+        <Skeleton class="size-full rounded-none" role="status" aria-label={m.builder_loading()} />
+      {:then { default: HomeEditor }}
+        <HomeEditor {core} />
       {/await}
     {:else}
       <div class="grid h-full place-items-center p-4">

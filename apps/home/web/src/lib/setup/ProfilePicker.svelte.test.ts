@@ -4,7 +4,7 @@ import { render } from "vitest-browser-svelte";
 import { connect, type Transport } from "../api/core.ts";
 import "../../app.css";
 import { unfaded } from "../scroll-fade.harness.ts";
-import { tap } from "../builder/pointer.harness.ts";
+import { tap } from "../editor/pointer.harness.ts";
 import ProfilePicker from "./ProfilePicker.svelte";
 import { closed } from "../motion/animations.harness.ts";
 import { json } from "../api/core.harness.ts";
