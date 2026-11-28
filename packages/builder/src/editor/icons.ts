@@ -7,9 +7,7 @@ import Square from "@lucide/svelte/icons/square";
 import Triangle from "@lucide/svelte/icons/triangle";
 import type { RowName } from "./listing.ts";
 
-type Icon = Component<{ class?: string }>;
-
-export const ROW_ICONS: Readonly<Record<RowName, Icon>> = {
+export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>> = {
   building: House,
   drawing: PenLine,
   part: Box,

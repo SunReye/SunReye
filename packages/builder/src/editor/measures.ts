@@ -8,7 +8,7 @@ import type { Sizer } from "./gizmo.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 import { placesOf, sizers } from "./sizing.ts";
-import { stoodOn } from "./stood.ts";
+import { stoodOn, type Stood } from "./stood.ts";
 
 /** One selected building's or part's numbers beside the engine's values: metres. */
 export interface Measured {
@@ -77,13 +77,8 @@ function oneOf(selection: readonly Picked[]): Picked | undefined {
   return more.length === 0 && (one?.kind === "building" || one?.kind === "part") ? one : undefined;
 }
 
-function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {
-  const one = oneOf(picks.picked);
-  const building = one && picks.known.buildingOf(one.id);
-  const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;
-
-  if (one === undefined || building === undefined || stood === undefined) return undefined;
-
+/** What `stood` measures of `one`: its sides by Resize's handles and its middle. */
+function measuredOn(stood: Stood, one: Picked): Measures | undefined {
   const reading = one.kind === "building" ? stood.all : stood.parts.get(one.id);
   const centre = reading && middleOf(reading);
 
@@ -93,7 +88,7 @@ function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | unde
   const [length, width] = [sideAlong(handles, 0), sideAlong(handles, 2)];
 
   return {
-    building,
+    building: stood.building,
     length,
     width,
     measured: {
@@ -104,6 +99,14 @@ function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | unde
       south: centre[1],
     },
   };
+}
+
+function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {
+  const one = oneOf(picks.picked);
+  const building = one && picks.known.buildingOf(one.id);
+  const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;
+
+  return one && stood && measuredOn(stood, one);
 }
 
 /** The selection's measures, read once per selection the picks show: never during a drag, whose

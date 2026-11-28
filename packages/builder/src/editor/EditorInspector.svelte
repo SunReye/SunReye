@@ -13,7 +13,7 @@
   import EditorFoot from "./EditorFoot.svelte";
   import EditorPage from "./EditorPage.svelte";
   import EditorSheet from "./EditorSheet.svelte";
-  import { titlesOf } from "./row-words.ts";
+  import { titlesOf, type Titles } from "./row-words.ts";
 
   let {
     view,
@@ -63,10 +63,13 @@
 
   // The view each page last showed: one sliding away stays as it was, as the selection it shows
   // is already gone from the view when Back drills out.
-  const seen = new Map<string, View>();
+  const seen = new Map<string, { readonly view: View; readonly titles: Titles }>();
+
+  /** The page in place, with its titles. */
+  const current = $derived({ view, titles: titlesOf(view) });
 
   $effect.pre(() => {
-    seen.set(key, view);
+    seen.set(key, current);
   });
 </script>
 
@@ -81,8 +84,8 @@
     class="min-h-0 flex-1 grid-rows-[minmax(0,1fr)]"
   >
     {#snippet children(shown)}
-      {@const at = shown === key ? view : (seen.get(shown) ?? view)}
-      {@const { title, back } = titlesOf(at)}
+      {@const { view: at, titles } = shown === key ? current : (seen.get(shown) ?? current)}
+      {@const { title, back } = titles}
       <DrillHeader
         {back}
         {title}
