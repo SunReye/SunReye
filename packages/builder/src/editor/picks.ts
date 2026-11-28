@@ -31,13 +31,14 @@ export class Picks {
   #refused: Notice | undefined;
   #red: readonly Id[] = [];
   #warnings: readonly Notice[] = [];
-  readonly #known = new Known();
+  readonly #known: Known;
   /** How many answers came: the selection's place is read again after one. */
   #answers = 0;
   #shown: Picking;
 
   constructor(engine: Engines, filters: readonly [Filter, ...Filter[]]) {
     this.#engine = engine;
+    this.#known = new Known(engine);
     this.#filters = filters;
     [this.#filter] = filters;
     this.#shown = this.#made();
@@ -115,7 +116,7 @@ export class Picks {
   /** A box let go: what is wholly in it is added to the selection. */
   box(box: Box, seen: Seen): void {
     const kind = boxedKind(this.#filter);
-    const ids = kind === undefined ? [] : this.#known.boxable(kind);
+    const ids = kind === undefined ? [] : this.#known.ofKind(kind);
     const kept = this.#selection;
 
     const added = boxed(this.#engine, ids, box, seen).flatMap((id): Picked[] =>
@@ -149,7 +150,7 @@ export class Picks {
     return this.#shown.selection;
   }
 
-  /** The elements the answers named. */
+  /** The scene's elements, as the engine lists them. */
   get known(): Known {
     return this.#known;
   }
@@ -184,7 +185,7 @@ export class Picks {
   previewed(result: Answer | Refused): result is Answer {
     if (!this.#noted(result)) return false;
 
-    this.#known.learn(result);
+    this.#known.changed();
     this.#changed();
 
     return true;
@@ -193,8 +194,6 @@ export class Picks {
   /** The drag ended. Committed, the last refusal stays shown with its ids red; cancelled, the scene
    * is as before and so is what shows. */
   ended(result: Answer | Refused, cancelled: boolean): void {
-    this.#known.ended();
-
     if ("refused" in result) return;
 
     this.#answers += 1;
@@ -211,8 +210,7 @@ export class Picks {
     this.#refused = "refused" in result ? result.refused : undefined;
     const ids = this.#refused?.ids ?? [];
 
-    // Read before a drag during one, now outside one.
-    this.#red = this.#known.meshesOf(ids) ?? meshesIn(this.#read(ids));
+    this.#red = this.#known.meshesOf(ids);
 
     if ("refused" in result) this.#changed();
 
@@ -221,7 +219,7 @@ export class Picks {
 
   /** An answer outside a drag: learnt, and what it deleted dropped. */
   #settled(result: Answer): void {
-    this.#known.learn(result);
+    this.#known.changed();
     this.#wallSpot = undefined;
     this.#forget(result.deleted);
     this.#select(this.#selection.filter(({ id }) => !result.deleted.includes(id)));

@@ -83,7 +83,7 @@ export class Grips {
 
     if (id === undefined || ids.length > 1) return undefined;
 
-    const building = this.#picks.known.buildingOf(this.#engine, id);
+    const building = this.#picks.known.buildingOf(id);
 
     return building === undefined ? undefined : stoodOn(this.#engine, building, id);
   }

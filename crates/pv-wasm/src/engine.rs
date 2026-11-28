@@ -118,6 +118,13 @@ pub fn nearby(handle: u32, reach: &[u8]) -> Vec<u8> {
     })
 }
 
+/// Every element of the scene; answered during a drag too.
+pub fn elements(handle: u32) -> Vec<u8> {
+    with(handle, |engine| {
+        frame(&json!({ "ok": engine.elements() }), &[])
+    })
+}
+
 fn with(handle: u32, call: impl FnOnce(&mut Engine) -> Vec<u8>) -> Vec<u8> {
     ENGINES.with(|engines| {
         let Ok(mut engines) = engines.try_borrow_mut() else {

@@ -2,12 +2,13 @@ use std::collections::{BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
 use crate::draft::Draft;
+use crate::kept::{self, Kept};
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::{
-    Answer, Code, Derived, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal, Warning,
-    document, nearby, pick, reading,
+    Answer, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal,
+    Warning, document, elements, nearby, pick, reading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -18,6 +19,8 @@ const STEPS: usize = 200;
 #[derive(Debug)]
 pub struct Engine {
     scene: Scene,
+    /// What the scene is drawn with, kept between calls.
+    kept: Kept,
     /// Only rises, past every id an answer named; outside the scene so that no snapshot of the
     /// scene can take it back.
     next_id: u64,
@@ -33,16 +36,19 @@ pub struct Engine {
 struct Drag {
     operation: Discriminant<Operation>,
     scene: Scene,
+    kept: Kept,
     /// Where each preview counts from, so that what a drag draws keeps its ids (ADR 31).
     next_id: u64,
-    /// What the operation last shown moves, as it names them.
-    moves: Vec<Id>,
+    /// What the preview last shown moves, its ids and what they are made of, and what it drew or
+    /// reshaped: what `pick` and `nearby` pass by.
+    left_out: BTreeSet<Id>,
 }
 
 impl Default for Engine {
     fn default() -> Self {
         Self {
             scene: Scene::default(),
+            kept: Kept::default(),
             next_id: 1,
             done: VecDeque::new(),
             undone: Vec::new(),
@@ -61,6 +67,7 @@ impl Engine {
         self.idle()?;
 
         let (scene, next_id) = document::load(document)?;
+        let kept = Kept::of(&scene);
         let (mut created, mut deleted) = (scene.ids(), self.scene.ids());
 
         created.sort_unstable();
@@ -69,11 +76,12 @@ impl Engine {
         let answer = Answer {
             created,
             deleted,
-            changed: reading::all(&scene),
+            changed: kept.all(),
             warnings: Vec::new(),
         };
 
         self.scene = scene;
+        self.kept = kept;
         self.next_id = next_id;
         self.done.clear();
         self.undone.clear();
@@ -99,12 +107,13 @@ impl Engine {
         self.idle()?;
 
         let (scene, next_id, warnings) = ran(operation, &self.scene, self.next_id)?;
+        let kept = Kept::after(&[(&self.scene, &self.kept)], &scene);
         let answer = Answer {
             warnings,
-            ..reading::between(&self.scene, &scene)
+            ..kept::between((&self.scene, &self.kept), (&scene, &kept))
         };
 
-        self.step(scene);
+        self.step(scene, kept);
         self.next_id = next_id;
 
         Ok(answer)
@@ -119,8 +128,9 @@ impl Engine {
         self.drag = Some(Drag {
             operation: mem::discriminant(operation),
             scene: self.scene.clone(),
+            kept: self.kept.clone(),
             next_id: self.next_id,
-            moves: Vec::new(),
+            left_out: BTreeSet::new(),
         });
 
         let answer = self.preview(operation);
@@ -145,17 +155,25 @@ impl Engine {
         }
 
         let (scene, next_id, warnings) = ran(operation, &drag.scene, drag.next_id)?;
+        let sources = [(&self.scene, &self.kept), (&drag.scene, &drag.kept)];
+        let kept = Kept::after(&sources, &scene);
         let answer = Answer {
             warnings,
-            ..reading::between(&self.scene, &scene)
+            ..kept::between((&self.scene, &self.kept), (&scene, &kept))
         };
+        let left_out = left_out(
+            (&drag.scene, &drag.kept),
+            (&scene, &kept),
+            &operation.moves(),
+        );
 
         self.scene = scene;
+        self.kept = kept;
         // A larger preview before this one showed ids this one may not reach.
         self.next_id = self.next_id.max(next_id);
 
         if let Some(drag) = self.drag.as_mut() {
-            drag.moves = operation.moves();
+            drag.left_out = left_out;
         }
 
         Ok(answer)
@@ -169,8 +187,9 @@ impl Engine {
     pub fn commit(&mut self) -> Result<Answer, Refusal> {
         let drag = self.drag.take().ok_or(Refusal::of(Code::NoDrag))?;
         let scene = mem::replace(&mut self.scene, drag.scene);
+        let kept = mem::take(&mut self.kept);
 
-        self.step(scene);
+        self.step(scene, kept);
 
         Ok(Answer::default())
     }
@@ -182,9 +201,10 @@ impl Engine {
     /// A refusal where no drag is running.
     pub fn cancel(&mut self) -> Result<Answer, Refusal> {
         let drag = self.drag.take().ok_or(Refusal::of(Code::NoDrag))?;
-        let answer = reading::between(&self.scene, &drag.scene);
+        let answer = kept::between((&self.scene, &self.kept), (&drag.scene, &drag.kept));
 
         self.scene = drag.scene;
+        self.kept = drag.kept;
 
         Ok(answer)
     }
@@ -200,7 +220,7 @@ impl Engine {
             .done
             .pop_back()
             .ok_or(Refusal::of(Code::NothingToUndo))?;
-        let answer = reading::between(&self.scene, &scene);
+        let answer = self.restore(&scene);
 
         self.undone.push(mem::replace(&mut self.scene, scene));
 
@@ -215,15 +235,26 @@ impl Engine {
         self.idle()?;
 
         let scene = self.undone.pop().ok_or(Refusal::of(Code::NothingToRedo))?;
-        let answer = reading::between(&self.scene, &scene);
+        let answer = self.restore(&scene);
 
         self.done.push_back(mem::replace(&mut self.scene, scene));
 
         Ok(answer)
     }
 
-    /// Makes `scene` current as one step.
-    fn step(&mut self, scene: Scene) {
+    /// Keeps the meshes of `scene`, about to be made current again, and answers what changes.
+    fn restore(&mut self, scene: &Scene) -> Answer {
+        let kept = Kept::after(&[(&self.scene, &self.kept)], scene);
+        let answer = kept::between((&self.scene, &self.kept), (scene, &kept));
+
+        self.kept = kept;
+
+        answer
+    }
+
+    /// Makes `scene`, drawn as `kept`, current as one step.
+    fn step(&mut self, scene: Scene, kept: Kept) {
+        self.kept = kept;
         self.done.push_back(mem::replace(&mut self.scene, scene));
         self.undone.clear();
 
@@ -264,7 +295,7 @@ impl Engine {
     /// # Errors
     /// A ray with a number that is not finite, or with no direction.
     pub fn pick(&self, ray: &Ray) -> Result<Option<Hit>, Refusal> {
-        pick::struck(&self.scene, ray, &self.left_out())
+        pick::struck(&self.scene, &self.kept, ray, self.left_out())
     }
 
     /// The points and edges within `reach` of a place on a level, the snap candidates, each
@@ -273,45 +304,37 @@ impl Engine {
     /// # Errors
     /// A number that is not finite, a radius under zero, or a level on no roof face.
     pub fn nearby(&self, reach: &Reach) -> Result<Nearby, Refusal> {
-        nearby::around(&self.scene, reach, &self.left_out())
+        nearby::around(&self.scene, reach, self.left_out())
     }
 
-    /// What a drag moves, its ids and what they are made of, so that nothing snaps to it; none
-    /// without a drag.
-    fn left_out(&self) -> BTreeSet<Id> {
-        let Some(drag) = &self.drag else {
-            return BTreeSet::new();
-        };
-        let held = self.scene.ids();
-        let named: Vec<Id> = drag
-            .moves
-            .iter()
-            .filter(|id| held.contains(id))
-            .copied()
-            .collect();
-        let made_of = reading::of(&self.scene, &named).unwrap_or_default();
-        // What the drag drew, and what it moved or reshaped beyond what it names: a moved
-        // point's edges. Not what only a value changed of, as the face a dormer stands on.
-        let since = reading::between(&drag.scene, &self.scene);
-        let placed = since
-            .changed
-            .derived
-            .iter()
-            .filter(|(_, value)| matches!(value, Derived::Point { .. } | Derived::Edge { .. }));
+    /// Every element of the scene by id: its kind, building and part, and each part's standing.
+    /// It edits nothing and is no step, and answers during a drag too, the scene as last
+    /// previewed, leaving nothing out.
+    #[must_use]
+    pub fn elements(&self) -> Vec<Element> {
+        elements::listed(&self.scene)
+    }
 
-        made_of
-            .meshes
-            .keys()
-            .chain(made_of.derived.keys())
-            .chain(&since.created)
-            .chain(since.changed.meshes.keys())
-            .chain(placed.map(|(id, _)| id))
-            .copied()
-            .collect()
+    /// What a drag leaves out of `pick` and `nearby`; none without a drag.
+    fn left_out(&self) -> &BTreeSet<Id> {
+        static NONE: BTreeSet<Id> = BTreeSet::new();
+
+        self.drag.as_ref().map_or(&NONE, |drag| &drag.left_out)
+    }
+
+    /// The kept meshes, and a fresh build of the same scene's.
+    #[cfg(test)]
+    pub(crate) fn kept(&self) -> Reading {
+        self.kept.all()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn fresh(&self) -> Reading {
+        Kept::of(&self.scene).all()
     }
 
     /// Refuses during a drag: only its preview, commit and cancel are taken then, and the reads
-    /// `pick` and `nearby`.
+    /// `pick`, `nearby` and `elements`.
     const fn idle(&self) -> Result<(), Refusal> {
         if self.drag.is_some() {
             Err(Refusal::of(Code::DragRunning))
@@ -335,4 +358,42 @@ fn ran(
     let warnings = draft.warnings();
 
     Ok((scene, next_id, warnings))
+}
+
+/// What a drag from `began` to `shown` moves, as `moves` names them, its ids and what they are
+/// made of, so that nothing snaps to it; and what it drew, and what it moved or reshaped beyond
+/// what it names: a moved point's edges. Not what only a value changed of, as the face a dormer
+/// stands on.
+fn left_out(began: (&Scene, &Kept), shown: (&Scene, &Kept), moves: &[Id]) -> BTreeSet<Id> {
+    let (scene, kept) = shown;
+    let held = scene.ids();
+    let named = moves.iter().filter(|id| held.contains(id));
+    let mut out = BTreeSet::new();
+
+    for &id in named {
+        // A building is read as it is kept; anything else afresh, once per preview.
+        let made_of = kept.drawn(id).map_or_else(
+            || reading::of(scene, &[id]).unwrap_or_default(),
+            |drawn| drawn.reading.clone(),
+        );
+
+        out.extend(made_of.meshes.keys().chain(made_of.derived.keys()));
+    }
+
+    let since = kept::between(began, shown);
+    let placed = since
+        .changed
+        .derived
+        .iter()
+        .filter(|(_, value)| matches!(value, Derived::Point { .. } | Derived::Edge { .. }));
+
+    out.extend(
+        since
+            .created
+            .iter()
+            .chain(since.changed.meshes.keys())
+            .chain(placed.map(|(id, _)| id)),
+    );
+
+    out
 }

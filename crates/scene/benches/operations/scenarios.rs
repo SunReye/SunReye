@@ -1,7 +1,7 @@
 //! What the benchmark runs: the large house and, for every operation, arguments the house takes.
 //! The crate's tests include this file and run each once, so it cannot fall behind the engine.
 
-use crate::Operation;
+use crate::{Operation, Ray};
 use serde_json::{Error, Value, json};
 
 /// The large house (ADR 31): the largest special construction, a Satteldach over walls 10 m by
@@ -11,6 +11,19 @@ pub const HOUSE: &str = include_str!("house.json");
 
 /// The building the smallest rectangle is measured around: the house.
 pub const AROUND: u64 = 25;
+
+/// The ray `pick` is measured with: straight down onto the house's south face 29, beside the
+/// terrace.
+pub const AIM: Ray = Ray {
+    origin: [8.0, 20.0, 6.0],
+    direction: [0.0, -1.0, 0.0],
+};
+
+/// A ray that passes the house by, as hover over empty ground casts one.
+pub const MISS: Ray = Ray {
+    origin: [30.0, 20.0, 30.0],
+    direction: [0.0, -1.0, 0.0],
+};
 
 /// The previews of the benchmark's drag.
 pub const STEPS: u32 = 60;

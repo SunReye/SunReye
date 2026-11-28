@@ -4,7 +4,7 @@
 #[path = "../../benches/operations/scenarios.rs"]
 mod scenarios;
 
-use scenarios::{AROUND, HOUSE, STEPS, drag, name, scenarios};
+use scenarios::{AIM, AROUND, HOUSE, MISS, STEPS, drag, name, scenarios};
 
 use crate::{Answer, Engine, Id, Operation};
 
@@ -112,4 +112,12 @@ fn the_benchmarks_smallest_rectangle_is_the_one_around_the_house() {
     let rectangle = house().rectangle(&[Id(AROUND)]).unwrap();
 
     assert_eq!((rectangle.width, rectangle.depth), (10.0, 8.0));
+}
+
+#[test]
+fn the_benchmarks_pick_strikes_the_houses_south_face() {
+    let hit = house().pick(&AIM).unwrap().unwrap();
+
+    assert_eq!((hit.id, hit.part), (Id(29), Id(28)));
+    assert_eq!(house().pick(&MISS).unwrap(), None);
 }

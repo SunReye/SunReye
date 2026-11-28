@@ -1,81 +1,58 @@
-// The elements the engine's answers named (#923, #924), by id only: the editor keeps no index of
-// the scene's geometry. The box looks among the parts and faces; a refusal's buildings and parts,
-// which have no mesh of their own, are drawn red with the meshes read before a drag, as the
-// engine refuses every read during one; its faces and walls are their own meshes.
-import type { Answer, Engine, Id } from "@sunreye/scene";
+// The scene's elements as the engine lists them (#932, ADR 31), by id only: the editor keeps no
+// index of the scene's geometry. The box looks among the parts and faces; a part's building and
+// standing come from here; a refusal's buildings and parts, which have no mesh of their own, are
+// drawn red with their faces and walls. The list answers during a drag too.
+import type { Element, Engine, Id } from "@sunreye/scene";
 
 export class Known {
-  /** The buildings and parts named. A building is the one element without a value. */
-  readonly #owners = new Set<Id>();
-  /** The buildings named: the elements created without a value. */
-  readonly #buildings = new Set<Id>();
-  /** The parts and faces named, for the box. */
-  readonly #boxable = new Map<Id, "part" | "face">();
-  /** The faces and walls named: each is drawn with the mesh under its own id. */
-  readonly #meshed = new Set<Id>();
-  /** Each owner's meshes, read before the drag under way. */
-  #read: ReadonlyMap<Id, readonly Id[]> | undefined;
+  readonly #engine: Pick<Engine, "elements" | "read">;
+  /** The list as last read; none once an answer may have changed it. */
+  #listed: ReadonlyMap<Id, Element> | undefined;
 
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
-  learn({ created, deleted, changed }: Answer): void {
-    for (const id of deleted) this.#forget(id);
-
-    for (const id of changed.meshes.keys()) this.#meshed.add(id);
-
-    for (const id of created) {
-      if (changed.derived.has(id)) continue;
-
-      this.#owners.add(id);
-      this.#buildings.add(id);
-    }
-
-    for (const [id, { kind }] of changed.derived) this.#named(id, kind);
+  constructor(engine: Pick<Engine, "elements" | "read">) {
+    this.#engine = engine;
   }
 
-  /** An element an answer named with its kind: a part is an owner, a part or a face boxable. */
-  #named(id: Id, kind: string): void {
-    if (kind === "part") this.#owners.add(id);
-
-    if (kind === "part" || kind === "face") this.#boxable.set(id, kind);
+  /** An answer came: the list is read again when next asked. */
+  changed(): void {
+    this.#listed = undefined;
   }
 
-  #forget(id: Id): void {
-    this.#owners.delete(id);
-    this.#buildings.delete(id);
-    this.#boxable.delete(id);
-    this.#meshed.delete(id);
+  #elements(): ReadonlyMap<Id, Element> {
+    this.#listed ??= new Map(this.#engine.elements().map((element) => [element.id, element]));
+
+    return this.#listed;
   }
 
-  /** The building `id` is, or is a part of: no answer names a part's building, so each building
-   * named is read until one holds it. */
-  buildingOf(engine: Pick<Engine, "read">, id: Id): Id | undefined {
-    for (const building of this.#buildings) {
-      const reading = building === id ? undefined : engine.read([building]);
-
-      if (reading === undefined || (!("refused" in reading) && reading.derived.has(id)))
-        return building;
-    }
-
-    return undefined;
+  /** Element `id`; none where the scene has none. */
+  elementOf(id: Id): Element | undefined {
+    return this.#elements().get(id);
   }
 
-  /** The buildings named. */
+  /** The building `id` is, or is of. */
+  buildingOf(id: Id): Id | undefined {
+    return this.elementOf(id)?.building;
+  }
+
+  /** The scene's buildings. */
   buildings(): Id[] {
-    return [...this.#owners].filter((id) => this.#boxable.get(id) !== "part");
+    return this.ofKind("building");
   }
 
-  /** The parts or the faces named. */
-  boxable(kind: "part" | "face"): Id[] {
+  /** The scene's elements of `kind`, by id. */
+  ofKind(kind: "building" | "part" | "face"): Id[] {
     const ids: Id[] = [];
 
-    for (const [id, each] of this.#boxable) if (each === kind) ids.push(id);
+    for (const element of this.#elements().values())
+      if (element.kind === kind) ids.push(element.id);
 
     return ids;
   }
 
-  /** The easternmost point of every building named, read; none without a building. */
-  eastOf(engine: Pick<Engine, "read">): number | undefined {
-    const reading = this.#buildings.size === 0 ? undefined : engine.read([...this.#buildings]);
+  /** The easternmost point of every building, read; none without a building. */
+  eastOf(): number | undefined {
+    const buildings = this.buildings();
+    const reading = buildings.length === 0 ? undefined : this.#engine.read(buildings);
 
     if (reading === undefined || "refused" in reading) return undefined;
 
@@ -86,31 +63,27 @@ export class Known {
     return xs.length === 0 ? undefined : Math.max(...xs);
   }
 
-  /** Reads what each owner is drawn with, before a drag. */
-  prepare(engine: Pick<Engine, "read">): void {
-    const read = new Map<Id, readonly Id[]>();
+  /** The meshes `ids` are drawn with: a building's and a part's roof faces and walls, a face's
+   * and a wall-line edge's own; none for what has no mesh. */
+  meshesOf(ids: readonly Id[]): readonly Id[] {
+    const asked = new Set(ids);
+    const meshes: Id[] = [];
 
-    for (const id of this.#owners) {
-      const reading = engine.read([id]);
+    if (asked.size === 0) return meshes;
 
-      if (!("refused" in reading)) read.set(id, [...reading.meshes.keys()]);
-    }
+    for (const element of this.#elements().values())
+      if (meshed(element) && owned(element, asked)) meshes.push(element.id);
 
-    this.#read = read;
-  }
-
-  /** The drag ended: reads answer again. */
-  ended(): void {
-    this.#read = undefined;
-  }
-
-  /** The meshes `ids` are drawn with, during a drag; none outside one. */
-  meshesOf(ids: readonly Id[]): readonly Id[] | undefined {
-    const read = this.#read;
-    const own = (id: Id): readonly Id[] => (this.#meshed.has(id) ? [id] : []);
-
-    return (
-      read && [...new Set(ids.flatMap((id) => read.get(id) ?? own(id)))].toSorted((a, b) => a - b)
-    );
+    return meshes;
   }
 }
+
+/** Whether `element` is drawn with a mesh of its own: a roof face, or a wall under its wall-line
+ * edge's id, the edges of a part. */
+const meshed = ({ kind, part }: Element): boolean =>
+  kind === "face" || (kind === "edge" && part !== undefined);
+
+/** Whether `element` is one of `asked` or of a building or part asked. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a ReadonlySet is read only; the rule cannot tell.
+const owned = ({ id, building, part }: Element, asked: ReadonlySet<Id>): boolean =>
+  asked.has(id) || asked.has(building) || (part !== undefined && asked.has(part));

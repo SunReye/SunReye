@@ -705,6 +705,12 @@ mod exports {
         leak_bytes(crate::engine::redo(engine))
     }
 
+    /// Every element of the scene of engine `engine`, during a drag too.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_elements(engine: u32) -> u64 {
+        leak_bytes(crate::engine::elements(engine))
+    }
+
     /// Hands a reply to the host as `ptr << 32 | len`; the host releases it.
     fn leak(reply: String) -> u64 {
         leak_bytes(reply.into_bytes())

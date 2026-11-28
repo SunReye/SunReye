@@ -4,6 +4,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type {
   Answer,
+  Element,
   Engine,
   Hit,
   Id,
@@ -41,7 +42,12 @@ export type Call =
       readonly result: Rectangle | Refused;
     }
   | { readonly name: "pick"; readonly args: readonly [Ray]; readonly result: Hit | null | Refused }
-  | { readonly name: "nearby"; readonly args: readonly [Reach]; readonly result: Nearby | Refused };
+  | { readonly name: "nearby"; readonly args: readonly [Reach]; readonly result: Nearby | Refused }
+  | {
+      readonly name: "elements";
+      readonly args: readonly [];
+      readonly result: readonly Element[];
+    };
 
 /** Told each call once it has answered. */
 export type Observe = (call: Call) => void;
@@ -72,7 +78,7 @@ const edited =
 const reads = (
   engine: Readonly<Engine>,
   observe: Observe,
-): Pick<Engine, "save" | "read" | "rectangle" | "pick" | "nearby"> => ({
+): Pick<Engine, "save" | "read" | "rectangle" | "pick" | "nearby" | "elements"> => ({
   save: () => {
     const result = engine.save();
 
@@ -105,6 +111,13 @@ const reads = (
     const result = engine.nearby(reach);
 
     observe({ name: "nearby", args: [reach], result });
+
+    return result;
+  },
+  elements: () => {
+    const result = engine.elements();
+
+    observe({ name: "elements", args: [], result });
 
     return result;
   },

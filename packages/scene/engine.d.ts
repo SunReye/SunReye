@@ -173,8 +173,25 @@ export interface Nearby {
   readonly edges: readonly { readonly id: Id; readonly ends: readonly [Flat, Flat] }[];
 }
 
+/** What kind an element is: a building, or what `Derived` names. */
+export type ElementKind = "building" | "part" | "face" | "edge" | "point" | "wallItem" | "roofItem";
+
+/** One element of the scene: ids and owners, no geometry. */
+export interface Element {
+  readonly id: Id;
+  readonly kind: ElementKind;
+  /** The building it is of; a building names itself. */
+  readonly building: Id;
+  /** The part it is of: a roof face's (a fixed one's too), a wall-line edge's (the last part over
+   * it, whose wall is drawn under the edge's id, empty where nothing of it shows), its points', an
+   * item's. None for a building, a part and a drawing's lines and points. */
+  readonly part?: Id;
+  /** A part's: what it stands on. */
+  readonly standing?: Standing;
+}
+
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
- * call but `preview`, `commit`, `cancel`, `pick` and `nearby` is refused. */
+ * call but `preview`, `commit`, `cancel`, `pick`, `nearby` and `elements` is refused. */
 export interface Engine {
   /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;
@@ -207,6 +224,10 @@ export interface Engine {
    * nothing and is no undo step. During a drag it answers the scene as last previewed, leaving
    * out what the drag moves, its ids and what they are made of. */
   nearby(reach: Reach): Nearby | Refused;
+  /** Every element of the scene by id: its kind, building and part, and each part's standing.
+   * It edits nothing and is no undo step. During a drag it
+   * lists the scene as last previewed and leaves nothing out. */
+  elements(): readonly Element[];
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

@@ -2,7 +2,7 @@
 // in linear memory, `ptr << 32 | len`: the header's length, the header as JSON and the meshes'
 // bytes, which a mesh in the header names by byte offset and count.
 
-/** @import { Answer, Derived, Engine, Hit, Id, Mesh, Nearby, Notice, Operation, Reading, Rectangle, Refused } from "./engine.d.ts" */
+/** @import { Answer, Derived, Element, Engine, Hit, Id, Mesh, Nearby, Notice, Operation, Reading, Rectangle, Refused } from "./engine.d.ts" */
 
 /** @typedef {(engine: number, input: number, inputLen: number) => bigint} Call */
 
@@ -28,6 +28,7 @@
  * @property {Ended} engine_cancel
  * @property {Ended} engine_undo
  * @property {Ended} engine_redo
+ * @property {Ended} engine_elements
  */
 
 /** @typedef {readonly [offset: number, count: number]} Span Bytes after the header. */
@@ -79,6 +80,7 @@ const CALLS = [
   "engine_cancel",
   "engine_undo",
   "engine_redo",
+  "engine_elements",
 ];
 
 /**
@@ -122,6 +124,9 @@ const isHit = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<Nearby> | Failure} */
 const isNearby = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is { readonly ok: readonly Element[] } | Failure} */
+const isListed = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<string> | Failure} */
 const isSaved = (value) => isReply(value);
@@ -251,5 +256,6 @@ export function openEngine(exports) {
     rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
     pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
     nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
+    elements: () => receive(exports.engine_elements(engine), isListed).header.ok,
   };
 }
