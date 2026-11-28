@@ -128,7 +128,7 @@ test("in Move the value box takes its fields together on Enter, moves between th
   const [distance, direction] = [box.getByRole("textbox").nth(0), box.getByRole("textbox").nth(1)];
   const unsaved = page.getByRole("status", { name: "Ungespeicherte Änderungen" });
 
-  await expect.element(distance).toHaveValue("0.00");
+  await expect.element(distance).toHaveValue("0,00");
   await expect.element(unsaved).not.toBeInTheDocument();
 
   await userEvent.click(distance);
@@ -146,7 +146,7 @@ test("in Move the value box takes its fields together on Enter, moves between th
   await userEvent.keyboard("{Enter}");
 
   await expect.element(unsaved).toBeVisible();
-  await expect.element(distance).toHaveValue("3.00");
+  await expect.element(distance).toHaveValue("3,00");
 
   await userEvent.keyboard("{Escape}");
 

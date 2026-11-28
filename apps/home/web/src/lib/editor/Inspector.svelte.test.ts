@@ -143,3 +143,26 @@ test("a sloped roof face picked in Modules offers the ready dormers; one chosen 
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
 });
+
+test("the selection's numbers show the language's decimal comma", async () => {
+  const engine = openEngine(wasm);
+
+  engine.apply({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
+
+  const house = engine.save();
+
+  if (house instanceof Object) throw new TypeError(house.refused.code);
+
+  keepOpening();
+  await opened(keeping(), house);
+  await userEvent.click(page.getByRole("button", { name: "Module" }));
+
+  const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
+  const onSouth = [1, 3 + Math.tan((35 * Math.PI) / 180) * 1.5, 2.5] as const;
+  const [x, y] = pixelOf(OPENING, canvas, onSouth) ?? [0, 0];
+
+  await press("mouse", [[canvas.left + x, canvas.top + y]]);
+
+  await expect.element(page.getByRole("textbox")).toHaveValue("35,0");
+  await expect.element(page.getByText("58,2 m²").first()).toBeVisible();
+});
