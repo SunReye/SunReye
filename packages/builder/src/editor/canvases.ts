@@ -1,6 +1,7 @@
 // The editor's canvases in the browser (#908, #927): one controller on an engine of its own, a
 // renderer per canvas drawing each answer, each canvas's pointers, size and camera told to it, the
-// views kept in the browser, and a flight's frames played while one flies.
+// views kept in the browser, a flight's frames played while one flies, and a held finger's long
+// press waited for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
@@ -61,21 +62,37 @@ function drawn(
   };
 }
 
-/** Plays a flight's frames while one flies, a frame at a time. The answer stops it. */
+/** Milliseconds between the ticks that wait for a held finger to be a long press. */
+const HOLD_POLL = 50;
+
+/** Plays a flight's frames while one flies, a frame at a time, and ticks while a finger is held
+ * for a long press. The answer stops it. */
 function flown(editor: Editor): () => void {
   let asked: number | undefined;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
 
-  const unsubscribe = editor.subscribe(({ flying }) => {
+  /** One tick for the held finger; another while it is still held. */
+  const held = () => {
+    waiting = undefined;
+    editor.tick();
+
+    if (editor.view.holding) waiting = setTimeout(held, HOLD_POLL);
+  };
+
+  const unsubscribe = editor.subscribe(({ flying, holding }) => {
     if (flying)
       asked ??= requestAnimationFrame(() => {
         asked = undefined;
         editor.tick();
       });
+
+    if (holding) waiting ??= setTimeout(held, HOLD_POLL);
   });
 
   return () => {
     if (asked !== undefined) cancelAnimationFrame(asked);
 
+    clearTimeout(waiting);
     unsubscribe();
   };
 }

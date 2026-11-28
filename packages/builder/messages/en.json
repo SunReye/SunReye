@@ -448,5 +448,10 @@
   "editor_template_hip_roof_house": "House with hip roof",
   "editor_template_l_house": "L-house",
   "editor_template_terrace_end": "Terrace end",
-  "editor_template_empty": "Start empty"
+  "editor_template_empty": "Start empty",
+  "editor_multiple": "Multiple",
+  "editor_snap": "Snap",
+  "editor_inspector_pull": "Pull up the inspector",
+  "editor_add_draw": "Draw",
+  "editor_status": "Status"
 }

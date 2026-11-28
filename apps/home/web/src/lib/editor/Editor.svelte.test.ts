@@ -13,9 +13,11 @@ import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "../builder/pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { onCanvas, played, watched } from "./canvas.harness.ts";
+import { onCanvas, onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
+
+onDesktop();
 
 const HOUSE = {
   op: "drawRectangle",

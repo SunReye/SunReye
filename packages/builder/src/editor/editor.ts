@@ -1,32 +1,29 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
-import { Clicks } from "./clicks.ts";
 import { deskOf } from "./desk.ts";
-import { chordOf, KEYS, offers, type Action, type KeyInput, type Taken } from "./keys.ts";
+import { chordOf, isToggle, KEYS, offers, type Action, type KeyInput, type Taken } from "./keys.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
+import { Pointing } from "./pointing.ts";
 import { isStep, Steps } from "./steps.ts";
 import { isSurfaced, Surfaces, type Entry, type Store, type Unkept } from "./surfaces.ts";
 import {
   builtOf,
-  ENTERING,
   GRIPPED,
   isMode,
-  Button,
   select,
   TOOLS,
   type Desk,
   type Mode,
   type Modifiers,
   type PointerInput,
-  type Pointed,
   type Tool,
 } from "./tools.ts";
 import { Published, type Parts, type View } from "./view.ts";
 import { Views, type Asked, type Canvas, type Look, type WheelInput } from "./views.ts";
 
-export type { Action, Entry, Look, Mode, Modifiers, Opening, PointerInput, Store, Unkept, View };
+export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Unkept, View };
 
 export class Editor {
   readonly #surfaces: Surfaces;
@@ -34,8 +31,7 @@ export class Editor {
   readonly #steps: Steps;
   readonly #cameras: Views;
   readonly #published: Published;
-  readonly #right = new Button();
-  readonly #clicks: Clicks;
+  readonly #pointing: Pointing;
   #mode: Mode = "select";
   #modes: readonly Mode[];
   #tool: Tool = select();
@@ -44,7 +40,6 @@ export class Editor {
   constructor({ engine, clock, filters, canvases, views, ...opening }: Readonly<Opening>) {
     this.#cameras = new Views({ engine, canvases, now: clock.now, keeping: views });
     this.#picks = new Picks(engine, filters);
-    this.#clicks = new Clicks(clock.now);
     this.#surfaces = new Surfaces({
       ...opening,
       ...clock,
@@ -65,6 +60,20 @@ export class Editor {
     const reached = { engine, picks: this.#picks, session: this.#surfaces.session };
     this.#steps = new Steps(reached, (deleted) => {
       this.#cameras.leave((face) => deleted.includes(face));
+    });
+    this.#pointing = new Pointing({
+      cameras: this.#cameras,
+      picks: this.#picks,
+      steps: this.#steps,
+      surfaces: this.#surfaces,
+      now: clock.now,
+      mode: () => this.#mode,
+      tool: () => this.#tool,
+      modes: () => this.#modes,
+      desk: (name) => this.#desk(name),
+      enter: () => {
+        if (this.#picks.selected.length > 0) this.act("editShape");
+      },
     });
     this.#published = new Published(this.#made());
   }
@@ -93,6 +102,7 @@ export class Editor {
   /** A frame the host draws while a camera flies: the flights play to the clock's now. */
   tick(): void {
     this.#cameras.tick();
+    this.#pointing.held();
     this.#publish();
   }
 
@@ -112,27 +122,7 @@ export class Editor {
   }
 
   pointer(input: Readonly<PointerInput>): void {
-    const canvas = input.canvas ?? this.#cameras.first;
-    const pixel = this.#cameras.pixelOf(canvas, input.ray);
-
-    if (pixel === undefined) return;
-
-    const pointed = { ...input, pixel };
-    const hands = this.#cameras.pointer(canvas, pointed);
-
-    if (hands.dropped !== undefined)
-      this.#tool.pointer({ ...pointed, id: hands.dropped, phase: "cancel" }, this.#desk(canvas));
-
-    if (hands.taken) this.#picks.close();
-    else if (input.button === 2) this.#menu(pointed, canvas);
-    else {
-      if (input.phase === "down") this.#picks.close();
-
-      this.#tool.pointer(pointed, this.#desk(canvas));
-
-      if (this.#clicks.doubled(pointed, this.#steps.drag.running)) this.#entered();
-    }
-
+    this.#pointing.pointer(input);
     this.#publish();
   }
 
@@ -152,6 +142,8 @@ export class Editor {
     if (asked === undefined) return false;
 
     if (asked === "back") {
+      this.#pointing.off();
+
       const taken = this.#escape();
 
       this.#publish();
@@ -180,7 +172,8 @@ export class Editor {
 
     this.#picks.close();
 
-    if (action === "alignView") this.#cameras.align();
+    if (isToggle(action)) this.#pointing.toggle(action);
+    else if (action === "alignView") this.#cameras.align();
     else if (isSurfaced(action)) this.#choose(this.#surfaces.act(action, chosen === "menu"));
     else this.#taken(action);
 
@@ -201,8 +194,9 @@ export class Editor {
     this.#publish();
   }
 
-  /** An action the mode takes itself; else a step, after which the mode forgets and a copy is
-   * selected in Move (ADR 31); else a mode chosen. */
+  /** An action the mode takes itself, and forgets what it held of; else a step, Undo, redo, Delete
+   * or Duplicate, after which the mode forgets and a copy is selected in Move (ADR 31); else a
+   * mode chosen. */
   #taken(action: Taken): void {
     if (this.#tool.act?.(action, this.#desk(this.#cameras.first)) === true) return;
 
@@ -213,16 +207,13 @@ export class Editor {
 
   /** Whether `action` is offered here: by the cameras, the surfaces or the filter's modes. */
   #offers(action: Action): boolean {
+    if (isToggle(action)) return true;
+
     if (action === "alignView") return this.#cameras.aligning;
 
     if (isSurfaced(action)) return this.#surfaces.offers(action);
 
     return offers(action, this.#modes, this.#picks);
-  }
-
-  /** A double click on an object, no press that drags a handle, enters Edit shape (ADR 31). */
-  #entered(): void {
-    if (ENTERING.includes(this.#mode) && this.#picks.selected.length > 0) this.act("editShape");
   }
 
   /** What a mode reaches of the editor, on canvas `name`. */
@@ -257,26 +248,7 @@ export class Editor {
 
     this.#mode = mode;
     this.#tool = tool();
-  }
-
-  /** The right button let go where it was pressed opens the menu: what the mode held goes. */
-  #menu(pointed: Readonly<Pointed>, canvas: string): void {
-    const { ray, pixel } = pointed;
-
-    if (this.#steps.drag.running || !this.#right.clicked(pointed)) return;
-
-    const own = this.#tool.context?.(pointed, this.#desk(canvas));
-
-    if (own !== undefined) {
-      this.#picks.open(pixel, own);
-
-      return;
-    }
-
-    const more = [...this.#surfaces.menu(ray), ...this.#cameras.menu(canvas, ray)];
-
-    this.#picks.menu(ray, pixel, this.#modes, more);
-    this.#tool.forget?.();
+    this.#pointing.off();
   }
 
   #made(): Parts {
@@ -287,6 +259,7 @@ export class Editor {
       cameras: this.#cameras.shown,
       flying: this.#cameras.flying,
       saving: this.#surfaces.shown,
+      presses: this.#pointing.shown,
       shown: this.#tool.shown,
       picking: this.#picks.shown,
       grip: this.#steps.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),

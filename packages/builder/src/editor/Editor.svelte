@@ -1,16 +1,19 @@
 <!--
-  The editor (ADRs 31, 32, #908): one canvas of the controller, or the Plan and the 3D camera side
-  by side, each a canvas of the one controller, with its modes, its views and Save over them. Each
-  canvas draws the meshes the engine answers; every press and key goes to the controller, and
-  everything shown is its view state.
+  The editor (ADRs 31, 32, 35, #908): one canvas of the controller, or the Plan and the 3D camera
+  side by side, each a canvas of the one controller, with its mode rail, its views and its status
+  line over them, and the inspector beside it, or on a phone and a portrait tablet a sheet over
+  its lower edge (#929). Each canvas draws the meshes the engine answers; every press and key goes
+  to the controller, and everything shown is its view state.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { BUILDER_SIZE } from "../builder/size.ts";
   import type { Action, Editor, Entry, Look, Opening, View } from "./editor.ts";
-  import EditorBar from "./EditorBar.svelte";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
+  import EditorRail from "./EditorRail.svelte";
+  import EditorZones from "./EditorZones.svelte";
+  import { layout, PEEK } from "./layout.svelte.ts";
   import { mounted } from "./canvases.ts";
 
   let {
@@ -37,8 +40,9 @@
     cameras?: "one" | "both";
   } = $props();
 
-  /** The fixed zones along a canvas's sides (ADR 35 *Zones*): the bars across its top. */
-  const ZONES = { top: 64, right: 0, bottom: 0, left: 0 } as const;
+  /** The fixed zones along a canvas's sides (ADR 35 *Zones*): the bars across its top, the mode
+   * rail down its left, and a sheet's peek along its foot. Taken once, as the canvases are. */
+  const zones = () => ({ top: 64, right: 0, bottom: layout.sheeted ? PEEK : 0, left: 64 }) as const;
 
   /** The canvases each layout shows, by name, and the camera each opens on. */
   const LAYOUTS = {
@@ -55,6 +59,12 @@
   /** The canvas last pressed: the menu and the box show over it. */
   let pressed = $state<string>();
 
+  /** The inspector sheet is pulled up. */
+  let open = $state(false);
+
+  /** The rail and the lower zones show unless a pulled-up sheet takes their place. */
+  const lower = $derived(!(layout.sheeted && open));
+
   /**
    * The editor on the canvases in `frame`. What it opens on is read once: a host that renders
    * again must not open the scene anew over unsaved edits.
@@ -70,7 +80,7 @@
       canvases: LAYOUTS[opening.cameras],
       kept: `sunreye.editor.views.${opening.cameras}`,
       draft: "sunreye.editor.draft",
-      zones: ZONES,
+      zones: zones(),
       pressed: (name) => {
         pressed = name;
       },
@@ -83,6 +93,8 @@
 
     editor = made;
     view = made.view;
+    // Templates and a draft to restore are the inspector's body: a sheet starts pulled up for them.
+    open = made.view.templates || made.view.restore;
 
     return () => {
       unsubscribe();
@@ -91,6 +103,9 @@
   }
 
   function act(action: Action, chosen?: "menu") {
+    // Properties are the inspector's body: a sheet is pulled up to show them.
+    if (action === "properties") open = true;
+
     editor?.act(action, chosen);
   }
 
@@ -162,9 +177,10 @@
   }}
 />
 
-<div class={["flex max-md:flex-col", BUILDER_SIZE]}>
+<!-- Clipped: a sheet's rest must not show behind the shell's bottom bar (`--bar-clear`). -->
+<div class={["relative flex overflow-clip", BUILDER_SIZE]}>
   <div
-    class={["relative grid min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
+    class={["relative grid h-full min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
     {@attach mount}
   >
     {#each canvases as name (name)}
@@ -182,7 +198,10 @@
       />
     {/each}
     {#if view !== undefined}
-      <EditorBar {view} onact={act} />
+      {#if lower}
+        <EditorRail {view} touch={layout.touch} onact={act} />
+      {/if}
+      <EditorZones {view} {lower} onact={act} />
     {/if}
   </div>
   {#if view !== undefined}
@@ -190,6 +209,11 @@
       {view}
       {refusal}
       drillable={levels !== undefined}
+      sheeted={layout.sheeted}
+      {open}
+      onopen={(next) => {
+        open = next;
+      }}
       onact={act}
       onenter={enter}
     />

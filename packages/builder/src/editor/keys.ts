@@ -7,7 +7,13 @@ import type { Modifiers } from "./tool.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
  * step through the history. */
-export type Action = Mode | Choice | Surfaced | "save" | "undo" | "redo";
+export type Action = Mode | Choice | Surfaced | Toggle | "save" | "undo" | "redo";
+
+/** The mode bar's toggles: Mehrfach stands for Shift, Snap for Alt (ADR 31 *Touch*). */
+export type Toggle = "multiple" | "snap";
+
+export const isToggle = (action: string): action is Toggle =>
+  action === "multiple" || action === "snap";
 
 /** A key going down. */
 export interface KeyInput {
@@ -60,7 +66,7 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
 ]);
 
 /** What the controller's modes and steps take: neither the cameras' nor the surfaces'. */
-export type Taken = Exclude<Action, "alignView" | Surfaced>;
+export type Taken = Exclude<Action, "alignView" | Surfaced | Toggle>;
 
 /** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
  * on a selection, the history always. The surfaces offer their own. */

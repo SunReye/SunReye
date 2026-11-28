@@ -33,9 +33,9 @@
 <div
   role="menu"
   aria-label={m.editor_menu()}
-  class="canvas-chip absolute flex min-w-40 flex-col rounded-md p-1 text-sm ring-1 ring-border/60 elevation-1"
-  style:left="{menu.at[0]}px"
-  style:top="{menu.at[1]}px"
+  class="canvas-chip absolute flex max-h-[calc(100%-6rem)] min-w-40 flex-col overflow-y-auto rounded-md p-1 text-sm ring-1 ring-border/60 elevation-1"
+  style:left="min({menu.at[0]}px, calc(100% - 11rem))"
+  style:top="min({menu.at[1]}px, calc(100% - 16rem))"
 >
   {#each menu.items as { action, why } (action)}
     {#if why === undefined}
