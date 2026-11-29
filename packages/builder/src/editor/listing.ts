@@ -98,12 +98,18 @@ function counter(): (name: RowName) => number {
   };
 }
 
+const ROOF_ROWS = new Set<string>(["roofChimney", "roofWindow", "existingPv"]);
+
+/** Whether `kind` is a roof item a row lists. */
+const isRoofRow = (kind: Element["kind"]): kind is "roofChimney" | "roofWindow" | "existingPv" =>
+  ROOF_ROWS.has(kind);
+
 const nameOf = ({ kind, standing, opening }: Element): RowName => {
   if (kind === "face" || kind === "balcony") return kind;
 
   if (kind === "opening") return opening ?? "window";
 
-  if (kind === "roofChimney" || kind === "roofWindow" || kind === "existingPv") return kind;
+  if (isRoofRow(kind)) return kind;
 
   return standing instanceof Object && "face" in standing ? "dormer" : "part";
 };
@@ -185,7 +191,7 @@ const isListed = (kind: string): kind is Kind => LISTED.has(kind);
 
 /** What a row of an element of `kind` selects it as; none for a kind no row lists. */
 function pickedAs(kind: Element["kind"] | undefined): Kind | undefined {
-  if (kind === "roofChimney" || kind === "roofWindow" || kind === "existingPv") return PICKED[kind];
+  if (kind !== undefined && isRoofRow(kind)) return PICKED[kind];
 
   return kind !== undefined && isListed(kind) ? kind : undefined;
 }

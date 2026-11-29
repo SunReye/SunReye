@@ -27,6 +27,13 @@ const ROWS = {
   hedge: m.editor_row_hedge,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
+/** What a roof item is called where no row names it. */
+const ITEM_TITLES = new Map<string, () => string>([
+  ["roofChimney", m.editor_roof_chimney],
+  ["roofWindow", m.editor_roof_window],
+  ["existingPv", m.editor_existing_pv],
+]);
+
 /** What a row calls its object: its name, else its kind and number. */
 export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
   label ?? ROWS[name]({ number });
@@ -78,11 +85,9 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
 
   if (row !== undefined) return rowWords(row);
 
-  if (one.values?.kind === "roofChimney") return m.editor_roof_chimney();
+  const item = ITEM_TITLES.get(one.values?.kind ?? "");
 
-  if (one.values?.kind === "roofWindow") return m.editor_roof_window();
-
-  if (one.values?.kind === "existingPv") return m.editor_existing_pv();
+  if (item !== undefined) return item();
 
   return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
 }
