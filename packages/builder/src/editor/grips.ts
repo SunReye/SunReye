@@ -6,10 +6,11 @@
 // points as a drawing's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import { EDIT_POINTS, lies, type Mode } from "./filter.ts";
+import { EDIT_POINTS, isOnGround, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
 import { itemHandles, itemOf } from "./item-handles.ts";
+import { isRoofKind, unedited } from "./roof-kinds.ts";
 import type { Picks } from "./picks.ts";
 import { sizers } from "./sizing.ts";
 import { folded, stoodOn, type Stood } from "./stood.ts";
@@ -45,7 +46,7 @@ function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
 
   const { kind } = item.value;
 
-  return (!lies(kind) && kind !== "roofChimney" && kind !== "roofWindow") || mode === "resize";
+  return (!isOnGround(kind) && !isRoofKind(kind)) || mode === "resize";
 }
 
 export class Grips {
@@ -94,8 +95,8 @@ export class Grips {
 
     if (reading === undefined || "refused" in reading) return undefined;
 
-    // Existing PV is neither moved, turned nor sized: nothing stands over it.
-    if (ids.some((id) => reading.derived.get(id)?.kind === "existingPv")) return undefined;
+    // A roof kind that is neither moved, turned nor sized, as existing PV: nothing stands over it.
+    if (ids.some((id) => unedited(reading.derived.get(id)?.kind))) return undefined;
 
     const grip = gripOf(reading);
     const item = itemOf(reading, ids, mode);

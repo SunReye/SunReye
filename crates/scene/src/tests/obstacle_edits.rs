@@ -53,6 +53,38 @@ fn obstacles_and_buildings_move_as_one_group_in_one_step() {
 }
 
 #[test]
+fn obstacles_and_buildings_turn_as_one_group_in_one_step() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    apply(&mut engine, &obstacle("box", [20.0, 0.0], &json!({}))).unwrap();
+
+    let before = engine.save().unwrap();
+
+    // A quarter turn about the origin: (x, z) goes to (-z, x).
+    apply(
+        &mut engine,
+        &json!({"op": "rotate", "ids": [1, 13], "centre": [0.0, 0.0], "angle": 90.0}),
+    )
+    .unwrap();
+
+    assert_eq!(
+        saved(&engine)[0]["obstacle"],
+        json!({"kind": "box", "corner": [0.5, 18.0], "width": 4.0, "depth": 1.0, "height": 2.0,
+            "rotation": 90.0})
+    );
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#"{"id":4,"x":-8.0,"z":0.0}"#)
+    );
+
+    engine.undo().unwrap();
+
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
 fn an_obstacle_moved_with_an_opening_is_refused() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
 

@@ -4,7 +4,7 @@
 use super::draw_line::draw;
 use super::draw_rectangle::beside;
 use super::r#move::{drawn, moved};
-use super::place_dormer::dormer;
+use super::place_dormer::{dormer, laid_over};
 use super::placed;
 use super::resize::resize;
 use crate::{
@@ -187,16 +187,10 @@ fn a_dormer_moved_cheek_to_cheek_with_another_is_taken() {
 }
 
 #[test]
-fn dormers_laid_over_each_other_by_a_turn_are_moved_while_they_share_ground() {
-    let mut engine = dormers();
-    let turned = Rotate {
-        ids: vec![Id(23)],
-        centre: [5.0, 6.0],
-        angle: 180.0,
-    };
+fn dormers_laid_over_each_other_are_moved_while_they_share_ground() {
+    // No edit lays one over the other: a document does. Part 23 onto part 13, about (3, 6).
+    let mut engine = laid_over(&dormers(), 23, -4.0);
 
-    // Rotate is not checked between parts: about (5, 6) the dormer lands on the other one.
-    engine.apply(&Operation::Rotate(turned)).unwrap();
     // The pair shared ground before: the house is moved, and the dormer a little on its own.
     engine.apply(&moved(&[1], [4.0, 0.0])).unwrap();
     engine.apply(&moved(&[23], [0.5, 0.0])).unwrap();
@@ -224,4 +218,22 @@ fn a_part_or_some_points_moved_onto_another_building_are_refused_as_the_whole_is
     );
     // Short of the other they are taken.
     engine.apply(&moved(&[15, 16], [-1.0, 0.0])).unwrap();
+}
+
+#[test]
+fn a_dormer_turned_onto_another_on_its_face_is_refused_naming_the_parts() {
+    let mut engine = dormers();
+    let before = engine.save().unwrap();
+    let turned = Rotate {
+        ids: vec![Id(23)],
+        centre: [5.0, 6.0],
+        angle: 180.0,
+    };
+
+    // Half a turn about (5, 6) lays it onto the other one, about (3, 6).
+    assert_eq!(
+        engine.apply(&Operation::Rotate(turned)),
+        Err(refusal(Code::OverlappingPart, &[13, 23]))
+    );
+    assert_eq!(engine.save().unwrap(), before);
 }

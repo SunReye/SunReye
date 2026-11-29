@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::lot;
+use super::{Size, lot};
 use crate::flat::Flat;
 use crate::items::draw::Drawing;
 use crate::{Code, Finish, Mesh};
@@ -62,16 +62,21 @@ impl Sized {
 impl Surface {
     /// Why it may not lie: a size that is no positive number, or a place that is no number.
     pub fn broken(&self) -> Option<Code> {
-        let finite = self
-            .corner
-            .iter()
-            .chain(&[self.rotation])
-            .all(|n| n.is_finite());
-        let positive = [self.width, self.depth]
-            .iter()
-            .all(|size| size.is_finite() && *size > 0.0);
+        let sound = lot::sound(self.corner, self.rotation, [self.width, self.depth]);
 
-        (!(finite && positive)).then_some(Code::InvalidNumber)
+        (!sound).then_some(Code::InvalidNumber)
+    }
+
+    /// Sized to `size`, its corner kept: its width along its x side, its depth along its z side.
+    /// False for a size it has not.
+    pub const fn sized(&mut self, size: Size) -> bool {
+        match size {
+            Size::Width(value) => self.width = value,
+            Size::Depth(value) => self.depth = value,
+            Size::Height(_) | Size::Radius(_) | Size::Length(_) => return false,
+        }
+
+        true
     }
 
     pub fn corners(&self) -> [Flat; 4] {

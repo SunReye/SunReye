@@ -27,14 +27,7 @@ impl AddRoofItem {
         let mut roofs = building.parts.iter().filter(|part| part.id == self.part);
 
         if !roofs.any(|part| part.roofed(self.face)) {
-            return Err(Refusal {
-                code: if known {
-                    Code::WrongKind
-                } else {
-                    Code::UnknownId
-                },
-                ids: vec![self.face],
-            });
+            return Err(Refusal::missing(known, self.face));
         }
 
         if !self.centre.iter().all(|at| at.is_finite()) {

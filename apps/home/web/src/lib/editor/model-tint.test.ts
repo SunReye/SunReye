@@ -5,7 +5,7 @@
 // in the walls' clay.
 import { expect, test } from "bun:test";
 import { openEngine, type Answer, type Operation, type Refused } from "@sunreye/scene";
-import { Mesh, MeshStandardMaterial } from "three";
+import { Color, Mesh, MeshStandardMaterial, type InstancedMesh } from "three";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
 import { TONE } from "../../../../../../packages/builder/src/scene/materials.ts";
 
@@ -67,6 +67,33 @@ test("a part's roof colour tints its roof faces, its wall colour its walls, matt
   expect(material(model, 11)?.roughness).toBe(material(model, 7)?.roughness);
   // One material for both faces of one colour, kept across answers.
   expect(material(model, 11)).toBe(material(model, 12));
+});
+
+/** The instance colours of `run`, as hex, without repeats. */
+function tintsOf(run: InstancedMesh): number[] {
+  const found = new Set<number>();
+  const read = new Color();
+
+  for (let at = 0; at < run.count; at += 1) {
+    run.getColorAt(at, read);
+    found.add(read.getHex());
+  }
+
+  return Array.from(found);
+}
+
+/** Each trim run's instance colours. */
+const trimColours = (model: Model): number[][] =>
+  model.group.children
+    .filter((child): child is InstancedMesh => "isInstancedMesh" in child)
+    .map((run) => tintsOf(run));
+
+test("a tinted roof's ridge caps and verge rounds take its colour; its gutters stay the roofs' grey", () => {
+  const { engine, model } = drawn();
+
+  model.show(done(engine.apply({ op: "set", ids: [2], property: "roofColour", value: "#a5452c" })));
+
+  expect(trimColours(model)).toEqual([[0xa5452c], [TONE.roof]]);
 });
 
 test("a colour cleared draws the clay again", () => {

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::lot;
+use super::{Size, lot};
 use crate::flat::Flat;
 use crate::items::draw::Drawing;
 use crate::scene::coloured;
@@ -85,16 +85,7 @@ impl CarPlace {
     /// Why it may not lie: a size that is no positive number, a place that is no number, a colour
     /// that is not `#rrggbb`, or a body that is no digest.
     pub fn broken(&self) -> Option<Code> {
-        let finite = self
-            .corner
-            .iter()
-            .chain(&[self.rotation])
-            .all(|number| number.is_finite());
-        let positive = [self.width, self.length]
-            .iter()
-            .all(|size| size.is_finite() && *size > 0.0);
-
-        if !(finite && positive) {
+        if !lot::sound(self.corner, self.rotation, [self.width, self.length]) {
             Some(Code::InvalidNumber)
         } else if self
             .colour
@@ -111,6 +102,18 @@ impl CarPlace {
 
     pub fn corners(&self) -> [Flat; 4] {
         lot::corners(self.corner, self.rotation, [self.width, self.length])
+    }
+
+    /// Sized to `size`, its corner kept: its width along its x side, its length, a car's, along
+    /// its z side. False for a size it has not.
+    pub const fn sized(&mut self, size: Size) -> bool {
+        match size {
+            Size::Width(value) => self.width = value,
+            Size::Length(value) => self.length = value,
+            Size::Height(_) | Size::Radius(_) | Size::Depth(_) => return false,
+        }
+
+        true
     }
 
     /// Where its car stands.

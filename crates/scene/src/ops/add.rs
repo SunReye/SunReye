@@ -180,7 +180,7 @@ impl Add {
                 stand(building, &wall, &stood(part, edge, offset, object))
             }
             // A face takes no wall item.
-            Place::Face { face, .. } => Err(missing(true, face)),
+            Place::Face { face, .. } => Err(Refusal::missing(true, face)),
             Place::Spot { spot } => {
                 let (building, wall) = walled(draft.scene, spot.part, spot.wall)?;
                 let (offset, object) =
@@ -228,18 +228,6 @@ fn lay(draft: &mut Draft<'_>, id: Id, grounded: Grounded, ground: Flat) -> Resul
     Ok(())
 }
 
-/// Refuses `id`: an element of another kind where the scene is `known` to hold it.
-fn missing(known: bool, id: Id) -> Refusal {
-    Refusal {
-        code: if known {
-            Code::WrongKind
-        } else {
-            Code::UnknownId
-        },
-        ids: vec![id],
-    }
-}
-
 /// The building of `part` and its wall over `edge`; refused where the scene has no such part
 /// with such a wall.
 fn walled(scene: &mut Scene, part: Id, edge: Id) -> Result<(&mut Building, Wall), Refusal> {
@@ -247,7 +235,7 @@ fn walled(scene: &mut Scene, part: Id, edge: Id) -> Result<(&mut Building, Wall)
     let building = shape::owner(scene, part, |building| {
         building.parts.iter().any(|own| own.id == part)
     })?;
-    let wall = items::wall_of(building, part, edge).ok_or_else(|| missing(known, edge))?;
+    let wall = items::wall_of(building, part, edge).ok_or_else(|| Refusal::missing(known, edge))?;
 
     Ok((building, wall))
 }
@@ -270,7 +258,7 @@ fn free(scene: &mut Scene, on: Id, stood: &Stood) -> Result<(), Refusal> {
         .buildings
         .iter_mut()
         .find(holds)
-        .ok_or_else(|| missing(known, on))?;
+        .ok_or_else(|| Refusal::missing(known, on))?;
     let parts = building.parts.iter();
     let found = parts
         .filter(|part| building.id == on || part.id == on)
@@ -309,7 +297,7 @@ fn lie(scene: &mut Scene, id: Id, object: RoofKind, place: Place) -> Result<(), 
         building.parts.iter().any(|own| own.id == part)
     })?;
     let frame = lying::frame_of(building, part, face)
-        .ok_or_else(|| missing(known.contains(&face), face))?;
+        .ok_or_else(|| Refusal::missing(known.contains(&face), face))?;
     let mut lying = Lying {
         id,
         part,
@@ -356,13 +344,13 @@ fn faced(scene: &Scene, place: Place) -> Result<(Id, Id, Option<Flat>), Refusal>
             });
 
             (
-                part.ok_or_else(|| missing(known.contains(&on), on))?,
+                part.ok_or_else(|| Refusal::missing(known.contains(&on), on))?,
                 on,
                 None,
             )
         }
-        Place::Wall { edge, .. } => return Err(missing(known.contains(&edge), edge)),
-        Place::Spot { spot } => return Err(missing(true, spot.wall)),
+        Place::Wall { edge, .. } => return Err(Refusal::missing(known.contains(&edge), edge)),
+        Place::Spot { spot } => return Err(Refusal::missing(true, spot.wall)),
         Place::Ground { .. } => return Err(Refusal::of(Code::WrongKind)),
     })
 }

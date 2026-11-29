@@ -4,9 +4,10 @@
 //! Every point is in the scene's coordinates (metres: +x east, +y up, -z north). Every face is a
 //! flat polygon wound counter-clockwise seen from outside, under its element's [`Id`].
 //!
-//! Only the kinds explicitly listed here shade: buildings (roof faces with overhangs, fixed faces
-//! and walls of closed parts), roof chimneys, balconies and obstacles. Any other kind shades
-//! nothing unless added here.
+//! Only the kinds explicitly listed shade: buildings here (roof faces with overhangs, fixed faces
+//! and walls of closed parts); roof chimneys in [`lying::shading`], balconies in
+//! [`items::shading`], obstacles in [`OnGround::shading`](crate::ground::OnGround::shading).
+//! Any other kind shades nothing unless added to its list.
 
 use crate::Id;
 use crate::items::lying::{self, Lying};

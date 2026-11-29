@@ -214,9 +214,23 @@ pub fn free(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
         return None;
     }
 
+    scan(building, wall, stood, CLEAR)
+}
+
+/// The first free place for `stood` on `wall` to the right of where it stands, as a copy of it
+/// takes it (ADR 35): off the wall's end, where its rule holds and it stands apart from every
+/// other item, itself included. Else the first free place on the wall; none without one.
+fn right_of(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
+    scan(building, wall, stood, stood.span()[1] + APART).or_else(|| free(building, wall, stood))
+}
+
+/// The first offset for `stood` on `wall` from `first` on, a tenth of a metre at a time, off the
+/// wall's end, where its rule holds and it stands apart from every other item.
+fn scan(building: &Building, wall: &Wall, stood: &Stood, first: f64) -> Option<f64> {
     let last = wall.length - CLEAR - stood.width;
+    let first = first * STEPS_A_METRE;
     // Tenths of a metre, counted whole: no step adds its rounding to the next.
-    let offsets = (0_u32..).map(|step| (CLEAR * STEPS_A_METRE + f64::from(step)) / STEPS_A_METRE);
+    let offsets = (0_u32..).map(|step| (first + f64::from(step)) / STEPS_A_METRE);
 
     offsets
         .take_while(|offset| *offset <= last + crate::flat::NEAR)
@@ -226,26 +240,6 @@ pub fn free(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
             ruled(wall, &at).is_none()
                 && sharing(building, wall, &at, Against::Every, APART).is_empty()
         })
-}
-
-/// The first free place for `stood` on `wall` to the right of where it stands, as a copy of it
-/// takes it (ADR 35): off the wall's end, where its rule holds and it stands apart from every
-/// other item, itself included. Else the first free place on the wall; none without one.
-fn right_of(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
-    let last = wall.length - CLEAR - stood.width;
-    let first = (stood.span()[1] + APART) * STEPS_A_METRE;
-    // Tenths of a metre, counted whole: no step adds its rounding to the next.
-    let offsets = (0_u32..).map(|step| (first + f64::from(step)) / STEPS_A_METRE);
-    let mut right = offsets.take_while(|offset| *offset <= last + crate::flat::NEAR);
-
-    right
-        .find(|&offset| {
-            let at = Stood { offset, ..*stood };
-
-            ruled(wall, &at).is_none()
-                && sharing(building, wall, &at, Against::Every, APART).is_empty()
-        })
-        .or_else(|| free(building, wall, stood))
 }
 
 /// Copies the item `id` of a kind as `copy`, to the first free place to its right on its wall
@@ -349,15 +343,7 @@ fn changed(
 ) -> Result<(), Refusal> {
     let known = scene.ids();
     let refused = |code, ids| Refusal { code, ids };
-    let missing = |id| {
-        let code = if known.contains(&id) {
-            Code::WrongKind
-        } else {
-            Code::UnknownId
-        };
-
-        refused(code, vec![id])
-    };
+    let missing = |id| Refusal::missing(known.contains(&id), id);
     let found = scene.buildings.iter_mut().find_map(|building| {
         let at = building.items.iter().position(|item| item.id() == id)?;
         let stood = Stood::of(building.items.get(at)?)?;

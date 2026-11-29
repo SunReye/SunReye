@@ -125,7 +125,7 @@ pub fn struck(
             .map_or(f64::MAX, |(distance, _)| distance.next_up());
 
         if let Some((distance, (_, _, kind))) = first(surfaces, (ray, &cast), best, left_out) {
-            nearest = Some((distance, lying((id, kind), ray, distance)));
+            nearest = Some((distance, grounded((id, kind), ray, distance)));
         }
     }
 
@@ -133,7 +133,7 @@ pub fn struck(
 }
 
 /// The hit on `id` on the ground, `distance` along `ray`: its building and part are its own.
-fn lying((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
+fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
     let ([x, y, z], [along_x, along_y, along_z]) = (ray.origin, ray.direction);
 
     Hit {

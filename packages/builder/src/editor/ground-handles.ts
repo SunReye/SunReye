@@ -4,13 +4,13 @@
 // the item. Move and Rotate have the gizmo, Edit shape a fence's points. Loads no three.js.
 import type { Derived, Flat, Id } from "@sunreye/scene";
 import type { Vec3 } from "./camera.ts";
-import type { Mode } from "./filter.ts";
+import { isOnGround, type Mode } from "./filter.ts";
 import {
   obstacleHandles,
   obstacleMiddle,
   sizesOf,
   type GroundSizing,
-  type ObstacleHandle,
+  type GroundSizer,
   type ObstacleValue,
 } from "./obstacle-handles.ts";
 
@@ -19,16 +19,16 @@ export type GroundValue =
   | ObstacleValue
   | Extract<Derived, { readonly kind: "groundSurface" | "carPlace" | "fence" }>;
 
-const GROUND_KINDS = new Set<string>(["obstacle", "groundSurface", "carPlace", "fence"]);
-
 /** Whether `value` is of something on the ground. */
 export const isGround = (value: Derived | undefined): value is GroundValue =>
-  value !== undefined && GROUND_KINDS.has(value.kind);
+  value !== undefined && isOnGround(value.kind);
 
-/** A rectangle's corner, its sizes along x and z before its turn, and the way x runs. */
+/** A rectangle's corner, its sizes along x and z before its turn, the handles that size each,
+ * and the way x runs. */
 interface Lot {
   readonly corner: Flat;
   readonly sizes: readonly [number, number];
+  readonly sizings: readonly [GroundSizing, GroundSizing];
   readonly along: Flat;
 }
 
@@ -37,14 +37,25 @@ function lotOf(value: GroundValue): Lot | undefined {
   if (value.kind === "groundSurface") {
     const { corner, width, depth } = value.surface;
 
-    return { corner, sizes: [width, depth], along: value.along };
+    return {
+      corner,
+      sizes: [width, depth],
+      sizings: ["groundWidth", "groundDepth"],
+      along: value.along,
+    };
   }
 
   if (value.kind !== "carPlace") return undefined;
 
   const { corner, width, length } = value.place;
 
-  return { corner, sizes: [width, length], along: value.along };
+  // A car place's z side is a car's length.
+  return {
+    corner,
+    sizes: [width, length],
+    sizings: ["groundWidth", "groundLength"],
+    along: value.along,
+  };
 }
 
 /** The place `run` along a lot's x side and `deep` along its z side from its corner. */
@@ -77,32 +88,31 @@ export function groundMiddle(value: GroundValue): Flat {
 export function groundSizes(value: GroundValue): readonly (readonly [GroundSizing, number])[] {
   if (value.kind === "obstacle") return sizesOf(value);
 
-  if (value.kind === "fence") return [["obstacleHeight", value.fence.height]];
+  if (value.kind === "fence") return [["groundHeight", value.fence.height]];
 
   const lot = lotOf(value);
-  const across: GroundSizing = value.kind === "carPlace" ? "obstacleLength" : "obstacleDepth";
 
   return lot === undefined
     ? []
     : [
-        ["obstacleWidth", lot.sizes[0]],
-        [across, lot.sizes[1]],
+        [lot.sizings[0], lot.sizes[0]],
+        [lot.sizings[1], lot.sizes[1]],
       ];
 }
 
 /** A lot's handles on its far sides, on the ground. */
-function sidesOf(id: Id, value: GroundValue): ObstacleHandle[] {
+function sidesOf(id: Id, value: GroundValue): GroundSizer[] {
   const lot = lotOf(value);
 
   if (lot === undefined) return [];
 
   const [width, deep] = lot.sizes;
+  const [along, across] = lot.sizings;
   const [[x, z], [ax, az]] = [at(lot, width, deep / 2), at(lot, width / 2, deep)];
-  const across: GroundSizing = value.kind === "carPlace" ? "obstacleLength" : "obstacleDepth";
 
   return [
     {
-      handle: "obstacleWidth",
+      handle: along,
       id,
       at: [x, 0, z],
       axis: [lot.along[0], 0, lot.along[1]],
@@ -115,7 +125,7 @@ function sidesOf(id: Id, value: GroundValue): ObstacleHandle[] {
 const UP: Vec3 = [0, 1, 0];
 
 /** The handles of `mode` on `value`, the item `id` on the ground; none but in Resize. */
-export function groundHandles(mode: Mode, id: Id, value: GroundValue): readonly ObstacleHandle[] {
+export function groundHandles(mode: Mode, id: Id, value: GroundValue): readonly GroundSizer[] {
   if (value.kind === "obstacle") return obstacleHandles(mode, id, value);
 
   if (mode !== "resize") return [];
@@ -125,5 +135,5 @@ export function groundHandles(mode: Mode, id: Id, value: GroundValue): readonly 
   const [x, z] = groundMiddle(value);
   const { height } = value.fence;
 
-  return [{ handle: "obstacleHeight", id, at: [x, height, z], axis: UP, size: height }];
+  return [{ handle: "groundHeight", id, at: [x, height, z], axis: UP, size: height }];
 }

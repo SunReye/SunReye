@@ -3,7 +3,7 @@
 // where Move's gizmo stands. A typed one is the operation its handle's drag sends.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Engine, Id, Operation, Reading } from "@sunreye/scene";
-import { lies, type Picked } from "./filter.ts";
+import { isOnGround, type Picked } from "./filter.ts";
 import type { Sizer } from "./gizmo.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
@@ -75,14 +75,14 @@ function middleOf(reading: Reading): readonly [number, number] | undefined {
 function oneOf(selection: readonly Picked[]): Picked | undefined {
   const [one, ...more] = selection;
   const kinds: readonly Picked["kind"][] = ["building", "part"];
-  const measured = one !== undefined && (kinds.includes(one.kind) || lies(one.kind));
+  const measured = one !== undefined && (kinds.includes(one.kind) || isOnGround(one.kind));
 
   return more.length === 0 && measured ? one : undefined;
 }
 
 /** What stands on the ground measures: its middle, which a typed place moves and a turn turns
  * about. */
-function lying(engine: Pick<Engine, "read">, id: Id): Measures | undefined {
+function grounded(engine: Pick<Engine, "read">, id: Id): Measures | undefined {
   const reading = engine.read([id]);
   const value = "refused" in reading ? undefined : reading.derived.get(id);
 
@@ -120,7 +120,7 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
 function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {
   const one = oneOf(picks.picked);
 
-  if (one !== undefined && lies(one.kind)) return lying(engine, one.id);
+  if (one !== undefined && isOnGround(one.kind)) return grounded(engine, one.id);
 
   const building = one && picks.known.buildingOf(one.id);
   const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;

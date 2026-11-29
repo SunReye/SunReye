@@ -167,19 +167,30 @@ export function outlineOf(mesh: Mesh): Point[] {
   });
 }
 
-/** The trim of the roof faces whose outlines are `outlines`: ridge caps and verge rounds, gutters
- * along the eaves, in `finish`. Drawn only: none of it shades. A run of the `kept` trim with room
- * for a new one's rounds, the least such, is laid again, so a drag's previews refill the GPU's
- * buffers rather than make new ones; what is not used of it is left out. */
+/** A roof face's outline and its own colour, `#rrggbb`; none, the roofs' grey. */
+export interface Outline {
+  readonly corners: readonly Point[];
+  readonly colour?: string | undefined;
+}
+
+/** The trim of the roof faces whose outlines are `outlines`: ridge caps and verge rounds in their
+ * face's colour, gutters along the eaves in the roofs' grey, in `finish`. Drawn only: none of it
+ * shades. A run of the `kept` trim with room for a new one's rounds, the least such, is laid
+ * again, so a drag's previews refill the GPU's buffers rather than make new ones; what is not
+ * used of it is left out. */
 export function trimmed(
-  outlines: readonly (readonly Point[])[],
+  outlines: readonly Outline[],
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
   finish: MeshStandardMaterial,
   kept: readonly InstancedMesh[] = [],
 ): InstancedMesh[] {
-  const faces = outlines.flatMap((corners): Face[] =>
-    corners.length > 2 ? [{ surface: "roof", corners }] : [],
-  );
+  const faces = outlines.flatMap(({ corners, colour }): Face[] => {
+    if (corners.length <= 2) return [];
+
+    return [
+      colour === undefined ? { surface: "roof", corners } : { surface: "roof", corners, colour },
+    ];
+  });
 
   const spare = [...kept];
 

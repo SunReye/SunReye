@@ -112,11 +112,11 @@ fn sound(document: &Document) -> Result<(), Refusal> {
 
     set(document)?;
     placed(document)?;
-    lying(document)
+    grounded(document)
 }
 
 /// Refuses what stands on the ground where it could not have been added.
-fn lying(document: &Document) -> Result<(), Refusal> {
+fn grounded(document: &Document) -> Result<(), Refusal> {
     let broken = |code| {
         let ground = document.scene.ground.iter();
 

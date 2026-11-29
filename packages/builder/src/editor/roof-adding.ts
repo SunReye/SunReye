@@ -6,6 +6,7 @@
 import type { AddedObject, AddedPlace, Answer, Engine, Hit, Id, Refused } from "@sunreye/scene";
 import type { Item, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
+import { isRoofItem, ROOF_KINDS } from "./roof-kinds.ts";
 
 /** What each add action adds of a roof item, in its usual size. */
 const OBJECTS = {
@@ -52,9 +53,9 @@ export function faceOf({ picks }: Lays): Id | undefined {
 
   if (one.kind === "face") return one.id;
 
-  const kind = one.values?.kind;
+  const { values } = one;
 
-  return kind === "roofChimney" || kind === "roofWindow" ? one.values?.face : undefined;
+  return isRoofItem(values) && ROOF_KINDS[values.kind].added ? values.face : undefined;
 }
 
 /** Where a roof item is added: at the face spot a `menu`'s right click struck, else on the face

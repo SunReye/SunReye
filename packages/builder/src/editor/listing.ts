@@ -3,8 +3,9 @@
 // it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
-import { lies, type GROUND, type Kind, type Picked } from "./filter.ts";
+import { isOnGround, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
+import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
 import type { Level } from "./surfaces.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
@@ -16,22 +17,13 @@ export type RowName =
   | "dormer"
   | "face"
   | OpeningKind
-  | "roofChimney"
-  | "roofWindow"
-  | "existingPv"
+  | RoofKind
   | ObstacleKind
   | Exclude<(typeof GROUND)[number], "obstacle">
   | "balcony";
 
 /** The kinds a level lists under a building. */
-export type Under =
-  | "part"
-  | "face"
-  | "opening"
-  | "balcony"
-  | "roofChimney"
-  | "roofWindow"
-  | "existingPv";
+export type Under = "part" | "face" | "opening" | "balcony" | RoofKind;
 
 /** What a filter lets pick of each kind listed: a roof chimney and window are roof items. */
 const PICKED = {
@@ -62,7 +54,7 @@ export interface Row {
  * buildings. Surroundings lists no building, only what stands on the ground. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
   buildings: ["part", "opening", "balcony"],
-  modules: ["face", "roofChimney", "roofWindow", "existingPv"],
+  modules: ["face", ...ROOF_KIND_LIST],
   surroundings: [],
 };
 
@@ -72,7 +64,7 @@ function grounded(elements: readonly Element[], pickable: readonly Kind[]): read
   const next = counter();
 
   return elements.flatMap(({ id, kind, obstacle }): Row[] => {
-    if (!lies(kind)) return [];
+    if (!isOnGround(kind)) return [];
 
     const name = kind === "obstacle" ? obstacle : kind;
 
@@ -95,18 +87,12 @@ function counter(): (name: RowName) => number {
   };
 }
 
-const ROOF_ROWS = new Set<string>(["roofChimney", "roofWindow", "existingPv"]);
-
-/** Whether `kind` is a roof item a row lists. */
-const isRoofRow = (kind: Element["kind"]): kind is "roofChimney" | "roofWindow" | "existingPv" =>
-  ROOF_ROWS.has(kind);
-
 const nameOf = ({ kind, standing, opening }: Element): RowName => {
   if (kind === "face" || kind === "balcony") return kind;
 
   if (kind === "opening") return opening ?? "window";
 
-  if (isRoofRow(kind)) return kind;
+  if (isRoofKind(kind)) return kind;
 
   return standing instanceof Object && "face" in standing ? "dormer" : "part";
 };
@@ -198,7 +184,7 @@ const isListed = (kind: string): kind is Kind => LISTED.has(kind);
 
 /** What a row of an element of `kind` selects it as; none for a kind no row lists. */
 function pickedAs(kind: Element["kind"] | undefined): Kind | undefined {
-  if (kind !== undefined && isRoofRow(kind)) return PICKED[kind];
+  if (isRoofKind(kind)) return PICKED[kind];
 
   return kind !== undefined && isListed(kind) ? kind : undefined;
 }

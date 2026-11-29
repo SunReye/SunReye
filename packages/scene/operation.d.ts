@@ -80,7 +80,8 @@ export type Operation =
        * building stands in the way there, and so on: a place is never refused. A copied
        * building keeps its recipe and its items; a copied part stays a part of its building,
        * whose recipe goes, and takes the parts standing on its faces along. A dormer's copy
-       * stands on the same face, past any part there it would share ground with. */
+       * stands on the same face, past any part there it would share ground with; one landing
+       * off its face answers a warning (`off_face`, naming the copy and the face). */
       readonly op: "duplicate";
       /** Buildings and parts, copied as one group; or roof chimneys, each to the first free place
        * to its right on its face, else nearest its middle (`no_room` without). */
@@ -198,10 +199,10 @@ export type Operation =
     }
   | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
-       * naming the buildings in the way). A box and a hedge add the angle to their rotation. */
+       * naming the buildings in the way) or lays a part onto another standing on its face
+       * (`overlapping_part`, naming both). A box and a hedge add the angle to their rotation. */
       readonly op: "rotate";
-      /** Buildings, parts and points, turned as one group; or roof chimneys, each in its face
-       * about its own centre. */
+      /** Buildings, parts, points and ground items as one group; or roof items, each alone. */
       readonly ids: readonly Id[];
       /** x and z. */
       readonly centre: readonly [number, number];

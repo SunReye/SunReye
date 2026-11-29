@@ -26,14 +26,7 @@ impl ExtendFence {
             | OnGround::Fence { .. } => None,
         });
         let Some(fence) = fence else {
-            return Err(Refusal {
-                code: if known {
-                    Code::WrongKind
-                } else {
-                    Code::UnknownId
-                },
-                ids: vec![self.fence],
-            });
+            return Err(Refusal::missing(known, self.fence));
         };
 
         fence.extend(self.to, ids);

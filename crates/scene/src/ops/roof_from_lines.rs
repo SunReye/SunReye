@@ -160,11 +160,6 @@ impl RoofFromLines {
 
             faces.any(|held| held.id == face)
         };
-        let code = if scene.ids().contains(&face) {
-            Code::WrongKind
-        } else {
-            Code::UnknownId
-        };
         let host = scene.buildings.iter().position(holds);
         let building = host.and_then(|host| scene.buildings.get(host));
 
@@ -173,10 +168,8 @@ impl RoofFromLines {
             shape::alone(scene, &[drawing, building.id], &[walls.to_vec()])?;
         }
 
-        host.map(Some).ok_or_else(|| Refusal {
-            code,
-            ids: vec![face],
-        })
+        host.map(Some)
+            .ok_or_else(|| Refusal::missing(scene.ids().contains(&face), face))
     }
 
     /// How far the roof rises above its eaves; nothing for a level roof.

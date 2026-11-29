@@ -81,7 +81,7 @@ impl Kept {
 
             (
                 on.id(),
-                kept.map_or_else(|| Arc::new(lying(on)), Arc::clone),
+                kept.map_or_else(|| Arc::new(grounded(on)), Arc::clone),
             )
         });
 
@@ -182,8 +182,8 @@ fn drawn(building: &Building) -> Drawn {
     Drawn { reading, surfaces }
 }
 
-/// `on`, lying on the ground, meshed: one surface, struck as its own.
-fn lying(on: &OnGround) -> Drawn {
+/// `on`, on the ground, meshed: one surface, struck as its own.
+fn grounded(on: &OnGround) -> Drawn {
     let mut reading = Reading::default();
     let id = on.id();
     let mesh = on.drawn();

@@ -131,3 +131,13 @@ test("a car's colour from a swatch and a body uploaded are saved", async () => {
   expect(saved).toContain('"colour":"#b9bcc0"');
   expect(saved).toContain(`"body":"${BODY}"`);
 });
+
+test("the Surroundings list adds an obstacle from its own section, and it is saved", async () => {
+  await opened();
+
+  const obstacles = page.getByRole("region", { name: "Hindernis hinzufügen" });
+
+  await userEvent.click(obstacles.getByRole("button", { name: "Laubbaum" }));
+
+  expect(await lastSaved()).toContain('"crown":"broadleaf"');
+});

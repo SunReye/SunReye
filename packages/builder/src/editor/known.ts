@@ -3,6 +3,7 @@
 // standing come from here; a refusal's buildings and parts, which have no mesh of their own, are
 // drawn red with their faces and walls. The list answers during a drag too.
 import type { Element, Engine, Id } from "@sunreye/scene";
+import { ROOF_KIND_LIST } from "./roof-kinds.ts";
 
 interface Listed {
   readonly elements: readonly Element[];
@@ -104,9 +105,7 @@ const OWN_MESH = new Set<Element["kind"]>([
   "face",
   "opening",
   "balcony",
-  "roofChimney",
-  "roofWindow",
-  "existingPv",
+  ...ROOF_KIND_LIST,
   "obstacle",
   "groundSurface",
   "carPlace",

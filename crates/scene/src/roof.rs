@@ -87,6 +87,18 @@ pub fn covers(building: &Building, face: Id, at: Flat) -> bool {
     })
 }
 
+/// Whether a wall line round `walls` lies wholly on the roof face `face` of `building`, seen from
+/// above: each corner and the middle of each side, as a dormer must (ADR 35).
+pub fn bears(building: &Building, face: Id, walls: &[Flat]) -> bool {
+    let sides = walls.iter().zip(walls.iter().cycle().skip(1));
+
+    sides.into_iter().all(|(&from, &to)| {
+        let between = [f64::midpoint(from[0], to[0]), f64::midpoint(from[1], to[1])];
+
+        covers(building, face, from) && covers(building, face, between)
+    })
+}
+
 /// The area of the face `face`, drawn as `pieces`, that the wall lines of the parts standing
 /// on it take: no module lies there (ADR 35).
 pub fn stood_on(building: &Building, face: Id, pieces: &[Vec<[f64; 3]>]) -> f64 {

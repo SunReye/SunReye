@@ -32,14 +32,7 @@ impl AddWallItem {
             .flat_map(|part| &part.wall_line)
             .any(|side| side.edge == self.edge)
         {
-            return Err(Refusal {
-                code: if known {
-                    Code::WrongKind
-                } else {
-                    Code::UnknownId
-                },
-                ids: vec![self.edge],
-            });
+            return Err(Refusal::missing(known, self.edge));
         }
 
         let sized = self.offset.is_finite() && self.width.is_finite();

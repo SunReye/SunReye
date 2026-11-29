@@ -6,7 +6,7 @@
 // roof view, all but its face and the roof items on it at half opacity; the night light of its
 // lit panes (#946). It holds what the engine answered and nothing it could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
-import type { Answer, Derived, Id, Mesh as Answered } from "@sunreye/scene";
+import type { Answer, Id, Mesh as Answered } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -15,24 +15,18 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from "three";
-import type { Point } from "../scene/geometry.ts";
 import { clay, roofing } from "../scene/materials.ts";
 import { finished, PLAIN } from "./finished.ts";
 import { Glow } from "./glow.ts";
 import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
-import { Lying } from "./lying.ts";
-import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
+import { GroundLayers } from "./ground-layers.ts";
+import { isRoofItem } from "./roof-kinds.ts";
+import { outlineOf, surfaceOf, trimmed, type Outline, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
 
 /** The red a refusal's meshes are drawn in. */
 const RED = 0xef4444;
-
-/** Whether `value` is a roof item of a kind, which lies on a face. */
-const isLying = (
-  value: Derived,
-): value is Extract<Derived, { readonly kind: "roofChimney" | "roofWindow" | "existingPv" }> =>
-  value.kind === "roofChimney" || value.kind === "roofWindow" || value.kind === "existingPv";
 
 export class Model {
   /** What the studio's sun shades and its occlusion darkens: the meshes and nothing else. */
@@ -55,15 +49,15 @@ export class Model {
 
   /** An item's materials, by `ITEM_FINISHES`, its lit panes the glow's. */
   readonly #item = itemMaterials(() => this.glow.pane);
-  readonly #lying = new Lying();
+  readonly #layers = new GroundLayers();
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();
   /** Each tinted mesh's colour: a part's own roof or wall colour. */
   readonly #tints = new Map<Id, string>();
   readonly #surfaces = new Map<Id, Surface | "item">();
-  /** Each roof face's corners, where its trim lies. */
-  readonly #outlines = new Map<Id, readonly Point[]>();
+  /** Each roof face's corners, where its trim lies, and its colour. */
+  readonly #outlines = new Map<Id, Outline>();
   #trim: InstancedMesh[] = [];
   #red: readonly Id[] = NONE;
   /** The roof view's face; none outside it. */
@@ -76,7 +70,8 @@ export class Model {
   show({ changed, deleted }: Answer): boolean {
     let moved = false;
 
-    for (const [id, value] of changed.derived) if (isLying(value)) this.#onFace.set(id, value.face);
+    for (const [id, value] of changed.derived)
+      if (isRoofItem(value)) this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 
@@ -99,7 +94,7 @@ export class Model {
    * by day is not laid, so a drag's answers cast no rays for it. */
   #moved(): void {
     this.#retrim();
-    this.#lying.layer(this.solids);
+    this.#layers.layer(this.solids);
 
     if (this.glow.on) this.glow.lay(this.#built());
   }
@@ -169,7 +164,7 @@ export class Model {
     this.glow.learn(id, mesh);
     solid?.geometry.clearGroups();
 
-    this.#lying.learn(id, mesh, solid);
+    this.#layers.learn(id, mesh, solid);
 
     for (const { finish, count } of runs) {
       solid?.geometry.addGroup(start, count, ITEM_FINISHES.indexOf(finish));
@@ -179,7 +174,7 @@ export class Model {
     if (mesh.tint === undefined) this.#tints.delete(id);
     else this.#tints.set(id, mesh.tint);
 
-    if (surface === "roof") this.#outlines.set(id, outlineOf(mesh));
+    if (surface === "roof") this.#outlines.set(id, { corners: outlineOf(mesh), colour: mesh.tint });
     else this.#outlines.delete(id);
 
     if (solid !== undefined) solid.material = this.#materialOf(id);
@@ -226,7 +221,7 @@ export class Model {
     this.#surfaces.delete(id);
     this.#tints.delete(id);
     this.#outlines.delete(id);
-    this.#lying.forget(id);
+    this.#layers.forget(id);
     this.glow.forget(id);
     this.#onFace.delete(id);
 

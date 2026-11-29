@@ -195,7 +195,7 @@ impl Set {
 
         for on in &mut draft.scene.ground {
             if self.ids.contains(&on.id()) {
-                self.lying(on);
+                self.grounded(on);
             }
         }
 
@@ -203,7 +203,7 @@ impl Set {
     }
 
     /// Sets the property on `on`, on the ground.
-    fn lying(&self, on: &mut OnGround) {
+    fn grounded(&self, on: &mut OnGround) {
         match (on, &self.property) {
             (
                 OnGround::GroundSurface { surface, .. },

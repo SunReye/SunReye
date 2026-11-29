@@ -36,19 +36,20 @@ impl Rotate {
         }
 
         let turned = about(self.centre, self.angle);
-        let (lying, ids): (Vec<Id>, Vec<Id>) = self
+        let (grounded, ids): (Vec<Id>, Vec<Id>) = self
             .ids
             .iter()
             .partition(|id| ground::holds(draft.scene, **id));
 
         for on in &mut draft.scene.ground {
-            if lying.contains(&on.id()) {
+            if grounded.contains(&on.id()) {
                 on.turned(&turned, self.angle);
             }
         }
 
         let moved = selection::moved(draft.scene, &ids);
         let touching = shape::touching(draft.scene, &moved);
+        let overlapping = shape::overlapping(draft.scene, &moved);
 
         for corner in selection::fixed(draft.scene, &ids)? {
             [corner[0], corner[2]] = turned([corner[0], corner[2]]);
@@ -66,7 +67,8 @@ impl Rotate {
             recipe.turn(&turned, self.angle);
         })?;
 
-        shape::untouched(draft.scene, &moved, &touching)
+        shape::untouched(draft.scene, &moved, &touching)?;
+        shape::unlapped(draft.scene, &moved, &overlapping)
     }
 
     /// Turns the roof items `lain` in their faces, alone.
