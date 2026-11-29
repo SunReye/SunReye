@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;
 use crate::flat::{Flat, crosses, length, meet, parallel, run, shared, span};
+use crate::modules::{Carrier, ModuleField};
 use crate::scene::{Building, Edge, Face, Item, Part, Point, Scene, Standing};
 use crate::{Code, Id, Refusal, polygon, roof};
 
@@ -309,7 +310,7 @@ fn join(building: &mut Building, point: Id, kept: Id, gone: Id) {
 }
 
 /// Makes the faces that rose from the joined edges `kept` and `gone` one face, the larger
-/// (ADR 30); its roof items stay, and the others' lie on it.
+/// (ADR 30); its roof items and module fields stay, and the others' lie on it.
 fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
     let area = |face: &Face| {
         let area = areas.iter().find(|area| area.0 == face.id);
@@ -346,15 +347,8 @@ fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
             .map(|face| face.id)
             .collect();
 
-        for item in &mut building.items {
-            if let (Item::Roof { face, .. }, Some(larger)) = (item, larger)
-                && part
-                    .faces
-                    .iter()
-                    .any(|gone| gone.id == *face && merged(gone))
-            {
-                *face = larger;
-            }
+        if let Some(larger) = larger {
+            relaid(&mut building.items, &mut building.fields, &part_merged, larger);
         }
 
         for face in &mut part.faces {
@@ -370,6 +364,25 @@ fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
     }
 
     restand(building, &moved);
+}
+
+/// Lays the roof items and module fields on the faces `merged` away on `larger` (ADR 30).
+fn relaid(items: &mut [Item], fields: &mut [ModuleField], merged: &[Id], larger: Id) {
+    for item in items {
+        if let Item::Roof { face, .. } = item
+            && merged.contains(face)
+        {
+            *face = larger;
+        }
+    }
+
+    for field in fields {
+        let Carrier::RoofFace { face, .. } = &mut field.carrier;
+
+        if merged.contains(face) {
+            *face = larger;
+        }
+    }
 }
 
 /// Stands each part that stood on a face merged away on the larger face it became.

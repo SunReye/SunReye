@@ -5,6 +5,7 @@
 pub mod fit;
 pub mod free;
 pub mod laying;
+pub mod settle;
 mod sheet;
 
 pub use sheet::Sheet;

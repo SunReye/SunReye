@@ -117,9 +117,7 @@ impl Bed {
                 ids: std::iter::once(id).chain(ids).collect(),
             })
         };
-        let [[left, low], [right, high]] = area;
-        let plan =
-            [[left, low], [right, low], [right, high], [left, high]].map(|at| self.sheet.plan(at));
+        let plan = corners(area).map(|at| self.sheet.plan(at));
 
         if !self.sheet.frame.holds(&plan) {
             return refused(Code::OffFace, vec![self.face]);
@@ -167,6 +165,26 @@ impl Bed {
 }
 
 impl Bed {
+    /// The roof items whose footprint `area` overlaps and the parts whose wall line it reaches
+    /// into: what lies on it, with no setback and no gap.
+    pub fn covering(&self, area: Area) -> Vec<Id> {
+        let plan = corners(area).map(|at| self.sheet.plan(at));
+        let items = self
+            .items
+            .iter()
+            .filter(|(_, footprint)| roof::overlaps(&plan, footprint));
+        let holes = self.holes.iter().filter(|(_, hole)| {
+            let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
+
+            roof::overlaps(&plan, &seen)
+        });
+
+        items
+            .map(|(id, _)| *id)
+            .chain(holes.map(|(id, _)| *id))
+            .collect()
+    }
+
     /// The dormers whose wall line `area`, seen from above as `plan`, reaches into or comes
     /// nearer than the setback.
     fn dormers(&self, area: Area, plan: &[Flat]) -> Vec<Id> {
@@ -184,6 +202,11 @@ impl Bed {
             .map(|(id, _)| *id)
             .collect()
     }
+}
+
+/// The corners of `area`, counter-clockwise from its lower left.
+const fn corners([[left, low], [right, high]]: Area) -> [Flat; 4] {
+    [[left, low], [right, low], [right, high], [left, high]]
 }
 
 /// Whether two areas, each grown by `apart` metres between them, share more than the

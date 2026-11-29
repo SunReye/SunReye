@@ -370,17 +370,18 @@ impl Engine {
 /// drag's preview.
 fn ran(
     operation: &Operation,
-    scene: &Scene,
+    before: &Scene,
     next_id: u64,
     dragged: bool,
 ) -> Result<(Scene, u64, Vec<Warning>), Refusal> {
-    let (mut scene, mut next_id) = (scene.clone(), next_id);
+    let (mut scene, mut next_id) = (before.clone(), next_id);
     let mut draft = Draft::new(&mut scene, &mut next_id).dragged(dragged);
 
     operation.run(&mut draft)?;
 
     let warnings = draft.warnings();
 
+    modules::settle::settled(before, &mut scene);
     scene.forget_lost_notes();
 
     Ok((scene, next_id, warnings))
