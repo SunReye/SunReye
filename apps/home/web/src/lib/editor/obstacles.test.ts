@@ -6,7 +6,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import type { Obstacle, Operation } from "@sunreye/scene";
-import { GROUND_ACTIONS } from "../../../../../../packages/builder/src/editor/ground-adding.ts";
+import { OBSTACLE_ACTIONS } from "../../../../../../packages/builder/src/editor/ground-adding.ts";
 import { bench, clickAt, documentOf, key, pointer, saved } from "./editor.harness.ts";
 import { dragHandle, micro, sizesOf, standing } from "./resize.harness.ts";
 import { dragRing, fieldsOf } from "./transform.harness.ts";
@@ -74,9 +74,10 @@ test("in Select a right click on empty ground in Dach offers the obstacles after
 
   clickAt(editor, EMPTY, RIGHT);
 
-  expect(menuOf(editor).slice(-5)).toEqual([...OBSTACLES]);
+  // The surroundings and car places follow them (#951).
+  expect(menuOf(editor).slice(-8, -3)).toEqual([...OBSTACLES]);
   // The add list lists the same five, in this order.
-  expect(GROUND_ACTIONS).toEqual([...OBSTACLES]);
+  expect(OBSTACLE_ACTIONS).toEqual([...OBSTACLES]);
 
   // Where the filter picks no obstacles, the ground offers none.
   key(editor, "escape");

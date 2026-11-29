@@ -5,6 +5,7 @@ mod arms;
 mod balconies;
 mod balcony_look;
 mod benchmark;
+mod car_places;
 mod collide;
 mod delete;
 mod delete_point;
@@ -18,8 +19,10 @@ mod edit_shape;
 mod elements;
 mod existing_pv;
 mod face_notes;
+mod fences;
 mod fixed_face;
 mod free_lines;
+mod ground_surfaces;
 mod import_building;
 mod insert_point;
 mod items;
@@ -128,6 +131,9 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::RoofWindow { .. }
         | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -149,6 +155,9 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::RoofWindow { .. }
         | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

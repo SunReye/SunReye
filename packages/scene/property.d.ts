@@ -1,5 +1,7 @@
 // What the engine's `set` operation sets (ADR 31), as `crates/scene` reads it.
 
+import type { FenceFinish, SurfaceFinish } from "./ground.d.ts";
+
 /** What a roof face is covered with: a note only, every face is drawn and shades alike. */
 export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
 
@@ -42,6 +44,29 @@ export type Property =
        * as it was. */
       readonly property: "pitchConfirmed";
       readonly value?: boolean;
+    }
+  | {
+      /** A ground surface's or a fence's finish, one of its kind's (`wrong_kind`); it always has
+       * one. */
+      readonly property: "finish";
+      readonly value: SurfaceFinish | FenceFinish;
+    }
+  | {
+      /** A car place's EVCC loadpoint device, by the core's device id: the engine does not check
+       * it. Without one its car shows nowhere. */
+      readonly property: "device";
+      readonly value?: number;
+    }
+  | {
+      /** A car place's car's paint, `#rrggbb` (`invalid_colour`); the host's default without. */
+      readonly property: "colour";
+      readonly value?: string;
+    }
+  | {
+      /** A car place's uploaded body, its SHA-256 in lowercase hex (`invalid_body`); the default
+       * body without. */
+      readonly property: "body";
+      readonly value?: string;
     }
   | {
       /** A window's, a French window's or a front door's night light; auto without one. A garage

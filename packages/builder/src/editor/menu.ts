@@ -5,7 +5,7 @@ import type { Code } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
-import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
+import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 
@@ -65,11 +65,11 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", "balcony", "roofItem", "obstacle"],
-  rotate: ["building", "part", "point", "roofItem", "obstacle"],
-  resize: ["building", "part", "opening", "balcony", "roofItem", "obstacle"],
-  [EDIT_POINTS]: ["building", "part"],
-  duplicate: ["building", "part", "opening", "balcony", "roofItem", "obstacle"],
+  move: ["building", "part", "point", "opening", "balcony", "roofItem", ...GROUND],
+  rotate: ["building", "part", "point", "roofItem", ...GROUND],
+  resize: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
+  [EDIT_POINTS]: ["building", "part", "fence"],
+  duplicate: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
   delete: [
     "building",
     "part",
@@ -80,7 +80,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "balcony",
     "roofItem",
     "existingPv",
-    "obstacle",
+    ...GROUND,
   ],
   properties: [],
 };

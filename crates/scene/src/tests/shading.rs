@@ -1,12 +1,16 @@
 //! What shades is handed over (ADR 35 *Physics*, #952): the engine hands the `pv` crate the faces
 //! and solids of buildings with their overhangs, open parts' roofs, roof chimneys, balconies and
-//! obstacles, and nothing for openings, posts, drawings or any kind not listed.
+//! obstacles, and nothing for openings, posts, drawings, what lies on the ground (ground surfaces,
+//! car places, fences) or any kind not listed.
 
 use std::collections::BTreeSet;
 
 use serde_json::json;
 
 use super::balconies::balcony;
+use super::car_places::car_place;
+use super::fences::fence;
+use super::ground_surfaces::surface;
 use super::obstacles::obstacle;
 use super::openings::{apply, opening};
 use super::roof_chimneys::chimney;
@@ -607,6 +611,19 @@ fn add_house_items(engine: &mut Engine) -> ([Id; 2], Vec<Id>) {
     ([chimney_id, balcony_id], excluded)
 }
 
+/// Adds a ground surface, a car place and a fence, which lie on the ground and shade nothing;
+/// returns every id they hold, a fence's points and lines included.
+fn add_ground_items(engine: &mut Engine) -> Vec<Id> {
+    [
+        surface([20.0, 20.0], &json!({})),
+        car_place([26.0, 20.0], &json!({})),
+        fence([20.0, 28.0], &json!({})),
+    ]
+    .iter()
+    .flat_map(|operation| apply(engine, operation).unwrap().created)
+    .collect()
+}
+
 #[test]
 fn a_scene_with_every_kind_hands_over_only_the_shading_ids_matching_what_is_drawn() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
@@ -621,6 +638,7 @@ fn a_scene_with_every_kind_hands_over_only_the_shading_ids_matching_what_is_draw
         .created;
     let (house_items, item_excluded) = add_house_items(&mut engine);
     let (face_obstacles, solid_obstacles) = add_all_obstacles(&mut engine);
+    let ground = add_ground_items(&mut engine);
 
     let shading = engine.shading().unwrap();
     let (got_faces, got_solids) = (face_ids(&shading), solid_ids(&shading));
@@ -640,6 +658,7 @@ fn a_scene_with_every_kind_hands_over_only_the_shading_ids_matching_what_is_draw
         .into_iter()
         .chain(carport_excluded)
         .chain(drawing)
+        .chain(ground)
     {
         assert!(!got_faces.contains(&id), "{id:?} must not shade as a face");
         assert!(

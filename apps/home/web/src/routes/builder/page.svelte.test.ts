@@ -7,6 +7,7 @@ import { render } from "vitest-browser-svelte";
 import { press } from "../../lib/editor/pointer.harness.ts";
 import { onCanvas, onDesktop, played, watched } from "../../lib/editor/canvas.harness.ts";
 import { settle } from "../../lib/motion/clock.harness.ts";
+import { problem } from "../../lib/api/core.harness.ts";
 import { emptyCore, fakeCore, keepOffline, noLayout } from "../route.harness.ts";
 import Page from "./+page.svelte";
 
@@ -21,13 +22,16 @@ afterEach(() => {
 /**
  * A core that keeps the layout it was last sent and reads it back as sent, without warnings: the
  * route reads only what a change holds too, its strings and its document, and the warnings a
- * layout answers with.
+ * layout answers with. It knows nothing else.
  */
 function keeping() {
   const puts: string[] = [];
 
   const core = () =>
     fakeCore(async (request) => {
+      if (!new URL(request.url).pathname.endsWith("/api/v1/layout"))
+        return problem(404, "not.found");
+
       if (request.method === "PUT") puts.push(await request.text());
 
       const stored = puts.at(-1);

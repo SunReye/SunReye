@@ -82,6 +82,7 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
             "drawLine",
             "drawRectangle",
             "duplicate",
+            "extendFence",
             "importBuilding",
             "insertPoint",
             "move",

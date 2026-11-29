@@ -1,10 +1,13 @@
-// Adding what stands on the ground (ADR 35 *Obstacles*, ADR 31 *A face spot and a ground spot*,
-// #950): a box, a cylinder, a broadleaf, a conifer or a hedge from the ground's menu, its middle at
-// the ground spot, or from the add list, under the screen's middle, each in its kind's usual size.
-// The engine says where one is refused; the new one is picked.
+// Adding what stands on the ground (ADR 35 *Obstacles*, *Surroundings*, *Car places*, ADR 31 *A
+// face spot and a ground spot*, #950, #951): a box, a cylinder, a broadleaf, a conifer, a hedge, a
+// ground surface, a fence or a car place from the ground's menu, its middle at the ground spot, or
+// from the add list, under the screen's middle, each in its kind's usual size. The ground spot is
+// on the ground or on what lies flat on it. The engine says where one is refused; the new one is
+// picked.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { AddedObstacle, Answer, Engine, Hit, Ray, Refused } from "@sunreye/scene";
+import type { AddedObject, AddedObstacle, Answer, Engine, Hit, Ray, Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
+import type { GROUND } from "./filter.ts";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 import type { Flat } from "./sizing.ts";
@@ -17,21 +20,52 @@ const OBSTACLES = {
   "add.hedge": { kind: "hedge" },
 } as const satisfies Record<string, AddedObstacle>;
 
-/** What stands on the ground, asked for from the menu or the add list. */
-export type Grounding = keyof typeof OBSTACLES;
+/** What lies on the ground beside the obstacles, by its kind. */
+const LYING = {
+  "add.groundSurface": "groundSurface",
+  "add.fence": "fence",
+  "add.carPlace": "carPlace",
+} as const satisfies Record<string, (typeof GROUND)[number]>;
 
-/** By what each asks for, in the lists' and the menu's order. */
-export const GROUND_ACTIONS: readonly Grounding[] = [
+/** What stands on the ground, asked for from the menu or the add list. */
+export type Grounding = keyof typeof OBSTACLES | keyof typeof LYING;
+
+/** The obstacles by what each asks for, in the lists' and the menu's order. */
+export const OBSTACLE_ACTIONS = [
   "add.box",
   "add.cylinder",
   "add.broadleaf",
   "add.conifer",
   "add.hedge",
-];
+] as const satisfies Grounding[];
 
-const GROUND_ITEMS = GROUND_ACTIONS.map((action) => ({ action }));
+/** The surroundings and car places, after them. */
+export const SURROUNDING_ACTIONS = [
+  "add.groundSurface",
+  "add.fence",
+  "add.carPlace",
+] as const satisfies Grounding[];
 
-export const isGrounding = (action: string): action is Grounding => action in OBSTACLES;
+export const GROUND_ACTIONS: readonly Grounding[] = [...OBSTACLE_ACTIONS, ...SURROUNDING_ACTIONS];
+
+export const isGrounding = (action: string): action is Grounding =>
+  action in OBSTACLES || action in LYING;
+
+const isLying = (grounding: Grounding): grounding is keyof typeof LYING => grounding in LYING;
+
+/** What `grounding` adds, and the kind it is picked as. */
+function objectOf(grounding: Grounding): readonly [AddedObject, (typeof GROUND)[number]] {
+  if (isLying(grounding)) {
+    const kind = LYING[grounding];
+
+    return [{ kind }, kind];
+  }
+
+  return [{ kind: "obstacle", obstacle: OBSTACLES[grounding] }, "obstacle"];
+}
+
+/** What lies flat on the ground: a right click on it strikes the ground spot too. */
+const FLAT = new Set<string>(["groundSurface", "carPlace"]);
 
 export interface Grounds {
   readonly engine: Pick<Engine, "apply">;
@@ -51,17 +85,28 @@ export class Ground {
     this.#reach = reach;
   }
 
-  /** The filter picks obstacles: the add list offers them. */
+  /** The filter picks what stands on the ground: the add list offers it. */
   get offered(): boolean {
-    return this.#reach.picks.filter.pickable.includes("obstacle");
+    return this.#items.length > 0;
   }
 
-  /** What a right click along `ray` that `struck` what it did offers: on empty ground, where the
-   * filter picks obstacles, each of them, at the ground spot. */
-  menu(struck: Hit | undefined, ray: Ray): readonly { readonly action: Grounding }[] {
-    this.#spot = struck === undefined && this.offered ? onGround(ray) : undefined;
+  /** What the add list and the ground's menu offer: each the filter picks. */
+  get #items(): readonly { readonly action: Grounding }[] {
+    const { pickable } = this.#reach.picks.filter;
 
-    return this.#spot === undefined ? [] : GROUND_ITEMS;
+    return GROUND_ACTIONS.flatMap((action) =>
+      pickable.includes(objectOf(action)[1]) ? [{ action }] : [],
+    );
+  }
+
+  /** What a right click along `ray` that `struck` what it did offers: on empty ground, or on what
+   * lies flat on it, each the filter picks, at the ground spot. */
+  menu(struck: Hit | undefined, ray: Ray): readonly { readonly action: Grounding }[] {
+    const ground = struck === undefined || FLAT.has(struck.kind);
+
+    this.#spot = ground && this.offered ? onGround(ray) : undefined;
+
+    return this.#spot === undefined ? [] : this.#items;
   }
 
   /** Whether `grounding` is offered: from the open menu at its ground spot, or from the list. */
@@ -77,17 +122,19 @@ export class Ground {
 
     if (ground === undefined || !this.offered) return;
 
-    const answer = engine.apply({
-      op: "add",
-      object: { kind: "obstacle", obstacle: OBSTACLES[grounding] },
-      place: { ground },
-    });
+    const [object, kind] = objectOf(grounding);
+    const answer = engine.apply({ op: "add", object, place: { ground } });
 
     const taken = stepped(answer);
 
     if ("refused" in answer) {
       if (menu !== undefined) picks.open(menu.at, refusedIn(menu, grounding, answer));
-    } else if (taken) picks.take(answer.created.map((id) => ({ id, kind: "obstacle" })));
+    } else if (taken) {
+      // The new item's own id comes first, before a fence's points and lines.
+      const [id] = answer.created;
+
+      if (id !== undefined) picks.take([{ id, kind }]);
+    }
   }
 }
 

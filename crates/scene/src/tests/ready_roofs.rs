@@ -43,6 +43,9 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::RoofWindow { .. }
             | Derived::ExistingPv { .. }
             | Derived::Obstacle { .. }
+            | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. }
+            | Derived::Fence { .. }
             | Derived::Point { .. } => None,
         })
         .collect();

@@ -1,5 +1,5 @@
-// The row icons of what stands on its own: an obstacle on the ground (#950), a chimney on a roof
-// face (#948), a window and existing PV (#949).
+// The row icons of what stands on its own: an obstacle (#950) and what lies beside it (#951) on the
+// ground, a chimney (#948), a window and existing PV (#949) on a roof face.
 import type { Component } from "svelte";
 import Box from "@lucide/svelte/icons/box";
 import BrickWall from "@lucide/svelte/icons/brick-wall";
@@ -9,9 +9,13 @@ import SolarPanel from "@lucide/svelte/icons/solar-panel";
 import Shrub from "@lucide/svelte/icons/shrub";
 import TreeDeciduous from "@lucide/svelte/icons/tree-deciduous";
 import type { ObstacleKind } from "@sunreye/scene";
+import { GROUND_ICONS } from "./ground-icons.ts";
 
 export const ITEM_ICONS: Readonly<
-  Record<ObstacleKind | "roofChimney" | "roofWindow" | "existingPv", Component<{ class?: string }>>
+  Record<
+    ObstacleKind | "roofChimney" | "roofWindow" | "existingPv" | keyof typeof GROUND_ICONS,
+    Component<{ class?: string }>
+  >
 > = {
   box: Box,
   cylinder: Cylinder,
@@ -20,4 +24,5 @@ export const ITEM_ICONS: Readonly<
   roofChimney: BrickWall,
   roofWindow: PanelTop,
   existingPv: SolarPanel,
+  ...GROUND_ICONS,
 };

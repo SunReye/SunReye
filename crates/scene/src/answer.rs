@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
-use crate::ground::Obstacle;
+use crate::ground::{Car, CarPlace, Fence, Obstacle, Surface};
 use crate::items::{Light, OpeningKind};
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
@@ -51,6 +51,14 @@ pub enum Finish {
     Trunk,
     /// Existing PV's field: dark, mirroring the sky as a module does.
     Module,
+    /// A ground surface's, each a flat grey a step apart from the studio floor and the others.
+    Lawn,
+    Paving,
+    Driveway,
+    Gravel,
+    Path,
+    /// A car place's footprint.
+    Parking,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -212,6 +220,16 @@ pub enum Derived {
     /// A box, a cylinder, a tree or a hedge on the ground (ADR 35): as it is stored, and the
     /// level direction its width or length runs, one long.
     Obstacle { obstacle: Obstacle, along: Flat },
+    /// A ground surface (ADR 35): as it is stored, and the level direction its width runs.
+    GroundSurface { surface: Surface, along: Flat },
+    /// A car place (ADR 35): as it is stored, the way its width runs, and where its car stands.
+    CarPlace {
+        place: CarPlace,
+        along: Flat,
+        car: Car,
+    },
+    /// A fence (ADR 35): as it is stored. Its points and lines read as a drawing's do.
+    Fence { fence: Fence },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {
@@ -268,6 +286,8 @@ pub enum Code {
     IdBeyondCounter,
     /// A building's name blank or past 80 characters.
     InvalidName,
+    /// A car place's body would be no SHA-256 digest in lowercase hex.
+    InvalidBody,
     /// A colour that is not `#rrggbb`.
     InvalidColour,
     /// A number is not finite, or outside what its argument allows.
@@ -308,6 +328,8 @@ pub enum Code {
     OverlappingRoofItem,
     /// A wall item would reach past an end of its wall.
     PastWallEnd,
+    /// A fence would have fewer than two points.
+    TooFewPoints,
     /// A building made, moved, turned or sized would have its walls touch or cross another
     /// building's.
     TouchingBuilding,

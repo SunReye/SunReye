@@ -3,6 +3,7 @@ use serde::Deserialize;
 use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
+use crate::ground;
 use crate::scene::{Building, Part};
 use crate::{Code, Id, Refusal, roof};
 
@@ -22,6 +23,14 @@ impl MovePoint {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         if !self.to.iter().all(|at| at.is_finite()) {
             return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        if let Some(shaped) = ground::shaped(draft.scene, self.point, |fence| {
+            fence.put(self.point, self.to);
+
+            Ok(())
+        }) {
+            return shaped;
         }
 
         fixed::unedited(draft.scene, &[self.point])?;

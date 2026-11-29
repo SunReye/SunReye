@@ -6,7 +6,7 @@
 // roof view, all but its face and the roof items on it at half opacity; the night light of its
 // lit panes (#946). It holds what the engine answered and nothing it could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
-import type { Answer, Derived, Finish, Id, Mesh as Answered } from "@sunreye/scene";
+import type { Answer, Derived, Id, Mesh as Answered } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -16,18 +16,17 @@ import {
   MeshStandardMaterial,
 } from "three";
 import type { Point } from "../scene/geometry.ts";
-import { clay, darkGlass, field, foliage, leaf, roofing, wood } from "../scene/materials.ts";
+import { clay, roofing } from "../scene/materials.ts";
 import { finished, PLAIN } from "./finished.ts";
 import { Glow } from "./glow.ts";
+import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
+import { Lying } from "./lying.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
 
 /** The red a refusal's meshes are drawn in. */
 const RED = 0xef4444;
-
-/** An item's finishes, in the order of the materials its runs are drawn with. */
-const FINISHES: readonly Finish[] = ["frame", "glass", "lit", "leaf", "crown", "trunk", "module"];
 
 /** Whether `value` is a roof item of a kind, which lies on a face. */
 const isLying = (
@@ -54,11 +53,9 @@ export class Model {
     red: finished(() => new MeshStandardMaterial({ color: RED, roughness: 0.92 }), PLAIN),
   };
 
-  /** An item's materials, by `FINISHES`: an opening's frame in clay, proud of its wall, its panes
-   * dark or lit, an obstacle's crown and trunk in their clay tones, existing PV's field dark. */
-  readonly #item = [clay, darkGlass, () => this.glow.pane, leaf, foliage, wood, field].map((made) =>
-    finished(made, PLAIN),
-  );
+  /** An item's materials, by `ITEM_FINISHES`, its lit panes the glow's. */
+  readonly #item = itemMaterials(() => this.glow.pane);
+  readonly #lying = new Lying();
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();
@@ -102,6 +99,7 @@ export class Model {
    * by day is not laid, so a drag's answers cast no rays for it. */
   #moved(): void {
     this.#retrim();
+    this.#lying.layer(this.solids);
 
     if (this.glow.on) this.glow.lay(this.#built());
   }
@@ -171,8 +169,10 @@ export class Model {
     this.glow.learn(id, mesh);
     solid?.geometry.clearGroups();
 
+    this.#lying.learn(id, mesh, solid);
+
     for (const { finish, count } of runs) {
-      solid?.geometry.addGroup(start, count, FINISHES.indexOf(finish));
+      solid?.geometry.addGroup(start, count, ITEM_FINISHES.indexOf(finish));
       start += count;
     }
 
@@ -226,6 +226,7 @@ export class Model {
     this.#surfaces.delete(id);
     this.#tints.delete(id);
     this.#outlines.delete(id);
+    this.#lying.forget(id);
     this.glow.forget(id);
     this.#onFace.delete(id);
 

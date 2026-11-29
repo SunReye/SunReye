@@ -2,10 +2,11 @@
 // once after each answer. Move's and Rotate's gizmo stands over the selection; Resize's and Edit
 // shape's handles stand on the one selected object, and follow a drag's previews, as the engine
 // refuses reads while one runs. A selected opening or balcony has handles of its own in every
-// mode, an obstacle or a roof chimney in Resize.
+// mode, a roof chimney or what stands on the ground in Resize; a fence in Edit shape has its
+// points as a drawing's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import { EDIT_POINTS, type Mode } from "./filter.ts";
+import { EDIT_POINTS, lies, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
 import { itemHandles, itemOf } from "./item-handles.ts";
@@ -36,16 +37,15 @@ function following<On>(
   };
 }
 
-/** Whether `mode` stands handles of its own on `item`, or on the one object without one: an
- * obstacle, a chimney or a window only in Resize, as Move and Rotate keep the gizmo. */
+/** Whether `mode` stands handles of its own on `item`, or on the one object without one: a
+ * chimney, a window or what stands on the ground only in Resize, as Move and Rotate keep the
+ * gizmo. */
 function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
   if (item === undefined) return STANDING[mode] !== undefined;
 
   const { kind } = item.value;
 
-  return (
-    (kind !== "obstacle" && kind !== "roofChimney" && kind !== "roofWindow") || mode === "resize"
-  );
+  return (!lies(kind) && kind !== "roofChimney" && kind !== "roofWindow") || mode === "resize";
 }
 
 export class Grips {
@@ -98,7 +98,7 @@ export class Grips {
     if (ids.some((id) => reading.derived.get(id)?.kind === "existingPv")) return undefined;
 
     const grip = gripOf(reading);
-    const item = itemOf(reading, ids);
+    const item = itemOf(reading, ids, mode);
 
     if (grip === undefined || !owned(mode, item)) return grip;
 
@@ -107,7 +107,7 @@ export class Grips {
         ? this.#stood(ids, STANDING[mode])
         : following(
             item.value,
-            (on, { changed }) => itemOf(changed, [item.id])?.value ?? on,
+            (on, { changed }) => itemOf(changed, [item.id], mode)?.value ?? on,
             (on) => itemHandles(mode, item.id, on),
           );
 

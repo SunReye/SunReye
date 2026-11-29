@@ -460,7 +460,9 @@ fn tree_solids(crown: Crown, [x, z]: Flat, [radius, height]: [f64; 2]) -> Vec<So
     }
 }
 
-fn prism(drawing: &mut Drawing, corners: &[Flat; 4], height: f64) {
+/// The sides and top of an upright prism over `corners`, counter-clockwise seen from above,
+/// from the ground to `height`.
+pub(super) fn prism(drawing: &mut Drawing, corners: &[Flat; 4], height: f64) {
     for sheet in prism_faces(corners, height) {
         drawing.quad(sheet);
     }

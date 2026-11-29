@@ -112,4 +112,7 @@ export type Struck =
   | "roofItem"
   | "existingPv"
   | "balcony"
-  | "obstacle";
+  | "obstacle"
+  | "groundSurface"
+  | "carPlace"
+  | "fence";

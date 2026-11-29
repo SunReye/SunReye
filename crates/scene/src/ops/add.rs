@@ -3,15 +3,17 @@ use serde::Deserialize;
 use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::ground::{OnGround, Sized};
+use crate::ground::{CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
 use crate::items::lying::{self, Lying};
 use crate::items::{self, Against, Balcony, Light, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
 
-/// A new object of a kind, at its place (ADR 31): an opening or a balcony on a wall, a roof
-/// chimney on a roof face, an obstacle on the ground (ADR 35). A wall item's building keeps its
+/// A new object of a kind, at its place (ADR 31).
+///
+/// An opening or a balcony on a wall, a roof chimney on a roof face, an obstacle, a ground
+/// surface, a car place or a fence on the ground (ADR 35). A wall item's building keeps its
 /// recipe.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -21,7 +23,7 @@ pub struct Add {
 }
 
 /// What is added. A size left out is its kind's usual one.
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Object {
     Opening {
@@ -49,6 +51,12 @@ pub enum Object {
     },
     /// A box, a cylinder, a tree or a hedge.
     Obstacle { obstacle: Sized },
+    /// A rectangle on the plot with a finish.
+    GroundSurface(SurfaceSized),
+    /// A parking footprint with a device, a colour and a body.
+    CarPlace(CarPlaceSized),
+    /// A line on the ground through points, its points round the place.
+    Fence(FenceSized),
 }
 
 /// Where it is added.
@@ -113,16 +121,28 @@ impl Object {
             } => Made::Roof(lying::chimney([width, depth, height])),
             Self::RoofWindow { width, length } => Made::Roof(lying::window([width, length])),
             Self::ExistingPv { width, length } => Made::Roof(lying::existing_pv(width, length)),
-            Self::Obstacle { obstacle } => Made::Ground(obstacle),
+            Self::Obstacle { obstacle } => Made::Ground(Grounded::Obstacle(obstacle)),
+            Self::GroundSurface(surface) => Made::Ground(Grounded::Surface(surface)),
+            Self::CarPlace(place) => Made::Ground(Grounded::CarPlace(place)),
+            Self::Fence(fence) => Made::Ground(Grounded::Fence(fence)),
         }
     }
 }
 
-/// What is added, sized: a wall item's width and kind, a roof item's kind, or an obstacle.
+/// What is added, sized: a wall item's width and kind, a roof item's kind, or what lies on the
+/// ground.
 enum Made {
     Wall(f64, WallKind),
     Roof(RoofKind),
-    Ground(Sized),
+    Ground(Grounded),
+}
+
+/// What is added on the ground, before its place.
+enum Grounded {
+    Obstacle(Sized),
+    Surface(SurfaceSized),
+    CarPlace(CarPlaceSized),
+    Fence(FenceSized),
 }
 
 impl Add {
@@ -130,12 +150,12 @@ impl Add {
         let id = draft.id();
         // Only what stands on a wall takes a wall's place, and only an obstacle the ground's.
         let wrong = || Refusal::of(Code::WrongKind);
-        let (width, object) = match self.object.made() {
+        let (width, object) = match self.object.clone().made() {
             Made::Wall(width, object) => (width, object),
             Made::Roof(object) => return lie(draft.scene, id, object, self.place),
-            Made::Ground(obstacle) => {
+            Made::Ground(grounded) => {
                 return match self.place {
-                    Place::Ground { ground } => lay(draft, id, obstacle, ground),
+                    Place::Ground { ground } => lay(draft, id, grounded, ground),
                     Place::On { .. }
                     | Place::Wall { .. }
                     | Place::Spot { .. }
@@ -177,12 +197,26 @@ impl Add {
     }
 }
 
-/// Lays an obstacle of `sized` as `id` on the ground, its middle at `ground`; refused where a
-/// size is no positive number or a crown would reach the ground.
-fn lay(draft: &mut Draft<'_>, id: Id, sized: Sized, ground: Flat) -> Result<(), Refusal> {
-    let on = OnGround::Obstacle {
-        id,
-        obstacle: sized.at(ground),
+/// Lays `grounded` as `id` on the ground, its middle at `ground`; refused where it breaks its
+/// kind's rule.
+fn lay(draft: &mut Draft<'_>, id: Id, grounded: Grounded, ground: Flat) -> Result<(), Refusal> {
+    let on = match grounded {
+        Grounded::Obstacle(obstacle) => OnGround::Obstacle {
+            id,
+            obstacle: obstacle.at(ground),
+        },
+        Grounded::Surface(surface) => OnGround::GroundSurface {
+            id,
+            surface: surface.at(ground),
+        },
+        Grounded::CarPlace(place) => OnGround::CarPlace {
+            id,
+            place: place.at(ground),
+        },
+        Grounded::Fence(fence) => OnGround::Fence {
+            id,
+            fence: fence.at(ground, || draft.id()),
+        },
     };
 
     if let Some(code) = on.broken() {

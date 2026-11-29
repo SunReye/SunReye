@@ -13,9 +13,12 @@
     title,
     swatches,
     current,
+    plain = m.editor_swatch_clay(),
     onchoose,
   }: {
     title: string;
+    /** What the toggle for none is called: the clay without another word. */
+    plain?: string;
     swatches: readonly Swatch[];
     /** The part's own colour; none for the clay. */
     current: string | undefined;
@@ -44,8 +47,8 @@
       aria-label={title}
       bind:value={() => current ?? CLAY, onchoose}
     >
-      <ToggleGroup.Item value={CLAY} aria-label={m.editor_swatch_clay()}>
-        {m.editor_swatch_clay()}
+      <ToggleGroup.Item value={CLAY} aria-label={plain}>
+        {plain}
       </ToggleGroup.Item>
       {#each swatches as swatch (swatch.colour)}
         <ToggleGroup.Item value={swatch.colour} aria-label={swatch.name()}>

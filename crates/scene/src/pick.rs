@@ -54,8 +54,12 @@ pub enum Struck {
     ExistingPv,
     /// A balcony, out from its wall.
     Balcony,
-    /// A box, a cylinder, a tree or a hedge: its building and part are its own id.
+    /// A box, a cylinder, a tree or a hedge: its building and part are its own id, as for all
+    /// on the ground.
     Obstacle,
+    GroundSurface,
+    CarPlace,
+    Fence,
 }
 
 /// Where a ray struck a building's wall (GLOSSARY): what is added from the menu goes there.
@@ -115,10 +119,13 @@ pub fn struck(
         let Some(surfaces) = surfaces.filter(|_| !left_out.contains(&id)) else {
             continue;
         };
-        let best = nearest.as_ref().map_or(f64::MAX, |(distance, _)| *distance);
+        // Of hits equally near on the ground, the later's: it is drawn over the earlier.
+        let best = nearest
+            .as_ref()
+            .map_or(f64::MAX, |(distance, _)| distance.next_up());
 
-        if let Some((distance, _)) = first(surfaces, (ray, &cast), best, left_out) {
-            nearest = Some((distance, lying(id, ray, distance)));
+        if let Some((distance, (_, _, kind))) = first(surfaces, (ray, &cast), best, left_out) {
+            nearest = Some((distance, lying((id, kind), ray, distance)));
         }
     }
 
@@ -126,12 +133,12 @@ pub fn struck(
 }
 
 /// The hit on `id` on the ground, `distance` along `ray`: its building and part are its own.
-fn lying(id: Id, ray: &Ray, distance: f64) -> Hit {
+fn lying((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
     let ([x, y, z], [along_x, along_y, along_z]) = (ray.origin, ray.direction);
 
     Hit {
         id,
-        kind: Struck::Obstacle,
+        kind,
         building: id,
         part: id,
         at: [
@@ -213,7 +220,10 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::RoofItem
         | Struck::ExistingPv
         | Struck::Balcony
-        | Struck::Obstacle => None,
+        | Struck::Obstacle
+        | Struck::GroundSurface
+        | Struck::CarPlace
+        | Struck::Fence => None,
     };
 
     Hit {

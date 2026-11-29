@@ -9,10 +9,16 @@
     layout,
     load,
     locked,
+    connected,
+    body,
   }: {
     layout: SceneLayout;
     /** The camera stays put (ADR 35). */
     locked: boolean;
+    /** The loadpoints reporting a connected vehicle: their places park a car. */
+    connected: readonly number[];
+    /** Reads an uploaded car body. */
+    body: (id: string) => Promise<ArrayBuffer | undefined>;
     load: SceneLoad;
   } = $props();
 </script>
@@ -25,6 +31,8 @@
     <Scene3d
       {layout}
       {locked}
+      {connected}
+      {body}
       onready={() => {
         load.ready();
       }}

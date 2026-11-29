@@ -48,6 +48,7 @@ mod delete_point;
 mod draw_line;
 mod draw_rectangle;
 mod duplicate;
+mod extend_fence;
 mod import_building;
 mod insert_point;
 mod r#move;
@@ -71,6 +72,7 @@ operations! {
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
     duplicate::Duplicate,
+    extend_fence::ExtendFence,
     import_building::ImportBuilding,
     insert_point::InsertPoint,
     r#move::Move,
@@ -104,6 +106,7 @@ impl Operation {
             Self::MovePoint(MovePoint { point, .. }) | Self::DeletePoint(DeletePoint { point }) => {
                 vec![*point]
             }
+            Self::ExtendFence(ExtendFence { fence, .. }) => vec![*fence],
             Self::InsertPoint(InsertPoint { edge, .. })
             | Self::SetOverhang(SetOverhang { edge, .. }) => vec![*edge],
             Self::SetPitch(SetPitch { face, .. }) => vec![*face],

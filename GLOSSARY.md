@@ -572,6 +572,10 @@ _Avoid_: Car model
 A rectangle on the plot with one finish, such as lawn, paving or a driveway, drawn as a flat grey. Drawn only; it casts no shade.
 _Avoid_: Floor, texture
 
+**Fence**:
+A line through points on the plot with one height and one finish: wood, metal or a wall. Drawn only; it shades no module.
+_Avoid_: Wall (alone), barrier
+
 **Studio floor**:
 The light-grey ground the scene stands on, fading into the page. A plot without ground surfaces shows only it.
 _Avoid_: Lawn, ground plane

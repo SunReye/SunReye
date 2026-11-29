@@ -187,14 +187,15 @@ fn lying(on: &OnGround) -> Drawn {
     let mut reading = Reading::default();
     let id = on.id();
     let mesh = on.drawn();
-    let owners = |count: usize| vec![(id, id, Struck::Obstacle); count];
+    let (_, struck, _) = on.listed();
+    let owners = |count: usize| vec![(id, id, struck); count];
     let surfaces = mesh_of(&[&mesh]).map(|mesh| Surfaces {
         owners: owners(mesh.num_triangles()),
         mesh,
     });
 
     reading.meshes.insert(id, mesh);
-    reading.derived.insert(id, on.derived());
+    reading.derived.extend(on.values());
 
     Drawn { reading, surfaces }
 }

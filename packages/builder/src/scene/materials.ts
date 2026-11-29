@@ -70,6 +70,17 @@ export const TONE = {
   metal: 0x9da1a6,
 } as const;
 
+/** Each ground surface's flat grey, a step apart from the studio floor and from the others. */
+export const GROUND = {
+  lawn: 0xbcc2b8,
+  paving: 0xdcdcd8,
+  driveway: 0xb3b5b8,
+  gravel: 0xc4c1ba,
+  path: 0xe2ddd3,
+  /** A car place's footprint. */
+  parking: 0xa9acb0,
+} as const;
+
 /** How much stronger glass mirrors the sky than the sky lights the clay: the sky model is kept
  * dim as a light (light.ts), and would leave the glass blank. */
 const GLASS = 3;
@@ -146,6 +157,10 @@ export const foliage = (): MeshStandardMaterial => matte(TONE.foliage);
 
 /** A tree's trunk: clay with a breath of wood. */
 export const wood = (): MeshStandardMaterial => matte(TONE.wood);
+
+/** A ground surface of `finish`, in its flat grey. */
+export const groundFinish = (finish: keyof typeof GROUND) => (): MeshStandardMaterial =>
+  matte(GROUND[finish]);
 
 /**
  * A full-black module: black cells and backsheet under glass that mirrors the sky. Its emissive

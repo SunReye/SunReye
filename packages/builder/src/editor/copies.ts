@@ -5,7 +5,7 @@
 // one created element of its kind.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import type { Picked } from "./filter.ts";
+import { lies, type Picked } from "./filter.ts";
 
 type Corners = readonly (readonly [number, number])[];
 
@@ -72,12 +72,20 @@ export function copiesOf(
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
   const lying = created.filter((id) => roofKinds.has(changed.derived.get(id)?.kind));
 
-  // An item's or an obstacle's copy is one created element of its kind, in its original's order;
+  // An item's copy is one created element of its kind, in its original's order;
   // a copied building's own items are none of them.
-  const kinded = (kind: "opening" | "balcony" | "obstacle"): Picked[] =>
+  const kinded = (kind: "opening" | "balcony"): Picked[] =>
     named(kind).length === 0
       ? []
       : created.flatMap((id) => (changed.derived.get(id)?.kind === kind ? [{ id, kind }] : []));
+
+  // What stands on the ground is copied as one created item of its kind, in its original's
+  // order; a fence's points and lines are not picked.
+  const grounded = created.flatMap((id) => {
+    const kind = changed.derived.get(id)?.kind;
+
+    return kind !== undefined && lies(kind) ? [{ id, kind }] : [];
+  });
 
   return [
     ...buildings
@@ -87,6 +95,6 @@ export function copiesOf(
     ...lying.map((id) => ({ id, kind: "roofItem" as const })),
     ...kinded("opening"),
     ...kinded("balcony"),
-    ...kinded("obstacle"),
+    ...grounded,
   ];
 }

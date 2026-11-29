@@ -15,6 +15,7 @@
   import EditorZones from "./EditorZones.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
   import { mounted } from "./canvases.ts";
+  import { lendGarage, type Garage } from "./garage.ts";
 
   let {
     wasm,
@@ -24,6 +25,7 @@
     document: stored,
     refusal,
     cameras = "one",
+    garage,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -38,7 +40,12 @@
     refusal: (code: string) => string;
     /** One canvas switched between the cameras, or the Plan and the 3D camera side by side. */
     cameras?: "one" | "both";
+    /** The plant's loadpoints and the car-body upload a car place's inspector offers. */
+    garage?: Garage | undefined;
   } = $props();
+
+  // A car place's inspector reads it where it shows.
+  lendGarage(() => garage);
 
   /** The fixed zones along a canvas's sides (ADR 35 *Zones*): the bars across its top, the mode
    * rail down its left, and a sheet's peek along its foot. Taken once, as the canvases are. */

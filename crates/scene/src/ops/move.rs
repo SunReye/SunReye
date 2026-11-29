@@ -3,7 +3,9 @@ use serde::Deserialize;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
+use crate::ground::OnGround;
 use crate::items::lying;
+use crate::scene::Scene;
 use crate::{Code, Id, Refusal};
 use crate::{ground, items};
 
@@ -40,6 +42,26 @@ impl Move {
         }
     }
 
+    /// Moves what stands on the ground and a fence's points among the ids; answers the others.
+    fn grounded(&self, scene: &mut Scene) -> Vec<Id> {
+        let (lying, ids): (Vec<Id>, Vec<Id>) =
+            self.ids.iter().partition(|id| ground::holds(scene, **id));
+        // A fence's points go alone, as a drawing's do; with their fence, with it.
+        let (held, ids): (Vec<Id>, Vec<Id>) = ids
+            .iter()
+            .partition(|id| ground::holding(scene, **id).is_some());
+
+        for on in &mut scene.ground {
+            if lying.contains(&on.id()) {
+                on.moved(self.offset);
+            } else if let OnGround::Fence { fence, .. } = on {
+                fence.moved(self.offset, Some(&held));
+            }
+        }
+
+        ids
+    }
+
     /// Moves openings along their walls, or buildings, parts, points and what stands on the
     /// ground by the offset.
     fn placed(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
@@ -67,17 +89,7 @@ impl Move {
                 .try_for_each(|&id| items::moved(draft.scene, id, self.offset, self.up, keeping));
         }
 
-        let (lying, ids): (Vec<Id>, Vec<Id>) = self
-            .ids
-            .iter()
-            .partition(|id| ground::holds(draft.scene, **id));
-
-        for on in &mut draft.scene.ground {
-            if lying.contains(&on.id()) {
-                on.moved(self.offset);
-            }
-        }
-
+        let ids = self.grounded(draft.scene);
         let moved = selection::moved(draft.scene, &ids);
         let touching = shape::touching(draft.scene, &moved);
         let overlapping = shape::overlapping(draft.scene, &moved);

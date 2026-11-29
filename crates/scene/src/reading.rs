@@ -14,11 +14,12 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
     let unknown: Vec<Id> = ids
         .iter()
         .filter(|&&id| {
-            let on = scene.ground.iter().find(|on| on.id() == id);
+            // What it holds reads it whole: a fence's point or line its fence.
+            let on = scene.ground.iter().find(|on| on.ids().contains(&id));
 
             if let Some(on) = on {
-                reading.meshes.insert(id, on.drawn());
-                reading.derived.insert(id, on.derived());
+                reading.meshes.insert(on.id(), on.drawn());
+                reading.derived.extend(on.values());
             }
 
             on.is_none()

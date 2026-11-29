@@ -25,6 +25,9 @@ const ROWS = {
   cylinder: m.editor_row_cylinder,
   tree: m.editor_row_tree,
   hedge: m.editor_row_hedge,
+  groundSurface: m.editor_row_ground_surface,
+  fence: m.editor_row_fence,
+  carPlace: m.editor_row_car_place,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a roof item is called where no row names it. */
@@ -55,6 +58,12 @@ export function kindWords(kind: Kind): string {
   if (kind === "balcony") return m.editor_balcony();
 
   if (kind === "obstacle") return m.editor_kind_obstacle();
+
+  if (kind === "groundSurface") return m.editor_kind_ground_surface();
+
+  if (kind === "fence") return m.editor_kind_fence();
+
+  if (kind === "carPlace") return m.editor_kind_car_place();
 
   if (kind === "part") return m.editor_kind_part();
 

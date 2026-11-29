@@ -108,6 +108,9 @@ const OWN_MESH = new Set<Element["kind"]>([
   "roofWindow",
   "existingPv",
   "obstacle",
+  "groundSurface",
+  "carPlace",
+  "fence",
 ]);
 
 /** Whether `element` is one of `asked` or of a building or part asked. */

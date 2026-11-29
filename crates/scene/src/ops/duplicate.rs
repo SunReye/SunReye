@@ -93,7 +93,7 @@ impl Duplicate {
             // A part's copy joins its building, which keeps its id.
             piece.copy.ids().skip(usize::from(piece.host.is_some()))
         });
-        let copied = copied.chain(lying.iter().map(OnGround::id));
+        let copied = copied.chain(lying.iter().flat_map(OnGround::ids));
         let mut ids: BTreeMap<Id, Id> = copied.map(|id| (id, id)).collect();
 
         for copy in ids.values_mut() {
@@ -251,10 +251,8 @@ fn reach(pieces: &[Piece], lying: &[OnGround]) -> (f64, f64) {
 /// Lays the copies of `lying` `by` metres east, each under its id in `ids`.
 fn laid(draft: &mut Draft<'_>, lying: Vec<OnGround>, ids: &BTreeMap<Id, Id>, by: f64) {
     for mut on in lying {
-        let id = ids.get(&on.id()).copied().unwrap_or_else(|| on.id());
-
         on.moved([by, 0.0]);
-        on.rename(id);
+        on.rename(|id| ids.get(&id).copied().unwrap_or(id));
         draft.scene.ground.push(on);
     }
 }

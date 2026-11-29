@@ -11,6 +11,8 @@ import type {
   Standing,
   Template,
 } from "./names.d.ts";
+import type { ExtendFence } from "./ground.d.ts";
+import type { PointOperation } from "./points.d.ts";
 import type { Property } from "./property.d.ts";
 
 export type { Covering, Light, Property } from "./property.d.ts";
@@ -57,12 +59,6 @@ export type Operation =
       readonly ids: readonly Id[];
     }
   | {
-      /** Joins the two edges at a point: the first by direction keeps its id, and faces that rose
-       * from the two merge, the larger keeping its id. */
-      readonly op: "deletePoint";
-      readonly point: Id;
-    }
-  | {
       /** A chain of lines from click to click, joined to the drawing it touches: a building
        * without a part. Crossings split both lines; lines on top of each other are one. */
       readonly op: "drawLine";
@@ -100,13 +96,6 @@ export type Operation =
       readonly eaveHeight: number;
       /** Each roof face's corners in order, each x, y, z. */
       readonly faces: readonly (readonly (readonly [number, number, number])[])[];
-    }
-  | {
-      /** Splits an edge with a new point: the start piece keeps the edge's id. */
-      readonly op: "insertPoint";
-      readonly edge: Id;
-      /** Metres from the edge's start, inside the edge. */
-      readonly offset: number;
     }
   | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
@@ -208,14 +197,6 @@ export type Operation =
       readonly standing?: Standing;
     }
   | {
-      /** A point on a base edge moves that edge and its faces keep their pitch; a point on a
-       * computed line keeps its height and its faces' pitches are solved. */
-      readonly op: "movePoint";
-      readonly point: Id;
-      /** x and z. */
-      readonly to: readonly [number, number];
-    }
-  | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
        * naming the buildings in the way). A box and a hedge add the angle to their rotation. */
       readonly op: "rotate";
@@ -297,4 +278,6 @@ export type Operation =
       readonly face: Id;
       /** Above 0 and under 90. */
       readonly pitch: number;
-    };
+    }
+  | PointOperation
+  | ExtendFence;

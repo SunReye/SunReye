@@ -1,6 +1,7 @@
 // What the inspector offers to set that no handle sizes (#944, ADR 35): the swatches beside a custom
-// colour, the coverings, a glass opening's night lights, and the entry each choice sends.
-import type { Covering, Id, Light } from "@sunreye/scene";
+// colour, the coverings, a glass opening's night lights, a ground surface's and a fence's finishes,
+// a car's swatches, and the entry each choice sends.
+import type { Covering, FenceFinish, Id, Light, SurfaceFinish } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { Entry } from "./surfaces.ts";
 
@@ -89,3 +90,44 @@ export const named = (id: Id, text: string): Settable =>
 /** A mark ticked or not: not ticked clears it. */
 export const marked = (id: Id, property: "open" | "pitchConfirmed", ticked: boolean): Settable =>
   ticked ? { ids: [id], property, value: true } : { ids: [id], property };
+
+/** A ground surface's finishes, in the order offered. */
+export const SURFACE_FINISHES = {
+  lawn: m.editor_finish_lawn,
+  paving: m.editor_finish_paving,
+  driveway: m.editor_finish_driveway,
+  gravel: m.editor_finish_gravel,
+  path: m.editor_finish_path,
+} satisfies Record<SurfaceFinish, () => string>;
+
+/** A fence's finishes, in the order offered. */
+export const FENCE_FINISHES = {
+  wood: m.editor_finish_wood,
+  metal: m.editor_finish_metal,
+  wall: m.editor_finish_wall,
+} satisfies Record<FenceFinish, () => string>;
+
+const isFinish = (value: string): value is SurfaceFinish | FenceFinish =>
+  value in SURFACE_FINISHES || value in FENCE_FINISHES;
+
+/** A finish chosen for `id`; a pressed toggle tapped again, "", is none. */
+export const finished = (id: Id, chosen: string): Settable | undefined =>
+  isFinish(chosen) ? { ids: [id], property: "finish", value: chosen } : undefined;
+
+/** Common car colours. */
+export const CAR_SWATCHES: readonly Swatch[] = [
+  { colour: "#f4f4f2", name: m.editor_swatch_white },
+  { colour: "#1c1d1f", name: m.editor_swatch_black },
+  { colour: "#b9bcc0", name: m.editor_swatch_silver },
+  { colour: "#a3221c", name: m.editor_swatch_red },
+  { colour: "#1f3f73", name: m.editor_swatch_blue },
+];
+
+/** A car colour chosen for car place `id`: the clay toggle, the default paint, clears it. */
+export function painted(id: Id, chosen: string): Settable | undefined {
+  if (chosen === "") return undefined;
+
+  return chosen === CLAY
+    ? { ids: [id], property: "colour" }
+    : { ids: [id], property: "colour", value: chosen };
+}
