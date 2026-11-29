@@ -221,11 +221,14 @@ fn a_typed_size_off_the_face_or_not_positive_is_refused_and_a_dragged_one_stops_
         apply(&mut engine, &sized(13, "height", -1.0)),
         refused(Code::InvalidNumber, &[13])
     );
-    // A chimney has no sill, an opening no depth.
-    assert_eq!(
-        apply(&mut engine, &sized(13, "sill", 1.0)),
-        refused(Code::WrongKind, &[13])
-    );
+    // A chimney has none of the handles of a wall item's or an obstacle's own.
+    for handle in ["sill", "railing", "floor", "radius", "length"] {
+        assert_eq!(
+            apply(&mut engine, &sized(13, handle, 1.0)),
+            refused(Code::WrongKind, &[13]),
+            "{handle}"
+        );
+    }
     assert_eq!(engine.save().unwrap(), before);
 
     engine.begin(&operation(&sized(13, "width", 0.6))).unwrap();
