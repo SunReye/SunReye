@@ -101,12 +101,20 @@ test("in Lay row a refused preview keeps the last valid row and draws it red, an
   expect(editor.view.red).toEqual([]);
 });
 
-test("in Lay row with no module type a press asks for one", () => {
+test("in Lay row with no module type it asks for one, and a press is refused", () => {
   const { editor, engine } = bench(documentOf(ROOF));
 
   editor.filter("module");
-  clickAt(editor, onSouth([5, 6.5]));
   key(editor, "p");
+
+  expect(editor.view.asks).toBe("type");
+
+  // The first click selects the face; the second lays nothing.
+  clickAt(editor, onSouth([5, 6.5]));
+
+  expect(editor.view.asks).toBe("type");
+
+  clickAt(editor, onSouth([5, 6.5]));
   clickAt(editor, onSouth([5, 6.5]));
 
   expect(editor.view.refused?.code).toBe("no_module_type");

@@ -25,8 +25,8 @@ export interface View extends Shown, Shell, Picking, Toggles {
   /** The mode's handles the camera shows, in scene coordinates. */
   readonly handles: readonly Handle[];
   /** What the mode waits for: an object picked, and in Resize and Edit shape only one; in Lay
-   * row a roof face. */
-  readonly asks?: "object" | "face";
+   * row a module type in the document, then a roof face. */
+  readonly asks?: "object" | "face" | "type";
   /** Each canvas's labels, by the host's name for it. */
   readonly labels: Readonly<Record<string, Labelled>>;
 }
@@ -64,15 +64,20 @@ const PARTS: readonly (keyof Parts)[] = [
 const unchanged = (before: Parts, after: Parts): boolean =>
   PARTS.every((part) => after[part] === before[part]);
 
-/** What `mode` waits for with `picking`'s selection: an object, one object, or Lay row's face. */
-function asksOf(mode: Mode, { selection, inspected }: Picking): View["asks"] {
+/** What `mode` waits for with `picking`'s selection: an object, one object, or Lay row's type
+ * where the document has none, else its face. */
+function asksOf(mode: Mode, { selection, inspected }: Picking, typed: boolean): View["asks"] {
   const several = SINGLE.includes(mode) && selection.length > 1;
 
   if (GRIPPED.includes(mode) && (selection.length === 0 || several)) return "object";
 
   const faced = inspected.length === 1 && inspected[0]?.kind === "face";
 
-  return mode === "layRow" && !faced ? "face" : undefined;
+  if (mode !== "layRow") return undefined;
+
+  if (!typed) return "type";
+
+  return faced ? undefined : "face";
 }
 
 function viewOf({
@@ -89,7 +94,7 @@ function viewOf({
   labels,
 }: Parts): View {
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
-  const asks = asksOf(mode, picking);
+  const asks = asksOf(mode, picking, saving.types.length > 0);
 
   return {
     mode,

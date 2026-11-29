@@ -39,6 +39,7 @@
   "editor_mode_edit_shape": "Edit shape",
   "editor_asks_face": "Pick a roof face.",
   "editor_asks_object": "Pick an object.",
+  "editor_asks_type": "Add a module type at the Modules level.",
   "editor_value_box": "Values",
   "editor_field_distance": "Distance",
   "editor_field_direction": "Direction",
