@@ -7,11 +7,14 @@ import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
+import { addChimney, chimneyAddable, faceOf, isAddingChimney } from "./roof-adding.ts";
+import type { AddingChimney } from "./roof-adding.ts";
 
-/** What is added from a list or a menu: a ready shape or an opening. */
-export type Offered = Ready | Adding;
+/** What is added from a list or a menu: a ready shape, an opening or a roof chimney. */
+export type Offered = Ready | Adding | AddingChimney;
 
-export const isOffered = (action: string): action is Offered => isReady(action) || isAdding(action);
+export const isOffered = (action: string): action is Offered =>
+  isReady(action) || isAdding(action) || isAddingChimney(action);
 
 export interface Offering {
   readonly engine: Readonly<Engine>;
@@ -39,8 +42,15 @@ export class Offers {
     return wallsOf(this.#reach) !== undefined;
   }
 
+  /** The add list offers a chimney: the filter picks roof items and a face is selected. */
+  get chimneys(): boolean {
+    return faceOf(this.#reach) !== undefined;
+  }
+
   offers(offered: Offered): boolean {
     const { shown } = this.#reach.picks;
+
+    if (isAddingChimney(offered)) return shown.faceSpot !== undefined || this.chimneys;
 
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
@@ -51,6 +61,7 @@ export class Offers {
   act(offered: Offered, menu?: Menu): void {
     if (isReady(offered))
       this.place(this.#ready.operationOf(offered, menu !== undefined, this.#sloped));
+    else if (isAddingChimney(offered)) addChimney(menu, this.#reach);
     else add(offered, menu, this.#reach);
   }
 
@@ -63,6 +74,7 @@ export class Offers {
     return [
       ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
       ...addable(struck, this.#reach),
+      ...chimneyAddable(struck, this.#reach),
     ];
   }
 

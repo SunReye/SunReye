@@ -66,11 +66,13 @@ export function copiesOf(
   // A building is the one element without a value: its copies come in its originals' order.
   const buildings = created.filter((id) => !changed.derived.has(id));
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
+  const lying = created.filter((id) => changed.derived.get(id)?.kind === "roofChimney");
 
   return [
     ...buildings
       .slice(0, named("building").length)
       .map((id) => ({ id, kind: "building" as const })),
     ...partsOf(engine, named("part"), parts).map((id) => ({ id, kind: "part" as const })),
+    ...lying.map((id) => ({ id, kind: "roofItem" as const })),
   ];
 }

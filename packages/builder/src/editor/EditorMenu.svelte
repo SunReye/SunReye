@@ -30,6 +30,7 @@
     "add.frenchWindow": m.editor_menu_add_french_window,
     "add.frontDoor": m.editor_menu_add_front_door,
     "add.garageDoor": m.editor_menu_add_garage_door,
+    "add.roofChimney": m.editor_menu_add_roof_chimney,
     ...READY_WORDS,
   } satisfies Record<Choice, () => string>;
 </script>

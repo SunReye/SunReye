@@ -30,14 +30,21 @@ const KINDS = new Map<string, OpeningKind>(OPENINGS.map((kind) => [`add.${kind}`
 
 export const isAdding = (action: string): action is Adding => KINDS.has(action);
 
-/** An opening's sizes the inspector takes a typed value for. */
-const SIZES = { openingWidth: "width", openingHeight: "height", sill: "sill" } as const;
+/** An opening's and a roof chimney's sizes the inspector takes a typed value for. */
+const SIZES = {
+  openingWidth: "width",
+  openingHeight: "height",
+  sill: "sill",
+  chimneyWidth: "width",
+  chimneyDepth: "depth",
+  chimneyHeight: "height",
+} as const;
 
 export type Sizing = keyof typeof SIZES;
 
 export const isSizing = (field: string): field is Sizing => field in SIZES;
 
-/** The Resize that sets the size `field` of the opening `id`. */
+/** The Resize that sets the size `field` of the opening or roof chimney `id`. */
 export const sizing = (id: Id, field: Sizing, value: number): Operation => ({
   op: "resize",
   id,

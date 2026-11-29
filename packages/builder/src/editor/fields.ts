@@ -64,17 +64,31 @@ const openingOf = (values: Extract<Inspected["values"], { kind: "opening" }>): G
   ],
 });
 
-/** What is to be known of `inspected` beside their numbers: that an opening needs a new place. */
+/** A roof chimney's width, depth and height, each typed as Resize sizes it. */
+const chimneyOf = (values: Extract<Inspected["values"], { kind: "roofChimney" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "chimneyWidth"),
+    metres(m.editor_field_depth(), values.depth, "chimneyDepth"),
+    metres(m.editor_field_tall(), values.height, "chimneyHeight"),
+  ],
+});
+
+/** Whether `values` are an item's that needs a new place. */
+const placeless = ({ values }: Inspected): boolean =>
+  (values?.kind === "opening" || values?.kind === "roofChimney") && values.needsNewPlace;
+
+/** What is to be known of `inspected` beside their numbers: that an item needs a new place. */
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
-  inspected.some(({ values }) => values?.kind === "opening" && values.needsNewPlace)
-    ? [m.editor_needs_new_place()]
-    : [];
+  inspected.some((one) => placeless(one)) ? [m.editor_needs_new_place()] : [];
 
 /** The groups of rows `one` shows, with `measured` where it measures it. */
 export function groupsOf(one: Inspected, measured?: Measured): readonly Group[] {
   const { values } = one;
 
   if (values?.kind === "opening") return [openingOf(values)];
+
+  if (values?.kind === "roofChimney") return [chimneyOf(values)];
 
   if (values?.kind === "face")
     return [

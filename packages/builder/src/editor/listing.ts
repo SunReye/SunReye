@@ -9,10 +9,25 @@ import type { Level } from "./surfaces.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
  * dormer, an opening what it is. */
-export type RowName = "building" | "drawing" | "part" | "dormer" | "face" | OpeningKind;
+export type RowName =
+  | "building"
+  | "drawing"
+  | "part"
+  | "dormer"
+  | "face"
+  | OpeningKind
+  | "roofChimney";
 
 /** The kinds a level lists under a building. */
-export type Under = "part" | "face" | "opening";
+export type Under = "part" | "face" | "opening" | "roofChimney";
+
+/** What a filter lets pick of each kind listed: a roof chimney is a roof item. */
+const PICKED = {
+  part: "part",
+  face: "face",
+  opening: "opening",
+  roofChimney: "roofItem",
+} as const satisfies Record<Under, Kind>;
 
 export interface Row {
   readonly id: Id;
@@ -32,7 +47,7 @@ export interface Row {
  * buildings. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
   buildings: ["part", "opening"],
-  modules: ["face"],
+  modules: ["face", "roofChimney"],
 };
 
 /** Counts rows by name, each from 1. */
@@ -52,6 +67,8 @@ const nameOf = ({ kind, standing, opening }: Element): RowName => {
   if (kind === "face") return "face";
 
   if (kind === "opening") return opening ?? "window";
+
+  if (kind === "roofChimney") return "roofChimney";
 
   return standing instanceof Object && "face" in standing ? "dormer" : "part";
 };
@@ -74,7 +91,7 @@ function rowsUnder(
             name: nameOf(element),
             number: next(nameOf(element)),
             depth: 1,
-            pickable: pickable.includes(under),
+            pickable: pickable.includes(PICKED[under]),
           },
         ]
       : [],
@@ -124,6 +141,15 @@ function rowsOf(
 
 const NONE: readonly Row[] = [];
 
+/** What a row of an element of `kind` selects it as; none for a kind no row lists. */
+function pickedAs(kind: Element["kind"] | undefined): Kind | undefined {
+  if (kind === "roofChimney") return PICKED[kind];
+
+  return kind === "building" || kind === "part" || kind === "face" || kind === "opening"
+    ? kind
+    : undefined;
+}
+
 /** The rows shown, made again only once the level, the filter or the scene's elements changed,
  * never while a drag runs, and the selection a row clicked makes. */
 export class Listing {
@@ -159,12 +185,9 @@ export class Listing {
 
   /** Selects the object of a row clicked, where the filter picks it; answers what it selected. */
   select(id: Id): Picked | undefined {
-    const kind = this.#picks.known.elementOf(id)?.kind;
+    const kind = pickedAs(this.#picks.known.elementOf(id)?.kind);
 
-    if (kind !== "building" && kind !== "part" && kind !== "face" && kind !== "opening")
-      return undefined;
-
-    if (!this.#picks.filter.pickable.includes(kind)) return undefined;
+    if (kind === undefined || !this.#picks.filter.pickable.includes(kind)) return undefined;
 
     this.#picks.take([{ id, kind }]);
 

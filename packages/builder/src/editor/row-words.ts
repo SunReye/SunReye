@@ -17,6 +17,7 @@ const ROWS = {
   frenchWindow: m.editor_row_french_window,
   frontDoor: m.editor_row_front_door,
   garageDoor: m.editor_row_garage_door,
+  roofChimney: m.editor_row_roof_chimney,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a row calls its object: its name, else its kind and number. */
@@ -65,6 +66,8 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
   const row = listed.find(({ id }) => id === one.id);
 
   if (row !== undefined) return rowWords(row);
+
+  if (one.values?.kind === "roofChimney") return m.editor_roof_chimney();
 
   return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
 }

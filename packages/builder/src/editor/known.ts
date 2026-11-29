@@ -95,10 +95,12 @@ export class Known {
   }
 }
 
-/** Whether `element` is drawn with a mesh of its own: a roof face, an opening, or a wall under its
- * wall-line edge's id, the edges of a part. */
+/** Whether `element` is drawn with a mesh of its own: a roof face, an opening, a roof chimney, or
+ * a wall under its wall-line edge's id, the edges of a part. */
 const meshed = ({ kind, part }: Element): boolean =>
-  kind === "face" || kind === "opening" || (kind === "edge" && part !== undefined);
+  OWN_MESH.has(kind) || (kind === "edge" && part !== undefined);
+
+const OWN_MESH = new Set<Element["kind"]>(["face", "opening", "roofChimney"]);
 
 /** Whether `element` is one of `asked` or of a building or part asked. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a ReadonlySet is read only; the rule cannot tell.

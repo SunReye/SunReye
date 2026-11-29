@@ -2,6 +2,7 @@
 import type { Component } from "svelte";
 import AppWindow from "@lucide/svelte/icons/app-window";
 import Box from "@lucide/svelte/icons/box";
+import BrickWall from "@lucide/svelte/icons/brick-wall";
 import DoorClosed from "@lucide/svelte/icons/door-closed";
 import House from "@lucide/svelte/icons/house";
 import PenLine from "@lucide/svelte/icons/pen-line";
@@ -19,4 +20,5 @@ export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>>
   frenchWindow: AppWindow,
   frontDoor: DoorClosed,
   garageDoor: DoorClosed,
+  roofChimney: BrickWall,
 };

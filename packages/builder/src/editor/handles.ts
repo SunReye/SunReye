@@ -29,6 +29,9 @@ const COLOURS = {
   slide: 0x334155,
   width: 0xea580c,
   height: 0x9333ea,
+  across: 0xea580c,
+  depth: 0x2563eb,
+  top: 0x9333ea,
 };
 
 /** What Edit shape has picked. */

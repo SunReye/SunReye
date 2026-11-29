@@ -7,6 +7,7 @@ import type { Answer, Engine, Id, Reading } from "@sunreye/scene";
 import { EDIT_POINTS, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
+import { chimneyHandles, chimneyOf, type Chimney } from "./chimney-handles.ts";
 import { openingHandles, type Opening } from "./opening-handles.ts";
 import type { Picks } from "./picks.ts";
 import { sizers } from "./sizing.ts";
@@ -93,6 +94,10 @@ export class Grips {
     if (reading === undefined || "refused" in reading) return undefined;
 
     const grip = gripOf(reading);
+    const chimney = chimneyOf(reading, ids);
+
+    if (grip !== undefined && chimney !== undefined) return this.#lying(grip, mode, chimney);
+
     const opening = openingOf(reading, ids);
 
     if (grip === undefined || (opening === undefined && STANDING[mode] === undefined)) return grip;
@@ -107,6 +112,20 @@ export class Grips {
           );
 
     return this.#following && { ...grip, fixed: this.#following.handles };
+  }
+
+  /** The grip on a chimney: Move's arrows and Rotate's ring, as on any selection, and in Resize
+   * its own handles, following its previews. */
+  #lying(grip: Grip, mode: Mode, { id, value }: { id: Id; value: Chimney }): Grip {
+    if (mode !== "resize") return grip;
+
+    this.#following = following(
+      value,
+      (on, { changed }) => chimneyOf(changed, [id])?.value ?? on,
+      (on) => chimneyHandles(mode, id, on),
+    );
+
+    return { ...grip, fixed: this.#following.handles };
   }
 
   /** `handles` on the one object `ids` name, read with its building; none for several. */

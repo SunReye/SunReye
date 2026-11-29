@@ -70,14 +70,15 @@ export interface Shown {
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
 
-/** The value box's values by name: `height` is an eave's, `tall` an opening's own, `rise` how far
- * up a drag went. */
+/** The value box's values by name: `height` is an eave's, `tall` an opening's or a chimney's own,
+ * `rise` how far up a drag went. */
 export type FieldName =
   | "distance"
   | "direction"
   | "angle"
   | "length"
   | "width"
+  | "depth"
   | "pitch"
   | "height"
   | "tall"
