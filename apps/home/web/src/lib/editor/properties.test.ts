@@ -7,6 +7,8 @@ import { bench, clickAt, made, saved } from "./editor.harness.ts";
 import { edits } from "./resize.harness.ts";
 import { GABLED, gabled, ON_GABLED } from "./shapes.harness.ts";
 
+const RIGHT = { button: 2 } as const;
+
 test("in Select a part's roof colour entered is one set, taken back by one undo", () => {
   const { editor, engine, calls } = bench(gabled());
   const before = saved(engine);
@@ -36,13 +38,15 @@ test("in Select a building's name is listed in its row and named on its inspecte
   editor.select(GABLED.building);
 
   expect(editor.view.inspected).toEqual([
-    { id: GABLED.building, kind: "building", name: "Garage" },
+    { id: GABLED.building, kind: "building", building: GABLED.building, name: "Garage" },
   ]);
 
   editor.enter({ ids: [GABLED.building], property: "name" });
 
   expect(editor.view.listed[0]?.label).toBeUndefined();
-  expect(editor.view.inspected).toEqual([{ id: GABLED.building, kind: "building" }]);
+  expect(editor.view.inspected).toEqual([
+    { id: GABLED.building, kind: "building", building: GABLED.building },
+  ]);
 });
 
 test("in Select a blank name is refused and said why", () => {
@@ -53,4 +57,19 @@ test("in Select a blank name is refused and said why", () => {
 
   expect(editor.view.refused).toEqual({ code: "invalid_name", ids: [GABLED.building] });
   expect(saved(engine)).toBe(before);
+});
+
+test("in Select Properties on a house right-clicked names its building on the part's page", () => {
+  const { editor } = bench(gabled());
+
+  clickAt(editor, ON_GABLED, RIGHT);
+  editor.act("properties", "menu");
+
+  expect(editor.view.inspected).toEqual([
+    expect.objectContaining({ id: GABLED.part, kind: "part", building: GABLED.building }),
+  ]);
+
+  editor.enter({ ids: [GABLED.building], property: "name", value: "Garage" });
+
+  expect(editor.view.inspected[0]).toMatchObject({ building: GABLED.building, name: "Garage" });
 });
