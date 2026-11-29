@@ -66,6 +66,17 @@ test("in Move a module picked shows the gizmo, and a drag of its x arrow moves i
   expect(placeOf(engine, 15)).toMatchObject({ at: [4.73, 1.95] });
 });
 
+test("in Move a module dragged off its face is drawn red and kept where it last fitted", () => {
+  const { editor, engine } = picked();
+
+  key(editor, "m");
+  // A metre east fits; 20 m east is off the face.
+  pointer(editor, "up", dragArrow(editor, "x", [1, 20]));
+
+  expect(placeOf(engine, 15)).toMatchObject({ at: [5.73, 1.95] });
+  expect(editor.view.red).toContain(15);
+});
+
 test("in Rotate a module picked turns a quarter about its own centre by a drag of the ring", () => {
   const { editor, engine } = picked();
 
