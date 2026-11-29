@@ -54,6 +54,7 @@ impl AddWallItem {
             edge: self.edge,
             offset: self.offset,
             width: self.width,
+            object: None,
         });
 
         Ok(())

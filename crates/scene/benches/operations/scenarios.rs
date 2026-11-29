@@ -55,7 +55,9 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
     // A Pultdach's outline there, drawn as points 88 to 91 and lines 92 to 95.
     let outline =
         json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]});
+    let window = json!({"kind": "opening", "opening": "window"});
     let alone = [
+        json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
         json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
         json!({"op": "delete", "ids": [26]}),
@@ -106,7 +108,8 @@ const fn needs(operation: &Operation) -> Needs {
     match operation {
         Operation::RoofFromLines(_) => Needs::Outline,
         Operation::DeletePoint(_) => Needs::Split,
-        Operation::AddRoofItem(_)
+        Operation::Add(_)
+        | Operation::AddRoofItem(_)
         | Operation::AddWallItem(_)
         | Operation::Delete(_)
         | Operation::DrawLine(_)
@@ -140,6 +143,7 @@ pub fn drag(step: u32) -> Result<Operation, Error> {
 #[must_use]
 pub const fn name(operation: &Operation) -> &'static str {
     match operation {
+        Operation::Add(_) => "add",
         Operation::AddRoofItem(_) => "addRoofItem",
         Operation::AddWallItem(_) => "addWallItem",
         Operation::Delete(_) => "delete",

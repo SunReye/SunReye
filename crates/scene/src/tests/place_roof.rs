@@ -521,6 +521,7 @@ fn a_moved_or_rotated_building_takes_its_recipe_along() {
         .apply(&Operation::Move(crate::Move {
             ids: vec![Id(1)],
             offset: [2.0, -1.5],
+            up: 0.0,
         }))
         .unwrap();
     alike(&engine.read(&[Id(1)]).unwrap(), &regenerated(&engine));
@@ -550,6 +551,7 @@ fn moving_some_of_a_buildings_points_drops_its_recipe() {
         .apply(&Operation::Move(crate::Move {
             ids: vec![Id(3), Id(4)],
             offset: [-1.0, 0.0],
+            up: 0.0,
         }))
         .unwrap();
 

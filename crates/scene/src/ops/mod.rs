@@ -39,6 +39,7 @@ macro_rules! operations {
 
 // A new operation is its module, declared here by name so that `cargo shear` sees it, and one
 // line in the list below: both in alphabetical order.
+mod add;
 mod add_roof_item;
 mod add_wall_item;
 mod delete;
@@ -60,6 +61,7 @@ mod set_overhang;
 mod set_pitch;
 
 operations! {
+    add::Add,
     add_roof_item::AddRoofItem,
     add_wall_item::AddWallItem,
     delete::Delete,
@@ -81,6 +83,7 @@ operations! {
     set_pitch::SetPitch,
 }
 
+pub use add::{Object, Place};
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
 pub use place_template::{LHouse, Template};
@@ -104,9 +107,13 @@ impl Operation {
                 Resize::Edge { id, .. }
                 | Resize::Corner { id, .. }
                 | Resize::Pitch { id, .. }
-                | Resize::EaveHeight { id, .. },
+                | Resize::EaveHeight { id, .. }
+                | Resize::Width { id, .. }
+                | Resize::Height { id, .. }
+                | Resize::Sill { id, .. },
             ) => vec![*id],
-            Self::AddRoofItem(_)
+            Self::Add(_)
+            | Self::AddRoofItem(_)
             | Self::AddWallItem(_)
             | Self::DrawLine(_)
             | Self::DrawRectangle(_)

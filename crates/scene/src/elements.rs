@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::items::{self, OpeningKind, Stood};
 use crate::scene::{Building, Item, Part, Scene};
 use crate::{Id, Standing};
 
@@ -23,6 +24,9 @@ pub struct Element {
     /// A part's: what it stands on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<Standing>,
+    /// An opening's: which it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opening: Option<OpeningKind>,
 }
 
 /// What kind of element: a building, or what `Derived` names.
@@ -36,8 +40,11 @@ pub enum Kind {
     Face,
     Edge,
     Point,
+    /// A wall item that is only a place.
     WallItem,
     RoofItem,
+    /// A window or a door: a wall item of that kind.
+    Opening,
 }
 
 /// Every element of `scene`, by id.
@@ -57,6 +64,7 @@ fn of(building: &Building) -> Vec<Element> {
         building: building.id,
         part,
         standing: None,
+        opening: None,
     };
     let mut elements = vec![element(building.id, Kind::Building, None)];
 
@@ -91,12 +99,16 @@ fn of(building: &Building) -> Vec<Element> {
     }
 
     for item in &building.items {
-        let (kind, part) = match *item {
-            Item::Wall { part, .. } => (Kind::WallItem, part),
-            Item::Roof { part, .. } => (Kind::RoofItem, part),
+        let (kind, opening) = match (Stood::of(item), item) {
+            (Some(stood), _) => items::listed(&stood.object),
+            (None, Item::Wall { .. }) => (Kind::WallItem, None),
+            (None, Item::Roof { .. }) => (Kind::RoofItem, None),
         };
 
-        elements.push(element(item.id(), kind, Some(part)));
+        elements.push(Element {
+            opening,
+            ..element(item.id(), kind, Some(item.part()))
+        });
     }
 
     elements

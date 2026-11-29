@@ -85,6 +85,19 @@ export const roofing = (colour?: string): MeshStandardMaterial => matte(TONE.roo
 /** The studio floor the plot stands on. */
 export const floor = (): MeshStandardMaterial => matte(TONE.floor);
 
+/** A pane: dark glass that mirrors the sky. */
+export function darkGlass(): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color: 0x151b22,
+    roughness: 0.06,
+    metalness: 0,
+    envMapIntensity: GLASS,
+  });
+}
+
+/** A door's leaf: a darker grey than its frame. */
+export const leaf = (): MeshStandardMaterial => matte(TONE.metal);
+
 /**
  * A full-black module: black cells and backsheet under glass that mirrors the sky. Its emissive
  * lights the cells only.

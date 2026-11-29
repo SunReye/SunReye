@@ -23,6 +23,9 @@ mod kept;
 mod r#move;
 mod move_point;
 mod nearby;
+mod opening_edits;
+mod opening_look;
+mod openings;
 mod pick;
 mod place_dormer;
 mod place_roof;
@@ -100,6 +103,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
         | Derived::RoofItem { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
@@ -114,6 +118,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
         | Derived::RoofItem { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }

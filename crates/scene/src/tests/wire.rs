@@ -8,7 +8,10 @@ use serde::de::DeserializeOwned;
 
 use crate::{Code, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template};
 
-const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
+const OPERATIONS: &str = concat!(
+    include_str!("../../../../packages/scene/operation.d.ts"),
+    include_str!("../../../../packages/scene/names.d.ts")
+);
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
 
 /// The names serde reads for `T`, an enum, from `unknown`, a value naming a variant it lacks.
@@ -98,4 +101,13 @@ fn the_wrapper_declares_the_kinds_of_element_a_ray_strikes() {
 #[test]
 fn the_wrapper_declares_the_kinds_of_element_the_engine_lists() {
     assert_eq!(union(ANSWERS, "ElementKind"), read::<Kind>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_openings_and_the_finishes_the_engine_names() {
+    assert_eq!(
+        union(OPERATIONS, "OpeningKind"),
+        read::<crate::OpeningKind>(r#""?""#)
+    );
+    assert_eq!(union(ANSWERS, "Finish"), read::<crate::Finish>(r#""?""#));
 }

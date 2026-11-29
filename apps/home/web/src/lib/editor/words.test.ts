@@ -7,8 +7,10 @@ import { worded } from "../../../../../../packages/builder/src/editor/words.ts";
 
 /** `crates/scene`'s codes (ADR 31), and the editor's own. */
 const WHYS: readonly Why[] = [
+  "above_wall_top",
   "collapsing_face",
   "crossing_face",
+  "door_off_ground",
   "drag_running",
   "duplicate_id",
   "fixed_face",
@@ -19,12 +21,15 @@ const WHYS: readonly Why[] = [
   "no_base_edge",
   "no_drag",
   "no_outline",
+  "no_room",
   "nothing_to_redo",
   "nothing_to_undo",
   "off_face",
   "other_operation",
   "overhang_shrunk",
+  "overlapping_opening",
   "overlapping_part",
+  "past_wall_end",
   "touching_building",
   "unknown_field",
   "unknown_format_version",

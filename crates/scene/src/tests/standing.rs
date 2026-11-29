@@ -288,6 +288,7 @@ fn a_moved_part_takes_the_parts_standing_on_its_faces_along() {
     let east = crate::Move {
         ids: vec![Id(2)],
         offset: [1.0, 0.0],
+        up: 0.0,
     };
 
     engine.apply(&crate::Operation::Move(east)).unwrap();

@@ -7,6 +7,9 @@ pub struct Draft<'a> {
     pub scene: &'a mut Scene,
     next_id: &'a mut u64,
     warnings: Vec<Warning>,
+    /// It is a drag's preview: what the pointer takes past a wall's end or a face's edge is
+    /// kept there (ADR 35), where a typed value would be refused.
+    keeping: bool,
 }
 
 impl<'a> Draft<'a> {
@@ -15,7 +18,20 @@ impl<'a> Draft<'a> {
             scene,
             next_id,
             warnings: Vec::new(),
+            keeping: false,
         }
+    }
+
+    /// The same draft as a drag's preview, or not.
+    pub const fn dragged(mut self, dragged: bool) -> Self {
+        self.keeping = dragged;
+
+        self
+    }
+
+    /// Whether the operation keeps what it moves in place rather than refuse it.
+    pub const fn keeping(&self) -> bool {
+        self.keeping
     }
 
     /// A new element's id.

@@ -19,6 +19,7 @@ const fn of(id: u64, kind: Kind, part: Option<u64>) -> Element {
             None => None,
         },
         standing: None,
+        opening: None,
     }
 }
 

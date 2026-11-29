@@ -5,8 +5,10 @@ import type { Locale } from "../paraglide/runtime.js";
 import type { Why } from "./menu.ts";
 
 const WORDS = {
+  above_wall_top: m.editor_refusal_above_wall_top,
   collapsing_face: m.editor_refusal_collapsing_face,
   crossing_face: m.editor_refusal_crossing_face,
+  door_off_ground: m.editor_refusal_door_off_ground,
   drag_running: m.editor_refusal_drag_running,
   duplicate_id: m.editor_refusal_duplicate_id,
   fixed_face: m.editor_refusal_fixed_face,
@@ -17,12 +19,15 @@ const WORDS = {
   no_base_edge: m.editor_refusal_no_base_edge,
   no_drag: m.editor_refusal_no_drag,
   no_outline: m.editor_refusal_no_outline,
+  no_room: m.editor_refusal_no_room,
   nothing_to_redo: m.editor_refusal_nothing_to_redo,
   nothing_to_undo: m.editor_refusal_nothing_to_undo,
   off_face: m.editor_refusal_off_face,
   other_operation: m.editor_refusal_other_operation,
   overhang_shrunk: m.editor_refusal_overhang_shrunk,
+  overlapping_opening: m.editor_refusal_overlapping_opening,
   overlapping_part: m.editor_refusal_overlapping_part,
+  past_wall_end: m.editor_refusal_past_wall_end,
   touching_building: m.editor_refusal_touching_building,
   unknown_field: m.editor_refusal_unknown_field,
   unknown_format_version: m.editor_refusal_unknown_format_version,
