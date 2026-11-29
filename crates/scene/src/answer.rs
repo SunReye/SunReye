@@ -41,6 +41,8 @@ pub enum Finish {
     Frame,
     /// A pane: dark, mirroring the sky.
     Glass,
+    /// A pane lit from inside: glass by day, glowing warm as the night comes on (ADR 35 *Night*).
+    Lit,
     /// A door's leaf: a darker grey.
     Leaf,
     /// A tree's crown and a hedge: clay with a breath of green.

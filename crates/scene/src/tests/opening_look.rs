@@ -23,6 +23,14 @@ pub(super) fn finishes(mesh: &Mesh) -> Vec<Finish> {
     mesh.finishes.iter().map(|run| run.finish).collect()
 }
 
+/// Whether `mesh` is a window's: a frame round a pane, lit at night or not.
+fn glazed(mesh: &Mesh) -> bool {
+    matches!(
+        finishes(mesh)[..],
+        [Finish::Frame, Finish::Glass | Finish::Lit]
+    )
+}
+
 /// Whether the runs of `mesh` take all its triangles, whole.
 fn run_whole(mesh: &Mesh) -> bool {
     let runs = mesh.finishes.iter();
@@ -40,7 +48,7 @@ fn a_window_is_a_clay_frame_on_a_sill_round_glass_and_its_wall_is_not_cut() {
 
     // Nothing else is drawn again: the wall behind it stays whole.
     assert_eq!(answer.changed.meshes.keys().collect::<Vec<_>>(), [&Id(13)]);
-    assert_eq!(finishes(mesh), [Finish::Frame, Finish::Glass]);
+    assert!(glazed(mesh));
     assert!(run_whole(mesh));
     // Its sill reaches 6 cm past it, 4 cm under it and 12 cm out of the wall.
     assert_eq!(bounds(mesh), [[1940, 3260], [860, 2300], [8000, 8120]]);
@@ -58,13 +66,15 @@ fn a_front_door_is_a_leaf_under_a_fanlight_and_a_canopy_and_a_garage_door_a_leaf
     let read = engine.read(&[Id(1)]).unwrap();
     let [door, garage, french] = [13, 14, 15].map(|id| &read.meshes[&Id(id)]);
 
-    assert_eq!(finishes(door), [Finish::Frame, Finish::Glass, Finish::Leaf]);
+    // Its fanlight glows at night, as every front door's does on auto.
+    assert_eq!(finishes(door), [Finish::Frame, Finish::Lit, Finish::Leaf]);
     // 1 m by 2.1 m; its canopy 25 cm past it each side, from 12 cm over it, 6 cm thick, 80 cm out.
     assert_eq!(bounds(door), [[1750, 3250], [0, 2280], [8000, 8800]]);
     assert_eq!(finishes(garage), [Finish::Frame, Finish::Leaf]);
     assert_eq!(bounds(garage), [[5000, 7500], [0, 2100], [8000, 8050]]);
-    // A French window is glazed as a window is. The north wall runs west from x = 10.
-    assert_eq!(finishes(french), [Finish::Frame, Finish::Glass]);
+    // A French window is glazed as a window is, its pane lit or not by where it sits. The north
+    // wall runs west from x = 10.
+    assert!(glazed(french));
     assert_eq!(bounds(french)[0], [10000 - 2000 - 1800 - 60, 8000 + 60]);
     assert!([door, garage, french].into_iter().all(run_whole));
 }
