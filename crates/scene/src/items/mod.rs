@@ -206,27 +206,54 @@ const CLEAR: f64 = 0.5;
 const APART: f64 = 0.2;
 const STEPS_A_METRE: f64 = 10.0;
 
+/// How a new item's floor is had: as sent, or fitted to its wall where it stands, a balcony's
+/// sent without one (ADR 35).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Floor {
+    Sent,
+    Fitted,
+}
+
+/// `stood` with its floor had as `floor` says, on `wall` where it stands.
+pub fn floored(wall: &Wall, stood: Stood, floor: Floor) -> Stood {
+    match (stood.object, floor) {
+        (WallKind::Balcony(balcony), Floor::Fitted) => Stood {
+            object: WallKind::Balcony(balcony.fitted(wall, stood.span())),
+            ..stood
+        },
+        (WallKind::Opening(_), _) | (WallKind::Balcony(_), Floor::Sent) => stood,
+    }
+}
+
 /// The first free place for `stood` on `wall` (ADR 35): the offset nearest the edge's start,
-/// off the wall's corners, where its rule holds and it stands apart from every other item. An
-/// open part's wall has none.
-pub fn free(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
+/// off the wall's corners, where its rule holds and it stands apart from every other item; it
+/// as it stands there, its floor had as `floor` says. An open part's wall has none.
+pub fn free(building: &Building, wall: &Wall, stood: &Stood, floor: Floor) -> Option<Stood> {
     if wall.open {
         return None;
     }
 
-    scan(building, wall, stood, CLEAR)
+    scan(building, wall, stood, CLEAR, floor)
 }
 
 /// The first free place for `stood` on `wall` to the right of where it stands, as a copy of it
 /// takes it (ADR 35): off the wall's end, where its rule holds and it stands apart from every
 /// other item, itself included. Else the first free place on the wall; none without one.
-fn right_of(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
-    scan(building, wall, stood, stood.span()[1] + APART).or_else(|| free(building, wall, stood))
+fn right_of(building: &Building, wall: &Wall, stood: &Stood) -> Option<Stood> {
+    scan(building, wall, stood, stood.span()[1] + APART, Floor::Sent)
+        .or_else(|| free(building, wall, stood, Floor::Sent))
 }
 
-/// The first offset for `stood` on `wall` from `first` on, a tenth of a metre at a time, off the
-/// wall's end, where its rule holds and it stands apart from every other item.
-fn scan(building: &Building, wall: &Wall, stood: &Stood, first: f64) -> Option<f64> {
+/// The first place for `stood` on `wall` from `first` on, a tenth of a metre at a time, off the
+/// wall's end, where its rule holds and it stands apart from every other item, its floor had as
+/// `floor` says there.
+fn scan(
+    building: &Building,
+    wall: &Wall,
+    stood: &Stood,
+    first: f64,
+    floor: Floor,
+) -> Option<Stood> {
     let last = wall.length - CLEAR - stood.width;
     let first = first * STEPS_A_METRE;
     // Tenths of a metre, counted whole: no step adds its rounding to the next.
@@ -234,11 +261,10 @@ fn scan(building: &Building, wall: &Wall, stood: &Stood, first: f64) -> Option<f
 
     offsets
         .take_while(|offset| *offset <= last + crate::flat::NEAR)
-        .find(|&offset| {
-            let at = Stood { offset, ..*stood };
-
-            ruled(wall, &at).is_none()
-                && sharing(building, wall, &at, Against::Every, APART).is_empty()
+        .map(|offset| floored(wall, Stood { offset, ..*stood }, floor))
+        .find(|at| {
+            ruled(wall, at).is_none()
+                && sharing(building, wall, at, Against::Every, APART).is_empty()
         })
 }
 
@@ -263,9 +289,9 @@ pub fn duplicated(scene: &mut Scene, id: Id, copy: Id) -> Result<(), Refusal> {
     let (building, stood) = found.ok_or_else(no_room)?;
     let wall = wall_of(building, stood.part, stood.edge).ok_or_else(no_room)?;
     let copied = Stood { id: copy, ..stood };
-    let offset = right_of(building, &wall, &copied).ok_or_else(no_room)?;
+    let copy = right_of(building, &wall, &copied).ok_or_else(no_room)?;
 
-    building.items.push(Stood { offset, ..copied }.item());
+    building.items.push(copy.item());
 
     Ok(())
 }

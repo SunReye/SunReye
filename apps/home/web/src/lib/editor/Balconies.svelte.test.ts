@@ -73,11 +73,11 @@ test("the Buildings level adds a balcony, picked at once, and lists it under its
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
   await userEvent.click(adds().getByRole("button", { name: "Balkon" }));
 
-  // In its usual size.
+  // In its usual size, its floor low enough that its railing stays under the gable's edge (#953).
   await expect.element(page.getByRole("heading", { name: "Balkon 1" })).toBeVisible();
   await expect.element(field("Breite")).toHaveValue("3,00");
   await expect.element(field("Tiefe")).toHaveValue("1,20");
-  await expect.element(field("Bodenhöhe")).toHaveValue("2,80");
+  await expect.element(field("Bodenhöhe")).toHaveValue("2,30");
   await expect.element(field("Geländer")).toHaveValue("1,00");
 
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
@@ -99,7 +99,7 @@ test("a balcony's depth typed is taken, and a floor above the eave is refused wi
   await expect
     .element(page.getByRole("alert").getByText("Das ragte über die Oberkante der Wand."))
     .toBeVisible();
-  await expect.element(field("Bodenhöhe")).toHaveValue("2,80");
+  await expect.element(field("Bodenhöhe")).toHaveValue("2,30");
 });
 
 test('on a phone "+" offers a balcony; one chosen is added and the sheet closes', async () => {

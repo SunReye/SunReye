@@ -5,7 +5,7 @@ use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::ground::{CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
 use crate::items::lying::{self, Lying};
-use crate::items::{self, Against, Balcony, Light, Opening, OpeningKind, Stood, Wall};
+use crate::items::{self, Against, Balcony, Floor, Light, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
@@ -97,7 +97,7 @@ impl Object {
                     light: Light::Auto,
                 });
 
-                Made::Wall(width.unwrap_or(usual.width), object)
+                Made::Wall(width.unwrap_or(usual.width), object, Floor::Sent)
             }
             Self::Balcony {
                 width,
@@ -112,7 +112,13 @@ impl Object {
                     railing: railing.unwrap_or(usual.railing),
                 });
 
-                Made::Wall(width.unwrap_or(usual_width), object)
+                let had = if floor.is_some() {
+                    Floor::Sent
+                } else {
+                    Floor::Fitted
+                };
+
+                Made::Wall(width.unwrap_or(usual_width), object, had)
             }
             Self::RoofChimney {
                 width,
@@ -132,7 +138,8 @@ impl Object {
 /// What is added, sized: a wall item's width and kind, a roof item's kind, or what lies on the
 /// ground.
 enum Made {
-    Wall(f64, WallKind),
+    /// Its width along its wall, and whether its floor was sent or is fitted where it stands.
+    Wall(f64, WallKind, Floor),
     Roof(RoofKind),
     Ground(Grounded),
 }
@@ -150,8 +157,8 @@ impl Add {
         let id = draft.id();
         // Only what stands on a wall takes a wall's place, and only an obstacle the ground's.
         let wrong = || Refusal::of(Code::WrongKind);
-        let (width, object) = match self.object.clone().made() {
-            Made::Wall(width, object) => (width, object),
+        let (width, object, floor) = match self.object.clone().made() {
+            Made::Wall(width, object, floor) => (width, object, floor),
             Made::Roof(object) => return lie(draft.scene, id, object, self.place),
             Made::Ground(grounded) => {
                 return match self.place {
@@ -173,7 +180,7 @@ impl Add {
         };
 
         match self.place {
-            Place::On { on } => free(draft.scene, on, &stood(on, on, 0.0, object)),
+            Place::On { on } => free(draft.scene, on, &stood(on, on, 0.0, object), floor),
             Place::Wall { part, edge, offset } => {
                 let (building, wall) = walled(draft.scene, part, edge)?;
 
@@ -185,12 +192,9 @@ impl Add {
                 let (building, wall) = walled(draft.scene, spot.part, spot.wall)?;
                 let (offset, object) =
                     items::at_spot(&wall, width, object, [spot.along, spot.height]);
+                let at = items::floored(&wall, stood(spot.part, spot.wall, offset, object), floor);
 
-                stand(
-                    building,
-                    &wall,
-                    &stood(spot.part, spot.wall, offset, object),
-                )
+                stand(building, &wall, &at)
             }
             Place::Ground { .. } => Err(wrong()),
         }
@@ -247,9 +251,9 @@ fn stand(building: &mut Building, wall: &Wall, stood: &Stood) -> Result<(), Refu
     items::broken(building, wall, stood, Against::Every).map_or(Ok(()), Err)
 }
 
-/// Adds `stood` in the first free place on a wall of `on`, a building or a part; refused where
-/// `on` is neither, or none of its walls has room.
-fn free(scene: &mut Scene, on: Id, stood: &Stood) -> Result<(), Refusal> {
+/// Adds `stood` in the first free place on a wall of `on`, a building or a part, its floor had
+/// as `floor` says there; refused where `on` is neither, or none of its walls has room.
+fn free(scene: &mut Scene, on: Id, stood: &Stood, floor: Floor) -> Result<(), Refusal> {
     let known = scene.ids().contains(&on);
     let holds = |building: &&mut Building| {
         building.id == on || building.parts.iter().any(|part| part.id == on)
@@ -272,9 +276,7 @@ fn free(scene: &mut Scene, on: Id, stood: &Stood) -> Result<(), Refusal> {
                     edge: side.edge,
                     ..*stood
                 };
-                let offset = items::free(building, &wall, &at)?;
-
-                Some(Stood { offset, ..at })
+                items::free(building, &wall, &at, floor)
             })
         });
     let stood = found.ok_or_else(|| Refusal {

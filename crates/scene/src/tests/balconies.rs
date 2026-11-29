@@ -190,7 +190,7 @@ fn a_geometry_edit_that_leaves_a_balcony_breaking_its_rule_flags_it_needing_a_ne
 }
 
 #[test]
-fn a_balcony_added_at_a_wall_spot_has_its_middle_there_and_its_usual_floor() {
+fn a_balcony_added_at_a_wall_spot_has_its_middle_there_and_a_floor_its_wall_holds() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     let at = |along: f64, height: f64| {
         json!({
@@ -200,11 +200,20 @@ fn a_balcony_added_at_a_wall_spot_has_its_middle_there_and_its_usual_floor() {
         })
     };
 
-    // The finger's height does not raise it.
+    let at_wall = |wall: u64, along: f64| {
+        json!({
+            "op": "add",
+            "object": {"kind": "balcony"},
+            "place": {"spot": {"part": 2, "wall": wall, "along": along, "height": 1.0}},
+        })
+    };
+
+    // The finger's height does not raise it. The wall is 3 m high: its railing stays under the
+    // top edge, its floor 2 m up (#953).
     apply(&mut engine, &at(5.0, 0.5)).unwrap();
     assert_eq!(
         [&read(&engine, 13)["offset"], &read(&engine, 13)["floor"]],
-        [&json!(3.5), &json!(2.8)]
+        [&json!(3.5), &json!(2.0)]
     );
     // Near the wall's end it is kept on the wall.
     apply(&mut engine, &at(9.5, 1.0)).unwrap();
@@ -215,12 +224,20 @@ fn a_balcony_added_at_a_wall_spot_has_its_middle_there_and_its_usual_floor() {
     engine.undo().unwrap();
     apply(
         &mut engine,
-        &opening("window", 8, 4.0, &json!({"sill": 2.0, "height": 0.9})),
+        &opening("window", 8, 4.0, &json!({"sill": 1.5, "height": 0.9})),
     )
     .unwrap();
     assert_eq!(
         apply(&mut engine, &at(5.0, 1.0)),
         refused(Code::OverlappingOpening, &[15])
+    );
+
+    // On the west gable, its edge 3.75 m high at the balcony's near end: as high as keeps the
+    // railing under it, down to the decimetre.
+    let gable = apply(&mut engine, &at_wall(7, 2.25)).unwrap();
+    assert_eq!(
+        json!(gable.changed.derived[&gable.created[0]])["floor"],
+        json!(2.7)
     );
 }
 
@@ -229,15 +246,46 @@ fn a_balcony_added_on_a_building_takes_the_first_free_place_on_its_walls() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     let on = json!({"op": "add", "object": {"kind": "balcony"}, "place": {"on": 1}});
 
-    // The west wall first, half a metre off its start.
+    // The west wall first, half a metre off its start, where the gable's edge is 3.5 m high
+    // at its near end: its railing stays under it (#953).
     apply(&mut engine, &on).unwrap();
     assert_eq!(
-        [&read(&engine, 13)["edge"], &read(&engine, 13)["offset"]],
-        [&json!(7), &json!(0.5)]
+        [
+            &read(&engine, 13)["edge"],
+            &read(&engine, 13)["offset"],
+            &read(&engine, 13)["floor"]
+        ],
+        [&json!(7), &json!(0.5), &json!(2.5)]
     );
-    // The next 20 cm on, beside it.
+    // The next 20 cm on, beside it, under the gable's peak: its usual 2.8 m.
     apply(&mut engine, &on).unwrap();
-    assert_eq!(read(&engine, 14)["offset"], json!(3.7));
+    assert_eq!(
+        [&read(&engine, 14)["offset"], &read(&engine, 14)["floor"]],
+        [&json!(3.7), &json!(2.8)]
+    );
+}
+
+#[test]
+fn a_balcony_sent_with_a_floor_keeps_it_wherever_it_is_added() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+    let spot = json!({"spot": {"part": 2, "wall": 8, "along": 5.0, "height": 1.0}});
+
+    apply(
+        &mut engine,
+        &json!({"op": "add", "object": {"kind": "balcony", "floor": 2.8}, "place": spot}),
+    )
+    .unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "add", "object": {"kind": "balcony", "floor": 2.6}, "place": {"on": 1}}),
+    )
+    .unwrap();
+    // Placed where it was asked for, its floor the usual one.
+    apply(&mut engine, &balcony(10, 2.0, &json!({}))).unwrap();
+
+    assert_eq!(read(&engine, 13)["floor"], json!(2.8));
+    assert_eq!(read(&engine, 14)["floor"], json!(2.6));
+    assert_eq!(read(&engine, 15)["floor"], json!(2.8));
 }
 
 fn moved(id: u64, offset: [f64; 2], up: f64) -> Value {

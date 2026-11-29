@@ -53,7 +53,7 @@ test("in Select a balcony's menu moves, sizes, duplicates and deletes it", () =>
   expect(saved(engine)).toBe(bare().replace('"nextId":13', '"nextId":14'));
 });
 
-test("in Select a balcony chosen from a wall's menu stands with its middle at the wall spot, its floor its usual, picked", () => {
+test("in Select a balcony chosen from a wall's menu stands with its middle at the wall spot, its railing under the eave, picked", () => {
   const { editor, engine, calls } = bench(bare());
 
   clickAt(editor, ON_WALL, RIGHT);
@@ -66,11 +66,12 @@ test("in Select a balcony chosen from a wall's menu stands with its middle at th
   expect(applied(calls)).toMatchObject([{ op: "add", object: { kind: "balcony" } }]);
   expect(editor.view.selection).toEqual([HOUSE.first]);
 
-  // 8 m along the south wall: it begins 1.5 m before, on its floor 2.8 m up.
+  // 8 m along the south wall: it begins 1.5 m before. The wall is 3 m high: its floor is 2 m up,
+  // so its railing stays under the eave (#953).
   const [one] = editor.view.inspected;
   const stands = one?.values?.kind === "balcony" ? [one.values.offset, one.values.floor] : [];
 
-  expect(stands.map((value) => milli(value))).toEqual([6.5, 2.8]);
+  expect(stands.map((value) => milli(value))).toEqual([6.5, 2]);
   expect(editor.view.properties).toBeUndefined();
 
   key(editor, "z", { ctrl: true });
