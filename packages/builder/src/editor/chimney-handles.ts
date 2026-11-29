@@ -14,20 +14,20 @@ export type Chimney = Extract<Derived, { readonly kind: "roofChimney" }>;
 
 /** A handle on the chimney `id`, at `at`, sizing it along `axis` from `size`. */
 export interface ChimneyHandle {
-  readonly handle: "across" | "depth" | "top";
+  readonly handle: "chimneyWidth" | "chimneyDepth" | "chimneyHeight";
   readonly id: Id;
   readonly at: Vec3;
   readonly axis: Vec3;
   readonly size: number;
 }
 
-const NAMES = new Set(["across", "depth", "top"]);
+const NAMES = new Set(["chimneyWidth", "chimneyDepth", "chimneyHeight"]);
 
 /** What each handle sizes, by Resize's handle and the value box's field. */
 const SIZED = {
-  across: ["width", "width"],
-  depth: ["depth", "depth"],
-  top: ["height", "tall"],
+  chimneyWidth: ["width", "width"],
+  chimneyDepth: ["depth", "depth"],
+  chimneyHeight: ["height", "tall"],
 } as const;
 
 /** Whether `handle` is one of a chimney's. */
@@ -59,9 +59,21 @@ export function chimneyHandles(mode: Mode, id: Id, chimney: Chimney): readonly C
   const [low, right, high, left] = footing;
 
   return [
-    { handle: "across", id, at: between(right, high, top), axis: level(low, right), size: width },
-    { handle: "depth", id, at: between(high, left, top), axis: level(right, high), size: depth },
-    { handle: "top", id, at: between(low, high, top), axis: [0, 1, 0], size: height },
+    {
+      handle: "chimneyWidth",
+      id,
+      at: between(right, high, top),
+      axis: level(low, right),
+      size: width,
+    },
+    {
+      handle: "chimneyDepth",
+      id,
+      at: between(high, left, top),
+      axis: level(right, high),
+      size: depth,
+    },
+    { handle: "chimneyHeight", id, at: between(low, high, top), axis: [0, 1, 0], size: height },
   ];
 }
 

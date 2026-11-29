@@ -1,7 +1,18 @@
-// What the engine reads of a roof item (ADR 35), beside `Derived` in `engine.d.ts`.
+// Roof items (ADR 35): what `add` adds of one, and what the engine reads of it beside `Derived`
+// in `engine.d.ts`.
 
 import type { Position } from "./engine.d.ts";
 import type { Id } from "./names.d.ts";
+
+/** A roof chimney `add` adds, 0.6 m by 0.6 m and 1 m high where a size is left out: an upright
+ * box on a roof face, level, its width across the slope and its depth along the fall line, its
+ * height over the roof where its upper side meets it. */
+export interface AddedChimney {
+  readonly kind: "roofChimney";
+  readonly width?: number;
+  readonly depth?: number;
+  readonly height?: number;
+}
 
 /** A roof item only a place: its face's part and its plan position on it. */
 export interface RoofItemValues {

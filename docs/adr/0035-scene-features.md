@@ -198,6 +198,16 @@ Energy flow shows as tint and label arrows.
 - **The free place** nearest a point is looked for 10 cm apart across and up the face, nearest first, then lower down the face, then further left: wholly on the face, 20 cm clear of the box round every other roof item of the face, off every part standing on it. A copy looks to its right first, from its original's centre.
 - **Waiting:** "placed or moved onto existing PV" is refused once existing PV is built (#949); modules a chimney covers go with #910; what shades with #911. The benchmark house (ADR 31) gains no chimneys here.
 
+**(amended 2026-11-29, #947)** Balconies as built:
+- **Stored** as a wall item of kind `balcony`: its floor above its wall's foot where that is highest under it, its depth and its railing. A railing of 0 is none; under 0 it is refused, as a width, depth or floor not above 0 is (`invalid_number`).
+- **Sharing wall.** Against an opening a balcony takes its slab's 20 cm; against a balcony, slab underside to railing top. The rule is the same both ways round, so an opening added across a slab is refused too. A refusal is named by what is in the way: `overlapping_opening`, or `overlapping_balcony` where a balcony is.
+- **At a wall spot** it takes only the place along the wall, its middle there: its floor stays 2.8 m whatever the finger's height. The first free place is an opening's.
+- **Edits.** Move's `up` raises its floor; Resize takes `width`, `depth`, `railing` and, typed, `floor`. A handle of the other kind is `wrong_kind`. Dragged, its floor stays between 20 cm and its wall's top edge, its depth at least 0.4 m.
+- **Look.** Its slab and its railing are closed clay boxes in one mesh, one `frame` run; the railing is 5 cm thick. Its railing may rise past the eave: it stands out of the wall.
+- **Duplicate** takes any wall item of a kind, alone: the first free place to its right on its wall, 20 cm clear and half a metre off the end, else the wall's first free place; with neither it is refused (`no_room`), so no undo step is empty. The editor offers it on a balcony; an opening's waits for #946 with its copy and paste.
+- **Shade:** the scene engine feeds no shading yet, so "both shade" waits with it.
+- **A module field's carrier** on a railing side is #910's; nothing of it is stored yet.
+
 **(amended 2026-11-29, #950)** Obstacles as built:
 - **On the ground.** What stands on the ground names no building: the scene keeps it in a list of its own beside the buildings, `ground`, each entry its kind, its id and its values. Ground surfaces, fences and car places join that list (#951). An obstacle is `{kind: "obstacle", id, obstacle}`, the obstacle as the `pv` crate names it: a box (corner, width, depth, height, rotation), a cylinder (centre, radius, height), a tree (crown broadleaf or conifer, centre, crown radius, height) and a hedge (corner, length, depth, height, rotation). A box's width and a hedge's length run along x from the corner before the rotation, the depth along z.
 - **Usual sizes**, the old builder's: a box 4 × 1 m and 2 m high, a cylinder 0.3 m in radius and 8 m high, a tree's crown 2 m in radius under a top 8 m up, either crown, and a hedge 8 × 0.8 m and 1.8 m high. Unturned.

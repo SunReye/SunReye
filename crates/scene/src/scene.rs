@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::ground::OnGround;
-use crate::items::{Chimney, Opening};
+use crate::items::{Balcony, Chimney, Opening};
 use crate::{LHouse, PlaceRoof};
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
@@ -73,6 +73,7 @@ pub enum Item {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum WallKind {
     Opening(Opening),
+    Balcony(Balcony),
 }
 
 /// What lies on a roof face (ADR 35), beside its place as a roof item. A kind that lies on a

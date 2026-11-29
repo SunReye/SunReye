@@ -31,6 +31,7 @@
     tall: { label: m.editor_field_tall, unit: "m", digits: 2 },
     depth: { label: m.editor_field_depth, unit: "m", digits: 2 },
     rise: { label: m.editor_field_rise, unit: "m", digits: 2 },
+    railing: { label: m.editor_field_railing, unit: "m", digits: 2 },
     radius: { label: m.editor_field_radius, unit: "m", digits: 2 },
   } satisfies Record<FieldName, { label: () => string; unit: string; digits: number }>;
 

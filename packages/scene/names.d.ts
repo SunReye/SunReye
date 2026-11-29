@@ -1,9 +1,15 @@
 // What the engine's operations name (ADRs 30, 31, 35): ids, ready shapes, templates, and what
 // `add` adds and where.
 
+import type { AddedBalcony } from "./balcony.d.ts";
 import type { AddedObstacle } from "./obstacle.d.ts";
+import type { AddedChimney } from "./roof-item.d.ts";
+
+export type * from "./balcony.d.ts";
 
 export type * from "./obstacle.d.ts";
+
+export type * from "./roof-item.d.ts";
 
 /** An element's permanent id. */
 export type Id = number;
@@ -70,29 +76,25 @@ export interface FaceSpot {
   readonly centre: readonly [number, number];
 }
 
-/** What `add` adds. A size left out is its kind's usual one: a window 1.2 m by 1.4 m over a sill
- * of 0.9 m, a French window 1.8 m by 2.2 m, a front door 1 m by 2.1 m, a garage door 2.5 m by
- * 2.1 m, each of the three on the floor; a roof chimney 0.6 m by 0.6 m and 1 m high. */
+/** What `add` adds: an opening or a balcony, a roof chimney, or an obstacle on the ground only. */
 export type AddedObject =
-  | {
-      readonly kind: "opening";
-      readonly opening: OpeningKind;
-      /** Metres along its wall. */
-      readonly width?: number;
-      readonly height?: number;
-      /** Metres from the wall's foot under it, at its highest, to its lower side; a door's 0. */
-      readonly sill?: number;
-    }
-  | {
-      /** An upright box on a roof face: level, its width across the slope and its depth along
-       * the fall line, its height over the roof where its upper side meets it. */
-      readonly kind: "roofChimney";
-      readonly width?: number;
-      readonly depth?: number;
-      readonly height?: number;
-    }
-  /** On the ground only. */
+  | AddedOpening
+  | AddedBalcony
+  | AddedChimney
   | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle };
+
+/** An opening `add` adds. A size left out is its kind's usual one: a window 1.2 m by 1.4 m over a
+ * sill of 0.9 m, a French window 1.8 m by 2.2 m, a front door 1 m by 2.1 m, a garage door 2.5 m by
+ * 2.1 m, each of the three on the floor. */
+export interface AddedOpening {
+  readonly kind: "opening";
+  readonly opening: OpeningKind;
+  /** Metres along its wall. */
+  readonly width?: number;
+  readonly height?: number;
+  /** Metres from the wall's foot under it, at its highest, to its lower side; a door's is 0. */
+  readonly sill?: number;
+}
 
 /** Where `add` adds it. */
 export type AddedPlace =

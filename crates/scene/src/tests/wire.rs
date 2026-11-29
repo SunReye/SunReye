@@ -12,10 +12,13 @@ use crate::{
 
 const OPERATIONS: &str = concat!(
     include_str!("../../../../packages/scene/operation.d.ts"),
-    include_str!("../../../../packages/scene/names.d.ts")
+    include_str!("../../../../packages/scene/names.d.ts"),
+    include_str!("../../../../packages/scene/balcony.d.ts"),
+    include_str!("../../../../packages/scene/roof-item.d.ts")
 );
 const ANSWERS: &str = concat!(
     include_str!("../../../../packages/scene/engine.d.ts"),
+    include_str!("../../../../packages/scene/balcony.d.ts"),
     include_str!("../../../../packages/scene/roof-item.d.ts")
 );
 const PROPERTIES: &str = include_str!("../../../../packages/scene/property.d.ts");

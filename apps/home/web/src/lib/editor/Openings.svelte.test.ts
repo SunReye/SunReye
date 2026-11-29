@@ -60,7 +60,7 @@ async function typed(name: string, value: string): Promise<void> {
   await userEvent.keyboard("{Tab}");
 }
 
-const adds = () => page.getByRole("region", { name: "Öffnung hinzufügen" });
+const adds = () => page.getByRole("region", { name: "An der Wand hinzufügen" });
 
 afterEach(async () => {
   localStorage.clear();

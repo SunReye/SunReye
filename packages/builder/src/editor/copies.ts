@@ -2,7 +2,7 @@
 // *Duplicate*, #925). The engine's answer names the created ids and no original: a copied
 // building's is the one created element without a value; a copied part's is found by where it
 // stands, as the parts standing on its faces are copied with it; an obstacle's is the one created
-// obstacle.
+// obstacle. Items on a wall are copied alone: each created one is a copy.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
 import type { Picked } from "./filter.ts";
@@ -68,6 +68,7 @@ export function copiesOf(
   const buildings = created.filter((id) => !changed.derived.has(id));
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
   const lying = created.filter((id) => changed.derived.get(id)?.kind === "roofChimney");
+  const balconies = named("balcony").length > 0 ? created : [];
   // An obstacle's copy is one created obstacle, in its original's order.
   const obstacles = created.filter((id) => changed.derived.get(id)?.kind === "obstacle");
 
@@ -77,6 +78,7 @@ export function copiesOf(
       .map((id) => ({ id, kind: "building" as const })),
     ...partsOf(engine, named("part"), parts).map((id) => ({ id, kind: "part" as const })),
     ...lying.map((id) => ({ id, kind: "roofItem" as const })),
+    ...balconies.map((id) => ({ id, kind: "balcony" as const })),
     ...obstacles.map((id) => ({ id, kind: "obstacle" as const })),
   ];
 }

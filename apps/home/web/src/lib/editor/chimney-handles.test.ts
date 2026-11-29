@@ -37,23 +37,23 @@ test("in Resize a chimney's handles size its width, depth and height, one undo s
   key(editor, "s");
 
   expect(standing(editor)).toEqual([
-    ["across", ROOF.first],
-    ["depth", ROOF.first],
-    ["top", ROOF.first],
+    ["chimneyWidth", ROOF.first],
+    ["chimneyDepth", ROOF.first],
+    ["chimneyHeight", ROOF.first],
   ]);
 
   // Its right side 0.4 m east: 1 m wide, its left side kept.
-  pointer(editor, "up", dragHandle(editor, "across", ROOF.first, [[0.4, 0, 0]]));
+  pointer(editor, "up", dragHandle(editor, "chimneyWidth", ROOF.first, [[0.4, 0, 0]]));
 
   expect(readOf(engine)).toEqual([0.2, 2, 1, 0.6, 1, 0]);
   expect(fieldsOf(editor)).toEqual([["width", 1]]);
 
   // Its upper side 0.2 m north, level: 0.8 m deep.
-  pointer(editor, "up", dragHandle(editor, "depth", ROOF.first, [[0, 0, -0.2]]));
+  pointer(editor, "up", dragHandle(editor, "chimneyDepth", ROOF.first, [[0, 0, -0.2]]));
 
   expect(readOf(engine)).toEqual([0.2, 1.9, 1, 0.8, 1, 0]);
 
-  pointer(editor, "up", dragHandle(editor, "top", ROOF.first, [[0, 0.5, 0]]));
+  pointer(editor, "up", dragHandle(editor, "chimneyHeight", ROOF.first, [[0, 0.5, 0]]));
 
   expect(readOf(engine)).toEqual([0.2, 1.9, 1, 0.8, 1.5, 0]);
 

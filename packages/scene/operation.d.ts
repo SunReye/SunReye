@@ -3,6 +3,7 @@
 import type {
   AddedObject,
   AddedPlace,
+  BalconyHandle,
   GroundHandle,
   Id,
   ReadyDormer,
@@ -19,10 +20,10 @@ export type * from "./names.d.ts";
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
   | {
-      /** A new object of a kind at its place: an opening on a wall. Its building keeps its recipe.
-       * Refused past its wall's ends (`past_wall_end`), above its wall's top edge
+      /** A new object of a kind at its place: an opening or a balcony on a wall. Its building keeps
+       * its recipe. Refused past its wall's ends (`past_wall_end`), above its wall's top edge
        * (`above_wall_top`), a door off the ground (`door_off_ground`) or sharing wall with another
-       * opening (`overlapping_opening`), naming the wall's edge or the other opening. */
+       * item (`overlapping_opening`, `overlapping_balcony`), naming the wall's edge or the item. */
       readonly op: "add";
       readonly object: AddedObject;
       readonly place: AddedPlace;
@@ -110,27 +111,28 @@ export type Operation =
   | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
        * naming the buildings in the way), and where it lays a part onto another standing on its
-       * face (`overlapping_part`, naming both). An opening is refused where it breaks its rule as
-       * `add` refuses it, naming it first; dragged, it stops at its wall's ends and under its top
-       * edge, and a door stays on the ground. An obstacle's corner or centre goes along. */
+       * face (`overlapping_part`, naming both). An item on a wall is refused where it breaks its
+       * rule as `add` refuses it, naming it first; dragged, it stops at its wall's ends and under
+       * its top edge, and a door stays on the ground. An obstacle's corner or centre goes along. */
       readonly op: "move";
-      /** Buildings, parts and points, moved as one group; or openings, each along its own wall,
-       * never to another; or roof chimneys, each in its face, dragged slid along its edge. */
+      /** Buildings, parts and points, moved as one group; or openings and balconies, each along its
+       * own wall as far as the offset goes that way, and never to another; or roof chimneys, each
+       * in its face, dragged slid along its edge. */
       readonly ids: readonly Id[];
       /** Along x and z. */
       readonly offset: readonly [number, number];
-      /** Metres up its wall, for openings only; 0 without. */
+      /** Metres up its wall, for what stands on one only; 0 without. */
       readonly up?: number;
     }
   | ({
       /** Sizes a building: made again from its recipe where it has one, every element that
        * survives keeping its id, and stretched from its far side where it has none. Refused
        * where it makes the building touch another it stood clear of (`touching_building`,
-       * naming the buildings in the way). Or sizes an opening by its own handles: a typed size
-       * that breaks its rule is refused as `add` refuses it, naming the opening first; dragged,
-       * it is kept on its wall and under its top edge, and no smaller than 0.4 m. */
+       * naming the buildings in the way). Or sizes an opening or a balcony by its own handles: a
+       * typed size that breaks its rule is refused as `add` refuses it, naming the item first;
+       * dragged, it is kept on its wall and under its top edge, and no smaller than 0.4 m. */
       readonly op: "resize";
-      /** The building, or the opening. */
+      /** The building, or the item. */
       readonly id: Id;
     } & (
       | {
@@ -165,7 +167,7 @@ export type Operation =
           readonly value: number;
         }
       | {
-          /** An opening's width in metres: its far side goes, its near end stays. A roof
+          /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
            * chimney's: its right side goes. */
           readonly handle: "width";
           readonly value: number;
@@ -180,6 +182,7 @@ export type Operation =
           readonly handle: "sill";
           readonly value: number;
         }
+      | BalconyHandle
       | GroundHandle
     ))
   | {

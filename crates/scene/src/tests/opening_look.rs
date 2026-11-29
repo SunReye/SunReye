@@ -9,7 +9,7 @@ use super::placed;
 use crate::{Element, Finish, Id, Kind, Mesh, OpeningKind, ReadyRoof, Struck};
 
 /// The least and the most of a mesh's corners along x, y and z, in millimetres.
-fn bounds(mesh: &Mesh) -> [[i64; 2]; 3] {
+pub(super) fn bounds(mesh: &Mesh) -> [[i64; 2]; 3] {
     let corners = super::corners(mesh);
 
     [0, 1, 2].map(|axis| {
@@ -19,7 +19,7 @@ fn bounds(mesh: &Mesh) -> [[i64; 2]; 3] {
     })
 }
 
-fn finishes(mesh: &Mesh) -> Vec<Finish> {
+pub(super) fn finishes(mesh: &Mesh) -> Vec<Finish> {
     mesh.finishes.iter().map(|run| run.finish).collect()
 }
 

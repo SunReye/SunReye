@@ -10,7 +10,8 @@ pub struct Wall {
     from: Flat,
     /// The level direction the edge runs, one long: seen from outside, to the right.
     pub along: Flat,
-    out: Flat,
+    /// The level direction out of the building, one long.
+    pub out: Flat,
     pub length: f64,
     /// Its foot's height at the edge's start and at its end: level, or along the face it is on.
     foot: [f64; 2],

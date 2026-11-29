@@ -65,12 +65,23 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", "roofItem", "obstacle"],
+  move: ["building", "part", "point", "opening", "balcony", "roofItem", "obstacle"],
   rotate: ["building", "part", "point", "roofItem", "obstacle"],
-  resize: ["building", "part", "opening", "roofItem", "obstacle"],
+  resize: ["building", "part", "opening", "balcony", "roofItem", "obstacle"],
   [EDIT_POINTS]: ["building", "part"],
-  duplicate: ["building", "part", "roofItem", "obstacle"],
-  delete: ["building", "part", "face", "edge", "point", "opening", "roofItem", "obstacle"],
+  // An opening's waits for #946.
+  duplicate: ["building", "part", "balcony", "roofItem", "obstacle"],
+  delete: [
+    "building",
+    "part",
+    "face",
+    "edge",
+    "point",
+    "opening",
+    "balcony",
+    "roofItem",
+    "obstacle",
+  ],
   properties: [],
 };
 
@@ -95,8 +106,8 @@ export function offered(
   return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
 }
 
-/** Whether Duplicate copies all of `selection`: the key copies nothing it does not take. */
-export const copies = (selection: readonly Picked[]): boolean =>
+/** Whether Duplicate takes every kind of `selection`: its key copies nothing it does not take. */
+export const duplicates = (selection: readonly Picked[]): boolean =>
   selection.every(({ kind }) => TAKES.duplicate.includes(kind));
 
 /** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick

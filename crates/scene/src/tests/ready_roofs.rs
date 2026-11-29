@@ -37,6 +37,7 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
             | Derived::Opening { .. }
+            | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
             | Derived::Obstacle { .. }

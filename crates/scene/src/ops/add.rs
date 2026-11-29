@@ -5,13 +5,14 @@ use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::ground::{OnGround, Sized};
 use crate::items::lying::{self, Lying};
-use crate::items::{self, Against, Opening, OpeningKind, Stood, Wall};
+use crate::items::{self, Against, Balcony, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
 
-/// A new object of a kind, at its place (ADR 31): an opening on a wall, a roof chimney on a
-/// roof face, an obstacle on the ground (ADR 35). An opening's building keeps its recipe.
+/// A new object of a kind, at its place (ADR 31): an opening or a balcony on a wall, a roof
+/// chimney on a roof face, an obstacle on the ground (ADR 35). A wall item's building keeps its
+/// recipe.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Add {
@@ -33,6 +34,12 @@ pub enum Object {
         width: Option<f64>,
         depth: Option<f64>,
         height: Option<f64>,
+    },
+    Balcony {
+        width: Option<f64>,
+        floor: Option<f64>,
+        depth: Option<f64>,
+        railing: Option<f64>,
     },
     /// A box, a cylinder, a tree or a hedge.
     Obstacle { obstacle: Sized },
@@ -61,28 +68,44 @@ impl Object {
     /// What it is, each size its kind's usual one where none is given: with its width along its
     /// wall for a wall item.
     fn made(self) -> Made {
-        let (opening, width, height, sill) = match self {
+        match self {
             Self::Opening {
                 opening,
                 width,
                 height,
                 sill,
-            } => (opening, width, height, sill),
+            } => {
+                let usual = opening.usual();
+                let object = WallKind::Opening(Opening {
+                    kind: opening,
+                    height: height.unwrap_or(usual.height),
+                    sill: sill.unwrap_or(usual.sill),
+                });
+
+                Made::Wall(width.unwrap_or(usual.width), object)
+            }
+            Self::Balcony {
+                width,
+                floor,
+                depth,
+                railing,
+            } => {
+                let (usual_width, usual) = Balcony::USUAL;
+                let object = WallKind::Balcony(Balcony {
+                    floor: floor.unwrap_or(usual.floor),
+                    depth: depth.unwrap_or(usual.depth),
+                    railing: railing.unwrap_or(usual.railing),
+                });
+
+                Made::Wall(width.unwrap_or(usual_width), object)
+            }
             Self::RoofChimney {
                 width,
                 depth,
                 height,
-            } => return Made::Roof(lying::chimney([width, depth, height])),
-            Self::Obstacle { obstacle } => return Made::Ground(obstacle),
-        };
-        let usual = opening.usual();
-        let object = WallKind::Opening(Opening {
-            kind: opening,
-            height: height.unwrap_or(usual.height),
-            sill: sill.unwrap_or(usual.sill),
-        });
-
-        Made::Wall(width.unwrap_or(usual.width), object)
+            } => Made::Roof(lying::chimney([width, depth, height])),
+            Self::Obstacle { obstacle } => Made::Ground(obstacle),
+        }
     }
 }
 

@@ -7,6 +7,7 @@ use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::{Flat, meet, shared};
 use crate::ground::{self, OnGround};
+use crate::items;
 use crate::items::lying::{self, Lying};
 use crate::scene::{Building, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
@@ -17,6 +18,10 @@ use crate::{Code, Id, Refusal};
 ///
 /// A copied building is a building of its own and keeps its recipe and items. A copied part
 /// stays a part of its building, with the parts standing on its faces and the items on it.
+///
+/// Or copies items of a kind, each to the first free place to its right on its own wall or roof
+/// face, else the first free place on the wall or the one nearest the face's middle (ADR 35):
+/// they are copied alone.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Duplicate {
@@ -34,15 +39,26 @@ impl Duplicate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let lain = lying::among(draft.scene, &self.ids);
 
-        if lain.is_empty() {
-            self.placed(draft)
-        } else {
-            self.lain(draft, &lain)
+        if !lain.is_empty() {
+            return self.alone(draft, &lain, lain_copied);
         }
+
+        let stood: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| items::holds(draft.scene, *id))
+            .collect();
+
+        if !stood.is_empty() {
+            return self.alone(draft, &stood, items::duplicated);
+        }
+
+        self.wholes(draft)
     }
 
-    /// Copies buildings, parts and what stands on the ground, past the originals.
-    fn placed(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+    /// Copies buildings, parts and what stands on the ground, one past the other.
+    fn wholes(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         self.kinds(draft.scene)?;
 
         let pieces: Vec<Piece> = draft
@@ -108,14 +124,19 @@ impl Duplicate {
         Ok(())
     }
 
-    /// Copies the roof items `lain` (ADR 31): each to the first free place to its right on its
-    /// face, else the free place nearest the face's middle. They are copied alone.
-    fn lain(&self, draft: &mut Draft<'_>, lain: &[Id]) -> Result<(), Refusal> {
+    /// Copies the items `alone`, of a kind, each by `copied` on its own wall or face; refuses
+    /// anything else named with them.
+    fn alone(
+        &self,
+        draft: &mut Draft<'_>,
+        alone: &[Id],
+        copied: fn(&mut Scene, Id, Id) -> Result<(), Refusal>,
+    ) -> Result<(), Refusal> {
         let others: Vec<Id> = self
             .ids
             .iter()
             .copied()
-            .filter(|id| !lain.contains(id))
+            .filter(|id| !alone.contains(id))
             .collect();
 
         selection::known(draft.scene, &others)?;
@@ -127,25 +148,11 @@ impl Duplicate {
             });
         }
 
-        for &id in lain {
+        alone.iter().try_for_each(|&id| {
             let copy = draft.id();
-            let building = draft.scene.buildings.iter_mut().find_map(|building| {
-                let lying = building
-                    .items
-                    .iter()
-                    .find_map(|item| Lying::of(item).filter(|lying| lying.id == id))?;
 
-                Some((building, lying))
-            });
-
-            if let Some((building, lying)) = building {
-                let copied = lying::copied(building, &lying, copy)?;
-
-                building.items.push(copied.item());
-            }
-        }
-
-        Ok(())
+            copied(draft.scene, id, copy)
+        })
     }
 
     /// Refuses ids that are no building, no part and nothing on the ground.
@@ -345,4 +352,25 @@ fn shift(copy: &mut Building, by: f64) {
     if let Some(recipe) = &mut copy.recipe {
         recipe.turn(|[x, z]| [x + by, z], 0.0);
     }
+}
+
+/// Copies the roof item `id` as `copy` (ADR 31): to the first free place to its right on its
+/// face, else the free place nearest the face's middle.
+fn lain_copied(scene: &mut Scene, id: Id, copy: Id) -> Result<(), Refusal> {
+    let building = scene.buildings.iter_mut().find_map(|building| {
+        let lying = building
+            .items
+            .iter()
+            .find_map(|item| Lying::of(item).filter(|lying| lying.id == id))?;
+
+        Some((building, lying))
+    });
+
+    if let Some((building, lying)) = building {
+        let copied = lying::copied(building, &lying, copy)?;
+
+        building.items.push(copied.item());
+    }
+
+    Ok(())
 }

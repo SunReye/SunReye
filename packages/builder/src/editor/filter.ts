@@ -28,6 +28,7 @@ export type Kind =
   | "edge"
   | "point"
   | "opening"
+  | "balcony"
   | "obstacle"
   | "groundSurface"
   | "fence"
@@ -60,13 +61,20 @@ export interface Picked {
   readonly kind: Kind;
 }
 
-/** What a hit picks, nearest the object first: an opening, a roof item or an obstacle itself,
- * then a part before its building, a face last, so a click in Dach picks the part, in Module the
- * roof face. A wall picks no face, and an item the filter does not let pick picks nothing behind
- * it. */
+/** What a hit picks, nearest the object first: an opening, a balcony, a roof item or an obstacle
+ * itself, then a part before its building, a face last, so a click in Dach picks the part, in
+ * Module the roof face. A wall picks no face, and an item the filter does not let pick picks
+ * nothing behind it. */
 export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
-  if (hit.kind === "opening" || hit.kind === "roofItem" || hit.kind === "obstacle")
-    return pickable.includes(hit.kind) ? { id: hit.id, kind: hit.kind } : undefined;
+  const struck = hit.kind;
+
+  if (
+    struck === "opening" ||
+    struck === "balcony" ||
+    struck === "roofItem" ||
+    struck === "obstacle"
+  )
+    return pickable.includes(struck) ? { id: hit.id, kind: struck } : undefined;
 
   const candidates: readonly Picked[] = [
     { id: hit.part, kind: "part" },
