@@ -79,7 +79,7 @@ fn parallel(judged: &[Wired], ids: &[Id], (device, input): (u32, u32)) -> Vec<Id
 }
 
 /// `found` as a code, what it concerns, and the figure against its limit where it has them.
-fn parts(found: Sizing) -> (Code, Subject, Option<f64>, Option<f64>) {
+const fn parts(found: Sizing) -> (Code, Subject, Option<f64>, Option<f64>) {
     match found {
         Sizing::Open {
             string,

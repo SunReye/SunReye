@@ -1,443 +1,150 @@
 {
   "version": 1,
-  "nextId": 88,
+  "nextId": 97,
   "scene": {
     "buildings": [
       {
         "id": 13,
         "points": [
-          {
-            "id": 1,
-            "x": 0,
-            "z": 0
-          },
-          {
-            "id": 2,
-            "x": 0,
-            "z": 12
-          },
-          {
-            "id": 3,
-            "x": 12,
-            "z": 12
-          },
-          {
-            "id": 4,
-            "x": 12,
-            "z": 7
-          },
-          {
-            "id": 5,
-            "x": 6,
-            "z": 7
-          },
-          {
-            "id": 6,
-            "x": 6,
-            "z": 0
-          },
-          {
-            "id": 34,
-            "x": 2.2,
-            "z": 2.5
-          },
-          {
-            "id": 35,
-            "x": 0.19999999999999996,
-            "z": 2.5
-          },
-          {
-            "id": 36,
-            "x": 0.19999999999999996,
-            "z": 4.5
-          },
-          {
-            "id": 37,
-            "x": 2.2,
-            "z": 4.5
-          },
-          {
-            "id": 45,
-            "x": 2.2,
-            "z": 8
-          },
-          {
-            "id": 46,
-            "x": 0.19999999999999996,
-            "z": 8
-          },
-          {
-            "id": 47,
-            "x": 0.19999999999999996,
-            "z": 10
-          },
-          {
-            "id": 48,
-            "x": 2.2,
-            "z": 10
-          },
-          {
-            "id": 56,
-            "x": 6.75,
-            "z": 10.4
-          },
-          {
-            "id": 57,
-            "x": 6.75,
-            "z": 11.6
-          },
-          {
-            "id": 58,
-            "x": 9.25,
-            "z": 11.6
-          },
-          {
-            "id": 59,
-            "x": 9.25,
-            "z": 10.4
-          },
-          {
-            "id": 66,
-            "x": 4.25,
-            "z": 4.5
-          },
-          {
-            "id": 67,
-            "x": 5.75,
-            "z": 4.5
-          },
-          {
-            "id": 68,
-            "x": 5.75,
-            "z": 2.5
-          },
-          {
-            "id": 69,
-            "x": 4.25,
-            "z": 2.5
-          }
+          { "id": 1, "x": 0.0, "z": 0.0 },
+          { "id": 2, "x": 0.0, "z": 12.0 },
+          { "id": 3, "x": 12.0, "z": 12.0 },
+          { "id": 4, "x": 12.0, "z": 7.0 },
+          { "id": 5, "x": 6.0, "z": 7.0 },
+          { "id": 6, "x": 6.0, "z": 0.0 },
+          { "id": 34, "x": 2.2, "z": 2.5 },
+          { "id": 35, "x": 0.19999999999999996, "z": 2.5 },
+          { "id": 36, "x": 0.19999999999999996, "z": 4.5 },
+          { "id": 37, "x": 2.2, "z": 4.5 },
+          { "id": 45, "x": 2.2, "z": 8.0 },
+          { "id": 46, "x": 0.19999999999999996, "z": 8.0 },
+          { "id": 47, "x": 0.19999999999999996, "z": 10.0 },
+          { "id": 48, "x": 2.2, "z": 10.0 },
+          { "id": 56, "x": 6.75, "z": 10.4 },
+          { "id": 57, "x": 6.75, "z": 11.6 },
+          { "id": 58, "x": 9.25, "z": 11.6 },
+          { "id": 59, "x": 9.25, "z": 10.4 },
+          { "id": 66, "x": 4.25, "z": 4.5 },
+          { "id": 67, "x": 5.75, "z": 4.5 },
+          { "id": 68, "x": 5.75, "z": 2.5 },
+          { "id": 69, "x": 4.25, "z": 2.5 }
         ],
         "edges": [
-          {
-            "id": 7,
-            "from": 1,
-            "to": 2
-          },
-          {
-            "id": 8,
-            "from": 2,
-            "to": 3
-          },
-          {
-            "id": 9,
-            "from": 3,
-            "to": 4
-          },
-          {
-            "id": 10,
-            "from": 4,
-            "to": 5
-          },
-          {
-            "id": 11,
-            "from": 5,
-            "to": 6
-          },
-          {
-            "id": 12,
-            "from": 6,
-            "to": 1
-          },
-          {
-            "id": 38,
-            "from": 34,
-            "to": 35
-          },
-          {
-            "id": 39,
-            "from": 35,
-            "to": 36
-          },
-          {
-            "id": 40,
-            "from": 36,
-            "to": 37
-          },
-          {
-            "id": 41,
-            "from": 37,
-            "to": 34
-          },
-          {
-            "id": 49,
-            "from": 45,
-            "to": 46
-          },
-          {
-            "id": 50,
-            "from": 46,
-            "to": 47
-          },
-          {
-            "id": 51,
-            "from": 47,
-            "to": 48
-          },
-          {
-            "id": 52,
-            "from": 48,
-            "to": 45
-          },
-          {
-            "id": 60,
-            "from": 56,
-            "to": 57
-          },
-          {
-            "id": 61,
-            "from": 57,
-            "to": 58
-          },
-          {
-            "id": 62,
-            "from": 58,
-            "to": 59
-          },
-          {
-            "id": 63,
-            "from": 59,
-            "to": 56
-          },
-          {
-            "id": 70,
-            "from": 66,
-            "to": 67
-          },
-          {
-            "id": 71,
-            "from": 67,
-            "to": 68
-          },
-          {
-            "id": 72,
-            "from": 68,
-            "to": 69
-          },
-          {
-            "id": 73,
-            "from": 69,
-            "to": 66
-          }
+          { "id": 7, "from": 1, "to": 2 },
+          { "id": 8, "from": 2, "to": 3 },
+          { "id": 9, "from": 3, "to": 4 },
+          { "id": 10, "from": 4, "to": 5 },
+          { "id": 11, "from": 5, "to": 6 },
+          { "id": 12, "from": 6, "to": 1 },
+          { "id": 38, "from": 34, "to": 35 },
+          { "id": 39, "from": 35, "to": 36 },
+          { "id": 40, "from": 36, "to": 37 },
+          { "id": 41, "from": 37, "to": 34 },
+          { "id": 49, "from": 45, "to": 46 },
+          { "id": 50, "from": 46, "to": 47 },
+          { "id": 51, "from": 47, "to": 48 },
+          { "id": 52, "from": 48, "to": 45 },
+          { "id": 60, "from": 56, "to": 57 },
+          { "id": 61, "from": 57, "to": 58 },
+          { "id": 62, "from": 58, "to": 59 },
+          { "id": 63, "from": 59, "to": 56 },
+          { "id": 70, "from": 66, "to": 67 },
+          { "id": 71, "from": 67, "to": 68 },
+          { "id": 72, "from": 68, "to": 69 },
+          { "id": 73, "from": 69, "to": 66 }
         ],
         "parts": [
           {
             "id": 26,
             "wallLine": [
-              {
-                "edge": 7,
-                "overhang": 0.5
-              },
-              {
-                "edge": 8,
-                "overhang": 0.5
-              },
-              {
-                "edge": 9,
-                "overhang": 0.5
-              },
-              {
-                "edge": 10,
-                "overhang": 0.5
-              },
-              {
-                "edge": 11,
-                "overhang": 0.5
-              },
-              {
-                "edge": 12,
-                "overhang": 0.5
-              }
+              { "edge": 7, "overhang": 0.5 },
+              { "edge": 8, "overhang": 0.5 },
+              { "edge": 9, "overhang": 0.5 },
+              { "edge": 10, "overhang": 0.5 },
+              { "edge": 11, "overhang": 0.5 },
+              { "edge": 12, "overhang": 0.5 }
             ],
-            "eaveHeight": 3,
+            "eaveHeight": 3.0,
             "faces": [
-              {
-                "id": 27,
-                "pitch": 45,
-                "baseEdge": 7
-              },
-              {
-                "id": 28,
-                "pitch": 50.19442890773481,
-                "baseEdge": 8
-              },
-              {
-                "id": 29,
-                "pitch": 50.19442890773481,
-                "baseEdge": 9
-              },
-              {
-                "id": 30,
-                "pitch": 50.19442890773481,
-                "baseEdge": 10
-              },
-              {
-                "id": 31,
-                "pitch": 45,
-                "baseEdge": 11
-              },
-              {
-                "id": 32,
-                "pitch": 45,
-                "baseEdge": 12
-              }
+              { "id": 27, "pitch": 45.0, "baseEdge": 7 },
+              { "id": 28, "pitch": 50.19442890773481, "baseEdge": 8 },
+              { "id": 29, "pitch": 50.19442890773481, "baseEdge": 9 },
+              { "id": 30, "pitch": 50.19442890773481, "baseEdge": 10 },
+              { "id": 31, "pitch": 45.0, "baseEdge": 11 },
+              { "id": 32, "pitch": 45.0, "baseEdge": 12 }
             ]
           },
           {
             "id": 33,
-            "standing": {
-              "face": 27
-            },
+            "standing": { "face": 27 },
             "wallLine": [
-              {
-                "edge": 38,
-                "overhang": 0.5
-              },
-              {
-                "edge": 39,
-                "overhang": 0.3
-              },
-              {
-                "edge": 40,
-                "overhang": 0.5
-              },
-              {
-                "edge": 41,
-                "overhang": 0
-              }
+              { "edge": 38, "overhang": 0.5 },
+              { "edge": 39, "overhang": 0.3 },
+              { "edge": 40, "overhang": 0.5 },
+              { "edge": 41, "overhang": 0.0 }
             ],
             "eaveHeight": 0.9999999999999999,
             "faces": [
-              {
-                "id": 42,
-                "pitch": 45,
-                "baseEdge": 38
-              },
-              {
-                "id": 43,
-                "pitch": 45,
-                "baseEdge": 40
-              }
+              { "id": 42, "pitch": 45.0, "baseEdge": 38 },
+              { "id": 43, "pitch": 45.0, "baseEdge": 40 }
             ]
           },
           {
             "id": 44,
-            "standing": {
-              "face": 27
-            },
+            "standing": { "face": 27 },
             "wallLine": [
-              {
-                "edge": 49,
-                "overhang": 0.5
-              },
-              {
-                "edge": 50,
-                "overhang": 0.3
-              },
-              {
-                "edge": 51,
-                "overhang": 0.5
-              },
-              {
-                "edge": 52,
-                "overhang": 0
-              }
+              { "edge": 49, "overhang": 0.5 },
+              { "edge": 50, "overhang": 0.3 },
+              { "edge": 51, "overhang": 0.5 },
+              { "edge": 52, "overhang": 0.0 }
             ],
             "eaveHeight": 0.9999999999999999,
             "faces": [
-              {
-                "id": 53,
-                "pitch": 45,
-                "baseEdge": 49
-              },
-              {
-                "id": 54,
-                "pitch": 45,
-                "baseEdge": 51
-              }
+              { "id": 53, "pitch": 45.0, "baseEdge": 49 },
+              { "id": 54, "pitch": 45.0, "baseEdge": 51 }
             ]
           },
           {
             "id": 55,
-            "standing": {
-              "face": 28
-            },
+            "standing": { "face": 28 },
             "wallLine": [
-              {
-                "edge": 60,
-                "overhang": 0.3
-              },
-              {
-                "edge": 61,
-                "overhang": 0.5
-              },
-              {
-                "edge": 62,
-                "overhang": 0.3
-              },
-              {
-                "edge": 63,
-                "overhang": 0
-              }
+              { "edge": 60, "overhang": 0.3 },
+              { "edge": 61, "overhang": 0.5 },
+              { "edge": 62, "overhang": 0.3 },
+              { "edge": 63, "overhang": 0.0 }
             ],
             "eaveHeight": 0.7200000000000001,
-            "faces": [
-              {
-                "id": 64,
-                "pitch": 30.96375653207353,
-                "baseEdge": 61
-              }
-            ]
+            "faces": [{ "id": 64, "pitch": 30.96375653207353, "baseEdge": 61 }]
           },
           {
             "id": 65,
-            "standing": {
-              "face": 31
-            },
+            "standing": { "face": 31 },
             "wallLine": [
-              {
-                "edge": 70,
-                "overhang": 0.5
-              },
-              {
-                "edge": 71,
-                "overhang": 0.5
-              },
-              {
-                "edge": 72,
-                "overhang": 0.5
-              },
-              {
-                "edge": 73,
-                "overhang": 0
-              }
+              { "edge": 70, "overhang": 0.5 },
+              { "edge": 71, "overhang": 0.5 },
+              { "edge": 72, "overhang": 0.5 },
+              { "edge": 73, "overhang": 0.0 }
             ],
             "eaveHeight": 0.7499999999999999,
             "faces": [
-              {
-                "id": 74,
-                "pitch": 36.86989764584401,
-                "baseEdge": 70
-              },
-              {
-                "id": 75,
-                "pitch": 36.86989764584401,
-                "baseEdge": 71
-              },
-              {
-                "id": 76,
-                "pitch": 36.86989764584401,
-                "baseEdge": 72
-              }
+              { "id": 74, "pitch": 36.86989764584401, "baseEdge": 70 },
+              { "id": 75, "pitch": 36.86989764584401, "baseEdge": 71 },
+              { "id": 76, "pitch": 36.86989764584401, "baseEdge": 72 }
+            ]
+          }
+        ],
+        "fields": [
+          {
+            "id": 89,
+            "carrier": { "kind": "roofFace", "part": 26, "face": 28 },
+            "moduleType": 88,
+            "orientation": "portrait",
+            "modules": [
+              { "id": 90, "at": [2.608, 0.3], "orientation": "portrait" },
+              { "id": 91, "at": [3.762, 0.3], "orientation": "portrait" },
+              { "id": 92, "at": [4.916, 0.3], "orientation": "portrait" },
+              { "id": 93, "at": [3.762, 2.077], "orientation": "portrait" },
+              { "id": 94, "at": [4.916, 2.077], "orientation": "portrait" }
             ]
           }
         ]
@@ -445,91 +152,64 @@
       {
         "id": 77,
         "points": [
-          {
-            "id": 79,
-            "x": 0,
-            "z": 16
-          },
-          {
-            "id": 80,
-            "x": 0,
-            "z": 19.2
-          },
-          {
-            "id": 81,
-            "x": 6,
-            "z": 19.2
-          },
-          {
-            "id": 82,
-            "x": 6,
-            "z": 16
-          }
+          { "id": 79, "x": 0.0, "z": 16.0 },
+          { "id": 80, "x": 0.0, "z": 19.2 },
+          { "id": 81, "x": 6.0, "z": 19.2 },
+          { "id": 82, "x": 6.0, "z": 16.0 }
         ],
         "edges": [
-          {
-            "id": 83,
-            "from": 79,
-            "to": 80
-          },
-          {
-            "id": 84,
-            "from": 80,
-            "to": 81
-          },
-          {
-            "id": 85,
-            "from": 81,
-            "to": 82
-          },
-          {
-            "id": 86,
-            "from": 82,
-            "to": 79
-          }
+          { "id": 83, "from": 79, "to": 80 },
+          { "id": 84, "from": 80, "to": 81 },
+          { "id": 85, "from": 81, "to": 82 },
+          { "id": 86, "from": 82, "to": 79 }
         ],
         "parts": [
           {
             "id": 78,
             "wallLine": [
-              {
-                "edge": 83,
-                "overhang": 0.3
-              },
-              {
-                "edge": 84,
-                "overhang": 0.3
-              },
-              {
-                "edge": 85,
-                "overhang": 0.3
-              },
-              {
-                "edge": 86,
-                "overhang": 0.3
-              }
+              { "edge": 83, "overhang": 0.3 },
+              { "edge": 84, "overhang": 0.3 },
+              { "edge": 85, "overhang": 0.3 },
+              { "edge": 86, "overhang": 0.3 }
             ],
             "eaveHeight": 2.5,
-            "faces": [
-              {
-                "id": 87,
-                "pitch": 0,
-                "height": 2.5
-              }
-            ]
+            "faces": [{ "id": 87, "pitch": 0.0, "height": 2.5 }]
           }
         ],
         "recipe": {
           "generator": "readyRoof",
           "roof": "flachdach",
-          "corner": [0, 16],
-          "width": 6,
+          "corner": [0.0, 16.0],
+          "width": 6.0,
           "depth": 3.2,
           "eaveHeight": 2.5,
           "top": 2.5,
-          "turn": 0
+          "turn": 0.0
         }
       }
+    ],
+    "moduleTypes": [
+      {
+        "id": 88,
+        "datasheet": {
+          "name": "AIKO-A440-MAH54Db",
+          "pmax": 440.0,
+          "vmp": 34.38,
+          "imp": 12.8,
+          "voc": 40.82,
+          "isc": 13.92,
+          "powerCoefficient": -0.26,
+          "voltageCoefficient": -0.22,
+          "currentCoefficient": 0.05,
+          "width": 1.134,
+          "height": 1.757,
+          "bypassDiodes": 3
+        }
+      }
+    ],
+    "strings": [
+      { "id": 95, "name": "String 1", "loss": 0.0, "moduleType": 88, "modules": [90, 91, 92] },
+      { "id": 96, "name": "String 2", "loss": 0.0, "moduleType": 88, "modules": [93, 94] }
     ]
   }
 }
