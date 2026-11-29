@@ -148,11 +148,13 @@ export class Editor {
   act(action: Action, chosen?: "menu"): void {
     if (this.#parts.drag.running || !this.#offers(action)) return;
 
+    const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
+
     this.#parts.picks.close();
 
     if (isToggle(action)) this.#pointing.toggle(action);
     else if (action === "alignView") this.#parts.views.align();
-    else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, chosen === "menu"));
+    else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, menu));
     else this.#taken(action);
 
     this.#publish();

@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::items;
 use crate::roof;
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
@@ -245,7 +246,12 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Item::Roof { part, face, .. } => [part, face],
     };
     let sized = |item: &&Item| match **item {
-        Item::Wall { offset, width, .. } => offset >= 0.0 && width > 0.0,
+        Item::Wall {
+            offset,
+            width,
+            object,
+            ..
+        } => offset >= 0.0 && width > 0.0 && object.as_ref().is_none_or(items::sound),
         Item::Roof { .. } => true,
     };
 

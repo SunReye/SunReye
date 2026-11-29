@@ -26,6 +26,9 @@ const COLOURS = {
   eaveHeight: 0x9333ea,
   point: 0x2563eb,
   line: 0x2563eb,
+  slide: 0x334155,
+  width: 0xea580c,
+  height: 0x9333ea,
 };
 
 /** What Edit shape has picked. */

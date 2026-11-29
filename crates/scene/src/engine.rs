@@ -106,7 +106,7 @@ impl Engine {
     pub fn apply(&mut self, operation: &Operation) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id, warnings) = ran(operation, &self.scene, self.next_id)?;
+        let (scene, next_id, warnings) = ran(operation, &self.scene, self.next_id, false)?;
         let kept = Kept::after(&[(&self.scene, &self.kept)], &scene);
         let answer = Answer {
             warnings,
@@ -154,7 +154,7 @@ impl Engine {
             return Err(Refusal::of(Code::OtherOperation));
         }
 
-        let (scene, next_id, warnings) = ran(operation, &drag.scene, drag.next_id)?;
+        let (scene, next_id, warnings) = ran(operation, &drag.scene, drag.next_id, true)?;
         let sources = [(&self.scene, &self.kept), (&drag.scene, &drag.kept)];
         let kept = Kept::after(&sources, &scene);
         let answer = Answer {
@@ -344,14 +344,16 @@ impl Engine {
     }
 }
 
-/// `scene` and its id counter after `operation`, and what it warned of.
+/// `scene` and its id counter after `operation`, and what it warned of; `dragged` where it is a
+/// drag's preview.
 fn ran(
     operation: &Operation,
     scene: &Scene,
     next_id: u64,
+    dragged: bool,
 ) -> Result<(Scene, u64, Vec<Warning>), Refusal> {
     let (mut scene, mut next_id) = (scene.clone(), next_id);
-    let mut draft = Draft::new(&mut scene, &mut next_id);
+    let mut draft = Draft::new(&mut scene, &mut next_id).dragged(dragged);
 
     operation.run(&mut draft)?;
 

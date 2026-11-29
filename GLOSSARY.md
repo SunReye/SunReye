@@ -397,7 +397,7 @@ Something lying on one roof face of a part: a module field, a roof chimney, a ro
 _Avoid_: Roof object
 
 **Needs a new place**:
-What an item is when the wall or roof face it was on is gone or too short for it: kept, and shown to be placed again.
+What an item is when the wall or roof face it was on is gone, or it no longer stands there by its kind's rule: kept, and shown to be placed again.
 _Avoid_: Orphaned, detached, invalid
 
 **Filter**:
@@ -531,6 +531,14 @@ _Avoid_: Equipment marker, pin, icon
 **Opening**:
 A window or a door in a building's wall: a window, a French window, a front door or a garage door. It is drawn and never shades.
 _Avoid_: Hole, cutout, aperture
+
+**Sill height**:
+How high an opening's lower edge lies above its wall's foot. A door has none.
+_Avoid_: Parapet height, Brüstung (the German UI's word only)
+
+**Usual size**:
+The size a new object of a kind takes where none is given.
+_Avoid_: Default size, standard size
 
 **Balcony**:
 A slab standing out from a building's wall at a height, with a railing on its three free sides. It shades, and a railing side can carry modules.

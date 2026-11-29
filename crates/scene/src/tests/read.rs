@@ -69,6 +69,7 @@ fn a_face_reads_the_base_edge_or_the_level_line_it_rises_from() {
         | Derived::Edge { .. }
         | Derived::Point { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
         | Derived::RoofItem { .. } => panic!("{id} is no face"),
     };
 

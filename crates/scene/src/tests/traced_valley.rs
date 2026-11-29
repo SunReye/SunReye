@@ -55,6 +55,7 @@ fn faces(reading: &Reading) -> [Id; 4] {
             Derived::Part { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
+            | Derived::Opening { .. }
             | Derived::RoofItem { .. }
             | Derived::Point { .. } => None,
         });

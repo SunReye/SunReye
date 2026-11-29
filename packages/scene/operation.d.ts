@@ -1,52 +1,31 @@
 // The engine's named operations (ADR 31), as `crates/scene` reads them.
 
+import type {
+  AddedObject,
+  AddedPlace,
+  Id,
+  ReadyDormer,
+  ReadyRoof,
+  Standing,
+  Template,
+} from "./names.d.ts";
 import type { Property } from "./property.d.ts";
 
 export type { Covering, Property } from "./property.d.ts";
 
-/** An element's permanent id. */
-export type Id = number;
-
-/** A ready roof (ADR 35), by its German name. */
-export type ReadyRoof =
-  | "satteldach"
-  | "pultdach"
-  | "flachdach"
-  | "walmdach"
-  | "zeltdach"
-  | "mansarddach"
-  | "mansardwalmdach"
-  | "tonnendach"
-  | "versetztesPultdach"
-  | "sheddach"
-  | "schmetterlingsdach"
-  | "schleppdach"
-  | "flachdachMitAttika"
-  | "krueppelwalmdach";
-
-/** What a part stands on: the ground, a level this far above it, or a roof face of another
- * part of its building. */
-export type Standing = "ground" | { readonly height: number } | { readonly face: Id };
-
-/** A ready dormer (ADR 35), by its German name. */
-export type ReadyDormer =
-  | "schleppgaube"
-  | "satteldachgaube"
-  | "walmgaube"
-  | "flachdachgaube"
-  | "zwerchhaus";
-
-/** A template (ADR 35): a starting scene's building at its own size, placed by `placeTemplate`.
- * - `detachedHouse`: a Satteldach over 10 m by 8 m, its eaves 3 m high, at 35°.
- * - `bungalow`: a Flachdach over 12 m by 10 m, 3 m high.
- * - `hipRoofHouse`: a Walmdach over 11 m by 9 m, its eaves 5.5 m high, at 25°.
- * - `lHouse`: one building of two parts over 12 m by 12 m: a gabled house over the north two
- *   thirds, its eaves 5.5 m high, at 35°, and a lower wing south of its east half.
- * - `terraceEnd`: a Satteldach over 6 m by 10 m, its eaves 6 m high, at 40°. */
-export type Template = "detachedHouse" | "bungalow" | "hipRoofHouse" | "lHouse" | "terraceEnd";
+export type * from "./names.d.ts";
 
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
+  | {
+      /** A new object of a kind at its place: an opening on a wall. Its building keeps its recipe.
+       * Refused past its wall's ends (`past_wall_end`), above its wall's top edge
+       * (`above_wall_top`), a door off the ground (`door_off_ground`) or sharing wall with another
+       * opening (`overlapping_opening`), naming the wall's edge or the other opening. */
+      readonly op: "add";
+      readonly object: AddedObject;
+      readonly place: AddedPlace;
+    }
   | {
       /** A new roof item: only its place, no rule of its kind. Its building keeps its recipe. */
       readonly op: "addRoofItem";
@@ -129,19 +108,27 @@ export type Operation =
   | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
        * naming the buildings in the way), and where it lays a part onto another standing on its
-       * face (`overlapping_part`, naming both). */
+       * face (`overlapping_part`, naming both). An opening is refused where it breaks its rule as
+       * `add` refuses it, naming it first; dragged, it stops at its wall's ends and under its top
+       * edge, and a door stays on the ground. */
       readonly op: "move";
-      /** Buildings, parts and points, moved as one group. */
+      /** Buildings, parts and points, moved as one group; or openings, each along its own wall as
+       * far as the offset goes that way, and never to another. */
       readonly ids: readonly Id[];
       /** Along x and z. */
       readonly offset: readonly [number, number];
+      /** Metres up its wall, for openings only; 0 without. */
+      readonly up?: number;
     }
   | ({
       /** Sizes a building: made again from its recipe where it has one, every element that
        * survives keeping its id, and stretched from its far side where it has none. Refused
        * where it makes the building touch another it stood clear of (`touching_building`,
-       * naming the buildings in the way). */
+       * naming the buildings in the way). Or sizes an opening by its own handles: a typed size
+       * that breaks its rule is refused as `add` refuses it, naming the opening first; dragged,
+       * it is kept on its wall and under its top edge, and no smaller than 0.4 m. */
       readonly op: "resize";
+      /** The building, or the opening. */
       readonly id: Id;
     } & (
       | {
@@ -173,6 +160,21 @@ export type Operation =
           readonly part: Id;
           /** The part's new eave height above what it stands on, as `read` gives it: above 0,
            * or 0 for a part on a face. */
+          readonly value: number;
+        }
+      | {
+          /** An opening's width in metres: its far side goes, its near end stays. */
+          readonly handle: "width";
+          readonly value: number;
+        }
+      | {
+          /** An opening's height in metres: its upper side goes. */
+          readonly handle: "height";
+          readonly value: number;
+        }
+      | {
+          /** An opening's sill in metres: it goes up or down its wall as it is. */
+          readonly handle: "sill";
           readonly value: number;
         }
     ))

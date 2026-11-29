@@ -18,6 +18,7 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
             *pitch_confirmed,
         ),
         Derived::Part { .. }
+        | Derived::Opening { .. }
         | Derived::Edge { .. }
         | Derived::Point { .. }
         | Derived::WallItem { .. }

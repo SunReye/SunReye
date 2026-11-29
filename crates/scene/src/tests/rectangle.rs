@@ -107,6 +107,7 @@ fn what_bounds_no_area_has_no_rectangle_around_it() {
     let moving = Operation::Move(Move {
         ids: vec![Id(1)],
         offset: [1.0, 0.0],
+        up: 0.0,
     });
 
     engine.begin(&moving).unwrap();

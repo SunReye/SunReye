@@ -14,6 +14,7 @@ pub(super) fn moved(ids: &[u64], offset: [f64; 2]) -> Operation {
     Operation::Move(Move {
         ids: ids.iter().copied().map(Id).collect(),
         offset,
+        up: 0.0,
     })
 }
 

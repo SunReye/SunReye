@@ -9,6 +9,7 @@ use std::sync::Arc;
 use parry3d_f64::math::Vector;
 use parry3d_f64::shape::TriMesh;
 
+use crate::items::{self, Stood};
 use crate::pick::Struck;
 use crate::scene::{Building, Scene};
 use crate::{Answer, Id, Mesh, Reading, reading};
@@ -180,8 +181,14 @@ fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
     Some(Surfaces { mesh, owners })
 }
 
-/// The part whose roof face or wall the mesh `id` is, and which of the two.
+/// The part whose roof face, wall or item the mesh `id` is, and which of them.
 fn owner(building: &Building, id: Id) -> Option<(Id, Struck)> {
+    let mut items = building.items.iter().filter_map(Stood::of);
+
+    if let Some(stood) = items.find(|stood| stood.id == id) {
+        return Some((stood.part, items::struck(&stood.object)));
+    }
+
     // The last part over an edge, as its wall is the one drawn.
     building.parts.iter().rev().find_map(|part| {
         let faces = part.faces.iter().map(|face| face.id);

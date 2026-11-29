@@ -1,10 +1,11 @@
 // The inspector's rows of numbers for one selected element (ADR 31 *The inspector's numbers*,
 // #941): what each shows, in which group, and which a value can be typed into.
 import { m } from "../paraglide/messages.js";
+import type { Sizing } from "./adding.ts";
 import type { Measure, Measured } from "./measures.ts";
 import type { Inspected } from "./picking.ts";
 
-export type Field = "eaveHeight" | "pitch" | Measure;
+export type Field = "eaveHeight" | "pitch" | Measure | Sizing;
 
 /** One row: a number shown with `digits` decimals, typed into where it has a field. */
 export interface Shown {
@@ -53,9 +54,27 @@ const placeOf = ({ east, south }: Measured): Shown[] => [
   { label: m.editor_turn_by(), field: "turn", value: 0, digits: 1, unit: "°" },
 ];
 
+/** An opening's width, height and sill, each typed as Resize sizes it. */
+const openingOf = (values: Extract<Inspected["values"], { kind: "opening" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "openingWidth"),
+    metres(m.editor_field_tall(), values.height, "openingHeight"),
+    metres(m.editor_field_sill(), values.sill, "sill"),
+  ],
+});
+
+/** What is to be known of `inspected` beside their numbers: that an opening needs a new place. */
+export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
+  inspected.some(({ values }) => values?.kind === "opening" && values.needsNewPlace)
+    ? [m.editor_needs_new_place()]
+    : [];
+
 /** The groups of rows `one` shows, with `measured` where it measures it. */
-export function groupsOf(one: Inspected, measured: Measured | undefined): readonly Group[] {
+export function groupsOf(one: Inspected, measured?: Measured): readonly Group[] {
   const { values } = one;
+
+  if (values?.kind === "opening") return [openingOf(values)];
 
   if (values?.kind === "face")
     return [

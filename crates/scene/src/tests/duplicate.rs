@@ -267,14 +267,16 @@ fn a_copied_part_stays_a_part_of_its_building_whose_recipe_goes() {
         .apply(&serde_json::from_value(house).unwrap())
         .unwrap();
 
-    // The wing, part 13, from x = 6 to 12: a part, four points, four edges and two faces.
+    // The wing, part 13, from x = 6 to 12: a part, four points, four edges and two faces, and
+    // its three openings with it. The template's own openings are 24 to 32.
     let answer = duplicated(&mut engine, &[13]).unwrap();
     let house = &buildings(&engine)[0];
 
-    assert_eq!(answer.created, (24..35).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (33..47).map(Id).collect::<Vec<_>>());
     assert_eq!(buildings(&engine).len(), 1);
     assert_eq!(house["parts"].as_array().unwrap().len(), 3);
-    assert_eq!(house["parts"][2]["id"], json!(24));
+    assert_eq!(house["parts"][2]["id"], json!(33));
+    assert_eq!(house["items"].as_array().unwrap().len(), 12);
     assert_eq!(house["recipe"], Value::Null);
     assert_eq!(last(&engine, 4), (13.0, 19.0));
     reloads(&engine);

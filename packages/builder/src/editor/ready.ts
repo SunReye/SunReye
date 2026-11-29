@@ -88,7 +88,7 @@ interface OnFace {
 type Spot = OnFace | { readonly ground: Flat };
 
 export interface Readying {
-  readonly engine: Pick<Engine, "apply" | "pick" | "read">;
+  readonly engine: Pick<Engine, "apply" | "read">;
   readonly known: Known;
 }
 
@@ -133,12 +133,10 @@ export class Readies {
     this.#reach = reach;
   }
 
-  /** A right click along `ray` under `filter`: on a sloped roof face where parts are picked it
-   * offers the ready dormers, on empty ground where the filter draws the ready roofs. */
-  menu(ray: Ray, filter: Filter): readonly { readonly action: Ready }[] {
-    const hit = this.#reach.engine.pick(ray);
-    const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
-
+  /** A right click along `ray` under `filter` that `struck` what it did: on a sloped roof face
+   * where parts are picked it offers the ready dormers, on empty ground where the filter draws
+   * the ready roofs. */
+  menu(struck: Hit | undefined, ray: Ray, filter: Filter): readonly { readonly action: Ready }[] {
     this.#spot = struck === undefined ? groundOf(ray, filter) : this.#faceOf(struck, filter);
 
     if (this.#spot === undefined) return [];

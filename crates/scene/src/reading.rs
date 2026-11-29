@@ -1,6 +1,7 @@
 //! Meshes and derived values, worked out from the stored scene.
 
 use crate::flat::{self, Flat, NEAR};
+use crate::items::{self, Against, Stood, Wall};
 use crate::roof::{self, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
@@ -45,7 +46,7 @@ impl Reading {
         if building.id == id {
             self.building(building);
         } else if let Some(part) = building.parts.iter().find(|part| part.id == id) {
-            self.part(building, part);
+            let _roof = self.part(building, part);
         } else if let Some(part) = roofed(building, id) {
             self.face(building, part, &roof::of(building, part), id);
         } else if let Some((part, face)) = fixed(building, id) {
@@ -53,7 +54,10 @@ impl Reading {
         } else if let Some(edge) = building.edge(id) {
             self.edge(building, edge);
         } else if let Some(item) = building.items.iter().find(|item| item.id() == id) {
-            self.item(building, item);
+            let part = building.parts.iter().find(|part| part.id == item.part());
+            let roof = part.map(|part| roof::of(building, part));
+
+            self.item(building, item, roof.as_ref());
         } else if let Some(point) = building.points.iter().find(|point| point.id == id) {
             self.point(point);
         } else {
@@ -64,9 +68,11 @@ impl Reading {
     }
 
     fn building(&mut self, building: &Building) {
-        for part in &building.parts {
-            self.part(building, part);
-        }
+        let roofs: Vec<(Id, Roof)> = building
+            .parts
+            .iter()
+            .map(|part| (part.id, self.part(building, part)))
+            .collect();
 
         for point in &building.points {
             self.point(point);
@@ -77,14 +83,23 @@ impl Reading {
         }
 
         for item in &building.items {
-            self.item(building, item);
+            let roof = roofs.iter().find(|roof| roof.0 == item.part());
+
+            self.item(building, item, roof.map(|roof| &roof.1));
         }
     }
 
     /// An item needs a new place where its part, edge or face is gone, or it reaches past its
-    /// edge's end (ADR 30): judged here alone, so no edit can leave it wrong.
-    fn item(&mut self, building: &Building, item: &Item) {
+    /// edge's end (ADR 30), or it breaks its kind's rule there (ADR 35): judged here alone, so
+    /// no edit can leave it wrong. `roof` is its part's, where it has one.
+    fn item(&mut self, building: &Building, item: &Item, roof: Option<&Roof>) {
         let own = |part: Id| building.parts.iter().find(|own| own.id == part);
+
+        if let Some(stood) = Stood::of(item) {
+            self.stood(building, &stood, roof);
+
+            return;
+        }
 
         match *item {
             Item::Wall {
@@ -93,6 +108,7 @@ impl Reading {
                 edge,
                 offset,
                 width,
+                ..
             } => {
                 // An open part has no wall to stand in.
                 let lined = own(part).is_some_and(|part| {
@@ -133,7 +149,30 @@ impl Reading {
         }
     }
 
-    fn part(&mut self, building: &Building, part: &Part) {
+    /// A wall item of a kind: its values, and its mesh where its wall is built.
+    fn stood(&mut self, building: &Building, stood: &Stood, roof: Option<&Roof>) {
+        let part = building.parts.iter().find(|part| part.id == stood.part);
+        let wall = part
+            .zip(roof)
+            .and_then(|(part, roof)| Wall::of(building, part, roof, stood.edge));
+
+        let held = wall
+            .as_ref()
+            .is_some_and(|wall| items::broken(building, wall, stood, Against::Earlier).is_none());
+
+        // An open part's wall is not built: nothing is drawn in it.
+        let built = wall.as_ref().filter(|wall| !wall.open);
+
+        self.derived
+            .insert(stood.id, items::derived(built, stood, !held));
+
+        if let Some(wall) = built {
+            self.meshes.insert(stood.id, items::drawn(wall, stood));
+        }
+    }
+
+    /// Reads `part`, and answers its roof for what is read after it.
+    fn part(&mut self, building: &Building, part: &Part) -> Roof {
         let roof = roof::of(building, part);
         let fixed = part.fixed_faces.iter().flat_map(|face| &face.polygon);
 
@@ -178,6 +217,8 @@ impl Reading {
 
             ends.for_each(|point| self.point(point));
         }
+
+        roof
     }
 
     fn face(&mut self, building: &Building, part: &Part, roof: &Roof, id: Id) {

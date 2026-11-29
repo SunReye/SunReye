@@ -52,8 +52,9 @@ fn a_detached_house_is_a_satteldach_ten_by_eight_metres_that_keeps_its_recipe() 
             "width": 10.0, "depth": 8.0, "eaveHeight": 3.0, "turn": 0.0,
         })
     );
-    // Its main eave is the south one: face 11 rises from the south edge, 8, at 35°.
-    assert_eq!(answer.created, (1..13).map(Id).collect::<Vec<_>>());
+    // Its main eave is the south one: face 11 rises from the south edge, 8, at 35°. Its
+    // openings come after its own twelve elements.
+    assert_eq!(answer.created[..12], (1..13).map(Id).collect::<Vec<_>>());
     close(face(&answer.changed, 11).0, 35.0);
     close(face(&answer.changed, 12).0, 35.0);
     close(heights(&answer.changed, 2).0, 3.0);
@@ -115,7 +116,8 @@ fn an_l_house_is_one_building_of_a_gabled_house_and_a_lower_wing_south_of_its_ea
     let (engine, answer) = placed("lHouse");
     let house = &buildings(&engine)[0];
 
-    assert_eq!(answer.created, (1..24).map(Id).collect::<Vec<_>>());
+    // Its own 23 elements, then its openings.
+    assert_eq!(answer.created[..23], (1..24).map(Id).collect::<Vec<_>>());
     assert_eq!(
         recipe(&engine),
         json!({
@@ -329,6 +331,6 @@ fn a_template_is_one_step_that_undo_takes_back() {
         Engine::default()
             .save()
             .unwrap()
-            .replace(r#""nextId":1"#, r#""nextId":24"#)
+            .replace(r#""nextId":1"#, r#""nextId":33"#)
     );
 }

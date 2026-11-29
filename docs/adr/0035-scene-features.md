@@ -179,6 +179,16 @@ Energy flow shows as tint and label arrows.
 - **Openings off the ground.** A window stands in any wall, a dormer's front and cheeks included; its sill is measured from its wall's foot. A door stands only in a wall whose foot is on the ground.
 - **A car place's device** is a name the engine does not check. The editor offers the plant's EVCC loadpoints; a place whose device is gone or no loadpoint shows no car, and its inspector says "Gerät fehlt". The parked car's shadow is drawn and never shades a module.
 
+**(amended 2026-11-29, #945)** Openings as built:
+- **Usual sizes.** A window is 1.2 m wide and 1.4 m high on a sill of 0.9 m; a French window 1.8 m by 2.2 m, a front door 1.0 m by 2.1 m and a garage door 2.5 m by 2.1 m, each on its wall's foot.
+- **A door** is a front door or a garage door: it has no sill and stands only in a wall of a part that stands on the ground. A French window is a window, and may have a sill.
+- **The sill** is measured from the wall's foot where that is highest under the opening.
+- **An open part** takes no opening (`open_part`); one that stood on a part since marked open needs a new place and is not drawn until the mark is cleared.
+- **The first free place.** The walls of the building or part named are taken in their wall lines' order, and on each the places from half a metre off its start, 10 cm apart, to half a metre before its end: the first where the opening stands by its rule and 20 cm clear of every other opening. No wall with one adds nothing (`no_room`).
+- **At a wall spot.** The opening's middle is at the spot along the wall, kept between the wall's ends. Only a window, not a French window, takes the spot's height too, its middle there and its sill not under the foot; where its wall's top edge would cut it there it stands on its usual sill. It is not moved along to clear another opening: it is refused.
+- **The templates' openings** stand by the same rule in their usual sizes. A house of one part has its front door in the middle of its south wall, its main eave's, an opening in the middle of each side of it, a French window west of the bungalow's, two windows in its north wall and one in the middle of its west and of its east wall. The L-house's door stands on the house's south wall beside the wing, which has a window in its west and its east wall and a French window in its gable. The terrace end has none in its east wall, its neighbour's side. A template made again from its recipe keeps its openings where they were along their walls.
+- **Waiting:** the night light and its glow (step 2's look), Duplicate and copy and paste of an opening (#946), and a free drag of the opening itself in its wall's plane: its handle does that today.
+
 
 **Package** (2026-11-19). The builder's components live in `packages/builder` and the app consumes them (ADR 25), so an embedding app edits the same scene with the same editor.
 

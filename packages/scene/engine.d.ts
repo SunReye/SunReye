@@ -1,17 +1,16 @@
 // The geometry engine's calls and answers (ADRs 30, 31), as `crates/scene` gives them.
 
-import type { Covering, Id, Operation, Standing } from "./operation.d.ts";
-
-export type {
+import type {
   Covering,
+  Finish,
   Id,
+  OpeningKind,
   Operation,
-  Property,
-  ReadyDormer,
-  ReadyRoof,
   Standing,
-  Template,
+  WallSpot,
 } from "./operation.d.ts";
+
+export type * from "./operation.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -20,13 +19,19 @@ export interface Mesh {
   readonly indices: Uint32Array<ArrayBuffer>;
   /** The part's own roof or wall colour, `#rrggbb`, drawn as a flat tint; none for the clay. */
   readonly tint?: string;
+  /** An item's: what its triangles are drawn as, run by run in the order of `indices`, each
+   * `count` of them long. None for a roof face and a wall, which a host tells apart by how they
+   * lie. */
+  readonly finishes?: readonly { readonly finish: Finish; readonly count: number }[];
 }
 
 /** The values the engine reads for an element: metres, square metres, degrees. A point reads
  * where it is and an edge its ends, so a host draws a drawing from its answers alone. A part's
  * heights are over its wall line, measured from what it stands on; a face's area is its own, sloped, overhang included. An item
  * reads where it is now, after every split, join and merge, and needs a new place where its
- * part, edge or face is gone, it reaches past its edge's end, or its part is open. */
+ * part, edge or face is gone, it reaches past its edge's end or its part is open, and an opening
+ * also where it breaks its rule there: above its wall's top edge, a door off the ground, or
+ * sharing wall with an opening of a lower id. */
 export type Derived =
   | {
       readonly kind: "part";
@@ -69,6 +74,23 @@ export type Derived =
       readonly needsNewPlace: boolean;
     }
   | {
+      /** A window or a door: a wall item with a size. Its mesh is under its id. */
+      readonly kind: "opening";
+      readonly opening: OpeningKind;
+      readonly part: Id;
+      readonly edge: Id;
+      readonly offset: number;
+      readonly width: number;
+      readonly height: number;
+      /** Metres from the wall's foot under it, at its highest, to its lower side. */
+      readonly sill: number;
+      /** Its lower corner at the edge's start side, on the wall; none where its wall is gone. */
+      readonly at?: Position;
+      /** The level direction its wall runs, one long: to the right seen from outside. */
+      readonly along?: Flat;
+      readonly needsNewPlace: boolean;
+    }
+  | {
       readonly kind: "roofItem";
       readonly part: Id;
       readonly face: Id;
@@ -85,8 +107,10 @@ export interface Reading {
 
 /** Why the engine refused, for the host to word. */
 export type Code =
+  | "above_wall_top"
   | "collapsing_face"
   | "crossing_face"
+  | "door_off_ground"
   | "drag_running"
   | "duplicate_id"
   | "fixed_face"
@@ -99,12 +123,16 @@ export type Code =
   | "no_base_edge"
   | "no_drag"
   | "no_outline"
+  | "no_room"
   | "nothing_to_redo"
   | "nothing_to_undo"
   | "off_face"
+  | "open_part"
   | "other_operation"
   | "overhang_shrunk"
+  | "overlapping_opening"
   | "overlapping_part"
+  | "past_wall_end"
   | "touching_building"
   | "unknown_field"
   | "unknown_format_version"
@@ -154,23 +182,14 @@ export interface Ray {
   readonly direction: Position;
 }
 
-/** What kind of element a ray strikes: only these have a surface. */
-export type Struck = "face" | "wall";
-
-/** Where a ray struck a building's wall: what is added from the menu goes there. */
-export interface WallSpot {
-  readonly part: Id;
-  /** The wall-line edge the wall stands over. */
-  readonly wall: Id;
-  /** Metres from the edge's start, as a wall item's offset. */
-  readonly along: number;
-  /** Metres above the wall's foot there: above what its part stands on. */
-  readonly height: number;
-}
+/** What kind of element a ray strikes: only these have a surface. An opening is struck in front
+ * of its wall. */
+export type Struck = "face" | "wall" | "opening";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
-  /** A roof face's id (a fixed one's too), or a wall's: its wall-line edge's, as its mesh is keyed. */
+  /** A roof face's id (a fixed one's too), an opening's, or a wall's: its wall-line edge's, as its
+   * mesh is keyed. */
   readonly id: Id;
   readonly kind: Struck;
   readonly building: Id;
@@ -199,8 +218,17 @@ export interface Nearby {
   readonly edges: readonly { readonly id: Id; readonly ends: readonly [Flat, Flat] }[];
 }
 
-/** What kind an element is: a building, or what `Derived` names. */
-export type ElementKind = "building" | "part" | "face" | "edge" | "point" | "wallItem" | "roofItem";
+/** What kind an element is: a building, or what `Derived` names. A `wallItem` is one that is only
+ * a place. */
+export type ElementKind =
+  | "building"
+  | "part"
+  | "face"
+  | "edge"
+  | "point"
+  | "wallItem"
+  | "roofItem"
+  | "opening";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -214,6 +242,8 @@ export interface Element {
   readonly part?: Id;
   /** A part's: what it stands on. */
   readonly standing?: Standing;
+  /** An opening's: which it is. */
+  readonly opening?: OpeningKind;
   /** A building's name, where it has one. */
   readonly name?: string;
 }

@@ -5,11 +5,15 @@ use super::rotate::about;
 use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{ALIGNED, Flat};
+use crate::items::{self, Change};
 use crate::scene::{Building, Edge, Point, Recipe, Standing};
 use crate::{Code, Id, Refusal, SetPitch};
 
 /// Sizes the building `id` by one of its handles (ADR 31). A building with a recipe is made
 /// again from it with the new size; one without stretches.
+///
+/// Or sizes the item `id` by one of its kind's (ADR 35): typed, a size that breaks its rule is
+/// refused; dragged, it is kept on its wall.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "handle", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Resize {
@@ -42,6 +46,19 @@ pub enum Resize {
         /// Metres above what the part stands on.
         value: f64,
     },
+    /// An opening's width: its far side goes, its near end stays.
+    Width { id: Id, value: f64 },
+    /// An opening's height: its upper side goes.
+    Height { id: Id, value: f64 },
+    /// An opening's sill: it goes up or down its wall as it is.
+    Sill { id: Id, value: f64 },
+}
+
+/// Sizes the item `id` of a kind.
+fn item(draft: &mut Draft<'_>, id: Id, change: Change) -> Result<(), Refusal> {
+    let keeping = draft.keeping();
+
+    items::sized(draft.scene, id, change, keeping)
 }
 
 /// A wall-line edge that moves square to itself.
@@ -61,6 +78,9 @@ impl Resize {
             Self::Corner { id, corner, .. } => (id, corner),
             Self::Pitch { id, face, .. } => (id, face),
             Self::EaveHeight { id, part, .. } => (id, part),
+            Self::Width { id, value } => return item(draft, id, Change::Width(value)),
+            Self::Height { id, value } => return item(draft, id, Change::Height(value)),
+            Self::Sill { id, value } => return item(draft, id, Change::Sill(value)),
         };
         let scene = &draft.scene;
         let missing = |id| Refusal {
@@ -77,6 +97,8 @@ impl Resize {
         let (pulls, held) = self.pulls(&building)?.ok_or_else(|| missing(handle))?;
 
         let resized = match *self {
+            // An item's handles: taken above.
+            Self::Width { .. } | Self::Height { .. } | Self::Sill { .. } => return Ok(()),
             Self::Pitch { face, value, .. } => return SetPitch { face, pitch: value }.run(draft),
             Self::EaveHeight { part, value, .. } => raised(building, part, value, draft)?,
             Self::Edge { .. } | Self::Corner { .. } => {
@@ -108,6 +130,8 @@ impl Resize {
     /// handle. A pitch handle moves none.
     fn pulls(&self, building: &Building) -> Result<Option<(Vec<Pull>, Id)>, Refusal> {
         match *self {
+            // An item's handles are none of a building's.
+            Self::Width { .. } | Self::Height { .. } | Self::Sill { .. } => Ok(None),
             Self::Edge { edge, value, .. } => {
                 let Some(wall) = walls(building).find(|wall| wall.id == edge) else {
                     return Ok(None);

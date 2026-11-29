@@ -3,23 +3,53 @@ use serde::Deserialize;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
+use crate::items;
 use crate::{Code, Id, Refusal};
 
 /// Moves a group of buildings, parts and points: the offset is written into their points.
+///
+/// Or moves openings, each along its own wall as far as the offset goes that way, and `up` it
+/// (ADR 35): they move alone, and never to another wall.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Move {
     pub ids: Vec<Id>,
     /// Along x and z.
     pub offset: Flat,
+    /// Metres up its wall, for what stands on one; 0 without.
+    #[serde(default)]
+    pub up: f64,
 }
 
 impl Move {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let [x, z] = self.offset;
 
-        if !x.is_finite() || !z.is_finite() {
+        if !(x.is_finite() && z.is_finite() && self.up.is_finite()) {
             return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        let (stood, others): (Vec<Id>, Vec<Id>) = self
+            .ids
+            .iter()
+            .partition(|id| items::holds(draft.scene, **id));
+
+        // Only what stands on a wall goes up it, and it goes without what stands on the ground.
+        if !stood.is_empty() || self.up != 0.0 {
+            selection::known(draft.scene, &others)?;
+
+            if !others.is_empty() {
+                return Err(Refusal {
+                    code: Code::WrongKind,
+                    ids: others,
+                });
+            }
+
+            let keeping = draft.keeping();
+            let mut each = stood.iter();
+
+            return each
+                .try_for_each(|&id| items::moved(draft.scene, id, self.offset, self.up, keeping));
         }
 
         let moved = selection::moved(draft.scene, &self.ids);

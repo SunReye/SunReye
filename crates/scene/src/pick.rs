@@ -26,7 +26,7 @@ pub struct Ray {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Hit {
-    /// A roof face's id, or a wall's: its wall-line edge's, as its mesh is keyed.
+    /// A roof face's id, an opening's, or a wall's: its wall-line edge's, as its mesh is keyed.
     pub id: Id,
     pub kind: Struck,
     pub building: Id,
@@ -46,11 +46,13 @@ pub enum Struck {
     /// A roof face, a fixed one included.
     Face,
     Wall,
+    /// A window or a door, drawn in front of its wall.
+    Opening,
 }
 
 /// Where a ray struck a building's wall (GLOSSARY): what is added from the menu goes there.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WallSpot {
     pub part: Id,
     /// The wall-line edge the wall stands over.
@@ -167,7 +169,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
             .iter()
             .find(|own| own.id == part)
             .and_then(|own| spot(building, own, id, at)),
-        Struck::Face => None,
+        Struck::Face | Struck::Opening => None,
     };
 
     Hit {

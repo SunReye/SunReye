@@ -1,6 +1,8 @@
 // The inspector's row icons: one per kind of row (#941).
 import type { Component } from "svelte";
+import AppWindow from "@lucide/svelte/icons/app-window";
 import Box from "@lucide/svelte/icons/box";
+import DoorClosed from "@lucide/svelte/icons/door-closed";
 import House from "@lucide/svelte/icons/house";
 import PenLine from "@lucide/svelte/icons/pen-line";
 import Square from "@lucide/svelte/icons/square";
@@ -13,4 +15,8 @@ export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>>
   part: Box,
   dormer: Triangle,
   face: Square,
+  window: AppWindow,
+  frenchWindow: AppWindow,
+  frontDoor: DoorClosed,
+  garageDoor: DoorClosed,
 };
