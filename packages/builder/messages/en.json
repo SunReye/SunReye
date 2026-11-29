@@ -279,5 +279,6 @@
   "editor_property_body": "Car body",
   "editor_body_default": "Default sedan",
   "editor_body_own": "Own model",
-  "editor_body_upload": "Upload own model"
+  "editor_body_upload": "Upload own model",
+  "editor_mode_fence": "Fence"
 }

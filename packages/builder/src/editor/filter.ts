@@ -13,6 +13,7 @@ export type Mode =
   | "line"
   | "rectangle"
   | "roofFromLines"
+  | "fence"
   | "layRow"
   | "wire";
 

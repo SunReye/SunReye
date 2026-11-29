@@ -279,5 +279,6 @@
   "editor_property_body": "Fahrzeugmodell",
   "editor_body_default": "Standardlimousine",
   "editor_body_own": "Eigenes Modell",
-  "editor_body_upload": "Eigenes Modell hochladen"
+  "editor_body_upload": "Eigenes Modell hochladen",
+  "editor_mode_fence": "Zaun"
 }

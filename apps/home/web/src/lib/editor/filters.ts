@@ -27,6 +27,7 @@ export const HOME_FILTERS = [
       "line",
       "rectangle",
       "roofFromLines",
+      "fence",
     ],
   },
   {
