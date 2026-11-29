@@ -143,11 +143,11 @@ fn a_chimney_turns_clockwise_about_its_centre_seen_from_above_with_its_eave_belo
         footprint(Satteldach, 12, [5.0, 2.0], 90.0),
         json!([[5.2, 2.5], [5.2, 1.5], [4.8, 1.5], [4.8, 2.5]])
     );
-    // A level face's frame is its laying frame's: its longest edges run along x, and of those
-    // the one nearest the x axis, the north one, is its eave.
+    // A level face's frame is its laying frame's: across along its longest edges, which run
+    // along x, east; up to their left, north.
     assert_eq!(
         footprint(Flachdach, 11, [5.0, 4.0], 0.0),
-        json!([[5.5, 3.8], [4.5, 3.8], [4.5, 4.2], [5.5, 4.2]])
+        json!([[4.5, 4.2], [5.5, 4.2], [5.5, 3.8], [4.5, 3.8]])
     );
 }
 

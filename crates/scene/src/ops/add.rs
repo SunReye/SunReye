@@ -231,6 +231,10 @@ fn lie(scene: &mut Scene, id: Id, object: RoofKind, place: Place) -> Result<(), 
         object,
     };
 
+    if !lying::sound(&object) {
+        return Err(Refusal::of(Code::InvalidNumber));
+    }
+
     if centre.is_none() {
         lying.centre =
             lying::free(building, &frame, &lying, frame.middle()).ok_or_else(|| Refusal {

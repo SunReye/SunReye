@@ -187,6 +187,11 @@ fn a_chimney_added_on_a_face_takes_the_free_place_nearest_its_middle() {
     assert_eq!(apply(&mut engine, &on(8)), refused(Code::WrongKind, &[8]));
     assert_eq!(apply(&mut engine, &on(2)), refused(Code::WrongKind, &[2]));
 
+    let flat =
+        json!({"op": "add", "object": {"kind": "roofChimney", "depth": 0.0}, "place": {"on": 11}});
+
+    assert_eq!(apply(&mut engine, &flat), refused(Code::InvalidNumber, &[]));
+
     let huge =
         json!({"op": "add", "object": {"kind": "roofChimney", "width": 20.0}, "place": {"on": 11}});
 

@@ -342,7 +342,7 @@ fn changed(frame: &Frame, lying: &Lying, change: Change) -> Lying {
 
 /// Changes the roof item `id` as `change` says. `keeping`, a drag's preview: a move stops at its
 /// face's edge and slides along it, and a size stops where it would leave its face, never under
-/// [`chimney::SMALLEST`].
+/// [`chimney::SMALLEST`]; one already off its face goes where it is taken.
 ///
 /// # Errors
 /// Where its face is gone, or it breaks its kind's rule: the item, then its face.
@@ -384,9 +384,13 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
         *item = moved.item();
     }
 
-    moved
-        .broken(&frame)
-        .map_or(Ok(()), |code| Err(refused(code)))
+    // Dragged from off its face, it goes where it is taken, so that it can be taken back on.
+    let off = keeping && lying.broken(&frame).is_some();
+
+    match moved.broken(&frame) {
+        Some(code) if !off || code == Code::InvalidNumber => Err(refused(code)),
+        _ => Ok(()),
+    }
 }
 
 /// A drag's size, never under the smallest.

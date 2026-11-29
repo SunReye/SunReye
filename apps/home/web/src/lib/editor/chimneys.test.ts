@@ -157,3 +157,24 @@ test("in Select a chimney's width, depth and height are typed as Resize sizes it
   expect(applied(calls)).toEqual([{ op: "resize", id: ROOF.first, handle: "depth", value: 0.8 }]);
   expect(editor.view.inspected).toMatchObject([{ values: { depth: 0.8 } }]);
 });
+
+test("in Select a chimney is picked in its face's roof view, which stays, as does an added one", () => {
+  const { editor } = bench(chimneyed());
+
+  editor.filter("module");
+  clickAt(editor, ON_FACE);
+
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: ROOF.south });
+
+  clickAt(editor, ON_TOP);
+
+  expect(editor.view.selection).toEqual([ROOF.first]);
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: ROOF.south });
+
+  // One added at the face spot in the roof view is picked, the view staying on its face.
+  clickAt(editor, ON_FACE, RIGHT);
+  editor.act("add.roofChimney", "menu");
+
+  expect(editor.view.selection).toEqual([ROOF.first + 1]);
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: ROOF.south });
+});

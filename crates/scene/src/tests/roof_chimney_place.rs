@@ -136,3 +136,64 @@ fn a_chimney_a_shrunk_face_leaves_off_it_needs_a_new_place_until_the_face_grows_
     apply(&mut engine, &pulled(2.0)).unwrap();
     assert_eq!(read(&engine, 14)["needsNewPlace"], json!(false));
 }
+
+#[test]
+fn a_chimney_stands_on_a_fixed_non_convex_face_but_not_across_its_notch() {
+    // A level L 4 m high over the flat roof: its notch is the north-east, x over 4, z under 4.
+    let ell =
+        "[[0.0,4.0,8.0],[10.0,4.0,8.0],[10.0,4.0,4.0],[4.0,4.0,4.0],[4.0,4.0,0.0],[0.0,4.0,0.0]]";
+    let mut engine = Engine::default();
+
+    engine.load(&super::fixed_face::document(ell)).unwrap();
+
+    let square = json!({"width": 1.0, "depth": 1.0});
+    let answer = apply(&mut engine, &chimney(12, [2.0, 6.0], &square)).unwrap();
+    let id = answer.created[0].0;
+
+    // Its foot lies on the fixed face, its top 1 m over it.
+    assert_eq!(micro(&read(&engine, id))["top"], json!(5.0));
+    assert_eq!(
+        apply(&mut engine, &chimney(12, [6.0, 2.0], &square)),
+        refused(Code::OffFace, &[12])
+    );
+
+    // Turned a quarter about the notch's corner, its four corners all lie on the L, its edges on
+    // the L's two edges there; its middle lies across the notch.
+    let saved = engine.save().unwrap().replace(
+        r#""centre":[2.0,6.0],"object":{"kind":"roofChimney","width":1.0,"depth":1.0,"height":1.0}"#,
+        r#""centre":[4.0,4.0],"object":{"kind":"roofChimney","width":1.0,"depth":1.0,"height":1.0,"turn":45.0}"#,
+    );
+    let mut turned = Engine::default();
+
+    turned.load(&saved).unwrap();
+    assert_eq!(read(&turned, id)["needsNewPlace"], json!(true));
+}
+
+#[test]
+fn a_chimney_dragged_from_off_its_face_goes_where_it_is_moved() {
+    let mut engine = chimneyed();
+
+    // The east wall pulled in leaves it 30 cm past the verge.
+    apply(&mut engine, &chimney(11, [9.5, 6.0], &json!({}))).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "resize", "id": 1, "handle": "edge", "edge": 9, "value": -1.0}),
+    )
+    .unwrap();
+    assert_eq!(read(&engine, 14)["needsNewPlace"], json!(true));
+
+    let moved = |x: f64| json!({"op": "move", "ids": [14], "offset": [x, 0.0]});
+
+    engine
+        .begin(&super::openings::operation(&moved(0.0)))
+        .unwrap();
+
+    let answer = engine
+        .preview(&super::openings::operation(&moved(0.5)))
+        .unwrap();
+
+    assert_eq!(
+        micro(&json!(answer.changed.derived[&Id(14)]))["centre"],
+        json!([10.0, 6.0])
+    );
+}

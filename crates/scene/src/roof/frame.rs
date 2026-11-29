@@ -1,7 +1,6 @@
 //! A roof face's frame (ADR 35): where a roof item lies on it, across the slope and up it. A
-//! sloped face's up is its fall line's, uphill; a level face's is its laying frame's, square to
-//! its longest edge, which then counts as its eave. Across is to the right of up, seen from above
-//! with the eave below. Both are level, one long: a roof item's place and size are measured in
+//! sloped face's up is its fall line's, uphill; a level face's is its laying frame's, its across
+//! along its longest edge. Across is to the right of up, seen from above with the eave below. Both are level, one long: a roof item's place and size are measured in
 //! plan, as an upright chimney's footprint is.
 
 use super::Roof;
@@ -183,9 +182,10 @@ fn less(polygon: &[Flat], piece: &[Flat]) -> Vec<Vec<Flat>> {
     outside.filter(|part| part.len() > 2).collect()
 }
 
-/// A level face's up (ADR 35, *Laying frame*): square to its longest edge, into the face. Of
-/// edges as long to a centimetre, the one whose line runs nearest the scene's x axis, then the
-/// one nearest it.
+/// A level face's up (ADR 35, *Laying frame*), as the `pv` crate lays its rows: across runs along
+/// its longest edge, the way of the scene's x axis, or of its z axis for an edge square to it; of
+/// edges as long to a centimetre, the one whose line runs nearest the x axis. Up is square to it,
+/// to its left seen from above.
 fn laid(pieces: &[Vec<Flat>]) -> Option<Flat> {
     let edges: Vec<[Flat; 2]> = pieces
         .iter()
@@ -202,28 +202,14 @@ fn laid(pieces: &[Vec<Flat>]) -> Option<Flat> {
             return long > other;
         }
 
-        let [tilt, other_tilt] = [unit(a, b)[1].abs(), unit(c, d)[1].abs()];
-
-        if (tilt - other_tilt).abs() > ALIGNED {
-            return tilt < other_tilt;
-        }
-
-        a[1].abs().min(b[1].abs()) < c[1].abs().min(d[1].abs()) - NEAR
+        unit(a, b)[1].abs() < unit(c, d)[1].abs() - ALIGNED
     };
     let (_, [a, b]) = outline.reduce(|best, one| if better(one, best) { one } else { best })?;
     let [x, z] = unit(a, b);
-    let square = [-z, x];
-    let inner = pieces.iter().flatten().fold(0.0_f64, |far, &at| {
-        let off = (at[0] - a[0]) * square[0] + (at[1] - a[1]) * square[1];
+    let backward = x < -ALIGNED || (x.abs() <= ALIGNED && z < 0.0);
+    let [x, z] = if backward { [-x, -z] } else { [x, z] };
 
-        if off.abs() > far.abs() { off } else { far }
-    });
-
-    Some(if inner < 0.0 {
-        [-square[0], -square[1]]
-    } else {
-        square
-    })
+    Some([z, -x])
 }
 
 /// How long the outline runs on the line of `edge`: where the edges on it, each counted forward
