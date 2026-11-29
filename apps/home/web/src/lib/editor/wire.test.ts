@@ -110,3 +110,23 @@ test("in Wire a finger's drag from a module selects, and a second finger puts it
 
   expect(editor.view.toWire).toEqual([18]);
 });
+
+test("in Wire a finger held still opens the menu of the modules to wire, which stay", () => {
+  const { editor, later } = wiring();
+  const finger = { kind: "touch" } as const;
+
+  clickAt(editor, onSouth(MIDDLES[15]), finger);
+  aimedAt(editor, "down", onSouth(MIDDLES[16]), finger);
+  later(500);
+
+  expect(editor.view.menu?.items.map(({ action }) => action)).toEqual([
+    "wire.new",
+    "wire.unwire",
+    "wire.drop",
+  ]);
+
+  // The held press was the menu's: lifted, it adds nothing.
+  aimedAt(editor, "up", onSouth(MIDDLES[16]), finger);
+
+  expect(editor.view.toWire).toEqual([15]);
+});
