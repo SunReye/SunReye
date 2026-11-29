@@ -1,5 +1,5 @@
 //! An open part's posts (ADR 30, *An open part*): one at each free corner of its wall line, a
-//! corner on no other part's wall line, from the foot of the wall it stands in for to that wall's
+//! corner on no other part's wall line and none along a side, from the foot of the wall it stands in for to that wall's
 //! top, its radius short, so that none shows through its roof (ADR 35, *Look*).
 
 use crate::flat::{self, Flat, NEAR};
@@ -12,12 +12,17 @@ const RADIUS: f64 = 0.06;
 /// The posts of `part`, by the id of the point each stands at; `walls` are the walls it would
 /// have, each in pieces, by wall-line edge.
 pub fn of(building: &Building, part: &Part, walls: &[(Id, Vec<Vec<[f64; 3]>>)]) -> Vec<(Id, Mesh)> {
-    let corners = part.wall_line.iter().filter_map(|side| {
-        let edge = building.edge(side.edge)?;
-        let [at, _] = building.ends(edge)?;
+    let sides = part.sides(building);
+    let before = sides.iter().cycle().skip(sides.len().saturating_sub(1));
+    // A point where its wall line runs straight on is no corner: none stands along a side.
+    let corners = sides
+        .iter()
+        .zip(before)
+        .filter_map(|((edge, side), (_, last))| {
+            let at = side[0];
 
-        Some((edge.from, at))
-    });
+            (!flat::straight(*last, *side)).then_some((building.edge(*edge)?.from, at))
+        });
 
     corners
         .filter(|&(_, at)| free(building, part, at))

@@ -219,3 +219,41 @@ fn a_building_made_again_from_its_recipe_stays_open() {
 
     assert!(engine.save().unwrap().contains(r#""open":true"#));
 }
+
+#[test]
+fn a_turned_house_and_a_part_at_a_height_have_a_post_at_every_corner() {
+    let mut turned = super::roof(ReadyRoof::Satteldach);
+
+    turned.turn = 30.0;
+
+    let mut engine = Engine::default();
+
+    engine.apply(&crate::Operation::PlaceRoof(turned)).unwrap();
+
+    let answer = set(&mut engine, &[2], "open", Some("true")).unwrap();
+
+    assert_eq!(posts(&engine, &answer).len(), 4);
+
+    // The same house standing 2 m up: its posts go from there to under its eaves.
+    let (raised, _) = placed(ReadyRoof::Satteldach);
+    let document =
+        raised
+            .save()
+            .unwrap()
+            .replacen(r#""id":2,"#, r#""id":2,"standing":{"height":2.0},"#, 1);
+    let mut engine = Engine::default();
+
+    engine.load(&document).unwrap();
+
+    let answer = set(&mut engine, &[2], "open", Some("true")).unwrap();
+    let posts = posts(&engine, &answer);
+
+    assert_eq!(posts.len(), 4);
+
+    for (_, post) in &posts {
+        let (low, high, _) = extent(post);
+
+        near(low, 2.0);
+        near(high, 5.0 - RADIUS);
+    }
+}
