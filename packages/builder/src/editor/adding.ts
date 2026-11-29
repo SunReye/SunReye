@@ -41,7 +41,8 @@ export const isAdding = (action: string): action is Adding => OBJECTS.has(action
 /** The kinds added on a wall. */
 const KINDS = ["opening", "balcony"] as const;
 
-/** An opening's, a balcony's and a roof chimney's sizes the inspector takes a typed value for. */
+/** An opening's, a balcony's and a roof chimney's or window's sizes the inspector takes a typed value
+ * for. */
 const SIZES = {
   openingWidth: "width",
   openingHeight: "height",
@@ -49,6 +50,8 @@ const SIZES = {
   chimneyWidth: "width",
   chimneyDepth: "depth",
   chimneyHeight: "height",
+  windowWidth: "width",
+  windowLength: "length",
   balconyWidth: "width",
   depth: "depth",
   floor: "floor",
@@ -59,7 +62,7 @@ export type Sizing = keyof typeof SIZES;
 
 export const isSizing = (field: string): field is Sizing => field in SIZES;
 
-/** The Resize that sets the size `field` of the opening or roof chimney `id`. */
+/** The Resize that sets the size `field` of the opening, balcony or roof item `id`. */
 export const sizing = (id: Id, field: Sizing, value: number): Operation => ({
   op: "resize",
   id,

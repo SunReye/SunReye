@@ -18,6 +18,8 @@ const ROWS = {
   frontDoor: m.editor_row_front_door,
   garageDoor: m.editor_row_garage_door,
   roofChimney: m.editor_row_roof_chimney,
+  roofWindow: m.editor_row_roof_window,
+  existingPv: m.editor_row_existing_pv,
   balcony: m.editor_row_balcony,
   box: m.editor_row_box,
   cylinder: m.editor_row_cylinder,
@@ -77,6 +79,10 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
   if (row !== undefined) return rowWords(row);
 
   if (one.values?.kind === "roofChimney") return m.editor_roof_chimney();
+
+  if (one.values?.kind === "roofWindow") return m.editor_roof_window();
+
+  if (one.values?.kind === "existingPv") return m.editor_existing_pv();
 
   return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
 }

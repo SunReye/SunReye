@@ -37,13 +37,15 @@ function following<On>(
 }
 
 /** Whether `mode` stands handles of its own on `item`, or on the one object without one: an
- * obstacle or a chimney only in Resize, as Move and Rotate keep the gizmo. */
+ * obstacle, a chimney or a window only in Resize, as Move and Rotate keep the gizmo. */
 function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
   if (item === undefined) return STANDING[mode] !== undefined;
 
   const { kind } = item.value;
 
-  return (kind !== "obstacle" && kind !== "roofChimney") || mode === "resize";
+  return (
+    (kind !== "obstacle" && kind !== "roofChimney" && kind !== "roofWindow") || mode === "resize"
+  );
 }
 
 export class Grips {
@@ -91,6 +93,9 @@ export class Grips {
     this.#following = undefined;
 
     if (reading === undefined || "refused" in reading) return undefined;
+
+    // Existing PV is neither moved, turned nor sized: nothing stands over it.
+    if (ids.some((id) => reading.derived.get(id)?.kind === "existingPv")) return undefined;
 
     const grip = gripOf(reading);
     const item = itemOf(reading, ids);
