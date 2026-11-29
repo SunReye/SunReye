@@ -9,6 +9,7 @@ import type { RoofHandle } from "./roof-handles.ts";
 import type { GroundSizer } from "./obstacle-handles.ts";
 import type { OpeningHandle } from "./opening-handles.ts";
 import type { BalconySizer } from "./balcony-handles.ts";
+import type { FieldSizer } from "./field-handles.ts";
 
 /** Where the gizmo stands: over the middle of the selection, on its top. */
 export interface Grip {
@@ -85,7 +86,8 @@ export type Handle =
   | OpeningHandle
   | RoofHandle
   | BalconySizer
-  | GroundSizer;
+  | GroundSizer
+  | FieldSizer;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;

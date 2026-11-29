@@ -6,6 +6,7 @@
 import { expect, test } from "bun:test";
 import { aimedAt, bench, clickAt, documentOf, key, named, pointer } from "./editor.harness.ts";
 import { ROOF, row, TYPED } from "./modules.harness.ts";
+import { dragHandle, standing } from "./resize.harness.ts";
 import { dragArrow, dragRing, shownHandles } from "./transform.harness.ts";
 
 /** A place on the south face, x and z: it rises 1 m for each metre north of its eave at z 8. */
@@ -161,4 +162,41 @@ test("in Select a second finger puts a held module's drag back", () => {
 
   expect(placeOf(engine, 15)).toMatchObject({ at: [4.73, 1.95] });
   expect(editor.view.lifted).toBeUndefined();
+});
+
+/** The modules of field `field`, by id. */
+const modulesOf = (engine: ReturnType<typeof bench>["engine"], field: number): number[] =>
+  engine
+    .elements()
+    .filter((element) => element.field === field)
+    .map(({ id }) => id);
+
+test("in Resize a field's sides have handles, and one pulled out fills what it gains as one step", () => {
+  // Field 14 holds three modules, 15 to 17, in a row from x 2.
+  const { editor, engine } = bench(documentOf(ROOF, TYPED, row([2, 6.5], [4.4, 6.5])));
+
+  editor.filter("module");
+  editor.select(14);
+  key(editor, "s");
+
+  expect(standing(editor)).toEqual([
+    ["fieldLeft", 14],
+    ["fieldRight", 14],
+    ["fieldBottom", 14],
+    ["fieldTop", 14],
+  ]);
+
+  // Its right side 1.2 m east: room for one more, 1.154 m on.
+  pointer(editor, "up", dragHandle(editor, "fieldRight", 14, [[1.2, 0, 0]]));
+
+  expect(modulesOf(engine, 14)).toEqual([15, 16, 17, 18]);
+
+  // Its right side 1 m back west: the module it gained is no longer wholly inside.
+  pointer(editor, "up", dragHandle(editor, "fieldRight", 14, [[-1, 0, 0]]));
+
+  expect(modulesOf(engine, 14)).toEqual([15, 16, 17]);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(modulesOf(engine, 14)).toEqual([15, 16, 17, 18]);
 });
