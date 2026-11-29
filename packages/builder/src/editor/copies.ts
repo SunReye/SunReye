@@ -70,7 +70,12 @@ export function copiesOf(
   // A building is the one element without a value: its copies come in its originals' order.
   const buildings = created.filter((id) => !changed.derived.has(id));
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
-  const lying = created.filter((id) => roofKinds.has(changed.derived.get(id)?.kind));
+
+  // A copied house's roof items are none of the roof items picked.
+  const lying =
+    named("roofItem").length === 0
+      ? []
+      : created.filter((id) => roofKinds.has(changed.derived.get(id)?.kind));
 
   // An item's copy is one created element of its kind, in its original's order;
   // a copied building's own items are none of them.

@@ -146,6 +146,19 @@ test("in Select Duplicate copies a chimney beside it and picks the copy", () => 
   expect(editor.view.selection).toEqual([ROOF.first + 1]);
 });
 
+test("in Select Ctrl+D on a house with a chimney picks only the house's copy, not its chimney's", () => {
+  const { editor } = bench(chimneyed());
+
+  editor.filter("dach");
+  clickAt(editor, ON_FACE);
+
+  expect(editor.view.selection).toEqual([ROOF.part]);
+
+  key(editor, "d", { ctrl: true });
+
+  expect(editor.view.inspected.map(({ kind }) => kind)).toEqual(["building"]);
+});
+
 test("in Select a chimney's width, depth and height are typed as Resize sizes it", () => {
   const { editor, calls } = bench(chimneyed());
 
