@@ -75,6 +75,20 @@ impl OnGround {
         }
     }
 
+    /// Sized to `size` by its kind, its corner or centre kept; false, unchanged, for a size its
+    /// kind has not.
+    fn sized(&mut self, size: Size) -> bool {
+        match self {
+            Self::Obstacle { obstacle, .. } => obstacle
+                .sized(size)
+                .map(|sized| *obstacle = sized)
+                .is_some(),
+            Self::GroundSurface { surface, .. } => surface.sized(size),
+            Self::CarPlace { place, .. } => place.sized(size),
+            Self::Fence { fence, .. } => fence.sized(size),
+        }
+    }
+
     /// Why it could not stand where it is, by its kind's rule.
     pub fn broken(&self) -> Option<Code> {
         match self {
@@ -217,32 +231,8 @@ pub fn sized(scene: &mut Scene, id: Id, size: Size) -> Result<(), Refusal> {
     let on = scene.ground.iter_mut().find(|on| on.id() == id);
     let on = on.ok_or_else(|| refused(Code::UnknownId))?;
 
-    match on {
-        OnGround::Obstacle { obstacle, .. } => {
-            *obstacle = obstacle
-                .sized(size)
-                .ok_or_else(|| refused(Code::WrongKind))?;
-        }
-        OnGround::GroundSurface { surface, .. } => match size {
-            Size::Width(width) => surface.width = width,
-            Size::Depth(depth) => surface.depth = depth,
-            Size::Height(_) | Size::Radius(_) | Size::Length(_) => {
-                return Err(refused(Code::WrongKind));
-            }
-        },
-        OnGround::Fence { fence, .. } => match size {
-            Size::Height(height) => fence.height = height,
-            Size::Width(_) | Size::Radius(_) | Size::Depth(_) | Size::Length(_) => {
-                return Err(refused(Code::WrongKind));
-            }
-        },
-        OnGround::CarPlace { place, .. } => match size {
-            Size::Width(width) => place.width = width,
-            Size::Length(length) => place.length = length,
-            Size::Height(_) | Size::Radius(_) | Size::Depth(_) => {
-                return Err(refused(Code::WrongKind));
-            }
-        },
+    if !on.sized(size) {
+        return Err(refused(Code::WrongKind));
     }
 
     on.broken().map_or(Ok(()), |code| Err(refused(code)))

@@ -28,6 +28,14 @@ pub fn corners(corner: Flat, rotation: f64, [across, deep]: [f64; 2]) -> [Flat; 
     [[0.0, 0.0], [0.0, deep], [across, deep], [across, 0.0]].map(|run| at(corner, rotation, run))
 }
 
+/// Whether a lot from `corner`, turned `rotation`, with `sizes` along its x and z sides, is
+/// numbers that make one: a place and a turn that are numbers, and positive sizes.
+pub fn sound(corner: Flat, rotation: f64, sizes: [f64; 2]) -> bool {
+    let finite = corner.iter().chain(&[rotation]).all(|n| n.is_finite());
+
+    finite && sizes.iter().all(|size| size.is_finite() && *size > 0.0)
+}
+
 /// Its rotation turned `angle` degrees further, kept from 0 to under 360.
 pub fn turned(rotation: f64, angle: f64) -> f64 {
     // A negative zero is no rotation the engine writes.

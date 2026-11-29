@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::Size;
 use super::obstacle::prism;
 use crate::flat::{Flat, length};
 use crate::items::draw::Drawing;
@@ -103,6 +104,16 @@ impl Fence {
         } else {
             None
         }
+    }
+
+    /// Sized to `size`: its height alone. False for a size it has not.
+    pub const fn sized(&mut self, size: Size) -> bool {
+        match size {
+            Size::Height(value) => self.height = value,
+            Size::Width(_) | Size::Radius(_) | Size::Depth(_) | Size::Length(_) => return false,
+        }
+
+        true
     }
 
     fn places(&self) -> Vec<Flat> {
