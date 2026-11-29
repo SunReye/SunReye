@@ -94,9 +94,15 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
 
   if (row !== undefined) return rowWords(row);
 
-  const item = ITEM_TITLES.get(one.values?.kind ?? "");
+  return objectWords(one);
+}
+
+/** What an object of `kind` with `values` is called where no row names it: in the inspector's
+ * title and on its label. */
+export function objectWords({ kind, values }: Pick<Inspected, "kind" | "values">): string {
+  const item = ITEM_TITLES.get(values?.kind ?? "");
 
   if (item !== undefined) return item();
 
-  return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
+  return values?.kind === "opening" ? OPENING_WORDS[values.opening]() : kindWords(kind);
 }

@@ -58,15 +58,6 @@
     ];
   }
 
-  /** What the inspector calls an object of `kind`. */
-  function named({ kind }: Said): string {
-    if (kind === "building") return m.editor_kind_building();
-
-    if (kind === "part") return m.editor_kind_part();
-
-    return kind === "face" ? m.editor_kind_face() : m.editor_kind_other();
-  }
-
   /** Its numbers, short. */
   function numbers({ values }: Said): readonly string[] {
     if (values?.kind === "part")
@@ -115,7 +106,7 @@
       bind:offsetWidth={null, (w) => measured(label.id, { w })}
       bind:offsetHeight={null, (h) => measured(label.id, { h })}
     >
-      <span class="text-muted-foreground">{named(label.says)}</span>
+      <span class="text-muted-foreground">{label.says.name}</span>
       {#each numbers(label.says) as number (number)}
         <span class="tabular-nums">{number}</span>
       {/each}

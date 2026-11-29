@@ -9,12 +9,15 @@ import type { Seen } from "./cameras.ts";
 import type { Kind, Picked } from "./filter.ts";
 import { placesOf, type Places } from "./label-places.ts";
 import type { Picks } from "./picks.ts";
+import { objectWords } from "./row-words.ts";
 import { Steady } from "./steady.ts";
 
 /** What a label says: a selected object's kind and the engine's values for it. Modules and strings
  * say more (#910, #911). */
 export interface Said {
   readonly kind: Kind;
+  /** What the inspector calls it. */
+  readonly name: string;
   readonly values?: Derived;
 }
 
@@ -120,7 +123,8 @@ export class Labels {
       const top = tops.get(id);
       const at = top && pixelOf(camera, canvas, top);
       const values = picks.reading?.derived.get(id);
-      const says = values === undefined ? { kind } : { kind, values };
+      const named = objectWords(values === undefined ? { kind } : { kind, values });
+      const says = values === undefined ? { kind, name: named } : { kind, name: named, values };
 
       return at === undefined ? [] : [{ id, says, at, x: steady.follow(String(id), at[0]) }];
     });
