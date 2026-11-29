@@ -262,6 +262,17 @@ Everything else stays visible and is not pickable.
 - *An opening* is never moved to another wall: a drag keeps it on its own.
 - *Earlier* is the lower id. Nothing reorders ground surfaces.
 
+**(amended 2026-11-29, #945)** What openings brought to the operations and the editor:
+- *Add* is `add` (an object and a place), one undo step; its answer names the new id as created, and its building keeps its recipe. The object names its kind and that kind's values, each left out its kind's usual one (ADR 35). The place is one of: `on`, a building or a part, for the first free place on one of its walls (`no_room`, naming it, where none has room); a part, a wall-line edge and an offset; or a wall spot as `pick` answered it. Where it breaks its kind's rule it is refused, naming the wall's edge, the open part, or the openings in its way; a size that is no positive number names nothing (`invalid_number`).
+- *Move* of an opening takes it along its wall as far as the offset goes that way, and a window up by `up`, metres, which only an opening takes. An opening moves alone: named beside anything else it is refused (`wrong_kind`, naming it).
+- *Resize* has an opening's handles `width`, `height` and `sill`: the id is the opening's and the value the size. Its near end stays where it is.
+- *A drag keeps an opening on its wall.* A preview of its Move or Resize is not refused at its wall's ends, under its top edge or on the ground: the engine stops it there and answers where it stands, never under 0.4 m wide or high. A preview onto another opening is refused, so the last valid place stays. An applied operation, as a typed value is, is refused instead. Both name the opening, then what is in its way.
+- *New codes:* `past_wall_end`, `above_wall_top`, `door_off_ground`, `overlapping_opening`, `open_part` and `no_room`.
+- *Reads.* An opening has an extent: `pick` strikes it (`opening`, with its part and building) and answers no wall spot on it; `elements` lists it with which opening it is. Its derived values are its kind, part, edge, offset, width, height and sill, its lower corner at the wall's start side and the level direction its wall runs, both none where no wall is built, and whether it needs a new place. Its mesh names runs of its triangles by finish, `frame`, `glass` or `leaf`: the host has the materials.
+- *Handles.* In Move one handle in an opening's middle slides it along its wall, a window up and down too; the value box shows the distance and the way up. In Resize one on its far side sizes its width and one on its top its height; the sill is typed, or moved. Rotate and Edit shape have none for it, and their verbs in its menu say `wrong_kind`.
+- *Adding in the editor.* A wall's menu offers the four openings after its part's verbs where the filter picks openings. One refused at the wall spot stays in the open menu with its reason in its place, and what is in its way is drawn red. The add list shows on the Buildings level and on a selected building, part or opening, and the phone's "+" wherever a wall stands: it adds on the selected building or part, a selected opening's part, else the first building that has a part. The new opening is picked.
+- *Lists.* The Buildings level lists a building's openings under it after its parts, each named by what it is and numbered among its like: "Fenster 1", "Haustür 1".
+
 
 ## Open
 

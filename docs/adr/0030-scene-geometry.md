@@ -181,6 +181,12 @@ Other features wait.
 - *An item that breaks its kind's rule* (ADR 35) while its edge or face is still there, as a window above an eave lowered, a roof chimney off a face made smaller, or a wall item on a part marked open, needs a new place, told on read as above. No edit of a shape and no mark is refused for an item's sake; the edit undone, or the mark cleared, holds the item again. Adding an item, moving it or typing a value into a broken rule stays refused.
 - *The format.* The fields of ADR 35's kinds join version 1: no scene in it is stored anywhere yet. The version rises only once one is.
 
+**(amended 2026-11-29, #945)** Item kinds, the opening first:
+- *A wall item of a kind* stores, beside its place, what stands there: its `object`, which names its kind and holds that kind's own values, an opening's kind, height and sill (ADR 35). A wall item without one is only a place, as before. Every later kind joins the same way and brings its rule, its usual size, its derived values, its mesh and its name in `elements` and `pick` (ADR 31).
+- *A kind's rule is read against the wall as built:* its length, the height of its foot and of its top edge over the item's span, whether its part stands on the ground and whether it is open. A stored item is judged against the earlier items on its wall, the lower ids, so of two sharing wall the later one needs a new place; one added, moved or sized is judged against all of them.
+- *An item that needs a new place is drawn while its wall is built:* above an eave lowered or across another opening it still shows, where it has to be dealt with. On a wall that is gone or a part marked open it is not drawn, and the engine reads no place for it.
+- *The document.* `{"kind": "wall", "id", "part", "edge", "offset", "width", "object": {"kind": "opening", "opening": "window", "height": 1.4, "sill": 0.9}}`; a sill of 0 is left out. Loading refuses an object without a positive height or with a sill under 0 (`invalid_number`).
+
 ## Considered options
 
 - **Blocks beside free-form roofs** (ADR 20). Replaced by one geometry.
