@@ -82,3 +82,21 @@ export function faceModuled(action: FaceModuling, menu: Menu | undefined, fills:
     ),
   );
 }
+
+/** The modules that need a new place, by id: a Save of them is refused (ADR 34). */
+export function unplacedOf(engine: Pick<Engine, "elements" | "read">): readonly Id[] {
+  const modules = engine
+    .elements()
+    .filter(({ kind }) => kind === "module")
+    .map(({ id }) => id);
+
+  const reading = modules.length === 0 ? undefined : engine.read(modules);
+
+  if (reading === undefined || "refused" in reading) return [];
+
+  return modules.filter((id) => {
+    const value = reading.derived.get(id);
+
+    return value?.kind === "module" && value.needsNewPlace;
+  });
+}

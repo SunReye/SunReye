@@ -190,7 +190,7 @@ export class Surfaces {
     if (isOffered(surfaced)) this.#offers.act(surfaced, menu);
     else if (surfaced === "back") this.#back();
     else if (surfaced === "properties") this.#reach.picks.inspect();
-    else if (surfaced === "save") this.session.save();
+    else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
     else this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
