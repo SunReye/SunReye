@@ -57,6 +57,8 @@ fn openings(engine: &Engine) -> Vec<(String, u64, u64, i64, bool)> {
             | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
             | Derived::Obstacle { .. } => None,
         })
         .collect()

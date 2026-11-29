@@ -38,6 +38,7 @@ export type Kind =
   | "module"
   | "moduleField"
   | "roofItem"
+  | "existingPv"
   | "optimizer"
   | "microInverter"
   | "string"
@@ -61,8 +62,8 @@ export interface Picked {
   readonly kind: Kind;
 }
 
-/** What a hit picks, nearest the object first: an opening, a balcony, a roof item or an obstacle
- * itself, then a part before its building, a face last, so a click in Dach picks the part, in
+/** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV or an
+ * obstacle itself, then a part before its building, a face last, so a click in Dach picks the part, in
  * Module the roof face. A wall picks no face, and an item the filter does not let pick picks
  * nothing behind it. */
 export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
@@ -72,6 +73,7 @@ export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Pi
     struck === "opening" ||
     struck === "balcony" ||
     struck === "roofItem" ||
+    struck === "existingPv" ||
     struck === "obstacle"
   )
     return pickable.includes(struck) ? { id: hit.id, kind: struck } : undefined;

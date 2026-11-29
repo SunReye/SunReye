@@ -55,6 +55,8 @@ pub enum Kind {
     Opening,
     /// A roof item of that kind.
     RoofChimney,
+    RoofWindow,
+    ExistingPv,
     /// A balcony: a wall item of that kind.
     Balcony,
     /// A box, a cylinder, a tree or a hedge on the ground.

@@ -36,6 +36,18 @@ pub const USUAL: [f64; 3] = [0.6, 0.6, 1.0];
 /// The smallest size a drag leaves it, in metres.
 pub const SMALLEST: f64 = 0.1;
 
+/// The across and up of `frame` turned `turn` degrees clockwise seen from above, level and one
+/// long: what a roof item turned in its face measures by.
+pub fn axes(frame: &Frame, turn: f64) -> [Flat; 2] {
+    let (sin, cos) = turn.to_radians().sin_cos();
+    let ([ax, az], [ux, uz]) = (frame.across, frame.up);
+
+    [
+        [cos * ax - sin * ux, cos * az - sin * uz],
+        [sin * ax + cos * ux, sin * az + cos * uz],
+    ]
+}
+
 impl Chimney {
     /// Whether it has a positive size and a turn: what a stored one has wherever it lies.
     pub fn sized(&self) -> bool {
@@ -46,13 +58,7 @@ impl Chimney {
 
     /// Its own across and up on `frame`, level and one long: its face's, turned.
     pub fn axes(&self, frame: &Frame) -> [Flat; 2] {
-        let (sin, cos) = self.turn.to_radians().sin_cos();
-        let ([ax, az], [ux, uz]) = (frame.across, frame.up);
-
-        [
-            [cos * ax - sin * ux, cos * az - sin * uz],
-            [sin * ax + cos * ux, sin * az + cos * uz],
-        ]
+        axes(frame, self.turn)
     }
 
     /// Its footprint about `centre` on `frame`: from its own lower left, counter-clockwise seen

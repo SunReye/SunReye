@@ -78,7 +78,7 @@
   {#if openings}
     <EditorAdds {onact} />
   {/if}
-  {#if view.chimneys}
+  {#if view.roofItems}
     <EditorRoofAdds {onact} />
   {/if}
   {#if buildings}

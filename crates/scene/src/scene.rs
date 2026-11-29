@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::ground::OnGround;
-use crate::items::{Balcony, Chimney, Opening};
+use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
 use crate::{LHouse, PlaceRoof};
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
@@ -83,6 +83,10 @@ pub enum WallKind {
 pub enum RoofKind {
     #[serde(rename = "roofChimney")]
     Chimney(Chimney),
+    #[serde(rename = "roofWindow")]
+    Window(Window),
+    #[serde(rename = "existingPv")]
+    ExistingPv(ExistingPv),
 }
 
 impl Item {

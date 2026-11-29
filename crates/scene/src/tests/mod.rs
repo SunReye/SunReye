@@ -16,6 +16,7 @@ mod duplicate;
 mod eave_height;
 mod edit_shape;
 mod elements;
+mod existing_pv;
 mod face_notes;
 mod fixed_face;
 mod free_lines;
@@ -45,6 +46,9 @@ mod roof_chimney_edits;
 mod roof_chimney_place;
 mod roof_chimneys;
 mod roof_from_lines;
+mod roof_item_overlaps;
+mod roof_window_edits;
+mod roof_windows;
 mod rotate;
 mod set;
 mod set_overhang;
@@ -120,6 +124,8 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
@@ -139,6 +145,8 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }

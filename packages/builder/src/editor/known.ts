@@ -105,6 +105,8 @@ const OWN_MESH = new Set<Element["kind"]>([
   "opening",
   "balcony",
   "roofChimney",
+  "roofWindow",
+  "existingPv",
   "obstacle",
 ]);
 

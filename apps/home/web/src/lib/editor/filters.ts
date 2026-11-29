@@ -32,7 +32,7 @@ export const HOME_FILTERS = [
   },
   {
     name: "module",
-    pickable: ["face", "module", "moduleField", "roofItem"],
+    pickable: ["face", "module", "moduleField", "roofItem", "existingPv"],
     modes: ["select", "move", "rotate", "resize", "layRow"],
   },
   {

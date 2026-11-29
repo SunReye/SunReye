@@ -7,7 +7,7 @@ import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
-import type { AddingChimney } from "./roof-adding.ts";
+import type { AddingRoofItem } from "./roof-adding.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -32,7 +32,7 @@ export type Choice =
   | "insertPoint"
   | Ready
   | Adding
-  | AddingChimney
+  | AddingRoofItem
   | Grounding
   | "step"
   | "makeRoof";
@@ -79,6 +79,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "opening",
     "balcony",
     "roofItem",
+    "existingPv",
     "obstacle",
   ],
   properties: [],

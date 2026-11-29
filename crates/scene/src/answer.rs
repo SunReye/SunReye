@@ -49,6 +49,8 @@ pub enum Finish {
     Crown,
     /// A tree's trunk: clay with a breath of wood.
     Trunk,
+    /// Existing PV's field: dark, mirroring the sky as a module does.
+    Module,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -146,6 +148,42 @@ pub enum Derived {
         /// The height of its level top.
         #[serde(skip_serializing_if = "Option::is_none")]
         top: Option<f64>,
+        needs_new_place: bool,
+    },
+    /// A roof window (ADR 35): where it lies as a roof item, its size and turn, its pane's
+    /// corners on the roof, and whether it has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    RoofWindow {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        /// Metres across the slope.
+        width: f64,
+        /// Metres up the slope, on the roof.
+        length: f64,
+        /// Degrees, clockwise seen from above with the eave below.
+        turn: f64,
+        /// Its pane's corners on the roof, x, y, z, from its own lower left, counter-
+        /// clockwise seen from above. None where its face is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
+        needs_new_place: bool,
+    },
+    /// Existing PV (ADR 35): where it lies as a roof item, its size, its field's corners on
+    /// the roof, and whether it has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    ExistingPv {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        /// Metres across the slope.
+        width: f64,
+        /// Metres up the slope, on the roof.
+        length: f64,
+        /// Its field's corners on the roof, x, y, z, from its lower left, counter-clockwise
+        /// seen from above. None where its face is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
         needs_new_place: bool,
     },
     /// A balcony (ADR 35): where it stands as a wall item, its size, and whether it has lost
@@ -265,6 +303,9 @@ pub enum Code {
     OverlappingBalcony,
     /// A part placed, traced or moved would stand where another part on the same face stands.
     OverlappingPart,
+    /// A roof item would overlap another one it may not: of roof items only two roof chimneys
+    /// may overlap.
+    OverlappingRoofItem,
     /// A wall item would reach past an end of its wall.
     PastWallEnd,
     /// A building made, moved, turned or sized would have its walls touch or cross another

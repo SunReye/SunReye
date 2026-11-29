@@ -31,6 +31,7 @@ const WORDS = {
   overhang_shrunk: m.editor_refusal_overhang_shrunk,
   overlapping_opening: m.editor_refusal_overlapping_opening,
   overlapping_balcony: m.editor_refusal_overlapping_balcony,
+  overlapping_roof_item: m.editor_refusal_overlapping_roof_item,
   overlapping_part: m.editor_refusal_overlapping_part,
   past_wall_end: m.editor_refusal_past_wall_end,
   touching_building: m.editor_refusal_touching_building,

@@ -75,9 +75,32 @@ const chimneyOf = (values: Extract<Inspected["values"], { kind: "roofChimney" }>
   ],
 });
 
+/** A roof window's width and length, each typed as Resize sizes it. */
+const windowOf = (values: Extract<Inspected["values"], { kind: "roofWindow" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "windowWidth"),
+    metres(m.editor_field_length(), values.length, "windowLength"),
+  ],
+});
+
+/** Existing PV's width and length, read only: nothing resizes it. */
+const fieldOf = (values: Extract<Inspected["values"], { kind: "existingPv" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width),
+    metres(m.editor_field_length(), values.length),
+  ],
+});
+
+/** The kinds of item that need a new place where their place is gone or breaks their rule. */
+const PLACED = new Set<string>(["opening", "balcony", "roofChimney", "roofWindow", "existingPv"]);
+
 /** Whether `values` are an item's that needs a new place. */
 const placeless = ({ values }: Inspected): boolean =>
-  (values?.kind === "opening" || values?.kind === "balcony" || values?.kind === "roofChimney") &&
+  values !== undefined &&
+  PLACED.has(values.kind) &&
+  "needsNewPlace" in values &&
   values.needsNewPlace;
 
 /** A balcony's width, depth, floor and railing, each typed as Resize sizes it. */
@@ -127,13 +150,22 @@ const faceOf = (values: Extract<Inspected["values"], { kind: "face" }>): Group =
 /** The one group of what has numbers of its own, an opening, a balcony or a roof face; none for
  * a building or a part, which are measured. */
 function ownOf(values: Inspected["values"]): Group | undefined {
-  if (values?.kind === "opening") return openingOf(values);
+  if (values === undefined) return undefined;
 
-  if (values?.kind === "balcony") return balconyOf(values);
+  if (values.kind === "opening") return openingOf(values);
 
-  if (values?.kind === "roofChimney") return chimneyOf(values);
+  if (values.kind === "balcony") return balconyOf(values);
 
-  return values?.kind === "face" ? faceOf(values) : undefined;
+  return values.kind === "face" ? faceOf(values) : roofItemOf(values);
+}
+
+/** The one group of a roof item's numbers: a chimney's, a window's or existing PV's. */
+function roofItemOf(values: NonNullable<Inspected["values"]>): Group | undefined {
+  if (values.kind === "roofChimney") return chimneyOf(values);
+
+  if (values.kind === "roofWindow") return windowOf(values);
+
+  return values.kind === "existingPv" ? fieldOf(values) : undefined;
 }
 
 /** The groups of rows `one` shows, with `measured` where it measures it. */
