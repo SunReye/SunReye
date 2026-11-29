@@ -29,6 +29,7 @@ mod reading;
 mod rectangle;
 mod roof;
 mod scene;
+mod shading;
 
 pub use answer::{Answer, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
 pub use elements::{Element, Kind};
@@ -40,6 +41,7 @@ pub use ops::*;
 pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
 pub use scene::{Covering, Id, LevelLine, Standing};
+pub use shading::{ShadeFace, ShadeSolid, Shading, Solid};
 
 #[cfg(test)]
 mod tests;

@@ -53,6 +53,7 @@ mod rotate;
 mod set;
 mod set_overhang;
 mod set_pitch;
+mod shading;
 mod specials;
 mod standing;
 mod template_openings;

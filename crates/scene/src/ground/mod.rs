@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::scene::Scene;
-use crate::{Code, Derived, Id, Mesh, Refusal};
+use crate::{Code, Derived, Id, Mesh, Refusal, Solid};
 
 /// One thing on the ground, by kind.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -77,6 +77,14 @@ impl OnGround {
     pub fn drawn(&self) -> Mesh {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.drawn(),
+        }
+    }
+
+    /// Its shading faces and solids (ADR 35 *Physics*): an explicit allow-list by kind so any
+    /// kind added later (ground surfaces, fences, car places) shades nothing unless listed here.
+    pub fn shading(&self) -> (Vec<Vec<[f64; 3]>>, Vec<Solid>) {
+        match self {
+            Self::Obstacle { obstacle, .. } => obstacle.shading(),
         }
     }
 

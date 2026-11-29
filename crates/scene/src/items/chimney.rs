@@ -96,21 +96,29 @@ impl Chimney {
         (!frame.holds(&self.footprint(frame, centre))).then_some(Code::OffFace)
     }
 
-    /// Its four sides and its top, drawn off-white as clay.
-    pub fn drawn(&self, frame: &Frame, centre: Flat) -> Mesh {
+    /// Its four sides and its lid, each counter-clockwise seen from outside: drawn and shading
+    /// alike (ADR 35).
+    pub fn faces(&self, frame: &Frame, centre: Flat) -> [[[f64; 3]; 4]; 5] {
         let (foot, top) = self.footing(frame, centre);
         let lid = foot.map(|[x, _, z]| [x, top, z]);
+
+        [
+            [foot[0], foot[1], lid[1], lid[0]],
+            [foot[1], foot[2], lid[2], lid[1]],
+            [foot[2], foot[3], lid[3], lid[2]],
+            [foot[3], foot[0], lid[0], lid[3]],
+            lid,
+        ]
+    }
+
+    /// Its four sides and its top, drawn off-white as clay.
+    pub fn drawn(&self, frame: &Frame, centre: Flat) -> Mesh {
         let mut drawing = Drawing::default();
 
-        for (side, next) in (0..4).zip((0..4).cycle().skip(1)) {
-            if let (Some(&a), Some(&b), Some(&b_top), Some(&a_top)) =
-                (foot.get(side), foot.get(next), lid.get(next), lid.get(side))
-            {
-                drawing.quad([a, b, b_top, a_top]);
-            }
+        for sheet in self.faces(frame, centre) {
+            drawing.quad(sheet);
         }
 
-        drawing.quad(lid);
         drawing.finish(Finish::Frame);
 
         drawing.done()
