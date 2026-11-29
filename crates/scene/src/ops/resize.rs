@@ -50,7 +50,7 @@ pub enum Resize {
         value: f64,
     },
     /// An opening's width: its far side goes, its near end stays. A box's along its x. A roof
-    /// chimney's: its right side goes, its left stays.
+    /// chimney's or window's: its right side goes, its left stays.
     Width { id: Id, value: f64 },
     /// An opening's height: its upper side goes. An obstacle's. A roof chimney's: its top goes.
     Height { id: Id, value: f64 },
@@ -59,7 +59,8 @@ pub enum Resize {
     Depth { id: Id, value: f64 },
     /// A cylinder's, or a tree's crown's.
     Radius { id: Id, value: f64 },
-    /// A hedge's, along its x.
+    /// A hedge's, along its x. A roof window's, up the roof: its upper side goes, its lower
+    /// stays.
     Length { id: Id, value: f64 },
     /// An opening's sill: it goes up or down its wall as it is.
     Sill { id: Id, value: f64 },
@@ -145,6 +146,7 @@ impl Resize {
             Self::Width { id, value } => (id, Lying::Width(value)),
             Self::Height { id, value } => (id, Lying::Height(value)),
             Self::Depth { id, value } => (id, Lying::Depth(value)),
+            Self::Length { id, value } => (id, Lying::Length(value)),
             Self::Edge { .. }
             | Self::Corner { .. }
             | Self::Pitch { .. }
@@ -152,8 +154,7 @@ impl Resize {
             | Self::Sill { .. }
             | Self::Railing { .. }
             | Self::Floor { .. }
-            | Self::Radius { .. }
-            | Self::Length { .. } => return None,
+            | Self::Radius { .. } => return None,
         };
 
         if !lying::holds(draft.scene, id) {

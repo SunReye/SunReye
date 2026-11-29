@@ -2,6 +2,8 @@
 //! leaves the face or lands on another roof item is refused; dragged, the window stops at the
 //! last place that holds. A window is not sized by a handle.
 
+use std::f64::consts::SQRT_2;
+
 use serde_json::{Value, json};
 
 use super::openings::{apply, operation, read, refused};
@@ -141,22 +143,85 @@ fn duplicate_copies_a_window_to_its_right_else_nearest_its_faces_middle_else_now
     );
 }
 
+fn sized(handle: &str, value: f64) -> Value {
+    json!({"op": "resize", "id": 13, "handle": handle, "value": value})
+}
+
 #[test]
-fn a_window_takes_no_size_handle() {
+fn a_window_is_sized_by_its_width_and_its_length_keeping_its_left_and_its_lower_side() {
     let mut engine = windowed();
+
+    apply(&mut engine, &sized("width", 2.0)).unwrap();
+
+    let wide = micro(&read(&engine, 13));
+
+    // Its right side went 1 m: its centre 50 cm, its left side still at x 4.5.
+    assert_eq!(
+        (&wide["width"], &wide["centre"]),
+        (&json!(2.0), &json!([5.5, 6.0]))
+    );
+    assert_eq!(wide["footing"][0], json!([4.5, 4.5, 6.5]));
+
+    apply(&mut engine, &sized("length", 2.0 * SQRT_2)).unwrap();
+
+    let long = micro(&read(&engine, 13));
+
+    // Its upper side went up the slope, a metre seen from above: its lower side still at z 6.5.
+    assert_eq!(long["length"], json!(micro(&json!(2.0 * SQRT_2))));
+    assert_eq!(long["centre"], json!([5.5, 5.5]));
+    assert_eq!(long["footing"][0], json!([4.5, 4.5, 6.5]));
+    engine.undo().unwrap();
+    assert_eq!(centre(&engine, 13), json!([5.5, 6.0]));
+}
+
+#[test]
+fn a_size_that_leaves_the_face_or_lands_on_another_roof_item_or_is_none_is_refused() {
+    let mut engine = windowed();
+
+    apply(&mut engine, &chimney(11, [8.0, 6.0], &json!({}))).unwrap();
+
     let before = engine.save().unwrap();
+    let mut refuses = |call: Value, code, ids: &[u64]| {
+        assert_eq!(apply(&mut engine, &call), refused(code, ids), "{call}");
+        assert_eq!(engine.save().unwrap(), before);
+    };
 
-    for handle in ["width", "depth", "height"] {
-        let call = json!({"op": "resize", "id": 13, "handle": handle, "value": 2.0});
+    refuses(sized("width", 20.0), Code::OffFace, &[13, 11]);
+    // The chimney's box starts at x 7.7: a window from 4.5 may be 3.2 m wide, not 3.3.
+    refuses(sized("width", 3.3), Code::OverlappingRoofItem, &[13, 14]);
+    refuses(sized("width", 0.0), Code::InvalidNumber, &[13]);
+    refuses(sized("length", -1.0), Code::InvalidNumber, &[13]);
+    // A window has no depth or height, and a chimney no length.
+    refuses(sized("depth", 2.0), Code::WrongKind, &[13]);
+    refuses(sized("height", 2.0), Code::WrongKind, &[13]);
 
-        assert_eq!(
-            apply(&mut engine, &call),
-            refused(Code::WrongKind, &[13]),
-            "{handle}"
-        );
-    }
+    let long = json!({"op": "resize", "id": 14, "handle": "length", "value": 2.0});
 
-    assert_eq!(engine.save().unwrap(), before);
+    refuses(long, Code::WrongKind, &[14]);
+}
+
+#[test]
+fn a_dragged_size_stops_before_a_roof_item_and_the_faces_edge_and_never_under_10_cm() {
+    let mut engine = windowed();
+
+    apply(&mut engine, &chimney(11, [8.0, 6.0], &json!({}))).unwrap();
+    engine.begin(&operation(&sized("width", 1.0))).unwrap();
+
+    let mut preview = |handle: &str, value: f64| {
+        let answer = engine.preview(&operation(&sized(handle, value))).unwrap();
+
+        micro(&json!(answer.changed.derived[&Id(13)]))
+    };
+
+    assert_eq!(preview("width", 6.0)["width"], json!(3.2));
+    assert_eq!(preview("width", 0.0)["width"], json!(0.1));
+    // Up the slope its upper side stops at the ridge: z 4 from z 6.5 is 2.5 m seen from above,
+    // 2.5·√2 on the roof.
+    assert_eq!(
+        preview("length", 20.0)["length"],
+        json!(micro(&json!(2.5 * SQRT_2)))
+    );
+    engine.commit().unwrap();
 }
 
 #[test]

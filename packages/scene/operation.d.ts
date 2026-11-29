@@ -168,7 +168,7 @@ export type Operation =
         }
       | {
           /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
-           * chimney's: its right side goes. */
+           * chimney's or window's: its right side goes. */
           readonly handle: "width";
           readonly value: number;
         }

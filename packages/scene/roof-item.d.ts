@@ -101,3 +101,15 @@ export interface ExistingPvValues {
 
 /** What the engine derives of a roof item of a kind. */
 export type RoofItemDerived = RoofChimneyValues | RoofWindowValues | ExistingPvValues;
+
+/** What kind of element a ray strikes: only these have a surface, an item before its wall. A roof
+ * chimney and a roof window are a `roofItem`; existing PV, which is picked, read and deleted only,
+ * is its own. Declared here as `engine.d.ts` is at its line cap. */
+export type Struck =
+  | "face"
+  | "wall"
+  | "opening"
+  | "roofItem"
+  | "existingPv"
+  | "balcony"
+  | "obstacle";

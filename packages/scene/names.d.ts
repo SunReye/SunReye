@@ -133,5 +133,5 @@ export type GroundHandle =
   | { readonly handle: "depth"; readonly value: number }
   /** A cylinder's, or a tree's crown's. */
   | { readonly handle: "radius"; readonly value: number }
-  /** A hedge's, along its x. */
+  /** A hedge's, along its x. A roof window's, up the roof: its upper side goes. */
   | { readonly handle: "length"; readonly value: number };

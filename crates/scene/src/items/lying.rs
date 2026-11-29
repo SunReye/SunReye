@@ -364,23 +364,28 @@ pub enum Change {
     Depth(f64),
     /// Its height: its top goes.
     Height(f64),
+    /// A window's length up the roof: its upper side goes, its lower stays.
+    Length(f64),
 }
 
 impl Change {
     /// The same change, a `share` of the way from none to it.
     fn part(self, share: f64, lying: &Lying) -> Self {
-        // Only a chimney is sized, so only its sizes are travelled.
-        let toward = |from: fn(&Chimney) -> f64, to: f64| match lying.object {
-            RoofKind::Chimney(chimney) => from(&chimney) + share * (to - from(&chimney)),
-            RoofKind::Window(_) | RoofKind::ExistingPv(_) => to,
+        // Its width, its depth or length, and its height, as far as its kind has them.
+        let now = match lying.object {
+            RoofKind::Chimney(chimney) => [chimney.width, chimney.depth, chimney.height],
+            RoofKind::Window(Window { width, length, .. })
+            | RoofKind::ExistingPv(ExistingPv { width, length }) => [width, length, 0.0],
         };
+        let toward = |from: f64, to: f64| from + share * (to - from);
 
         match self {
             Self::Moved([x, z]) => Self::Moved([x * share, z * share]),
             Self::Turned(angle) => Self::Turned(angle * share),
-            Self::Width(value) => Self::Width(toward(|chimney| chimney.width, value)),
-            Self::Depth(value) => Self::Depth(toward(|chimney| chimney.depth, value)),
-            Self::Height(value) => Self::Height(toward(|chimney| chimney.height, value)),
+            Self::Width(value) => Self::Width(toward(now[0], value)),
+            Self::Depth(value) => Self::Depth(toward(now[1], value)),
+            Self::Height(value) => Self::Height(toward(now[2], value)),
+            Self::Length(value) => Self::Length(toward(now[1], value)),
         }
     }
 }
@@ -389,22 +394,59 @@ impl Change {
 /// window is moved and turned, existing PV neither, and only a chimney is sized.
 fn changed(frame: &Frame, lying: &Lying, change: Change) -> Option<Lying> {
     match (lying.object, change) {
-        (RoofKind::Chimney(chimney), change) => {
-            Some(chimney_changed(frame, lying, chimney, change))
-        }
-        (RoofKind::Window(_), Change::Moved([x, z])) => Some(Lying {
-            centre: [lying.centre[0] + x, lying.centre[1] + z],
-            ..*lying
+        (
+            RoofKind::Chimney(_) | RoofKind::Window(_),
+            Change::Moved(_) | Change::Turned(_) | Change::Width(_),
+        )
+        | (RoofKind::Chimney(_), Change::Depth(_) | Change::Height(_))
+        | (RoofKind::Window(_), Change::Length(_)) => Some(match lying.object {
+            RoofKind::Chimney(chimney) => chimney_changed(frame, lying, chimney, change),
+            RoofKind::Window(window) => window_changed(frame, lying, window, change),
+            RoofKind::ExistingPv(_) => *lying,
         }),
-        (RoofKind::Window(window), Change::Turned(angle)) => Some(Lying {
-            object: RoofKind::Window(Window {
+        // A kind takes the changes of its own sizes: a window has no depth or height, a chimney
+        // no length, and existing PV stays as it was added.
+        (RoofKind::Window(_), Change::Depth(_) | Change::Height(_))
+        | (RoofKind::Chimney(_), Change::Length(_))
+        | (RoofKind::ExistingPv(_), _) => None,
+    }
+}
+
+/// A roof window `lying` changed as `change` says, on `frame`: moved, turned, or sized by its
+/// width or its length.
+fn window_changed(frame: &Frame, lying: &Lying, window: Window, change: Change) -> Lying {
+    let [across, up] = chimney::axes(frame, window.turn);
+    let shifted = |[x, z]: Flat, by: f64| {
+        [
+            lying.centre[0] + x * by / 2.0,
+            lying.centre[1] + z * by / 2.0,
+        ]
+    };
+    let (centre, window) = match change {
+        Change::Turned(angle) => (
+            lying.centre,
+            Window {
                 turn: window.turn + angle,
                 ..window
-            }),
-            ..*lying
-        }),
-        (RoofKind::Window(_), Change::Width(_) | Change::Depth(_) | Change::Height(_))
-        | (RoofKind::ExistingPv(_), _) => None,
+            },
+        ),
+        Change::Width(width) => (
+            shifted(across, width - window.width),
+            Window { width, ..window },
+        ),
+        // The upper side goes: seen from above its length is as much shorter as the pitch makes it.
+        Change::Length(length) => (
+            shifted(up, (length - window.length) * frame.flattening()),
+            Window { length, ..window },
+        ),
+        Change::Moved([x, z]) => ([lying.centre[0] + x, lying.centre[1] + z], window),
+        Change::Depth(_) | Change::Height(_) => (lying.centre, window),
+    };
+
+    Lying {
+        centre,
+        object: RoofKind::Window(window),
+        ..*lying
     }
 }
 
@@ -435,6 +477,7 @@ fn chimney_changed(frame: &Frame, lying: &Lying, chimney: Chimney, change: Chang
             Chimney { depth, ..chimney },
         ),
         Change::Height(height) => (lying.centre, Chimney { height, ..chimney }),
+        Change::Length(_) => (lying.centre, chimney),
     };
 
     Lying {
@@ -508,6 +551,7 @@ const fn floored(change: Change) -> Change {
         Change::Width(value) => Change::Width(value.max(chimney::SMALLEST)),
         Change::Depth(value) => Change::Depth(value.max(chimney::SMALLEST)),
         Change::Height(value) => Change::Height(value.max(chimney::SMALLEST)),
+        Change::Length(value) => Change::Length(value.max(chimney::SMALLEST)),
         Change::Moved(_) | Change::Turned(_) => change,
     }
 }

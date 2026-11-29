@@ -12,7 +12,7 @@ import type {
   Standing,
   WallSpot,
 } from "./operation.d.ts";
-import type { RoofItemDerived, RoofItemValues } from "./roof-item.d.ts";
+import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
 export type * from "./operation.d.ts";
 
@@ -184,9 +184,6 @@ export interface Ray {
   /** Any length but none. */
   readonly direction: Position;
 }
-
-/** What kind of element a ray strikes: only these have a surface, an item before its wall. */
-export type Struck = "face" | "wall" | "opening" | "roofItem" | "balcony" | "obstacle";
 
 /** The nearest element a ray strikes. */
 export interface Hit {

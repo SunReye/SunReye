@@ -114,6 +114,7 @@ fn existing_pv_is_neither_moved_turned_sized_nor_copied() {
         json!({"op": "rotate", "ids": [13], "centre": [0.0, 0.0], "angle": 10.0}),
         json!({"op": "resize", "id": 13, "handle": "width", "value": 2.0}),
         json!({"op": "resize", "id": 13, "handle": "depth", "value": 2.0}),
+        json!({"op": "resize", "id": 13, "handle": "length", "value": 2.0}),
         json!({"op": "resize", "id": 13, "handle": "height", "value": 2.0}),
         json!({"op": "duplicate", "ids": [13]}),
     ];
@@ -140,7 +141,7 @@ fn a_ray_strikes_existing_pv_before_the_roof_under_it_and_it_is_listed_as_such()
 
     assert_eq!(
         micro(&json!(hit)),
-        json!({"id": 13, "kind": "roofItem", "building": 1, "part": 2, "at": [5.0, 5.02, 6.0]})
+        json!({"id": 13, "kind": "existingPv", "building": 1, "part": 2, "at": [5.0, 5.02, 6.0]})
     );
     assert!(
         json!(engine.elements())
