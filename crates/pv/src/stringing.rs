@@ -1,47 +1,29 @@
-//! Auto-stringing (ADR 20): a roof face's modules in no string, run in a serpentine row by row from
-//! the lower left and cut into as few new strings as the inverter's limits allow. The builder runs
-//! it a face at a time; a consumer that strings a plant without it runs every face, the one with the
-//! most modules in no string first. Pure.
+//! String cutting (ADR 34): ordered groups of unwired modules, each with its module type, cut
+//! into as few new strings on an inverter's free MPPT inputs as the inverter's limits allow.
+//! Serpentine ordering and face ordering belong to the scene engine; this module takes plain data.
 
-use std::cmp::Ordering;
-use std::collections::HashMap;
-use std::hash::BuildHasher;
+use crate::{InverterLimits, ModuleType, longest_string};
 
-use serde::{Deserialize, Serialize};
-
-use crate::{GridModule, InverterLimits, ModuleType, Scene, Spot, longest_string};
-
-/// A string as auto-stringing reads and makes it: its module type, its inverter by device, its MPPT
-/// input from 1 and how many modules it holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Wiring {
-    pub module_type: u32,
-    pub device: u32,
-    pub input: u32,
-    pub modules: u16,
+/// One group of unwired modules to cut into strings: how many, and their module type where known.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Unwired {
+    pub count: usize,
+    pub module: Option<ModuleType>,
 }
 
-/// A face's proposal: the scene with its modules wired into the new strings, which follow the
-/// layout's, and how many modules no equal cut could hold.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Strung {
-    pub scene: Scene,
-    pub strings: Vec<Wiring>,
+/// One string produced by cutting: its MPPT input from 1 and how many modules it holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CutString {
+    pub input: u32,
+    pub modules: usize,
+}
+
+/// One group's cut: its new strings in order, and how many modules stayed unwired.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cut {
+    pub strings: Vec<CutString>,
     pub left: usize,
 }
-
-/// Why a face is not strung.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Unstrung {
-    /// The face's grid holds no module in no string, or there is no such grid.
-    Nothing,
-    /// The inverter has no MPPT input without a string.
-    NoFreeInput,
-}
-
-/// Metres up the face within which modules share a row.
-const ROW: f64 = 0.4;
 
 /// An MPPT input that carries no string, and what it takes: the most modules in series and how
 /// many strings in parallel, `usize::MAX` for no limit.
@@ -52,59 +34,9 @@ struct Free {
     parallel: usize,
 }
 
-/// Each new string's length and input, in turn.
-type Cut = Vec<(usize, u32)>;
-
-/// A module's place on its face, across and up; a cell as stored before places, by its column and
-/// row, which keep the same order.
-fn place(module: &GridModule) -> (f64, f64) {
-    match module.spot {
-        Spot::Place { across, up, .. } => (across, up),
-        Spot::Cell { row, column } => (f64::from(column), f64::from(row)),
-    }
-}
-
-/// As the builder sorts: equal where neither is less.
-fn by(a: f64, b: f64) -> Ordering {
-    a.partial_cmp(&b).unwrap_or(Ordering::Equal)
-}
-
-/// The modules in no string, in a serpentine: rows from the lowest, the first from the left, each
-/// next the other way.
-fn serpentine(modules: &[GridModule]) -> Vec<usize> {
-    let mut loose: Vec<(usize, (f64, f64))> = modules
-        .iter()
-        .enumerate()
-        .filter(|(_, module)| module.string.is_none())
-        .map(|(at, module)| (at, place(module)))
-        .collect();
-    loose.sort_by(|(_, a), (_, b)| by(a.1, b.1));
-    let mut rows: Vec<Vec<(usize, (f64, f64))>> = Vec::new();
-    for cell in loose {
-        let low = rows
-            .last()
-            .and_then(|row| row.first())
-            .map(|(_, (_, up))| *up);
-        match (rows.last_mut(), low) {
-            (Some(row), Some(low)) if cell.1.1 - low <= ROW => row.push(cell),
-            _ => rows.push(vec![cell]),
-        }
-    }
-    rows.into_iter()
-        .enumerate()
-        .flat_map(|(i, mut row)| {
-            row.sort_by(|(_, a), (_, b)| by(a.0, b.0));
-            if i % 2 == 1 {
-                row.reverse();
-            }
-            row.into_iter().map(|(at, _)| at)
-        })
-        .collect()
-}
-
 /// One string on each of the fewest inputs that hold `count` between them, each no longer than its
 /// own input takes and as even as that allows; none where the inputs do not hold them.
-fn alone(count: usize, free: &[Free]) -> Option<Cut> {
+fn alone(count: usize, free: &[Free]) -> Option<Vec<CutString>> {
     // The roomiest inputs first: the fewest strings.
     let mut roomy: Vec<usize> = (0..free.len()).collect();
     roomy.sort_by_key(|at| std::cmp::Reverse(free.get(*at).map_or(0, |f| f.most)));
@@ -132,14 +64,17 @@ fn alone(count: usize, free: &[Free]) -> Option<Cut> {
             .zip(lengths)
             .enumerate()
             .filter(|(at, _)| used.contains(at))
-            .map(|(_, (input, length))| (length, input.input))
+            .map(|(_, (input, modules))| CutString {
+                input: input.input,
+                modules,
+            })
             .collect(),
     )
 }
 
 /// `strings` strings of `length` shared out over the inputs that take that length, none carrying
 /// more than its current allows; none where they do not carry that many.
-fn shared(strings: usize, length: usize, free: &[Free]) -> Option<Cut> {
+fn shared(strings: usize, length: usize, free: &[Free]) -> Option<Vec<CutString>> {
     let fit: Vec<&Free> = free.iter().filter(|input| input.most >= length).collect();
     let mut carried = vec![0_usize; fit.len()];
     let mut left = strings;
@@ -164,7 +99,15 @@ fn shared(strings: usize, length: usize, free: &[Free]) -> Option<Cut> {
     Some(
         fit.iter()
             .zip(carried)
-            .flat_map(|(input, carries)| std::iter::repeat_n((length, input.input), carries))
+            .flat_map(|(input, carries)| {
+                std::iter::repeat_n(
+                    CutString {
+                        input: input.input,
+                        modules: length,
+                    },
+                    carries,
+                )
+            })
             .collect(),
     )
 }
@@ -173,7 +116,7 @@ fn shared(strings: usize, length: usize, free: &[Free]) -> Option<Cut> {
 /// one on each free input where the inputs suffice; else all of one length, the fewest that leave
 /// none over, shared out over the inputs; else the fewest of the longest equal length, the rest
 /// left over.
-fn cut(count: usize, free: &[Free]) -> Cut {
+fn cut(count: usize, free: &[Free]) -> Vec<CutString> {
     if let Some(single) = alone(count, free) {
         return single;
     }
@@ -195,37 +138,15 @@ fn cut(count: usize, free: &[Free]) -> Cut {
     shared(strings, length, free).unwrap_or_default()
 }
 
-/// The place in string `string`'s wiring after its last module's.
-fn following(scene: &Scene, string: u32) -> u32 {
-    scene
-        .grids
-        .iter()
-        .flat_map(|grid| &grid.modules)
-        .filter(|module| module.string == Some(string))
-        .map(|module| module.order.map_or(0, |order| order.saturating_add(1)))
-        .max()
-        .unwrap_or(0)
-}
-
-/// The inputs of the inverter that carry no string, each with what it takes of `module`.
-fn free_inputs(
-    module: Option<&ModuleType>,
-    device: u32,
-    inverter: &InverterLimits,
-    taken: &[Wiring],
-) -> Vec<Free> {
-    let on: Vec<u32> = taken
-        .iter()
-        .filter(|wiring| wiring.device == device)
-        .map(|wiring| wiring.input)
-        .collect();
+/// The inputs of `inverter` not in `taken`, each with what it takes of `module`.
+fn free_inputs(module: Option<&ModuleType>, inverter: &InverterLimits, taken: &[u32]) -> Vec<Free> {
     // An inverter that lists no inputs has as many as its strings name, and one more.
     let count = inverter.inputs.as_ref().map_or_else(
-        || on.iter().max().map_or(1, |most| most.saturating_add(1)),
+        || taken.iter().max().map_or(1, |most| most.saturating_add(1)),
         |inputs| u32::try_from(inputs.len()).unwrap_or(u32::MAX),
     );
     (1..=count)
-        .filter(|input| !on.contains(input))
+        .filter(|input| !taken.contains(input))
         .map(|input| {
             let own = inverter.inputs.as_ref().and_then(|inputs| {
                 usize::try_from(input - 1)
@@ -265,108 +186,44 @@ fn parallel(max_current: f64, isc: f64) -> usize {
     carried.max(1)
 }
 
-/// Grid `grid`'s modules in no string wired into new strings on `device`'s MPPT inputs that carry
-/// none of `taken`, the layout's strings, which the new ones follow.
+/// Cut each group of unwired modules, in order, into new strings on `inverter`'s MPPT inputs
+/// that carry none of `taken` (1-based input numbers).
 ///
 /// Each string is no longer than keeps its open-circuit voltage at −10 °C within the inverter's
-/// maximum DC input voltage and its maximum-power voltage there within its input's window, and an
-/// input carries no more in parallel than its maximum current. Wired modules stay as they are.
-///
-/// # Errors
-/// [`Unstrung::Nothing`] where the grid holds no module in no string, [`Unstrung::NoFreeInput`]
-/// where every input carries a string.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "`auto_string`'s arguments and the face: a consumer names each"
-)]
-pub fn auto_string_face<S: BuildHasher>(
-    scene: &Scene,
-    grid: usize,
-    module_types: &HashMap<u32, ModuleType, S>,
-    device: u32,
-    inverter: &InverterLimits,
-    taken: &[Wiring],
-) -> Result<Strung, Unstrung> {
-    let laid = scene.grids.get(grid).ok_or(Unstrung::Nothing)?;
-    let run = serpentine(&laid.modules);
-    if run.is_empty() {
-        return Err(Unstrung::Nothing);
-    }
-    let free = free_inputs(module_types.get(&laid.module_type), device, inverter, taken);
-    if free.is_empty() {
-        return Err(Unstrung::NoFreeInput);
-    }
-    let strings = cut(run.len(), &free);
-    let first = u32::try_from(taken.len()).unwrap_or(u32::MAX);
-    let mut strung = scene.clone();
-    let mut wired = 0_usize;
-    let mut made = Vec::with_capacity(strings.len());
-    for ((length, input), nth) in strings.into_iter().zip(0_u32..) {
-        let number = first.saturating_add(nth);
-        let to = wired.saturating_add(length).min(run.len());
-        for at in run.get(wired..to).unwrap_or_default() {
-            let order = following(&strung, number);
-            let module = strung
-                .grids
-                .get_mut(grid)
-                .and_then(|grid| grid.modules.get_mut(*at));
-            if let Some(module) = module {
-                module.string = Some(number);
-                module.order = Some(order);
-            }
-        }
-        wired = wired.saturating_add(length);
-        made.push(Wiring {
-            module_type: laid.module_type,
-            device,
-            input,
-            modules: u16::try_from(length).unwrap_or(u16::MAX),
-        });
-    }
-    Ok(Strung {
-        scene: strung,
-        strings: made,
-        left: run.len().saturating_sub(wired),
-    })
-}
-
-/// Every roof face's modules in no string wired into new strings, as [`auto_string_face`] does.
-///
-/// A face at a time: the face with the most such modules first, the first of equals, each on the
-/// inputs the faces before left free. With the new strings, how many modules stay in no string,
-/// those of a face no free input was left for among them.
+/// maximum DC input voltage and its maximum-power voltage there within its input's window; an
+/// input carries no more in parallel than its maximum current and never unequal lengths. Earlier
+/// groups' inputs are taken before later groups are cut.
 #[must_use]
-pub fn auto_string<S: BuildHasher>(
-    scene: &Scene,
-    module_types: &HashMap<u32, ModuleType, S>,
-    device: u32,
-    inverter: &InverterLimits,
-    taken: &[Wiring],
-) -> (Scene, Vec<Wiring>, usize) {
-    let loose = |grid: usize, scene: &Scene| {
-        scene.grids.get(grid).map_or(0, |grid| {
-            grid.modules
-                .iter()
-                .filter(|module| module.string.is_none())
-                .count()
-        })
-    };
-    let mut faces: Vec<usize> = (0..scene.grids.len()).collect();
-    faces.sort_by_key(|grid| std::cmp::Reverse(loose(*grid, scene)));
-    let mut strung = scene.clone();
-    let mut wired = taken.to_vec();
-    let mut left = 0;
-    for grid in faces {
-        match auto_string_face(&strung, grid, module_types, device, inverter, &wired) {
-            Ok(face) => {
-                strung = face.scene;
-                wired.extend(face.strings);
-                left += face.left;
+pub fn cut_strings(groups: &[Unwired], inverter: &InverterLimits, taken: &[u32]) -> Vec<Cut> {
+    let mut occupied = taken.to_vec();
+    groups
+        .iter()
+        .map(|group| {
+            if group.count == 0 {
+                return Cut {
+                    strings: Vec::new(),
+                    left: 0,
+                };
             }
-            Err(Unstrung::NoFreeInput) => left += loose(grid, &strung),
-            Err(Unstrung::Nothing) => {}
-        }
-    }
-    let made = wired.split_off(taken.len());
-    (strung, made, left)
+            let free = free_inputs(group.module.as_ref(), inverter, &occupied);
+            if free.is_empty() {
+                return Cut {
+                    strings: Vec::new(),
+                    left: group.count,
+                };
+            }
+            let strings = cut(group.count, &free);
+            let mut wired = 0_usize;
+            for made in &strings {
+                wired = wired.saturating_add(made.modules);
+                if !occupied.contains(&made.input) {
+                    occupied.push(made.input);
+                }
+            }
+            Cut {
+                strings,
+                left: group.count.saturating_sub(wired),
+            }
+        })
+        .collect()
 }

@@ -68,7 +68,7 @@ pub use sizing::{
     HOT, InverterLimits, Sizing, Wired, longest_string, peak_voltage, window_warnings,
 };
 pub use sky_view::SkyViews;
-pub use stringing::{Strung, Unstrung, Wiring, auto_string, auto_string_face};
+pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;
 pub use surroundings::{
     Fence, FenceFinish, FencePoint, Fencing, Ground, GroundFinish, GroundSurface,
