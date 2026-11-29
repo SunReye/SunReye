@@ -25,10 +25,12 @@ const GROUND_KINDS = new Set<string>(["obstacle", "groundSurface", "carPlace", "
 export const isGround = (value: Derived | undefined): value is GroundValue =>
   value !== undefined && GROUND_KINDS.has(value.kind);
 
-/** A rectangle's corner, its sizes along x and z before its turn, and the way x runs. */
+/** A rectangle's corner, its sizes along x and z before its turn, the handles that size each,
+ * and the way x runs. */
 interface Lot {
   readonly corner: Flat;
   readonly sizes: readonly [number, number];
+  readonly sizings: readonly [GroundSizing, GroundSizing];
   readonly along: Flat;
 }
 
@@ -37,14 +39,25 @@ function lotOf(value: GroundValue): Lot | undefined {
   if (value.kind === "groundSurface") {
     const { corner, width, depth } = value.surface;
 
-    return { corner, sizes: [width, depth], along: value.along };
+    return {
+      corner,
+      sizes: [width, depth],
+      sizings: ["obstacleWidth", "obstacleDepth"],
+      along: value.along,
+    };
   }
 
   if (value.kind !== "carPlace") return undefined;
 
   const { corner, width, length } = value.place;
 
-  return { corner, sizes: [width, length], along: value.along };
+  // A car place's z side is a car's length.
+  return {
+    corner,
+    sizes: [width, length],
+    sizings: ["obstacleWidth", "obstacleLength"],
+    along: value.along,
+  };
 }
 
 /** The place `run` along a lot's x side and `deep` along its z side from its corner. */
@@ -80,13 +93,12 @@ export function groundSizes(value: GroundValue): readonly (readonly [GroundSizin
   if (value.kind === "fence") return [["obstacleHeight", value.fence.height]];
 
   const lot = lotOf(value);
-  const across: GroundSizing = value.kind === "carPlace" ? "obstacleLength" : "obstacleDepth";
 
   return lot === undefined
     ? []
     : [
-        ["obstacleWidth", lot.sizes[0]],
-        [across, lot.sizes[1]],
+        [lot.sizings[0], lot.sizes[0]],
+        [lot.sizings[1], lot.sizes[1]],
       ];
 }
 
@@ -97,12 +109,12 @@ function sidesOf(id: Id, value: GroundValue): ObstacleHandle[] {
   if (lot === undefined) return [];
 
   const [width, deep] = lot.sizes;
+  const [along, across] = lot.sizings;
   const [[x, z], [ax, az]] = [at(lot, width, deep / 2), at(lot, width / 2, deep)];
-  const across: GroundSizing = value.kind === "carPlace" ? "obstacleLength" : "obstacleDepth";
 
   return [
     {
-      handle: "obstacleWidth",
+      handle: along,
       id,
       at: [x, 0, z],
       axis: [lot.along[0], 0, lot.along[1]],
