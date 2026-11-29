@@ -59,6 +59,8 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
             | Derived::Obstacle { .. }
             | Derived::Point { .. } => None,
         });

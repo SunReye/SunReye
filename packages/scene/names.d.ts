@@ -3,7 +3,7 @@
 
 import type { AddedBalcony } from "./balcony.d.ts";
 import type { AddedObstacle } from "./obstacle.d.ts";
-import type { AddedChimney } from "./roof-item.d.ts";
+import type { AddedChimney, AddedExistingPv, AddedRoofWindow } from "./roof-item.d.ts";
 
 export type * from "./balcony.d.ts";
 
@@ -81,6 +81,8 @@ export type AddedObject =
   | AddedOpening
   | AddedBalcony
   | AddedChimney
+  | AddedRoofWindow
+  | AddedExistingPv
   | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle };
 
 /** An opening `add` adds. A size left out is its kind's usual one: a window 1.2 m by 1.4 m over a
@@ -120,7 +122,7 @@ export type AddedPlace =
  * material. `frame`: off-white clay, an opening's bars, sills and canopies, a box, a pole.
  * `glass`: a pane. `leaf`: a door's leaf. `crown`: a tree's crown and a hedge, clay with a breath
  * of green. `trunk`: clay with a breath of wood. */
-export type Finish = "frame" | "glass" | "leaf" | "crown" | "trunk";
+export type Finish = "frame" | "glass" | "leaf" | "crown" | "trunk" | "module";
 
 /** Resize's handles for what stands on the ground, beside `width` (a box's, along its x) and
  * `height` (any obstacle's). Its corner or centre stays; a size that is no positive number, or a

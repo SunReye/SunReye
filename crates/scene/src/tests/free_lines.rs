@@ -61,6 +61,8 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => None,
     });
@@ -73,6 +75,8 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => None,
     });
@@ -419,6 +423,8 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => None,
     });

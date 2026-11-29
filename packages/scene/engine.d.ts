@@ -12,7 +12,7 @@ import type {
   Standing,
   WallSpot,
 } from "./operation.d.ts";
-import type { RoofChimneyValues, RoofItemValues } from "./roof-item.d.ts";
+import type { RoofItemDerived, RoofItemValues } from "./roof-item.d.ts";
 
 export type * from "./operation.d.ts";
 
@@ -95,7 +95,7 @@ export type Derived =
   /** A box, a cylinder, a tree or a hedge as stored, and the way its width or length runs. */
   | { readonly kind: "obstacle"; readonly obstacle: Obstacle; readonly along: Flat }
   | RoofItemValues
-  | RoofChimneyValues
+  | RoofItemDerived
   | BalconyValues;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
@@ -134,6 +134,7 @@ export type Code =
   | "overlapping_balcony"
   | "overlapping_opening"
   | "overlapping_part"
+  | "overlapping_roof_item"
   | "past_wall_end"
   | "touching_building"
   | "unknown_field"
@@ -230,6 +231,8 @@ export type ElementKind =
   | "roofItem"
   | "opening"
   | "roofChimney"
+  | "roofWindow"
+  | "existingPv"
   | "balcony"
   | "obstacle";
 

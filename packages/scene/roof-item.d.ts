@@ -14,6 +14,22 @@ export interface AddedChimney {
   readonly height?: number;
 }
 
+/** A roof window `add` adds, 0.78 m wide and 1.18 m long where a size is left out: a flat pane
+ * lying flush in a roof face, its width across the slope and its length up it on the roof. */
+export interface AddedRoofWindow {
+  readonly kind: "roofWindow";
+  readonly width?: number;
+  readonly length?: number;
+}
+
+/** Existing PV `add` adds: modules already on a roof face that stay, one rectangle with the sizes
+ * of a roof window's. The builder does not add it. */
+export interface AddedExistingPv {
+  readonly kind: "existingPv";
+  readonly width: number;
+  readonly length: number;
+}
+
 /** A roof item only a place: its face's part and its plan position on it. */
 export interface RoofItemValues {
   readonly kind: "roofItem";
@@ -48,3 +64,40 @@ export interface RoofChimneyValues {
   /** Its face is gone, or no longer holds it wholly. */
   readonly needsNewPlace: boolean;
 }
+
+/** A roof window: a flat pane in a roof face. Its mesh is under its id, a clay frame round
+ * glass lying 1.5 to 3 cm proud of the roof; a ray strikes it as a `roofItem`. */
+export interface RoofWindowValues {
+  readonly kind: "roofWindow";
+  readonly part: Id;
+  readonly face: Id;
+  /** Its plan position, x and z: its height is its face's there. */
+  readonly centre: readonly [number, number];
+  /** Across the slope, and up it on the roof: seen from above it is as much shorter as the
+   * pitch makes it. */
+  readonly width: number;
+  readonly length: number;
+  /** Degrees turned in its face, clockwise seen from above with the eave below. */
+  readonly turn: number;
+  /** Its pane's corners on the roof, from its own lower left, counter-clockwise seen from above.
+   * None where its face is gone. */
+  readonly footing?: readonly [Position, Position, Position, Position];
+  /** Its face is gone, or no longer holds it wholly or free of what it may not overlap. */
+  readonly needsNewPlace: boolean;
+}
+
+/** Existing PV: a dark field of modules on a roof face, never turned. Its mesh is under its id;
+ * a ray strikes it as a `roofItem`. */
+export interface ExistingPvValues {
+  readonly kind: "existingPv";
+  readonly part: Id;
+  readonly face: Id;
+  readonly centre: readonly [number, number];
+  readonly width: number;
+  readonly length: number;
+  readonly footing?: readonly [Position, Position, Position, Position];
+  readonly needsNewPlace: boolean;
+}
+
+/** What the engine derives of a roof item of a kind. */
+export type RoofItemDerived = RoofChimneyValues | RoofWindowValues | ExistingPvValues;

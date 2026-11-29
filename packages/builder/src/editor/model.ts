@@ -6,7 +6,7 @@
 // roof view, all but its face and the roof items on it at half opacity. It holds what the engine answered and nothing it
 // could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
-import type { Answer, Finish, Id, Mesh as Answered } from "@sunreye/scene";
+import type { Answer, Derived, Finish, Id, Mesh as Answered } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -17,7 +17,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import type { Point } from "../scene/geometry.ts";
-import { clay, darkGlass, foliage, leaf, roofing, wood } from "../scene/materials.ts";
+import { clay, darkGlass, field, foliage, leaf, roofing, wood } from "../scene/materials.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
@@ -26,9 +26,15 @@ const NONE: readonly never[] = [];
 const RED = 0xef4444;
 
 /** An item's finishes, in the order of the materials its runs are drawn with. */
-const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk"];
+const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk", "module"];
 
 const PLAIN = { wall: false, faded: false } as const;
+
+/** Whether `value` is a roof item of a kind, which lies on a face. */
+const isLying = (
+  value: Derived,
+): value is Extract<Derived, { readonly kind: "roofChimney" | "roofWindow" | "existingPv" }> =>
+  value.kind === "roofChimney" || value.kind === "roofWindow" || value.kind === "existingPv";
 
 /** The clay a surface is drawn in. The crate promises no winding, so both sides are drawn with
  * the normal of the side seen, and a wall lies a hair back in depth: its top edge is laid in its
@@ -75,8 +81,10 @@ export class Model {
   };
 
   /** An item's materials, by `FINISHES`: an opening's frame in clay, proud of its wall, and an
-   * obstacle's crown and trunk in their clay tones. */
-  readonly #item = [clay, darkGlass, leaf, foliage, wood].map((made) => finished(made, PLAIN));
+   * obstacle's crown and trunk in their clay tones, existing PV's field dark. */
+  readonly #item = [clay, darkGlass, leaf, foliage, wood, field].map((made) =>
+    finished(made, PLAIN),
+  );
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();
@@ -97,8 +105,7 @@ export class Model {
   show({ changed, deleted }: Answer): boolean {
     let moved = false;
 
-    for (const [id, value] of changed.derived)
-      if (value.kind === "roofChimney") this.#onFace.set(id, value.face);
+    for (const [id, value] of changed.derived) if (isLying(value)) this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 

@@ -184,6 +184,7 @@
   "editor_refusal_no_room": "There is no room for it there.",
   "editor_refusal_overlapping_opening": "There is an opening there already.",
   "editor_refusal_overlapping_balcony": "There is a balcony there already.",
+  "editor_refusal_overlapping_roof_item": "There is something on the roof face there already.",
   "editor_refusal_past_wall_end": "That would reach past the wall's end.",
   "editor_add_on_wall": "Add to a wall",
   "editor_opening_window": "Window",

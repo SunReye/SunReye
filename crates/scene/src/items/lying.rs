@@ -6,7 +6,9 @@
 //! match below: they are exhaustive, so the compiler names every one.
 
 use super::chimney::{self, Chimney};
-use crate::flat::{Flat, SLIVER};
+use super::existing_pv::ExistingPv;
+use super::roof_window::{self, Window};
+use crate::flat::{Flat, NEAR, SLIVER};
 use crate::roof::{self, Frame};
 use crate::scene::{Building, Item, RoofKind, Scene};
 use crate::{Code, Derived, Id, Kind, Mesh, Refusal};
@@ -53,17 +55,66 @@ impl Lying {
         }
     }
 
-    /// Why it does not lie where it is on `frame`, by its kind's rule; none where it does.
-    pub fn broken(&self, frame: &Frame) -> Option<Code> {
-        match self.object {
+    /// Why it does not lie where it is on `frame` in `building`, by its kind's rule and the
+    /// others of its face; none where it does. A refusal names what is in the way: its face
+    /// where it is off it, the roof items it overlaps, and nothing for a size.
+    pub fn broken(&self, building: &Building, frame: &Frame) -> Option<Refusal> {
+        let own = match self.object {
             RoofKind::Chimney(chimney) => chimney.broken(frame, self.centre),
+            RoofKind::Window(window) => window.broken(frame, self.centre),
+            RoofKind::ExistingPv(field) => field.broken(frame, self.centre),
+        };
+
+        if let Some(code) = own {
+            let ids = if code == Code::InvalidNumber {
+                Vec::new()
+            } else {
+                vec![self.face]
+            };
+
+            return Some(Refusal { code, ids });
         }
+
+        let in_the_way = self.overlapped(building, frame);
+
+        (!in_the_way.is_empty()).then_some(Refusal {
+            code: Code::OverlappingRoofItem,
+            ids: in_the_way,
+        })
+    }
+
+    /// The other roof items of its face that it overlaps where they may not overlap: any two but
+    /// two roof chimneys. Boxes that only touch do not overlap.
+    fn overlapped(&self, building: &Building, frame: &Frame) -> Vec<Id> {
+        let mine = bounds(frame, &self.footprint(frame));
+        let others = building.items.iter().filter_map(Self::of);
+
+        others
+            .filter(|other| other.id != self.id && other.face == self.face)
+            .filter(|other| {
+                let chimneys = matches!(
+                    (self.object, other.object),
+                    (RoofKind::Chimney(_), RoofKind::Chimney(_))
+                );
+                let theirs = bounds(frame, &other.footprint(frame));
+                let crossing = |[low, high]: [f64; 2], [other_low, other_high]: [f64; 2]| {
+                    low < other_high - NEAR && other_low < high - NEAR
+                };
+
+                !chimneys
+                    && crossing([mine[0][0], mine[1][0]], [theirs[0][0], theirs[1][0]])
+                    && crossing([mine[0][1], mine[1][1]], [theirs[0][1], theirs[1][1]])
+            })
+            .map(|other| other.id)
+            .collect()
     }
 
     /// Its footprint's corners, from its own lower left, counter-clockwise seen from above.
     fn footprint(&self, frame: &Frame) -> [Flat; 4] {
         match self.object {
             RoofKind::Chimney(chimney) => chimney.footprint(frame, self.centre),
+            RoofKind::Window(window) => window.pane().footprint(frame, self.centre),
+            RoofKind::ExistingPv(field) => field.pane().footprint(frame, self.centre),
         }
     }
 }
@@ -73,7 +124,25 @@ impl Lying {
 pub fn sound(object: &RoofKind) -> bool {
     match object {
         RoofKind::Chimney(chimney) => chimney.sized(),
+        RoofKind::Window(window) => window.sized(),
+        RoofKind::ExistingPv(field) => field.sized(),
     }
+}
+
+/// A roof window of the sizes `sized`, width and length, each left out its usual one.
+pub fn window(sized: [Option<f64>; 2]) -> RoofKind {
+    let ([width, length], [wide, long]) = (sized, roof_window::USUAL);
+
+    RoofKind::Window(Window {
+        width: width.unwrap_or(wide),
+        length: length.unwrap_or(long),
+        turn: 0.0,
+    })
+}
+
+/// Existing PV of the sizes `width` and `length`.
+pub const fn existing_pv(width: f64, length: f64) -> RoofKind {
+    RoofKind::ExistingPv(ExistingPv { width, length })
 }
 
 /// A roof chimney of the sizes `sized`, width, depth and height, each left out its usual one.
@@ -129,6 +198,25 @@ pub fn derived(frame: Option<&Frame>, lying: &Lying, needs_new_place: bool) -> D
                 needs_new_place,
             }
         }
+        RoofKind::Window(window) => Derived::RoofWindow {
+            part: lying.part,
+            face: lying.face,
+            centre: lying.centre,
+            width: window.width,
+            length: window.length,
+            turn: window.turn,
+            footing: frame.map(|frame| window.pane().footing(frame, lying.centre, 0.0)),
+            needs_new_place,
+        },
+        RoofKind::ExistingPv(field) => Derived::ExistingPv {
+            part: lying.part,
+            face: lying.face,
+            centre: lying.centre,
+            width: field.width,
+            length: field.length,
+            footing: frame.map(|frame| field.pane().footing(frame, lying.centre, 0.0)),
+            needs_new_place,
+        },
     }
 }
 
@@ -136,6 +224,8 @@ pub fn derived(frame: Option<&Frame>, lying: &Lying, needs_new_place: bool) -> D
 pub fn drawn(frame: &Frame, lying: &Lying) -> Mesh {
     match lying.object {
         RoofKind::Chimney(chimney) => chimney.drawn(frame, lying.centre),
+        RoofKind::Window(window) => window.drawn(frame, lying.centre),
+        RoofKind::ExistingPv(field) => field.drawn(frame, lying.centre),
     }
 }
 
@@ -143,6 +233,8 @@ pub fn drawn(frame: &Frame, lying: &Lying) -> Mesh {
 pub const fn listed(object: &RoofKind) -> Kind {
     match object {
         RoofKind::Chimney(_) => Kind::RoofChimney,
+        RoofKind::Window(_) => Kind::RoofWindow,
+        RoofKind::ExistingPv(_) => Kind::ExistingPv,
     }
 }
 
@@ -219,7 +311,7 @@ pub fn right(building: &Building, frame: &Frame, lying: &Lying) -> Option<Flat> 
 /// Whether `lying` lies on `frame` by its rule, apart from the other roof items of its face and
 /// off the parts standing on it.
 fn clear(building: &Building, frame: &Frame, lying: &Lying) -> bool {
-    if lying.broken(frame).is_some() {
+    if lying.broken(building, frame).is_some() {
         return false;
     }
 
@@ -277,22 +369,47 @@ pub enum Change {
 impl Change {
     /// The same change, a `share` of the way from none to it.
     fn part(self, share: f64, lying: &Lying) -> Self {
-        let RoofKind::Chimney(chimney) = lying.object;
-        let toward = |from: f64, to: f64| from + share * (to - from);
+        // Only a chimney is sized, so only its sizes are travelled.
+        let toward = |from: fn(&Chimney) -> f64, to: f64| match lying.object {
+            RoofKind::Chimney(chimney) => from(&chimney) + share * (to - from(&chimney)),
+            RoofKind::Window(_) | RoofKind::ExistingPv(_) => to,
+        };
 
         match self {
             Self::Moved([x, z]) => Self::Moved([x * share, z * share]),
             Self::Turned(angle) => Self::Turned(angle * share),
-            Self::Width(value) => Self::Width(toward(chimney.width, value)),
-            Self::Depth(value) => Self::Depth(toward(chimney.depth, value)),
-            Self::Height(value) => Self::Height(toward(chimney.height, value)),
+            Self::Width(value) => Self::Width(toward(|chimney| chimney.width, value)),
+            Self::Depth(value) => Self::Depth(toward(|chimney| chimney.depth, value)),
+            Self::Height(value) => Self::Height(toward(|chimney| chimney.height, value)),
         }
     }
 }
 
-/// `lying` changed as `change` says, on `frame`.
-fn changed(frame: &Frame, lying: &Lying, change: Change) -> Lying {
-    let RoofKind::Chimney(chimney) = lying.object;
+/// `lying` changed as `change` says, on `frame`; none where its kind takes no such change: a
+/// window is moved and turned, existing PV neither, and only a chimney is sized.
+fn changed(frame: &Frame, lying: &Lying, change: Change) -> Option<Lying> {
+    match (lying.object, change) {
+        (RoofKind::Chimney(chimney), change) => {
+            Some(chimney_changed(frame, lying, chimney, change))
+        }
+        (RoofKind::Window(_), Change::Moved([x, z])) => Some(Lying {
+            centre: [lying.centre[0] + x, lying.centre[1] + z],
+            ..*lying
+        }),
+        (RoofKind::Window(window), Change::Turned(angle)) => Some(Lying {
+            object: RoofKind::Window(Window {
+                turn: window.turn + angle,
+                ..window
+            }),
+            ..*lying
+        }),
+        (RoofKind::Window(_), Change::Width(_) | Change::Depth(_) | Change::Height(_))
+        | (RoofKind::ExistingPv(_), _) => None,
+    }
+}
+
+/// A roof chimney `lying` changed as `change` says, on `frame`.
+fn chimney_changed(frame: &Frame, lying: &Lying, chimney: Chimney, change: Change) -> Lying {
     let [across, up] = chimney.axes(frame);
     let shifted = |[x, z]: Flat, by: f64| {
         [
@@ -349,20 +466,25 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
         },
         ids: vec![id],
     })?;
-    let refused = |code| Refusal {
-        code,
-        ids: if code == Code::InvalidNumber {
-            vec![id]
-        } else {
-            vec![id, lying.face]
-        },
+    // The item first, then what is in its way.
+    let refused = |refusal: Refusal| Refusal {
+        code: refusal.code,
+        ids: [vec![id], refusal.ids].concat(),
     };
     // Its face gone, it is placed again, not moved.
-    let frame = frame_of(building, lying.part, lying.face).ok_or_else(|| refused(Code::OffFace))?;
+    let frame = frame_of(building, lying.part, lying.face).ok_or_else(|| {
+        refused(Refusal {
+            code: Code::OffFace,
+            ids: vec![lying.face],
+        })
+    })?;
     let change = if keeping { floored(change) } else { change };
-    let moved = changed(&frame, &lying, change);
+    let moved = changed(&frame, &lying, change).ok_or_else(|| Refusal {
+        code: Code::WrongKind,
+        ids: vec![id],
+    })?;
     let moved = if keeping {
-        kept(&frame, &lying, change, moved)
+        kept(building, &frame, &lying, change, moved)
     } else {
         moved
     };
@@ -372,10 +494,10 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
     }
 
     // Dragged from off its face, it goes where it is taken, so that it can be taken back on.
-    let off = keeping && lying.broken(&frame).is_some();
+    let off = keeping && lying.broken(building, &frame).is_some();
 
-    match moved.broken(&frame) {
-        Some(code) if !off || code == Code::InvalidNumber => Err(refused(code)),
+    match moved.broken(building, &frame) {
+        Some(refusal) if !off || refusal.code == Code::InvalidNumber => Err(refused(refusal)),
         _ => Ok(()),
     }
 }
@@ -397,8 +519,8 @@ const HALVINGS: u32 = 60;
 /// `moved`, or where `lying` changed by `change` stops before leaving its face: a move then
 /// slides the rest of the way along the face's across and up. One already off its face goes as
 /// it is changed.
-fn kept(frame: &Frame, lying: &Lying, change: Change, moved: Lying) -> Lying {
-    if moved.broken(frame).is_none() || lying.broken(frame).is_some() {
+fn kept(building: &Building, frame: &Frame, lying: &Lying, change: Change, moved: Lying) -> Lying {
+    if moved.broken(building, frame).is_none() || lying.broken(building, frame).is_some() {
         return moved;
     }
 
@@ -408,21 +530,23 @@ fn kept(frame: &Frame, lying: &Lying, change: Change, moved: Lying) -> Lying {
     let farthest = |from: &Lying, change: Change| {
         let limit = frame.off(&from.footprint(frame)) + SLIVER;
         let holds = |lying: &Lying| {
-            lying.broken(frame).is_none() && frame.off(&lying.footprint(frame)) <= limit
+            lying.broken(building, frame).is_none() && frame.off(&lying.footprint(frame)) <= limit
         };
+        // Its kind took the change once, so it takes each part of it.
+        let done = |share: f64| changed(frame, from, change.part(share, from)).unwrap_or(*from);
         let (mut low, mut high) = (0.0, 1.0);
 
         for _ in 0..HALVINGS {
             let middle = f64::midpoint(low, high);
 
-            if holds(&changed(frame, from, change.part(middle, from))) {
+            if holds(&done(middle)) {
                 low = middle;
             } else {
                 high = middle;
             }
         }
 
-        changed(frame, from, change.part(low, from))
+        done(low)
     };
     let reached = farthest(lying, change);
     let Change::Moved(_) = change else {
@@ -447,6 +571,14 @@ pub fn copied(building: &Building, lying: &Lying, id: Id) -> Result<Lying, Refus
         code: Code::OffFace,
         ids: vec![lying.id, lying.face],
     })?;
+    // Existing PV is not copied.
+    if let RoofKind::ExistingPv(_) = lying.object {
+        return Err(Refusal {
+            code: Code::WrongKind,
+            ids: vec![lying.id],
+        });
+    }
+
     let copy = Lying { id, ..*lying };
     let place =
         right(building, &frame, &copy).or_else(|| free(building, &frame, &copy, frame.middle()));
