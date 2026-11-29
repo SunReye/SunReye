@@ -2,15 +2,16 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Datasheet, Engine, Ray, Refused, Triangle } from "@sunreye/scene";
+import type { Answer, Datasheet, Ray, Refused, Triangle } from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listing.ts";
-import { Measuring, type Measured } from "./measures.ts";
 import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
+import { keptOf, Measuring, offered, restringOf } from "./shelled.ts";
+import type { Measured, Restring } from "./shelled.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Store, Unkept } from "./session.ts";
@@ -56,7 +57,7 @@ export interface Shell extends Saving {
   readonly library: readonly Datasheet[];
   /** The roof the one roof face selected keeps free of modules, shaded; none without one. */
   readonly keptFree?: readonly Triangle[];
-  /** The Strings level's inverters, inputs and strings; none on another level. */
+  /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
   readonly wiring?: Wiring | undefined;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
@@ -65,6 +66,8 @@ export interface Shell extends Saving {
   /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
    * it holds modules. */
   readonly fill?: FaceFill;
+  /** The one module selected: its string and those it may join. */
+  readonly restring?: Restring;
 }
 
 export interface FaceFill {
@@ -93,28 +96,6 @@ export interface Surfacing extends Opened {
   /** The ground under the screen's middle; none where the camera sees no ground there. */
   readonly middle: () => readonly [number, number] | undefined;
 }
-
-/** The roof the one roof face `inspected` keeps free; none for anything else. */
-function keptOf(
-  engine: Pick<Engine, "keptFree">,
-  inspected: Picks["shown"]["inspected"],
-): readonly Triangle[] | undefined {
-  const [one, ...more] = inspected;
-
-  if (one?.kind !== "face" || more.length > 0) return undefined;
-
-  const kept = engine.keptFree(one.id);
-
-  return "refused" in kept ? undefined : kept;
-}
-
-/** What of `library` `listed` names no module type of, the first of each name. */
-const offered = (library: readonly Datasheet[], listed: readonly Row[]): readonly Datasheet[] =>
-  library.filter(
-    ({ name }, at) =>
-      library.findIndex((other) => other.name === name) === at &&
-      !listed.some((row) => row.kind === "moduleType" && row.label === name),
-  );
 
 export class Surfaces {
   readonly session: Session;
@@ -160,7 +141,7 @@ export class Surfaces {
       this.#saving !== this.session.shown ||
       this.#inspected !== this.#reach.picks.shown.inspected ||
       this.#listed() !== this.#shown.listed ||
-      (this.#level === "strings" && this.#wired !== this.listing.wiring())
+      this.#wired !== this.listing.stringing.shown(this.#level)
     )
       this.#shown = this.#made();
 
@@ -193,13 +174,13 @@ export class Surfaces {
     else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
-    else this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
+    else return this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
 
     return undefined;
   }
 
   /** What a right click along `ray` offers to add. */
-  menu(ray: Ray): readonly { readonly action: Offered }[] {
+  menu(ray: Ray): ReturnType<Offers["menu"]> {
     return this.#offers.menu(ray);
   }
 
@@ -245,7 +226,7 @@ export class Surfaces {
   /** Back in the inspector: from the selection to its level, from a level to the root. */
   #back(): void {
     if (this.#reach.picks.selected.length > 0) this.#reach.picks.take([]);
-    else this.#drill();
+    else void this.#drill();
   }
 
   /** The draft taken back: restored is not saved, a step that loads the draft. */
@@ -256,13 +237,16 @@ export class Surfaces {
       this.#reach.framed();
   }
 
-  /** Drills the inspector into `level`, or back to its root, and puts its filter in force. */
-  #drill(level?: Level): void {
-    const { levels, root, inForce } = this.#reach;
+  /** Drills the inspector into `level`, or back to its root, and puts its filter in force; the
+   * Strings level enters Wire where its filter offers it (ADR 35). */
+  #drill(level?: Level): Mode | undefined {
+    const { levels, root, inForce, picks } = this.#reach;
 
     this.#level = level;
     inForce(level === undefined || levels === undefined ? root : levels[level]);
     this.#shown = this.#made();
+
+    return level === "strings" && picks.filter.modes.includes("wire") ? "wire" : undefined;
   }
 
   #made(): Shell {
@@ -273,8 +257,10 @@ export class Surfaces {
     this.#inspected = this.#reach.picks.shown.inspected;
     const listed = this.#listed();
     const kept = keptOf(this.#reach.engine, this.#inspected);
-    const wiring = level === "strings" ? this.listing.wiring() : undefined;
+    const wiring = this.listing.stringing.shown(level);
     const fill = this.#offers.fill;
+    const { elements } = this.#reach.picks.known;
+    const restring = restringOf(this.#reach.engine, this.#inspected, elements);
 
     this.#wired = wiring;
 
@@ -287,9 +273,10 @@ export class Surfaces {
       obstacles: this.#offers.obstacles,
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
-      types: typesOf(this.#reach.picks.known.elements),
+      types: typesOf(elements),
       wiring,
       ...(fill !== undefined && { fill }),
+      ...(restring !== undefined && { restring }),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),

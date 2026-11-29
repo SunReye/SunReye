@@ -19,6 +19,7 @@ import {
 } from "./face-modules.ts";
 import type { FaceModuling } from "./face-modules.ts";
 import type { Flat } from "./sizing.ts";
+import { autoStringable, type WireAuto } from "./wiring.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, or
  * an obstacle. */
@@ -108,8 +109,9 @@ export class Offers {
   /** What a right click along `ray` offers to add: ready dormers on a sloped roof face where
    * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
    * picks them, openings on a wall. */
-  menu(ray: Ray): readonly { readonly action: Offered }[] {
-    const hit = this.#reach.engine.pick(ray);
+  menu(ray: Ray): readonly { readonly action: Offered | WireAuto }[] {
+    const { engine, picks } = this.#reach;
+    const hit = engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
 
     return [
@@ -117,6 +119,7 @@ export class Offers {
       ...addable(struck, this.#reach),
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
+      ...autoStringable(struck, engine, picks.known.elements, picks.filter),
       ...this.#ground.menu(struck, ray),
     ];
   }

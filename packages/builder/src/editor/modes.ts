@@ -4,7 +4,7 @@ import { EDIT_POINTS, type Filter, type Mode } from "./filter.ts";
 import { line } from "./line.ts";
 import { editPoints } from "./edit-shape.ts";
 import { fenceChain } from "./fence-chain.ts";
-import { layRow } from "./lay-row.ts";
+import { MODULE_MODES } from "./module-modes.ts";
 import { rectangle } from "./rectangle.ts";
 import { roofFromLines } from "./roof-from-lines.ts";
 import { select } from "./select.ts";
@@ -21,7 +21,7 @@ export const MODES: Partial<Record<Mode, () => ChosenMode>> & { select: () => Ch
   rectangle,
   roofFromLines,
   fence: fenceChain,
-  layRow,
+  ...MODULE_MODES,
 };
 
 export const isMode = (action: string): action is Mode => Object.hasOwn(MODES, action);

@@ -14,6 +14,9 @@ export type Entry =
   /** A string added by its name, or one deleted by id (ADR 34). */
   | { readonly addString: string }
   | { readonly deleteString: Id }
+  /** Modules wired into a string or a new one, or unwired (ADR 31). */
+  | { readonly wire: readonly Id[]; readonly into: Id | "new" }
+  | { readonly unwire: readonly Id[] }
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
@@ -34,6 +37,10 @@ function listedOf(entry: Exclude<Entry, Numbered | { readonly day: string }>): O
     return { op: "addType", type: { kind: "module", ...entry.moduleType } };
 
   if ("addString" in entry) return { op: "addString", name: entry.addString };
+
+  if ("wire" in entry) return { op: "wire", ids: entry.wire, into: entry.into };
+
+  if ("unwire" in entry) return { op: "unwire", ids: entry.unwire };
 
   return { op: "delete", ids: ["deleteType" in entry ? entry.deleteType : entry.deleteString] };
 }

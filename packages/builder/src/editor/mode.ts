@@ -70,6 +70,8 @@ export interface Shown {
     readonly gables: readonly Id[];
     readonly steps: readonly Id[];
   };
+  /** Wire's modules to wire, in the order they were selected (ADR 35): the page's own. */
+  readonly toWire?: readonly Id[];
   /** What a tap made an outer line, named beside the pointer. */
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
@@ -114,7 +116,9 @@ export interface Desk {
   /** The engine's reads, as it answers them: nothing is picked or kept. */
   readonly reads: Pick<Readonly<Engine>, "pick" | "nearby" | "read">;
   /** The buildings the engine holds, and the building an element is of. */
-  readonly known: Pick<Known, "buildings" | "buildingOf">;
+  readonly known: Pick<Known, "buildings" | "buildingOf" | "elements">;
+  /** The string the Strings level has picked: Wire offers it first. */
+  readonly string: Id | undefined;
   /** The controller's one drag: begun, shown again, then committed or cancelled. */
   readonly drag: Dragging;
   /** Milliseconds on the editor's clock. */

@@ -1,6 +1,6 @@
 <!--
   A module's, a field's and a roof face's modules in the inspector (ADR 31, ADR 35, #958): a
-  module's orientation and its removal; a field's module type, the orientation a new module takes,
+  module's orientation, its string (#960) and its removal; a field's module type, the orientation a new module takes,
   and its removal; a face's Fill face and Clear face. Each is one undo step.
 -->
 <script lang="ts">
@@ -11,12 +11,14 @@
   import EditorChoice from "./EditorChoice.svelte";
   import type { Inspected } from "./picking.ts";
   import type { TypeName } from "./strings.ts";
+  import type { Restring } from "./shelled.ts";
   import type { FaceFill } from "./surfaces.ts";
 
   let {
     one,
     types,
     fill,
+    restring,
     onenter,
     onact,
   }: {
@@ -25,6 +27,8 @@
     types: readonly TypeName[];
     /** What the face selected offers; none for anything else. */
     fill: FaceFill | undefined;
+    /** The module selected: its string and those it may join. */
+    restring: Restring | undefined;
     onenter: (entry: Entry) => void;
     onact: (action: Action) => void;
   } = $props();
@@ -36,8 +40,18 @@
     { value: "landscape", label: m.editor_orientation_landscape() },
   ]);
 
+  const NONE = "none";
+  const NEW = "new";
+
   const isOrientation = (value: string): value is Orientation =>
     value === "portrait" || value === "landscape";
+
+  /** The module's string chosen: none unwires it, a string or a new one wires it in. */
+  function strung(chosen: string): void {
+    if (chosen === NONE) onenter({ unwire: [one.id] });
+    else if (chosen !== "")
+      onenter({ wire: [one.id], into: chosen === NEW ? NEW : Number(chosen) });
+  }
 
   function oriented(chosen: string): void {
     if (isOrientation(chosen)) onenter({ ids: [one.id], property: "orientation", value: chosen });
@@ -64,6 +78,18 @@
     current={values.orientation}
     onchoose={oriented}
   />
+  {#if restring !== undefined}
+    <EditorChoice
+      title={m.editor_module_string()}
+      choices={[
+        { value: NONE, label: m.editor_module_string_none() },
+        ...restring.strings.map(({ id, name }) => ({ value: String(id), label: name })),
+        { value: NEW, label: m.editor_module_string_new() },
+      ]}
+      current={restring.string === undefined ? NONE : String(restring.string)}
+      onchoose={strung}
+    />
+  {/if}
   {@render button(m.editor_module_remove(), "delete")}
 {:else if values?.kind === "moduleField"}
   <EditorChoice

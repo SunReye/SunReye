@@ -65,6 +65,12 @@ export interface Wiring {
   }[];
   /** The document's module types a string may be of. */
   readonly types: readonly TypeName[];
+  /** The modules in no string, in id order: the level's last row counts and selects them. */
+  readonly loose: readonly Id[];
+  /** The roof faces that hold modules in no string, each with how many: auto-stringing's. */
+  readonly unstrung: readonly { readonly face: Id; readonly modules: number }[];
+  /** The string picked: Wire offers it first. */
+  readonly picked?: Id;
 }
 
 /** The profile limits of `inverters`, as the engine takes them by device. */
@@ -147,6 +153,7 @@ export function wiringOf(
   );
 
   const devices = devicesOf(engine, inverters, [...named]);
+  const loose = looseOf(engine, elements);
 
   return {
     inverters: devices.map((device) => ({
@@ -160,7 +167,51 @@ export function wiringOf(
     strings,
     devices,
     types: typesOf(elements),
+    loose,
+    unstrung: unstrungOf(engine, elements, loose),
   };
+}
+
+/** The modules among `elements` wired into no string, as `engine` reads them, in id order. */
+export function looseOf(engine: Pick<Engine, "read">, elements: readonly Element[]): readonly Id[] {
+  const modules = elements.flatMap(({ id, kind }) => (kind === "module" ? [id] : []));
+  const reading = modules.length === 0 ? undefined : engine.read(modules);
+
+  if (reading === undefined || "refused" in reading) return [];
+
+  return modules.filter((id) => {
+    const value = reading.derived.get(id);
+
+    return value?.kind === "module" && value.string === undefined;
+  });
+}
+
+/** The roof faces the fields of the `loose` modules lie on, each with how many of them. */
+export function unstrungOf(
+  engine: Pick<Engine, "read">,
+  elements: readonly Element[],
+  loose: readonly Id[],
+): Wiring["unstrung"] {
+  const fields = elements.flatMap(({ id, field }) =>
+    field !== undefined && loose.includes(id) ? [field] : [],
+  );
+
+  const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
+
+  if (reading === undefined || "refused" in reading) return [];
+
+  const counts = new Map<Id, number>();
+
+  for (const field of fields) {
+    const value = reading.derived.get(field);
+
+    if (value?.kind === "moduleField")
+      counts.set(value.carrier.face, (counts.get(value.carrier.face) ?? 0) + 1);
+  }
+
+  return [...counts.keys()]
+    .toSorted((a, b) => a - b)
+    .map((face) => ({ face, modules: counts.get(face) ?? 0 }));
 }
 
 /** The document's module types among `elements`, by name. */

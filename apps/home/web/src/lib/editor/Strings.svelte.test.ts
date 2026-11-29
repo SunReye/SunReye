@@ -1,6 +1,7 @@
-// The Strings level (#959): each inverter's inputs, an input without a string saying so, a string
-// on no input under "Ohne Eingang"; a string added, opened and deleted from its buttons. The
-// controller's own cases are `strings.test.ts`.
+// The Strings level (#959, #960): each inverter's inputs, an input without a string saying so, a
+// string on no input under "Ohne Eingang"; a string added, picked and deleted from its buttons;
+// the modules in no string counted and selected, and a face holding some auto-strung. The
+// controller's own cases are `strings.test.ts` and `wire-steps.test.ts`.
 import "../../app.css";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -37,18 +38,36 @@ const WIRING: Wiring = {
   strings: [SOUTH, NEW],
   devices: [{ id: 1, name: "Deye", inputs: 2 }],
   types: [],
+  loose: [],
+  unstrung: [],
 };
 
-test("each input lists its strings or says it has none, and a string on no input lists apart", async () => {
+/** What the level was asked for: its entries, the rows clicked and its actions. */
+function rendered(wiring: Wiring) {
   const entered: Entry[] = [];
+  const selected: number[] = [];
+  const acted: string[] = [];
 
-  await render(EditorStrings, {
-    wiring: WIRING,
+  const shown = render(EditorStrings, {
+    wiring,
+    onact: (action: string) => {
+      acted.push(action);
+    },
     onenter: (entry: Entry) => {
       entered.push(entry);
     },
+    onselect: (id: number) => {
+      selected.push(id);
+    },
   });
 
+  return { entered, selected, acted, shown };
+}
+
+test("each input lists its strings or says it has none, and a string on no input lists apart", async () => {
+  const { entered, shown } = rendered(WIRING);
+
+  await shown;
   await expect.element(page.getByRole("heading", { name: "Eingang 1" })).toBeVisible();
   await expect.element(page.getByText("Kein String")).toBeVisible();
   await expect.element(page.getByRole("heading", { name: "Ohne Eingang" })).toBeVisible();
@@ -56,19 +75,31 @@ test("each input lists its strings or says it has none, and a string on no input
   expect(entered).toEqual([]);
 });
 
-test("a string is added, opened and deleted from its buttons", async () => {
-  const entered: Entry[] = [];
+test("a string is added, its row clicked picks it, and picked it shows its values and is deleted", async () => {
+  const { entered, selected, shown } = rendered({ ...WIRING, picked: 4 });
 
-  await render(EditorStrings, {
-    wiring: WIRING,
-    onenter: (entry: Entry) => {
-      entered.push(entry);
-    },
-  });
-
+  await shown;
   await page.getByRole("button", { name: "String hinzufügen" }).click();
-  await page.getByRole("button", { name: "Neu" }).click();
+  await page.getByRole("button", { name: "Süd 16 Module" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Neu", exact: true }))
+    .toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Neu löschen" }).click();
 
+  expect(selected).toEqual([3]);
   expect(entered).toEqual([{ addString: "String 3" }, { deleteString: 4 }]);
+});
+
+test("the last row counts the modules in no string and selects them, and a face holding some is auto-strung", async () => {
+  const { acted, shown } = rendered({
+    ...WIRING,
+    loose: [15, 16, 17],
+    unstrung: [{ face: 11, modules: 3 }],
+  });
+
+  await shown;
+  await page.getByRole("button", { name: "3 Module ohne String" }).click();
+  await page.getByRole("button", { name: "Automatisch verdrahten (3 Module)" }).click();
+
+  expect(acted).toEqual(["wire.loose", "wire.auto.11"]);
 });

@@ -9,6 +9,7 @@ import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
+import type { Wiring } from "./wiring.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -36,6 +37,7 @@ export type Choice =
   | AddingRoofItem
   | Grounding
   | FaceModuling
+  | Wiring
   | "step"
   | "makeRoof";
 
@@ -43,6 +45,8 @@ export interface Item {
   readonly action: Choice;
   /** Where it cannot be done: why. */
   readonly why?: Why;
+  /** The string a wiring item wires into, by its name. */
+  readonly name?: string;
 }
 
 /** Open beside the pointer. */

@@ -346,5 +346,19 @@
   "editor_refusal_mixed_module_type": "Ein String führt nur durch Module eines Typs.",
   "editor_refusal_no_unwired_module": "Auf dieser Dachfläche liegt kein Modul ohne String.",
   "editor_refusal_no_free_input": "Kein Eingang des Wechselrichters ist frei.",
-  "editor_refusal_no_equal_cut": "Diese Module bleiben ohne String: Gleich lange Strings fassen sie nicht."
+  "editor_refusal_no_equal_cut": "Diese Module bleiben ohne String: Gleich lange Strings fassen sie nicht.",
+  "editor_mode_wire": "Verdrahten",
+  "editor_wire": "Verdrahten",
+  "editor_wire_selected": "{count} Module ausgewählt",
+  "editor_wire_into": "In {name}",
+  "editor_wire_new": "In neuen String",
+  "editor_wire_unwire": "Lösen",
+  "editor_wire_drop": "Auswahl aufheben",
+  "editor_wire_loose": "{count} Module ohne String",
+  "editor_wire_auto": "Automatisch verdrahten",
+  "editor_wire_auto_modules": "Automatisch verdrahten ({count} Module)",
+  "editor_module_string": "String",
+  "editor_module_string_none": "Kein String",
+  "editor_module_string_new": "Neuer String",
+  "editor_wire_loose_select": "Module ohne String auswählen"
 }

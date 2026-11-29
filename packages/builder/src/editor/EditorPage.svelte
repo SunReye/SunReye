@@ -63,7 +63,7 @@
   {#if selected}
     <EditorSelection {view} {onact} {onenter} />
   {:else if view.level !== undefined}
-    <EditorLevel {view} {onenter} {onselect} />
+    <EditorLevel {view} {onact} {onenter} {onselect} />
   {:else if drillable}
     <EditorLevels {onact} />
   {/if}

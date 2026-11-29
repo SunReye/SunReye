@@ -1,6 +1,6 @@
 <!--
   The selection in the inspector: its exact numbers and what it carries, and for one module, field
-  or roof face where the filter picks modules, its modules (#958).
+  or roof face where the filter picks modules, its modules (#958) and a module's string (#960).
 -->
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
@@ -27,5 +27,12 @@
   {onenter}
 />
 {#if one !== undefined}
-  <EditorModules {one} types={view.types} fill={view.fill} {onenter} {onact} />
+  <EditorModules
+    {one}
+    types={view.types}
+    fill={view.fill}
+    restring={view.restring}
+    {onenter}
+    {onact}
+  />
 {/if}
