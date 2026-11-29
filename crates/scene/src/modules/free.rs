@@ -52,10 +52,9 @@ pub fn kept(bed: &Bed) -> Vec<[[f64; 3]; 3]> {
                 .collect();
             let first = lifted.first().copied().unwrap_or_default();
 
-            lifted
-                .windows(2)
-                .skip(1)
-                .map(|pair| [first, pair[0], pair[1]])
+            let fan = lifted.iter().zip(lifted.iter().skip(1)).skip(1);
+
+            fan.map(|(&second, &third)| [first, second, third])
                 .collect::<Vec<_>>()
         })
         .collect()
