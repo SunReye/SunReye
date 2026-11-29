@@ -66,6 +66,49 @@ async fn the_engines_document_is_stored_and_returned_byte_for_byte() {
     assert_eq!(read["document"], json!(document));
 }
 
+/// A document with a Satteldach and a row of two modules on its south face, as the browser's
+/// engine saves it.
+fn with_modules() -> String {
+    let mut engine = Engine::default();
+    let calls = [
+        json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
+        json!({"op": "addType", "type": {
+            "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
+            "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
+            "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
+        }}),
+        json!({"op": "layRow", "face": 11, "start": [2, 6.5], "end": [3.5, 6.5], "orientation": "portrait"}),
+    ];
+
+    for call in calls {
+        engine
+            .apply(&serde_json::from_value(call).unwrap())
+            .unwrap();
+    }
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_modules_and_their_type_is_stored_and_returned_byte_for_byte() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_modules();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""fields":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
 #[tokio::test]
 async fn a_document_of_an_unknown_format_version_or_with_an_unknown_field_is_refused() {
     let dir = tempfile::tempdir().unwrap();
