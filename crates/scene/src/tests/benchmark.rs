@@ -153,7 +153,15 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
     let all = drags().unwrap();
     let names: Vec<_> = all.iter().map(|drag| drag.name).collect();
 
-    assert_eq!(names, ["move the house", "lay a row", "move a module"]);
+    assert_eq!(
+        names,
+        [
+            "move the house",
+            "lay a row",
+            "move a module",
+            "resize a field"
+        ]
+    );
 
     for drag in all {
         let mut engine = house();
@@ -166,6 +174,7 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
         }
 
         let mut created = engine.begin(begin).unwrap().created.len();
+        let mut deleted = 0;
 
         for (step, preview) in steps.iter().enumerate() {
             let answer = engine.preview(preview);
@@ -175,9 +184,11 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
             let answer = answer.unwrap();
 
             created += answer.created.len();
+            deleted += answer.deleted.len();
 
-            // The house and the module move at every step; the row grows when it reaches a place.
-            if drag.name != "lay a row" {
+            // The house and the module move at every step; a row and a field change when they
+            // reach a place.
+            if ["move the house", "move a module"].contains(&drag.name) {
                 assert_ne!(
                     answer.changed,
                     Reading::default(),
@@ -192,6 +203,11 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
         // The row lays the two modules the face holds across, and the field they join.
         if drag.name == "lay a row" {
             assert_eq!(created, 3);
+        }
+
+        // The field pulled in loses the four modules in its two right columns, and stays.
+        if drag.name == "resize a field" {
+            assert_eq!(deleted, 4);
         }
     }
 }

@@ -185,8 +185,8 @@ pub struct Drag {
     pub steps: Vec<Operation>,
 }
 
-/// The benchmark's drags: the whole house moved, a row laid along the free face, and a lone module
-/// moved across it (ADR 31).
+/// The benchmark's drags: the whole house moved, a row laid along the free face, a lone module
+/// moved across it, and the filled face's field pulled in (ADR 31).
 ///
 /// # Errors
 /// Where an operation's arguments are no longer the ones it takes.
@@ -204,6 +204,10 @@ pub fn drags() -> Result<Vec<Drag>, Error> {
     };
     // The module the tap lays is the first element after the house's: field 97, module 98.
     let slide = |step: f64| json!({"op": "move", "ids": [NEXT + 1], "offset": [step * -0.02, 0]});
+
+    // The right side of the south face's field pulled in 1.2 m deletes the modules in its two
+    // right columns, as the browser's handle would, which does not follow a drag's previews.
+    let pull = |step: f64| json!({"op": "resize", "handle": "field", "id": 89, "side": "right", "value": step * -0.02});
 
     Ok(vec![
         Drag {
@@ -224,6 +228,11 @@ pub fn drags() -> Result<Vec<Drag>, Error> {
             name: "move a module",
             before: vec![operation(tap(FREE_FACE, TAP))?],
             steps: steps(&slide)?,
+        },
+        Drag {
+            name: "resize a field",
+            before: Vec::new(),
+            steps: steps(&pull)?,
         },
     ])
 }
