@@ -14,6 +14,7 @@ mod duplicate;
 mod eave_height;
 mod edit_shape;
 mod elements;
+mod face_notes;
 mod fixed_face;
 mod free_lines;
 mod import_building;

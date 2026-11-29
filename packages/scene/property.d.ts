@@ -1,5 +1,8 @@
 // What the engine's `set` operation sets (ADR 31), as `crates/scene` reads it.
 
+/** What a roof face is covered with: a note only, every face is drawn and shades alike. */
+export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
+
 /** What `set` sets, and on which kind; without a value it is cleared. */
 export type Property =
   | {
@@ -23,5 +26,16 @@ export type Property =
       /** A part's open mark: no walls, a post at each free corner, one on no other part's wall
        * line; its roof as any part's. Its wall items need a new place until it is cleared. */
       readonly property: "open";
+      readonly value?: boolean;
+    }
+  | {
+      /** A roof face's covering, a fixed face's too; unknown without one. */
+      readonly property: "covering";
+      readonly value?: Covering;
+    }
+  | {
+      /** A roof face's pitch measured, not estimated; estimated without. A typed pitch leaves it
+       * as it was. */
+      readonly property: "pitchConfirmed";
       readonly value?: boolean;
     };

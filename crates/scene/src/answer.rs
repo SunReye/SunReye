@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
+use crate::scene::Covering;
 use crate::{Id, LevelLine};
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
@@ -49,6 +50,12 @@ pub enum Derived {
         /// The level line on another face it rises from, without a base edge.
         #[serde(skip_serializing_if = "Option::is_none")]
         level_line: Option<LevelLine>,
+        /// What it is covered with; unknown without.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        covering: Option<Covering>,
+        /// Its pitch measured, not estimated.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        pitch_confirmed: bool,
     },
     /// The points an edge runs between, and how far.
     Edge { from: Id, to: Id, length: f64 },

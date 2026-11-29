@@ -289,6 +289,20 @@ impl Scene {
     pub fn ids(&self) -> Vec<Id> {
         self.buildings.iter().flat_map(Building::ids).collect()
     }
+
+    /// Drops the note of every face that is no longer its part's: a note goes with its face.
+    pub fn forget_lost_notes(&mut self) {
+        for part in self
+            .buildings
+            .iter_mut()
+            .flat_map(|building| &mut building.parts)
+        {
+            let notes = part.face_notes.iter().map(|note| note.face);
+            let lost: Vec<Id> = notes.filter(|&face| !part.roofed(face)).collect();
+
+            part.face_notes.retain(|note| !lost.contains(&note.face));
+        }
+    }
 }
 
 impl Building {
@@ -362,6 +376,11 @@ impl Building {
 }
 
 impl Part {
+    /// What is known of its roof face `face`, where anything is.
+    pub fn note(&self, face: Id) -> Option<&FaceNote> {
+        self.face_notes.iter().find(|note| note.face == face)
+    }
+
     /// A part with none of what `set` sets.
     pub const fn new(
         id: Id,

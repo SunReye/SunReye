@@ -1,8 +1,9 @@
 // The geometry engine's calls and answers (ADRs 30, 31), as `crates/scene` gives them.
 
-import type { Id, Operation, Standing } from "./operation.d.ts";
+import type { Covering, Id, Operation, Standing } from "./operation.d.ts";
 
 export type {
+  Covering,
   Id,
   Operation,
   Property,
@@ -50,6 +51,10 @@ export type Derived =
       /** Without a base edge: the face its level line lies on, and how far in from that face's
        * own line. */
       readonly levelLine?: { readonly face: Id; readonly inset: number };
+      /** What is known of it: its covering, unknown without, and its pitch confirmed, estimated
+       * without. */
+      readonly covering?: Covering;
+      readonly pitchConfirmed?: boolean;
     }
   /** The points an edge runs between, and how far. */
   | { readonly kind: "edge"; readonly from: Id; readonly to: Id; readonly length: number }

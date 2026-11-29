@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
 
-use crate::{Code, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template};
+use crate::{
+    Code, Covering, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template,
+};
 
 const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
@@ -107,4 +109,9 @@ fn the_wrapper_declares_the_properties_set_takes() {
         tagged(PROPERTIES, "property"),
         read::<Operation>(r#"{"op":"set","ids":[],"property":"?"}"#)
     );
+}
+
+#[test]
+fn the_wrapper_declares_the_coverings_the_engine_reads() {
+    assert_eq!(union(PROPERTIES, "Covering"), read::<Covering>(r#""?""#));
 }

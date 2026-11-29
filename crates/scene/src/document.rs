@@ -138,6 +138,35 @@ fn set(document: &Document) -> Result<(), Refusal> {
                     .any(|colour| !scene::coloured(colour))
             })
             .map(|part| part.id),
+    )?;
+    noted(document)
+}
+
+/// Refuses a face note on no roof face of its part, and a second one for a face.
+fn noted(document: &Document) -> Result<(), Refusal> {
+    let parts = || {
+        document
+            .scene
+            .buildings
+            .iter()
+            .flat_map(|building| &building.parts)
+    };
+
+    refuse(
+        Code::UnknownId,
+        parts().flat_map(|part| {
+            let notes = part.face_notes.iter().map(|note| note.face);
+
+            notes.filter(|&face| !part.roofed(face))
+        }),
+    )?;
+    refuse(
+        Code::DuplicateId,
+        parts().flat_map(|part| {
+            let faces: Vec<Id> = part.face_notes.iter().map(|note| note.face).collect();
+
+            twice(&faces)
+        }),
     )
 }
 

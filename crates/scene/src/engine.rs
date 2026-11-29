@@ -357,6 +357,8 @@ fn ran(
 
     let warnings = draft.warnings();
 
+    scene.forget_lost_notes();
+
     Ok((scene, next_id, warnings))
 }
 

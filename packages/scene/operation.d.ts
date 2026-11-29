@@ -2,7 +2,7 @@
 
 import type { Property } from "./property.d.ts";
 
-export type { Property } from "./property.d.ts";
+export type { Covering, Property } from "./property.d.ts";
 
 /** An element's permanent id. */
 export type Id = number;

@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::draft::Draft;
-use crate::scene::{self, Building, Part, Scene};
+use crate::scene::{self, Building, Covering, FaceNote, Part, Scene};
 use crate::{Code, Id, Refusal};
 
 /// Sets what no handle sizes (ADR 31): one property of every element named, or clears it where
@@ -25,6 +25,10 @@ pub enum Property {
     WallColour(Option<String>),
     /// A part's mark: no walls, a post at each free corner. Cleared, it has walls again.
     Open(bool),
+    /// A roof face's.
+    Covering(Option<Covering>),
+    /// A roof face's: its pitch measured, not estimated.
+    PitchConfirmed(bool),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -32,6 +36,7 @@ pub enum Property {
 enum Target {
     Building,
     Part,
+    Face,
     Other,
 }
 
@@ -52,6 +57,8 @@ enum Named {
     RoofColour,
     WallColour,
     Open,
+    Covering,
+    PitchConfirmed,
 }
 
 impl TryFrom<Sent> for Set {
@@ -69,13 +76,18 @@ impl TryFrom<Sent> for Set {
             Named::Name => Property::Name(serde_json::from_value(value)?),
             Named::RoofColour => Property::RoofColour(serde_json::from_value(value)?),
             Named::WallColour => Property::WallColour(serde_json::from_value(value)?),
-            Named::Open => {
-                Property::Open(serde_json::from_value::<Option<bool>>(value)?.unwrap_or(false))
-            }
+            Named::Open => Property::Open(flag(value)?),
+            Named::Covering => Property::Covering(serde_json::from_value(value)?),
+            Named::PitchConfirmed => Property::PitchConfirmed(flag(value)?),
         };
 
         Ok(Self { ids, property })
     }
+}
+
+/// A mark's value: none is false.
+fn flag(value: Value) -> Result<bool, serde_json::Error> {
+    Ok(serde_json::from_value::<Option<bool>>(value)?.unwrap_or(false))
 }
 
 impl Property {
@@ -84,6 +96,7 @@ impl Property {
         match self {
             Self::Name(_) => target == Target::Building,
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
+            Self::Covering(_) | Self::PitchConfirmed(_) => target == Target::Face,
         }
     }
 
@@ -96,7 +109,12 @@ impl Property {
             {
                 Some(Code::InvalidColour)
             }
-            Self::Name(_) | Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => None,
+            Self::Name(_)
+            | Self::RoofColour(_)
+            | Self::WallColour(_)
+            | Self::Open(_)
+            | Self::Covering(_)
+            | Self::PitchConfirmed(_) => None,
         }
     }
 }
@@ -143,6 +161,14 @@ impl Set {
             if self.ids.contains(&part.id) {
                 self.part(part);
             }
+
+            let faces = part.faces.iter().map(|face| face.id);
+            let faces = faces.chain(part.fixed_faces.iter().map(|face| face.id));
+            let named: Vec<Id> = faces.filter(|face| self.ids.contains(face)).collect();
+
+            for face in named {
+                self.face(part, face);
+            }
         }
     }
 
@@ -151,7 +177,32 @@ impl Set {
             Property::RoofColour(colour) => part.roof_colour.clone_from(colour),
             Property::WallColour(colour) => part.wall_colour.clone_from(colour),
             Property::Open(open) => part.open = *open,
-            Property::Name(_) => {}
+            Property::Name(_) | Property::Covering(_) | Property::PitchConfirmed(_) => {}
+        }
+    }
+
+    /// Notes the property of `part`'s roof face `face`; a note that says nothing goes.
+    fn face(&self, part: &mut Part, face: Id) {
+        let mut note = part.note(face).cloned().unwrap_or(FaceNote {
+            face,
+            covering: None,
+            pitch_confirmed: false,
+        });
+
+        match &self.property {
+            Property::Covering(covering) => note.covering = *covering,
+            Property::PitchConfirmed(confirmed) => note.pitch_confirmed = *confirmed,
+            Property::Name(_)
+            | Property::RoofColour(_)
+            | Property::WallColour(_)
+            | Property::Open(_) => {}
+        }
+
+        part.face_notes.retain(|kept| kept.face != face);
+
+        if note.covering.is_some() || note.pitch_confirmed {
+            part.face_notes.push(note);
+            part.face_notes.sort_by_key(|note| note.face);
         }
     }
 }
@@ -165,6 +216,10 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
 
         if building.parts.iter().any(|part| part.id == id) {
             return Some(Target::Part);
+        }
+
+        if building.parts.iter().any(|part| part.roofed(id)) {
+            return Some(Target::Face);
         }
 
         if building.ids().any(|held| held == id) {

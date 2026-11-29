@@ -150,7 +150,9 @@ fn a_rectangle_answers_with_its_derived_values() {
             area: 4.6 * 3.6,
             module_area: 4.6 * 3.6,
             base_edge: None,
-            level_line: None
+            level_line: None,
+            covering: None,
+            pitch_confirmed: false,
         }
     );
     assert_eq!(

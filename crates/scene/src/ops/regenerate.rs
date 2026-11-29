@@ -132,6 +132,10 @@ pub fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
         for face in &mut part.fixed_faces {
             face.id = to(face.id);
         }
+
+        for note in &mut part.face_notes {
+            note.face = to(note.face);
+        }
     }
 
     for item in &mut building.items {

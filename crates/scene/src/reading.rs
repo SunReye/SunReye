@@ -200,6 +200,8 @@ impl Reading {
                     module_area: area - roof::stood_on(building, id, pieces),
                     base_edge: face.base_edge,
                     level_line: face.level_line,
+                    covering: part.note(id).and_then(|note| note.covering),
+                    pitch_confirmed: part.note(id).is_some_and(|note| note.pitch_confirmed),
                 },
             );
         }
@@ -222,6 +224,8 @@ impl Reading {
                 module_area: polygon::area(&face.polygon),
                 base_edge: None,
                 level_line: None,
+                covering: part.note(face.id).and_then(|note| note.covering),
+                pitch_confirmed: part.note(face.id).is_some_and(|note| note.pitch_confirmed),
             },
         );
     }
