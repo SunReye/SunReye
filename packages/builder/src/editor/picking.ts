@@ -89,3 +89,19 @@ export function spotsOf(hit: Hit | undefined): Pick<Picking, "wallSpot" | "faceS
 
   return { faceSpot: { part: hit.part, face: hit.id, centre: [hit.at[0], hit.at[2]] } };
 }
+
+/** `reading` with the strings its modules are wired into, as `engine` reads them (#961): a
+ * module's label names its string and its place in the wiring order. */
+export function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
+  const wired = [...reading.derived.values()].flatMap((value) =>
+    value.kind === "module" && value.string !== undefined ? [value.string] : [],
+  );
+
+  if (wired.length === 0) return reading;
+
+  const strings = engine.read([...new Set(wired)]);
+
+  return "refused" in strings
+    ? reading
+    : { meshes: reading.meshes, derived: new Map([...reading.derived, ...strings.derived]) };
+}

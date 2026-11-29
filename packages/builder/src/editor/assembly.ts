@@ -52,7 +52,17 @@ export function assembled(
     views.leave((face) => deleted.includes(face));
   });
 
-  const labels = new Labels({ picks, views, running: () => drag.running });
+  const labels = new Labels({
+    picks,
+    views,
+    running: () => drag.running,
+    string: () => surfaces.listing.stringing.picked,
+    reading: (ids) => {
+      const read = engine.read(ids);
+
+      return "refused" in read ? undefined : read;
+    },
+  });
 
   return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, now: clock.now };
 }

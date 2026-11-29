@@ -8,8 +8,8 @@
   import { m } from "../paraglide/messages.js";
   import type { Pixel } from "./camera.ts";
   import { arrange, type Box } from "./label-rows.ts";
-  import type { Labelled, Said } from "./labels.ts";
-  import { shownNumber } from "./numbers.ts";
+  import type { Labelled } from "./labels.ts";
+  import { labelNumbers } from "./label-numbers.ts";
 
   let { labelled }: { labelled: Labelled } = $props();
 
@@ -57,20 +57,6 @@
       box.y + (y > box.y ? box.h / 2 : -box.h / 2),
     ];
   }
-
-  /** Its numbers, short. */
-  function numbers({ values }: Said): readonly string[] {
-    if (values?.kind === "part")
-      return [
-        `${m.editor_label_eave()} ${shownNumber(values.eaveHeight, 2)} m`,
-        `${m.editor_label_ridge()} ${shownNumber(values.ridgeHeight, 2)} m`,
-      ];
-
-    if (values?.kind === "face")
-      return [`${shownNumber(values.pitch, 1)}°`, `${shownNumber(values.area, 1)} m²`];
-
-    return values?.kind === "edge" ? [`${shownNumber(values.length, 2)} m`] : [];
-  }
 </script>
 
 <svg class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
@@ -107,7 +93,7 @@
       bind:offsetHeight={null, (h) => measured(label.id, { h })}
     >
       <span class="text-muted-foreground">{label.says.name}</span>
-      {#each numbers(label.says) as number (number)}
+      {#each labelNumbers(label.says) as number (number)}
         <span class="tabular-nums">{number}</span>
       {/each}
     </li>

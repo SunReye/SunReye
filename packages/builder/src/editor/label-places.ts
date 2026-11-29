@@ -1,7 +1,7 @@
 // Where the label layer's objects stand (#908 *Labels*, #942): each labelled object's top centre,
 // its leader's end, and the box round them all, from the read that outlines the selection. Pure.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Element, Id, Reading } from "@sunreye/scene";
+import type { Derived, Element, Id, Reading } from "@sunreye/scene";
 import type { Vec3 } from "./camera.ts";
 
 /** The least and the most of x, y and z seen. */
@@ -17,6 +17,29 @@ class Extent {
         this.low[axis] = Math.min(this.low[axis] ?? value, value);
         this.high[axis] = Math.max(this.high[axis] ?? value, value);
       }
+  }
+
+  /** A module's four corners, as the engine places it: none where its face is gone. */
+  seeModule(value: Derived | undefined): void {
+    if (value?.kind !== "module" || !value.corner || !value.across || !value.up) return;
+
+    const { corner, across, up } = value;
+
+    for (const a of [0, 1])
+      for (const b of [0, 1])
+        this.see(
+          Float32Array.from(
+            corner,
+            (at, axis) => at + a * (across[axis] ?? 0) + b * (up[axis] ?? 0),
+          ),
+        );
+  }
+
+  merge(other: Extent | undefined): void {
+    if (other === undefined || other.empty) return;
+
+    this.see(Float32Array.from(other.low));
+    this.see(Float32Array.from(other.high));
   }
 
   get empty(): boolean {
@@ -61,6 +84,19 @@ function extentOf(reading: Reading | undefined, mine: (mesh: Id) => boolean): Ex
   return extent;
 }
 
+/** The extent of module `id` in `reading`: a module has no mesh, a host draws it from its place. */
+function moduleOf(reading: Reading | undefined, id: Id): Extent | undefined {
+  const value = reading?.derived.get(id);
+
+  if (value?.kind !== "module") return undefined;
+
+  const extent = new Extent();
+
+  extent.seeModule(value);
+
+  return extent;
+}
+
 /** Where the objects `ids` stand, from `reading`, their meshes'; with several, `elementOf` says
  * whose a mesh is. */
 export function placesOf(
@@ -70,8 +106,12 @@ export function placesOf(
 ): Places {
   const all = extentOf(reading, () => true);
 
+  for (const id of ids) all.merge(moduleOf(reading, id));
+
   const tops = ids.flatMap((id): [Id, Vec3][] => {
-    const own = extentOf(reading, (mesh) => ids.length === 1 || isOf(id, elementOf(mesh)));
+    const own =
+      moduleOf(reading, id) ??
+      extentOf(reading, (mesh) => ids.length === 1 || isOf(id, elementOf(mesh)));
 
     return own.empty ? [] : [[id, own.top]];
   });
