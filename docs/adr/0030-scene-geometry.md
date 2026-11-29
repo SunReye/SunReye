@@ -1,6 +1,6 @@
 # 30. Scene geometry
 
-Status: accepted (2026-11-26), amended (2026-11-27)
+Status: accepted (2026-11-26), amended (2026-11-27 to 2026-11-29)
 
 ## Context
 
@@ -175,6 +175,11 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 4. site context (ADR 33).
 
 Other features wait.
+
+**(amended 2026-11-29, spec #909)** What the scene features' grilling settled:
+- *An open part.* A part may carry the mark `open`: it has no walls, and a post stands at each free corner, a corner of its wall line that lies on no other part's wall line. One with no free corner has no post; none stands along a side. It stands against a house as any lower part does, the line they share a step. Its roof faces are as any part's. `set` (ADR 31) sets and clears the mark.
+- *An item that breaks its kind's rule* (ADR 35) while its edge or face is still there, as a window above an eave lowered, a roof chimney off a face made smaller, or a wall item on a part marked open, needs a new place, told on read as above. No edit of a shape and no mark is refused for an item's sake; the edit undone, or the mark cleared, holds the item again. Adding an item, moving it or typing a value into a broken rule stays refused.
+- *The format.* The fields of ADR 35's kinds join version 1: no scene in it is stored anywhere yet. The version rises only once one is.
 
 ## Considered options
 

@@ -276,6 +276,14 @@ _Avoid_: Auto-layout, auto-wiring, string wizard
 Where a right click struck a building's wall: the part, the wall, the place along it and the height. What is added from the right-click menu goes there; held by the page, never stored.
 _Avoid_: Wall selection, anchor, drop point
 
+**Face spot**:
+Where a right click struck a roof face: the part, the face and the place on it. A roof item added from the right-click menu has its centre there; held by the page, never stored.
+_Avoid_: Roof spot, anchor, drop point
+
+**Ground spot**:
+Where a right click struck the ground. A ground item added from the right-click menu has its middle there; held by the page, never stored.
+_Avoid_: Floor spot, anchor, drop point
+
 **Optimizer**:
 A DC converter attached to one, two or four modules, as its type says, between them and their string; drawn as a marker on its modules.
 _Avoid_: Power optimiser, module electronics
@@ -481,7 +489,7 @@ A common German dormer, such as a Schleppgaube or a Satteldachgaube, or a Zwerch
 _Avoid_: Dormer template, dormer preset
 
 **Covering**:
-What a roof face is covered with: tiles, slate, sheet metal or bitumen; unknown until someone says.
+What a roof face is covered with: tiles, slate, sheet metal, bitumen or glass; unknown until someone says.
 _Avoid_: Roofing, material, Eindeckung
 
 **Rack field**:
@@ -524,13 +532,25 @@ _Avoid_: Equipment marker, pin, icon
 A window or a door in a building's wall: a window, a French window, a front door or a garage door. It is drawn and never shades.
 _Avoid_: Hole, cutout, aperture
 
+**Balcony**:
+A slab standing out from a building's wall at a height, with a railing on its three free sides. It shades, and a railing side can carry modules.
+_Avoid_: Loggia, terrace, deck
+
 **Car place**:
 A parking spot in the scene, linked to one EVCC loadpoint device, optionally under a carport.
 _Avoid_: Garage, charger
 
+**Open part**:
+A part with no walls: a post at each free corner, one not on another part's wall line, under a roof that carries modules and shades like any other.
+_Avoid_: Canopy, shelter, roof without walls
+
 **Carport**:
-An open part: a post at each corner instead of walls, under a roof that carries modules like any other.
+An open part over a parking spot.
 _Avoid_: Shelter
+
+**Terrace roof**:
+An open part standing against a house, over its terrace; a glass one shades as a solid roof.
+_Avoid_: Terrassenüberdachung, patio cover, pergola, awning
 
 **Car body**:
 What the scene draws for a connected car: the default low-poly sedan in the car place's colour, or a GLB the admin uploaded.

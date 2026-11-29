@@ -1,6 +1,6 @@
 # 31. Editing
 
-Status: accepted (2026-11-26), amended (2026-11-27)
+Status: accepted (2026-11-26), amended (2026-11-27 to 2026-11-29)
 
 ## Context
 
@@ -68,6 +68,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | duplicate | ids |
 | import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
+| set | ids, a property, a value |
 | fill face | a face id, fill rules (ADR 35) |
 | lay row | a face id, a start, an end |
 | wire | ids of modules, optimizers or micro-inverters; a string or AC circuit id |
@@ -250,6 +251,16 @@ Everything else stays visible and is not pickable.
 - *The menu* in Roof from lines offers Step on an outer line and "Dach erzeugen" wherever lines are picked; a step is no gable end.
 - *Made at 35°.* The roof is first made at a top 1 m over its eaves; every face's slope grows with the rise by one factor, so its steepest face tells the top at which it rises at 35°, and the roof at that top takes the first one's place: one undo step. The ids the first one gave out are not given again. Without eaves the roof is level and made once.
 - *A mode's own action* (Edit shape's Delete, Roof from lines' Step) leaves the mode to forget what it held: a step marked keeps the lines picked.
+
+**(amended 2026-11-29, spec #909)** What the scene features' grilling settled:
+- *`set`* (ids, a property, a value) sets what no handle sizes: a building's name, a part's colours and its open mark, a face's covering and its pitch's confirmation, an opening's night light, a finish, a car place's device, colour and body. No value clears it. It takes several ids in one undo step; a property an id's kind has not is refused (`wrong_kind`). *Set overhang* and *set pitch* stay their own: they change a shape.
+- *A face spot and a ground spot* are as the wall spot (ADR 35): where a right click struck a roof face or the ground, held by the page and forgotten as the wall spot is. "Hinzufügen" on a face offers a roof chimney and a roof window, the new one's centre at the spot; on the ground an obstacle, a ground surface, a fence and a car place, its middle at the spot. One that does not fit there is not added, and the menu says why.
+- *Added from a group or "+".* A roof item needs a selected face and takes the free place nearest the face's middle, in its kind's usual size; a face without room takes none. A ground item goes on the ground under the screen's middle, in its kind's usual size.
+- *A fence* is drawn as a chain, in a mode as Draw line that ends with Esc, and shaped after with Edit shape's handles: its points are moved, inserted and deleted.
+- *Duplicate* takes obstacles and ground items as it takes buildings. On an opening or a balcony it is ADR 35's: the free place to its right on its wall. On a roof chimney or a roof window: the first free place to its right on its face, else the first free place on that face, else none. Existing PV is not copied.
+- *An opening* is never moved to another wall: a drag keeps it on its own.
+- *Earlier* is the lower id. Nothing reorders ground surfaces.
+
 
 ## Open
 
