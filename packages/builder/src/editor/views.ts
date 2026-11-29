@@ -6,7 +6,9 @@ import type { Engine, Id } from "@sunreye/scene";
 import { edgeNear, levelled, REACH_PX, type Ends } from "./align.ts";
 import {
   metresPerPixel,
+  onGround,
   pixelOfRay,
+  rayThrough,
   type Camera,
   type Canvas,
   type Pixel,
@@ -97,6 +99,15 @@ export class Views {
 
   sizeOf(name: string): Canvas {
     return this.#cameras.sizeOf(name);
+  }
+
+  /** The ground under the middle of the first canvas; none where its camera sees none there. */
+  middle(): readonly [number, number] | undefined {
+    const { width, height } = this.sizeOf(this.first);
+
+    return onGround(
+      rayThrough(this.cameraOf(this.first), this.sizeOf(this.first), [width / 2, height / 2]),
+    );
   }
 
   /** Where canvas `name` shows the pointer `ray` runs from; none for one not ahead of it. */

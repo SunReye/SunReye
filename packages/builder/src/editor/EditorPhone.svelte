@@ -11,6 +11,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
   import EditorAdds from "./EditorAdds.svelte";
+  import EditorGround from "./EditorGround.svelte";
   import EditorReady from "./EditorReady.svelte";
 
   let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
@@ -63,6 +64,9 @@
     {#if view.openings}
       <EditorAdds onact={add} />
     {/if}
+    {#if view.obstacles}
+      <EditorGround onact={add} />
+    {/if}
     {#if drawing}
       <EditorReady kind="roof" onact={add} />
       <section class="flex flex-col gap-1" aria-label={m.editor_add_draw()}>
@@ -79,7 +83,7 @@
         </Button>
       </section>
     {/if}
-    {#if !view.dormers && !view.openings && !drawing}
+    {#if !view.dormers && !view.openings && !view.obstacles && !drawing}
       <p class="text-sm text-muted-foreground">{m.editor_level_empty()}</p>
     {/if}
   </div>

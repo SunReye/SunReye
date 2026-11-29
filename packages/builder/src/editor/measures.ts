@@ -7,6 +7,7 @@ import type { Picked } from "./filter.ts";
 import type { Sizer } from "./gizmo.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
+import { middleOf as obstacleMiddle } from "./obstacle-handles.ts";
 import { placesOf, sizers } from "./sizing.ts";
 import { stoodOn, type Stood } from "./stood.ts";
 
@@ -70,11 +71,24 @@ function middleOf(reading: Reading): readonly [number, number] | undefined {
   return [middle(0), middle(1)];
 }
 
-/** The one building or part `selection` holds; none for anything else. */
+/** The one building, part or obstacle `selection` holds; none for anything else. */
 function oneOf(selection: readonly Picked[]): Picked | undefined {
   const [one, ...more] = selection;
+  const kinds: readonly Picked["kind"][] = ["building", "part", "obstacle"];
 
-  return more.length === 0 && (one?.kind === "building" || one?.kind === "part") ? one : undefined;
+  return more.length === 0 && one !== undefined && kinds.includes(one.kind) ? one : undefined;
+}
+
+/** What an obstacle measures: its middle, which a typed place moves and a turn turns about. */
+function lying(engine: Pick<Engine, "read">, id: Id): Measures | undefined {
+  const reading = engine.read([id]);
+  const value = "refused" in reading ? undefined : reading.derived.get(id);
+
+  if (value?.kind !== "obstacle") return undefined;
+
+  const [east, south] = obstacleMiddle(value);
+
+  return { building: id, measured: { id, east, south } };
 }
 
 /** What `stood` measures of `one`: its sides by Resize's handles and its middle. */
@@ -103,6 +117,9 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
 
 function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {
   const one = oneOf(picks.picked);
+
+  if (one?.kind === "obstacle") return lying(engine, one.id);
+
   const building = one && picks.known.buildingOf(one.id);
   const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;
 

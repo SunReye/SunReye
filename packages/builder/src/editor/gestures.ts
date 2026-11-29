@@ -4,6 +4,7 @@
 import type { Flat, Id, Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import type { Grip, Handle, EditHandle } from "./gizmo.ts";
+import { obstacleGesture, onObstacle } from "./obstacle-handles.ts";
 import { onOpening, openingGesture } from "./opening-handles.ts";
 import { along, heading, onLevel } from "./rays.ts";
 import { offsetOf, polar, slideSnapped, type Slide } from "./slides.ts";
@@ -158,6 +159,8 @@ export function gestureOf(
   if (handle.handle === "ring") return turned(ids, grip, ray);
 
   if (onOpening(handle)) return openingGesture(handle, ray);
+
+  if (onObstacle(handle)) return obstacleGesture(handle, ray);
 
   return handle.handle === "point" || handle.handle === "line"
     ? editing(handle, ray, grip)

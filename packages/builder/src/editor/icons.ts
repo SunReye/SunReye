@@ -7,6 +7,7 @@ import House from "@lucide/svelte/icons/house";
 import PenLine from "@lucide/svelte/icons/pen-line";
 import Square from "@lucide/svelte/icons/square";
 import Triangle from "@lucide/svelte/icons/triangle";
+import { GROUND_ICONS } from "./ground-icons.ts";
 import type { RowName } from "./listing.ts";
 
 export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>> = {
@@ -19,4 +20,5 @@ export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>>
   frenchWindow: AppWindow,
   frontDoor: DoorClosed,
   garageDoor: DoorClosed,
+  ...GROUND_ICONS,
 };

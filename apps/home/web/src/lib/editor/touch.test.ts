@@ -62,7 +62,11 @@ test("in Select a finger held on empty ground offers the ready roofs, as a right
   later(HELD);
 
   expect(editor.view.selection).toEqual([]);
-  expect(editor.view.menu?.items.every(({ action }) => action.startsWith("roof."))).toBe(true);
+  expect(
+    editor.view.menu?.items.every(({ action }) =>
+      ["roof.", "add."].some((start) => action.startsWith(start)),
+    ),
+  ).toBe(true);
 });
 
 test("in Select a tap is a click, and a finger that moves first navigates, not opens a menu", () => {
