@@ -10,7 +10,7 @@ import type { Modifiers } from "./mode.ts";
 export type Action = Mode | Choice | Surfaced | Toggle | "save" | "undo" | "redo" | Clipboard;
 
 /** Ctrl or Cmd with C and V: the selection copied, and added again as Duplicate adds it. */
-type Clipboard = "copy" | "paste";
+export type Clipboard = "copy" | "paste";
 
 /** The mode bar's toggles: Mehrfach stands for Shift, Snap for Alt (ADR 31 *Touch*). */
 export type Toggle = "multiple" | "snap";

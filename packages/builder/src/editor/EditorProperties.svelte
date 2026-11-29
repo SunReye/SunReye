@@ -6,22 +6,14 @@
 -->
 <script lang="ts">
   import { Checkbox } from "@sunreye/ui/checkbox";
-  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import type { Entry } from "./editor.ts";
   import type { Inspected } from "./picking.ts";
   import EditorColours from "./EditorColours.svelte";
   import EditorCovering from "./EditorCovering.svelte";
+  import EditorLight from "./EditorLight.svelte";
   import EditorName from "./EditorName.svelte";
-  import {
-    coloured,
-    covered,
-    LIGHTS,
-    lit,
-    marked,
-    ROOF_SWATCHES,
-    WALL_SWATCHES,
-  } from "./properties.ts";
+  import { coloured, covered, marked, ROOF_SWATCHES, WALL_SWATCHES } from "./properties.ts";
 
   let { one, onenter }: { one: Inspected; onenter: (entry: Entry) => void } = $props();
 
@@ -63,15 +55,5 @@
     m.editor_property_pitch_confirmed(),
     values.pitchConfirmed ?? false,
   )}
-{:else if values?.kind === "opening" && values.light !== undefined}
-  <div class="flex flex-col gap-1.5">
-    <h3 class="px-1 text-xs font-medium text-muted-foreground">{m.editor_property_light()}</h3>
-    <Segmented
-      fill
-      options={LIGHTS()}
-      value={values.light}
-      onchange={(chosen) => send(lit(one.id, chosen))}
-      label={m.editor_property_light()}
-    />
-  </div>
 {/if}
+<EditorLight {one} {onenter} />
