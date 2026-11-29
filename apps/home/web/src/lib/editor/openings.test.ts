@@ -234,3 +234,15 @@ test("in Select an opening no wall has room for is not added and says why", () =
   expect(saved(engine)).toBe(before);
   expect(editor.view.refused).toEqual({ code: "no_room", ids: [1] });
 });
+
+test("in Select Ctrl+D on an opening copies nothing: its Duplicate waits for #946", () => {
+  const { editor, engine, calls } = bench(windowed());
+  const before = saved(engine);
+
+  clickAt(editor, ON_PANE);
+  calls.length = 0;
+  key(editor, "d", { ctrl: true });
+
+  expect(applied(calls)).toEqual([]);
+  expect(saved(engine)).toBe(before);
+});

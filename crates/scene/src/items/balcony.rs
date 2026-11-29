@@ -131,8 +131,15 @@ impl Balcony {
                 .map_or(f64::MAX, |top| top - wall.floor(span));
 
             now.floor = now.floor.clamp(SLAB.min(room), room.max(SLAB));
-            now.depth = now.depth.max(SMALLEST);
-            now.railing = now.railing.max(0.0);
+
+            // Only the size dragged is held: a slide leaves the others as they were.
+            if matches!(change, Change::Depth(_)) {
+                now.depth = now.depth.max(SMALLEST);
+            }
+
+            if matches!(change, Change::Railing(_)) {
+                now.railing = now.railing.max(0.0);
+            }
         }
 
         Some(([offset, offset + width], now))

@@ -85,6 +85,10 @@ export function offered(
   return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
 }
 
+/** Whether Duplicate takes every kind of `selection`: its key copies nothing it does not take. */
+export const duplicates = (selection: readonly Picked[]): boolean =>
+  selection.every(({ kind }) => TAKES.duplicate.includes(kind));
+
 /** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick
  * parts. A stage never touches what it does not own, and Module's is modules (ADR 31). */
 export function roofKept(selection: readonly Picked[], pickable: readonly Kind[]): boolean {

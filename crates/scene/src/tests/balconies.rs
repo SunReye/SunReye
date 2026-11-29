@@ -402,3 +402,21 @@ fn a_balcony_is_duplicated_alone() {
         refused(Code::WrongKind, &[1])
     );
 }
+
+#[test]
+fn a_dragged_slide_leaves_a_balcony_s_sizes_as_they_were() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    // Shallower than a drag may size it, and without a railing.
+    apply(
+        &mut engine,
+        &balcony(8, 2.0, &json!({"depth": 0.3, "railing": 0.0})),
+    )
+    .unwrap();
+    engine
+        .begin(&super::openings::operation(&moved(13, [1.0, 0.0], 0.0)))
+        .unwrap();
+    engine.commit().unwrap();
+
+    assert_eq!(sizes(&engine, 13), [3.0, 3.0, 2.8, 0.3, 0.0]);
+}
