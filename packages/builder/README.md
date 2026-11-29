@@ -85,10 +85,12 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `levels?: Levels`: the filter each of the inspector's levels (`Level`: buildings, surroundings, equipment, modules, strings) puts in force; none for an inspector without levels.
   - `document?`: the stored document the scene opens on; none for an empty scene.
   - `refusal(code)`: a refusal's code in the consumer's words.
+  - `devices?: Inverter[]`: the plant's inverters the Strings level wires strings to, pending ones included: each its device `id`, `name` and, where it has a profile, its `limits` (`ProfileLimits`), handed to the engine at load and never stored.
   - `garage?: Garage`: what a car place's inspector offers: the plant's EVCC loadpoints (`Loadpoint`: the core's device id and its name), and `upload(glb)`, which stores a car body through the host and answers `{ body }`, its SHA-256, or `{ why }` in the consumer's words. Without one no loadpoint is offered and no body uploaded.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
 - `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
-- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`.
+- `keyed`: `(document?)`, the document with a key: a new empty one of a random key where none is given, the given one keyed where it has none (ADR 34). The host keys a document it first makes.
+- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`.
 
 ## `@sunreye/builder/canvas`
 
