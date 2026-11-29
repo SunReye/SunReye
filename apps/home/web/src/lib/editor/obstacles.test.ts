@@ -112,7 +112,7 @@ test("in Select a tree chosen from the ground's menu stands with its middle at t
   expect(saved(engine)).toBe(before.replace('"nextId":23', '"nextId":24'));
 });
 
-test("in Select an obstacle from the Surroundings level's add list stands under the screen's middle", () => {
+test("in Select an obstacle from the Surroundings level's add list stands on the free ground nearest the screen's middle", () => {
   const { editor, calls } = bench();
 
   // The ground a right click at the canvas's middle strikes.
@@ -134,7 +134,9 @@ test("in Select an obstacle from the Surroundings level's add list stands under 
 
   expect(fromList).toMatchObject({ op: "add", object: { obstacle: { kind: "hedge" } } });
   expect(fromList?.op === "add" ? fromList.place : undefined).toEqual(
-    fromMenu?.op === "add" ? fromMenu.place : undefined,
+    fromMenu?.op === "add" && "ground" in fromMenu.place
+      ? { near: fromMenu.place.ground }
+      : undefined,
   );
   expect(editor.view.selection).toEqual([2]);
 });

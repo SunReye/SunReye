@@ -3,7 +3,7 @@ use serde::Deserialize;
 use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::ground::{CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
+use crate::ground::{self, CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
 use crate::items::lying::{self, Lying};
 use crate::items::{self, Against, Balcony, Floor, Light, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
@@ -73,9 +73,11 @@ pub enum Place {
     /// On the roof face `face` of `part`, its centre at the plan position `centre`: exactly, as
     /// at a face spot, and never anywhere else.
     Face { part: Id, face: Id, centre: Flat },
-    /// On the ground, its middle at this plan position: a ground spot, or the ground under the
-    /// screen's middle.
+    /// On the ground, its middle at this plan position exactly: a ground spot.
     Ground { ground: Flat },
+    /// On the ground, its middle at the free ground nearest this plan position (ADR 35): from a
+    /// list, under the screen's middle.
+    Near { near: Flat },
 }
 
 impl Object {
@@ -162,7 +164,8 @@ impl Add {
             Made::Roof(object) => return lie(draft.scene, id, object, self.place),
             Made::Ground(grounded) => {
                 return match self.place {
-                    Place::Ground { ground } => lay(draft, id, grounded, ground),
+                    Place::Ground { ground } => lay(draft, id, grounded, ground, false),
+                    Place::Near { near } => lay(draft, id, grounded, near, true),
                     Place::On { .. }
                     | Place::Wall { .. }
                     | Place::Spot { .. }
@@ -196,15 +199,21 @@ impl Add {
 
                 stand(building, &wall, &at)
             }
-            Place::Ground { .. } => Err(wrong()),
+            Place::Ground { .. } | Place::Near { .. } => Err(wrong()),
         }
     }
 }
 
-/// Lays `grounded` as `id` on the ground, its middle at `ground`; refused where it breaks its
-/// kind's rule.
-fn lay(draft: &mut Draft<'_>, id: Id, grounded: Grounded, ground: Flat) -> Result<(), Refusal> {
-    let on = match grounded {
+/// Lays `grounded` as `id` on the ground, its middle at `ground`, or, `free`, at the free ground
+/// nearest it; refused where it breaks its kind's rule.
+fn lay(
+    draft: &mut Draft<'_>,
+    id: Id,
+    grounded: Grounded,
+    ground: Flat,
+    free: bool,
+) -> Result<(), Refusal> {
+    let mut on = match grounded {
         Grounded::Obstacle(obstacle) => OnGround::Obstacle {
             id,
             obstacle: obstacle.at(ground),
@@ -225,6 +234,12 @@ fn lay(draft: &mut Draft<'_>, id: Id, grounded: Grounded, ground: Flat) -> Resul
 
     if let Some(code) = on.broken() {
         return Err(Refusal::of(code));
+    }
+
+    if free {
+        let [x, z] = ground::nearest(draft.scene, &on, ground);
+
+        on.moved([x - ground[0], z - ground[1]]);
     }
 
     draft.scene.ground.push(on);
@@ -353,6 +368,6 @@ fn faced(scene: &Scene, place: Place) -> Result<(Id, Id, Option<Flat>), Refusal>
         }
         Place::Wall { edge, .. } => return Err(Refusal::missing(known.contains(&edge), edge)),
         Place::Spot { spot } => return Err(Refusal::missing(true, spot.wall)),
-        Place::Ground { .. } => return Err(Refusal::of(Code::WrongKind)),
+        Place::Ground { .. } | Place::Near { .. } => return Err(Refusal::of(Code::WrongKind)),
     })
 }

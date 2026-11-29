@@ -1,9 +1,9 @@
 // Adding what stands on the ground (ADR 35 *Obstacles*, *Surroundings*, *Car places*, ADR 31 *A
 // face spot and a ground spot*, #950, #951): a box, a cylinder, a broadleaf, a conifer, a hedge, a
 // ground surface, a fence or a car place from the ground's menu, its middle at the ground spot, or
-// from the add list, under the screen's middle, each in its kind's usual size. The ground spot is
-// on the ground or on what lies flat on it. The engine says where one is refused; the new one is
-// picked.
+// from the add list, on the free ground nearest the screen's middle, each in its kind's usual
+// size. The ground spot is on the ground or on what lies flat on it. The engine says where one is
+// refused; the new one is picked.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { AddedObject, AddedObstacle, Answer, Engine, Hit, Ray, Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
@@ -115,7 +115,8 @@ export class Ground {
   }
 
   /** Adds what `grounding` names: chosen from `menu`, its middle at the ground spot, where one
-   * refused is not added and the menu says why in its place; else under the screen's middle. */
+   * refused is not added and the menu says why in its place; else on the free ground nearest the
+   * screen's middle. */
   add(grounding: Grounding, menu: Menu | undefined): void {
     const { engine, picks, stepped, middle } = this.#reach;
     const ground = menu === undefined ? middle() : this.#spot;
@@ -123,7 +124,9 @@ export class Ground {
     if (ground === undefined || !this.offered) return;
 
     const [object, kind] = objectOf(grounding);
-    const answer = engine.apply({ op: "add", object, place: { ground } });
+    // From the list, the free ground nearest the screen's middle: not inside a house there.
+    const place = menu === undefined ? { near: ground } : { ground };
+    const answer = engine.apply({ op: "add", object, place });
 
     const taken = stepped(answer);
 
