@@ -405,98 +405,92 @@ impl Change {
 }
 
 /// `lying` changed as `change` says, on `frame`; none where its kind takes no such change: a
-/// window is moved and turned, existing PV neither, and only a chimney is sized.
+/// chimney is moved, turned and sized by its width, depth and height, a window moved, turned and
+/// sized by its width and length, and existing PV stays as it was added.
 fn changed(frame: &Frame, lying: &Lying, change: Change) -> Option<Lying> {
-    match (lying.object, change) {
-        (
-            RoofKind::Chimney(_) | RoofKind::Window(_),
-            Change::Moved(_) | Change::Turned(_) | Change::Width(_),
-        )
-        | (RoofKind::Chimney(_), Change::Depth(_) | Change::Height(_))
-        | (RoofKind::Window(_), Change::Length(_)) => Some(match lying.object {
-            RoofKind::Chimney(chimney) => chimney_changed(frame, lying, chimney, change),
-            RoofKind::Window(window) => window_changed(frame, lying, window, change),
-            RoofKind::ExistingPv(_) => *lying,
-        }),
-        // A kind takes the changes of its own sizes: a window has no depth or height, a chimney
-        // no length, and existing PV stays as it was added.
-        (RoofKind::Window(_), Change::Depth(_) | Change::Height(_))
-        | (RoofKind::Chimney(_), Change::Length(_))
-        | (RoofKind::ExistingPv(_), _) => None,
-    }
+    let (centre, object) = match lying.object {
+        RoofKind::Chimney(chimney) => chimney_changed(frame, lying.centre, chimney, change)?,
+        RoofKind::Window(window) => window_changed(frame, lying.centre, window, change)?,
+        RoofKind::ExistingPv(_) => return None,
+    };
+
+    Some(Lying {
+        centre,
+        object,
+        ..*lying
+    })
 }
 
-/// A roof window `lying` changed as `change` says, on `frame`: moved, turned, or sized by its
-/// width or its length.
-fn window_changed(frame: &Frame, lying: &Lying, window: Window, change: Change) -> Lying {
-    // The middle goes half the growth along the pane's own axis, as it stands on the roof.
-    let shifted = |own: Flat| {
-        let by = window.pane().plan(frame, own);
+/// `centre` moved by a plan offset.
+const fn shifted(centre: Flat, [x, z]: Flat) -> Flat {
+    [centre[0] + x, centre[1] + z]
+}
 
-        [lying.centre[0] + by[0], lying.centre[1] + by[1]]
-    };
+/// A roof window about `centre` changed as `change` says, on `frame`: moved, turned, or sized by
+/// its width or its length; none for a depth or a height, which it has not.
+fn window_changed(
+    frame: &Frame,
+    centre: Flat,
+    window: Window,
+    change: Change,
+) -> Option<(Flat, RoofKind)> {
+    // The middle goes half the growth along the pane's own axis, as it stands on the roof.
+    let grown = |own: Flat| shifted(centre, window.pane().plan(frame, own));
     let (centre, window) = match change {
+        Change::Moved(by) => (shifted(centre, by), window),
         Change::Turned(angle) => (
-            lying.centre,
+            centre,
             Window {
                 turn: window.turn + angle,
                 ..window
             },
         ),
         Change::Width(width) => (
-            shifted([(width - window.width) / 2.0, 0.0]),
+            grown([(width - window.width) / 2.0, 0.0]),
             Window { width, ..window },
         ),
         Change::Length(length) => (
-            shifted([0.0, (length - window.length) / 2.0]),
+            grown([0.0, (length - window.length) / 2.0]),
             Window { length, ..window },
         ),
-        Change::Moved([x, z]) => ([lying.centre[0] + x, lying.centre[1] + z], window),
-        Change::Depth(_) | Change::Height(_) => (lying.centre, window),
+        Change::Depth(_) | Change::Height(_) => return None,
     };
 
-    Lying {
-        centre,
-        object: RoofKind::Window(window),
-        ..*lying
-    }
+    Some((centre, RoofKind::Window(window)))
 }
 
-/// A roof chimney `lying` changed as `change` says, on `frame`.
-fn chimney_changed(frame: &Frame, lying: &Lying, chimney: Chimney, change: Change) -> Lying {
+/// A roof chimney about `centre` changed as `change` says, on `frame`: moved, turned, or sized
+/// by its width, depth or height; none for a length, which it has not.
+fn chimney_changed(
+    frame: &Frame,
+    centre: Flat,
+    chimney: Chimney,
+    change: Change,
+) -> Option<(Flat, RoofKind)> {
     let [across, up] = chimney.axes(frame);
-    let shifted = |[x, z]: Flat, by: f64| {
-        [
-            lying.centre[0] + x * by / 2.0,
-            lying.centre[1] + z * by / 2.0,
-        ]
-    };
+    let grown = |[x, z]: Flat, by: f64| shifted(centre, [x * by / 2.0, z * by / 2.0]);
     let (centre, chimney) = match change {
-        Change::Moved([x, z]) => ([lying.centre[0] + x, lying.centre[1] + z], chimney),
+        Change::Moved(by) => (shifted(centre, by), chimney),
         Change::Turned(angle) => (
-            lying.centre,
+            centre,
             Chimney {
                 turn: chimney.turn + angle,
                 ..chimney
             },
         ),
         Change::Width(width) => (
-            shifted(across, width - chimney.width),
+            grown(across, width - chimney.width),
             Chimney { width, ..chimney },
         ),
         Change::Depth(depth) => (
-            shifted(up, depth - chimney.depth),
+            grown(up, depth - chimney.depth),
             Chimney { depth, ..chimney },
         ),
-        Change::Height(height) => (lying.centre, Chimney { height, ..chimney }),
-        Change::Length(_) => (lying.centre, chimney),
+        Change::Height(height) => (centre, Chimney { height, ..chimney }),
+        Change::Length(_) => return None,
     };
 
-    Lying {
-        centre,
-        object: RoofKind::Chimney(chimney),
-        ..*lying
-    }
+    Some((centre, RoofKind::Chimney(chimney)))
 }
 
 /// Changes the roof item `id` as `change` says. `keeping`, a drag's preview: a move stops at its
