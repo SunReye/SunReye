@@ -120,10 +120,10 @@ export type AddedPlace =
   /** On the ground, its middle at x and z exactly, as at a ground spot. Only what stands on the
    * ground; anything else there, and that anywhere else, is refused (`wrong_kind`). */
   | { readonly ground: readonly [number, number] }
-  /** On the ground, its middle at the free ground nearest x and z: clear of every building and of
-   * everything on the ground, 20 cm apart, as each is drawn seen from above; x and z themselves
-   * where they are free. From a list, under the screen's middle. Only what stands on the
-   * ground. */
+  /** On the ground, its middle at the free ground nearest x and z: 20 cm clear of every building,
+   * and of what stands for what stands, of what lies flat for what lies flat, as each is drawn
+   * seen from above; x and z themselves where they are free. From a list, under the screen's
+   * middle. Only what stands on the ground. */
   | { readonly near: readonly [number, number] };
 
 /** What a part of an item is drawn as (ADR 35 *Look*): the engine names it, the host has the

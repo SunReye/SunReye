@@ -1,7 +1,8 @@
 //! The free ground nearest a point (ADR 35, #953): where a thing added from a list under the
-//! screen's middle stands, clear of every building and of everything on the ground. Judged from
-//! above by what each is drawn with, so a roof's overhang, an L's inner corner and a fence's
-//! inside count as they look. No refusal comes of it: the ground spot and Move stay free.
+//! screen's middle stands, clear of every building, and of what stands on the ground for what
+//! stands, of what lies flat for what lies flat. Judged from above by what each is drawn with,
+//! so a roof's overhang, an L's inner corner and a fence's inside count as they look. No refusal
+//! comes of it: the ground spot and Move stay free.
 
 use super::OnGround;
 use crate::flat::{Flat, NEAR, length};
@@ -32,7 +33,13 @@ pub fn nearest(scene: &Scene, on: &OnGround, near: Flat) -> Flat {
         .buildings
         .iter()
         .flat_map(|building| reading::whole(building).meshes.into_values())
-        .chain(scene.ground.iter().map(OnGround::drawn))
+        .chain(
+            scene
+                .ground
+                .iter()
+                .filter(|other| flat(other) == flat(on))
+                .map(OnGround::drawn),
+        )
         .collect();
     let triangles: Vec<[Flat; 3]> = meshes.iter().flat_map(triangles).collect();
     let Some(all) = bounds(&meshes) else {
@@ -45,6 +52,15 @@ pub fn nearest(scene: &Scene, on: &OnGround, near: Flat) -> Flat {
     };
 
     found(near, rings(near, all, reach), clear)
+}
+
+/// Whether `on` lies flat on the ground: what stands is put on it, never kept off it, and it is
+/// kept off only what lies flat too.
+const fn flat(on: &OnGround) -> bool {
+    match on {
+        OnGround::GroundSurface { .. } | OnGround::CarPlace { .. } => true,
+        OnGround::Obstacle { .. } | OnGround::Fence { .. } => false,
+    }
 }
 
 /// How many rings reach from `near` past `all`, `reach` round each place, and one more: every

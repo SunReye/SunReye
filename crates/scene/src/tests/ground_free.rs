@@ -84,19 +84,49 @@ fn a_tree_near_a_point_inside_a_house_takes_the_nearest_free_ground_clear_of_it(
 fn a_second_one_near_the_same_point_stands_clear_of_the_first() {
     let mut engine = housed();
     let house = plan_box(&engine, &[1]);
-    let first = apply(&mut engine, &near(&tree(), [5.0, 1.0]))
+    let lawn = json!({"kind": "groundSurface"});
+    let ids = [tree(), tree(), lawn.clone(), lawn].map(|object| {
+        apply(&mut engine, &near(&object, [5.0, 1.0]))
+            .unwrap()
+            .created[0]
+            .0
+    });
+    let boxes = ids.map(|id| plan_box(&engine, &[id]));
+
+    // A tree beside a tree, a lawn beside a lawn, each clear of the house.
+    assert!(apart(boxes[1], boxes[0]) >= 0.2 - 1e-5);
+    assert!(apart(boxes[3], boxes[2]) >= 0.2 - 1e-5);
+    assert!(boxes.iter().all(|&one| apart(one, house) >= 0.2 - 1e-5));
+}
+
+#[test]
+fn a_tree_stands_on_a_lawn_and_a_lawn_under_a_tree() {
+    let mut engine = housed();
+    let house = plan_box(&engine, &[1]);
+    // A lawn 30 m square round the house, and a tree out of the house.
+    let big = json!({"kind": "groundSurface", "width": 30.0, "depth": 30.0});
+    apply(
+        &mut engine,
+        &json!({"op": "add", "object": big, "place": {"ground": [5.0, 4.0]}}),
+    )
+    .unwrap();
+    let tree = apply(&mut engine, &near(&tree(), [5.0, 1.0]))
         .unwrap()
         .created[0]
         .0;
     let lawn = json!({"kind": "groundSurface"});
-    let second = apply(&mut engine, &near(&lawn, [5.0, 1.0]))
+    let small = apply(&mut engine, &near(&lawn, [5.0, 4.0]))
         .unwrap()
         .created[0]
         .0;
-    let boxes = [first, second].map(|id| plan_box(&engine, &[id]));
 
-    assert!(apart(boxes[1], boxes[0]) >= 0.2 - 1e-5);
-    assert!(apart(boxes[1], house) >= 0.2 - 1e-5);
+    // Not pushed off the big lawn: flat things are under what stands, never in its way.
+    let [x, z] = centre(&engine, tree);
+    assert!((x - 5.0).abs() < 1e-9 && z > -10.0, "{x} {z}");
+    assert!(apart(plan_box(&engine, &[tree]), house) >= 0.2 - 1e-5);
+    // The small lawn is clear of the big one and the house, so beyond the big one.
+    assert!(apart(plan_box(&engine, &[small]), house) >= 0.2 - 1e-5);
+    assert!(apart(plan_box(&engine, &[small]), plan_box(&engine, &[2])) >= 0.2 - 1e-5);
 }
 
 #[test]
