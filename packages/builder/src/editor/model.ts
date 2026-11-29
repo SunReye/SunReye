@@ -34,7 +34,7 @@ export class Model {
   readonly group = new Group();
   /** The engine's meshes by element id. */
   readonly solids = new Map<Id, Mesh>();
-  /** The lit panes' glow, and the light they spill, which the host draws over the model. */
+  /** The lit panes' glow, and the light they spill, which the host adds beside the model. */
   readonly glow = new Glow();
 
   readonly #finishes = {
@@ -90,7 +90,9 @@ export class Model {
 
     if (moved) {
       this.#retrim();
-      this.glow.lay(this.#built());
+
+      // By day nothing spills: a drag's answers cast no rays for it.
+      if (this.glow.on) this.glow.lay(this.#built());
     }
 
     return moved;
@@ -98,7 +100,12 @@ export class Model {
 
   /** How far the lamps are on (`Daylight.lamps`); answers whether anything glows another way. */
   light(lamps: number): boolean {
-    return this.glow.light(lamps);
+    const dark = !this.glow.on;
+    const changed = this.glow.light(lamps);
+
+    if (dark && this.glow.on) this.glow.lay(this.#built());
+
+    return changed;
   }
 
   /** A refusal's meshes red, and in the roof view every mesh but its face's and its roof items'

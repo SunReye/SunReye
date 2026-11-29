@@ -85,6 +85,11 @@ export class Glow {
     this.spill.castShadow = this.spill.receiveShadow = false;
   }
 
+  /** Whether the lamps are on at all. */
+  get on(): boolean {
+    return this.#lamps > 0;
+  }
+
   /** The lit panes of the item `id`, drawn as `mesh`. */
   learn(id: Id, mesh: Answered): void {
     const panes: Pane[] = [];

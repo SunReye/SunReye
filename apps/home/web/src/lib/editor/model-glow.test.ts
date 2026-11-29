@@ -127,7 +127,7 @@ test("the light the lit panes spill is one decal on the floor before them, shown
   const model = drawn(HOUSE, DOOR, ...WINDOW);
   const { spill } = model.glow;
 
-  // Over the model, out of the sun's shadow and the occlusion.
+  // Beside the model, not in it: it casts no shadow and takes none.
   expect(model.group.children).not.toContain(spill);
   expect(spill.visible).toBe(false);
   expect(spill.castShadow).toBe(false);
@@ -199,4 +199,14 @@ test("night adds no light source", () => {
   }
 
   expect(lights).toEqual([]);
+});
+
+test("by day no spill is laid, so a drag's answers cast no rays for it; the lamps coming on lay it", () => {
+  const model = drawn(HOUSE, DOOR, ...WINDOW);
+
+  expect(cornersOf(model.glow.spill)).toEqual([]);
+
+  model.light(0.3);
+
+  expect(cornersOf(model.glow.spill)).toHaveLength(8);
 });
