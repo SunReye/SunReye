@@ -34,6 +34,8 @@
     "add.roofChimney": m.editor_menu_add_roof_chimney,
     "add.roofWindow": m.editor_menu_add_roof_window,
     "add.balcony": m.editor_menu_add_balcony,
+    fillFace: m.editor_menu_fill_face,
+    clearFace: m.editor_menu_clear_face,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
   } satisfies Record<Choice, () => string>;

@@ -1,0 +1,88 @@
+<!--
+  A module's, a field's and a roof face's modules in the inspector (ADR 31, ADR 35, #958): a
+  module's orientation and its removal; a field's module type, the orientation a new module takes,
+  and its removal; a face's Fill face and Clear face. Each is one undo step.
+-->
+<script lang="ts">
+  import type { Orientation } from "@sunreye/scene";
+  import { Button } from "@sunreye/ui/button";
+  import { m } from "../paraglide/messages.js";
+  import type { Action, Entry } from "./editor.ts";
+  import EditorChoice from "./EditorChoice.svelte";
+  import type { Inspected } from "./picking.ts";
+  import type { FaceFill, TypeName } from "./surfaces.ts";
+
+  let {
+    one,
+    types,
+    fill,
+    onenter,
+    onact,
+  }: {
+    one: Inspected;
+    /** The document's module types. */
+    types: readonly TypeName[];
+    /** What the face selected offers; none for anything else. */
+    fill: FaceFill | undefined;
+    onenter: (entry: Entry) => void;
+    onact: (action: Action) => void;
+  } = $props();
+
+  const values = $derived(one.values);
+
+  const ORIENTATIONS = $derived([
+    { value: "portrait", label: m.editor_orientation_portrait() },
+    { value: "landscape", label: m.editor_orientation_landscape() },
+  ]);
+
+  const isOrientation = (value: string): value is Orientation =>
+    value === "portrait" || value === "landscape";
+
+  function oriented(chosen: string): void {
+    if (isOrientation(chosen)) onenter({ ids: [one.id], property: "orientation", value: chosen });
+  }
+</script>
+
+{#snippet button(label: string, action: Action)}
+  <Button
+    variant="outline"
+    size="sm"
+    class="justify-start"
+    onclick={() => {
+      onact(action);
+    }}
+  >
+    {label}
+  </Button>
+{/snippet}
+
+{#if values?.kind === "module"}
+  <EditorChoice
+    title={m.editor_orientation()}
+    choices={ORIENTATIONS}
+    current={values.orientation}
+    onchoose={oriented}
+  />
+  {@render button(m.editor_module_remove(), "delete")}
+{:else if values?.kind === "moduleField"}
+  <EditorChoice
+    title={m.editor_field_module_type()}
+    choices={types.map(({ id, name }) => ({ value: String(id), label: name }))}
+    current={String(values.moduleType)}
+    onchoose={(chosen) => {
+      if (chosen !== "") onenter({ ids: [one.id], property: "moduleType", value: Number(chosen) });
+    }}
+  />
+  <EditorChoice
+    title={m.editor_orientation_new()}
+    choices={ORIENTATIONS}
+    current={values.orientation}
+    onchoose={oriented}
+  />
+  {@render button(m.editor_field_clear(), "delete")}
+{:else if fill !== undefined}
+  {@render button(m.editor_menu_fill_face(), "fillFace")}
+  {#if fill.clear}
+    {@render button(m.editor_menu_clear_face(), "clearFace")}
+  {/if}
+{/if}

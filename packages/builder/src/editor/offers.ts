@@ -10,14 +10,26 @@ import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
+import {
+  faceActedOn,
+  faceModulable,
+  faceModuled,
+  fieldsOn,
+  isFaceModuling,
+} from "./face-modules.ts";
+import type { FaceModuling } from "./face-modules.ts";
 import type { Flat } from "./sizing.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, or
  * an obstacle. */
-export type Offered = Ready | Adding | AddingRoofItem | Grounding;
+export type Offered = Ready | Adding | AddingRoofItem | Grounding | FaceModuling;
 
 export const isOffered = (action: string): action is Offered =>
-  isReady(action) || isAdding(action) || isAddingRoofItem(action) || isGrounding(action);
+  isReady(action) ||
+  isAdding(action) ||
+  isAddingRoofItem(action) ||
+  isGrounding(action) ||
+  isFaceModuling(action);
 
 export interface Offering {
   readonly engine: Readonly<Engine>;
@@ -32,6 +44,16 @@ export class Offers {
   readonly #reach: Offering;
   readonly #ready: Readies;
   readonly #ground: Ground;
+
+  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
+   * it holds modules. */
+  get fill(): { readonly clear: boolean } | undefined {
+    const face = faceActedOn(undefined, this.#reach);
+
+    return face === undefined
+      ? undefined
+      : { clear: fieldsOn(this.#reach.engine, face).length > 0 };
+  }
 
   constructor(reach: Offering) {
     this.#reach = reach;
@@ -64,6 +86,8 @@ export class Offers {
 
     if (isAddingRoofItem(offered)) return shown.faceSpot !== undefined || this.roofItems;
 
+    if (isFaceModuling(offered)) return faceActedOn(shown.menu, this.#reach) !== undefined;
+
     if (isGrounding(offered)) return this.#ground.offers(shown.menu !== undefined);
 
     return isReady(offered)
@@ -76,6 +100,7 @@ export class Offers {
     if (isReady(offered))
       this.place(this.#ready.operationOf(offered, menu !== undefined, this.#sloped));
     else if (isAddingRoofItem(offered)) addRoofItem(offered, menu, this.#reach);
+    else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
     else add(offered, menu, this.#reach);
   }
@@ -91,6 +116,7 @@ export class Offers {
       ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
       ...addable(struck, this.#reach),
       ...roofItemAddable(struck, this.#reach),
+      ...faceModulable(struck, this.#reach),
       ...this.#ground.menu(struck, ray),
     ];
   }

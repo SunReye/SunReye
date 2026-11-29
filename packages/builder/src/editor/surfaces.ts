@@ -2,7 +2,7 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Datasheet, Engine, Ray, Refused, Triangle } from "@sunreye/scene";
+import type { Answer, Datasheet, Engine, Id, Ray, Refused, Triangle } from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
@@ -58,6 +58,21 @@ export interface Shell extends Saving {
   readonly keptFree?: readonly Triangle[];
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
+  /** The document's module types, by name, for a field's to be chosen. */
+  readonly types: readonly TypeName[];
+  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
+   * it holds modules. */
+  readonly fill?: FaceFill;
+}
+
+/** A module type of the document, by its datasheet's name. */
+export interface TypeName {
+  readonly id: Id;
+  readonly name: string;
+}
+
+export interface FaceFill {
+  readonly clear: boolean;
 }
 
 export interface Surfacing extends Opened {
@@ -258,6 +273,11 @@ export class Surfaces {
     this.#inspected = this.#reach.picks.shown.inspected;
     const listed = this.#listed();
     const kept = keptOf(this.#reach.engine, this.#inspected);
+    const fill = this.#offers.fill;
+
+    const types = this.#reach.picks.known.elements.flatMap(({ id, kind, name }) =>
+      kind === "moduleType" ? [{ id, name: name ?? "" }] : [],
+    );
 
     return {
       ...this.#saving,
@@ -268,6 +288,8 @@ export class Surfaces {
       obstacles: this.#offers.obstacles,
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
+      types,
+      ...(fill !== undefined && { fill }),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),
