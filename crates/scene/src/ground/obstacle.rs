@@ -373,6 +373,7 @@ impl Obstacle {
                 height,
             } => {
                 upright(&mut drawing, centre, [radius, radius], [0.0, height]);
+                lid(&mut drawing, centre, radius, height);
                 drawing.finish(Finish::Frame);
             }
             Self::Tree {
@@ -414,7 +415,7 @@ fn round([x, z]: Flat, radius: f64, step: u32) -> Flat {
 }
 
 /// The sides of an upright round body about `centre`, its radius from `radii[0]` at `heights[0]`
-/// to `radii[1]` at `heights[1]`, with a lid where it is level on top.
+/// to `radii[1]` at `heights[1]`.
 fn upright(drawing: &mut Drawing, centre: Flat, [low, high]: [f64; 2], [foot, top]: [f64; 2]) {
     for step in 0..ROUND {
         let [from, to] =
@@ -427,9 +428,12 @@ fn upright(drawing: &mut Drawing, centre: Flat, [low, high]: [f64; 2], [foot, to
             [from[1][0], top, from[1][1]],
         ]);
     }
+}
 
+/// A level lid of `radius` about `centre` at `top`, facing up.
+fn lid(drawing: &mut Drawing, centre: Flat, radius: f64, top: f64) {
     for step in 1..ROUND - 1 {
-        let [first, from, to] = [0, step, step + 1].map(|step| round(centre, high, step));
+        let [first, from, to] = [0, step, step + 1].map(|step| round(centre, radius, step));
 
         drawing.triangle([
             [first[0], top, first[1]],
