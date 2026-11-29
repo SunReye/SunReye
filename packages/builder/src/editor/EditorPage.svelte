@@ -8,6 +8,7 @@
   import type { Id } from "@sunreye/scene";
   import type { Action, Entry, View } from "./editor.ts";
   import EditorAdds from "./EditorAdds.svelte";
+  import EditorGround from "./EditorGround.svelte";
   import EditorFields from "./EditorFields.svelte";
   import EditorLevels from "./EditorLevels.svelte";
   import EditorList from "./EditorList.svelte";
@@ -43,6 +44,9 @@
       view.inspected.every(({ kind }) => ["building", "part", "opening"].includes(kind)),
   );
 
+  /** The Surroundings level's list shows: the obstacles are added from it. */
+  const surroundings = $derived(!selected && view.level === "surroundings" && view.obstacles);
+
   const dormers = $derived(selected && view.dormers);
   const openings = $derived(view.openings && (walled || buildings));
 </script>
@@ -72,5 +76,8 @@
   {/if}
   {#if buildings}
     <EditorReady kind="roof" {onact} />
+  {/if}
+  {#if surroundings}
+    <EditorGround {onact} />
   {/if}
 </div>

@@ -281,7 +281,7 @@ Where a right click struck a roof face: the part, the face and the place on it. 
 _Avoid_: Roof spot, anchor, drop point
 
 **Ground spot**:
-Where a right click struck the ground. A ground item added from the right-click menu has its middle there; held by the page, never stored.
+Where a right click struck the ground. An obstacle or a ground item added from the right-click menu has its middle there; held by the page, never stored.
 _Avoid_: Floor spot, anchor, drop point
 
 **Optimizer**:

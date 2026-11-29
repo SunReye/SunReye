@@ -1,6 +1,10 @@
 // What the engine's operations name (ADRs 30, 31, 35): ids, ready shapes, templates, and what
 // `add` adds and where.
 
+import type { AddedObstacle } from "./obstacle.d.ts";
+
+export type * from "./obstacle.d.ts";
+
 /** An element's permanent id. */
 export type Id = number;
 
@@ -61,15 +65,18 @@ export interface WallSpot {
 /** What `add` adds. A size left out is its kind's usual one: a window 1.2 m by 1.4 m over a sill
  * of 0.9 m, a French window 1.8 m by 2.2 m, a front door 1 m by 2.1 m, a garage door 2.5 m by
  * 2.1 m, each of the three on the floor. */
-export interface AddedObject {
-  readonly kind: "opening";
-  readonly opening: OpeningKind;
-  /** Metres along its wall. */
-  readonly width?: number;
-  readonly height?: number;
-  /** Metres from the wall's foot under it, at its highest, to its lower side; a door's is 0. */
-  readonly sill?: number;
-}
+export type AddedObject =
+  | {
+      readonly kind: "opening";
+      readonly opening: OpeningKind;
+      /** Metres along its wall. */
+      readonly width?: number;
+      readonly height?: number;
+      /** Metres from the wall's foot under it, at its highest, to its lower side; a door's 0. */
+      readonly sill?: number;
+    }
+  /** On the ground only. */
+  | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle };
 
 /** Where `add` adds it. */
 export type AddedPlace =
@@ -81,8 +88,26 @@ export type AddedPlace =
   /** At a wall spot: its middle there along the wall, kept between the wall's ends; a window's
    * middle at the spot's height too, or at its sill where the wall does not take it there. It is
    * never moved elsewhere to fit. */
-  | { readonly spot: WallSpot };
+  | { readonly spot: WallSpot }
+  /** On the ground, its middle at x and z: a ground spot, or the ground under the screen's
+   * middle. Only an obstacle; anything else there, and an obstacle anywhere else, is refused
+   * (`wrong_kind`). */
+  | { readonly ground: readonly [number, number] };
 
 /** What a part of an item is drawn as (ADR 35 *Look*): the engine names it, the host has the
- * material. `frame`: clay bars, sills and canopies. `glass`: a pane. `leaf`: a door's leaf. */
-export type Finish = "frame" | "glass" | "leaf";
+ * material. `frame`: off-white clay, an opening's bars, sills and canopies, a box, a pole.
+ * `glass`: a pane. `leaf`: a door's leaf. `crown`: a tree's crown and a hedge, clay with a breath
+ * of green. `trunk`: clay with a breath of wood. */
+export type Finish = "frame" | "glass" | "leaf" | "crown" | "trunk";
+
+/** Resize's handles for what stands on the ground, beside `width` (a box's, along its x) and
+ * `height` (any obstacle's). Its corner or centre stays; a size that is no positive number, or a
+ * crown that would reach the ground, is refused, dragged too: the last valid size stays. A handle
+ * its kind has not is refused (`wrong_kind`). */
+export type GroundHandle =
+  /** A box's or a hedge's, along its z. */
+  | { readonly handle: "depth"; readonly value: number }
+  /** A cylinder's, or a tree's crown's. */
+  | { readonly handle: "radius"; readonly value: number }
+  /** A hedge's, along its x. */
+  | { readonly handle: "length"; readonly value: number };

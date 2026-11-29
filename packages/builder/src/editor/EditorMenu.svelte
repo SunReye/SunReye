@@ -1,13 +1,14 @@
 <!--
   The in-scene context menu (ADR 31, #923): beside the pointer, the verbs for the selection the
   filter offers and, on a sloped roof face, the ready dormers, on empty ground where the filter
-  draws, the ready roofs (#928); one that cannot be done here says why instead of being chosen.
+  draws, the ready roofs (#928), where it picks obstacles, the obstacles (#950); one that cannot be done here says why instead of being chosen.
 -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
   import { EDIT_POINTS } from "./filter.ts";
+  import { GROUND_MENU_WORDS } from "./ground-words.ts";
   import type { Choice, Menu } from "./menu.ts";
   import { READY_WORDS } from "./ready-words.ts";
   import { worded } from "./words.ts";
@@ -31,6 +32,7 @@
     "add.frontDoor": m.editor_menu_add_front_door,
     "add.garageDoor": m.editor_menu_add_garage_door,
     ...READY_WORDS,
+    ...GROUND_MENU_WORDS,
   } satisfies Record<Choice, () => string>;
 </script>
 

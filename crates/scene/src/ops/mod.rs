@@ -114,7 +114,10 @@ impl Operation {
                 | Resize::EaveHeight { id, .. }
                 | Resize::Width { id, .. }
                 | Resize::Height { id, .. }
-                | Resize::Sill { id, .. },
+                | Resize::Sill { id, .. }
+                | Resize::Depth { id, .. }
+                | Resize::Radius { id, .. }
+                | Resize::Length { id, .. },
             ) => vec![*id],
             Self::Add(_)
             | Self::AddRoofItem(_)

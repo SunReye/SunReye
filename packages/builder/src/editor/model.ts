@@ -17,7 +17,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import type { Point } from "../scene/geometry.ts";
-import { clay, darkGlass, leaf, roofing } from "../scene/materials.ts";
+import { clay, darkGlass, foliage, leaf, roofing, wood } from "../scene/materials.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
@@ -26,7 +26,7 @@ const NONE: readonly never[] = [];
 const RED = 0xef4444;
 
 /** An item's finishes, in the order of the materials its runs are drawn with. */
-const FINISHES: readonly Finish[] = ["frame", "glass", "leaf"];
+const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk"];
 
 const PLAIN = { wall: false, faded: false } as const;
 
@@ -74,8 +74,9 @@ export class Model {
     red: finished(() => new MeshStandardMaterial({ color: RED, roughness: 0.92 }), PLAIN),
   };
 
-  /** An item's materials, by `FINISHES`: its frame in clay, proud of its wall. */
-  readonly #item = [finished(clay, PLAIN), finished(darkGlass, PLAIN), finished(leaf, PLAIN)];
+  /** An item's materials, by `FINISHES`: an opening's frame in clay, proud of its wall, and an
+   * obstacle's crown and trunk in their clay tones. */
+  readonly #item = [clay, darkGlass, leaf, foliage, wood].map((made) => finished(made, PLAIN));
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();

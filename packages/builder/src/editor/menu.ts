@@ -3,6 +3,7 @@
 // bring objects add their kinds to the verbs that take them (#909, #910).
 import type { Code } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
+import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
@@ -22,9 +23,17 @@ export type Why = Code | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
  * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
- * on a sloped roof face, a ready roof on empty ground, an opening on a wall, or, in Roof from
+ * on a sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof from
  * lines, a step marked or the roof made. */
-export type Choice = Verb | "alignView" | "insertPoint" | Ready | Adding | "step" | "makeRoof";
+export type Choice =
+  | Verb
+  | "alignView"
+  | "insertPoint"
+  | Ready
+  | Adding
+  | Grounding
+  | "step"
+  | "makeRoof";
 
 export interface Item {
   readonly action: Choice;
@@ -54,13 +63,12 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening"],
-  rotate: ["building", "part", "point"],
-  resize: ["building", "part", "opening"],
+  move: ["building", "part", "point", "opening", "obstacle"],
+  rotate: ["building", "part", "point", "obstacle"],
+  resize: ["building", "part", "opening", "obstacle"],
   [EDIT_POINTS]: ["building", "part"],
-  // Obstacles and ground items join it with the engine's (#909).
-  duplicate: ["building", "part"],
-  delete: ["building", "part", "face", "edge", "point", "opening"],
+  duplicate: ["building", "part", "obstacle"],
+  delete: ["building", "part", "face", "edge", "point", "opening", "obstacle"],
   properties: [],
 };
 

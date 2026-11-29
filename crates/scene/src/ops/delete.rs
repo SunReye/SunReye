@@ -5,7 +5,7 @@ use crate::draft::Draft;
 use crate::scene::{Building, Point};
 use crate::{Code, Id, Refusal};
 
-/// Takes buildings, parts, faces, edges, points and items out.
+/// Takes buildings, parts, faces, edges, points, items and what stands on the ground out.
 ///
 /// A part goes with its wall line, an edge with the parts whose wall line it leaves open, a
 /// point as delete point takes it. Only a building takes its items along: one whose place goes
@@ -37,6 +37,8 @@ impl Delete {
             .scene
             .buildings
             .retain(|building| !self.ids.contains(&building.id));
+
+        draft.scene.ground.retain(|on| !self.ids.contains(&on.id()));
 
         // An item goes alone: that is no edit of its building's shape.
         for building in &mut draft.scene.buildings {

@@ -3,6 +3,7 @@
 import type {
   AddedObject,
   AddedPlace,
+  GroundHandle,
   Id,
   ReadyDormer,
   ReadyRoof,
@@ -77,7 +78,7 @@ export type Operation =
       readonly eaveHeight: number;
     }
   | {
-      /** Copies buildings and parts, each under ids of its own, which the answer names as
+      /** Copies buildings, parts and obstacles, each under ids of its own, which the answer names as
        * created. The copies stand 1 m east past the originals' far side, or 1 m past whatever
        * building stands in the way there, and so on: a place is never refused. A copied
        * building keeps its recipe and its items; a copied part stays a part of its building,
@@ -110,7 +111,7 @@ export type Operation =
        * naming the buildings in the way), and where it lays a part onto another standing on its
        * face (`overlapping_part`, naming both). An opening is refused where it breaks its rule as
        * `add` refuses it, naming it first; dragged, it stops at its wall's ends and under its top
-       * edge, and a door stays on the ground. */
+       * edge, and a door stays on the ground. An obstacle's corner or centre goes along. */
       readonly op: "move";
       /** Buildings, parts and points, moved as one group; or openings, each along its own wall as
        * far as the offset goes that way, and never to another. */
@@ -177,6 +178,7 @@ export type Operation =
           readonly handle: "sill";
           readonly value: number;
         }
+      | GroundHandle
     ))
   | {
       /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them
@@ -210,7 +212,7 @@ export type Operation =
     }
   | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
-       * naming the buildings in the way). */
+       * naming the buildings in the way). A box and a hedge add the angle to their rotation. */
       readonly op: "rotate";
       /** Buildings, parts and points, turned as one group. */
       readonly ids: readonly Id[];

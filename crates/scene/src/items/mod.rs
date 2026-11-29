@@ -6,7 +6,7 @@
 //! here, and an arm in each function below: the matches are exhaustive, so the compiler names
 //! every one.
 
-mod draw;
+pub mod draw;
 mod opening;
 mod wall;
 

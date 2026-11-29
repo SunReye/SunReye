@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
+use crate::ground::OnGround;
 use crate::items::Opening;
 use crate::{LHouse, PlaceRoof};
 
@@ -15,6 +16,9 @@ pub struct Id(pub u64);
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Scene {
     pub buildings: Vec<Building>,
+    /// What stands on the ground beside them: obstacles (ADR 35).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ground: Vec<OnGround>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -306,7 +310,13 @@ pub fn coloured(colour: &str) -> bool {
 impl Scene {
     /// Every element's id, in document order.
     pub fn ids(&self) -> Vec<Id> {
-        self.buildings.iter().flat_map(Building::ids).collect()
+        let ground = self.ground.iter().map(OnGround::id);
+
+        self.buildings
+            .iter()
+            .flat_map(Building::ids)
+            .chain(ground)
+            .collect()
     }
 
     /// Drops the note of every face that is no longer its part's: a note goes with its face.

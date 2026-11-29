@@ -13,10 +13,18 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
     let unknown: Vec<Id> = ids
         .iter()
         .filter(|&&id| {
-            !scene
-                .buildings
-                .iter()
-                .any(|building| reading.element(building, id))
+            let on = scene.ground.iter().find(|on| on.id() == id);
+
+            if let Some(on) = on {
+                reading.meshes.insert(id, on.drawn());
+                reading.derived.insert(id, on.derived());
+            }
+
+            on.is_none()
+                && !scene
+                    .buildings
+                    .iter()
+                    .any(|building| reading.element(building, id))
         })
         .copied()
         .collect();
