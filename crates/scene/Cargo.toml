@@ -14,6 +14,11 @@ parry3d-f64 = { version = "0.31.1", default-features = false, features = [
 serde.workspace = true
 serde_json.workspace = true
 sunreye-catalogue.workspace = true
+sunreye-pv.workspace = true
+
+[package.metadata.cargo-shear]
+# Wired up for #910's later tickets (module types, auto-stringing, shading); no import yet (#956).
+ignored = ["sunreye-pv"]
 
 [lints]
 workspace = true
