@@ -5,6 +5,8 @@
 import { keyed } from "./key.ts";
 import type { Engine } from "@sunreye/scene";
 import { Mirror, type Drafts } from "./draft.ts";
+import { unplacedOf } from "./face-modules.ts";
+import type { Picks } from "./picks.ts";
 
 /** Why a Save was not kept: the core's code (ADR 9), or none where the core was not reached. */
 export interface Unkept {
@@ -118,14 +120,33 @@ export class Session {
     this.#shown = { ...this.#shown, unsaved: true, restore: this.#mirror.offered };
   }
 
-  /** Saves, unless a Save is under way or a drag runs (ADR 31). */
-  save(): void {
+  /** Saves, unless a Save is under way or a drag runs (ADR 31), or a module needs a new place:
+   * the core would refuse it (ADR 34), so they are selected in `picks`. */
+  save(picks: Pick<Picks, "take">): void {
     if (this.#shown.saving) return;
 
     const document = this.#engine.save();
 
     // Refused during a drag: what it shows is no step yet.
     if (document instanceof Object) return;
+
+    const unplaced = unplacedOf(this.#engine);
+
+    if (unplaced.length > 0) {
+      const { unsaved, day, restore } = this.#shown;
+
+      // A refusal replaces what the last Save kept.
+      this.#shown = {
+        unsaved,
+        saving: false,
+        day,
+        restore,
+        unkept: { problem: "layout.module-place" },
+      };
+      picks.take(unplaced.map((id) => ({ id, kind: "module" })));
+
+      return;
+    }
 
     const { unsaved, day, restore } = this.#shown;
 

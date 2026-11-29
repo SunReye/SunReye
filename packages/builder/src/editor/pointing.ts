@@ -57,8 +57,13 @@ export class Pointing {
 
   /** A finger held long enough stands for the right click: the mode gives its press up. */
   held(): void {
-    // A drag that began under the finger is the finger's: it is no long press.
-    if (this.#reach.drag.running) {
+    const { chosen, views } = this.#reach;
+
+    chosen().tick?.(this.#desk(views.first));
+
+    // A drag that began under the finger is the finger's, and so is a module it lifted: it is no
+    // long press.
+    if (this.#reach.drag.running || chosen().shown.lifted !== undefined) {
       this.#presses.drop();
 
       return;
@@ -82,7 +87,16 @@ export class Pointing {
 
     if (pointed.phase === "down") picks.close();
 
+    // A finger that lifted a module and let go without moving opens the menu (ADR 31 *Touch*).
+    const menu =
+      pointed.kind === "touch" &&
+      pointed.phase === "up" &&
+      !drag.running &&
+      chosen().shown.lifted !== undefined;
+
     chosen().pointer(pointed, desk(canvas));
+
+    if (menu) this.#open({ ...pointed, button: 2 }, canvas);
     this.#presses.watch(pointed, drag.running);
 
     if (this.#presses.doubled(pointed, drag.running) && ENTERING.includes(mode())) enter();

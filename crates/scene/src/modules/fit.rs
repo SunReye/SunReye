@@ -117,9 +117,7 @@ impl Bed {
                 ids: std::iter::once(id).chain(ids).collect(),
             })
         };
-        let [[left, low], [right, high]] = area;
-        let plan =
-            [[left, low], [right, low], [right, high], [left, high]].map(|at| self.sheet.plan(at));
+        let plan = corners(area).map(|at| self.sheet.plan(at));
 
         if !self.sheet.frame.holds(&plan) {
             return refused(Code::OffFace, vec![self.face]);
@@ -167,6 +165,44 @@ impl Bed {
 }
 
 impl Bed {
+    /// Whether a new module fits over `area`, `gap` metres off every module on the face and
+    /// `margin` metres off its roof items and the wall lines of the parts on it.
+    pub fn clear(&self, area: Area, gap: f64, margin: f64) -> bool {
+        let [[left, low], [right, high]] = area;
+        let grown = [
+            [left - margin, low - margin],
+            [right + margin, high + margin],
+        ];
+
+        // No module has id 0: the new one is judged against them all.
+        self.refusal(Id(0), area).is_none()
+            && !self
+                .modules
+                .iter()
+                .any(|&(_, other)| overlap(area, other, gap))
+            && (margin <= 0.0 || self.covering(grown).is_empty())
+    }
+
+    /// The roof items whose footprint `area` overlaps and the parts whose wall line it reaches
+    /// into: what lies on it, with no setback and no gap.
+    pub fn covering(&self, area: Area) -> Vec<Id> {
+        let plan = corners(area).map(|at| self.sheet.plan(at));
+        let items = self
+            .items
+            .iter()
+            .filter(|(_, footprint)| roof::overlaps(&plan, footprint));
+        let holes = self.holes.iter().filter(|(_, hole)| {
+            let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
+
+            roof::overlaps(&plan, &seen)
+        });
+
+        items
+            .map(|(id, _)| *id)
+            .chain(holes.map(|(id, _)| *id))
+            .collect()
+    }
+
     /// The dormers whose wall line `area`, seen from above as `plan`, reaches into or comes
     /// nearer than the setback.
     fn dormers(&self, area: Area, plan: &[Flat]) -> Vec<Id> {
@@ -184,6 +220,11 @@ impl Bed {
             .map(|(id, _)| *id)
             .collect()
     }
+}
+
+/// The corners of `area`, counter-clockwise from its lower left.
+const fn corners([[left, low], [right, high]]: Area) -> [Flat; 4] {
+    [[left, low], [right, low], [right, high], [left, high]]
 }
 
 /// Whether two areas, each grown by `apart` metres between them, share more than the
@@ -259,4 +300,36 @@ fn crosses([[left, low], [right, high]]: Area, [from, to]: [Flat; 2]) -> bool {
     let long = x.hypot(y);
 
     (leave - enter) * long > TOLERANCE
+}
+
+/// Refuses the first of the modules `ids` of `building` that does not fit where it lies, against
+/// everything on its face; a module whose face is gone is off it.
+///
+/// # Errors
+/// The first module's refusal, as [`Bed::refusal`] has it.
+pub fn placed(building: &Building, types: &[super::ModuleType], ids: &[Id]) -> Result<(), Refusal> {
+    for field in &building.fields {
+        let named = field
+            .modules
+            .iter()
+            .filter(|module| ids.contains(&module.id));
+        let bed = Bed::of(building, field.face(), types, |_| true);
+        let datasheet = super::datasheet(types, field.module_type);
+
+        for module in named {
+            let (Some(bed), Some(datasheet)) = (&bed, datasheet) else {
+                return Err(Refusal {
+                    code: Code::OffFace,
+                    ids: vec![module.id, field.face().1],
+                });
+            };
+            let size = super::laid(datasheet, module.orientation);
+
+            if let Some(refusal) = bed.refusal(module.id, area(module.at, size)) {
+                return Err(refusal);
+            }
+        }
+    }
+
+    Ok(())
 }

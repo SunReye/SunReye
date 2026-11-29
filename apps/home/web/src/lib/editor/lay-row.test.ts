@@ -101,12 +101,20 @@ test("in Lay row a refused preview keeps the last valid row and draws it red, an
   expect(editor.view.red).toEqual([]);
 });
 
-test("in Lay row with no module type a press asks for one", () => {
+test("in Lay row with no module type it asks for one, and a press is refused", () => {
   const { editor, engine } = bench(documentOf(ROOF));
 
   editor.filter("module");
-  clickAt(editor, onSouth([5, 6.5]));
   key(editor, "p");
+
+  expect(editor.view.asks).toBe("type");
+
+  // The first click selects the face; the second lays nothing.
+  clickAt(editor, onSouth([5, 6.5]));
+
+  expect(editor.view.asks).toBe("type");
+
+  clickAt(editor, onSouth([5, 6.5]));
   clickAt(editor, onSouth([5, 6.5]));
 
   expect(editor.view.refused?.code).toBe("no_module_type");
@@ -141,4 +149,21 @@ test("in Select a module or its field picked takes each verb without throwing, r
       }).not.toThrow();
     }
   }
+});
+
+test("in Lay row a field set landscape in the inspector lays its new modules landscape", () => {
+  // Module 15 of field 14, portrait, at x 2.
+  const { editor, engine } = bench(documentOf(ROOF, TYPED, row([2, 6.5])));
+
+  editor.filter("module");
+  editor.select(14);
+  editor.enter({ ids: [14], property: "orientation", value: "landscape" });
+  clickAt(editor, onSouth([7, 6.5]));
+  key(editor, "p");
+  clickAt(editor, onSouth([7, 6.5]));
+
+  const reading = engine.read([16]);
+  const value = "refused" in reading ? undefined : reading.derived.get(16);
+
+  expect(value).toMatchObject({ kind: "module", field: 14, orientation: "landscape" });
 });

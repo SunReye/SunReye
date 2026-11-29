@@ -3,12 +3,13 @@
 // the engine's reading of the selection; which handles show, and which one a press is on, from
 // the camera. Loads no three.js.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Id, Reading } from "@sunreye/scene";
+import type { Derived, Id, ModuleValues, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
 import type { RoofHandle } from "./roof-handles.ts";
 import type { GroundSizer } from "./obstacle-handles.ts";
 import type { OpeningHandle } from "./opening-handles.ts";
 import type { BalconySizer } from "./balcony-handles.ts";
+import type { FieldSizer } from "./field-handles.ts";
 
 /** Where the gizmo stands: over the middle of the selection, on its top. */
 export interface Grip {
@@ -85,7 +86,8 @@ export type Handle =
   | OpeningHandle
   | RoofHandle
   | BalconySizer
-  | GroundSizer;
+  | GroundSizer
+  | FieldSizer;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;
@@ -160,6 +162,25 @@ class Extent {
   }
 }
 
+/** A module's four corners on the roof, x, y, z; none where its face is gone. */
+function cornersOf({ corner, across, up }: ModuleValues): readonly Vec3[] {
+  if (corner === undefined || across === undefined || up === undefined) return [];
+
+  const at = (a: number, u: number): Vec3 => [
+    corner[0] + a * across[0] + u * up[0],
+    corner[1] + a * across[1] + u * up[1],
+    corner[2] + a * across[2] + u * up[2],
+  ];
+
+  return [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
+}
+
+/** `extent` widened to a point, or to a module's four corners on the roof, as it has no mesh. */
+function seen(extent: Extent, value: Derived): void {
+  if (value.kind === "point") extent.see(value.x, 0, value.z);
+  else if (value.kind === "module") for (const [x, y, z] of cornersOf(value)) extent.see(x, y, z);
+}
+
 /** The extent of `reading`'s meshes and points; none where it has neither. A running bound, as
  * a large selection's vertices are too many to spread into one call. */
 function extentOf({ meshes, derived }: Reading): readonly number[] | undefined {
@@ -169,7 +190,7 @@ function extentOf({ meshes, derived }: Reading): readonly number[] | undefined {
     for (let at = 0; at < positions.length; at += 3)
       extent.see(positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0);
 
-  for (const value of derived.values()) if (value.kind === "point") extent.see(value.x, 0, value.z);
+  for (const value of derived.values()) seen(extent, value);
 
   return Number.isFinite(extent.bounds[0]) ? extent.bounds : undefined;
 }

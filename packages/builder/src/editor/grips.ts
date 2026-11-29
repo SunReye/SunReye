@@ -5,10 +5,11 @@
 // mode, a roof chimney or what stands on the ground in Resize; a fence in Edit shape has its
 // points as a drawing's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id } from "@sunreye/scene";
+import type { Answer, Engine, Id, Reading } from "@sunreye/scene";
 import { EDIT_POINTS, isOnGround, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
+import { fieldHandles } from "./field-handles.ts";
 import { itemHandles, itemOf } from "./item-handles.ts";
 import { isRoofKind, unedited } from "./roof-kinds.ts";
 import type { Picks } from "./picks.ts";
@@ -89,7 +90,7 @@ export class Grips {
   }
 
   #read(mode: Mode, ids: readonly Id[]): Grip | undefined {
-    const reading = ids.length === 0 ? undefined : this.#engine.read(ids);
+    const reading = ids.length === 0 ? undefined : this.#engine.read(this.#spread(ids));
 
     this.#following = undefined;
 
@@ -99,9 +100,27 @@ export class Grips {
     if (ids.some((id) => unedited(reading.derived.get(id)?.kind))) return undefined;
 
     const grip = gripOf(reading);
+
+    return grip && this.#fixed(mode, ids, reading, grip);
+  }
+
+  /** `grip` with the handles of `mode` that stand on the model, where it has them. */
+  #fixed(mode: Mode, ids: readonly Id[], reading: Reading, grip: Grip): Grip | undefined {
+    const fields = fieldHandles(mode, ids, reading);
+
+    if (fields !== undefined) {
+      this.#following = following(
+        fields,
+        (on) => on,
+        (on) => on,
+      );
+
+      return { ...grip, fixed: fields };
+    }
+
     const item = itemOf(reading, ids, mode);
 
-    if (grip === undefined || !owned(mode, item)) return grip;
+    if (!owned(mode, item)) return grip;
 
     this.#following =
       item === undefined
@@ -113,6 +132,15 @@ export class Grips {
           );
 
     return this.#following && { ...grip, fixed: this.#following.handles };
+  }
+
+  /** `ids` with the modules of the fields among them: a field is drawn and sized by them. */
+  #spread(ids: readonly Id[]): readonly Id[] {
+    const modules = this.#picks.known.elements.flatMap(({ id, field }) =>
+      field !== undefined && ids.includes(field) ? [id] : [],
+    );
+
+    return modules.length === 0 ? ids : [...ids, ...modules];
   }
 
   /** `handles` on the one object `ids` name, read with its building; none for several. */

@@ -45,6 +45,12 @@ export interface InverterRow {
   readonly inputs: readonly InputRow[];
 }
 
+/** A module type of the document, by its datasheet's name. */
+export interface TypeName {
+  readonly id: Id;
+  readonly name: string;
+}
+
 export interface Wiring {
   readonly inverters: readonly InverterRow[];
   /** The strings on no inverter or no input. */
@@ -58,7 +64,7 @@ export interface Wiring {
     readonly inputs: number;
   }[];
   /** The document's module types a string may be of. */
-  readonly types: readonly { readonly id: Id; readonly name: string }[];
+  readonly types: readonly TypeName[];
 }
 
 /** The profile limits of `inverters`, as the engine takes them by device. */
@@ -153,8 +159,12 @@ export function wiringOf(
     ),
     strings,
     devices,
-    types: elements.flatMap(({ id, kind, name }) =>
-      kind === "moduleType" ? [{ id, name: name ?? String(id) }] : [],
-    ),
+    types: typesOf(elements),
   };
 }
+
+/** The document's module types among `elements`, by name. */
+export const typesOf = (elements: readonly Element[]): readonly TypeName[] =>
+  elements.flatMap(({ id, kind, name }) =>
+    kind === "moduleType" ? [{ id, name: name ?? "" }] : [],
+  );

@@ -60,7 +60,7 @@ export function assembled(
 /** The desk of a mode pressed on canvas `name`. */
 export function deskOf(
   name: string,
-  { engine, views, picks, steps, drag, choose }: Workings,
+  { engine, views, picks, steps, drag, choose, now }: Workings,
   published: Published,
 ): Desk {
   const camera = views.cameraOf(name);
@@ -76,6 +76,8 @@ export function deskOf(
     reads: engine,
     known: picks.known,
     drag,
+    now,
+    filter: picks.filter,
     take: (picked) => {
       picks.take(picked);
     },

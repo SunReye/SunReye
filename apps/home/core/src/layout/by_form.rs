@@ -106,10 +106,14 @@ fn issue(
 }
 
 /// The document as the native engine saves it again, so what is stored is what an engine wrote:
-/// refused where the engine does not read it (ADR 30, *Start fresh*).
+/// refused where the engine does not read it (ADR 30, *Start fresh*), or while a module needs a
+/// new place (ADR 31).
 fn engine_saved(document: &str) -> Result<String, Refusal> {
     let mut engine = sunreye_scene::Engine::default();
     engine.load(document).map_err(|_| Refusal::Document)?;
+    if !engine.unplaced().map_err(|_| Refusal::Document)?.is_empty() {
+        return Err(Refusal::ModulePlace);
+    }
     engine.save().map_err(|_| Refusal::Document)
 }
 

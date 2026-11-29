@@ -15,13 +15,13 @@ const LIMIT: u32 = 200;
 
 /// Which way along a sheet.
 #[derive(Clone, Copy)]
-enum Axis {
+pub enum Axis {
     Across,
     Up,
 }
 
 impl Axis {
-    const fn of(self, [across, up]: Flat) -> f64 {
+    pub const fn of(self, [across, up]: Flat) -> f64 {
         match self {
             Self::Across => across,
             Self::Up => up,
@@ -63,7 +63,7 @@ pub fn row(pressed: Flat, to: Flat, size: Flat, others: &[Area]) -> Vec<Flat> {
 
 /// A module's corner near `wanted`: each way on its own, 2 cm off the edges of the modules within
 /// reach or in line with them; else on whole centimetres.
-fn snapped(wanted: Flat, size: Flat, others: &[Area]) -> Flat {
+pub fn snapped(wanted: Flat, size: Flat, others: &[Area]) -> Flat {
     let near: Vec<&Area> = others
         .iter()
         .filter(|other| overlap(area(wanted, size), **other, REACH))

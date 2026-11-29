@@ -41,7 +41,42 @@ export interface AddString {
   readonly name: string;
 }
 
-export type ModuleOperation = AddType | LayRow | AddString;
+/** How Fill face lays the free roof: passed with each call, never stored. Without them, the
+ * builder's own: 2 cm, from the lower left, no margin. A number under 0 is `invalid_number`. */
+export interface FillRules {
+  /** Metres between two modules; under 2 cm, 2 cm. */
+  readonly gap?: number;
+  /** From the setback's lower left, or the spare roof inside it shared out on both sides. */
+  readonly alignment?: "lowerLeft" | "centred";
+  /** Metres kept free round each roof chimney, roof window, existing PV and dormer. */
+  readonly keepOut?: number;
+}
+
+/** Fills a roof face's free roof row by row, joining its field or making it, the field's id
+ * first, of the type `layRow` lays. A first column or row on a face a little off square that
+ * holds no module moves a centimetre in, five times at most, kept only where it lays more; the
+ * setback is never crossed. Refused where no module fits (`no_room`, the face). */
+export interface FillFace {
+  readonly op: "fillFace";
+  /** A roof face, or a fixed one. */
+  readonly face: Id;
+  readonly rules?: FillRules;
+  /** None: the face's field's, else portrait. */
+  readonly orientation?: Orientation;
+}
+
+/** Resize's handle on a module field (`id` the field's): a side of its extent, read from its
+ * modules on its face's sheet, pulled out by `value` metres, in under zero. What a side pulled
+ * out gains is filled in the field's rows and columns, 2 cm apart from its lower left on, where
+ * a module fits; pulled in, the modules no longer wholly inside are deleted, the last taking the
+ * field. Every module that stays keeps its id, place and orientation. */
+export interface FieldHandle {
+  readonly handle: "field";
+  readonly side: "left" | "right" | "bottom" | "top";
+  readonly value: number;
+}
+
+export type ModuleOperation = AddType | LayRow | FillFace | AddString;
 
 /** A module type, as the document carries it. `delete` with its id is refused while a field or a
  * string is of it (`type_in_use`, naming them). */

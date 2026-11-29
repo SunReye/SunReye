@@ -6,7 +6,7 @@ import type { Answer, Datasheet, Engine, Ray, Refused, Triangle } from "@sunreye
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
-import { Listing, type Inverter, type Row, type Wiring } from "./listing.ts";
+import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listing.ts";
 import { Measuring, type Measured } from "./measures.ts";
 import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
@@ -60,6 +60,15 @@ export interface Shell extends Saving {
   readonly wiring?: Wiring;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
+  /** The document's module types, by name, for a field's to be chosen. */
+  readonly types: Wiring["types"];
+  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
+   * it holds modules. */
+  readonly fill?: FaceFill;
+}
+
+export interface FaceFill {
+  readonly clear: boolean;
 }
 
 export interface Surfacing extends Opened {
@@ -181,7 +190,7 @@ export class Surfaces {
     if (isOffered(surfaced)) this.#offers.act(surfaced, menu);
     else if (surfaced === "back") this.#back();
     else if (surfaced === "properties") this.#reach.picks.inspect();
-    else if (surfaced === "save") this.session.save();
+    else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
     else this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
@@ -265,6 +274,7 @@ export class Surfaces {
     const listed = this.#listed();
     const kept = keptOf(this.#reach.engine, this.#inspected);
     const wiring = level === "strings" ? this.listing.wiring() : undefined;
+    const fill = this.#offers.fill;
 
     this.#wired = wiring;
 
@@ -277,6 +287,8 @@ export class Surfaces {
       obstacles: this.#offers.obstacles,
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
+      types: typesOf(this.#reach.picks.known.elements),
+      ...(fill !== undefined && { fill }),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
       ...(wiring !== undefined && { wiring }),

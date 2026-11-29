@@ -4,6 +4,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
 import { copiesOf } from "./copies.ts";
+import { fieldsOn } from "./face-modules.ts";
+import { clears } from "./menu.ts";
 import { wholesOf } from "./wholes.ts";
 import type { Step } from "./keys.ts";
 import type { Picked } from "./filter.ts";
@@ -53,7 +55,12 @@ export class Steps {
     const engine = this.#engine;
     const picks = this.#picks;
 
-    if (action === "delete") return this.edit({ op: "delete", ids: picks.selected });
+    if (action === "delete") {
+      const ids = this.#deleted();
+
+      // A face cleared that holds no modules: nothing to do.
+      return ids.length > 0 && this.edit({ op: "delete", ids });
+    }
 
     if (action === "copy") {
       this.#copied = wholesOf(picks.picked, picks.known);
@@ -66,6 +73,18 @@ export class Steps {
     return action === "duplicate"
       ? this.#duplicate(wholesOf(picks.picked, picks.known))
       : this.stepped(engine[action]());
+  }
+
+  /** What Delete takes: the selection, a roof face's fields in its place where the filter clears
+   * a face's modules (ADR 31). */
+  #deleted(): readonly Id[] {
+    const picks = this.#picks;
+
+    if (!clears(picks.filter.pickable)) return picks.selected;
+
+    return picks.picked.flatMap(({ id, kind }) =>
+      kind === "face" ? fieldsOn(this.#engine, id) : [id],
+    );
   }
 
   /** Copies `originals` beside them, a part with its building unless it is a dormer (ADR 31

@@ -517,6 +517,7 @@
           "layout.module-type",
           "layout.value",
           "layout.document",
+          "layout.module-place",
           "car.size",
           "car.file",
           "car.uri",

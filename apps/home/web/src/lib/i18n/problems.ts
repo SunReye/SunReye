@@ -40,6 +40,7 @@ const TEXTS: Readonly<Record<Code, Text>> = {
   "layout.module-type": m.problem_layout_module_type,
   "layout.value": m.problem_layout_value,
   "layout.document": m.problem_layout_document,
+  "layout.module-place": m.problem_layout_module_place,
   "topology.none": m.problem_topology_none,
   "topology.tree": m.problem_topology_tree,
   "topology.point": m.problem_topology_point,

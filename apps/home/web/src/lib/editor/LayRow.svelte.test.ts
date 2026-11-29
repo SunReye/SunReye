@@ -1,6 +1,7 @@
 // Lay row in the editor (#957, ADR 31): at the Modules level a roof face picked from the list, P
 // chooses Lay row and a tap on the face lays a module, drawn, one unsaved step, and its field is
-// listed. The controller's own cases are `lay-row.test.ts`.
+// listed; Fill face and Clear face from the inspector (#958). The controller's own cases are
+// `lay-row.test.ts` and `face-modules.test.ts`.
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -84,4 +85,29 @@ test("a tap in Lay row on the roof face picked lays a module, and its field is l
   await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
 
   await expect.element(page.getByRole("button", { name: "Modulfeld 1" })).toBeVisible();
+});
+
+test("a roof face picked at the Modules level is filled and cleared from the inspector", async () => {
+  keepOpening();
+  fakeFrames();
+  await render(Editor, {
+    wasm,
+    store,
+    filters: HOME_FILTERS,
+    levels: HOME_LEVELS,
+    refusal: (code: string) => code,
+    document: typed(),
+  });
+  await settle(() => page.getByRole("complementary").query() !== null);
+  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
+  await userEvent.click(page.getByRole("button", { name: "Dachfläche füllen" }));
+  await userEvent.click(page.getByRole("button", { name: "Dachfläche leeren" }));
+
+  await expect
+    .element(page.getByRole("button", { name: "Dachfläche leeren" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .toBeVisible();
 });

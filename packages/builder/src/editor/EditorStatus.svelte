@@ -10,6 +10,12 @@
 
   let { view }: { view: View } = $props();
 
+  const ASKS = {
+    object: m.editor_asks_object,
+    face: m.editor_asks_face,
+    type: m.editor_asks_type,
+  } satisfies Record<NonNullable<View["asks"]>, () => string>;
+
   /** Why the last step was refused, and its warnings, in words. */
   const notices = $derived([
     ...new Set(
@@ -28,7 +34,7 @@
   >
     {#if view.asks !== undefined}
       <span role="status" class="shrink-0">
-        {view.asks === "face" ? m.editor_asks_face() : m.editor_asks_object()}
+        {ASKS[view.asks]()}
       </span>
     {/if}
     {#each notices as notice (notice)}

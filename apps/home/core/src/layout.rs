@@ -70,6 +70,9 @@ enum Refusal {
     /// The geometry engine does not read the document: an unknown format version or field, or
     /// one that does not hold together (ADR 30).
     Document,
+    /// A module needs a new place: off its face, across its setback, or over a roof item or
+    /// another module (ADR 31).
+    ModulePlace,
 }
 
 impl From<Refusal> for Refused {
@@ -79,7 +82,7 @@ impl From<Refusal> for Refused {
                 || format!("/{field}"),
                 |at| format!("/strings/{at}/{field}"),
             )),
-            Refusal::Document => Some("/document".to_owned()),
+            Refusal::Document | Refusal::ModulePlace => Some("/document".to_owned()),
             Refusal::Device | Refusal::Input | Refusal::String | Refusal::ModuleType => None,
         };
         Self {
@@ -99,6 +102,7 @@ impl From<Refusal> for Problem {
             Refusal::ModuleType => Code::LayoutModuleType,
             Refusal::Value { .. } => Code::LayoutValue,
             Refusal::Document => Code::LayoutDocument,
+            Refusal::ModulePlace => Code::LayoutModulePlace,
         };
         Self {
             status: StatusCode::UNPROCESSABLE_ENTITY,
@@ -386,6 +390,10 @@ impl Layouts {
         // Strings under no key could be mapped under none a later save names (ADR 34).
         if engine.key().is_none() && !engine.strings().is_empty() {
             return Err(Refusal::Document.into());
+        }
+        // A module that needs a new place is not stored (ADR 31).
+        if !engine.unplaced().map_err(|_| Refusal::Document)?.is_empty() {
+            return Err(Refusal::ModulePlace.into());
         }
         let stored = self
             .database

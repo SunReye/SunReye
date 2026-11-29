@@ -84,6 +84,7 @@ export class Renderer {
 
     this.#stage.aim(lens);
     this.#model.paint(look.red ?? NONE, look.face);
+    this.#model.modules.lift(look.lifted ?? NONE);
     this.#marks.shade(look.keptFree);
     lens.position.set(...eye);
     lens.up.set(...up);

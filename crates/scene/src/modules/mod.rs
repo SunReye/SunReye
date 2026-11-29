@@ -2,10 +2,14 @@
 //! Where a module lies is measured on its face's sheet ([`Sheet`]); whether it fits there is
 //! [`fit`]'s, and where a row lays them [`laying`]'s.
 
+pub mod filling;
 pub mod fit;
 pub mod free;
 pub mod laying;
+pub mod moving;
+pub mod settle;
 mod sheet;
+pub mod sizing;
 
 pub use sheet::Sheet;
 
@@ -89,6 +93,42 @@ impl ModuleField {
     }
 }
 
+/// The modules among `ids` in `scene`.
+pub fn among(scene: &crate::scene::Scene, ids: &[Id]) -> Vec<Id> {
+    let fields = scene.buildings.iter().flat_map(|building| &building.fields);
+    let held: Vec<Id> = fields
+        .flat_map(|field| field.modules.iter().map(|module| module.id))
+        .collect();
+
+    ids.iter().copied().filter(|id| held.contains(id)).collect()
+}
+
+/// The modules `ids` name in `scene`, a field naming all its own, and the ids that name neither.
+pub fn spread(scene: &crate::scene::Scene, ids: &[Id]) -> (Vec<Id>, Vec<Id>) {
+    let fields: Vec<&ModuleField> = scene
+        .buildings
+        .iter()
+        .flat_map(|building| &building.fields)
+        .collect();
+    let mut modules = Vec::new();
+    let mut others = Vec::new();
+
+    for &id in ids {
+        if let Some(field) = fields.iter().find(|field| field.id == id) {
+            modules.extend(field.modules.iter().map(|module| module.id));
+        } else if fields
+            .iter()
+            .any(|field| field.modules.iter().any(|module| module.id == id))
+        {
+            modules.push(id);
+        } else {
+            others.push(id);
+        }
+    }
+
+    (modules, others)
+}
+
 /// Metres a module of `datasheet` reaches across its face and up it, lying `orientation`.
 pub const fn laid(datasheet: &Datasheet, orientation: Orientation) -> Flat {
     let (short, long) = if datasheet.width <= datasheet.height {
@@ -101,6 +141,55 @@ pub const fn laid(datasheet: &Datasheet, orientation: Orientation) -> Flat {
         Orientation::Portrait => [short, long],
         Orientation::Landscape => [long, short],
     }
+}
+
+/// Where a module of `datasheet` at `at` lying `orientation` lies turned a quarter about its own
+/// centre: its new lower left.
+pub fn quarter(datasheet: &Datasheet, at: Flat, orientation: Orientation) -> Flat {
+    let [across, up] = laid(datasheet, orientation);
+    let half = (across - up) / 2.0;
+
+    rounded([at[0] + half, at[1] - half])
+}
+
+/// Turns each of the modules `ids` in `scene` to what `to` makes of its orientation, a quarter
+/// about its own centre where that changes it.
+pub fn turned(
+    scene: &mut crate::scene::Scene,
+    ids: &[Id],
+    to: impl Fn(Orientation) -> Orientation,
+) {
+    let crate::scene::Scene {
+        buildings,
+        module_types,
+        ..
+    } = scene;
+    let fields = buildings
+        .iter_mut()
+        .flat_map(|building| &mut building.fields);
+    let modules = fields.flat_map(|field| {
+        let datasheet = datasheet(module_types, field.module_type);
+
+        field
+            .modules
+            .iter_mut()
+            .map(move |module| (datasheet, module))
+    });
+    let named = modules.filter(|(_, module)| {
+        ids.contains(&module.id) && to(module.orientation) != module.orientation
+    });
+
+    for (datasheet, module) in named {
+        module.at = datasheet.map_or(module.at, |datasheet| {
+            quarter(datasheet, module.at, module.orientation)
+        });
+        module.orientation = to(module.orientation);
+    }
+}
+
+/// A place on the micrometre, so that rounding's noise never reaches the document.
+pub fn rounded(at: Flat) -> Flat {
+    at.map(|value| (value * 1e6).round() / 1e6 + 0.0)
 }
 
 /// The datasheet of the module type `id` among `types`.

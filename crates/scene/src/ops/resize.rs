@@ -8,6 +8,7 @@ use crate::flat::{ALIGNED, Flat};
 use crate::ground::{self, Size};
 use crate::items::lying::{self, Change as Lying};
 use crate::items::{self, Change};
+use crate::modules::sizing::{self, Side};
 use crate::scene::{Building, Edge, Point, Recipe, Standing};
 use crate::{Code, Id, Refusal, SetPitch};
 
@@ -68,6 +69,8 @@ pub enum Resize {
     Railing { id: Id, value: f64 },
     /// A balcony's floor height: it goes up or down its wall as it is.
     Floor { id: Id, value: f64 },
+    /// A module field's side, pulled out of its extent on its sheet; in under zero (ADR 34).
+    Field { id: Id, side: Side, value: f64 },
 }
 
 /// What a handle sizes, told once from the handle.
@@ -76,6 +79,8 @@ enum Sized {
     Building(Id, Held),
     /// An item, or what stands on the ground, by what the handle is to each kind.
     Item(Id, Takes),
+    /// A module field by a side.
+    Field(Id, Side, f64),
 }
 
 /// What a handle is to a roof item, to an item on a wall and to what stands on the ground; none
@@ -182,6 +187,7 @@ impl Resize {
                 Sized::Item(id, (None, Some(Change::Railing(value)), None))
             }
             Self::Floor { id, value } => Sized::Item(id, (None, Some(Change::Floor(value)), None)),
+            Self::Field { id, side, value } => Sized::Field(id, side, value),
         }
     }
 
@@ -189,6 +195,7 @@ impl Resize {
         match self.sized() {
             Sized::Building(id, held) => building(draft, id, held),
             Sized::Item(id, takes) => item(draft, id, takes),
+            Sized::Field(id, side, value) => sizing::resized(draft, id, side, value),
         }
     }
 }

@@ -1,7 +1,7 @@
 // What the engine's `set` operation sets (ADR 31), as `crates/scene` reads it.
 
 import type { FenceFinish, SurfaceFinish } from "./ground.d.ts";
-import type { Id } from "./names.d.ts";
+import type { Id, Orientation } from "./names.d.ts";
 
 /** What a roof face is covered with: a note only, every face is drawn and shades alike. */
 export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
@@ -93,11 +93,6 @@ export type Property =
       readonly value?: number;
     }
   | {
-      /** A typed string's module type, one the document carries (`unknown_id`, `wrong_kind`). */
-      readonly property: "moduleType";
-      readonly value?: Id;
-    }
-  | {
       /** A typed string's module count, at most 65535 (`invalid_number`). */
       readonly property: "count";
       readonly value?: number;
@@ -111,4 +106,18 @@ export type Property =
       /** A typed string's azimuth in degrees, −180 to 180: 0 south, −90 east, 90 west. */
       readonly property: "azimuth";
       readonly value?: number;
+    }
+  | {
+      /** A module's, turning it a quarter about its own centre; a field's, the one a new module
+       * takes, its modules left as they lie. Refused where a module would not fit, as Lay row's
+       * row is. */
+      readonly property: "orientation";
+      readonly value: Orientation;
+    }
+  | {
+      /** A field's module type, for all its modules at once, each keeping its place, refused where
+       * a module would not fit; a typed string's, cleared on a string only (`no_module_type` on a
+       * field). An id of another kind is `wrong_kind`, an unknown one `unknown_id`, naming it. */
+      readonly property: "moduleType";
+      readonly value?: Id;
     };

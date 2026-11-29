@@ -58,6 +58,7 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
         json!({"op": "duplicate", "ids": [13]}),
         json!({"op": "extendFence", "fence": 88, "to": [30, 25]}),
+        json!({"op": "fillFace", "face": 30}),
         model(),
         json!({"op": "insertPoint", "edge": 8, "offset": 3}),
         json!({"op": "layRow", "face": 30, "start": [7.5, 8.2], "end": [8.8, 8.2], "orientation": "portrait"}),
@@ -114,7 +115,7 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::RoofFromLines(_) => Needs::Outline,
         Operation::DeletePoint(_) => Needs::Split,
         Operation::ExtendFence(_) => Needs::Fence,
-        Operation::LayRow(_) => Needs::ModuleType,
+        Operation::LayRow(_) | Operation::FillFace(_) => Needs::ModuleType,
         Operation::Add(_)
         | Operation::AddRoofItem(_)
         | Operation::AddString(_)
@@ -164,6 +165,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::DrawRectangle(_) => "drawRectangle",
         Operation::Duplicate(_) => "duplicate",
         Operation::ExtendFence(_) => "extendFence",
+        Operation::FillFace(_) => "fillFace",
         Operation::ImportBuilding(_) => "importBuilding",
         Operation::InsertPoint(_) => "insertPoint",
         Operation::LayRow(_) => "layRow",

@@ -390,6 +390,36 @@ impl Engine {
         modules::kept_free(&self.scene, face)
     }
 
+    /// The modules that need a new place (ADR 31): off their face, across its setback, or over
+    /// a roof item or a module of a lower id. A Save is refused while any does. It edits nothing
+    /// and is no step.
+    ///
+    /// # Errors
+    /// Refused during a drag.
+    pub fn unplaced(&self) -> Result<Vec<Id>, Refusal> {
+        self.idle()?;
+
+        let modules: Vec<Id> = elements::listed(&self.scene)
+            .into_iter()
+            .filter(|element| element.kind == crate::Kind::Module)
+            .map(|element| element.id)
+            .collect();
+        let reading = reading::of(&self.scene, &modules)?;
+
+        Ok(modules
+            .into_iter()
+            .filter(|id| {
+                matches!(
+                    reading.derived.get(id),
+                    Some(Derived::Module {
+                        needs_new_place: true,
+                        ..
+                    })
+                )
+            })
+            .collect())
+    }
+
     /// What the scene shades with (ADR 35): the faces and solids handed to the `pv` crate.
     ///
     /// # Errors
@@ -433,17 +463,18 @@ impl Engine {
 /// drag's preview.
 fn ran(
     operation: &Operation,
-    scene: &Scene,
+    before: &Scene,
     next_id: u64,
     dragged: bool,
 ) -> Result<(Scene, u64, Vec<Warning>), Refusal> {
-    let (mut scene, mut next_id) = (scene.clone(), next_id);
+    let (mut scene, mut next_id) = (before.clone(), next_id);
     let mut draft = Draft::new(&mut scene, &mut next_id).dragged(dragged);
 
     operation.run(&mut draft)?;
 
     let warnings = draft.warnings();
 
+    modules::settle::settled(before, &mut scene);
     scene.forget_lost_notes();
     strings::forget_lost_modules(&mut scene);
 

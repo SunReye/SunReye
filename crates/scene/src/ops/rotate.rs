@@ -5,6 +5,7 @@ use crate::draft::Draft;
 use crate::flat::{self, Flat};
 use crate::ground;
 use crate::items::lying;
+use crate::modules::{self, Orientation, fit};
 use crate::{Code, Id, Refusal};
 
 /// Turns a group of buildings, parts, points and what stands on the ground about a centre:
@@ -27,6 +28,12 @@ impl Rotate {
 
         if !x.is_finite() || !z.is_finite() || !self.angle.is_finite() {
             return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        let modules = modules::among(draft.scene, &self.ids);
+
+        if !modules.is_empty() {
+            return self.modules(draft, &modules);
         }
 
         let lain = lying::among(draft.scene, &self.ids);
@@ -69,6 +76,41 @@ impl Rotate {
 
         shape::untouched(draft.scene, &moved, &touching)?;
         shape::unlapped(draft.scene, &moved, &overlapping)
+    }
+
+    /// Turns the modules `laid` (ADR 31): each a quarter about its own centre, for every odd
+    /// number of whole quarters the turn rounds to, alone.
+    fn modules(&self, draft: &mut Draft<'_>, laid: &[Id]) -> Result<(), Refusal> {
+        let others: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| !laid.contains(id))
+            .collect();
+
+        selection::known(draft.scene, &others)?;
+
+        if !others.is_empty() {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: others,
+            });
+        }
+
+        if (self.angle / 90.0).round().rem_euclid(2.0) == 0.0 {
+            return Ok(());
+        }
+
+        modules::turned(draft.scene, laid, |orientation| match orientation {
+            Orientation::Portrait => Orientation::Landscape,
+            Orientation::Landscape => Orientation::Portrait,
+        });
+
+        draft
+            .scene
+            .buildings
+            .iter()
+            .try_for_each(|building| fit::placed(building, &draft.scene.module_types, laid))
     }
 
     /// Turns the roof items `lain` in their faces, alone.
