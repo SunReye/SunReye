@@ -31,8 +31,8 @@ export interface Mesh {
  * heights are over its wall line, measured from what it stands on; a face's area is its own, sloped, overhang included. An item
  * reads where it is now, after every split, join and merge, and needs a new place where its
  * part, edge or face is gone, it reaches past its edge's end or its part is open, and an opening
- * also where it breaks its rule there: above its wall's top edge, a door off the ground, or
- * sharing wall with an opening of a lower id. */
+ * or a balcony also where it breaks its rule there: above its wall's top edge, a door off the
+ * ground, or sharing wall with an item of a lower id. */
 export type Derived =
   | {
       readonly kind: "part";
@@ -185,14 +185,14 @@ export interface Ray {
   readonly direction: Position;
 }
 
-/** What kind of element a ray strikes: only these have a surface. An opening is struck in front
- * of its wall. */
+/** What kind of element a ray strikes: only these have a surface. An opening or a balcony is
+ * struck in front of its wall. */
 export type Struck = "face" | "wall" | "opening" | "balcony";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
-  /** A roof face's id (a fixed one's too), an opening's, or a wall's: its wall-line edge's, as its
-   * mesh is keyed. */
+  /** A roof face's id (a fixed one's too), an opening's or a balcony's, or a wall's: its wall-line
+   * edge's, as its mesh is keyed. */
   readonly id: Id;
   readonly kind: Struck;
   readonly building: Id;
