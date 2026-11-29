@@ -191,6 +191,8 @@ pub enum Code {
     NothingToRedo,
     /// No step is left to take back.
     NothingToUndo,
+    /// An item would stand on a wall of an open part, which has none.
+    OpenPart,
     /// A preview names another operation than its drag began with.
     OtherOperation,
     /// A dormer would not stand wholly on its face.

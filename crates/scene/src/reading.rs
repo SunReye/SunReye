@@ -149,7 +149,7 @@ impl Reading {
         }
     }
 
-    /// A wall item of a kind: its values, and its mesh where its wall stands.
+    /// A wall item of a kind: its values, and its mesh where its wall is built.
     fn stood(&mut self, building: &Building, stood: &Stood, roof: Option<&Roof>) {
         let part = building.parts.iter().find(|part| part.id == stood.part);
         let wall = part
@@ -160,10 +160,13 @@ impl Reading {
             .as_ref()
             .is_some_and(|wall| items::broken(building, wall, stood, Against::Earlier).is_none());
 
-        self.derived
-            .insert(stood.id, items::derived(wall.as_ref(), stood, !held));
+        // An open part's wall is not built: nothing is drawn in it.
+        let built = wall.as_ref().filter(|wall| !wall.open);
 
-        if let Some(wall) = &wall {
+        self.derived
+            .insert(stood.id, items::derived(built, stood, !held));
+
+        if let Some(wall) = built {
             self.meshes.insert(stood.id, items::drawn(wall, stood));
         }
     }

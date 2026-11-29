@@ -179,6 +179,7 @@
   "editor_level_list": "Objects",
   "editor_refusal_above_wall_top": "That would reach above the wall's top edge.",
   "editor_refusal_door_off_ground": "A door stands on the ground.",
+  "editor_refusal_open_part": "An open part has no walls.",
   "editor_refusal_no_room": "No wall has room for it.",
   "editor_refusal_overlapping_opening": "There is an opening there already.",
   "editor_refusal_past_wall_end": "That would reach past the wall's end.",

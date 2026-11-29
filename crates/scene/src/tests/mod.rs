@@ -27,6 +27,7 @@ mod nearby;
 mod open_part;
 mod opening_edits;
 mod opening_look;
+mod opening_open_part;
 mod openings;
 mod pick;
 mod place_dormer;

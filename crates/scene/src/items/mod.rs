@@ -97,7 +97,8 @@ pub fn wall_of(building: &Building, part: Id, edge: Id) -> Option<Wall> {
 }
 
 /// Why `stood` does not stand so on `wall` of `building`, by its kind's rule (ADR 35), naming
-/// what is in its way: its wall's edge, or the items it shares wall with. None where it does.
+/// what is in its way: its part where that is open, its wall's edge, or the items it shares
+/// wall with. None where it does.
 pub fn broken(
     building: &Building,
     wall: &Wall,
@@ -105,6 +106,13 @@ pub fn broken(
     against: Against,
 ) -> Option<Refusal> {
     let WallKind::Opening(opening) = stood.object;
+
+    if wall.open {
+        return Some(Refusal {
+            code: Code::OpenPart,
+            ids: vec![stood.part],
+        });
+    }
 
     if let Some(code) = opening.broken(wall, stood.span()) {
         let ids = if code == Code::InvalidNumber {
@@ -156,8 +164,13 @@ const APART: f64 = 0.2;
 const STEPS_A_METRE: f64 = 10.0;
 
 /// The first free place for `stood` on `wall` (ADR 35): the offset nearest the edge's start,
-/// off the wall's corners, where its rule holds and it stands apart from every other item.
+/// off the wall's corners, where its rule holds and it stands apart from every other item. An
+/// open part's wall has none.
 pub fn free(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
+    if wall.open {
+        return None;
+    }
+
     let last = wall.length - CLEAR - stood.width;
     // Tenths of a metre, counted whole: no step adds its rounding to the next.
     let offsets = (0_u32..).map(|step| (CLEAR * STEPS_A_METRE + f64::from(step)) / STEPS_A_METRE);

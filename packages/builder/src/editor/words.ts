@@ -25,6 +25,7 @@ const WORDS = {
   nothing_to_redo: m.editor_refusal_nothing_to_redo,
   nothing_to_undo: m.editor_refusal_nothing_to_undo,
   off_face: m.editor_refusal_off_face,
+  open_part: m.editor_refusal_open_part,
   other_operation: m.editor_refusal_other_operation,
   overhang_shrunk: m.editor_refusal_overhang_shrunk,
   overlapping_opening: m.editor_refusal_overlapping_opening,

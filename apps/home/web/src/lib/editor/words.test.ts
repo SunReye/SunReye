@@ -25,6 +25,7 @@ const WHYS: readonly Why[] = [
   "nothing_to_redo",
   "nothing_to_undo",
   "off_face",
+  "open_part",
   "other_operation",
   "overhang_shrunk",
   "overlapping_opening",

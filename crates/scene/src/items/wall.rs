@@ -18,6 +18,8 @@ pub struct Wall {
     stretches: Vec<Stretch>,
     /// Its part stands on the ground: a door stands in no other wall.
     pub grounded: bool,
+    /// Its part is open (ADR 30): no wall is built here, and nothing stands in it.
+    pub open: bool,
 }
 
 /// One stretch of wall: from where to where along the edge, and its top edge's corners between,
@@ -58,6 +60,7 @@ impl Wall {
             foot: [from, to].map(|at| roof::foot(building, part, at)),
             stretches: stretches.collect(),
             grounded: part.standing == Standing::Ground,
+            open: part.open,
         })
     }
 
