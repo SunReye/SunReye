@@ -43,7 +43,7 @@ test("in Select a click on an opening in Dach picks it, and a click beside it it
   expect(editor.view.selection).toEqual([HOUSE.part]);
 });
 
-test("in Select an opening's menu moves, sizes and deletes it, and Delete takes it out alone", () => {
+test("in Select an opening's menu moves, sizes, duplicates and deletes it, and Delete takes it out alone", () => {
   const { editor, engine } = bench(windowed());
 
   clickAt(editor, ON_PANE, RIGHT);
@@ -54,7 +54,7 @@ test("in Select an opening's menu moves, sizes and deletes it, and Delete takes 
     { action: "rotate", why: "wrong_kind" },
     { action: "resize" },
     { action: "editShape", why: "wrong_kind" },
-    { action: "duplicate", why: "wrong_kind" },
+    { action: "duplicate" },
     { action: "delete" },
     { action: "properties" },
   ]);
@@ -233,16 +233,4 @@ test("in Select an opening no wall has room for is not added and says why", () =
 
   expect(saved(engine)).toBe(before);
   expect(editor.view.refused).toEqual({ code: "no_room", ids: [1] });
-});
-
-test("in Select Ctrl+D on an opening copies nothing: its Duplicate waits for #946", () => {
-  const { editor, engine, calls } = bench(windowed());
-  const before = saved(engine);
-
-  clickAt(editor, ON_PANE);
-  calls.length = 0;
-  key(editor, "d", { ctrl: true });
-
-  expect(applied(calls)).toEqual([]);
-  expect(saved(engine)).toBe(before);
 });
