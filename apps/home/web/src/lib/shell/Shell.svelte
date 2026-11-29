@@ -51,16 +51,20 @@
     <Rail touch={shell === "rail-open"} {current} {admin} />
   {/if}
 
-  <!-- The page ends above the bar; a screen as tall as the screen subtracts `--bar-clear`. -->
+  <!-- The page ends above the bar; a screen as tall as the screen subtracts `--bar-clear`, and
+       `--strip-clear` while the strip stands above it. -->
   <div
     class={[
       "relative min-h-dvh",
       shell === "bar" && "pb-(--bar-clear) [--bar-clear:calc(84px+env(safe-area-inset-bottom))]",
+      strip && "[--strip-clear:2.75rem]",
     ]}
     style:padding-left="{railed ? GUTTER : 0}px"
   >
     {#if strip}
-      <Connection strip />
+      <div class="flex h-(--strip-clear)">
+        <Connection strip />
+      </div>
     {/if}
     <!-- One grid cell, so nothing reflows: the leaving and the arriving screen slide through it. -->
     <div class="grid overflow-x-clip">

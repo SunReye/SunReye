@@ -94,3 +94,51 @@ test("on the phone a lost stream shows above the screen", async () => {
     .element(screen.getByRole("status").filter({ hasText: "Verbindung getrennt" }))
     .toBeVisible();
 });
+
+/** A screen as tall as the screen less the bar and the strip, as the builder is. */
+const full = createRawSnippet(() => ({
+  render: () =>
+    `<main data-testid="full" style="height: calc(100dvh - var(--bar-clear, 0px) - var(--strip-clear, 0px))"></main>`,
+}));
+
+test("a screen as tall as the screen less the strip leaves no page to scroll while the strip shows", async () => {
+  streamed({ devices: FRESH.devices, lost: NOW - 5000 });
+
+  const screen = await render(Shell, {
+    shell: "rail",
+    current: "/builder",
+    admin: false,
+    goto,
+    children: full,
+  });
+
+  await expect
+    .element(screen.getByRole("status").filter({ hasText: "Verbindung getrennt" }))
+    .toBeVisible();
+  expect(screen.getByTestId("full").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    window.innerHeight,
+  );
+  expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+});
+
+test("on the phone a screen as tall as the screen less the strip and the bar ends above the bar", async () => {
+  await page.viewport(390, 800);
+  streamed({ devices: FRESH.devices, lost: NOW - 5000 });
+
+  const screen = await render(Shell, {
+    shell: "bar",
+    current: "/builder",
+    admin: false,
+    goto,
+    children: full,
+  });
+
+  const bar = screen.getByRole("navigation", { name: "Hauptnavigation" }).element();
+
+  await expect
+    .element(screen.getByRole("status").filter({ hasText: "Verbindung getrennt" }))
+    .toBeVisible();
+  expect(screen.getByTestId("full").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    bar.getBoundingClientRect().top,
+  );
+});
