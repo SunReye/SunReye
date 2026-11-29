@@ -1,7 +1,14 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
 import { connect } from "../api/core.ts";
-import { dashboard, keptChoice, sceneLayout } from "./dashboard.ts";
+import { problem, scripted } from "../api/core.harness.ts";
+import {
+  bodyReader,
+  connectedLoadpoints,
+  dashboard,
+  keptChoice,
+  sceneLayout,
+} from "./dashboard.ts";
 
 const able = { scene: true, webgl2: true, lowPower: false, choice: null } as const;
 
@@ -51,4 +58,28 @@ test("only a layout with a scene opens the 3D scene; none, a refusal or no core 
   });
   expect(await sceneLayout(serving(JSON.stringify(layout)))).toBeNull();
   expect(await sceneLayout(serving())).toBeNull();
+});
+
+test("the cars parked are the loadpoints reporting a connected vehicle; none before the stream answers", () => {
+  const devices = {
+    "0": { "grid.power": 300 },
+    "4": { "ev.connected": 1, "ev.charge.power": 7200 },
+    "5": { "ev.connected": 0 },
+    "6": { "ev.connected": 1 },
+  };
+
+  expect(connectedLoadpoints({ devices })).toEqual([4, 6]);
+  expect(connectedLoadpoints({ problem: "auth.required" })).toEqual([]);
+  expect(connectedLoadpoints()).toEqual([]);
+});
+
+test("an uploaded car body is read as its bytes, and as none where the core refuses it", async () => {
+  const read = bodyReader(
+    connect(scripted(new Response(new Uint8Array([1, 2, 3])), problem(404, "car.none"))),
+  );
+
+  const stored = await read("ab".repeat(32));
+
+  expect(stored && new Uint8Array(stored)).toEqual(new Uint8Array([1, 2, 3]));
+  expect(await read("cd".repeat(32))).toBeUndefined();
 });

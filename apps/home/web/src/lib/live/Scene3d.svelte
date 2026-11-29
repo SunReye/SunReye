@@ -7,11 +7,17 @@
   let {
     layout,
     locked,
+    connected,
+    body,
     onready,
     onerror,
   }: {
     layout: SceneLayout;
     locked: boolean;
+    /** The loadpoints reporting a connected vehicle. */
+    connected: readonly number[];
+    /** Reads an uploaded car body. */
+    body: (id: string) => Promise<ArrayBuffer | undefined>;
     /** The first frame is on screen and the scene has started to fade in. */
     onready: () => void;
     onerror: (reason: SceneFailure) => void;
@@ -40,7 +46,15 @@
   {#await load() then scene}
     {#if scene !== null}
       {@const { LiveScene, wasm } = scene}
-      <LiveScene {wasm} document={layout.document} {locked} {onready} {onerror} />
+      <LiveScene
+        {wasm}
+        document={layout.document}
+        {locked}
+        {connected}
+        {body}
+        {onready}
+        {onerror}
+      />
     {/if}
   {/await}
 </div>

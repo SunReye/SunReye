@@ -12,6 +12,7 @@ import {
 } from "three";
 import { cssColour } from "../scene/backdrop.ts";
 import { Burst } from "../scene/burst.ts";
+import { frameLimit } from "../scene/frame-limit.svelte.ts";
 import { daylight, theme } from "../scene/light.ts";
 import { EMPTY } from "../scene/plot.ts";
 import { openStudio, type Opened } from "../scene/studio-look.svelte.ts";
@@ -30,6 +31,8 @@ export class Stage {
   readonly #watch: MutationObserver;
   readonly #stop: () => void;
   readonly #burst: Burst;
+  /** Holds every frame drawn to this browser's frame limit (ADR 21). */
+  readonly #pace = frameLimit.pace();
 
   /** A studio on `canvas` through `camera`, with tilt-shift and depth of field off while
    * `editing`; `changed` asks for a redraw when its look does; no picture is refined while
@@ -74,6 +77,11 @@ export class Stage {
     this.studio.render();
     this.#opened.settle();
     this.#burst.start();
+  }
+
+  /** Whether a frame may be drawn `now`: the frame limit holds it back otherwise. */
+  due(now: number): boolean {
+    return this.#pace.take(now);
   }
 
   /** The picture is about to change: what refined the last one is void. */

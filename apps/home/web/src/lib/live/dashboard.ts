@@ -1,5 +1,5 @@
 // Which dashboard a browser opens on (ADR 11, 20).
-import type { Core, Layout } from "../api/core.ts";
+import type { Core, Layout, Live } from "../api/core.ts";
 
 export type View = "3d" | "2d";
 
@@ -45,3 +45,23 @@ export async function sceneLayout(
     ? null
     : { ...read, document: read.document };
 }
+
+/** The devices reporting a connected vehicle, whose car places park a car (ADR 35 *Car places*);
+ * none until the stream answers. */
+export function connectedLoadpoints(live?: Live): number[] {
+  if (live === undefined || "problem" in live) return [];
+
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the core's own values.
+  return Object.entries(live.devices).flatMap(([id, series]) =>
+    series["ev.connected"] === 1 ? [Number(id)] : [],
+  );
+}
+
+/** Reads an uploaded car body's bytes from the core; none where it refuses. */
+export const bodyReader =
+  (core: Readonly<Pick<Core, "carBody">>) =>
+  async (id: string): Promise<ArrayBuffer | undefined> => {
+    const read = await core.carBody(id);
+
+    return "problem" in read ? undefined : read;
+  };
