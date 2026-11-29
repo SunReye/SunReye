@@ -195,7 +195,8 @@ impl Add {
                 let (building, wall) = walled(draft.scene, spot.part, spot.wall)?;
                 let (offset, object) =
                     items::at_spot(&wall, width, object, [spot.along, spot.height]);
-                let at = items::floored(&wall, stood(spot.part, spot.wall, offset, object), floor);
+                let at = stood(spot.part, spot.wall, offset, object);
+                let at = items::floored(building, &wall, at, floor);
 
                 stand(building, &wall, &at)
             }

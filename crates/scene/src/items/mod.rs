@@ -215,13 +215,32 @@ pub enum Floor {
 }
 
 /// `stood` with its floor had as `floor` says, on `wall` where it stands.
-pub fn floored(wall: &Wall, stood: Stood, floor: Floor) -> Stood {
+fn fitted(wall: &Wall, stood: Stood, floor: Floor) -> Stood {
     match (stood.object, floor) {
         (WallKind::Balcony(balcony), Floor::Fitted) => Stood {
             object: WallKind::Balcony(balcony.fitted(wall, stood.span())),
             ..stood
         },
         (WallKind::Opening(_), _) | (WallKind::Balcony(_), Floor::Sent) => stood,
+    }
+}
+
+/// The floors `stood` may take where it stands, first to last: fitted, then as it came, the
+/// usual one. A lowered slab that would cross a window keeps the usual floor over it.
+fn floors(wall: &Wall, stood: Stood, floor: Floor) -> [Stood; 2] {
+    [fitted(wall, stood, floor), stood]
+}
+
+/// `stood` on `wall` of `building` with the first floor of [`floors`] it stands by: the fitted
+/// one where neither does, so its refusal names what is in its way there.
+pub fn floored(building: &Building, wall: &Wall, stood: Stood, floor: Floor) -> Stood {
+    let [first, usual] = floors(wall, stood, floor);
+    let stands = |at: &Stood| broken(building, wall, at, Against::Every).is_none();
+
+    if stands(&first) || !stands(&usual) {
+        first
+    } else {
+        usual
     }
 }
 
@@ -261,10 +280,13 @@ fn scan(
 
     offsets
         .take_while(|offset| *offset <= last + crate::flat::NEAR)
-        .map(|offset| floored(wall, Stood { offset, ..*stood }, floor))
-        .find(|at| {
-            ruled(wall, at).is_none()
-                && sharing(building, wall, at, Against::Every, APART).is_empty()
+        .find_map(|offset| {
+            floors(wall, Stood { offset, ..*stood }, floor)
+                .into_iter()
+                .find(|at| {
+                    ruled(wall, at).is_none()
+                        && sharing(building, wall, at, Against::Every, APART).is_empty()
+                })
         })
 }
 

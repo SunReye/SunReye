@@ -224,7 +224,7 @@ fn a_balcony_added_at_a_wall_spot_has_its_middle_there_and_a_floor_its_wall_hold
     engine.undo().unwrap();
     apply(
         &mut engine,
-        &opening("window", 8, 4.0, &json!({"sill": 1.5, "height": 0.9})),
+        &opening("window", 8, 4.0, &json!({"sill": 1.5, "height": 1.3})),
     )
     .unwrap();
     assert_eq!(
@@ -263,6 +263,23 @@ fn a_balcony_added_on_a_building_takes_the_first_free_place_on_its_walls() {
         [&read(&engine, 14)["offset"], &read(&engine, 14)["floor"]],
         [&json!(3.7), &json!(2.8)]
     );
+}
+
+#[test]
+fn a_balcony_whose_lowered_slab_would_cross_a_window_keeps_the_usual_floor_over_it() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+    let spot = json!({"spot": {"part": 2, "wall": 8, "along": 5.0, "height": 1.0}});
+
+    // A window in its usual size, 0.9 m to 2.3 m up, under the balcony's middle: a slab at 2 m
+    // would cross it, one at 2.8 m stands over it.
+    apply(&mut engine, &opening("window", 8, 4.0, &json!({}))).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "add", "object": {"kind": "balcony"}, "place": spot}),
+    )
+    .unwrap();
+
+    assert_eq!(read(&engine, 14)["floor"], json!(2.8));
 }
 
 #[test]

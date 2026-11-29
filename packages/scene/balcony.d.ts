@@ -6,7 +6,8 @@ import type { Id } from "./names.d.ts";
 /** A balcony `add` adds: a slab out from a wall, 20 cm thick under its floor, its railing on its
  * three free sides. A size left out is the usual one: 3 m wide, 1.2 m deep, its floor 2.8 m up,
  * its railing 1 m. In the first free place or at a wall spot a floor left out is lowered, to the
- * decimetre, until the railing stays under the wall's top edge, never under 20 cm. Refused without a positive width, depth or floor, or with a railing under 0
+ * decimetre, until the railing stays under the wall's top edge, never under 20 cm, unless the
+ * lowered slab would cross an opening the usual one clears. Refused without a positive width, depth or floor, or with a railing under 0
  * (`invalid_number`); past its wall's ends (`past_wall_end`); its floor above its wall's top edge
  * (`above_wall_top`); on an open part (`open_part`); its slab crossing an opening
  * (`overlapping_opening`); or between slab underside and railing top overlapping another balcony
