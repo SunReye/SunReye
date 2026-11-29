@@ -158,3 +158,22 @@ test("an uploaded body is scaled so its longer side is the place's length; one u
   expect(Math.max(uploaded?.x ?? 0, uploaded?.z ?? 0)).toBeCloseTo(6);
   expect(Math.max(fallen?.x ?? 0, fallen?.z ?? 0)).toBeCloseTo(4);
 });
+
+test("a stored document loaded parks its connected car, as the dashboard opens one", async () => {
+  const drawn = openEngine(instance.exports);
+
+  done(drawn.apply(place([2, 2], { device: 4 })));
+
+  const saved = drawn.save();
+
+  if (saved instanceof Object) throw new TypeError(saved.refused.code);
+
+  const scene = new Object3D();
+  const parked = new Parking(scene, () => {});
+
+  parked.learn(done(openEngine(instance.exports).load(saved)));
+  parked.park(new Set([4]), { template: () => Promise.resolve(body()), still: () => true });
+  await until(() => cars(scene).length > 0);
+
+  expect(micro(cars(scene)[0]?.position.toArray() ?? [])).toEqual([2, 0, 2]);
+});

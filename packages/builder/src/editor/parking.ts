@@ -109,18 +109,23 @@ export class Parking {
     return loading;
   }
 
-  /** Shows `materials` over about 350 ms from nothing, at once while motion is `still`. */
+  /** Shows `materials` over about 350 ms from nothing to their own opacity, at once while motion
+   * is `still`. */
   #fade(materials: readonly Material[], still: boolean): void {
     this.#changed();
 
     if (still || materials.length === 0) return;
 
     const start = performance.now();
+    // Each to its own opacity: an upload's glass stays as see-through as it came.
+    const own = materials.map(({ opacity, transparent }) => ({ opacity, transparent }));
 
-    const shown = (opacity: number) => {
-      for (const material of materials) {
-        material.transparent = opacity < 1;
-        material.opacity = opacity;
+    const shown = (share: number) => {
+      for (const [at, material] of materials.entries()) {
+        const { opacity, transparent } = own[at] ?? { opacity: 1, transparent: false };
+
+        material.transparent = transparent || share < 1;
+        material.opacity = opacity * share;
         material.needsUpdate = true;
       }
     };
