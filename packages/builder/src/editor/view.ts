@@ -66,18 +66,20 @@ const unchanged = (before: Parts, after: Parts): boolean =>
 
 /** What `mode` waits for with `picking`'s selection: an object, one object, or Lay row's type
  * where the document has none, else its face. */
-function asksOf(mode: Mode, { selection, inspected }: Picking, typed: boolean): View["asks"] {
+function asksOf(mode: Mode, picking: Picking, typed: boolean): View["asks"] {
+  if (mode === "layRow") return layRowAsks(picking, typed);
+
+  const { selection } = picking;
   const several = SINGLE.includes(mode) && selection.length > 1;
 
-  if (GRIPPED.includes(mode) && (selection.length === 0 || several)) return "object";
+  return GRIPPED.includes(mode) && (selection.length === 0 || several) ? "object" : undefined;
+}
 
-  const faced = inspected.length === 1 && inspected[0]?.kind === "face";
-
-  if (mode !== "layRow") return undefined;
-
+/** What Lay row waits for: a module type where the document has none, else one roof face. */
+function layRowAsks({ inspected }: Picking, typed: boolean): View["asks"] {
   if (!typed) return "type";
 
-  return faced ? undefined : "face";
+  return inspected.length === 1 && inspected[0]?.kind === "face" ? undefined : "face";
 }
 
 function viewOf({

@@ -5,7 +5,7 @@
 // mode, a roof chimney or what stands on the ground in Resize; a fence in Edit shape has its
 // points as a drawing's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id } from "@sunreye/scene";
+import type { Answer, Engine, Id, Reading } from "@sunreye/scene";
 import { EDIT_POINTS, isOnGround, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
@@ -100,10 +100,15 @@ export class Grips {
     if (ids.some((id) => unedited(reading.derived.get(id)?.kind))) return undefined;
 
     const grip = gripOf(reading);
-    const item = itemOf(reading, ids, mode);
+
+    return grip && this.#fixed(mode, ids, reading, grip);
+  }
+
+  /** `grip` with the handles of `mode` that stand on the model, where it has them. */
+  #fixed(mode: Mode, ids: readonly Id[], reading: Reading, grip: Grip): Grip | undefined {
     const fields = fieldHandles(mode, ids, reading);
 
-    if (grip !== undefined && fields !== undefined) {
+    if (fields !== undefined) {
       this.#following = following(
         fields,
         (on) => on,
@@ -113,7 +118,9 @@ export class Grips {
       return { ...grip, fixed: fields };
     }
 
-    if (grip === undefined || !owned(mode, item)) return grip;
+    const item = itemOf(reading, ids, mode);
+
+    if (!owned(mode, item)) return grip;
 
     this.#following =
       item === undefined

@@ -95,34 +95,51 @@ export class Lifting {
 
     if (!lift.moving && still(from, pixel)) return true;
 
+    const now = this.#held(desk);
+
+    if (now === undefined) return false;
+
+    const moving = now.moving ? now : this.#begun(now, desk);
+
+    if (moving !== undefined) this.#dragged(moving, ray, desk);
+
+    return true;
+  }
+
+  /** The lift once time has passed, where its modules are lifted; it goes where they are not. */
+  #held(desk: Desk): Lift | undefined {
     this.tick(desk);
 
     const now = this.#lift;
 
-    if (now === undefined || !now.lifted) {
-      this.#drop();
+    if (now?.lifted === true) return now;
 
-      return false;
-    }
+    this.#drop();
 
-    let moving = now;
+    return undefined;
+  }
 
-    if (!now.moving) {
-      if (!desk.drag.begin(moveOf(now.ids, now.from, now.from))) {
-        this.#drop();
-
-        return true;
-      }
-
-      moving = { ...now, from: struck(now.ray, desk) ?? now.from, moving: true };
-      this.#set(moving);
-    }
-
+  /** The lift's drag previewed to where `ray` strikes the roof, where it strikes it. */
+  #dragged({ ids, from }: Lift, ray: Ray, desk: Desk): void {
     const to = struck(ray, desk);
 
-    if (to !== undefined) desk.drag.preview(moveOf(moving.ids, moving.from, to));
+    if (to !== undefined) desk.drag.preview(moveOf(ids, from, to));
+  }
 
-    return true;
+  /** The drag of `lift`'s modules begun: from where its press strikes the roof under them. None
+   * where the engine refuses it, and the lift goes. */
+  #begun(lift: Lift, desk: Desk): Lift | undefined {
+    if (!desk.drag.begin(moveOf(lift.ids, lift.from, lift.from))) {
+      this.#drop();
+
+      return undefined;
+    }
+
+    const moving = { ...lift, from: struck(lift.ray, desk) ?? lift.from, moving: true };
+
+    this.#set(moving);
+
+    return moving;
   }
 
   /** The press let go: answers whether it ended the lift's drag, one step. */

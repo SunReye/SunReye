@@ -9,7 +9,7 @@ import type { Mode } from "./filter.ts";
 import type { Gesture } from "./gesture.ts";
 import { gone } from "./sizes.ts";
 
-type Side = FieldHandle["side"];
+export type Side = FieldHandle["side"];
 
 /** A handle on the side `side` of the field `id`, at `at`, pulled out along `axis`. */
 export interface FieldSizer {

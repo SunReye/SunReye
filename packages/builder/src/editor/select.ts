@@ -43,17 +43,11 @@ class Select implements ChosenMode {
   }
 
   pointer(input: Pointed, desk: Desk): void {
-    const { phase, id, button } = input;
+    const { phase, id } = input;
     const held = this.#held;
 
-    if (phase === "down" && held !== undefined && held.id !== id) {
-      // A second finger puts a held module back.
-      this.#lifting.cancelled(desk);
-    } else if (phase === "down") {
-      this.#held = button === 0 ? pressOf(input) : held;
-
-      if (button === 0 && !input.modifiers.shift) this.#lifting.pressed(input, desk);
-    } else if (held?.id === id) this.#held = this.#pressing(held, input, desk);
+    if (phase === "down") this.#down(input, desk);
+    else if (held?.id === id) this.#held = this.#pressing(held, input, desk);
     else hovering(input, desk);
 
     this.#refresh();
@@ -74,6 +68,22 @@ class Select implements ChosenMode {
   tick(desk: Desk): void {
     this.#lifting.tick(desk);
     this.#refresh();
+  }
+
+  /** A pointer went down: a press of the left button, which may lift a module, unless another
+   * press is held, whose module a second finger puts back. */
+  #down(input: Pointed, desk: Desk): void {
+    const held = this.#held;
+
+    if (held !== undefined && held.id !== input.id) {
+      this.#lifting.cancelled(desk);
+
+      return;
+    }
+
+    this.#held = input.button === 0 ? pressOf(input) : held;
+
+    if (input.button === 0 && !input.modifiers.shift) this.#lifting.pressed(input, desk);
   }
 
   /** A pointer of the press `press`: the lift's drag, else Select's own. */

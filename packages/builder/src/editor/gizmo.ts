@@ -3,7 +3,7 @@
 // the engine's reading of the selection; which handles show, and which one a press is on, from
 // the camera. Loads no three.js.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Id, ModuleValues, Reading } from "@sunreye/scene";
+import type { Derived, Id, ModuleValues, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
 import type { RoofHandle } from "./roof-handles.ts";
 import type { GroundSizer } from "./obstacle-handles.ts";
@@ -175,6 +175,12 @@ function cornersOf({ corner, across, up }: ModuleValues): readonly Vec3[] {
   return [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
 }
 
+/** `extent` widened to a point, or to a module's four corners on the roof, as it has no mesh. */
+function seen(extent: Extent, value: Derived): void {
+  if (value.kind === "point") extent.see(value.x, 0, value.z);
+  else if (value.kind === "module") for (const [x, y, z] of cornersOf(value)) extent.see(x, y, z);
+}
+
 /** The extent of `reading`'s meshes and points; none where it has neither. A running bound, as
  * a large selection's vertices are too many to spread into one call. */
 function extentOf({ meshes, derived }: Reading): readonly number[] | undefined {
@@ -184,11 +190,7 @@ function extentOf({ meshes, derived }: Reading): readonly number[] | undefined {
     for (let at = 0; at < positions.length; at += 3)
       extent.see(positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0);
 
-  for (const value of derived.values()) {
-    if (value.kind === "point") extent.see(value.x, 0, value.z);
-    // A module has no mesh: its place's four corners on the roof.
-    else if (value.kind === "module") for (const [x, y, z] of cornersOf(value)) extent.see(x, y, z);
-  }
+  for (const value of derived.values()) seen(extent, value);
 
   return Number.isFinite(extent.bounds[0]) ? extent.bounds : undefined;
 }
