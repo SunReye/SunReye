@@ -12,7 +12,7 @@ use tokio::sync::watch;
 use super::SolarForecast;
 use crate::bus::{Bus, DeviceId};
 use crate::correction::{Cell as Learned, Grid};
-use crate::layout::{Datasheet, Draft, Inverters, Layouts, StringDraft, Types, Wiring};
+use crate::layout::{Datasheet, Draft, Inverters, Layouts, StringDraft, Wiring};
 use crate::location::Location;
 use crate::profiles::{Catalogue, Chosen};
 use crate::storage::{Issue, Keep, Policy, Storage};
@@ -712,16 +712,17 @@ async fn the_inverter_forecast_is_capped_at_its_inverter_types_ac_rating() {
         efficiency: 97.0,
         inputs: vec![input; 2],
     };
-    let types = Types {
-        inverter_types: [(INVERTER.0, datasheet)].into(),
-        battery_types: std::collections::BTreeMap::new(),
-    };
+    // The document carries the type (ADR 34).
+    let document = serde_json::json!({
+        "version": 1, "nextId": 1,
+        "scene": {"buildings": [], "inverterTypes": {INVERTER.0.to_string(): datasheet}},
+    });
     plant
         .layouts
         .change(
             at(0),
             Draft {
-                types,
+                document: document.to_string(),
                 ..Draft::new(vec![
                     plant.string(None, 1, 180.0, 16),
                     plant.string(None, 2, 180.0, 14),

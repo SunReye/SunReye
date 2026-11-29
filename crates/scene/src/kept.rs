@@ -67,10 +67,7 @@ impl Kept {
 
             (
                 building.id,
-                kept.map_or_else(
-                    || Arc::new(drawn(building, scene)),
-                    Arc::clone,
-                ),
+                kept.map_or_else(|| Arc::new(drawn(building, scene)), Arc::clone),
             )
         });
 

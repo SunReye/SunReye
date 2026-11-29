@@ -1,15 +1,15 @@
-//! Inverter and battery types in the PV layout (ADR 27): copied by value per device, read before
-//! the device's profile.
+//! Inverter and battery types in the PV layout (ADR 27, 34): copied by value per device into the
+//! document, read before the device's profile.
 
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use super::layout::string;
+use super::layout::send;
 use super::{Core, get, json as body_of, with_cookie};
 
 /// A three-input inverter whose datasheet differs from the Deye profile's two inputs and 800 V,
 /// made up where the ticket is silent.
-fn inverter_type() -> Value {
+pub(super) fn inverter_type() -> Value {
     let input = json!({ "maxCurrent": 16.0, "minVoltage": 120.0, "maxVoltage": 550.0, "startVoltage": 150.0 });
     json!({
         "maker": "Maker", "model": "X6", "makerCountry": "DE", "maxInputVoltage": 600.0,
@@ -24,16 +24,26 @@ fn battery_type() -> Value {
     })
 }
 
+/// A keyed document of no building whose scene carries `types`.
+fn typed(types: &Value) -> String {
+    let mut scene = json!({ "buildings": [] });
+    for (name, value) in types.as_object().unwrap() {
+        scene[name] = value.clone();
+    }
+    json!({ "version": 1, "nextId": 1, "key": "k", "scene": scene }).to_string()
+}
+
 impl Core {
-    /// The answer to a layout change of `strings` from 1 November with `types`.
-    async fn put_typed(
-        &self,
-        set_cookie: &str,
-        strings: &[Value],
-        types: Value,
-    ) -> (StatusCode, Value) {
-        self.try_layout(set_cookie, "2026-11-01T00:00:00Z", strings, types)
-            .await
+    /// The answer to a layout change from 1 November of a document carrying `types`.
+    async fn put_typed(&self, set_cookie: &str, types: &Value) -> (StatusCode, Value) {
+        let body = json!({ "appliesFrom": "2026-11-01T00:00:00Z", "document": typed(types) });
+        let response = self
+            .send(with_cookie(
+                set_cookie,
+                send("PUT", "/api/v1/layout", &body),
+            ))
+            .await;
+        (response.status(), body_of(response).await)
     }
 
     async fn read(&self, set_cookie: &str, uri: &str) -> Value {
@@ -45,15 +55,12 @@ impl Core {
 async fn a_layout_carries_inverter_and_battery_types_by_device() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
     let types = json!({
         "inverterTypes": { "1": inverter_type() },
         "batteryTypes": { "2": battery_type() },
     });
 
-    let (status, saved) = core
-        .put_typed(&set_cookie, &[string(None, "s", &module, 1, 0.0)], types)
-        .await;
+    let (status, saved) = core.put_typed(&set_cookie, &types).await;
 
     assert_eq!(status, StatusCode::OK, "{saved}");
     let read = core.read(&set_cookie, "/api/v1/layout").await;
@@ -65,57 +72,36 @@ async fn a_layout_carries_inverter_and_battery_types_by_device() {
 
 /// A layout stored without types reads as before: the members are left out, not empty.
 #[tokio::test]
-async fn a_layout_without_types_reads_without_them_and_gaining_one_is_a_change() {
+async fn a_layout_without_types_reads_without_them() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let saved = core
-        .put_layout(
-            &set_cookie,
-            "2026-11-01T00:00:00Z",
-            &[string(None, "s", &module, 1, 0.0)],
-        )
-        .await;
-    let id = saved["strings"][0]["id"].as_u64();
+
+    let (status, saved) = core.put_typed(&set_cookie, &json!({})).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
     assert_eq!(saved.get("inverterTypes"), None, "{saved}");
     assert_eq!(saved.get("batteryTypes"), None, "{saved}");
-
-    let types = json!({ "inverterTypes": { "1": inverter_type() } });
-    let (status, _) = core
-        .put_typed(&set_cookie, &[string(id, "s", &module, 1, 0.0)], types)
-        .await;
-
-    assert_eq!(status, StatusCode::OK);
-    let read = core.read(&set_cookie, "/api/v1/layout").await;
-    assert_eq!(read["inverterTypes"]["1"], inverter_type(), "{read}");
 }
 
+/// The engine reads the document: one a datasheet would not print is not read.
 #[tokio::test]
-async fn an_unphysical_type_is_refused_pointing_at_its_value() {
+async fn a_document_with_an_unphysical_type_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "s", &module, 1, 0.0)];
     let mut inverter = inverter_type();
     inverter["inputs"][2]["maxVoltage"] = json!(700.0);
     let mut battery = battery_type();
     battery["roundTripEfficiency"] = json!(101.0);
 
-    for (extra, pointer) in [
-        (
-            json!({ "inverterTypes": { "1": inverter } }),
-            "/inverterTypes/1/inputs/2/maxVoltage",
-        ),
-        (
-            json!({ "batteryTypes": { "4": battery } }),
-            "/batteryTypes/4/roundTripEfficiency",
-        ),
+    for types in [
+        json!({ "inverterTypes": { "1": inverter } }),
+        json!({ "batteryTypes": { "4": battery } }),
     ] {
-        let (status, body) = core.put_typed(&set_cookie, &strings, extra).await;
+        let (status, body) = core.put_typed(&set_cookie, &types).await;
 
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
-        assert_eq!(body["code"], json!("layout.value"));
-        assert_eq!(body["pointer"], json!(pointer));
+        assert_eq!(body["code"], json!("layout.document"));
+        assert_eq!(body["pointer"], json!("/document"));
     }
 }
 
@@ -124,24 +110,15 @@ async fn an_unphysical_type_is_refused_pointing_at_its_value() {
 async fn an_inverter_type_gives_the_devices_inputs_and_voltage_before_its_profile() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let types = json!({ "inverterTypes": { "1": inverter_type() } });
 
     let (status, saved) = core
         .put_typed(
             &set_cookie,
-            &[string(None, "third", &module, 3, 0.0)],
-            types,
+            &json!({ "inverterTypes": { "1": inverter_type() } }),
         )
         .await;
 
     assert_eq!(status, StatusCode::OK, "{saved}");
-    // 16 × 41 V × (1 + 0.27 %/K × 35 K) at −10 °C: 718 V, above the type's 600 V.
-    assert_eq!(
-        saved["warnings"][0]["maxInputVoltage"],
-        json!(600.0),
-        "{saved}"
-    );
     let capabilities = core.read(&set_cookie, "/api/v1/capabilities").await;
     let device = &capabilities["devices"]["1"];
     assert_eq!(device["maxInputVoltage"], json!(600.0));

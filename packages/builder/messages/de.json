@@ -314,5 +314,7 @@
   "editor_refusal_crossed_setback": "Ein Modul läge im Randabstand.",
   "editor_refusal_no_module_type": "Wähle zuerst einen Modultyp.",
   "editor_refusal_overlapping_module": "Module halten 2 cm Abstand.",
-  "editor_refusal_type_in_use": "Module dieses Typs liegen noch auf dem Dach."
+  "editor_refusal_type_in_use": "Module oder Strings dieses Typs gibt es noch.",
+  "editor_refusal_invalid_key": "Der Schlüssel des Dokuments darf nicht leer sein und hat höchstens 64 Zeichen.",
+  "editor_refusal_scene_wired": "Anzahl, Neigung, Ausrichtung und Typ dieses Strings geben seine verlegten Module vor."
 }

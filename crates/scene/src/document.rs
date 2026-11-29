@@ -153,7 +153,9 @@ fn strung(document: &Document) -> Result<(), Refusal> {
         .flat_map(|field| &field.modules)
         .map(|module| module.id)
         .collect();
-    let wired: Vec<Id> = strings().flat_map(|string| string.modules.clone()).collect();
+    let wired: Vec<Id> = strings()
+        .flat_map(|string| string.modules.clone())
+        .collect();
 
     refuse(
         Code::InvalidName,

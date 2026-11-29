@@ -106,7 +106,11 @@ impl Engine {
     pub fn save(&self) -> Result<String, Refusal> {
         self.idle()?;
 
-        Ok(document::save(&self.scene, self.next_id, self.key.as_deref()))
+        Ok(document::save(
+            &self.scene,
+            self.next_id,
+            self.key.as_deref(),
+        ))
     }
 
     /// The document's key; none in one made before keys, which the core gives one (ADR 34).

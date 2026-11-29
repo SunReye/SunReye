@@ -1,11 +1,11 @@
 //! The PV layout (ADR 17): module types and strings wired to inverters' MPPT inputs.
 //!
 //! The layout module owns the `module_type`, `pv_string`, `layout`, `layout_string`,
-//! `layout_document` and `layout_types` tables. Ids are never reused; a layout keeps one version
-//! per instant it applies from, and each stored change appends to the change log (ADR 19). Its
-//! scene is the geometry engine's document (ADR 30), which a change over the API sets alone: the
-//! strings and the devices' inverter and battery types, copied into a version by value (ADR 27),
-//! carry on from the version in force until the document holds the wiring.
+//! `layout_document` and `layout_string_key` tables. Ids are never reused; a layout keeps one
+//! version per instant it applies from, and each stored change appends to the change log (ADR 19).
+//! Its scene is the geometry engine's document (ADR 30), which a change over the API sets alone.
+//! The document is the one writer of the strings and the devices' inverter and battery types
+//! (ADR 34): a version's string rows are derived from it on save.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, RwLock};
@@ -31,6 +31,7 @@ use crate::bus::DeviceId;
 use crate::changes::{self, Action, Entry, Subject};
 use crate::storage::{Database, Error};
 
+mod document;
 #[cfg(test)]
 mod tests;
 
@@ -41,10 +42,6 @@ const BODY: Problem = Problem {
 const QUERY: Problem = Problem {
     status: StatusCode::BAD_REQUEST,
     code: Code::RequestQuery,
-};
-const VALUE: Problem = Problem {
-    status: StatusCode::UNPROCESSABLE_ENTITY,
-    code: Code::LayoutValue,
 };
 const NONE: Problem = Problem {
     status: StatusCode::NOT_FOUND,
@@ -202,25 +199,6 @@ pub struct Types {
     pub battery_types: BTreeMap<u32, pv::BatteryType>,
 }
 
-impl Types {
-    fn is_empty(&self) -> bool {
-        self.inverter_types.is_empty() && self.battery_types.is_empty()
-    }
-
-    /// The first unphysical value, as a JSON pointer into a layout change.
-    fn unphysical(&self) -> Option<String> {
-        let inverters = self
-            .inverter_types
-            .iter()
-            .find_map(|(device, t)| Some(format!("/inverterTypes/{device}/{}", t.unphysical()?)));
-        inverters.or_else(|| {
-            self.battery_types
-                .iter()
-                .find_map(|(device, t)| Some(format!("/batteryTypes/{device}/{}", t.unphysical()?)))
-        })
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct ModuleType {
     /// Stable; never reused.
@@ -268,21 +246,20 @@ pub struct StringDraft {
     pub wiring: Wiring,
 }
 
-/// What a layout change sets: every string, the devices' types and the scene.
+/// What a plant stored before the editor (ADR 34): every string by form, and a scene that may
+/// lack them, as a v3 import writes it (ADR 18). A layout change over the API is a document.
 pub struct Draft {
     pub strings: Vec<StringDraft>,
-    pub types: Types,
     /// The geometry engine's document (ADR 30).
     pub document: String,
 }
 
 impl Draft {
-    /// A change without types, its scene empty.
+    /// The strings with an empty scene.
     #[must_use]
     pub fn new(strings: Vec<StringDraft>) -> Self {
         Self {
             strings,
-            types: Types::default(),
             document: empty_document(),
         }
     }
@@ -300,7 +277,7 @@ pub struct Version {
     pub strings: Vec<PvString>,
     pub types: Types,
     /// The geometry engine's document, as the engine saves it; none in a version stored before
-    /// it, whose scene of the old shape is not read (ADR 30, *Start fresh*).
+    /// it, whose scene of the old shape is not read (ADR 30, *Start fresh*). It holds `types`.
     pub document: Option<String>,
 }
 
@@ -416,8 +393,9 @@ impl Layouts {
         Ok(ModuleType { id, datasheet })
     }
 
-    /// Stores a version applying from `applies_from`, in place of one from the same instant, unless
-    /// it equals the version in force then; new strings get fresh ids.
+    /// Stores a version of strings by form applying from `applies_from`, as a plant stored them
+    /// before the editor, in place of one from the same instant, unless it equals the version in
+    /// force then; new strings get fresh ids. Its document need not hold them (ADR 34).
     ///
     /// # Errors
     /// A string names an unknown inverter, MPPT input, string id or module type, a value is out
@@ -428,27 +406,13 @@ impl Layouts {
         draft: Draft,
         changed: SystemTime,
     ) -> Result<Version, Refused> {
-        let Draft {
-            strings,
-            types,
-            document,
-        } = draft;
+        let Draft { strings, document } = draft;
         let document = engine_saved(&document)?;
-        if let Some(pointer) = types.unphysical() {
-            return Err(Refused {
-                problem: VALUE,
-                pointer: Some(pointer),
-                series: None,
-            });
-        }
+        let types = document::types(Some(&document));
         for (at, draft) in strings.iter().enumerate() {
             self.check(at, &draft.wiring, &types)?;
         }
-        let draft = Draft {
-            strings,
-            types,
-            document,
-        };
+        let draft = Draft { strings, document };
         let stored = self
             .database
             .run(move |db| insert_version(db, applies_from, draft, changed))
@@ -457,9 +421,9 @@ impl Layouts {
         Ok(self.stored(stored))
     }
 
-    /// Stores `document` as the scene from `applies_from` on, with the strings and the types in
-    /// force then: the wiring is not the document's yet, and a save of the house must not take
-    /// the plant's strings away.
+    /// Stores `document` as the layout from `applies_from` on, its string rows derived from it
+    /// (ADR 34). The strings in force then that were never written into a document of its key
+    /// are written in first, so a document made before strings were takes none away.
     ///
     /// # Errors
     /// The engine does not read the document, or the file cannot be written.
@@ -469,13 +433,25 @@ impl Layouts {
         document: &str,
         changed: SystemTime,
     ) -> Result<Version, Refused> {
-        let document = engine_saved(document)?;
+        let mut engine = sunreye_scene::Engine::default();
+        engine.load(document).map_err(|_| Refusal::Document)?;
         let stored = self
             .database
-            .run(move |db| insert_document(db, applies_from, document, changed))
+            .run(move |db| insert_document(db, applies_from, &mut engine, changed))
             .await
             .map_err(internal)?;
         Ok(self.stored(stored))
+    }
+
+    /// The version in force at `at` as the editor opens it (ADR 34): its document holding the
+    /// strings it stored that were never written into it, mapped to their ids. A version without
+    /// a document is served an otherwise empty one. The document so written is stored in place,
+    /// so a second read serves the same.
+    ///
+    /// # Errors
+    /// The file cannot be read or written.
+    pub async fn served(&self, at: SystemTime) -> Result<Option<Version>, Error> {
+        self.database.run(move |db| serve(db, at)).await
     }
 
     /// The version a change answers with; a stored one marks the layout changed.
@@ -616,7 +592,7 @@ fn read_module_types(db: &Connection) -> rusqlite::Result<Vec<ModuleType>> {
 }
 
 /// Stores a version, issuing ids to new strings, in place of the one applying from the same
-/// instant; refuses an unknown string or module type. A version equal to the one in force then is
+/// instant; refuses an unknown string or module type. An empty scene keeps the one in force. A version equal to the one in force then is
 /// not stored: that one returns, with `false`.
 fn insert_version(
     db: &Connection,
@@ -626,7 +602,6 @@ fn insert_version(
 ) -> rusqlite::Result<Result<(Version, bool), Refusal>> {
     let Draft {
         strings: drafts,
-        types,
         document,
     } = draft;
     let tx = db.unchecked_transaction()?;
@@ -634,10 +609,18 @@ fn insert_version(
         Ok(strings) => strings,
         Err(refusal) => return Ok(Err(refusal)),
     };
+    // Strings by form with no scene keep the scene in force, the strings it was served included.
+    let document = if document == empty_document() {
+        let versions = read_versions(&tx)?;
+        let current = in_force(&versions, applies_from).and_then(|v| v.document.clone());
+        current.unwrap_or(document)
+    } else {
+        document
+    };
     let version = Version {
         applies_from: time(seconds(applies_from)),
         strings,
-        types,
+        types: document::types(Some(&document)),
         document: Some(document),
     };
     let stored = store(&tx, version, changed)?;
@@ -645,26 +628,59 @@ fn insert_version(
     Ok(Ok(stored))
 }
 
-/// Stores `document` from `applies_from` on with the strings and the types in force then, as
-/// [`insert_version`] stores a version.
+/// Stores the document in `engine` from `applies_from` on, the strings in force then written in
+/// where they never were, and its string rows derived from it, as [`insert_version`] stores a
+/// version.
 fn insert_document(
     db: &Connection,
     applies_from: SystemTime,
-    document: String,
+    engine: &mut sunreye_scene::Engine,
     changed: SystemTime,
 ) -> rusqlite::Result<(Version, bool)> {
     let tx = db.unchecked_transaction()?;
     let versions = read_versions(&tx)?;
     let current = in_force(&versions, applies_from);
+    document::write_in(&tx, engine, current.map_or(&[], |v| &v.strings))?;
+    let strings = document::derive(&tx, engine)?;
+    let document = engine.save().unwrap_or_default();
     let version = Version {
         applies_from: time(seconds(applies_from)),
-        strings: current.map(|v| v.strings.clone()).unwrap_or_default(),
-        types: current.map(|v| v.types.clone()).unwrap_or_default(),
+        strings,
+        types: document::types(Some(&document)),
         document: Some(document),
     };
     let stored = store(&tx, version, changed)?;
     tx.commit()?;
     Ok(stored)
+}
+
+/// The version in force at `at` with its stored strings written into its document, which is
+/// stored in place where that changed it.
+fn serve(db: &Connection, at: SystemTime) -> rusqlite::Result<Option<Version>> {
+    let tx = db.unchecked_transaction()?;
+    let versions = read_versions(&tx)?;
+    let Some(mut version) = in_force(&versions, at).cloned() else {
+        return Ok(None);
+    };
+    if document::complete(&tx, version.document.as_deref(), &version.strings)? {
+        return Ok(Some(version));
+    }
+    let mut engine = sunreye_scene::Engine::default();
+    let stored = version.document.clone().unwrap_or_else(empty_document);
+    if engine.load(&stored).is_err() {
+        return Ok(Some(version));
+    }
+    document::write_in(&tx, &mut engine, &version.strings)?;
+    let document = engine.save().unwrap_or_default();
+    tx.execute(
+        "INSERT INTO layout_document (layout, document)
+         SELECT id, ?2 FROM layout WHERE applies_from = ?1
+         ON CONFLICT (layout) DO UPDATE SET document = excluded.document",
+        params![seconds(version.applies_from), document],
+    )?;
+    tx.commit()?;
+    version.document = Some(document);
+    Ok(Some(version))
 }
 
 /// Writes `version` unless it equals the one in force at its instant: that one returns, with
@@ -725,14 +741,6 @@ fn write_version(db: &Connection, version: &Version, changed: SystemTime) -> rus
         db.execute(
             "INSERT INTO layout_document (layout, document) VALUES (?1, ?2)",
             params![layout, document],
-        )?;
-    }
-    if !version.types.is_empty() {
-        let json = serde_json::to_string(&version.types)
-            .map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
-        db.execute(
-            "INSERT INTO layout_types (layout, types) VALUES (?1, ?2)",
-            params![layout, json],
         )?;
     }
     let modules: u32 = version
@@ -816,7 +824,6 @@ fn replace_layout(
     )?;
     db.execute("DELETE FROM layout_string WHERE layout = ?1", [layout])?;
     db.execute("DELETE FROM layout_document WHERE layout = ?1", [layout])?;
-    db.execute("DELETE FROM layout_types WHERE layout = ?1", [layout])?;
     Ok((layout, Action::Change))
 }
 
@@ -862,11 +869,10 @@ fn insert_string(db: &Connection, layout: i64, s: &PvString) -> rusqlite::Result
     Ok(())
 }
 
-/// A layout's row with what is stored beside it, each still as text.
+/// A layout's row with its document, still as text.
 struct Stored {
     id: i64,
     applies_from: i64,
-    types: Option<String>,
     document: Option<String>,
 }
 
@@ -878,8 +884,7 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
     )?;
     let layouts: Vec<Stored> = db
         .prepare(
-            "SELECT id, applies_from, types, document FROM layout
-             LEFT JOIN layout_types ON layout_types.layout = id
+            "SELECT id, applies_from, document FROM layout
              LEFT JOIN layout_document ON layout_document.layout = id
              ORDER BY applies_from, id",
         )?
@@ -887,8 +892,7 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
             Ok(Stored {
                 id: row.get(0)?,
                 applies_from: row.get(1)?,
-                types: row.get(2)?,
-                document: row.get(3)?,
+                document: row.get(2)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -901,7 +905,7 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
             Ok(Version {
                 applies_from: time(stored.applies_from),
                 strings,
-                types: parsed(stored.types, 2)?.unwrap_or_default(),
+                types: document::types(stored.document.as_deref()),
                 document: stored.document,
             })
         })
@@ -924,22 +928,6 @@ fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<PvString> {
             loss: row.get(9)?,
         },
     })
-}
-
-/// A stored JSON column read as `T`.
-fn parsed<T: serde::de::DeserializeOwned>(
-    json: Option<String>,
-    column: usize,
-) -> rusqlite::Result<Option<T>> {
-    json.map(|json| serde_json::from_str(&json))
-        .transpose()
-        .map_err(|e| {
-            rusqlite::Error::FromSqlConversionFailure(
-                column,
-                rusqlite::types::Type::Text,
-                Box::new(e),
-            )
-        })
 }
 
 type LayoutState = State<(Layouts, Clock)>;
@@ -1025,7 +1013,8 @@ struct At {
     at: Option<String>,
 }
 
-/// The layout in force at an instant.
+/// The layout in force at an instant. Its document holds every string the version stores
+/// (ADR 34): one stored before the editor is written in, typed with its count and plane.
 #[utoipa::path(get, path = "/api/v1/layout", params(At), responses(
     (status = 200, body = Layout),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
@@ -1036,14 +1025,13 @@ async fn layout(
 ) -> Result<Json<Layout>, Problem> {
     let Query(At { at }) = at.map_err(|_| QUERY)?;
     let at = at.as_deref().map_or_else(|| Ok(clock()), instant)?;
-    let versions = layouts.versions().await.map_err(internal)?;
-    let version = in_force(&versions, at).ok_or(NONE)?;
-    let warnings = layouts.warnings(version).await.map_err(internal)?;
-    Ok(Json(Layout::new(version, warnings)))
+    let version = layouts.served(at).await.map_err(internal)?.ok_or(NONE)?;
+    let warnings = layouts.warnings(&version).await.map_err(internal)?;
+    Ok(Json(Layout::new(&version, warnings)))
 }
 
-/// A layout change: the scene from an instant on. The strings and the devices' types in force
-/// then carry on. A member this core does not know is refused, not dropped (ADR 25).
+/// A layout change: the document from an instant on, the one writer of the strings and the
+/// devices' types (ADR 34). A member this core does not know is refused, not dropped (ADR 25).
 #[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct LayoutChange {
@@ -1054,7 +1042,7 @@ struct LayoutChange {
     document: String,
 }
 
-/// Changes the layout's scene from an instant on.
+/// Changes the layout from an instant on: its string rows are derived from the document.
 #[utoipa::path(put, path = "/api/v1/layout", request_body = LayoutChange, responses(
     (status = 200, body = Layout),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),

@@ -213,10 +213,10 @@ fn wired() -> Engine {
     apply(&mut engine, &super::lay_row::tap(11, [6.0, 6.5])).unwrap();
     apply(&mut engine, &string("Süd")).unwrap();
 
-    let saved = engine
-        .save()
-        .unwrap()
-        .replace(r#""name":"Süd","loss":0.0"#, r#""name":"Süd","loss":0.0,"modules":[15,16]"#);
+    let saved = engine.save().unwrap().replace(
+        r#""name":"Süd","loss":0.0"#,
+        r#""name":"Süd","loss":0.0,"modules":[15,16]"#,
+    );
     let mut wired = Engine::default();
 
     wired.load(&saved).unwrap();
@@ -252,7 +252,10 @@ fn a_face_falling_east_reads_azimuth_minus_90_and_one_falling_west_90() {
 
     // The faces rising from the east edge 9 and the west edge 7.
     let rising = |engine: &Engine, edge: u64| {
-        let faces = engine.elements().into_iter().filter(|element| element.kind == Kind::Face);
+        let faces = engine
+            .elements()
+            .into_iter()
+            .filter(|element| element.kind == Kind::Face);
 
         faces
             .map(|face| face.id.0)
@@ -260,8 +263,14 @@ fn a_face_falling_east_reads_azimuth_minus_90_and_one_falling_west_90() {
             .unwrap()
     };
     let (east, west) = (rising(&engine, 9), rising(&engine, 7));
-    let east = apply(&mut engine, &super::lay_row::tap(east, [9.0, 4.0])).unwrap().created[1].0;
-    let west = apply(&mut engine, &super::lay_row::tap(west, [1.0, 4.0])).unwrap().created[1].0;
+    let east = apply(&mut engine, &super::lay_row::tap(east, [9.0, 4.0]))
+        .unwrap()
+        .created[1]
+        .0;
+    let west = apply(&mut engine, &super::lay_row::tap(west, [1.0, 4.0]))
+        .unwrap()
+        .created[1]
+        .0;
 
     apply(&mut engine, &string("Ost")).unwrap();
     apply(&mut engine, &string("West")).unwrap();
@@ -269,8 +278,14 @@ fn a_face_falling_east_reads_azimuth_minus_90_and_one_falling_west_90() {
     let saved = engine
         .save()
         .unwrap()
-        .replace(r#""name":"Ost","loss":0.0"#, &format!(r#""name":"Ost","loss":0.0,"modules":[{east}]"#))
-        .replace(r#""name":"West","loss":0.0"#, &format!(r#""name":"West","loss":0.0,"modules":[{west}]"#));
+        .replace(
+            r#""name":"Ost","loss":0.0"#,
+            &format!(r#""name":"Ost","loss":0.0,"modules":[{east}]"#),
+        )
+        .replace(
+            r#""name":"West","loss":0.0"#,
+            &format!(r#""name":"West","loss":0.0,"modules":[{west}]"#),
+        );
 
     engine.load(&saved).unwrap();
 
@@ -327,8 +342,16 @@ fn a_document_a_string_could_not_be_in_is_not_read() {
     let saved = wired().save().unwrap();
 
     for (from, to, code) in [
-        (r#""modules":[15,16]"#, r#""modules":[15,99]"#, Code::UnknownId),
-        (r#""modules":[15,16]"#, r#""modules":[15,15]"#, Code::DuplicateId),
+        (
+            r#""modules":[15,16]"#,
+            r#""modules":[15,99]"#,
+            Code::UnknownId,
+        ),
+        (
+            r#""modules":[15,16]"#,
+            r#""modules":[15,15]"#,
+            Code::DuplicateId,
+        ),
         (
             r#""modules":[15,16]"#,
             r#""modules":[15,16],"count":2"#,
@@ -338,7 +361,10 @@ fn a_document_a_string_could_not_be_in_is_not_read() {
         (r#""name":"Süd""#, r#""name":"""#, Code::InvalidName),
     ] {
         assert_eq!(
-            Engine::default().load(&saved.replace(from, to)).unwrap_err().code,
+            Engine::default()
+                .load(&saved.replace(from, to))
+                .unwrap_err()
+                .code,
             code,
             "{to}"
         );
@@ -405,7 +431,12 @@ fn the_document_carries_the_devices_types_and_an_untyped_inverter_reads_its_hand
     assert_eq!(engine.inputs(8), Some(3));
     assert_eq!(engine.inputs(9), None);
     assert_eq!(engine.types().inverter_types.len(), 1);
-    assert!(engine.save().unwrap().contains(r#""inverterTypes":{"7":{"maker":"Deye""#));
+    assert!(
+        engine
+            .save()
+            .unwrap()
+            .contains(r#""inverterTypes":{"7":{"maker":"Deye""#)
+    );
     assert!(!engine.save().unwrap().contains("5000"));
     super::reloads(&engine);
 
@@ -419,7 +450,10 @@ fn the_document_carries_the_devices_types_and_an_untyped_inverter_reads_its_hand
     });
 
     assert_eq!(
-        Engine::default().load(&document.to_string()).unwrap_err().code,
+        Engine::default()
+            .load(&document.to_string())
+            .unwrap_err()
+            .code,
         Code::InvalidNumber
     );
 }

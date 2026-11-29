@@ -6,9 +6,9 @@ use crate::items::pane::FIELD;
 use crate::items::{self, Against, Stood, Wall};
 use crate::modules::fit::{Bed, area};
 use crate::modules::{self, ModuleField};
-use crate::strings;
 use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
+use crate::strings;
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
 use crate::{polygon, posts};
 

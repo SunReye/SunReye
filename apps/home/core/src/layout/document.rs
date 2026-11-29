@@ -1,0 +1,275 @@
+//! The document as the one writer of strings (ADR 34): the core's rows are derived from it, and
+//! the strings a plant stored before the editor are written into it. The core maps the
+//! document's key and each scene string id to its own string id; a stored string with no entry
+//! under a document's key was never written into it, one with an entry but absent from it was
+//! deleted.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Deserialize;
+use sunreye_scene::{AddString, AddType, Engine, Id, Kind, NewType, Operation, Property, Set};
+
+use super::{
+    Datasheet, ModuleType, PvString, Types, Wiring, insert_module_type, read_module_types,
+};
+
+/// The key and the devices' types of a stored document, read without the engine: every read of
+/// the versions takes them.
+#[derive(Deserialize)]
+struct Carried {
+    #[serde(default)]
+    key: Option<String>,
+    scene: CarriedScene,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CarriedScene {
+    #[serde(default)]
+    inverter_types: BTreeMap<u32, sunreye_pv::InverterType>,
+    #[serde(default)]
+    battery_types: BTreeMap<u32, sunreye_pv::BatteryType>,
+}
+
+/// The devices' types `document` carries; none where it does not read.
+pub(super) fn types(document: Option<&str>) -> Types {
+    document
+        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
+        .map(|carried| Types {
+            inverter_types: carried.scene.inverter_types,
+            battery_types: carried.scene.battery_types,
+        })
+        .unwrap_or_default()
+}
+
+/// Whether `document` names its key and every string of `strings` is mapped under it: written
+/// in, or deleted since.
+pub(super) fn complete(
+    db: &Connection,
+    document: Option<&str>,
+    strings: &[PvString],
+) -> rusqlite::Result<bool> {
+    let Some(key) = document
+        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
+        .and_then(|carried| carried.key)
+    else {
+        return Ok(false);
+    };
+    let mapped = mapped(db, &key)?;
+
+    Ok(strings.iter().all(|string| mapped.contains(&string.id)))
+}
+
+/// Gives the document in `engine` a key where it has none and writes into it each of `strings`
+/// never written in under that key, typed with its count and plane, mapped to its id.
+pub(super) fn write_in(
+    db: &Connection,
+    engine: &mut Engine,
+    strings: &[PvString],
+) -> rusqlite::Result<()> {
+    if engine.key().is_none() {
+        engine.give_key(&random_key()).ok();
+    }
+
+    let key = engine.key().unwrap_or_default().to_owned();
+    let mapped = mapped(db, &key)?;
+    let library = read_module_types(db)?;
+
+    for string in strings.iter().filter(|string| !mapped.contains(&string.id)) {
+        let datasheet = library
+            .iter()
+            .find(|module_type| module_type.id == string.wiring.module_type)
+            .map(|module_type| &module_type.datasheet);
+        let Some(scene) = written(engine, &string.wiring, datasheet) else {
+            continue;
+        };
+
+        db.execute(
+            "INSERT INTO layout_string_key (key, scene, string) VALUES (?1, ?2, ?3)",
+            params![key, scene_id(scene), string.id],
+        )?;
+    }
+
+    Ok(())
+}
+
+/// The core's strings of the document in `engine`, each a string it can store: on an input,
+/// of a type, with modules and a plane. A string new to the core takes a fresh id; a module
+/// type the core's library lacks joins it.
+pub(super) fn derive(db: &Connection, engine: &Engine) -> rusqlite::Result<Vec<PvString>> {
+    let key = engine.key().unwrap_or_default();
+    let mut library = read_module_types(db)?;
+    let mut strings = Vec::new();
+
+    for wired in engine.strings() {
+        let (Some(device), Some(input), Some(datasheet), Some(tilt), Some(azimuth)) = (
+            wired.device,
+            wired.input,
+            wired.module_type,
+            wired.tilt,
+            wired.azimuth,
+        ) else {
+            continue;
+        };
+        let Ok(modules) = u16::try_from(wired.count) else {
+            continue;
+        };
+
+        if modules == 0 {
+            continue;
+        }
+
+        let module_type = library_type(db, &mut library, datasheet)?;
+
+        strings.push(PvString {
+            id: string_id(db, key, wired.id)?,
+            wiring: Wiring {
+                name: wired.name,
+                module_type,
+                device,
+                input,
+                modules,
+                optimized: 0,
+                tilt,
+                azimuth,
+                loss: wired.loss,
+            },
+        });
+    }
+
+    Ok(strings)
+}
+
+/// The core's ids of the strings mapped under `key`.
+fn mapped(db: &Connection, key: &str) -> rusqlite::Result<Vec<u32>> {
+    db.prepare("SELECT string FROM layout_string_key WHERE key = ?1")?
+        .query_map([key], |row| row.get(0))?
+        .collect()
+}
+
+/// The core's id of scene string `scene` of the document `key`, issued where it has none.
+fn string_id(db: &Connection, key: &str, scene: Id) -> rusqlite::Result<u32> {
+    let known: Option<u32> = db
+        .query_row(
+            "SELECT string FROM layout_string_key WHERE key = ?1 AND scene = ?2",
+            params![key, scene_id(scene)],
+            |row| row.get(0),
+        )
+        .optional()?;
+
+    if let Some(id) = known {
+        return Ok(id);
+    }
+
+    db.execute("INSERT INTO pv_string DEFAULT VALUES", [])?;
+
+    let id = u32::try_from(db.last_insert_rowid()).unwrap_or(u32::MAX);
+
+    db.execute(
+        "INSERT INTO layout_string_key (key, scene, string) VALUES (?1, ?2, ?3)",
+        params![key, scene_id(scene), id],
+    )?;
+
+    Ok(id)
+}
+
+/// The id of `datasheet` in the core's library, added where it is not there.
+fn library_type(
+    db: &Connection,
+    library: &mut Vec<ModuleType>,
+    datasheet: Datasheet,
+) -> rusqlite::Result<u32> {
+    if let Some(held) = library.iter().find(|held| held.datasheet == datasheet) {
+        return Ok(held.id);
+    }
+
+    let id = insert_module_type(db, &datasheet)?;
+
+    library.push(ModuleType { id, datasheet });
+
+    Ok(id)
+}
+
+/// Writes `wiring` into the document in `engine` as a typed string of `datasheet`; its scene id.
+fn written(engine: &mut Engine, wiring: &Wiring, datasheet: Option<&Datasheet>) -> Option<Id> {
+    let named = AddString {
+        name: wiring.name.clone(),
+    };
+    let added = engine
+        .apply(&Operation::AddString(named))
+        .or_else(|_| {
+            let named = AddString {
+                name: "String".to_owned(),
+            };
+
+            engine.apply(&Operation::AddString(named))
+        })
+        .ok()?;
+    let id = *added.created.first()?;
+    let module_type = datasheet.and_then(|datasheet| document_type(engine, datasheet));
+    let values = [
+        Property::Device(Some(wiring.device)),
+        Property::Input(Some(wiring.input)),
+        Property::Loss(Some(wiring.loss)),
+        Property::ModuleType(module_type),
+        Property::Count(Some(u32::from(wiring.modules))),
+        Property::Tilt(Some(wiring.tilt)),
+        Property::Azimuth(Some(wiring.azimuth)),
+    ];
+
+    for property in values {
+        let set = Set {
+            ids: vec![id],
+            property,
+        };
+
+        // A value the engine would refuse is one the core never stored: it is left unset.
+        engine.apply(&Operation::Set(set)).ok();
+    }
+
+    Some(id)
+}
+
+/// The document's module type of `datasheet`, added by value where it has none.
+fn document_type(engine: &mut Engine, datasheet: &Datasheet) -> Option<Id> {
+    let types = engine
+        .elements()
+        .into_iter()
+        .filter(|e| e.kind == Kind::ModuleType);
+    let held = types.map(|element| element.id).find(|&id| {
+        let reading = engine.read(&[id]).ok();
+        let derived = reading.as_ref().and_then(|reading| reading.derived.get(&id));
+
+        matches!(derived, Some(sunreye_scene::Derived::ModuleType { datasheet: held }) if held == datasheet)
+    });
+
+    held.or_else(|| {
+        let added = AddType {
+            r#type: NewType::Module(datasheet.clone()),
+        };
+
+        engine
+            .apply(&Operation::AddType(added))
+            .ok()
+            .and_then(|answer| answer.created.first().copied())
+    })
+}
+
+/// A scene id as SQLite stores it: a document's counter stays far below 2⁶³.
+fn scene_id(id: Id) -> i64 {
+    i64::try_from(id.0).unwrap_or(i64::MAX)
+}
+
+/// A document's key: 128 random bits in hex.
+fn random_key() -> String {
+    let mut bytes = [0_u8; 16];
+
+    getrandom::fill(&mut bytes).ok();
+
+    bytes.iter().fold(String::new(), |mut key, byte| {
+        write!(key, "{byte:02x}").ok();
+        key
+    })
+}

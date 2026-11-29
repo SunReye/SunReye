@@ -863,3 +863,62 @@ async fn paused_time_holds_while_the_storage_thread_works() {
     pending.abort();
     assert_eq!(start.elapsed(), Duration::ZERO);
 }
+
+/// The devices' types a version stored beside its document move into it (ADR 34); a version
+/// without a document gains one holding only them.
+#[tokio::test]
+async fn layout_types_move_into_their_documents_on_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("core.sqlite");
+    let old = rusqlite::Connection::open(&path).unwrap();
+    for sql in &super::thread::MIGRATIONS[..42] {
+        old.execute_batch(sql).unwrap();
+    }
+    old.pragma_update(None, "user_version", 42).unwrap();
+    old.execute_batch(
+        r#"INSERT INTO layout (id, applies_from, changed, actor) VALUES
+             (1, 0, 0, 'admin'), (2, 86400, 0, 'admin'), (3, 172800, 0, 'admin');
+           INSERT INTO layout_document (layout, document) VALUES
+             (1, '{"version":1,"nextId":3,"scene":{"buildings":[]}}'),
+             (3, '{"version":1,"nextId":1,"scene":{"buildings":[]}}');
+           INSERT INTO layout_types (layout, types) VALUES
+             (1, '{"inverterTypes":{"7":{"maker":"M"}}}'),
+             (2, '{"batteryTypes":{"8":{"maker":"B"}}}');"#,
+    )
+    .unwrap();
+    drop(old);
+
+    drop(Storage::open(&path, epoch(), "UTC", &Bus::default()).unwrap());
+
+    let db = rusqlite::Connection::open(&path).unwrap();
+    let documents: Vec<(i64, String)> = db
+        .prepare("SELECT layout, document FROM layout_document ORDER BY layout")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let parsed = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+
+    assert_eq!(
+        parsed(&documents[0].1),
+        serde_json::json!({"version": 1, "nextId": 3, "scene": {
+            "buildings": [], "inverterTypes": {"7": {"maker": "M"}}
+        }})
+    );
+    assert_eq!(
+        parsed(&documents[1].1),
+        serde_json::json!({"version": 1, "nextId": 1, "scene": {
+            "buildings": [], "batteryTypes": {"8": {"maker": "B"}}
+        }})
+    );
+    assert_eq!(documents[2].0, 3);
+    let tables: i64 = db
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'layout_types'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(tables, 0);
+}

@@ -78,6 +78,7 @@ pub(super) const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0040.sql"),
     include_str!("migrations/0041.sql"),
     include_str!("migrations/0042.sql"),
+    include_str!("migrations/0043.sql"),
 ];
 
 /// The schema version this build writes: the number of migrations.

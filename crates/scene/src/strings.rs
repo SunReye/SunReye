@@ -8,10 +8,10 @@ use serde::{Deserialize, Serialize};
 use sunreye_catalogue::modules::Datasheet;
 use sunreye_pv::{BatteryType, InverterType, MpptInput};
 
+use crate::Id;
 use crate::modules;
 use crate::roof::{self, Frame};
 use crate::scene::{Building, Scene};
-use crate::Id;
 
 /// The most modules a typed string counts: the core stores a count in 16 bits.
 const MOST: u32 = 65_535;

@@ -454,9 +454,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The layout in force at an instant. */
+        /**
+         * The layout in force at an instant. Its document holds every string the version stores
+         *     (ADR 34): one stored before the editor is written in, typed with its count and plane.
+         */
         get: operations["layout"];
-        /** Changes the layout's scene from an instant on. */
+        /** Changes the layout from an instant on: its string rows are derived from the document. */
         put: operations["change_layout"];
         post?: never;
         delete?: never;
@@ -1784,8 +1787,8 @@ export interface components {
             warnings: components["schemas"]["Warning"][];
         };
         /**
-         * @description A layout change: the scene from an instant on. The strings and the devices' types in force
-         *     then carry on. A member this core does not know is refused, not dropped (ADR 25).
+         * @description A layout change: the document from an instant on, the one writer of the strings and the
+         *     devices' types (ADR 34). A member this core does not know is refused, not dropped (ADR 25).
          */
         LayoutChange: {
             /** @description RFC 3339. */

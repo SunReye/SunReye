@@ -1,5 +1,5 @@
 //! The layout route (ADR 30, #931): a change is the instant it applies from and the engine's
-//! document, read by the native engine; the strings and the types in force carry on.
+//! document, read by the native engine.
 
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -8,9 +8,18 @@ use sunreye_scene::Engine;
 use super::layout::{send, string};
 use super::{Core, get, json as body_of, with_cookie};
 
+/// An engine on an empty document of the key the browser gave it (ADR 34).
+fn keyed() -> Engine {
+    let mut engine = Engine::default();
+    engine
+        .load(r#"{"version":1,"nextId":1,"key":"k","scene":{"buildings":[]}}"#)
+        .unwrap();
+    engine
+}
+
 /// A document as the browser's engine saves it: a building drawn from two corners, `width` wide.
 fn drawn(width: f64) -> String {
-    let mut engine = Engine::default();
+    let mut engine = keyed();
     let rectangle = json!({
         "op": "drawRectangle", "corners": [[0.0, 0.0], [width, -3.0]], "eaveHeight": 3.0,
     });
@@ -69,7 +78,7 @@ async fn the_engines_document_is_stored_and_returned_byte_for_byte() {
 /// A document with a Satteldach and a row of two modules on its south face, as the browser's
 /// engine saves it.
 fn with_modules() -> String {
-    let mut engine = Engine::default();
+    let mut engine = keyed();
     let calls = [
         json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
         json!({"op": "addType", "type": {
@@ -168,10 +177,10 @@ async fn a_change_takes_only_the_engines_document() {
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-/// Until the engine's document holds the wiring (#910), a save of the house keeps the plant's
-/// strings: the forecast and each string's history hang on their ids (ADR 17).
+/// A save of a house that never held the plant's strings keeps them: the forecast and each
+/// string's history hang on their ids (ADR 17, 34). They are written into its document.
 #[tokio::test]
-async fn a_change_keeps_the_strings_and_the_types_in_force() {
+async fn a_change_keeps_the_strings_in_force_its_document_never_held() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let module = core.module_type(&set_cookie).await;
@@ -187,7 +196,12 @@ async fn a_change_keeps_the_strings_and_the_types_in_force() {
 
     assert_eq!(status, StatusCode::OK, "{saved}");
     assert_eq!(saved["appliesFrom"], SECOND);
-    assert_eq!(saved["document"], json!(drawn(4.0)));
+    assert!(
+        saved["document"]
+            .as_str()
+            .unwrap()
+            .contains(r#""name":"south""#)
+    );
     assert_eq!(saved["strings"], wired["strings"]);
 }
 

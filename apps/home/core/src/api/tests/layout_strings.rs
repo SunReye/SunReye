@@ -1,0 +1,335 @@
+//! Strings in the document (ADR 34): the core derives its string rows from the document on save
+//! and maps the document's key and each scene string id to its own string id. Strings stored
+//! before the editor are served in the document, mapped to their existing ids.
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+use sunreye_scene::Engine;
+
+use super::layout::{send, string};
+use super::{Core, get, json as body_of, with_cookie};
+
+const FIRST: &str = "2026-11-01T00:00:00Z";
+const SECOND: &str = "2026-11-02T00:00:00Z";
+const THIRD: &str = "2026-11-03T00:00:00Z";
+
+/// The owner's module as the editor adds it by value from the core's library.
+fn module() -> Value {
+    json!({
+        "kind": "module", "name": "Owner 400", "pmax": 400.0, "vmp": 34.0, "imp": 11.76,
+        "voc": 41.0, "isc": 12.5, "powerCoefficient": -0.35, "voltageCoefficient": -0.27,
+        "currentCoefficient": 0.05, "width": 1.134, "height": 1.722, "bypassDiodes": 3,
+    })
+}
+
+/// An engine on an empty document of key `key`.
+fn keyed(key: &str) -> Engine {
+    let mut engine = Engine::default();
+    let empty = json!({"version": 1, "nextId": 1, "key": key, "scene": {"buildings": []}});
+
+    engine.load(&empty.to_string()).unwrap();
+    engine
+}
+
+fn apply(engine: &mut Engine, call: &Value) -> u64 {
+    let answer = engine
+        .apply(&serde_json::from_value(call.clone()).unwrap())
+        .unwrap();
+
+    answer.created.first().map_or(0, |id| id.0)
+}
+
+/// Adds the owner's module type to `engine`; its scene id.
+fn typed(engine: &mut Engine) -> u64 {
+    apply(engine, &json!({"op": "addType", "type": module()}))
+}
+
+/// Adds a typed string of `count` modules on input `input` of device 1; its scene id.
+fn typed_string(engine: &mut Engine, name: &str, module_type: u64, input: u32, count: u32) -> u64 {
+    let id = apply(engine, &json!({"op": "addString", "name": name}));
+
+    for (property, value) in [
+        ("device", json!(1)),
+        ("input", json!(input)),
+        ("moduleType", json!(module_type)),
+        ("count", json!(count)),
+        ("tilt", json!(35.0)),
+        ("azimuth", json!(0.0)),
+        ("loss", json!(2.0)),
+    ] {
+        apply(
+            engine,
+            &json!({"op": "set", "ids": [id], "property": property, "value": value}),
+        );
+    }
+
+    id
+}
+
+impl Core {
+    async fn save(&self, set_cookie: &str, applies_from: &str, document: &str) -> Value {
+        let body = json!({ "appliesFrom": applies_from, "document": document });
+        let response = self
+            .send(with_cookie(
+                set_cookie,
+                send("PUT", "/api/v1/layout", &body),
+            ))
+            .await;
+        let status = response.status();
+        let body = body_of(response).await;
+
+        assert_eq!(status, StatusCode::OK, "{body}");
+        body
+    }
+
+    async fn served(&self, set_cookie: &str, at: &str) -> Value {
+        let response = self
+            .send(with_cookie(
+                set_cookie,
+                get(&format!("/api/v1/layout?at={at}")),
+            ))
+            .await;
+        let status = response.status();
+        let body = body_of(response).await;
+
+        assert_eq!(status, StatusCode::OK, "{body}");
+        body
+    }
+}
+
+/// The served document's strings, as its engine reads them.
+fn strings_of(layout: &Value) -> Vec<Value> {
+    let mut engine = Engine::default();
+
+    engine.load(layout["document"].as_str().unwrap()).unwrap();
+    engine
+        .strings()
+        .iter()
+        .map(|string| json!(string))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_documents_strings_are_the_cores_rows_and_saving_again_issues_no_new_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let library = core.module_type(&set_cookie).await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+
+    let south = typed_string(&mut engine, "Süd", module_type, 1, 16);
+
+    let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+    let id = saved["strings"][0]["id"].clone();
+
+    assert_eq!(
+        saved["strings"],
+        json!([{
+            "id": id, "name": "Süd", "moduleType": library, "device": 1, "input": 1,
+            "modules": 16, "optimized": 0, "tilt": 35.0, "azimuth": 0.0, "loss": 2.0,
+        }])
+    );
+
+    let again = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+
+    assert_eq!(again["strings"][0]["id"], id);
+
+    apply(
+        &mut engine,
+        &json!({"op": "set", "ids": [south], "property": "count", "value": 14}),
+    );
+
+    let later = core
+        .save(&set_cookie, SECOND, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(later["strings"][0]["id"], id);
+    assert_eq!(later["strings"][0]["modules"], json!(14));
+}
+
+#[tokio::test]
+async fn a_string_deleted_in_the_document_ends_and_its_id_is_never_reused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    core.module_type(&set_cookie).await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+    let south = typed_string(&mut engine, "Süd", module_type, 1, 16);
+    let first = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+
+    apply(&mut engine, &json!({"op": "delete", "ids": [south]}));
+    typed_string(&mut engine, "Nord", module_type, 1, 16);
+
+    let second = core
+        .save(&set_cookie, SECOND, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(second["strings"].as_array().unwrap().len(), 1);
+    assert_eq!(second["strings"][0]["name"], "Nord");
+    assert!(second["strings"][0]["id"].as_u64() > first["strings"][0]["id"].as_u64());
+}
+
+#[tokio::test]
+async fn a_string_the_core_cannot_store_yet_has_no_row() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    core.module_type(&set_cookie).await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+    let string = typed_string(&mut engine, "Süd", module_type, 1, 16);
+
+    apply(
+        &mut engine,
+        &json!({"op": "set", "ids": [string], "property": "input"}),
+    );
+    apply(&mut engine, &json!({"op": "addString", "name": "Neu"}));
+
+    let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+
+    assert_eq!(saved["strings"], json!([]));
+}
+
+#[tokio::test]
+async fn a_module_type_the_library_lacks_joins_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+
+    typed_string(&mut engine, "Süd", module_type, 1, 16);
+
+    let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+    let response = core
+        .send(with_cookie(&set_cookie, get("/api/v1/module-types")))
+        .await;
+    let library = body_of(response).await;
+
+    assert_eq!(library["moduleTypes"][0]["name"], "Owner 400");
+    assert_eq!(
+        saved["strings"][0]["moduleType"],
+        library["moduleTypes"][0]["id"]
+    );
+}
+
+#[tokio::test]
+async fn a_layout_without_a_document_is_served_one_holding_its_strings_mapped_to_their_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    let stored = core
+        .put_layout(
+            &set_cookie,
+            FIRST,
+            &[
+                string(None, "south", &module, 1, 0.0),
+                string(None, "east", &module, 2, -90.0),
+            ],
+        )
+        .await;
+
+    let served = core.served(&set_cookie, FIRST).await;
+    let strings = strings_of(&served);
+
+    assert_eq!(strings.len(), 2, "{served}");
+    assert_eq!(strings[1]["name"], "east");
+    assert_eq!(strings[1]["count"], json!(16));
+    assert_eq!(strings[1]["azimuth"], json!(-90.0));
+    assert_eq!(strings[1]["input"], json!(2));
+    assert_eq!(strings[1]["moduleType"]["name"], "Owner 400");
+    // Two reads before any save serve the same document.
+    assert_eq!(
+        core.served(&set_cookie, FIRST).await["document"],
+        served["document"]
+    );
+
+    let saved = core
+        .save(&set_cookie, SECOND, served["document"].as_str().unwrap())
+        .await;
+
+    assert_eq!(saved["strings"], stored["strings"]);
+}
+
+#[tokio::test]
+async fn a_layout_whose_document_lacks_its_strings_is_served_them_beside_its_scene() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    core.put_layout(
+        &set_cookie,
+        FIRST,
+        &[string(None, "south", &module, 1, 0.0)],
+    )
+    .await;
+    let mut house = keyed("k");
+
+    apply(
+        &mut house,
+        &json!({"op": "drawRectangle", "corners": [[0.0, 0.0], [4.0, -3.0]], "eaveHeight": 3.0}),
+    );
+
+    // The house saved before the editor held strings: the plant's string carries on.
+    let drawn = core.save(&set_cookie, SECOND, &house.save().unwrap()).await;
+    let served = core.served(&set_cookie, SECOND).await;
+    let mut engine = Engine::default();
+
+    engine.load(served["document"].as_str().unwrap()).unwrap();
+
+    assert_eq!(drawn["strings"].as_array().unwrap().len(), 1, "{drawn}");
+    assert_eq!(engine.key(), Some("k"));
+    assert_eq!(engine.strings()[0].name, "south");
+    assert_eq!(engine.elements()[0].kind, sunreye_scene::Kind::Building);
+}
+
+/// A draft the browser mirrored before documents held strings has no key: saving it keeps the
+/// plant's strings.
+#[tokio::test]
+async fn a_document_without_a_key_keeps_the_strings_in_force() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    let stored = core
+        .put_layout(
+            &set_cookie,
+            FIRST,
+            &[string(None, "south", &module, 1, 0.0)],
+        )
+        .await;
+    let stale = Engine::default().save().unwrap();
+
+    let saved = core.save(&set_cookie, SECOND, &stale).await;
+    let again = core
+        .save(&set_cookie, THIRD, saved["document"].as_str().unwrap())
+        .await;
+
+    assert_eq!(saved["strings"], stored["strings"]);
+    assert_eq!(again["strings"], stored["strings"]);
+}
+
+#[tokio::test]
+async fn the_documents_inverter_type_gives_the_devices_limits() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    core.module_type(&set_cookie).await;
+    let inverter = super::layout_types::inverter_type();
+    let mut engine = Engine::default();
+    let typed_document = json!({
+        "version": 1, "nextId": 1, "key": "k",
+        "scene": {"buildings": [], "inverterTypes": {"1": inverter}},
+    });
+
+    engine.load(&typed_document.to_string()).unwrap();
+
+    let module_type = typed(&mut engine);
+
+    typed_string(&mut engine, "third", module_type, 3, 16);
+
+    let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+
+    assert_eq!(saved["inverterTypes"]["1"], inverter);
+    // 16 × 41 V × (1 + 0.27 %/K × 35 K) at −10 °C: 718 V, above the type's 600 V.
+    assert_eq!(
+        saved["warnings"][0]["maxInputVoltage"],
+        json!(600.0),
+        "{saved}"
+    );
+}

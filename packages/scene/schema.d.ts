@@ -108,8 +108,8 @@ export interface components {
             readonly warnings: readonly components["schemas"]["Warning"][];
         };
         /**
-         * @description A layout change: the scene from an instant on. The strings and the devices' types in force
-         *     then carry on. A member this core does not know is refused, not dropped (ADR 25).
+         * @description A layout change: the document from an instant on, the one writer of the strings and the
+         *     devices' types (ADR 34). A member this core does not know is refused, not dropped (ADR 25).
          */
         readonly LayoutChange: {
             /** @description RFC 3339. */
