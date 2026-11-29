@@ -2,6 +2,7 @@
 // The editor's session through its controller (#908, #922): Save serialises once, writes one
 // layout version, and the unsaved dot clears only once the store kept it.
 import { expect, test } from "bun:test";
+import { keyed } from "../../../../../../packages/builder/src/editor/key.ts";
 import { writes } from "./line.harness.ts";
 import { answered, bench, clickOn, KEPT, key, named, saved, type Bench } from "./editor.harness.ts";
 
@@ -106,6 +107,17 @@ test("an editor opened on a stored document loads it and has nothing unsaved", (
   expect(reopened.calls[0]?.args).toEqual([document]);
   expect(saved(reopened.engine)).toBe(document);
   expect(reopened.editor.view).toMatchObject({ mode: "select", unsaved: false });
+});
+
+test("Home's new document is keyed: it offers templates, has nothing unsaved, and Save carries its key", () => {
+  const { editor, asked } = bench(keyed(undefined, () => "k"));
+
+  expect(editor.view).toMatchObject({ templates: true, unsaved: false });
+
+  editor.act("template.bungalow");
+  editor.act("save");
+
+  expect(JSON.parse(asked[0]?.document ?? "{}")).toMatchObject({ key: "k" });
 });
 
 test("a stored document the engine does not read fails the open", () => {
