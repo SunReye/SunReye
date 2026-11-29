@@ -26,6 +26,8 @@ mod kept;
 mod r#move;
 mod move_point;
 mod nearby;
+mod obstacle_edits;
+mod obstacles;
 mod open_part;
 mod opening_edits;
 mod opening_look;
@@ -113,6 +115,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -130,6 +133,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

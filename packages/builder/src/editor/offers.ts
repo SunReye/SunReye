@@ -4,29 +4,41 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
+import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
+import type { Flat } from "./sizing.ts";
 
-/** What is added from a list or a menu: a ready shape or an opening. */
-export type Offered = Ready | Adding;
+/** What is added from a list or a menu: a ready shape, an opening or an obstacle. */
+export type Offered = Ready | Adding | Grounding;
 
-export const isOffered = (action: string): action is Offered => isReady(action) || isAdding(action);
+export const isOffered = (action: string): action is Offered =>
+  isReady(action) || isAdding(action) || isGrounding(action);
 
 export interface Offering {
   readonly engine: Readonly<Engine>;
   readonly picks: Picks;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
+  /** The ground under the screen's middle, where an obstacle from the add list goes. */
+  readonly middle: () => Flat | undefined;
 }
 
 export class Offers {
   readonly #reach: Offering;
   readonly #ready: Readies;
+  readonly #ground: Ground;
 
   constructor(reach: Offering) {
     this.#reach = reach;
     this.#ready = new Readies({ engine: reach.engine, known: reach.picks.known });
+    this.#ground = new Ground(reach);
+  }
+
+  /** The add list offers the obstacles: the filter picks them. */
+  get obstacles(): boolean {
+    return this.#ground.offered;
   }
 
   /** The add list offers the ready dormers: one sloped roof face is selected. */
@@ -42,6 +54,8 @@ export class Offers {
   offers(offered: Offered): boolean {
     const { shown } = this.#reach.picks;
 
+    if (isGrounding(offered)) return this.#ground.offers(shown.menu !== undefined);
+
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
       : shown.wallSpot !== undefined || this.openings;
@@ -51,11 +65,13 @@ export class Offers {
   act(offered: Offered, menu?: Menu): void {
     if (isReady(offered))
       this.place(this.#ready.operationOf(offered, menu !== undefined, this.#sloped));
+    else if (isGrounding(offered)) this.#ground.add(offered, menu);
     else add(offered, menu, this.#reach);
   }
 
   /** What a right click along `ray` offers to add: ready dormers on a sloped roof face where
-   * parts are picked, ready roofs on empty ground where the filter draws, openings on a wall. */
+   * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
+   * picks them, openings on a wall. */
   menu(ray: Ray): readonly { readonly action: Offered }[] {
     const hit = this.#reach.engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
@@ -63,6 +79,7 @@ export class Offers {
     return [
       ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
       ...addable(struck, this.#reach),
+      ...this.#ground.menu(struck, ray),
     ];
   }
 

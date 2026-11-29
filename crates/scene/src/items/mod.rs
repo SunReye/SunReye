@@ -7,7 +7,7 @@
 //! every one.
 
 mod balcony;
-mod draw;
+pub mod draw;
 mod opening;
 mod wall;
 

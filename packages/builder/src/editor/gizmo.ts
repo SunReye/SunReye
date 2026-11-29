@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { Id, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
+import type { ObstacleHandle } from "./obstacle-handles.ts";
 import type { OpeningHandle } from "./opening-handles.ts";
 import type { BalconySizer } from "./balcony-handles.ts";
 
@@ -81,7 +82,8 @@ export type Handle =
   | Sizer
   | EditHandle
   | OpeningHandle
-  | BalconySizer;
+  | BalconySizer
+  | ObstacleHandle;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;

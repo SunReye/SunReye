@@ -95,12 +95,13 @@ export class Known {
   }
 }
 
-/** Whether `element` is drawn with a mesh of its own: a roof face, an opening, a balcony, or a
- * wall under its wall-line edge's id, the edges of a part. */
+/** Whether `element` is drawn with a mesh of its own: a roof face, an opening, a balcony, an
+ * obstacle, or a wall under its wall-line edge's id, the edges of a part. */
 const meshed = ({ kind, part }: Element): boolean =>
   kind === "face" ||
   kind === "opening" ||
   kind === "balcony" ||
+  kind === "obstacle" ||
   (kind === "edge" && part !== undefined);
 
 /** Whether `element` is one of `asked` or of a building or part asked. */

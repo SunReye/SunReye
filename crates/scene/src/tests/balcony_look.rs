@@ -85,6 +85,7 @@ fn a_ray_strikes_a_balcony_before_its_wall_and_it_is_listed_with_its_part() {
             part: Some(Id(2)),
             standing: None,
             opening: None,
+            obstacle: None,
             name: None,
         }
     );

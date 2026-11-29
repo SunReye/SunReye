@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
+use crate::ground::Obstacle;
 use crate::items::OpeningKind;
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
@@ -36,12 +37,16 @@ pub struct Run {
 #[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(rename_all = "camelCase")]
 pub enum Finish {
-    /// Clay bars, sills and canopies: off-white, as the walls.
+    /// Off-white clay, as the walls: an opening's bars, sills and canopies, a box, a pole.
     Frame,
     /// A pane: dark, mirroring the sky.
     Glass,
     /// A door's leaf: a darker grey.
     Leaf,
+    /// A tree's crown and a hedge: clay with a breath of green.
+    Crown,
+    /// A tree's trunk: clay with a breath of wood.
+    Trunk,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -140,6 +145,9 @@ pub enum Derived {
         out: Option<Flat>,
         needs_new_place: bool,
     },
+    /// A box, a cylinder, a tree or a hedge on the ground (ADR 35): as it is stored, and the
+    /// level direction its width or length runs, one long.
+    Obstacle { obstacle: Obstacle, along: Flat },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {
@@ -180,6 +188,8 @@ pub enum Code {
     AboveWallTop,
     /// A face's outline would cross or touch itself, or a drawing's line another.
     CrossingFace,
+    /// A broadleaf's crown would reach the ground: its height not over its crown's width.
+    CrownOnGround,
     /// A door would stand off the ground: with a sill, or in a wall whose foot is not on the
     /// ground.
     DoorOffGround,

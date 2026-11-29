@@ -50,6 +50,8 @@ pub enum Struck {
     Opening,
     /// A balcony, out from its wall.
     Balcony,
+    /// A box, a cylinder, a tree or a hedge: its building and part are its own id.
+    Obstacle,
 }
 
 /// Where a ray struck a building's wall (GLOSSARY): what is added from the menu goes there.
@@ -103,7 +105,38 @@ pub fn struck(
         }
     }
 
+    for on in &scene.ground {
+        let id = on.id();
+        let surfaces = kept.drawn(id).and_then(|drawn| drawn.surfaces.as_ref());
+        let Some(surfaces) = surfaces.filter(|_| !left_out.contains(&id)) else {
+            continue;
+        };
+        let best = nearest.as_ref().map_or(f64::MAX, |(distance, _)| *distance);
+
+        if let Some((distance, _)) = first(surfaces, (ray, &cast), best, left_out) {
+            nearest = Some((distance, lying(id, ray, distance)));
+        }
+    }
+
     Ok(nearest.map(|(_, hit)| hit))
+}
+
+/// The hit on `id` on the ground, `distance` along `ray`: its building and part are its own.
+fn lying(id: Id, ray: &Ray, distance: f64) -> Hit {
+    let ([x, y, z], [along_x, along_y, along_z]) = (ray.origin, ray.direction);
+
+    Hit {
+        id,
+        kind: Struck::Obstacle,
+        building: id,
+        part: id,
+        at: [
+            x + distance * along_x,
+            y + distance * along_y,
+            z + distance * along_z,
+        ],
+        wall_spot: None,
+    }
 }
 
 /// The roof face or wall of `surfaces` that `ray` strikes first, nearer than `limit`, but those
@@ -171,7 +204,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
             .iter()
             .find(|own| own.id == part)
             .and_then(|own| spot(building, own, id, at)),
-        Struck::Face | Struck::Opening | Struck::Balcony => None,
+        Struck::Face | Struck::Opening | Struck::Balcony | Struck::Obstacle => None,
     };
 
     Hit {

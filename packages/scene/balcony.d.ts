@@ -28,7 +28,7 @@ export interface AddedBalcony {
  * under its top edge, and its depth no less than 0.4 m. */
 export type BalconyHandle =
   | {
-      /** Metres out from its wall. */
+      /** Metres out from its wall: the handle a box's and a hedge's depth take too. */
       readonly handle: "depth";
       readonly value: number;
     }

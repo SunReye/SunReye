@@ -90,10 +90,35 @@ test("a window is drawn with its frame in clay and its pane in dark glass, and t
 test("a front door is drawn with its leaf in the darker grey", () => {
   const { model, answer } = drawn(opening("frontDoor"));
   const finishes = answer.changed.meshes.get(13)?.finishes?.map(({ finish }) => finish) ?? [];
-  const tones = { frame: TONE.clay, glass: GLASS, leaf: TONE.metal };
+
+  const tones = {
+    frame: TONE.clay,
+    glass: GLASS,
+    leaf: TONE.metal,
+    crown: TONE.foliage,
+    trunk: TONE.wood,
+  };
 
   expect(finishes).toContain("leaf");
   expect(runsOf(model, 13).colours).toEqual(finishes.map((finish) => tones[finish]));
+});
+
+test("a tree is drawn with its trunk in wood and its crown in green clay, a hedge in green", () => {
+  const tree = drawn({
+    op: "add",
+    object: { kind: "obstacle", obstacle: { kind: "tree" } },
+    place: { ground: [10, 10] },
+  });
+
+  const hedge = drawn({
+    op: "add",
+    object: { kind: "obstacle", obstacle: { kind: "hedge" } },
+    place: { ground: [10, 10] },
+  });
+
+  expect(runsOf(tree.model, 13).colours).toEqual([TONE.wood, TONE.foliage]);
+  expect(runsOf(hedge.model, 13).colours).toEqual([TONE.foliage]);
+  expect(tree.model.solids.get(13)?.castShadow).toBe(true);
 });
 
 test("an opening is red in a refusal and at half opacity round the roof view's face", () => {

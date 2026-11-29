@@ -1,14 +1,15 @@
 // Where the mode's handles stand (ADR 31, #924, #925), read from the engine for the selection
 // once after each answer. Move's and Rotate's gizmo stands over the selection; Resize's and Edit
 // shape's handles stand on the one selected object, and follow a drag's previews, as the engine
-// refuses reads while one runs. A selected opening or balcony has handles of its own in every
+// refuses reads while one runs. A selected opening, balcony or obstacle has handles of its own in
 // mode.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, BalconyValues, Engine, Id, Reading } from "@sunreye/scene";
+import type { Answer, BalconyValues, Derived, Engine, Id, Reading } from "@sunreye/scene";
 import { balconyHandles } from "./balcony-handles.ts";
 import { EDIT_POINTS, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
+import { obstacleHandles, type ObstacleValue } from "./obstacle-handles.ts";
 import { openingHandles, type Opening } from "./opening-handles.ts";
 import type { Picks } from "./picks.ts";
 import { sizers } from "./sizing.ts";
@@ -37,24 +38,42 @@ function following<On>(
   };
 }
 
-/** What stands on a wall with handles of its own. */
-type WallItem = Opening | BalconyValues;
+/** What has handles of its own: an item on a wall, or an obstacle. */
+type Own = Opening | BalconyValues | ObstacleValue;
 
-/** The one opening or balcony `ids` name, as `reading` reads it; none for anything else. */
+const OWN = new Set<string>(["opening", "balcony", "obstacle"] satisfies Own["kind"][]);
+
+const isOwn = (value: Derived | undefined): value is Own =>
+  value !== undefined && OWN.has(value.kind);
+
+/** The one item `ids` name, an opening, a balcony or an obstacle, as `reading` reads it; none for
+ * anything else. */
 function itemOf(
   { derived }: Reading,
   ids: readonly Id[],
-): { readonly id: Id; readonly value: WallItem } | undefined {
+): { readonly id: Id; readonly value: Own } | undefined {
   const [id] = ids;
   const value = id === undefined || ids.length > 1 ? undefined : derived.get(id);
-  const item = value?.kind === "opening" || value?.kind === "balcony" ? value : undefined;
 
-  return id !== undefined && item !== undefined ? { id, value: item } : undefined;
+  return id !== undefined && isOwn(value) ? { id, value } : undefined;
 }
 
-/** The handles of `mode` on the wall item `id`. */
-const itemHandles = (mode: Mode, id: Id, on: WallItem): readonly Handle[] =>
-  on.kind === "opening" ? openingHandles(mode, id, on) : balconyHandles(mode, id, on);
+/** Whether `mode` stands handles of its own on `item`, or on the one object without one: an
+ * obstacle only in Resize, as Move and Rotate keep the gizmo. */
+function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
+  if (item === undefined) return STANDING[mode] !== undefined;
+
+  return item.value.kind !== "obstacle" || mode === "resize";
+}
+
+/** The handles of `mode` on the item `id`. */
+function itemHandles(mode: Mode, id: Id, value: Own): readonly Handle[] {
+  if (value.kind === "opening") return openingHandles(mode, id, value);
+
+  return value.kind === "balcony"
+    ? balconyHandles(mode, id, value)
+    : obstacleHandles(mode, id, value);
+}
 
 export class Grips {
   readonly #engine: Pick<Engine, "read">;
@@ -105,7 +124,7 @@ export class Grips {
     const grip = gripOf(reading);
     const item = itemOf(reading, ids);
 
-    if (grip === undefined || (item === undefined && STANDING[mode] === undefined)) return grip;
+    if (grip === undefined || !owned(mode, item)) return grip;
 
     this.#following =
       item === undefined

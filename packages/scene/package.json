@@ -11,6 +11,7 @@
     "engine.d.ts",
     "balcony.d.ts",
     "names.d.ts",
+    "obstacle.d.ts",
     "operation.d.ts",
     "property.d.ts",
     "schema.d.ts",

@@ -83,7 +83,8 @@ export type FieldName =
   | "tall"
   | "rise"
   | "depth"
-  | "railing";
+  | "railing"
+  | "radius";
 
 /** One value of the value box: metres for a distance, a length, a width and a height, degrees
  * for a pitch, and degrees clockwise seen from above for a direction (from north) and an angle

@@ -2,25 +2,33 @@
 // engine's `elements`, numbered in id order within their kind; a building with a name is called by
 // it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
-import type { Element, Id, OpeningKind } from "@sunreye/scene";
+import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import type { Kind, Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import type { Level } from "./surfaces.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
- * dormer, an opening what it is. */
-export type RowName = "building" | "drawing" | "part" | "dormer" | "face" | OpeningKind | "balcony";
+ * dormer, an opening and an obstacle what it is. */
+export type RowName =
+  | "building"
+  | "drawing"
+  | "part"
+  | "dormer"
+  | "face"
+  | OpeningKind
+  | ObstacleKind
+  | "balcony";
 
 /** The kinds a level lists under a building. */
 export type Under = "part" | "face" | "opening" | "balcony";
 
 export interface Row {
   readonly id: Id;
-  readonly kind: "building" | Under;
+  readonly kind: "building" | "obstacle" | Under;
   readonly name: RowName;
   /** Its place among the rows of its name: among its building's for a part or face. */
   readonly number: number;
-  /** 1 for what is listed under its building. */
+  /** 1 for what is listed under its building; what stands on the ground is under none. */
   readonly depth: 0 | 1;
   /** The filter in force picks it: a click on it selects it. */
   readonly pickable: boolean;
@@ -29,11 +37,32 @@ export interface Row {
 }
 
 /** What each level lists under each building, kind by kind: none lists nothing, not even its
- * buildings. */
+ * buildings. Surroundings lists no building, only what stands on the ground. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
   buildings: ["part", "opening", "balcony"],
   modules: ["face"],
+  surroundings: [],
 };
+
+/** The obstacles of `elements`, each numbered among its kind's. */
+function grounded(elements: readonly Element[], pickable: readonly Kind[]): readonly Row[] {
+  const next = counter();
+
+  return elements.flatMap(({ id, kind, obstacle }): Row[] =>
+    kind === "obstacle" && obstacle !== undefined
+      ? [
+          {
+            id,
+            kind,
+            name: obstacle,
+            number: next(obstacle),
+            depth: 0,
+            pickable: pickable.includes(kind),
+          },
+        ]
+      : [],
+  );
+}
 
 /** Counts rows by name, each from 1. */
 function counter(): (name: RowName) => number {
@@ -92,6 +121,8 @@ function rowsOf(
 
   if (under === undefined) return [];
 
+  if (level === "surroundings") return grounded(elements, pickable);
+
   const next = counter();
 
   const parted = new Set(
@@ -124,10 +155,10 @@ function rowsOf(
 
 const NONE: readonly Row[] = [];
 
-/** The kinds a row lists under a building, any level's. */
-const LISTED = new Set<string>(["part", "face", "opening", "balcony"] satisfies Under[]);
+/** The kinds a row selects. */
+const LISTED = new Set<string>(["building", "part", "face", "opening", "balcony", "obstacle"]);
 
-const isUnder = (kind: string | undefined): kind is Under => kind !== undefined && LISTED.has(kind);
+const isListed = (kind: string): kind is Row["kind"] => LISTED.has(kind);
 
 /** The rows shown, made again only once the level, the filter or the scene's elements changed,
  * never while a drag runs, and the selection a row clicked makes. */
@@ -166,7 +197,7 @@ export class Listing {
   select(id: Id): Picked | undefined {
     const kind = this.#picks.known.elementOf(id)?.kind;
 
-    if (kind !== "building" && !isUnder(kind)) return undefined;
+    if (kind === undefined || !isListed(kind)) return undefined;
 
     if (!this.#picks.filter.pickable.includes(kind)) return undefined;
 

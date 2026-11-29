@@ -2,13 +2,15 @@ use serde::Deserialize;
 
 use super::shape;
 use crate::draft::Draft;
+use crate::flat::Flat;
+use crate::ground::{OnGround, Sized};
 use crate::items::{self, Against, Balcony, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
 
-/// A new object of a kind, at its place (ADR 31): an opening or a balcony on a wall (ADR 35). Its building
-/// keeps its recipe.
+/// A new object of a kind, at its place (ADR 31): an opening or a balcony on a wall, an obstacle
+/// on the ground (ADR 35). A wall item's building keeps its recipe.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Add {
@@ -32,6 +34,8 @@ pub enum Object {
         depth: Option<f64>,
         railing: Option<f64>,
     },
+    /// A box, a cylinder, a tree or a hedge.
+    Obstacle { obstacle: Sized },
 }
 
 /// Where it is added.
@@ -44,12 +48,15 @@ pub enum Place {
     Wall { part: Id, edge: Id, offset: f64 },
     /// At a wall spot, as `pick` answers it: its middle there, and never anywhere else.
     Spot { spot: WallSpot },
+    /// On the ground, its middle at this plan position: a ground spot, or the ground under the
+    /// screen's middle.
+    Ground { ground: Flat },
 }
 
 impl Object {
     /// Its width along its wall and what it is, each size its kind's usual one where none is
     /// given.
-    fn sized(self) -> (f64, WallKind) {
+    fn sized(self) -> Option<(f64, WallKind)> {
         match self {
             Self::Opening {
                 opening,
@@ -64,7 +71,7 @@ impl Object {
                     sill: sill.unwrap_or(usual.sill),
                 });
 
-                (width.unwrap_or(usual.width), object)
+                Some((width.unwrap_or(usual.width), object))
             }
             Self::Balcony {
                 width,
@@ -79,8 +86,9 @@ impl Object {
                     railing: railing.unwrap_or(usual.railing),
                 });
 
-                (width.unwrap_or(usual_width), object)
+                Some((width.unwrap_or(usual_width), object))
             }
+            Self::Obstacle { .. } => None,
         }
     }
 }
@@ -88,7 +96,15 @@ impl Object {
 impl Add {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let id = draft.id();
-        let (width, object) = self.object.sized();
+        // Only what stands on a wall takes a wall's place, and only an obstacle the ground's.
+        let wrong = || Refusal::of(Code::WrongKind);
+
+        if let (Object::Obstacle { obstacle }, Place::Ground { ground }) = (self.object, self.place)
+        {
+            return lay(draft, id, obstacle, ground);
+        }
+
+        let (width, object) = self.object.sized().ok_or_else(wrong)?;
         let stood = |part, edge, offset, object| Stood {
             id,
             part,
@@ -116,8 +132,26 @@ impl Add {
                     &stood(spot.part, spot.wall, offset, object),
                 )
             }
+            Place::Ground { .. } => Err(wrong()),
         }
     }
+}
+
+/// Lays an obstacle of `sized` as `id` on the ground, its middle at `ground`; refused where a
+/// size is no positive number or a crown would reach the ground.
+fn lay(draft: &mut Draft<'_>, id: Id, sized: Sized, ground: Flat) -> Result<(), Refusal> {
+    let on = OnGround::Obstacle {
+        id,
+        obstacle: sized.at(ground),
+    };
+
+    if let Some(code) = on.broken() {
+        return Err(Refusal::of(code));
+    }
+
+    draft.scene.ground.push(on);
+
+    Ok(())
 }
 
 /// Refuses `id`: an element of another kind where the scene is `known` to hold it.

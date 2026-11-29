@@ -5,6 +5,7 @@
 // test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
+import { GROUND_ACTIONS } from "../../../../../../packages/builder/src/editor/ground-adding.ts";
 import { worded } from "../../../../../../packages/builder/src/editor/words.ts";
 import { bench, clickAt, key } from "./editor.harness.ts";
 import { applied, house, ON_SOUTH, ROOFS } from "./ready.harness.ts";
@@ -14,7 +15,7 @@ import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a right click on empty ground in Dach clears the selection and offers the ready roofs", () => {
+test("in Select a right click on empty ground in Dach clears the selection and offers the ready roofs, then the obstacles", () => {
   const { editor } = bench(twoHouses());
 
   clickAt(editor, ON_A);
@@ -23,7 +24,7 @@ test("in Select a right click on empty ground in Dach clears the selection and o
   clickAt(editor, EMPTY, { button: 2 });
 
   expect(editor.view.selection).toEqual([]);
-  expect(menuOf(editor)).toEqual(ROOFS.map((roof) => `roof.${roof}`));
+  expect(menuOf(editor)).toEqual([...ROOFS.map((roof) => `roof.${roof}`), ...GROUND_ACTIONS]);
 });
 
 test("in Select a ready roof from the ground's menu stands centred where the ground was clicked, selected", () => {
