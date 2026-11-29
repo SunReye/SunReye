@@ -274,6 +274,14 @@ Everything else stays visible and is not pickable.
 - *Lists.* The Buildings level lists a building's openings under it after its parts, each named by what it is and numbered among its like: "Fenster 1", "Haustür 1".
 
 
+**(amended 2026-11-29, #948)** What roof chimneys brought to the operations and the editor:
+- *Add* takes a roof chimney (`roofChimney`, its width, depth and height) on a roof face: `{part, face, centre}` exactly, which is a face spot, or `{on: face}` for the free place nearest the face's middle (`no_room` without). A wall's place takes no roof item, nor a face's an opening (`wrong_kind`).
+- *Move* slides a roof chimney in its face by the plan offset; *Rotate* turns it in its face about its own centre, whatever centre is named. Either takes roof items alone (`wrong_kind`, naming the others). A drag's Move stops at the face's edge and slides along it; a typed one off the face is refused (`off_face`, naming the chimney and its face).
+- *Resize* has a roof chimney's handles `width`, `height` and `depth`.
+- *Duplicate* copies roof chimneys alone, picked; Ctrl+D copies nothing a Duplicate does not take, so on a roof face it stays the browser's.
+- *Reads.* `pick` strikes a chimney as a `roofItem`; `elements` lists it as `roofChimney`; its values are its place, size, turn, its foot's four corners and its top. A right click on a roof face keeps the face spot, as a wall's keeps the wall spot.
+- *Editor.* In Module a chimney is picked as a roof item; Move's arrows and Rotate's ring act on it as on any selection, so the ring in its face is built; in Resize three handles stand on its lid: its right edge, its upper edge and its middle. The Modules level lists it under its building after the faces, "Schornstein 1"; a selected face or chimney offers it in the add list and the phone's "+".
+
 ## Open
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.

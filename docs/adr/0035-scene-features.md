@@ -190,6 +190,15 @@ Energy flow shows as tint and label arrows.
 - **Waiting:** the night light and its glow (step 2's look), Duplicate and copy and paste of an opening (#946), and a free drag of the opening itself in its wall's plane: its handle does that today.
 
 
+**(amended 2026-11-29, #948)** Roof chimneys as built:
+- **A roof item's kind** is stored beside its place, as a wall item's: a part, a face and a plan centre (ADR 30). Its kind measures it in its face's frame.
+- **A face's frame.** Across and up are level, one long. On a sloped face up is uphill along the fall line; on a level face it is the laying frame's, square to its longest edge and into the face; of edges as long to a centimetre, the one whose line runs nearest the x axis's way, then the one nearest the axis. Across is to the right of up, seen from above with the eave below. A fixed face has its frame from its own plane.
+- **The footprint** is a level rectangle about the centre, its width along its own across and its depth along its own up, turned clockwise seen from above; so a chimney seen from above is a rectangle whatever its face's pitch. Its foot is the footprint on the roof; its top lies level, its height over the foot's highest corner.
+- **Usual size:** 0.6 m by 0.6 m, 1 m high. Drawn as clay, off-white, a box of four sides and a lid; the roof under it is not cut.
+- **Resize** keeps its left side for a width and its lower side for a depth, as an opening keeps its near end; a drag never leaves it under 10 cm.
+- **The free place** nearest a point is looked for 10 cm apart across and up the face, nearest first, then lower down the face, then further left: wholly on the face, 20 cm clear of the box round every other roof item of the face, off every part standing on it. A copy looks to its right first, from its original's centre.
+- **Waiting:** "placed or moved onto existing PV" is refused once existing PV is built (#949); modules a chimney covers go with #910; what shades with #911; the benchmark house's chimneys (ADR 31) wait for the bench to be next measured.
+
 **Package** (2026-11-19). The builder's components live in `packages/builder` and the app consumes them (ADR 25), so an embedding app edits the same scene with the same editor.
 
 ## Open
