@@ -164,3 +164,24 @@ fn a_light_set_is_loaded_back_with_its_opening() {
     assert_eq!(read(&loaded, 13)["light"], json!("on"));
     assert_eq!(drawn(&loaded, 13), [Finish::Frame, Finish::Lit]);
 }
+
+#[test]
+fn a_light_set_on_a_templates_door_survives_its_recipe_made_again() {
+    let mut engine = Engine::default();
+
+    apply(
+        &mut engine,
+        &json!({"op": "placeTemplate", "template": "detachedHouse", "corner": [0.0, 0.0]}),
+    )
+    .unwrap();
+    // The front door, 13, set dark; then the eaves raised, so the house is made again.
+    set(&mut engine, &[13], "light", Some(r#""off""#)).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "resize", "id": 1, "handle": "eaveHeight", "part": 2, "value": 3.5}),
+    )
+    .unwrap();
+
+    assert_eq!(read(&engine, 13)["opening"], json!("frontDoor"));
+    assert_eq!(read(&engine, 13)["light"], json!("off"));
+}
