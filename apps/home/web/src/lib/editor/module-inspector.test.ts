@@ -72,7 +72,8 @@ const OTHER = { ...DATASHEET, name: "AIKO-A440-MAH54Dw" };
 
 test("in Select the Modules level lists the document's module types and offers the library's others, one added by value as one undo step", () => {
   const { editor, engine, calls } = bench(documentOf(ROOF, TYPED), {
-    library: [DATASHEET, OTHER],
+    // The core may hold two types of one name: one is offered.
+    library: [DATASHEET, OTHER, OTHER],
   });
 
   editor.act("level.modules");

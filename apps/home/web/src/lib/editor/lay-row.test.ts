@@ -122,3 +122,23 @@ test("in Select a click on a module in Module picks it", () => {
   expect(editor.view.selection).toEqual([15]);
   expect(editor.view.inspected).toMatchObject([{ id: 15, kind: "module" }]);
 });
+
+test("in Select a module or its field picked takes each verb without throwing, refused where it is", () => {
+  const { editor } = bench(documentOf(ROOF, TYPED, row([5, 6.5])));
+
+  editor.filter("module");
+
+  for (const picked of [15, 14]) {
+    if (picked === 15) clickAt(editor, onSouth([5, 6.5]));
+    else editor.select(picked);
+
+    clickAt(editor, onSouth([5, 6.5]), { button: 2 });
+
+    for (const verb of ["move", "rotate", "resize", "duplicate", "copy", "paste"] as const) {
+      expect(() => {
+        editor.act(verb);
+        key(editor, "escape");
+      }).not.toThrow();
+    }
+  }
+});

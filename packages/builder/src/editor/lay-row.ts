@@ -50,7 +50,8 @@ export function layRow(): ChosenMode {
   return {
     pointer: (input, desk) => {
       if (input.phase === "down") {
-        if (input.button === 0) pressed(input, desk);
+        // A second pointer while a row is held lays nothing of its own.
+        if (input.button === 0 && held === undefined) pressed(input, desk);
 
         return;
       }

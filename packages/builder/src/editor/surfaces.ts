@@ -96,10 +96,12 @@ function keptOf(
   return "refused" in kept ? undefined : kept;
 }
 
-/** What of `library` `listed` names no module type of. */
+/** What of `library` `listed` names no module type of, the first of each name. */
 const offered = (library: readonly Datasheet[], listed: readonly Row[]): readonly Datasheet[] =>
   library.filter(
-    ({ name }) => !listed.some((row) => row.kind === "moduleType" && row.label === name),
+    ({ name }, at) =>
+      library.findIndex((other) => other.name === name) === at &&
+      !listed.some((row) => row.kind === "moduleType" && row.label === name),
   );
 
 export class Surfaces {

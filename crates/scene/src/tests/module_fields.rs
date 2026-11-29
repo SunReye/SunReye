@@ -207,3 +207,24 @@ fn a_copied_building_takes_its_fields_along_with_new_ids_on_its_own_faces() {
     );
     super::reloads(&engine);
 }
+
+#[test]
+fn the_edits_of_other_objects_refuse_a_module_its_field_and_its_type() {
+    for id in [13, 14, 15] {
+        let mut engine = laid();
+        let saved = engine.save().unwrap();
+
+        for call in [
+            json!({"op": "move", "ids": [id], "offset": [1.0, 0.0]}),
+            json!({"op": "rotate", "ids": [id], "centre": [0.0, 0.0], "angle": 10.0}),
+            json!({"op": "resize", "id": id, "handle": "width", "value": 2.0}),
+            json!({"op": "duplicate", "ids": [id]}),
+            json!({"op": "set", "ids": [id], "property": "setback", "value": 0.5}),
+        ] {
+            assert!(apply(&mut engine, &call).is_err(), "{call}");
+        }
+
+        assert!(engine.rectangle(&[Id(id)]).is_err());
+        assert_eq!(engine.save().unwrap(), saved);
+    }
+}

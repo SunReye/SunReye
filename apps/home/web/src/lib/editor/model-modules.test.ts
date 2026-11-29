@@ -85,3 +85,22 @@ test("a module a refusal names is drawn red, the others as they were", () => {
   expect(colour(1)).toBe("ef4444");
   expect(colour(0)).toBe(drawn);
 });
+
+test("a row's previews draw it as it grows and shrinks, and a cancel draws none of it", () => {
+  const engine = openEngine(instance.exports);
+  const model = new Model();
+
+  for (const operation of [ROOF, TYPED]) model.show(done(engine.apply(operation)));
+
+  model.show(done(engine.begin(row([2, 6.5], [4.8, 6.5]))));
+
+  expect(model.modules.mesh.count).toBe(3);
+
+  model.show(done(engine.preview(row([2, 6.5]))));
+
+  expect(model.modules.mesh.count).toBe(1);
+
+  model.show(done(engine.cancel()));
+
+  expect(model.modules.mesh.count).toBe(0);
+});
