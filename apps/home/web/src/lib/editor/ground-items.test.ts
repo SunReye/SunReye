@@ -85,7 +85,8 @@ test("in Select the ground's menu offers a ground surface, a fence and a car pla
   const { editor } = bench(documentOf(LAWN));
   const added: Grounding[] = ["add.groundSurface", "add.fence", "add.carPlace"];
 
-  clickAt(editor, [EMPTY[0] + 10, EMPTY[1], EMPTY[2] + 10], RIGHT);
+  // Beside the lawn, which the camera frames.
+  clickAt(editor, [-4.5, 0, 8], RIGHT);
 
   expect(menuOf(editor).slice(-3)).toEqual(added);
   expect(GROUND_ACTIONS.slice(-3)).toEqual(added);

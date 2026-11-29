@@ -15,7 +15,7 @@ import {
 import { flownAt, isPreset, presetOf, type Flight, type Preset } from "./flight.ts";
 import type { Kept, KeptViews } from "./kept-views.ts";
 import type { Engine, Id } from "@sunreye/scene";
-import { framingOf } from "./framing.ts";
+import { framingOf, refitted } from "./framing.ts";
 
 /** What a canvas can be switched to show (ADR 32 *Switching*). */
 export type Look = "3d" | "plan";
@@ -63,6 +63,8 @@ interface Held {
   readonly flight?: Flight;
   /** The roof view over them: leaving it shows the camera as it was. */
   readonly roof?: { readonly face: Id; readonly camera: Camera };
+  /** The cameras still where framing put them: each frames the scene again when shown. */
+  readonly framed?: readonly Look[];
 }
 
 export class Cameras {
@@ -153,7 +155,7 @@ export class Cameras {
     const fit = framingOf(this.#engine);
     const [orbit, plan] = [fit(held.orbit, held.size), fit(held.plan, held.size)];
 
-    this.#held.set(name, { ...held, orbit, plan });
+    this.#held.set(name, { ...held, orbit, plan, framed: ["3d", "plan"] });
     this.#changed();
   }
 
@@ -174,7 +176,7 @@ export class Cameras {
           ),
         );
     } else if (asked === "northUp") this.turn(name, () => 0);
-    else this.#held.set(name, { ...still, look: asked });
+    else this.#held.set(name, refitted({ ...still, look: asked }, this.#engine));
 
     this.#changed();
   }
@@ -245,13 +247,15 @@ export class Cameras {
     this.#held.set(name, { ...this.#of(name), flight: { from, to, start: this.#now() } });
   }
 
-  /** Canvas `name` with the camera it shows put at `camera`, on no flight. */
+  /** Canvas `name` with the camera it shows put at `camera`, on no flight: no longer framed. */
   #set(name: string, camera: Camera): Held {
     const { flight: _landed, ...held } = this.#of(name);
 
     if (held.roof !== undefined) return { ...held, roof: { ...held.roof, camera } };
 
-    return held.look === "3d" ? { ...held, orbit: camera } : { ...held, plan: camera };
+    const moved = { ...held, framed: held.framed?.filter((look) => look !== held.look) ?? [] };
+
+    return held.look === "3d" ? { ...moved, orbit: camera } : { ...moved, plan: camera };
   }
 
   #of(name: string): Held {
