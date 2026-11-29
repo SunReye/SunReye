@@ -10,7 +10,7 @@ use parry3d_f64::math::Vector;
 use parry3d_f64::shape::TriMesh;
 
 use crate::ground::OnGround;
-use crate::items::{self, Stood};
+use crate::items::{self, Lying, Stood};
 use crate::pick::Struck;
 use crate::scene::{Building, Scene};
 use crate::{Answer, Id, Mesh, Reading, reading};
@@ -254,6 +254,12 @@ fn owner(building: &Building, id: Id) -> Option<(Id, Struck)> {
 
     if let Some(stood) = items.find(|stood| stood.id == id) {
         return Some((stood.part, items::struck(&stood.object)));
+    }
+
+    let mut lain = building.items.iter().filter_map(Lying::of);
+
+    if let Some(lying) = lain.find(|lying| lying.id == id) {
+        return Some((lying.part, Struck::RoofItem));
     }
 
     // The last part over an edge, as its wall is the one drawn.

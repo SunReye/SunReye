@@ -1,9 +1,12 @@
-// Adding openings (ADR 35 *Openings*, *A wall spot*, #945): a window, a French window, a front
-// door or a garage door from a wall's menu, its middle at the wall spot, or from the add list, in
-// the first free place on a wall. The engine finds the place and says where one does not fit; the
-// new opening is picked at once. Its typed sizes are Resize's.
+// Adding what stands on a wall (ADR 35 *Openings*, *Balconies*, *A wall spot*, #945, #947): a
+// window, a French window, a front door, a garage door or a balcony from a wall's menu, its
+// middle at the wall spot, or from the add list, in the first free place on a wall. The engine
+// finds the place and says where one does not fit; the new item is picked at once. Its typed
+// sizes are Resize's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type {
+  AddedBalcony,
+  AddedOpening,
   AddedPlace,
   Answer,
   Engine,
@@ -18,26 +21,45 @@ import type { Picks } from "./picks.ts";
 
 const OPENINGS: readonly OpeningKind[] = ["window", "frenchWindow", "frontDoor", "garageDoor"];
 
-/** An opening asked for, from the menu or the add list. */
-export type Adding = `add.${OpeningKind}`;
+/** An opening or a balcony asked for, from the menu or the add list. */
+export type Adding = `add.${OpeningKind}` | "add.balcony";
 
-/** The openings by what each asks for, in the lists' and the menu's order. */
-export const ADD_ACTIONS = OPENINGS.map((kind) => `add.${kind}` as const);
+/** What each asks for, in the lists' and the menu's order. */
+export const ADD_ACTIONS: readonly Adding[] = [
+  ...OPENINGS.map((kind) => `add.${kind}` as const),
+  "add.balcony",
+];
 
-const ADD_ITEMS = ADD_ACTIONS.map((action) => ({ action }));
+/** What each adds: what stands on a wall. */
+const OBJECTS = new Map<string, AddedOpening | AddedBalcony>([
+  ...OPENINGS.map((opening) => [`add.${opening}`, { kind: "opening", opening }] as const),
+  ["add.balcony", { kind: "balcony" }],
+]);
 
-const KINDS = new Map<string, OpeningKind>(OPENINGS.map((kind) => [`add.${kind}`, kind]));
+export const isAdding = (action: string): action is Adding => OBJECTS.has(action);
 
-export const isAdding = (action: string): action is Adding => KINDS.has(action);
+/** The kinds added on a wall. */
+const KINDS = ["opening", "balcony"] as const;
 
-/** An opening's sizes the inspector takes a typed value for. */
-const SIZES = { openingWidth: "width", openingHeight: "height", sill: "sill" } as const;
+/** An opening's, a balcony's and a roof chimney's sizes the inspector takes a typed value for. */
+const SIZES = {
+  openingWidth: "width",
+  openingHeight: "height",
+  sill: "sill",
+  chimneyWidth: "width",
+  chimneyDepth: "depth",
+  chimneyHeight: "height",
+  balconyWidth: "width",
+  depth: "depth",
+  floor: "floor",
+  railing: "railing",
+} as const;
 
 export type Sizing = keyof typeof SIZES;
 
 export const isSizing = (field: string): field is Sizing => field in SIZES;
 
-/** The Resize that sets the size `field` of the opening `id`. */
+/** The Resize that sets the size `field` of the opening or roof chimney `id`. */
 export const sizing = (id: Id, field: Sizing, value: number): Operation => ({
   op: "resize",
   id,
@@ -52,15 +74,24 @@ export interface Adds {
   readonly stepped: (result: Answer | Refused) => boolean;
 }
 
-/** What a right click that struck `hit` offers to add: the openings, on a wall where the filter
- * lets pick them. */
+/** What a right click that struck `hit` offers to add: what the filter lets pick of the openings
+ * and the balcony, on a wall. */
 export const addable = (hit: Hit | undefined, { picks }: Adds): readonly { action: Adding }[] =>
-  hit?.wallSpot !== undefined && picks.filter.pickable.includes("opening") ? ADD_ITEMS : [];
+  hit?.wallSpot === undefined
+    ? []
+    : ADD_ACTIONS.flatMap((action) => {
+        const kind = OBJECTS.get(action)?.kind;
 
-/** Whose walls the add list adds on: the one building or part selected, a selected opening's
- * part, else the scene's first building with walls. None where the filter picks no openings. */
+        return kind !== undefined && picks.filter.pickable.includes(kind) ? [{ action }] : [];
+      });
+
+/** Whose walls the add list adds on: the one building or part selected, a selected opening's or
+ * balcony's part, else the scene's first building with walls. None where the filter picks
+ * nothing that stands on a wall. */
 export function wallsOf({ picks }: Adds): Id | undefined {
-  if (!picks.filter.pickable.includes("opening")) return undefined;
+  const { pickable } = picks.filter;
+
+  if (!KINDS.some((kind) => pickable.includes(kind))) return undefined;
 
   const [one, ...more] = picks.picked;
   const { known } = picks;
@@ -68,7 +99,7 @@ export function wallsOf({ picks }: Adds): Id | undefined {
   if (one !== undefined && more.length === 0) {
     if (one.kind === "building" || one.kind === "part") return one.id;
 
-    if (one.kind === "opening") return known.elementOf(one.id)?.part;
+    if (one.kind === "opening" || one.kind === "balcony") return known.elementOf(one.id)?.part;
   }
 
   return known.elements.find(({ kind }) => kind === "part")?.building;
@@ -87,20 +118,20 @@ function placeOf(menu: Menu | undefined, adds: Adds): AddedPlace | undefined {
 
 /** Adds what `adding` names: chosen from `menu`, at the wall spot its right click struck, where
  * one that does not fit is not added and the menu says why in its place; else in the first free
- * place on a wall. The new opening is picked. */
+ * place on a wall. The new item is picked. */
 export function add(adding: Adding, menu: Menu | undefined, adds: Adds): void {
   const { engine, picks, stepped } = adds;
-  const opening = KINDS.get(adding);
+  const object = OBJECTS.get(adding);
   const place = placeOf(menu, adds);
 
-  if (opening === undefined || place === undefined) return;
+  if (object === undefined || place === undefined) return;
 
-  const answer = engine.apply({ op: "add", object: { kind: "opening", opening }, place });
+  const answer = engine.apply({ op: "add", object, place });
   const taken = stepped(answer);
 
   if ("refused" in answer) {
     if (menu !== undefined) picks.open(menu.at, refusedIn(menu, adding, answer));
-  } else if (taken) picks.take(answer.created.map((id) => ({ id, kind: "opening" })));
+  } else if (taken) picks.take(answer.created.map((id) => ({ id, kind: object.kind })));
 }
 
 /** The items of `menu` with why `adding` was refused in its place. */

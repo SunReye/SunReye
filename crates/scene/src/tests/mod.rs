@@ -2,6 +2,8 @@
 
 mod alone;
 mod arms;
+mod balconies;
+mod balcony_look;
 mod benchmark;
 mod car_places;
 mod collide;
@@ -41,6 +43,9 @@ mod read;
 mod ready_roofs;
 mod rectangle;
 mod resize;
+mod roof_chimney_edits;
+mod roof_chimney_place;
+mod roof_chimneys;
 mod roof_from_lines;
 mod rotate;
 mod set;
@@ -114,7 +119,9 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
@@ -134,7 +141,9 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }

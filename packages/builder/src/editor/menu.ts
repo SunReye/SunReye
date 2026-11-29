@@ -7,6 +7,7 @@ import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
+import type { AddingChimney } from "./roof-adding.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -31,6 +32,7 @@ export type Choice =
   | "insertPoint"
   | Ready
   | Adding
+  | AddingChimney
   | Grounding
   | "step"
   | "makeRoof";
@@ -63,12 +65,23 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", ...GROUND],
-  rotate: ["building", "part", "point", ...GROUND],
-  resize: ["building", "part", "opening", ...GROUND],
+  move: ["building", "part", "point", "opening", "balcony", "roofItem", ...GROUND],
+  rotate: ["building", "part", "point", "roofItem", ...GROUND],
+  resize: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
   [EDIT_POINTS]: ["building", "part", "fence"],
-  duplicate: ["building", "part", ...GROUND],
-  delete: ["building", "part", "face", "edge", "point", "opening", ...GROUND],
+  // An opening's waits for #946.
+  duplicate: ["building", "part", "balcony", "roofItem", ...GROUND],
+  delete: [
+    "building",
+    "part",
+    "face",
+    "edge",
+    "point",
+    "opening",
+    "balcony",
+    "roofItem",
+    ...GROUND,
+  ],
   properties: [],
 };
 
@@ -92,6 +105,10 @@ export function offered(
 
   return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
 }
+
+/** Whether Duplicate takes every kind of `selection`: its key copies nothing it does not take. */
+export const duplicates = (selection: readonly Picked[]): boolean =>
+  selection.every(({ kind }) => TAKES.duplicate.includes(kind));
 
 /** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick
  * parts. A stage never touches what it does not own, and Module's is modules (ADR 31). */

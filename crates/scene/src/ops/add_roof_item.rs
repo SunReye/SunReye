@@ -46,6 +46,7 @@ impl AddRoofItem {
             part: self.part,
             face: self.face,
             centre: self.centre,
+            object: None,
         });
 
         Ok(())

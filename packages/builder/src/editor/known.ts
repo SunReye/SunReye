@@ -3,7 +3,6 @@
 // standing come from here; a refusal's buildings and parts, which have no mesh of their own, are
 // drawn red with their faces and walls. The list answers during a drag too.
 import type { Element, Engine, Id } from "@sunreye/scene";
-import { lies } from "./filter.ts";
 
 interface Listed {
   readonly elements: readonly Element[];
@@ -96,10 +95,21 @@ export class Known {
   }
 }
 
-/** Whether `element` is drawn with a mesh of its own: a roof face, an opening, an obstacle, or a
- * wall under its wall-line edge's id, the edges of a part. */
+/** Whether `element` is drawn with a mesh of its own: a roof face, an opening, a balcony, a roof
+ * chimney, an obstacle, or a wall under its wall-line edge's id, the edges of a part. */
 const meshed = ({ kind, part }: Element): boolean =>
-  kind === "face" || kind === "opening" || lies(kind) || (kind === "edge" && part !== undefined);
+  OWN_MESH.has(kind) || (kind === "edge" && part !== undefined);
+
+const OWN_MESH = new Set<Element["kind"]>([
+  "face",
+  "opening",
+  "balcony",
+  "roofChimney",
+  "obstacle",
+  "groundSurface",
+  "carPlace",
+  "fence",
+]);
 
 /** Whether `element` is one of `asked` or of a building or part asked. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a ReadonlySet is read only; the rule cannot tell.

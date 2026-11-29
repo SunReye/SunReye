@@ -46,6 +46,8 @@ export interface Shell extends Saving {
   readonly dormers: boolean;
   /** The add list offers the openings: the filter picks them and a wall stands. */
   readonly openings: boolean;
+  /** The add list offers a roof chimney: the filter picks roof items and a face is selected. */
+  readonly chimneys: boolean;
   /** The add list offers the obstacles: the filter picks them. */
   readonly obstacles: boolean;
   /** The objects the level lists; none at the root. */
@@ -233,6 +235,7 @@ export class Surfaces {
       templates: this.#templates && this.session.untouched,
       dormers: this.#offers.dormers,
       openings: this.#offers.openings,
+      chimneys: this.#offers.chimneys,
       obstacles: this.#offers.obstacles,
       listed: this.#listed(),
       ...(measured !== undefined && { measured }),

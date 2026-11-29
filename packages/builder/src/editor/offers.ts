@@ -1,6 +1,6 @@
 // What the add lists and a right click offer to add (ADR 35 *Ready shapes*, *Openings*, #928,
-// #945): ready roofs and dormers, and openings. Each is one undo step, and what it made is
-// selected.
+// #945, #948, #950): ready roofs and dormers, openings, roof chimneys and obstacles. Each is one
+// undo step, and what it made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
@@ -8,13 +8,16 @@ import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
+import { addChimney, chimneyAddable, faceOf, isAddingChimney } from "./roof-adding.ts";
+import type { AddingChimney } from "./roof-adding.ts";
 import type { Flat } from "./sizing.ts";
 
-/** What is added from a list or a menu: a ready shape, an opening or an obstacle. */
-export type Offered = Ready | Adding | Grounding;
+/** What is added from a list or a menu: a ready shape, an opening, a roof chimney or an
+ * obstacle. */
+export type Offered = Ready | Adding | AddingChimney | Grounding;
 
 export const isOffered = (action: string): action is Offered =>
-  isReady(action) || isAdding(action) || isGrounding(action);
+  isReady(action) || isAdding(action) || isAddingChimney(action) || isGrounding(action);
 
 export interface Offering {
   readonly engine: Readonly<Engine>;
@@ -51,8 +54,15 @@ export class Offers {
     return wallsOf(this.#reach) !== undefined;
   }
 
+  /** The add list offers a chimney: the filter picks roof items and a face is selected. */
+  get chimneys(): boolean {
+    return faceOf(this.#reach) !== undefined;
+  }
+
   offers(offered: Offered): boolean {
     const { shown } = this.#reach.picks;
+
+    if (isAddingChimney(offered)) return shown.faceSpot !== undefined || this.chimneys;
 
     if (isGrounding(offered)) return this.#ground.offers(shown.menu !== undefined);
 
@@ -65,6 +75,7 @@ export class Offers {
   act(offered: Offered, menu?: Menu): void {
     if (isReady(offered))
       this.place(this.#ready.operationOf(offered, menu !== undefined, this.#sloped));
+    else if (isAddingChimney(offered)) addChimney(menu, this.#reach);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
     else add(offered, menu, this.#reach);
   }
@@ -79,6 +90,7 @@ export class Offers {
     return [
       ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
       ...addable(struck, this.#reach),
+      ...chimneyAddable(struck, this.#reach),
       ...this.#ground.menu(struck, ray),
     ];
   }

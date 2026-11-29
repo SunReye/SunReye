@@ -130,6 +130,50 @@ pub enum Derived {
         along: Option<Flat>,
         needs_new_place: bool,
     },
+    /// A roof chimney (ADR 35): where it lies as a roof item, its size and turn, its foot on the
+    /// roof and its level top, and whether it has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    RoofChimney {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        width: f64,
+        depth: f64,
+        height: f64,
+        /// Degrees, clockwise seen from above with the eave below.
+        turn: f64,
+        /// Its footprint's corners on the roof, x, y, z, from its own lower left, counter-
+        /// clockwise seen from above. None where its face is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
+        /// The height of its level top.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        top: Option<f64>,
+        needs_new_place: bool,
+    },
+    /// A balcony (ADR 35): where it stands as a wall item, its size, and whether it has lost
+    /// its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    Balcony {
+        part: Id,
+        edge: Id,
+        offset: f64,
+        width: f64,
+        /// Metres from the wall's foot under it, at its highest, to its floor.
+        floor: f64,
+        depth: f64,
+        railing: f64,
+        /// Its floor's corner on the wall at the edge's start side: x, y, z. None where its
+        /// wall is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 3]>,
+        /// The level directions its wall runs and out of it, one long: x and z.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        along: Option<Flat>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        out: Option<Flat>,
+        needs_new_place: bool,
+    },
     /// A box, a cylinder, a tree or a hedge on the ground (ADR 35): as it is stored, and the
     /// level direction its width or length runs, one long.
     Obstacle { obstacle: Obstacle, along: Flat },
@@ -225,12 +269,15 @@ pub enum Code {
     OpenPart,
     /// A preview names another operation than its drag began with.
     OtherOperation,
-    /// A dormer would not stand wholly on its face.
+    /// A dormer or a roof item would not lie wholly on its face, or its face is gone.
     OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
-    /// An opening would share wall with another.
+    /// An opening would share wall with another, or a balcony's slab cross one.
     OverlappingOpening,
+    /// A balcony would overlap another between slab underside and railing top, or an opening
+    /// cross a balcony's slab.
+    OverlappingBalcony,
     /// A part placed, traced or moved would stand where another part on the same face stands.
     OverlappingPart,
     /// A wall item would reach past an end of its wall.

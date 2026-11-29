@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::ground::OnGround;
-use crate::items;
+use crate::items::{self, lying};
 use crate::roof;
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
@@ -272,7 +272,7 @@ fn placed(document: &Document) -> Result<(), Refusal> {
             object,
             ..
         } => offset >= 0.0 && width > 0.0 && object.as_ref().is_none_or(items::sound),
-        Item::Roof { .. } => true,
+        Item::Roof { object, .. } => object.as_ref().is_none_or(lying::sound),
     };
 
     // An id still to come would one day be another element's.

@@ -6,14 +6,20 @@
 //! here, and an arm in each function below: the matches are exhaustive, so the compiler names
 //! every one.
 
+mod balcony;
+mod chimney;
 pub mod draw;
+pub mod lying;
 mod opening;
 mod wall;
 
+pub use balcony::Balcony;
+pub use chimney::Chimney;
+pub use lying::Lying;
 pub use opening::{Opening, OpeningKind};
 pub use wall::Wall;
 
-use crate::flat::Flat;
+use crate::flat::{Flat, NEAR};
 use crate::roof;
 use crate::scene::{Building, Item, Scene, WallKind};
 use crate::{Code, Derived, Id, Kind, Mesh, Refusal, Struck};
@@ -75,6 +81,7 @@ impl Stood {
 pub const fn sound(object: &WallKind) -> bool {
     match object {
         WallKind::Opening(opening) => opening.sized(),
+        WallKind::Balcony(balcony) => balcony.sized(),
     }
 }
 
@@ -105,8 +112,6 @@ pub fn broken(
     stood: &Stood,
     against: Against,
 ) -> Option<Refusal> {
-    let WallKind::Opening(opening) = stood.object;
-
     if wall.open {
         return Some(Refusal {
             code: Code::OpenPart,
@@ -114,7 +119,7 @@ pub fn broken(
         });
     }
 
-    if let Some(code) = opening.broken(wall, stood.span()) {
+    if let Some(code) = ruled(wall, stood) {
         let ids = if code == Code::InvalidNumber {
             Vec::new()
         } else {
@@ -125,11 +130,47 @@ pub fn broken(
     }
 
     let shared = sharing(building, wall, stood, against, 0.0);
+    let balconies = shared
+        .iter()
+        .filter(|other| matches!(other.object, WallKind::Balcony(_)));
+    // Named by what is in its way: a balcony where one is.
+    let code = if balconies.count() > 0 {
+        Code::OverlappingBalcony
+    } else {
+        Code::OverlappingOpening
+    };
 
-    (!shared.is_empty()).then_some(Refusal {
-        code: Code::OverlappingOpening,
-        ids: shared,
+    (!shared.is_empty()).then(|| Refusal {
+        code,
+        ids: shared.iter().map(|other| other.id).collect(),
     })
+}
+
+/// Why `stood` does not stand on `wall` by its kind's own rule; other items are not looked at.
+fn ruled(wall: &Wall, stood: &Stood) -> Option<Code> {
+    match stood.object {
+        WallKind::Opening(opening) => opening.broken(wall, stood.span()),
+        WallKind::Balcony(balcony) => balcony.broken(wall, stood.span()),
+    }
+}
+
+/// The heights `one` takes of `wall` over `span` where it meets `other` (ADR 35): an opening
+/// its own; a balcony its slab where it meets an opening, which may stand behind it, and from
+/// its slab's underside to its railing's top where it meets a balcony.
+fn heights(wall: &Wall, (one, span): (&WallKind, [f64; 2]), other: &WallKind) -> [f64; 2] {
+    match (one, other) {
+        (WallKind::Opening(opening), _) => opening.heights(wall, span),
+        (WallKind::Balcony(balcony), WallKind::Opening(_)) => balcony.heights(wall, span).0,
+        (WallKind::Balcony(balcony), WallKind::Balcony(_)) => balcony.heights(wall, span).1,
+    }
+}
+
+/// Whether `one` over its span and `other` over theirs share wall: side by side and one above
+/// the other they share none. The same both ways round.
+fn shares(wall: &Wall, one: (&WallKind, [f64; 2]), other: (&WallKind, [f64; 2])) -> bool {
+    let crossing = |a: [f64; 2], b: [f64; 2]| a[0] < b[1] - NEAR && b[0] < a[1] - NEAR;
+
+    crossing(one.1, other.1) && crossing(heights(wall, one, other.0), heights(wall, other, one.0))
 }
 
 /// The items of its wall that `stood`, taken `apart` metres wider to both sides, shares wall
@@ -140,21 +181,18 @@ fn sharing(
     stood: &Stood,
     against: Against,
     apart: f64,
-) -> Vec<Id> {
-    let WallKind::Opening(opening) = stood.object;
+) -> Vec<Stood> {
     let [from, to] = stood.span();
     let beside = building.items.iter().filter_map(Stood::of).filter(|other| {
         let judged = against == Against::Every || other.id < stood.id;
 
         judged && other.id != stood.id && other.edge == stood.edge
     });
-    let shared = beside.filter(|other| {
-        let WallKind::Opening(theirs) = other.object;
+    let wide = (&stood.object, [from - apart, to + apart]);
 
-        opening.shares(wall, [from - apart, to + apart], (&theirs, other.span()))
-    });
-
-    shared.map(|other| other.id).collect()
+    beside
+        .filter(|other| shares(wall, wide, (&other.object, other.span())))
+        .collect()
 }
 
 /// Metres a new item keeps from its wall's corners and from its neighbours where it takes the
@@ -178,12 +216,59 @@ pub fn free(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
     offsets
         .take_while(|offset| *offset <= last + crate::flat::NEAR)
         .find(|&offset| {
-            let WallKind::Opening(opening) = stood.object;
             let at = Stood { offset, ..*stood };
 
-            opening.broken(wall, at.span()).is_none()
+            ruled(wall, &at).is_none()
                 && sharing(building, wall, &at, Against::Every, APART).is_empty()
         })
+}
+
+/// The first free place for `stood` on `wall` to the right of where it stands, as a copy of it
+/// takes it (ADR 35): off the wall's end, where its rule holds and it stands apart from every
+/// other item, itself included. Else the first free place on the wall; none without one.
+fn right_of(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
+    let last = wall.length - CLEAR - stood.width;
+    let first = (stood.span()[1] + APART) * STEPS_A_METRE;
+    // Tenths of a metre, counted whole: no step adds its rounding to the next.
+    let offsets = (0_u32..).map(|step| (first + f64::from(step)) / STEPS_A_METRE);
+    let mut right = offsets.take_while(|offset| *offset <= last + crate::flat::NEAR);
+
+    right
+        .find(|&offset| {
+            let at = Stood { offset, ..*stood };
+
+            ruled(wall, &at).is_none()
+                && sharing(building, wall, &at, Against::Every, APART).is_empty()
+        })
+        .or_else(|| free(building, wall, stood))
+}
+
+/// Copies the item `id` of a kind as `copy`, to the first free place to its right on its wall
+/// (ADR 35), else the first free place on it.
+///
+/// # Errors
+/// Where it is no item of a kind, or its wall is gone or has no room: the item.
+pub fn duplicated(scene: &mut Scene, id: Id, copy: Id) -> Result<(), Refusal> {
+    let no_room = || Refusal {
+        code: Code::NoRoom,
+        ids: vec![id],
+    };
+    let found = scene.buildings.iter_mut().find_map(|building| {
+        let stood = building
+            .items
+            .iter()
+            .find_map(|item| Stood::of(item).filter(|stood| stood.id == id))?;
+
+        Some((building, stood))
+    });
+    let (building, stood) = found.ok_or_else(no_room)?;
+    let wall = wall_of(building, stood.part, stood.edge).ok_or_else(no_room)?;
+    let copied = Stood { id: copy, ..stood };
+    let offset = right_of(building, &wall, &copied).ok_or_else(no_room)?;
+
+    building.items.push(Stood { offset, ..copied }.item());
+
+    Ok(())
 }
 
 /// Where `object`, `width` wide, goes at the wall spot `along` metres from the edge's start of
@@ -195,6 +280,7 @@ pub fn at_spot(wall: &Wall, width: f64, object: WallKind, spot: [f64; 2]) -> (f6
 
             (offset, WallKind::Opening(opening))
         }
+        WallKind::Balcony(_) => (Balcony::at_spot(wall, width, spot[0]), object),
     }
 }
 
@@ -207,8 +293,13 @@ pub enum Change {
         up: f64,
     },
     Width(f64),
+    /// An opening's.
     Height(f64),
     Sill(f64),
+    /// A balcony's.
+    Depth(f64),
+    Railing(f64),
+    Floor(f64),
 }
 
 /// Whether `id` is an item of a kind in `scene`: what [`moved`] and [`sized`] take.
@@ -271,12 +362,20 @@ fn changed(
     let (building, at, stood) = found.ok_or_else(|| missing(id))?;
     // Its wall gone, it has nowhere to go along: it is placed again, not moved.
     let wall = wall_of(building, stood.part, stood.edge).ok_or_else(|| missing(stood.edge))?;
-    let WallKind::Opening(opening) = stood.object;
-    let ([offset, end], opening) = opening.changed(&wall, stood.span(), change(&wall), keeping);
+    let (span, change) = (stood.span(), change(&wall));
+    let edited = match stood.object {
+        WallKind::Opening(opening) => opening
+            .changed(&wall, span, change, keeping)
+            .map(|(span, opening)| (span, WallKind::Opening(opening))),
+        WallKind::Balcony(balcony) => balcony
+            .changed(&wall, span, change, keeping)
+            .map(|(span, balcony)| (span, WallKind::Balcony(balcony))),
+    };
+    let ([offset, end], object) = edited.ok_or_else(|| refused(Code::WrongKind, vec![id]))?;
     let stood = Stood {
         offset,
         width: end - offset,
-        object: WallKind::Opening(opening),
+        object,
         ..stood
     };
 
@@ -309,6 +408,23 @@ pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Der
                 needs_new_place,
             }
         }
+        WallKind::Balcony(Balcony {
+            floor,
+            depth,
+            railing,
+        }) => Derived::Balcony {
+            part: stood.part,
+            edge: stood.edge,
+            offset: stood.offset,
+            width: stood.width,
+            floor,
+            depth,
+            railing,
+            at: wall.map(|wall| wall.place(stood.offset, wall.floor(stood.span()) + floor, 0.0)),
+            along: wall.map(|wall| wall.along),
+            out: wall.map(|wall| wall.out),
+            needs_new_place,
+        },
     }
 }
 
@@ -316,6 +432,7 @@ pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Der
 pub fn drawn(wall: &Wall, stood: &Stood) -> Mesh {
     match stood.object {
         WallKind::Opening(opening) => opening.drawn(wall, stood.span()),
+        WallKind::Balcony(balcony) => balcony.drawn(wall, stood.span()),
     }
 }
 
@@ -323,6 +440,7 @@ pub fn drawn(wall: &Wall, stood: &Stood) -> Mesh {
 pub const fn listed(object: &WallKind) -> (Kind, Option<OpeningKind>) {
     match object {
         WallKind::Opening(opening) => (Kind::Opening, Some(opening.kind)),
+        WallKind::Balcony(_) => (Kind::Balcony, None),
     }
 }
 
@@ -330,5 +448,6 @@ pub const fn listed(object: &WallKind) -> (Kind, Option<OpeningKind>) {
 pub const fn struck(object: &WallKind) -> Struck {
     match object {
         WallKind::Opening(_) => Struck::Opening,
+        WallKind::Balcony(_) => Struck::Balcony,
     }
 }

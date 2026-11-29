@@ -17,6 +17,8 @@ const ROWS = {
   frenchWindow: m.editor_row_french_window,
   frontDoor: m.editor_row_front_door,
   garageDoor: m.editor_row_garage_door,
+  roofChimney: m.editor_row_roof_chimney,
+  balcony: m.editor_row_balcony,
   box: m.editor_row_box,
   cylinder: m.editor_row_cylinder,
   tree: m.editor_row_tree,
@@ -43,6 +45,8 @@ export function kindWords(kind: Kind): string {
   if (kind === "building") return m.editor_kind_building();
 
   if (kind === "opening") return m.editor_kind_opening();
+
+  if (kind === "balcony") return m.editor_balcony();
 
   if (kind === "obstacle") return m.editor_kind_obstacle();
 
@@ -80,6 +84,8 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
   const row = listed.find(({ id }) => id === one.id);
 
   if (row !== undefined) return rowWords(row);
+
+  if (one.values?.kind === "roofChimney") return m.editor_roof_chimney();
 
   return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
 }

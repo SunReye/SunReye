@@ -1,6 +1,7 @@
 // The geometry engine's calls and answers (ADRs 30, 31), as `crates/scene` gives them.
 
 import type {
+  BalconyValues,
   Covering,
   Finish,
   Id,
@@ -13,6 +14,7 @@ import type {
 } from "./operation.d.ts";
 import type { Engine } from "./calls.d.ts";
 import type { GroundValues } from "./ground.d.ts";
+import type { RoofChimneyValues, RoofItemValues } from "./roof-item.d.ts";
 
 export type * from "./operation.d.ts";
 
@@ -38,11 +40,9 @@ export interface Mesh {
 
 /** The values the engine reads for an element: metres, square metres, degrees. A point reads
  * where it is and an edge its ends, so a host draws a drawing from its answers alone. A part's
- * heights are over its wall line, measured from what it stands on; a face's area is its own, sloped, overhang included. An item
- * reads where it is now, after every split, join and merge, and needs a new place where its
- * part, edge or face is gone, it reaches past its edge's end or its part is open, and an opening
- * also where it breaks its rule there: above its wall's top edge, a door off the ground, or
- * sharing wall with an opening of a lower id. */
+ * heights are measured from what it stands on; a face's area is sloped, overhang included. An
+ * item reads where it is now and needs a new place where its part, edge or face is gone, it
+ * passes its edge's end, its part is open, or it breaks its kind's rule against lower ids. */
 export type Derived =
   | {
       readonly kind: "part";
@@ -107,18 +107,10 @@ export type Derived =
       readonly needsNewPlace: boolean;
     }
   /** A box, a cylinder, a tree or a hedge as stored, and the way its width or length runs. */
-  | {
-      readonly kind: "obstacle";
-      readonly obstacle: Obstacle;
-      readonly along: Flat;
-    }
-  | {
-      readonly kind: "roofItem";
-      readonly part: Id;
-      readonly face: Id;
-      readonly centre: readonly [number, number];
-      readonly needsNewPlace: boolean;
-    }
+  | { readonly kind: "obstacle"; readonly obstacle: Obstacle; readonly along: Flat }
+  | RoofItemValues
+  | RoofChimneyValues
+  | BalconyValues
   | GroundValues;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
@@ -155,6 +147,7 @@ export type Code =
   | "open_part"
   | "other_operation"
   | "overhang_shrunk"
+  | "overlapping_balcony"
   | "overlapping_opening"
   | "overlapping_part"
   | "past_wall_end"
@@ -208,12 +201,13 @@ export interface Ray {
   readonly direction: Position;
 }
 
-/** What kind of element a ray strikes: only these have a surface. An opening is struck in front
- * of its wall. */
+/** What kind of element a ray strikes: only these have a surface, an item before its wall. */
 export type Struck =
   | "face"
   | "wall"
   | "opening"
+  | "roofItem"
+  | "balcony"
   | "obstacle"
   | "groundSurface"
   | "carPlace"
@@ -221,8 +215,8 @@ export type Struck =
 
 /** The nearest element a ray strikes. */
 export interface Hit {
-  /** A roof face's id (a fixed one's too), an opening's, an obstacle's, or a wall's: its wall-line
-   * edge's, as its mesh is keyed. An obstacle is its own building and part. */
+  /** A roof face's id (a fixed one's too), an opening's, a balcony's, an obstacle's, or a wall's:
+   * its wall-line edge's, as its mesh is keyed. An obstacle is its own building and part. */
   readonly id: Id;
   readonly kind: Struck;
   readonly building: Id;
@@ -268,6 +262,8 @@ export type ElementKind =
   | "wallItem"
   | "roofItem"
   | "opening"
+  | "roofChimney"
+  | "balcony"
   | "obstacle"
   | "groundSurface"
   | "carPlace"

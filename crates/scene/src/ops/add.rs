@@ -4,13 +4,16 @@ use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::ground::{CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
-use crate::items::{self, Against, Opening, OpeningKind, Stood, Wall};
+use crate::items::lying::{self, Lying};
+use crate::items::{self, Against, Balcony, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
-use crate::scene::{Building, Scene, WallKind};
+use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
 
-/// A new object of a kind, at its place (ADR 31): an opening on a wall, an obstacle on the
-/// ground (ADR 35). An opening's building keeps its recipe.
+/// A new object of a kind, at its place (ADR 31): an opening or a balcony on a wall, a roof
+/// chimney on a roof face, an obstacle, a ground surface, a car place or a fence on the ground
+/// (ADR 35). A wall item's building keeps its
+/// recipe.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Add {
@@ -28,6 +31,17 @@ pub enum Object {
         height: Option<f64>,
         sill: Option<f64>,
     },
+    RoofChimney {
+        width: Option<f64>,
+        depth: Option<f64>,
+        height: Option<f64>,
+    },
+    Balcony {
+        width: Option<f64>,
+        floor: Option<f64>,
+        depth: Option<f64>,
+        railing: Option<f64>,
+    },
     /// A box, a cylinder, a tree or a hedge.
     Obstacle { obstacle: Sized },
     /// A rectangle on the plot with a finish.
@@ -42,39 +56,83 @@ pub enum Object {
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum Place {
-    /// The first free place on a wall of a building or a part, its walls taken in their order.
+    /// The first free place on a wall of a building or a part, its walls taken in their order;
+    /// for a roof item, the free place nearest the middle of the roof face `on`.
     On { on: Id },
     /// On the wall over `edge` of `part`, its near end `offset` metres from the edge's start.
     Wall { part: Id, edge: Id, offset: f64 },
     /// At a wall spot, as `pick` answers it: its middle there, and never anywhere else.
     Spot { spot: WallSpot },
+    /// On the roof face `face` of `part`, its centre at the plan position `centre`: exactly, as
+    /// at a face spot, and never anywhere else.
+    Face { part: Id, face: Id, centre: Flat },
     /// On the ground, its middle at this plan position: a ground spot, or the ground under the
     /// screen's middle.
     Ground { ground: Flat },
 }
 
 impl Object {
-    /// Its width along its wall and what it is, each size its kind's usual one where none is
-    /// given.
-    fn sized(self) -> Option<(f64, WallKind)> {
-        let Self::Opening {
-            opening,
-            width,
-            height,
-            sill,
-        } = self
-        else {
-            return None;
-        };
-        let usual = opening.usual();
-        let object = WallKind::Opening(Opening {
-            kind: opening,
-            height: height.unwrap_or(usual.height),
-            sill: sill.unwrap_or(usual.sill),
-        });
+    /// What it is, each size its kind's usual one where none is given: with its width along its
+    /// wall for a wall item.
+    fn made(self) -> Made {
+        match self {
+            Self::Opening {
+                opening,
+                width,
+                height,
+                sill,
+            } => {
+                let usual = opening.usual();
+                let object = WallKind::Opening(Opening {
+                    kind: opening,
+                    height: height.unwrap_or(usual.height),
+                    sill: sill.unwrap_or(usual.sill),
+                });
 
-        Some((width.unwrap_or(usual.width), object))
+                Made::Wall(width.unwrap_or(usual.width), object)
+            }
+            Self::Balcony {
+                width,
+                floor,
+                depth,
+                railing,
+            } => {
+                let (usual_width, usual) = Balcony::USUAL;
+                let object = WallKind::Balcony(Balcony {
+                    floor: floor.unwrap_or(usual.floor),
+                    depth: depth.unwrap_or(usual.depth),
+                    railing: railing.unwrap_or(usual.railing),
+                });
+
+                Made::Wall(width.unwrap_or(usual_width), object)
+            }
+            Self::RoofChimney {
+                width,
+                depth,
+                height,
+            } => Made::Roof(lying::chimney([width, depth, height])),
+            Self::Obstacle { obstacle } => Made::Ground(Grounded::Obstacle(obstacle)),
+            Self::GroundSurface(surface) => Made::Ground(Grounded::Surface(surface)),
+            Self::CarPlace(place) => Made::Ground(Grounded::CarPlace(place)),
+            Self::Fence(fence) => Made::Ground(Grounded::Fence(fence)),
+        }
     }
+}
+
+/// What is added, sized: a wall item's width and kind, a roof item's kind, or what lies on the
+/// ground.
+enum Made {
+    Wall(f64, WallKind),
+    Roof(RoofKind),
+    Ground(Grounded),
+}
+
+/// What is added on the ground, before its place.
+enum Grounded {
+    Obstacle(Sized),
+    Surface(SurfaceSized),
+    CarPlace(CarPlaceSized),
+    Fence(FenceSized),
 }
 
 impl Add {
@@ -82,32 +140,19 @@ impl Add {
         let id = draft.id();
         // Only what stands on a wall takes a wall's place, and only an obstacle the ground's.
         let wrong = || Refusal::of(Code::WrongKind);
-
-        if let Place::Ground { ground } = self.place {
-            let on = match self.object.clone() {
-                Object::Obstacle { obstacle } => OnGround::Obstacle {
-                    id,
-                    obstacle: obstacle.at(ground),
-                },
-                Object::GroundSurface(surface) => OnGround::GroundSurface {
-                    id,
-                    surface: surface.at(ground),
-                },
-                Object::CarPlace(place) => OnGround::CarPlace {
-                    id,
-                    place: place.at(ground),
-                },
-                Object::Fence(fence) => OnGround::Fence {
-                    id,
-                    fence: fence.at(ground, || draft.id()),
-                },
-                Object::Opening { .. } => return Err(wrong()),
-            };
-
-            return lay(draft, on);
-        }
-
-        let (width, object) = self.object.clone().sized().ok_or_else(wrong)?;
+        let (width, object) = match self.object.clone().made() {
+            Made::Wall(width, object) => (width, object),
+            Made::Roof(object) => return lie(draft.scene, id, object, self.place),
+            Made::Ground(grounded) => {
+                return match self.place {
+                    Place::Ground { ground } => lay(draft, id, grounded, ground),
+                    Place::On { .. }
+                    | Place::Wall { .. }
+                    | Place::Spot { .. }
+                    | Place::Face { .. } => Err(wrong()),
+                };
+            }
+        };
         let stood = |part, edge, offset, object| Stood {
             id,
             part,
@@ -124,6 +169,8 @@ impl Add {
 
                 stand(building, &wall, &stood(part, edge, offset, object))
             }
+            // A face takes no wall item.
+            Place::Face { face, .. } => Err(missing(true, face)),
             Place::Spot { spot } => {
                 let (building, wall) = walled(draft.scene, spot.part, spot.wall)?;
                 let (offset, object) =
@@ -140,8 +187,28 @@ impl Add {
     }
 }
 
-/// Lays `on` on the ground; refused where it breaks its kind's rule.
-fn lay(draft: &mut Draft<'_>, on: OnGround) -> Result<(), Refusal> {
+/// Lays `grounded` as `id` on the ground, its middle at `ground`; refused where it breaks its
+/// kind's rule.
+fn lay(draft: &mut Draft<'_>, id: Id, grounded: Grounded, ground: Flat) -> Result<(), Refusal> {
+    let on = match grounded {
+        Grounded::Obstacle(obstacle) => OnGround::Obstacle {
+            id,
+            obstacle: obstacle.at(ground),
+        },
+        Grounded::Surface(surface) => OnGround::GroundSurface {
+            id,
+            surface: surface.at(ground),
+        },
+        Grounded::CarPlace(place) => OnGround::CarPlace {
+            id,
+            place: place.at(ground),
+        },
+        Grounded::Fence(fence) => OnGround::Fence {
+            id,
+            fence: fence.at(ground, || draft.id()),
+        },
+    };
+
     if let Some(code) = on.broken() {
         return Err(Refusal::of(code));
     }
@@ -220,4 +287,78 @@ fn free(scene: &mut Scene, on: Id, stood: &Stood) -> Result<(), Refusal> {
     building.items.push(stood.item());
 
     Ok(())
+}
+
+/// Adds `object` as the roof item `id` at `place`: on a face exactly, or in the free place
+/// nearest its middle. Refused where it does not lie there by its kind's rule, or no free place
+/// holds it; a wall takes no roof item.
+fn lie(scene: &mut Scene, id: Id, object: RoofKind, place: Place) -> Result<(), Refusal> {
+    let known = scene.ids();
+    let (part, face, centre) = faced(scene, place)?;
+    let building = shape::owner(scene, part, |building| {
+        building.parts.iter().any(|own| own.id == part)
+    })?;
+    let frame = lying::frame_of(building, part, face)
+        .ok_or_else(|| missing(known.contains(&face), face))?;
+    let mut lying = Lying {
+        id,
+        part,
+        face,
+        centre: centre.unwrap_or_else(|| frame.middle()),
+        object,
+    };
+
+    if !lying::sound(&object) {
+        return Err(Refusal::of(Code::InvalidNumber));
+    }
+
+    if centre.is_none() {
+        lying.centre =
+            lying::free(building, &frame, &lying, frame.middle()).ok_or_else(|| Refusal {
+                code: Code::NoRoom,
+                ids: vec![face],
+            })?;
+    }
+
+    if let Some(code) = lying.broken(&frame) {
+        let ids = if code == Code::InvalidNumber {
+            Vec::new()
+        } else {
+            vec![face]
+        };
+
+        return Err(Refusal { code, ids });
+    }
+
+    building.items.push(lying.item());
+
+    Ok(())
+}
+
+/// The part, the roof face and the exact centre, if any, that `place` gives a roof item; refused
+/// where it names no roof face.
+fn faced(scene: &Scene, place: Place) -> Result<(Id, Id, Option<Flat>), Refusal> {
+    let known = scene.ids();
+    Ok(match place {
+        Place::Face { part, face, centre } => (part, face, Some(centre)),
+        Place::On { on } => {
+            let part = scene.buildings.iter().find_map(|building| {
+                let parts = building.parts.iter();
+
+                parts
+                    .filter(|part| part.roofed(on))
+                    .map(|part| part.id)
+                    .next()
+            });
+
+            (
+                part.ok_or_else(|| missing(known.contains(&on), on))?,
+                on,
+                None,
+            )
+        }
+        Place::Wall { edge, .. } => return Err(missing(known.contains(&edge), edge)),
+        Place::Spot { spot } => return Err(missing(true, spot.wall)),
+        Place::Ground { .. } => return Err(Refusal::of(Code::WrongKind)),
+    })
 }

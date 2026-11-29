@@ -258,7 +258,7 @@ Everything else stays visible and is not pickable.
 - *A face spot and a ground spot* are as the wall spot (ADR 35): where a right click struck a roof face or the ground, held by the page and forgotten as the wall spot is. "Hinzufügen" on a face offers a roof chimney and a roof window, the new one's centre at the spot; on the ground an obstacle, a ground surface, a fence and a car place, its middle at the spot. One that does not fit there is not added, and the menu says why.
 - *Added from a group or "+".* A roof item needs a selected face and takes the free place nearest the face's middle, in its kind's usual size; a face without room takes none. A ground item goes on the ground under the screen's middle, in its kind's usual size.
 - *A fence* is drawn as a chain, in a mode as Draw line that ends with Esc, and shaped after with Edit shape's handles: its points are moved, inserted and deleted.
-- *Duplicate* takes obstacles and ground items as it takes buildings. On an opening or a balcony it is ADR 35's: the free place to its right on its wall. On a roof chimney or a roof window: the first free place to its right on its face, else the first free place on that face, else none. Existing PV is not copied.
+- *Duplicate* takes obstacles and ground items as it takes buildings. On an opening or a balcony it is ADR 35's: the free place to its right on its wall. On a roof chimney or a roof window: the first free place to its right on its face, else the first free place on that face, else none. Existing PV is not copied. **(amended 2026-11-29, #947)** Items of a kind are copied alone (anything else named with them is `wrong_kind`), and one whose wall has no free place is refused (`no_room`).
 - *An opening* is never moved to another wall: a drag keeps it on its own.
 - *Earlier* is the lower id. Nothing reorders ground surfaces.
 
@@ -284,6 +284,14 @@ Everything else stays visible and is not pickable.
 - *Edit shape* shapes a fence by its points; *Resize* has a ground surface's `width` and `depth`, a car place's `width` and `length`, and a fence's `height`.
 - *The inspector* sets a ground surface's or a fence's finish, and a car place's loadpoint, colour and body; a body is uploaded through the core's car bodies.
 
+
+**(amended 2026-11-29, #948)** What roof chimneys brought to the operations and the editor:
+- *Add* takes a roof chimney (`roofChimney`, its width, depth and height) on a roof face: `{part, face, centre}` exactly, which is a face spot, or `{on: face}` for the free place nearest the face's middle (`no_room` without). A wall's place takes no roof item, nor a face's an opening (`wrong_kind`).
+- *Move* slides a roof chimney in its face by the plan offset; *Rotate* turns it in its face about its own centre, whatever centre is named. Either takes roof items alone (`wrong_kind`, naming the others). A drag's Move stops at the face's edge and slides along it; a typed one off the face is refused (`off_face`, naming the chimney and its face).
+- *Resize* has a roof chimney's handles `width`, `height` and `depth`.
+- *Duplicate* copies roof chimneys alone, picked; Ctrl+D copies nothing a Duplicate does not take, so on a roof face it stays the browser's.
+- *Reads.* `pick` strikes a chimney as a `roofItem`; `elements` lists it as `roofChimney`; its values are its place, size, turn, its foot's four corners and its top. A right click on a roof face keeps the face spot, as a wall's keeps the wall spot.
+- *Editor.* In Module a chimney is picked as a roof item; Move's arrows and Rotate's ring act on it as on any selection, so the ring in its face is built; in Resize three handles stand on its lid: its right edge, its upper edge and its middle. The Modules level lists it under its building after the faces, "Schornstein 1"; a selected face or chimney offers it in the add list and the phone's "+".
 
 ## Open
 

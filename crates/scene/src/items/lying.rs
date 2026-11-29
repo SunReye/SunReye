@@ -1,0 +1,459 @@
+//! What lies on a roof face, by kind (ADR 35): the roof items' counterpart of the wall items
+//! above. A roof item keeps its place as ADR 30 stores it, a part, a face and a plan centre; its
+//! kind measures and judges it in its face's [`Frame`].
+//!
+//! A new kind is a variant of [`RoofKind`], a module beside `chimney.rs`, and an arm in each
+//! match below: they are exhaustive, so the compiler names every one.
+
+use super::chimney::{self, Chimney};
+use crate::flat::{Flat, SLIVER};
+use crate::roof::{self, Frame};
+use crate::scene::{Building, Item, RoofKind, Scene};
+use crate::{Code, Derived, Id, Kind, Mesh, Refusal};
+
+/// A roof item that is something: its place, and what it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lying {
+    pub id: Id,
+    pub part: Id,
+    pub face: Id,
+    pub centre: Flat,
+    pub object: RoofKind,
+}
+
+impl Lying {
+    /// `item` where it is a roof item of a kind; none for one that is only a place.
+    pub const fn of(item: &Item) -> Option<Self> {
+        match *item {
+            Item::Roof {
+                id,
+                part,
+                face,
+                centre,
+                object: Some(object),
+            } => Some(Self {
+                id,
+                part,
+                face,
+                centre,
+                object,
+            }),
+            Item::Roof { object: None, .. } | Item::Wall { .. } => None,
+        }
+    }
+
+    /// As the scene stores it.
+    pub const fn item(&self) -> Item {
+        Item::Roof {
+            id: self.id,
+            part: self.part,
+            face: self.face,
+            centre: self.centre,
+            object: Some(self.object),
+        }
+    }
+
+    /// Why it does not lie where it is on `frame`, by its kind's rule; none where it does.
+    pub fn broken(&self, frame: &Frame) -> Option<Code> {
+        match self.object {
+            RoofKind::Chimney(chimney) => chimney.broken(frame, self.centre),
+        }
+    }
+
+    /// Its footprint's corners, from its own lower left, counter-clockwise seen from above.
+    fn footprint(&self, frame: &Frame) -> [Flat; 4] {
+        match self.object {
+            RoofKind::Chimney(chimney) => chimney.footprint(frame, self.centre),
+        }
+    }
+}
+
+/// Whether `object` has the sizes its kind needs, wherever it lies: one without could not have
+/// been added.
+pub fn sound(object: &RoofKind) -> bool {
+    match object {
+        RoofKind::Chimney(chimney) => chimney.sized(),
+    }
+}
+
+/// A roof chimney of the sizes `sized`, width, depth and height, each left out its usual one.
+pub fn chimney(sized: [Option<f64>; 3]) -> RoofKind {
+    let ([width, depth, height], [wide, deep, high]) = (sized, chimney::USUAL);
+
+    RoofKind::Chimney(Chimney {
+        width: width.unwrap_or(wide),
+        depth: depth.unwrap_or(deep),
+        height: height.unwrap_or(high),
+        turn: 0.0,
+    })
+}
+
+/// The frame of the face `face` of `part` in `building`; none where the part or the face is
+/// gone.
+pub fn frame_of(building: &Building, part: Id, face: Id) -> Option<Frame> {
+    let part = building.parts.iter().find(|own| own.id == part)?;
+
+    Frame::on(part, &roof::of(building, part), face)
+}
+
+/// What the engine reads of `lying`, on `frame` where its face still lies.
+pub fn derived(frame: Option<&Frame>, lying: &Lying, needs_new_place: bool) -> Derived {
+    match lying.object {
+        RoofKind::Chimney(Chimney {
+            width,
+            depth,
+            height,
+            turn,
+        }) => {
+            let footing = frame.map(|frame| {
+                let chimney = Chimney {
+                    width,
+                    depth,
+                    height,
+                    turn,
+                };
+
+                chimney.footing(frame, lying.centre)
+            });
+
+            Derived::RoofChimney {
+                part: lying.part,
+                face: lying.face,
+                centre: lying.centre,
+                width,
+                depth,
+                height,
+                turn,
+                footing: footing.map(|(foot, _)| foot),
+                top: footing.map(|(_, top)| top),
+                needs_new_place,
+            }
+        }
+    }
+}
+
+/// `lying` as it is drawn on `frame`.
+pub fn drawn(frame: &Frame, lying: &Lying) -> Mesh {
+    match lying.object {
+        RoofKind::Chimney(chimney) => chimney.drawn(frame, lying.centre),
+    }
+}
+
+/// What kind of element `object` is listed as.
+pub const fn listed(object: &RoofKind) -> Kind {
+    match object {
+        RoofKind::Chimney(_) => Kind::RoofChimney,
+    }
+}
+
+/// Of `ids`, the roof items of a kind in `scene`: an operation that takes them takes them alone.
+pub fn among(scene: &Scene, ids: &[Id]) -> Vec<Id> {
+    ids.iter().copied().filter(|&id| holds(scene, id)).collect()
+}
+
+/// Whether `id` is a roof item of a kind in `scene`.
+pub fn holds(scene: &Scene, id: Id) -> bool {
+    let mut items = scene.buildings.iter().flat_map(|building| &building.items);
+
+    items.any(|item| item.id() == id && Lying::of(item).is_some())
+}
+
+/// Metres a new roof item keeps from the others on its face where it takes a free place, and the
+/// steps that place is looked for in.
+const APART: f64 = 0.2;
+const STEP: f64 = 0.1;
+
+/// The free place for `lying` on `frame` nearest `near`: where its rule holds, apart from the
+/// other roof items of its face and off the parts standing on it. Of places as near, the lower
+/// up the face, then the further left.
+pub fn free(building: &Building, frame: &Frame, lying: &Lying, near: Flat) -> Option<Flat> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a face's reach in steps is a few hundred"
+    )]
+    let steps = (frame.reach(near) / STEP).ceil() as i32 + 1;
+    let mut places: Vec<(i32, i32)> = (-steps..=steps)
+        .flat_map(|across| (-steps..=steps).map(move |up| (across, up)))
+        .collect();
+
+    places.sort_by_key(|&(across, up)| (across * across + up * up, up, across));
+
+    places.into_iter().find_map(|(across, up)| {
+        let at = frame.place(near, [f64::from(across) * STEP, f64::from(up) * STEP]);
+
+        clear(
+            building,
+            frame,
+            &Lying {
+                centre: at,
+                ..*lying
+            },
+        )
+        .then_some(at)
+    })
+}
+
+/// The first free place for `lying` to its right on `frame`, as [`free`] judges it.
+pub fn right(building: &Building, frame: &Frame, lying: &Lying) -> Option<Flat> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a face's reach in steps is a few hundred"
+    )]
+    let steps = (frame.reach(lying.centre) / STEP).ceil() as i32 + 1;
+
+    (1..=steps).find_map(|step| {
+        let at = frame.place(lying.centre, [f64::from(step) * STEP, 0.0]);
+
+        clear(
+            building,
+            frame,
+            &Lying {
+                centre: at,
+                ..*lying
+            },
+        )
+        .then_some(at)
+    })
+}
+
+/// Whether `lying` lies on `frame` by its rule, apart from the other roof items of its face and
+/// off the parts standing on it.
+fn clear(building: &Building, frame: &Frame, lying: &Lying) -> bool {
+    if lying.broken(frame).is_some() {
+        return false;
+    }
+
+    let mine = bounds(frame, &lying.footprint(frame));
+    let others = building.items.iter().filter_map(Lying::of);
+    let mut beside = others.filter(|other| other.id != lying.id && other.face == lying.face);
+    let apart = beside.all(|other| {
+        let theirs = bounds(frame, &other.footprint(frame));
+
+        mine[0][0] >= theirs[1][0] + APART
+            || theirs[0][0] >= mine[1][0] + APART
+            || mine[0][1] >= theirs[1][1] + APART
+            || theirs[0][1] >= mine[1][1] + APART
+    });
+    let footprint = lying.footprint(frame);
+    let mut stood = building
+        .parts
+        .iter()
+        .filter(|part| part.standing == crate::Standing::Face(lying.face));
+
+    apart && stood.all(|part| !roof::overlaps(&footprint, &part.corners(building)))
+}
+
+/// The lower left and upper right, across and up `frame`, of what `corners` cover: the box
+/// round them that keeps other items off (ADR 35).
+fn bounds(frame: &Frame, corners: &[Flat]) -> [Flat; 2] {
+    let local = corners.iter().map(|&at| frame.local([0.0, 0.0], at));
+
+    local.fold(
+        [[f64::MAX; 2], [f64::MIN; 2]],
+        |[low, high], [across, up]| {
+            [
+                [low[0].min(across), low[1].min(up)],
+                [high[0].max(across), high[1].max(up)],
+            ]
+        },
+    )
+}
+
+/// An edit of a roof item of a kind.
+#[derive(Clone, Copy, Debug)]
+pub enum Change {
+    /// Moved by a plan offset.
+    Moved(Flat),
+    /// Turned in its face, degrees clockwise seen from above.
+    Turned(f64),
+    /// Its width: its right side goes, its left stays.
+    Width(f64),
+    /// Its depth: its upper side goes, its lower stays.
+    Depth(f64),
+    /// Its height: its top goes.
+    Height(f64),
+}
+
+impl Change {
+    /// The same change, a `share` of the way from none to it.
+    fn part(self, share: f64, lying: &Lying) -> Self {
+        let RoofKind::Chimney(chimney) = lying.object;
+        let toward = |from: f64, to: f64| from + share * (to - from);
+
+        match self {
+            Self::Moved([x, z]) => Self::Moved([x * share, z * share]),
+            Self::Turned(angle) => Self::Turned(angle * share),
+            Self::Width(value) => Self::Width(toward(chimney.width, value)),
+            Self::Depth(value) => Self::Depth(toward(chimney.depth, value)),
+            Self::Height(value) => Self::Height(toward(chimney.height, value)),
+        }
+    }
+}
+
+/// `lying` changed as `change` says, on `frame`.
+fn changed(frame: &Frame, lying: &Lying, change: Change) -> Lying {
+    let RoofKind::Chimney(chimney) = lying.object;
+    let [across, up] = chimney.axes(frame);
+    let shifted = |[x, z]: Flat, by: f64| {
+        [
+            lying.centre[0] + x * by / 2.0,
+            lying.centre[1] + z * by / 2.0,
+        ]
+    };
+    let (centre, chimney) = match change {
+        Change::Moved([x, z]) => ([lying.centre[0] + x, lying.centre[1] + z], chimney),
+        Change::Turned(angle) => (
+            lying.centre,
+            Chimney {
+                turn: chimney.turn + angle,
+                ..chimney
+            },
+        ),
+        Change::Width(width) => (
+            shifted(across, width - chimney.width),
+            Chimney { width, ..chimney },
+        ),
+        Change::Depth(depth) => (
+            shifted(up, depth - chimney.depth),
+            Chimney { depth, ..chimney },
+        ),
+        Change::Height(height) => (lying.centre, Chimney { height, ..chimney }),
+    };
+
+    Lying {
+        centre,
+        object: RoofKind::Chimney(chimney),
+        ..*lying
+    }
+}
+
+/// Changes the roof item `id` as `change` says. `keeping`, a drag's preview: a move stops at its
+/// face's edge and slides along it, and a size stops where it would leave its face, never under
+/// [`chimney::SMALLEST`]; one already off its face goes where it is taken.
+///
+/// # Errors
+/// Where its face is gone, or it breaks its kind's rule: the item, then its face.
+pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Result<(), Refusal> {
+    let known = scene.ids().contains(&id);
+    let found = scene.buildings.iter_mut().find_map(|building| {
+        let at = building.items.iter().position(|item| item.id() == id)?;
+        let lying = Lying::of(building.items.get(at)?)?;
+
+        Some((building, at, lying))
+    });
+    let (building, at, lying) = found.ok_or_else(|| Refusal {
+        code: if known {
+            Code::WrongKind
+        } else {
+            Code::UnknownId
+        },
+        ids: vec![id],
+    })?;
+    let refused = |code| Refusal {
+        code,
+        ids: if code == Code::InvalidNumber {
+            vec![id]
+        } else {
+            vec![id, lying.face]
+        },
+    };
+    // Its face gone, it is placed again, not moved.
+    let frame = frame_of(building, lying.part, lying.face).ok_or_else(|| refused(Code::OffFace))?;
+    let change = if keeping { floored(change) } else { change };
+    let moved = changed(&frame, &lying, change);
+    let moved = if keeping {
+        kept(&frame, &lying, change, moved)
+    } else {
+        moved
+    };
+
+    if let Some(item) = building.items.get_mut(at) {
+        *item = moved.item();
+    }
+
+    // Dragged from off its face, it goes where it is taken, so that it can be taken back on.
+    let off = keeping && lying.broken(&frame).is_some();
+
+    match moved.broken(&frame) {
+        Some(code) if !off || code == Code::InvalidNumber => Err(refused(code)),
+        _ => Ok(()),
+    }
+}
+
+/// A drag's size, never under the smallest.
+const fn floored(change: Change) -> Change {
+    match change {
+        Change::Width(value) => Change::Width(value.max(chimney::SMALLEST)),
+        Change::Depth(value) => Change::Depth(value.max(chimney::SMALLEST)),
+        Change::Height(value) => Change::Height(value.max(chimney::SMALLEST)),
+        Change::Moved(_) | Change::Turned(_) => change,
+    }
+}
+
+/// How many halvings a kept drag searches for the last place that holds: far finer than a
+/// nanometre on a house.
+const HALVINGS: u32 = 60;
+
+/// `moved`, or where `lying` changed by `change` stops before leaving its face: a move then
+/// slides the rest of the way along the face's across and up. One already off its face goes as
+/// it is changed.
+fn kept(frame: &Frame, lying: &Lying, change: Change, moved: Lying) -> Lying {
+    if moved.broken(frame).is_none() || lying.broken(frame).is_some() {
+        return moved;
+    }
+
+    // Each search lets the footprint off the face by no more than it already is, and a
+    // sliver: what it reaches lies on the face, not on its edge's nanometre, so that it slides
+    // along the edge from there.
+    let farthest = |from: &Lying, change: Change| {
+        let limit = frame.off(&from.footprint(frame)) + SLIVER;
+        let holds = |lying: &Lying| {
+            lying.broken(frame).is_none() && frame.off(&lying.footprint(frame)) <= limit
+        };
+        let (mut low, mut high) = (0.0, 1.0);
+
+        for _ in 0..HALVINGS {
+            let middle = f64::midpoint(low, high);
+
+            if holds(&changed(frame, from, change.part(middle, from))) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+
+        changed(frame, from, change.part(low, from))
+    };
+    let reached = farthest(lying, change);
+    let Change::Moved(_) = change else {
+        return reached;
+    };
+    let [across, up] = frame.local(reached.centre, moved.centre);
+    let slid = farthest(
+        &reached,
+        Change::Moved(frame.place([0.0, 0.0], [across, 0.0])),
+    );
+
+    farthest(&slid, Change::Moved(frame.place([0.0, 0.0], [0.0, up])))
+}
+
+/// The roof item `id`'s copy: in the first free place to its right on its face, else the free
+/// place nearest the face's middle (ADR 31).
+///
+/// # Errors
+/// Where it has no face, or its face no room.
+pub fn copied(building: &Building, lying: &Lying, id: Id) -> Result<Lying, Refusal> {
+    let frame = frame_of(building, lying.part, lying.face).ok_or_else(|| Refusal {
+        code: Code::OffFace,
+        ids: vec![lying.id, lying.face],
+    })?;
+    let copy = Lying { id, ..*lying };
+    let place =
+        right(building, &frame, &copy).or_else(|| free(building, &frame, &copy, frame.middle()));
+    let centre = place.ok_or_else(|| Refusal {
+        code: Code::NoRoom,
+        ids: vec![lying.face],
+    })?;
+
+    Ok(Lying { centre, ..copy })
+}

@@ -11,7 +11,13 @@ import { bare, BESIDE, HOUSE, ON_PANE, ON_WALL, windowed } from "./openings.harn
 
 const RIGHT = { button: 2 } as const;
 
-const ADDS = ["add.window", "add.frenchWindow", "add.frontDoor", "add.garageDoor"] as const;
+const ADDS = [
+  "add.window",
+  "add.frenchWindow",
+  "add.frontDoor",
+  "add.garageDoor",
+  "add.balcony",
+] as const;
 
 /** A value to the millimetre. */
 const milli = (value: number): number => Math.round(value * 1e3) / 1e3;
@@ -70,14 +76,14 @@ test("in Module an opening is not picked, and nothing behind it", () => {
   expect(editor.view.selection).toEqual([]);
 });
 
-test("in Select a right click on a wall in Dach offers the four openings after its part's verbs", () => {
+test("in Select a right click on a wall in Dach offers the four openings and a balcony after its part's verbs", () => {
   const { editor } = bench(bare());
 
   clickAt(editor, ON_WALL, RIGHT);
 
   expect(editor.view.selection).toEqual([HOUSE.part]);
-  expect(menuOf(editor).slice(-4)).toEqual([...ADDS]);
-  // The add list lists the same four, in this order.
+  expect(menuOf(editor).slice(-5)).toEqual([...ADDS]);
+  // The add list lists the same five, in this order.
   expect(ADD_ACTIONS).toEqual([...ADDS]);
 
   // Where the filter picks no openings, a wall offers none.
@@ -136,6 +142,7 @@ test("in Select an opening that does not fit at the wall spot is not added, and 
     { action: "add.frenchWindow" },
     { action: "add.frontDoor" },
     { action: "add.garageDoor" },
+    { action: "add.balcony" },
   ]);
   // The other opening is drawn red, and the spot is still the wall's.
   expect(editor.view.red).toEqual([HOUSE.first]);
@@ -226,4 +233,16 @@ test("in Select an opening no wall has room for is not added and says why", () =
 
   expect(saved(engine)).toBe(before);
   expect(editor.view.refused).toEqual({ code: "no_room", ids: [1] });
+});
+
+test("in Select Ctrl+D on an opening copies nothing: its Duplicate waits for #946", () => {
+  const { editor, engine, calls } = bench(windowed());
+  const before = saved(engine);
+
+  clickAt(editor, ON_PANE);
+  calls.length = 0;
+  key(editor, "d", { ctrl: true });
+
+  expect(applied(calls)).toEqual([]);
+  expect(saved(engine)).toBe(before);
 });

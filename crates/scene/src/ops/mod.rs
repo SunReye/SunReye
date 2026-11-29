@@ -119,6 +119,8 @@ impl Operation {
                 | Resize::Height { id, .. }
                 | Resize::Sill { id, .. }
                 | Resize::Depth { id, .. }
+                | Resize::Railing { id, .. }
+                | Resize::Floor { id, .. }
                 | Resize::Radius { id, .. }
                 | Resize::Length { id, .. },
             ) => vec![*id],
