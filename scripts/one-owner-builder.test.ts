@@ -4,8 +4,8 @@ import { copies } from "./one-owner.ts";
 const HAPTIC = `import { haptics } from "@sunreye/ui/haptics";`;
 
 test("the builder package is held to it too, its owners named from its sources as lib/'s", () => {
-  expect(copies("packages/builder/src/builder/Outcome.svelte", HAPTIC)).toEqual([
+  expect(copies("packages/builder/src/editor/EditorFoot.svelte", HAPTIC)).toEqual([
     { rule: "haptics outside a shared component", line: 1 },
   ]);
-  expect(copies("packages/builder/src/builder/picking.svelte.ts", HAPTIC)).toEqual([]);
+  expect(copies("packages/builder/src/feedback.ts", HAPTIC)).toEqual([]);
 });

@@ -1,0 +1,114 @@
+// The controller's pointer routing (ADR 31, ADR 32, #908): a pointer goes to the views' hands
+// first; what they leave goes to the mode, the right button and a long press open the menu, a
+// double click enters Edit shape. The press's meanings are `presses.ts`'.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's parts, driven in place. */
+import { ENTERING } from "./modes.ts";
+import type { Desk, Pointed, PointerInput } from "./mode.ts";
+import type { Toggle } from "./keys.ts";
+import { Presses, type Toggles } from "./presses.ts";
+import type { Workings } from "./workings.ts";
+
+export class Pointing {
+  readonly #reach: Workings;
+  /** What a mode pressed on a canvas reaches. */
+  readonly #desk: (name: string) => Desk;
+  readonly #presses: Presses;
+
+  constructor(reach: Workings, desk: (name: string) => Desk) {
+    this.#reach = reach;
+    this.#desk = desk;
+    this.#presses = new Presses(reach.now);
+  }
+
+  get shown(): Toggles {
+    return this.#presses.shown;
+  }
+
+  toggle(toggle: Toggle): void {
+    this.#presses.toggle(toggle);
+  }
+
+  /** Mehrfach goes off, as Esc or another mode does. */
+  off(): void {
+    this.#presses.off();
+  }
+
+  /** `input` told to the cameras' hands, then to what they leave. */
+  pointer(input: Readonly<PointerInput>): void {
+    const { views, picks, chosen } = this.#reach;
+    const desk = this.#desk;
+    const canvas = input.canvas ?? views.first;
+    const pixel = views.pixelOf(canvas, input.ray);
+
+    if (pixel === undefined) return;
+
+    const pointed = { ...this.#presses.modified(input), pixel };
+    const hands = views.pointer(canvas, pointed);
+
+    if (hands.dropped !== undefined)
+      chosen().pointer({ ...pointed, id: hands.dropped, phase: "cancel" }, desk(canvas));
+
+    if (hands.taken) {
+      picks.close();
+      this.#presses.drop();
+    } else if (pointed.button === 2) this.#menu(pointed, canvas);
+    else if (!this.#presses.spent(pointed)) this.#pressed(pointed, canvas);
+  }
+
+  /** A finger held long enough stands for the right click: the mode gives its press up. */
+  held(): void {
+    // A drag that began under the finger is the finger's: it is no long press.
+    if (this.#reach.drag.running) {
+      this.#presses.drop();
+
+      return;
+    }
+
+    const due = this.#presses.due();
+
+    if (due === undefined) return;
+
+    const canvas = due.canvas ?? this.#reach.views.first;
+
+    this.#reach.chosen().pointer({ ...due, phase: "cancel" }, this.#desk(canvas));
+    this.#open({ ...due, button: 2, phase: "up" }, canvas);
+  }
+
+  /** A press the hands left to the mode: it goes there, and a second click of a double click is
+   * on an object, no press that drags a handle. */
+  #pressed(pointed: Readonly<Pointed>, canvas: string): void {
+    const { picks, chosen, drag, mode, enter } = this.#reach;
+    const desk = this.#desk;
+
+    if (pointed.phase === "down") picks.close();
+
+    chosen().pointer(pointed, desk(canvas));
+    this.#presses.watch(pointed, drag.running);
+
+    if (this.#presses.doubled(pointed, drag.running) && ENTERING.includes(mode())) enter();
+  }
+
+  /** The right button let go where it was pressed opens the menu. */
+  #menu(pointed: Readonly<Pointed>, canvas: string): void {
+    if (!this.#reach.drag.running && this.#presses.rightClicked(pointed))
+      this.#open(pointed, canvas);
+  }
+
+  /** Opens the menu where `pointed` is, on `canvas`: what the mode held goes. */
+  #open(pointed: Readonly<Pointed>, canvas: string): void {
+    const { views, picks, surfaces, chosen, modes } = this.#reach;
+    const desk = this.#desk;
+    const own = chosen().context?.(pointed, desk(canvas));
+
+    if (own !== undefined) {
+      picks.open(pointed.pixel, own);
+
+      return;
+    }
+
+    const more = [...surfaces.menu(pointed.ray), ...views.menu(canvas, pointed.ray)];
+
+    picks.menu(pointed.ray, pointed.pixel, modes(), more);
+    chosen().forget?.();
+  }
+}

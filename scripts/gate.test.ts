@@ -115,6 +115,20 @@ test("the docs are read against a core binary built in the same run, even when i
   expect(bin?.reads).toBeUndefined();
 });
 
+test("the editor's journey drives the core binary built in the same run, before the component tests start", () => {
+  const steps = gateSteps("cache", {
+    crates: [],
+    components: ["a.svelte.test.ts"],
+    consumer: false,
+  });
+
+  const journey = steps.find((step) => step.id === "journey");
+
+  expect(journey?.after).toEqual(["core-bin"]);
+  expect(journey?.run).toEqual(["bun", "scripts/journey.ts"]);
+  expect(steps.find((step) => step.id === "components")?.after).toContain("journey");
+});
+
 test("a PR-scoped run still runs every bun test, as some read files no import names", () => {
   const steps = gateSteps("cache", { crates: [], components: [], consumer: false });
 
@@ -183,4 +197,13 @@ test("DAG stops active siblings and skips dependents on first failure", async ()
 
   expect(code).toBe(7);
   expect(await readFile(join(dir, "log"), "utf8").catch(() => "")).toBe("");
+});
+
+test("clippy builds in a folder of its own, so the tests' compile and the components do not wait for it", () => {
+  const steps = gateSteps(dir);
+  const step = (id: string) => steps.find((s) => s.id === id);
+
+  expect(step("cargo-clippy")?.run).toContain("--target-dir");
+  expect(step("cargo-test")?.after).not.toContain("cargo-clippy");
+  expect(step("components")?.after).not.toContain("cargo-clippy");
 });

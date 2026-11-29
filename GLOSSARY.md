@@ -424,6 +424,10 @@ _Avoid_: Drag-move, pick-up
 The mode that moves, inserts and deletes a building's points and edges; every face stays flat.
 _Avoid_: Bent face (a face is always planar), vertex edit
 
+**Value box**:
+The fields beside the pointer that show a drag's values while it runs and take typed ones; a typed value is one undo step, as a drag is. German UI: Werte.
+_Avoid_: Input box, dimension input, HUD
+
 **Roof view**:
 The camera facing one roof face square on, orthographic, eave level at the bottom, orbit locked, for placing modules on it.
 _Avoid_: Face view, fly-in
@@ -455,6 +459,10 @@ _Avoid_: Stroke
 **Drawing**:
 Roof lines traced and not yet made a roof: a building of points and edges without a part, every line joined to the others.
 _Avoid_: Sketch, open outline
+
+**Outer line**:
+A roof line of a drawing on the outline of what its loops enclose, seen from above. Each starts as an eave in Roof from lines, until it is made a gable end or a step; a line between two loops never is one.
+_Avoid_: Border line, edge line
 
 **Pulling up**:
 Giving a roof made from roof lines its real heights: its eaves to their height and its faces to their pitch, which raises its ridges.

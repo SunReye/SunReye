@@ -1,7 +1,7 @@
 // A second consumer runs the builder (ADR 25): the fixture app in `fixtures/consumer`, copied beside
 // this repository as SunReye Plan's checkout stands, installs the packages by path, type-checks and
-// builds with one copy of each package; in Chromium it shows one scene from above and in 3D with one
-// roof face selected in both, and fills a roof face with modules in the builder's frame.
+// builds with one copy of each package; in Chromium it shows a stored scene read-only, and the
+// editor with the Plan and the 3D camera side by side, which saves through the consumer's store.
 // A gate step: it builds the pv crate's engine and the builder's messages as the consumer would.
 
 import { readFileSync } from "node:fs";
@@ -115,66 +115,22 @@ function serve(built: string) {
   });
 }
 
-/** A screenshot of `label`'s canvas, once two in a row are the same: the studio has settled.
- * Throws after `tries` screenshots that each differ from the last. */
-async function settled(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Playwright's page.
-  page: Page,
-  label: string,
-  tries = 240,
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a Buffer is mutable.
-  last?: Buffer,
-): Promise<Buffer> {
-  const shot = await page.getByLabel(label, { exact: true }).screenshot();
-
-  if (last?.equals(shot) === true) return shot;
-
-  if (tries <= 1) throw new Error(`the ${label} never stopped changing`);
-
-  await page.waitForTimeout(250);
-
-  return settled(page, label, tries - 1, shot);
-}
-
-/** One scene from above and in 3D: a click on a roof from above selects it in both. */
+/** A stored scene is drawn read-only. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Playwright's page is mutable.
-async function twoViews(page: Page, url: string): Promise<void> {
+async function view(page: Page, url: string): Promise<void> {
   await page.goto(url);
-  await page.getByText("Both views drawn").waitFor();
-
-  const before = await settled(page, "3D view");
-  const top = page.getByLabel("Top view", { exact: true });
-  const box = await top.boundingBox();
-
-  // Below the ridge seen from above, north up: the south face.
-  await top.click({ position: { x: (box?.width ?? 0) / 2, y: ((box?.height ?? 0) * 3) / 4 } });
-  await page.getByRole("status").getByText("Block 1, face 2").waitFor();
-
-  if (before.equals(await settled(page, "3D view"))) {
-    throw new Error("the 3D view did not mark the face selected from above");
-  }
+  await page.getByText("Scene drawn").waitFor();
+  await page.getByLabel("3D scene of the house", { exact: true }).waitFor();
 }
 
-/** The builder's frame lays a face full of modules, in the words the consumer set. */
+/** The editor shows the Plan and the 3D camera side by side, in the words the consumer set, and
+ * saves through the consumer's store. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Playwright's page is mutable.
 async function edit(page: Page, url: string): Promise<void> {
   await page.goto(`${url}edit`);
-
-  const inspector = page.getByRole("complementary", { name: "Edit the scene" });
-
-  await inspector
-    .getByRole("button", { name: /^Modules/u })
-    .first()
-    .click();
-  await inspector
-    .getByRole("button", { name: /^Block 1, face 2/u })
-    .first()
-    .click();
-  await page
-    .getByRole("toolbar", { name: "Actions" })
-    .getByRole("button", { name: "Fill" })
-    .click();
-  await inspector.getByText("16 modules placed").waitFor();
+  await page.getByLabel("Building editor", { exact: true }).nth(1).waitFor();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("Saved 1 times").waitFor();
 }
 
 /** What the page reported while both screens ran: its errors, and three.js's warning that a
@@ -197,7 +153,7 @@ async function browse(url: string): Promise<string[]> {
       }
     });
 
-    await twoViews(page, url);
+    await view(page, url);
     await edit(page, url);
   } finally {
     await browser.close();

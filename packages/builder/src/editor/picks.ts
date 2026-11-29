@@ -1,0 +1,300 @@
+// What the controller holds of picking (ADR 31, #923): the filter in force, the selection, the
+// hovered object, the wall spot, the menu and the last refusal. Every edit's answer passes
+// through here, so the selection keeps only ids that still exist. Ids only: no geometry is kept.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
+import type { Answer, Hit, Id, Notice, Ray, Reading, Refused, WallSpot } from "@sunreye/scene";
+import type { Pixel } from "./camera.ts";
+import { boxed, type Box, type Seen } from "./box.ts";
+import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
+import { itemsFor, type Item, type Menu } from "./menu.ts";
+import { Known } from "./known.ts";
+import {
+  inspectedOf,
+  meshesIn,
+  type Engines,
+  type Inspected,
+  type Outline,
+  type Picking,
+} from "./picking.ts";
+
+export class Picks {
+  readonly #engine: Engines;
+  readonly #filters: readonly Filter[];
+  #filter: Filter;
+  #selection: readonly Picked[] = [];
+  #hovered: Id | undefined;
+  #outline: Outline = { selected: [], hovered: [] };
+  #inspected: readonly Inspected[] = [];
+  #reading: Reading | undefined;
+  #menu: Menu | undefined;
+  #wallSpot: WallSpot | undefined;
+  #properties: readonly Id[] | undefined;
+  #refused: Notice | undefined;
+  #red: readonly Id[] = [];
+  #warnings: readonly Notice[] = [];
+  readonly #known: Known;
+  /** How many answers came: the selection's place is read again after one. */
+  #answers = 0;
+  #shown: Picking;
+
+  constructor(engine: Engines, filters: readonly [Filter, ...Filter[]]) {
+    this.#engine = engine;
+    this.#known = new Known(engine);
+    this.#filters = filters;
+    [this.#filter] = filters;
+    this.#shown = this.#made();
+  }
+
+  get filter(): Filter {
+    return this.#filter;
+  }
+
+  /** What it shows now: another object whenever that changes. */
+  get shown(): Picking {
+    return this.#shown;
+  }
+
+  /** Chooses the filter named `name`: what it cannot pick leaves the selection. */
+  choose(name: string): void {
+    const filter = this.#filters.find((each) => each.name === name);
+
+    if (filter === undefined) throw new RangeError(`no filter ${name}`);
+
+    this.#filter = filter;
+    this.#wallSpot = undefined;
+    this.#hovered = undefined;
+    this.#outline = { ...this.#outline, hovered: [] };
+    this.#menu = undefined;
+    this.#select(this.#selection.filter(({ kind }) => filter.pickable.includes(kind)));
+  }
+
+  /** A left click along `ray` selects what it strikes, or `adding` toggles it; answers it. */
+  click(ray: Ray, adding: boolean): Picked | undefined {
+    const picked = this.#pick(ray);
+
+    if (!adding) this.#select(picked === undefined ? [] : [picked]);
+    else if (picked !== undefined) this.#select(this.#toggled(picked));
+
+    return picked;
+  }
+
+  /** A right click along `ray` at `at`: selects what it is on unless selected, keeps a wall's
+   * spot, and opens the menu of the verbs `modes` offer, then `more`, where any are. */
+  menu(ray: Ray, at: Pixel, modes: readonly Mode[], more: readonly Item[] = []): void {
+    const hit = this.#struck(ray);
+    const picked = hit && pickedBy(this.#filter, hit);
+
+    if (picked === undefined || !this.#selection.some(({ id }) => id === picked.id))
+      this.#select(picked === undefined ? [] : [picked]);
+
+    const items = [...itemsFor(this.#selection, modes, this.#filter.pickable), ...more];
+    this.#wallSpot = hit?.wallSpot;
+    this.#menu = items.length > 0 ? { at, items } : undefined;
+    this.#changed();
+  }
+
+  /** Opens the menu of a mode's own `items` at `at`: the selection stays. */
+  open(at: Pixel, items: readonly Item[]): void {
+    this.#menu = { at, items };
+    this.#changed();
+  }
+
+  /** A mouse or pen over `ray`, or gone: what it would pick is outlined faintly. */
+  hover(ray: Ray | undefined): void {
+    const hit = ray && this.#struck(ray);
+    const id = hit && pickedBy(this.#filter, hit)?.id;
+
+    if (id === this.#hovered) return;
+
+    this.#hovered = id;
+    this.#outline = {
+      ...this.#outline,
+      hovered: meshesIn(this.#read(id === undefined ? [] : [id])),
+    };
+    this.#changed();
+  }
+
+  /** A box let go: what is wholly in it is added to the selection. */
+  box(box: Box, seen: Seen): void {
+    const kind = boxedKind(this.#filter);
+    const ids = kind === undefined ? [] : this.#known.ofKind(kind);
+    const kept = this.#selection;
+
+    const added = boxed(this.#engine, ids, box, seen).flatMap((id): Picked[] =>
+      kind === undefined || kept.some((each) => each.id === id) ? [] : [{ id, kind }],
+    );
+
+    this.#wallSpot = undefined;
+    this.#select([...kept, ...added]);
+  }
+
+  /** Closes the menu; false where none is open. */
+  close(): boolean {
+    if (this.#menu === undefined) return false;
+
+    this.#menu = undefined;
+    this.#changed();
+
+    return true;
+  }
+
+  /** Properties: the selection, for the inspector. */
+  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
+  inspect(): void {
+    this.#menu = undefined;
+    this.#properties = this.#selection.map(({ id }) => id);
+    this.#changed();
+  }
+
+  /** The read that outlines the selection: another object after each pick and answer. */
+  get reading(): Reading | undefined {
+    return this.#reading;
+  }
+
+  get selected(): readonly Id[] {
+    return this.#shown.selection;
+  }
+
+  /** The scene's elements, as the engine lists them. */
+  get known(): Known {
+    return this.#known;
+  }
+
+  /** The selection, each with its kind. */
+  get picked(): readonly Picked[] {
+    return this.#selection;
+  }
+
+  take(picked: readonly Picked[]): void {
+    this.#select(picked);
+  }
+
+  get answers(): number {
+    return this.#answers;
+  }
+
+  /** What a step answered: its warnings or why it was refused, its ids red. An answer forgets the
+   * wall spot and drops what it deleted from the selection. Answers whether the step was taken. */
+  answered(result: Answer | Refused): result is Answer {
+    if (!this.#noted(result)) return false;
+
+    this.#settled(result);
+
+    return true;
+  }
+
+  /** A drag's begin or preview: noted as a step is, but nothing is read, as the engine refuses
+   * reads during a drag. Answers whether the engine took it. */
+  previewed(result: Answer | Refused): result is Answer {
+    if (!this.#noted(result)) return false;
+
+    this.#known.changed();
+    this.#changed();
+
+    return true;
+  }
+
+  /** The drag ended. Committed, the last refusal stays shown with its ids red; cancelled, the scene
+   * is as before and so is what shows. */
+  ended(result: Answer | Refused, cancelled: boolean): void {
+    if ("refused" in result) return;
+
+    this.#answers += 1;
+
+    if (cancelled) [this.#refused, this.#red, this.#warnings] = [undefined, [], []];
+
+    this.#settled(result);
+  }
+
+  /** Notes an answer's warnings or a refusal; answers whether it is an answer. */
+  #noted(result: Answer | Refused): result is Answer {
+    this.#answers += 1;
+    this.#warnings = "refused" in result ? [] : result.warnings;
+    this.#refused = "refused" in result ? result.refused : undefined;
+    const ids = this.#refused?.ids ?? [];
+
+    this.#red = this.#known.meshesOf(ids);
+
+    if ("refused" in result) this.#changed();
+
+    return !("refused" in result);
+  }
+
+  /** An answer outside a drag: learnt, and what it deleted dropped. */
+  #settled(result: Answer): void {
+    this.#known.changed();
+    this.#wallSpot = undefined;
+    this.#forget(result.deleted);
+    this.#select(this.#selection.filter(({ id }) => !result.deleted.includes(id)));
+  }
+
+  /** Drops `deleted` from what is hovered and what the inspector shows. */
+  #forget(deleted: readonly Id[]): void {
+    if (this.#hovered !== undefined && deleted.includes(this.#hovered)) {
+      this.#hovered = undefined;
+      this.#outline = { ...this.#outline, hovered: [] };
+    }
+
+    this.#properties = this.#properties?.filter((id) => !deleted.includes(id));
+  }
+
+  #struck(ray: Ray): Hit | undefined {
+    const hit = this.#engine.pick(ray);
+
+    return hit instanceof Object && !("refused" in hit) ? hit : undefined;
+  }
+
+  /** What a click along `ray` picks; it forgets the wall spot and closes the menu. */
+  #pick(ray: Ray): Picked | undefined {
+    const hit = this.#struck(ray);
+
+    this.#wallSpot = undefined;
+    this.#menu = undefined;
+
+    return hit && pickedBy(this.#filter, hit);
+  }
+
+  #toggled(picked: Picked): readonly Picked[] {
+    const without = this.#selection.filter(({ id }) => id !== picked.id);
+
+    return without.length < this.#selection.length ? without : [...this.#selection, picked];
+  }
+
+  /** Selects `selection`: one read outlines it and gives the inspector its values. */
+  #select(selection: readonly Picked[]): void {
+    const reading = this.#read(selection.map(({ id }) => id));
+
+    [this.#selection, this.#reading] = [selection, reading];
+    this.#outline = { ...this.#outline, selected: meshesIn(reading) };
+    this.#inspected = inspectedOf(selection, reading);
+    this.#changed();
+  }
+
+  /** What the engine reads of `ids`; none for none, or refused. */
+  #read(ids: readonly Id[]): Reading | undefined {
+    if (ids.length === 0) return undefined;
+
+    const reading = this.#engine.read(ids);
+
+    return "refused" in reading ? undefined : reading;
+  }
+
+  #made(): Picking {
+    return {
+      filter: this.#filter.name,
+      selection: this.#selection.map(({ id }) => id),
+      outline: this.#outline,
+      inspected: this.#inspected,
+      warnings: this.#warnings,
+      red: this.#red,
+      ...(this.#menu !== undefined && { menu: this.#menu }),
+      ...(this.#wallSpot !== undefined && { wallSpot: this.#wallSpot }),
+      ...(this.#properties !== undefined && { properties: this.#properties }),
+      ...(this.#refused !== undefined && { refused: this.#refused }),
+    };
+  }
+
+  #changed(): void {
+    this.#shown = this.#made();
+  }
+}

@@ -1,7 +1,7 @@
 // A studio drawn in this browser's 3D quality (ADR 20 Look, Rendering quality) and under what
 // this browser draws of the weather (ADR 23 "Off switch"), and counted while it is on show: a
 // strain the frame watch measures then is its drawing's too.
-import type { Lens } from "../builder/lens.ts";
+import type { Lens } from "./lens.ts";
 import { untrack } from "svelte";
 import { motion } from "../motion/tier.svelte.ts";
 import { focusEffects } from "./focus-effects.svelte.ts";

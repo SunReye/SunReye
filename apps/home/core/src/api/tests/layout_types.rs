@@ -4,7 +4,7 @@
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use super::layout::{send, string};
+use super::layout::string;
 use super::{Core, get, json as body_of, with_cookie};
 
 /// A three-input inverter whose datasheet differs from the Deye profile's two inputs and 800 V,
@@ -25,24 +25,15 @@ fn battery_type() -> Value {
 }
 
 impl Core {
-    /// The answer to a layout change of `strings` from 1 November with `extra` members.
+    /// The answer to a layout change of `strings` from 1 November with `types`.
     async fn put_typed(
         &self,
         set_cookie: &str,
         strings: &[Value],
-        extra: Value,
+        types: Value,
     ) -> (StatusCode, Value) {
-        let mut body = json!({ "appliesFrom": "2026-11-01T00:00:00Z", "strings": strings });
-        for (key, value) in extra.as_object().unwrap() {
-            body[key] = value.clone();
-        }
-        let response = self
-            .send(with_cookie(
-                set_cookie,
-                send("PUT", "/api/v1/layout", &body),
-            ))
-            .await;
-        (response.status(), body_of(response).await)
+        self.try_layout(set_cookie, "2026-11-01T00:00:00Z", strings, types)
+            .await
     }
 
     async fn read(&self, set_cookie: &str, uri: &str) -> Value {
@@ -97,27 +88,6 @@ async fn a_layout_without_types_reads_without_them_and_gaining_one_is_a_change()
     assert_eq!(status, StatusCode::OK);
     let read = core.read(&set_cookie, "/api/v1/layout").await;
     assert_eq!(read["inverterTypes"]["1"], inverter_type(), "{read}");
-}
-
-/// A member a later schema adds is refused, not dropped (ADR 25).
-#[tokio::test]
-async fn a_change_with_a_member_this_core_does_not_know_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let module = core.module_type(&set_cookie).await;
-    let strings = [string(None, "s", &module, 1, 0.0)];
-    let mut newer = inverter_type();
-    newer["batteryWindow"] = json!([40.0, 60.0]);
-
-    for extra in [
-        json!({ "inverterTypes": { "1": newer } }),
-        json!({ "heatPumpTypes": {} }),
-    ] {
-        let (status, body) = core.put_typed(&set_cookie, &strings, extra).await;
-
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-        assert_eq!(body["code"], json!("request.body"));
-    }
 }
 
 #[tokio::test]

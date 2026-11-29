@@ -2,7 +2,7 @@
 // engine's own cases are the crate's tests; these prove the path through the WASM artifact.
 
 import { expect, test } from "bun:test";
-import type { Derived, Engine, Operation, Refused } from "./index.d.ts";
+import type { Derived, Element, ElementKind, Engine, Id, Operation, Refused } from "./index.d.ts";
 import { openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
@@ -132,6 +132,125 @@ test("an engine drags a rotation, commits it and takes it back", () => {
   expect(east(engine.cancel())).toBe(-4);
   expect(east(engine.cancel())).toBe("no_drag");
   expect(east(engine.apply({ op: "move", ids: [11], offset: [1, 0] }))).toBe("wrong_kind");
+});
+
+test("a template is placed, copied beside itself, raised and refused back onto its original", () => {
+  const engine = openEngine(instance.exports);
+
+  const applied = (operation: Operation) => {
+    const answer = engine.apply(operation);
+
+    if ("refused" in answer) throw new Error(answer.refused.code);
+
+    return answer;
+  };
+
+  // A Satteldach over 10 m by 8 m: building 1 with ids to 12.
+  applied({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
+
+  const copy = applied({ op: "duplicate", ids: [1] });
+
+  expect(copy.created).toEqual([13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
+
+  // The copy's part, 14: its eaves from 3 m to 4 m.
+  const raised = applied({ op: "resize", id: 13, handle: "eaveHeight", part: 14, value: 4 });
+  const part = raised.changed.derived.get(14);
+
+  expect(part?.kind === "part" && part.eaveHeight).toBe(4);
+  // The copy stands 1 m east of its original.
+  expect(engine.apply({ op: "move", ids: [13], offset: [-3, 0] })).toEqual({
+    refused: { code: "touching_building", ids: [1] },
+  });
+});
+
+// Straight down onto the rectangle's flat roof.
+const ROOF_RAY = { origin: [2, 10, -1.5], direction: [0, -1, 0] } as const;
+
+test("an engine answers what a ray strikes and what lies near a place", () => {
+  const engine = openEngine(instance.exports);
+  engine.apply(RECTANGLE);
+
+  // The south wall, z = 0, from the south-west corner east.
+  const wall = { origin: [1, 1, 10], direction: [0, 0, -1] } as const;
+
+  expect(engine.pick(wall)).toEqual({
+    id: 9,
+    kind: "wall",
+    building: 1,
+    part: 2,
+    at: [1, 1, 0],
+    wallSpot: { part: 2, wall: 9, along: 1, height: 1 },
+  });
+  expect(engine.pick(ROOF_RAY)).toEqual({
+    id: 11,
+    kind: "face",
+    building: 1,
+    part: 2,
+    at: [2, 2.5, -1.5],
+  });
+  expect(engine.pick({ origin: [2, 10, -1.5], direction: [0, 1, 0] })).toBeNull();
+  expect(engine.nearby({ place: [0.5, -0.2], level: "ground", radius: 0.6 })).toEqual({
+    points: [{ id: 5, x: 0, z: 0 }],
+    edges: [
+      {
+        id: 9,
+        ends: [
+          [0, 0],
+          [4, 0],
+        ],
+      },
+      {
+        id: 8,
+        ends: [
+          [0, -3],
+          [0, 0],
+        ],
+      },
+    ],
+  });
+});
+
+test("during a drag pick and nearby leave the drag's building out; other reads stay refused", () => {
+  const engine = openEngine(instance.exports);
+  engine.apply(RECTANGLE);
+  engine.begin({ op: "move", ids: [1], offset: [0, 0] });
+
+  expect(engine.pick(ROOF_RAY)).toBeNull();
+  expect(engine.nearby({ place: [0.5, -0.2], radius: 0.6 })).toEqual({ points: [], edges: [] });
+  expect(engine.read([1])).toEqual({ refused: { code: "drag_running", ids: [] } });
+  expect(engine.rectangle([1])).toEqual({ refused: { code: "drag_running", ids: [] } });
+  expect(engine.save()).toEqual({ refused: { code: "drag_running", ids: [] } });
+  expect(engine.nearby({ place: [0, 0], radius: -1 })).toEqual({
+    refused: { code: "invalid_number", ids: [] },
+  });
+});
+
+/** Element `id` of the rectangle's part. */
+const of = (id: Id, kind: ElementKind, more: Partial<Element> = {}): Element => ({
+  id,
+  kind,
+  building: 1,
+  part: 2,
+  ...more,
+});
+
+test("an engine lists its elements, their owners and each part's standing, during a drag too", () => {
+  const engine = openEngine(instance.exports);
+  engine.apply(RECTANGLE);
+
+  const listed = engine.elements();
+
+  expect(listed).toEqual([
+    { id: 1, kind: "building", building: 1 },
+    { id: 2, kind: "part", building: 1, standing: "ground" },
+    ...[3, 4, 5, 6].map((id) => of(id, "point")),
+    ...[7, 8, 9, 10].map((id) => of(id, "edge")),
+    of(11, "face"),
+  ]);
+
+  engine.begin({ op: "move", ids: [1], offset: [0, 0] });
+
+  expect(engine.elements()).toEqual(listed);
 });
 
 test("a refusal is an answer of its code and ids", () => {

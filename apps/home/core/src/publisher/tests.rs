@@ -17,7 +17,7 @@ struct Running {
     fake: Fake,
     bus: Bus,
     devices: watch::Sender<Vec<(DeviceId, String)>>,
-    _client: mqtt::Client,
+    client: mqtt::Client,
     _publisher: super::Publisher,
 }
 
@@ -41,7 +41,7 @@ async fn running(discovery: bool) -> Running {
         fake,
         bus,
         devices,
-        _client: client,
+        client,
         _publisher: publisher,
     }
 }
@@ -62,12 +62,24 @@ impl Running {
         });
     }
 
-    /// The first payload published on each of `topics`, within ten seconds.
+    /// The first payload published on each of `topics`.
     async fn first(&mut self, topics: &[&str]) -> Vec<String> {
-        let published = collect(&mut self.fake.published, topics);
-        tokio::time::timeout(Duration::from_secs(10), published)
-            .await
-            .unwrap_or_else(|_| panic!("never all published: {topics:?}"))
+        collect(&mut self.fake.published, topics).await
+    }
+}
+
+impl Running {
+    /// Every topic published up to and including the next on `last`: what the publisher sent
+    /// before it, the broker having kept the order.
+    async fn through(&mut self, last: &str) -> Vec<String> {
+        let mut seen = Vec::new();
+        loop {
+            let topic = self.fake.published.recv().await.unwrap().topic;
+            seen.push(topic.clone());
+            if topic == last {
+                return seen;
+            }
+        }
     }
 }
 
@@ -92,7 +104,7 @@ async fn collect(
 /// battery, negative values indicate charging the battery"; a grid power sensor is inverted when
 /// "Positive values indicate exporting to the grid", so a standard one is positive when importing.
 /// Ours (ADR 4): grid import and battery charging are positive.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn plant_values_follow_home_assistants_documented_sign_convention() {
     let mut running = running(false).await;
     let plant = plant::DEVICE.0;
@@ -113,20 +125,24 @@ async fn plant_values_follow_home_assistants_documented_sign_convention() {
 }
 
 /// A `read` token reads live values (ADR 9, 10): the publisher sends the plant's, not a device's.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn only_the_plants_values_are_published() {
     let mut running = running(false).await;
-    // Interned first, so a device's value would be sent after it.
+    // Interned in this order, a tick sends the series in it: the last is the plant's, so a
+    // device's value before it would have been sent already.
     running.read(plant::DEVICE.0, "grid.power", 1500.0);
     running.read(7, "pv.power", 900.0);
+    running.read(plant::DEVICE.0, "battery.power", 100.0);
 
-    running.first(&["sunreye/plant/grid.power"]).await;
-    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let published = running.through("sunreye/plant/battery.power").await;
 
-    assert!(running.fake.published.try_recv().is_err());
+    assert_eq!(
+        published,
+        ["sunreye/plant/grid.power", "sunreye/plant/battery.power"]
+    );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_device_is_online_while_it_reads_and_offline_once_silent_past_the_gap_threshold() {
     let mut running = running(false).await;
     running.devices.send_replace(vec![
@@ -149,20 +165,22 @@ async fn a_device_is_online_while_it_reads_and_offline_once_silent_past_the_gap_
     assert_eq!(availability, ["online", "offline", "offline"]);
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn without_discovery_nothing_is_sent_to_home_assistant() {
     let mut running = running(false).await;
     running
         .devices
         .send_replace(vec![(DeviceId(7), "Deye".to_owned())]);
-    running.fake.publish(BIRTH, "online");
-
     running.first(&["sunreye/devices/7/availability"]).await;
-    tokio::time::sleep(Duration::from_millis(1100)).await;
+    let mut births = running.client.messages();
+    running.fake.publish(BIRTH, "online");
+    births.recv().await.unwrap();
 
-    while let Ok(published) = running.fake.published.try_recv() {
-        assert!(published.topic.starts_with("sunreye/"), "{published:?}");
-    }
+    // A birth clears what was sent, so the next tick sends the availability again: a discovery
+    // the birth caused went out before it.
+    let published = running.through("sunreye/devices/7/availability").await;
+
+    assert_eq!(published, ["sunreye/devices/7/availability"]);
 }
 
 const DISCOVERY: &str = "homeassistant/device/sunreye_sunreye/config";
@@ -194,7 +212,7 @@ fn connectivity(id: u32, name: &str) -> (String, Value) {
 /// state becomes `unavailable`". Units per device class,
 /// <https://developers.home-assistant.io/docs/core/entity/sensor/>: `power` in W, `battery` in %,
 /// `energy_storage` in kWh ("Energy stored, like the charge in a home battery").
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn discovery_describes_the_plants_values_and_each_devices_availability() {
     let mut running = running(true).await;
     running.first(&[DISCOVERY]).await;
@@ -241,7 +259,7 @@ async fn discovery_describes_the_plants_values_and_each_devices_availability() {
 /// "A better approach" than retaining discovery is to send it again when the MQTT integration
 /// sends its birth message, by default `online` on `homeassistant/status`
 /// (<https://www.home-assistant.io/integrations/mqtt/>).
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn discovery_is_sent_again_on_home_assistants_birth_and_when_the_devices_change() {
     let mut running = running(true).await;
     running.first(&[DISCOVERY]).await;

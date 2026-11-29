@@ -3,7 +3,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::Router;
 use axum::body::Body;
@@ -51,6 +51,7 @@ mod http;
 mod import;
 mod ingress;
 mod layout;
+mod layout_document;
 mod layout_types;
 mod live;
 mod location;
@@ -119,6 +120,9 @@ struct Core {
     logs: Logs,
     /// The API's clock when set, else the wall clock.
     clock: Arc<Mutex<Option<SystemTime>>>,
+    /// The layout module the API serves: strings and types are set through it, as no route
+    /// takes them until the engine's document holds the wiring (#910).
+    layouts: Layouts,
     router: Router,
 }
 
@@ -168,7 +172,7 @@ impl Core {
             problems: watched,
             history: storage.reader(),
             corrections: Corrections::new(layouts.clone(), weather::DEVICE, &storage),
-            layouts,
+            layouts: layouts.clone(),
             // Its own inverters: the layout tests wire to the Deye above as device 1.
             devices: devices(&storage, &profiles, &bus).await.scanning(scanner),
             changes: Changes::new(storage.database()),
@@ -192,6 +196,7 @@ impl Core {
             problems,
             logs,
             clock,
+            layouts,
             storage,
         }
     }
@@ -352,22 +357,15 @@ async fn a_method_a_route_lacks_is_a_problem() {
     );
 }
 
-/// The one hang guard of a wait here: a wait polls its condition, and a loaded machine makes it
-/// slower, never red.
-const HANG: Duration = Duration::from_secs(120);
-
-/// What `look` gives once it gives anything, looked at again every 10 ms.
-async fn until<T>(what: &str, mut look: impl AsyncFnMut() -> Option<T>) -> T {
-    tokio::time::timeout(HANG, async {
-        loop {
-            if let Some(found) = look().await {
-                return found;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
+/// What `look` gives once it gives anything, looked at again after the other tasks have run: it
+/// waits for work, never for time.
+async fn until<T>(mut look: impl AsyncFnMut() -> Option<T>) -> T {
+    loop {
+        if let Some(found) = look().await {
+            return found;
         }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("never held: {what}"))
+        tokio::task::yield_now().await;
+    }
 }
 
 fn get(uri: &str) -> Request<Body> {

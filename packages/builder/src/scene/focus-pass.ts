@@ -1,4 +1,4 @@
-import type { Lens } from "../builder/lens.ts";
+import type { Lens } from "./lens.ts";
 import { DEPTH_METRES, depthDefines } from "./depth-metres.ts";
 import {
   type DepthTexture,
@@ -92,7 +92,7 @@ const BLUR = `
 `;
 
 export class FocusPass extends Pass {
-  readonly #camera: Lens;
+  #camera: Lens;
   readonly #drawOver: (frame: FocusFrame) => void;
   readonly #quad: FullScreenQuad;
   readonly #prefilter: FullScreenQuad;
@@ -145,6 +145,16 @@ export class FocusPass extends Pass {
         depthWrite: false,
       }),
     );
+  }
+
+  /** Focuses by what `camera` sees. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- read each frame.
+  aim(camera: Lens): void {
+    this.#camera = camera;
+    this.#uniforms.cameraNear.value = camera.near;
+    this.#uniforms.cameraFar.value = camera.far;
+    this.#quad.material.defines = depthDefines(camera);
+    this.#quad.material.needsUpdate = true;
   }
 
   show({ tiltShift, depthOfField }: Focus): void {

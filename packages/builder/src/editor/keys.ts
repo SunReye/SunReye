@@ -1,0 +1,93 @@
+// The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
+// does: a mode's in a filter that offers it.
+import type { Kind, Mode, Picked } from "./filter.ts";
+import { offered, roofKept, type Choice } from "./menu.ts";
+import type { Surfaced } from "./surfaces.ts";
+import type { Modifiers } from "./mode.ts";
+
+/** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
+ * step through the history. */
+export type Action = Mode | Choice | Surfaced | Toggle | "save" | "undo" | "redo";
+
+/** The mode bar's toggles: Mehrfach stands for Shift, Snap for Alt (ADR 31 *Touch*). */
+export type Toggle = "multiple" | "snap";
+
+export const isToggle = (action: string): action is Toggle =>
+  action === "multiple" || action === "snap";
+
+/** The actions that are one step each. */
+const STEPS = ["undo", "redo", "delete", "duplicate"] as const;
+
+export type Step = (typeof STEPS)[number];
+
+export const isStep = (action: string): action is Step => STEPS.some((step) => step === action);
+
+/** A key going down. */
+export interface KeyInput {
+  /** As the browser names it: `b`, `Escape`. */
+  readonly key: string;
+  readonly modifiers: Modifiers;
+}
+
+/** What each key asks for (ADR 31), by its chord: Ctrl or Cmd is `mod+`. */
+export const KEYS = new Map<string, Action | "back">([
+  ["escape", "back"],
+  ["m", "move"],
+  ["r", "rotate"],
+  ["s", "resize"],
+  ["e", "editShape"],
+  ["l", "line"],
+  ["b", "rectangle"],
+  ["f", "roofFromLines"],
+  ["enter", "makeRoof"],
+  ["delete", "delete"],
+  ["backspace", "delete"],
+  ["mod+d", "duplicate"],
+  ["mod+s", "save"],
+  ["mod+z", "undo"],
+  ["mod+shift+z", "redo"],
+  ["mod+y", "redo"],
+]);
+
+/** A key's chord: its name in lower case behind the modifiers held, Shift only beside Ctrl. */
+export function chordOf({
+  key,
+  modifiers: { ctrl, alt, meta, shift },
+}: Readonly<KeyInput>): string {
+  const mod = ctrl || meta;
+
+  return `${mod ? "mod+" : ""}${alt ? "alt+" : ""}${mod && shift ? "shift+" : ""}${key.toLowerCase()}`;
+}
+
+/** What an action is asked of: the filter in force and what is selected. */
+export interface Asked {
+  readonly filter: { readonly pickable: readonly Kind[] };
+  readonly picked: readonly Picked[];
+}
+
+/** The actions that are done to the selection, and need one. */
+const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
+  "delete",
+  "properties",
+  "duplicate",
+]);
+
+/** What the controller's modes and steps take: neither the cameras' nor the surfaces'. */
+export type Taken = Exclude<Action, "alignView" | Surfaced | Toggle>;
+
+/** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
+ * on a selection, the history always. The surfaces offer their own. */
+export function offers(
+  action: Taken,
+  modes: readonly Mode[],
+  { filter, picked }: Readonly<Asked>,
+): boolean {
+  if (action === "undo" || action === "redo") return true;
+
+  if (!offered(action, modes, filter.pickable)) return false;
+
+  if (picked.length === 0) return !ON_SELECTION.has(action);
+
+  // Delete is shown with its reason where the filter does not take roof faces: the key does nothing.
+  return action !== "delete" || !roofKept(picked, filter.pickable);
+}

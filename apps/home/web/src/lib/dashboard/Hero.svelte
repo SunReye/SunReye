@@ -67,7 +67,7 @@
     <Flow2d {core} {live} top={height + 12} {onselect} />
   {/if}
   {#if mode === "3d" && scene !== null}
-    <HeroScene {core} layout={scene} {load} {locked} top={height} {onselect} />
+    <HeroScene layout={scene} {load} {locked} />
   {/if}
 
   <Headline

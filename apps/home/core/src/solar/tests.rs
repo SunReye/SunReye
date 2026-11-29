@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sunreye_profile::{RoleKind, Unit};
-use sunreye_pv::{Block, GridModule, ModuleGrid, Obstacle, Overhang, Roof, Scene, Spot};
 use tokio::sync::watch;
 
 use super::SolarForecast;
@@ -174,14 +173,11 @@ async fn the_owners_strings_inputs_and_inverter_are_forecast() {
         .layouts
         .change(
             at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 0.0, 16),
-                    plant.string(None, 1, 180.0, 16),
-                    plant.string(None, 2, 0.0, 14),
-                ],
-                None,
-            ),
+            Draft::new(vec![
+                plant.string(None, 1, 0.0, 16),
+                plant.string(None, 1, 180.0, 16),
+                plant.string(None, 2, 0.0, 14),
+            ]),
             at(0),
         )
         .await
@@ -217,7 +213,7 @@ async fn an_issue_mid_hour_covers_its_hour_from_the_top() {
         .layouts
         .change(
             at(0),
-            Draft::new(vec![plant.string(None, 1, 0.0, 16)], None),
+            Draft::new(vec![plant.string(None, 1, 0.0, 16)]),
             at(0),
         )
         .await
@@ -242,13 +238,10 @@ async fn a_refused_series_leaves_the_others_forecast() {
         .layouts
         .change(
             at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 0.0, 16),
-                    plant.string(None, 2, 0.0, 14),
-                ],
-                None,
-            ),
+            Draft::new(vec![
+                plant.string(None, 1, 0.0, 16),
+                plant.string(None, 2, 0.0, 14),
+            ]),
             at(0),
         )
         .await
@@ -289,13 +282,10 @@ async fn each_series_is_forecast_in_the_step_its_profile_stores_it_in() {
         .layouts
         .change(
             at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 0.0, 16),
-                    plant.string(None, 2, 0.0, 14),
-                ],
-                None,
-            ),
+            Draft::new(vec![
+                plant.string(None, 1, 0.0, 16),
+                plant.string(None, 2, 0.0, 14),
+            ]),
             at(0),
         )
         .await
@@ -348,13 +338,10 @@ async fn the_inverter_forecast_is_capped_at_its_variants_ac_rating() {
         .layouts
         .change(
             at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 180.0, 16),
-                    plant.string(None, 2, 180.0, 14),
-                ],
-                None,
-            ),
+            Draft::new(vec![
+                plant.string(None, 1, 180.0, 16),
+                plant.string(None, 2, 180.0, 14),
+            ]),
             at(0),
         )
         .await
@@ -378,13 +365,10 @@ async fn two_inputs(variant: Option<&str>, grids: &HashMap<(DeviceId, u32), Grid
         .layouts
         .change(
             at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 0.0, 16),
-                    plant.string(None, 2, 0.0, 14),
-                ],
-                None,
-            ),
+            Draft::new(vec![
+                plant.string(None, 1, 0.0, 16),
+                plant.string(None, 2, 0.0, 14),
+            ]),
             at(0),
         )
         .await
@@ -427,7 +411,7 @@ async fn a_capped_inputs_string_is_scaled_with_it() {
         .layouts
         .change(
             at(0),
-            Draft::new(vec![plant.string(None, 1, 0.0, 16)], None),
+            Draft::new(vec![plant.string(None, 1, 0.0, 16)]),
             at(0),
         )
         .await
@@ -478,7 +462,7 @@ async fn each_inputs_learned_factor_scales_it_and_its_strings_at_the_plant_local
         plant.string(None, 1, 180.0, 16),
         plant.string(None, 2, 0.0, 14),
     ];
-    let draft = Draft::new(strings, None);
+    let draft = Draft::new(strings);
     let layout = plant.layouts.change(at(0), draft, at(0)).await.unwrap();
     // Noon UTC is 13:00 in Berlin's summer. Ratio 1.5 over 5 hours shrinks to
     // 1 + 0.5 × 5 / (5 + 5) = 1.25; the UTC hour's 0.5 would give 0.75.
@@ -531,7 +515,7 @@ async fn a_layout_change_applies_from_its_date() {
         .layouts
         .change(
             at(0),
-            Draft::new(vec![plant.string(None, 1, 0.0, 16)], None),
+            Draft::new(vec![plant.string(None, 1, 0.0, 16)]),
             at(0),
         )
         .await
@@ -540,7 +524,7 @@ async fn a_layout_change_applies_from_its_date() {
         .layouts
         .change(
             at(NOON + HOUR),
-            Draft::new(vec![plant.string(None, 2, 0.0, 14)], None),
+            Draft::new(vec![plant.string(None, 2, 0.0, 14)]),
             at(0),
         )
         .await
@@ -584,7 +568,7 @@ async fn a_form_entered_strings_optimizers_reach_the_model() {
         .layouts
         .change(
             at(0),
-            Draft::new(vec![plant.string(None, 1, 0.0, 16), optimized], None),
+            Draft::new(vec![plant.string(None, 1, 0.0, 16), optimized]),
             at(0),
         )
         .await
@@ -605,155 +589,6 @@ async fn a_form_entered_strings_optimizers_reach_the_model() {
     assert_near(optimized, 0.99 * plain, "optimized");
 }
 
-/// The 15 m wall 1 m in front of the left half of `walled_house`'s south face.
-const fn wall_in_front() -> Obstacle {
-    Obstacle::Box {
-        x: -3.0,
-        z: 9.0,
-        width: 7.9,
-        depth: 0.3,
-        height: 15.0,
-        rotation: 0.0,
-    }
-}
-
-/// A 10 m × 8 m gable house at 35°: on its south face, string 0 fills the left four columns
-/// and string 1 the right four, behind a 15 m wall 1 m in front of the left half.
-fn walled_house(module_type: u32) -> Scene {
-    let cells = (0..2).flat_map(|row| {
-        (0..8).map(move |column| GridModule {
-            spot: Spot::Cell { row, column },
-            string: Some(column / 4),
-            optimized: false,
-            order: None,
-        })
-    });
-    Scene {
-        north: 0.0,
-        blocks: vec![Block {
-            name: None,
-            x: 0.0,
-            z: 0.0,
-            width: 10.0,
-            depth: 8.0,
-            eave: 3.0,
-            rotation: 0.0,
-            roof: Roof::Gable { pitch: 35.0 },
-            open: false,
-            overhang: Overhang::default(),
-            roof_colour: None,
-            wall_colour: None,
-            free_form: None,
-        }],
-        obstacles: vec![wall_in_front()],
-        grids: vec![ModuleGrid {
-            block: 0,
-            face: 1,
-            module_type,
-            landscape: false,
-            setback: 0.3,
-            modules: cells.collect(),
-        }],
-        equipment: vec![],
-        car_places: vec![],
-        chimneys: vec![],
-        surfaces: vec![],
-        fences: vec![],
-        openings: vec![],
-        roof_windows: vec![],
-        face_details: vec![],
-        existing_pv: vec![],
-    }
-}
-
-#[tokio::test]
-async fn a_saved_scene_places_the_modules_and_its_obstacles_shade_the_forecast() {
-    let plant = plant(&[NOON]).await;
-    // The scene decides the module counts and planes, whatever the drafts say.
-    let layout = plant
-        .layouts
-        .change(
-            at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 90.0, 1),
-                    plant.string(None, 2, 90.0, 1),
-                ],
-                Some(walled_house(plant.module_type)),
-            ),
-            at(0),
-        )
-        .await
-        .unwrap();
-    let forecast = SolarForecast::new(plant.layouts.clone(), WEATHER, &plant.bus);
-
-    forecast
-        .refresh(&plant.storage, &HashMap::new(), BERLIN, at(NOON - HOUR))
-        .await
-        .unwrap();
-
-    let power = async |i: usize| {
-        let id = layout.strings[i].id;
-        plant.forecast("pv.string.power", Some(id), &[NOON]).await[0]
-    };
-    let (walled, open) = (power(0).await, power(1).await);
-    assert!(open > 2000.0, "eight modules in the noon sun: {open} W");
-    // Behind the wall only diffuse light is left.
-    assert!(walled < 0.4 * open, "walled {walled} W, open {open} W");
-}
-
-#[tokio::test]
-async fn the_scenes_sky_views_shade_the_forecasts_diffuse_light() {
-    // ADR 17: under overcast nothing casts a beam shadow; the wall still hides part of the sky.
-    let plant = plant(&[NOON]).await;
-    let layout = plant
-        .layouts
-        .change(
-            at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 90.0, 1),
-                    plant.string(None, 2, 90.0, 1),
-                ],
-                Some(walled_house(plant.module_type)),
-            ),
-            at(0),
-        )
-        .await
-        .unwrap();
-    let versions = plant.layouts.versions().await.unwrap();
-    let overcast = sunreye_pv::Weather {
-        unix: i64::try_from(NOON).unwrap(),
-        ghi: 150.0,
-        dni: 0.0,
-        dhi: 150.0,
-        temperature: 15.0,
-        wind: Some(3.0),
-    };
-
-    let modelled = super::estimates(
-        &plant.layouts,
-        &versions,
-        BERLIN,
-        vec![(at(NOON), overcast)],
-    )
-    .await
-    .unwrap();
-
-    let power = |i: usize| {
-        let id = layout.strings[i].id;
-        let (_, values) = &modelled[0];
-        values
-            .iter()
-            .find(|((_, role, index), _)| *role == "pv.string.power" && *index == Some(id))
-            .map(|(_, watts)| *watts)
-            .unwrap()
-    };
-    let (walled, open) = (power(0), power(1));
-    assert!(open > 100.0, "eight modules under overcast: {open} W");
-    assert!(walled < 0.9 * open, "walled {walled} W, open {open} W");
-}
-
 /// Issue times a second apart from an hour before noon, one per call, counted in `calls`.
 fn ticking(calls: Arc<AtomicU64>) -> impl Fn() -> SystemTime + Sync {
     move || at(NOON - HOUR + calls.fetch_add(1, Ordering::Relaxed))
@@ -771,13 +606,13 @@ async fn issued(calls: &AtomicU64, count: u64) {
         .unwrap();
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn it_issues_on_start_after_each_weather_issue_and_after_a_layout_change() {
     let plant = plant(&[NOON]).await;
     let drafts = vec![plant.string(None, 1, 0.0, 16)];
     let layout = plant
         .layouts
-        .change(at(0), Draft::new(drafts, None), at(0))
+        .change(at(0), Draft::new(drafts), at(0))
         .await
         .unwrap();
     let forecast = SolarForecast::new(plant.layouts.clone(), WEATHER, &plant.bus);
@@ -794,7 +629,7 @@ async fn it_issues_on_start_after_each_weather_issue_and_after_a_layout_change()
         let kept = plant.string(Some(layout.strings[0].id), 2, 0.0, 16);
         plant
             .layouts
-            .change(at(0), Draft::new(vec![kept], None), at(0))
+            .change(at(0), Draft::new(vec![kept]), at(0))
             .await
             .unwrap();
         issued(&calls, 3).await;
@@ -821,13 +656,10 @@ async fn the_model_leaves_the_io_thread_free_while_it_runs() {
         .layouts
         .change(
             at(0),
-            Draft::new(
-                vec![
-                    plant.string(None, 1, 90.0, 1),
-                    plant.string(None, 2, 90.0, 1),
-                ],
-                Some(walled_house(plant.module_type)),
-            ),
+            Draft::new(vec![
+                plant.string(None, 1, 90.0, 1),
+                plant.string(None, 2, 90.0, 1),
+            ]),
             at(0),
         )
         .await
@@ -890,13 +722,10 @@ async fn the_inverter_forecast_is_capped_at_its_inverter_types_ac_rating() {
             at(0),
             Draft {
                 types,
-                ..Draft::new(
-                    vec![
-                        plant.string(None, 1, 180.0, 16),
-                        plant.string(None, 2, 180.0, 14),
-                    ],
-                    None,
-                )
+                ..Draft::new(vec![
+                    plant.string(None, 1, 180.0, 16),
+                    plant.string(None, 2, 180.0, 14),
+                ])
             },
             at(0),
         )

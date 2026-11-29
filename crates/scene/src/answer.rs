@@ -88,7 +88,8 @@ pub enum Code {
     CollapsingFace,
     /// A face's outline would cross or touch itself, or a drawing's line another.
     CrossingFace,
-    /// A drag is running: only its preview, commit and cancel are taken.
+    /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
+    /// `nearby`.
     DragRunning,
     /// A document names one id twice.
     DuplicateId,
@@ -118,9 +119,10 @@ pub enum Code {
     OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
-    /// A part would stand where another part on the same face stands.
+    /// A part placed, traced or moved would stand where another part on the same face stands.
     OverlappingPart,
-    /// A new building's walls would touch or cross another building's.
+    /// A building made, moved, turned or sized would have its walls touch or cross another
+    /// building's.
     TouchingBuilding,
     UnknownField,
     UnknownFormatVersion,

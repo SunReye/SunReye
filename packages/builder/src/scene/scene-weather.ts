@@ -37,23 +37,6 @@ export interface Weather {
   readonly dry: number | null;
 }
 
-/** An instant nothing stored covers. */
-export const NO_WEATHER: Weather = {
-  cloud: null,
-  code: null,
-  precipitation: null,
-  snowfall: null,
-  snowDepth: null,
-  visibility: null,
-  wind: null,
-  windDirection: null,
-  celsius: null,
-  humidity: null,
-  ghi: null,
-  clearSkyIndex: null,
-  dry: null,
-};
-
 /** Metres of snow depth from which snow lies (ADR 23), as in the core. */
 const SNOW_LIES = 0.01;
 

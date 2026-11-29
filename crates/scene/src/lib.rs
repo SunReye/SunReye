@@ -14,9 +14,13 @@ mod answer;
 mod arms;
 mod document;
 mod draft;
+mod elements;
 mod engine;
 mod flat;
+mod kept;
+mod nearby;
 mod ops;
+mod pick;
 mod polygon;
 mod reading;
 mod rectangle;
@@ -24,8 +28,11 @@ mod roof;
 mod scene;
 
 pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
+pub use elements::{Element, Kind};
 pub use engine::Engine;
+pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;
+pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
 pub use scene::{Id, LevelLine, Standing};
 

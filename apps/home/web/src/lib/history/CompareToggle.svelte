@@ -1,6 +1,6 @@
 <!-- The baseline every change on the screen is measured against: the period before, or last year. -->
 <script lang="ts">
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import type { Range } from "../range/range.ts";
   import type { Compare } from "./view.ts";

@@ -121,7 +121,7 @@ async fn plant(inverters: &[(DeviceId, Option<f64>)]) -> Plant {
         })
         .collect();
     layouts
-        .change(at(0), Draft::new(strings, None), at(0))
+        .change(at(0), Draft::new(strings), at(0))
         .await
         .unwrap();
     Plant {

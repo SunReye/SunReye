@@ -1,7 +1,8 @@
-import type { Lens } from "../builder/lens.ts";
+import type { Lens } from "./lens.ts";
 import { DEPTH_METRES, depthDefines } from "./depth-metres.ts";
 import {
   DoubleSide,
+  OrthographicCamera,
   type DepthTexture,
   type Fog,
   type Scene,
@@ -75,6 +76,19 @@ export class OcclusionPass extends GTAOPass {
         depthWrite: false,
       }),
     );
+  }
+
+  /** Occludes what `camera` sees, in place of what the last did: its depth is metres by its own
+   * projection. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+  aim(camera: Lens): void {
+    this.camera = camera;
+    this.gtaoMaterial.defines["PERSPECTIVE_CAMERA"] = camera instanceof OrthographicCamera ? 0 : 1;
+    this.gtaoMaterial.needsUpdate = true;
+    this.#uniforms.cameraNear.value = camera.near;
+    this.#uniforms.cameraFar.value = camera.far;
+    this.#composite.material.defines = depthDefines(camera);
+    this.#composite.material.needsUpdate = true;
   }
 
   /** Wide and soft, with the sample count of the current 3D quality (ADR 20). */

@@ -1,7 +1,5 @@
 //! The client against an in-test broker: its status, its credentials and its reconnect backoff.
 
-use std::time::Duration;
-
 use tokio::time::Instant;
 
 use super::fake::{self, Connect, Fake};
@@ -15,17 +13,14 @@ fn broker(fake: &Fake, credentials: Option<(&str, &str)>) -> Broker {
     }
 }
 
-/// The client's status once `holds` holds, within a second.
+/// The client's status once `holds` holds.
 async fn until(client: &Client, holds: impl Fn(&Status) -> bool) -> Status {
-    let deadline = Instant::now() + Duration::from_secs(1);
-    loop {
-        let status = client.status();
-        if holds(&status) {
-            return status;
-        }
-        assert!(Instant::now() < deadline, "never held: {status:?}");
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
+    client
+        .watch()
+        .wait_for(holds)
+        .await
+        .expect("the client stopped")
+        .clone()
 }
 
 #[tokio::test]

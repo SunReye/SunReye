@@ -1,0 +1,47 @@
+/// <reference types="bun" />
+// The editor words every refusal and warning of the engine, and its own reasons, in German and
+// English (#908, #923).
+import { expect, test } from "bun:test";
+import type { Why } from "../../../../../../packages/builder/src/editor/menu.ts";
+import { worded } from "../../../../../../packages/builder/src/editor/words.ts";
+
+/** `crates/scene`'s codes (ADR 31), and the editor's own. */
+const WHYS: readonly Why[] = [
+  "collapsing_face",
+  "crossing_face",
+  "drag_running",
+  "duplicate_id",
+  "fixed_face",
+  "id_beyond_counter",
+  "invalid_number",
+  "malformed_document",
+  "negative_overhang",
+  "no_base_edge",
+  "no_drag",
+  "no_outline",
+  "nothing_to_redo",
+  "nothing_to_undo",
+  "off_face",
+  "other_operation",
+  "overhang_shrunk",
+  "overlapping_part",
+  "touching_building",
+  "unknown_field",
+  "unknown_format_version",
+  "unknown_id",
+  "wrong_kind",
+  "one_object",
+  "roof_not_here",
+];
+
+test("a refusal is worded in German, and in English when the app speaks it", () => {
+  expect(worded("touching_building")).toBe("Das Gebäude würde ein anderes berühren.");
+  expect(worded("touching_building", "en")).toBe("The building would touch another.");
+});
+
+test.each(["de", "en"] as const)("every code has a word of its own in %s", (locale) => {
+  const words = WHYS.map((why) => worded(why, locale));
+
+  expect(new Set(words).size).toBe(WHYS.length);
+  expect(words.filter((word) => word.includes("_"))).toEqual([]);
+});

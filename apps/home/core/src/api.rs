@@ -545,17 +545,10 @@ pub enum Code {
     LayoutModuleType,
     #[serde(rename = "layout.value")]
     LayoutValue,
-    /// A scene's grid names no roof face, or a module no string of the layout or one of
-    /// another module type.
-    #[serde(rename = "layout.scene")]
-    LayoutScene,
-    #[serde(rename = "layout.setback")]
-    LayoutSetback,
-    #[serde(rename = "layout.overlap")]
-    LayoutOverlap,
-    /// A module overlaps a roof chimney, a roof window or existing PV.
-    #[serde(rename = "layout.covered")]
-    LayoutCovered,
+    /// The geometry engine does not read the layout's document: an unknown format version or
+    /// field (ADR 30).
+    #[serde(rename = "layout.document")]
+    LayoutDocument,
     /// An uploaded car body past 20 MB.
     #[serde(rename = "car.size")]
     CarSize,

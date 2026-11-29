@@ -29,6 +29,29 @@ It replaces ADR 20's flight in front of a face on a phone.
 - *Wiring.* The Verdrahtung filter opens no roof view: Wire selects modules across faces, and a zoomed Plan camera makes them large enough to hit on a phone.
 - *Touch.* One finger orbits in 3D and pans in the Plan camera, as ADR 35's *Touch* and the Navigation above say.
 
+**(amended 2026-11-27, spec #908 ticket 8, #927)** Settled while building the cameras:
+- *The views' button* offers the six presets on the 3D camera, "Norden oben" alone on the Plan camera, and gives way to Back in the roof view. Presets are the 3D camera's (ADR 35, *Rendering*).
+- *Flights.* A preset, "Norden oben" and "Ansicht ausrichten" fly in about 600 ms on the editor's injected clock, turning the short way; a hand on the camera takes over where the flight got to. Switching between 3D and 2D and entering or leaving the roof view are instant: no projection morph.
+- *Scale.* An orthographic view is as high as the perspective view is at its target. Each canvas holds its 3D and its Plan camera apart, each zoomed on its own; they open at the same scale.
+- *"Ansicht ausrichten"* is offered on the Plan camera's menu where an edge lies within 12 px of the right click, found among the engine's snap candidates on the ground (`nearby`); failing one, where the click strikes a roof face, the wall-line edge it rises from, as the roof hides the wall below. This holds until Edit shape lets an edge be selected. Of the two turns that lay it level, the smaller.
+- *The roof view* opens on a plain click that picks a roof face, which only a filter picking faces before their parts does (Module). It is left by Back, by Esc after the mode, by a change to a filter that picks no face first, and when its face is deleted. Back returns to the camera from before the first roof view, however many faces were jumped to; a click on the roof view's own face keeps the view where it was panned. A level face's roof view is north up.
+- *Kept per browser* is each canvas's camera switch and its 3D and Plan cameras, written once the camera is at rest: no pointer down and no flight. A roof view is never kept.
+- *Navigation in every mode.* The middle button, a drag with Space held and two fingers navigate ahead of the mode; Space on a focused control presses the control; a second finger takes the first finger's gesture back from the mode. A pan moves the camera across its view. The wheel zooms about the ground under the cursor in 3D and about the cursor in an orthographic view; navigating never reaches the engine.
+- *Controller inputs.* Beside pointer, key, menu and typed input, the controller takes the wheel, a key let go (Space), and a frame while its view state says a camera flies.
+
+**(amended 2026-11-28, review of #908)** *Framing the scene.* A camera frames the scene by moving and zooming, at the turn it has, until the box round every mesh fills its canvas between the fixed zones (ADR 35, *Zones*) with the roof view's 24 px margin and 4 m floor.
+- A canvas with no view kept in the browser opens framing the stored scene, its 3D and its Plan camera each; a kept view opens as it was kept. A framed view is not kept, only one the user moved, so the next open frames what stands there then. This replaces "they open at the same scale" above: each camera opens on what fills it.
+- A template placed and a draft restored are framed on every canvas, at once and without a flight, and leave any roof view.
+- A preset view flies to the scene framed from its side, not round the old target at the old distance. In an empty scene it only turns.
+- Nothing else frames: a ready shape goes where it was asked for, and an edit, a resize of the canvas or an undo never moves the camera.
+- *Zoom and air.* The zoom reaches from 1 m to 500 m. The air (ADR 35, *Look*) starts no nearer than the far side of the plot from wherever the camera stands, so no reachable distance fogs the model out.
+
+**(amended 2026-11-28, spec #908 *Labels*, #942)** *Labels in the editor.* The editor's labels are canvas chips (ADR 21) over each canvas, laid as ADR 35's *Labels*: in rows round the labelled objects, each row in its objects' order across the canvas, wrapping when too wide, never overlapping and inside the canvas between its zones.
+- Until #910 and #911 bring module and string labels, a label stands for each selected object and says its kind and the engine's numbers for it (a part its eave and ridge heights, a roof face its pitch and area).
+- The rows lie above the labelled objects, or below them where there is no room above. A leader runs from a ring at the object's top to the chip's nearer edge.
+- The 16 px rule is judged per canvas by the controller: each object's place across the canvas, and each side of the box round the labelled objects, are held until the camera or an edit has moved them more than 16 px, then pulled along to 16 px behind. A new selection or canvas size lays the rows afresh. The leader's object end always follows its object.
+- While a drag runs no label shows: the value box speaks for the drag, and the engine reads nothing until it ends.
+
 ## Considered options
 
 - **Separate navigations per canvas** (ADR 20, `orbit`, `plan`, `model`), and a studio per canvas (ADR 25, *Two views on one scene*). Replaced by one editor with two cameras.

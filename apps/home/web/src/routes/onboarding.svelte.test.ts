@@ -46,9 +46,7 @@ test("a fresh core walks the owner through setup and ends on the live dashboard"
   await expect.element(screen.getByRole("listitem", { name: "PV" })).toBeVisible();
   await screen.getByRole("button", { name: "Passt so" }).click();
 
-  await expect
-    .element(screen.getByRole("complementary", { name: "Szene bearbeiten" }))
-    .toBeVisible();
+  await expect.element(screen.getByRole("toolbar", { name: "Werkzeuge" })).toBeVisible();
   await screen.getByRole("button", { name: "Fertig, zur Übersicht" }).click();
 
   await expect.element(screen.getByRole("group", { name: "Heute" })).toBeVisible();

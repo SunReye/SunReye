@@ -488,6 +488,111 @@ pub fn alone(scene: &Scene, own: &[Id], walls: &[Vec<Flat>]) -> Result<(), Refus
     }
 }
 
+/// Every pair of one of `buildings` and another building whose wall lines touch, cross, lie in
+/// or lie round each other: the first is the one of `buildings`, the second the one in its way.
+/// A drawing has no wall line and is in no building's way.
+pub fn touching(scene: &Scene, buildings: &[Id]) -> Vec<[Id; 2]> {
+    let walls = |building: &Building| -> Vec<Vec<Flat>> {
+        let parts = building.parts.iter();
+
+        parts.map(|part| part.corners(building)).collect()
+    };
+    let own = scene
+        .buildings
+        .iter()
+        .filter(|building| buildings.contains(&building.id));
+
+    own.flat_map(|building| {
+        let lines = walls(building);
+        let others = scene
+            .buildings
+            .iter()
+            .filter(|other| other.id != building.id);
+        let met = others.filter(move |other| {
+            let theirs = walls(other);
+
+            lines
+                .iter()
+                .any(|line| theirs.iter().any(|wall| meet(line, wall)))
+        });
+
+        met.map(|other| [building.id, other.id])
+    })
+    .collect()
+}
+
+/// Ends an edit of where `buildings` stand: refused where it made one touch another building
+/// (ADR 31), which it did not `before`. Named are the buildings in the way.
+pub fn untouched(scene: &Scene, buildings: &[Id], before: &[[Id; 2]]) -> Result<(), Refusal> {
+    let now = touching(scene, buildings);
+    let met: BTreeSet<Id> = now
+        .iter()
+        .filter(|pair| !before.contains(pair))
+        .map(|&[_, other]| other)
+        .collect();
+
+    if met.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal {
+            code: Code::TouchingBuilding,
+            ids: met.into_iter().collect(),
+        })
+    }
+}
+
+/// Every pair of parts of one of `buildings` that stand on one roof face and share ground
+/// there, in the parts' order. Cheek to cheek they share none.
+pub fn overlapping(scene: &Scene, buildings: &[Id]) -> Vec<[Id; 2]> {
+    let own = scene
+        .buildings
+        .iter()
+        .filter(|building| buildings.contains(&building.id));
+
+    own.flat_map(|building| {
+        let stood = building.parts.iter().enumerate().filter_map(|(nth, part)| {
+            let Standing::Face(face) = part.standing else {
+                return None;
+            };
+
+            Some((nth, face, part.id, part.corners(building)))
+        });
+        let stood: Vec<_> = stood.collect();
+        let pairs = stood.iter().flat_map(|one| {
+            let later = stood.iter().filter(|other| other.0 > one.0);
+
+            later.map(move |other| (one, other))
+        });
+
+        pairs
+            .filter(|(one, other)| one.1 == other.1 && shared(&one.3, &other.3))
+            .map(|(one, other)| [one.2, other.2])
+            .collect::<Vec<_>>()
+    })
+    .collect()
+}
+
+/// Ends a Move in `buildings`: refused where it laid a part onto another standing on its face
+/// (ADR 31), which it did not share ground with `before`. Named are the parts.
+pub fn unlapped(scene: &Scene, buildings: &[Id], before: &[[Id; 2]]) -> Result<(), Refusal> {
+    let now = overlapping(scene, buildings);
+    let laid: BTreeSet<Id> = now
+        .iter()
+        .filter(|pair| !before.contains(pair))
+        .flatten()
+        .copied()
+        .collect();
+
+    if laid.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal {
+            code: Code::OverlappingPart,
+            ids: laid.into_iter().collect(),
+        })
+    }
+}
+
 type Side = (Id, [Flat; 2]);
 
 /// Refuses a part whose wall line no longer bounds faces: only that is no shape (ADR 30).

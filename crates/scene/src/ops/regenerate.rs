@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::draft::Draft;
-use crate::scene::{Building, Recipe};
+use crate::scene::{Building, Item, Recipe, Standing};
 use crate::{Id, Refusal};
 
 /// `old` as `recipe` makes it. An element survives where the building made again has one of its
@@ -15,12 +15,14 @@ pub fn rebuilt(
     draft: &mut Draft<'_>,
 ) -> Result<Building, Refusal> {
     let mut scratch = 0;
-    let mut building = match recipe {
-        Recipe::ReadyRoof(roof) => roof.building(|| {
-            scratch += 1;
+    let mut id = || {
+        scratch += 1;
 
-            Id(scratch)
-        })?,
+        Id(scratch)
+    };
+    let mut building = match recipe {
+        Recipe::ReadyRoof(roof) => roof.building(&mut id)?,
+        Recipe::LHouse(house) => house.building(&mut id)?,
     };
     let kept: BTreeMap<Id, Id> = kinds(&building)
         .into_iter()
@@ -79,7 +81,7 @@ fn kinds(building: &Building) -> Vec<Vec<Id>> {
 }
 
 /// Gives every id `building` holds or names the one `to` answers.
-fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
+pub fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
     building.id = to(building.id);
 
     for point in &mut building.points {
@@ -93,6 +95,10 @@ fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
     for part in &mut building.parts {
         part.id = to(part.id);
 
+        if let Standing::Face(face) = &mut part.standing {
+            *face = to(*face);
+        }
+
         for side in &mut part.wall_line {
             side.edge = to(side.edge);
         }
@@ -105,5 +111,18 @@ fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
                 line.face = to(line.face);
             }
         }
+
+        for face in &mut part.fixed_faces {
+            face.id = to(face.id);
+        }
+    }
+
+    for item in &mut building.items {
+        let (id, part, on) = match item {
+            Item::Wall { id, part, edge, .. } => (id, part, edge),
+            Item::Roof { id, part, face, .. } => (id, part, face),
+        };
+
+        (*id, *part, *on) = (to(*id), to(*part), to(*on));
     }
 }

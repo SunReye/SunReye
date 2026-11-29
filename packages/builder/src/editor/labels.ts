@@ -1,0 +1,185 @@
+// The label layer's places (#908 *Labels*, ADR 32 *Labels*, #942): a label for each selected
+// object on every canvas, and the places its row is laid from, held until the object, or the box
+// round the labelled objects, has moved more than about 16 px on screen. The rows themselves are
+// laid by the canvas, which knows the labels' sizes (`label-rows.ts`).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays, and the held places change in place. */
+import type { Derived, Id, Reading } from "@sunreye/scene";
+import { pixelOf, type Camera, type Canvas, type Pixel } from "./camera.ts";
+import type { Seen } from "./cameras.ts";
+import type { Kind, Picked } from "./filter.ts";
+import { placesOf, type Places } from "./label-places.ts";
+import type { Picks } from "./picks.ts";
+import { Steady } from "./steady.ts";
+
+/** What a label says: a selected object's kind and the engine's values for it. Modules and strings
+ * say more (#910, #911). */
+export interface Said {
+  readonly kind: Kind;
+  readonly values?: Derived;
+}
+
+export interface Label {
+  readonly id: Id;
+  readonly says: Said;
+  /** Where its object shows now: its leader's end. */
+  readonly at: Pixel;
+  /** Where its object showed across the canvas when the label last followed: its row is laid from
+   * it. */
+  readonly x: number;
+}
+
+/** A box on a canvas, in pixels. */
+export interface Around {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** A canvas's labels: its rows go round `around`, held as each label's `x` is. */
+export interface Labelled {
+  readonly canvas: Canvas;
+  readonly around: Around;
+  readonly labels: readonly Label[];
+}
+
+/** What the labels are made from. */
+export interface Labelling {
+  readonly picks: Picks;
+  readonly views: {
+    readonly shown: Readonly<Record<string, Seen>>;
+    sizeOf: (name: string) => Canvas;
+  };
+  /** A drag runs: the value box speaks, and no label shows. */
+  readonly running: () => boolean;
+}
+
+/** What a canvas's labels were last made of. */
+interface Made {
+  readonly reading: Reading | undefined;
+  readonly running: boolean;
+  readonly seen: Readonly<Record<string, Seen>>;
+  readonly sizes: readonly Canvas[];
+}
+
+export class Labels {
+  readonly #from: Labelling;
+  #made: Made | undefined;
+  #shown: Readonly<Record<string, Labelled>> = {};
+  /** Each canvas's held places, by its name. */
+  #steady = new Map<string, Steady>();
+  /** The selection the places are held for. */
+  #ids = "";
+  #places: { readonly of: Reading | undefined; readonly places: Places } | undefined;
+
+  constructor(from: Labelling) {
+    this.#from = from;
+  }
+
+  /** Each canvas's labels, by the host's name for it: another object whenever they change. */
+  get shown(): Readonly<Record<string, Labelled>> {
+    const { picks, views, running } = this.#from;
+    const names = Object.keys(views.shown);
+    const sizes = names.map((name) => views.sizeOf(name));
+    const made = { reading: picks.reading, running: running(), seen: views.shown, sizes };
+
+    if (this.#made !== undefined && same(this.#made, made)) return this.#shown;
+
+    this.#forget(sizes);
+    this.#made = made;
+    this.#shown = Object.fromEntries(names.map((name) => [name, this.#on(name)]));
+
+    return this.#shown;
+  }
+
+  /** A new selection or canvas size starts the held places over. */
+  #forget(sizes: readonly Canvas[]): void {
+    const ids = this.#from.picks.picked.map(({ id }) => id).join();
+    const before = this.#made?.sizes ?? [];
+
+    if (ids !== this.#ids || sizes.some((size, i) => size !== before[i])) {
+      this.#steady = new Map();
+      this.#places = undefined;
+    }
+
+    this.#ids = ids;
+  }
+
+  #on(name: string): Labelled {
+    const { picks, views, running } = this.#from;
+    const canvas = views.sizeOf(name);
+    const camera = views.shown[name]?.camera;
+    const steady = this.#steady.get(name) ?? new Steady();
+    const { tops, corners } = this.#placed(picks.picked);
+
+    this.#steady.set(name, steady);
+
+    if (camera === undefined || running()) return { canvas, around: middleOf(canvas), labels: [] };
+
+    const labels = picks.picked.flatMap(({ id, kind }): Label[] => {
+      const top = tops.get(id);
+      const at = top && pixelOf(camera, canvas, top);
+      const values = picks.reading?.derived.get(id);
+      const says = values === undefined ? { kind } : { kind, values };
+
+      return at === undefined ? [] : [{ id, says, at, x: steady.follow(String(id), at[0]) }];
+    });
+
+    return { canvas, around: aroundOf(camera, canvas, corners, steady), labels };
+  }
+
+  /** Where the selection's objects stand, worked out again for each new read of it. */
+  #placed(picked: readonly Picked[]): Places {
+    const { picks } = this.#from;
+    const ids = picked.map(({ id }) => id);
+
+    if (this.#places === undefined || this.#places.of !== picks.reading)
+      this.#places = {
+        of: picks.reading,
+        places: placesOf(ids, picks.reading, (id) => picks.known.elementOf(id)),
+      };
+
+    return this.#places.places;
+  }
+}
+
+/** Whether `a` and `b` are made of the same objects. */
+const same = (a: Made, b: Made): boolean =>
+  a.reading === b.reading &&
+  a.running === b.running &&
+  a.seen === b.seen &&
+  a.sizes.length === b.sizes.length &&
+  a.sizes.every((size, i) => size === b.sizes[i]);
+
+const middleOf = ({ width, height }: Canvas): Around => ({
+  left: width / 2,
+  right: width / 2,
+  top: height / 2,
+  bottom: height / 2,
+});
+
+/** The box round `corners` on `canvas`, each side held; its middle where none shows. */
+function aroundOf(
+  camera: Camera,
+  canvas: Canvas,
+  corners: Places["corners"],
+  steady: Steady,
+): Around {
+  const shown = corners.flatMap((corner): Pixel[] => {
+    const pixel = pixelOf(camera, canvas, corner);
+
+    return pixel === undefined ? [] : [pixel];
+  });
+
+  const xs = shown.map(([x]) => x);
+  const ys = shown.map(([, y]) => y);
+
+  if (shown.length === 0) return middleOf(canvas);
+
+  return {
+    left: steady.follow("left", Math.min(...xs)),
+    right: steady.follow("right", Math.max(...xs)),
+    top: steady.follow("top", Math.min(...ys)),
+    bottom: steady.follow("bottom", Math.max(...ys)),
+  };
+}

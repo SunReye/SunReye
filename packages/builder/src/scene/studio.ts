@@ -6,7 +6,6 @@ import {
   DirectionalLight,
   HemisphereLight,
   NeutralToneMapping,
-  type Object3D,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -14,12 +13,12 @@ import {
   type OrthographicCamera,
   type PerspectiveCamera,
 } from "three";
-import { toThree } from "../builder/scene.ts";
+import { toThree } from "./vector.ts";
 import { Environment } from "./environment.ts";
 import { Fall } from "./falling.ts";
 import type { Daylight, Theme } from "./light.ts";
 import { Passes, type Focus } from "./passes.ts";
-import { Plot } from "./plot.ts";
+import { EMPTY, Plot } from "./plot.ts";
 import { gpuOf, type Look } from "./quality.ts";
 import { shade, shadowFor, soften } from "./sun-shadow.ts";
 import { DRY, fogColour, type Falling, type Glass, type SceneWeather } from "./weather.ts";
@@ -39,9 +38,9 @@ export class Studio {
   readonly #fall = new Fall();
   /** The plot's centre in three.js's frame and its radius in metres. */
   readonly #centre = new Vector3();
-  #radius = 10;
+  #radius = EMPTY;
   readonly #toward = new Vector3(0, 1, 0);
-  readonly camera: PerspectiveCamera | OrthographicCamera;
+  #camera: PerspectiveCamera | OrthographicCamera;
   #size: readonly [number, number] = [1, 1];
 
   /** `look` is asked once, with the GPU this canvas draws on, where the browser tells. */
@@ -52,7 +51,7 @@ export class Studio {
     camera: PerspectiveCamera | OrthographicCamera,
     look: (gpu: string | null) => Look,
   ) {
-    this.camera = camera;
+    this.#camera = camera;
     this.renderer = new WebGLRenderer({
       canvas,
       // The scene is antialiased in its own target (passes.ts); the canvas takes the picture alone.
@@ -78,10 +77,23 @@ export class Studio {
       this.#plot.fog,
       // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the pass samples the target's texture.
       (source, frame) => {
-        this.#fall.drawOver(this.renderer, camera, source, frame);
+        this.#fall.drawOver(this.renderer, this.#camera, source, frame);
       },
     );
     this.#apply();
+  }
+
+  /** The camera it draws through. */
+  get camera(): PerspectiveCamera | OrthographicCamera {
+    return this.#camera;
+  }
+
+  /** Draws through `camera` from the next frame on, in place of the one it drew through: a
+   * canvas that shows a perspective and a parallel view needs one studio. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js draws with it.
+  aim(camera: PerspectiveCamera | OrthographicCamera): void {
+    this.#camera = camera;
+    this.#passes.aim(camera);
   }
 
   /** Whether the ambient-occlusion pass runs. */
@@ -198,8 +210,9 @@ export class Studio {
     this.#fall.size(height * this.pixelRatio);
   }
 
-  /** Draws the scene as it is now. */
+  /** Draws the scene as it is now, the air starting no nearer than the camera stands. */
   render(): void {
+    this.#plot.stand(this.#camera.position.distanceTo(this.#centre));
     this.#passes.render();
   }
 
@@ -219,26 +232,20 @@ export class Studio {
     return this.#passes.refine();
   }
 
-  /** Compiles what `part` needs for the target the scene pass draws into: a program differs by it. */
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js compiles it.
-  compile(part: Object3D, scene: Scene = this.scene): void {
-    this.renderer.setRenderTarget(this.#passes.target);
-    this.renderer.compile(part, this.camera, scene);
-    this.renderer.setRenderTarget(null);
-  }
-
-  /** The same for the whole scene, compiled in parallel; resolves once ready. */
+  /** Compiles what `scene` needs for the target the scene pass draws into, in parallel: a
+   * program differs by it. Resolves once ready. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js compiles it.
   async compileAsync(scene: Scene = this.scene): Promise<void> {
     this.renderer.setRenderTarget(this.#passes.target);
 
-    const ready = this.renderer.compileAsync(scene, this.camera, scene);
+    const ready = this.renderer.compileAsync(scene, this.#camera, scene);
 
     this.renderer.setRenderTarget(null);
     await ready;
   }
 
   /** Makes the environment held since: its programs first, used on a map of a few pixels. */
+  // fallow-ignore-next-line unused-class-member -- the old canvas's background load opened it; the editor's stage does not yet.
   async environ(): Promise<void> {
     await this.compileAsync(this.#environment.sky);
     this.#environment.open();

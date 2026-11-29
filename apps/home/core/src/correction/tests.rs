@@ -117,7 +117,7 @@ async fn plant_of(rating: Option<f64>) -> Plant {
         },
     };
     layouts
-        .change(at(0), Draft::new(vec![string], None), at(0))
+        .change(at(0), Draft::new(vec![string]), at(0))
         .await
         .unwrap();
     Plant {
@@ -546,7 +546,7 @@ async fn a_clock_between_seconds_still_compares_the_stored_hours() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_layout_change_stores_the_last_30_days_again_at_once() {
     let plant = plant().await;
     let modelled = plant.modelled("pv.mppt.power", Some(1)).await;
@@ -579,7 +579,7 @@ async fn a_layout_change_stores_the_last_30_days_again_at_once() {
             let mut string = plant.layouts.versions().await.unwrap()[0].strings[0].clone();
             string.wiring.modules = 8;
             let draft = StringDraft { id: Some(string.id), wiring: string.wiring };
-            plant.layouts.change(at(0), Draft::new(vec![draft], None), at(NOW)).await.unwrap();
+            plant.layouts.change(at(0), Draft::new(vec![draft]), at(NOW)).await.unwrap();
             (before, changed(Some(before)).await)
         }) => found.expect("the last 30 days were not stored again"),
     };

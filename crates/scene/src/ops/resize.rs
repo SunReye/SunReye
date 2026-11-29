@@ -1,12 +1,12 @@
 use serde::Deserialize;
 
-use super::fixed;
 use super::regenerate::rebuilt;
 use super::rotate::about;
+use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{ALIGNED, Flat};
-use crate::scene::{Building, Edge, Point, Recipe};
-use crate::{Code, Id, PlaceRoof, Refusal, SetPitch};
+use crate::scene::{Building, Edge, Point, Recipe, Standing};
+use crate::{Code, Id, Refusal, SetPitch};
 
 /// Sizes the building `id` by one of its handles (ADR 31). A building with a recipe is made
 /// again from it with the new size; one without stretches.
@@ -35,6 +35,13 @@ pub enum Resize {
         /// Degrees.
         value: f64,
     },
+    /// A part's eave height: its faces keep their pitch, and its ridges go with it.
+    EaveHeight {
+        id: Id,
+        part: Id,
+        /// Metres above what the part stands on.
+        value: f64,
+    },
 }
 
 /// A wall-line edge that moves square to itself.
@@ -53,6 +60,7 @@ impl Resize {
             Self::Edge { id, edge, .. } => (id, edge),
             Self::Corner { id, corner, .. } => (id, corner),
             Self::Pitch { id, face, .. } => (id, face),
+            Self::EaveHeight { id, part, .. } => (id, part),
         };
         let scene = &draft.scene;
         let missing = |id| Refusal {
@@ -68,21 +76,24 @@ impl Resize {
         let building = found.cloned().ok_or_else(|| missing(id))?;
         let (pulls, held) = self.pulls(&building)?.ok_or_else(|| missing(handle))?;
 
-        if let Self::Pitch { face, value, .. } = *self {
-            return SetPitch { face, pitch: value }.run(draft);
-        }
+        let resized = match *self {
+            Self::Pitch { face, value, .. } => return SetPitch { face, pitch: value }.run(draft),
+            Self::EaveHeight { part, value, .. } => raised(building, part, value, draft)?,
+            Self::Edge { .. } | Self::Corner { .. } => {
+                // Made again or stretched, the building would lose or leave behind a fixed face.
+                fixed::unedited(draft.scene, &[id])?;
 
-        // Made again or stretched, the building would lose or leave behind a fixed face.
-        fixed::unedited(draft.scene, &[id])?;
+                if !pulls.iter().all(|pull| pull.amount.is_finite()) {
+                    return Err(Refusal::of(Code::InvalidNumber));
+                }
 
-        if !pulls.iter().all(|pull| pull.amount.is_finite()) {
-            return Err(Refusal::of(Code::InvalidNumber));
-        }
-
-        let resized = resized(building, &pulls, held, draft)?.ok_or_else(|| Refusal {
-            code: Code::CollapsingFace,
-            ids: vec![handle],
-        })?;
+                resized(building, &pulls, held, draft)?.ok_or_else(|| Refusal {
+                    code: Code::CollapsingFace,
+                    ids: vec![handle],
+                })?
+            }
+        };
+        let touching = shape::touching(draft.scene, &[id]);
 
         for building in &mut draft.scene.buildings {
             if building.id == id {
@@ -90,7 +101,7 @@ impl Resize {
             }
         }
 
-        Ok(())
+        shape::untouched(draft.scene, &[id], &touching)
     }
 
     /// The edges the handle moves and the point it holds; nothing where `building` has no such
@@ -126,6 +137,11 @@ impl Resize {
                         .then(|| (Vec::new(), face)),
                 )
             }
+            Self::EaveHeight { part, .. } => {
+                let mut parts = building.parts.iter();
+
+                Ok(parts.any(|own| own.id == part).then(|| (Vec::new(), part)))
+            }
         }
     }
 }
@@ -138,24 +154,67 @@ fn resized(
     held: Id,
     draft: &mut Draft<'_>,
 ) -> Result<Option<Building>, Refusal> {
-    match &building.recipe {
-        Some(Recipe::ReadyRoof(roof)) => {
-            let roof = sized(roof, pulls)?;
+    if let Some(recipe) = &building.recipe {
+        let mut recipe = sized(recipe, pulls)?;
+        let frame = recipe.frame();
 
-            if !(roof.width > 0.0 && roof.depth > 0.0) {
-                return Ok(None);
-            }
-
-            rebuilt(&building, &Recipe::ReadyRoof(roof), draft).map(Some)
+        if !(*frame.width > 0.0 && *frame.depth > 0.0) {
+            return Ok(None);
         }
-        None => {
-            let whole = pulls
-                .iter()
-                .all(|pull| stretch(&mut building.points, held, pull));
 
-            Ok(whole.then_some(building))
-        }
+        return rebuilt(&building, &recipe, draft).map(Some);
     }
+
+    let whole = pulls
+        .iter()
+        .all(|pull| stretch(&mut building.points, held, pull));
+
+    Ok(whole.then_some(building))
+}
+
+/// `building` with the eaves of its part `part` at `value`: made again from its recipe, whose
+/// heights all go by as much, or the part's own heights written without one.
+fn raised(
+    mut building: Building,
+    part: Id,
+    value: f64,
+    draft: &mut Draft<'_>,
+) -> Result<Building, Refusal> {
+    let Some(own) = building.parts.iter_mut().find(|own| own.id == part) else {
+        return Ok(building);
+    };
+    // A part on a face may have its eaves on it, as a Zwerchhaus has.
+    let on_face = matches!(own.standing, Standing::Face(_));
+
+    if !(value.is_finite() && (value > 0.0 || (on_face && value >= 0.0))) {
+        return Err(Refusal::of(Code::InvalidNumber));
+    }
+
+    let by = value - own.eave_height;
+
+    if let Some(recipe) = &building.recipe {
+        let mut recipe = recipe.clone();
+
+        recipe.lift(by);
+
+        return rebuilt(&building, &recipe, draft);
+    }
+
+    // A fixed face's corners are its own: it would be left where it is.
+    if !own.fixed_faces.is_empty() {
+        return Err(Refusal {
+            code: Code::FixedFace,
+            ids: own.fixed_faces.iter().map(|face| face.id).collect(),
+        });
+    }
+
+    own.eave_height = value;
+
+    for height in own.faces.iter_mut().filter_map(|face| face.height.as_mut()) {
+        *height += by;
+    }
+
+    Ok(building)
 }
 
 /// The wall-line edges of `building`.
@@ -209,23 +268,24 @@ fn shared(mut into: Pull, mut out: Pull, [x, z]: Flat) -> Vec<Pull> {
     vec![into, out]
 }
 
-/// `roof` with its sides pulled: the west, south, east and north sides of its rectangle, its
-/// corner going with the west and the north one. An edge of the roof that lies on none of
-/// them, as a step between two of its parts, is no handle of its size.
-fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
-    let mut sized = roof.clone();
-    let turned = about([0.0, 0.0], roof.turn);
-    let back = about([0.0, 0.0], -roof.turn);
-    let near =
-        |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + roof.width + roof.depth);
+/// `recipe` with its rectangle's sides pulled: the west, south, east and north sides, its corner
+/// going with the west and the north one. An edge of the building that lies on none of them,
+/// as a step between two of its parts, is no handle of its size.
+fn sized(recipe: &Recipe, pulls: &[Pull]) -> Result<Recipe, Refusal> {
+    let mut sized = recipe.clone();
+    let frame = sized.frame();
+    let (corner, width, depth) = (*frame.corner, *frame.width, *frame.depth);
+    let turned = about([0.0, 0.0], *frame.turn);
+    let back = about([0.0, 0.0], -*frame.turn);
+    let near = |value: f64, to: f64| (value - to).abs() <= ALIGNED * (1.0 + width + depth);
 
     for pull in pulls {
         let [out_x, out_z] = back(pull.outward);
-        let [x, z] = back([pull.from[0] - roof.corner[0], pull.from[1] - roof.corner[1]]);
+        let [x, z] = back([pull.from[0] - corner[0], pull.from[1] - corner[1]]);
         let sides = [
             near(out_x, -1.0) && near(x, 0.0),
-            near(out_z, 1.0) && near(z, roof.depth),
-            near(out_x, 1.0) && near(x, roof.width),
+            near(out_z, 1.0) && near(z, depth),
+            near(out_x, 1.0) && near(x, width),
             near(out_z, -1.0) && near(z, 0.0),
         ];
         let side = sides.iter().position(|side| *side).ok_or_else(|| Refusal {
@@ -240,12 +300,12 @@ fn sized(roof: &PlaceRoof, pulls: &[Pull]) -> Result<PlaceRoof, Refusal> {
         let [east, south] = turned(shift);
 
         if side % 2 == 0 {
-            sized.width += pull.amount;
+            *frame.width += pull.amount;
         } else {
-            sized.depth += pull.amount;
+            *frame.depth += pull.amount;
         }
 
-        sized.corner = [sized.corner[0] + east, sized.corner[1] + south];
+        *frame.corner = [frame.corner[0] + east, frame.corner[1] + south];
     }
 
     Ok(sized)

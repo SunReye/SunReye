@@ -3,7 +3,7 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { connect, type Device, type Transport } from "../api/core.ts";
 import "../../app.css";
-import { tap } from "../builder/pointer.harness.ts";
+import { tap } from "../editor/pointer.harness.ts";
 import DevicesStep from "./DevicesStep.svelte";
 import { pressEnabled } from "./press.harness.ts";
 import { closed } from "../motion/animations.harness.ts";

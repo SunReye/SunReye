@@ -4,11 +4,10 @@
 // it cannot see a draw no test reaches, one after a file's last test, or one in a worker.
 export const SCENE = [
   "src/routes/**/*.svelte.test.ts",
-  "src/lib/builder/**/*.svelte.test.ts",
+  "src/lib/editor/**/*.svelte.test.ts",
   "src/lib/scene/**/*.svelte.test.ts",
   "src/lib/live/**/*.svelte.test.ts",
-  "src/lib/cars/**/*.svelte.test.ts",
   "src/lib/dashboard/**/*.svelte.test.ts",
-  // The layout step loads the builder.
+  // The layout step loads the editor.
   "src/lib/setup/LayoutStep.svelte.test.ts",
 ];

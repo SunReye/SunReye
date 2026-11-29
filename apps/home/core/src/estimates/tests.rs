@@ -76,10 +76,11 @@ async fn plant() -> Plant {
     let version = layouts
         .change(
             at(0),
-            Draft::new(
-                vec![string(1, 0.0, 16), string(1, 180.0, 16), string(2, 0.0, 14)],
-                None,
-            ),
+            Draft::new(vec![
+                string(1, 0.0, 16),
+                string(1, 180.0, 16),
+                string(2, 0.0, 14),
+            ]),
             at(0),
         )
         .await
@@ -161,7 +162,7 @@ fn assert_near(actual: f64, expected: f64, what: &str) {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn parallel_strings_split_the_measured_power_by_modelled_current() {
     let plant = plant().await;
     plant.forecast(plant.south, 5714.0).await;
@@ -177,7 +178,7 @@ async fn parallel_strings_split_the_measured_power_by_modelled_current() {
     assert_near(split[0] + split[1], 6000.0, "sum");
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_string_alone_on_its_input_is_reported_as_measured() {
     let plant = plant().await;
     let mut readings = plant.bus.subscribe();
@@ -188,7 +189,7 @@ async fn a_string_alone_on_its_input_is_reported_as_measured() {
     assert_near(alone[0], 4321.0, "second south");
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn without_a_forecast_parallel_strings_share_equally() {
     let plant = plant().await;
     let mut readings = plant.bus.subscribe();
@@ -200,7 +201,7 @@ async fn without_a_forecast_parallel_strings_share_equally() {
     assert_near(split[1], 3000.0, "north");
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn estimates_are_stored_as_string_power_history() {
     let plant = plant().await;
     plant.forecast(plant.south, 5714.0).await;

@@ -1,0 +1,70 @@
+// Shared by the editor's component tests: what its canvas drew, counted on WebGL's own calls, and
+// where a pointer lands on it.
+import { afterEach, beforeEach, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
+import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
+import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
+import { playFrame } from "../motion/clock.harness.ts";
+
+/** The frames drawn and the indexed draws they made since it was last asked: the studio's
+ * composer renders once for each frame, and a frame draws each of the engine's meshes in each of
+ * its passes (the sun's shadow, the occlusion's normals, the picture), so a frame's draws are the
+ * same however often it is drawn, and grow with the meshes. */
+export function watched(): () => { frames: number; meshes: number } {
+  const frames = vi.spyOn(Composer.prototype, "render");
+  const draws = vi.spyOn(WebGL2RenderingContext.prototype, "drawElements");
+
+  return () => {
+    const seen = { frames: frames.mock.calls.length, meshes: draws.mock.calls.length };
+
+    frames.mockClear();
+    draws.mockClear();
+
+    return seen;
+  };
+}
+
+/** The frame a change asked for, and five more for a draw nothing asked for to show itself. */
+export function played(): void {
+  for (let i = 0; i < 6; i++) playFrame();
+}
+
+/** A point of the editor's canvas in page pixels, by its share of the canvas's width and height. */
+export function onCanvas(across: number, down: number): [number, number] {
+  const { left, top, width, height } = page
+    .getByLabelText("Gebäude-Editor")
+    .element()
+    .getBoundingClientRect();
+
+  return [left + across * width, top + down * height];
+}
+
+/** Runs the file's tests on a landscape laptop screen: the inspector a column beside the canvas.
+ * The page's 414 px width is a phone's, where it is a sheet that peeks (#929); the tab's viewport
+ * goes back after each test, as the next file starts on it. */
+export function onDesktop(): void {
+  beforeEach(async () => {
+    await page.viewport(1280, 800);
+  });
+  afterEach(async () => {
+    await page.viewport(414, 896);
+  });
+}
+
+/** The browser kept the one canvas's view at the opening camera: the editor opens there and does
+ * not frame the house, so a test aims at the scene through `OPENING`. Cleared after the test. */
+export function keepOpening(): void {
+  localStorage.setItem(
+    "sunreye.editor.views.one",
+    JSON.stringify({
+      main: {
+        look: "3d",
+        orbit: OPENING,
+        plan: { ...OPENING, azimuth: 0, elevation: 90, orthographic: true },
+      },
+    }),
+  );
+  onTestFinished(() => {
+    localStorage.removeItem("sunreye.editor.views.one");
+  });
+}

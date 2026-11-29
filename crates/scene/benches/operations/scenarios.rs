@@ -1,16 +1,31 @@
 //! What the benchmark runs: the large house and, for every operation, arguments the house takes.
 //! The crate's tests include this file and run each once, so it cannot fall behind the engine.
 
-use crate::Operation;
+use crate::{Operation, Ray};
 use serde_json::{Error, Value, json};
 
-/// The large house (ADR 31): the largest special construction, a Satteldach over walls 10 m by
-/// 8 m with a terrace cut into its south side. Building 25; the house is part 28 with its south
-/// face 29 and its north face 30, the terrace part 35.
+/// The large house (ADR 31): an L-house under a hip roof, four dormers and a garage, made by the
+/// engine and saved. Building 13 is the house, its walls the L (0, 0), (0, 12), (12, 12), (12, 7),
+/// (6, 7), (6, 0) and its part 26; edges 7 to 12 are its wall line's, faces 27 to 32 its roof's:
+/// west 27, north 28, east 29, south 30, east of the west wing 31 and the wing's south end 32.
+/// Parts 33, 44, 55 and 65 are its dormers; building 77 is the garage south of it.
 pub const HOUSE: &str = include_str!("house.json");
 
 /// The building the smallest rectangle is measured around: the house.
-pub const AROUND: u64 = 25;
+pub const AROUND: u64 = 13;
+
+/// The ray `pick` is measured with: straight down onto the house's north face 28, between its
+/// dormers.
+pub const AIM: Ray = Ray {
+    origin: [4.0, 20.0, 11.0],
+    direction: [0.0, -1.0, 0.0],
+};
+
+/// A ray that passes the house by, as hover over empty ground casts one.
+pub const MISS: Ray = Ray {
+    origin: [30.0, 20.0, 30.0],
+    direction: [0.0, -1.0, 0.0],
+};
 
 /// The previews of the benchmark's drag.
 pub const STEPS: u32 = 60;
@@ -37,34 +52,38 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
             [[30, 3, 0], [20, 3, 0], [20, 7, 4], [30, 7, 4]],
         ],
     });
-    // A Pultdach's outline there, drawn as points 37 to 40 and lines 41 to 44.
+    // A Pultdach's outline there, drawn as points 88 to 91 and lines 92 to 95.
     let outline =
         json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]});
     let alone = [
-        json!({"op": "addRoofItem", "part": 28, "face": 30, "centre": [5, 2]}),
-        json!({"op": "addWallItem", "part": 28, "edge": 24, "offset": 1, "width": 1}),
-        json!({"op": "delete", "ids": [28]}),
-        json!({"op": "deletePoint", "point": 2}),
+        json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
+        json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
+        json!({"op": "delete", "ids": [26]}),
+        json!({"op": "deletePoint", "point": 88}),
         outline.clone(),
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
+        json!({"op": "duplicate", "ids": [13]}),
         model,
-        json!({"op": "insertPoint", "edge": 24, "offset": 3}),
-        json!({"op": "move", "ids": [25], "offset": [1, 1]}),
-        json!({"op": "movePoint", "point": 10, "to": [10.5, 8.5]}),
-        json!({"op": "placeDormer", "dormer": "walmgaube", "face": 30, "middle": [5, 2], "width": 2, "depth": 2, "eaveHeight": 1}),
+        json!({"op": "insertPoint", "edge": 8, "offset": 3}),
+        json!({"op": "move", "ids": [13], "offset": [1, 1]}),
+        json!({"op": "movePoint", "point": 3, "to": [12.5, 12.5]}),
+        json!({"op": "placeDormer", "dormer": "walmgaube", "face": 30, "middle": [7, 8], "width": 2, "depth": 2, "eaveHeight": 1}),
         json!({"op": "placeRoof", "roof": "krueppelwalmdach", "corner": [20, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
-        json!({"op": "resize", "id": 25, "handle": "edge", "edge": 22, "value": 1}),
-        json!({"op": "roofFromLines", "edges": [41, 42, 43, 44], "eaves": [42], "eaveHeight": 3, "top": 5}),
-        json!({"op": "rotate", "ids": [25], "centre": [0, 0], "angle": 30}),
-        json!({"op": "setOverhang", "edge": 15, "overhang": 0.8}),
-        json!({"op": "setPitch", "face": 29, "pitch": 40}),
+        json!({"op": "placeTemplate", "template": "lHouse", "corner": [20, 0]}),
+        json!({"op": "resize", "id": 77, "handle": "edge", "edge": 83, "value": 1}),
+        json!({"op": "roofFromLines", "edges": [92, 93, 94, 95], "eaves": [93], "eaveHeight": 3, "top": 5}),
+        json!({"op": "rotate", "ids": [13], "centre": [6, 6], "angle": 30}),
+        json!({"op": "setOverhang", "edge": 8, "overhang": 0.8}),
+        json!({"op": "setPitch", "face": 28, "pitch": 40}),
     ];
+    // A point in the middle of the house's north wall, the one point there is to join: point 88.
+    let split = json!({"op": "insertPoint", "edge": 8, "offset": 3});
     let scenario = |wire: Value| {
         let operation = operation(wire)?;
-        let before = if traces(&operation) {
-            vec![self::operation(outline.clone())?]
-        } else {
-            Vec::new()
+        let before = match needs(&operation) {
+            Needs::Outline => vec![self::operation(outline.clone())?],
+            Needs::Split => vec![self::operation(split.clone())?],
+            Needs::Nothing => Vec::new(),
         };
 
         Ok(Scenario { before, operation })
@@ -73,26 +92,37 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
     alone.into_iter().map(scenario).collect()
 }
 
-/// Whether `operation` needs lines drawn before it.
-const fn traces(operation: &Operation) -> bool {
+/// What an operation needs done before it.
+enum Needs {
+    Nothing,
+    /// Lines drawn.
+    Outline,
+    /// A point to join.
+    Split,
+}
+
+/// What `operation` needs done first.
+const fn needs(operation: &Operation) -> Needs {
     match operation {
-        Operation::RoofFromLines(_) => true,
+        Operation::RoofFromLines(_) => Needs::Outline,
+        Operation::DeletePoint(_) => Needs::Split,
         Operation::AddRoofItem(_)
         | Operation::AddWallItem(_)
         | Operation::Delete(_)
-        | Operation::DeletePoint(_)
         | Operation::DrawLine(_)
         | Operation::DrawRectangle(_)
+        | Operation::Duplicate(_)
         | Operation::ImportBuilding(_)
         | Operation::InsertPoint(_)
         | Operation::Move(_)
         | Operation::MovePoint(_)
         | Operation::PlaceDormer(_)
         | Operation::PlaceRoof(_)
+        | Operation::PlaceTemplate(_)
         | Operation::Resize(_)
         | Operation::Rotate(_)
         | Operation::SetOverhang(_)
-        | Operation::SetPitch(_) => false,
+        | Operation::SetPitch(_) => Needs::Nothing,
     }
 }
 
@@ -103,7 +133,7 @@ const fn traces(operation: &Operation) -> bool {
 pub fn drag(step: u32) -> Result<Operation, Error> {
     let far = f64::from(step) * 0.05;
 
-    operation(json!({"op": "move", "ids": [25], "offset": [far, far / 2.0]}))
+    operation(json!({"op": "move", "ids": [13], "offset": [far, far / 2.0]}))
 }
 
 /// An operation's name on the wire. A new operation needs a scenario above with it.
@@ -116,12 +146,14 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::DeletePoint(_) => "deletePoint",
         Operation::DrawLine(_) => "drawLine",
         Operation::DrawRectangle(_) => "drawRectangle",
+        Operation::Duplicate(_) => "duplicate",
         Operation::ImportBuilding(_) => "importBuilding",
         Operation::InsertPoint(_) => "insertPoint",
         Operation::Move(_) => "move",
         Operation::MovePoint(_) => "movePoint",
         Operation::PlaceDormer(_) => "placeDormer",
         Operation::PlaceRoof(_) => "placeRoof",
+        Operation::PlaceTemplate(_) => "placeTemplate",
         Operation::Resize(_) => "resize",
         Operation::RoofFromLines(_) => "roofFromLines",
         Operation::Rotate(_) => "rotate",

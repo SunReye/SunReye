@@ -1,7 +1,7 @@
 <!-- What the fold is cut by (ADR 22): the periods the range holds several of. -->
 <script lang="ts">
   import type { Period } from "../api/core.ts";
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
 
   let {

@@ -16,7 +16,8 @@ const CRATES: readonly CrateNode[] = [
   { name: "sunreye-pv", dir: "crates/pv", deps: [] },
   { name: "sunreye-profile", dir: "crates/profile", deps: [] },
   { name: "sunreye-catalogue", dir: "packages/catalogue", deps: ["sunreye-pv"] },
-  { name: "sunreye-pv-wasm", dir: "crates/pv-wasm", deps: ["sunreye-pv"] },
+  { name: "sunreye-scene", dir: "crates/scene", deps: [] },
+  { name: "sunreye-pv-wasm", dir: "crates/pv-wasm", deps: ["sunreye-scene"] },
   { name: "sunreye-profile-wasm", dir: "crates/profile-wasm", deps: ["sunreye-profile"] },
   {
     name: "sunreye-core",
@@ -53,7 +54,6 @@ test("reachableCrates walks reverse workspace dependencies from changed files", 
     "sunreye-catalogue",
     "sunreye-core",
     "sunreye-pv",
-    "sunreye-pv-wasm",
     "sunreye-synth",
   ]);
 });
@@ -132,19 +132,13 @@ test("reachableComponents returns empty for backend-only diffs", () => {
 
 test("planPrTests combines crate, component, bun, and consumer scoping", () => {
   const reverse = {
-    "packages/pv-wasm/index.js": ["apps/home/web/src/lib/builder/pv.svelte.test.ts"],
+    "packages/pv-wasm/dist/pv.wasm": ["apps/home/web/src/lib/editor/Editor.svelte.test.ts"],
   };
 
-  const plan = planPrTests(["crates/pv/src/shade.rs"], CRATES, reverse);
+  const plan = planPrTests(["crates/scene/src/lib.rs"], CRATES, reverse);
 
-  expect(plan.crates).toEqual([
-    "sunreye-catalogue",
-    "sunreye-core",
-    "sunreye-pv",
-    "sunreye-pv-wasm",
-    "sunreye-synth",
-  ]);
-  expect(plan.components).toEqual(["src/lib/builder/pv.svelte.test.ts"]);
+  expect(plan.crates).toEqual(["sunreye-pv-wasm", "sunreye-scene"]);
+  expect(plan.components).toEqual(["src/lib/editor/Editor.svelte.test.ts"]);
   expect(plan.consumer).toBe(true);
 });
 
@@ -175,15 +169,26 @@ test("a change to what every component test shares reaches them all", () => {
 test("without a base to diff against there is no PR scope", async () => {
   const repo = await mkdtemp(join(tmpdir(), "reachable-"));
 
+  // A commit hook's git names its repository in the environment: handed on, the git below would
+  // commit to that one, and `init` would mark it bare.
+  const env = Object.fromEntries(
+    Object.keys(process.env)
+      .filter((name) => !name.startsWith("GIT_"))
+      .map((name) => [name, process.env[name]]),
+  );
+
   const git = (...args: readonly string[]) =>
-    Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo });
+    Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      cwd: repo,
+      env,
+    });
 
   try {
     git("init", "-q", "-b", "main");
     git("commit", "-q", "--allow-empty", "-m", "one");
 
-    expect(resolveBaseRef(repo, "no-such-branch")).toBeUndefined();
-    expect(resolveBaseRef(repo, "main")).toMatch(/^[0-9a-f]{40}$/u);
+    expect(resolveBaseRef(repo, "no-such-branch", env)).toBeUndefined();
+    expect(resolveBaseRef(repo, "main", env)).toMatch(/^[0-9a-f]{40}$/u);
   } finally {
     await rm(repo, { recursive: true });
   }

@@ -1,6 +1,6 @@
 // When the sky that lights a scene is made again (ADR 20 Rendering): only once the sun has moved
 // far enough to show. Pure: the environment keys its sky by it.
-import type { Point } from "../builder/pv.ts";
+import type { Point } from "./geometry.ts";
 
 const DEGREES = Math.PI / 180;
 

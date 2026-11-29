@@ -101,8 +101,7 @@ test("the dashboard reaches three.js only through the scene's lazy imports", asy
     loads(key, (chunk) => three.has(chunk)) ? [manifest[key]?.name] : [],
   );
 
-  // Both load together once a scene is shown: the scene and the car models it draws.
-  expect(carriers).toEqual(["LiveScene", "models"]);
+  expect(carriers).toEqual(["LiveScene"]);
 });
 
 test("only the API route's chunks carry Scalar up front", async () => {

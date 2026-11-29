@@ -24,39 +24,15 @@ const MODULE = {
   bypassDiodes: 3,
 } satisfies Schemas["ModuleType"];
 
-/** Portrait modules in rows and columns from the 0.3 m setback, 2 cm apart. */
-const cells = (rows: number, columns: number, string: number) =>
-  Array.from({ length: rows * columns }, (_, i) => ({
-    across: Math.round((0.3 + (i % columns) * 1.154) * 1000) / 1000,
-    up: Math.round((0.3 + Math.floor(i / columns) * 1.742) * 1000) / 1000,
-    landscape: false,
-    string,
-    optimized: false,
-  }));
-
-/** A gable house: ten modules south, five north, an inverter and a battery on the wall, an EV out front. */
-export const SCENE = {
-  north: 0,
-  blocks: [
-    { x: 0, z: 0, width: 11, depth: 8, eave: 3, rotation: 0, roof: { kind: "gable", pitch: 35 } },
-  ],
-  obstacles: [{ kind: "tree", x: -9, z: 4, height: 7, radius: 2 }],
-  grids: [
-    { block: 0, face: 1, moduleType: 7, landscape: false, setback: 0.3, modules: cells(2, 5, 0) },
-    { block: 0, face: 0, moduleType: 7, landscape: false, setback: 0.3, modules: cells(1, 5, 1) },
-  ],
-  equipment: [
-    { device: INVERTER, kind: "inverter", block: 0, wall: "front", along: 2, inside: false },
-    { device: BATTERY, kind: "battery", block: 0, wall: "front", along: 3, inside: false },
-  ],
-  carPlaces: [{ device: CHARGER, x: 4, z: 8, width: 2.5, length: 5, rotation: 0 }],
-} satisfies Schemas["Scene"];
+/** A gabled house, 10 m by 8 m round the origin, as the engine saves it. */
+const DOCUMENT =
+  '{"version":1,"nextId":13,"scene":{"buildings":[{"id":1,"points":[{"id":3,"x":-5.0,"z":-4.0},{"id":4,"x":-5.0,"z":4.0},{"id":5,"x":5.0,"z":4.0},{"id":6,"x":5.0,"z":-4.0}],"edges":[{"id":7,"from":3,"to":4},{"id":8,"from":4,"to":5},{"id":9,"from":5,"to":6},{"id":10,"from":6,"to":3}],"parts":[{"id":2,"wallLine":[{"edge":7,"overhang":0.3},{"edge":8,"overhang":0.5},{"edge":9,"overhang":0.3},{"edge":10,"overhang":0.5}],"eaveHeight":3.0,"faces":[{"id":11,"pitch":36.86989764584402,"baseEdge":8},{"id":12,"pitch":36.86989764584402,"baseEdge":10}]}],"recipe":{"generator":"readyRoof","roof":"satteldach","corner":[-5.0,-4.0],"width":10.0,"depth":8.0,"eaveHeight":3.0,"top":6.0,"turn":0.0}}]}}';
 
 const WIRING = { device: INVERTER, moduleType: 7, optimized: 0, tilt: 35, loss: 2 };
 
 const LAYOUT = {
   appliesFrom: "2025-01-01T00:00:00Z",
-  scene: SCENE,
+  document: DOCUMENT,
   strings: [
     { id: 1, name: "Süd", input: 1, modules: 10, azimuth: 0, ...WIRING },
     { id: 2, name: "Nord", input: 2, modules: 5, azimuth: 180, ...WIRING },

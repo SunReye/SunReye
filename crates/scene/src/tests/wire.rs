@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
 
-use crate::{Code, Derived, Operation, ReadyDormer, ReadyRoof};
+use crate::{Code, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template};
 
 const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
@@ -15,7 +15,8 @@ const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
 fn read<T: DeserializeOwned>(unknown: &str) -> BTreeSet<String> {
     let error = serde_json::from_str::<T>(unknown).map(|_| ()).unwrap_err();
     let message = error.to_string();
-    let (_, names) = message.split_once("expected one of ").unwrap();
+    // "expected one of `a`, `b`, …", or of two "expected `a` or `b`".
+    let (_, names) = message.split_once("expected ").unwrap();
 
     names
         .split('`')
@@ -67,6 +68,19 @@ fn the_wrapper_declares_the_ready_roofs_and_dormers_the_engine_reads() {
 }
 
 #[test]
+fn the_wrapper_declares_the_templates_the_engine_reads() {
+    assert_eq!(union(OPERATIONS, "Template"), read::<Template>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_handles_resize_takes() {
+    assert_eq!(
+        tagged(OPERATIONS, "handle"),
+        read::<Resize>(r#"{"handle":"?"}"#)
+    );
+}
+
+#[test]
 fn the_wrapper_declares_the_codes_the_engine_answers_with() {
     assert_eq!(union(ANSWERS, "Code"), read::<Code>(r#""?""#));
 }
@@ -74,4 +88,14 @@ fn the_wrapper_declares_the_codes_the_engine_answers_with() {
 #[test]
 fn the_wrapper_declares_the_kinds_of_value_the_engine_derives() {
     assert_eq!(tagged(ANSWERS, "kind"), read::<Derived>(r#"{"kind":"?"}"#));
+}
+
+#[test]
+fn the_wrapper_declares_the_kinds_of_element_a_ray_strikes() {
+    assert_eq!(union(ANSWERS, "Struck"), read::<Struck>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_kinds_of_element_the_engine_lists() {
+    assert_eq!(union(ANSWERS, "ElementKind"), read::<Kind>(r#""?""#));
 }

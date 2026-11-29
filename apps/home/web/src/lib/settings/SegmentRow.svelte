@@ -2,7 +2,7 @@
 <script lang="ts" generics="T extends string">
   import type { Snippet } from "svelte";
   import * as Item from "@sunreye/ui/item";
-  import Segmented from "../components/segmented.svelte";
+  import { Segmented } from "@sunreye/ui/segmented";
 
   let {
     label,

@@ -51,7 +51,12 @@ const WASM32 =
     " ",
   );
 
-const CLIPPY = "cargo clippy --workspace --all-targets --locked -- -D warnings".split(" ");
+// Its own folder: clippy and the tests' compile would otherwise queue on one build lock.
+const CLIPPY =
+  "cargo clippy --workspace --all-targets --locked --target-dir target/clippy -- -D warnings".split(
+    " ",
+  );
+
 const OXLINT = ["oxlint", "-c", ".oxlintrc.base.json", "--deny-warnings"] as const;
 const RSVELTE_LINT = ["rsvelte", "lint", "--deny-warnings"] as const;
 
@@ -72,7 +77,7 @@ const CHECK_STEPS: readonly Step[] = [
   { id: "fallow", run: ["fallow", "--quiet"], reads: JS, fast: true },
   { id: "native-controls", run: ["bun", "scripts/native-controls.ts"], reads: JS, fast: true },
   { id: "one-owner", run: ["bun", "scripts/one-owner.ts"], reads: JS, fast: true },
-  { id: "fake-time", run: ["bun", "scripts/fake-time.ts"], reads: JS, fast: true },
+  { id: "fake-time", run: ["bun", "scripts/fake-time.ts"], reads: BOTH, fast: true },
   { id: "built-css", after: ["web-build"], run: ["bun", "scripts/built-css.ts"], reads: JS },
   { id: "cargo-deny", run: ["cargo", "deny", "--workspace", "check"] },
   { id: "bans-profile-wasm", run: bans("crates/profile-wasm"), reads: DENY },
@@ -136,12 +141,27 @@ function docsSteps(): Step[] {
   ];
 }
 
+/**
+ * The editor's journey in Home's app (spec #908): the core binary serves the SPA it embeds, and
+ * Chromium draws a rectangle in the builder, saves it and opens it again.
+ */
+function journeyStep(): Step[] {
+  return [
+    {
+      id: "journey",
+      after: ["core-bin"],
+      run: ["bun", "scripts/journey.ts"],
+      reads: { ...ALL, built: ["target/debug/sunreye"] },
+    },
+  ];
+}
+
 function cargoTestStep(pr?: Readonly<PrPlan>): Step[] {
   if (pr === undefined || pr.crates === "all") {
     return [
       {
         id: "cargo-test",
-        after: ["web-build", "cargo-clippy"],
+        after: ["web-build"],
         run: ["cargo", "test", "--workspace", "--locked"],
         reads: CORE,
       },
@@ -155,14 +175,14 @@ function cargoTestStep(pr?: Readonly<PrPlan>): Step[] {
   return [
     {
       id: "cargo-test",
-      after: needsSpa ? ["web-build", "cargo-clippy"] : ["cargo-clippy"],
+      after: needsSpa ? ["web-build"] : [],
       run: ["cargo", "test", "--locked", ...pr.crates.flatMap((name) => ["-p", name])],
     },
   ];
 }
 
-// Chromium's software WebGL shards starve if launched beside bundlers/compilers/linters; start
-// once those finish and overlap cleanly with I/O-bound `cargo test`.
+// Chromium's software WebGL shards starve if launched beside bundlers and linters; start once
+// those finish. Clippy, in its own build folder, runs beside them as `cargo test` does.
 const BEFORE_COMPONENTS = [
   "web-sync",
   "pv-wasm",
@@ -171,7 +191,7 @@ const BEFORE_COMPONENTS = [
   "web-typecheck",
   "bun-test",
   "consumer",
-  "cargo-clippy",
+  "journey",
 ] as const;
 
 function componentTestStep(pr?: Readonly<PrPlan>): Step[] {
@@ -217,6 +237,7 @@ export function gateSteps(timingsDir: string, pr?: Readonly<PrPlan>): readonly S
     ...cargoTestStep(pr),
     ...bunTestStep(timingsDir),
     ...docsSteps(),
+    ...journeyStep(),
     ...consumerStep(pr),
     ...componentTestStep(pr),
   ];

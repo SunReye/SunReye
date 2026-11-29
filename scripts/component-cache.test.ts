@@ -108,8 +108,6 @@ test("the workspace's import graph follows a component test and marks what it ca
 
   expect(graph.imports[hero]).toContain("apps/home/web/src/lib/dashboard/Hero.svelte");
   expect(graph.opaque).not.toContain(hero);
-  // Read by a URL resolved at run time: `import.meta.resolve(…)`.
-  expect(graph.opaque).toContain("apps/home/web/src/lib/builder/cursor.test.ts");
   // Every edge names a file, never a folder.
   expect(
     Object.values(graph.imports)
@@ -117,7 +115,7 @@ test("the workspace's import graph follows a component test and marks what it ca
       .filter((path) => !isFile(path)),
   ).toEqual([]);
   // A package's exported subpath, and a literal URL beside the source.
-  expect(graph.imports["packages/builder/src/builder/engine.ts"]).toContain(
+  expect(graph.imports["packages/builder/src/editor/wasm.ts"]).toContain(
     "packages/pv-wasm/dist/pv.wasm",
   );
   expect(graph.imports["packages/builder/src/scene/warm.ts"]).toContain(

@@ -245,7 +245,7 @@ impl PlaceRoof {
     }
 
     /// The building this roof makes, its ids taken from `id`.
-    pub(super) fn building(&self, mut id: impl FnMut() -> Id) -> Result<Building, Refusal> {
+    pub(super) fn building(&self, id: impl FnMut() -> Id) -> Result<Building, Refusal> {
         let (width, depth) = (self.width, self.depth);
         let sloped = self.roof != ReadyRoof::Flachdach;
         let [x, z] = self.corner;
@@ -267,27 +267,9 @@ impl PlaceRoof {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
-        let mut building = Building {
-            id: id(),
-            points: Vec::new(),
-            edges: Vec::new(),
-            parts: Vec::new(),
-            recipe: Some(Recipe::ReadyRoof(self.clone())),
-            items: Vec::new(),
-        };
+        let recipe = Recipe::ReadyRoof(self.clone());
 
-        for shape in self.shapes() {
-            let turned = about([0.0, 0.0], self.turn);
-            let place = |corner: Flat| {
-                let [east, south] = turned(corner);
-
-                [self.corner[0] + east, self.corner[1] + south]
-            };
-
-            shape.part(&mut building, Standing::Ground, place, &mut id);
-        }
-
-        Ok(building)
+        Ok(made(recipe, &self.shapes(), self.corner, self.turn, id))
     }
 
     /// The parts this roof is made of.
@@ -482,6 +464,37 @@ impl PlaceRoof {
             Rise::On(3, strip, slope(3.0)),
         ]
     }
+}
+
+/// The building a generator makes of `shapes`, turned by `turn` degrees about its `corner`: it
+/// keeps `recipe`, and takes its ids from `id`.
+pub(super) fn made(
+    recipe: Recipe,
+    shapes: &[Shape],
+    corner: Flat,
+    turn: f64,
+    mut id: impl FnMut() -> Id,
+) -> Building {
+    let mut building = Building {
+        id: id(),
+        points: Vec::new(),
+        edges: Vec::new(),
+        parts: Vec::new(),
+        recipe: Some(recipe),
+        items: Vec::new(),
+    };
+    let turned = about([0.0, 0.0], turn);
+    let place = |at: Flat| {
+        let [east, south] = turned(at);
+
+        [corner[0] + east, corner[1] + south]
+    };
+
+    for shape in shapes {
+        shape.part(&mut building, Standing::Ground, place, &mut id);
+    }
+
+    building
 }
 
 /// A Mansard roof's faces: from each of `sides` a face up to the break `inset` in, two thirds of

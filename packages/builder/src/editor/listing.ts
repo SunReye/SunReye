@@ -1,0 +1,159 @@
+// The inspector's lists (ADR 31 *Lists*, #941): each level's objects of the kinds it owns, from the
+// engine's `elements`, numbered in id order within their kind, as no object has a name yet.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
+import type { Element, Id } from "@sunreye/scene";
+import type { Kind, Picked } from "./filter.ts";
+import type { Picks } from "./picks.ts";
+import type { Level } from "./surfaces.ts";
+
+/** What a row calls its object: a building with no part is a drawing, a part on a roof face a
+ * dormer. */
+export type RowName = "building" | "drawing" | "part" | "dormer" | "face";
+
+export interface Row {
+  readonly id: Id;
+  readonly kind: "building" | "part" | "face";
+  readonly name: RowName;
+  /** Its place among the rows of its name: among its building's for a part or face. */
+  readonly number: number;
+  /** 1 for what is listed under its building. */
+  readonly depth: 0 | 1;
+  /** The filter in force picks it: a click on it selects it. */
+  readonly pickable: boolean;
+}
+
+/** What each level lists under each building: none lists nothing, not even its buildings. */
+const UNDER: Partial<Record<Level, "part" | "face">> = { buildings: "part", modules: "face" };
+
+/** Counts rows by name, each from 1. */
+function counter(): (name: RowName) => number {
+  const counts = new Map<RowName, number>();
+
+  return (name) => {
+    const number = (counts.get(name) ?? 0) + 1;
+
+    counts.set(name, number);
+
+    return number;
+  };
+}
+
+const nameOf = ({ kind, standing }: Element): RowName => {
+  if (kind === "face") return "face";
+
+  return standing instanceof Object && "face" in standing ? "dormer" : "part";
+};
+
+/** The rows of `under` kind of `building`, each numbered among its building's. */
+function rowsUnder(
+  building: Id,
+  under: "part" | "face",
+  elements: readonly Element[],
+  pickable: readonly Kind[],
+): Row[] {
+  const next = counter();
+
+  return elements.flatMap((element): Row[] =>
+    element.kind === under && element.building === building
+      ? [
+          {
+            id: element.id,
+            kind: under,
+            name: nameOf(element),
+            number: next(nameOf(element)),
+            depth: 1,
+            pickable: pickable.includes(under),
+          },
+        ]
+      : [],
+  );
+}
+
+/** What the inspector drilled into `level` lists of `elements`, sorted by id, where the filter
+ * in force picks `pickable`. */
+function rowsOf(
+  level: Level | undefined,
+  elements: readonly Element[],
+  pickable: readonly Kind[],
+): readonly Row[] {
+  const under = level === undefined ? undefined : UNDER[level];
+
+  if (under === undefined) return [];
+
+  const next = counter();
+
+  const parted = new Set(
+    elements.flatMap(({ kind, building }) => (kind === "part" ? [building] : [])),
+  );
+
+  return elements.flatMap(({ id, kind }): Row[] => {
+    if (kind !== "building") return [];
+
+    const name = parted.has(id) ? "building" : "drawing";
+    const rows = rowsUnder(id, under, elements, pickable);
+
+    // A level of faces leaves out a building without any.
+    if (under === "face" && rows.length === 0) return [];
+
+    return [
+      {
+        id,
+        kind,
+        name,
+        number: next(name),
+        depth: 0,
+        pickable: pickable.includes("building"),
+      },
+      ...rows,
+    ];
+  });
+}
+
+const NONE: readonly Row[] = [];
+
+/** The rows shown, made again only once the level, the filter or the scene's elements changed,
+ * never while a drag runs, and the selection a row clicked makes. */
+export class Listing {
+  readonly #picks: Picks;
+  readonly #running: () => boolean;
+  #rows = NONE;
+  #of: readonly unknown[] = [];
+
+  /** `running` holds while a drag runs: its previews keep the list as it was. */
+  constructor(picks: Picks, running: () => boolean) {
+    this.#picks = picks;
+    this.#running = running;
+  }
+
+  rows(level: Level | undefined): readonly Row[] {
+    // The root and a level without kinds read no list.
+    if (level === undefined || UNDER[level] === undefined) return NONE;
+
+    // A drag's previews would read the list again at every one; its end does.
+    if (this.#running() && level === this.#of[0]) return this.#rows;
+
+    const { elements } = this.#picks.known;
+    const { pickable } = this.#picks.filter;
+    const of = [level, elements, pickable];
+
+    if (of.some((each, at) => each !== this.#of[at])) {
+      this.#of = of;
+      this.#rows = rowsOf(level, elements, pickable);
+    }
+
+    return this.#rows;
+  }
+
+  /** Selects the object of a row clicked, where the filter picks it; answers what it selected. */
+  select(id: Id): Picked | undefined {
+    const kind = this.#picks.known.elementOf(id)?.kind;
+
+    if (kind !== "building" && kind !== "part" && kind !== "face") return undefined;
+
+    if (!this.#picks.filter.pickable.includes(kind)) return undefined;
+
+    this.#picks.take([{ id, kind }]);
+
+    return { id, kind };
+  }
+}

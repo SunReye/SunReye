@@ -246,7 +246,7 @@ fn start_with(
 
 /// Sets up the admin and wires a string to a Deye, device 1, behind `device`; returns the
 /// headers of a signed-in JSON request.
-async fn configure(address: SocketAddr, device: SocketAddr) -> String {
+async fn configure(address: SocketAddr, device: SocketAddr, data_dir: &std::path::Path) -> String {
     let json = "Content-Type: application/json\r\n";
     let password = r#"{"password":"correct horse"}"#;
     request(address, "POST", "/api/v1/setup", json, password).await;
@@ -273,11 +273,21 @@ async fn configure(address: SocketAddr, device: SocketAddr) -> String {
         "width":1.1,"height":1.7,"bypassDiodes":3}"#;
     let (status, _) = request(address, "POST", "/api/v1/module-types", &headers, module).await;
     assert_eq!(status, 201);
-    let layout = r#"{"appliesFrom":"2026-11-01T00:00:00Z","strings":[{"name":"south",
-        "moduleType":1,"device":1,"input":2,"modules":16,"optimized":0,"tilt":35,"azimuth":0,
-        "loss":2}]}"#;
+    let layout = r#"{"appliesFrom":"2026-11-01T00:00:00Z",
+        "document":"{\"version\":1,\"nextId\":1,\"scene\":{\"buildings\":[]}}"}"#;
     let (status, response) = request(address, "PUT", "/api/v1/layout", &headers, layout).await;
     assert_eq!(status, 200, "{response}");
+    // No route takes a string until the engine's document holds the wiring (#910): it is
+    // written where the layout module stores it, and read at the next issue or boot.
+    rusqlite::Connection::open(data_dir.join(super::STORE))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO pv_string DEFAULT VALUES;
+             INSERT INTO layout_string (layout, string, name, module_type, device, input, modules,
+               optimized, tilt, azimuth, loss)
+             SELECT id, 1, 'south', 1, 1, 2, 16, 0, 35, 0, 2 FROM layout;",
+        )
+        .unwrap();
     headers
 }
 
@@ -290,7 +300,7 @@ async fn configured_devices_are_polled_from_boot_and_strings_wire_to_their_inver
         Fake::new(Vec::new(), &[]).0,
         FakeArchive::new(Vec::new()).0,
     );
-    configure(address, device.address).await;
+    configure(address, device.address, dir.path()).await;
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
     while device.reads.try_recv().is_ok() {}
@@ -300,9 +310,9 @@ async fn configured_devices_are_polled_from_boot_and_strings_wire_to_their_inver
         Fake::new(Vec::new(), &[]).0,
         FakeArchive::new(Vec::new()).0,
     );
-    let read = tokio::time::timeout(Duration::from_secs(10), device.reads.recv()).await;
+    let read = device.reads.recv().await;
 
-    let read = read.unwrap().unwrap();
+    let read = read.unwrap();
     // A fresh connection: the first core's was the device's first.
     assert_eq!((read.connection, read.unit), (1, 0));
     stop.send(()).unwrap();
@@ -348,7 +358,7 @@ async fn weather_the_solar_forecast_and_learning_run_from_boot_once_the_plant_ha
     let (fake, mut calls) = Fake::new(weather(), &[]);
     let (archive, mut past) = FakeArchive::new(Vec::new());
     let (address, stop, core) = start(dir.path(), fake, archive);
-    let headers = configure(address, device.address).await;
+    let headers = configure(address, device.address, dir.path()).await;
     assert!(calls.try_recv().is_err(), "fetched without a location");
     assert!(past.try_recv().is_err(), "learned without a location");
 
@@ -360,26 +370,21 @@ async fn weather_the_solar_forecast_and_learning_run_from_boot_once_the_plant_ha
         latitude: 52.52,
         longitude: 13.38,
     };
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
-    assert_eq!(fetched.unwrap().unwrap().1, rounded);
-    let learned = tokio::time::timeout(Duration::from_secs(10), past.recv()).await;
-    assert_eq!(learned.unwrap().unwrap().1, rounded);
-    let solar = async {
-        while solar_targets(address, &headers).await < 2 {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(10), solar)
-        .await
-        .unwrap();
+    let fetched = calls.recv().await;
+    assert_eq!(fetched.unwrap().1, rounded);
+    let learned = past.recv().await;
+    assert_eq!(learned.unwrap().1, rounded);
+    while solar_targets(address, &headers).await < 2 {
+        tokio::task::yield_now().await;
+    }
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 
     let (fake, mut calls) = Fake::new(weather(), &[]);
     let (_, stop, core) = start(dir.path(), fake, FakeArchive::new(Vec::new()).0);
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
+    let fetched = calls.recv().await;
 
-    assert_eq!(fetched.unwrap().unwrap().1, rounded);
+    assert_eq!(fetched.unwrap().1, rounded);
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 }
@@ -415,23 +420,18 @@ async fn spot_prices_are_fetched_from_boot_once_the_admin_chooses_a_bidding_zone
         spot: fake,
         ..boot(dir.path(), None, UNIX_EPOCH)
     });
-    let headers = configure(address, device.address).await;
+    let headers = configure(address, device.address, dir.path()).await;
     assert!(calls.try_recv().is_err(), "fetched without a bidding zone");
 
     let de_lu = r#"{"zone":"DE-LU"}"#;
     let (status, _) = request(address, "PUT", "/api/v1/spot-prices", &headers, de_lu).await;
 
     assert_eq!(status, 200);
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
-    assert_eq!(fetched.unwrap().unwrap().1, BiddingZone::DeLu);
-    let stored = async {
-        while spot_targets(address, &headers).await < 1 {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(10), stored)
-        .await
-        .unwrap();
+    let fetched = calls.recv().await;
+    assert_eq!(fetched.unwrap().1, BiddingZone::DeLu);
+    while spot_targets(address, &headers).await < 1 {
+        tokio::task::yield_now().await;
+    }
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 
@@ -440,9 +440,9 @@ async fn spot_prices_are_fetched_from_boot_once_the_admin_chooses_a_bidding_zone
         spot: fake,
         ..boot(dir.path(), None, UNIX_EPOCH)
     });
-    let fetched = tokio::time::timeout(Duration::from_secs(10), calls.recv()).await;
+    let fetched = calls.recv().await;
 
-    assert_eq!(fetched.unwrap().unwrap().1, BiddingZone::DeLu);
+    assert_eq!(fetched.unwrap().1, BiddingZone::DeLu);
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
 }

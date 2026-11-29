@@ -7,9 +7,10 @@
 
 use std::cell::RefCell;
 
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use sunreye_scene::{Answer, Engine, Id, Operation, Reading, Refusal};
+use sunreye_scene::{Answer, Engine, Id, Operation, Ray, Reach, Reading, Refusal};
 
 thread_local! {
     /// Handle `n` is engine `n - 1`: 0 names none, and no engine is closed before the session is.
@@ -101,6 +102,29 @@ pub fn rectangle(handle: u32, ids: &[u8]) -> Vec<u8> {
     })
 }
 
+/// What a ray strikes first, or `null`; answered during a drag too.
+pub fn pick(handle: u32, ray: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Ray>(ray) {
+        Ok(ray) => told(engine.pick(&ray)),
+        Err(reply) => reply,
+    })
+}
+
+/// The points and edges within reach of a place; answered during a drag too.
+pub fn nearby(handle: u32, reach: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Reach>(reach) {
+        Ok(reach) => told(engine.nearby(&reach)),
+        Err(reply) => reply,
+    })
+}
+
+/// Every element of the scene; answered during a drag too.
+pub fn elements(handle: u32) -> Vec<u8> {
+    with(handle, |engine| {
+        frame(&json!({ "ok": engine.elements() }), &[])
+    })
+}
+
 fn with(handle: u32, call: impl FnOnce(&mut Engine) -> Vec<u8>) -> Vec<u8> {
     ENGINES.with(|engines| {
         let Ok(mut engines) = engines.try_borrow_mut() else {
@@ -169,6 +193,14 @@ fn drawn(reading: &Reading) -> (Value, Vec<u8>) {
         .collect();
 
     (json!({ "meshes": meshes, "derived": derived }), bytes)
+}
+
+/// A reply without meshes.
+fn told(answer: Result<impl Serialize, Refusal>) -> Vec<u8> {
+    match answer {
+        Ok(told) => frame(&json!({ "ok": told }), &[]),
+        Err(refusal) => refused(&refusal),
+    }
 }
 
 fn refused(refusal: &Refusal) -> Vec<u8> {

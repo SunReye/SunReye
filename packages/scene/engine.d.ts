@@ -1,8 +1,8 @@
 // The geometry engine's calls and answers (ADRs 30, 31), as `crates/scene` gives them.
 
-import type { Id, Operation } from "./operation.d.ts";
+import type { Id, Operation, Standing } from "./operation.d.ts";
 
-export type { Id, Operation, ReadyDormer, ReadyRoof, Standing } from "./operation.d.ts";
+export type { Id, Operation, ReadyDormer, ReadyRoof, Standing, Template } from "./operation.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -115,8 +115,83 @@ export interface Rectangle {
   readonly turn: number;
 }
 
+/** A place in the scene: x, y, z. */
+export type Position = readonly [x: number, y: number, z: number];
+
+/** A plan position: x and z. */
+export type Flat = readonly [x: number, z: number];
+
+/** A ray in the scene, as a pointer casts it. */
+export interface Ray {
+  readonly origin: Position;
+  /** Any length but none. */
+  readonly direction: Position;
+}
+
+/** What kind of element a ray strikes: only these have a surface. */
+export type Struck = "face" | "wall";
+
+/** Where a ray struck a building's wall: what is added from the menu goes there. */
+export interface WallSpot {
+  readonly part: Id;
+  /** The wall-line edge the wall stands over. */
+  readonly wall: Id;
+  /** Metres from the edge's start, as a wall item's offset. */
+  readonly along: number;
+  /** Metres above the wall's foot there: above what its part stands on. */
+  readonly height: number;
+}
+
+/** The nearest element a ray strikes. */
+export interface Hit {
+  /** A roof face's id (a fixed one's too), or a wall's: its wall-line edge's, as its mesh is keyed. */
+  readonly id: Id;
+  readonly kind: Struck;
+  readonly building: Id;
+  readonly part: Id;
+  /** The place struck. */
+  readonly at: Position;
+  /** On a wall: where. */
+  readonly wallSpot?: WallSpot;
+}
+
+/** A place on a level and how far around it to look. */
+export interface Reach {
+  readonly place: Flat;
+  /** What is drawn on, as a part stands; the ground without one. */
+  readonly level?: Standing;
+  /** Metres, seen from above. */
+  readonly radius: number;
+}
+
+/** The snap candidates within reach, each nearest first. A part's points and edges lie on what
+ * it stands on; a drawing's, on no part yet, on every level. */
+export interface Nearby {
+  /** Exact plan positions: a line drawn at one joins that point. */
+  readonly points: readonly { readonly id: Id; readonly x: number; readonly z: number }[];
+  /** Where each edge's points are, its start first. */
+  readonly edges: readonly { readonly id: Id; readonly ends: readonly [Flat, Flat] }[];
+}
+
+/** What kind an element is: a building, or what `Derived` names. */
+export type ElementKind = "building" | "part" | "face" | "edge" | "point" | "wallItem" | "roofItem";
+
+/** One element of the scene: ids and owners, no geometry. */
+export interface Element {
+  readonly id: Id;
+  readonly kind: ElementKind;
+  /** The building it is of; a building names itself. */
+  readonly building: Id;
+  /** The part it is of: a roof face's (a fixed one's too), a wall-line edge's (the last part over
+   * it, whose wall is drawn under the edge's id, empty where nothing of it shows), its points', an
+   * item's. None for a building, a part and a drawing's lines and points. */
+  readonly part?: Id;
+  /** A part's: what it stands on. */
+  readonly standing?: Standing;
+}
+
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
- * call but `preview`, `commit` and `cancel` is refused. */
+ * call but `preview`, `commit`, `cancel`, `pick`, `nearby` and `elements` is refused. */
 export interface Engine {
   /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;
@@ -141,6 +216,18 @@ export interface Engine {
   /** The smallest rectangle around the points of `ids` (buildings, parts or points), to place a
    * ready roof on. It edits nothing and is no undo step. */
   rectangle(ids: readonly Id[]): Rectangle | Refused;
+  /** What a ray strikes first, and where; null where it strikes nothing. What lies in front
+   * blocks. It edits nothing and is no undo step. During a drag it answers the scene as last
+   * previewed, passing through what the drag moves, its ids and what they are made of. */
+  pick(ray: Ray): Hit | null | Refused;
+  /** The points and edges within reach of a place on a level, the snap candidates. It edits
+   * nothing and is no undo step. During a drag it answers the scene as last previewed, leaving
+   * out what the drag moves, its ids and what they are made of. */
+  nearby(reach: Reach): Nearby | Refused;
+  /** Every element of the scene by id: its kind, building and part, and each part's standing.
+   * It edits nothing and is no undo step. During a drag it
+   * lists the scene as last previewed and leaves nothing out. */
+  elements(): readonly Element[];
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

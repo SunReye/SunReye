@@ -40,12 +40,8 @@ export const RULES: readonly Rule[] = [
     found: first(/ui\/toggle-group/u),
     owners: {
       "components/ui/": KIT,
-      "components/segmented.svelte": "The segmented control itself.",
       "gallery/": GALLERY,
       "shell/Bar.svelte": "Navigation, which is no choice of a few (ADR 21).",
-      "builder/ColourRow.svelte": "Swatches: each is a figure, not a word (ADR 21).",
-      "builder/PickedLine.svelte":
-        "A traced line may be neither eave nor ridge, so the choice may be left empty (ADR 20).",
       "settings/ImportSources.svelte":
         "A choice that may be left empty means the default (ADR 21).",
       "scene/PerfOverlay.svelte": "A choice that may be left empty means the default (ADR 21).",
@@ -77,12 +73,6 @@ export const RULES: readonly Rule[] = [
       "chart-reading/reader.svelte.ts": "A reading crossing a band, `selection` (ADR 21).",
       "range/RangePane.svelte": "A finger paging the range, `selection`.",
       "range/Stepper.svelte": "An arrow or a swipe stepping the range, `selection`.",
-      "builder/gestures.ts": "The canvas's presses: a module laid, moved or refused.",
-      "builder/handles/grabbing.ts": "A handle's turn crossing a snapped step, `selection`.",
-      "builder/tracing.svelte.ts": "A traced line drawn or moved, `selection`, or refused.",
-      "builder/picking.svelte.ts":
-        "Every pick in the builder, from the canvas or the inspector, `soft`.",
-      "builder/InspectorSheet.svelte": "The inspector sheet's snap, `soft`.",
       "feedback.ts": "A toast and its haptic, always together.",
       "controls/apply.ts": "A write confirmed by read-back, `success`.",
       "settings/HapticsRow.svelte": "The haptics switch reads and sets the switch itself.",
@@ -143,11 +133,8 @@ export const RULES: readonly Rule[] = [
     owners: {
       "chart-reading/reader.svelte.ts": "The one pointer reading (ADR 21).",
       // Drags and wheels that read no chart.
-      "builder/InspectorSheet.svelte": "The inspector sheet's drag.",
-      "builder/drawing.svelte.ts": "The canvas's presses and drags.",
-      "builder/hover.svelte.ts": "What a press on the canvas would do, shown under the mouse.",
-      "builder/pointing.svelte.ts":
-        "The canvas's press, told its consumer before the drags hear it.",
+      "editor/EditorGrip.svelte": "The editor inspector sheet's handle: a tap or a pull.",
+      "editor/pointers.ts": "The editor canvas's pointers, told its controller as rays.",
       "components/drill-in/push.svelte.ts": "The drill-in's edge-swipe back.",
       "components/value-editor/wheel.svelte": "The value editor's wheel.",
       "shell/Rail.svelte": "The rail's resize.",
@@ -160,7 +147,8 @@ export const RULES: readonly Rule[] = [
     owners: {
       "components/ui/": KIT,
       "gallery/": GALLERY,
-      "builder/SceneCanvas.svelte": "The 3D scene's canvas is no chart.",
+      "editor/EditorCanvas.svelte": "The editor's canvas is no chart.",
+      "editor/SceneView.svelte": "The 3D scene's canvas is no chart.",
       "dashboard/SceneStandIn.svelte": "The 3D scene's stand-in is no chart.",
     },
   },
@@ -202,14 +190,12 @@ export const RULES: readonly Rule[] = [
   {
     name: "pick list outside the select field",
     // A pick from a list in a form is a select field; a menu holds actions only. Source cannot
-    // tell a form from a toolbar, so the menus that pick on the builder's canvas are named.
+    // tell a form from a toolbar, so a menu that picks on a canvas is named.
     found: first(/<(?:DropdownMenu|Menubar|ContextMenu)\.RadioGroup\b|ui\/radio-group/u),
     owners: {
       "components/ui/": KIT,
       "components/select-field.svelte": "The select field itself.",
       "gallery/": GALLERY,
-      "builder/OpeningActions.svelte": "A canvas toolbar's menu, not a form.",
-      "builder/WeatherMenu.svelte": "A canvas toolbar's menu, not a form.",
     },
   },
   {

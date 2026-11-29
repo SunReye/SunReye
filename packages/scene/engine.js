@@ -2,7 +2,7 @@
 // in linear memory, `ptr << 32 | len`: the header's length, the header as JSON and the meshes'
 // bytes, which a mesh in the header names by byte offset and count.
 
-/** @import { Answer, Derived, Engine, Id, Mesh, Notice, Operation, Reading, Rectangle, Refused } from "./engine.d.ts" */
+/** @import { Answer, Derived, Element, Engine, Hit, Id, Mesh, Nearby, Notice, Operation, Reading, Rectangle, Refused } from "./engine.d.ts" */
 
 /** @typedef {(engine: number, input: number, inputLen: number) => bigint} Call */
 
@@ -22,10 +22,13 @@
  * @property {Call} engine_begin
  * @property {Call} engine_preview
  * @property {Call} engine_rectangle
+ * @property {Call} engine_pick
+ * @property {Call} engine_nearby
  * @property {Ended} engine_commit
  * @property {Ended} engine_cancel
  * @property {Ended} engine_undo
  * @property {Ended} engine_redo
+ * @property {Ended} engine_elements
  */
 
 /** @typedef {readonly [offset: number, count: number]} Span Bytes after the header. */
@@ -71,10 +74,13 @@ const CALLS = [
   "engine_begin",
   "engine_preview",
   "engine_rectangle",
+  "engine_pick",
+  "engine_nearby",
   "engine_commit",
   "engine_cancel",
   "engine_undo",
   "engine_redo",
+  "engine_elements",
 ];
 
 /**
@@ -112,6 +118,15 @@ const isReading = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<Rectangle> | Failure} */
 const isRectangle = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Hit | null> | Failure} */
+const isHit = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Nearby> | Failure} */
+const isNearby = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is { readonly ok: readonly Element[] } | Failure} */
+const isListed = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<string> | Failure} */
 const isSaved = (value) => isReply(value);
@@ -239,5 +254,8 @@ export function openEngine(exports) {
     redo: end(exports.engine_redo),
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
     rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
+    pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
+    nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
+    elements: () => receive(exports.engine_elements(engine), isListed).header.ok,
   };
 }

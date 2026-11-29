@@ -10,8 +10,11 @@
     "src",
     "e2e",
     "vite.config.ts",
+    "vitest.bench.config.ts",
     "scene-tests.ts",
     "touch-tests.ts",
-    "touch-tests.test.ts"
+    "touch-tests.test.ts",
+    "gpu.ts",
+    "gpu.test.ts"
   ]
 }

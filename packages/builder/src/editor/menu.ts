@@ -1,0 +1,126 @@
+// The in-scene context menu (ADR 31 *Every action in the menu*, #923): the verbs for the
+// selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
+// bring objects add their kinds to the verbs that take them (#909, #910).
+import type { Code } from "@sunreye/scene";
+import type { Pixel } from "./camera.ts";
+import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
+import type { Ready } from "./ready.ts";
+
+/** What the menu offers for a selection. */
+export type Verb =
+  | "move"
+  | "rotate"
+  | "resize"
+  | "editShape"
+  | "duplicate"
+  | "delete"
+  | "properties";
+
+/** Why a verb cannot be done: an engine's code, or one of the editor's own. */
+export type Why = Code | "one_object" | "roof_not_here";
+
+/** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
+ * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
+ * on a sloped roof face, a ready roof on empty ground, or, in Roof from lines, a step marked or
+ * the roof made. */
+export type Choice = Verb | "alignView" | "insertPoint" | Ready | "step" | "makeRoof";
+
+export interface Item {
+  readonly action: Choice;
+  /** Where it cannot be done: why. */
+  readonly why?: Why;
+}
+
+/** Open beside the pointer. */
+export interface Menu {
+  readonly at: Pixel;
+  readonly items: readonly Item[];
+}
+
+/** In the menu's order. */
+const VERBS: readonly Verb[] = [
+  "move",
+  "rotate",
+  "resize",
+  "editShape",
+  "duplicate",
+  "delete",
+  "properties",
+];
+
+/** The verbs that take one object. */
+const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
+
+/** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
+const TAKES: Record<Verb, readonly Kind[]> = {
+  move: ["building", "part", "point"],
+  rotate: ["building", "part", "point"],
+  resize: ["building", "part"],
+  [EDIT_POINTS]: ["building", "part"],
+  // Obstacles and ground items join it with the engine's (#909).
+  duplicate: ["building", "part"],
+  delete: ["building", "part", "face", "edge", "point"],
+  properties: [],
+};
+
+/** Whether `action` is offered where `modes` are and `pickable` is let pick: a mode the filter
+ * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
+ * moved, which of Home's filters only Dach does (ADR 31). */
+export function offered(
+  action: Mode | Verb | "insertPoint" | "step" | "makeRoof",
+  modes: readonly Mode[],
+  pickable: readonly Kind[],
+): boolean {
+  if (action === "delete" || action === "properties") return true;
+
+  // A point is inserted in Edit shape, on the edge it picked.
+  if (action === "insertPoint") return modes.includes("editShape");
+
+  // Roof from lines marks a step and makes the roof of the lines it picked.
+  if (action === "step" || action === "makeRoof") return modes.includes("roofFromLines");
+
+  if (action !== "duplicate") return modes.includes(action);
+
+  return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
+}
+
+/** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick
+ * parts. A stage never touches what it does not own, and Module's is modules (ADR 31). */
+export function roofKept(selection: readonly Picked[], pickable: readonly Kind[]): boolean {
+  return !pickable.includes("part") && selection.some(({ kind }) => kind === "face");
+}
+
+/** Why `verb` cannot be done on `selection`, a filter letting `pickable` pick; none where it
+ * can. Properties takes any kind. */
+function whyNot(
+  verb: Verb,
+  selection: readonly Picked[],
+  pickable: readonly Kind[],
+): Why | undefined {
+  const takes = TAKES[verb];
+
+  if (verb !== "properties" && selection.some(({ kind }) => !takes.includes(kind)))
+    return "wrong_kind";
+
+  if (verb === "delete" && roofKept(selection, pickable)) return "roof_not_here";
+
+  return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
+}
+
+/** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
+ * nothing selected. */
+export function itemsFor(
+  selection: readonly Picked[],
+  modes: readonly Mode[],
+  pickable: readonly Kind[],
+): readonly Item[] {
+  if (selection.length === 0) return [];
+
+  return VERBS.flatMap((action): Item[] => {
+    if (!offered(action, modes, pickable)) return [];
+
+    const why = whyNot(action, selection, pickable);
+
+    return [why === undefined ? { action } : { action, why }];
+  });
+}

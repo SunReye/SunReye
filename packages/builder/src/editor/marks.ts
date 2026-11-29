@@ -1,0 +1,117 @@
+// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground and the
+// outlines of what picking names, drawn through it, with the handles' and drawings' groups. All of
+// them are overlays: out of the model's shadows and its occlusion, and drawn after it.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
+import type { Id } from "@sunreye/scene";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  EdgesGeometry,
+  Group,
+  LineBasicMaterial,
+  LineLoop,
+  LineSegments,
+  type Mesh,
+  type Object3D,
+} from "three";
+import { asOverlay } from "../scene/overlays.ts";
+import type { Outline } from "./picking.ts";
+import type { Shown } from "./mode.ts";
+
+const NO_OUTLINE: Outline = { selected: [], hovered: [] };
+
+/** Metres a helper lies over the ground, so the floor does not cut it. */
+const OVER = 0.02;
+
+export class Marks {
+  /** What goes into the studio's scene, each an overlay. */
+  readonly overlays: readonly Object3D[];
+
+  /** Rectangle's outline on the ground, drawn after the model and through it. */
+  readonly #rectangle = new LineLoop(
+    new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(12), 3)),
+    new LineBasicMaterial({ color: 0x2563eb, depthTest: false }),
+  );
+
+  /** The outlines over the model, drawn through it: the selection's, and the hovered faintly. */
+  readonly #group = new Group();
+  readonly #lines: LineSegments<EdgesGeometry, LineBasicMaterial>[] = [];
+  #outlined = NO_OUTLINE;
+  readonly #selected = new LineBasicMaterial({ color: 0x2563eb, depthTest: false });
+  readonly #hovered = new LineBasicMaterial({
+    color: 0x2563eb,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.35,
+  });
+
+  readonly #solids: ReadonlyMap<Id, Mesh>;
+
+  /** Marks over the `solids` of the model, beside `others`, the handles' and drawings' groups. */
+  constructor(solids: ReadonlyMap<Id, Mesh>, others: readonly Object3D[]) {
+    this.#solids = solids;
+    this.#rectangle.visible = false;
+    this.#rectangle.renderOrder = 1;
+    this.#group.renderOrder = 2;
+    this.overlays = [this.#rectangle, this.#group, ...others].map((object) => asOverlay(object));
+  }
+
+  /** Rectangle's outline on the ground, or none. */
+  rectangle(corners: Shown["rectangle"]): void {
+    this.#rectangle.visible = corners !== undefined;
+
+    if (corners === undefined) return;
+
+    const { from, to } = corners;
+    const at = this.#rectangle.geometry.getAttribute("position");
+
+    at.setXYZ(0, from[0], OVER, from[1]);
+    at.setXYZ(1, to[0], OVER, from[1]);
+    at.setXYZ(2, to[0], OVER, to[1]);
+    at.setXYZ(3, from[0], OVER, to[1]);
+    at.needsUpdate = true;
+  }
+
+  /** Outlines what `outline` names; the same outline again changes nothing. */
+  outline(outline: Outline = NO_OUTLINE): void {
+    if (outline === this.#outlined) return;
+
+    this.#outlined = outline;
+    this.trace();
+  }
+
+  /** Outlines the meshes picking names, each drawn without an index so no mesh count grows: again
+   * after an answer, which may have replaced them. */
+  trace(): void {
+    for (const line of this.#lines) line.geometry.dispose();
+
+    this.#lines.length = 0;
+    this.#group.clear();
+
+    const { selected, hovered } = this.#outlined;
+
+    for (const [ids, material] of [
+      [hovered, this.#hovered],
+      [selected, this.#selected],
+    ] as const)
+      for (const id of ids) {
+        const solid = this.#solids.get(id);
+
+        if (solid === undefined) continue;
+
+        const line = new LineSegments(new EdgesGeometry(solid.geometry), material);
+
+        line.renderOrder = 2;
+        this.#lines.push(line);
+        this.#group.add(line);
+      }
+  }
+
+  dispose(): void {
+    this.#outlined = NO_OUTLINE;
+    this.trace();
+    this.#rectangle.geometry.dispose();
+    this.#selected.dispose();
+    this.#hovered.dispose();
+  }
+}
