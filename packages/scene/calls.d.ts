@@ -7,6 +7,7 @@ import type {
   Id,
   Nearby,
   Operation,
+  ProfileLimits,
   Ray,
   Reach,
   Reading,
@@ -45,6 +46,12 @@ export interface Engine {
    * lines of the parts on it and under its roof items, as triangles 1 cm over it, which may
    * overlap. A host shades it while the face is selected. It edits nothing and is no undo step. */
   keptFree(face: Id): readonly Triangle[] | Refused;
+  /** Takes the profile limits of the inverters without a type by device id, which the host hands
+   * at load (ADR 34), in place of those handed before. They are never saved. */
+  hand(limits: Readonly<Record<number, ProfileLimits>>): void;
+  /** How many MPPT inputs inverter `device` has: its type's in the document, else its profile's
+   * handed; null where neither lists them. It edits nothing and is no undo step. */
+  inputs(device: number): number | null;
   /** What a ray strikes first, and where; null where it strikes nothing. What lies in front
    * blocks. It edits nothing and is no undo step. During a drag it answers the scene as last
    * previewed, passing through what the drag moves, its ids and what they are made of. */

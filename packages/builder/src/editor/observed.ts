@@ -176,6 +176,11 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     redo: ended(engine, observe, "redo"),
     ...reads(engine, observe),
     keptFree: keptFree(engine, observe),
+    // Neither changes the scene shown.
+    hand: (limits) => {
+      engine.hand(limits);
+    },
+    inputs: (device) => engine.inputs(device),
   };
 }
 

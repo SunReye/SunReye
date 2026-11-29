@@ -25,6 +25,8 @@
  * @property {Call} engine_preview
  * @property {Call} engine_rectangle
  * @property {Call} engine_kept_free
+ * @property {Call} engine_hand
+ * @property {Call} engine_inputs
  * @property {Call} engine_pick
  * @property {Call} engine_nearby
  * @property {Ended} engine_commit
@@ -78,6 +80,8 @@ const CALLS = [
   "engine_preview",
   "engine_rectangle",
   "engine_kept_free",
+  "engine_hand",
+  "engine_inputs",
   "engine_pick",
   "engine_nearby",
   "engine_commit",
@@ -137,6 +141,9 @@ const isListed = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<string> | Failure} */
 const isSaved = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is { readonly ok: number | null } | Failure} A count, or none. */
+const isCounted = (value) => isReply(value);
 
 /**
  * @param {Frame<Replied<Sent>>} sent
@@ -219,6 +226,28 @@ const receiver =
   };
 
 /**
+ * @typedef {<Header>(call: Call, input: string, guard: (value: unknown) => value is Header | Failure) => Frame<Header>} Send
+ * A call with its input, its reply's frame read.
+ */
+
+/**
+ * The calls that edit nothing: each answers what it tells or its refusal.
+ * @param {Readonly<Handle>} exports
+ * @param {Send} send
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "hand" | "inputs" | "pick" | "nearby">}
+ */
+const toldBy = (exports, send) => ({
+  rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
+  keptFree: (face) => told(send(exports.engine_kept_free, JSON.stringify(face), isTriangles)),
+  hand: (limits) => {
+    send(exports.engine_hand, JSON.stringify(limits), isCounted);
+  },
+  inputs: (device) => send(exports.engine_inputs, JSON.stringify(device), isCounted).header.ok,
+  pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
+  nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
+});
+
+/**
  * @param {Readonly<WebAssembly.Exports>} exports
  * @returns {Engine}
  */
@@ -265,10 +294,7 @@ export function openEngine(exports) {
     undo: end(exports.engine_undo),
     redo: end(exports.engine_redo),
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
-    rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
-    keptFree: (face) => told(send(exports.engine_kept_free, JSON.stringify(face), isTriangles)),
-    pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
-    nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
+    ...toldBy(exports, send),
     elements: () => receive(exports.engine_elements(engine), isListed).header.ok,
   };
 }

@@ -71,6 +71,10 @@ mod exports {
         engine_rectangle => crate::engine::rectangle;
         /// The roof of a face no module may lie on, on engine `engine`.
         engine_kept_free => crate::engine::kept_free;
+        /// Hands engine `engine` the profile limits of the inverters without a type.
+        engine_hand => crate::engine::hand;
+        /// How many MPPT inputs an inverter has, on engine `engine`.
+        engine_inputs => crate::engine::inputs;
         /// Begins a drag of an operation on engine `engine`.
         engine_begin => crate::engine::begin;
         /// Shows the drag of engine `engine` with new arguments.

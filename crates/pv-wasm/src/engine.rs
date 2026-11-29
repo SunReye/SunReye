@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use sunreye_scene::{Answer, Engine, Id, Operation, Ray, Reach, Reading, Refusal};
+use sunreye_scene::{Answer, Engine, Id, Limits, Operation, Ray, Reach, Reading, Refusal};
 
 thread_local! {
     /// Handle `n` is engine `n - 1`: 0 names none, and no engine is closed before the session is.
@@ -110,6 +110,28 @@ pub fn kept_free(handle: u32, face: &[u8]) -> Vec<u8> {
             Ok(triangles) => frame(&json!({ "ok": triangles }), &[]),
             Err(refusal) => refused(&refusal),
         },
+        Err(reply) => reply,
+    })
+}
+
+/// Takes the profile limits of the inverters without a type, by device id; never saved.
+pub fn hand(handle: u32, limits: &[u8]) -> Vec<u8> {
+    with(handle, |engine| {
+        match parsed::<std::collections::BTreeMap<u32, Limits>>(limits) {
+            Ok(limits) => {
+                engine.hand(limits);
+                frame(&json!({ "ok": null }), &[])
+            }
+            Err(reply) => reply,
+        }
+    })
+}
+
+/// How many MPPT inputs an inverter has, from its type or else its profile; `null` where
+/// neither lists them.
+pub fn inputs(handle: u32, device: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<u32>(device) {
+        Ok(device) => frame(&json!({ "ok": engine.inputs(device) }), &[]),
         Err(reply) => reply,
     })
 }
