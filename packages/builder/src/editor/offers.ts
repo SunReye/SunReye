@@ -19,7 +19,7 @@ import {
 } from "./face-modules.ts";
 import type { FaceModuling } from "./face-modules.ts";
 import type { Flat } from "./sizing.ts";
-import { autoStringable, type WireAuto } from "./wiring.ts";
+import { autoStringable, type WireAuto } from "./wire-actions.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, or
  * an obstacle. */

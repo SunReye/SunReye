@@ -8,7 +8,7 @@ import type { Pixel, Ray } from "./camera.ts";
 import type { Item } from "./menu.ts";
 import { NOTHING, still, type ChosenMode, type Desk, type Pointed, type Shown } from "./mode.ts";
 import { looseOf } from "./strings.ts";
-import { isWireAuto, isWiring, wireInto, wiringOf } from "./wiring.ts";
+import { isWireAuto, isWireAction, wireInto, stepOf } from "./wire-actions.ts";
 
 interface Held {
   /** The pointer that pressed. */
@@ -85,9 +85,9 @@ class Wire implements ChosenMode {
   /** A wiring action: a step taken wires or unwires the modules to wire, and they are dropped;
    * refused, they stay. A face auto-strung leaves to wire the modules it left in no string. */
   act(action: string, desk: Desk): boolean {
-    if (!isWiring(action)) return false;
+    if (!isWireAction(action)) return false;
 
-    const step = wiringOf(action, this.#selected);
+    const step = stepOf(action, this.#selected);
 
     if (action === "wire.loose") this.#select(looseOf(desk.reads, desk.known.elements));
     else if (step !== undefined && isWireAuto(action)) this.#strung(desk.steps.answer(step));

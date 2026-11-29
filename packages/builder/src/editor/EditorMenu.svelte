@@ -11,7 +11,7 @@
   import { GROUND_MENU_WORDS } from "./ground-words.ts";
   import type { Choice, Item, Menu } from "./menu.ts";
   import { READY_WORDS } from "./ready-words.ts";
-  import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wiring.ts";
+  import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wire-actions.ts";
   import { worded } from "./words.ts";
 
   let {

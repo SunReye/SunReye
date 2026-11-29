@@ -9,7 +9,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
   import type { Wiring } from "./strings.ts";
-  import { wireAuto } from "./wiring.ts";
+  import { wireAuto } from "./wire-actions.ts";
 
   let { wiring, onact }: { wiring: Wiring; onact: (action: Action) => void } = $props();
 </script>

@@ -9,7 +9,7 @@
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
-  import { wireInto } from "./wiring.ts";
+  import { wireInto } from "./wire-actions.ts";
 
   let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
 

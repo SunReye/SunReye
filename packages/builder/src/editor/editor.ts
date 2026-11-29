@@ -6,13 +6,13 @@ import {
   chordOf,
   isStep,
   isToggle,
-  isWiring,
+  isWireAction,
   KEYS,
   offers,
   type Action,
   type KeyInput,
   type Taken,
-  type Wiring,
+  type WireAction,
 } from "./keys.ts";
 import type { ChosenMode, Desk, Modifiers, PointerInput } from "./mode.ts";
 import { builtOf, GRIPPED, isMode, MODES } from "./modes.ts";
@@ -157,7 +157,7 @@ export class Editor {
     if (isToggle(action)) this.#pointing.toggle(action);
     else if (action === "alignView") this.#parts.views.align();
     else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, menu));
-    else if (isWiring(action)) this.#wire(action);
+    else if (isWireAction(action)) this.#wire(action);
     else this.#taken(action);
 
     this.#publish();
@@ -204,7 +204,7 @@ export class Editor {
   }
 
   /** Enters Wire where the editor is in another mode, and has it take `action`. */
-  #wire(action?: Wiring): void {
+  #wire(action?: WireAction): void {
     if (!this.#modes.includes("wire")) return;
 
     if (this.#mode !== "wire") this.#choose("wire");
@@ -216,7 +216,7 @@ export class Editor {
   #offers(action: Action): boolean {
     if (isToggle(action)) return true;
 
-    if (isWiring(action)) return this.#modes.includes("wire");
+    if (isWireAction(action)) return this.#modes.includes("wire");
 
     if (action === "alignView") return this.#parts.views.aligning;
 

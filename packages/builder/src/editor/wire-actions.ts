@@ -11,9 +11,15 @@ export type WireInto = `wire.into.${number}`;
 /** Auto-strings roof face `id`. */
 export type WireAuto = `wire.auto.${number}`;
 
-export type Wiring = WireInto | WireAuto | "wire.new" | "wire.unwire" | "wire.drop" | "wire.loose";
+export type WireAction =
+  | WireInto
+  | WireAuto
+  | "wire.new"
+  | "wire.unwire"
+  | "wire.drop"
+  | "wire.loose";
 
-export const isWiring = (action: string): action is Wiring => action.startsWith("wire.");
+export const isWireAction = (action: string): action is WireAction => action.startsWith("wire.");
 
 export const isWireInto = (action: string): action is WireInto => action.startsWith("wire.into.");
 
@@ -28,7 +34,7 @@ const named = (action: WireInto | WireAuto): Id =>
   Number(action.slice(action.lastIndexOf(".") + 1));
 
 /** The step `action` takes with `modules`; none for one that only changes what is selected. */
-export function wiringOf(action: Wiring, modules: readonly Id[]): Operation | undefined {
+export function stepOf(action: WireAction, modules: readonly Id[]): Operation | undefined {
   if (action === "wire.unwire") return { op: "unwire", ids: modules };
 
   if (action === "wire.new") return { op: "wire", ids: modules, into: "new" };
