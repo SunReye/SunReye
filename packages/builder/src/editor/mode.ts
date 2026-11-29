@@ -71,7 +71,7 @@ export interface Shown {
 }
 
 /** The value box's values by name: `height` is an eave's, `tall` an opening's own, `rise` how far
- * up a drag went. */
+ * up a drag went, `depth` and `railing` a balcony's. */
 export type FieldName =
   | "distance"
   | "direction"
@@ -83,6 +83,7 @@ export type FieldName =
   | "tall"
   | "rise"
   | "depth"
+  | "railing"
   | "radius";
 
 /** One value of the value box: metres for a distance, a length, a width and a height, degrees

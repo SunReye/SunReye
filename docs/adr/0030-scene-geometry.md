@@ -40,7 +40,7 @@ ADR 20 grew one amendment at a time into two geometries: parametric blocks (a re
 
 **Permanent ids.** Points, edges, faces, parts, buildings and objects have permanent ids, never their place in a list.
 - An id is an integer from one counter per scene, saved with the scene. The counter only rises, through undo and through a cancelled drag too: an undo step and a drag's beginning hold the scene's state, not the counter, so no id is reused.
-- A wall item (an opening, an equipment object, ADR 34) names its part, a wall-line edge by id and an offset in metres from that edge's start. An offset past the edge's end flags the item "needs a new place"; the flag is derived on read, not stored (*What items settled*, below).
+- A wall item (an opening, a balcony, an equipment object, ADR 34) names its part, a wall-line edge by id and an offset in metres from that edge's start. An offset past the edge's end flags the item "needs a new place"; the flag is derived on read, not stored (*What items settled*, below).
 - A roof item (a module field, a roof chimney, a roof window, existing PV) names its part and roof face by id.
 
 **Ids through topology edits.** Nothing is dropped: an item without a place is flagged "needs a new place" and kept.

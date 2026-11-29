@@ -52,6 +52,8 @@ pub enum Kind {
     RoofItem,
     /// A window or a door: a wall item of that kind.
     Opening,
+    /// A balcony: a wall item of that kind.
+    Balcony,
     /// A box, a cylinder, a tree or a hedge on the ground.
     Obstacle,
 }

@@ -52,7 +52,7 @@ pub enum Resize {
     Width { id: Id, value: f64 },
     /// An opening's height: its upper side goes. An obstacle's.
     Height { id: Id, value: f64 },
-    /// A box's or a hedge's, along its z.
+    /// A box's or a hedge's, along its z; a balcony's, out from its wall.
     Depth { id: Id, value: f64 },
     /// A cylinder's, or a tree's crown's.
     Radius { id: Id, value: f64 },
@@ -60,6 +60,10 @@ pub enum Resize {
     Length { id: Id, value: f64 },
     /// An opening's sill: it goes up or down its wall as it is.
     Sill { id: Id, value: f64 },
+    /// A balcony's railing height above its floor.
+    Railing { id: Id, value: f64 },
+    /// A balcony's floor height: it goes up or down its wall as it is.
+    Floor { id: Id, value: f64 },
 }
 
 /// Sizes the item `id` of a kind, or what stands on the ground: by `size` where it has one.
@@ -111,7 +115,11 @@ impl Resize {
                 item(draft, id, Change::Height(value), Some(Size::Height(value)))
             }
             Self::Sill { id, value } => item(draft, id, Change::Sill(value), None),
-            Self::Depth { id, value } => lying(draft, id, Size::Depth(value)),
+            Self::Depth { id, value } => {
+                item(draft, id, Change::Depth(value), Some(Size::Depth(value)))
+            }
+            Self::Railing { id, value } => item(draft, id, Change::Railing(value), None),
+            Self::Floor { id, value } => item(draft, id, Change::Floor(value), None),
             Self::Radius { id, value } => lying(draft, id, Size::Radius(value)),
             Self::Length { id, value } => lying(draft, id, Size::Length(value)),
             Self::Edge { .. }
@@ -134,6 +142,8 @@ impl Resize {
             | Self::Height { .. }
             | Self::Sill { .. }
             | Self::Depth { .. }
+            | Self::Railing { .. }
+            | Self::Floor { .. }
             | Self::Radius { .. }
             | Self::Length { .. } => None,
         }
@@ -143,6 +153,12 @@ impl Resize {
         let Some((id, handle)) = self.held() else {
             return self.item(draft).unwrap_or(Ok(()));
         };
+
+        self.building(draft, id, handle)
+    }
+
+    /// Sizes the building `id` by `handle`, one of its edges, corners, faces or parts.
+    fn building(&self, draft: &mut Draft<'_>, id: Id, handle: Id) -> Result<(), Refusal> {
         let scene = &draft.scene;
         let missing = |id| Refusal {
             code: if scene.ids().contains(&id) {
@@ -162,6 +178,8 @@ impl Resize {
             | Self::Height { .. }
             | Self::Sill { .. }
             | Self::Depth { .. }
+            | Self::Railing { .. }
+            | Self::Floor { .. }
             | Self::Radius { .. }
             | Self::Length { .. } => return Ok(()),
             Self::Pitch { face, value, .. } => return SetPitch { face, pitch: value }.run(draft),
@@ -200,6 +218,8 @@ impl Resize {
             | Self::Height { .. }
             | Self::Sill { .. }
             | Self::Depth { .. }
+            | Self::Railing { .. }
+            | Self::Floor { .. }
             | Self::Radius { .. }
             | Self::Length { .. } => Ok(None),
             Self::Edge { edge, value, .. } => {

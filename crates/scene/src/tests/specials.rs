@@ -68,6 +68,7 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
             | Derived::Opening { .. }
+            | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
             | Derived::Obstacle { .. }
             | Derived::Point { .. } => None,

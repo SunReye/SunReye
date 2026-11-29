@@ -189,15 +189,6 @@ impl Opening {
         [low, low + self.height]
     }
 
-    /// Whether it, over `span` of `wall`, shares wall with `other` over `theirs`: side by side
-    /// and one above the other they share none.
-    pub fn shares(&self, wall: &Wall, span: [f64; 2], (other, theirs): (&Self, [f64; 2])) -> bool {
-        let crossing =
-            |one: [f64; 2], two: [f64; 2]| one[0] < two[1] - NEAR && two[0] < one[1] - NEAR;
-
-        crossing(span, theirs) && crossing(self.heights(wall, span), other.heights(wall, theirs))
-    }
-
     /// Where one `width` wide goes at a wall spot (ADR 35), `along` metres from the edge's
     /// start and `height` above the wall's foot there: its middle under the spot along the
     /// wall, kept between the wall's ends; a window's middle at the spot's height too, or at the
@@ -215,7 +206,8 @@ impl Opening {
         (offset, if taken { raised } else { *self })
     }
 
-    /// It over `span` of `wall` after `change`, as asked. `keeping`, a drag's: kept between the
+    /// It over `span` of `wall` after `change`, as asked; none for a change it has no handle
+    /// for. `keeping`, a drag's: kept between the
     /// wall's ends and under its top edge, a door on the ground, and no smaller than a drag
     /// may leave it.
     pub fn changed(
@@ -224,7 +216,7 @@ impl Opening {
         [offset, end]: [f64; 2],
         change: Change,
         keeping: bool,
-    ) -> ([f64; 2], Self) {
+    ) -> Option<([f64; 2], Self)> {
         let (mut offset, mut width, mut now) = (offset, end - offset, *self);
 
         match change {
@@ -235,6 +227,7 @@ impl Opening {
             Change::Width(value) => width = value,
             Change::Height(value) => now.height = value,
             Change::Sill(value) => now.sill = value,
+            Change::Depth(_) | Change::Railing(_) | Change::Floor(_) => return None,
         }
 
         if keeping {
@@ -266,7 +259,7 @@ impl Opening {
             };
         }
 
-        ([offset, offset + width], now)
+        Some(([offset, offset + width], now))
     }
 
     /// It as it is drawn over `span` of `wall` (ADR 35 *Look*): a clay frame proud of the wall

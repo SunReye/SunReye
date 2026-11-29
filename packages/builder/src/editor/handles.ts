@@ -29,6 +29,8 @@ const COLOURS = {
   slide: 0x334155,
   width: 0xea580c,
   height: 0x9333ea,
+  depth: 0x2563eb,
+  railing: 0x16a34a,
   obstacleWidth: 0xea580c,
   obstacleLength: 0xea580c,
   obstacleDepth: 0x2563eb,

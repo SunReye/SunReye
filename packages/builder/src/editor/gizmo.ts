@@ -7,6 +7,7 @@ import type { Id, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
 import type { ObstacleHandle } from "./obstacle-handles.ts";
 import type { OpeningHandle } from "./opening-handles.ts";
+import type { BalconySizer } from "./balcony-handles.ts";
 
 /** Where the gizmo stands: over the middle of the selection, on its top. */
 export interface Grip {
@@ -81,6 +82,7 @@ export type Handle =
   | Sizer
   | EditHandle
   | OpeningHandle
+  | BalconySizer
   | ObstacleHandle;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */

@@ -1,7 +1,10 @@
 // What the engine's operations name (ADRs 30, 31, 35): ids, ready shapes, templates, and what
 // `add` adds and where.
 
+import type { AddedBalcony } from "./balcony.d.ts";
 import type { AddedObstacle } from "./obstacle.d.ts";
+
+export type * from "./balcony.d.ts";
 
 export type * from "./obstacle.d.ts";
 
@@ -62,21 +65,24 @@ export interface WallSpot {
   readonly height: number;
 }
 
-/** What `add` adds. A size left out is its kind's usual one: a window 1.2 m by 1.4 m over a sill
- * of 0.9 m, a French window 1.8 m by 2.2 m, a front door 1 m by 2.1 m, a garage door 2.5 m by
- * 2.1 m, each of the three on the floor. */
+/** What `add` adds: an opening or a balcony, or an obstacle on the ground only. */
 export type AddedObject =
-  | {
-      readonly kind: "opening";
-      readonly opening: OpeningKind;
-      /** Metres along its wall. */
-      readonly width?: number;
-      readonly height?: number;
-      /** Metres from the wall's foot under it, at its highest, to its lower side; a door's 0. */
-      readonly sill?: number;
-    }
-  /** On the ground only. */
+  | AddedOpening
+  | AddedBalcony
   | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle };
+
+/** An opening `add` adds. A size left out is its kind's usual one: a window 1.2 m by 1.4 m over a
+ * sill of 0.9 m, a French window 1.8 m by 2.2 m, a front door 1 m by 2.1 m, a garage door 2.5 m by
+ * 2.1 m, each of the three on the floor. */
+export interface AddedOpening {
+  readonly kind: "opening";
+  readonly opening: OpeningKind;
+  /** Metres along its wall. */
+  readonly width?: number;
+  readonly height?: number;
+  /** Metres from the wall's foot under it, at its highest, to its lower side; a door's is 0. */
+  readonly sill?: number;
+}
 
 /** Where `add` adds it. */
 export type AddedPlace =

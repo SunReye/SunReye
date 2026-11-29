@@ -29,6 +29,7 @@ const WHYS: readonly Why[] = [
   "other_operation",
   "overhang_shrunk",
   "overlapping_opening",
+  "overlapping_balcony",
   "overlapping_part",
   "past_wall_end",
   "touching_building",

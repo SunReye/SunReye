@@ -16,10 +16,11 @@ export type RowName =
   | "dormer"
   | "face"
   | OpeningKind
-  | ObstacleKind;
+  | ObstacleKind
+  | "balcony";
 
 /** The kinds a level lists under a building. */
-export type Under = "part" | "face" | "opening";
+export type Under = "part" | "face" | "opening" | "balcony";
 
 export interface Row {
   readonly id: Id;
@@ -38,7 +39,7 @@ export interface Row {
 /** What each level lists under each building, kind by kind: none lists nothing, not even its
  * buildings. Surroundings lists no building, only what stands on the ground. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
-  buildings: ["part", "opening"],
+  buildings: ["part", "opening", "balcony"],
   modules: ["face"],
   surroundings: [],
 };
@@ -77,7 +78,7 @@ function counter(): (name: RowName) => number {
 }
 
 const nameOf = ({ kind, standing, opening }: Element): RowName => {
-  if (kind === "face") return "face";
+  if (kind === "face" || kind === "balcony") return kind;
 
   if (kind === "opening") return opening ?? "window";
 
@@ -155,7 +156,7 @@ function rowsOf(
 const NONE: readonly Row[] = [];
 
 /** The kinds a row selects. */
-const LISTED = new Set<string>(["building", "part", "face", "opening", "obstacle"]);
+const LISTED = new Set<string>(["building", "part", "face", "opening", "balcony", "obstacle"]);
 
 const isListed = (kind: string): kind is Row["kind"] => LISTED.has(kind);
 

@@ -63,12 +63,13 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", "obstacle"],
+  move: ["building", "part", "point", "opening", "balcony", "obstacle"],
   rotate: ["building", "part", "point", "obstacle"],
-  resize: ["building", "part", "opening", "obstacle"],
+  resize: ["building", "part", "opening", "balcony", "obstacle"],
   [EDIT_POINTS]: ["building", "part"],
-  duplicate: ["building", "part", "obstacle"],
-  delete: ["building", "part", "face", "edge", "point", "opening", "obstacle"],
+  // An opening's waits for #946.
+  duplicate: ["building", "part", "balcony", "obstacle"],
+  delete: ["building", "part", "face", "edge", "point", "opening", "balcony", "obstacle"],
   properties: [],
 };
 
@@ -92,6 +93,10 @@ export function offered(
 
   return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
 }
+
+/** Whether Duplicate takes every kind of `selection`: its key copies nothing it does not take. */
+export const duplicates = (selection: readonly Picked[]): boolean =>
+  selection.every(({ kind }) => TAKES.duplicate.includes(kind));
 
 /** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick
  * parts. A stage never touches what it does not own, and Module's is modules (ADR 31). */

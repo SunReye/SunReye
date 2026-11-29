@@ -65,6 +65,17 @@ const openingOf = (values: Extract<Inspected["values"], { kind: "opening" }>): G
   ],
 });
 
+/** A balcony's width, depth, floor and railing, each typed as Resize sizes it. */
+const balconyOf = (values: Extract<Inspected["values"], { kind: "balcony" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "balconyWidth"),
+    metres(m.editor_field_depth(), values.depth, "depth"),
+    metres(m.editor_field_floor(), values.floor, "floor"),
+    metres(m.editor_field_railing(), values.railing, "railing"),
+  ],
+});
+
 /** What each obstacle's size is called. */
 const GROUND_LABELS = {
   obstacleWidth: m.editor_field_width,
@@ -84,29 +95,41 @@ const obstacleOf = (values: Readonly<ObstacleValue>): Group => ({
 const rowsOf = (one: Inspected, own: Measured | undefined): readonly Shown[] =>
   one.values?.kind === "obstacle" ? obstacleOf(one.values).rows : sizeOf(one, own);
 
-/** What is to be known of `inspected` beside their numbers: that an opening needs a new place. */
+/** What is to be known of `inspected` beside their numbers: that an item on a wall needs a new
+ * place. */
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
-  inspected.some(({ values }) => values?.kind === "opening" && values.needsNewPlace)
+  inspected.some(
+    ({ values }) =>
+      (values?.kind === "opening" || values?.kind === "balcony") && values.needsNewPlace,
+  )
     ? [m.editor_needs_new_place()]
     : [];
 
+/** A roof face's pitch to type, and its areas. */
+const faceOf = (values: Extract<Inspected["values"], { kind: "face" }>): Group => ({
+  title: m.editor_roof(),
+  rows: [
+    { label: m.editor_pitch(), field: "pitch", value: values.pitch, digits: 1, unit: "°" },
+    { label: m.editor_area(), value: values.area, digits: 1, unit: "m²" },
+    { label: m.editor_module_area(), value: values.moduleArea, digits: 1, unit: "m²" },
+  ],
+});
+
+/** The one group of what has numbers of its own, an opening, a balcony or a roof face; none for
+ * a building or a part, which are measured. */
+function ownOf(values: Inspected["values"]): Group | undefined {
+  if (values?.kind === "opening") return openingOf(values);
+
+  if (values?.kind === "balcony") return balconyOf(values);
+
+  return values?.kind === "face" ? faceOf(values) : undefined;
+}
+
 /** The groups of rows `one` shows, with `measured` where it measures it. */
 export function groupsOf(one: Inspected, measured?: Measured): readonly Group[] {
-  const { values } = one;
+  const group = ownOf(one.values);
 
-  if (values?.kind === "opening") return [openingOf(values)];
-
-  if (values?.kind === "face")
-    return [
-      {
-        title: m.editor_roof(),
-        rows: [
-          { label: m.editor_pitch(), field: "pitch", value: values.pitch, digits: 1, unit: "°" },
-          { label: m.editor_area(), value: values.area, digits: 1, unit: "m²" },
-          { label: m.editor_module_area(), value: values.moduleArea, digits: 1, unit: "m²" },
-        ],
-      },
-    ];
+  if (group !== undefined) return [group];
 
   const own = measured?.id === one.id ? measured : undefined;
   const size = rowsOf(one, own);

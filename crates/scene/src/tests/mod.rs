@@ -2,6 +2,8 @@
 
 mod alone;
 mod arms;
+mod balconies;
+mod balcony_look;
 mod benchmark;
 mod collide;
 mod delete;
@@ -111,6 +113,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
@@ -128,6 +131,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
