@@ -14,6 +14,7 @@ import type {
 } from "./operation.d.ts";
 import type { Engine } from "./calls.d.ts";
 import type { GroundValues } from "./ground.d.ts";
+import type { ModuleDerived } from "./module.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
 import type { OpeningValues } from "./opening.d.ts";
@@ -25,6 +26,8 @@ export type * from "./calls.d.ts";
 export type * from "./ground.d.ts";
 
 export type * from "./opening.d.ts";
+
+export type * from "./module.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -75,6 +78,9 @@ export type Derived =
        * without. */
       readonly covering?: Covering;
       readonly pitchConfirmed?: boolean;
+      /** Metres modules keep from its edges and from the wall lines of the parts on it: its own,
+       * else 0.3. */
+      readonly setback: number;
     }
   /** The points an edge runs between, and how far. */
   | {
@@ -99,7 +105,8 @@ export type Derived =
   | RoofItemValues
   | RoofItemDerived
   | BalconyValues
-  | GroundValues;
+  | GroundValues
+  | ModuleDerived;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
  * under its wall-line edge's. */
@@ -112,6 +119,7 @@ export interface Reading {
 export type Code =
   | "above_wall_top"
   | "collapsing_face"
+  | "crossed_setback"
   | "crossing_face"
   | "crown_on_ground"
   | "door_off_ground"
@@ -127,6 +135,7 @@ export type Code =
   | "negative_overhang"
   | "no_base_edge"
   | "no_drag"
+  | "no_module_type"
   | "no_outline"
   | "no_room"
   | "nothing_to_redo"
@@ -136,11 +145,13 @@ export type Code =
   | "other_operation"
   | "overhang_shrunk"
   | "overlapping_balcony"
+  | "overlapping_module"
   | "overlapping_opening"
   | "overlapping_part"
   | "overlapping_roof_item"
   | "past_wall_end"
   | "too_few_points"
+  | "type_in_use"
   | "touching_building"
   | "unknown_field"
   | "unknown_format_version"
@@ -201,6 +212,8 @@ export interface Hit {
   readonly at: Position;
   /** On a wall: where. */
   readonly wallSpot?: WallSpot;
+  /** On a module: its field. A module's part is its face's. */
+  readonly field?: Id;
 }
 
 /** A place on a level and how far around it to look. */
@@ -246,7 +259,10 @@ export type ElementKind =
   | "obstacle"
   | "groundSurface"
   | "carPlace"
-  | "fence";
+  | "fence"
+  | "moduleType"
+  | "moduleField"
+  | "module";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -263,8 +279,10 @@ export interface Element {
   /** An opening's, an obstacle's: which it is. */
   readonly opening?: OpeningKind;
   readonly obstacle?: ObstacleKind;
-  /** A building's name, where it has one. */
+  /** A building's name, where it has one; a module type's. */
   readonly name?: string;
+  /** A module's: the field it is in. */
+  readonly field?: Id;
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

@@ -141,6 +141,7 @@ pub fn tidy(draft: &mut Draft<'_>) {
             parts: Vec::new(),
             recipe: None,
             items: Vec::new(),
+            fields: Vec::new(),
         };
 
         rests.extend(cut(&mut rest));

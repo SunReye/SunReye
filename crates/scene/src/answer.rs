@@ -7,8 +7,10 @@ use serde::Serialize;
 use crate::flat::Flat;
 use crate::ground::{Car, CarPlace, Fence, Obstacle, Surface};
 use crate::items::{Light, OpeningKind};
+use crate::modules::{Carrier, Orientation};
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
+use sunreye_catalogue::modules::Datasheet;
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
 /// counter-clockwise seen from outside.
@@ -99,6 +101,8 @@ pub enum Derived {
         /// Its pitch measured, not estimated.
         #[serde(skip_serializing_if = "std::ops::Not::not")]
         pitch_confirmed: bool,
+        /// Metres modules keep from its edges and from the wall lines of the parts on it.
+        setback: f64,
     },
     /// The points an edge runs between, and how far.
     Edge { from: Id, to: Id, length: f64 },
@@ -230,6 +234,35 @@ pub enum Derived {
     },
     /// A fence (ADR 35): as it is stored. Its points and lines read as a drawing's do.
     Fence { fence: Fence },
+    /// A module type, as the document carries it.
+    ModuleType { datasheet: Datasheet },
+    /// A module field (ADR 34): what it lies on, the type of its modules and the orientation a
+    /// new one takes, and whether its carrier is gone.
+    #[serde(rename_all = "camelCase")]
+    ModuleField {
+        carrier: Carrier,
+        module_type: Id,
+        orientation: Orientation,
+        needs_new_place: bool,
+    },
+    /// A module (ADR 34): its field, its place on its face's sheet and its orientation, and as a
+    /// host draws it, its lower left corner on the roof and its sides across and up, each x, y,
+    /// z and as long as the module. None of the three where its face is gone. It needs a new
+    /// place where it is off its face, crosses its setback, or overlaps a roof item or a module
+    /// of a lower id.
+    #[serde(rename_all = "camelCase")]
+    Module {
+        field: Id,
+        at: Flat,
+        orientation: Orientation,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        corner: Option<[f64; 3]>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        across: Option<[f64; 3]>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        up: Option<[f64; 3]>,
+        needs_new_place: bool,
+    },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {
@@ -265,6 +298,8 @@ pub struct Answer {
 pub enum Code {
     /// A face would have no area.
     CollapsingFace,
+    /// A module would cross its face's setback, or come nearer a dormer's wall line than it.
+    CrossedSetback,
     /// An opening would reach above its wall's top edge: the eave, or on a gable wall the roof
     /// above it.
     AboveWallTop,
@@ -300,6 +335,8 @@ pub enum Code {
     NoBaseEdge,
     /// No drag is running.
     NoDrag,
+    /// Lay row on a face without a field, and the document holds no module type.
+    NoModuleType,
     /// No wall asked has room for the item added.
     NoRoom,
     /// Lines that close no loop, or whose loops make no single outline.
@@ -325,12 +362,16 @@ pub enum Code {
     /// stands.
     OverlappingPart,
     /// A roof item would overlap another one it may not: of roof items only two roof chimneys
-    /// may overlap.
+    /// may overlap. A module would overlap a roof item.
     OverlappingRoofItem,
+    /// A module would overlap another, or come nearer it than 2 cm.
+    OverlappingModule,
     /// A wall item would reach past an end of its wall.
     PastWallEnd,
     /// A fence would have fewer than two points.
     TooFewPoints,
+    /// A type would be deleted that a module field is of.
+    TypeInUse,
     /// A building made, moved, turned or sized would have its walls touch or cross another
     /// building's.
     TouchingBuilding,

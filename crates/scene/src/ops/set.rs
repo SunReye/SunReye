@@ -5,7 +5,7 @@ use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
-use crate::{Code, Id, Refusal};
+use crate::{Code, Id, Refusal, modules};
 
 /// Sets what no handle sizes (ADR 31): one property of every element named, or clears it where
 /// no value is sent. A property an element's kind has not is refused.
@@ -17,7 +17,7 @@ pub struct Set {
 }
 
 /// A property and its value; `None` clears it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Property {
     /// A building's.
     Name(Option<String>),
@@ -41,6 +41,8 @@ pub enum Property {
     Body(Option<String>),
     /// A glass opening's night light. Cleared, it is auto.
     Light(Option<Light>),
+    /// A roof face's setback, metres; cleared, the usual 0.3 m (ADR 35).
+    Setback(Option<f64>),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -89,6 +91,7 @@ enum Named {
     Colour,
     Body,
     Light,
+    Setback,
 }
 
 impl TryFrom<Sent> for Set {
@@ -114,6 +117,7 @@ impl TryFrom<Sent> for Set {
             Named::Colour => Property::Colour(serde_json::from_value(value)?),
             Named::Body => Property::Body(serde_json::from_value(value)?),
             Named::Light => Property::Light(serde_json::from_value(value)?),
+            Named::Setback => Property::Setback(serde_json::from_value(value)?),
         };
 
         Ok(Self { ids, property })
@@ -131,7 +135,9 @@ impl Property {
         match self {
             Self::Name(_) => target == Target::Building,
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
-            Self::Covering(_) | Self::PitchConfirmed(_) => target == Target::Face,
+            Self::Covering(_) | Self::PitchConfirmed(_) | Self::Setback(_) => {
+                target == Target::Face
+            }
             Self::Finish(GroundFinish::Surface(_)) => target == Target::Surface,
             Self::Finish(GroundFinish::Fence(_)) => target == Target::Fence,
             Self::Device(_) | Self::Colour(_) | Self::Body(_) => target == Target::CarPlace,
@@ -151,6 +157,9 @@ impl Property {
                 Some(Code::InvalidColour)
             }
             Self::Body(Some(body)) if !ground::digest(body) => Some(Code::InvalidBody),
+            Self::Setback(Some(setback)) if !modules::setback(*setback) => {
+                Some(Code::InvalidNumber)
+            }
             Self::Name(_)
             | Self::RoofColour(_)
             | Self::WallColour(_)
@@ -161,7 +170,8 @@ impl Property {
             | Self::PitchConfirmed(_)
             | Self::Finish(_)
             | Self::Device(_)
-            | Self::Light(_) => None,
+            | Self::Light(_)
+            | Self::Setback(_) => None,
         }
     }
 }
@@ -277,7 +287,8 @@ impl Set {
             | Property::Device(_)
             | Property::Colour(_)
             | Property::Body(_)
-            | Property::Light(_) => {}
+            | Property::Light(_)
+            | Property::Setback(_) => {}
         }
     }
 
@@ -287,11 +298,13 @@ impl Set {
             face,
             covering: None,
             pitch_confirmed: false,
+            setback: None,
         });
 
         match &self.property {
             Property::Covering(covering) => note.covering = *covering,
             Property::PitchConfirmed(confirmed) => note.pitch_confirmed = *confirmed,
+            Property::Setback(setback) => note.setback = *setback,
             Property::Name(_)
             | Property::RoofColour(_)
             | Property::WallColour(_)
@@ -305,7 +318,7 @@ impl Set {
 
         part.face_notes.retain(|kept| kept.face != face);
 
-        if note.covering.is_some() || note.pitch_confirmed {
+        if note.covering.is_some() || note.pitch_confirmed || note.setback.is_some() {
             part.face_notes.push(note);
             part.face_notes.sort_by_key(|note| note.face);
         }

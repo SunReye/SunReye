@@ -1,0 +1,252 @@
+//! Whether a module fits where it lies (ADR 35): wholly on its face, inside its setback, the
+//! setback off each dormer's wall line, off the roof items of its face and 2 cm off every other
+//! module. One rule, read by laying and by every read alike.
+
+use super::{GAP, SETBACK, Sheet};
+use crate::flat::Flat;
+use crate::items::Lying;
+use crate::roof;
+use crate::scene::{Building, Standing};
+use crate::{Code, Id, Refusal};
+
+/// Metres two modules may share, or a module cross its setback, by the rounding of a place.
+pub const TOLERANCE: f64 = 1e-6;
+
+/// A module's lower left and upper right corner on its sheet.
+pub type Area = [Flat; 2];
+
+/// The area of a module at `at` reaching `size` across and up.
+pub const fn area(at: Flat, size: Flat) -> Area {
+    [at, [at[0] + size[0], at[1] + size[1]]]
+}
+
+/// The roof a module lies on: its face's sheet and setback, and what it must keep off.
+pub struct Bed {
+    pub sheet: Sheet,
+    pub face: Id,
+    pub setback: f64,
+    /// The wall lines of the parts standing on the face, each on the sheet.
+    holes: Vec<(Id, Vec<Flat>)>,
+    /// The footprints of the roof items of a kind lying on the face, seen from above.
+    items: Vec<(Id, [Flat; 4])>,
+    /// The other modules on the face.
+    pub modules: Vec<(Id, Area)>,
+}
+
+impl Bed {
+    /// The face `face` of `part` in `building`, with the modules on it that `counted` takes;
+    /// none where the face is gone or stands upright.
+    pub fn of(
+        building: &Building,
+        (part, face): (Id, Id),
+        types: &[super::ModuleType],
+        counted: impl Fn(Id) -> bool,
+    ) -> Option<Self> {
+        let own = building.parts.iter().find(|own| own.id == part)?;
+        let sheet = Sheet::of(building, own, face)?;
+        let setback = own
+            .note(face)
+            .and_then(|note| note.setback)
+            .unwrap_or(SETBACK);
+        let holes = building
+            .parts
+            .iter()
+            .filter(|stood| stood.standing == Standing::Face(face))
+            .map(|stood| {
+                let corners = stood.corners(building);
+
+                (stood.id, corners.iter().map(|&at| sheet.at(at)).collect())
+            })
+            .collect();
+        let items = building
+            .items
+            .iter()
+            .filter_map(Lying::of)
+            .filter(|lying| lying.face == face)
+            .map(|lying| (lying.id, lying.footprint(&sheet.frame)))
+            .collect();
+        let fields = building
+            .fields
+            .iter()
+            .filter(|field| field.face() == (part, face));
+        let modules = fields
+            .flat_map(|field| {
+                let datasheet = super::datasheet(types, field.module_type);
+
+                field.modules.iter().filter_map(move |module| {
+                    let size = super::laid(datasheet?, module.orientation);
+
+                    Some((module.id, area(module.at, size)))
+                })
+            })
+            .filter(|&(id, _)| counted(id))
+            .collect();
+
+        Some(Self {
+            sheet,
+            face,
+            setback,
+            holes,
+            items,
+            modules,
+        })
+    }
+
+    /// Why module `id` does not fit over `area`, naming it and what is in its way: its face
+    /// where it is off it or crosses its setback, the dormer whose setback it crosses, the roof
+    /// items or the modules it overlaps. None where it fits.
+    pub fn refusal(&self, id: Id, area: Area) -> Option<Refusal> {
+        self.judged(id, area, |_| true)
+    }
+
+    /// As [`Self::refusal`], against only the other modules `against` takes.
+    pub fn judged(&self, id: Id, area: Area, against: impl Fn(Id) -> bool) -> Option<Refusal> {
+        let refused = |code, ids: Vec<Id>| {
+            Some(Refusal {
+                code,
+                ids: std::iter::once(id).chain(ids).collect(),
+            })
+        };
+        let [[left, low], [right, high]] = area;
+        let plan =
+            [[left, low], [right, low], [right, high], [left, high]].map(|at| self.sheet.plan(at));
+
+        if !self.sheet.frame.holds(&plan) {
+            return refused(Code::OffFace, vec![self.face]);
+        }
+
+        let margin = self.setback - TOLERANCE;
+
+        if self
+            .sheet
+            .outline
+            .iter()
+            .any(|&side| distance(area, side) < margin)
+        {
+            return refused(Code::CrossedSetback, vec![self.face]);
+        }
+
+        let dormers = self.dormers(area, &plan);
+
+        if !dormers.is_empty() {
+            return refused(Code::CrossedSetback, dormers);
+        }
+
+        let items: Vec<Id> = self
+            .items
+            .iter()
+            .filter(|(_, footprint)| roof::overlaps(&plan, footprint))
+            .map(|(id, _)| *id)
+            .collect();
+
+        if !items.is_empty() {
+            return refused(Code::OverlappingRoofItem, items);
+        }
+
+        let modules: Vec<Id> = self
+            .modules
+            .iter()
+            .filter(|&&(other, theirs)| other != id && against(other) && overlap(area, theirs, GAP))
+            .map(|(other, _)| *other)
+            .collect();
+
+        (!modules.is_empty())
+            .then_some(modules)
+            .and_then(|modules| refused(Code::OverlappingModule, modules))
+    }
+}
+
+impl Bed {
+    /// The dormers whose wall line `area`, seen from above as `plan`, reaches into or comes
+    /// nearer than the setback.
+    fn dormers(&self, area: Area, plan: &[Flat]) -> Vec<Id> {
+        let margin = self.setback - TOLERANCE;
+
+        self.holes
+            .iter()
+            .filter(|(_, hole)| {
+                let sides = hole.iter().zip(hole.iter().cycle().skip(1));
+                let mut sides = sides.map(|(&from, &to)| [from, to]);
+                let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
+
+                roof::overlaps(plan, &seen) || sides.any(|side| distance(area, side) < margin)
+            })
+            .map(|(id, _)| *id)
+            .collect()
+    }
+}
+
+/// Whether two areas, each grown by `apart` metres between them, share more than the
+/// tolerance.
+pub fn overlap([[left, low], [right, high]]: Area, [[l, b], [r, t]]: Area, apart: f64) -> bool {
+    let reach = apart - TOLERANCE;
+
+    left < r + reach && l < right + reach && low < t + reach && b < high + reach
+}
+
+/// How far the side `from`–`to` stays from `area`: none where it runs through it.
+fn distance(area: Area, [from, to]: [Flat; 2]) -> f64 {
+    if crosses(area, [from, to]) {
+        return 0.0;
+    }
+
+    let [[left, low], [right, high]] = area;
+    let corners = [[left, low], [right, low], [right, high], [left, high]];
+    let to_area = |[x, y]: Flat| {
+        let across = (left - x).max(x - right).max(0.0);
+        let up = (low - y).max(y - high).max(0.0);
+
+        across.hypot(up)
+    };
+    let to_side = |at: Flat| {
+        let (x, y) = (to[0] - from[0], to[1] - from[1]);
+        let long = x * x + y * y;
+        let share = if long > 0.0 {
+            (((at[0] - from[0]) * x + (at[1] - from[1]) * y) / long).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+
+        (at[0] - from[0] - share * x).hypot(at[1] - from[1] - share * y)
+    };
+
+    corners
+        .into_iter()
+        .map(to_side)
+        .chain([to_area(from), to_area(to)])
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// Whether the side `from`–`to` runs into `area`'s inside, clipped to it as Liang and Barsky
+/// clip a line.
+fn crosses([[left, low], [right, high]]: Area, [from, to]: [Flat; 2]) -> bool {
+    let (x, y) = (to[0] - from[0], to[1] - from[1]);
+    let (mut enter, mut leave) = (0.0_f64, 1.0_f64);
+    let bounds = [
+        (-x, from[0] - left),
+        (x, right - from[0]),
+        (-y, from[1] - low),
+        (y, high - from[1]),
+    ];
+
+    for (step, room) in bounds {
+        if step == 0.0 {
+            if room <= TOLERANCE {
+                return false;
+            }
+        } else {
+            let at = room / step;
+
+            if step < 0.0 {
+                enter = enter.max(at);
+            } else {
+                leave = leave.min(at);
+            }
+        }
+    }
+
+    // Grazing a side is no crossing.
+    let long = x.hypot(y);
+
+    (leave - enter) * long > TOLERANCE
+}

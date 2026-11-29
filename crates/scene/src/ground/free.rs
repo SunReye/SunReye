@@ -32,7 +32,11 @@ pub fn nearest(scene: &Scene, on: &OnGround, near: Flat) -> Flat {
     let meshes: Vec<Mesh> = scene
         .buildings
         .iter()
-        .flat_map(|building| reading::whole(building).meshes.into_values())
+        .flat_map(|building| {
+            reading::whole(building, &scene.module_types)
+                .meshes
+                .into_values()
+        })
         .chain(
             scene
                 .ground

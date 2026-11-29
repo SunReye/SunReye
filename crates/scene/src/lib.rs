@@ -20,6 +20,7 @@ mod flat;
 mod ground;
 mod items;
 mod kept;
+mod modules;
 mod nearby;
 mod ops;
 mod pick;

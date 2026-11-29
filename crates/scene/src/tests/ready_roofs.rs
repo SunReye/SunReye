@@ -46,6 +46,9 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
             | Derived::Fence { .. }
+            | Derived::ModuleType { .. }
+            | Derived::ModuleField { .. }
+            | Derived::Module { .. }
             | Derived::Point { .. } => None,
         })
         .collect();

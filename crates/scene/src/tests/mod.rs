@@ -28,6 +28,9 @@ mod import_building;
 mod insert_point;
 mod items;
 mod kept;
+mod lay_row;
+mod module_fields;
+mod module_types;
 mod r#move;
 mod move_point;
 mod nearby;
@@ -57,6 +60,7 @@ mod rotate;
 mod set;
 mod set_overhang;
 mod set_pitch;
+mod setback;
 mod shading;
 mod specials;
 mod standing;
@@ -135,6 +139,9 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
+        | Derived::ModuleType { .. }
+        | Derived::ModuleField { .. }
+        | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -159,6 +166,9 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
+        | Derived::ModuleType { .. }
+        | Derived::ModuleField { .. }
+        | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

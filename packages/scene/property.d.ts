@@ -73,4 +73,10 @@ export type Property =
        * door has no glass (`wrong_kind`). */
       readonly property: "light";
       readonly value?: Light;
+    }
+  | {
+      /** A roof face's setback, a fixed face's too: metres modules keep from its edges and from
+       * the wall lines of the parts on it, not under 0 (`invalid_number`). Without one, 0.3 m. */
+      readonly property: "setback";
+      readonly value?: number;
     };

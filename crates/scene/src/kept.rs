@@ -11,9 +11,10 @@ use parry3d_f64::shape::TriMesh;
 
 use crate::ground::OnGround;
 use crate::items::{self, Lying, Stood};
+use crate::modules::ModuleType;
 use crate::pick::Struck;
 use crate::scene::{Building, RoofKind, Scene};
-use crate::{Answer, Id, Mesh, Reading, reading};
+use crate::{Answer, Derived, Id, Mesh, Reading, reading};
 
 /// What each building of a scene, and each thing on its ground, is drawn with.
 #[derive(Clone, Debug, Default)]
@@ -67,7 +68,10 @@ impl Kept {
 
             (
                 building.id,
-                kept.map_or_else(|| Arc::new(drawn(building)), Arc::clone),
+                kept.map_or_else(
+                    || Arc::new(drawn(building, &scene.module_types)),
+                    Arc::clone,
+                ),
             )
         });
 
@@ -172,11 +176,11 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
 }
 
 /// `building` meshed.
-fn drawn(building: &Building) -> Drawn {
+fn drawn(building: &Building, types: &[ModuleType]) -> Drawn {
     #[cfg(test)]
     MESHED.with(|meshed| meshed.set(meshed.get() + 1));
 
-    let reading = reading::whole(building);
+    let reading = reading::whole(building, types);
     let surfaces = surfaces(building, &reading);
 
     Drawn { reading, surfaces }
@@ -242,10 +246,57 @@ fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
         ));
     }
 
+    let laid = modules(building, reading);
+
+    meshes.extend(laid.iter().map(|(_, mesh)| mesh));
+    owners.extend(laid.iter().flat_map(|&(owner, _)| [owner; 2]));
+
     Some(Surfaces {
         mesh: mesh_of(&meshes)?,
         owners,
     })
+}
+
+/// The modules of `building` as `reading` places them, each two triangles for rays: a host
+/// draws them from their places alone.
+fn modules(building: &Building, reading: &Reading) -> Vec<((Id, Id, Struck), Mesh)> {
+    let fields = building.fields.iter();
+    let laid = fields.flat_map(|field| field.modules.iter().map(move |module| (field, module.id)));
+
+    laid.filter_map(|(field, id)| {
+        let Some(&Derived::Module {
+            corner: Some(corner),
+            across: Some(across),
+            up: Some(up),
+            ..
+        }) = reading.derived.get(&id)
+        else {
+            return None;
+        };
+        let at = |[across_by, up_by]: [f64; 2]| {
+            let sides = corner.iter().zip(across).zip(up);
+            let at = sides.map(|((corner, across), up)| corner + across_by * across + up_by * up);
+
+            at.collect::<Vec<f64>>()
+        };
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "meshes are drawn in single precision"
+        )]
+        let positions = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+            .into_iter()
+            .flat_map(at)
+            .map(|at| at as f32)
+            .collect();
+        let mesh = Mesh {
+            positions,
+            indices: vec![0, 1, 2, 0, 2, 3],
+            ..Mesh::default()
+        };
+
+        Some(((id, field.face().0, Struck::Module), mesh))
+    })
+    .collect()
 }
 
 /// The part whose roof face, wall or item the mesh `id` is, and which of them.

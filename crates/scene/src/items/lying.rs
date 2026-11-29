@@ -110,7 +110,7 @@ impl Lying {
     }
 
     /// Its footprint's corners, from its own lower left, counter-clockwise seen from above.
-    fn footprint(&self, frame: &Frame) -> [Flat; 4] {
+    pub fn footprint(&self, frame: &Frame) -> [Flat; 4] {
         match self.object {
             RoofKind::Chimney(chimney) => chimney.footprint(frame, self.centre),
             RoofKind::Window(window) => window.pane().footprint(frame, self.centre),

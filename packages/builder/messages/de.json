@@ -300,5 +300,9 @@
   "editor_body_default": "Standardlimousine",
   "editor_body_own": "Eigenes Modell",
   "editor_body_upload": "Eigenes Modell hochladen",
-  "editor_mode_fence": "Zaun"
+  "editor_mode_fence": "Zaun",
+  "editor_refusal_crossed_setback": "Ein Modul läge im Randabstand.",
+  "editor_refusal_no_module_type": "Wähle zuerst einen Modultyp.",
+  "editor_refusal_overlapping_module": "Module halten 2 cm Abstand.",
+  "editor_refusal_type_in_use": "Module dieses Typs liegen noch auf dem Dach."
 }

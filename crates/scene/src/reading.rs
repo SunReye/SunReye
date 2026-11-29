@@ -2,7 +2,10 @@
 
 use crate::flat::{self, Flat, NEAR};
 use crate::items::lying::{self, Lying};
+use crate::items::pane::FIELD;
 use crate::items::{self, Against, Stood, Wall};
+use crate::modules::fit::{Bed, area};
+use crate::modules::{self, ModuleField, ModuleType};
 use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
@@ -26,9 +29,25 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
                 && !scene
                     .buildings
                     .iter()
-                    .any(|building| reading.element(building, id))
+                    .any(|building| reading.element(building, id, &scene.module_types))
         })
         .copied()
+        .collect();
+    let unknown: Vec<Id> = unknown
+        .into_iter()
+        .filter(|&id| {
+            let typed = scene.module_types.iter().find(|held| held.id == id);
+
+            if let Some(typed) = typed {
+                let datasheet = typed.datasheet.clone();
+
+                reading
+                    .derived
+                    .insert(id, Derived::ModuleType { datasheet });
+            }
+
+            typed.is_none()
+        })
         .collect();
 
     if unknown.is_empty() {
@@ -41,20 +60,20 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
     }
 }
 
-/// Everything of `building`, as it is drawn.
-pub fn whole(building: &Building) -> Reading {
+/// Everything of `building`, as it is drawn, its modules of `types`.
+pub fn whole(building: &Building, types: &[ModuleType]) -> Reading {
     let mut reading = Reading::default();
 
-    reading.building(building);
+    reading.building(building, types);
 
     reading
 }
 
 impl Reading {
     /// Reads element `id` of `building`; false where it has none.
-    fn element(&mut self, building: &Building, id: Id) -> bool {
+    fn element(&mut self, building: &Building, id: Id, types: &[ModuleType]) -> bool {
         if building.id == id {
-            self.building(building);
+            self.building(building, types);
         } else if let Some(part) = building.parts.iter().find(|part| part.id == id) {
             let _roof = self.part(building, part);
         } else if let Some(part) = roofed(building, id) {
@@ -70,6 +89,13 @@ impl Reading {
             self.item(building, item, roof.as_ref());
         } else if let Some(point) = building.points.iter().find(|point| point.id == id) {
             self.point(point);
+        } else if let Some(field) = building
+            .fields
+            .iter()
+            .find(|field| field.ids().any(|held| held == id))
+        {
+            // A field reads whole: a module's place is judged against its neighbours.
+            self.field(building, field, types);
         } else {
             return false;
         }
@@ -77,7 +103,7 @@ impl Reading {
         true
     }
 
-    fn building(&mut self, building: &Building) {
+    fn building(&mut self, building: &Building, types: &[ModuleType]) {
         let roofs: Vec<(Id, Roof)> = building
             .parts
             .iter()
@@ -96,6 +122,60 @@ impl Reading {
             let roof = roofs.iter().find(|roof| roof.0 == item.part());
 
             self.item(building, item, roof.map(|roof| &roof.1));
+        }
+
+        for field in &building.fields {
+            self.field(building, field, types);
+        }
+    }
+
+    /// A module field and its modules (ADR 34): each module where it lies on its face's sheet,
+    /// and whether it fits there against the modules of lower ids.
+    fn field(&mut self, building: &Building, field: &ModuleField, types: &[ModuleType]) {
+        let face = field.face();
+        let bed = Bed::of(building, face, types, |_| true);
+        let datasheet = modules::datasheet(types, field.module_type);
+
+        self.derived.insert(
+            field.id,
+            Derived::ModuleField {
+                carrier: field.carrier,
+                module_type: field.module_type,
+                orientation: field.orientation,
+                needs_new_place: bed.is_none(),
+            },
+        );
+
+        for module in &field.modules {
+            let size = datasheet.map(|datasheet| modules::laid(datasheet, module.orientation));
+            let placed = bed.as_ref().zip(size).map(|(bed, size)| {
+                let earlier = |other: Id| other < module.id;
+                let fits = bed
+                    .judged(module.id, area(module.at, size), earlier)
+                    .is_none();
+                let [across, up] = bed.sheet.axes();
+                let corner = bed.sheet.point(module.at, FIELD);
+
+                (
+                    corner,
+                    across.map(|at| at * size[0]),
+                    up.map(|at| at * size[1]),
+                    fits,
+                )
+            });
+
+            self.derived.insert(
+                module.id,
+                Derived::Module {
+                    field: field.id,
+                    at: module.at,
+                    orientation: module.orientation,
+                    corner: placed.map(|placed| placed.0),
+                    across: placed.map(|placed| placed.1),
+                    up: placed.map(|placed| placed.2),
+                    needs_new_place: !placed.is_some_and(|placed| placed.3),
+                },
+            );
         }
     }
 
@@ -277,6 +357,7 @@ impl Reading {
                     level_line: face.level_line,
                     covering: part.note(id).and_then(|note| note.covering),
                     pitch_confirmed: part.note(id).is_some_and(|note| note.pitch_confirmed),
+                    setback: setback(part, id),
                 },
             );
         }
@@ -301,6 +382,7 @@ impl Reading {
                 level_line: None,
                 covering: part.note(face.id).and_then(|note| note.covering),
                 pitch_confirmed: part.note(face.id).is_some_and(|note| note.pitch_confirmed),
+                setback: setback(part, face.id),
             },
         );
     }
@@ -421,4 +503,11 @@ impl Mesh {
                 .map(|&corner| first + u32::try_from(corner).unwrap_or_default()),
         );
     }
+}
+
+/// The setback of `part`'s roof face `face`: its own, else the usual one.
+fn setback(part: &Part, face: Id) -> f64 {
+    let own = part.note(face).and_then(|note| note.setback);
+
+    own.unwrap_or(modules::SETBACK)
 }

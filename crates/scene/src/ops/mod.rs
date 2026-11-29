@@ -42,6 +42,7 @@ macro_rules! operations {
 // line in the list below: both in alphabetical order.
 mod add;
 mod add_roof_item;
+mod add_type;
 mod add_wall_item;
 mod delete;
 mod delete_point;
@@ -51,6 +52,7 @@ mod duplicate;
 mod extend_fence;
 mod import_building;
 mod insert_point;
+mod lay_row;
 mod r#move;
 mod move_point;
 mod place_dormer;
@@ -66,6 +68,7 @@ mod set_pitch;
 operations! {
     add::Add,
     add_roof_item::AddRoofItem,
+    add_type::AddType,
     add_wall_item::AddWallItem,
     delete::Delete,
     delete_point::DeletePoint,
@@ -75,6 +78,7 @@ operations! {
     extend_fence::ExtendFence,
     import_building::ImportBuilding,
     insert_point::InsertPoint,
+    lay_row::LayRow,
     r#move::Move,
     move_point::MovePoint,
     place_dormer::PlaceDormer,
@@ -89,6 +93,7 @@ operations! {
 }
 
 pub use add::{Object, Place};
+pub use add_type::NewType;
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
 pub use place_template::{LHouse, Template};
@@ -126,12 +131,14 @@ impl Operation {
             ) => vec![*id],
             Self::Add(_)
             | Self::AddRoofItem(_)
+            | Self::AddType(_)
             | Self::AddWallItem(_)
             | Self::DrawLine(_)
             | Self::DrawRectangle(_)
             // A copy is new: its originals stay where they are.
             | Self::Duplicate(_)
             | Self::ImportBuilding(_)
+            | Self::LayRow(_)
             | Self::PlaceDormer(_)
             | Self::PlaceRoof(_)
             | Self::PlaceTemplate(_)

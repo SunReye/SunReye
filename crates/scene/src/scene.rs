@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
+use crate::modules::{ModuleField, ModuleType};
 use crate::{LHouse, PlaceRoof};
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
@@ -19,6 +20,9 @@ pub struct Scene {
     /// What stands on the ground beside them: obstacles (ADR 35).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ground: Vec<OnGround>,
+    /// The module types its fields are of, by value (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub module_types: Vec<ModuleType>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -37,6 +41,9 @@ pub struct Building {
     /// What stands on its walls and lies on its roof faces.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
+    /// The module fields on its roof faces (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<ModuleField>,
 }
 
 /// Something anchored to a wall or a roof face by ids (ADR 30). It is kept when its place goes.
@@ -219,9 +226,9 @@ pub struct Part {
     pub face_notes: Vec<FaceNote>,
 }
 
-/// What is known of one roof face: nothing in the yield reads it. A face without one has an
-/// unknown covering and an estimated pitch.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What is known of one roof face, and its setback (ADR 35). A face without one has an unknown
+/// covering, an estimated pitch and the usual setback.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FaceNote {
     pub face: Id,
@@ -229,6 +236,9 @@ pub struct FaceNote {
     pub covering: Option<Covering>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pitch_confirmed: bool,
+    /// Metres modules keep from its edges; none for the usual 0.3 m.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setback: Option<f64>,
 }
 
 /// What a roof face is covered with.
@@ -329,10 +339,13 @@ impl Scene {
     pub fn ids(&self) -> Vec<Id> {
         let ground = self.ground.iter().flat_map(OnGround::ids);
 
+        let types = self.module_types.iter().map(|module_type| module_type.id);
+
         self.buildings
             .iter()
             .flat_map(Building::ids)
             .chain(ground)
+            .chain(types)
             .collect()
     }
 
@@ -388,6 +401,7 @@ impl Building {
             edges,
             recipe: None,
             items: Vec::new(),
+            fields: Vec::new(),
         }
     }
 
@@ -404,6 +418,7 @@ impl Building {
             .chain(self.edges.iter().map(|edge| edge.id))
             .chain(parts)
             .chain(self.items.iter().map(Item::id))
+            .chain(self.fields.iter().flat_map(ModuleField::ids))
     }
 
     /// The plan position an edge starts at and the one it ends at.

@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::ground::OnGround;
 use crate::items::{self, lying};
-use crate::roof;
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
+use crate::{modules, roof};
 
 const VERSION: u64 = 1;
 
@@ -112,6 +112,7 @@ fn sound(document: &Document) -> Result<(), Refusal> {
 
     set(document)?;
     placed(document)?;
+    fielded(document)?;
     grounded(document)
 }
 
@@ -188,6 +189,68 @@ fn noted(document: &Document) -> Result<(), Refusal> {
 
             twice(&faces)
         }),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        parts()
+            .flat_map(|part| &part.face_notes)
+            .filter(|note| {
+                note.setback
+                    .is_some_and(|setback| !modules::setback(setback))
+            })
+            .map(|note| note.face),
+    )
+}
+
+/// Refuses a module type a datasheet would not print, and a module field of no type the
+/// document carries, without modules or naming an id still to come. One whose carrier is gone
+/// is read: it needs a new place (ADR 30).
+fn fielded(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let fields = || scene.buildings.iter().flat_map(|building| &building.fields);
+    let typed = |id: Id| {
+        scene
+            .module_types
+            .iter()
+            .any(|module_type| module_type.id == id)
+    };
+
+    refuse(
+        Code::InvalidNumber,
+        scene
+            .module_types
+            .iter()
+            .filter(|module_type| module_type.datasheet.check().is_err())
+            .map(|module_type| module_type.id),
+    )?;
+    refuse(
+        Code::IdBeyondCounter,
+        fields()
+            .filter(|field| {
+                let named: [Id; 2] = field.face().into();
+
+                named.iter().any(|id| id.0 >= document.next_id)
+            })
+            .map(|field| field.id),
+    )?;
+    refuse(
+        Code::UnknownId,
+        fields()
+            .filter(|field| !typed(field.module_type))
+            .map(|field| field.id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        fields()
+            .flat_map(|field| &field.modules)
+            .filter(|module| !module.at.iter().all(|at| at.is_finite()))
+            .map(|module| module.id),
+    )?;
+    refuse(
+        Code::MalformedDocument,
+        fields()
+            .filter(|field| field.modules.is_empty())
+            .map(|field| field.id),
     )
 }
 

@@ -27,7 +27,7 @@ const BUNDLED: &[&str] = &[
 /// A PV module model's datasheet values.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Datasheet {
     pub name: String,
     /// Watts at standard test conditions.

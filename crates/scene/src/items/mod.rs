@@ -12,7 +12,7 @@ pub mod draw;
 mod existing_pv;
 pub mod lying;
 mod opening;
-mod pane;
+pub mod pane;
 mod roof_window;
 mod wall;
 

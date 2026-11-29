@@ -159,3 +159,13 @@ export type GroundHandle =
   | { readonly handle: "radius"; readonly value: number }
   /** A hedge's, along its x. A roof window's, up the roof: its upper side goes. */
   | { readonly handle: "length"; readonly value: number };
+
+/** Which way a module lies: portrait with its long side up the slope, landscape across it. */
+export type Orientation = "portrait" | "landscape";
+
+/** What a module field lies on: a roof face of a part. */
+export interface Carrier {
+  readonly kind: "roofFace";
+  readonly part: Id;
+  readonly face: Id;
+}

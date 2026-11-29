@@ -42,16 +42,6 @@ pub struct Scenario {
 /// # Errors
 /// Where an operation's arguments are no longer the ones it takes.
 pub fn scenarios() -> Result<Vec<Scenario>, Error> {
-    // A Satteldach of its own 10 m east of the house, as a building model has it.
-    let model = json!({
-        "op": "importBuilding",
-        "wallLine": [[20, 0], [20, 8], [30, 8], [30, 0]],
-        "eaveHeight": 3,
-        "faces": [
-            [[20, 3, 8], [30, 3, 8], [30, 7, 4], [20, 7, 4]],
-            [[30, 3, 0], [20, 3, 0], [20, 7, 4], [30, 7, 4]],
-        ],
-    });
     // A Pultdach's outline there, drawn as points 88 to 91 and lines 92 to 95.
     let outline =
         json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]});
@@ -59,6 +49,7 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
     let alone = [
         json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
         json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
+        json!({"op": "addType", "type": module_type()}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
         json!({"op": "delete", "ids": [26]}),
         json!({"op": "deletePoint", "point": 88}),
@@ -66,8 +57,9 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
         json!({"op": "duplicate", "ids": [13]}),
         json!({"op": "extendFence", "fence": 88, "to": [30, 25]}),
-        model,
+        model(),
         json!({"op": "insertPoint", "edge": 8, "offset": 3}),
+        json!({"op": "layRow", "face": 30, "start": [7.5, 8.2], "end": [8.8, 8.2], "orientation": "portrait"}),
         json!({"op": "move", "ids": [13], "offset": [1, 1]}),
         json!({"op": "movePoint", "point": 3, "to": [12.5, 12.5]}),
         json!({"op": "placeDormer", "dormer": "walmgaube", "face": 30, "middle": [7, 8], "width": 2, "depth": 2, "eaveHeight": 1}),
@@ -90,6 +82,9 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
             Needs::Outline => vec![self::operation(outline.clone())?],
             Needs::Split => vec![self::operation(split.clone())?],
             Needs::Fence => vec![self::operation(fence.clone())?],
+            Needs::ModuleType => vec![self::operation(
+                json!({"op": "addType", "type": module_type()}),
+            )?],
             Needs::Nothing => Vec::new(),
         };
 
@@ -108,6 +103,8 @@ enum Needs {
     Split,
     /// A fence to draw on.
     Fence,
+    /// A module type to lay.
+    ModuleType,
 }
 
 /// What `operation` needs done first.
@@ -116,8 +113,10 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::RoofFromLines(_) => Needs::Outline,
         Operation::DeletePoint(_) => Needs::Split,
         Operation::ExtendFence(_) => Needs::Fence,
+        Operation::LayRow(_) => Needs::ModuleType,
         Operation::Add(_)
         | Operation::AddRoofItem(_)
+        | Operation::AddType(_)
         | Operation::AddWallItem(_)
         | Operation::Delete(_)
         | Operation::DrawLine(_)
@@ -154,6 +153,7 @@ pub const fn name(operation: &Operation) -> &'static str {
     match operation {
         Operation::Add(_) => "add",
         Operation::AddRoofItem(_) => "addRoofItem",
+        Operation::AddType(_) => "addType",
         Operation::AddWallItem(_) => "addWallItem",
         Operation::Delete(_) => "delete",
         Operation::DeletePoint(_) => "deletePoint",
@@ -163,6 +163,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::ExtendFence(_) => "extendFence",
         Operation::ImportBuilding(_) => "importBuilding",
         Operation::InsertPoint(_) => "insertPoint",
+        Operation::LayRow(_) => "layRow",
         Operation::Move(_) => "move",
         Operation::MovePoint(_) => "movePoint",
         Operation::PlaceDormer(_) => "placeDormer",
@@ -175,6 +176,28 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::SetOverhang(_) => "setOverhang",
         Operation::SetPitch(_) => "setPitch",
     }
+}
+
+/// A Satteldach of its own 10 m east of the house, as a building model has it.
+fn model() -> Value {
+    json!({
+        "op": "importBuilding",
+        "wallLine": [[20, 0], [20, 8], [30, 8], [30, 0]],
+        "eaveHeight": 3,
+        "faces": [
+            [[20, 3, 8], [30, 3, 8], [30, 7, 4], [20, 7, 4]],
+            [[30, 3, 0], [20, 3, 0], [20, 7, 4], [30, 7, 4]],
+        ],
+    })
+}
+
+/// A module type as the catalogue's AIKO 440 W: 1.134 m by 1.757 m.
+fn module_type() -> Value {
+    json!({
+        "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
+        "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
+        "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
+    })
 }
 
 fn operation(wire: Value) -> Result<Operation, Error> {

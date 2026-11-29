@@ -79,6 +79,11 @@ impl Frame {
         Self::of(pieces)
     }
 
+    /// The face's convex pieces seen from above.
+    pub fn pieces(&self) -> &[Vec<Flat>] {
+        &self.pieces
+    }
+
     /// The face's height over the plan position `at`, on its plane.
     pub fn height(&self, [x, z]: Flat) -> f64 {
         let [cx, cy, cz] = self.corner;

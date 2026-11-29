@@ -94,6 +94,9 @@ pub fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
             | Derived::Fence { .. }
+            | Derived::ModuleType { .. }
+            | Derived::ModuleField { .. }
+            | Derived::Module { .. }
             | Derived::Point { .. } => None,
         });
     let mut faces: Vec<_> = faces.collect();
@@ -119,6 +122,9 @@ fn pitch(value: &Derived) -> Option<f64> {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
+        | Derived::ModuleType { .. }
+        | Derived::ModuleField { .. }
+        | Derived::Module { .. }
         | Derived::Point { .. } => None,
     }
 }
@@ -140,6 +146,9 @@ fn part(reading: &Reading) -> (f64, f64) {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
+        | Derived::ModuleType { .. }
+        | Derived::ModuleField { .. }
+        | Derived::Module { .. }
         | Derived::Point { .. } => None,
     });
 

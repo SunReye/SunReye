@@ -30,6 +30,9 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
+        | Derived::ModuleType { .. }
+        | Derived::ModuleField { .. }
+        | Derived::Module { .. }
         | Derived::Fence { .. } => panic!("{id} is no face"),
     }
 }

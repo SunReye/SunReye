@@ -76,6 +76,7 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
         [
             "add",
             "addRoofItem",
+            "addType",
             "addWallItem",
             "delete",
             "deletePoint",
@@ -85,6 +86,7 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
             "extendFence",
             "importBuilding",
             "insertPoint",
+            "layRow",
             "move",
             "movePoint",
             "placeDormer",
