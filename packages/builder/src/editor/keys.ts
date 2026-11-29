@@ -7,7 +7,10 @@ import type { Modifiers } from "./mode.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
  * step through the history. */
-export type Action = Mode | Choice | Surfaced | Toggle | "save" | "undo" | "redo";
+export type Action = Mode | Choice | Surfaced | Toggle | "save" | "undo" | "redo" | Clipboard;
+
+/** Ctrl or Cmd with C and V: the selection copied, and added again as Duplicate adds it. */
+type Clipboard = "copy" | "paste";
 
 /** The mode bar's toggles: Mehrfach stands for Shift, Snap for Alt (ADR 31 *Touch*). */
 export type Toggle = "multiple" | "snap";
@@ -15,8 +18,8 @@ export type Toggle = "multiple" | "snap";
 export const isToggle = (action: string): action is Toggle =>
   action === "multiple" || action === "snap";
 
-/** The actions that are one step each. */
-const STEPS = ["undo", "redo", "delete", "duplicate"] as const;
+/** The actions the history takes: one step each, but Copy, which only holds the selection. */
+const STEPS = ["undo", "redo", "delete", "duplicate", "copy", "paste"] as const;
 
 export type Step = (typeof STEPS)[number];
 
@@ -43,6 +46,8 @@ export const KEYS = new Map<string, Action | "back">([
   ["delete", "delete"],
   ["backspace", "delete"],
   ["mod+d", "duplicate"],
+  ["mod+c", "copy"],
+  ["mod+v", "paste"],
   ["mod+s", "save"],
   ["mod+z", "undo"],
   ["mod+shift+z", "redo"],
@@ -59,10 +64,11 @@ export function chordOf({
   return `${mod ? "mod+" : ""}${alt ? "alt+" : ""}${mod && shift ? "shift+" : ""}${key.toLowerCase()}`;
 }
 
-/** What an action is asked of: the filter in force and what is selected. */
+/** What an action is asked of: the filter in force, what is selected and what is copied. */
 export interface Asked {
   readonly filter: { readonly pickable: readonly Kind[] };
   readonly picked: readonly Picked[];
+  readonly copied: readonly Picked[];
 }
 
 /** The actions that are done to the selection, and need one. */
@@ -70,6 +76,7 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
   "delete",
   "properties",
   "duplicate",
+  "copy",
 ]);
 
 /** What the controller's modes and steps take: neither the cameras' nor the surfaces'. */
@@ -80,15 +87,20 @@ export type Taken = Exclude<Action, "alignView" | Surfaced | Toggle>;
 export function offers(
   action: Taken,
   modes: readonly Mode[],
-  { filter, picked }: Readonly<Asked>,
+  { filter, picked, copied }: Readonly<Asked>,
 ): boolean {
   if (action === "undo" || action === "redo") return true;
 
-  if (!offered(action, modes, filter.pickable)) return false;
+  // Copy and paste go where Duplicate does.
+  const as = action === "copy" || action === "paste" ? "duplicate" : action;
+
+  if (!offered(as, modes, filter.pickable)) return false;
+
+  if (action === "paste") return copied.length > 0;
 
   if (picked.length === 0) return !ON_SELECTION.has(action);
 
-  if (action === "duplicate") return duplicates(picked);
+  if (as === "duplicate") return duplicates(picked);
 
   // Delete is shown with its reason where the filter does not take roof faces: the key does nothing.
   return action !== "delete" || !roofKept(picked, filter.pickable);

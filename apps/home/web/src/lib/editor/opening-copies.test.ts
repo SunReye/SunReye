@@ -7,7 +7,7 @@ import { expect, test } from "bun:test";
 import type { Operation } from "@sunreye/scene";
 import { bench, clickAt, key, saved } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
-import { HOUSE, ON_PANE, windowed } from "./openings.harness.ts";
+import { HOUSE, ON_PANE, ON_WALL, windowed } from "./openings.harness.ts";
 
 const RIGHT = { button: 2 } as const;
 
@@ -72,4 +72,53 @@ test("in Select Duplicate of an opening and a balcony picks each one's copy as i
     [HOUSE.first + 2, "opening"],
     [HOUSE.first + 3, "balcony"],
   ]);
+});
+
+test("in Select Ctrl+C copies the picked opening and Ctrl or Cmd+V adds a copy as Duplicate does, picked in Move", () => {
+  const { editor, calls } = bench(windowed());
+
+  clickAt(editor, ON_PANE);
+  calls.length = 0;
+
+  expect(key(editor, "c", { ctrl: true })).toBe(true);
+  expect(applied(calls)).toEqual([]);
+
+  // Another pick between: Ctrl+V adds what was copied.
+  clickAt(editor, ON_WALL);
+
+  expect(key(editor, "v", { ctrl: true })).toBe(true);
+  expect(applied(calls)).toEqual([{ op: "duplicate", ids: [HOUSE.first] }]);
+  expect(editor.view.selection).toEqual([HOUSE.first + 1]);
+  expect(editor.view.mode).toBe("move");
+
+  // Again, with Cmd: the next free place to the window's right, past its first copy.
+  expect(key(editor, "v", { meta: true })).toBe(true);
+  expect(editor.view.selection).toEqual([HOUSE.first + 2]);
+  expect(standingOf(editor)).toEqual([[7.2, 0.9, 1.4]]);
+});
+
+test("in Select Ctrl+C and Ctrl+V with nothing to copy or nothing copied are the browser's", () => {
+  const { editor, calls } = bench(windowed());
+
+  expect(key(editor, "c", { ctrl: true })).toBe(false);
+  expect(key(editor, "v", { ctrl: true })).toBe(false);
+
+  // A copied opening deleted since is no longer there to add.
+  clickAt(editor, ON_PANE);
+  key(editor, "c", { ctrl: true });
+  key(editor, "Delete");
+  calls.length = 0;
+
+  expect(key(editor, "v", { ctrl: true })).toBe(false);
+  expect(applied(calls)).toEqual([]);
+});
+
+test("in Module Ctrl+C copies nothing: a roof face is no kind Duplicate takes", () => {
+  const { editor } = bench(windowed());
+
+  editor.filter("module");
+  clickAt(editor, [0, 5.9, 0]);
+
+  expect(editor.view.selection).not.toEqual([]);
+  expect(key(editor, "c", { ctrl: true })).toBe(false);
 });
