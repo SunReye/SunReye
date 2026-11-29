@@ -178,7 +178,8 @@ async fn a_change_takes_only_the_engines_document() {
 }
 
 /// A save of a house that never held the plant's strings keeps them: the forecast and each
-/// string's history hang on their ids (ADR 17, 34). They are written into its document.
+/// string's history hang on their ids (ADR 17, 34). The editor keeps its own document after
+/// Save, so the saved one is as sent; they are written into it when it is next served.
 #[tokio::test]
 async fn a_change_keeps_the_strings_in_force_its_document_never_held() {
     let dir = tempfile::tempdir().unwrap();
@@ -197,7 +198,7 @@ async fn a_change_keeps_the_strings_in_force_its_document_never_held() {
     assert_eq!(status, StatusCode::OK, "{saved}");
     assert_eq!(saved["appliesFrom"], SECOND);
     assert!(
-        saved["document"]
+        !saved["document"]
             .as_str()
             .unwrap()
             .contains(r#""name":"south""#)

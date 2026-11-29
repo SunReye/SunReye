@@ -96,9 +96,40 @@ pub(super) fn write_in(
 }
 
 /// The core's strings of the document in `engine`, each a string it can store: on an input,
-/// of a type, with modules and a plane. A string new to the core takes a fresh id; a module
-/// type the core's library lacks joins it.
-pub(super) fn derive(db: &Connection, engine: &Engine) -> rusqlite::Result<Vec<PvString>> {
+/// of a type, with modules and a plane, then each of `current` never written into a document of
+/// its key, as it is. A string new to the core takes a fresh id; one in `current` keeps its
+/// optimized count; a module type the core's library lacks joins it.
+pub(super) fn derive(
+    db: &Connection,
+    engine: &Engine,
+    current: &[PvString],
+) -> rusqlite::Result<Vec<PvString>> {
+    let key = engine.key();
+    let unwritten = match key {
+        Some(key) => {
+            let mapped = mapped(db, key)?;
+
+            current
+                .iter()
+                .filter(|string| !mapped.contains(&string.id))
+                .cloned()
+                .collect()
+        }
+        None => current.to_vec(),
+    };
+    let mut strings = written_rows(db, engine, current)?;
+
+    strings.extend(unwritten);
+
+    Ok(strings)
+}
+
+/// The rows of the strings the document in `engine` holds.
+fn written_rows(
+    db: &Connection,
+    engine: &Engine,
+    current: &[PvString],
+) -> rusqlite::Result<Vec<PvString>> {
     let key = engine.key().unwrap_or_default();
     let mut library = read_module_types(db)?;
     let mut strings = Vec::new();
@@ -122,16 +153,21 @@ pub(super) fn derive(db: &Connection, engine: &Engine) -> rusqlite::Result<Vec<P
         }
 
         let module_type = library_type(db, &mut library, datasheet)?;
+        let id = string_id(db, key, wired.id)?;
+        let optimized = current
+            .iter()
+            .find(|string| string.id == id)
+            .map_or(0, |string| string.wiring.optimized.min(modules));
 
         strings.push(PvString {
-            id: string_id(db, key, wired.id)?,
+            id,
             wiring: Wiring {
                 name: wired.name,
                 module_type,
                 device,
                 input,
                 modules,
-                optimized: 0,
+                optimized,
                 tilt,
                 azimuth,
                 loss: wired.loss,

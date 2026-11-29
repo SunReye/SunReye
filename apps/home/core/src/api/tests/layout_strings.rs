@@ -354,3 +354,58 @@ async fn the_documents_inverter_type_gives_the_devices_limits() {
         "{saved}"
     );
 }
+
+/// The editor keeps its own document after Save (ADR 34): a string stored before the editor
+/// that its document never held carries on through each save, and a string the editor adds
+/// after takes no id of it.
+#[tokio::test]
+async fn the_editors_own_document_saved_again_keeps_the_strings_it_never_held() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    let stored = core
+        .put_layout(
+            &set_cookie,
+            FIRST,
+            &[string(None, "south", &module, 1, 0.0)],
+        )
+        .await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+
+    core.save(&set_cookie, SECOND, &engine.save().unwrap())
+        .await;
+    typed_string(&mut engine, "Nord", module_type, 2, 10);
+
+    let again = core.save(&set_cookie, THIRD, &engine.save().unwrap()).await;
+    let strings = again["strings"].as_array().unwrap();
+    let south = &stored["strings"][0];
+
+    assert_eq!(strings.len(), 2, "{again}");
+    assert!(strings.contains(south), "{again}");
+    assert!(
+        strings
+            .iter()
+            .any(|s| s["name"] == "Nord" && s["id"] != south["id"])
+    );
+}
+
+/// Optimizers are no primitive yet (ADR 34, milestone B): a string's optimized count carries
+/// through the editor's save.
+#[tokio::test]
+async fn a_strings_optimized_count_carries_through_a_save_of_its_served_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    let mut optimized = string(None, "south", &module, 1, 0.0);
+
+    optimized["optimized"] = json!(4);
+    core.put_layout(&set_cookie, FIRST, &[optimized]).await;
+
+    let served = core.served(&set_cookie, FIRST).await;
+    let saved = core
+        .save(&set_cookie, SECOND, served["document"].as_str().unwrap())
+        .await;
+
+    assert_eq!(saved["strings"][0]["optimized"], json!(4), "{saved}");
+}
