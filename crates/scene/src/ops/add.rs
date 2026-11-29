@@ -10,9 +10,10 @@ use crate::roof;
 use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
 
-/// A new object of a kind, at its place (ADR 31): an opening or a balcony on a wall, a roof
-/// chimney on a roof face, an obstacle, a ground surface, a car place or a fence on the ground
-/// (ADR 35). A wall item's building keeps its
+/// A new object of a kind, at its place (ADR 31).
+///
+/// An opening or a balcony on a wall, a roof chimney on a roof face, an obstacle, a ground
+/// surface, a car place or a fence on the ground (ADR 35). A wall item's building keeps its
 /// recipe.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

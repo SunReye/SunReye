@@ -242,7 +242,13 @@ impl Set {
             Property::RoofColour(colour) => part.roof_colour.clone_from(colour),
             Property::WallColour(colour) => part.wall_colour.clone_from(colour),
             Property::Open(open) => part.open = *open,
-            _ => {}
+            Property::Name(_)
+            | Property::Covering(_)
+            | Property::PitchConfirmed(_)
+            | Property::Finish(_)
+            | Property::Device(_)
+            | Property::Colour(_)
+            | Property::Body(_) => {}
         }
     }
 
@@ -257,7 +263,14 @@ impl Set {
         match &self.property {
             Property::Covering(covering) => note.covering = *covering,
             Property::PitchConfirmed(confirmed) => note.pitch_confirmed = *confirmed,
-            _ => {}
+            Property::Name(_)
+            | Property::RoofColour(_)
+            | Property::WallColour(_)
+            | Property::Open(_)
+            | Property::Finish(_)
+            | Property::Device(_)
+            | Property::Colour(_)
+            | Property::Body(_) => {}
         }
 
         part.face_notes.retain(|kept| kept.face != face);

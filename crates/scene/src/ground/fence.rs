@@ -130,7 +130,12 @@ impl Fence {
     pub fn put(&mut self, id: Id, [x, z]: Flat) -> bool {
         let point = self.points.iter_mut().find(|point| point.id == id);
 
-        point.map(|point| (point.x, point.z) = (x, z)).is_some()
+        point
+            .map(|point| {
+                point.x = x;
+                point.z = z;
+            })
+            .is_some()
     }
 
     /// A new point `point` on its line `line`, `offset` metres from its start, splitting it: the
@@ -237,7 +242,7 @@ impl Fence {
         let half = thickness(self.finish) / 2.0;
 
         for pair in self.places().windows(2) {
-            let [from, to] = [pair[0], pair[1]];
+            let &[from, to] = pair else { continue };
             let run = length(from, to);
             let [along_x, along_z] = [(to[0] - from[0]) / run, (to[1] - from[1]) / run];
             let across = [-along_z * half, along_x * half];

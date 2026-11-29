@@ -4,7 +4,7 @@ use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::length;
 use crate::ground;
-use crate::scene::{Edge, Item, Part, Point, WallEdge};
+use crate::scene::{Edge, Item, Part, Point, Scene, WallEdge};
 use crate::{Code, Id, Refusal};
 
 /// A new point on an edge, splitting it: the start piece keeps the edge's id (ADR 30).
@@ -17,19 +17,29 @@ pub struct InsertPoint {
 }
 
 impl InsertPoint {
+    /// The point inserted on a fence's line, where the edge is one; a refused offset names
+    /// nothing, as a building's does.
+    fn fenced(&self, scene: &mut Scene, ids: [Id; 2]) -> Option<Result<(), Refusal>> {
+        let shaped = ground::shaped(scene, self.edge, |fence| {
+            fence.insert(self.edge, self.offset, ids)
+        })?;
+
+        Some(shaped.map_err(|refusal| {
+            if refusal.code == Code::InvalidNumber {
+                Refusal::of(refusal.code)
+            } else {
+                refusal
+            }
+        }))
+    }
+
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         fixed::unedited(draft.scene, &[self.edge])?;
 
         let (point, piece) = (draft.id(), draft.id());
 
-        if let Some(shaped) = ground::shaped(draft.scene, self.edge, |fence| {
-            fence.insert(self.edge, self.offset, [point, piece])
-        }) {
-            // A refused offset names nothing, as a building's does.
-            return shaped.map_err(|refusal| match refusal.code {
-                Code::InvalidNumber => Refusal::of(Code::InvalidNumber),
-                _ => refusal,
-            });
+        if let Some(shaped) = self.fenced(draft.scene, [point, piece]) {
+            return shaped;
         }
         let building = shape::owner(draft.scene, self.edge, |building| {
             building.edge(self.edge).is_some()
