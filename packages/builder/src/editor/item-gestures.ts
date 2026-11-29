@@ -6,7 +6,7 @@ import type { Gesture } from "./gesture.ts";
 import { obstacleGesture, onObstacle, type ObstacleHandle } from "./obstacle-handles.ts";
 import { onOpening, openingGesture, type OpeningHandle } from "./opening-handles.ts";
 
-type ItemHandle = OpeningHandle | ChimneyHandle | ObstacleHandle;
+export type ItemHandle = OpeningHandle | ChimneyHandle | ObstacleHandle;
 
 /** Whether `handle` is an item's own. */
 export const onItem = (handle: { readonly handle: string }): handle is ItemHandle =>

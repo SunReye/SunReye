@@ -22,6 +22,11 @@
   /** The filter draws, so ready roofs and a rectangle can be added where nothing is selected. */
   const drawing = $derived(view.modes.includes("rectangle"));
 
+  /** Nothing can be added at this level and selection. */
+  const empty = $derived(
+    !view.dormers && !view.openings && !view.chimneys && !view.obstacles && !drawing,
+  );
+
   /** An addition chosen: the sheet closes, and the item is placed. */
   function add(action: Action) {
     adding = false;
@@ -87,7 +92,7 @@
         </Button>
       </section>
     {/if}
-    {#if !view.dormers && !view.openings && !view.chimneys && !view.obstacles && !drawing}
+    {#if empty}
       <p class="text-sm text-muted-foreground">{m.editor_level_empty()}</p>
     {/if}
   </div>
