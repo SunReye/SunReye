@@ -62,6 +62,30 @@ pub(super) fn complete(
     Ok(strings.iter().all(|string| mapped.contains(&string.id)))
 }
 
+/// `document` under a new key, each map entry of its old key copied to it: an editor still open
+/// on it holds the old key and its counter, so the scene ids a write-in issues go under a key it
+/// never names (ADR 34). A document without a key is as it was.
+pub(super) fn rekeyed(db: &Connection, document: &str) -> rusqlite::Result<String> {
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(document) else {
+        return Ok(document.to_owned());
+    };
+    let Some(old) = value.get("key").and_then(serde_json::Value::as_str) else {
+        return Ok(document.to_owned());
+    };
+    let key = random_key();
+
+    db.execute(
+        "INSERT INTO layout_string_key (key, scene, string)
+         SELECT ?2, scene, string FROM layout_string_key WHERE key = ?1",
+        params![old, key],
+    )?;
+    if let Some(held) = value.get_mut("key") {
+        *held = serde_json::Value::String(key);
+    }
+
+    Ok(value.to_string())
+}
+
 /// Gives the document in `engine` a key where it has none and writes into it each of `strings`
 /// never written in under that key, typed with its count and plane, mapped to its id.
 pub(super) fn write_in(

@@ -275,7 +275,8 @@ async fn a_layout_whose_document_lacks_its_strings_is_served_them_beside_its_sce
     engine.load(served["document"].as_str().unwrap()).unwrap();
 
     assert_eq!(drawn["strings"].as_array().unwrap().len(), 1, "{drawn}");
-    assert_eq!(engine.key(), Some("k"));
+    // Written into, it takes a new key: an editor open on "k" goes on with its own ids.
+    assert!(engine.key().is_some_and(|key| key != "k"));
     assert_eq!(engine.strings()[0].name, "south");
     assert_eq!(engine.elements()[0].kind, sunreye_scene::Kind::Building);
 }
@@ -408,4 +409,48 @@ async fn a_strings_optimized_count_carries_through_a_save_of_its_served_document
         .await;
 
     assert_eq!(saved["strings"][0]["optimized"], json!(4), "{saved}");
+}
+
+/// A read between two saves of an open editor writes the strings it never held into the stored
+/// document; the editor's own copy keeps its key and counter, so that read must issue no scene
+/// id under its key (ADR 34).
+#[tokio::test]
+async fn a_read_between_two_saves_of_an_open_editor_takes_no_string_from_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    let stored = core
+        .put_layout(
+            &set_cookie,
+            FIRST,
+            &[string(None, "south", &module, 1, 0.0)],
+        )
+        .await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+
+    core.save(&set_cookie, SECOND, &engine.save().unwrap())
+        .await;
+
+    let served = core.served(&set_cookie, SECOND).await;
+
+    assert_eq!(strings_of(&served).len(), 1, "{served}");
+    assert_eq!(
+        core.served(&set_cookie, SECOND).await["document"],
+        served["document"]
+    );
+
+    typed_string(&mut engine, "Nord", module_type, 2, 10);
+
+    let again = core.save(&set_cookie, THIRD, &engine.save().unwrap()).await;
+    let strings = again["strings"].as_array().unwrap();
+    let south = &stored["strings"][0];
+
+    assert_eq!(strings.len(), 2, "{again}");
+    assert!(strings.contains(south), "{again}");
+    assert!(
+        strings
+            .iter()
+            .any(|s| s["name"] == "Nord" && s["id"] != south["id"])
+    );
 }

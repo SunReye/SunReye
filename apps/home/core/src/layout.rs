@@ -557,7 +557,10 @@ fn serve(db: &Connection, at: SystemTime) -> rusqlite::Result<Option<Version>> {
         return Ok(Some(version));
     }
     let mut engine = sunreye_scene::Engine::default();
-    let stored = version.document.clone().unwrap_or_else(empty_document);
+    let stored = match &version.document {
+        Some(document) => document::rekeyed(&tx, document)?,
+        None => empty_document(),
+    };
     if engine.load(&stored).is_err() {
         return Ok(Some(version));
     }
