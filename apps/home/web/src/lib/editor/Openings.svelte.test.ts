@@ -147,7 +147,9 @@ test("a glass opening's night light is chosen from Automatisch, Leuchtet and Dun
 
   await expect.element(light.getByRole("radio", { name: "Leuchtet" })).toBeChecked();
 
+  // Back on the Buildings level once the door's page has slid away.
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await expect.element(page.getByRole("heading", { name: "Haustür 1" })).not.toBeInTheDocument();
   await userEvent.click(adds().getByRole("button", { name: "Garagentor" }));
 
   await expect.element(page.getByRole("heading", { name: "Garagentor 1" })).toBeVisible();
