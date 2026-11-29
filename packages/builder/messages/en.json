@@ -316,5 +316,21 @@
   "editor_refusal_overlapping_module": "Modules keep 2 cm apart.",
   "editor_refusal_type_in_use": "Modules or strings of this type are still there.",
   "editor_refusal_invalid_key": "The document's key may not be blank and has at most 64 characters.",
-  "editor_refusal_scene_wired": "This string's count, tilt, azimuth and type come from its placed modules."
+  "editor_refusal_scene_wired": "This string's count, tilt, azimuth and type come from its placed modules.",
+  "editor_strings": "Strings",
+  "editor_strings_add": "Add string",
+  "editor_strings_input": "Input {input}",
+  "editor_strings_input_empty": "No string",
+  "editor_strings_unwired": "On no input",
+  "editor_string_named": "String {number}",
+  "editor_string_modules": "{count} modules",
+  "editor_string_name": "Name",
+  "editor_string_inverter": "Inverter",
+  "editor_string_input": "Input",
+  "editor_string_module_type": "Module type",
+  "editor_string_count": "Module count",
+  "editor_string_tilt": "Tilt",
+  "editor_string_azimuth": "Azimuth",
+  "editor_string_loss": "Losses",
+  "editor_string_delete": "Delete {name}"
 }

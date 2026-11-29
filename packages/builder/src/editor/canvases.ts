@@ -11,7 +11,10 @@ import { changeOf, observed, type Observe } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer } from "./renderer.ts";
 
-export type Hosted = Pick<Opening, "store" | "filters" | "levels" | "document" | "library"> & {
+export type Hosted = Pick<
+  Opening,
+  "store" | "filters" | "levels" | "document" | "library" | "devices"
+> & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;
   /** The canvases by name and the camera each opens on. */

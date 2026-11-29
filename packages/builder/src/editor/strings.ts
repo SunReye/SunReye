@@ -1,0 +1,139 @@
+// The Strings level (ADR 34, ADR 35 *The Strings group*, #959): each inverter, under it each MPPT
+// input, under each input its strings with colour and module count; strings on no input apart,
+// "ohne Eingang". It is the layout form too: a string without placed modules takes a typed count,
+// tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
+import type { Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
+
+/** An inverter the host hands the editor: one of the plant's devices, a pending one included,
+ * and its profile's limits where it has a profile. */
+export interface Inverter {
+  readonly id: number;
+  readonly name: string;
+  readonly limits?: ProfileLimits;
+}
+
+/** The inputs offered where neither the inverter's type nor its profile lists any (ADR 35). */
+export const UNLISTED_INPUTS = 16;
+
+/** The tints strings are drawn in, by their place in id order, round again after the last. */
+const TINTS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+];
+
+export interface StringRow {
+  readonly id: Id;
+  readonly values: StringValues;
+  readonly colour: string;
+  /** Its placed modules', else its typed count; none typed yet. */
+  readonly count?: number;
+}
+
+export interface InputRow {
+  /** From 1. */
+  readonly input: number;
+  readonly strings: readonly StringRow[];
+}
+
+export interface InverterRow {
+  readonly device: number;
+  readonly name: string;
+  /** Its inputs from 1, and any further one a string names. */
+  readonly inputs: readonly InputRow[];
+}
+
+export interface Wiring {
+  readonly inverters: readonly InverterRow[];
+  /** The strings on no inverter or no input. */
+  readonly unwired: readonly StringRow[];
+  /** Every string, in id order. */
+  readonly strings: readonly StringRow[];
+  /** What a string may be wired to: each inverter and how many inputs it has. */
+  readonly devices: readonly {
+    readonly id: number;
+    readonly name: string;
+    readonly inputs: number;
+  }[];
+  /** The document's module types a string may be of. */
+  readonly types: readonly { readonly id: Id; readonly name: string }[];
+}
+
+/** The profile limits of `inverters`, as the engine takes them by device. */
+export const limitsOf = (inverters: readonly Inverter[]): Readonly<Record<number, ProfileLimits>> =>
+  Object.fromEntries(
+    inverters.flatMap(({ id, limits }) => (limits === undefined ? [] : [[id, limits] as const])),
+  );
+
+/** The strings of `elements` as `engine` reads them, each tinted by its place. */
+function rowsOf(engine: Pick<Engine, "read">, elements: readonly Element[]): readonly StringRow[] {
+  const ids = elements.flatMap(({ id, kind }) => (kind === "string" ? [id] : []));
+  const reading = ids.length === 0 ? undefined : engine.read(ids);
+
+  return ids.flatMap((id, at): StringRow[] => {
+    const values =
+      reading === undefined || "refused" in reading ? undefined : reading.derived.get(id);
+
+    if (values?.kind !== "string") return [];
+
+    const count = values.modules.length > 0 ? values.modules.length : values.count;
+
+    return [
+      {
+        id,
+        values,
+        colour: TINTS[at % TINTS.length] ?? "currentColor",
+        ...(count !== undefined && { count }),
+      },
+    ];
+  });
+}
+
+/** The Strings level of the scene `engine` holds, listed as `elements`, over the host's
+ * `inverters`; an inverter a string names that the host does not is listed by its id. */
+export function wiringOf(
+  engine: Pick<Engine, "read" | "inputs">,
+  elements: readonly Element[],
+  inverters: readonly Inverter[],
+): Wiring {
+  const strings = rowsOf(engine, elements);
+  const named = strings.flatMap(({ values }) =>
+    values.device === undefined ? [] : [values.device],
+  );
+  const devices = [
+    ...inverters.map(({ id, name }) => ({ id, name })),
+    ...[...new Set(named)]
+      .filter((id) => !inverters.some((inverter) => inverter.id === id))
+      .map((id) => ({ id, name: String(id) })),
+  ].map((device) => ({ ...device, inputs: engine.inputs(device.id) ?? UNLISTED_INPUTS }));
+
+  const on = (device: number, input: number): readonly StringRow[] =>
+    strings.filter(({ values }) => values.device === device && values.input === input);
+
+  return {
+    inverters: devices.map(({ id, name, inputs }) => {
+      const beyond = strings.flatMap(({ values }) =>
+        values.device === id && values.input !== undefined && values.input > inputs
+          ? [values.input]
+          : [],
+      );
+      const numbers = [...Array.from({ length: inputs }, (_, at) => at + 1), ...new Set(beyond)];
+
+      return {
+        device: id,
+        name,
+        inputs: numbers.map((input) => ({ input, strings: on(id, input) })),
+      };
+    }),
+    unwired: strings.filter(
+      ({ values }) => values.device === undefined || values.input === undefined,
+    ),
+    strings,
+    devices,
+    types: elements.flatMap(({ id, kind, name }) =>
+      kind === "moduleType" ? [{ id, name: name ?? String(id) }] : [],
+    ),
+  };
+}

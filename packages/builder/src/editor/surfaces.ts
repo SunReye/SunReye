@@ -11,7 +11,9 @@ import { Measuring, type Measured } from "./measures.ts";
 import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
+import { keyed } from "./key.ts";
 import { isStart, placing, type Start } from "./starts.ts";
+import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 
 export type { Store, Unkept } from "./session.ts";
 
@@ -56,6 +58,8 @@ export interface Shell extends Saving {
   readonly library: readonly Datasheet[];
   /** The roof the one roof face selected keeps free of modules, shaded; none without one. */
   readonly keptFree?: readonly Triangle[];
+  /** The Strings level's inverters, inputs and strings; none on another level. */
+  readonly wiring?: Wiring;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
 }
@@ -70,6 +74,7 @@ export interface Surfacing extends Opened {
   /** The filter in force at the root. */
   readonly root: string;
   readonly library?: readonly Datasheet[] | undefined;
+  readonly devices?: readonly Inverter[] | undefined;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
   /** A whole scene came, a template's or a restored draft's: the cameras frame it. */
@@ -117,6 +122,8 @@ export class Surfaces {
   /** The session's state and the selection the shell was last made of. */
   #saving: Saving;
   #inspected: Picks["shown"]["inspected"] = [];
+  /** The elements the Strings level was last read from: any answer lists them anew. */
+  #wired: readonly unknown[] = [];
   #shown: Shell;
 
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
@@ -129,6 +136,8 @@ export class Surfaces {
     if (loaded !== undefined && "refused" in loaded) throw new Error(loaded.refused.code);
 
     if (loaded !== undefined) picks.answered(loaded);
+
+    engine.hand(limitsOf(reach.devices ?? []));
 
     this.#reach = reach;
     this.#offers = new Offers(reach);
@@ -145,7 +154,8 @@ export class Surfaces {
     if (
       this.#saving !== this.session.shown ||
       this.#inspected !== this.#reach.picks.shown.inspected ||
-      this.#listed() !== this.#shown.listed
+      this.#listed() !== this.#shown.listed ||
+      (this.#level === "strings" && this.#wired !== this.#reach.picks.known.elements)
     )
       this.#shown = this.#made();
 
@@ -233,11 +243,12 @@ export class Surfaces {
     else this.#drill();
   }
 
-  /** The draft taken back: restored is not saved, a step that loads the draft. */
+  /** The draft taken back: restored is not saved, a step that loads the draft. One mirrored
+   * before documents had keys gets one, so each save after names the same (ADR 34). */
   #restore(): void {
     const draft = this.session.take();
 
-    if (draft !== undefined && this.#reach.stepped(this.#reach.engine.load(draft)))
+    if (draft !== undefined && this.#reach.stepped(this.#reach.engine.load(keyed(draft))))
       this.#reach.framed();
   }
 
@@ -258,6 +269,14 @@ export class Surfaces {
     this.#inspected = this.#reach.picks.shown.inspected;
     const listed = this.#listed();
     const kept = keptOf(this.#reach.engine, this.#inspected);
+    const { elements } = this.#reach.picks.known;
+
+    this.#wired = elements;
+
+    const wiring =
+      level === "strings"
+        ? wiringOf(this.#reach.engine, elements, this.#reach.devices ?? [])
+        : undefined;
 
     return {
       ...this.#saving,
@@ -270,6 +289,7 @@ export class Surfaces {
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
+      ...(wiring !== undefined && { wiring }),
       ...(level !== undefined && { level }),
     };
   }

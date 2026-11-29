@@ -305,6 +305,27 @@ async fn a_document_without_a_key_keeps_the_strings_in_force() {
     assert_eq!(again["strings"], stored["strings"]);
 }
 
+/// The core could map such strings under no key it would see again: each save would number them
+/// anew.
+#[tokio::test]
+async fn a_document_holding_strings_without_a_key_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let mut engine = Engine::default();
+    apply(&mut engine, &json!({"op": "addString", "name": "Süd"}));
+    let body = json!({ "appliesFrom": FIRST, "document": engine.save().unwrap() });
+
+    let response = core
+        .send(with_cookie(
+            &set_cookie,
+            send("PUT", "/api/v1/layout", &body),
+        ))
+        .await;
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body_of(response).await["code"], "layout.document");
+}
+
 #[tokio::test]
 async fn the_documents_inverter_type_gives_the_devices_limits() {
     let dir = tempfile::tempdir().unwrap();

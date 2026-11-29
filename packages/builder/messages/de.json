@@ -316,5 +316,21 @@
   "editor_refusal_overlapping_module": "Module halten 2 cm Abstand.",
   "editor_refusal_type_in_use": "Module oder Strings dieses Typs gibt es noch.",
   "editor_refusal_invalid_key": "Der Schlüssel des Dokuments darf nicht leer sein und hat höchstens 64 Zeichen.",
-  "editor_refusal_scene_wired": "Anzahl, Neigung, Ausrichtung und Typ dieses Strings geben seine verlegten Module vor."
+  "editor_refusal_scene_wired": "Anzahl, Neigung, Ausrichtung und Typ dieses Strings geben seine verlegten Module vor.",
+  "editor_strings": "Strings",
+  "editor_strings_add": "String hinzufügen",
+  "editor_strings_input": "Eingang {input}",
+  "editor_strings_input_empty": "Kein String",
+  "editor_strings_unwired": "Ohne Eingang",
+  "editor_string_named": "String {number}",
+  "editor_string_modules": "{count} Module",
+  "editor_string_name": "Name",
+  "editor_string_inverter": "Wechselrichter",
+  "editor_string_input": "Eingang",
+  "editor_string_module_type": "Modultyp",
+  "editor_string_count": "Anzahl Module",
+  "editor_string_tilt": "Neigung",
+  "editor_string_azimuth": "Ausrichtung",
+  "editor_string_loss": "Verluste",
+  "editor_string_delete": "{name} löschen"
 }

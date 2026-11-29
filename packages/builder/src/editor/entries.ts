@@ -11,6 +11,9 @@ export type Entry =
   /** A module type added to the document by value, or one deleted from it by id. */
   | { readonly moduleType: Datasheet }
   | { readonly deleteType: Id }
+  /** A string added by its name, or one deleted by id (ADR 34). */
+  | { readonly addString: string }
+  | { readonly deleteString: Id }
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
@@ -33,6 +36,10 @@ export function settingOf(
     return { op: "addType", type: { kind: "module", ...entry.moduleType } };
 
   if ("deleteType" in entry) return { op: "delete", ids: [entry.deleteType] };
+
+  if ("addString" in entry) return { op: "addString", name: entry.addString };
+
+  if ("deleteString" in entry) return { op: "delete", ids: [entry.deleteString] };
 
   const { id, field, value } = entry;
 

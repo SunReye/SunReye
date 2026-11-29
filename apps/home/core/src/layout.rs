@@ -426,7 +426,8 @@ impl Layouts {
     /// are written in first, so a document made before strings were takes none away.
     ///
     /// # Errors
-    /// The engine does not read the document, or the file cannot be written.
+    /// The engine does not read the document, it holds strings but no key, or the file cannot be
+    /// written.
     pub async fn draw(
         &self,
         applies_from: SystemTime,
@@ -435,6 +436,10 @@ impl Layouts {
     ) -> Result<Version, Refused> {
         let mut engine = sunreye_scene::Engine::default();
         engine.load(document).map_err(|_| Refusal::Document)?;
+        // Strings under no key could be mapped under none a later save names (ADR 34).
+        if engine.key().is_none() && !engine.strings().is_empty() {
+            return Err(Refusal::Document.into());
+        }
         let stored = self
             .database
             .run(move |db| insert_document(db, applies_from, &mut engine, changed))
