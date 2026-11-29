@@ -28,6 +28,5 @@ export const balconied = (...more: readonly Operation[]): string =>
 
 export { bare };
 
-/** A place on the front of the balcony's slab, and on its railing's front. */
+/** A place on the front of the balcony's slab. */
 export const ON_SLAB = [-1.5, 2.7, 5.2] as const;
-export const ON_RAILING = [-1.5, 3.3, 5.2] as const;
