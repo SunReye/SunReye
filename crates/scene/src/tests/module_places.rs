@@ -195,3 +195,19 @@ fn a_dormer_placed_onto_modules_removes_those_its_wall_line_covers_and_flags_tho
     assert_eq!(read(&engine, 16)["needsNewPlace"], json!(true));
     assert_eq!(read(&engine, 15)["needsNewPlace"], json!(false));
 }
+
+#[test]
+fn the_modules_that_need_a_new_place_are_named_for_a_save_to_refuse() {
+    let mut engine = three();
+
+    assert_eq!(engine.unplaced().unwrap(), []);
+
+    apply(
+        &mut engine,
+        &json!({"op": "set", "ids": [11], "property": "setback", "value": 1.8}),
+    )
+    .unwrap();
+
+    // The setback now reaches past 15's left side at 1.73; 16 and 17 lie beyond it.
+    assert_eq!(engine.unplaced().unwrap(), [Id(15)]);
+}

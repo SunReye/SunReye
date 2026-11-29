@@ -110,6 +110,26 @@ async fn a_document_with_modules_and_their_type_is_stored_and_returned_byte_for_
 }
 
 #[tokio::test]
+async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let mut engine = Engine::default();
+    // The face's setback made wider than the modules leave free below them.
+    let set = json!({"op": "set", "ids": [11], "property": "setback", "value": 2.5});
+
+    engine.load(&with_modules()).unwrap();
+    engine.apply(&serde_json::from_value(set).unwrap()).unwrap();
+
+    let (status, problem) = core
+        .put_document(&set_cookie, FIRST, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{problem}");
+    assert_eq!(problem["code"], "layout.module-place");
+    assert_eq!(problem["pointer"], "/document");
+}
+
+#[tokio::test]
 async fn a_document_of_an_unknown_format_version_or_with_an_unknown_field_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;

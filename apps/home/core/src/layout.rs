@@ -71,6 +71,9 @@ enum Refusal {
     /// The geometry engine does not read the document: an unknown format version or field, or
     /// one that does not hold together (ADR 30).
     Document,
+    /// A module needs a new place: off its face, across its setback, or over a roof item or
+    /// another module (ADR 31).
+    ModulePlace,
 }
 
 impl From<Refusal> for Refused {
@@ -80,7 +83,7 @@ impl From<Refusal> for Refused {
                 || format!("/{field}"),
                 |at| format!("/strings/{at}/{field}"),
             )),
-            Refusal::Document => Some("/document".to_owned()),
+            Refusal::Document | Refusal::ModulePlace => Some("/document".to_owned()),
             Refusal::Device | Refusal::Input | Refusal::String | Refusal::ModuleType => None,
         };
         Self {
@@ -100,6 +103,7 @@ impl From<Refusal> for Problem {
             Refusal::ModuleType => Code::LayoutModuleType,
             Refusal::Value { .. } => Code::LayoutValue,
             Refusal::Document => Code::LayoutDocument,
+            Refusal::ModulePlace => Code::LayoutModulePlace,
         };
         Self {
             status: StatusCode::UNPROCESSABLE_ENTITY,
@@ -753,10 +757,14 @@ fn write_version(db: &Connection, version: &Version, changed: SystemTime) -> rus
 }
 
 /// The document as the native engine saves it again, so what is stored is what an engine wrote:
-/// refused where the engine does not read it (ADR 30, *Start fresh*).
+/// refused where the engine does not read it (ADR 30, *Start fresh*), or while a module needs a
+/// new place (ADR 31).
 fn engine_saved(document: &str) -> Result<String, Refusal> {
     let mut engine = sunreye_scene::Engine::default();
     engine.load(document).map_err(|_| Refusal::Document)?;
+    if !engine.unplaced().map_err(|_| Refusal::Document)?.is_empty() {
+        return Err(Refusal::ModulePlace);
+    }
     engine.save().map_err(|_| Refusal::Document)
 }
 

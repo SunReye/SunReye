@@ -327,6 +327,36 @@ impl Engine {
         modules::kept_free(&self.scene, face)
     }
 
+    /// The modules that need a new place (ADR 31): off their face, across its setback, or over
+    /// a roof item or a module of a lower id. A Save is refused while any does. It edits nothing
+    /// and is no step.
+    ///
+    /// # Errors
+    /// Refused during a drag.
+    pub fn unplaced(&self) -> Result<Vec<Id>, Refusal> {
+        self.idle()?;
+
+        let modules: Vec<Id> = elements::listed(&self.scene)
+            .into_iter()
+            .filter(|element| element.kind == crate::Kind::Module)
+            .map(|element| element.id)
+            .collect();
+        let reading = reading::of(&self.scene, &modules)?;
+
+        Ok(modules
+            .into_iter()
+            .filter(|id| {
+                matches!(
+                    reading.derived.get(id),
+                    Some(Derived::Module {
+                        needs_new_place: true,
+                        ..
+                    })
+                )
+            })
+            .collect())
+    }
+
     /// What the scene shades with (ADR 35): the faces and solids handed to the `pv` crate.
     ///
     /// # Errors

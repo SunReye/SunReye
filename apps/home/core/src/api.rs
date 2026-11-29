@@ -549,6 +549,10 @@ pub enum Code {
     /// field (ADR 30).
     #[serde(rename = "layout.document")]
     LayoutDocument,
+    /// A module in the layout's document needs a new place: off its face, across its setback,
+    /// or over a roof item or another module (ADR 31).
+    #[serde(rename = "layout.module-place")]
+    LayoutModulePlace,
     /// An uploaded car body past 20 MB.
     #[serde(rename = "car.size")]
     CarSize,
