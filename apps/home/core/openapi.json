@@ -789,6 +789,7 @@
         "type": "object"
       },
       "Datasheet": {
+        "additionalProperties": false,
         "description": "A PV module model's datasheet values.",
         "properties": {
           "bypassDiodes": {
