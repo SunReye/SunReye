@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::draw::Drawing;
+use super::draw::{self, Drawing};
 use super::{Change, Wall};
 use crate::flat::NEAR;
 use crate::{Code, Finish, Mesh};
@@ -145,19 +145,19 @@ impl Balcony {
         Some(([offset, offset + width], now))
     }
 
-    /// It as it is drawn over `span` of `wall` (ADR 35 *Look*): a clay slab under its floor,
-    /// hanging free, and a solid clay railing on its front and its two ends.
-    pub fn drawn(&self, wall: &Wall, span: [f64; 2]) -> Mesh {
+    /// The sheets of its slab and railing over `span` of `wall`, each counter-clockwise seen from
+    /// outside: drawn and shading alike (ADR 35).
+    pub fn faces(&self, wall: &Wall, span: [f64; 2]) -> Vec<[[f64; 3]; 4]> {
         let width = span[1] - span[0];
         let ([low, floor], _) = self.heights(wall, span);
         let (top, depth) = (floor + self.railing, self.depth);
-        let mut drawing = Drawing::default();
+        let mut faces = Vec::new();
         let mut block = |from: [f64; 3], to: [f64; 3]| {
-            drawing.block(
+            faces.extend(draw::block_sheets(
                 |[right, up, out]| wall.place(span[0] + right, up, out),
                 from,
                 to,
-            );
+            ));
         };
 
         block([0.0, low, 0.0], [width, floor, depth]);
@@ -166,6 +166,18 @@ impl Balcony {
             block([0.0, floor, depth - RAILING], [width, top, depth]);
             block([0.0, floor, 0.0], [RAILING, top, depth - RAILING]);
             block([width - RAILING, floor, 0.0], [width, top, depth - RAILING]);
+        }
+
+        faces
+    }
+
+    /// It as it is drawn over `span` of `wall` (ADR 35 *Look*): a clay slab under its floor,
+    /// hanging free, and a solid clay railing on its front and its two ends.
+    pub fn drawn(&self, wall: &Wall, span: [f64; 2]) -> Mesh {
+        let mut drawing = Drawing::default();
+
+        for sheet in self.faces(wall, span) {
+            drawing.quad(sheet);
         }
 
         drawing.finish(Finish::Frame);

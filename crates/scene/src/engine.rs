@@ -8,7 +8,7 @@ use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::{
     Answer, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal,
-    Warning, document, elements, nearby, pick, reading,
+    Shading, Warning, document, elements, nearby, pick, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -313,6 +313,16 @@ impl Engine {
     #[must_use]
     pub fn elements(&self) -> Vec<Element> {
         elements::listed(&self.scene)
+    }
+
+    /// What the scene shades with (ADR 35): the faces and solids handed to the `pv` crate.
+    ///
+    /// # Errors
+    /// A refusal during a drag: what it shows is no step yet.
+    pub fn shading(&self) -> Result<Shading, Refusal> {
+        self.idle()?;
+
+        Ok(shading::of(&self.scene))
     }
 
     /// What a drag leaves out of `pick` and `nearby`; none without a drag.

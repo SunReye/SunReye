@@ -22,7 +22,7 @@ use crate::elements::Kind;
 use crate::flat::Flat;
 use crate::pick::Struck;
 use crate::scene::Scene;
-use crate::{Code, Derived, Id, Mesh, Refusal};
+use crate::{Code, Derived, Id, Mesh, Refusal, Solid};
 
 /// One thing on the ground, by kind.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -173,6 +173,17 @@ impl OnGround {
             Self::GroundSurface { surface, .. } => surface.drawn(),
             Self::CarPlace { place, .. } => place.drawn(),
             Self::Fence { fence, .. } => fence.drawn(),
+        }
+    }
+
+    /// Its shading faces and solids (ADR 35 *Physics*): an explicit allow-list by kind. A ground
+    /// surface, a car place and a fence lie on the ground and shade nothing (#951).
+    pub fn shading(&self) -> (Vec<Vec<[f64; 3]>>, Vec<Solid>) {
+        match self {
+            Self::Obstacle { obstacle, .. } => obstacle.shading(),
+            Self::GroundSurface { .. } | Self::CarPlace { .. } | Self::Fence { .. } => {
+                (Vec::new(), Vec::new())
+            }
         }
     }
 

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::items::draw::Drawing;
-use crate::{Code, Finish, Mesh};
+use crate::{Code, Finish, Mesh, Solid};
 
 /// An obstacle as the scene stores it.
 ///
@@ -351,6 +351,43 @@ impl Obstacle {
     }
 
     #[must_use]
+    /// Its shading faces or analytical solids (ADR 35 *Obstacles*, *Physics*): a box and a hedge
+    /// shade as faces (four sides and a lid), a cylinder as an upright cylinder, a tree as its
+    /// trunk cylinder and its broadleaf sphere or conifer cone.
+    pub fn shading(&self) -> (Vec<Vec<[f64; 3]>>, Vec<Solid>) {
+        match *self {
+            Self::Box { height, .. } | Self::Hedge { height, .. } => {
+                let faces = self.footprint().map_or_else(Vec::new, |corners| {
+                    prism_faces(&corners, height)
+                        .into_iter()
+                        .map(Vec::from)
+                        .collect()
+                });
+
+                (faces, Vec::new())
+            }
+            Self::Cylinder {
+                centre: [x, z],
+                radius,
+                height,
+            } => (
+                Vec::new(),
+                vec![Solid::Cylinder {
+                    base: [x, 0.0, z],
+                    radius,
+                    height,
+                }],
+            ),
+            Self::Tree {
+                crown,
+                centre,
+                radius,
+                height,
+            } => (Vec::new(), tree_solids(crown, centre, [radius, height])),
+        }
+    }
+
+    #[must_use]
     /// Drawn in clay (ADR 35 *Look*): a box and a pole off-white, a hedge and a crown with a
     /// breath of green, a trunk with a breath of wood.
     pub fn drawn(&self) -> Mesh {
@@ -388,21 +425,69 @@ impl Obstacle {
     }
 }
 
+/// The analytical trunk and crown solids of a tree (ADR 35 *Obstacles*).
+fn tree_solids(crown: Crown, [x, z]: Flat, [radius, height]: [f64; 2]) -> Vec<Solid> {
+    let trunk = |top| Solid::Cylinder {
+        base: [x, 0.0, z],
+        radius: radius * TRUNK,
+        height: top,
+    };
+
+    match crown {
+        Crown::Broadleaf => {
+            let middle = height - radius;
+
+            vec![
+                trunk(middle),
+                Solid::Sphere {
+                    centre: [x, middle, z],
+                    radius,
+                },
+            ]
+        }
+        Crown::Conifer => {
+            let foot = height * CONIFER_FOOT;
+
+            vec![
+                trunk(foot),
+                Solid::Cone {
+                    base: [x, foot, z],
+                    radius,
+                    height: height - foot,
+                },
+            ]
+        }
+    }
+}
+
 /// The sides and top of an upright prism over `corners`, counter-clockwise seen from above,
 /// from the ground to `height`.
 pub(super) fn prism(drawing: &mut Drawing, corners: &[Flat; 4], height: f64) {
-    let [first, second, third, fourth] = corners.map(|[x, z]| [x, height, z]);
+    for sheet in prism_faces(corners, height) {
+        drawing.quad(sheet);
+    }
+}
 
-    for (from, to) in corners.iter().zip(corners.iter().cycle().skip(1)) {
-        drawing.quad([
+/// The four sides and top lid of an upright prism over `corners`, counter-clockwise seen from
+/// above, from the ground to `height`: drawn and shading alike.
+fn prism_faces(corners: &[Flat; 4], height: f64) -> [[[f64; 3]; 4]; 5] {
+    let side = |from: Flat, to: Flat| {
+        [
             [from[0], 0.0, from[1]],
             [to[0], 0.0, to[1]],
             [to[0], height, to[1]],
             [from[0], height, from[1]],
-        ]);
-    }
+        ]
+    };
+    let lid = corners.map(|[x, z]| [x, height, z]);
 
-    drawing.quad([first, second, third, fourth]);
+    [
+        side(corners[0], corners[1]),
+        side(corners[1], corners[2]),
+        side(corners[2], corners[3]),
+        side(corners[3], corners[0]),
+        lid,
+    ]
 }
 
 /// The plan position `radius` from `centre` at the `step`th of [`ROUND`] steps round it,
