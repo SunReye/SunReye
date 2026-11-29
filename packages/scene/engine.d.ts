@@ -191,6 +191,9 @@ export interface Rectangle {
 /** A place in the scene: x, y, z. */
 export type Position = readonly [x: number, y: number, z: number];
 
+/** A triangle's three corners. */
+export type Triangle = readonly [Position, Position, Position];
+
 /** A plan position: x and z. */
 export type Flat = readonly [x: number, z: number];
 

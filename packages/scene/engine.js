@@ -2,7 +2,7 @@
 // in linear memory, `ptr << 32 | len`: the header's length, the header as JSON and the meshes'
 // bytes, which a mesh in the header names by byte offset and count.
 
-/** @import { Answer, Derived, Element, Engine, Hit, Id, Mesh, Nearby, Notice, Operation, Reading, Rectangle, Refused } from "./engine.d.ts" */
+/** @import { Answer, Derived, Element, Engine, Hit, Id, Mesh, Nearby, Notice, Operation, Reading, Rectangle, Refused, Triangle } from "./engine.d.ts" */
 
 /** @typedef {NonNullable<Mesh["finishes"]>} Finishes An item's mesh's runs. */
 
@@ -24,6 +24,7 @@
  * @property {Call} engine_begin
  * @property {Call} engine_preview
  * @property {Call} engine_rectangle
+ * @property {Call} engine_kept_free
  * @property {Call} engine_pick
  * @property {Call} engine_nearby
  * @property {Ended} engine_commit
@@ -76,6 +77,7 @@ const CALLS = [
   "engine_begin",
   "engine_preview",
   "engine_rectangle",
+  "engine_kept_free",
   "engine_pick",
   "engine_nearby",
   "engine_commit",
@@ -120,6 +122,9 @@ const isReading = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<Rectangle> | Failure} */
 const isRectangle = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<readonly Triangle[]> | Failure} */
+const isTriangles = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<Hit | null> | Failure} */
 const isHit = (value) => isReply(value);
@@ -261,6 +266,7 @@ export function openEngine(exports) {
     redo: end(exports.engine_redo),
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
     rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
+    keptFree: (face) => told(send(exports.engine_kept_free, JSON.stringify(face), isTriangles)),
     pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
     nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
     elements: () => receive(exports.engine_elements(engine), isListed).header.ok,

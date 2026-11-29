@@ -3,6 +3,7 @@
 //! [`fit`]'s, and where a row lays them [`laying`]'s.
 
 pub mod fit;
+pub mod free;
 pub mod laying;
 mod sheet;
 
@@ -108,4 +109,25 @@ pub fn datasheet(types: &[ModuleType], id: Id) -> Option<&Datasheet> {
         .iter()
         .find(|module_type| module_type.id == id)
         .map(|module_type| &module_type.datasheet)
+}
+
+/// The roof of the roof face `face` in `scene` no module may lie on, as [`free::kept`] has it;
+/// none on a face that stands upright.
+///
+/// # Errors
+/// Where `face` is no roof face.
+pub fn kept_free(
+    scene: &crate::scene::Scene,
+    face: Id,
+) -> Result<Vec<[[f64; 3]; 3]>, crate::Refusal> {
+    let found = scene.buildings.iter().find_map(|building| {
+        let part = building.parts.iter().find(|part| part.roofed(face))?;
+
+        Some((building, part.id))
+    });
+    let (building, part) =
+        found.ok_or_else(|| crate::Refusal::missing(scene.ids().contains(&face), face))?;
+    let bed = fit::Bed::of(building, (part, face), &scene.module_types, |_| false);
+
+    Ok(bed.as_ref().map(free::kept).unwrap_or_default())
 }

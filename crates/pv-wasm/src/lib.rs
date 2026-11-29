@@ -69,6 +69,8 @@ mod exports {
         engine_read => crate::engine::read;
         /// The smallest rectangle around the points of the ids given, on engine `engine`.
         engine_rectangle => crate::engine::rectangle;
+        /// The roof of a face no module may lie on, on engine `engine`.
+        engine_kept_free => crate::engine::kept_free;
         /// Begins a drag of an operation on engine `engine`.
         engine_begin => crate::engine::begin;
         /// Shows the drag of engine `engine` with new arguments.

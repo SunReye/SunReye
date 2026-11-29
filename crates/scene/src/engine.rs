@@ -8,7 +8,7 @@ use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::{
     Answer, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal,
-    Shading, Warning, document, elements, nearby, pick, reading, shading,
+    Shading, Warning, document, elements, modules, nearby, pick, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -313,6 +313,18 @@ impl Engine {
     #[must_use]
     pub fn elements(&self) -> Vec<Element> {
         elements::listed(&self.scene)
+    }
+
+    /// The roof of the roof face `face` no module may lie on (ADR 35), as triangles, each
+    /// corner x, y, z: outside its setback, round the wall lines of the parts on it, and under
+    /// its roof items. It edits nothing and is no step.
+    ///
+    /// # Errors
+    /// Refused during a drag, and for an id that is no roof face.
+    pub fn kept_free(&self, face: Id) -> Result<Vec<[[f64; 3]; 3]>, Refusal> {
+        self.idle()?;
+
+        modules::kept_free(&self.scene, face)
     }
 
     /// What the scene shades with (ADR 35): the faces and solids handed to the `pv` crate.

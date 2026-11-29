@@ -12,6 +12,7 @@ import type {
   Reading,
   Rectangle,
   Refused,
+  Triangle,
 } from "./engine.d.ts";
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
@@ -40,6 +41,10 @@ export interface Engine {
   /** The smallest rectangle around the points of `ids` (buildings, parts or points), to place a
    * ready roof on. It edits nothing and is no undo step. */
   rectangle(ids: readonly Id[]): Rectangle | Refused;
+  /** The roof of the roof face `face` no module may lie on: outside its setback, round the wall
+   * lines of the parts on it and under its roof items, as triangles 1 cm over it, which may
+   * overlap. A host shades it while the face is selected. It edits nothing and is no undo step. */
+  keptFree(face: Id): readonly Triangle[] | Refused;
   /** What a ray strikes first, and where; null where it strikes nothing. What lies in front
    * blocks. It edits nothing and is no undo step. During a drag it answers the scene as last
    * previewed, passing through what the drag moves, its ids and what they are made of. */

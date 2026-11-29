@@ -92,6 +92,16 @@ impl Bed {
         })
     }
 
+    /// The wall lines of the parts standing on the face, each on the sheet.
+    pub fn holes(&self) -> impl Iterator<Item = &[Flat]> {
+        self.holes.iter().map(|(_, hole)| hole.as_slice())
+    }
+
+    /// The footprints of the roof items of a kind lying on the face, seen from above.
+    pub fn footprints(&self) -> impl Iterator<Item = &[Flat]> {
+        self.items.iter().map(|(_, footprint)| footprint.as_slice())
+    }
+
     /// Why module `id` does not fit over `area`, naming it and what is in its way: its face
     /// where it is off it or crosses its setback, the dormer whose setback it crosses, the roof
     /// items or the modules it overlaps. None where it fits.

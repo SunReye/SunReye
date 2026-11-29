@@ -91,3 +91,50 @@ fn a_document_with_a_setback_under_zero_is_not_read() {
         }
     );
 }
+
+/// Whether the plan position `at` lies under one of `triangles`, seen from above.
+fn shaded(triangles: &[[[f64; 3]; 3]], [x, z]: [f64; 2]) -> bool {
+    triangles.iter().any(|&[a, b, c]| {
+        let side =
+            |p: [f64; 3], q: [f64; 3]| (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+        let sides = [side(a, b), side(b, c), side(c, a)];
+
+        sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+    })
+}
+
+#[test]
+fn the_roof_kept_free_is_the_setback_round_the_outline_and_under_roof_items() {
+    let mut engine = typed();
+
+    apply(
+        &mut engine,
+        &json!({"op": "add", "object": {"kind": "roofChimney"}, "place": {"part": 2, "face": 11, "centre": [3.0, 6.5]}}),
+    )
+    .unwrap();
+
+    let kept = engine.kept_free(crate::Id(11)).unwrap();
+    // 0.3 m on the roof up the 45° slope is 0.21 m seen from above.
+    let inside = 0.3 / SQRT_2;
+
+    assert!(shaded(&kept, [5.0, 8.5 - inside + 0.01]));
+    assert!(!shaded(&kept, [5.0, 8.5 - inside - 0.01]));
+    assert!(shaded(&kept, [10.3 - 0.29, 6.0]));
+    assert!(!shaded(&kept, [10.3 - 0.31, 6.0]));
+    assert!(shaded(&kept, [3.0, 6.5]));
+    assert!(!shaded(&kept, [5.0, 6.5]));
+    // Every corner on the roof, 1 cm over it.
+    assert!(
+        kept.iter()
+            .flatten()
+            .all(|&[_, y, z]| (y - (11.0 - z) - 0.01).abs() < 1e-9)
+    );
+
+    assert_eq!(
+        engine.kept_free(crate::Id(2)),
+        Err(crate::Refusal {
+            code: Code::WrongKind,
+            ids: vec![crate::Id(2)]
+        })
+    );
+}

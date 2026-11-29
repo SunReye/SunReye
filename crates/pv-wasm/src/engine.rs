@@ -103,6 +103,17 @@ pub fn rectangle(handle: u32, ids: &[u8]) -> Vec<u8> {
     })
 }
 
+/// The roof of a face no module may lie on, as triangles.
+pub fn kept_free(handle: u32, face: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Id>(face) {
+        Ok(face) => match engine.kept_free(face) {
+            Ok(triangles) => frame(&json!({ "ok": triangles }), &[]),
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
 /// What a ray strikes first, or `null`; answered during a drag too.
 pub fn pick(handle: u32, ray: &[u8]) -> Vec<u8> {
     with(handle, |engine| match parsed::<Ray>(ray) {
