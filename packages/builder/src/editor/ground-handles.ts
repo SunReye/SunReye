@@ -4,7 +4,7 @@
 // the item. Move and Rotate have the gizmo, Edit shape a fence's points. Loads no three.js.
 import type { Derived, Flat, Id } from "@sunreye/scene";
 import type { Vec3 } from "./camera.ts";
-import type { Mode } from "./filter.ts";
+import { lies, type Mode } from "./filter.ts";
 import {
   obstacleHandles,
   obstacleMiddle,
@@ -19,11 +19,9 @@ export type GroundValue =
   | ObstacleValue
   | Extract<Derived, { readonly kind: "groundSurface" | "carPlace" | "fence" }>;
 
-const GROUND_KINDS = new Set<string>(["obstacle", "groundSurface", "carPlace", "fence"]);
-
 /** Whether `value` is of something on the ground. */
 export const isGround = (value: Derived | undefined): value is GroundValue =>
-  value !== undefined && GROUND_KINDS.has(value.kind);
+  value !== undefined && lies(value.kind);
 
 /** A rectangle's corner, its sizes along x and z before its turn, the handles that size each,
  * and the way x runs. */
