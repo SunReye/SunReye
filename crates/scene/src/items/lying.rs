@@ -232,13 +232,15 @@ pub fn drawn(frame: &Frame, lying: &Lying) -> Mesh {
 /// The shading faces of `lying` on `frame` (ADR 35 *Physics*): an explicit allow-list by kind so
 /// any kind added later shades nothing unless listed here.
 pub fn shading(frame: &Frame, lying: &Lying) -> Vec<Vec<[f64; 3]>> {
-    match lying.object {
-        RoofKind::Chimney(chimney) => chimney
-            .faces(frame, lying.centre)
-            .into_iter()
-            .map(Vec::from)
-            .collect(),
-    }
+    let RoofKind::Chimney(chimney) = lying.object else {
+        return Vec::new();
+    };
+
+    chimney
+        .faces(frame, lying.centre)
+        .into_iter()
+        .map(Vec::from)
+        .collect()
 }
 
 /// What kind of element `object` is listed as.

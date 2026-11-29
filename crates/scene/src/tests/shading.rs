@@ -10,6 +10,8 @@ use super::balconies::balcony;
 use super::obstacles::obstacle;
 use super::openings::{apply, opening};
 use super::roof_chimneys::chimney;
+use super::roof_item_overlaps::existing;
+use super::roof_windows::{metre, window};
 use super::set::set;
 use super::{placed, sorted};
 use crate::{
@@ -593,9 +595,13 @@ fn add_house_items(engine: &mut Engine) -> ([Id; 2], Vec<Id>) {
         }))
         .unwrap()
         .created[0];
+    let pane = apply(engine, &window(11, [8.0, 5.0], &metre()))
+        .unwrap()
+        .created[0];
+    let field = apply(engine, &existing(11, [8.0, 7.5])).unwrap().created[0];
     let excluded = add_non_shading_wall_items(engine)
         .into_iter()
-        .chain([bare_roof])
+        .chain([bare_roof, pane, field])
         .collect();
 
     ([chimney_id, balcony_id], excluded)
