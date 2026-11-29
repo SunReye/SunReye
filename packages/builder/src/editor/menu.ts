@@ -54,13 +54,13 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening"],
+  move: ["building", "part", "point", "opening", "balcony"],
   rotate: ["building", "part", "point"],
-  resize: ["building", "part", "opening"],
+  resize: ["building", "part", "opening", "balcony"],
   [EDIT_POINTS]: ["building", "part"],
-  // Obstacles and ground items join it with the engine's (#909).
-  duplicate: ["building", "part"],
-  delete: ["building", "part", "face", "edge", "point", "opening"],
+  // Obstacles and ground items join it with the engine's (#909); an opening with #946.
+  duplicate: ["building", "part", "balcony"],
+  delete: ["building", "part", "face", "edge", "point", "opening", "balcony"],
   properties: [],
 };
 

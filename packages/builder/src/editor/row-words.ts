@@ -17,6 +17,7 @@ const ROWS = {
   frenchWindow: m.editor_row_french_window,
   frontDoor: m.editor_row_front_door,
   garageDoor: m.editor_row_garage_door,
+  balcony: m.editor_row_balcony,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a row calls its object: its name, else its kind and number. */
@@ -36,6 +37,8 @@ export function kindWords(kind: Kind): string {
   if (kind === "building") return m.editor_kind_building();
 
   if (kind === "opening") return m.editor_kind_opening();
+
+  if (kind === "balcony") return m.editor_balcony();
 
   if (kind === "part") return m.editor_kind_part();
 

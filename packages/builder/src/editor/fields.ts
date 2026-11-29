@@ -64,9 +64,24 @@ const openingOf = (values: Extract<Inspected["values"], { kind: "opening" }>): G
   ],
 });
 
-/** What is to be known of `inspected` beside their numbers: that an opening needs a new place. */
+/** A balcony's width, depth, floor and railing, each typed as Resize sizes it. */
+const balconyOf = (values: Extract<Inspected["values"], { kind: "balcony" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "balconyWidth"),
+    metres(m.editor_field_depth(), values.depth, "depth"),
+    metres(m.editor_field_floor(), values.floor, "floor"),
+    metres(m.editor_field_railing(), values.railing, "railing"),
+  ],
+});
+
+/** What is to be known of `inspected` beside their numbers: that an item on a wall needs a new
+ * place. */
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
-  inspected.some(({ values }) => values?.kind === "opening" && values.needsNewPlace)
+  inspected.some(
+    ({ values }) =>
+      (values?.kind === "opening" || values?.kind === "balcony") && values.needsNewPlace,
+  )
     ? [m.editor_needs_new_place()]
     : [];
 
@@ -75,6 +90,8 @@ export function groupsOf(one: Inspected, measured?: Measured): readonly Group[] 
   const { values } = one;
 
   if (values?.kind === "opening") return [openingOf(values)];
+
+  if (values?.kind === "balcony") return [balconyOf(values)];
 
   if (values?.kind === "face")
     return [

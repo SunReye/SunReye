@@ -9,10 +9,10 @@ import type { Level } from "./surfaces.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
  * dormer, an opening what it is. */
-export type RowName = "building" | "drawing" | "part" | "dormer" | "face" | OpeningKind;
+export type RowName = "building" | "drawing" | "part" | "dormer" | "face" | OpeningKind | "balcony";
 
 /** The kinds a level lists under a building. */
-export type Under = "part" | "face" | "opening";
+export type Under = "part" | "face" | "opening" | "balcony";
 
 export interface Row {
   readonly id: Id;
@@ -31,7 +31,7 @@ export interface Row {
 /** What each level lists under each building, kind by kind: none lists nothing, not even its
  * buildings. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
-  buildings: ["part", "opening"],
+  buildings: ["part", "opening", "balcony"],
   modules: ["face"],
 };
 
@@ -49,7 +49,7 @@ function counter(): (name: RowName) => number {
 }
 
 const nameOf = ({ kind, standing, opening }: Element): RowName => {
-  if (kind === "face") return "face";
+  if (kind === "face" || kind === "balcony") return kind;
 
   if (kind === "opening") return opening ?? "window";
 
@@ -124,6 +124,11 @@ function rowsOf(
 
 const NONE: readonly Row[] = [];
 
+/** The kinds a row lists under a building, any level's. */
+const LISTED = new Set<string>(["part", "face", "opening", "balcony"] satisfies Under[]);
+
+const isUnder = (kind: string | undefined): kind is Under => kind !== undefined && LISTED.has(kind);
+
 /** The rows shown, made again only once the level, the filter or the scene's elements changed,
  * never while a drag runs, and the selection a row clicked makes. */
 export class Listing {
@@ -161,8 +166,7 @@ export class Listing {
   select(id: Id): Picked | undefined {
     const kind = this.#picks.known.elementOf(id)?.kind;
 
-    if (kind !== "building" && kind !== "part" && kind !== "face" && kind !== "opening")
-      return undefined;
+    if (kind !== "building" && !isUnder(kind)) return undefined;
 
     if (!this.#picks.filter.pickable.includes(kind)) return undefined;
 
