@@ -2,7 +2,7 @@
 //! reached from. Where an item stands, and what a split or a join makes of that place, is the
 //! scene's and the operations' (ADR 30): a kind adds what it is, never a second anchoring.
 //!
-//! A new kind is a variant of the scene's object for its anchoring ([`WallObject`]), a module
+//! A new kind is a variant of the scene's object for its anchoring ([`WallKind`]), a module
 //! here, and an arm in each function below: the matches are exhaustive, so the compiler names
 //! every one.
 
@@ -15,7 +15,7 @@ pub use wall::Wall;
 
 use crate::flat::Flat;
 use crate::roof;
-use crate::scene::{Building, Item, Scene, WallObject};
+use crate::scene::{Building, Item, Scene, WallKind};
 use crate::{Code, Derived, Id, Kind, Mesh, Refusal, Struck};
 
 /// A wall item that is something: its place, and what it is.
@@ -26,7 +26,7 @@ pub struct Stood {
     pub edge: Id,
     pub offset: f64,
     pub width: f64,
-    pub object: WallObject,
+    pub object: WallKind,
 }
 
 impl Stood {
@@ -72,9 +72,9 @@ impl Stood {
 
 /// Whether `object` has the sizes its kind needs, whatever wall it stands on: one without could
 /// not have been added.
-pub const fn sound(object: &WallObject) -> bool {
+pub const fn sound(object: &WallKind) -> bool {
     match object {
-        WallObject::Opening(opening) => opening.sized(),
+        WallKind::Opening(opening) => opening.sized(),
     }
 }
 
@@ -104,7 +104,7 @@ pub fn broken(
     stood: &Stood,
     against: Against,
 ) -> Option<Refusal> {
-    let WallObject::Opening(opening) = stood.object;
+    let WallKind::Opening(opening) = stood.object;
 
     if let Some(code) = opening.broken(wall, stood.span()) {
         let ids = if code == Code::InvalidNumber {
@@ -133,7 +133,7 @@ fn sharing(
     against: Against,
     apart: f64,
 ) -> Vec<Id> {
-    let WallObject::Opening(opening) = stood.object;
+    let WallKind::Opening(opening) = stood.object;
     let [from, to] = stood.span();
     let beside = building.items.iter().filter_map(Stood::of).filter(|other| {
         let judged = against == Against::Every || other.id < stood.id;
@@ -141,7 +141,7 @@ fn sharing(
         judged && other.id != stood.id && other.edge == stood.edge
     });
     let shared = beside.filter(|other| {
-        let WallObject::Opening(theirs) = other.object;
+        let WallKind::Opening(theirs) = other.object;
 
         opening.shares(wall, [from - apart, to + apart], (&theirs, other.span()))
     });
@@ -165,7 +165,7 @@ pub fn free(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
     offsets
         .take_while(|offset| *offset <= last + crate::flat::NEAR)
         .find(|&offset| {
-            let WallObject::Opening(opening) = stood.object;
+            let WallKind::Opening(opening) = stood.object;
             let at = Stood { offset, ..*stood };
 
             opening.broken(wall, at.span()).is_none()
@@ -175,12 +175,12 @@ pub fn free(building: &Building, wall: &Wall, stood: &Stood) -> Option<f64> {
 
 /// Where `object`, `width` wide, goes at the wall spot `along` metres from the edge's start of
 /// `wall` and `height` above its foot (ADR 35): its offset, and it as it stands there.
-pub fn at_spot(wall: &Wall, width: f64, object: WallObject, spot: [f64; 2]) -> (f64, WallObject) {
+pub fn at_spot(wall: &Wall, width: f64, object: WallKind, spot: [f64; 2]) -> (f64, WallKind) {
     match object {
-        WallObject::Opening(opening) => {
+        WallKind::Opening(opening) => {
             let (offset, opening) = opening.at_spot(wall, width, spot);
 
-            (offset, WallObject::Opening(opening))
+            (offset, WallKind::Opening(opening))
         }
     }
 }
@@ -258,12 +258,12 @@ fn changed(
     let (building, at, stood) = found.ok_or_else(|| missing(id))?;
     // Its wall gone, it has nowhere to go along: it is placed again, not moved.
     let wall = wall_of(building, stood.part, stood.edge).ok_or_else(|| missing(stood.edge))?;
-    let WallObject::Opening(opening) = stood.object;
+    let WallKind::Opening(opening) = stood.object;
     let ([offset, end], opening) = opening.changed(&wall, stood.span(), change(&wall), keeping);
     let stood = Stood {
         offset,
         width: end - offset,
-        object: WallObject::Opening(opening),
+        object: WallKind::Opening(opening),
         ..stood
     };
 
@@ -280,7 +280,7 @@ fn changed(
 /// What the engine reads of `stood`, on `wall` where its wall still stands.
 pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Derived {
     match stood.object {
-        WallObject::Opening(Opening { kind, height, sill }) => {
+        WallKind::Opening(Opening { kind, height, sill }) => {
             let span = stood.span();
 
             Derived::Opening {
@@ -302,20 +302,20 @@ pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Der
 /// `stood` as it is drawn on `wall`.
 pub fn drawn(wall: &Wall, stood: &Stood) -> Mesh {
     match stood.object {
-        WallObject::Opening(opening) => opening.drawn(wall, stood.span()),
+        WallKind::Opening(opening) => opening.drawn(wall, stood.span()),
     }
 }
 
 /// What kind of element `object` is listed as, and an opening's own kind.
-pub const fn listed(object: &WallObject) -> (Kind, Option<OpeningKind>) {
+pub const fn listed(object: &WallKind) -> (Kind, Option<OpeningKind>) {
     match object {
-        WallObject::Opening(opening) => (Kind::Opening, Some(opening.kind)),
+        WallKind::Opening(opening) => (Kind::Opening, Some(opening.kind)),
     }
 }
 
 /// What a ray strikes where it strikes `object`.
-pub const fn struck(object: &WallObject) -> Struck {
+pub const fn struck(object: &WallKind) -> Struck {
     match object {
-        WallObject::Opening(_) => Struck::Opening,
+        WallKind::Opening(_) => Struck::Opening,
     }
 }

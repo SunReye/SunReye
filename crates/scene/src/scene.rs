@@ -46,7 +46,7 @@ pub enum Item {
         width: f64,
         /// What it is (ADR 35); none for one that is only a place.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        object: Option<WallObject>,
+        object: Option<WallKind>,
     },
     /// Lies on the roof face `face` of its part, about the plan position `centre`.
     Roof {
@@ -61,7 +61,7 @@ pub enum Item {
 /// joins here, and in `items`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum WallObject {
+pub enum WallKind {
     Opening(Opening),
 }
 

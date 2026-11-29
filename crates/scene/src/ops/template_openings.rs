@@ -6,7 +6,7 @@
 use super::place_template::Template;
 use crate::draft::Draft;
 use crate::items::{self, Against, Opening, OpeningKind, Stood};
-use crate::scene::WallObject;
+use crate::scene::WallKind;
 
 /// A template's sides, in its wall lines' order: each wall runs from its left end, seen from
 /// outside.
@@ -99,7 +99,7 @@ pub(super) fn stand(template: Template, draft: &mut Draft<'_>) {
             edge,
             offset: planned.middle - usual.width / 2.0,
             width: usual.width,
-            object: WallObject::Opening(Opening {
+            object: WallKind::Opening(Opening {
                 kind: planned.kind,
                 height: usual.height,
                 sill: usual.sill,

@@ -4,7 +4,7 @@ use super::shape;
 use crate::draft::Draft;
 use crate::items::{self, Against, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
-use crate::scene::{Building, Scene, WallObject};
+use crate::scene::{Building, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
 
 /// A new object of a kind, at its place (ADR 31): an opening on a wall (ADR 35). Its building
@@ -43,7 +43,7 @@ pub enum Place {
 impl Object {
     /// Its width along its wall and what it is, each size its kind's usual one where none is
     /// given.
-    fn sized(self) -> (f64, WallObject) {
+    fn sized(self) -> (f64, WallKind) {
         let Self::Opening {
             opening,
             width,
@@ -51,7 +51,7 @@ impl Object {
             sill,
         } = self;
         let usual = opening.usual();
-        let object = WallObject::Opening(Opening {
+        let object = WallKind::Opening(Opening {
             kind: opening,
             height: height.unwrap_or(usual.height),
             sill: sill.unwrap_or(usual.sill),
