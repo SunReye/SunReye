@@ -26,6 +26,40 @@ impl Drawing {
             .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
     }
 
+    /// A closed box from `[right, up, out]` corner `from` to `to`, `place` taking a corner to
+    /// x, y and z: six sheets, each counter-clockwise seen from outside the box. `place` keeps
+    /// the frame's turn: right, up and out run as x, y and z do.
+    pub fn block(&mut self, place: impl Fn([f64; 3]) -> [f64; 3], from: [f64; 3], to: [f64; 3]) {
+        let ([r, u, o], [right, top, out]) = (from, to);
+        let sheets = [
+            [
+                [r, u, out],
+                [right, u, out],
+                [right, top, out],
+                [r, top, out],
+            ],
+            [[r, u, o], [r, top, o], [right, top, o], [right, u, o]],
+            [
+                [r, top, o],
+                [r, top, out],
+                [right, top, out],
+                [right, top, o],
+            ],
+            [[r, u, o], [right, u, o], [right, u, out], [r, u, out]],
+            [
+                [right, u, o],
+                [right, top, o],
+                [right, top, out],
+                [right, u, out],
+            ],
+            [[r, u, o], [r, u, out], [r, top, out], [r, top, o]],
+        ];
+
+        for sheet in sheets {
+            self.quad(sheet.map(&place));
+        }
+    }
+
     /// Names what was laid out since the last run as drawn in `finish`; nothing where that is
     /// nothing.
     pub fn finish(&mut self, finish: Finish) {

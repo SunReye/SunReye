@@ -48,6 +48,8 @@ pub enum Kind {
     RoofItem,
     /// A window or a door: a wall item of that kind.
     Opening,
+    /// A balcony: a wall item of that kind.
+    Balcony,
 }
 
 /// Every element of `scene`, by id.

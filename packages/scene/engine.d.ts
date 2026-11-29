@@ -1,6 +1,7 @@
 // The geometry engine's calls and answers (ADRs 30, 31), as `crates/scene` gives them.
 
 import type {
+  BalconyValues,
   Covering,
   Finish,
   Id,
@@ -96,7 +97,8 @@ export type Derived =
       readonly face: Id;
       readonly centre: readonly [number, number];
       readonly needsNewPlace: boolean;
-    };
+    }
+  | BalconyValues;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
  * under its wall-line edge's. */
@@ -130,6 +132,7 @@ export type Code =
   | "open_part"
   | "other_operation"
   | "overhang_shrunk"
+  | "overlapping_balcony"
   | "overlapping_opening"
   | "overlapping_part"
   | "past_wall_end"
@@ -184,7 +187,7 @@ export interface Ray {
 
 /** What kind of element a ray strikes: only these have a surface. An opening is struck in front
  * of its wall. */
-export type Struck = "face" | "wall" | "opening";
+export type Struck = "face" | "wall" | "opening" | "balcony";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
@@ -228,7 +231,8 @@ export type ElementKind =
   | "point"
   | "wallItem"
   | "roofItem"
-  | "opening";
+  | "opening"
+  | "balcony";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {

@@ -52,6 +52,12 @@ pub enum Resize {
     Height { id: Id, value: f64 },
     /// An opening's sill: it goes up or down its wall as it is.
     Sill { id: Id, value: f64 },
+    /// A balcony's depth out from its wall.
+    Depth { id: Id, value: f64 },
+    /// A balcony's railing height above its floor.
+    Railing { id: Id, value: f64 },
+    /// A balcony's floor height: it goes up or down its wall as it is.
+    Floor { id: Id, value: f64 },
 }
 
 /// Sizes the item `id` of a kind.
@@ -81,7 +87,16 @@ impl Resize {
             Self::Width { id, value } => return item(draft, id, Change::Width(value)),
             Self::Height { id, value } => return item(draft, id, Change::Height(value)),
             Self::Sill { id, value } => return item(draft, id, Change::Sill(value)),
+            Self::Depth { id, value } => return item(draft, id, Change::Depth(value)),
+            Self::Railing { id, value } => return item(draft, id, Change::Railing(value)),
+            Self::Floor { id, value } => return item(draft, id, Change::Floor(value)),
         };
+
+        self.building(draft, id, handle)
+    }
+
+    /// Sizes the building `id` by `handle`, one of its edges, corners, faces or parts.
+    fn building(&self, draft: &mut Draft<'_>, id: Id, handle: Id) -> Result<(), Refusal> {
         let scene = &draft.scene;
         let missing = |id| Refusal {
             code: if scene.ids().contains(&id) {
@@ -98,7 +113,12 @@ impl Resize {
 
         let resized = match *self {
             // An item's handles: taken above.
-            Self::Width { .. } | Self::Height { .. } | Self::Sill { .. } => return Ok(()),
+            Self::Width { .. }
+            | Self::Height { .. }
+            | Self::Sill { .. }
+            | Self::Depth { .. }
+            | Self::Railing { .. }
+            | Self::Floor { .. } => return Ok(()),
             Self::Pitch { face, value, .. } => return SetPitch { face, pitch: value }.run(draft),
             Self::EaveHeight { part, value, .. } => raised(building, part, value, draft)?,
             Self::Edge { .. } | Self::Corner { .. } => {
@@ -131,7 +151,12 @@ impl Resize {
     fn pulls(&self, building: &Building) -> Result<Option<(Vec<Pull>, Id)>, Refusal> {
         match *self {
             // An item's handles are none of a building's.
-            Self::Width { .. } | Self::Height { .. } | Self::Sill { .. } => Ok(None),
+            Self::Width { .. }
+            | Self::Height { .. }
+            | Self::Sill { .. }
+            | Self::Depth { .. }
+            | Self::Railing { .. }
+            | Self::Floor { .. } => Ok(None),
             Self::Edge { edge, value, .. } => {
                 let Some(wall) = walls(building).find(|wall| wall.id == edge) else {
                     return Ok(None);

@@ -6,6 +6,7 @@ use super::regenerate::rename;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::{Flat, meet, shared};
+use crate::items;
 use crate::scene::{Building, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
@@ -14,6 +15,9 @@ use crate::{Code, Id, Refusal};
 ///
 /// A copied building is a building of its own and keeps its recipe and items. A copied part
 /// stays a part of its building, with the parts standing on its faces and the items on it.
+///
+/// Or copies items of a kind, each to the first free place to its right on its own wall, else
+/// the first free place on it (ADR 35): they are copied alone.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Duplicate {
@@ -29,6 +33,10 @@ struct Piece {
 
 impl Duplicate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        if self.ids.iter().any(|id| items::holds(draft.scene, *id)) {
+            return self.items(draft);
+        }
+
         self.kinds(draft.scene)?;
 
         let pieces: Vec<Piece> = draft
@@ -85,6 +93,29 @@ impl Duplicate {
         }
 
         Ok(())
+    }
+
+    /// Copies items of a kind, each on its own wall; refuses anything else named with them.
+    fn items(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let (stood, others): (Vec<Id>, Vec<Id>) = self
+            .ids
+            .iter()
+            .partition(|id| items::holds(draft.scene, **id));
+
+        selection::known(draft.scene, &others)?;
+
+        if !others.is_empty() {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: others,
+            });
+        }
+
+        stood.iter().try_for_each(|&id| {
+            let copy = draft.id();
+
+            items::duplicated(draft.scene, id, copy)
+        })
     }
 
     /// Refuses ids that are no building and no part.

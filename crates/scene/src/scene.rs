@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
-use crate::items::Opening;
+use crate::items::{Balcony, Opening};
 use crate::{LHouse, PlaceRoof};
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
@@ -66,6 +66,7 @@ pub enum Item {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum WallKind {
     Opening(Opening),
+    Balcony(Balcony),
 }
 
 impl Item {

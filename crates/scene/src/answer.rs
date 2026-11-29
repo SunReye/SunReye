@@ -117,6 +117,29 @@ pub enum Derived {
         along: Option<Flat>,
         needs_new_place: bool,
     },
+    /// A balcony (ADR 35): where it stands as a wall item, its size, and whether it has lost
+    /// its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    Balcony {
+        part: Id,
+        edge: Id,
+        offset: f64,
+        width: f64,
+        /// Metres from the wall's foot under it, at its highest, to its floor.
+        floor: f64,
+        depth: f64,
+        railing: f64,
+        /// Its floor's corner on the wall at the edge's start side: x, y, z. None where its
+        /// wall is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 3]>,
+        /// The level directions its wall runs and out of it, one long: x and z.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        along: Option<Flat>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        out: Option<Flat>,
+        needs_new_place: bool,
+    },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {
@@ -199,8 +222,11 @@ pub enum Code {
     OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
-    /// An opening would share wall with another.
+    /// An opening would share wall with another, or a balcony's slab cross one.
     OverlappingOpening,
+    /// A balcony would overlap another between slab underside and railing top, or an opening
+    /// cross a balcony's slab.
+    OverlappingBalcony,
     /// A part placed, traced or moved would stand where another part on the same face stands.
     OverlappingPart,
     /// A wall item would reach past an end of its wall.

@@ -182,6 +182,7 @@
   "editor_refusal_open_part": "Ein offener Baukörper hat keine Wände.",
   "editor_refusal_no_room": "Keine Wand hat dafür Platz.",
   "editor_refusal_overlapping_opening": "Dort ist schon eine Öffnung.",
+  "editor_refusal_overlapping_balcony": "Dort ist schon ein Balkon.",
   "editor_refusal_past_wall_end": "Das ragte über das Ende der Wand.",
   "editor_add_opening": "Öffnung hinzufügen",
   "editor_opening_window": "Fenster",

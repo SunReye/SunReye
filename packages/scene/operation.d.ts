@@ -3,6 +3,7 @@
 import type {
   AddedObject,
   AddedPlace,
+  BalconyHandle,
   Id,
   ReadyDormer,
   ReadyRoof,
@@ -163,7 +164,7 @@ export type Operation =
           readonly value: number;
         }
       | {
-          /** An opening's width in metres: its far side goes, its near end stays. */
+          /** An opening's or a balcony's width: its far side goes, its near end stays. */
           readonly handle: "width";
           readonly value: number;
         }
@@ -177,6 +178,7 @@ export type Operation =
           readonly handle: "sill";
           readonly value: number;
         }
+      | BalconyHandle
     ))
   | {
       /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them

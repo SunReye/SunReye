@@ -2,12 +2,12 @@ use serde::Deserialize;
 
 use super::shape;
 use crate::draft::Draft;
-use crate::items::{self, Against, Opening, OpeningKind, Stood, Wall};
+use crate::items::{self, Against, Balcony, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
 
-/// A new object of a kind, at its place (ADR 31): an opening on a wall (ADR 35). Its building
+/// A new object of a kind, at its place (ADR 31): an opening or a balcony on a wall (ADR 35). Its building
 /// keeps its recipe.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -25,6 +25,12 @@ pub enum Object {
         width: Option<f64>,
         height: Option<f64>,
         sill: Option<f64>,
+    },
+    Balcony {
+        width: Option<f64>,
+        floor: Option<f64>,
+        depth: Option<f64>,
+        railing: Option<f64>,
     },
 }
 
@@ -44,20 +50,38 @@ impl Object {
     /// Its width along its wall and what it is, each size its kind's usual one where none is
     /// given.
     fn sized(self) -> (f64, WallKind) {
-        let Self::Opening {
-            opening,
-            width,
-            height,
-            sill,
-        } = self;
-        let usual = opening.usual();
-        let object = WallKind::Opening(Opening {
-            kind: opening,
-            height: height.unwrap_or(usual.height),
-            sill: sill.unwrap_or(usual.sill),
-        });
+        match self {
+            Self::Opening {
+                opening,
+                width,
+                height,
+                sill,
+            } => {
+                let usual = opening.usual();
+                let object = WallKind::Opening(Opening {
+                    kind: opening,
+                    height: height.unwrap_or(usual.height),
+                    sill: sill.unwrap_or(usual.sill),
+                });
 
-        (width.unwrap_or(usual.width), object)
+                (width.unwrap_or(usual.width), object)
+            }
+            Self::Balcony {
+                width,
+                floor,
+                depth,
+                railing,
+            } => {
+                let (usual_width, usual) = Balcony::USUAL;
+                let object = WallKind::Balcony(Balcony {
+                    floor: floor.unwrap_or(usual.floor),
+                    depth: depth.unwrap_or(usual.depth),
+                    railing: railing.unwrap_or(usual.railing),
+                });
+
+                (width.unwrap_or(usual_width), object)
+            }
+        }
     }
 }
 
