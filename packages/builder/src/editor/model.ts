@@ -15,13 +15,12 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from "three";
-import type { Point } from "../scene/geometry.ts";
 import { clay, roofing } from "../scene/materials.ts";
 import { finished, PLAIN } from "./finished.ts";
 import { Glow } from "./glow.ts";
 import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
 import { Lying } from "./lying.ts";
-import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
+import { outlineOf, surfaceOf, trimmed, type Outline, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
 
@@ -62,8 +61,8 @@ export class Model {
   /** Each tinted mesh's colour: a part's own roof or wall colour. */
   readonly #tints = new Map<Id, string>();
   readonly #surfaces = new Map<Id, Surface | "item">();
-  /** Each roof face's corners, where its trim lies. */
-  readonly #outlines = new Map<Id, readonly Point[]>();
+  /** Each roof face's corners, where its trim lies, and its colour. */
+  readonly #outlines = new Map<Id, Outline>();
   #trim: InstancedMesh[] = [];
   #red: readonly Id[] = NONE;
   /** The roof view's face; none outside it. */
@@ -179,7 +178,7 @@ export class Model {
     if (mesh.tint === undefined) this.#tints.delete(id);
     else this.#tints.set(id, mesh.tint);
 
-    if (surface === "roof") this.#outlines.set(id, outlineOf(mesh));
+    if (surface === "roof") this.#outlines.set(id, { corners: outlineOf(mesh), colour: mesh.tint });
     else this.#outlines.delete(id);
 
     if (solid !== undefined) solid.material = this.#materialOf(id);
