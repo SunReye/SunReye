@@ -1255,6 +1255,7 @@ dependencies = [
  "parry3d-f64",
  "serde",
  "serde_json",
+ "sunreye-pv",
 ]
 
 [[package]]
