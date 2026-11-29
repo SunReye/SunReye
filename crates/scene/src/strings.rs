@@ -262,19 +262,6 @@ pub fn unused_name(scene: &Scene) -> String {
     names.find(|name| !taken(name)).unwrap_or_default()
 }
 
-/// Each module of `building` wired into a string of `scene`, with that string.
-pub fn wiring(scene: &Scene, building: &Building) -> Vec<(Id, Id)> {
-    let modules = building
-        .fields
-        .iter()
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id);
-
-    modules
-        .filter_map(|module| Some((module, of(scene, module)?)))
-        .collect()
-}
-
 /// Takes out of the strings the modules `scene` no longer holds: wiring goes with its module.
 pub fn forget_lost_modules(scene: &mut Scene) {
     let held: Vec<Id> = scene

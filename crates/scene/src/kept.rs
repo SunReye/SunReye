@@ -13,7 +13,7 @@ use crate::ground::OnGround;
 use crate::items::{self, Lying, Stood};
 use crate::pick::Struck;
 use crate::scene::{Building, RoofKind, Scene};
-use crate::{Answer, Derived, Id, Mesh, Reading, reading, strings};
+use crate::{Answer, Derived, Id, Mesh, Reading, reading};
 
 /// What each building of a scene, and each thing on its ground, is drawn with.
 #[derive(Clone, Debug, Default)]
@@ -23,7 +23,8 @@ pub struct Kept {
 }
 
 /// One building's meshes and values, as `reading::whole` gives them, and its roof faces and walls
-/// as one triangle mesh for rays.
+/// as one triangle mesh for rays. Its modules carry no string: wiring is not drawn, so a step that
+/// only wires meshes nothing, and the answers lay the scene's wiring over what is kept.
 #[derive(Debug)]
 pub struct Drawn {
     pub reading: Reading,
@@ -61,7 +62,7 @@ impl Kept {
             let kept = sources.iter().find_map(|(source, kept)| {
                 let was = source.buildings.iter().find(|was| was.id == building.id);
 
-                was.filter(|was| same((source, was), (scene, building)))
+                was.filter(|was| *was == building)
                     .and_then(|_| kept.buildings.get(&building.id))
             });
 
@@ -98,37 +99,122 @@ impl Kept {
         drawn.map(AsRef::as_ref)
     }
 
-    /// Everything kept, as a host draws it from nothing.
-    pub fn all(&self) -> Reading {
+    /// Everything kept, as a host draws it from nothing, its modules in the strings `scene` wires
+    /// them into.
+    pub fn all(&self, scene: &Scene) -> Reading {
         let mut all = Reading::default();
+        let strung = wired(scene);
 
         for drawn in self.buildings.values().chain(self.ground.values()) {
             all.meshes.extend(drawn.reading.meshes.clone());
-            all.derived.extend(drawn.reading.derived.clone());
+            all.derived.extend(
+                drawn
+                    .reading
+                    .derived
+                    .iter()
+                    .map(|(&id, value)| (id, strung_into(value.clone(), id, &strung))),
+            );
         }
 
         all
     }
 }
 
-/// Whether `was` in its scene is drawn as `building` in its own: the same, its modules wired
-/// into the same strings, which a module reads with its building.
-fn same((source, was): (&Scene, &Building), (scene, building): (&Scene, &Building)) -> bool {
-    was == building && strings::wiring(source, was) == strings::wiring(scene, building)
+/// The string each module of `scene` is wired into.
+fn wired(scene: &Scene) -> BTreeMap<Id, Id> {
+    let strings = scene.strings.iter();
+
+    strings
+        .flat_map(|string| string.modules.iter().map(|&module| (module, string.id)))
+        .collect()
+}
+
+/// `value`, a module's, in the string `strung` wires module `id` into; any other as it is.
+fn strung_into(mut value: Derived, id: Id, strung: &BTreeMap<Id, Id>) -> Derived {
+    if let Derived::Module { string, .. } = &mut value {
+        *string = strung.get(&id).copied();
+    }
+
+    value
+}
+
+/// The modules in the buildings that stand as they were (`unchanged`), as `now` kept them, that
+/// the strings of `after` wire into other strings than before: all that wiring changes of them.
+fn rewired(
+    (was, strung): (&BTreeMap<Id, Id>, &BTreeMap<Id, Id>),
+    unchanged: &BTreeSet<Id>,
+    (after, now): (&Scene, &Kept),
+) -> Vec<(Id, Derived)> {
+    let moved = was
+        .keys()
+        .chain(strung.keys())
+        .filter(|id| was.get(id) != strung.get(id));
+
+    moved
+        .filter_map(|&module| {
+            let held = after
+                .buildings
+                .iter()
+                .filter(|building| unchanged.contains(&building.id));
+            let value = held
+                .filter_map(|building| now.drawn(building.id))
+                .find_map(|drawn| drawn.reading.derived.get(&module))?;
+
+            Some((module, strung_into(value.clone(), module, strung)))
+        })
+        .collect()
+}
+
+/// The string each module is wired into before a step and after it.
+type Wiring = (BTreeMap<Id, Id>, BTreeMap<Id, Id>);
+
+/// The meshes and values of `now` that differ from `then`, the building's modules in the strings
+/// their scene wires them into; `new` are the ids the scene holds.
+fn redrawn((then, now): (&Reading, &Reading), (new, strung): (&BTreeSet<Id>, &Wiring)) -> Reading {
+    let (was_strung, now_strung) = strung;
+    let mut changed = Reading::default();
+
+    // An element that stays while its mesh goes, as an edge whose wall does, is drawn again as
+    // nothing.
+    let gone = then.meshes.keys().filter(|id| new.contains(id));
+    let gone = gone.filter(|id| !now.meshes.contains_key(id));
+
+    changed.meshes.extend(gone.map(|&id| (id, Mesh::default())));
+    changed.meshes.extend(
+        now.meshes
+            .iter()
+            .filter(|(id, mesh)| then.meshes.get(id) != Some(mesh))
+            .map(|(&id, mesh)| (id, mesh.clone())),
+    );
+    changed
+        .derived
+        .extend(now.derived.iter().filter_map(|(&id, value)| {
+            let value = strung_into(value.clone(), id, now_strung);
+            let before = then
+                .derived
+                .get(&id)
+                .map(|was| strung_into(was.clone(), id, was_strung));
+
+            (before.as_ref() != Some(&value)).then_some((id, value))
+        }));
+
+    changed
 }
 
 /// What turned the scene `before` into `after`, each with its kept meshes: the meshes and values
-/// that differ, building by building.
+/// that differ, building by building, the modules in the strings their scene wires them into.
 pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -> Answer {
     let old: BTreeSet<Id> = before.ids().into_iter().collect();
     let new: BTreeSet<Id> = after.ids().into_iter().collect();
+    let wirings = (wired(before), wired(after));
     let mut changed = Reading::default();
     let empty = Reading::default();
+    let mut unchanged = BTreeSet::new();
 
     let buildings = after.buildings.iter().map(|building| {
         let was = before.buildings.iter().find(|was| was.id == building.id);
 
-        let same = was.is_some_and(|was| same((before, was), (after, building)));
+        let same = was.is_some_and(|was| was == building);
 
         (building.id, was.is_some(), same)
     });
@@ -140,6 +226,8 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
 
     for (id, was, same) in buildings.chain(ground) {
         if same {
+            unchanged.insert(id);
+
             continue;
         }
 
@@ -150,26 +238,15 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
         let Some(now) = now.drawn(id).map(|drawn| &drawn.reading) else {
             continue;
         };
+        let differs = redrawn((then, now), (&new, &wirings));
 
-        // An element that stays while its mesh goes, as an edge whose wall does, is drawn
-        // again as nothing.
-        let gone = then.meshes.keys().filter(|id| new.contains(id));
-        let gone = gone.filter(|id| !now.meshes.contains_key(id));
-
-        changed.meshes.extend(gone.map(|&id| (id, Mesh::default())));
-        changed.meshes.extend(
-            now.meshes
-                .iter()
-                .filter(|(id, mesh)| then.meshes.get(id) != Some(mesh))
-                .map(|(&id, mesh)| (id, mesh.clone())),
-        );
-        changed.derived.extend(
-            now.derived
-                .iter()
-                .filter(|(id, value)| then.derived.get(id) != Some(value))
-                .map(|(&id, value)| (id, value.clone())),
-        );
+        changed.meshes.extend(differs.meshes);
+        changed.derived.extend(differs.derived);
     }
+
+    changed
+        .derived
+        .extend(rewired((&wirings.0, &wirings.1), &unchanged, (after, now)));
 
     Answer {
         created: new.difference(&old).copied().collect(),
@@ -184,7 +261,14 @@ fn drawn(building: &Building, scene: &Scene) -> Drawn {
     #[cfg(test)]
     MESHED.with(|meshed| meshed.set(meshed.get() + 1));
 
-    let reading = reading::whole(building, scene);
+    let mut reading = reading::whole(building, scene);
+
+    for value in reading.derived.values_mut() {
+        if let Derived::Module { string, .. } = value {
+            *string = None;
+        }
+    }
+
     let surfaces = surfaces(building, &reading);
 
     Drawn { reading, surfaces }

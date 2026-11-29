@@ -146,3 +146,33 @@ fn a_ray_that_passes_every_building_by_tests_no_triangle() {
     assert_eq!(engine.pick(&down(30.0, 30.0)).unwrap(), None);
     assert_eq!(tested() - before, 0);
 }
+
+#[test]
+fn wiring_a_module_meshes_no_building_and_the_kept_values_are_still_a_fresh_builds() {
+    let mut engine = super::wiring::laid();
+
+    // A string of one module, then moved, a second one added, and one taken out.
+    for call in [
+        super::wiring::wire(&[15], &serde_json::json!(18)),
+        super::wiring::wire(&[16, 17], &serde_json::json!("new")),
+        super::wiring::wire(&[17], &serde_json::json!(18)),
+        super::wiring::unwire(&[15]),
+    ] {
+        let meshed = meshed(&mut engine, |engine| {
+            super::openings::apply(engine, &call).unwrap();
+        });
+
+        assert_eq!(meshed, 0, "{call}");
+        fresh(&engine);
+    }
+
+    for _ in 0..4 {
+        assert_eq!(
+            meshed(&mut engine, |engine| {
+                engine.undo().unwrap();
+            }),
+            0
+        );
+        fresh(&engine);
+    }
+}

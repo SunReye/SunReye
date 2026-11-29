@@ -86,7 +86,7 @@ impl Engine {
         let answer = Answer {
             created,
             deleted,
-            changed: kept.all(),
+            changed: kept.all(&scene),
             warnings: Vec::new(),
         };
 
@@ -455,12 +455,12 @@ impl Engine {
     /// The kept meshes, and a fresh build of the same scene's.
     #[cfg(test)]
     pub(crate) fn kept(&self) -> Reading {
-        self.kept.all()
+        self.kept.all(&self.scene)
     }
 
     #[cfg(test)]
     pub(crate) fn fresh(&self) -> Reading {
-        Kept::of(&self.scene).all()
+        Kept::of(&self.scene).all(&self.scene)
     }
 
     /// Refuses during a drag: only its preview, commit and cancel are taken then, and the reads
