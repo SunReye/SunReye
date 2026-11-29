@@ -2,6 +2,7 @@
 // of them beside `Derived` in `engine.d.ts`.
 
 import type { Datasheet } from "./schema.d.ts";
+import type { Position } from "./engine.d.ts";
 import type { Carrier, Id, Orientation } from "./names.d.ts";
 
 /** A type copied by value into the document: a module type, from the core's library or the
@@ -52,9 +53,6 @@ export interface ModuleFieldValues {
   readonly needsNewPlace: boolean;
 }
 
-/** A point or a way in the scene: x, y, z. */
-type Vector = readonly [number, number, number];
-
 /** A module, drawn by a host from its place alone, all of them in one instanced draw: from
  * `corner` its sides run `across` and `up`, each as long as the module. */
 export interface ModuleValues {
@@ -65,9 +63,9 @@ export interface ModuleValues {
   readonly at: readonly [number, number];
   readonly orientation: Orientation;
   /** None of the three where its face is gone. */
-  readonly corner?: Vector;
-  readonly across?: Vector;
-  readonly up?: Vector;
+  readonly corner?: Position;
+  readonly across?: Position;
+  readonly up?: Position;
   /** It is off its face, crosses its setback, or overlaps a roof item or a module of a lower
    * id. */
   readonly needsNewPlace: boolean;
