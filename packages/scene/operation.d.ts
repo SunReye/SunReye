@@ -198,10 +198,10 @@ export type Operation =
     }
   | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
-       * naming the buildings in the way). A box and a hedge add the angle to their rotation. */
+       * naming the buildings in the way) or lays a part onto another standing on its face
+       * (`overlapping_part`, naming both). A box and a hedge add the angle to their rotation. */
       readonly op: "rotate";
-      /** Buildings, parts and points, turned as one group; or roof chimneys, each in its face
-       * about its own centre. */
+      /** Buildings, parts, points and ground items as one group; or roof items, each alone. */
       readonly ids: readonly Id[];
       /** x and z. */
       readonly centre: readonly [number, number];

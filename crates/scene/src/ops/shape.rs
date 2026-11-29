@@ -573,8 +573,8 @@ pub fn overlapping(scene: &Scene, buildings: &[Id]) -> Vec<[Id; 2]> {
     .collect()
 }
 
-/// Ends a Move in `buildings`: refused where it laid a part onto another standing on its face
-/// (ADR 31), which it did not share ground with `before`. Named are the parts.
+/// Ends a Move or a Rotate in `buildings`: refused where it laid a part onto another standing on
+/// its face (ADR 31), which it did not share ground with `before`. Named are the parts.
 pub fn unlapped(scene: &Scene, buildings: &[Id], before: &[[Id; 2]]) -> Result<(), Refusal> {
     let now = overlapping(scene, buildings);
     let laid: BTreeSet<Id> = now

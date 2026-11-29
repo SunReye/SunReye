@@ -169,7 +169,7 @@ Everything else stays visible and is not pickable.
   - `placeTemplate`, a template, a corner and a turn: ADR 35's templates as generators, the L-house one building of two parts, each building keeping its recipe.
   - `duplicate`, ids: the engine finds the copy's place.
   - Resize's `eaveHeight` handle: a part's id and metres; its faces keep their pitch and its ridges rise or fall with it.
-  - Move, Rotate and Resize refuse a building made to touch another (`touching_building`), and Move a dormer onto another (`overlapping_part`). The checks are the engine's, as the editor holds no geometry.
+  - Move, Rotate and Resize refuse a building made to touch another (`touching_building`), and Move a dormer onto another (`overlapping_part`). **(amended 2026-11-29, spec #909 review:** Rotate too**)** The checks are the engine's, as the editor holds no geometry.
 
 **(amended 2026-11-27, spec #908 ticket 2)** What templates, Duplicate, the eave height and the collision checks settled:
 - *Place template* is `placeTemplate` (a template, its wall line's north-west corner before any turn, a turn about that corner; no turn is 0). Its building is made by a generator and keeps that generator's recipe (ADR 30); the sizes are ADR 35's. It is refused where a ready roof is: `touching_building`, naming the building in the way.
@@ -183,7 +183,7 @@ Everything else stays visible and is not pickable.
 - *A building made to touch another.* Move, Rotate and Resize are refused (`touching_building`) where a building they moved, turned or sized has a wall line that touches, crosses, lies in or lies round a wall line of another building it stood clear of before, naming the buildings in the way. "Before" is the scene the operation runs on, in a drag the scene from before the drag.
   - Two buildings that touched before, as two building models imported wall to wall, are not this edit's doing: they are moved together, sized, and dragged clear of each other. Once clear, they are refused back.
   - Some points of a building moved or turned are checked as the whole is. Move point is not: no edit of a shape is refused between buildings (ADR 30).
-- *A dormer moved onto another.* Move is refused (`overlapping_part`) where two parts standing on one face share ground that did not before, naming both. Cheek to cheek they share none. Rotate and Resize are not checked between parts.
+- *A dormer moved onto another.* Move is refused (`overlapping_part`) where two parts standing on one face share ground that did not before, naming both. Cheek to cheek they share none. Rotate and Resize are not checked between parts. **(amended 2026-11-29, spec #909 review:** Rotate is, as Move is. Resize stretches the whole building, its parts with it, so it cannot lay one part over another and is not checked**)**
 
 **(amended 2026-11-27, spec #908 ticket 3)** What the editor's first code settled:
 - *The controller holds the camera.* A canvas tells the controller its size and each pointer as a ray made through the camera the controller last published; the controller judges screen distances by showing the ray on that canvas again. So a drag that navigates is the controller's, and tested without WebGL.

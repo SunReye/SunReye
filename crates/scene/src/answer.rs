@@ -321,7 +321,8 @@ pub enum Code {
     /// A balcony would overlap another between slab underside and railing top, or an opening
     /// cross a balcony's slab.
     OverlappingBalcony,
-    /// A part placed, traced or moved would stand where another part on the same face stands.
+    /// A part placed, traced, moved or turned would stand where another part on the same face
+    /// stands.
     OverlappingPart,
     /// A roof item would overlap another one it may not: of roof items only two roof chimneys
     /// may overlap.
