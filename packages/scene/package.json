@@ -14,6 +14,7 @@
     "obstacle.d.ts",
     "operation.d.ts",
     "property.d.ts",
+    "roof-item.d.ts",
     "schema.d.ts",
     "README.md"
   ],

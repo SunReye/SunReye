@@ -1,6 +1,16 @@
 // What picking shows (ADR 31, #923): the part of the view state the controller's picking makes.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Derived, Element, Engine, Id, Notice, Reading, WallSpot } from "@sunreye/scene";
+import type {
+  Derived,
+  Element,
+  Engine,
+  FaceSpot,
+  Hit,
+  Id,
+  Notice,
+  Reading,
+  WallSpot,
+} from "@sunreye/scene";
 import type { Kind, Picked } from "./filter.ts";
 import type { Menu } from "./menu.ts";
 
@@ -32,6 +42,8 @@ export interface Picking {
   readonly menu?: Menu;
   /** Where the last right click struck a wall, until an edit, an undo or another pick. */
   readonly wallSpot?: WallSpot;
+  /** Where it struck a roof face, as long. */
+  readonly faceSpot?: FaceSpot;
   /** What Properties asked the inspector to show. */
   readonly properties?: readonly Id[];
   /** Why the last step was refused, until the next. */
@@ -67,3 +79,13 @@ export const inspectedOf = (
       ...(name !== undefined && { name }),
     };
   });
+
+/** The spot a right click that struck `hit` keeps: a wall's, or a roof face's, its centre where
+ * the click struck it. */
+export function spotsOf(hit: Hit | undefined): Pick<Picking, "wallSpot" | "faceSpot"> {
+  if (hit?.wallSpot !== undefined) return { wallSpot: hit.wallSpot };
+
+  if (hit?.kind !== "face") return {};
+
+  return { faceSpot: { part: hit.part, face: hit.id, centre: [hit.at[0], hit.at[2]] } };
+}

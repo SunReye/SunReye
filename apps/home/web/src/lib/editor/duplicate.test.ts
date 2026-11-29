@@ -73,7 +73,7 @@ test("in Select Duplicate selects only the copy of what was selected, not the do
   expect("refused" in reading).toBe(false);
 });
 
-test("in Select the menu offers Duplicate in Dach, and no other filter does", () => {
+test("in Select the menu offers Duplicate in Dach, and on a roof face in Module only with why", () => {
   const { editor, calls } = bench(twoHouses());
 
   clickAt(editor, ON_A, RIGHT);
@@ -85,11 +85,11 @@ test("in Select the menu offers Duplicate in Dach, and no other filter does", ()
   expect(editor.view.menu).toBeUndefined();
   expect(editor.view.selection).toEqual([A_COPY]);
 
-  // Module picks roof faces, which are not copied: no item, and the key is the browser's.
+  // Module copies roof chimneys, not roof faces: the item says why, and the key is the browser's.
   editor.filter("module");
   clickAt(editor, ON_A, RIGHT);
 
-  expect(editor.view.menu?.items.map(({ action }) => action)).not.toContain("duplicate");
+  expect(editor.view.menu?.items).toContainEqual({ action: "duplicate", why: "wrong_kind" });
 
   calls.length = 0;
 

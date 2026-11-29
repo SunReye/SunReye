@@ -3,6 +3,7 @@ use serde::Deserialize;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
+use crate::items::lying;
 use crate::{Code, Id, Refusal};
 use crate::{ground, items};
 
@@ -30,6 +31,19 @@ impl Move {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
+        let lain = lying::among(draft.scene, &self.ids);
+
+        if lain.is_empty() {
+            self.placed(draft)
+        } else {
+            self.lain(draft, &lain)
+        }
+    }
+
+    /// Moves openings along their walls, or buildings, parts, points and what stands on the
+    /// ground by the offset.
+    fn placed(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let [x, z] = self.offset;
         let (stood, others): (Vec<Id>, Vec<Id>) = self
             .ids
             .iter()
@@ -88,5 +102,34 @@ impl Move {
 
         shape::untouched(draft.scene, &moved, &touching)?;
         shape::unlapped(draft.scene, &moved, &overlapping)
+    }
+
+    /// Moves the roof items `lain` (ADR 35), each in its own face: alone, and up no wall.
+    fn lain(&self, draft: &mut Draft<'_>, lain: &[Id]) -> Result<(), Refusal> {
+        let others: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| !lain.contains(id))
+            .collect();
+
+        selection::known(draft.scene, &others)?;
+
+        if !others.is_empty() || self.up != 0.0 {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: if others.is_empty() {
+                    lain.to_vec()
+                } else {
+                    others
+                },
+            });
+        }
+
+        let keeping = draft.keeping();
+
+        lain.iter().try_for_each(|&id| {
+            lying::change(draft.scene, id, lying::Change::Moved(self.offset), keeping)
+        })
     }
 }

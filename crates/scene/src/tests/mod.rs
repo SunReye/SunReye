@@ -40,6 +40,9 @@ mod read;
 mod ready_roofs;
 mod rectangle;
 mod resize;
+mod roof_chimney_edits;
+mod roof_chimney_place;
+mod roof_chimneys;
 mod roof_from_lines;
 mod rotate;
 mod set;
@@ -115,6 +118,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
@@ -133,6 +137,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
         | Derived::Obstacle { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }

@@ -3,7 +3,7 @@
 // element's id and redrawn when an answer names it, in place where it kept its corners, so a
 // drag's frames make nothing new on the GPU; the trim along the roof faces, drawn only; an item's
 // mesh run by run in the finishes the engine names (#945); a refusal's meshes in red and, in the
-// roof view, all but its face at half opacity. It holds what the engine answered and nothing it
+// roof view, all but its face and the roof items on it at half opacity. It holds what the engine answered and nothing it
 // could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
 import type { Answer, Finish, Id, Mesh as Answered } from "@sunreye/scene";
@@ -89,11 +89,16 @@ export class Model {
   #red: readonly Id[] = NONE;
   /** The roof view's face; none outside it. */
   #face: Id | undefined;
+  /** Each roof item's face, which it shows with in the roof view. */
+  readonly #onFace = new Map<Id, Id>();
 
   /** Draws what an engine call changed: each changed mesh in place of the one of its id, and none
    * for an element that went or whose mesh is empty. True when the model is not as it was. */
   show({ changed, deleted }: Answer): boolean {
     let moved = false;
+
+    for (const [id, value] of changed.derived)
+      if (value.kind === "roofChimney") this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 
@@ -112,7 +117,8 @@ export class Model {
     return moved;
   }
 
-  /** A refusal's meshes red, and in the roof view every mesh but its face's at half opacity.
+  /** A refusal's meshes red, and in the roof view every mesh but its face's and its roof items'
+   * at half opacity.
    * True when anything is drawn another way. */
   paint(red: readonly Id[], face?: Id): boolean {
     if (red === this.#red && face === this.#face) return false;
@@ -218,8 +224,15 @@ export class Model {
     this.#surfaces.delete(id);
     this.#tints.delete(id);
     this.#outlines.delete(id);
+    this.#onFace.delete(id);
 
     return true;
+  }
+
+  /** Whether the solid of `id` shows at half opacity: in the roof view, all but its face and the
+   * roof items on it. */
+  #faded(id: Id): boolean {
+    return this.#face !== undefined && id !== this.#face && this.#onFace.get(id) !== this.#face;
   }
 
   /** What the solid of `id` is drawn in: one material, which draws an item's runs alike, or an
@@ -228,7 +241,7 @@ export class Model {
     if (this.#red.includes(id)) return this.#finishes.red;
 
     const surface = this.#surfaces.get(id);
-    const faded = this.#face !== undefined && id !== this.#face;
+    const faded = this.#faded(id);
     const tint = this.#tints.get(id);
 
     if (tint !== undefined) return this.#tintedIn(tint, { roof: surface === "roof", faded });

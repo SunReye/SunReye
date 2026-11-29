@@ -1,8 +1,9 @@
 //! Meshes and derived values, worked out from the stored scene.
 
 use crate::flat::{self, Flat, NEAR};
+use crate::items::lying::{self, Lying};
 use crate::items::{self, Against, Stood, Wall};
-use crate::roof::{self, Roof};
+use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
 use crate::{polygon, posts};
@@ -101,13 +102,18 @@ impl Reading {
     /// edge's end (ADR 30), or it breaks its kind's rule there (ADR 35): judged here alone, so
     /// no edit can leave it wrong. `roof` is its part's, where it has one.
     fn item(&mut self, building: &Building, item: &Item, roof: Option<&Roof>) {
-        let own = |part: Id| building.parts.iter().find(|own| own.id == part);
-
         if let Some(stood) = Stood::of(item) {
             self.stood(building, &stood, roof);
-
-            return;
+        } else if let Some(lying) = Lying::of(item) {
+            self.lying(building, &lying, roof);
+        } else {
+            self.place(building, item);
         }
+    }
+
+    /// An item that is only a place.
+    fn place(&mut self, building: &Building, item: &Item) {
+        let own = |part: Id| building.parts.iter().find(|own| own.id == part);
 
         match *item {
             Item::Wall {
@@ -141,6 +147,7 @@ impl Reading {
                 part,
                 face,
                 centre,
+                ..
             } => {
                 let roofed = own(part).is_some_and(|part| part.roofed(face));
 
@@ -176,6 +183,24 @@ impl Reading {
 
         if let Some(wall) = built {
             self.meshes.insert(stood.id, items::drawn(wall, stood));
+        }
+    }
+
+    /// A roof item of a kind: its values, and its mesh where its face still lies.
+    fn lying(&mut self, building: &Building, lying: &Lying, roof: Option<&Roof>) {
+        let part = building.parts.iter().find(|part| part.id == lying.part);
+        let frame = part
+            .zip(roof)
+            .and_then(|(part, roof)| Frame::on(part, roof, lying.face));
+        let held = frame
+            .as_ref()
+            .is_some_and(|frame| lying.broken(frame).is_none());
+
+        self.derived
+            .insert(lying.id, lying::derived(frame.as_ref(), lying, !held));
+
+        if let Some(frame) = &frame {
+            self.meshes.insert(lying.id, lying::drawn(frame, lying));
         }
     }
 

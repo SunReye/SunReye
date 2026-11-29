@@ -122,6 +122,27 @@ pub enum Derived {
         along: Option<Flat>,
         needs_new_place: bool,
     },
+    /// A roof chimney (ADR 35): where it lies as a roof item, its size and turn, its foot on the
+    /// roof and its level top, and whether it has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    RoofChimney {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        width: f64,
+        depth: f64,
+        height: f64,
+        /// Degrees, clockwise seen from above with the eave below.
+        turn: f64,
+        /// Its footprint's corners on the roof, x, y, z, from its own lower left, counter-
+        /// clockwise seen from above. None where its face is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
+        /// The height of its level top.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        top: Option<f64>,
+        needs_new_place: bool,
+    },
     /// A balcony (ADR 35): where it stands as a wall item, its size, and whether it has lost
     /// its place or breaks its rule there.
     #[serde(rename_all = "camelCase")]
@@ -228,7 +249,7 @@ pub enum Code {
     OpenPart,
     /// A preview names another operation than its drag began with.
     OtherOperation,
-    /// A dormer would not stand wholly on its face.
+    /// A dormer or a roof item would not lie wholly on its face, or its face is gone.
     OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,

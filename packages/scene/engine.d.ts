@@ -12,6 +12,7 @@ import type {
   Standing,
   WallSpot,
 } from "./operation.d.ts";
+import type { RoofChimneyValues, RoofItemValues } from "./roof-item.d.ts";
 
 export type * from "./operation.d.ts";
 
@@ -93,13 +94,8 @@ export type Derived =
     }
   /** A box, a cylinder, a tree or a hedge as stored, and the way its width or length runs. */
   | { readonly kind: "obstacle"; readonly obstacle: Obstacle; readonly along: Flat }
-  | {
-      readonly kind: "roofItem";
-      readonly part: Id;
-      readonly face: Id;
-      readonly centre: readonly [number, number];
-      readonly needsNewPlace: boolean;
-    }
+  | RoofItemValues
+  | RoofChimneyValues
   | BalconyValues;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
@@ -189,7 +185,7 @@ export interface Ray {
 }
 
 /** What kind of element a ray strikes: only these have a surface, an item before its wall. */
-export type Struck = "face" | "wall" | "opening" | "balcony" | "obstacle";
+export type Struck = "face" | "wall" | "opening" | "roofItem" | "balcony" | "obstacle";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
@@ -233,6 +229,7 @@ export type ElementKind =
   | "wallItem"
   | "roofItem"
   | "opening"
+  | "roofChimney"
   | "balcony"
   | "obstacle";
 

@@ -7,6 +7,7 @@ import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
+import type { AddingChimney } from "./roof-adding.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -31,6 +32,7 @@ export type Choice =
   | "insertPoint"
   | Ready
   | Adding
+  | AddingChimney
   | Grounding
   | "step"
   | "makeRoof";
@@ -63,13 +65,23 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", "balcony", "obstacle"],
-  rotate: ["building", "part", "point", "obstacle"],
-  resize: ["building", "part", "opening", "balcony", "obstacle"],
+  move: ["building", "part", "point", "opening", "balcony", "roofItem", "obstacle"],
+  rotate: ["building", "part", "point", "roofItem", "obstacle"],
+  resize: ["building", "part", "opening", "balcony", "roofItem", "obstacle"],
   [EDIT_POINTS]: ["building", "part"],
   // An opening's waits for #946.
-  duplicate: ["building", "part", "balcony", "obstacle"],
-  delete: ["building", "part", "face", "edge", "point", "opening", "balcony", "obstacle"],
+  duplicate: ["building", "part", "balcony", "roofItem", "obstacle"],
+  delete: [
+    "building",
+    "part",
+    "face",
+    "edge",
+    "point",
+    "opening",
+    "balcony",
+    "roofItem",
+    "obstacle",
+  ],
   properties: [],
 };
 

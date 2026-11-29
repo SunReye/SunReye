@@ -24,6 +24,7 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         | Derived::Point { .. }
         | Derived::WallItem { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
         | Derived::Obstacle { .. } => panic!("{id} is no face"),
     }
 }

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::ground::OnGround;
-use crate::items::{Balcony, Opening};
+use crate::items::{Balcony, Chimney, Opening};
 use crate::{LHouse, PlaceRoof};
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
@@ -61,6 +61,9 @@ pub enum Item {
         part: Id,
         face: Id,
         centre: Flat,
+        /// What it is (ADR 35); none for one that is only a place.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        object: Option<RoofKind>,
     },
 }
 
@@ -71,6 +74,15 @@ pub enum Item {
 pub enum WallKind {
     Opening(Opening),
     Balcony(Balcony),
+}
+
+/// What lies on a roof face (ADR 35), beside its place as a roof item. A kind that lies on a
+/// roof face joins here, and in `items::lying`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum RoofKind {
+    #[serde(rename = "roofChimney")]
+    Chimney(Chimney),
 }
 
 impl Item {

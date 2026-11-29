@@ -1,8 +1,9 @@
 <!--
   One page of the inspector under its header (#928, #941): the root's levels, a level's objects
   with the Buildings level's ready roofs and openings, or the selection's exact numbers with the
-  ready dormers for one sloped roof face and the openings and the balcony for a building, a part
-  or what stands on its walls.
+  ready dormers for one sloped roof face, the openings and the balcony for a building, a part or
+  what stands on its walls, and a roof chimney for a roof face or a roof item where the filter
+  picks roof items.
   What the editor offers as it opens shows on the page in place.
 -->
 <script lang="ts">
@@ -14,6 +15,7 @@
   import EditorLevels from "./EditorLevels.svelte";
   import EditorList from "./EditorList.svelte";
   import EditorReady from "./EditorReady.svelte";
+  import EditorRoofAdds from "./EditorRoofAdds.svelte";
   import EditorStart from "./EditorStart.svelte";
 
   let {
@@ -75,6 +77,9 @@
   {/if}
   {#if openings}
     <EditorAdds {onact} />
+  {/if}
+  {#if view.chimneys}
+    <EditorRoofAdds {onact} />
   {/if}
   {#if buildings}
     <EditorReady kind="roof" {onact} />

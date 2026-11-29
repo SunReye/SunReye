@@ -67,6 +67,7 @@ export function copiesOf(
   // A building is the one element without a value: its copies come in its originals' order.
   const buildings = created.filter((id) => !changed.derived.has(id));
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
+  const lying = created.filter((id) => changed.derived.get(id)?.kind === "roofChimney");
   const balconies = named("balcony").length > 0 ? created : [];
   // An obstacle's copy is one created obstacle, in its original's order.
   const obstacles = created.filter((id) => changed.derived.get(id)?.kind === "obstacle");
@@ -76,6 +77,7 @@ export function copiesOf(
       .slice(0, named("building").length)
       .map((id) => ({ id, kind: "building" as const })),
     ...partsOf(engine, named("part"), parts).map((id) => ({ id, kind: "part" as const })),
+    ...lying.map((id) => ({ id, kind: "roofItem" as const })),
     ...balconies.map((id) => ({ id, kind: "balcony" as const })),
     ...obstacles.map((id) => ({ id, kind: "obstacle" as const })),
   ];
