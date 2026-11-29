@@ -532,6 +532,10 @@ _Avoid_: Equipment marker, pin, icon
 A window or a door in a building's wall: a window, a French window, a front door or a garage door. It is drawn and never shades.
 _Avoid_: Hole, cutout, aperture
 
+**Night light**:
+Whether a glass opening glows at night: automatic (the front door's fanlight and about three windows in five, chosen by where each sits), lit, or dark. A garage door has none.
+_Avoid_: Lamp, lighting, Nachtlicht (the German UI's word only)
+
 **Sill height**:
 How high an opening's lower edge lies above its wall's foot. A door has none.
 _Avoid_: Parapet height, Brüstung (the German UI's word only)

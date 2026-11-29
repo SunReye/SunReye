@@ -3,14 +3,13 @@
 // element's id and redrawn when an answer names it, in place where it kept its corners, so a
 // drag's frames make nothing new on the GPU; the trim along the roof faces, drawn only; an item's
 // mesh run by run in the finishes the engine names (#945); a refusal's meshes in red and, in the
-// roof view, all but its face and the roof items on it at half opacity. It holds what the engine answered and nothing it
-// could be asked for.
+// roof view, all but its face and the roof items on it at half opacity; the night light of its
+// lit panes (#946). It holds what the engine answered and nothing it could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
 import type { Answer, Finish, Id, Mesh as Answered } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
-  DoubleSide,
   Group,
   type InstancedMesh,
   Mesh,
@@ -18,6 +17,8 @@ import {
 } from "three";
 import type { Point } from "../scene/geometry.ts";
 import { clay, darkGlass, foliage, leaf, roofing, wood } from "../scene/materials.ts";
+import { finished, PLAIN } from "./finished.ts";
+import { Glow } from "./glow.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
@@ -26,42 +27,15 @@ const NONE: readonly never[] = [];
 const RED = 0xef4444;
 
 /** An item's finishes, in the order of the materials its runs are drawn with. */
-const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk"];
-
-const PLAIN = { wall: false, faded: false } as const;
-
-/** The clay a surface is drawn in. The crate promises no winding, so both sides are drawn with
- * the normal of the side seen, and a wall lies a hair back in depth: its top edge is laid in its
- * roof's plane, and would show through it as a line. */
-function finished(
-  make: () => MeshStandardMaterial,
-  { wall, faded }: { wall: boolean; faded: boolean },
-): MeshStandardMaterial {
-  const material = make();
-
-  material.flatShading = true;
-  material.side = DoubleSide;
-
-  if (wall) {
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = 1;
-    material.polygonOffsetUnits = 4;
-  }
-
-  if (faded) {
-    material.transparent = true;
-    material.opacity = 0.5;
-    material.depthWrite = false;
-  }
-
-  return material;
-}
+const FINISHES: readonly Finish[] = ["frame", "glass", "lit", "leaf", "crown", "trunk"];
 
 export class Model {
   /** What the studio's sun shades and its occlusion darkens: the meshes and nothing else. */
   readonly group = new Group();
   /** The engine's meshes by element id. */
   readonly solids = new Map<Id, Mesh>();
+  /** The lit panes' glow, and the light they spill, which the host adds beside the model. */
+  readonly glow = new Glow();
 
   readonly #finishes = {
     wall: finished(clay, { wall: true, faded: false }),
@@ -74,9 +48,11 @@ export class Model {
     red: finished(() => new MeshStandardMaterial({ color: RED, roughness: 0.92 }), PLAIN),
   };
 
-  /** An item's materials, by `FINISHES`: an opening's frame in clay, proud of its wall, and an
-   * obstacle's crown and trunk in their clay tones. */
-  readonly #item = [clay, darkGlass, leaf, foliage, wood].map((made) => finished(made, PLAIN));
+  /** An item's materials, by `FINISHES`: an opening's frame in clay, proud of its wall, its panes
+   * dark or lit, and an obstacle's crown and trunk in their clay tones. */
+  readonly #item = [clay, darkGlass, () => this.glow.pane, leaf, foliage, wood].map((made) =>
+    finished(made, PLAIN),
+  );
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();
@@ -112,9 +88,27 @@ export class Model {
       }
     }
 
-    if (moved) this.#retrim();
+    if (moved) this.#moved();
 
     return moved;
+  }
+
+  /** What follows a change: the trim along the roofs, and the spill under the lit panes, which
+   * by day is not laid, so a drag's answers cast no rays for it. */
+  #moved(): void {
+    this.#retrim();
+
+    if (this.glow.on) this.glow.lay(this.#built());
+  }
+
+  /** How far the lamps are on (`Daylight.lamps`); answers whether anything glows another way. */
+  light(lamps: number): boolean {
+    const dark = !this.glow.on;
+    const changed = this.glow.light(lamps);
+
+    if (dark && this.glow.on) this.glow.lay(this.#built());
+
+    return changed;
   }
 
   /** A refusal's meshes red, and in the roof view every mesh but its face's and its roof items'
@@ -138,6 +132,8 @@ export class Model {
     this.#trim = [];
 
     for (const finish of [...Object.values(this.#finishes), ...this.#item]) finish.dispose();
+
+    this.glow.dispose();
 
     for (const finish of this.#tinted.values()) finish.dispose();
   }
@@ -167,6 +163,7 @@ export class Model {
     let start = 0;
 
     this.#surfaces.set(id, surface);
+    this.glow.learn(id, mesh);
     solid?.geometry.clearGroups();
 
     for (const { finish, count } of runs) {
@@ -224,9 +221,17 @@ export class Model {
     this.#surfaces.delete(id);
     this.#tints.delete(id);
     this.#outlines.delete(id);
+    this.glow.forget(id);
     this.#onFace.delete(id);
 
     return true;
+  }
+
+  /** The walls and roof faces: what a lit pane's spill may lie on. */
+  #built(): Mesh[] {
+    return [...this.solids].flatMap(([id, solid]) =>
+      this.#surfaces.get(id) === "item" ? [] : [solid],
+    );
   }
 
   /** Whether the solid of `id` shows at half opacity: in the roof view, all but its face and the

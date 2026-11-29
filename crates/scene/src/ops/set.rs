@@ -2,7 +2,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::draft::Draft;
-use crate::scene::{self, Building, Covering, FaceNote, Part, Scene};
+use crate::items::Light;
+use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
 use crate::{Code, Id, Refusal};
 
 /// Sets what no handle sizes (ADR 31): one property of every element named, or clears it where
@@ -29,6 +30,8 @@ pub enum Property {
     Covering(Option<Covering>),
     /// A roof face's: its pitch measured, not estimated.
     PitchConfirmed(bool),
+    /// A glass opening's night light. Cleared, it is auto.
+    Light(Option<Light>),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -37,6 +40,8 @@ enum Target {
     Building,
     Part,
     Face,
+    /// An opening with glass.
+    Glazed,
     Other,
 }
 
@@ -59,6 +64,7 @@ enum Named {
     Open,
     Covering,
     PitchConfirmed,
+    Light,
 }
 
 impl TryFrom<Sent> for Set {
@@ -79,6 +85,7 @@ impl TryFrom<Sent> for Set {
             Named::Open => Property::Open(flag(value)?),
             Named::Covering => Property::Covering(serde_json::from_value(value)?),
             Named::PitchConfirmed => Property::PitchConfirmed(flag(value)?),
+            Named::Light => Property::Light(serde_json::from_value(value)?),
         };
 
         Ok(Self { ids, property })
@@ -97,6 +104,7 @@ impl Property {
             Self::Name(_) => target == Target::Building,
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
             Self::Covering(_) | Self::PitchConfirmed(_) => target == Target::Face,
+            Self::Light(_) => target == Target::Glazed,
         }
     }
 
@@ -114,7 +122,8 @@ impl Property {
             | Self::WallColour(_)
             | Self::Open(_)
             | Self::Covering(_)
-            | Self::PitchConfirmed(_) => None,
+            | Self::PitchConfirmed(_)
+            | Self::Light(_) => None,
         }
     }
 }
@@ -157,6 +166,12 @@ impl Set {
             building.name.clone_from(name);
         }
 
+        if let Property::Light(light) = self.property {
+            for item in &mut building.items {
+                self.item(item, light.unwrap_or_default());
+            }
+        }
+
         for part in &mut building.parts {
             if self.ids.contains(&part.id) {
                 self.part(part);
@@ -172,12 +187,28 @@ impl Set {
         }
     }
 
+    /// Sets `light` on `item` where it is named.
+    fn item(&self, item: &mut Item, light: Light) {
+        if let Item::Wall {
+            id,
+            object: Some(WallKind::Opening(opening)),
+            ..
+        } = item
+            && self.ids.contains(id)
+        {
+            opening.light = light;
+        }
+    }
+
     fn part(&self, part: &mut Part) {
         match &self.property {
             Property::RoofColour(colour) => part.roof_colour.clone_from(colour),
             Property::WallColour(colour) => part.wall_colour.clone_from(colour),
             Property::Open(open) => part.open = *open,
-            Property::Name(_) | Property::Covering(_) | Property::PitchConfirmed(_) => {}
+            Property::Name(_)
+            | Property::Covering(_)
+            | Property::PitchConfirmed(_)
+            | Property::Light(_) => {}
         }
     }
 
@@ -195,7 +226,8 @@ impl Set {
             Property::Name(_)
             | Property::RoofColour(_)
             | Property::WallColour(_)
-            | Property::Open(_) => {}
+            | Property::Open(_)
+            | Property::Light(_) => {}
         }
 
         part.face_notes.retain(|kept| kept.face != face);
@@ -222,12 +254,22 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
             return Some(Target::Face);
         }
 
+        if building.items.iter().any(|item| glazed(item, id)) {
+            return Some(Target::Glazed);
+        }
+
         if building.ids().any(|held| held == id) {
             return Some(Target::Other);
         }
     }
 
     None
+}
+
+/// Whether `item` is the opening `id`, with glass.
+fn glazed(item: &Item, id: Id) -> bool {
+    matches!(item, Item::Wall { id: held, object: Some(WallKind::Opening(opening)), .. }
+        if *held == id && opening.kind.glazed())
 }
 
 fn refuse(code: Code, ids: Vec<Id>) -> Result<(), Refusal> {

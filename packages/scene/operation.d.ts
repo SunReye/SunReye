@@ -13,7 +13,7 @@ import type {
 } from "./names.d.ts";
 import type { Property } from "./property.d.ts";
 
-export type { Covering, Property } from "./property.d.ts";
+export type { Covering, Light, Property } from "./property.d.ts";
 
 export type * from "./names.d.ts";
 
