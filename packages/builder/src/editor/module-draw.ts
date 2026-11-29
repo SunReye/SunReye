@@ -1,7 +1,7 @@
 // The modules drawn (ADR 34, #957): every module of the scene in one instanced draw, each a thin
 // panel from its place alone, its corner, its across and its up as the engine read them. Red
 // where a refusal names it or it needs a new place; a held press's modules lifted off the roof
-// (#958).
+// (#958); in Wire each tinted in its string's colour, grey in none (#960).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Answer, Derived, Id, ModuleValues } from "@sunreye/scene";
 import {
@@ -23,6 +23,12 @@ const LIFT = 0.15;
 const PANEL = new Color(0x1f2a3a);
 const RED = new Color(0xef4444);
 const LIFTED = new Color(0x3a4f6e);
+
+/** In Wire, a module in no string. */
+const GREY = new Color(0x6b7280);
+
+/** Metres over a panel its outline and its string's line are drawn. */
+const OVER = 0.01;
 
 /** One module's panel: a unit box from its corner along its across, its up and its normal. */
 function matrixOf({ corner, across, up }: Placed, lifted: boolean): Matrix4 {
@@ -48,6 +54,8 @@ export class ModuleDraw {
   readonly #places = new Map<Id, Placed>();
   #red: ReadonlySet<Id> = new Set();
   #lifted: readonly Id[] = [];
+  /** Wire's tints by module; none outside Wire. */
+  #strung: ReadonlyMap<Id, Color> | undefined;
   #mesh = this.#made(16);
 
   /** The draw: none of its instances where no module is placed. */
@@ -100,6 +108,31 @@ export class ModuleDraw {
     return true;
   }
 
+  /** Wire's tints: each module `strung` names in its string's colour, the others grey; none,
+   * outside Wire, and each is the panel it was. */
+  tint(strung?: ReadonlyMap<Id, Color>): void {
+    this.#strung = strung;
+    this.#colour();
+  }
+
+  /** The corners of module `id`'s panel just over its glass, round from its lower left; none
+   * for a module without a place. */
+  corners(id: Id): readonly Vector3[] | undefined {
+    const place = this.#places.get(id);
+
+    if (place === undefined) return undefined;
+
+    const matrix = matrixOf(place, this.#lifted.includes(id));
+    const over = 1 + OVER / THICK;
+
+    return [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ].map(([across = 0, up = 0]) => new Vector3(across, up, over).applyMatrix4(matrix));
+  }
+
   /** Lays every instance again from the places. */
   #lay(): void {
     const places = [...this.#places].toSorted(([a], [b]) => a - b);
@@ -136,7 +169,9 @@ export class ModuleDraw {
   #tint(id: Id, { needsNewPlace }: Placed): Color {
     if (this.#red.has(id) || needsNewPlace) return RED;
 
-    return this.#lifted.includes(id) ? LIFTED : PANEL;
+    if (this.#lifted.includes(id)) return LIFTED;
+
+    return this.#strung === undefined ? PANEL : (this.#strung.get(id) ?? GREY);
   }
 
   #made(capacity: number): InstancedMesh {

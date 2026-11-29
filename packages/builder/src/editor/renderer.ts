@@ -27,7 +27,10 @@ export class Renderer {
   readonly #model = new Model();
   readonly #handles = new Handles();
   readonly #drawings = new Drawings();
-  readonly #marks = new Marks(this.#model.solids, [this.#drawings.group, this.#handles.group]);
+  readonly #marks = new Marks(this.#model.solids, this.#model.modules, [
+    this.#drawings.group,
+    this.#handles.group,
+  ]);
   /** What the mode showed last: drawings are drawn again with it after an answer. */
   #traced: Look["traced"];
   #line: Look["line"];
@@ -86,6 +89,7 @@ export class Renderer {
     this.#model.paint(look.red ?? NONE, look.face);
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#marks.shade(look.keptFree);
+    this.#marks.wire(look.mode === "wire" ? look.wiring?.strings : undefined, look.toWire);
     lens.position.set(...eye);
     lens.up.set(...up);
     lens.lookAt(eye[0] + ahead[0], eye[1] + ahead[1], eye[2] + ahead[2]);
