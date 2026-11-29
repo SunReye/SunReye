@@ -2,6 +2,7 @@
 //! Where a module lies is measured on its face's sheet ([`Sheet`]); whether it fits there is
 //! [`fit`]'s, and where a row lays them [`laying`]'s.
 
+pub mod filling;
 pub mod fit;
 pub mod free;
 pub mod laying;

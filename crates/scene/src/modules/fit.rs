@@ -165,6 +165,24 @@ impl Bed {
 }
 
 impl Bed {
+    /// Whether a new module fits over `area`, `gap` metres off every module on the face and
+    /// `margin` metres off its roof items and the wall lines of the parts on it.
+    pub fn clear(&self, area: Area, gap: f64, margin: f64) -> bool {
+        let [[left, low], [right, high]] = area;
+        let grown = [
+            [left - margin, low - margin],
+            [right + margin, high + margin],
+        ];
+
+        // No module has id 0: the new one is judged against them all.
+        self.refusal(Id(0), area).is_none()
+            && !self
+                .modules
+                .iter()
+                .any(|&(_, other)| overlap(area, other, gap))
+            && (margin <= 0.0 || self.covering(grown).is_empty())
+    }
+
     /// The roof items whose footprint `area` overlaps and the parts whose wall line it reaches
     /// into: what lies on it, with no setback and no gap.
     pub fn covering(&self, area: Area) -> Vec<Id> {

@@ -50,6 +50,7 @@ mod draw_line;
 mod draw_rectangle;
 mod duplicate;
 mod extend_fence;
+mod fill_face;
 mod import_building;
 mod insert_point;
 mod lay_row;
@@ -76,6 +77,7 @@ operations! {
     draw_rectangle::DrawRectangle,
     duplicate::Duplicate,
     extend_fence::ExtendFence,
+    fill_face::FillFace,
     import_building::ImportBuilding,
     insert_point::InsertPoint,
     lay_row::LayRow,
@@ -135,6 +137,7 @@ impl Operation {
             | Self::AddWallItem(_)
             | Self::DrawLine(_)
             | Self::DrawRectangle(_)
+            | Self::FillFace(_)
             // A copy is new: its originals stay where they are.
             | Self::Duplicate(_)
             | Self::ImportBuilding(_)

@@ -15,13 +15,13 @@ const LIMIT: u32 = 200;
 
 /// Which way along a sheet.
 #[derive(Clone, Copy)]
-enum Axis {
+pub enum Axis {
     Across,
     Up,
 }
 
 impl Axis {
-    const fn of(self, [across, up]: Flat) -> f64 {
+    pub const fn of(self, [across, up]: Flat) -> f64 {
         match self {
             Self::Across => across,
             Self::Up => up,

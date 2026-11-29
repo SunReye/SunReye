@@ -30,89 +30,9 @@ impl LayRow {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
-        let (at, part) = self.roofed(draft.scene)?;
-        let scene = &*draft.scene;
-        let building = scene
-            .buildings
-            .get(at)
-            .ok_or(Refusal::of(Code::UnknownId))?;
-        let field = building
-            .fields
-            .iter()
-            .find(|field| field.face() == (part, self.face));
-        let (module_type, size, orientation) = self.typed(scene, field)?;
-        let bed = Bed::of(building, (part, self.face), &scene.module_types, |_| true);
-        let bed = bed.ok_or_else(|| Refusal {
-            code: Code::OffFace,
-            ids: vec![self.face],
-        })?;
-        let joined = field.map(|field| field.id);
-        // A new field's id comes first, so a drag's previews keep it whatever the row's length.
-        let field = joined.unwrap_or_else(|| draft.id());
-        let laid = self.laid(bed, (size, orientation), || draft.id())?;
-        let building = draft
-            .scene
-            .buildings
-            .get_mut(at)
-            .ok_or(Refusal::of(Code::UnknownId))?;
-
-        if let Some(joined) = building.fields.iter_mut().find(|own| own.id == field) {
-            joined.modules.extend(laid);
-        } else {
-            building.fields.push(ModuleField {
-                id: field,
-                carrier: Carrier::RoofFace {
-                    part,
-                    face: self.face,
-                },
-                module_type,
-                orientation,
-                modules: laid,
-            });
-        }
-
-        Ok(())
-    }
-
-    /// The type a row on the face lays, each module's size on the roof and its orientation: the
-    /// field's, else the type laid last and portrait, unless the row names its orientation.
-    fn typed(
-        &self,
-        scene: &Scene,
-        field: Option<&ModuleField>,
-    ) -> Result<(Id, Flat, Orientation), Refusal> {
-        let module_type = field
-            .map_or_else(|| laid_last(scene), |field| Some(field.module_type))
-            .ok_or(Refusal::of(Code::NoModuleType))?;
-        let datasheet = modules::datasheet(&scene.module_types, module_type);
-        let orientation = self
-            .orientation
-            .or_else(|| field.map(|field| field.orientation))
-            .unwrap_or_default();
-        let size = modules::laid(
-            datasheet.ok_or(Refusal::of(Code::NoModuleType))?,
-            orientation,
-        );
-
-        Ok((module_type, size, orientation))
-    }
-
-    /// The building holding the face, by its place in the scene, and the face's part.
-    fn roofed(&self, scene: &Scene) -> Result<(usize, Id), Refusal> {
-        let part_of = |building: &Building| {
-            let mut parts = building.parts.iter();
-
-            parts
-                .find(|part| part.roofed(self.face))
-                .map(|part| part.id)
-        };
-
-        scene
-            .buildings
-            .iter()
-            .enumerate()
-            .find_map(|(at, building)| Some((at, part_of(building)?)))
-            .ok_or_else(|| Refusal::missing(scene.ids().contains(&self.face), self.face))
+        joined(draft, self.face, self.orientation, |bed, laid, id| {
+            self.laid(bed, laid, id)
+        })
     }
 
     /// The row's modules on `bed`, each `size` long in its `orientation` and its id from `id`;
@@ -121,7 +41,7 @@ impl LayRow {
         &self,
         mut bed: Bed,
         (size, orientation): (Flat, Orientation),
-        mut id: impl FnMut() -> Id,
+        id: &mut dyn FnMut() -> Id,
     ) -> Result<Vec<Module>, Refusal> {
         let others: Vec<_> = bed.modules.iter().map(|&(_, area)| area).collect();
         let (start, end) = (bed.sheet.at(self.start), bed.sheet.at(self.end));
@@ -145,6 +65,93 @@ impl LayRow {
 
         Ok(laid)
     }
+}
+
+/// Lays the modules `lay` makes on `bed`, the face `face`'s, each of the size and orientation it
+/// is handed and its id from the draft, into the face's field, made where it has none. A new
+/// field's id comes first, so that a drag's previews keep it whatever they lay.
+pub(super) fn joined(
+    draft: &mut Draft<'_>,
+    face: Id,
+    orientation: Option<Orientation>,
+    lay: impl FnOnce(Bed, (Flat, Orientation), &mut dyn FnMut() -> Id) -> Result<Vec<Module>, Refusal>,
+) -> Result<(), Refusal> {
+    let (at, part) = roofed(draft.scene, face)?;
+    let scene = &*draft.scene;
+    let building = scene
+        .buildings
+        .get(at)
+        .ok_or(Refusal::of(Code::UnknownId))?;
+    let field = building
+        .fields
+        .iter()
+        .find(|field| field.face() == (part, face));
+    let (module_type, size, orientation) = typed(scene, field, orientation)?;
+    let bed = Bed::of(building, (part, face), &scene.module_types, |_| true);
+    let bed = bed.ok_or_else(|| Refusal {
+        code: Code::OffFace,
+        ids: vec![face],
+    })?;
+    let joined = field.map(|field| field.id);
+    let field = joined.unwrap_or_else(|| draft.id());
+    let laid = lay(bed, (size, orientation), &mut || draft.id())?;
+    let building = draft
+        .scene
+        .buildings
+        .get_mut(at)
+        .ok_or(Refusal::of(Code::UnknownId))?;
+
+    if let Some(joined) = building.fields.iter_mut().find(|own| own.id == field) {
+        joined.modules.extend(laid);
+    } else {
+        building.fields.push(ModuleField {
+            id: field,
+            carrier: Carrier::RoofFace { part, face },
+            module_type,
+            orientation,
+            modules: laid,
+        });
+    }
+
+    Ok(())
+}
+
+/// The type laid on a face, each module's size on the roof and its orientation: the field's,
+/// else the type laid last and portrait, unless `orientation` is named.
+fn typed(
+    scene: &Scene,
+    field: Option<&ModuleField>,
+    orientation: Option<Orientation>,
+) -> Result<(Id, Flat, Orientation), Refusal> {
+    let module_type = field
+        .map_or_else(|| laid_last(scene), |field| Some(field.module_type))
+        .ok_or(Refusal::of(Code::NoModuleType))?;
+    let datasheet = modules::datasheet(&scene.module_types, module_type);
+    let orientation = orientation
+        .or_else(|| field.map(|field| field.orientation))
+        .unwrap_or_default();
+    let size = modules::laid(
+        datasheet.ok_or(Refusal::of(Code::NoModuleType))?,
+        orientation,
+    );
+
+    Ok((module_type, size, orientation))
+}
+
+/// The building holding the face `face`, by its place in the scene, and the face's part.
+fn roofed(scene: &Scene, face: Id) -> Result<(usize, Id), Refusal> {
+    let part_of = |building: &Building| {
+        let mut parts = building.parts.iter();
+
+        parts.find(|part| part.roofed(face)).map(|part| part.id)
+    };
+
+    scene
+        .buildings
+        .iter()
+        .enumerate()
+        .find_map(|(at, building)| Some((at, part_of(building)?)))
+        .ok_or_else(|| Refusal::missing(scene.ids().contains(&face), face))
 }
 
 /// The module type a face without a field lays: the type of the module laid last, else the

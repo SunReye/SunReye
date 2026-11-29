@@ -335,9 +335,9 @@ pub enum Code {
     NoBaseEdge,
     /// No drag is running.
     NoDrag,
-    /// Lay row on a face without a field, and the document holds no module type.
+    /// Lay row or Fill face on a face without a field, and the document holds no module type.
     NoModuleType,
-    /// No wall asked has room for the item added.
+    /// No wall asked has room for the item added; Fill face finds no free roof a module fits on.
     NoRoom,
     /// Lines that close no loop, or whose loops make no single outline.
     NoOutline,
