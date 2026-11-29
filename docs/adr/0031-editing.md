@@ -278,6 +278,12 @@ Everything else stays visible and is not pickable.
 - *Move, Rotate, Delete and Duplicate* take obstacles beside buildings, parts and points, one step for the group; Move refuses them beside an opening. *Resize* has their `width`, `depth`, `length`, `radius` and `height`.
 - *The ground spot* offers the obstacles, and the Surroundings level lists them and adds them under the screen's middle.
 
+**(amended 2026-11-29, #951)** What ground surfaces, fences and car places brought; ADR 35's *as built* has the detail:
+- *The ground spot*, on the ground or on a ground surface or car place, offers them after the obstacles; the Surroundings level and the phone's "+" add them under the screen's middle.
+- *Fence* is a drawing mode of Dach: the second click adds the fence through the first two, each click after it is one more point and one step, and Esc or a click on its last point ends the chain with the fence picked. An undo amid the chain ends it.
+- *Edit shape* shapes a fence by its points; *Resize* has a ground surface's `width` and `depth`, a car place's `width` and `length`, and a fence's `height`.
+- *The inspector* sets a ground surface's or a fence's finish, and a car place's loadpoint, colour and body; a body is uploaded through the core's car bodies.
+
 
 ## Open
 
