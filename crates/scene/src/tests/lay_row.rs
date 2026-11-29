@@ -329,3 +329,17 @@ fn lay_row_on_no_face_is_refused() {
         refused(Code::WrongKind, &[2])
     );
 }
+
+#[test]
+fn a_module_lies_across_the_seams_between_its_faces_pieces() {
+    // The benchmark house's face 30 is cut into pieces along its wall line at z 7: a module
+    // from z 6.84 to 7.96 lies over that seam, 0.53 m up the roof from its eave at z 6.5.
+    let mut engine = super::benchmark::house();
+
+    apply(&mut engine, &module_type("AIKO 440")).unwrap();
+
+    let laid = lay(&mut engine, &tap(30, [8.5, 7.4])).unwrap();
+    let module = laid.created.last().unwrap().0;
+
+    assert_eq!(read(&engine, module)["needsNewPlace"], false);
+}

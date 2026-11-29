@@ -167,3 +167,43 @@ fn a_module_overlapping_an_earlier_one_in_a_document_needs_a_new_place() {
     // A tap on the other face's free roof lays as before.
     apply(&mut engine, &tap(12, [5.0, 1.5])).unwrap();
 }
+
+#[test]
+fn a_building_made_again_by_its_recipe_keeps_its_fields_on_their_faces() {
+    let mut engine = laid();
+
+    // Walls 1 m higher: the faces keep their ids, the modules their places on them.
+    apply(
+        &mut engine,
+        &json!({"op": "resize", "id": 1, "handle": "eaveHeight", "part": 2, "value": 4}),
+    )
+    .unwrap();
+
+    assert_eq!(read(&engine, 15)["at"], json!([1.73, 1.95]));
+    assert_eq!(read(&engine, 15)["needsNewPlace"], false);
+    super::reloads(&engine);
+}
+
+#[test]
+fn a_copied_building_takes_its_fields_along_with_new_ids_on_its_own_faces() {
+    let mut engine = laid();
+    let answer = apply(&mut engine, &json!({"op": "duplicate", "ids": [1]})).unwrap();
+    let copies: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| answer.created.contains(&element.id))
+        .collect();
+    let field = copies
+        .iter()
+        .find(|element| element.kind == Kind::ModuleField)
+        .unwrap();
+    let modules = copies.iter().filter(|element| element.kind == Kind::Module);
+
+    assert_eq!(modules.count(), 2);
+    assert_ne!(field.part, Some(Id(2)));
+    assert_eq!(
+        read(&engine, field.id.0)["carrier"]["part"],
+        json!(field.part)
+    );
+    super::reloads(&engine);
+}

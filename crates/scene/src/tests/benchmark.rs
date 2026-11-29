@@ -8,7 +8,7 @@ use scenarios::{AIM, AROUND, HOUSE, MISS, STEPS, drag, name, scenarios};
 
 use crate::{Answer, Engine, Id, Kind, Operation, Standing};
 
-fn house() -> Engine {
+pub(super) fn house() -> Engine {
     let mut engine = Engine::default();
 
     engine.load(HOUSE).unwrap();
