@@ -70,7 +70,8 @@ fn a_face_reads_the_base_edge_or_the_level_line_it_rises_from() {
         | Derived::Point { .. }
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
-        | Derived::RoofItem { .. } => panic!("{id} is no face"),
+        | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. } => panic!("{id} is no face"),
     };
 
     // The south face from the south eave; the face above it from the break, a sixth of the

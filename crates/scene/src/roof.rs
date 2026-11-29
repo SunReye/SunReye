@@ -1,8 +1,11 @@
 //! A part's roof, worked out from its faces' planes (ADR 30): the roof outline, each face's
 //! area of it, the walls' tops and the ridge height. Nothing here is stored.
 
+mod frame;
 mod plane;
 mod surface;
+
+pub use frame::{Frame, overlaps};
 
 use plane::line;
 use surface::Surface;

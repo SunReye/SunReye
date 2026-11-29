@@ -6,6 +6,7 @@ use super::regenerate::rename;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::{Flat, meet, shared};
+use crate::items::lying::{self, Lying};
 use crate::scene::{Building, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
@@ -29,6 +30,12 @@ struct Piece {
 
 impl Duplicate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let lain = lying::among(draft.scene, &self.ids);
+
+        if !lain.is_empty() {
+            return self.lain(draft, &lain);
+        }
+
         self.kinds(draft.scene)?;
 
         let pieces: Vec<Piece> = draft
@@ -81,6 +88,46 @@ impl Duplicate {
                     shape::by_hand(building);
                 }
                 None => hosts.push(copy),
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Copies the roof items `lain` (ADR 31): each to the first free place to its right on its
+    /// face, else the free place nearest the face's middle. They are copied alone.
+    fn lain(&self, draft: &mut Draft<'_>, lain: &[Id]) -> Result<(), Refusal> {
+        let others: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| !lain.contains(id))
+            .collect();
+
+        selection::known(draft.scene, &others)?;
+
+        if !others.is_empty() {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: others,
+            });
+        }
+
+        for &id in lain {
+            let copy = draft.id();
+            let building = draft.scene.buildings.iter_mut().find_map(|building| {
+                let lying = building
+                    .items
+                    .iter()
+                    .find_map(|item| Lying::of(item).filter(|lying| lying.id == id))?;
+
+                Some((building, lying))
+            });
+
+            if let Some((building, lying)) = building {
+                let copied = lying::copied(building, &lying, copy)?;
+
+                building.items.push(copied.item());
             }
         }
 

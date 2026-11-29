@@ -3,9 +3,12 @@ use serde::Deserialize;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
+use crate::items::lying;
 use crate::{Code, Id, Refusal};
 
 /// Turns a group of buildings, parts and points about a centre: written into their points.
+///
+/// Or turns roof items (ADR 35), each in its own face about its own centre: they turn alone.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Rotate {
@@ -22,6 +25,12 @@ impl Rotate {
 
         if !x.is_finite() || !z.is_finite() || !self.angle.is_finite() {
             return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        let lain = lying::among(draft.scene, &self.ids);
+
+        if !lain.is_empty() {
+            return self.lain(draft, &lain);
         }
 
         let turned = about(self.centre, self.angle);
@@ -45,6 +54,31 @@ impl Rotate {
         })?;
 
         shape::untouched(draft.scene, &moved, &touching)
+    }
+
+    /// Turns the roof items `lain` in their faces, alone.
+    fn lain(&self, draft: &mut Draft<'_>, lain: &[Id]) -> Result<(), Refusal> {
+        let others: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| !lain.contains(id))
+            .collect();
+
+        selection::known(draft.scene, &others)?;
+
+        if !others.is_empty() {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: others,
+            });
+        }
+
+        let keeping = draft.keeping();
+
+        lain.iter().try_for_each(|&id| {
+            lying::change(draft.scene, id, lying::Change::Turned(self.angle), keeping)
+        })
     }
 }
 

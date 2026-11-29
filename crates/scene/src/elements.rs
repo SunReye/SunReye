@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
 use crate::scene::{Building, Item, Part, Scene};
 use crate::{Id, Standing};
@@ -48,6 +49,8 @@ pub enum Kind {
     RoofItem,
     /// A window or a door: a wall item of that kind.
     Opening,
+    /// A roof item of that kind.
+    RoofChimney,
 }
 
 /// Every element of `scene`, by id.
@@ -106,10 +109,11 @@ fn of(building: &Building) -> Vec<Element> {
     }
 
     for item in &building.items {
-        let (kind, opening) = match (Stood::of(item), item) {
-            (Some(stood), _) => items::listed(&stood.object),
-            (None, Item::Wall { .. }) => (Kind::WallItem, None),
-            (None, Item::Roof { .. }) => (Kind::RoofItem, None),
+        let (kind, opening) = match (Stood::of(item), Lying::of(item), item) {
+            (Some(stood), ..) => items::listed(&stood.object),
+            (_, Some(lying), _) => (lying::listed(&lying.object), None),
+            (.., Item::Wall { .. }) => (Kind::WallItem, None),
+            (.., Item::Roof { .. }) => (Kind::RoofItem, None),
         };
 
         elements.push(Element {

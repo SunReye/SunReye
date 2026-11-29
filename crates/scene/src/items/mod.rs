@@ -6,10 +6,14 @@
 //! here, and an arm in each function below: the matches are exhaustive, so the compiler names
 //! every one.
 
+mod chimney;
 mod draw;
+pub mod lying;
 mod opening;
 mod wall;
 
+pub use chimney::Chimney;
+pub use lying::Lying;
 pub use opening::{Opening, OpeningKind};
 pub use wall::Wall;
 

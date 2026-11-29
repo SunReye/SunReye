@@ -114,6 +114,7 @@ impl Operation {
                 | Resize::EaveHeight { id, .. }
                 | Resize::Width { id, .. }
                 | Resize::Height { id, .. }
+                | Resize::Depth { id, .. }
                 | Resize::Sill { id, .. },
             ) => vec![*id],
             Self::Add(_)

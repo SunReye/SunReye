@@ -3,7 +3,7 @@ use serde::Deserialize;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::items;
+use crate::items::{self, lying};
 use crate::{Code, Id, Refusal};
 
 /// Moves a group of buildings, parts and points: the offset is written into their points.
@@ -27,6 +27,12 @@ impl Move {
 
         if !(x.is_finite() && z.is_finite() && self.up.is_finite()) {
             return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        let lain = lying::among(draft.scene, &self.ids);
+
+        if !lain.is_empty() {
+            return self.lain(draft, &lain);
         }
 
         let (stood, others): (Vec<Id>, Vec<Id>) = self
@@ -76,5 +82,34 @@ impl Move {
 
         shape::untouched(draft.scene, &moved, &touching)?;
         shape::unlapped(draft.scene, &moved, &overlapping)
+    }
+
+    /// Moves the roof items `lain` (ADR 35), each in its own face: alone, and up no wall.
+    fn lain(&self, draft: &mut Draft<'_>, lain: &[Id]) -> Result<(), Refusal> {
+        let others: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| !lain.contains(id))
+            .collect();
+
+        selection::known(draft.scene, &others)?;
+
+        if !others.is_empty() || self.up != 0.0 {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: if others.is_empty() {
+                    lain.to_vec()
+                } else {
+                    others
+                },
+            });
+        }
+
+        let keeping = draft.keeping();
+
+        lain.iter().try_for_each(|&id| {
+            lying::change(draft.scene, id, lying::Change::Moved(self.offset), keeping)
+        })
     }
 }

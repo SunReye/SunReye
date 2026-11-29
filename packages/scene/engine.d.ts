@@ -9,6 +9,7 @@ import type {
   Standing,
   WallSpot,
 } from "./operation.d.ts";
+import type { RoofChimneyValues } from "./roof-item.d.ts";
 
 export type * from "./operation.d.ts";
 
@@ -96,7 +97,8 @@ export type Derived =
       readonly face: Id;
       readonly centre: readonly [number, number];
       readonly needsNewPlace: boolean;
-    };
+    }
+  | RoofChimneyValues;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
  * under its wall-line edge's. */
@@ -184,7 +186,7 @@ export interface Ray {
 
 /** What kind of element a ray strikes: only these have a surface. An opening is struck in front
  * of its wall. */
-export type Struck = "face" | "wall" | "opening";
+export type Struck = "face" | "wall" | "opening" | "roofItem";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
@@ -228,7 +230,8 @@ export type ElementKind =
   | "point"
   | "wallItem"
   | "roofItem"
-  | "opening";
+  | "opening"
+  | "roofChimney";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
