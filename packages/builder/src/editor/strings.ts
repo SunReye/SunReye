@@ -91,6 +91,42 @@ function rowsOf(engine: Pick<Engine, "read">, elements: readonly Element[]): rea
   });
 }
 
+/** Each device of the host's `inverters`, then each other a string of `named` names, by its id,
+ * with how many inputs it has. */
+function devicesOf(
+  engine: Pick<Engine, "inputs">,
+  inverters: readonly Inverter[],
+  named: readonly number[],
+): Wiring["devices"] {
+  const unhanded = named.filter((id) => !inverters.some((inverter) => inverter.id === id));
+
+  const all = [
+    ...inverters.map(({ id, name }) => [id, name] as const),
+    ...unhanded.map((id) => [id, String(id)] as const),
+  ];
+
+  return all.map(([id, name]) => ({ id, name, inputs: engine.inputs(id) ?? UNLISTED_INPUTS }));
+}
+
+/** Inverter `device`'s inputs from 1, and any further one a string names, each with its strings. */
+function inputsOf(
+  strings: readonly StringRow[],
+  { id, inputs }: Wiring["devices"][number],
+): readonly InputRow[] {
+  const own = strings.filter(({ values }) => values.device === id);
+
+  const beyond = own.flatMap(({ values }) =>
+    values.input !== undefined && values.input > inputs ? [values.input] : [],
+  );
+
+  const numbers = [...Array.from({ length: inputs }, (_, at) => at + 1), ...new Set(beyond)];
+
+  return numbers.map((input) => ({
+    input,
+    strings: own.filter(({ values }) => values.input === input),
+  }));
+}
+
 /** The Strings level of the scene `engine` holds, listed as `elements`, over the host's
  * `inverters`; an inverter a string names that the host does not is listed by its id. */
 export function wiringOf(
@@ -99,34 +135,19 @@ export function wiringOf(
   inverters: readonly Inverter[],
 ): Wiring {
   const strings = rowsOf(engine, elements);
-  const named = strings.flatMap(({ values }) =>
-    values.device === undefined ? [] : [values.device],
-  );
-  const devices = [
-    ...inverters.map(({ id, name }) => ({ id, name })),
-    ...[...new Set(named)]
-      .filter((id) => !inverters.some((inverter) => inverter.id === id))
-      .map((id) => ({ id, name: String(id) })),
-  ].map((device) => ({ ...device, inputs: engine.inputs(device.id) ?? UNLISTED_INPUTS }));
 
-  const on = (device: number, input: number): readonly StringRow[] =>
-    strings.filter(({ values }) => values.device === device && values.input === input);
+  const named = new Set(
+    strings.flatMap(({ values }) => (values.device === undefined ? [] : [values.device])),
+  );
+
+  const devices = devicesOf(engine, inverters, [...named]);
 
   return {
-    inverters: devices.map(({ id, name, inputs }) => {
-      const beyond = strings.flatMap(({ values }) =>
-        values.device === id && values.input !== undefined && values.input > inputs
-          ? [values.input]
-          : [],
-      );
-      const numbers = [...Array.from({ length: inputs }, (_, at) => at + 1), ...new Set(beyond)];
-
-      return {
-        device: id,
-        name,
-        inputs: numbers.map((input) => ({ input, strings: on(id, input) })),
-      };
-    }),
+    inverters: devices.map((device) => ({
+      device: device.id,
+      name: device.name,
+      inputs: inputsOf(strings, device),
+    })),
     unwired: strings.filter(
       ({ values }) => values.device === undefined || values.input === undefined,
     ),

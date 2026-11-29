@@ -8,7 +8,8 @@ import type { Capabilities, Device } from "../api/core.ts";
 type Support = Capabilities["devices"][string];
 
 const isInverter = (support: Support): boolean =>
-  support.maxInputVoltage != null || support.series.some((series) => series.startsWith("pv."));
+  (support.maxInputVoltage ?? undefined) !== undefined ||
+  support.series.some((series) => series.startsWith("pv."));
 
 /** The inverters among `devices`, in their order. */
 export const invertersOf = (
@@ -20,13 +21,14 @@ export const invertersOf = (
 
     if (support === undefined || !isInverter(support)) return [];
 
-    const { maxInputVoltage, inputs } = support;
+    const { inputs } = support;
+    const maxInputVoltage = support.maxInputVoltage ?? undefined;
 
     return [
       {
         id,
         name,
-        ...(maxInputVoltage != null &&
+        ...(maxInputVoltage !== undefined &&
           inputs !== undefined && { limits: { maxInputVoltage, inputs } }),
       },
     ];

@@ -98,13 +98,8 @@ interface Crashed {
   readonly draft: string;
 }
 
-/** `document` as JSON, its key apart: a draft mirrored before keys is given one when restored
- * (ADR 34). */
-function unkeyed(document: string): { readonly key: unknown; readonly rest: unknown } {
-  const { key, ...rest } = JSON.parse(document) as Record<string, unknown>;
-
-  return { key, rest };
-}
+/** `document` without the key a draft mirrored before keys is given when restored (ADR 34). */
+const unkeyed = (document: string): string => document.replace(/"key":"[^"]*",/u, "");
 
 /** A storage holding the draft a crashed editor left: a building drawn and never saved. */
 function crashed(): Crashed {
@@ -128,7 +123,8 @@ test("after a crash a new controller over the same storage offers to restore; re
 
   // Loaded, then only read, to frame it.
   expect(writes(calls)).toEqual(["load"]);
-  expect(unkeyed(saved(engine))).toEqual({ key: expect.any(String), rest: unkeyed(draft).rest });
+  expect(saved(engine)).toContain('"key":"');
+  expect(unkeyed(saved(engine))).toBe(draft);
   // Restored is not saved: the dot shows and the draft stays mirrored.
   expect(editor.view).toMatchObject({ restore: false, unsaved: true });
   expect(drafts.text).toBe(draft);
@@ -177,7 +173,7 @@ test("in Select a draft restored over a stored scene replaces it: nothing of the
   calls.length = 0;
   editor.act("restore");
 
-  expect(unkeyed(saved(engine)).rest).toEqual(unkeyed(drafts.text ?? "{}").rest);
+  expect(unkeyed(saved(engine))).toBe(drafts.text ?? "");
   expect(editor.view).toMatchObject({ selection: [], inspected: [] });
 
   // A ready roof goes 1 m east of what the draft holds: its ready roof's east wall at x = 21.

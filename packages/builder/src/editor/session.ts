@@ -2,6 +2,7 @@
 // which serialises the scene once and hands it to the host's store as one layout version from
 // the day chosen, and the draft mirrored in the browser. The dot clears only once the store kept
 // what is shown.
+import { keyed } from "./key.ts";
 import type { Engine } from "@sunreye/scene";
 import { Mirror, type Drafts } from "./draft.ts";
 
@@ -143,7 +144,8 @@ export class Session {
 
     this.#shown = { ...this.#shown, restore: this.#mirror.offered };
 
-    return taken;
+    // One mirrored before documents had keys gets one, so each save after names it (ADR 34).
+    return taken === undefined ? undefined : keyed(taken);
   }
 
   /** Declines the draft offered back: it is dropped. */

@@ -6,14 +6,12 @@ import type { Answer, Datasheet, Engine, Ray, Refused, Triangle } from "@sunreye
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
-import { Listing, type Row } from "./listing.ts";
+import { Listing, type Inverter, type Row, type Wiring } from "./listing.ts";
 import { Measuring, type Measured } from "./measures.ts";
 import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
-import { keyed } from "./key.ts";
 import { isStart, placing, type Start } from "./starts.ts";
-import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 
 export type { Store, Unkept } from "./session.ts";
 
@@ -122,8 +120,8 @@ export class Surfaces {
   /** The session's state and the selection the shell was last made of. */
   #saving: Saving;
   #inspected: Picks["shown"]["inspected"] = [];
-  /** The elements the Strings level was last read from: any answer lists them anew. */
-  #wired: readonly unknown[] = [];
+  /** The Strings level as last shown. */
+  #wired: Wiring | undefined;
   #shown: Shell;
 
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
@@ -137,11 +135,9 @@ export class Surfaces {
 
     if (loaded !== undefined) picks.answered(loaded);
 
-    engine.hand(limitsOf(reach.devices ?? []));
-
     this.#reach = reach;
     this.#offers = new Offers(reach);
-    this.listing = new Listing(picks, reach.running);
+    this.listing = new Listing(picks, reach.running, { engine, devices: reach.devices ?? [] });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
@@ -155,7 +151,7 @@ export class Surfaces {
       this.#saving !== this.session.shown ||
       this.#inspected !== this.#reach.picks.shown.inspected ||
       this.#listed() !== this.#shown.listed ||
-      (this.#level === "strings" && this.#wired !== this.#reach.picks.known.elements)
+      (this.#level === "strings" && this.#wired !== this.listing.wiring())
     )
       this.#shown = this.#made();
 
@@ -243,12 +239,11 @@ export class Surfaces {
     else this.#drill();
   }
 
-  /** The draft taken back: restored is not saved, a step that loads the draft. One mirrored
-   * before documents had keys gets one, so each save after names the same (ADR 34). */
+  /** The draft taken back: restored is not saved, a step that loads the draft. */
   #restore(): void {
     const draft = this.session.take();
 
-    if (draft !== undefined && this.#reach.stepped(this.#reach.engine.load(keyed(draft))))
+    if (draft !== undefined && this.#reach.stepped(this.#reach.engine.load(draft)))
       this.#reach.framed();
   }
 
@@ -269,14 +264,9 @@ export class Surfaces {
     this.#inspected = this.#reach.picks.shown.inspected;
     const listed = this.#listed();
     const kept = keptOf(this.#reach.engine, this.#inspected);
-    const { elements } = this.#reach.picks.known;
+    const wiring = level === "strings" ? this.listing.wiring() : undefined;
 
-    this.#wired = elements;
-
-    const wiring =
-      level === "strings"
-        ? wiringOf(this.#reach.engine, elements, this.#reach.devices ?? [])
-        : undefined;
+    this.#wired = wiring;
 
     return {
       ...this.#saving,

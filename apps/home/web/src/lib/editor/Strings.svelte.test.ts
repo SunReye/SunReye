@@ -40,12 +40,20 @@ const WIRING: Wiring = {
 };
 
 test("each input lists its strings or says it has none, and a string on no input lists apart", async () => {
-  await render(EditorStrings, { wiring: WIRING, onenter: () => undefined });
+  const entered: Entry[] = [];
+
+  await render(EditorStrings, {
+    wiring: WIRING,
+    onenter: (entry: Entry) => {
+      entered.push(entry);
+    },
+  });
 
   await expect.element(page.getByRole("heading", { name: "Eingang 1" })).toBeVisible();
   await expect.element(page.getByText("Kein String")).toBeVisible();
   await expect.element(page.getByRole("heading", { name: "Ohne Eingang" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Süd 16 Module" })).toBeVisible();
+  expect(entered).toEqual([]);
 });
 
 test("a string is added, opened and deleted from its buttons", async () => {

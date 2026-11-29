@@ -110,12 +110,14 @@ test("in Select an inverter's type in the document gives its inputs before its p
     efficiency: 97.5,
     inputs: [INPUT, INPUT, INPUT],
   };
+
   const document = JSON.stringify({
     version: 1,
     nextId: 1,
     key: "k",
     scene: { buildings: [], inverterTypes: { "1": typed } },
   });
+
   const { editor } = bench(document, { devices: DEVICES });
 
   editor.act("level.strings");

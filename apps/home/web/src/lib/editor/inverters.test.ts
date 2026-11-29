@@ -14,18 +14,20 @@ const device = (id: number, name: string) => ({
   unit: 1,
 });
 
-const support = (series: string[], more: object = {}) => ({
+/** A device's capabilities: `series`, and an inverter's DC side where it lists one. */
+const support = (series: readonly string[], dc?: { readonly maxInputVoltage: number }) => ({
   estimated: [],
-  series,
+  series: [...series],
   settings: [],
   writes: false,
-  ...more,
+  ...(dc !== undefined && { ...dc, inputs: [INPUT, INPUT] }),
 });
 
 test("an inverter is a device with a DC side or PV series, handed with its inputs' limits", () => {
   const devices = [device(1, "Deye"), device(2, "Meter"), device(3, "Balkon")];
+
   const capabilities = {
-    1: support(["pv.power"], { maxInputVoltage: 800, inputs: [INPUT, INPUT] }),
+    1: support(["pv.power"], { maxInputVoltage: 800 }),
     2: support(["grid.power"]),
     3: support(["pv.power"]),
   };

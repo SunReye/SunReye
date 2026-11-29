@@ -25,5 +25,6 @@ export function keyed(
 
   if (!(parsed instanceof Object) || Array.isArray(parsed) || "key" in parsed) return document;
 
-  return JSON.stringify({ ...parsed, key: fresh() });
+  // Written in as text: every other byte stays as the engine saved it.
+  return document.replace(/^\s*\{/u, `{"key":${JSON.stringify(fresh())},`);
 }

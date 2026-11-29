@@ -2,11 +2,14 @@
 // engine's `elements`, numbered in id order within their kind; a building with a name is called by
 // it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
-import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
+import type { Element, Engine, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { isOnGround, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
+import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 import type { Level } from "./surfaces.ts";
+
+export type { Inverter, Wiring } from "./strings.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
  * dormer, an opening, a roof item and an obstacle what it is. */
@@ -202,6 +205,12 @@ function builtOf(
 
 const NONE: readonly Row[] = [];
 
+/** What the Strings level reads its strings from, and the host's inverters. */
+interface Strings {
+  readonly engine: Pick<Engine, "read" | "inputs" | "hand">;
+  readonly devices: readonly Inverter[];
+}
+
 /** The kinds a row selects as themselves. */
 const LISTED = new Set<string>([
   "building",
@@ -230,13 +239,32 @@ function pickedAs(kind: Element["kind"] | undefined): Kind | undefined {
 export class Listing {
   readonly #picks: Picks;
   readonly #running: () => boolean;
+  readonly #strings: Strings;
   #rows = NONE;
   #of: readonly unknown[] = [];
+  #wiring: Wiring | undefined;
+  #wired: readonly Element[] = [];
 
-  /** `running` holds while a drag runs: its previews keep the list as it was. */
-  constructor(picks: Picks, running: () => boolean) {
+  /** `running` holds while a drag runs: its previews keep the list as it was. The engine is
+   * handed the profile limits of the host's inverters, which the Strings level lists. */
+  constructor(picks: Picks, running: () => boolean, strings: Strings) {
     this.#picks = picks;
     this.#running = running;
+    this.#strings = strings;
+    strings.engine.hand(limitsOf(strings.devices));
+  }
+
+  /** The Strings level, read again once the scene's elements changed: any answer lists them
+   * anew. */
+  wiring(): Wiring {
+    const { elements } = this.#picks.known;
+
+    if (this.#wiring === undefined || elements !== this.#wired) {
+      this.#wired = elements;
+      this.#wiring = wiringOf(this.#strings.engine, elements, this.#strings.devices);
+    }
+
+    return this.#wiring;
   }
 
   rows(level: Level | undefined): readonly Row[] {
