@@ -26,40 +26,6 @@ impl Drawing {
             .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
     }
 
-    /// A closed box from `[right, up, out]` corner `from` to `to`, `place` taking a corner to
-    /// x, y and z: six sheets, each counter-clockwise seen from outside the box. `place` keeps
-    /// the frame's turn: right, up and out run as x, y and z do.
-    pub fn block(&mut self, place: impl Fn([f64; 3]) -> [f64; 3], from: [f64; 3], to: [f64; 3]) {
-        let ([r, u, o], [right, top, out]) = (from, to);
-        let sheets = [
-            [
-                [r, u, out],
-                [right, u, out],
-                [right, top, out],
-                [r, top, out],
-            ],
-            [[r, u, o], [r, top, o], [right, top, o], [right, u, o]],
-            [
-                [r, top, o],
-                [r, top, out],
-                [right, top, out],
-                [right, top, o],
-            ],
-            [[r, u, o], [right, u, o], [right, u, out], [r, u, out]],
-            [
-                [right, u, o],
-                [right, top, o],
-                [right, top, out],
-                [right, u, out],
-            ],
-            [[r, u, o], [r, u, out], [r, top, out], [r, top, o]],
-        ];
-
-        for sheet in sheets {
-            self.quad(sheet.map(&place));
-        }
-    }
-
     /// A triangle, its corners counter-clockwise seen from outside.
     pub fn triangle(&mut self, corners: [[f64; 3]; 3]) {
         let first = u32::try_from(self.mesh.positions.len() / 3).unwrap_or_default();
@@ -90,4 +56,39 @@ impl Drawing {
     pub fn done(self) -> Mesh {
         self.mesh
     }
+}
+
+/// Six sheets of a closed box from `[right, up, out]` corner `from` to `to`, each
+/// counter-clockwise seen from outside. `place` keeps the frame's turn.
+pub fn block_sheets(
+    place: impl Fn([f64; 3]) -> [f64; 3],
+    from: [f64; 3],
+    to: [f64; 3],
+) -> [[[f64; 3]; 4]; 6] {
+    let ([r, u, o], [right, top, out]) = (from, to);
+    let sheets = [
+        [
+            [r, u, out],
+            [right, u, out],
+            [right, top, out],
+            [r, top, out],
+        ],
+        [[r, u, o], [r, top, o], [right, top, o], [right, u, o]],
+        [
+            [r, top, o],
+            [r, top, out],
+            [right, top, out],
+            [right, top, o],
+        ],
+        [[r, u, o], [right, u, o], [right, u, out], [r, u, out]],
+        [
+            [right, u, o],
+            [right, top, o],
+            [right, top, out],
+            [right, u, out],
+        ],
+        [[r, u, o], [r, u, out], [r, top, out], [r, top, o]],
+    ];
+
+    sheets.map(|sheet| sheet.map(&place))
 }

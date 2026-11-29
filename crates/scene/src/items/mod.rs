@@ -442,6 +442,19 @@ pub fn drawn(wall: &Wall, stood: &Stood) -> Mesh {
     }
 }
 
+/// The shading faces of `stood` on `wall` (ADR 35 *Physics*): an explicit allow-list by kind so
+/// any kind added later shades nothing unless listed here.
+pub fn shading(wall: &Wall, stood: &Stood) -> Vec<Vec<[f64; 3]>> {
+    match stood.object {
+        WallKind::Balcony(balcony) => balcony
+            .faces(wall, stood.span())
+            .into_iter()
+            .map(Vec::from)
+            .collect(),
+        WallKind::Opening(_) => Vec::new(),
+    }
+}
+
 /// What kind of element `object` is listed as, and an opening's own kind.
 pub const fn listed(object: &WallKind) -> (Kind, Option<OpeningKind>) {
     match object {

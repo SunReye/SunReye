@@ -226,6 +226,11 @@ Energy flow shows as tint and label arrows.
 - **Look.** A box is drawn as four sides and a top, a cylinder as 16 sides and a lid, a tree as a tapered trunk (a tenth of the crown's radius at the ground, six tenths of that at its top) up to its ball's middle or its cone's foot, under a ball of 16 sides and 8 bands or a cone with its underside. Finishes `frame` (a box, a pole), `crown` (a crown, a hedge) and `trunk`.
 - **In the editor.** Picked in Dach. A right click on empty ground there offers the five after the ready roofs (box, cylinder, broadleaf, conifer, hedge); the Surroundings level lists the obstacles, numbered by kind, and its add list and the phone's "+" add the same under the screen's middle. Move and Rotate use the gizmo; Resize has a handle on each far side, on a round one's side and on the top. The inspector types each size, the middle's place and a turn about it.
 
+**(amended 2026-11-29, #952)** What shades is handed over:
+- **Call.** `Engine::shading` answers `Shading { faces, solids }` in the scene's coordinates (metres, double precision: +x east, +y up, −z north), refused during a drag (`drag_running`). Each face is a flat polygon counter-clockwise seen from outside under its element's `Id`; each solid is an analytical `Sphere`, `Cylinder` or `Cone` under its element's `Id`.
+- **Allow-list.** Only listed kinds shade: buildings' roof faces (with overhangs), fixed faces and walls of closed parts (dormers included); open parts' roof faces (no walls, no posts); roof chimneys (while their face stands); balconies' slab and railing (while their wall stands); and obstacles (boxes and hedges as faces, cylinders and trees' trunks and crowns as solids). Openings, bare items, drawings, posts and any other kind added later shade nothing unless listed.
+- **One geometry.** Roofs, walls, chimneys, balconies and box/hedge prisms share their face builders with drawing, so what is drawn is what shades.
+
 **Package** (2026-11-19). The builder's components live in `packages/builder` and the app consumes them (ADR 25), so an embedding app edits the same scene with the same editor.
 
 ## Open
