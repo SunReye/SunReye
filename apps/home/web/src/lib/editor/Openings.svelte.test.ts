@@ -133,3 +133,23 @@ test("Ctrl+C and Ctrl+V stay a text field's while it has the focus, and off it a
 
   await expect.element(page.getByRole("heading", { name: "Haustür 2" })).toBeVisible();
 });
+
+test("a glass opening's night light is chosen from Automatisch, Leuchtet and Dunkel; a garage door offers none (#946)", async () => {
+  await page.viewport(1280, 800);
+  await opened();
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
+
+  const light = page.getByRole("group", { name: "Nachtlicht" });
+
+  await expect.element(light.getByRole("radio", { name: "Automatisch" })).toBeChecked();
+  await userEvent.click(light.getByRole("radio", { name: "Leuchtet" }));
+
+  await expect.element(light.getByRole("radio", { name: "Leuchtet" })).toBeChecked();
+
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await userEvent.click(adds().getByRole("button", { name: "Garagentor" }));
+
+  await expect.element(page.getByRole("heading", { name: "Garagentor 1" })).toBeVisible();
+  await expect.element(light).not.toBeInTheDocument();
+});
