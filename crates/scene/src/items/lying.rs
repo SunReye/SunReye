@@ -507,14 +507,7 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
 
         Some((building, at, lying))
     });
-    let (building, at, lying) = found.ok_or_else(|| Refusal {
-        code: if known {
-            Code::WrongKind
-        } else {
-            Code::UnknownId
-        },
-        ids: vec![id],
-    })?;
+    let (building, at, lying) = found.ok_or_else(|| Refusal::missing(known, id))?;
     // The item first, then what is in its way.
     let refused = |refusal: Refusal| Refusal {
         code: refusal.code,

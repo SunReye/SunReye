@@ -86,16 +86,7 @@ fn lying(draft: &mut Draft<'_>, id: Id, size: Size) -> Result<(), Refusal> {
         return ground::sized(draft.scene, id, size);
     }
 
-    let code = if draft.scene.ids().contains(&id) {
-        Code::WrongKind
-    } else {
-        Code::UnknownId
-    };
-
-    Err(Refusal {
-        code,
-        ids: vec![id],
-    })
+    Err(Refusal::missing(draft.scene.ids().contains(&id), id))
 }
 
 /// A wall-line edge that moves square to itself.
@@ -195,14 +186,7 @@ impl Resize {
     /// Sizes the building `id` by `handle`, one of its edges, corners, faces or parts.
     fn building(&self, draft: &mut Draft<'_>, id: Id, handle: Id) -> Result<(), Refusal> {
         let scene = &draft.scene;
-        let missing = |id| Refusal {
-            code: if scene.ids().contains(&id) {
-                Code::WrongKind
-            } else {
-                Code::UnknownId
-            },
-            ids: vec![id],
-        };
+        let missing = |id| Refusal::missing(scene.ids().contains(&id), id);
         let found = scene.buildings.iter().find(|building| building.id == id);
         // Its own copy: making it again takes ids from the draft.
         let building = found.cloned().ok_or_else(|| missing(id))?;

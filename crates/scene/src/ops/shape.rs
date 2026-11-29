@@ -15,15 +15,7 @@ pub fn owner(
     id: Id,
     has: impl Fn(&Building) -> bool,
 ) -> Result<&mut Building, Refusal> {
-    let code = if scene.ids().contains(&id) {
-        Code::WrongKind
-    } else {
-        Code::UnknownId
-    };
-    let refused = Refusal {
-        code,
-        ids: vec![id],
-    };
+    let refused = Refusal::missing(scene.ids().contains(&id), id);
 
     scene
         .buildings

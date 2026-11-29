@@ -349,15 +349,7 @@ fn changed(
 ) -> Result<(), Refusal> {
     let known = scene.ids();
     let refused = |code, ids| Refusal { code, ids };
-    let missing = |id| {
-        let code = if known.contains(&id) {
-            Code::WrongKind
-        } else {
-            Code::UnknownId
-        };
-
-        refused(code, vec![id])
-    };
+    let missing = |id| Refusal::missing(known.contains(&id), id);
     let found = scene.buildings.iter_mut().find_map(|building| {
         let at = building.items.iter().position(|item| item.id() == id)?;
         let stood = Stood::of(building.items.get(at)?)?;

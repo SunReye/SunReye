@@ -118,16 +118,7 @@ fn taken(scene: &Scene, reach: &Reach) -> Result<(), Refusal> {
         let mut parts = scene.buildings.iter().flat_map(|building| &building.parts);
 
         if !parts.any(|part| part.roofed(face)) {
-            let code = if scene.ids().contains(&face) {
-                Code::WrongKind
-            } else {
-                Code::UnknownId
-            };
-
-            return Err(Refusal {
-                code,
-                ids: vec![face],
-            });
+            return Err(Refusal::missing(scene.ids().contains(&face), face));
         }
     }
 

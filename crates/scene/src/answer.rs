@@ -363,4 +363,17 @@ impl Refusal {
             ids: Vec::new(),
         }
     }
+
+    /// Refuses `id`, which the operation found nowhere it looked: an element of another kind
+    /// (`wrong_kind`) where the scene is `known` to hold it, else `unknown_id`.
+    pub(crate) fn missing(known: bool, id: Id) -> Self {
+        Self {
+            code: if known {
+                Code::WrongKind
+            } else {
+                Code::UnknownId
+            },
+            ids: vec![id],
+        }
+    }
 }
