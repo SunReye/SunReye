@@ -11,8 +11,14 @@ import type {
   Standing,
   WallSpot,
 } from "./operation.d.ts";
+import type { Engine } from "./calls.d.ts";
+import type { GroundValues } from "./ground.d.ts";
 
 export type * from "./operation.d.ts";
+
+export type * from "./calls.d.ts";
+
+export type * from "./ground.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -24,7 +30,10 @@ export interface Mesh {
   /** An item's: what its triangles are drawn as, run by run in the order of `indices`, each
    * `count` of them long. None for a roof face and a wall, which a host tells apart by how they
    * lie. */
-  readonly finishes?: readonly { readonly finish: Finish; readonly count: number }[];
+  readonly finishes?: readonly {
+    readonly finish: Finish;
+    readonly count: number;
+  }[];
 }
 
 /** The values the engine reads for an element: metres, square metres, degrees. A point reads
@@ -64,7 +73,12 @@ export type Derived =
       readonly pitchConfirmed?: boolean;
     }
   /** The points an edge runs between, and how far. */
-  | { readonly kind: "edge"; readonly from: Id; readonly to: Id; readonly length: number }
+  | {
+      readonly kind: "edge";
+      readonly from: Id;
+      readonly to: Id;
+      readonly length: number;
+    }
   /** A point's plan position. */
   | { readonly kind: "point"; readonly x: number; readonly z: number }
   | {
@@ -93,14 +107,19 @@ export type Derived =
       readonly needsNewPlace: boolean;
     }
   /** A box, a cylinder, a tree or a hedge as stored, and the way its width or length runs. */
-  | { readonly kind: "obstacle"; readonly obstacle: Obstacle; readonly along: Flat }
+  | {
+      readonly kind: "obstacle";
+      readonly obstacle: Obstacle;
+      readonly along: Flat;
+    }
   | {
       readonly kind: "roofItem";
       readonly part: Id;
       readonly face: Id;
       readonly centre: readonly [number, number];
       readonly needsNewPlace: boolean;
-    };
+    }
+  | GroundValues;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
  * under its wall-line edge's. */
@@ -189,7 +208,7 @@ export interface Ray {
 
 /** What kind of element a ray strikes: only these have a surface. An opening is struck in front
  * of its wall. */
-export type Struck = "face" | "wall" | "opening" | "obstacle";
+export type Struck = "face" | "wall" | "opening" | "obstacle" | "groundSurface";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
@@ -217,9 +236,16 @@ export interface Reach {
  * it stands on; a drawing's, on no part yet, on every level. */
 export interface Nearby {
   /** Exact plan positions: a line drawn at one joins that point. */
-  readonly points: readonly { readonly id: Id; readonly x: number; readonly z: number }[];
+  readonly points: readonly {
+    readonly id: Id;
+    readonly x: number;
+    readonly z: number;
+  }[];
   /** Where each edge's points are, its start first. */
-  readonly edges: readonly { readonly id: Id; readonly ends: readonly [Flat, Flat] }[];
+  readonly edges: readonly {
+    readonly id: Id;
+    readonly ends: readonly [Flat, Flat];
+  }[];
 }
 
 /** What kind an element is: a building, or what `Derived` names. A `wallItem` is one that is only
@@ -233,7 +259,8 @@ export type ElementKind =
   | "wallItem"
   | "roofItem"
   | "opening"
-  | "obstacle";
+  | "obstacle"
+  | "groundSurface";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -252,46 +279,6 @@ export interface Element {
   readonly obstacle?: ObstacleKind;
   /** A building's name, where it has one. */
   readonly name?: string;
-}
-
-/** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
- * call but `preview`, `commit`, `cancel`, `pick`, `nearby` and `elements` is refused. */
-export interface Engine {
-  /** Replaces the scene with a saved document's and forgets the undo history. */
-  load(document: string): Answer | Refused;
-  /** The scene as one document. */
-  save(): string | Refused;
-  /** One operation as one undo step. */
-  apply(operation: Operation): Answer | Refused;
-  /** Begins a drag of an operation and shows it. Refused, no drag begins. */
-  begin(operation: Operation): Answer | Refused;
-  /** Shows the drag's operation with new arguments, run on the scene from before the drag; the
-   * answer is what changed since the last one shown. Refused, the last valid preview stays. */
-  preview(operation: Operation): Answer | Refused;
-  /** Ends the drag as one undo step; the answer is empty. */
-  commit(): Answer | Refused;
-  /** Ends the drag with the scene as before it began. No id it showed is given out again. */
-  cancel(): Answer | Refused;
-  /** Takes back one of the last 200 steps. No id it deletes is given out again. */
-  undo(): Answer | Refused;
-  redo(): Answer | Refused;
-  /** The current meshes and values of `ids` and of what they are made of. */
-  read(ids: readonly Id[]): Reading | Refused;
-  /** The smallest rectangle around the points of `ids` (buildings, parts or points), to place a
-   * ready roof on. It edits nothing and is no undo step. */
-  rectangle(ids: readonly Id[]): Rectangle | Refused;
-  /** What a ray strikes first, and where; null where it strikes nothing. What lies in front
-   * blocks. It edits nothing and is no undo step. During a drag it answers the scene as last
-   * previewed, passing through what the drag moves, its ids and what they are made of. */
-  pick(ray: Ray): Hit | null | Refused;
-  /** The points and edges within reach of a place on a level, the snap candidates. It edits
-   * nothing and is no undo step. During a drag it answers the scene as last previewed, leaving
-   * out what the drag moves, its ids and what they are made of. */
-  nearby(reach: Reach): Nearby | Refused;
-  /** Every element of the scene by id: its kind, building and part, and each part's standing.
-   * It edits nothing and is no undo step. During a drag it
-   * lists the scene as last previewed and leaves nothing out. */
-  elements(): readonly Element[];
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

@@ -7,7 +7,7 @@ import { expect, test } from "bun:test";
 import { openEngine, type Answer, type Operation, type Refused } from "@sunreye/scene";
 import { MeshStandardMaterial, type Material } from "three";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
-import { TONE } from "../../../../../../packages/builder/src/scene/materials.ts";
+import { GROUND, TONE } from "../../../../../../packages/builder/src/scene/materials.ts";
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(
@@ -97,6 +97,7 @@ test("a front door is drawn with its leaf in the darker grey", () => {
     leaf: TONE.metal,
     crown: TONE.foliage,
     trunk: TONE.wood,
+    ...GROUND,
   };
 
   expect(finishes).toContain("leaf");

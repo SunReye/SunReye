@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 
-use crate::ground::{ObstacleKind, OnGround};
+use crate::ground::ObstacleKind;
 use crate::items::{self, OpeningKind, Stood};
 use crate::scene::{Building, Item, Part, Scene};
 use crate::{Id, Standing};
@@ -54,23 +54,26 @@ pub enum Kind {
     Opening,
     /// A box, a cylinder, a tree or a hedge on the ground.
     Obstacle,
+    GroundSurface,
 }
 
 /// Every element of `scene`, by id.
 pub fn listed(scene: &Scene) -> Vec<Element> {
     let mut elements: Vec<Element> = scene.buildings.iter().flat_map(of).collect();
 
-    elements.extend(scene.ground.iter().map(|on| match on {
-        OnGround::Obstacle { id, .. } => Element {
-            id: *id,
-            kind: Kind::Obstacle,
-            building: *id,
+    elements.extend(scene.ground.iter().map(|on| {
+        let (kind, _, obstacle) = on.listed();
+
+        Element {
+            id: on.id(),
+            kind,
+            building: on.id(),
             part: None,
             standing: None,
             opening: None,
-            obstacle: Some(on.listed()),
+            obstacle,
             name: None,
-        },
+        }
     }));
 
     elements.sort_unstable_by_key(|element| element.id);

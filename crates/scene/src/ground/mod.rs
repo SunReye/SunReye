@@ -1,17 +1,22 @@
-//! What stands on the ground beside the buildings (ADR 35): obstacles now; ground surfaces,
-//! fences and car places join here (#951). Each names no building: it has a place of its own on
+//! What stands on the ground beside the buildings (ADR 35): obstacles, ground surfaces, fences
+//! and car places. Each names no building: it has a place of its own on
 //! the ground, kept in the scene's `ground` list.
 //!
 //! A new kind is a variant of [`OnGround`], a module here, and an arm in each function below:
 //! the matches are exhaustive, so the compiler names every one.
 
+mod lot;
 mod obstacle;
+mod surface;
 
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
+pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 
 use serde::{Deserialize, Serialize};
 
+use crate::elements::Kind;
 use crate::flat::Flat;
+use crate::pick::Struck;
 use crate::scene::Scene;
 use crate::{Code, Derived, Id, Mesh, Refusal};
 
@@ -20,19 +25,20 @@ use crate::{Code, Derived, Id, Mesh, Refusal};
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum OnGround {
     Obstacle { id: Id, obstacle: Obstacle },
+    GroundSurface { id: Id, surface: Surface },
 }
 
 impl OnGround {
     pub const fn id(&self) -> Id {
         match *self {
-            Self::Obstacle { id, .. } => id,
+            Self::Obstacle { id, .. } | Self::GroundSurface { id, .. } => id,
         }
     }
 
     /// Gives it the id `to`: a copy's.
     pub const fn rename(&mut self, to: Id) {
         match self {
-            Self::Obstacle { id, .. } => *id = to,
+            Self::Obstacle { id, .. } | Self::GroundSurface { id, .. } => *id = to,
         }
     }
 
@@ -40,6 +46,7 @@ impl OnGround {
     pub fn broken(&self) -> Option<Code> {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.broken(),
+            Self::GroundSurface { surface, .. } => surface.broken(),
         }
     }
 
@@ -47,6 +54,9 @@ impl OnGround {
     pub fn moved(&mut self, by: Flat) {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.moved(by),
+            Self::GroundSurface { surface, .. } => {
+                surface.corner = [surface.corner[0] + by[0], surface.corner[1] + by[1]];
+            }
         }
     }
 
@@ -54,6 +64,10 @@ impl OnGround {
     pub fn turned(&mut self, turned: impl Fn(Flat) -> Flat, angle: f64) {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.turned(turned, angle),
+            Self::GroundSurface { surface, .. } => {
+                surface.corner = turned(surface.corner);
+                surface.rotation = lot::turned(surface.rotation, angle);
+            }
         }
     }
 
@@ -61,6 +75,7 @@ impl OnGround {
     pub fn reach(&self) -> [f64; 2] {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.reach(),
+            Self::GroundSurface { surface, .. } => lot::reach(&surface.corners()),
         }
     }
 
@@ -71,19 +86,27 @@ impl OnGround {
                 obstacle,
                 along: obstacle.along(),
             },
+            Self::GroundSurface { surface, .. } => Derived::GroundSurface {
+                surface,
+                along: lot::along(surface.rotation),
+            },
         }
     }
 
     pub fn drawn(&self) -> Mesh {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.drawn(),
+            Self::GroundSurface { surface, .. } => surface.drawn(),
         }
     }
 
-    /// Which obstacle it is, as the elements list it.
-    pub const fn listed(&self) -> ObstacleKind {
+    /// What kind it is, as the elements list it and a ray strikes it, and which obstacle.
+    pub const fn listed(&self) -> (Kind, Struck, Option<ObstacleKind>) {
         match self {
-            Self::Obstacle { obstacle, .. } => obstacle.kind(),
+            Self::Obstacle { obstacle, .. } => {
+                (Kind::Obstacle, Struck::Obstacle, Some(obstacle.kind()))
+            }
+            Self::GroundSurface { .. } => (Kind::GroundSurface, Struck::GroundSurface, None),
         }
     }
 }
@@ -111,6 +134,13 @@ pub fn sized(scene: &mut Scene, id: Id, size: Size) -> Result<(), Refusal> {
                 .sized(size)
                 .ok_or_else(|| refused(Code::WrongKind))?;
         }
+        OnGround::GroundSurface { surface, .. } => match size {
+            Size::Width(width) => surface.width = width,
+            Size::Depth(depth) => surface.depth = depth,
+            Size::Height(_) | Size::Radius(_) | Size::Length(_) => {
+                return Err(refused(Code::WrongKind));
+            }
+        },
     }
 
     on.broken().map_or(Ok(()), |code| Err(refused(code)))

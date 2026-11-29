@@ -70,6 +70,7 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             | Derived::Opening { .. }
             | Derived::RoofItem { .. }
             | Derived::Obstacle { .. }
+            | Derived::GroundSurface { .. }
             | Derived::Point { .. } => None,
         });
 

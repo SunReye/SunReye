@@ -33,7 +33,7 @@ mod scene;
 pub use answer::{Answer, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
 pub use elements::{Element, Kind};
 pub use engine::Engine;
-pub use ground::{Crown, Obstacle, ObstacleKind};
+pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};
 pub use items::OpeningKind;
 pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;

@@ -17,6 +17,7 @@ mod elements;
 mod face_notes;
 mod fixed_face;
 mod free_lines;
+mod ground_surfaces;
 mod import_building;
 mod insert_point;
 mod items;
@@ -113,6 +114,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::RoofItem { .. }
         | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -130,6 +132,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::RoofItem { .. }
         | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

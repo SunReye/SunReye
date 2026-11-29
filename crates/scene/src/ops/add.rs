@@ -3,7 +3,7 @@ use serde::Deserialize;
 use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::ground::{OnGround, Sized};
+use crate::ground::{OnGround, Sized, SurfaceSized};
 use crate::items::{self, Against, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, Scene, WallKind};
@@ -30,6 +30,8 @@ pub enum Object {
     },
     /// A box, a cylinder, a tree or a hedge.
     Obstacle { obstacle: Sized },
+    /// A rectangle on the plot with a finish.
+    GroundSurface(SurfaceSized),
 }
 
 /// Where it is added.
@@ -77,9 +79,20 @@ impl Add {
         // Only what stands on a wall takes a wall's place, and only an obstacle the ground's.
         let wrong = || Refusal::of(Code::WrongKind);
 
-        if let (Object::Obstacle { obstacle }, Place::Ground { ground }) = (self.object, self.place)
-        {
-            return lay(draft, id, obstacle, ground);
+        if let Place::Ground { ground } = self.place {
+            let on = match self.object {
+                Object::Obstacle { obstacle } => OnGround::Obstacle {
+                    id,
+                    obstacle: obstacle.at(ground),
+                },
+                Object::GroundSurface(surface) => OnGround::GroundSurface {
+                    id,
+                    surface: surface.at(ground),
+                },
+                Object::Opening { .. } => return Err(wrong()),
+            };
+
+            return lay(draft, on);
         }
 
         let (width, object) = self.object.sized().ok_or_else(wrong)?;
@@ -115,14 +128,8 @@ impl Add {
     }
 }
 
-/// Lays an obstacle of `sized` as `id` on the ground, its middle at `ground`; refused where a
-/// size is no positive number or a crown would reach the ground.
-fn lay(draft: &mut Draft<'_>, id: Id, sized: Sized, ground: Flat) -> Result<(), Refusal> {
-    let on = OnGround::Obstacle {
-        id,
-        obstacle: sized.at(ground),
-    };
-
+/// Lays `on` on the ground; refused where it breaks its kind's rule.
+fn lay(draft: &mut Draft<'_>, on: OnGround) -> Result<(), Refusal> {
     if let Some(code) = on.broken() {
         return Err(Refusal::of(code));
     }

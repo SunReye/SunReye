@@ -9,6 +9,8 @@
     "index.d.ts",
     "engine.js",
     "engine.d.ts",
+    "calls.d.ts",
+    "ground.d.ts",
     "names.d.ts",
     "obstacle.d.ts",
     "operation.d.ts",

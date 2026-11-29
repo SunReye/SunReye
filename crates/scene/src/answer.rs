@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
-use crate::ground::Obstacle;
+use crate::ground::{Obstacle, Surface};
 use crate::items::OpeningKind;
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
@@ -47,6 +47,12 @@ pub enum Finish {
     Crown,
     /// A tree's trunk: clay with a breath of wood.
     Trunk,
+    /// A ground surface's, each a flat grey a step apart from the studio floor and the others.
+    Lawn,
+    Paving,
+    Driveway,
+    Gravel,
+    Path,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -125,6 +131,8 @@ pub enum Derived {
     /// A box, a cylinder, a tree or a hedge on the ground (ADR 35): as it is stored, and the
     /// level direction its width or length runs, one long.
     Obstacle { obstacle: Obstacle, along: Flat },
+    /// A ground surface (ADR 35): as it is stored, and the level direction its width runs.
+    GroundSurface { surface: Surface, along: Flat },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {

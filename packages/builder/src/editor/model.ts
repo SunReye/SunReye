@@ -18,6 +18,7 @@ import {
 } from "three";
 import type { Point } from "../scene/geometry.ts";
 import { clay, darkGlass, foliage, leaf, roofing, wood } from "../scene/materials.ts";
+import { groundMaterials, Lying, SURFACES } from "./lying.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
@@ -26,7 +27,7 @@ const NONE: readonly never[] = [];
 const RED = 0xef4444;
 
 /** An item's finishes, in the order of the materials its runs are drawn with. */
-const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk"];
+const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk", ...SURFACES];
 
 const PLAIN = { wall: false, faded: false } as const;
 
@@ -76,7 +77,10 @@ export class Model {
 
   /** An item's materials, by `FINISHES`: an opening's frame in clay, proud of its wall, and an
    * obstacle's crown and trunk in their clay tones. */
-  readonly #item = [clay, darkGlass, leaf, foliage, wood].map((made) => finished(made, PLAIN));
+  readonly #item = [clay, darkGlass, leaf, foliage, wood, ...groundMaterials()].map((made) =>
+    finished(made, PLAIN),
+  );
+  readonly #lying = new Lying();
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();
@@ -107,7 +111,10 @@ export class Model {
       }
     }
 
-    if (moved) this.#retrim();
+    if (moved) {
+      this.#retrim();
+      this.#lying.layer(this.solids);
+    }
 
     return moved;
   }
@@ -162,6 +169,8 @@ export class Model {
 
     this.#surfaces.set(id, surface);
     solid?.geometry.clearGroups();
+
+    this.#lying.learn(id, mesh, solid);
 
     for (const { finish, count } of runs) {
       solid?.geometry.addGroup(start, count, FINISHES.indexOf(finish));
@@ -218,6 +227,7 @@ export class Model {
     this.#surfaces.delete(id);
     this.#tints.delete(id);
     this.#outlines.delete(id);
+    this.#lying.forget(id);
 
     return true;
   }
