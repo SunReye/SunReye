@@ -9,6 +9,9 @@ import type { components } from "./schema";
 
 export type ModuleType = components["schemas"]["ModuleType"];
 
+/** The catalogue's datasheets, sheet by sheet (ADR 17). */
+export type ModuleCatalogue = components["schemas"]["ModuleCatalogue"];
+
 /** What the admin enters for a module type (ADR 17). */
 export type Datasheet = components["schemas"]["Datasheet"];
 
@@ -17,6 +20,8 @@ export interface Layouts extends CarBodies, PvModel, LayoutDocument {
   layout(): Promise<Layout | Problem>;
   /** Every module type. */
   moduleTypes(): Promise<readonly ModuleType[] | Problem>;
+  /** The catalogue's module datasheets. */
+  moduleCatalogue(): Promise<ModuleCatalogue | Problem>;
   /** Adds a module type from its datasheet; admin only. */
   addModuleType(datasheet: Readonly<Datasheet>): Promise<ModuleType | Problem>;
 }
@@ -35,6 +40,11 @@ export function layouts(client: Client): Layouts {
       const { data, error, response } = await client.GET("/api/v1/module-types");
 
       return data ? data.moduleTypes : refusal(error, response.status);
+    },
+    moduleCatalogue: async () => {
+      const { data, error, response } = await client.GET("/api/v1/module-catalogue");
+
+      return data ?? refusal(error, response.status);
     },
     addModuleType: async (datasheet) => {
       const { data, error, response } = await client.POST("/api/v1/module-types", {

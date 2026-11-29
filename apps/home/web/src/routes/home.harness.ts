@@ -86,6 +86,8 @@ function answer(pathname: string): Response | undefined {
         : Response.json({ status: 404, code: "layout.none" }, { status: 404 });
     case "/api/v1/module-types":
       return json("ModuleTypes", { moduleTypes: [] });
+    case "/api/v1/module-catalogue":
+      return json("ModuleCatalogue", { sheets: [] });
     case "/api/v1/capabilities":
       return Response.json({ code: "auth.required" }, { status: 401 });
     case "/api/v1/live":
