@@ -80,6 +80,10 @@ const obstacleOf = (values: Readonly<ObstacleValue>): Group => ({
   rows: sizesOf(values).map(([field, value]) => metres(GROUND_LABELS[field](), value, field)),
 });
 
+/** The size rows of `one`: an obstacle's own, a building's or part's measured. */
+const rowsOf = (one: Inspected, own: Measured | undefined): readonly Shown[] =>
+  one.values?.kind === "obstacle" ? obstacleOf(one.values).rows : sizeOf(one, own);
+
 /** What is to be known of `inspected` beside their numbers: that an opening needs a new place. */
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
   inspected.some(({ values }) => values?.kind === "opening" && values.needsNewPlace)
@@ -105,7 +109,7 @@ export function groupsOf(one: Inspected, measured?: Measured): readonly Group[] 
     ];
 
   const own = measured?.id === one.id ? measured : undefined;
-  const size = values?.kind === "obstacle" ? obstacleOf(values).rows : sizeOf(one, own);
+  const size = rowsOf(one, own);
 
   return [
     ...(size.length > 0 ? [{ title: m.editor_size(), rows: size }] : []),

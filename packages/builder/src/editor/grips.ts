@@ -51,6 +51,14 @@ function itemOf(
     : undefined;
 }
 
+/** Whether `mode` stands handles of its own on `item`, or on the one object without one: an
+ * obstacle only in Resize, as Move and Rotate keep the gizmo. */
+function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
+  if (item === undefined) return STANDING[mode] !== undefined;
+
+  return item.value.kind === "opening" || mode === "resize";
+}
+
 /** The handles of `mode` on the item `id`. */
 const itemHandles = (mode: Mode, id: Id, value: Opening | ObstacleValue): readonly Handle[] =>
   value.kind === "opening" ? openingHandles(mode, id, value) : obstacleHandles(mode, id, value);
@@ -104,10 +112,7 @@ export class Grips {
     const grip = gripOf(reading);
     const item = itemOf(reading, ids);
 
-    // An obstacle has handles of its own only in Resize: Move and Rotate keep the gizmo.
-    if (item?.value.kind === "obstacle" && mode !== "resize") return grip;
-
-    if (grip === undefined || (item === undefined && STANDING[mode] === undefined)) return grip;
+    if (grip === undefined || !owned(mode, item)) return grip;
 
     this.#following =
       item === undefined

@@ -7,7 +7,7 @@ import type { Picked } from "./filter.ts";
 import type { Sizer } from "./gizmo.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
-import { middleOf as obstacleMiddle } from "./obstacle-handles.ts";
+import { obstacleMiddle } from "./obstacle-handles.ts";
 import { placesOf, sizers } from "./sizing.ts";
 import { stoodOn, type Stood } from "./stood.ts";
 

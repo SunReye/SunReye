@@ -20,11 +20,12 @@ const SIZES = {
   obstacleRadius: { handle: "radius", field: "radius" },
 } as const satisfies Record<string, { readonly handle: string; readonly field: FieldName }>;
 
-type Named = keyof typeof SIZES;
+/** An obstacle's sizes the inspector takes a typed value for: its handles' names. */
+export type GroundSizing = keyof typeof SIZES;
 
 /** A handle sizing the obstacle `id` along `axis`, 1 long, from `size`. */
 export interface ObstacleHandle {
-  readonly handle: Named;
+  readonly handle: GroundSizing;
   readonly id: Id;
   readonly at: Vec3;
   readonly axis: Vec3;
@@ -32,9 +33,6 @@ export interface ObstacleHandle {
 }
 
 const UP: Vec3 = [0, 1, 0];
-
-/** An obstacle's sizes the inspector takes a typed value for: its handles' names. */
-export type GroundSizing = Named;
 
 export const isGroundSizing = (field: string): field is GroundSizing => field in SIZES;
 
@@ -65,7 +63,7 @@ export const onObstacle = (handle: { readonly handle: string }): handle is Obsta
 
 /** The middle of `obstacle`'s footprint, x and z: where Move's gizmo stands, and what a typed
  * place moves. */
-export function middleOf({ obstacle, along }: ObstacleValue): readonly [number, number] {
+export function obstacleMiddle({ obstacle, along }: ObstacleValue): readonly [number, number] {
   if (obstacle.kind === "cylinder" || obstacle.kind === "tree") return obstacle.centre;
 
   const run = obstacle.kind === "box" ? obstacle.width : obstacle.length;
@@ -137,7 +135,7 @@ export function obstacleHandles(
 ): readonly ObstacleHandle[] {
   if (mode !== "resize") return [];
 
-  const middle = middleOf(value);
+  const middle = obstacleMiddle(value);
   const { height } = value.obstacle;
 
   return [
