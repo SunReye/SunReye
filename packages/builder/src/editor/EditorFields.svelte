@@ -2,7 +2,8 @@
   The selection's exact numbers in the inspector (ADR 31 *The inspector's numbers*, #928, #941):
   one building's or part's length, width, position and a turn to make, a part's eave height and a
   roof face's pitch take a typed value, Enter or leaving the field sends it as one undo step; the
-  other numbers are shown. Why the last step was refused shows under them.
+  other numbers are shown, and under them what no handle sizes (#944). Why the last step was
+  refused shows under them.
 -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -10,6 +11,7 @@
   import { Input } from "@sunreye/ui/input";
   import * as Item from "@sunreye/ui/item";
   import type { Entry, View } from "./editor.ts";
+  import EditorProperties from "./EditorProperties.svelte";
   import { groupsOf, type Field, type Shown } from "./fields.ts";
   import { shownNumber } from "./numbers.ts";
   import { kindWords } from "./row-words.ts";
@@ -103,6 +105,7 @@
         </Item.Group>
       </div>
     {/each}
+    <EditorProperties {one} {onenter} />
   </section>
 {/each}
 {#if refused !== undefined}

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
+use crate::scene::Covering;
 use crate::{Id, LevelLine};
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
@@ -13,6 +14,8 @@ use crate::{Id, LevelLine};
 pub struct Mesh {
     pub positions: Vec<f32>,
     pub indices: Vec<u32>,
+    /// The part's own colour, `#rrggbb`, drawn as a flat tint; none for the clay (ADR 35).
+    pub tint: Option<String>,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -22,7 +25,17 @@ pub struct Mesh {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Derived {
     #[serde(rename_all = "camelCase")]
-    Part { eave_height: f64, ridge_height: f64 },
+    Part {
+        eave_height: f64,
+        ridge_height: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        roof_colour: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        wall_colour: Option<String>,
+        /// No walls, a post at each free corner.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        open: bool,
+    },
     #[serde(rename_all = "camelCase")]
     Face {
         pitch: f64,
@@ -37,6 +50,12 @@ pub enum Derived {
         /// The level line on another face it rises from, without a base edge.
         #[serde(skip_serializing_if = "Option::is_none")]
         level_line: Option<LevelLine>,
+        /// What it is covered with; unknown without.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        covering: Option<Covering>,
+        /// Its pitch measured, not estimated.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        pitch_confirmed: bool,
     },
     /// The points an edge runs between, and how far.
     Edge { from: Id, to: Id, length: f64 },
@@ -97,6 +116,10 @@ pub enum Code {
     FixedFace,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
+    /// A building's name blank or past 80 characters.
+    InvalidName,
+    /// A colour that is not `#rrggbb`.
+    InvalidColour,
     /// A number is not finite, or outside what its argument allows.
     InvalidNumber,
     /// A document is not this format's JSON.

@@ -20,6 +20,9 @@ pub struct Scene {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Building {
     pub id: Id,
+    /// A label for the list of roofs (ADR 35): not blank, at most 80 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub points: Vec<Point>,
     pub edges: Vec<Edge>,
     pub parts: Vec<Part>,
@@ -162,6 +165,41 @@ pub struct Part {
     /// Faces no base edge and pitch give, beside the roof worked out from `faces`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fixed_faces: Vec<FixedFace>,
+    /// Its roof faces' tint, `#rrggbb`; without one their grey (ADR 35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof_colour: Option<String>,
+    /// Its walls' tint, `#rrggbb`; without one clay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_colour: Option<String>,
+    /// No walls: a post at each free corner (ADR 30, *An open part*).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
+    /// What is known of its roof faces, at most one note a face (ADR 35).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub face_notes: Vec<FaceNote>,
+}
+
+/// What is known of one roof face: nothing in the yield reads it. A face without one has an
+/// unknown covering and an estimated pitch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FaceNote {
+    pub face: Id,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covering: Option<Covering>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pitch_confirmed: bool,
+}
+
+/// What a roof face is covered with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Covering {
+    Tiles,
+    Slate,
+    SheetMetal,
+    Bitumen,
+    Glass,
 }
 
 /// What a part stands on (ADR 30).
@@ -231,10 +269,39 @@ pub struct FixedFace {
 pub const EAVE_OVERHANG: f64 = 0.5;
 pub const VERGE_OVERHANG: f64 = 0.3;
 
+/// Whether `name` may be a building's: not blank, at most 80 characters.
+pub fn named(name: &str) -> bool {
+    !name.trim().is_empty() && name.chars().count() <= 80
+}
+
+/// Whether `colour` is one a part may carry: `#rrggbb`, in either case.
+pub fn coloured(colour: &str) -> bool {
+    colour.len() == 7
+        && colour.starts_with('#')
+        && colour
+            .bytes()
+            .skip(1)
+            .all(|digit| digit.is_ascii_hexdigit())
+}
+
 impl Scene {
     /// Every element's id, in document order.
     pub fn ids(&self) -> Vec<Id> {
         self.buildings.iter().flat_map(Building::ids).collect()
+    }
+
+    /// Drops the note of every face that is no longer its part's: a note goes with its face.
+    pub fn forget_lost_notes(&mut self) {
+        for part in self
+            .buildings
+            .iter_mut()
+            .flat_map(|building| &mut building.parts)
+        {
+            let notes = part.face_notes.iter().map(|note| note.face);
+            let lost: Vec<Id> = notes.filter(|&face| !part.roofed(face)).collect();
+
+            part.face_notes.retain(|note| !lost.contains(&note.face));
+        }
     }
 }
 
@@ -263,15 +330,15 @@ impl Building {
 
         Self {
             id: building,
+            name: None,
             points,
-            parts: vec![Part {
-                id: part,
-                standing: Standing::Ground,
-                wall_line: wall_line.collect(),
+            parts: vec![Part::new(
+                part,
+                Standing::Ground,
+                wall_line.collect(),
                 eave_height,
-                faces: Vec::new(),
-                fixed_faces: Vec::new(),
-            }],
+                Vec::new(),
+            )],
             edges,
             recipe: None,
             items: Vec::new(),
@@ -309,6 +376,33 @@ impl Building {
 }
 
 impl Part {
+    /// What is known of its roof face `face`, where anything is.
+    pub fn note(&self, face: Id) -> Option<&FaceNote> {
+        self.face_notes.iter().find(|note| note.face == face)
+    }
+
+    /// A part with none of what `set` sets.
+    pub const fn new(
+        id: Id,
+        standing: Standing,
+        wall_line: Vec<WallEdge>,
+        eave_height: f64,
+        faces: Vec<Face>,
+    ) -> Self {
+        Self {
+            id,
+            standing,
+            wall_line,
+            eave_height,
+            faces,
+            fixed_faces: Vec::new(),
+            roof_colour: None,
+            wall_colour: None,
+            open: false,
+            face_notes: Vec::new(),
+        }
+    }
+
     /// Whether `face` is one of its roof faces, fixed ones included: what a roof item lies on.
     pub fn roofed(&self, face: Id) -> bool {
         let fixed = self.fixed_faces.iter().map(|face| face.id);

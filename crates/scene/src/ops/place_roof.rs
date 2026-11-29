@@ -157,21 +157,18 @@ impl Shape {
             .collect();
         let faces = self.faces(&edges, &mut id);
 
-        building.parts.push(Part {
-            id: part,
-            standing,
-            wall_line: edges
-                .iter()
-                .enumerate()
-                .map(|(side, edge)| WallEdge {
-                    edge: edge.id,
-                    overhang: self.overhang(side),
-                })
-                .collect(),
-            eave_height: self.eave_height,
-            faces,
-            fixed_faces: Vec::new(),
+        let wall_line = edges.iter().enumerate().map(|(side, edge)| WallEdge {
+            edge: edge.id,
+            overhang: self.overhang(side),
         });
+
+        building.parts.push(Part::new(
+            part,
+            standing,
+            wall_line.collect(),
+            self.eave_height,
+            faces,
+        ));
         building.points.extend(points);
         building.edges.extend(edges);
     }
@@ -477,6 +474,7 @@ pub(super) fn made(
 ) -> Building {
     let mut building = Building {
         id: id(),
+        name: None,
         points: Vec::new(),
         edges: Vec::new(),
         parts: Vec::new(),

@@ -14,6 +14,7 @@ mod duplicate;
 mod eave_height;
 mod edit_shape;
 mod elements;
+mod face_notes;
 mod fixed_face;
 mod free_lines;
 mod import_building;
@@ -23,6 +24,7 @@ mod kept;
 mod r#move;
 mod move_point;
 mod nearby;
+mod open_part;
 mod pick;
 mod place_dormer;
 mod place_roof;
@@ -32,6 +34,7 @@ mod rectangle;
 mod resize;
 mod roof_from_lines;
 mod rotate;
+mod set;
 mod set_overhang;
 mod set_pitch;
 mod specials;
@@ -110,6 +113,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Part {
             eave_height,
             ridge_height,
+            ..
         } => (eave_height, ridge_height),
         Derived::Face { .. }
         | Derived::Edge { .. }

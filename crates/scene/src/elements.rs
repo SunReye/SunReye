@@ -8,7 +8,7 @@ use crate::scene::{Building, Item, Part, Scene};
 use crate::{Id, Standing};
 
 /// One element of the scene.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Element {
     pub id: Id,
@@ -23,6 +23,9 @@ pub struct Element {
     /// A part's: what it stands on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<Standing>,
+    /// A building's name, where it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// What kind of element: a building, or what `Derived` names.
@@ -57,8 +60,12 @@ fn of(building: &Building) -> Vec<Element> {
         building: building.id,
         part,
         standing: None,
+        name: None,
     };
-    let mut elements = vec![element(building.id, Kind::Building, None)];
+    let mut elements = vec![Element {
+        name: building.name.clone(),
+        ..element(building.id, Kind::Building, None)
+    }];
 
     for part in &building.parts {
         let faces = part.faces.iter().map(|face| face.id);

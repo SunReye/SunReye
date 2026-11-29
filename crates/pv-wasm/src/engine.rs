@@ -3,7 +3,8 @@
 //! A reply is a frame: the header's length as a little-endian `u32`, the header as JSON, then the
 //! meshes' bytes. The header is `{"ok": …}`, `{"refused": {"code", "ids"}}` for a refusal the
 //! person may meet, or `{"error": "…"}` for a call the host got wrong. A mesh in it names its
-//! positions (`f32`) and indices (`u32`) as a byte offset into the bytes and a count.
+//! positions (`f32`) and indices (`u32`) as a byte offset into the bytes and a count, and its
+//! tint where it has one.
 
 use std::cell::RefCell;
 
@@ -175,7 +176,13 @@ fn drawn(reading: &Reading) -> (Value, Vec<u8>) {
 
             bytes.extend(mesh.indices.iter().flat_map(|corner| corner.to_le_bytes()));
 
-            json!({ "id": id, "positions": positions, "indices": indices })
+            let mut sent = json!({ "id": id, "positions": positions, "indices": indices });
+
+            if let (Some(tint), Some(fields)) = (&mesh.tint, sent.as_object_mut()) {
+                fields.insert("tint".into(), json!(tint));
+            }
+
+            sent
         })
         .collect();
     let derived: Vec<Value> = reading

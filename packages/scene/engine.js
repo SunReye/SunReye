@@ -36,7 +36,7 @@
 /**
  * A reading in a header.
  * @typedef {{
- *   readonly meshes: readonly { readonly id: Id, readonly positions: Span, readonly indices: Span }[],
+ *   readonly meshes: readonly { readonly id: Id, readonly positions: Span, readonly indices: Span, readonly tint?: string }[],
  *   readonly derived: readonly (Derived & { readonly id: Id })[],
  * }} Sent
  */
@@ -142,9 +142,13 @@ function reading({ header, bytes }) {
   const cut = ([offset, count]) => bytes.slice(offset, offset + 4 * count).buffer;
 
   /** @type {[Id, Mesh][]} */
-  const meshes = header.ok.meshes.map(({ id, positions, indices }) => [
+  const meshes = header.ok.meshes.map(({ id, positions, indices, tint }) => [
     id,
-    { positions: new Float32Array(cut(positions)), indices: new Uint32Array(cut(indices)) },
+    {
+      positions: new Float32Array(cut(positions)),
+      indices: new Uint32Array(cut(indices)),
+      ...(tint !== undefined && { tint }),
+    },
   ]);
 
   return {

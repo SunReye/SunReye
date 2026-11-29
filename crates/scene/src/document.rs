@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::roof;
-use crate::scene::{Building, Face, Item, Part, Scene, Standing};
+use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
 const VERSION: u64 = 1;
@@ -108,7 +108,66 @@ fn sound(document: &Document) -> Result<(), Refusal> {
         }),
     )?;
 
+    set(document)?;
     placed(document)
+}
+
+/// Refuses what `set` would: a blank or overlong name, a colour that is not `#rrggbb`.
+fn set(document: &Document) -> Result<(), Refusal> {
+    let buildings = || document.scene.buildings.iter();
+
+    refuse(
+        Code::InvalidName,
+        buildings().filter_map(|building| {
+            let name = building.name.as_deref()?;
+
+            (!scene::named(name)).then_some(building.id)
+        }),
+    )?;
+    refuse(
+        Code::InvalidColour,
+        buildings()
+            .flat_map(|building| &building.parts)
+            .filter(|part| {
+                let colours = [&part.roof_colour, &part.wall_colour];
+
+                colours
+                    .iter()
+                    .copied()
+                    .flatten()
+                    .any(|colour| !scene::coloured(colour))
+            })
+            .map(|part| part.id),
+    )?;
+    noted(document)
+}
+
+/// Refuses a face note on no roof face of its part, and a second one for a face.
+fn noted(document: &Document) -> Result<(), Refusal> {
+    let parts = || {
+        document
+            .scene
+            .buildings
+            .iter()
+            .flat_map(|building| &building.parts)
+    };
+
+    refuse(
+        Code::UnknownId,
+        parts().flat_map(|part| {
+            let notes = part.face_notes.iter().map(|note| note.face);
+
+            notes.filter(|&face| !part.roofed(face))
+        }),
+    )?;
+    refuse(
+        Code::DuplicateId,
+        parts().flat_map(|part| {
+            let faces: Vec<Id> = part.face_notes.iter().map(|note| note.face).collect();
+
+            twice(&faces)
+        }),
+    )
 }
 
 /// Refuses a face that is not one of pitched from a base edge, pitched from a level line and

@@ -266,7 +266,7 @@ export class Picks {
 
     [this.#selection, this.#reading] = [selection, reading];
     this.#outline = { ...this.#outline, selected: meshesIn(reading) };
-    this.#inspected = inspectedOf(selection, reading);
+    this.#inspected = inspectedOf(selection, reading, (id) => this.#known.elementOf(id));
     this.#changed();
   }
 

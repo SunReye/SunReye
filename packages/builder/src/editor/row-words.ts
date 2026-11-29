@@ -14,9 +14,9 @@ const ROWS = {
   face: m.editor_row_face,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
-/** What a row calls its object. */
-export const rowWords = ({ name, number }: Pick<Row, "name" | "number">): string =>
-  ROWS[name]({ number });
+/** What a row calls its object: its name, else its kind and number. */
+export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
+  label ?? ROWS[name]({ number });
 
 /** What the inspector calls an element of `kind`. */
 export function kindWords(kind: Kind): string {

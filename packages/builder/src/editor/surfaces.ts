@@ -2,7 +2,7 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
+import type { Answer, Engine, Id, Operation, Property, Ray, Refused } from "@sunreye/scene";
 import type { Drafts } from "./draft.ts";
 import type { Mode } from "./filter.ts";
 import { Listing, type Row } from "./listing.ts";
@@ -49,9 +49,10 @@ const OTHERS = new Set<string>(["root", "back", "properties", "save", "restore",
 export const isSurfaced = (action: string): action is Surfaced =>
   action in LEVELS || OTHERS.has(action) || isStart(action) || isReady(action);
 
-/** A value entered in the inspector: one of an element's numbers, or its foot's day. */
+/** A value entered in the inspector: one of an element's numbers or properties, or its foot's day. */
 export type Entry =
   | { readonly day: string }
+  | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
       /** A part's eave height above what it stands on, a roof face's pitch, or a building's or
@@ -237,12 +238,13 @@ export class Surfaces {
     if (operation !== undefined) this.#reach.stepped(this.#reach.engine.apply(operation));
   }
 
-  /** The operation that sets an element's number: a part's eave height is Resize's handle. */
-  #operationOf({
-    id,
-    field,
-    value,
-  }: Exclude<Entry, { readonly day: string }>): Operation | undefined {
+  /** The operation that sets an element's number or property: a part's eave height is Resize's
+   * handle, a property `set`. */
+  #operationOf(entry: Exclude<Entry, { readonly day: string }>): Operation | undefined {
+    if ("property" in entry) return { op: "set", ...entry };
+
+    const { id, field, value } = entry;
+
     if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
 
     if (field !== "eaveHeight") return this.#measuring.operationOf(id, field, value);

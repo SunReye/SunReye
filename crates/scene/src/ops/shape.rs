@@ -143,6 +143,7 @@ pub fn tidy(draft: &mut Draft<'_>) {
     while let Some((points, edges)) = rests.pop_front() {
         let mut rest = Building {
             id: draft.id(),
+            name: None,
             points,
             edges,
             parts: Vec::new(),
