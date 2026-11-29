@@ -1,6 +1,7 @@
 // The modules drawn (ADR 34, #957): every module of the scene in one instanced draw, each a thin
 // panel from its place alone, its corner, its across and its up as the engine read them. Red
-// where a refusal names it or it needs a new place.
+// where a refusal names it or it needs a new place; a held press's modules lifted off the roof
+// (#958).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Answer, Derived, Id, ModuleValues } from "@sunreye/scene";
 import {
@@ -16,20 +17,24 @@ import {
 /** A panel's thickness over its place, in metres. */
 const THICK = 0.035;
 
+/** How far a lifted panel stands off its place, in metres. */
+const LIFT = 0.15;
+
 const PANEL = new Color(0x1f2a3a);
 const RED = new Color(0xef4444);
+const LIFTED = new Color(0x3a4f6e);
 
 /** One module's panel: a unit box from its corner along its across, its up and its normal. */
-function matrixOf({ corner, across, up }: Placed): Matrix4 {
+function matrixOf({ corner, across, up }: Placed, lifted: boolean): Matrix4 {
   const sideways = new Vector3(...across);
   const upward = new Vector3(...up);
   const normal = new Vector3().crossVectors(sideways, upward).normalize();
 
   if (normal.y < 0) normal.negate();
 
-  return new Matrix4()
-    .makeBasis(sideways, upward, normal.multiplyScalar(THICK))
-    .setPosition(...corner);
+  const at = new Vector3(...corner).addScaledVector(normal, lifted ? LIFT : 0);
+
+  return new Matrix4().makeBasis(sideways, upward, normal.multiplyScalar(THICK)).setPosition(at);
 }
 
 type Placed = Required<Pick<ModuleValues, "corner" | "across" | "up">> & ModuleValues;
@@ -42,6 +47,7 @@ export class ModuleDraw {
   readonly #material = new MeshStandardMaterial({ roughness: 0.35, metalness: 0.2 });
   readonly #places = new Map<Id, Placed>();
   #red: ReadonlySet<Id> = new Set();
+  #lifted: readonly Id[] = [];
   #mesh = this.#made(16);
 
   /** The draw: none of its instances where no module is placed. */
@@ -84,6 +90,16 @@ export class ModuleDraw {
     this.#colour();
   }
 
+  /** `lifted` drawn lifted off the roof; true where that changed what is drawn. */
+  lift(lifted: readonly Id[]): boolean {
+    if (lifted === this.#lifted) return false;
+
+    this.#lifted = lifted;
+    this.#lay();
+
+    return true;
+  }
+
   /** Lays every instance again from the places. */
   #lay(): void {
     const places = [...this.#places].toSorted(([a], [b]) => a - b);
@@ -93,8 +109,8 @@ export class ModuleDraw {
       this.#mesh = this.#made(places.length * 2);
     }
 
-    for (const [index, [, place]] of places.entries())
-      this.#mesh.setMatrixAt(index, matrixOf(place));
+    for (const [index, [id, place]] of places.entries())
+      this.#mesh.setMatrixAt(index, matrixOf(place, this.#lifted.includes(id)));
 
     this.#mesh.count = places.length;
     this.#mesh.instanceMatrix.needsUpdate = true;
@@ -112,9 +128,15 @@ export class ModuleDraw {
     const places = [...this.#places].toSorted(([a], [b]) => a - b);
 
     for (const [index, [id, place]] of places.entries())
-      this.#mesh.setColorAt(index, this.#red.has(id) || place.needsNewPlace ? RED : PANEL);
+      this.#mesh.setColorAt(index, this.#tint(id, place));
 
     if (this.#mesh.instanceColor !== null) this.#mesh.instanceColor.needsUpdate = true;
+  }
+
+  #tint(id: Id, { needsNewPlace }: Placed): Color {
+    if (this.#red.has(id) || needsNewPlace) return RED;
+
+    return this.#lifted.includes(id) ? LIFTED : PANEL;
   }
 
   #made(capacity: number): InstancedMesh {

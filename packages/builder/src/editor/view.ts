@@ -101,6 +101,8 @@ function viewOf({
     ...presses,
     ...picking,
     ...shown,
+    // A press waiting to lift a module ticks as a finger held does.
+    holding: presses.holding || shown.waiting === true,
     handles: handlesOf(mode, moved, camera),
     labels,
     ...(asks !== undefined && { asks }),

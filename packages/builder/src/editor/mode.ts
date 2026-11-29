@@ -2,7 +2,7 @@
 // anew each time its mode is chosen, that says what a press, a move and a release do.
 import type { Engine, Id } from "@sunreye/scene";
 import type { Box } from "./box.ts";
-import type { Mode, Picked } from "./filter.ts";
+import type { Filter, Mode, Picked } from "./filter.ts";
 import type { Camera, Canvas, Pixel, Ray, Vec3 } from "./camera.ts";
 import type { Grip, Handle } from "./gizmo.ts";
 import type { Item } from "./menu.ts";
@@ -50,6 +50,10 @@ export interface Shown {
   readonly box?: Box;
   /** The value box beside the pointer: a drag's values, and where typed ones go. */
   readonly values?: Values;
+  /** The modules a held press lifted: a drag now moves them (ADR 31 *Holding a module*). */
+  readonly lifted?: readonly Id[];
+  /** A press waits to lift a module: the host ticks until it does or is let go. */
+  readonly waiting?: true;
   /** How far a Move drag has moved the selection, x and z: the gizmo follows it. */
   readonly offset?: readonly [number, number];
   /** The point or edge Edit shape has picked: what its menu and Delete act on. */
@@ -113,6 +117,10 @@ export interface Desk {
   readonly known: Pick<Known, "buildings" | "buildingOf">;
   /** The controller's one drag: begun, shown again, then committed or cancelled. */
   readonly drag: Dragging;
+  /** Milliseconds on the editor's clock. */
+  readonly now: () => number;
+  /** The filter in force: what a click picks. */
+  readonly filter: Filter;
   /** Selects `picked` in place of the selection. */
   readonly take: (picked: readonly Picked[]) => void;
   /** Chooses `mode`, made anew: this mode is left. */
@@ -145,6 +153,8 @@ export interface ChosenMode {
   readonly act?: (action: string, desk: Desk) => boolean;
   /** Another step was taken: what the mode held of the last one goes. */
   readonly forget?: () => void;
+  /** Time passed while a press is held: a press may lift what it is on. */
+  readonly tick?: (desk: Desk) => void;
   /** What it shows now: another object whenever that changes, the same one while it does not. */
   readonly shown: Shown;
 }

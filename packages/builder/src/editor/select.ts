@@ -2,6 +2,7 @@
 // selects what it is on, Shift or Ctrl adds or takes out, a Shift-drag draws a box, and any other
 // drag navigates the camera without reaching the engine.
 import type { Pixel } from "./camera.ts";
+import { Lifting } from "./lift.ts";
 import { NOTHING, still, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
 interface Held {
@@ -30,53 +31,96 @@ function hovering({ phase, kind, ray }: Pointed, desk: Desk): void {
   if (kind !== "touch" && phase !== "up") desk.hover(phase === "move" ? ray : undefined);
 }
 
-export function select(): ChosenMode {
-  let held: Held | undefined;
-  let shown: Shown = NOTHING;
+class Select implements ChosenMode {
+  #held: Held | undefined;
+  #box: Shown = NOTHING;
+  readonly #lifting = new Lifting();
+  #shown: Shown = NOTHING;
+  #made: readonly Shown[] = [];
+
+  get shown(): Shown {
+    return this.#shown;
+  }
+
+  pointer(input: Pointed, desk: Desk): void {
+    const { phase, id, button } = input;
+    const held = this.#held;
+
+    if (phase === "down" && held !== undefined && held.id !== id) {
+      // A second finger puts a held module back.
+      this.#lifting.cancelled(desk);
+    } else if (phase === "down") {
+      this.#held = button === 0 ? pressOf(input) : held;
+
+      if (button === 0 && !input.modifiers.shift) this.#lifting.pressed(input, desk);
+    } else if (held?.id === id) this.#held = this.#pressing(held, input, desk);
+    else hovering(input, desk);
+
+    this.#refresh();
+  }
+
+  /** Esc drops a box being drawn, or puts a held module back. */
+  escape(desk: Desk): boolean {
+    if (this.#box.box === undefined && this.#lifting.shown.lifted === undefined) return false;
+
+    this.#held = undefined;
+    this.#box = NOTHING;
+    this.#lifting.cancelled(desk);
+    this.#refresh();
+
+    return true;
+  }
+
+  tick(desk: Desk): void {
+    this.#lifting.tick(desk);
+    this.#refresh();
+  }
+
+  /** A pointer of the press `press`: the lift's drag, else Select's own. */
+  #pressing(press: Held, input: Pointed, desk: Desk): Held | undefined {
+    if (input.phase === "move")
+      return this.#lifting.moved(input, press.from, desk)
+        ? press
+        : this.#dragged(press, input, desk);
+
+    if (input.phase === "cancel") {
+      this.#lifting.cancelled(desk);
+      this.#box = NOTHING;
+    } else if (!this.#lifting.released(input, desk)) this.#released(press, input, desk);
+
+    return undefined;
+  }
 
   /** A move of the press: a box drawn, or the camera turned, once it left where it was. */
-  function dragged(press: Held, { pixel }: Pointed, { navigate }: Desk): Held {
+  #dragged(press: Held, { pixel }: Pointed, { navigate }: Desk): Held {
     if (!press.dragged && still(press.from, pixel)) return press;
 
-    if (press.boxing) shown = { box: { from: press.from, to: pixel } };
+    if (press.boxing) this.#box = { box: { from: press.from, to: pixel } };
     else navigate([pixel[0] - press.at[0], pixel[1] - press.at[1]]);
 
     return { ...press, at: pixel, dragged: true };
   }
 
   /** The press let go: a click, or the box's end. */
-  function released(press: Held, { ray, modifiers }: Pointed, desk: Desk): void {
+  #released(press: Held, { ray, modifiers }: Pointed, desk: Desk): void {
     if (!press.dragged) desk.click(ray, modifiers.shift || modifiers.ctrl || modifiers.meta);
-    else if (shown.box !== undefined) desk.box(shown.box);
+    else if (this.#box.box !== undefined) desk.box(this.#box.box);
 
-    shown = NOTHING;
+    this.#box = NOTHING;
   }
 
-  return {
-    pointer: (input, desk) => {
-      const { phase, id, button } = input;
+  /** What shows: the box, or a held module; another object only once either changed. */
+  #refresh(): void {
+    const from = [this.#box, this.#lifting.shown];
 
-      if (phase === "down") held = button === 0 ? pressOf(input) : held;
-      else if (held?.id !== id) hovering(input, desk);
-      else if (phase === "move") held = dragged(held, input, desk);
-      else {
-        if (phase === "up") released(held, input, desk);
-        else shown = NOTHING;
+    if (from.every((part, at) => part === this.#made[at])) return;
 
-        held = undefined;
-      }
-    },
-    /** Esc drops a box being drawn. */
-    escape: () => {
-      if (shown.box === undefined) return false;
+    this.#made = from;
 
-      held = undefined;
-      shown = NOTHING;
+    const lifting = this.#lifting.shown;
 
-      return true;
-    },
-    get shown() {
-      return shown;
-    },
-  };
+    this.#shown = Object.keys(lifting).length === 0 ? this.#box : { ...this.#box, ...lifting };
+  }
 }
+
+export const select = (): ChosenMode => new Select();
