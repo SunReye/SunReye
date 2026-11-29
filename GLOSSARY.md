@@ -257,7 +257,7 @@ One maximum-power-point tracker input of an inverter: the finest level at which 
 _Avoid_: PV1 (a vendor label), string
 
 **String**:
-Modules in series, wired to one MPPT input; they may sit on different roof faces. Strings on one input are in parallel.
+Modules in series, wired to one MPPT input; they may sit on different roof faces. Strings on one input are in parallel. Without placed modules it has a typed module count, tilt and azimuth instead.
 _Avoid_: Array, panel group
 
 **Wiring order**:
@@ -269,7 +269,7 @@ To put a module into a string, at a place in its wiring order; to unwire takes i
 _Avoid_: Paint, assign (alone), link, wiring mode, string tool
 
 **Auto-stringing**:
-Wiring a roof face's unwired modules into new strings in a serpentine, as few as the inverter's limits allow; previewed before it is kept. German UI: Automatisch verdrahten.
+Wiring a roof face's unwired modules into new strings in a serpentine, as few as the inverter's limits allow; made at once, in one undo step. German UI: Automatisch verdrahten.
 _Avoid_: Auto-layout, auto-wiring, string wizard
 
 **Wall spot**:
@@ -285,7 +285,7 @@ Where a right click struck the ground. An obstacle or a ground item added from t
 _Avoid_: Floor spot, anchor, drop point
 
 **Optimizer**:
-A DC converter attached to one, two or four modules, as its type says, between them and their string; drawn as a marker on its modules.
+A DC converter attached to one, two or four modules, as its type says, between them and their string; its modules all sit in that one string. Drawn as a marker on its modules.
 _Avoid_: Power optimiser, module electronics
 
 **Micro-inverter**:
@@ -293,7 +293,7 @@ An inverter attached to one, two or four modules, as its type says, feeding an A
 _Avoid_: Microinverter, module inverter
 
 **AC circuit**:
-Micro-inverters joined on one AC line, as many as their type allows; the AC side's counterpart of a string.
+Micro-inverters joined on one AC line, in order, as many as their type allows; the AC side's counterpart of a string. It names no device.
 _Avoid_: AC string, branch circuit
 
 **MPPT window**:
@@ -412,9 +412,17 @@ _Avoid_: Block, section, wing
 A stretch of one part's wall line under a roof of its own, such as the bar or the stem of a T-shaped house; the arms of a part meet in valleys. Worked out from the wall line, never stored.
 _Avoid_: Wing, block
 
+**Module**:
+One PV module in the scene: a primitive with its own id, place and orientation, portrait or landscape, in a module field or a rack field.
+_Avoid_: Panel, collector
+
 **Module field**:
-Modules on one roof face grouped as one object, made by a fill and joined by modules placed on that face, each module keeping its own place and any override. German UI: Modulfeld.
+Modules of one module type on one carrier grouped as one object, made by a fill and joined by modules laid there, each keeping its own place and orientation. It exists only while it holds modules. German UI: Modulfeld.
 _Avoid_: Module grid, array, panel layout
+
+**Carrier**:
+What a module field lies on: a roof face, or one side of a balcony's railing.
+_Avoid_: Surface, mount, host
 
 **Mode**:
 What the editor does with the selection until Esc or another mode: Select, Move, Rotate, Resize, Edit shape, Lay row, Wire, or a drawing tool. Each shows only its own handles; a tool mode owns its drag.
@@ -449,7 +457,7 @@ The aerial image, terrain and, later, neighbouring buildings around the plant, l
 _Avoid_: Surroundings (ground surfaces and fences), map, environment
 
 **Setback**:
-The margin along every edge of a roof face that no module may cross.
+The margin along every edge of a roof face that no module may cross; the face's own value.
 _Avoid_: Border, margin
 
 **Fill rules**:
@@ -493,7 +501,7 @@ What a roof face is covered with: tiles, slate, sheet metal, bitumen or glass; u
 _Avoid_: Roofing, material, Eindeckung
 
 **Rack field**:
-Rows of modules tilted off a flat roof face or level ground, at their own tilt and azimuth.
+Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; its modules are wired like any other and never moved one by one.
 _Avoid_: Ground mount, elevation, substructure, Aufständerung
 
 **Roof chimney**:
@@ -525,7 +533,7 @@ A picture of the ground from above, north up over its extent, from a state's ser
 _Avoid_: Satellite tiles, map, orthophoto
 
 **Equipment object**:
-An inverter, battery, meter or wallbox in the scene, on a wall or the ground, linked to its device; its live label hangs above it.
+An inverter, battery, meter or wallbox in the scene, on a wall or the ground, linked to its device, one per device; its live label hangs above it.
 _Avoid_: Equipment marker, pin, icon
 
 **Opening**:

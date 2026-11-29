@@ -187,6 +187,12 @@ Other features wait.
 - *An item that needs a new place is drawn while its wall is built:* above an eave lowered or across another opening it still shows, where it has to be dealt with. On a wall that is gone or a part marked open it is not drawn, and the engine reads no place for it.
 - *The document.* `{"kind": "wall", "id", "part", "edge", "offset", "width", "object": {"kind": "opening", "opening": "window", "height": 1.4, "sill": 0.9}}`; a sill of 0 is left out. Loading refuses an object without a positive height or with a sill under 0 (`invalid_number`).
 
+**(amended 2026-11-29, spec #910)** What the electrical primitives bring to the document (ADR 34):
+- *What it holds.* Beside its buildings and ground items: module fields with their modules, strings, AC circuits, optimizers, micro-inverters, equipment objects, and the types by value: module, optimizer and micro-inverter types, and each device's inverter and battery type. "Strings and types are carried" above ends when the editor writes them: the core derives its rows from the document.
+- *Version 1 still.* The new members join version 1: no scene in it is stored on a plant.
+- *Crates.* `crates/scene` depends on `crates/pv` for the electrics and compiles its scene into `pv`'s plant input; `pv` never imports the scene. Build order step 3's "`crates/pv` reads `crates/scene`" means this.
+- *A module that no longer fits* its face or setback needs a new place, told on read as any item's; Save refuses it (ADR 31).
+
 ## Considered options
 
 - **Blocks beside free-form roofs** (ADR 20). Replaced by one geometry.

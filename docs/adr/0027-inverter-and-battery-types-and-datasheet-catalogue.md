@@ -1,6 +1,6 @@
 # 27. Inverter and battery types and the datasheet catalogue
 
-Status: accepted (2026-11-19), amended (2026-11-22, 2026-11-23)
+Status: accepted (2026-11-19), amended (2026-11-22, 2026-11-23, 2026-11-29)
 
 ## Context
 
@@ -31,6 +31,10 @@ A device may carry one inverter type and one battery type, copied by value. The 
 **Origin.** Every sheet, the module catalogue's included (ADR 17), names the country of its maker's registered seat as the datasheet prints it, and the country of manufacture only where the datasheet states one, never inferred from the brand. A type copies both. SunReye Plan filters on them when a customer asks for makers from a region (ADR 25); the core only stores them.
 
 **Not yet monitorable.** An inverter type without a profile can be planned, wired and forecast. Its device stays pending (ADR 26) until a profile for it exists.
+
+**(amended 2026-11-29, spec #910)**
+- *Optimizer and micro-inverter types* are types as these, with the fields ADR 34 lists. A sheet gains `optimizers` and `microInverters` beside `inverters` and `batteries`, under the same rules; this repository bundles no entry.
+- *In the document.* The engine's document (ADR 30) carries its devices' inverter and battery types by value, keyed by device id, with its module, optimizer and micro-inverter types; "In the layout" above is superseded once the editor writes them (ADR 34).
 
 ## Decided before build (2026-11-22)
 

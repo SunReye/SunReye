@@ -253,11 +253,21 @@ Energy flow shows as tint and label arrows.
 - **Allow-list.** Only listed kinds shade: buildings' roof faces (with overhangs), fixed faces and walls of closed parts (dormers included); open parts' roof faces (no walls, no posts); roof chimneys (while their face stands); balconies' slab and railing (while their wall stands); and obstacles (boxes and hedges as faces, cylinders and trees' trunks and crowns as solids). Openings, roof windows, existing PV, bare items, drawings and posts shade nothing, nor does any kind added later (ground surfaces, fences, car places) unless listed: a roof kind is listed by name, and a ground kind needs its arm in `OnGround::shading`, which the compiler demands.
 - **One geometry.** Roofs, walls, chimneys, balconies and box/hedge prisms share their face builders with drawing, so what is drawn is what shades.
 
+**(amended 2026-11-29, spec #910)** What the electrical primitives' grilling settled:
+- **Auto-stringing** makes its strings at once, in one undo step, and says which modules it left over and why. The proposal above, its keeping and its dropping go (ADR 31).
+- **Setback.** A roof face's own value, 0.3 m until `set` changes it. It is not a field's, and outlives its modules.
+- **A face without a field** lays the module type last laid, else the document's first; with no type, Lay row and Fill ask for one. "Clear face" deletes the face's fields (ADR 31).
+- **Stranded modules** are flagged, not removed, where a face shrinks or its setback grows; Save refuses them. A roof item or part put onto modules still removes them (ADR 31).
+- **The Strings level** is the layout form too: a string without placed modules takes a typed module count, tilt and azimuth (ADR 34). A string on no input is listed apart, under "ohne Eingang".
+- **A rack field** is a kind of its own, a generator that keeps its recipe: a rectangle, on a flat roof face as a roof item or on the ground beside the ground items, a module type, a tilt, a row spacing, an orientation, single or back to back. Its azimuth is its rectangle's turn. Its modules carry ids for wiring and are never moved one by one; one may be deleted, stored as a left-out place, and the others keep their ids when the field is sized.
+- **A railing field** (the carrier above) is one row hanging vertical along a balcony's side, each module's place an offset along it, laid by Fill and Lay row as on a roof. It is built with the rack fields; a field names its carrier from the first stored module field on (ADR 34).
+- **Equipment** is ADR 34's: one object per device, its kind's usual size, never resized.
+
 **Package** (2026-11-19). The builder's components live in `packages/builder` and the app consumes them (ADR 25), so an embedding app edits the same scene with the same editor.
 
 ## Open
 
-- **Largest rack field** (step 3). The largest field the per-module model and the browser carry.
+- **Largest rack field** (step 3, spec #910's last milestone). No number is named before it is measured: the first rack ticket measures a fill, a 60-step drag and the browser's draw on the benchmark (ADR 31) and writes the cap here; a field over it is refused.
 
 ## Considered options
 
@@ -269,6 +279,7 @@ Energy flow shows as tint and label arrows.
 - **Threlte.** Rejected: a wrapper that must follow every Svelte major.
 - **SunReye-drawn bodies per class, picked through a car catalogue from the EVCC vehicle title.** Rejected: a stylised body looks like a toy beside the realistic house, and a catalogue is upkeep for a cosmetic. One de-badged default plus uploads covers every car.
 - **The full textured car model (2.5 MB).** Rejected: about 2.5 minutes over a slow link, for detail nobody sees from the yard.
+- **An auto-string proposal, shown until kept or dropped** (until 2026-11-29). Rejected: a state hidden between gestures (ADR 31).
 - **Wiring by a drag into the picked string** (until 2026-11-19). Rejected after use: see Strings.
 - **A free lasso around modules.** Waits: the modules a drag crosses already carry the wiring order, which a lasso would have to guess.
 - **Auto-stringing the whole plant at once.** Waits in the builder: a face at a time keeps the result small enough to judge in the preview.

@@ -1,6 +1,6 @@
 # 34. Electrical primitives
 
-Status: accepted (2026-11-26)
+Status: accepted (2026-11-26), amended (2026-11-29)
 
 ## Context
 
@@ -33,17 +33,61 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 
 **Equipment in the scene.** Inverters, batteries, meters and wallboxes are scene objects on a wall (a wall item, ADR 30) or on the ground. They are edited with the same modes and linked to their electrical instance. They replace ADR 20's equipment markers.
 
-## Open
+**(amended 2026-11-29, spec #910)** What the grilling settled; it closes every item this ADR left open.
 
-- **New types.** (step 3) The datasheet fields of optimizer and micro-inverter types, and whether they join ADR 27's catalogue.
-- **Ports.** (step 3) What besides the signal makes two ports match.
-- **DC-coupled battery.** (step 3) Where a battery on an inverter's DC side joins the graph.
-- **The `pv` crate.** (step 3) How its string model and `estimate` become implementations of the seam, and which of ADR 35's warnings (MPPT window, cold voltage) move into each kind's checks.
-- **Wallbox and car place.** (step 3) How a wallbox object relates to a car place's EVCC device (ADR 35, *Car places*).
-- **Schema.** (step 3) How the layout and the plant document (ADR 26) carry primitives and connections.
-- **Module field.** (step 3) What a field holds beyond its modules (module type, orientation, gap), and when a module leaves its field.
+**Built in four milestones.** A: modules, module fields on roof faces, strings, wiring, auto-stringing, the warnings and saving. B: optimizers, micro-inverters, AC circuits and the physics seam. C: equipment objects. D: rack fields and the railing carrier. The deploy held since #931 goes out after A. What the format needs for B to D is decided here, and built in A where a later arrival would migrate a stored document.
+
+**Module field.** A plain group, no generator: one module type, the orientation a new module takes, and its modules, each with its own place and orientation. It stores no rectangle, no gap and no fill rule; its extent is read from its modules.
+- *Carrier.* A field names its carrier, a tagged member of the format from A on: a roof face, or a balcony's side (ADR 35). Only the roof face is built in A.
+- *One per face.* The format allows several fields on a carrier; the editor keeps one per face, and so one module type per face.
+- *Only while it holds modules.* The last module deleted takes its field in the same step. A module never leaves its field otherwise: Move keeps it in its face's plane (ADR 31).
+- *Resize* fills what a handle pulled out gains and deletes the modules no longer wholly inside; every module that stays keeps its id, place, orientation and string. This replaces "lays its modules again" above, which would drop hand-placed modules.
+- *Its module type* is set for all its modules at once, and refused (`mixed_module_type`) where one of its strings also runs through a field of another type.
+
+**Strings.** The engine's document holds the strings: name, the inverter's device id, the MPPT input's number, loss, module type and the wiring order as module ids. The engine checks neither the device nor the input. The core's string rows are derived from the document on save; a count or plane a browser sends is never read.
+- *Two ids.* A string has its scene id, for editing and undo, and the core's string id, which `pv.string.power` hangs on (ADR 17): a member the core stamps at the first save. Neither is reused.
+- *Without placed modules* a string takes a typed module count, tilt and azimuth: this is the layout form (ADR 17), on the Strings level. Strings stored before the editor are written into the document in that shape by the core when it serves a document that lacks them. The first placed module wired into one makes it scene-wired from that layout version on: it keeps both ids, its input and its history, and its count and plane are then derived. A string is one or the other, never both; emptied of placed modules it has a count of 0, which may be typed again.
+- *A new string* from a wire gesture is on no input, listed apart and warned of, until `set` assigns one. Only auto-stringing picks inputs.
+- *Deleted,* a string unwires its modules.
+
+**Types in the document.** The document carries its module types and its devices' inverter and battery types by value (ADR 27), so a builder without a core edits a whole plant. The core's module types stay the admin's library to pick from. A module type in use is not deleted. For an inverter without a type the host hands its profile's limits (ADR 5) to the engine at load; they are not stored.
+
+**New types.** An optimizer type and a micro-inverter type are types as ADR 27's, copied by value into the document. The catalogue's sheet format gains `optimizers` and `microInverters`; this repository bundles no entry.
+- *Optimizer type:* maker, model, modules served (1, 2 or 4), maximum input voltage, input current and input power, maximum output voltage and current, buck or buck and boost, inputs in series or each tracked, efficiency.
+- *Micro-inverter type:* maker, model, modules served, per input its MPPT window, start voltage, maximum voltage and maximum current, AC rating, efficiency, the most on one AC circuit.
+
+**Ports.** Only structure refuses: the wrong signal, a second module type in a string, more modules on an optimizer or micro-inverter than its type serves. Every datasheet limit warns and never refuses, as the cold voltage does (ADR 35): the plant may already exist.
+
+**Attaching.** `attach` (module ids, a type) groups the modules in the order given into devices of as many as the type serves, each with its own id. It is refused whole where the count leaves a remainder or a module already has a device. `delete` with a device's id removes it and leaves its modules.
+- A string's wiring order stays a list of modules; an optimizer rides on its modules. Its modules all sit in one string, and wiring one wires them all.
+- A module under a micro-inverter is in no string, and `wire` into one refuses it. `wire` into an AC circuit takes micro-inverter ids.
+- *An AC circuit* is a name and its micro-inverters in order, joined to the plant's AC side with no device to name. Micro-inverters of different types may share one; the smallest "most on one circuit" among them is the limit that warns.
+
+**Crates.** `crates/scene` depends on `crates/pv`; `pv` never imports the scene.
+- Fit, fill and laying are geometry and live in `crates/scene`. `pv` keeps the electrics over plain data: types, sizing, warnings, the string cut and the physics. Its block scene, grids and equipment are deleted.
+- The engine compiles its scene into `pv`'s plant input, as it hands over what shades (ADR 35).
+
+**The physics seam.** A closed set of node kinds, compiled into the flat plan: module, optimizer, string, MPPT input, inverter, micro-inverter, AC circuit. Each gives its curve or power upward, its operating point downward, and its own checks. A new kind is one more variant.
+- ADR 17's string model and `estimate` become the module, string, input and inverter kinds; the proof against pvlib keeps its bounds.
+- *An optimizer* conserves power at its type's efficiency, bounded by its output voltage and current; one that only bucks lowers voltage and never raises it. This replaces ADR 17's fixed 1 %.
+- *A micro-inverter* tracks each input, or its inputs in series, as its type says, within its window; its AC side is the inverter type's (ADR 17): the PVWatts curve at its efficiency, capped at its AC rating.
+- *A string without placed modules* compiles to its count of like modules on its plane.
+- *Checks,* all returned by one call over the plant. String: cold open-circuit voltage against the inverter's maximum. MPPT input: start voltage, the window hot and cold, summed current, unequal parallel counts, an input the inverter lacks, a string on no input. Optimizer and micro-inverter: their input limits. AC circuit: its count. The layout's answer keeps carrying the cold-voltage warning only (ADR 35).
+
+**DC-coupled battery.** Not in the graph. A battery belongs to the separate dispatch, and nothing is stored for one on an inverter's DC side until the EMS stage (ADR 27); a later member naming its inverter is additive.
+
+**Equipment objects.** A kind (inverter, battery, meter, wallbox) and a device id the engine does not check; at most one object per device (`device_placed`). Each has its kind's usual size and is never resized. On a wall it hangs by ADR 35's rule and moves only along its wall; on the ground it moves and turns. The host hands the editor the plant's devices to offer. A string may name an inverter that has no object.
+- *Wallbox and car place.* Independent objects that may name the same EVCC loadpoint (ADR 10). Neither needs the other, and nothing else is stored between them.
+
+**Racks.** A rack field stands on a flat roof face or on level ground (ADR 35); "in a rack field on the ground" above is too narrow.
 
 ## Considered options
+
+- **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
+- **`pv` reading the scene** (spec #910's draft). Rejected: auto-stringing is an engine operation that needs `pv`'s cut, so the dependency would be a cycle.
+- **Kinds as plug-ins behind a trait object.** Rejected: the plan is compiled flat, and a closed set lets the compiler find every place a new kind must be handled.
+- **Strings kept in the core's tables beside the document.** Rejected: a new string needs its id at once, and one undo history covers wiring (ADR 31).
+- **A DC-coupled battery as a node on an MPPT input.** Waits for the EMS stage.
 
 - **An optimizer as a flag on a module** (ADR 17). Replaced by optimizers as primitives.
 - **Equipment markers for inverters and batteries only** (ADR 20). Replaced by equipment objects.

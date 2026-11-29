@@ -300,9 +300,21 @@ Everything else stays visible and is not pickable.
 - *Reads.* `pick` strikes a window as a `roofItem` and existing PV as `existingPv`; `elements` lists them as `roofWindow` and `existingPv`.
 - *Editor.* Existing PV is its own pickable kind, `existingPv`, in Module; the menu and keys offer it Delete and Properties only and no handle stands on it. A window's Resize handles stand on its pane's right edge (width) and upper edge (length, along the roof).
 
+**(amended 2026-11-29, spec #910)** What the electrical primitives' grilling settled, in place of the table's rows where they differ:
+- *The operations.* `fillFace` (a face, fill rules), `layRow` (a face, a start, an end, an orientation), `autoString` (a face), `wire` (module ids and a string's id or `new`; micro-inverter ids and an AC circuit's id or `new`), `unwire` (those ids), `attach` (module ids, a type; ADR 34). A tap in Lay row is a `layRow` whose start is its end. Modules are moved by `move` and deleted by `delete`; a string's name, device, input, loss, count, tilt and azimuth, a module's orientation, a field's module type and a face's setback are `set`.
+- *No clear face.* A field exists only while it holds modules (ADR 34), so clearing a face is `delete` with its fields' ids, from the face's menu, the inspector, or Delete on a face in Module, where it said `roof_not_here`.
+- *No proposal.* Auto-stringing makes its strings at once, one undo step; its answer names the modules left over and why. ADR 35's proposal was a state hidden between gestures, which dropped on any other edit, swallowed that edit and was saved unkept: it fails *Understood untaught* as Duplicate's pointer-following copy did. Undo is the way back.
+- *Rotate on modules* is a quarter turn of each about its own centre, portrait to landscape, refused where it does not fit; the ring snaps to 90°. A field does not turn off its laying frame.
+- *Lay row* runs along its face's across or up, whichever the drag is nearer, never at a slant. Staggered rows are separate rows.
+- *Resize on a field* is ADR 34's: it fills what is gained and deletes what is left outside.
+- *Modules a shape edit strands.* A face made smaller, or a setback made larger, leaves its modules where they are and flags them "needs a new place" (ADR 30), drawn red. A roof item or a part added or moved onto modules removes them in the same undo step (ADR 35). Save is refused while a module needs a new place, naming them.
+- *Reads.* An answer carries modules as places, no triangles: each its id, corner, its across and up vectors and its string, so a host draws all of them in one instanced draw and tints by string. `pick` strikes a module and names its field; `elements` lists modules, fields, strings, optimizers, micro-inverters, AC circuits and equipment objects.
+- *New codes:* `mixed_module_type`, `device_placed`.
+- *Labels.* Until #911 brings live values, a selected module's label says its string and its place in the wiring order, a selected string's its module count and cold open-circuit voltage (ADR 32).
+- *Benchmark.* The large house gains one filled south face wired into two strings; the new operations and a 60-step lay-row and module-move drag join it.
+
 ## Open
 
-- **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.
 - **Reference laptop** (owner). The machine the browser's drag frame is judged on.
 
 ## Considered options

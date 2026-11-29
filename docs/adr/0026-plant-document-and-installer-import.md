@@ -1,6 +1,6 @@
 # 26. Plant document and installer import
 
-Status: accepted (2026-11-19), amended (2026-11-23)
+Status: accepted (2026-11-19), amended (2026-11-23, 2026-11-29)
 
 ## Context
 
@@ -12,7 +12,7 @@ A plant planned in SunReye Plan (ADR 25) should arrive in Home configured: the h
 
 - the plant's location, rounded to 0.01° as the core stores it (ADR 17). The address stays in Plan;
 - module types, inverter types and battery types, copied by value (ADRs 17, 27);
-- the PV layout with its scene (ADRs 17, 20), the equipment markers Plan placed included;
+- the PV layout with its scene (ADRs 17, 20), the equipment objects Plan placed included (amended 2026-11-29, spec #910: equipment markers until ADR 34). The scene is the engine's document, embedded whole (ADR 30): it carries the modules, strings and types, so the plant document repeats none of them. No code reads or writes a plant document yet;
 - the devices: each a name, a kind, and its profile by id where one exists (ADR 5), never a connection, an address or a secret;
 - optionally a tariff (ADR 12): Plan sends the one its offer was calculated with, so the app's first savings figure matches the offer;
 - credits: one line per open-data source the geometry was taken from, each its Land, licence and year.
@@ -23,7 +23,7 @@ A plant planned in SunReye Plan (ADR 25) should arrive in Home configured: the h
 
 **Handoff code.** Issued by a person in Plan for a project's as-built design (2026-11-23): the design the customer chose, corrected to what was installed, with the house as found on site. The installer imports it on site at commissioning; a homeowner importing alone later works the same. It is single-purpose, expires after 30 days and names no install. Plan logs every fetch.
 
-**Pending device.** A device without a connection (ADR 6, amended). It has its id, name, kind and profile, so strings and equipment markers name it, and it is polled by nothing and stores nothing. The app shows it as waiting for its connection; giving it one makes it an ordinary device with the same id. A device whose inverter has no profile stays pending until a profile exists: it is planned, not yet monitorable (ADR 27).
+**Pending device.** A device without a connection (ADR 6, amended). It has its id, name, kind and profile, so strings and equipment objects name it, and it is polled by nothing and stores nothing. The app shows it as waiting for its connection; giving it one makes it an ordinary device with the same id. A device whose inverter has no profile stays pending until a profile exists: it is planned, not yet monitorable (ADR 27).
 
 **Credits.** The core stores the document's credits and the About page prints them, as the open-data licences require.
 
@@ -37,7 +37,7 @@ A plant planned in SunReye Plan (ADR 25) should arrive in Home configured: the h
 
 - **A signed document.** Rejected: it needs a key per installer organisation and a way for Home to trust it, to protect input the admin could enter by hand.
 - **Delivery through the relay (ADR 16).** Rejected for now: the relay is not built, and a code over HTTPS needs none of it. "Share with my installer" arrives with the relay.
-- **Devices as a to-do list.** Rejected: strings and equipment markers would have nothing to name.
+- **Devices as a to-do list.** Rejected: strings and equipment objects would have nothing to name.
 - **The exact address in the document.** Rejected: Home needs no address; the scene is in metres from the house.
 - **Connections in the document.** Rejected: an installer's cloud would hold a home's addresses and credentials.
 
