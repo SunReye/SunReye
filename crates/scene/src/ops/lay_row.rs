@@ -40,18 +40,7 @@ impl LayRow {
             .fields
             .iter()
             .find(|field| field.face() == (part, self.face));
-        let module_type = field
-            .map_or_else(|| laid_last(scene), |field| Some(field.module_type))
-            .ok_or(Refusal::of(Code::NoModuleType))?;
-        let datasheet = modules::datasheet(&scene.module_types, module_type);
-        let orientation = self
-            .orientation
-            .or(field.map(|field| field.orientation))
-            .unwrap_or_default();
-        let size = modules::laid(
-            datasheet.ok_or(Refusal::of(Code::NoModuleType))?,
-            orientation,
-        );
+        let (module_type, size, orientation) = self.typed(scene, field)?;
         let bed = Bed::of(building, (part, self.face), &scene.module_types, |_| true);
         let bed = bed.ok_or_else(|| Refusal {
             code: Code::OffFace,
@@ -83,6 +72,29 @@ impl LayRow {
         }
 
         Ok(())
+    }
+
+    /// The type a row on the face lays, each module's size on the roof and its orientation: the
+    /// field's, else the type laid last and portrait, unless the row names its orientation.
+    fn typed(
+        &self,
+        scene: &Scene,
+        field: Option<&ModuleField>,
+    ) -> Result<(Id, Flat, Orientation), Refusal> {
+        let module_type = field
+            .map_or_else(|| laid_last(scene), |field| Some(field.module_type))
+            .ok_or(Refusal::of(Code::NoModuleType))?;
+        let datasheet = modules::datasheet(&scene.module_types, module_type);
+        let orientation = self
+            .orientation
+            .or_else(|| field.map(|field| field.orientation))
+            .unwrap_or_default();
+        let size = modules::laid(
+            datasheet.ok_or(Refusal::of(Code::NoModuleType))?,
+            orientation,
+        );
+
+        Ok((module_type, size, orientation))
     }
 
     /// The building holding the face, by its place in the scene, and the face's part.
