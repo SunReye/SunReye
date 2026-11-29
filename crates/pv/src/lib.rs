@@ -4,28 +4,13 @@
 
 mod cautious;
 mod chain;
-mod chimney;
 mod clear_sky;
 mod device_types;
 mod diode;
-mod equipment;
 mod estimate;
-mod existing_pv;
-mod face_detail;
-mod fitting;
-mod free_form;
-mod gliding;
-mod grid;
 mod horizon;
-mod laying;
 mod mppt;
-mod neighbour;
-mod opening;
-mod parking;
 mod perez;
-mod polygon;
-mod roof_window;
-mod scene;
 mod shade;
 mod shading;
 mod sizing;
@@ -33,36 +18,19 @@ mod sky_view;
 mod string;
 mod stringing;
 mod sun;
-mod surroundings;
 mod temperature;
-mod turned;
 mod typical;
 mod warranty;
 mod year;
 
 pub use cautious::{Basis, Cautious, cautious, irradiation};
 pub use chain::{Chain, Loss, Step};
-pub use chimney::{Chimney, Footing};
 pub use clear_sky::{Irradiance, clear_sky, clear_weather};
 pub use device_types::{BatteryType, InverterType, MpptInput};
-pub use equipment::{
-    Equipment, EquipmentKind, EquipmentWall, FootprintSide, Mount, Wall, WallFrame,
-};
 pub use estimate::{estimate, estimate_with};
-pub use existing_pv::ExistingPv;
-pub use face_detail::{Covering, FaceDetail};
-pub use fitting::Unfit;
-pub use free_form::{FreeForm, Traced};
-pub use grid::{Area, GAP, GridModule, Misplaced, ModuleGrid, Placed, RoofFace, Size, Spot};
 pub use horizon::{Horizon, HorizonRefused};
-pub use laying::{Alignment, FillRules, Ghost};
 pub use mppt::{input_output, module_counts_differ};
-pub use neighbour::{Neighbour, NeighbourRefused};
-pub use opening::{Fitted, Light, Opening, OpeningKind};
-pub use parking::{CarPlace, Stand};
 pub use perez::plane_irradiance;
-pub use roof_window::RoofWindow;
-pub use scene::{Block, Crown, Face, Obstacle, Overhang, Roof, Scene, Surface};
 pub use shading::ShadingTable;
 pub use sizing::{
     HOT, InverterLimits, Sizing, Wired, longest_string, peak_voltage, window_warnings,
@@ -70,9 +38,6 @@ pub use sizing::{
 pub use sky_view::SkyViews;
 pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;
-pub use surroundings::{
-    Fence, FenceFinish, FencePoint, Fencing, Ground, GroundFinish, GroundSurface,
-};
 pub use temperature::cell_temperature;
 pub use typical::{
     FEWEST_YEARS, TYPICAL_YEAR, Typical, TypicalRefused, quarter_hours, typical_year,
@@ -82,9 +47,6 @@ pub use year::{
     AcCable, AcYear, Cable, Energy, InputYear, InverterYear, RunInputs, Year, year, year_run,
     year_with,
 };
-
-/// Characters a block's name may hold.
-pub const BLOCK_NAME: usize = 80;
 
 /// The cell temperature in °C a string's open-circuit voltage is checked at (ADR 20).
 pub const COLD: f64 = -10.0;
