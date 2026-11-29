@@ -71,27 +71,28 @@ export class Model {
   /** Draws what an engine call changed: each changed mesh in place of the one of its id, and none
    * for an element that went or whose mesh is empty. True when the model is not as it was. */
   show({ changed, deleted }: Answer): boolean {
-    let moved = false;
     const laid = this.modules.show({ changed, deleted }, this.group);
+    let moved = changed.meshes.size > 0;
 
     for (const [id, value] of changed.derived)
       if (isRoofItem(value)) this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 
-    for (const [id, mesh] of changed.meshes) {
-      moved = true;
-
-      if (mesh.indices.length === 0) this.#drop(id);
-      else if (!this.#refill(id, mesh)) {
-        this.#drop(id);
-        this.#add(id, mesh);
-      }
-    }
+    for (const [id, mesh] of changed.meshes) this.#redraw(id, mesh);
 
     if (moved) this.#moved();
 
     return moved || laid;
+  }
+
+  /** `mesh` drawn for `id`, in place where it can be; none where it is empty. */
+  #redraw(id: Id, mesh: Answered): void {
+    if (mesh.indices.length === 0) this.#drop(id);
+    else if (!this.#refill(id, mesh)) {
+      this.#drop(id);
+      this.#add(id, mesh);
+    }
   }
 
   /** What follows a change: the trim along the roofs, and the spill under the lit panes, which
@@ -113,8 +114,7 @@ export class Model {
     return changed;
   }
 
-  /** A refusal's meshes red, and in the roof view every mesh but its face's and its roof items'
-   * at half opacity. True when anything is drawn another way. */
+  /** A refusal's meshes red, and in the roof view all but its face's and roof items' faded. */
   paint(red: readonly Id[], face?: Id): boolean {
     if (red === this.#red && face === this.#face) return false;
 

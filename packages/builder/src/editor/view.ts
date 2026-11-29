@@ -64,6 +64,17 @@ const PARTS: readonly (keyof Parts)[] = [
 const unchanged = (before: Parts, after: Parts): boolean =>
   PARTS.every((part) => after[part] === before[part]);
 
+/** What `mode` waits for with `picking`'s selection: an object, one object, or Lay row's face. */
+function asksOf(mode: Mode, { selection, inspected }: Picking): View["asks"] {
+  const several = SINGLE.includes(mode) && selection.length > 1;
+
+  if (GRIPPED.includes(mode) && (selection.length === 0 || several)) return "object";
+
+  const faced = inspected.length === 1 && inspected[0]?.kind === "face";
+
+  return mode === "layRow" && !faced ? "face" : undefined;
+}
+
 function viewOf({
   mode,
   modes,
@@ -78,9 +89,7 @@ function viewOf({
   labels,
 }: Parts): View {
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
-  const several = SINGLE.includes(mode) && picking.selection.length > 1;
-  const asks = GRIPPED.includes(mode) && (picking.selection.length === 0 || several);
-  const faced = picking.inspected.length === 1 && picking.inspected[0]?.kind === "face";
+  const asks = asksOf(mode, picking);
 
   return {
     mode,
@@ -94,8 +103,7 @@ function viewOf({
     ...shown,
     handles: handlesOf(mode, moved, camera),
     labels,
-    ...(asks && { asks: "object" }),
-    ...(mode === "layRow" && !faced && { asks: "face" }),
+    ...(asks !== undefined && { asks }),
   };
 }
 
