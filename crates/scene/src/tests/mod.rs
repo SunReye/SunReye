@@ -39,6 +39,7 @@ mod set_overhang;
 mod set_pitch;
 mod specials;
 mod standing;
+mod template_openings;
 mod templates;
 mod traced_dormers;
 mod traced_valley;

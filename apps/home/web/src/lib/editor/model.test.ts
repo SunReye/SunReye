@@ -219,7 +219,8 @@ const DORMERS = [
 ] as const;
 
 /** Whether the model draws each of the answer's meshes in the clay of what the engine says it is:
- * a face is a roof, a wall-line edge's mesh a wall. A mismatch is the elements it names. */
+ * a face is a roof, a wall-line edge's mesh a wall. A mismatch is the elements it names. An
+ * opening is drawn run by run in its own finishes. */
 function mismatched(engine: Engine, answer: Answer): string[] {
   const kinds = new Map(engine.elements().map((element) => [element.id, element.kind]));
   const model = new Model();
@@ -227,7 +228,9 @@ function mismatched(engine: Engine, answer: Answer): string[] {
   model.show(answer);
 
   // A dormer's back has a wall of no triangles: nothing is drawn for it.
-  const solid = [...answer.changed.meshes].filter(([, mesh]) => mesh.indices.length > 0);
+  const solid = [...answer.changed.meshes].filter(
+    ([id, mesh]) => mesh.indices.length > 0 && kinds.get(id) !== "opening",
+  );
 
   return solid.flatMap(([id]) => {
     const kind = kinds.get(id);

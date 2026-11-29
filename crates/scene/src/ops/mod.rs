@@ -14,6 +14,7 @@ mod regenerate;
 )]
 pub(crate) mod selection;
 mod shape;
+mod template_openings;
 
 /// Declares each operation's place in [`Operation`] and its dispatch.
 macro_rules! operations {

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::place_roof::{Rise, Shape, made};
-use super::shape;
+use super::{shape, template_openings};
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::scene::{Building, Recipe};
@@ -38,6 +38,14 @@ pub enum Template {
 
 impl PlaceTemplate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        self.built(draft)?;
+        template_openings::stand(self.template, draft);
+
+        Ok(())
+    }
+
+    /// The template's building, without its openings.
+    fn built(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let [run, pitch]: Flat = [4.0, 35.0];
         let roof = match self.template {
             Template::LHouse => {
