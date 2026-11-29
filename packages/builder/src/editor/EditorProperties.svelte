@@ -1,8 +1,8 @@
 <!--
   What one inspected object carries that no handle sizes (#944, ADR 35): a building's name, on its
   parts' pages too, a part's roof and wall colour from swatches or a custom colour and its open
-  mark, a roof face's covering and whether its pitch was measured. Each choice is one `set`, one undo step; the
-  context menu's Properties drills the inspector here.
+  mark, a roof face's covering and whether its pitch was measured, a glass opening's night light.
+  Each choice is one `set`, one undo step; the context menu's Properties drills the inspector here.
 -->
 <script lang="ts">
   import { Checkbox } from "@sunreye/ui/checkbox";
@@ -11,6 +11,7 @@
   import type { Inspected } from "./picking.ts";
   import EditorColours from "./EditorColours.svelte";
   import EditorCovering from "./EditorCovering.svelte";
+  import EditorLight from "./EditorLight.svelte";
   import EditorName from "./EditorName.svelte";
   import { coloured, covered, marked, ROOF_SWATCHES, WALL_SWATCHES } from "./properties.ts";
 
@@ -55,3 +56,4 @@
     values.pitchConfirmed ?? false,
   )}
 {/if}
+<EditorLight {one} {onenter} />

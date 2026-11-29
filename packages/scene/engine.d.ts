@@ -14,7 +14,11 @@ import type {
 } from "./operation.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
+import type { OpeningValues } from "./opening.d.ts";
+
 export type * from "./operation.d.ts";
+
+export type * from "./opening.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -75,23 +79,7 @@ export type Derived =
       readonly width: number;
       readonly needsNewPlace: boolean;
     }
-  | {
-      /** A window or a door: a wall item with a size. Its mesh is under its id. */
-      readonly kind: "opening";
-      readonly opening: OpeningKind;
-      readonly part: Id;
-      readonly edge: Id;
-      readonly offset: number;
-      readonly width: number;
-      readonly height: number;
-      /** Metres from the wall's foot under it, at its highest, to its lower side. */
-      readonly sill: number;
-      /** Its lower corner at the edge's start side, on the wall; none where its wall is gone. */
-      readonly at?: Position;
-      /** The level direction its wall runs, one long: to the right seen from outside. */
-      readonly along?: Flat;
-      readonly needsNewPlace: boolean;
-    }
+  | OpeningValues
   /** A box, a cylinder, a tree or a hedge as stored, and the way its width or length runs. */
   | { readonly kind: "obstacle"; readonly obstacle: Obstacle; readonly along: Flat }
   | RoofItemValues

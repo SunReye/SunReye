@@ -6,6 +6,7 @@ import { expect, test } from "bun:test";
 import { bench, clickAt, made, saved } from "./editor.harness.ts";
 import { edits } from "./resize.harness.ts";
 import { GABLED, gabled, ON_GABLED } from "./shapes.harness.ts";
+import { HOUSE, ON_PANE, windowed } from "./openings.harness.ts";
 
 const RIGHT = { button: 2 } as const;
 
@@ -72,4 +73,25 @@ test("in Select Properties on a house right-clicked names its building on the pa
   editor.enter({ ids: [GABLED.building], property: "name", value: "Garage" });
 
   expect(editor.view.inspected[0]).toMatchObject({ building: GABLED.building, name: "Garage" });
+});
+
+test("in Select a window's night light entered is one set, read back, and taken back by one undo", () => {
+  const { editor, engine, calls } = bench(windowed());
+  const before = saved(engine);
+
+  clickAt(editor, ON_PANE);
+
+  expect(editor.view.inspected[0]?.values).toMatchObject({ light: "auto" });
+
+  calls.length = 0;
+  editor.enter({ ids: [HOUSE.first], property: "light", value: "off" });
+
+  expect(made(edits(calls))).toEqual([
+    [{ op: "set", ids: [HOUSE.first], property: "light", value: "off" }],
+  ]);
+  expect(editor.view.inspected[0]?.values).toMatchObject({ light: "off" });
+
+  editor.act("undo");
+
+  expect(saved(engine)).toBe(before);
 });

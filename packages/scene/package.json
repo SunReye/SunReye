@@ -12,6 +12,7 @@
     "balcony.d.ts",
     "names.d.ts",
     "obstacle.d.ts",
+    "opening.d.ts",
     "operation.d.ts",
     "property.d.ts",
     "roof-item.d.ts",

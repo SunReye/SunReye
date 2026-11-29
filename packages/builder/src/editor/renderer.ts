@@ -51,7 +51,11 @@ export class Renderer {
       () => this.#dragging,
     );
     // Over the model rather than in it: out of its shadows and its occlusion (ADR 35 Look).
-    this.#stage.studio.scene.add(this.#model.group, ...this.#marks.overlays);
+    this.#stage.studio.scene.add(
+      this.#model.group,
+      this.#model.glow.spill,
+      ...this.#marks.overlays,
+    );
   }
 
   /** Draws what an engine call changed; `dragging` while it is a drag's, which goes on. */
