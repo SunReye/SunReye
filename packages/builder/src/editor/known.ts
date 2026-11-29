@@ -97,7 +97,7 @@ export class Known {
 }
 
 /** Whether `element` is drawn with a mesh of its own: a roof face, an opening, a balcony, a roof
- * chimney, an obstacle, or a wall under its wall-line edge's id, the edges of a part. */
+ * chimney, an obstacle, a module, or a wall under its wall-line edge's id, the edges of a part. */
 const meshed = ({ kind, part }: Element): boolean =>
   OWN_MESH.has(kind) || (kind === "edge" && part !== undefined);
 
@@ -110,6 +110,7 @@ const OWN_MESH = new Set<Element["kind"]>([
   "groundSurface",
   "carPlace",
   "fence",
+  "module",
 ]);
 
 /** Whether `element` is one of `asked` or of a building or part asked. */
