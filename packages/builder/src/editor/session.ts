@@ -132,7 +132,16 @@ export class Session {
     const unplaced = unplacedOf(this.#engine);
 
     if (unplaced.length > 0) {
-      this.#shown = { ...this.#shown, unkept: { problem: "layout.module-place" } };
+      const { unsaved, day, restore } = this.#shown;
+
+      // A refusal replaces what the last Save kept.
+      this.#shown = {
+        unsaved,
+        saving: false,
+        day,
+        restore,
+        unkept: { problem: "layout.module-place" },
+      };
       picks.take(unplaced.map((id) => ({ id, kind: "module" })));
 
       return;
