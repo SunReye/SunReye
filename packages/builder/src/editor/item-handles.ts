@@ -4,7 +4,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { BalconyValues, Derived, Id, Reading } from "@sunreye/scene";
 import { balconyHandles } from "./balcony-handles.ts";
-import { roofHandles, type Chimney, type Window } from "./roof-handles.ts";
+import { roofHandles } from "./roof-handles.ts";
+import { isSizedRoofItem, type SizedRoofValue } from "./roof-kinds.ts";
 import { EDIT_POINTS, type Mode } from "./filter.ts";
 import type { Handle } from "./gizmo.ts";
 import { groundHandles, isGround, type GroundValue } from "./ground-handles.ts";
@@ -12,17 +13,12 @@ import { openingHandles, type Opening } from "./opening-handles.ts";
 
 /** What has handles of its own: an item on a wall, a roof chimney or window, or what stands on
  * the ground. */
-export type Own = Opening | BalconyValues | Chimney | Window | GroundValue;
+export type Own = Opening | BalconyValues | SizedRoofValue | GroundValue;
 
-const OWN = new Set<string>([
-  "opening",
-  "balcony",
-  "roofChimney",
-  "roofWindow",
-] satisfies Own["kind"][]);
+const ON_WALLS = new Set<string>(["opening", "balcony"] satisfies Own["kind"][]);
 
 const isOwn = (value: Derived | undefined): value is Own =>
-  value !== undefined && (OWN.has(value.kind) || isGround(value));
+  value !== undefined && (ON_WALLS.has(value.kind) || isSizedRoofItem(value) || isGround(value));
 
 /** The one item `ids` name, an opening, a balcony, a roof chimney or window or what stands on
  * the ground, as `reading` reads it; none for anything else, and a fence in Edit shape, whose
@@ -46,7 +42,5 @@ export function itemHandles(mode: Mode, id: Id, value: Own): readonly Handle[] {
 
   if (value.kind === "balcony") return balconyHandles(mode, id, value);
 
-  return value.kind === "roofChimney" || value.kind === "roofWindow"
-    ? roofHandles(mode, id, value)
-    : groundHandles(mode, id, value);
+  return isSizedRoofItem(value) ? roofHandles(mode, id, value) : groundHandles(mode, id, value);
 }

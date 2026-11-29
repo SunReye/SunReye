@@ -6,6 +6,7 @@ import type { Measure, Measured } from "./measures.ts";
 import { groundSizes, isGround, type GroundValue } from "./ground-handles.ts";
 import type { GroundSizing } from "./obstacle-handles.ts";
 import type { Inspected } from "./picking.ts";
+import { ROOF_KIND_LIST } from "./roof-kinds.ts";
 
 export type Field = "eaveHeight" | "pitch" | Measure | Sizing | GroundSizing;
 
@@ -95,7 +96,7 @@ const fieldOf = (values: Extract<Inspected["values"], { kind: "existingPv" }>): 
 });
 
 /** The kinds of item that need a new place where their place is gone or breaks their rule. */
-const PLACED = new Set<string>(["opening", "balcony", "roofChimney", "roofWindow", "existingPv"]);
+const PLACED = new Set<string>(["opening", "balcony", ...ROOF_KIND_LIST]);
 
 /** Whether `values` are an item's that needs a new place. */
 const placeless = ({ values }: Inspected): boolean =>

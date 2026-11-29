@@ -6,6 +6,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
 import { lies, type Picked } from "./filter.ts";
+import { isRoofKind, ROOF_KINDS } from "./roof-kinds.ts";
 
 type Corners = readonly (readonly [number, number])[];
 
@@ -53,8 +54,8 @@ function partsOf(
   });
 }
 
-/** The roof items a Duplicate copies: existing PV is not copied. */
-const roofKinds = new Set<string | undefined>(["roofChimney", "roofWindow"]);
+/** Whether `kind` is a roof item's that a Duplicate copies: existing PV is not copied. */
+const copied = (kind: string | undefined): boolean => isRoofKind(kind) && ROOF_KINDS[kind].copies;
 
 /** The copies of `selection` among what the Duplicate that answered `answer` created. */
 export function copiesOf(
@@ -75,7 +76,7 @@ export function copiesOf(
   const lying =
     named("roofItem").length === 0
       ? []
-      : created.filter((id) => roofKinds.has(changed.derived.get(id)?.kind));
+      : created.filter((id) => copied(changed.derived.get(id)?.kind));
 
   // An item's copy is one created element of its kind, in its original's order;
   // a copied building's own items are none of them.
