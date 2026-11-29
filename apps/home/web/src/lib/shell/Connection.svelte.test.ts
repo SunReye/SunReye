@@ -2,6 +2,7 @@ import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { BUILDER_SIZE } from "../../../../../../packages/builder/src/editor/size.ts";
 import type { Live } from "../api/core.ts";
 import { stream } from "../live/stream.svelte.ts";
 import Shell from "./Shell.svelte";
@@ -95,10 +96,9 @@ test("on the phone a lost stream shows above the screen", async () => {
     .toBeVisible();
 });
 
-/** A screen as tall as the screen less the bar and the strip, as the builder is. */
+/** A screen as tall as the builder. */
 const full = createRawSnippet(() => ({
-  render: () =>
-    `<main data-testid="full" style="height: calc(100dvh - var(--bar-clear, 0px) - var(--strip-clear, 0px))"></main>`,
+  render: () => `<main data-testid="full" class="${BUILDER_SIZE}"></main>`,
 }));
 
 test("a screen as tall as the screen less the strip leaves no page to scroll while the strip shows", async () => {
