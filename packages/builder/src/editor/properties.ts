@@ -42,7 +42,12 @@ export const UNKNOWN = "unknown";
 
 const isCovering = (value: string): value is Covering => value in COVERINGS;
 
-type Settable = Exclude<Entry, { readonly day: string } | { readonly field: string }>;
+/** What a choice in the inspector sends: one property of one element. */
+export type Settable = Exclude<Entry, { readonly day: string } | { readonly field: string }>;
+
+/** The colour in force where no swatch is it: the custom field shows it. */
+export const ownOf = (current: string | undefined, swatches: readonly Swatch[]): string =>
+  current === undefined || swatches.some(({ colour }) => colour === current) ? "" : current;
 
 /** A colour chosen for `id`: the clay clears it; a pressed toggle tapped again, "", is none. */
 export function coloured(
