@@ -156,6 +156,7 @@ impl Duplicate {
             host: Some(building.id),
             copy: Building {
                 id: building.id,
+                name: None,
                 points,
                 edges,
                 parts,

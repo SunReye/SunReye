@@ -1,5 +1,9 @@
 // The engine's named operations (ADR 31), as `crates/scene` reads them.
 
+import type { Property } from "./property.d.ts";
+
+export type { Property } from "./property.d.ts";
+
 /** An element's permanent id. */
 export type Id = number;
 
@@ -262,6 +266,13 @@ export type Operation =
       /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
       readonly turn?: number;
     }
+  | ({
+      /** Sets one property of every element named, in one undo step; no value clears it. An id
+       * whose kind has not the property is refused (`wrong_kind`); it changes no shape and keeps
+       * a recipe. */
+      readonly op: "set";
+      readonly ids: readonly Id[];
+    } & Property)
   | {
       readonly op: "setOverhang";
       /** A roof-outline edge, named by the wall-line edge under it. */

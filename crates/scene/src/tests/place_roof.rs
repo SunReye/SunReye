@@ -425,10 +425,12 @@ fn alike(one: &crate::Reading, other: &crate::Reading) {
                 Derived::Part {
                     eave_height,
                     ridge_height,
+                    ..
                 },
                 Derived::Part {
                     eave_height: eave,
                     ridge_height: ridge,
+                    ..
                 },
             ) => {
                 close(*eave_height, *eave);

@@ -56,6 +56,7 @@ mod place_template;
 mod resize;
 mod roof_from_lines;
 mod rotate;
+mod set;
 mod set_overhang;
 mod set_pitch;
 
@@ -77,6 +78,7 @@ operations! {
     resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
+    set::Set,
     set_overhang::SetOverhang,
     set_pitch::SetPitch,
 }
@@ -84,6 +86,7 @@ operations! {
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
 pub use place_template::{LHouse, Template};
+pub use set::Property;
 
 impl Operation {
     /// The elements it moves or reshapes, as it names them; not those it only places onto, as a
@@ -115,7 +118,9 @@ impl Operation {
             | Self::ImportBuilding(_)
             | Self::PlaceDormer(_)
             | Self::PlaceRoof(_)
-            | Self::PlaceTemplate(_) => Vec::new(),
+            | Self::PlaceTemplate(_)
+            // What it sets reshapes nothing.
+            | Self::Set(_) => Vec::new(),
         }
     }
 }

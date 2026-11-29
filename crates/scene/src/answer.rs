@@ -13,6 +13,8 @@ use crate::{Id, LevelLine};
 pub struct Mesh {
     pub positions: Vec<f32>,
     pub indices: Vec<u32>,
+    /// The part's own colour, `#rrggbb`, drawn as a flat tint; none for the clay (ADR 35).
+    pub tint: Option<String>,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -22,7 +24,14 @@ pub struct Mesh {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Derived {
     #[serde(rename_all = "camelCase")]
-    Part { eave_height: f64, ridge_height: f64 },
+    Part {
+        eave_height: f64,
+        ridge_height: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        roof_colour: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        wall_colour: Option<String>,
+    },
     #[serde(rename_all = "camelCase")]
     Face {
         pitch: f64,
@@ -97,6 +106,10 @@ pub enum Code {
     FixedFace,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
+    /// A building's name blank or past 80 characters.
+    InvalidName,
+    /// A colour that is not `#rrggbb`.
+    InvalidColour,
     /// A number is not finite, or outside what its argument allows.
     InvalidNumber,
     /// A document is not this format's JSON.

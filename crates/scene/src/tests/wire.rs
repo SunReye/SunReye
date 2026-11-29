@@ -10,6 +10,7 @@ use crate::{Code, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Stru
 
 const OPERATIONS: &str = include_str!("../../../../packages/scene/operation.d.ts");
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
+const PROPERTIES: &str = include_str!("../../../../packages/scene/property.d.ts");
 
 /// The names serde reads for `T`, an enum, from `unknown`, a value naming a variant it lacks.
 fn read<T: DeserializeOwned>(unknown: &str) -> BTreeSet<String> {
@@ -98,4 +99,12 @@ fn the_wrapper_declares_the_kinds_of_element_a_ray_strikes() {
 #[test]
 fn the_wrapper_declares_the_kinds_of_element_the_engine_lists() {
     assert_eq!(union(ANSWERS, "ElementKind"), read::<Kind>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_properties_set_takes() {
+    assert_eq!(
+        tagged(PROPERTIES, "property"),
+        read::<Operation>(r#"{"op":"set","ids":[],"property":"?"}"#)
+    );
 }

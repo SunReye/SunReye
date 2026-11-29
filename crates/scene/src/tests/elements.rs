@@ -19,10 +19,11 @@ const fn of(id: u64, kind: Kind, part: Option<u64>) -> Element {
             None => None,
         },
         standing: None,
+        name: None,
     }
 }
 
-const fn part(id: u64, standing: Standing) -> Element {
+fn part(id: u64, standing: Standing) -> Element {
     Element {
         standing: Some(standing),
         ..of(id, Kind::Part, None)

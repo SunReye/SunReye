@@ -32,6 +32,7 @@ mod rectangle;
 mod resize;
 mod roof_from_lines;
 mod rotate;
+mod set;
 mod set_overhang;
 mod set_pitch;
 mod specials;
@@ -110,6 +111,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Part {
             eave_height,
             ridge_height,
+            ..
         } => (eave_height, ridge_height),
         Derived::Face { .. }
         | Derived::Edge { .. }

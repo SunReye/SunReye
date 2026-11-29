@@ -137,7 +137,9 @@ fn a_rectangle_answers_with_its_derived_values() {
         derived[&Id(2)],
         Derived::Part {
             eave_height: 2.5,
-            ridge_height: 2.5
+            ridge_height: 2.5,
+            roof_colour: None,
+            wall_colour: None,
         }
     );
     assert_eq!(

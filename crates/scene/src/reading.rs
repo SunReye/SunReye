@@ -48,8 +48,8 @@ impl Reading {
             self.part(building, part);
         } else if let Some(part) = roofed(building, id) {
             self.face(building, part, &roof::of(building, part), id);
-        } else if let Some(face) = fixed(building, id) {
-            self.fixed(face);
+        } else if let Some((part, face)) = fixed(building, id) {
+            self.fixed(part, face);
         } else if let Some(edge) = building.edge(id) {
             self.edge(building, edge);
         } else if let Some(item) = building.items.iter().find(|item| item.id() == id) {
@@ -142,6 +142,8 @@ impl Reading {
                 ridge_height: fixed
                     .map(|corner| corner[1])
                     .fold(roof.ridge_height, f64::max),
+                roof_colour: part.roof_colour.clone(),
+                wall_colour: part.wall_colour.clone(),
             },
         );
 
@@ -150,11 +152,11 @@ impl Reading {
         }
 
         for face in &part.fixed_faces {
-            self.fixed(face);
+            self.fixed(part, face);
         }
 
         for (id, wall) in &roof.walls {
-            self.wall(building, *id, wall);
+            self.wall(building, part, *id, wall);
         }
 
         // Its wall line's points are part of it.
@@ -172,7 +174,7 @@ impl Reading {
     fn face(&mut self, building: &Building, part: &Part, roof: &Roof, id: Id) {
         let pieces = roof.faces.iter().find(|face| face.0 == id);
         let pieces = pieces.map_or(&[][..], |face| &face.1);
-        let mut mesh = Mesh::default();
+        let mut mesh = Mesh::tinted(part.roof_colour.as_ref());
 
         for piece in pieces {
             mesh.add(piece, |&[x, _, z]| [x, z]);
@@ -197,8 +199,8 @@ impl Reading {
     }
 
     /// A fixed face is its own polygon: no plane of its part's roof cuts it.
-    fn fixed(&mut self, face: &FixedFace) {
-        let mut mesh = Mesh::default();
+    fn fixed(&mut self, part: &Part, face: &FixedFace) {
+        let mut mesh = Mesh::tinted(part.roof_colour.as_ref());
         let level = polygon::level(&face.polygon);
 
         mesh.add(&face.polygon, level);
@@ -215,8 +217,8 @@ impl Reading {
         );
     }
 
-    fn wall(&mut self, building: &Building, id: Id, wall: &[Vec<[f64; 3]>]) {
-        let mut mesh = Mesh::default();
+    fn wall(&mut self, building: &Building, part: &Part, id: Id, wall: &[Vec<[f64; 3]>]) {
+        let mut mesh = Mesh::tinted(part.wall_colour.as_ref());
         let first = wall.first().and_then(|piece| piece.first());
         let [foot_x, _, foot_z] = first.copied().unwrap_or_default();
 
@@ -237,7 +239,7 @@ impl Reading {
             let roof = roof::of(building, part);
 
             if let Some((id, wall)) = roof.walls.iter().find(|wall| wall.0 == edge.id) {
-                self.wall(building, *id, wall);
+                self.wall(building, part, *id, wall);
             }
         }
     }
@@ -272,14 +274,24 @@ fn roofed(building: &Building, id: Id) -> Option<&Part> {
     building.parts.iter().find(has)
 }
 
-/// The fixed face `id` of `building`.
-fn fixed(building: &Building, id: Id) -> Option<&FixedFace> {
-    let mut faces = building.parts.iter().flat_map(|part| &part.fixed_faces);
+/// The fixed face `id` of `building`, and its part.
+fn fixed(building: &Building, id: Id) -> Option<(&Part, &FixedFace)> {
+    building.parts.iter().find_map(|part| {
+        let face = part.fixed_faces.iter().find(|face| face.id == id)?;
 
-    faces.find(|face| face.id == id)
+        Some((part, face))
+    })
 }
 
 impl Mesh {
+    /// An empty mesh drawn in `tint`, or in the clay without one.
+    fn tinted(tint: Option<&String>) -> Self {
+        Self {
+            tint: tint.cloned(),
+            ..Self::default()
+        }
+    }
+
     /// Adds the polygon `corners` as triangles wound as it is; `flat` lays a corner into the
     /// polygon's plane. Corners that fall together in single precision are one corner.
     fn add(&mut self, corners: &[[f64; 3]], flat: impl Fn(&[f64; 3]) -> Flat) {

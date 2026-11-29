@@ -2,13 +2,23 @@
 
 import type { Id, Operation, Standing } from "./operation.d.ts";
 
-export type { Id, Operation, ReadyDormer, ReadyRoof, Standing, Template } from "./operation.d.ts";
+export type {
+  Id,
+  Operation,
+  Property,
+  ReadyDormer,
+  ReadyRoof,
+  Standing,
+  Template,
+} from "./operation.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
 export interface Mesh {
   readonly positions: Float32Array<ArrayBuffer>;
   readonly indices: Uint32Array<ArrayBuffer>;
+  /** The part's own roof or wall colour, `#rrggbb`, drawn as a flat tint; none for the clay. */
+  readonly tint?: string;
 }
 
 /** The values the engine reads for an element: metres, square metres, degrees. A point reads
@@ -17,7 +27,14 @@ export interface Mesh {
  * reads where it is now, after every split, join and merge, and needs a new place where its
  * part, edge or face is gone or it reaches past its edge's end. */
 export type Derived =
-  | { readonly kind: "part"; readonly eaveHeight: number; readonly ridgeHeight: number }
+  | {
+      readonly kind: "part";
+      readonly eaveHeight: number;
+      readonly ridgeHeight: number;
+      /** `#rrggbb`, where it has its own. */
+      readonly roofColour?: string;
+      readonly wallColour?: string;
+    }
   | {
       readonly kind: "face";
       readonly pitch: number;
@@ -67,6 +84,8 @@ export type Code =
   | "duplicate_id"
   | "fixed_face"
   | "id_beyond_counter"
+  | "invalid_colour"
+  | "invalid_name"
   | "invalid_number"
   | "malformed_document"
   | "negative_overhang"
@@ -188,6 +207,8 @@ export interface Element {
   readonly part?: Id;
   /** A part's: what it stands on. */
   readonly standing?: Standing;
+  /** A building's name, where it has one. */
+  readonly name?: string;
 }
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every

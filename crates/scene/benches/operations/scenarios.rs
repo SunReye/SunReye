@@ -73,6 +73,7 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "resize", "id": 77, "handle": "edge", "edge": 83, "value": 1}),
         json!({"op": "roofFromLines", "edges": [92, 93, 94, 95], "eaves": [93], "eaveHeight": 3, "top": 5}),
         json!({"op": "rotate", "ids": [13], "centre": [6, 6], "angle": 30}),
+        json!({"op": "set", "ids": [26], "property": "roofColour", "value": "#a5452c"}),
         json!({"op": "setOverhang", "edge": 8, "overhang": 0.8}),
         json!({"op": "setPitch", "face": 28, "pitch": 40}),
     ];
@@ -121,6 +122,7 @@ const fn needs(operation: &Operation) -> Needs {
         | Operation::PlaceTemplate(_)
         | Operation::Resize(_)
         | Operation::Rotate(_)
+        | Operation::Set(_)
         | Operation::SetOverhang(_)
         | Operation::SetPitch(_) => Needs::Nothing,
     }
@@ -157,6 +159,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::Resize(_) => "resize",
         Operation::RoofFromLines(_) => "roofFromLines",
         Operation::Rotate(_) => "rotate",
+        Operation::Set(_) => "set",
         Operation::SetOverhang(_) => "setOverhang",
         Operation::SetPitch(_) => "setPitch",
     }
