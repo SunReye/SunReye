@@ -7,12 +7,14 @@
 
 mod car_place;
 mod fence;
+mod free;
 mod lot;
 mod obstacle;
 mod surface;
 
 pub use car_place::{Car, CarPlace, Sized as CarPlaceSized, digest};
 pub use fence::{Fence, FenceFinish, Sized as FenceSized};
+pub use free::nearest;
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
 pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 

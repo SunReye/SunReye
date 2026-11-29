@@ -22,6 +22,7 @@ mod face_notes;
 mod fences;
 mod fixed_face;
 mod free_lines;
+mod ground_free;
 mod ground_surfaces;
 mod import_building;
 mod insert_point;

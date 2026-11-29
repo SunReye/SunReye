@@ -12,15 +12,18 @@ import {
   type Pixel,
 } from "../../../../../../packages/builder/src/editor/camera.ts";
 import type { Editor } from "../../../../../../packages/builder/src/editor/editor.ts";
-import { bench, CANVAS, clickAt, key, pointer, storage } from "./editor.harness.ts";
-import { ON_A, twoHouses } from "./selecting.harness.ts";
+import { bench, CANVAS, clickAt, key, pointer, saved, storage } from "./editor.harness.ts";
+import { EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
+
+const RIGHT = { button: 2 } as const;
 
 const NO_ZONES = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
-/** Every corner of every mesh the engine holds, x, y and z. */
+/** Every corner of every mesh the engine holds, x, y and z: its buildings' and what stands on
+ * the ground. */
 function places(engine: Engine): (readonly [number, number, number])[] {
-  const buildings = engine.elements().filter(({ kind }) => kind === "building");
-  const reading = engine.read(buildings.map(({ id }) => id));
+  const wholes = engine.elements().filter(({ id, building }) => id === building);
+  const reading = engine.read(wholes.map(({ id }) => id));
 
   if ("refused" in reading) throw new Error(reading.refused.code);
 
@@ -83,6 +86,53 @@ test("in Select a stored house fills the canvas it opens on, in 3D and in the Pl
   editor.look("plan");
 
   framed(editor, engine);
+});
+
+test("in Select a stored scene is framed with what stands on the ground, in 3D and in the Plan camera", () => {
+  const { engine: building } = bench(twoHouses());
+
+  building.apply({
+    op: "add",
+    object: { kind: "obstacle", obstacle: { kind: "tree", crown: "broadleaf" } },
+    place: { ground: [-16, 14] },
+  });
+
+  const { editor, engine } = bench(saved(building));
+
+  framed(editor, engine);
+
+  editor.look("plan");
+
+  framed(editor, engine);
+});
+
+test("in Select a camera not moved since it was framed frames the scene again when shown", () => {
+  const { editor, engine } = bench(twoHouses());
+
+  // A tree beside the houses: the Plan camera was framed before it stood.
+  clickAt(editor, EMPTY, RIGHT);
+  editor.act("add.broadleaf", "menu");
+  editor.look("plan");
+
+  framed(editor, engine);
+});
+
+test("in Select a camera the user moved is shown as it was left, not framed", () => {
+  const { editor } = bench(twoHouses());
+
+  editor.look("plan");
+  pointer(editor, "down", [400, 300], { button: 1 });
+  pointer(editor, "move", [460, 330], { button: 1 });
+  pointer(editor, "up", [460, 330], { button: 1 });
+
+  const panned = editor.view.camera;
+
+  editor.look("3d");
+  clickAt(editor, EMPTY, RIGHT);
+  editor.act("add.broadleaf", "menu");
+  editor.look("plan");
+
+  expect(editor.view.camera).toEqual(panned);
 });
 
 test("in Select a view the browser kept is opened as it was kept, not framed", () => {

@@ -44,6 +44,7 @@ It replaces ADR 20's flight in front of a face on a phone.
 - A template placed and a draft restored are framed on every canvas, at once and without a flight, and leave any roof view.
 - A preset view flies to the scene framed from its side, not round the old target at the old distance. In an empty scene it only turns.
 - Nothing else frames: a ready shape goes where it was asked for, and an edit, a resize of the canvas or an undo never moves the camera.
+- **(amended 2026-11-29, #953)** Every mesh is a building's or a thing's on the ground (ADR 35), so a tree or a fence is framed with the houses. A camera the user has not moved since it was framed frames the scene again when it is switched to, so the 2D view shows what was added in 3D since; one the user moved, panned, zoomed, turned or flown to a preset, shows as it was left. Switching moves no camera on screen, so this is not the edit above.
 - *Zoom and air.* The zoom reaches from 1 m to 500 m. The air (ADR 35, *Look*) starts no nearer than the far side of the plot from wherever the camera stands, so no reachable distance fogs the model out.
 
 **(amended 2026-11-28, spec #908 *Labels*, #942)** *Labels in the editor.* The editor's labels are canvas chips (ADR 21) over each canvas, laid as ADR 35's *Labels*: in rows round the labelled objects, each row in its objects' order across the canvas, wrapping when too wide, never overlapping and inside the canvas between its zones.

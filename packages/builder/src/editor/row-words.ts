@@ -1,5 +1,5 @@
 // The inspector's rows and drilled objects by their names (ADR 31 *Lists*, #941).
-import type { OpeningKind } from "@sunreye/scene";
+import type { ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { View } from "./editor.ts";
 import type { Kind } from "./filter.ts";
@@ -36,6 +36,14 @@ const ITEM_TITLES = new Map<string, () => string>([
   ["roofWindow", m.editor_roof_window],
   ["existingPv", m.editor_existing_pv],
 ]);
+
+/** What an obstacle is called where no row names it, as its rows are. */
+const OBSTACLE_WORDS = {
+  box: m.editor_obstacle_box,
+  cylinder: m.editor_obstacle_cylinder,
+  tree: m.editor_obstacle_tree,
+  hedge: m.editor_obstacle_hedge,
+} satisfies Record<ObstacleKind, () => string>;
 
 /** What a row calls its object: its name, else its kind and number. */
 export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
@@ -94,9 +102,17 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
 
   if (row !== undefined) return rowWords(row);
 
-  const item = ITEM_TITLES.get(one.values?.kind ?? "");
+  return objectWords(one);
+}
+
+/** What an object of `kind` with `values` is called where no row names it: in the inspector's
+ * title and on its label. */
+export function objectWords({ kind, values }: Pick<Inspected, "kind" | "values">): string {
+  const item = ITEM_TITLES.get(values?.kind ?? "");
 
   if (item !== undefined) return item();
 
-  return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
+  if (values?.kind === "obstacle") return OBSTACLE_WORDS[values.obstacle.kind]();
+
+  return values?.kind === "opening" ? OPENING_WORDS[values.opening]() : kindWords(kind);
 }

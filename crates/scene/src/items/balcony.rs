@@ -85,6 +85,23 @@ impl Balcony {
         ([floor - SLAB, floor], [floor - SLAB, floor + self.railing])
     }
 
+    /// It with the floor a new one takes over `span` of `wall` where none was sent (ADR 35):
+    /// the usual one where its railing stays under the wall's top edge there, else as high as
+    /// keeps it under, down to the decimetre and never under its slab. A low eave wall would
+    /// hide the railing in the roof.
+    pub fn fitted(self, wall: &Wall, span: [f64; 2]) -> Self {
+        let Some(top) = wall.top(span) else {
+            return self;
+        };
+        let under = top - wall.floor(span) - self.railing;
+        let decimetres = ((under + NEAR) * 10.0).floor() / 10.0;
+
+        Self {
+            floor: decimetres.min(Self::USUAL.1.floor).max(SLAB),
+            ..self
+        }
+    }
+
     /// Where one `width` wide goes at a wall spot: its middle under the spot along the wall,
     /// kept between the wall's ends, its floor as it is. Its offset.
     pub fn at_spot(wall: &Wall, width: f64, along: f64) -> f64 {
