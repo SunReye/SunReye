@@ -864,56 +864,88 @@ async fn paused_time_holds_while_the_storage_thread_works() {
     assert_eq!(start.elapsed(), Duration::ZERO);
 }
 
+/// A file at migration 42 holding three versions: a house with an inverter type, a battery type
+/// with no document, and an empty document; `house`'s and the types' JSON.
+fn seed_types_at_42(path: &std::path::Path) -> (sunreye_scene::Engine, String, &'static str) {
+    let old = rusqlite::Connection::open(path).unwrap();
+    for sql in &super::thread::MIGRATIONS[..42] {
+        old.execute_batch(sql).unwrap();
+    }
+    old.pragma_update(None, "user_version", 42).unwrap();
+    let input = r#"{"maxCurrent":16.0,"minVoltage":120.0,"maxVoltage":550.0,"startVoltage":150.0}"#;
+    let inverter = format!(
+        r#"{{"maker":"Maker","model":"X6","maxInputVoltage":600.0,"acRating":6000.0,"efficiency":97.5,"inputs":[{input}]}}"#
+    );
+    let battery = r#"{"maker":"Maker","model":"B10","usableCapacity":9600.0,"chargePower":5000.0,"dischargePower":6000.0,"roundTripEfficiency":95.0}"#;
+    let mut house = sunreye_scene::Engine::default();
+    house
+        .apply(
+            &serde_json::from_value(serde_json::json!({
+                "op": "drawRectangle", "corners": [[0.0, 0.0], [4.0, -3.0]], "eaveHeight": 3.0,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    old.execute(
+        "INSERT INTO layout (id, applies_from, changed, actor) VALUES
+           (1, 0, 0, 'admin'), (2, 86400, 0, 'admin'), (3, 172800, 0, 'admin')",
+        [],
+    )
+    .unwrap();
+    old.execute(
+        "INSERT INTO layout_document (layout, document) VALUES (1, ?1), (3, ?2)",
+        [
+            house.save().unwrap(),
+            sunreye_scene::Engine::default().save().unwrap(),
+        ],
+    )
+    .unwrap();
+    old.execute(
+        "INSERT INTO layout_types (layout, types) VALUES (1, ?1), (2, ?2)",
+        [
+            format!(r#"{{"inverterTypes":{{"7":{inverter}}}}}"#),
+            format!(r#"{{"batteryTypes":{{"8":{battery}}}}}"#),
+        ],
+    )
+    .unwrap();
+    drop(old);
+    (house, inverter, battery)
+}
+
 /// The devices' types a version stored beside its document move into it (ADR 34); a version
 /// without a document gains one holding only them.
 #[tokio::test]
 async fn layout_types_move_into_their_documents_on_upgrade() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("core.sqlite");
-    let old = rusqlite::Connection::open(&path).unwrap();
-    for sql in &super::thread::MIGRATIONS[..42] {
-        old.execute_batch(sql).unwrap();
-    }
-    old.pragma_update(None, "user_version", 42).unwrap();
-    old.execute_batch(
-        r#"INSERT INTO layout (id, applies_from, changed, actor) VALUES
-             (1, 0, 0, 'admin'), (2, 86400, 0, 'admin'), (3, 172800, 0, 'admin');
-           INSERT INTO layout_document (layout, document) VALUES
-             (1, '{"version":1,"nextId":3,"scene":{"buildings":[]}}'),
-             (3, '{"version":1,"nextId":1,"scene":{"buildings":[]}}');
-           INSERT INTO layout_types (layout, types) VALUES
-             (1, '{"inverterTypes":{"7":{"maker":"M"}}}'),
-             (2, '{"batteryTypes":{"8":{"maker":"B"}}}');"#,
-    )
-    .unwrap();
-    drop(old);
+    let (house, inverter, battery) = seed_types_at_42(&path);
 
-    drop(Storage::open(&path, epoch(), "UTC", &Bus::default()).unwrap());
-
-    let db = rusqlite::Connection::open(&path).unwrap();
-    let documents: Vec<(i64, String)> = db
-        .prepare("SELECT layout, document FROM layout_document ORDER BY layout")
-        .unwrap()
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-        .unwrap()
-        .collect::<Result<_, _>>()
-        .unwrap();
+    let storage = Storage::open(&path, epoch(), "UTC", &Bus::default()).unwrap();
+    let layouts =
+        crate::layout::Layouts::new(storage.database(), crate::layout::Inverters::default());
+    let versions = layouts.versions().await.unwrap();
+    let loaded = |at: usize| {
+        let mut engine = sunreye_scene::Engine::default();
+        engine
+            .load(versions[at].document.as_deref().unwrap())
+            .unwrap();
+        engine
+    };
     let parsed = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
 
+    assert_eq!(versions.len(), 3);
+    assert_eq!(loaded(0).elements().len(), house.elements().len());
     assert_eq!(
-        parsed(&documents[0].1),
-        serde_json::json!({"version": 1, "nextId": 3, "scene": {
-            "buildings": [], "inverterTypes": {"7": {"maker": "M"}}
-        }})
+        serde_json::to_value(&versions[0].types.inverter_types[&7]).unwrap(),
+        parsed(&inverter)
     );
     assert_eq!(
-        parsed(&documents[1].1),
-        serde_json::json!({"version": 1, "nextId": 1, "scene": {
-            "buildings": [], "batteryTypes": {"8": {"maker": "B"}}
-        }})
+        serde_json::to_value(&loaded(1).types().battery_types[&8]).unwrap(),
+        parsed(battery)
     );
-    assert_eq!(documents[2].0, 3);
-    let tables: i64 = db
+    assert!(loaded(2).types().inverter_types.is_empty());
+    let tables: i64 = rusqlite::Connection::open(&path)
+        .unwrap()
         .query_row(
             "SELECT count(*) FROM sqlite_master WHERE name = 'layout_types'",
             [],
