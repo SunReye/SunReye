@@ -36,13 +36,13 @@ impl Rotate {
         }
 
         let turned = about(self.centre, self.angle);
-        let (lying, ids): (Vec<Id>, Vec<Id>) = self
+        let (grounded, ids): (Vec<Id>, Vec<Id>) = self
             .ids
             .iter()
             .partition(|id| ground::holds(draft.scene, **id));
 
         for on in &mut draft.scene.ground {
-            if lying.contains(&on.id()) {
+            if grounded.contains(&on.id()) {
                 on.turned(&turned, self.angle);
             }
         }

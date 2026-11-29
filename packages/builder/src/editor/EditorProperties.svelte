@@ -13,7 +13,7 @@
   import EditorColours from "./EditorColours.svelte";
   import EditorCovering from "./EditorCovering.svelte";
   import EditorLight from "./EditorLight.svelte";
-  import EditorLying from "./EditorLying.svelte";
+  import EditorOnGround from "./EditorOnGround.svelte";
   import EditorName from "./EditorName.svelte";
   import { coloured, covered, marked, ROOF_SWATCHES, WALL_SWATCHES } from "./properties.ts";
 
@@ -58,6 +58,6 @@
     values.pitchConfirmed ?? false,
   )}
 {:else}
-  <EditorLying id={one.id} {values} {onenter} />
+  <EditorOnGround id={one.id} {values} {onenter} />
 {/if}
 <EditorLight {one} {onenter} />

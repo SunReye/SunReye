@@ -20,7 +20,7 @@ export const groundMaterials = () => FLAT.map((finish) => groundFinish(finish));
 const surfaces = new Set<Finish>(SURFACES);
 const flat = new Set<Finish>(FLAT);
 
-export class Lying {
+export class GroundLayers {
   readonly #ids = new Set<Id>();
 
   /** Learns whether the solid `id` drew `mesh` is a ground surface: one casts no shadow. */

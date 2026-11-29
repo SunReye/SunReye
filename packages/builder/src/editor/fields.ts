@@ -118,11 +118,11 @@ const balconyOf = (values: Extract<Inspected["values"], { kind: "balcony" }>): G
 
 /** What each obstacle's size is called. */
 const GROUND_LABELS = {
-  obstacleWidth: m.editor_field_width,
-  obstacleDepth: m.editor_field_depth,
-  obstacleLength: m.editor_field_length,
-  obstacleHeight: m.editor_field_tall,
-  obstacleRadius: m.editor_field_radius,
+  groundWidth: m.editor_field_width,
+  groundDepth: m.editor_field_depth,
+  groundLength: m.editor_field_length,
+  groundHeight: m.editor_field_tall,
+  groundRadius: m.editor_field_radius,
 } satisfies Record<GroundSizing, () => string>;
 
 /** What stands on the ground's sizes, each typed as Resize sizes it. */

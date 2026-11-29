@@ -6,7 +6,7 @@
 // points as a drawing's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import { EDIT_POINTS, lies, type Mode } from "./filter.ts";
+import { EDIT_POINTS, isOnGround, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
 import { itemHandles, itemOf } from "./item-handles.ts";
@@ -46,7 +46,7 @@ function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
 
   const { kind } = item.value;
 
-  return (!lies(kind) && !isRoofKind(kind)) || mode === "resize";
+  return (!isOnGround(kind) && !isRoofKind(kind)) || mode === "resize";
 }
 
 export class Grips {

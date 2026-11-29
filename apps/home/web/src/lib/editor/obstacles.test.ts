@@ -218,19 +218,19 @@ test("in Resize a box's handles size its width, depth and height, its corner kep
   key(editor, "s");
 
   expect(standing(editor)).toEqual([
-    ["obstacleWidth", 1],
-    ["obstacleDepth", 1],
-    ["obstacleHeight", 1],
+    ["groundWidth", 1],
+    ["groundDepth", 1],
+    ["groundHeight", 1],
   ]);
 
   calls.length = 0;
-  pointer(editor, "up", dragHandle(editor, "obstacleWidth", 1, [[1, 0, 0]]));
+  pointer(editor, "up", dragHandle(editor, "groundWidth", 1, [[1, 0, 0]]));
 
   expect(sizesOf(calls)).toEqual([4, 5]);
   expect(fieldsOf(editor)).toEqual([["width", 5]]);
 
-  pointer(editor, "up", dragHandle(editor, "obstacleHeight", 1, [[0, 0.5, 0]]));
-  pointer(editor, "up", dragHandle(editor, "obstacleDepth", 1, [[0, 0, 1]]));
+  pointer(editor, "up", dragHandle(editor, "groundHeight", 1, [[0, 0.5, 0]]));
+  pointer(editor, "up", dragHandle(editor, "groundDepth", 1, [[0, 0, 1]]));
 
   expect(fieldsOf(editor)).toEqual([["depth", 2]]);
   expect(stored(engine, 1)).toEqual({
@@ -260,11 +260,11 @@ test("in Resize a tree's handles size its crown's radius and its height", () => 
   key(editor, "s");
 
   expect(standing(editor)).toEqual([
-    ["obstacleRadius", 1],
-    ["obstacleHeight", 1],
+    ["groundRadius", 1],
+    ["groundHeight", 1],
   ]);
 
-  pointer(editor, "up", dragHandle(editor, "obstacleRadius", 1, [[0.5, 0, 0]]));
+  pointer(editor, "up", dragHandle(editor, "groundRadius", 1, [[0.5, 0, 0]]));
 
   expect(fieldsOf(editor)).toEqual([["radius", 2.5]]);
   expect(stored(engine, 1)).toMatchObject({ centre: [-8, 8], radius: 2.5, height: 8 });
@@ -277,7 +277,7 @@ test("in Select an obstacle's sizes, place and turn are typed in the inspector, 
 
   expect(editor.view.measured).toEqual({ id: 1, east: -8, south: 8 });
 
-  editor.enter({ id: 1, field: "obstacleHeight", value: 3 });
+  editor.enter({ id: 1, field: "groundHeight", value: 3 });
   editor.enter({ id: 1, field: "east", value: -6 });
   editor.enter({ id: 1, field: "turn", value: 90 });
 

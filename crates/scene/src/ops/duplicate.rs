@@ -70,21 +70,21 @@ impl Duplicate {
             .iter()
             .filter_map(|building| self.piece(building))
             .collect();
-        let lying: Vec<OnGround> = draft
+        let grounded: Vec<OnGround> = draft
             .scene
             .ground
             .iter()
             .filter(|on| self.ids.contains(&on.id()))
             .cloned()
             .collect();
-        let by = distance(draft.scene, &pieces, &lying);
+        let by = distance(draft.scene, &pieces, &grounded);
 
         // In the originals' order of ids, so that a copy is numbered as its original is.
         let copied = pieces.iter().flat_map(|piece| {
             // A part's copy joins its building, which keeps its id.
             piece.copy.ids().skip(usize::from(piece.host.is_some()))
         });
-        let copied = copied.chain(lying.iter().flat_map(OnGround::ids));
+        let copied = copied.chain(grounded.iter().flat_map(OnGround::ids));
         let mut ids: BTreeMap<Id, Id> = copied.map(|id| (id, id)).collect();
 
         for copy in ids.values_mut() {
@@ -113,7 +113,7 @@ impl Duplicate {
             }
         }
 
-        laid(draft, lying, &ids, by);
+        laid(draft, grounded, &ids, by);
         borne(draft, &parts);
 
         Ok(())
@@ -231,10 +231,10 @@ impl Duplicate {
     }
 }
 
-/// How far east the copies of `pieces` and `lying` land: 1 m past their far side, or 1 m past
-/// what stands in their way there.
-fn distance(scene: &Scene, pieces: &[Piece], lying: &[OnGround]) -> f64 {
-    let (near, far) = reach(pieces, lying);
+/// How far east the copies of `pieces` and `grounded` land: 1 m past their far side, or 1 m
+/// past what stands in their way there.
+fn distance(scene: &Scene, pieces: &[Piece], grounded: &[OnGround]) -> f64 {
+    let (near, far) = reach(pieces, grounded);
     let mut by = if near <= far { far - near + 1.0 } else { 1.0 };
 
     // Each step lands past one more thing in the way, so the steps end.
@@ -251,11 +251,11 @@ fn distance(scene: &Scene, pieces: &[Piece], lying: &[OnGround]) -> f64 {
     by
 }
 
-/// How far west and east `pieces` and `lying` reach together.
-fn reach(pieces: &[Piece], lying: &[OnGround]) -> (f64, f64) {
+/// How far west and east `pieces` and `grounded` reach together.
+fn reach(pieces: &[Piece], grounded: &[OnGround]) -> (f64, f64) {
     let east = pieces.iter().flat_map(|piece| &piece.copy.points);
     let reaches = east.map(|point| [point.x; 2]);
-    let reaches = reaches.chain(lying.iter().map(OnGround::reach));
+    let reaches = reaches.chain(grounded.iter().map(OnGround::reach));
 
     reaches.fold(
         (f64::INFINITY, f64::NEG_INFINITY),
@@ -263,9 +263,9 @@ fn reach(pieces: &[Piece], lying: &[OnGround]) -> (f64, f64) {
     )
 }
 
-/// Lays the copies of `lying` `by` metres east, each under its id in `ids`.
-fn laid(draft: &mut Draft<'_>, lying: Vec<OnGround>, ids: &BTreeMap<Id, Id>, by: f64) {
-    for mut on in lying {
+/// Lays the copies of `grounded` `by` metres east, each under its id in `ids`.
+fn laid(draft: &mut Draft<'_>, grounded: Vec<OnGround>, ids: &BTreeMap<Id, Id>, by: f64) {
+    for mut on in grounded {
         on.moved([by, 0.0]);
         on.rename(|id| ids.get(&id).copied().unwrap_or(id));
         draft.scene.ground.push(on);

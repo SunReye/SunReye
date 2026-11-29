@@ -3,7 +3,7 @@
 // it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
-import { lies, type GROUND, type Kind, type Picked } from "./filter.ts";
+import { isOnGround, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
 import type { Level } from "./surfaces.ts";
@@ -64,7 +64,7 @@ function grounded(elements: readonly Element[], pickable: readonly Kind[]): read
   const next = counter();
 
   return elements.flatMap(({ id, kind, obstacle }): Row[] => {
-    if (!lies(kind)) return [];
+    if (!isOnGround(kind)) return [];
 
     const name = kind === "obstacle" ? obstacle : kind;
 

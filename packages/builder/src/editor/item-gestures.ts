@@ -3,10 +3,10 @@
 import type { Ray } from "./camera.ts";
 import { roofGesture, onRoofItem, type RoofHandle } from "./roof-handles.ts";
 import type { Gesture } from "./gesture.ts";
-import { obstacleGesture, onObstacle, type ObstacleHandle } from "./obstacle-handles.ts";
+import { obstacleGesture, onObstacle, type GroundSizer } from "./obstacle-handles.ts";
 import { onWall, wallGesture, type WallHandle } from "./wall-gestures.ts";
 
-export type ItemHandle = WallHandle | RoofHandle | ObstacleHandle;
+export type ItemHandle = WallHandle | RoofHandle | GroundSizer;
 
 /** Whether `handle` is an item's own. */
 export const onItem = (handle: { readonly handle: string }): handle is ItemHandle =>

@@ -36,11 +36,11 @@ const COLOURS = {
   windowLength: 0x2563eb,
   depth: 0x2563eb,
   railing: 0x16a34a,
-  obstacleWidth: 0xea580c,
-  obstacleLength: 0xea580c,
-  obstacleDepth: 0x2563eb,
-  obstacleRadius: 0xea580c,
-  obstacleHeight: 0x9333ea,
+  groundWidth: 0xea580c,
+  groundLength: 0xea580c,
+  groundDepth: 0x2563eb,
+  groundRadius: 0xea580c,
+  groundHeight: 0x9333ea,
 };
 
 /** What Edit shape has picked. */

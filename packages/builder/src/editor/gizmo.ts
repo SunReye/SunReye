@@ -6,7 +6,7 @@
 import type { Id, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
 import type { RoofHandle } from "./roof-handles.ts";
-import type { ObstacleHandle } from "./obstacle-handles.ts";
+import type { GroundSizer } from "./obstacle-handles.ts";
 import type { OpeningHandle } from "./opening-handles.ts";
 import type { BalconySizer } from "./balcony-handles.ts";
 
@@ -85,7 +85,7 @@ export type Handle =
   | OpeningHandle
   | RoofHandle
   | BalconySizer
-  | ObstacleHandle;
+  | GroundSizer;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;

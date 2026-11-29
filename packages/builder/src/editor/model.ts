@@ -19,7 +19,7 @@ import { clay, roofing } from "../scene/materials.ts";
 import { finished, PLAIN } from "./finished.ts";
 import { Glow } from "./glow.ts";
 import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
-import { Lying } from "./lying.ts";
+import { GroundLayers } from "./ground-layers.ts";
 import { isRoofItem } from "./roof-kinds.ts";
 import { outlineOf, surfaceOf, trimmed, type Outline, type Surface } from "./solids.ts";
 
@@ -49,7 +49,7 @@ export class Model {
 
   /** An item's materials, by `ITEM_FINISHES`, its lit panes the glow's. */
   readonly #item = itemMaterials(() => this.glow.pane);
-  readonly #lying = new Lying();
+  readonly #layers = new GroundLayers();
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();
@@ -94,7 +94,7 @@ export class Model {
    * by day is not laid, so a drag's answers cast no rays for it. */
   #moved(): void {
     this.#retrim();
-    this.#lying.layer(this.solids);
+    this.#layers.layer(this.solids);
 
     if (this.glow.on) this.glow.lay(this.#built());
   }
@@ -164,7 +164,7 @@ export class Model {
     this.glow.learn(id, mesh);
     solid?.geometry.clearGroups();
 
-    this.#lying.learn(id, mesh, solid);
+    this.#layers.learn(id, mesh, solid);
 
     for (const { finish, count } of runs) {
       solid?.geometry.addGroup(start, count, ITEM_FINISHES.indexOf(finish));
@@ -221,7 +221,7 @@ export class Model {
     this.#surfaces.delete(id);
     this.#tints.delete(id);
     this.#outlines.delete(id);
-    this.#lying.forget(id);
+    this.#layers.forget(id);
     this.glow.forget(id);
     this.#onFace.delete(id);
 

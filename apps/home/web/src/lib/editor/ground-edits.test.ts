@@ -35,15 +35,15 @@ test("in Resize a ground surface's handles size its width and depth, its corner 
   key(editor, "s");
 
   expect(standing(editor)).toEqual([
-    ["obstacleWidth", 1],
-    ["obstacleDepth", 1],
+    ["groundWidth", 1],
+    ["groundDepth", 1],
   ]);
 
-  pointer(editor, "up", dragHandle(editor, "obstacleWidth", 1, [[1, 0, 0]]));
+  pointer(editor, "up", dragHandle(editor, "groundWidth", 1, [[1, 0, 0]]));
 
   expect(fieldsOf(editor)).toEqual([["width", 6]]);
 
-  pointer(editor, "up", dragHandle(editor, "obstacleDepth", 1, [[0, 0, -1]]));
+  pointer(editor, "up", dragHandle(editor, "groundDepth", 1, [[0, 0, -1]]));
 
   const value = valueOf(engine, 1);
 
@@ -63,11 +63,11 @@ test("in Resize a car place's handles size its width and length, and a fence's i
   key(editor, "s");
 
   expect(standing(editor)).toEqual([
-    ["obstacleWidth", 1],
-    ["obstacleLength", 1],
+    ["groundWidth", 1],
+    ["groundLength", 1],
   ]);
 
-  pointer(editor, "up", dragHandle(editor, "obstacleLength", 1, [[0, 0, 1]]));
+  pointer(editor, "up", dragHandle(editor, "groundLength", 1, [[0, 0, 1]]));
 
   const place = valueOf(engine, 1);
 
@@ -77,8 +77,8 @@ test("in Resize a car place's handles size its width and length, and a fence's i
   clickAt(editor, [0, 1, -8]);
   key(editor, "s");
 
-  expect(standing(editor)).toEqual([["obstacleHeight", 2]]);
-  const top = editor.view.handles.find((handle) => handle.handle === "obstacleHeight");
+  expect(standing(editor)).toEqual([["groundHeight", 2]]);
+  const top = editor.view.handles.find((handle) => handle.handle === "groundHeight");
 
   expect(top !== undefined && "at" in top ? top.at : undefined).toEqual([0, 1.2, -8]);
 });
@@ -90,7 +90,7 @@ test("in Select a ground item's sizes and middle are typed in the inspector, eac
 
   expect(editor.view.measured).toEqual({ id: 1, east: -8, south: 8 });
 
-  editor.enter({ id: 1, field: "obstacleWidth", value: 3 });
+  editor.enter({ id: 1, field: "groundWidth", value: 3 });
   editor.enter({ id: 1, field: "east", value: -6 });
 
   const place = valueOf(engine, 1);
@@ -103,7 +103,7 @@ test("in Select a ground item's sizes and middle are typed in the inspector, eac
   key(editor, "z", { ctrl: true });
 
   clickAt(editor, [0, 1, -8]);
-  editor.enter({ id: 2, field: "obstacleHeight", value: 2 });
+  editor.enter({ id: 2, field: "groundHeight", value: 2 });
 
   const fence = valueOf(engine, 2);
 

@@ -5,7 +5,7 @@
 // one created element of its kind.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import { lies, type Picked } from "./filter.ts";
+import { isOnGround, type Picked } from "./filter.ts";
 import { isRoofKind, ROOF_KINDS } from "./roof-kinds.ts";
 
 type Corners = readonly (readonly [number, number])[];
@@ -90,7 +90,7 @@ export function copiesOf(
   const grounded = created.flatMap((id) => {
     const kind = changed.derived.get(id)?.kind;
 
-    return kind !== undefined && lies(kind) ? [{ id, kind }] : [];
+    return kind !== undefined && isOnGround(kind) ? [{ id, kind }] : [];
   });
 
   return [

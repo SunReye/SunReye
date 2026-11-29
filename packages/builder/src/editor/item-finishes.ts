@@ -6,7 +6,7 @@ import type { Finish } from "@sunreye/scene";
 import type { MeshStandardMaterial } from "three";
 import { clay, darkGlass, field, foliage, leaf, wood } from "../scene/materials.ts";
 import { finished, PLAIN } from "./finished.ts";
-import { FLAT, groundMaterials } from "./lying.ts";
+import { FLAT, groundMaterials } from "./ground-layers.ts";
 
 /** An item's finishes, in the order of the materials its runs are drawn with. */
 export const ITEM_FINISHES: readonly Finish[] = [
