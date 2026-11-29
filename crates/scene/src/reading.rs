@@ -194,7 +194,7 @@ impl Reading {
             .and_then(|(part, roof)| Frame::on(part, roof, lying.face));
         let held = frame
             .as_ref()
-            .is_some_and(|frame| lying.broken(frame).is_none());
+            .is_some_and(|frame| lying.broken(building, frame).is_none());
 
         self.derived
             .insert(lying.id, lying::derived(frame.as_ref(), lying, !held));

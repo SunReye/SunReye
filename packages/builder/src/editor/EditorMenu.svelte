@@ -32,6 +32,7 @@
     "add.frontDoor": m.editor_menu_add_front_door,
     "add.garageDoor": m.editor_menu_add_garage_door,
     "add.roofChimney": m.editor_menu_add_roof_chimney,
+    "add.roofWindow": m.editor_menu_add_roof_window,
     "add.balcony": m.editor_menu_add_balcony,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,

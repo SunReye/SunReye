@@ -40,6 +40,8 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
             | Derived::Obstacle { .. }
             | Derived::Point { .. } => None,
         })

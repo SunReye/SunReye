@@ -1,7 +1,8 @@
-// Roof chimneys in the inspector and on the phone (#948, ADR 35 *Roof chimneys*): with a roof face
-// selected at the Modules level, the add list and the phone's "+" sheet add one nearest the face's
-// middle and pick it; its sizes typed are taken. The controller's own cases are `chimneys.test.ts`,
-// `chimney-inspector.test.ts` and `chimney-handles.test.ts`.
+// Roof chimneys and windows in the inspector and on the phone (#948, #949, ADR 35 *Roof chimneys*,
+// *Roof windows*): with a roof face selected at the Modules level, the add list and the phone's "+"
+// sheet add one nearest the face's middle and pick it; its sizes typed are taken. The controller's
+// own cases are `chimneys.test.ts`, `chimney-inspector.test.ts`, `chimney-handles.test.ts` and
+// `roof-windows.test.ts`.
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -106,4 +107,42 @@ test('on a phone "+" offers a chimney while a roof face is selected; one chosen 
 
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   await expect.element(page.getByRole("heading", { name: "Schornstein 1" })).toBeInTheDocument();
+});
+
+test("a selected roof face adds a roof window, picked at once, and its length typed is taken", async () => {
+  await page.viewport(1280, 800);
+  await opened();
+  await faced();
+  await userEvent.click(
+    page.getByRole("region", ADDS).getByRole("button", { name: "Dachflächenfenster" }),
+  );
+
+  await expect.element(page.getByRole("heading", { name: "Dachflächenfenster 1" })).toBeVisible();
+  await expect.element(field("Breite")).toHaveValue("0,78");
+  await expect.element(field("Länge")).toHaveValue("1,18");
+
+  await typed("Länge", "1,5");
+
+  await expect.element(field("Länge")).toHaveValue("1,50");
+});
+
+test('on a phone "+" offers a roof window while a roof face is selected; one chosen is added', async () => {
+  const grip = page.getByRole("button", { name: "Inspektor aufziehen" });
+
+  await opened();
+  await userEvent.click(grip);
+  await faced();
+  await userEvent.click(grip);
+  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
+  await userEvent.click(
+    page
+      .getByRole("dialog")
+      .getByRole("region", ADDS)
+      .getByRole("button", { name: "Dachflächenfenster" }),
+  );
+
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("heading", { name: "Dachflächenfenster 1" }))
+    .toBeInTheDocument();
 });
