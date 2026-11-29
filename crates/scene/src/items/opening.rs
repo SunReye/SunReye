@@ -19,6 +19,27 @@ pub enum OpeningKind {
     GarageDoor,
 }
 
+/// Whether a glass opening glows at night (ADR 35 *Night light per opening*).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Light {
+    /// By the rule: the front door's fanlight and about three windows in five.
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
+impl Light {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde hands the field by reference"
+    )]
+    fn auto(&self) -> bool {
+        *self == Self::Auto
+    }
+}
+
 /// What an opening stores beside its place and width as a wall item.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -30,6 +51,9 @@ pub struct Opening {
     /// Metres from its wall's foot to its lower side; 0 when left out.
     #[serde(default, skip_serializing_if = "grounded")]
     pub sill: f64,
+    /// Its night light; auto when left out. A garage door has none to set.
+    #[serde(default, skip_serializing_if = "Light::auto")]
+    pub light: Light,
 }
 
 #[expect(
@@ -126,6 +150,12 @@ pub struct Size {
 }
 
 impl OpeningKind {
+    /// Whether it has glass, and so a night light: all but a garage door.
+    #[must_use]
+    pub const fn glazed(self) -> bool {
+        !matches!(self, Self::GarageDoor)
+    }
+
     /// A door stands on the ground; a window, a French one too, anywhere up its wall.
     #[must_use]
     pub const fn door(self) -> bool {

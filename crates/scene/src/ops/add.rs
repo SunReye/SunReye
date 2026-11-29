@@ -4,7 +4,7 @@ use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::ground::{OnGround, Sized};
-use crate::items::{self, Against, Balcony, Opening, OpeningKind, Stood, Wall};
+use crate::items::{self, Against, Balcony, Light, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
@@ -69,6 +69,7 @@ impl Object {
                     kind: opening,
                     height: height.unwrap_or(usual.height),
                     sill: sill.unwrap_or(usual.sill),
+                    light: Light::Auto,
                 });
 
                 Some((width.unwrap_or(usual.width), object))

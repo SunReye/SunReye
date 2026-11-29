@@ -61,7 +61,7 @@ fn a_window_stands_on_its_wall_in_its_usual_size_and_is_saved_with_its_kind() {
         json!(answer.changed.derived[&Id(13)]),
         json!({
             "kind": "opening", "opening": "window", "part": 2, "edge": 8, "offset": 2.0,
-            "width": 1.2, "height": 1.4, "sill": 0.9,
+            "width": 1.2, "height": 1.4, "sill": 0.9, "light": "auto",
             // Its lower corner at the wall's start side, and the way the wall runs.
             "at": [2.0, 0.9, 8.0], "along": [1.0, 0.0],
             "needsNewPlace": false
@@ -370,7 +370,8 @@ fn an_opening_whose_wall_is_deleted_is_kept_needing_a_new_place() {
         read(&engine, 13),
         json!({
             "kind": "opening", "opening": "window", "part": 2, "edge": 8, "offset": 2.0,
-            "width": 1.2, "height": 1.4, "sill": 0.9, "needsNewPlace": true
+            "width": 1.2, "height": 1.4, "sill": 0.9, "light": "auto",
+            "needsNewPlace": true
         })
     );
     super::reloads(&engine);

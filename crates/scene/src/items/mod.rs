@@ -12,7 +12,7 @@ mod opening;
 mod wall;
 
 pub use balcony::Balcony;
-pub use opening::{Opening, OpeningKind};
+pub use opening::{Light, Opening, OpeningKind};
 pub use wall::Wall;
 
 use crate::flat::{Flat, NEAR};
@@ -388,7 +388,12 @@ fn changed(
 /// What the engine reads of `stood`, on `wall` where its wall still stands.
 pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Derived {
     match stood.object {
-        WallKind::Opening(Opening { kind, height, sill }) => {
+        WallKind::Opening(Opening {
+            kind,
+            height,
+            sill,
+            light,
+        }) => {
             let span = stood.span();
 
             Derived::Opening {
@@ -399,6 +404,7 @@ pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Der
                 width: stood.width,
                 height,
                 sill,
+                light: kind.glazed().then_some(light),
                 at: wall.map(|wall| wall.place(stood.offset, wall.floor(span) + sill, 0.0)),
                 along: wall.map(|wall| wall.along),
                 needs_new_place,

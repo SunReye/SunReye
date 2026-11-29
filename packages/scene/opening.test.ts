@@ -47,6 +47,7 @@ test("an opening is added and drawn with its finishes", () => {
     width: 1.2,
     height: 1.4,
     sill: 0.9,
+    light: "auto",
     at: [1, 0.9, 0],
     along: [1, 0],
     needsNewPlace: false,

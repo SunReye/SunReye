@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::flat::Flat;
 use crate::ground::Obstacle;
-use crate::items::OpeningKind;
+use crate::items::{Light, OpeningKind};
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
 
@@ -113,6 +113,9 @@ pub enum Derived {
         height: f64,
         /// Metres from the wall's foot under it, at its highest, to its lower side.
         sill: f64,
+        /// Its night light; none for a garage door, which has no glass.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        light: Option<Light>,
         /// Its lower corner at the edge's start side, on the wall: x, y, z. None where its wall
         /// is gone.
         #[serde(skip_serializing_if = "Option::is_none")]
