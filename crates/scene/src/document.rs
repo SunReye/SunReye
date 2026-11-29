@@ -1,4 +1,5 @@
-//! The file format (ADR 30): one JSON document of a version, the id counter and the scene.
+//! The file format (ADR 30): one JSON document of a version, the id counter, the document's key
+//! (ADR 34) and the scene.
 
 use std::collections::BTreeSet;
 
@@ -7,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::ground::OnGround;
 use crate::items::{self, lying};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
+use crate::strings;
 use crate::{Code, Id, Refusal};
 use crate::{modules, roof};
 
@@ -17,13 +19,25 @@ const VERSION: u64 = 1;
 struct Document {
     version: u64,
     next_id: u64,
+    /// Random, given by the host when the document is first made; none in one made before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
     scene: Scene,
 }
 
-pub fn save(scene: &Scene, next_id: u64) -> String {
+/// The most characters a key has.
+const KEY: usize = 64;
+
+/// Whether `key` may be a document's: not blank, at most 64 characters.
+pub fn keyed(key: &str) -> bool {
+    !key.trim().is_empty() && key.chars().count() <= KEY
+}
+
+pub fn save(scene: &Scene, next_id: u64, key: Option<&str>) -> String {
     let document = Document {
         version: VERSION,
         next_id,
+        key: key.map(str::to_owned),
         scene: scene.clone(),
     };
 
@@ -31,8 +45,8 @@ pub fn save(scene: &Scene, next_id: u64) -> String {
     serde_json::to_string(&document).unwrap_or_default()
 }
 
-/// The scene and id counter of a document, or why it is not read. Nothing is half-read.
-pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
+/// The scene, id counter and key of a document, or why it is not read. Nothing is half-read.
+pub fn load(text: &str) -> Result<(Scene, u64, Option<String>), Refusal> {
     /// Read first and alone: a newer format's fields are not this one's to judge.
     #[derive(Deserialize)]
     struct Versioned {
@@ -62,7 +76,7 @@ pub fn load(text: &str) -> Result<(Scene, u64), Refusal> {
 
     sound(&document)?;
 
-    Ok((document.scene, document.next_id))
+    Ok((document.scene, document.next_id, document.key))
 }
 
 /// Refuses a document that does not hold together.
@@ -113,7 +127,60 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     set(document)?;
     placed(document)?;
     fielded(document)?;
+    strung(document)?;
     grounded(document)
+}
+
+/// Refuses a blank key, a device type a datasheet would not print, and a string `set` could not
+/// have made: one of a type the document does not carry, wiring a module it lacks or one another
+/// string wires, or with both placed modules and a typed count or plane.
+fn strung(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let strings = || scene.strings.iter();
+
+    if document.key.as_deref().is_some_and(|key| !keyed(key)) {
+        return Err(Refusal::of(Code::InvalidKey));
+    }
+
+    if !strings::physical(scene) {
+        return Err(Refusal::of(Code::InvalidNumber));
+    }
+
+    let modules: Vec<Id> = scene
+        .buildings
+        .iter()
+        .flat_map(|building| &building.fields)
+        .flat_map(|field| &field.modules)
+        .map(|module| module.id)
+        .collect();
+    let wired: Vec<Id> = strings().flat_map(|string| string.modules.clone()).collect();
+
+    refuse(
+        Code::InvalidName,
+        strings()
+            .filter(|string| !scene::named(&string.name))
+            .map(|string| string.id),
+    )?;
+    refuse(
+        Code::InvalidNumber,
+        strings()
+            .filter(|string| !string.sound())
+            .map(|string| string.id),
+    )?;
+    refuse(
+        Code::UnknownId,
+        strings()
+            .filter_map(|string| string.module_type)
+            .filter(|&id| modules::datasheet(&scene.module_types, id).is_none())
+            .chain(wired.iter().copied().filter(|id| !modules.contains(id))),
+    )?;
+    refuse(Code::DuplicateId, twice(&wired))?;
+    refuse(
+        Code::MalformedDocument,
+        strings()
+            .filter(|string| string.wired() && string.typed())
+            .map(|string| string.id),
+    )
 }
 
 /// Refuses what stands on the ground where it could not have been added.

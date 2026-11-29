@@ -32,7 +32,7 @@ pub struct Element {
     /// An obstacle's: which it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub obstacle: Option<ObstacleKind>,
-    /// A building's name, where it has one; a module type's.
+    /// A building's name, where it has one; a module type's; a string's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// A module's: the field it is in.
@@ -70,6 +70,9 @@ pub enum Kind {
     ModuleType,
     ModuleField,
     Module,
+    /// A string (ADR 34).
+    #[serde(rename = "string")]
+    PvString,
 }
 
 /// Every element of `scene`, by id.
@@ -113,6 +116,17 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         opening: None,
         obstacle: None,
         name: Some(module_type.datasheet.name.clone()),
+        field: None,
+    }));
+    elements.extend(scene.strings.iter().map(|string| Element {
+        id: string.id,
+        kind: Kind::PvString,
+        building: string.id,
+        part: None,
+        standing: None,
+        opening: None,
+        obstacle: None,
+        name: Some(string.name.clone()),
         field: None,
     }));
     elements.sort_unstable_by_key(|element| element.id);

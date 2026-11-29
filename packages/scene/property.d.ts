@@ -1,6 +1,7 @@
 // What the engine's `set` operation sets (ADR 31), as `crates/scene` reads it.
 
 import type { FenceFinish, SurfaceFinish } from "./ground.d.ts";
+import type { Id } from "./names.d.ts";
 
 /** What a roof face is covered with: a note only, every face is drawn and shades alike. */
 export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
@@ -13,7 +14,7 @@ export type Light = "auto" | "on" | "off";
 export type Property =
   | {
       /** A building's label: not blank, at most 80 characters (`invalid_name`). Without one an
-       * editor numbers the building. */
+       * editor numbers the building. A string's name, which it keeps (`invalid_name`). */
       readonly property: "name";
       readonly value?: string;
     }
@@ -52,8 +53,8 @@ export type Property =
       readonly value: SurfaceFinish | FenceFinish;
     }
   | {
-      /** A car place's EVCC loadpoint device, by the core's device id: the engine does not check
-       * it. Without one its car shows nowhere. */
+      /** A car place's EVCC loadpoint device, or a string's inverter, by the core's device id:
+       * the engine does not check it. Without one a car shows nowhere, a string is on no input. */
       readonly property: "device";
       readonly value?: number;
     }
@@ -78,5 +79,36 @@ export type Property =
       /** A roof face's setback, a fixed face's too: metres modules keep from its edges and from
        * the wall lines of the parts on it, not under 0 (`invalid_number`). Without one, 0.3 m. */
       readonly property: "setback";
+      readonly value?: number;
+    }
+  | {
+      /** A string's MPPT input, from 1 (`invalid_number`): the engine does not check it against
+       * its inverter. Without one the string is on no input. */
+      readonly property: "input";
+      readonly value?: number;
+    }
+  | {
+      /** A string's loss in %, from 0 to under 100 (`invalid_number`); 0 without. */
+      readonly property: "loss";
+      readonly value?: number;
+    }
+  | {
+      /** A typed string's module type, one the document carries (`unknown_id`, `wrong_kind`). */
+      readonly property: "moduleType";
+      readonly value?: Id;
+    }
+  | {
+      /** A typed string's module count, at most 65535 (`invalid_number`). */
+      readonly property: "count";
+      readonly value?: number;
+    }
+  | {
+      /** A typed string's tilt in degrees, 0 to 90 (`invalid_number`). */
+      readonly property: "tilt";
+      readonly value?: number;
+    }
+  | {
+      /** A typed string's azimuth in degrees, −180 to 180: 0 south, −90 east, 90 west. */
+      readonly property: "azimuth";
       readonly value?: number;
     };

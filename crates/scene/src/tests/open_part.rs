@@ -204,6 +204,7 @@ fn an_open_part_s_wall_items_need_a_new_place_until_the_mark_is_cleared() {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::ModuleType { .. }
+        | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
         | Derived::Fence { .. } => panic!("no wall item"),

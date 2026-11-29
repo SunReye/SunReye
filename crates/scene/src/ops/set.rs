@@ -5,6 +5,7 @@ use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
+use crate::strings::{self, PvString};
 use crate::{Code, Id, Refusal, modules};
 
 /// Sets what no handle sizes (ADR 31): one property of every element named, or clears it where
@@ -19,7 +20,7 @@ pub struct Set {
 /// A property and its value; `None` clears it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Property {
-    /// A building's.
+    /// A building's, or a string's, which keeps one.
     Name(Option<String>),
     /// A part's, `#rrggbb`.
     RoofColour(Option<String>),
@@ -33,7 +34,7 @@ pub enum Property {
     PitchConfirmed(bool),
     /// A ground surface's or a fence's: one of its kind's.
     Finish(GroundFinish),
-    /// A car place's loadpoint device, which the engine does not check.
+    /// A car place's loadpoint device, or a string's inverter: the engine checks neither.
     Device(Option<u32>),
     /// A car place's car's paint, `#rrggbb`.
     Colour(Option<String>),
@@ -43,6 +44,18 @@ pub enum Property {
     Light(Option<Light>),
     /// A roof face's setback, metres; cleared, the usual 0.3 m (ADR 35).
     Setback(Option<f64>),
+    /// A string's MPPT input, from 1, which the engine does not check against its inverter.
+    Input(Option<u32>),
+    /// A string's loss in %; cleared, none.
+    Loss(Option<f64>),
+    /// A string's module type: one the document carries.
+    ModuleType(Option<Id>),
+    /// A typed string's module count (ADR 34).
+    Count(Option<u32>),
+    /// A typed string's tilt in degrees.
+    Tilt(Option<f64>),
+    /// A typed string's azimuth in degrees: 0 south, −90 east, 90 west.
+    Azimuth(Option<f64>),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -56,6 +69,7 @@ enum Target {
     Fence,
     /// An opening with glass.
     Glazed,
+    String,
     Other,
 }
 
@@ -92,6 +106,12 @@ enum Named {
     Body,
     Light,
     Setback,
+    Input,
+    Loss,
+    ModuleType,
+    Count,
+    Tilt,
+    Azimuth,
 }
 
 impl TryFrom<Sent> for Set {
@@ -118,6 +138,12 @@ impl TryFrom<Sent> for Set {
             Named::Body => Property::Body(serde_json::from_value(value)?),
             Named::Light => Property::Light(serde_json::from_value(value)?),
             Named::Setback => Property::Setback(serde_json::from_value(value)?),
+            Named::Input => Property::Input(serde_json::from_value(value)?),
+            Named::Loss => Property::Loss(serde_json::from_value(value)?),
+            Named::ModuleType => Property::ModuleType(serde_json::from_value(value)?),
+            Named::Count => Property::Count(serde_json::from_value(value)?),
+            Named::Tilt => Property::Tilt(serde_json::from_value(value)?),
+            Named::Azimuth => Property::Azimuth(serde_json::from_value(value)?),
         };
 
         Ok(Self { ids, property })
@@ -133,15 +159,22 @@ impl Property {
     /// Whether an element of `target` has it.
     fn of(&self, target: Target) -> bool {
         match self {
-            Self::Name(_) => target == Target::Building,
+            Self::Name(_) => matches!(target, Target::Building | Target::String),
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
             Self::Covering(_) | Self::PitchConfirmed(_) | Self::Setback(_) => {
                 target == Target::Face
             }
             Self::Finish(GroundFinish::Surface(_)) => target == Target::Surface,
             Self::Finish(GroundFinish::Fence(_)) => target == Target::Fence,
-            Self::Device(_) | Self::Colour(_) | Self::Body(_) => target == Target::CarPlace,
+            Self::Device(_) => matches!(target, Target::CarPlace | Target::String),
+            Self::Colour(_) | Self::Body(_) => target == Target::CarPlace,
             Self::Light(_) => target == Target::Glazed,
+            Self::Input(_)
+            | Self::Loss(_)
+            | Self::ModuleType(_)
+            | Self::Count(_)
+            | Self::Tilt(_)
+            | Self::Azimuth(_) => target == Target::String,
         }
     }
 
@@ -160,6 +193,13 @@ impl Property {
             Self::Setback(Some(setback)) if !modules::setback(*setback) => {
                 Some(Code::InvalidNumber)
             }
+            Self::Input(Some(0)) => Some(Code::InvalidNumber),
+            Self::Loss(Some(loss)) if !strings::loss(*loss) => Some(Code::InvalidNumber),
+            Self::Count(Some(count)) if !strings::count(*count) => Some(Code::InvalidNumber),
+            Self::Tilt(Some(tilt)) if !strings::tilt(*tilt) => Some(Code::InvalidNumber),
+            Self::Azimuth(Some(azimuth)) if !strings::azimuth(*azimuth) => {
+                Some(Code::InvalidNumber)
+            }
             Self::Name(_)
             | Self::RoofColour(_)
             | Self::WallColour(_)
@@ -171,8 +211,22 @@ impl Property {
             | Self::Finish(_)
             | Self::Device(_)
             | Self::Light(_)
-            | Self::Setback(_) => None,
+            | Self::Setback(_)
+            | Self::Input(_)
+            | Self::Loss(_)
+            | Self::ModuleType(_)
+            | Self::Count(_)
+            | Self::Tilt(_)
+            | Self::Azimuth(_) => None,
         }
+    }
+
+    /// Whether it is a count, a plane or a type, which a scene-wired string's modules give.
+    const fn placed(&self) -> bool {
+        matches!(
+            self,
+            Self::ModuleType(_) | Self::Count(_) | Self::Tilt(_) | Self::Azimuth(_)
+        )
     }
 }
 
@@ -199,6 +253,21 @@ impl Set {
             refuse(code, self.ids.clone())?;
         }
 
+        if self.property == Property::Name(None) {
+            refuse(
+                Code::InvalidName,
+                offending(&|target| target == Some(Target::String)),
+            )?;
+        }
+
+        self.stringed(draft.scene)?;
+
+        for string in &mut draft.scene.strings {
+            if self.ids.contains(&string.id) {
+                self.string(string);
+            }
+        }
+
         for building in &mut draft.scene.buildings {
             self.building(building);
         }
@@ -210,6 +279,55 @@ impl Set {
         }
 
         Ok(())
+    }
+
+    /// Refuses a module type the document does not carry, and a count, plane or type of a
+    /// string its placed modules give.
+    fn stringed(&self, scene: &Scene) -> Result<(), Refusal> {
+        if let Property::ModuleType(Some(id)) = self.property
+            && modules::datasheet(&scene.module_types, id).is_none()
+        {
+            return Err(Refusal::missing(scene.ids().contains(&id), id));
+        }
+
+        if self.property.placed() {
+            let wired = scene.strings.iter().filter(|string| string.wired());
+
+            refuse(
+                Code::SceneWired,
+                wired
+                    .map(|string| string.id)
+                    .filter(|id| self.ids.contains(id))
+                    .collect(),
+            )?;
+        }
+
+        Ok(())
+    }
+
+    /// Sets the property on `string`.
+    fn string(&self, string: &mut PvString) {
+        match &self.property {
+            Property::Name(Some(name)) => string.name.clone_from(name),
+            Property::Device(device) => string.device = *device,
+            Property::Input(input) => string.input = *input,
+            Property::Loss(loss) => string.loss = loss.unwrap_or(0.0),
+            Property::ModuleType(module_type) => string.module_type = *module_type,
+            Property::Count(count) => string.count = *count,
+            Property::Tilt(tilt) => string.tilt = *tilt,
+            Property::Azimuth(azimuth) => string.azimuth = *azimuth,
+            Property::Name(None)
+            | Property::RoofColour(_)
+            | Property::WallColour(_)
+            | Property::Open(_)
+            | Property::Covering(_)
+            | Property::PitchConfirmed(_)
+            | Property::Finish(_)
+            | Property::Colour(_)
+            | Property::Body(_)
+            | Property::Light(_)
+            | Property::Setback(_) => {}
+        }
     }
 
     /// Sets the property on `on`, on the ground.
@@ -288,7 +406,13 @@ impl Set {
             | Property::Colour(_)
             | Property::Body(_)
             | Property::Light(_)
-            | Property::Setback(_) => {}
+            | Property::Setback(_)
+            | Property::Input(_)
+            | Property::Loss(_)
+            | Property::ModuleType(_)
+            | Property::Count(_)
+            | Property::Tilt(_)
+            | Property::Azimuth(_) => {}
         }
     }
 
@@ -313,7 +437,13 @@ impl Set {
             | Property::Device(_)
             | Property::Colour(_)
             | Property::Body(_)
-            | Property::Light(_) => {}
+            | Property::Light(_)
+            | Property::Input(_)
+            | Property::Loss(_)
+            | Property::ModuleType(_)
+            | Property::Count(_)
+            | Property::Tilt(_)
+            | Property::Azimuth(_) => {}
         }
 
         part.face_notes.retain(|kept| kept.face != face);
@@ -327,6 +457,10 @@ impl Set {
 
 /// What `id` names in `scene`; none where nothing.
 fn target(scene: &Scene, id: Id) -> Option<Target> {
+    if scene.strings.iter().any(|string| string.id == id) {
+        return Some(Target::String);
+    }
+
     if let Some(on) = scene.ground.iter().find(|on| on.id() == id) {
         return Some(match on {
             OnGround::GroundSurface { .. } => Target::Surface,

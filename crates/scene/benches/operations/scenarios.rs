@@ -49,6 +49,7 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
     let alone = [
         json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
         json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
+        json!({"op": "addString", "name": "Süd"}),
         json!({"op": "addType", "type": module_type()}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
         json!({"op": "delete", "ids": [26]}),
@@ -116,6 +117,7 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::LayRow(_) => Needs::ModuleType,
         Operation::Add(_)
         | Operation::AddRoofItem(_)
+        | Operation::AddString(_)
         | Operation::AddType(_)
         | Operation::AddWallItem(_)
         | Operation::Delete(_)
@@ -153,6 +155,7 @@ pub const fn name(operation: &Operation) -> &'static str {
     match operation {
         Operation::Add(_) => "add",
         Operation::AddRoofItem(_) => "addRoofItem",
+        Operation::AddString(_) => "addString",
         Operation::AddType(_) => "addType",
         Operation::AddWallItem(_) => "addWallItem",
         Operation::Delete(_) => "delete",

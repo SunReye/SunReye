@@ -11,10 +11,9 @@ use parry3d_f64::shape::TriMesh;
 
 use crate::ground::OnGround;
 use crate::items::{self, Lying, Stood};
-use crate::modules::ModuleType;
 use crate::pick::Struck;
 use crate::scene::{Building, RoofKind, Scene};
-use crate::{Answer, Derived, Id, Mesh, Reading, reading};
+use crate::{Answer, Derived, Id, Mesh, Reading, reading, strings};
 
 /// What each building of a scene, and each thing on its ground, is drawn with.
 #[derive(Clone, Debug, Default)]
@@ -62,14 +61,14 @@ impl Kept {
             let kept = sources.iter().find_map(|(source, kept)| {
                 let was = source.buildings.iter().find(|was| was.id == building.id);
 
-                was.filter(|was| *was == building)
+                was.filter(|was| same((source, was), (scene, building)))
                     .and_then(|_| kept.buildings.get(&building.id))
             });
 
             (
                 building.id,
                 kept.map_or_else(
-                    || Arc::new(drawn(building, &scene.module_types)),
+                    || Arc::new(drawn(building, scene)),
                     Arc::clone,
                 ),
             )
@@ -115,6 +114,12 @@ impl Kept {
     }
 }
 
+/// Whether `was` in its scene is drawn as `building` in its own: the same, its modules wired
+/// into the same strings, which a module reads with its building.
+fn same((source, was): (&Scene, &Building), (scene, building): (&Scene, &Building)) -> bool {
+    was == building && strings::wiring(source, was) == strings::wiring(scene, building)
+}
+
 /// What turned the scene `before` into `after`, each with its kept meshes: the meshes and values
 /// that differ, building by building.
 pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -> Answer {
@@ -126,7 +131,9 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
     let buildings = after.buildings.iter().map(|building| {
         let was = before.buildings.iter().find(|was| was.id == building.id);
 
-        (building.id, was.is_some(), was == Some(building))
+        let same = was.is_some_and(|was| same((before, was), (after, building)));
+
+        (building.id, was.is_some(), same)
     });
     let ground = after.ground.iter().map(|on| {
         let was = before.ground.iter().find(|was| was.id() == on.id());
@@ -176,11 +183,11 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
 }
 
 /// `building` meshed.
-fn drawn(building: &Building, types: &[ModuleType]) -> Drawn {
+fn drawn(building: &Building, scene: &Scene) -> Drawn {
     #[cfg(test)]
     MESHED.with(|meshed| meshed.set(meshed.get() + 1));
 
-    let reading = reading::whole(building, types);
+    let reading = reading::whole(building, scene);
     let surfaces = surfaces(building, &reading);
 
     Drawn { reading, surfaces }

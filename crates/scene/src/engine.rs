@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
 use crate::draft::Draft;
@@ -6,6 +6,7 @@ use crate::kept::{self, Kept};
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
+use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal,
     Shading, Warning, document, elements, modules, nearby, pick, reading, shading,
@@ -24,6 +25,12 @@ pub struct Engine {
     /// Only rises, past every id an answer named; outside the scene so that no snapshot of the
     /// scene can take it back.
     next_id: u64,
+    /// The document's random key, given by the host when it is first made (ADR 34); outside the
+    /// scene, so that no undo takes it away.
+    key: Option<String>,
+    /// The limits of the inverters without a type, from their profiles, as the host handed
+    /// them: never saved.
+    profiles: BTreeMap<u32, Limits>,
     /// The scene before each step, the latest last.
     done: VecDeque<Scene>,
     /// The scene before each undo, the latest last.
@@ -50,6 +57,8 @@ impl Default for Engine {
             scene: Scene::default(),
             kept: Kept::default(),
             next_id: 1,
+            key: None,
+            profiles: BTreeMap::new(),
             done: VecDeque::new(),
             undone: Vec::new(),
             drag: None,
@@ -66,7 +75,7 @@ impl Engine {
     pub fn load(&mut self, document: &str) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id) = document::load(document)?;
+        let (scene, next_id, key) = document::load(document)?;
         let kept = Kept::of(&scene);
         let (mut created, mut deleted) = (scene.ids(), self.scene.ids());
 
@@ -83,6 +92,7 @@ impl Engine {
         self.scene = scene;
         self.kept = kept;
         self.next_id = next_id;
+        self.key = key;
         self.done.clear();
         self.undone.clear();
 
@@ -96,7 +106,56 @@ impl Engine {
     pub fn save(&self) -> Result<String, Refusal> {
         self.idle()?;
 
-        Ok(document::save(&self.scene, self.next_id))
+        Ok(document::save(&self.scene, self.next_id, self.key.as_deref()))
+    }
+
+    /// The document's key; none in one made before keys, which the core gives one (ADR 34).
+    #[must_use]
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    /// Gives a document without a key its key; one with a key keeps it.
+    ///
+    /// # Errors
+    /// A blank key, or one past 64 characters.
+    pub fn give_key(&mut self, key: &str) -> Result<(), Refusal> {
+        if !document::keyed(key) {
+            return Err(Refusal::of(Code::InvalidKey));
+        }
+
+        self.key.get_or_insert_with(|| key.to_owned());
+
+        Ok(())
+    }
+
+    /// Takes the profile limits of the inverters without a type, which the host hands at load
+    /// (ADR 34), in place of those handed before. They are not saved.
+    pub fn hand(&mut self, profiles: BTreeMap<u32, Limits>) {
+        self.profiles = profiles;
+    }
+
+    /// How many MPPT inputs inverter `device` has, from its type or else its profile; none where
+    /// neither lists them.
+    #[must_use]
+    pub fn inputs(&self, device: u32) -> Option<usize> {
+        strings::inputs(&self.scene, &self.profiles, device)
+    }
+
+    /// Every string as the core reads it (ADR 34): its count and plane typed, or its placed
+    /// modules'.
+    #[must_use]
+    pub fn strings(&self) -> Vec<Wired> {
+        strings::wired(&self.scene)
+    }
+
+    /// The devices' inverter and battery types, as the document carries them.
+    #[must_use]
+    pub fn types(&self) -> DeviceTypes {
+        DeviceTypes {
+            inverter_types: self.scene.inverter_types.clone(),
+            battery_types: self.scene.battery_types.clone(),
+        }
     }
 
     /// Runs one operation as one step.
@@ -382,6 +441,7 @@ fn ran(
     let warnings = draft.warnings();
 
     scene.forget_lost_notes();
+    strings::forget_lost_modules(&mut scene);
 
     Ok((scene, next_id, warnings))
 }

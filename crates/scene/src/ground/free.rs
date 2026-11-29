@@ -33,7 +33,7 @@ pub fn nearest(scene: &Scene, on: &OnGround, near: Flat) -> Flat {
         .buildings
         .iter()
         .flat_map(|building| {
-            reading::whole(building, &scene.module_types)
+            reading::whole(building, scene)
                 .meshes
                 .into_values()
         })

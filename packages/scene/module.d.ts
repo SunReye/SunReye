@@ -1,5 +1,5 @@
-// Modules (ADR 34): the operations that add their types and lay them, and what the engine reads
-// of them beside `Derived` in `engine.d.ts`.
+// Modules and strings (ADR 34): the operations that add module types, lay modules and add
+// strings, and what the engine reads of them beside `Derived` in `engine.d.ts`.
 
 import type { Datasheet } from "./schema.d.ts";
 import type { Position } from "./engine.d.ts";
@@ -33,10 +33,18 @@ export interface LayRow {
   readonly orientation?: Orientation;
 }
 
-export type ModuleOperation = AddType | LayRow;
+/** A string, the document being the one writer of strings (ADR 34): on no input, of no type,
+ * with nothing typed, its loss 0. Its name is not blank and at most 80 characters
+ * (`invalid_name`). One step; `delete` with its id is another, and unwires its modules. */
+export interface AddString {
+  readonly op: "addString";
+  readonly name: string;
+}
 
-/** A module type, as the document carries it. `delete` with its id is refused while a field is
- * of it (`type_in_use`, naming the fields). */
+export type ModuleOperation = AddType | LayRow | AddString;
+
+/** A module type, as the document carries it. `delete` with its id is refused while a field or a
+ * string is of it (`type_in_use`, naming them). */
 export interface ModuleTypeValues {
   readonly kind: "moduleType";
   readonly datasheet: Datasheet;
@@ -63,6 +71,8 @@ export interface ModuleValues {
    * the front. */
   readonly at: readonly [number, number];
   readonly orientation: Orientation;
+  /** The string it is wired into, where it is. */
+  readonly string?: Id;
   /** None of the three where its face is gone. */
   readonly corner?: Position;
   readonly across?: Position;
@@ -72,4 +82,43 @@ export interface ModuleValues {
   readonly needsNewPlace: boolean;
 }
 
-export type ModuleDerived = ModuleTypeValues | ModuleFieldValues | ModuleValues;
+/** A string as the document stores it. The engine checks neither its device nor its input
+ * against the plant. A scene-wired string holds placed modules in wiring order, and its count,
+ * plane and type are theirs (`scene_wired` where `set` names them); a typed one holds a count,
+ * tilt and azimuth typed on the Strings level. */
+export interface StringValues {
+  readonly kind: "string";
+  readonly name: string;
+  /** The inverter's device id. */
+  readonly device?: number;
+  /** The MPPT input, from 1. */
+  readonly input?: number;
+  /** Wiring, soiling and mismatch, in %. */
+  readonly loss: number;
+  readonly moduleType?: Id;
+  readonly count?: number;
+  /** Degrees from horizontal. */
+  readonly tilt?: number;
+  /** Degrees: 0 south, −90 east, 90 west. */
+  readonly azimuth?: number;
+  /** Its placed modules in wiring order. */
+  readonly modules: readonly Id[];
+}
+
+/** An inverter's limits from its profile, handed to the engine for an inverter without a type
+ * (ADR 34); never saved. */
+export interface ProfileLimits {
+  /** Volts. */
+  readonly maxInputVoltage: number;
+  /** Watts; none where the profile declares none. */
+  readonly acRating?: number;
+  /** The MPPT inputs from 1, in order. */
+  readonly inputs: readonly {
+    readonly maxCurrent: number;
+    readonly minVoltage: number;
+    readonly maxVoltage: number;
+    readonly startVoltage: number;
+  }[];
+}
+
+export type ModuleDerived = ModuleTypeValues | ModuleFieldValues | ModuleValues | StringValues;

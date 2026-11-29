@@ -79,6 +79,7 @@ fn a_face_reads_the_base_edge_or_the_level_line_it_rises_from() {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::ModuleType { .. }
+        | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
         | Derived::Fence { .. } => panic!("{id} is no face"),

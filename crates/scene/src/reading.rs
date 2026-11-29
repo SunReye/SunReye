@@ -5,7 +5,8 @@ use crate::items::lying::{self, Lying};
 use crate::items::pane::FIELD;
 use crate::items::{self, Against, Stood, Wall};
 use crate::modules::fit::{Bed, area};
-use crate::modules::{self, ModuleField, ModuleType};
+use crate::modules::{self, ModuleField};
+use crate::strings;
 use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
@@ -29,7 +30,7 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
                 && !scene
                     .buildings
                     .iter()
-                    .any(|building| reading.element(building, id, &scene.module_types))
+                    .any(|building| reading.element(building, id, scene))
         })
         .copied()
         .collect();
@@ -46,6 +47,12 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
                     .insert(id, Derived::ModuleType { datasheet });
             }
 
+            if let Some(string) = strung(scene, id) {
+                reading.derived.insert(id, string);
+
+                return false;
+            }
+
             typed.is_none()
         })
         .collect();
@@ -60,20 +67,38 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
     }
 }
 
-/// Everything of `building`, as it is drawn, its modules of `types`.
-pub fn whole(building: &Building, types: &[ModuleType]) -> Reading {
+/// String `id` of `scene` as it is stored; none where it is none.
+fn strung(scene: &Scene, id: Id) -> Option<Derived> {
+    let string = scene.strings.iter().find(|held| held.id == id)?;
+
+    Some(Derived::PvString {
+        name: string.name.clone(),
+        device: string.device,
+        input: string.input,
+        loss: string.loss,
+        module_type: string.module_type,
+        count: string.count,
+        tilt: string.tilt,
+        azimuth: string.azimuth,
+        modules: string.modules.clone(),
+    })
+}
+
+/// Everything of `building` of `scene`, as it is drawn: its modules of the scene's types, each
+/// with its string.
+pub fn whole(building: &Building, scene: &Scene) -> Reading {
     let mut reading = Reading::default();
 
-    reading.building(building, types);
+    reading.building(building, scene);
 
     reading
 }
 
 impl Reading {
     /// Reads element `id` of `building`; false where it has none.
-    fn element(&mut self, building: &Building, id: Id, types: &[ModuleType]) -> bool {
+    fn element(&mut self, building: &Building, id: Id, scene: &Scene) -> bool {
         if building.id == id {
-            self.building(building, types);
+            self.building(building, scene);
         } else if let Some(part) = building.parts.iter().find(|part| part.id == id) {
             let _roof = self.part(building, part);
         } else if let Some(part) = roofed(building, id) {
@@ -95,7 +120,7 @@ impl Reading {
             .find(|field| field.ids().any(|held| held == id))
         {
             // A field reads whole: a module's place is judged against its neighbours.
-            self.field(building, field, types);
+            self.field(building, field, scene);
         } else {
             return false;
         }
@@ -103,7 +128,7 @@ impl Reading {
         true
     }
 
-    fn building(&mut self, building: &Building, types: &[ModuleType]) {
+    fn building(&mut self, building: &Building, scene: &Scene) {
         let roofs: Vec<(Id, Roof)> = building
             .parts
             .iter()
@@ -125,13 +150,14 @@ impl Reading {
         }
 
         for field in &building.fields {
-            self.field(building, field, types);
+            self.field(building, field, scene);
         }
     }
 
     /// A module field and its modules (ADR 34): each module where it lies on its face's sheet,
     /// and whether it fits there against the modules of lower ids.
-    fn field(&mut self, building: &Building, field: &ModuleField, types: &[ModuleType]) {
+    fn field(&mut self, building: &Building, field: &ModuleField, scene: &Scene) {
+        let types = &scene.module_types;
         let face = field.face();
         let bed = Bed::of(building, face, types, |_| true);
         let datasheet = modules::datasheet(types, field.module_type);
@@ -170,6 +196,7 @@ impl Reading {
                     field: field.id,
                     at: module.at,
                     orientation: module.orientation,
+                    string: strings::of(scene, module.id),
                     corner: placed.map(|placed| placed.0),
                     across: placed.map(|placed| placed.1),
                     up: placed.map(|placed| placed.2),

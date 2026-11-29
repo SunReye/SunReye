@@ -129,6 +129,7 @@ export type Code =
   | "id_beyond_counter"
   | "invalid_body"
   | "invalid_colour"
+  | "invalid_key"
   | "invalid_name"
   | "invalid_number"
   | "malformed_document"
@@ -150,6 +151,7 @@ export type Code =
   | "overlapping_part"
   | "overlapping_roof_item"
   | "past_wall_end"
+  | "scene_wired"
   | "too_few_points"
   | "type_in_use"
   | "touching_building"
@@ -265,7 +267,8 @@ export type ElementKind =
   | "fence"
   | "moduleType"
   | "moduleField"
-  | "module";
+  | "module"
+  | "string";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -282,7 +285,7 @@ export interface Element {
   /** An opening's, an obstacle's: which it is. */
   readonly opening?: OpeningKind;
   readonly obstacle?: ObstacleKind;
-  /** A building's name, where it has one; a module type's. */
+  /** A building's name, where it has one; a module type's; a string's. */
   readonly name?: string;
   /** A module's: the field it is in. */
   readonly field?: Id;

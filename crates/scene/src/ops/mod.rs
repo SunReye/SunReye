@@ -42,6 +42,7 @@ macro_rules! operations {
 // line in the list below: both in alphabetical order.
 mod add;
 mod add_roof_item;
+mod add_string;
 mod add_type;
 mod add_wall_item;
 mod delete;
@@ -68,6 +69,7 @@ mod set_pitch;
 operations! {
     add::Add,
     add_roof_item::AddRoofItem,
+    add_string::AddString,
     add_type::AddType,
     add_wall_item::AddWallItem,
     delete::Delete,
@@ -131,6 +133,7 @@ impl Operation {
             ) => vec![*id],
             Self::Add(_)
             | Self::AddRoofItem(_)
+            | Self::AddString(_)
             | Self::AddType(_)
             | Self::AddWallItem(_)
             | Self::DrawLine(_)

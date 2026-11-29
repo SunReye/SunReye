@@ -1,11 +1,15 @@
 //! The stored scene (ADR 30). Walls, roof outlines, ridges and heights are derived, never stored.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use sunreye_pv::{BatteryType, InverterType};
 
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
 use crate::modules::{ModuleField, ModuleType};
+use crate::strings::PvString;
 use crate::{LHouse, PlaceRoof};
 
 /// An element's permanent id: an integer from the scene's one counter, never reused.
@@ -23,6 +27,15 @@ pub struct Scene {
     /// The module types its fields are of, by value (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub module_types: Vec<ModuleType>,
+    /// The strings, which the core derives its rows from (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strings: Vec<PvString>,
+    /// The inverter types of the plant's devices by device id, by value (ADR 27, 34).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inverter_types: BTreeMap<u32, InverterType>,
+    /// The battery types of the plant's devices by device id, by value.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub battery_types: BTreeMap<u32, BatteryType>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -340,12 +353,14 @@ impl Scene {
         let ground = self.ground.iter().flat_map(OnGround::ids);
 
         let types = self.module_types.iter().map(|module_type| module_type.id);
+        let strings = self.strings.iter().map(|string| string.id);
 
         self.buildings
             .iter()
             .flat_map(Building::ids)
             .chain(ground)
             .chain(types)
+            .chain(strings)
             .collect()
     }
 

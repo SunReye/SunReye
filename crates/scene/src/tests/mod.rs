@@ -64,6 +64,7 @@ mod setback;
 mod shading;
 mod specials;
 mod standing;
+mod strings;
 mod template_openings;
 mod templates;
 mod traced_dormers;
@@ -140,6 +141,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
@@ -167,6 +169,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),

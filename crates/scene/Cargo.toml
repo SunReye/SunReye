@@ -16,10 +16,6 @@ serde_json.workspace = true
 sunreye-catalogue.workspace = true
 sunreye-pv.workspace = true
 
-[package.metadata.cargo-shear]
-# Wired up for #910's later tickets (module types, auto-stringing, shading); no import yet (#956).
-ignored = ["sunreye-pv"]
-
 [lints]
 workspace = true
 

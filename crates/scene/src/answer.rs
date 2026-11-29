@@ -255,6 +255,9 @@ pub enum Derived {
         field: Id,
         at: Flat,
         orientation: Orientation,
+        /// The string it is wired into, where it is (ADR 34).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        string: Option<Id>,
         #[serde(skip_serializing_if = "Option::is_none")]
         corner: Option<[f64; 3]>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -262,6 +265,25 @@ pub enum Derived {
         #[serde(skip_serializing_if = "Option::is_none")]
         up: Option<[f64; 3]>,
         needs_new_place: bool,
+    },
+    /// A string (ADR 34): as it is stored, its placed modules in wiring order.
+    #[serde(rename = "string", rename_all = "camelCase")]
+    PvString {
+        name: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        device: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        input: Option<u32>,
+        loss: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        module_type: Option<Id>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        count: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        tilt: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        azimuth: Option<f64>,
+        modules: Vec<Id>,
     },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
@@ -325,6 +347,8 @@ pub enum Code {
     InvalidBody,
     /// A colour that is not `#rrggbb`.
     InvalidColour,
+    /// A document's key blank or past 64 characters.
+    InvalidKey,
     /// A number is not finite, or outside what its argument allows.
     InvalidNumber,
     /// A document is not this format's JSON.
@@ -368,9 +392,11 @@ pub enum Code {
     OverlappingModule,
     /// A wall item would reach past an end of its wall.
     PastWallEnd,
+    /// A scene-wired string's count, plane and module type are its placed modules' (ADR 34).
+    SceneWired,
     /// A fence would have fewer than two points.
     TooFewPoints,
-    /// A type would be deleted that a module field is of.
+    /// A type would be deleted that a module field or a string is of.
     TypeInUse,
     /// A building made, moved, turned or sized would have its walls touch or cross another
     /// building's.
