@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import type { Operation } from "@sunreye/scene";
-import { bench, clickAt, key, saved } from "./editor.harness.ts";
+import { bench, clickAt, documentOf, key, saved } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
 import { HOUSE, ON_PANE, ON_WALL, windowed } from "./openings.harness.ts";
 
@@ -121,4 +121,24 @@ test("in Module Ctrl+C copies nothing: a roof face is no kind Duplicate takes", 
 
   expect(editor.view.selection).not.toEqual([]);
   expect(key(editor, "c", { ctrl: true })).toBe(false);
+});
+
+test("in Select Ctrl+D on a house with openings picks the house's copy alone, which Move takes", () => {
+  const { editor, engine } = bench(
+    documentOf({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] }),
+  );
+
+  // On its west wall, beside the window in its middle.
+  clickAt(editor, [-5, 1, 2.5]);
+
+  expect(editor.view.inspected.map(({ kind }) => kind)).toEqual(["part"]);
+
+  key(editor, "d", { ctrl: true });
+
+  const [copy, ...more] = editor.view.inspected;
+
+  expect([copy?.kind, more]).toEqual(["building", []]);
+  expect(
+    "refused" in engine.apply({ op: "move", ids: editor.view.selection, offset: [0, 5] }),
+  ).toBe(false);
 });

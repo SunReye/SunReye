@@ -69,9 +69,12 @@ export function copiesOf(
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
   const lying = created.filter((id) => changed.derived.get(id)?.kind === "roofChimney");
 
-  // An item's or an obstacle's copy is one created element of its kind, in its original's order.
+  // An item's or an obstacle's copy is one created element of its kind, in its original's order;
+  // a copied building's own items are none of them.
   const kinded = (kind: "opening" | "balcony" | "obstacle"): Picked[] =>
-    created.flatMap((id) => (changed.derived.get(id)?.kind === kind ? [{ id, kind }] : []));
+    named(kind).length === 0
+      ? []
+      : created.flatMap((id) => (changed.derived.get(id)?.kind === kind ? [{ id, kind }] : []));
 
   return [
     ...buildings
