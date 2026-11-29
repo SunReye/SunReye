@@ -150,3 +150,20 @@ test("in Select a module or its field picked takes each verb without throwing, r
     }
   }
 });
+
+test("in Lay row a field set landscape in the inspector lays its new modules landscape", () => {
+  // Module 15 of field 14, portrait, at x 2.
+  const { editor, engine } = bench(documentOf(ROOF, TYPED, row([2, 6.5])));
+
+  editor.filter("module");
+  editor.select(14);
+  editor.enter({ ids: [14], property: "orientation", value: "landscape" });
+  clickAt(editor, onSouth([7, 6.5]));
+  key(editor, "p");
+  clickAt(editor, onSouth([7, 6.5]));
+
+  const reading = engine.read([16]);
+  const value = "refused" in reading ? undefined : reading.derived.get(16);
+
+  expect(value).toMatchObject({ kind: "module", field: 14, orientation: "landscape" });
+});
