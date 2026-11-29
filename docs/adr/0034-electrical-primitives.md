@@ -82,6 +82,14 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 
 **Racks.** A rack field stands on a flat roof face or on level ground (ADR 35); "in a rack field on the ground" above is too narrow.
 
+**(amended 2026-11-29, #959)** What strings in the document settled:
+- *The format.* A string stores its name, its loss, and where set its device, input and module type; a scene-wired one its modules in wiring order, a typed one its count, tilt and azimuth. Loading refuses a string holding both, a module wired twice or not in the scene, and a type the document lacks. A module's place answers the string it is in; the wiring order is the string's alone. The devices' types are `inverterTypes` and `batteryTypes` by device id in the scene. The key is optional in the format, version 1: a document made before keys has none.
+- *Ranges.* An input from 1, a loss from 0 to under 100 %, a count up to 65 535, a tilt from 0 to 90° and an azimuth from −180 to 180°, refused `invalid_number`. A scene-wired string's count, plane and type are its modules', refused `scene_wired` where `set` names them. Its plane is its first wired module's face's.
+- *The key* is the host's: Home gives a new document one, and a draft restored from before keys gets one. The core gives one to a stored document without, as it serves or saves it, and refuses a document that holds strings but no key: no save after could name its key again.
+- *Rows.* The core stores a row only for a string with a device, an input, a module type, a count over 0 and a plane; the others carry no row until they have them, keeping their core id. A row's optimized count is 0 until optimizers are primitives (milestone B). A module type the core's library lacks joins it on save, so a row names a library type.
+- *Written in.* A string stored before the editor is one in force under no map entry of the document's key: on serve and on save the core writes it in as a typed string, mapped to its id, and the document so served is stored in place, without a new version, so a second read serves the same. One with an entry under the key that the document lacks was deleted.
+- *The Strings level* colours each string by its place in id order; the colour is the editor's, not stored. An inverter's inputs come from its type in the document, else from its profile's limits as the host handed them, else 1 to 16.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
