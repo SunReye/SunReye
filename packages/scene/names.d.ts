@@ -1,7 +1,7 @@
 // What the engine's operations name (ADRs 30, 31, 35): ids, ready shapes, templates, and what
 // `add` adds and where.
 
-import type { AddedCarPlace, AddedGroundSurface } from "./ground.d.ts";
+import type { AddedCarPlace, AddedFence, AddedGroundSurface } from "./ground.d.ts";
 import type { AddedObstacle } from "./obstacle.d.ts";
 
 export type * from "./obstacle.d.ts";
@@ -79,7 +79,8 @@ export type AddedObject =
   /** On the ground only. */
   | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle }
   | AddedGroundSurface
-  | AddedCarPlace;
+  | AddedCarPlace
+  | AddedFence;
 
 /** Where `add` adds it. */
 export type AddedPlace =

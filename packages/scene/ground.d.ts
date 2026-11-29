@@ -25,6 +25,31 @@ export interface AddedGroundSurface {
   readonly finish?: SurfaceFinish;
 }
 
+/** What a fence is built of: drawn with a breath of wood, a darker grey or off-white clay. */
+export type FenceFinish = "wood" | "metal" | "wall";
+
+/** A fence as the engine stores and reads it: a line on the ground through its points in order,
+ * the line from each to the next under `lines`, one fewer, each point and line with an id of its
+ * own, its height in metres and its finish. Its points read as `point` values and its lines as
+ * `edge` values, so Edit shape moves, inserts and deletes them as a drawing's. */
+export interface Fence {
+  readonly points: readonly { readonly id: number; readonly x: number; readonly z: number }[];
+  readonly lines: readonly number[];
+  readonly height: number;
+  readonly finish: FenceFinish;
+}
+
+/** A fence `add` adds on the ground: its points x and z from its place, at least two; without
+ * them a straight one 5 m long along x round the place; without a height 1.2 m, wooden without a
+ * finish. Refused with fewer than two points (`too_few_points`), with no positive height or two
+ * points in one place (`invalid_number`). */
+export interface AddedFence {
+  readonly kind: "fence";
+  readonly points?: readonly (readonly [number, number])[];
+  readonly height?: number;
+  readonly finish?: FenceFinish;
+}
+
 /** A car place as the engine stores and reads it, metres and degrees: from its corner, its width
  * along x and its length along z before its rotation, clockwise from +x seen from above. It may
  * stand under a carport, by position only. */
@@ -77,4 +102,16 @@ export type GroundValues =
       readonly place: CarPlace;
       readonly along: readonly [number, number];
       readonly car: Car;
-    };
+    }
+  /** A fence as stored. Its mesh is an upright slab along each line, from the ground to its
+   * height, in the finish `trunk` (wood), `leaf` (metal) or `frame` (a wall). */
+  | { readonly kind: "fence"; readonly fence: Fence };
+
+/** Draws on a fence as a chain (ADR 31): a new last point at `to`, x and z, joined to the last by
+ * a new line, one undo step; the answer names both as created. Refused on the last point's place
+ * (`invalid_number`). */
+export interface ExtendFence {
+  readonly op: "extendFence";
+  readonly fence: number;
+  readonly to: readonly [number, number];
+}

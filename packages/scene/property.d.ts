@@ -1,6 +1,6 @@
 // What the engine's `set` operation sets (ADR 31), as `crates/scene` reads it.
 
-import type { SurfaceFinish } from "./ground.d.ts";
+import type { FenceFinish, SurfaceFinish } from "./ground.d.ts";
 
 /** What a roof face is covered with: a note only, every face is drawn and shades alike. */
 export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
@@ -42,9 +42,10 @@ export type Property =
       readonly value?: boolean;
     }
   | {
-      /** A ground surface's finish; it always has one. */
+      /** A ground surface's or a fence's finish, one of its kind's (`wrong_kind`); it always has
+       * one. */
       readonly property: "finish";
-      readonly value: SurfaceFinish;
+      readonly value: SurfaceFinish | FenceFinish;
     }
   | {
       /** A car place's EVCC loadpoint device, by the core's device id: the engine does not check

@@ -390,7 +390,7 @@ impl Obstacle {
 
 /// The sides and top of an upright prism over `corners`, counter-clockwise seen from above,
 /// from the ground to `height`.
-fn prism(drawing: &mut Drawing, corners: &[Flat; 4], height: f64) {
+pub(super) fn prism(drawing: &mut Drawing, corners: &[Flat; 4], height: f64) {
     let [first, second, third, fourth] = corners.map(|[x, z]| [x, height, z]);
 
     for (from, to) in corners.iter().zip(corners.iter().cycle().skip(1)) {

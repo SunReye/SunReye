@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::draft::Draft;
-use crate::ground::{self, OnGround, SurfaceFinish};
+use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::scene::{self, Building, Covering, FaceNote, Part, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -30,8 +30,8 @@ pub enum Property {
     Covering(Option<Covering>),
     /// A roof face's: its pitch measured, not estimated.
     PitchConfirmed(bool),
-    /// A ground surface's.
-    Finish(SurfaceFinish),
+    /// A ground surface's or a fence's: one of its kind's.
+    Finish(GroundFinish),
     /// A car place's loadpoint device, which the engine does not check.
     Device(Option<u32>),
     /// A car place's car's paint, `#rrggbb`.
@@ -48,7 +48,16 @@ enum Target {
     Face,
     Surface,
     CarPlace,
+    Fence,
     Other,
+}
+
+/// A finish of a ground surface or of a fence: their names are apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum GroundFinish {
+    Surface(SurfaceFinish),
+    Fence(FenceFinish),
 }
 
 /// `set` as the host sends it: the value is read by the property it is of.
@@ -116,7 +125,8 @@ impl Property {
             Self::Name(_) => target == Target::Building,
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
             Self::Covering(_) | Self::PitchConfirmed(_) => target == Target::Face,
-            Self::Finish(_) => target == Target::Surface,
+            Self::Finish(GroundFinish::Surface(_)) => target == Target::Surface,
+            Self::Finish(GroundFinish::Fence(_)) => target == Target::Fence,
             Self::Device(_) | Self::Colour(_) | Self::Body(_) => target == Target::CarPlace,
         }
     }
@@ -186,8 +196,12 @@ impl Set {
     /// Sets the property on `on`, on the ground.
     fn lying(&self, on: &mut OnGround) {
         match (on, &self.property) {
-            (OnGround::GroundSurface { surface, .. }, Property::Finish(finish)) => {
-                surface.finish = *finish;
+            (
+                OnGround::GroundSurface { surface, .. },
+                Property::Finish(GroundFinish::Surface(finish)),
+            ) => surface.finish = *finish,
+            (OnGround::Fence { fence, .. }, Property::Finish(GroundFinish::Fence(finish))) => {
+                fence.finish = *finish;
             }
             (OnGround::CarPlace { place, .. }, Property::Device(device)) => place.device = *device,
             (OnGround::CarPlace { place, .. }, Property::Colour(colour)) => {
@@ -261,6 +275,7 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
         return Some(match on {
             OnGround::GroundSurface { .. } => Target::Surface,
             OnGround::CarPlace { .. } => Target::CarPlace,
+            OnGround::Fence { .. } => Target::Fence,
             OnGround::Obstacle { .. } => Target::Other,
         });
     }

@@ -3,7 +3,7 @@ use serde::Deserialize;
 use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::ground::{CarPlaceSized, OnGround, Sized, SurfaceSized};
+use crate::ground::{CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
 use crate::items::{self, Against, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, Scene, WallKind};
@@ -34,6 +34,8 @@ pub enum Object {
     GroundSurface(SurfaceSized),
     /// A parking footprint with a device, a colour and a body.
     CarPlace(CarPlaceSized),
+    /// A line on the ground through points, its points round the place.
+    Fence(FenceSized),
 }
 
 /// Where it is added.
@@ -94,6 +96,10 @@ impl Add {
                 Object::CarPlace(place) => OnGround::CarPlace {
                     id,
                     place: place.at(ground),
+                },
+                Object::Fence(fence) => OnGround::Fence {
+                    id,
+                    fence: fence.at(ground, || draft.id()),
                 },
                 Object::Opening { .. } => return Err(wrong()),
             };

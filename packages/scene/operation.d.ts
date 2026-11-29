@@ -10,6 +10,7 @@ import type {
   Standing,
   Template,
 } from "./names.d.ts";
+import type { ExtendFence } from "./ground.d.ts";
 import type { Property } from "./property.d.ts";
 
 export type { Covering, Property } from "./property.d.ts";
@@ -291,4 +292,5 @@ export type Operation =
       readonly face: Id;
       /** Above 0 and under 90. */
       readonly pitch: number;
-    };
+    }
+  | ExtendFence;

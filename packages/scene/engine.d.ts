@@ -158,6 +158,7 @@ export type Code =
   | "overlapping_opening"
   | "overlapping_part"
   | "past_wall_end"
+  | "too_few_points"
   | "touching_building"
   | "unknown_field"
   | "unknown_format_version"
@@ -209,7 +210,14 @@ export interface Ray {
 
 /** What kind of element a ray strikes: only these have a surface. An opening is struck in front
  * of its wall. */
-export type Struck = "face" | "wall" | "opening" | "obstacle" | "groundSurface" | "carPlace";
+export type Struck =
+  | "face"
+  | "wall"
+  | "opening"
+  | "obstacle"
+  | "groundSurface"
+  | "carPlace"
+  | "fence";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
@@ -262,7 +270,8 @@ export type ElementKind =
   | "opening"
   | "obstacle"
   | "groundSurface"
-  | "carPlace";
+  | "carPlace"
+  | "fence";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {

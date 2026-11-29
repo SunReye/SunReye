@@ -16,6 +16,7 @@ mod eave_height;
 mod edit_shape;
 mod elements;
 mod face_notes;
+mod fences;
 mod fixed_face;
 mod free_lines;
 mod ground_surfaces;
@@ -117,6 +118,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -136,6 +138,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

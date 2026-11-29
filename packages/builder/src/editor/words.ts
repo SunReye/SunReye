@@ -33,6 +33,7 @@ const WORDS = {
   overlapping_opening: m.editor_refusal_overlapping_opening,
   overlapping_part: m.editor_refusal_overlapping_part,
   past_wall_end: m.editor_refusal_past_wall_end,
+  too_few_points: m.editor_refusal_too_few_points,
   touching_building: m.editor_refusal_touching_building,
   unknown_field: m.editor_refusal_unknown_field,
   unknown_format_version: m.editor_refusal_unknown_format_version,

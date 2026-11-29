@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
-use crate::ground::{Car, CarPlace, Obstacle, Surface};
+use crate::ground::{Car, CarPlace, Fence, Obstacle, Surface};
 use crate::items::OpeningKind;
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
@@ -141,6 +141,8 @@ pub enum Derived {
         along: Flat,
         car: Car,
     },
+    /// A fence (ADR 35): as it is stored. Its points and lines read as a drawing's do.
+    Fence { fence: Fence },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {
@@ -233,6 +235,8 @@ pub enum Code {
     OverlappingPart,
     /// A wall item would reach past an end of its wall.
     PastWallEnd,
+    /// A fence would have fewer than two points.
+    TooFewPoints,
     /// A building made, moved, turned or sized would have its walls touch or cross another
     /// building's.
     TouchingBuilding,

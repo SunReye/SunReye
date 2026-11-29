@@ -310,7 +310,7 @@ pub fn coloured(colour: &str) -> bool {
 impl Scene {
     /// Every element's id, in document order.
     pub fn ids(&self) -> Vec<Id> {
-        let ground = self.ground.iter().map(OnGround::id);
+        let ground = self.ground.iter().flat_map(OnGround::ids);
 
         self.buildings
             .iter()

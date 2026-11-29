@@ -3,6 +3,7 @@ use serde::Deserialize;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
+use crate::ground::OnGround;
 use crate::{Code, Id, Refusal};
 use crate::{ground, items};
 
@@ -57,10 +58,16 @@ impl Move {
             .ids
             .iter()
             .partition(|id| ground::holds(draft.scene, **id));
+        // A fence's points go alone, as a drawing's do; with their fence, with it.
+        let (held, ids): (Vec<Id>, Vec<Id>) = ids
+            .iter()
+            .partition(|id| ground::holding(draft.scene, **id).is_some());
 
         for on in &mut draft.scene.ground {
             if lying.contains(&on.id()) {
                 on.moved(self.offset);
+            } else if let OnGround::Fence { fence, .. } = on {
+                fence.moved(self.offset, Some(&held));
             }
         }
 

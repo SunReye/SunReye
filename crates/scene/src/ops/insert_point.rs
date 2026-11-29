@@ -3,6 +3,7 @@ use serde::Deserialize;
 use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::length;
+use crate::ground;
 use crate::scene::{Edge, Item, Part, Point, WallEdge};
 use crate::{Code, Id, Refusal};
 
@@ -20,6 +21,16 @@ impl InsertPoint {
         fixed::unedited(draft.scene, &[self.edge])?;
 
         let (point, piece) = (draft.id(), draft.id());
+
+        if let Some(shaped) = ground::shaped(draft.scene, self.edge, |fence| {
+            fence.insert(self.edge, self.offset, [point, piece])
+        }) {
+            // A refused offset names nothing, as a building's does.
+            return shaped.map_err(|refusal| match refusal.code {
+                Code::InvalidNumber => Refusal::of(Code::InvalidNumber),
+                _ => refusal,
+            });
+        }
         let building = shape::owner(draft.scene, self.edge, |building| {
             building.edge(self.edge).is_some()
         })?;

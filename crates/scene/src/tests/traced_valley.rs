@@ -60,6 +60,7 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::Obstacle { .. }
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
+            | Derived::Fence { .. }
             | Derived::Point { .. } => None,
         });
 

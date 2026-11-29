@@ -195,7 +195,7 @@ fn lying(on: &OnGround) -> Drawn {
     });
 
     reading.meshes.insert(id, mesh);
-    reading.derived.insert(id, on.derived());
+    reading.derived.extend(on.values());
 
     Drawn { reading, surfaces }
 }

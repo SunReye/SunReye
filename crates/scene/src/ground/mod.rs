@@ -6,11 +6,13 @@
 //! the matches are exhaustive, so the compiler names every one.
 
 mod car_place;
+mod fence;
 mod lot;
 mod obstacle;
 mod surface;
 
 pub use car_place::{Car, CarPlace, Sized as CarPlaceSized, digest};
+pub use fence::{Fence, FenceFinish, Sized as FenceSized};
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
 pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 
@@ -29,6 +31,7 @@ pub enum OnGround {
     Obstacle { id: Id, obstacle: Obstacle },
     GroundSurface { id: Id, surface: Surface },
     CarPlace { id: Id, place: CarPlace },
+    Fence { id: Id, fence: Fence },
 }
 
 impl OnGround {
@@ -36,16 +39,39 @@ impl OnGround {
         match *self {
             Self::Obstacle { id, .. }
             | Self::GroundSurface { id, .. }
-            | Self::CarPlace { id, .. } => id,
+            | Self::CarPlace { id, .. }
+            | Self::Fence { id, .. } => id,
         }
     }
 
-    /// Gives it the id `to`: a copy's.
-    pub const fn rename(&mut self, to: Id) {
+    /// Its own id, and a fence's points' and lines'.
+    pub fn ids(&self) -> Vec<Id> {
+        let mut ids = vec![self.id()];
+
+        if let Self::Fence { fence, .. } = self {
+            ids.extend(fence.ids());
+        }
+
+        ids
+    }
+
+    /// Gives it and what it holds the ids `to` maps theirs to: a copy's.
+    pub fn rename(&mut self, to: impl Fn(Id) -> Id) {
         match self {
             Self::Obstacle { id, .. }
             | Self::GroundSurface { id, .. }
-            | Self::CarPlace { id, .. } => *id = to,
+            | Self::CarPlace { id, .. } => *id = to(*id),
+            Self::Fence { id, fence } => {
+                *id = to(*id);
+
+                for point in &mut fence.points {
+                    point.id = to(point.id);
+                }
+
+                for line in &mut fence.lines {
+                    *line = to(*line);
+                }
+            }
         }
     }
 
@@ -55,6 +81,7 @@ impl OnGround {
             Self::Obstacle { obstacle, .. } => obstacle.broken(),
             Self::GroundSurface { surface, .. } => surface.broken(),
             Self::CarPlace { place, .. } => place.broken(),
+            Self::Fence { fence, .. } => fence.broken(),
         }
     }
 
@@ -70,6 +97,7 @@ impl OnGround {
                 place: CarPlace { corner, .. },
                 ..
             } => *corner = [corner[0] + by[0], corner[1] + by[1]],
+            Self::Fence { fence, .. } => fence.moved(by, None),
         }
     }
 
@@ -92,6 +120,7 @@ impl OnGround {
                 *corner = turned(*corner);
                 *rotation = lot::turned(*rotation, angle);
             }
+            Self::Fence { fence, .. } => fence.turned(turned),
         }
     }
 
@@ -101,6 +130,7 @@ impl OnGround {
             Self::Obstacle { obstacle, .. } => obstacle.reach(),
             Self::GroundSurface { surface, .. } => lot::reach(&surface.corners()),
             Self::CarPlace { place, .. } => lot::reach(&place.corners()),
+            Self::Fence { fence, .. } => fence.reach(),
         }
     }
 
@@ -120,7 +150,21 @@ impl OnGround {
                 along: lot::along(place.rotation),
                 car: place.car(),
             },
+            Self::Fence { fence, .. } => Derived::Fence {
+                fence: fence.clone(),
+            },
         }
+    }
+
+    /// What the engine reads of it and of what it holds, each by id.
+    pub fn values(&self) -> Vec<(Id, Derived)> {
+        let mut values = vec![(self.id(), self.derived())];
+
+        if let Self::Fence { fence, .. } = self {
+            values.extend(fence.values());
+        }
+
+        values
     }
 
     pub fn drawn(&self) -> Mesh {
@@ -128,6 +172,7 @@ impl OnGround {
             Self::Obstacle { obstacle, .. } => obstacle.drawn(),
             Self::GroundSurface { surface, .. } => surface.drawn(),
             Self::CarPlace { place, .. } => place.drawn(),
+            Self::Fence { fence, .. } => fence.drawn(),
         }
     }
 
@@ -139,6 +184,7 @@ impl OnGround {
             }
             Self::GroundSurface { .. } => (Kind::GroundSurface, Struck::GroundSurface, None),
             Self::CarPlace { .. } => (Kind::CarPlace, Struck::CarPlace, None),
+            Self::Fence { .. } => (Kind::Fence, Struck::Fence, None),
         }
     }
 }
@@ -173,6 +219,12 @@ pub fn sized(scene: &mut Scene, id: Id, size: Size) -> Result<(), Refusal> {
                 return Err(refused(Code::WrongKind));
             }
         },
+        OnGround::Fence { fence, .. } => match size {
+            Size::Height(height) => fence.height = height,
+            Size::Width(_) | Size::Radius(_) | Size::Depth(_) | Size::Length(_) => {
+                return Err(refused(Code::WrongKind));
+            }
+        },
         OnGround::CarPlace { place, .. } => match size {
             Size::Width(width) => place.width = width,
             Size::Length(length) => place.length = length,
@@ -183,4 +235,41 @@ pub fn sized(scene: &mut Scene, id: Id, size: Size) -> Result<(), Refusal> {
     }
 
     on.broken().map_or(Ok(()), |code| Err(refused(code)))
+}
+
+/// The fence in `scene` that is `id` or holds it as a point or a line, and its own id; none where
+/// none does.
+pub fn holding(scene: &mut Scene, id: Id) -> Option<(Id, &mut Fence)> {
+    scene.ground.iter_mut().find_map(|on| match on {
+        OnGround::Fence { id: own, fence } if *own == id || fence.ids().any(|held| held == id) => {
+            Some((*own, fence))
+        }
+        OnGround::Obstacle { .. }
+        | OnGround::GroundSurface { .. }
+        | OnGround::CarPlace { .. }
+        | OnGround::Fence { .. } => None,
+    })
+}
+
+/// Edits the fence holding `id` by `edit`, then holds it to its rule; none where no fence holds
+/// `id`.
+///
+/// # Errors
+/// What `edit` refuses, or the fence left breaking its rule: naming the fence.
+pub fn shaped(
+    scene: &mut Scene,
+    id: Id,
+    edit: impl FnOnce(&mut Fence) -> Result<(), Code>,
+) -> Option<Result<(), Refusal>> {
+    let (own, fence) = holding(scene, id)?;
+    let refused = |code| Refusal {
+        code,
+        ids: vec![own],
+    };
+
+    Some(
+        edit(fence)
+            .map_err(refused)
+            .and_then(|()| fence.broken().map_or(Ok(()), |code| Err(refused(code)))),
+    )
 }

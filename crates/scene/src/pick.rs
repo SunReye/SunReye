@@ -53,6 +53,7 @@ pub enum Struck {
     Obstacle,
     GroundSurface,
     CarPlace,
+    Fence,
 }
 
 /// Where a ray struck a building's wall (GLOSSARY): what is added from the menu goes there.
@@ -212,7 +213,8 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::Opening
         | Struck::Obstacle
         | Struck::GroundSurface
-        | Struck::CarPlace => None,
+        | Struck::CarPlace
+        | Struck::Fence => None,
     };
 
     Hit {

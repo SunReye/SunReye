@@ -57,3 +57,28 @@ test("a car place reads where its car stands, and takes its device, colour and b
     refused: { code: "invalid_body", ids: [1] },
   });
 });
+
+test("a fence is drawn on as a chain and reads its points and lines as a drawing's", () => {
+  const engine = openEngine(instance.exports);
+
+  engine.apply({
+    op: "add",
+    object: {
+      kind: "fence",
+      points: [
+        [0, 0],
+        [4, 0],
+      ],
+    },
+    place: { ground: [0, 0] },
+  });
+
+  const answer = engine.apply({ op: "extendFence", fence: 1, to: [4, 3] });
+
+  if ("refused" in answer) throw new Error(answer.refused.code);
+
+  expect(answer.created).toEqual([5, 6]);
+  expect(answer.changed.derived.get(5)).toEqual({ kind: "point", x: 4, z: 3 });
+  expect(answer.changed.derived.get(6)).toEqual({ kind: "edge", from: 3, to: 5, length: 3 });
+  expect(answer.changed.meshes.get(1)?.finishes?.map(({ finish }) => finish)).toEqual(["trunk"]);
+});
