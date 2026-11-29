@@ -149,3 +149,18 @@ fn a_window_set_lit_glows_and_one_set_dark_never() {
 
     assert_eq!(drawn(&engine, 13), [Finish::Frame, Finish::Glass]);
 }
+
+#[test]
+fn a_light_set_is_loaded_back_with_its_opening() {
+    let mut engine = windowed();
+
+    set(&mut engine, &[13], "light", Some(r#""on""#)).unwrap();
+
+    let saved = engine.save().unwrap();
+    let mut loaded = Engine::default();
+
+    loaded.load(&saved).unwrap();
+
+    assert_eq!(read(&loaded, 13)["light"], json!("on"));
+    assert_eq!(drawn(&loaded, 13), [Finish::Frame, Finish::Lit]);
+}
