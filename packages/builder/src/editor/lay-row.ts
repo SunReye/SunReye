@@ -26,12 +26,12 @@ function struck(ray: Ray, { reads }: Desk): Place | undefined {
   return hit === null || "refused" in hit ? undefined : [hit.at[0], hit.at[2]];
 }
 
+/** A row in its field's orientation, else portrait. */
 const rowOf = (face: Id, start: Place, end: Place): Operation => ({
   op: "layRow",
   face,
   start,
   end,
-  orientation: "portrait",
 });
 
 export function layRow(): ChosenMode {

@@ -62,7 +62,7 @@ test("in Lay row a press and drag on the selected face lays a row as one undo st
     "commit",
   ]);
   expect(calls.find(({ name }) => name === "begin")?.args).toMatchObject([
-    { op: "layRow", face: SOUTH, orientation: "portrait" },
+    { op: "layRow", face: SOUTH },
   ]);
   expect(modulesOf(engine)).toEqual([15, 16]);
 

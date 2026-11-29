@@ -19,7 +19,9 @@ pub struct LayRow {
     /// Where the drag began and where it is, x and z, seen from above.
     pub start: Flat,
     pub end: Flat,
-    pub orientation: Orientation,
+    /// None: the field's, else portrait.
+    #[serde(default)]
+    pub orientation: Option<Orientation>,
 }
 
 impl LayRow {
@@ -42,9 +44,13 @@ impl LayRow {
             .map_or_else(|| laid_last(scene), |field| Some(field.module_type))
             .ok_or(Refusal::of(Code::NoModuleType))?;
         let datasheet = modules::datasheet(&scene.module_types, module_type);
+        let orientation = self
+            .orientation
+            .or(field.map(|field| field.orientation))
+            .unwrap_or_default();
         let size = modules::laid(
             datasheet.ok_or(Refusal::of(Code::NoModuleType))?,
-            self.orientation,
+            orientation,
         );
         let bed = Bed::of(building, (part, self.face), &scene.module_types, |_| true);
         let bed = bed.ok_or_else(|| Refusal {
@@ -54,7 +60,7 @@ impl LayRow {
         let joined = field.map(|field| field.id);
         // A new field's id comes first, so a drag's previews keep it whatever the row's length.
         let field = joined.unwrap_or_else(|| draft.id());
-        let laid = self.laid(bed, size, || draft.id())?;
+        let laid = self.laid(bed, (size, orientation), || draft.id())?;
         let building = draft
             .scene
             .buildings
@@ -71,7 +77,7 @@ impl LayRow {
                     face: self.face,
                 },
                 module_type,
-                orientation: self.orientation,
+                orientation,
                 modules: laid,
             });
         }
@@ -97,12 +103,12 @@ impl LayRow {
             .ok_or_else(|| Refusal::missing(scene.ids().contains(&self.face), self.face))
     }
 
-    /// The row's modules on `bed`, each `size` long and its id from `id`; refused at the first
-    /// that does not fit.
+    /// The row's modules on `bed`, each `size` long in its `orientation` and its id from `id`;
+    /// refused at the first that does not fit.
     fn laid(
         &self,
         mut bed: Bed,
-        size: Flat,
+        (size, orientation): (Flat, Orientation),
         mut id: impl FnMut() -> Id,
     ) -> Result<Vec<Module>, Refusal> {
         let others: Vec<_> = bed.modules.iter().map(|&(_, area)| area).collect();
@@ -121,7 +127,7 @@ impl LayRow {
             laid.push(Module {
                 id,
                 at: corner,
-                orientation: self.orientation,
+                orientation,
             });
         }
 

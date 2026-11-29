@@ -29,7 +29,8 @@ export interface LayRow {
   /** Where the drag began and where it is, x and z, seen from above. */
   readonly start: readonly [number, number];
   readonly end: readonly [number, number];
-  readonly orientation: Orientation;
+  /** None: the face's field's, else portrait. */
+  readonly orientation?: Orientation;
 }
 
 export type ModuleOperation = AddType | LayRow;

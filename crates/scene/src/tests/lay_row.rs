@@ -343,3 +343,22 @@ fn a_module_lies_across_the_seams_between_its_faces_pieces() {
 
     assert_eq!(read(&engine, module)["needsNewPlace"], false);
 }
+
+#[test]
+fn a_row_named_no_orientation_takes_its_fields_else_portrait() {
+    let mut engine = typed();
+    let bare = |at: [f64; 2]| json!({"op": "layRow", "face": 11, "start": at, "end": at});
+
+    lay(&mut engine, &bare([2.0, 6.5])).unwrap();
+
+    assert_eq!(read(&engine, 15)["orientation"], "portrait");
+
+    let mut engine = typed();
+    let mut landscape = tap(11, [2.0, 6.5]);
+
+    landscape["orientation"] = json!("landscape");
+    lay(&mut engine, &landscape).unwrap();
+    lay(&mut engine, &bare([6.0, 6.5])).unwrap();
+
+    assert_eq!(read(&engine, 16)["orientation"], "landscape");
+}
