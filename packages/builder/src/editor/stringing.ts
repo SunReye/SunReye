@@ -9,7 +9,7 @@ import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 
 /** What the Strings level reads its strings from, and the host's inverters. */
 export interface Strings {
-  readonly engine: Pick<Engine, "read" | "inputs" | "hand">;
+  readonly engine: Pick<Engine, "read" | "inputs" | "hand" | "check">;
   readonly devices: readonly Inverter[];
 }
 

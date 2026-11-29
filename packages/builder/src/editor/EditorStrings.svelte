@@ -7,15 +7,14 @@
   them, and each roof face holding some offers auto-stringing.
 -->
 <script lang="ts">
-  import type { Id, Property } from "@sunreye/scene";
+  import type { Id } from "@sunreye/scene";
   import { Button } from "@sunreye/ui/button";
-  import { Input } from "@sunreye/ui/input";
   import Plus from "@lucide/svelte/icons/plus";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
-  import ValueRow from "../components/value-row.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Action, Entry } from "./editor.ts";
   import type { StringRow, Wiring } from "./strings.ts";
+  import EditorChecks from "./EditorChecks.svelte";
+  import EditorStringForm from "./EditorStringForm.svelte";
   import EditorUnstrung from "./EditorUnstrung.svelte";
 
   let {
@@ -30,13 +29,6 @@
     /** A string's row clicked: it is picked, or let go. */
     onselect: (id: Id) => void;
   } = $props();
-
-  const set = (id: Id, property: Property): void => {
-    onenter({ ids: [id], ...property });
-  };
-
-  const inputsOf = (device: number | undefined): number =>
-    wiring.devices.find(({ id }) => id === device)?.inputs ?? 0;
 </script>
 
 {#snippet row(string: StringRow)}
@@ -58,122 +50,10 @@
         </span>
       {/if}
     </Button>
+    <EditorChecks checks={string.checks} {wiring} />
     {#if wiring.picked === string.id}
-      {@render form(string)}
+      <EditorStringForm {string} {wiring} {onenter} />
     {/if}
-  </div>
-{/snippet}
-
-{#snippet form({ id, values }: StringRow)}
-  {@const placed = values.modules.length > 0}
-  <div class="flex flex-col gap-1 py-1 pl-5">
-    <Input
-      aria-label={m.editor_string_name()}
-      maxlength={80}
-      value={values.name}
-      onchange={(event) => {
-        set(id, { property: "name", value: event.currentTarget.value });
-      }}
-    />
-    <ValueRow
-      edit={{
-        kind: "enum",
-        name: m.editor_string_inverter(),
-        options: wiring.devices.map(({ id: device, name }) => ({ value: device, text: name })),
-      }}
-      value={values.device ?? 0}
-      missing={values.device === undefined}
-      onchange={(device) => {
-        set(id, { property: "device", value: device });
-      }}
-    />
-    {#if values.device !== undefined}
-      <ValueRow
-        edit={{
-          kind: "enum",
-          name: m.editor_string_input(),
-          options: Array.from({ length: inputsOf(values.device) }, (_, at) => ({
-            value: at + 1,
-            text: String(at + 1),
-          })),
-        }}
-        value={values.input ?? 0}
-        missing={values.input === undefined}
-        onchange={(input) => {
-          set(id, { property: "input", value: input });
-        }}
-      />
-    {/if}
-    {#if !placed}
-      <ValueRow
-        edit={{
-          kind: "enum",
-          name: m.editor_string_module_type(),
-          options: wiring.types.map(({ id: type, name }) => ({ value: type, text: name })),
-        }}
-        value={values.moduleType ?? 0}
-        missing={values.moduleType === undefined}
-        onchange={(type) => {
-          set(id, { property: "moduleType", value: type });
-        }}
-      />
-      <ValueRow
-        edit={{
-          kind: "number",
-          name: m.editor_string_count(),
-          unit: "",
-          min: 0,
-          max: 200,
-          step: 1,
-        }}
-        value={values.count ?? 0}
-        missing={values.count === undefined}
-        onchange={(count) => {
-          set(id, { property: "count", value: count });
-        }}
-      />
-      <ValueRow
-        edit={{ kind: "number", name: m.editor_string_tilt(), unit: "°", min: 0, max: 90, step: 1 }}
-        value={values.tilt ?? 0}
-        missing={values.tilt === undefined}
-        onchange={(tilt) => {
-          set(id, { property: "tilt", value: tilt });
-        }}
-      />
-      <ValueRow
-        edit={{
-          kind: "number",
-          name: m.editor_string_azimuth(),
-          unit: "°",
-          min: -180,
-          max: 180,
-          step: 1,
-        }}
-        value={values.azimuth ?? 0}
-        missing={values.azimuth === undefined}
-        onchange={(azimuth) => {
-          set(id, { property: "azimuth", value: azimuth });
-        }}
-      />
-    {/if}
-    <ValueRow
-      edit={{ kind: "number", name: m.editor_string_loss(), unit: "%", min: 0, max: 20, step: 0.5 }}
-      value={values.loss}
-      onchange={(loss) => {
-        set(id, { property: "loss", value: loss });
-      }}
-    />
-    <Button
-      variant="ghost"
-      size="sm"
-      class="justify-start text-destructive"
-      onclick={() => {
-        onenter({ deleteString: id });
-      }}
-    >
-      <Trash2 />
-      {m.editor_string_delete({ name: values.name })}
-    </Button>
   </div>
 {/snippet}
 
@@ -192,9 +72,10 @@
   {#each wiring.inverters as inverter (inverter.device)}
     <div class="flex flex-col gap-1">
       <h3 class="px-1 text-sm font-medium">{inverter.name}</h3>
-      {#each inverter.inputs as { input, strings } (input)}
+      {#each inverter.inputs as { input, strings, checks } (input)}
         <div class="flex flex-col pl-3">
           <h4 class="px-1 text-xs text-muted-foreground">{m.editor_strings_input({ input })}</h4>
+          <EditorChecks {checks} {wiring} />
           {#each strings as string (string.id)}
             {@render row(string)}
           {:else}

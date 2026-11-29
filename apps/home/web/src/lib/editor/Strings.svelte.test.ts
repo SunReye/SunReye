@@ -105,3 +105,49 @@ test("the last row counts the modules in no string and selects them, and a face 
 
   expect(acted).toEqual(["wire.loose", "wire.auto.11"]);
 });
+
+const OVER = {
+  ...SOUTH,
+  checks: [
+    { code: "over_maximum_voltage", ids: [3], device: 1, input: 1, figure: 835.299_66, limit: 800 },
+  ],
+} as const;
+
+const LOOSE = { ...NEW, checks: [{ code: "on_no_input", ids: [4] }] } as const;
+
+/** The level with a string over its inverter's maximum, two in parallel of unequal length, and
+ * one on no input. */
+const CHECKED: Wiring = {
+  ...WIRING,
+  inverters: [
+    {
+      device: 1,
+      name: "Deye",
+      inputs: [
+        {
+          input: 1,
+          strings: [OVER],
+          checks: [{ code: "unequal_strings", ids: [3, 5], device: 1, input: 1 }],
+        },
+        { input: 2, strings: [] },
+      ],
+    },
+  ],
+  unwired: [LOOSE],
+  strings: [OVER, LOOSE, { ...SOUTH, id: 5, count: 15 }],
+};
+
+test("a string over a limit shows a line beside it, an input over one a line beside the input, naming figure and limit", async () => {
+  await rendered(CHECKED).shown;
+
+  const over =
+    "Leerlaufspannung bei −10 °C: 835,3 V, über der maximalen Eingangsspannung des Wechselrichters von 800,0 V.";
+
+  await expect.element(page.getByText(over)).toBeVisible();
+  await expect
+    .element(page.getByText("Die parallelen Strings haben verschieden viele Module: 16, 15."))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Auf keinem Eingang: Seine Leistung zählt für keinen."))
+    .toBeVisible();
+});

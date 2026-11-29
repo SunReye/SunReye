@@ -2,7 +2,7 @@
 // input, under each input its strings with colour and module count; strings on no input apart,
 // "ohne Eingang". It is the layout form too: a string without placed modules takes a typed count,
 // tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
-import type { Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
+import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
 
 /** An inverter the host hands the editor: one of the plant's devices, a pending one included,
  * and its profile's limits where it has a profile. */
@@ -30,12 +30,16 @@ export interface StringRow {
   readonly colour: string;
   /** Its placed modules', else its typed count; none typed yet. */
   readonly count?: number;
+  /** The limits it is over, one line each beside it (ADR 34); none where it is over none. */
+  readonly checks?: readonly Check[];
 }
 
 export interface InputRow {
   /** From 1. */
   readonly input: number;
   readonly strings: readonly StringRow[];
+  /** The limits its strings in parallel are over together; none where they are over none. */
+  readonly checks?: readonly Check[];
 }
 
 export interface InverterRow {
@@ -84,8 +88,23 @@ export const limitsOf = (inverters: readonly Inverter[]): Readonly<Record<number
     inverters.flatMap(({ id, limits }) => (limits === undefined ? [] : [[id, limits] as const])),
   );
 
-/** The strings of `elements` as `engine` reads them, each tinted by its place. */
-function rowsOf(engine: Pick<Engine, "read">, elements: readonly Element[]): readonly StringRow[] {
+/** The checks that concern an input and the strings in parallel on it, not one string. */
+const INPUT_CHECKS: ReadonlySet<Check["code"]> = new Set([
+  "over_maximum_current",
+  "unequal_strings",
+]);
+
+/** `checks` as `{ checks }` where there are any, else nothing. */
+const checked = (checks: readonly Check[]): { readonly checks?: readonly Check[] } =>
+  checks.length === 0 ? {} : { checks };
+
+/** The strings of `elements` as `engine` reads them, each tinted by its place and with the
+ * `checks` that concern it alone. */
+function rowsOf(
+  engine: Pick<Engine, "read">,
+  elements: readonly Element[],
+  checks: readonly Check[],
+): readonly StringRow[] {
   const ids = elements.flatMap(({ id, kind }) => (kind === "string" ? [id] : []));
   const reading = ids.length === 0 ? undefined : engine.read(ids);
 
@@ -103,6 +122,7 @@ function rowsOf(engine: Pick<Engine, "read">, elements: readonly Element[]): rea
         values,
         colour: TINTS[at % TINTS.length] ?? "currentColor",
         ...(count !== undefined && { count }),
+        ...checked(checks.filter((check) => !INPUT_CHECKS.has(check.code) && check.ids[0] === id)),
       },
     ];
   });
@@ -125,10 +145,15 @@ function devicesOf(
   return all.map(([id, name]) => ({ id, name, inputs: engine.inputs(id) ?? UNLISTED_INPUTS }));
 }
 
+/** `row` with the `over` limits its strings in parallel are over, where there are any. */
+const inputRow = (row: InputRow, over: readonly Check[]): InputRow =>
+  over.length === 0 ? row : { ...row, checks: over };
+
 /** Inverter `device`'s inputs from 1, and any further one a string names, each with its strings. */
 function inputsOf(
   strings: readonly StringRow[],
   { id, inputs }: Wiring["devices"][number],
+  checks: readonly Check[],
 ): readonly InputRow[] {
   const own = strings.filter(({ values }) => values.device === id);
 
@@ -138,20 +163,25 @@ function inputsOf(
 
   const numbers = [...Array.from({ length: inputs }, (_, at) => at + 1), ...new Set(beyond)];
 
-  return numbers.map((input) => ({
-    input,
-    strings: own.filter(({ values }) => values.input === input),
-  }));
+  return numbers.map((input) =>
+    inputRow(
+      { input, strings: own.filter(({ values }) => values.input === input) },
+      checks.filter(
+        (check) => INPUT_CHECKS.has(check.code) && check.device === id && check.input === input,
+      ),
+    ),
+  );
 }
 
 /** The Strings level of the scene `engine` holds, listed as `elements`, over the host's
  * `inverters`; an inverter a string names that the host does not is listed by its id. */
 export function wiringOf(
-  engine: Pick<Engine, "read" | "inputs">,
+  engine: Pick<Engine, "read" | "inputs" | "check">,
   elements: readonly Element[],
   inverters: readonly Inverter[],
 ): Wiring {
-  const strings = rowsOf(engine, elements);
+  const checks = engine.check();
+  const strings = rowsOf(engine, elements, checks);
 
   const named = new Set(
     strings.flatMap(({ values }) => (values.device === undefined ? [] : [values.device])),
@@ -164,7 +194,7 @@ export function wiringOf(
     inverters: devices.map((device) => ({
       device: device.id,
       name: device.name,
-      inputs: inputsOf(strings, device),
+      inputs: inputsOf(strings, device, checks),
     })),
     unwired: strings.filter(
       ({ values }) => values.device === undefined || values.input === undefined,

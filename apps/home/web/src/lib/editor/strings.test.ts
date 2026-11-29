@@ -137,3 +137,62 @@ test("a document first made is an empty one of the key its host gives", () => {
   });
   expect(keyed('{"version":1,"key":"kept"}', () => "k")).toBe('{"version":1,"key":"kept"}');
 });
+
+/** A typed string of `count` of module type 1 on input `input` of inverter 1, which takes 800 V:
+ * its id. */
+function counted(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the editor under test.
+  editor: ReturnType<typeof bench>["editor"],
+  count: number,
+  input?: number,
+): number {
+  editor.enter({ addString: "Süd" });
+
+  const id = editor.view.wiring?.strings.at(-1)?.id ?? 0;
+
+  editor.enter({ ids: [id], property: "moduleType", value: 1 });
+  editor.enter({ ids: [id], property: "device", value: 1 });
+  editor.enter({ ids: [id], property: "count", value: count });
+
+  if (input !== undefined) editor.enter({ ids: [id], property: "input", value: input });
+
+  return id;
+}
+
+test("in Select a string over its inverter's limit lists the check beside it, and a string on no input the one for that", () => {
+  const { editor } = bench(documentOf(TYPED), { devices: DEVICES });
+
+  editor.act("level.strings");
+
+  // 19 × 43.96314 V = 835.29966 V at −10 °C, over 800 V.
+  const over = counted(editor, 19, 1);
+  const loose = counted(editor, 10);
+  const [inverter] = editor.view.wiring?.inverters ?? [];
+  const [row] = inverter?.inputs[0]?.strings ?? [];
+  const [found, ...more] = row?.checks ?? [];
+
+  expect(more).toEqual([]);
+  expect(found).toMatchObject({ code: "over_maximum_voltage", ids: [over], device: 1, limit: 800 });
+  expect(found?.figure).toBeCloseTo(835.299_66, 4);
+  expect(
+    editor.view.wiring?.unwired.map(({ id, checks }) => [id, checks?.map((c) => c.code)]),
+  ).toEqual([[loose, ["on_no_input"]]]);
+});
+
+test("in Select the checks of strings in parallel list beside their input, not beside each string", () => {
+  const { editor } = bench(documentOf(TYPED), { devices: DEVICES });
+
+  editor.act("level.strings");
+  counted(editor, 10, 2);
+  counted(editor, 11, 2);
+
+  const [inverter] = editor.view.wiring?.inverters ?? [];
+
+  // 2 × 13.92 A over the input's 16 A, and 10 modules against 11.
+  expect(inverter?.inputs[1]?.checks?.map(({ code }) => code)).toEqual([
+    "over_maximum_current",
+    "unequal_strings",
+  ]);
+  expect(inverter?.inputs[1]?.strings.map(({ checks }) => checks)).toEqual([undefined, undefined]);
+  expect(inverter?.inputs[0]?.checks).toBeUndefined();
+});
