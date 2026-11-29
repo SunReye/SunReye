@@ -25,6 +25,8 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
             | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
             | Derived::Obstacle { .. }
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }

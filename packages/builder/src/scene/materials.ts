@@ -139,6 +139,16 @@ export function spilt(): MeshBasicMaterial {
   });
 }
 
+/** Existing PV's field: dark and glassy as a module is, with no cells drawn. */
+export function field(): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color: 0x0d1218,
+    roughness: 0.3,
+    metalness: 0,
+    envMapIntensity: GLASS * 1.5,
+  });
+}
+
 /** A door's leaf: a darker grey than its frame. */
 export const leaf = (): MeshStandardMaterial => matte(TONE.metal);
 

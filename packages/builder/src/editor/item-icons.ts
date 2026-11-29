@@ -1,19 +1,19 @@
-// The row icons of what stands on its own: an obstacle (#950), a ground surface, a fence and a car
-// place (#951) on the ground, a chimney on a roof face (#948).
+// The row icons of what stands on its own: an obstacle (#950) and what lies beside it (#951) on the
+// ground, a chimney (#948), a window and existing PV (#949) on a roof face.
 import type { Component } from "svelte";
 import Box from "@lucide/svelte/icons/box";
 import BrickWall from "@lucide/svelte/icons/brick-wall";
-import CarFront from "@lucide/svelte/icons/car-front";
 import Cylinder from "@lucide/svelte/icons/cylinder";
-import Fence from "@lucide/svelte/icons/fence";
-import LandPlot from "@lucide/svelte/icons/land-plot";
+import PanelTop from "@lucide/svelte/icons/panel-top";
+import SolarPanel from "@lucide/svelte/icons/solar-panel";
 import Shrub from "@lucide/svelte/icons/shrub";
 import TreeDeciduous from "@lucide/svelte/icons/tree-deciduous";
 import type { ObstacleKind } from "@sunreye/scene";
+import { GROUND_ICONS } from "./ground-icons.ts";
 
 export const ITEM_ICONS: Readonly<
   Record<
-    ObstacleKind | "roofChimney" | "groundSurface" | "fence" | "carPlace",
+    ObstacleKind | "roofChimney" | "roofWindow" | "existingPv" | keyof typeof GROUND_ICONS,
     Component<{ class?: string }>
   >
 > = {
@@ -22,7 +22,7 @@ export const ITEM_ICONS: Readonly<
   tree: TreeDeciduous,
   hedge: Shrub,
   roofChimney: BrickWall,
-  groundSurface: LandPlot,
-  fence: Fence,
-  carPlace: CarFront,
+  roofWindow: PanelTop,
+  existingPv: SolarPanel,
+  ...GROUND_ICONS,
 };

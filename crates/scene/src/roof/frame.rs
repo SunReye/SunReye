@@ -86,6 +86,14 @@ impl Frame {
         cy + self.rise[0] * (x - cx) + self.rise[1] * (z - cz)
     }
 
+    /// How much shorter than on the roof a length up the face is seen from above: the cosine of
+    /// its pitch along `up`, 1 on a level face.
+    pub fn flattening(&self) -> f64 {
+        let along = self.rise[0] * self.up[0] + self.rise[1] * self.up[1];
+
+        1.0 / along.hypot(1.0)
+    }
+
     /// The plan position `across` and `up` metres from `from`.
     pub fn place(&self, from: Flat, [across, up]: Flat) -> Flat {
         [

@@ -73,6 +73,8 @@ fn a_face_reads_the_base_edge_or_the_level_line_it_rises_from() {
         | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }

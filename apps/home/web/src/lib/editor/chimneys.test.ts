@@ -63,7 +63,7 @@ test("in Select a chimney chosen from a face's menu stands with its centre at th
   clickAt(editor, ON_FACE, RIGHT);
 
   expect(editor.view.selection).toEqual([ROOF.south]);
-  expect(menuOf(editor).at(-1)).toBe("add.roofChimney");
+  expect(menuOf(editor).at(-2)).toBe("add.roofChimney");
 
   calls.length = 0;
   editor.act("add.roofChimney", "menu");
@@ -98,7 +98,7 @@ test("in Select a chimney that does not fit at the face spot is not added, and t
   editor.act("add.roofChimney", "menu");
 
   expect(saved(engine)).toBe(before);
-  expect(editor.view.menu?.items.at(-1)).toEqual({ action: "add.roofChimney", why: "off_face" });
+  expect(editor.view.menu?.items.at(-2)).toEqual({ action: "add.roofChimney", why: "off_face" });
 });
 
 test("in Select the add list adds a chimney nearest the selected face's middle, picked", () => {
@@ -106,11 +106,11 @@ test("in Select the add list adds a chimney nearest the selected face's middle, 
 
   editor.act("level.modules");
 
-  expect(editor.view.chimneys).toBe(false);
+  expect(editor.view.roofItems).toBe(false);
 
   clickAt(editor, ON_FACE);
 
-  expect(editor.view.chimneys).toBe(true);
+  expect(editor.view.roofItems).toBe(true);
 
   calls.length = 0;
   editor.act("add.roofChimney");
@@ -131,7 +131,7 @@ test("in Select the add list offers no chimney in Dach", () => {
 
   clickAt(editor, ON_FACE);
 
-  expect(editor.view.chimneys).toBe(false);
+  expect(editor.view.roofItems).toBe(false);
 });
 
 test("in Select Duplicate copies a chimney beside it and picks the copy", () => {

@@ -24,7 +24,7 @@
 
   /** Nothing can be added at this level and selection. */
   const empty = $derived(
-    !view.dormers && !view.openings && !view.chimneys && !view.obstacles && !drawing,
+    !view.dormers && !view.openings && !view.roofItems && !view.obstacles && !drawing,
   );
 
   /** An addition chosen: the sheet closes, and the item is placed. */
@@ -70,7 +70,7 @@
     {#if view.openings}
       <EditorAdds onact={add} />
     {/if}
-    {#if view.chimneys}
+    {#if view.roofItems}
       <EditorRoofAdds onact={add} />
     {/if}
     {#if view.obstacles}

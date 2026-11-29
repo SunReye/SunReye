@@ -4,7 +4,7 @@
 import type { AddedBalcony } from "./balcony.d.ts";
 import type { AddedCarPlace, AddedFence, AddedGroundSurface } from "./ground.d.ts";
 import type { AddedObstacle } from "./obstacle.d.ts";
-import type { AddedChimney } from "./roof-item.d.ts";
+import type { AddedChimney, AddedExistingPv, AddedRoofWindow } from "./roof-item.d.ts";
 
 export type * from "./balcony.d.ts";
 
@@ -82,6 +82,8 @@ export type AddedObject =
   | AddedOpening
   | AddedBalcony
   | AddedChimney
+  | AddedRoofWindow
+  | AddedExistingPv
   | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle }
   | AddedGroundSurface
   | AddedCarPlace
@@ -124,8 +126,9 @@ export type AddedPlace =
  * material. `frame`: off-white clay, an opening's bars, sills and canopies, a box, a pole.
  * `glass`: a pane. `lit`: a pane lit from inside, glass by day that glows as the night comes on.
  * `leaf`: a door's leaf. `crown`: a tree's crown and a hedge, clay with a breath of green. `trunk`:
- * clay with a breath of wood. A ground surface's finish names its own flat grey, each a step apart
- * from the studio floor and the others; `parking` is a car place's. */
+ * clay with a breath of wood. `module`: existing PV's dark field. A ground surface's finish names
+ * its own flat grey, each a step apart from the studio floor and the others; `parking` is a car
+ * place's. */
 export type Finish =
   | "frame"
   | "glass"
@@ -133,6 +136,7 @@ export type Finish =
   | "leaf"
   | "crown"
   | "trunk"
+  | "module"
   | "lawn"
   | "paving"
   | "driveway"
@@ -149,5 +153,5 @@ export type GroundHandle =
   | { readonly handle: "depth"; readonly value: number }
   /** A cylinder's, or a tree's crown's. */
   | { readonly handle: "radius"; readonly value: number }
-  /** A hedge's, along its x. */
+  /** A hedge's, along its x. A roof window's, up the roof: its upper side goes. */
   | { readonly handle: "length"; readonly value: number };

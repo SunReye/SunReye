@@ -4,7 +4,7 @@
 import type { Operation } from "@sunreye/scene";
 import { documentOf } from "./editor.harness.ts";
 
-const GABLE: Operation = {
+export const GABLE: Operation = {
   op: "placeRoof",
   roof: "satteldach",
   corner: [-5, -4],

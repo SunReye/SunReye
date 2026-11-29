@@ -48,8 +48,10 @@ pub enum Struck {
     Wall,
     /// A window or a door, drawn in front of its wall.
     Opening,
-    /// A roof item of a kind, drawn on its face: a roof chimney.
+    /// A roof item of a kind, drawn on its face: a roof chimney or a roof window.
     RoofItem,
+    /// Existing PV, drawn on its face: picked, read and deleted only.
+    ExistingPv,
     /// A balcony, out from its wall.
     Balcony,
     /// A box, a cylinder, a tree or a hedge: its building and part are its own id, as for all
@@ -216,6 +218,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         Struck::Face
         | Struck::Opening
         | Struck::RoofItem
+        | Struck::ExistingPv
         | Struck::Balcony
         | Struck::Obstacle
         | Struck::GroundSurface

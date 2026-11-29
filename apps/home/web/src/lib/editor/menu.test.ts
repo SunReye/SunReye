@@ -138,7 +138,7 @@ test("in Select in Module a right click on a roof selects its face and offers it
 
   expect(editor.view.selection).toEqual([A.face]);
   // A roof face is not moved, turned, sized or copied, and Module never deletes it; a roof
-  // chimney is added on it (#948).
+  // chimney or a roof window is added on it (#948, #949).
   expect(editor.view.menu?.items).toEqual([
     { action: "move", why: "wrong_kind" },
     { action: "rotate", why: "wrong_kind" },
@@ -147,6 +147,7 @@ test("in Select in Module a right click on a roof selects its face and offers it
     { action: "delete", why: "roof_not_here" },
     { action: "properties" },
     { action: "add.roofChimney" },
+    { action: "add.roofWindow" },
   ]);
 });
 

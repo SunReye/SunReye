@@ -99,6 +99,7 @@ test("a front door is drawn with its leaf in the darker grey", () => {
     leaf: TONE.metal,
     crown: TONE.foliage,
     trunk: TONE.wood,
+    module: 0x0d1218,
     ...GROUND,
   };
 

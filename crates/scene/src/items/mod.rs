@@ -9,14 +9,19 @@
 mod balcony;
 mod chimney;
 pub mod draw;
+mod existing_pv;
 pub mod lying;
 mod opening;
+mod pane;
+mod roof_window;
 mod wall;
 
 pub use balcony::Balcony;
 pub use chimney::Chimney;
+pub use existing_pv::ExistingPv;
 pub use lying::Lying;
 pub use opening::{Light, Opening, OpeningKind};
+pub use roof_window::Window;
 pub use wall::Wall;
 
 use crate::flat::{Flat, NEAR};

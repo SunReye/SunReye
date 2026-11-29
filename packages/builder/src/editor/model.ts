@@ -6,7 +6,7 @@
 // roof view, all but its face and the roof items on it at half opacity; the night light of its
 // lit panes (#946). It holds what the engine answered and nothing it could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
-import type { Answer, Id, Mesh as Answered } from "@sunreye/scene";
+import type { Answer, Derived, Id, Mesh as Answered } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -27,6 +27,12 @@ const NONE: readonly never[] = [];
 
 /** The red a refusal's meshes are drawn in. */
 const RED = 0xef4444;
+
+/** Whether `value` is a roof item of a kind, which lies on a face. */
+const isLying = (
+  value: Derived,
+): value is Extract<Derived, { readonly kind: "roofChimney" | "roofWindow" | "existingPv" }> =>
+  value.kind === "roofChimney" || value.kind === "roofWindow" || value.kind === "existingPv";
 
 export class Model {
   /** What the studio's sun shades and its occlusion darkens: the meshes and nothing else. */
@@ -70,8 +76,7 @@ export class Model {
   show({ changed, deleted }: Answer): boolean {
     let moved = false;
 
-    for (const [id, value] of changed.derived)
-      if (value.kind === "roofChimney") this.#onFace.set(id, value.face);
+    for (const [id, value] of changed.derived) if (isLying(value)) this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 

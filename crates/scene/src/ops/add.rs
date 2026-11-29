@@ -37,6 +37,12 @@ pub enum Object {
         depth: Option<f64>,
         height: Option<f64>,
     },
+    RoofWindow {
+        width: Option<f64>,
+        length: Option<f64>,
+    },
+    /// Modules already on a roof face that stay: the sizes are given.
+    ExistingPv { width: f64, length: f64 },
     Balcony {
         width: Option<f64>,
         floor: Option<f64>,
@@ -113,6 +119,8 @@ impl Object {
                 depth,
                 height,
             } => Made::Roof(lying::chimney([width, depth, height])),
+            Self::RoofWindow { width, length } => Made::Roof(lying::window([width, length])),
+            Self::ExistingPv { width, length } => Made::Roof(lying::existing_pv(width, length)),
             Self::Obstacle { obstacle } => Made::Ground(Grounded::Obstacle(obstacle)),
             Self::GroundSurface(surface) => Made::Ground(Grounded::Surface(surface)),
             Self::CarPlace(place) => Made::Ground(Grounded::CarPlace(place)),
@@ -322,14 +330,8 @@ fn lie(scene: &mut Scene, id: Id, object: RoofKind, place: Place) -> Result<(), 
             })?;
     }
 
-    if let Some(code) = lying.broken(&frame) {
-        let ids = if code == Code::InvalidNumber {
-            Vec::new()
-        } else {
-            vec![face]
-        };
-
-        return Err(Refusal { code, ids });
+    if let Some(refusal) = lying.broken(building, &frame) {
+        return Err(refusal);
     }
 
     building.items.push(lying.item());

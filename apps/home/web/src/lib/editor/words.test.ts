@@ -31,6 +31,7 @@ const WHYS: readonly Why[] = [
   "overlapping_opening",
   "overlapping_balcony",
   "overlapping_part",
+  "overlapping_roof_item",
   "past_wall_end",
   "touching_building",
   "unknown_field",

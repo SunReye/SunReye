@@ -18,6 +18,8 @@ const ROWS = {
   frontDoor: m.editor_row_front_door,
   garageDoor: m.editor_row_garage_door,
   roofChimney: m.editor_row_roof_chimney,
+  roofWindow: m.editor_row_roof_window,
+  existingPv: m.editor_row_existing_pv,
   balcony: m.editor_row_balcony,
   box: m.editor_row_box,
   cylinder: m.editor_row_cylinder,
@@ -27,6 +29,13 @@ const ROWS = {
   fence: m.editor_row_fence,
   carPlace: m.editor_row_car_place,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
+
+/** What a roof item is called where no row names it. */
+const ITEM_TITLES = new Map<string, () => string>([
+  ["roofChimney", m.editor_roof_chimney],
+  ["roofWindow", m.editor_roof_window],
+  ["existingPv", m.editor_existing_pv],
+]);
 
 /** What a row calls its object: its name, else its kind and number. */
 export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
@@ -85,7 +94,9 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
 
   if (row !== undefined) return rowWords(row);
 
-  if (one.values?.kind === "roofChimney") return m.editor_roof_chimney();
+  const item = ITEM_TITLES.get(one.values?.kind ?? "");
+
+  if (item !== undefined) return item();
 
   return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
 }

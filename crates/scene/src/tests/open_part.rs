@@ -198,6 +198,8 @@ fn an_open_part_s_wall_items_need_a_new_place_until_the_mark_is_cleared() {
         | Derived::Point { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }

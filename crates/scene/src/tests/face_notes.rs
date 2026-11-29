@@ -25,6 +25,8 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         | Derived::WallItem { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
