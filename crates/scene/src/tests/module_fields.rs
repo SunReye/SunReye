@@ -213,14 +213,20 @@ fn the_edits_of_other_objects_refuse_a_module_its_field_and_its_type() {
     for id in [13, 14, 15] {
         let mut engine = laid();
         let saved = engine.save().unwrap();
+        // A module and a field move, and a module turns, as modules do (ADR 31).
+        let moves = (id == 13).then(|| json!({"op": "move", "ids": [id], "offset": [1.0, 0.0]}));
+        let turns = (id != 15)
+            .then(|| json!({"op": "rotate", "ids": [id], "centre": [0.0, 0.0], "angle": 90.0}));
 
         for call in [
-            json!({"op": "move", "ids": [id], "offset": [1.0, 0.0]}),
-            json!({"op": "rotate", "ids": [id], "centre": [0.0, 0.0], "angle": 10.0}),
             json!({"op": "resize", "id": id, "handle": "width", "value": 2.0}),
             json!({"op": "duplicate", "ids": [id]}),
             json!({"op": "set", "ids": [id], "property": "setback", "value": 0.5}),
-        ] {
+        ]
+        .into_iter()
+        .chain(moves)
+        .chain(turns)
+        {
             assert!(apply(&mut engine, &call).is_err(), "{call}");
         }
 

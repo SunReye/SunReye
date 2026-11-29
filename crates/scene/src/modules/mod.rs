@@ -5,6 +5,7 @@
 pub mod fit;
 pub mod free;
 pub mod laying;
+pub mod moving;
 pub mod settle;
 mod sheet;
 
@@ -88,6 +89,42 @@ impl ModuleField {
             Carrier::RoofFace { part, face } => (part, face),
         }
     }
+}
+
+/// The modules among `ids` in `scene`.
+pub fn among(scene: &crate::scene::Scene, ids: &[Id]) -> Vec<Id> {
+    let fields = scene.buildings.iter().flat_map(|building| &building.fields);
+    let held: Vec<Id> = fields
+        .flat_map(|field| field.modules.iter().map(|module| module.id))
+        .collect();
+
+    ids.iter().copied().filter(|id| held.contains(id)).collect()
+}
+
+/// The modules `ids` name in `scene`, a field naming all its own, and the ids that name neither.
+pub fn spread(scene: &crate::scene::Scene, ids: &[Id]) -> (Vec<Id>, Vec<Id>) {
+    let fields: Vec<&ModuleField> = scene
+        .buildings
+        .iter()
+        .flat_map(|building| &building.fields)
+        .collect();
+    let mut modules = Vec::new();
+    let mut others = Vec::new();
+
+    for &id in ids {
+        if let Some(field) = fields.iter().find(|field| field.id == id) {
+            modules.extend(field.modules.iter().map(|module| module.id));
+        } else if fields
+            .iter()
+            .any(|field| field.modules.iter().any(|module| module.id == id))
+        {
+            modules.push(id);
+        } else {
+            others.push(id);
+        }
+    }
+
+    (modules, others)
 }
 
 /// Metres a module of `datasheet` reaches across its face and up it, lying `orientation`.
