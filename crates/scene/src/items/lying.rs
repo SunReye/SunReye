@@ -415,12 +415,11 @@ fn changed(frame: &Frame, lying: &Lying, change: Change) -> Option<Lying> {
 /// A roof window `lying` changed as `change` says, on `frame`: moved, turned, or sized by its
 /// width or its length.
 fn window_changed(frame: &Frame, lying: &Lying, window: Window, change: Change) -> Lying {
-    let [across, up] = chimney::axes(frame, window.turn);
-    let shifted = |[x, z]: Flat, by: f64| {
-        [
-            lying.centre[0] + x * by / 2.0,
-            lying.centre[1] + z * by / 2.0,
-        ]
+    // The middle goes half the growth along the pane's own axis, as it stands on the roof.
+    let shifted = |own: Flat| {
+        let by = window.pane().plan(frame, own);
+
+        [lying.centre[0] + by[0], lying.centre[1] + by[1]]
     };
     let (centre, window) = match change {
         Change::Turned(angle) => (
@@ -431,12 +430,11 @@ fn window_changed(frame: &Frame, lying: &Lying, window: Window, change: Change) 
             },
         ),
         Change::Width(width) => (
-            shifted(across, width - window.width),
+            shifted([(width - window.width) / 2.0, 0.0]),
             Window { width, ..window },
         ),
-        // The upper side goes: seen from above its length is as much shorter as the pitch makes it.
         Change::Length(length) => (
-            shifted(up, (length - window.length) * frame.flattening()),
+            shifted([0.0, (length - window.length) / 2.0]),
             Window { length, ..window },
         ),
         Change::Moved([x, z]) => ([lying.centre[0] + x, lying.centre[1] + z], window),

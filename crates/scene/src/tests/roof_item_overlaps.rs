@@ -84,9 +84,10 @@ fn the_box_round_a_turned_window_is_what_keeps_a_chimney_off_it() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     let slim = json!({"width": 1.0, "length": std::f64::consts::SQRT_2 / 4.0});
 
-    // A pane 1 m by 0.25 m seen from above, turned 45°, covers a box 0.884 m square, x 4.558 to
-    // 5.442; its own corner there is cut off, so a chimney from x 5.4 and z 6.4 is clear of the
-    // pane itself but not of its box.
+    // A pane 1 m by 0.354 m on the roof, turned 45° in its face, lies along a diagonal: its box
+    // seen from above is 0.957 m across, x 4.521 to 5.479, and 0.677 m up, z 5.662 to 6.338. Its
+    // north-east corner is empty, so a chimney from x 5.4 and up to z 5.75 is clear of the pane
+    // itself but not of its box.
     apply(&mut engine, &window(11, [5.0, 6.0], &slim)).unwrap();
     apply(
         &mut engine,
@@ -94,10 +95,10 @@ fn the_box_round_a_turned_window_is_what_keeps_a_chimney_off_it() {
     )
     .unwrap();
     assert_eq!(
-        apply(&mut engine, &chimney(11, [5.7, 6.7], &json!({}))),
+        apply(&mut engine, &chimney(11, [5.7, 5.45], &json!({}))),
         refused(Code::OverlappingRoofItem, &[13])
     );
-    apply(&mut engine, &chimney(11, [6.0, 6.7], &json!({}))).unwrap();
+    apply(&mut engine, &chimney(11, [6.0, 5.45], &json!({}))).unwrap();
     assert_eq!(
         micro(&read(&engine, 13))["turn"],
         json!(45.0),

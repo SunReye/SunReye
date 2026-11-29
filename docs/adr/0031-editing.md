@@ -287,6 +287,13 @@ Everything else stays visible and is not pickable.
 - *Reads.* `pick` strikes a chimney as a `roofItem`; `elements` lists it as `roofChimney`; its values are its place, size, turn, its foot's four corners and its top. A right click on a roof face keeps the face spot, as a wall's keeps the wall spot.
 - *Editor.* In Module a chimney is picked as a roof item; Move's arrows and Rotate's ring act on it as on any selection, so the ring in its face is built; in Resize three handles stand on its lid: its right edge, its upper edge and its middle. The Modules level lists it under its building after the faces, "Schornstein 1"; a selected face or chimney offers it in the add list and the phone's "+".
 
+**(amended 2026-11-29, #949)** What roof windows and existing PV brought to the operations and the editor; ADR 35's *Roof windows and existing PV as built* has the detail:
+- *Add* takes `roofWindow` (width and length, each its usual size where left out) and `existingPv` (both required) on a roof face as a roof chimney is placed; the builder adds only the window.
+- *Move*, *Rotate*, *Resize* and *Duplicate* take a roof window as a roof chimney, with Resize's `width` and `length` (a chimney takes no `length`, a window no `depth` or `height`: `wrong_kind`). A move, a size or a place that lands on another roof item but two chimneys is refused (`overlapping_roof_item`), naming the item, then what is in the way.
+- Existing PV is read and deleted: Move, Rotate, Resize and Duplicate refuse it (`wrong_kind`).
+- *Reads.* `pick` strikes a window as a `roofItem` and existing PV as `existingPv`; `elements` lists them as `roofWindow` and `existingPv`.
+- *Editor.* Existing PV is its own pickable kind, `existingPv`, in Module; the menu and keys offer it Delete and Properties only and no handle stands on it. A window's Resize handles stand on its pane's right edge (width) and upper edge (length, along the roof).
+
 ## Open
 
 - **Module and wiring operations** (step 3, #910). The names and arguments of clearing a face, keeping an auto-string proposal and attaching an optimizer or micro-inverter.

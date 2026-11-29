@@ -2,7 +2,6 @@
 //! width across the slope and its length up it on the roof, so its footprint seen from above is
 //! as long up the face as the pitch foreshortens it. A pane may be turned in its face.
 
-use super::chimney::axes;
 use super::draw::Drawing;
 use crate::Code;
 use crate::flat::Flat;
@@ -42,25 +41,37 @@ impl Pane {
             && self.turn.is_finite()
     }
 
-    /// Its corners about `centre` with the half sizes `half` across and up its own axes, level,
-    /// from its own lower left, counter-clockwise seen from above.
-    fn corners(&self, frame: &Frame, centre: Flat, half: [f64; 2]) -> [Flat; 4] {
-        let [across, up] = axes(frame, self.turn);
-        let [wide, deep] = half;
+    /// The level offset in plan of the roof offset `[across, up]` along the pane's own axes: they
+    /// are turned `turn` degrees in the face, on the roof, and only the part up the slope is
+    /// shorter seen from above.
+    pub fn plan(&self, frame: &Frame, [across, up]: Flat) -> Flat {
+        let (sin, cos) = self.turn.to_radians().sin_cos();
+        let (right, high) = (
+            across * cos + up * sin,
+            (up * cos - across * sin) * frame.flattening(),
+        );
 
-        [[-wide, -deep], [wide, -deep], [wide, deep], [-wide, deep]].map(|[a, u]| {
-            [
-                centre[0] + a * across[0] + u * up[0],
-                centre[1] + a * across[1] + u * up[1],
-            ]
+        [
+            right * frame.across[0] + high * frame.up[0],
+            right * frame.across[1] + high * frame.up[1],
+        ]
+    }
+
+    /// Its corners about `centre` with the half sizes `half` on the roof, from its own lower left,
+    /// counter-clockwise seen from above.
+    fn corners(&self, frame: &Frame, centre: Flat, half: [f64; 2]) -> [Flat; 4] {
+        let [wide, long] = half;
+
+        [[-wide, -long], [wide, -long], [wide, long], [-wide, long]].map(|own| {
+            let by = self.plan(frame, own);
+
+            [centre[0] + by[0], centre[1] + by[1]]
         })
     }
 
     /// Its footprint about `centre` on `frame`, seen from above.
     pub fn footprint(&self, frame: &Frame, centre: Flat) -> [Flat; 4] {
-        let deep = self.length * frame.flattening() / 2.0;
-
-        self.corners(frame, centre, [self.width / 2.0, deep])
+        self.corners(frame, centre, [self.width / 2.0, self.length / 2.0])
     }
 
     /// Its corners on the roof, `lift` metres above it.
@@ -80,12 +91,15 @@ impl Pane {
 
     /// A window's pane: four bars of a frame, then the glass inset in it and under them.
     pub fn framed(&self, frame: &Frame, centre: Flat, drawing: &mut Drawing) {
-        let deep = self.length * frame.flattening() / 2.0;
-        let bar = BAR.min(self.width / 4.0).min(deep * 2.0 / 4.0);
+        let bar = BAR.min(self.width / 4.0).min(self.length / 4.0);
         let lift =
             |corners: [Flat; 4], by: f64| corners.map(|at| [at[0], frame.height(at) + by, at[1]]);
-        let outer = lift(self.corners(frame, centre, [self.width / 2.0, deep]), BARS);
-        let inner_flat = self.corners(frame, centre, [self.width / 2.0 - bar, deep - bar]);
+        let outer = lift(self.footprint(frame, centre), BARS);
+        let inner_flat = self.corners(
+            frame,
+            centre,
+            [self.width / 2.0 - bar, self.length / 2.0 - bar],
+        );
         let inner = lift(inner_flat, BARS);
 
         for (side, next) in (0..4).zip((0..4).cycle().skip(1)) {

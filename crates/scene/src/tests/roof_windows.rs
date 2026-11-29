@@ -205,3 +205,35 @@ fn a_document_with_a_window_without_a_size_or_with_a_field_it_has_not_is_refused
     );
     assert!(loaded.load(&unknown).is_err());
 }
+
+#[test]
+fn a_turned_window_keeps_its_size_on_the_roof_and_only_its_up_is_foreshortened() {
+    let mut engine = windowed();
+
+    apply(
+        &mut engine,
+        &json!({"op": "rotate", "ids": [13], "centre": [0.0, 0.0], "angle": 90.0}),
+    )
+    .unwrap();
+
+    // 1 m by √2 m on the roof, turned a quarter: √2 m across the slope, and 1 m up the roof,
+    // which seen from above on this 45° face is 0.707 m. From its own lower left.
+    assert_eq!(
+        micro(&read(&engine, 13))["footing"],
+        json!([
+            [4.292_893, 5.353_553, 5.646_447],
+            [4.292_893, 4.646_447, 6.353_553],
+            [5.707_107, 4.646_447, 6.353_553],
+            [5.707_107, 5.353_553, 5.646_447]
+        ])
+    );
+
+    // Its width then runs down the slope: its right side goes, so a pane 1 m wider has its middle
+    // half a metre along its own across, which seen from above is 0.35 m toward the eave.
+    apply(
+        &mut engine,
+        &json!({"op": "resize", "id": 13, "handle": "width", "value": 2.0}),
+    )
+    .unwrap();
+    assert_eq!(micro(&read(&engine, 13))["centre"], json!([5.0, 6.353_553]));
+}
