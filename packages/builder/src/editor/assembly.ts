@@ -42,6 +42,7 @@ export function assembled(
     },
     inForce,
     running: () => drag.running,
+    middle: () => views.middle(),
   });
 
   const { session } = surfaces;

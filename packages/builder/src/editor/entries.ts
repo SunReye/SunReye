@@ -4,6 +4,7 @@ import type { Id, Operation, Property } from "@sunreye/scene";
 import { isSizing, sizing, type Sizing } from "./adding.ts";
 import type { Known } from "./known.ts";
 import type { Measure, Measuring } from "./measures.ts";
+import { groundSizing, isGroundSizing, type GroundSizing } from "./obstacle-handles.ts";
 
 export type Entry =
   | { readonly day: string }
@@ -11,8 +12,8 @@ export type Entry =
   | {
       readonly id: Id;
       /** A part's eave height above what it stands on, a roof face's pitch, a building's or
-       * part's measure, or an opening's size. */
-      readonly field: "eaveHeight" | "pitch" | Measure | Sizing;
+       * part's measure, an opening's or an obstacle's size. */
+      readonly field: "eaveHeight" | "pitch" | Measure | Sizing | GroundSizing;
       readonly value: number;
     };
 
@@ -30,6 +31,8 @@ export function settingOf(
   if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
 
   if (isSizing(field)) return sizing(id, field, value);
+
+  if (isGroundSizing(field)) return groundSizing(id, field, value);
 
   if (field !== "eaveHeight") return measure(id, field, value);
 

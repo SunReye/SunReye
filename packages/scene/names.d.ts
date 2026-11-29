@@ -1,6 +1,10 @@
 // What the engine's operations name (ADRs 30, 31, 35): ids, ready shapes, templates, and what
 // `add` adds and where.
 
+import type { AddedObstacle } from "./obstacle.d.ts";
+
+export type * from "./obstacle.d.ts";
+
 /** An element's permanent id. */
 export type Id = number;
 
@@ -76,7 +80,7 @@ export type AddedObject =
       /** Metres along its wall. */
       readonly width?: number;
       readonly height?: number;
-      /** Metres from the wall's foot under it, at its highest, to its lower side; a door's is 0. */
+      /** Metres from the wall's foot under it, at its highest, to its lower side; a door's 0. */
       readonly sill?: number;
     }
   | {
@@ -86,7 +90,9 @@ export type AddedObject =
       readonly width?: number;
       readonly depth?: number;
       readonly height?: number;
-    };
+    }
+  /** On the ground only. */
+  | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle };
 
 /** Where `add` adds it. */
 export type AddedPlace =
@@ -102,8 +108,26 @@ export type AddedPlace =
    * never moved elsewhere to fit. */
   | { readonly spot: WallSpot }
   /** A roof item on a roof face, its centre there, never anywhere else: as at a face spot. */
-  | FaceSpot;
+  | FaceSpot
+  /** On the ground, its middle at x and z: a ground spot, or the ground under the screen's
+   * middle. Only an obstacle; anything else there, and an obstacle anywhere else, is refused
+   * (`wrong_kind`). */
+  | { readonly ground: readonly [number, number] };
 
 /** What a part of an item is drawn as (ADR 35 *Look*): the engine names it, the host has the
- * material. `frame`: clay bars, sills and canopies. `glass`: a pane. `leaf`: a door's leaf. */
-export type Finish = "frame" | "glass" | "leaf";
+ * material. `frame`: off-white clay, an opening's bars, sills and canopies, a box, a pole.
+ * `glass`: a pane. `leaf`: a door's leaf. `crown`: a tree's crown and a hedge, clay with a breath
+ * of green. `trunk`: clay with a breath of wood. */
+export type Finish = "frame" | "glass" | "leaf" | "crown" | "trunk";
+
+/** Resize's handles for what stands on the ground, beside `width` (a box's, along its x) and
+ * `height` (any obstacle's). Its corner or centre stays; a size that is no positive number, or a
+ * crown that would reach the ground, is refused, dragged too: the last valid size stays. A handle
+ * its kind has not is refused (`wrong_kind`). */
+export type GroundHandle =
+  /** A box's or a hedge's, along its z. A roof chimney's: its upper side goes up the slope. */
+  | { readonly handle: "depth"; readonly value: number }
+  /** A cylinder's, or a tree's crown's. */
+  | { readonly handle: "radius"; readonly value: number }
+  /** A hedge's, along its x. */
+  | { readonly handle: "length"; readonly value: number };

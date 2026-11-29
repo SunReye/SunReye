@@ -3,9 +3,10 @@
 import { m } from "../paraglide/messages.js";
 import type { Sizing } from "./adding.ts";
 import type { Measure, Measured } from "./measures.ts";
+import { sizesOf, type GroundSizing, type ObstacleValue } from "./obstacle-handles.ts";
 import type { Inspected } from "./picking.ts";
 
-export type Field = "eaveHeight" | "pitch" | Measure | Sizing;
+export type Field = "eaveHeight" | "pitch" | Measure | Sizing | GroundSizing;
 
 /** One row: a number shown with `digits` decimals, typed into where it has a field. */
 export interface Shown {
@@ -78,6 +79,25 @@ const chimneyOf = (values: Extract<Inspected["values"], { kind: "roofChimney" }>
 const placeless = ({ values }: Inspected): boolean =>
   (values?.kind === "opening" || values?.kind === "roofChimney") && values.needsNewPlace;
 
+/** What each obstacle's size is called. */
+const GROUND_LABELS = {
+  obstacleWidth: m.editor_field_width,
+  obstacleDepth: m.editor_field_depth,
+  obstacleLength: m.editor_field_length,
+  obstacleHeight: m.editor_field_tall,
+  obstacleRadius: m.editor_field_radius,
+} satisfies Record<GroundSizing, () => string>;
+
+/** An obstacle's sizes, each typed as Resize sizes it. */
+const obstacleOf = (values: Readonly<ObstacleValue>): Group => ({
+  title: m.editor_size(),
+  rows: sizesOf(values).map(([field, value]) => metres(GROUND_LABELS[field](), value, field)),
+});
+
+/** The size rows of `one`: an obstacle's own, a building's or part's measured. */
+const rowsOf = (one: Inspected, own: Measured | undefined): readonly Shown[] =>
+  one.values?.kind === "obstacle" ? obstacleOf(one.values).rows : sizeOf(one, own);
+
 /** What is to be known of `inspected` beside their numbers: that an item needs a new place. */
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
   inspected.some((one) => placeless(one)) ? [m.editor_needs_new_place()] : [];
@@ -107,7 +127,7 @@ export function groupsOf(one: Inspected, measured?: Measured): readonly Group[] 
   if (owned !== undefined) return [owned];
 
   const own = measured?.id === one.id ? measured : undefined;
-  const size = sizeOf(one, own);
+  const size = rowsOf(one, own);
 
   return [
     ...(size.length > 0 ? [{ title: m.editor_size(), rows: size }] : []),

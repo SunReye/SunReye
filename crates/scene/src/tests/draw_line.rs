@@ -23,7 +23,8 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
             | Derived::WallItem { .. }
             | Derived::Opening { .. }
             | Derived::RoofItem { .. }
-            | Derived::RoofChimney { .. } => panic!("{id:?} is no edge"),
+            | Derived::RoofChimney { .. }
+            | Derived::Obstacle { .. } => panic!("{id:?} is no edge"),
         });
 
     lengths.collect()

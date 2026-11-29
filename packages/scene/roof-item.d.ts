@@ -1,7 +1,16 @@
-// What the engine reads of a roof item of a kind (ADR 35), beside `Derived` in `engine.d.ts`.
+// What the engine reads of a roof item (ADR 35), beside `Derived` in `engine.d.ts`.
 
 import type { Position } from "./engine.d.ts";
 import type { Id } from "./names.d.ts";
+
+/** A roof item only a place: its face's part and its plan position on it. */
+export interface RoofItemValues {
+  readonly kind: "roofItem";
+  readonly part: Id;
+  readonly face: Id;
+  readonly centre: readonly [number, number];
+  readonly needsNewPlace: boolean;
+}
 
 /** A roof chimney: an upright box on a roof face. Its mesh is under its id; a ray strikes it as a
  * `roofItem`. */

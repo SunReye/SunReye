@@ -6,6 +6,7 @@
 import type { Id, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
 import type { ChimneyHandle } from "./chimney-handles.ts";
+import type { ObstacleHandle } from "./obstacle-handles.ts";
 import type { OpeningHandle } from "./opening-handles.ts";
 
 /** Where the gizmo stands: over the middle of the selection, on its top. */
@@ -81,7 +82,8 @@ export type Handle =
   | Sizer
   | EditHandle
   | OpeningHandle
-  | ChimneyHandle;
+  | ChimneyHandle
+  | ObstacleHandle;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;

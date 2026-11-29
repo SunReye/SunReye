@@ -2,11 +2,13 @@ use serde::Deserialize;
 
 use super::{selection, shape};
 use crate::draft::Draft;
-use crate::flat::Flat;
+use crate::flat::{self, Flat};
+use crate::ground;
 use crate::items::lying;
 use crate::{Code, Id, Refusal};
 
-/// Turns a group of buildings, parts and points about a centre: written into their points.
+/// Turns a group of buildings, parts, points and what stands on the ground about a centre:
+/// written into their points, corners and centres, and a box's or a hedge's rotation.
 ///
 /// Or turns roof items (ADR 35), each in its own face about its own centre: they turn alone.
 #[derive(Clone, Debug, Deserialize)]
@@ -34,22 +36,33 @@ impl Rotate {
         }
 
         let turned = about(self.centre, self.angle);
-        let moved = selection::moved(draft.scene, &self.ids);
+        let (lying, ids): (Vec<Id>, Vec<Id>) = self
+            .ids
+            .iter()
+            .partition(|id| ground::holds(draft.scene, **id));
+
+        for on in &mut draft.scene.ground {
+            if lying.contains(&on.id()) {
+                on.turned(&turned, self.angle);
+            }
+        }
+
+        let moved = selection::moved(draft.scene, &ids);
         let touching = shape::touching(draft.scene, &moved);
 
-        for corner in selection::fixed(draft.scene, &self.ids)? {
+        for corner in selection::fixed(draft.scene, &ids)? {
             [corner[0], corner[2]] = turned([corner[0], corner[2]]);
         }
 
-        for point in selection::points(draft.scene, &self.ids)? {
+        for point in selection::points(draft.scene, &ids)? {
             [point.x, point.z] = turned([point.x, point.z]);
         }
 
-        for centre in selection::centres(draft.scene, &self.ids) {
+        for centre in selection::centres(draft.scene, &ids) {
             *centre = turned(*centre);
         }
 
-        selection::recipes(draft.scene, &self.ids, |recipe| {
+        selection::recipes(draft.scene, &ids, |recipe| {
             recipe.turn(&turned, self.angle);
         })?;
 
@@ -84,7 +97,7 @@ impl Rotate {
 
 /// Where a plan position lands, turned `angle` degrees clockwise seen from above about `centre`.
 pub(super) fn about([x, z]: Flat, angle: f64) -> impl Fn(Flat) -> Flat {
-    let (sin, cos) = turn(angle);
+    let (sin, cos) = flat::turn(angle);
 
     move |[at_x, at_z]| {
         // North, -z, turns to east, +x.
@@ -94,24 +107,5 @@ pub(super) fn about([x, z]: Flat, angle: f64) -> impl Fn(Flat) -> Flat {
             x + (east * cos - south * sin),
             z + (east * sin + south * cos),
         ]
-    }
-}
-
-/// The sine and cosine of `angle` degrees. A quarter turn's are whole, so that a building turned
-/// square keeps exact coordinates.
-#[expect(clippy::float_cmp, reason = "a whole quarter turn or not one")]
-fn turn(angle: f64) -> (f64, f64) {
-    let quarters = angle.rem_euclid(360.0) / 90.0;
-
-    if quarters == 0.0 {
-        (0.0, 1.0)
-    } else if quarters == 1.0 {
-        (1.0, 0.0)
-    } else if quarters == 2.0 {
-        (0.0, -1.0)
-    } else if quarters == 3.0 {
-        (-1.0, 0.0)
-    } else {
-        angle.to_radians().sin_cos()
     }
 }

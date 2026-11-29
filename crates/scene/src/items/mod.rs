@@ -7,7 +7,7 @@
 //! every one.
 
 mod chimney;
-mod draw;
+pub mod draw;
 pub mod lying;
 mod opening;
 mod wall;

@@ -3,6 +3,7 @@
 // bring objects add their kinds to the verbs that take them (#909, #910).
 import type { Code } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
+import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
@@ -23,7 +24,7 @@ export type Why = Code | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
  * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
- * on a sloped roof face, a ready roof on empty ground, an opening on a wall, or, in Roof from
+ * on a sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof from
  * lines, a step marked or the roof made. */
 export type Choice =
   | Verb
@@ -32,6 +33,7 @@ export type Choice =
   | Ready
   | Adding
   | AddingChimney
+  | Grounding
   | "step"
   | "makeRoof";
 
@@ -63,13 +65,12 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", "roofItem"],
-  rotate: ["building", "part", "point", "roofItem"],
-  resize: ["building", "part", "opening", "roofItem"],
+  move: ["building", "part", "point", "opening", "roofItem", "obstacle"],
+  rotate: ["building", "part", "point", "roofItem", "obstacle"],
+  resize: ["building", "part", "opening", "roofItem", "obstacle"],
   [EDIT_POINTS]: ["building", "part"],
-  // Obstacles and ground items join it with the engine's (#909).
-  duplicate: ["building", "part", "roofItem"],
-  delete: ["building", "part", "face", "edge", "point", "opening", "roofItem"],
+  duplicate: ["building", "part", "roofItem", "obstacle"],
+  delete: ["building", "part", "face", "edge", "point", "opening", "roofItem", "obstacle"],
   properties: [],
 };
 

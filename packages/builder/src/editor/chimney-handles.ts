@@ -4,7 +4,7 @@
 // along its own sides, and one in its lid's middle its height. Each stands on the footing the
 // engine reads, and the engine keeps a drag on the face. Loads no three.js.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Derived, Id, Reading } from "@sunreye/scene";
+import type { Derived, Id } from "@sunreye/scene";
 import type { Ray, Vec3 } from "./camera.ts";
 import type { Mode } from "./filter.ts";
 import type { Gesture } from "./gesture.ts";
@@ -29,17 +29,6 @@ const SIZED = {
   depth: ["depth", "depth"],
   top: ["height", "tall"],
 } as const;
-
-/** The one chimney `ids` name, as `reading` reads it; none for anything else. */
-export function chimneyOf(
-  { derived }: Reading,
-  ids: readonly Id[],
-): { readonly id: Id; readonly value: Chimney } | undefined {
-  const [id] = ids;
-  const value = id === undefined || ids.length > 1 ? undefined : derived.get(id);
-
-  return id !== undefined && value?.kind === "roofChimney" ? { id, value } : undefined;
-}
 
 /** Whether `handle` is one of a chimney's. */
 export const onChimney = (handle: { readonly handle: string }): handle is ChimneyHandle =>

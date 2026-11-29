@@ -32,6 +32,11 @@ const COLOURS = {
   across: 0xea580c,
   depth: 0x2563eb,
   top: 0x9333ea,
+  obstacleWidth: 0xea580c,
+  obstacleLength: 0xea580c,
+  obstacleDepth: 0x2563eb,
+  obstacleRadius: 0xea580c,
+  obstacleHeight: 0x9333ea,
 };
 
 /** What Edit shape has picked. */

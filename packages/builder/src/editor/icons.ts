@@ -2,12 +2,12 @@
 import type { Component } from "svelte";
 import AppWindow from "@lucide/svelte/icons/app-window";
 import Box from "@lucide/svelte/icons/box";
-import BrickWall from "@lucide/svelte/icons/brick-wall";
 import DoorClosed from "@lucide/svelte/icons/door-closed";
 import House from "@lucide/svelte/icons/house";
 import PenLine from "@lucide/svelte/icons/pen-line";
 import Square from "@lucide/svelte/icons/square";
 import Triangle from "@lucide/svelte/icons/triangle";
+import { ITEM_ICONS } from "./item-icons.ts";
 import type { RowName } from "./listing.ts";
 
 export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>> = {
@@ -20,5 +20,5 @@ export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>>
   frenchWindow: AppWindow,
   frontDoor: DoorClosed,
   garageDoor: DoorClosed,
-  roofChimney: BrickWall,
+  ...ITEM_ICONS,
 };

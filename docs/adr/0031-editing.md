@@ -273,6 +273,11 @@ Everything else stays visible and is not pickable.
 - *Adding in the editor.* A wall's menu offers the four openings after its part's verbs where the filter picks openings. One refused at the wall spot stays in the open menu with its reason in its place, and what is in its way is drawn red. The add list shows on the Buildings level and on a selected building, part or opening, and the phone's "+" wherever a wall stands: it adds on the selected building or part, a selected opening's part, else the first building that has a part. The new opening is picked.
 - *Lists.* The Buildings level lists a building's openings under it after its parts, each named by what it is and numbered among its like: "Fenster 1", "Haustür 1".
 
+**(amended 2026-11-29, #950)** What obstacles brought, in place of what is said above of the operations' kinds; ADR 35's *Obstacles as built* has the detail:
+- *Add* has a fourth place, `ground`, a point on the ground; only what stands on the ground takes it.
+- *Move, Rotate, Delete and Duplicate* take obstacles beside buildings, parts and points, one step for the group; Move refuses them beside an opening. *Resize* has their `width`, `depth`, `length`, `radius` and `height`.
+- *The ground spot* offers the obstacles, and the Surroundings level lists them and adds them under the screen's middle.
+
 
 **(amended 2026-11-29, #948)** What roof chimneys brought to the operations and the editor:
 - *Add* takes a roof chimney (`roofChimney`, its width, depth and height) on a roof face: `{part, face, centre}` exactly, which is a face spot, or `{on: face}` for the free place nearest the face's middle (`no_room` without). A wall's place takes no roof item, nor a face's an opening (`wrong_kind`).

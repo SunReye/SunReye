@@ -6,12 +6,14 @@ use super::regenerate::rename;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::{Flat, meet, shared};
+use crate::ground::{self, OnGround};
 use crate::items::lying::{self, Lying};
 use crate::scene::{Building, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
-/// Copies buildings and parts (ADR 31): the copies stand 1 m east past the originals' far
-/// side, or 1 m past what stands in the way there. The place is never refused.
+/// Copies buildings, parts and what stands on the ground (ADR 31): the copies stand 1 m east
+/// past the originals' far side, or 1 m past a building in the way there. The place is never
+/// refused.
 ///
 /// A copied building is a building of its own and keeps its recipe and items. A copied part
 /// stays a part of its building, with the parts standing on its faces and the items on it.
@@ -32,10 +34,15 @@ impl Duplicate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let lain = lying::among(draft.scene, &self.ids);
 
-        if !lain.is_empty() {
-            return self.lain(draft, &lain);
+        if lain.is_empty() {
+            self.placed(draft)
+        } else {
+            self.lain(draft, &lain)
         }
+    }
 
+    /// Copies buildings, parts and what stands on the ground, past the originals.
+    fn placed(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         self.kinds(draft.scene)?;
 
         let pieces: Vec<Piece> = draft
@@ -44,10 +51,14 @@ impl Duplicate {
             .iter()
             .filter_map(|building| self.piece(building))
             .collect();
-        let east = pieces.iter().flat_map(|piece| &piece.copy.points);
-        let (near, far) = east.fold((f64::INFINITY, f64::NEG_INFINITY), |(near, far), point| {
-            (near.min(point.x), far.max(point.x))
-        });
+        let lying: Vec<OnGround> = draft
+            .scene
+            .ground
+            .iter()
+            .filter(|on| self.ids.contains(&on.id()))
+            .cloned()
+            .collect();
+        let (near, far) = reach(&pieces, &lying);
         let mut by = if near <= far { far - near + 1.0 } else { 1.0 };
 
         // Each step lands past one more thing in the way, so the steps end.
@@ -66,6 +77,7 @@ impl Duplicate {
             // A part's copy joins its building, which keeps its id.
             piece.copy.ids().skip(usize::from(piece.host.is_some()))
         });
+        let copied = copied.chain(lying.iter().map(OnGround::id));
         let mut ids: BTreeMap<Id, Id> = copied.map(|id| (id, id)).collect();
 
         for copy in ids.values_mut() {
@@ -90,6 +102,8 @@ impl Duplicate {
                 None => hosts.push(copy),
             }
         }
+
+        laid(draft, lying, &ids, by);
 
         Ok(())
     }
@@ -134,13 +148,14 @@ impl Duplicate {
         Ok(())
     }
 
-    /// Refuses ids that are no building and no part.
+    /// Refuses ids that are no building, no part and nothing on the ground.
     fn kinds(&self, scene: &Scene) -> Result<(), Refusal> {
         let all = scene.ids();
         let copied = |id: &Id| {
-            scene.buildings.iter().any(|building| {
-                building.id == *id || building.parts.iter().any(|part| part.id == *id)
-            })
+            ground::holds(scene, *id)
+                || scene.buildings.iter().any(|building| {
+                    building.id == *id || building.parts.iter().any(|part| part.id == *id)
+                })
         };
         let (other, unknown): (Vec<Id>, Vec<Id>) = self
             .ids
@@ -211,6 +226,29 @@ impl Duplicate {
                 items,
             },
         })
+    }
+}
+
+/// How far west and east `pieces` and `lying` reach together.
+fn reach(pieces: &[Piece], lying: &[OnGround]) -> (f64, f64) {
+    let east = pieces.iter().flat_map(|piece| &piece.copy.points);
+    let reaches = east.map(|point| [point.x; 2]);
+    let reaches = reaches.chain(lying.iter().map(OnGround::reach));
+
+    reaches.fold(
+        (f64::INFINITY, f64::NEG_INFINITY),
+        |(near, far), [west, east]| (near.min(west), far.max(east)),
+    )
+}
+
+/// Lays the copies of `lying` `by` metres east, each under its id in `ids`.
+fn laid(draft: &mut Draft<'_>, lying: Vec<OnGround>, ids: &BTreeMap<Id, Id>, by: f64) {
+    for mut on in lying {
+        let id = ids.get(&on.id()).copied().unwrap_or_else(|| on.id());
+
+        on.moved([by, 0.0]);
+        on.rename(id);
+        draft.scene.ground.push(on);
     }
 }
 

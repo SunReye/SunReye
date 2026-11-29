@@ -76,29 +76,16 @@ pub fn sound(object: &RoofKind) -> bool {
     }
 }
 
-/// What `object` adds as, each size it leaves out its kind's usual one.
-pub fn usual(object: crate::Object) -> RoofKind {
-    let [width, depth, height] = chimney::USUAL;
+/// A roof chimney of the sizes `sized`, width, depth and height, each left out its usual one.
+pub fn chimney(sized: [Option<f64>; 3]) -> RoofKind {
+    let ([width, depth, height], [wide, deep, high]) = (sized, chimney::USUAL);
 
-    match object {
-        crate::Object::RoofChimney {
-            width: wide,
-            depth: deep,
-            height: high,
-        } => RoofKind::Chimney(Chimney {
-            width: wide.unwrap_or(width),
-            depth: deep.unwrap_or(depth),
-            height: high.unwrap_or(height),
-            turn: 0.0,
-        }),
-        // An opening is no roof item: it is added on a wall.
-        crate::Object::Opening { .. } => RoofKind::Chimney(Chimney {
-            width,
-            depth,
-            height,
-            turn: 0.0,
-        }),
-    }
+    RoofKind::Chimney(Chimney {
+        width: width.unwrap_or(wide),
+        depth: depth.unwrap_or(deep),
+        height: height.unwrap_or(high),
+        turn: 0.0,
+    })
 }
 
 /// The frame of the face `face` of `part` in `building`; none where the part or the face is

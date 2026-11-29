@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::ground::{ObstacleKind, OnGround};
 use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
 use crate::scene::{Building, Item, Part, Scene};
@@ -15,7 +16,7 @@ use crate::{Id, Standing};
 pub struct Element {
     pub id: Id,
     pub kind: Kind,
-    /// The building it is of; a building names itself.
+    /// The building it is of; a building, and what stands on the ground, names itself.
     pub building: Id,
     /// The part it is of: a roof face's, a wall-line edge's (the last part over it, whose wall
     /// is drawn under the edge's id), its points', an item's. None for a building, a part and a
@@ -28,6 +29,9 @@ pub struct Element {
     /// An opening's: which it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opening: Option<OpeningKind>,
+    /// An obstacle's: which it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub obstacle: Option<ObstacleKind>,
     /// A building's name, where it has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -51,11 +55,26 @@ pub enum Kind {
     Opening,
     /// A roof item of that kind.
     RoofChimney,
+    /// A box, a cylinder, a tree or a hedge on the ground.
+    Obstacle,
 }
 
 /// Every element of `scene`, by id.
 pub fn listed(scene: &Scene) -> Vec<Element> {
     let mut elements: Vec<Element> = scene.buildings.iter().flat_map(of).collect();
+
+    elements.extend(scene.ground.iter().map(|on| match on {
+        OnGround::Obstacle { id, .. } => Element {
+            id: *id,
+            kind: Kind::Obstacle,
+            building: *id,
+            part: None,
+            standing: None,
+            opening: None,
+            obstacle: Some(on.listed()),
+            name: None,
+        },
+    }));
 
     elements.sort_unstable_by_key(|element| element.id);
 
@@ -71,6 +90,7 @@ fn of(building: &Building) -> Vec<Element> {
         part,
         standing: None,
         opening: None,
+        obstacle: None,
         name: None,
     };
     let mut elements = vec![Element {
