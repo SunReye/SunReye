@@ -99,7 +99,7 @@ fn anchored(was: &Building, building: &mut Building) {
         let field = building.fields.iter_mut().find(|field| field.id == id);
 
         for module in field.into_iter().flat_map(|field| &mut field.modules) {
-            module.at = rounded(new.at(old.plan(module.at)));
+            module.at = super::rounded(new.at(old.plan(module.at)));
         }
     }
 }
@@ -122,9 +122,4 @@ fn alike(one: &Sheet, other: &Sheet) -> bool {
             .iter()
             .zip(&other.outline)
             .all(|(a, b)| near(a[0], b[0]) && near(a[1], b[1]))
-}
-
-/// A place on the micrometre, so that rounding's noise never reaches the document.
-fn rounded(at: Flat) -> Flat {
-    at.map(|value| (value * 1e6).round() / 1e6 + 0.0)
 }

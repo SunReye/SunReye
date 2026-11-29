@@ -4,6 +4,7 @@ use serde_json::Value;
 use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
+use crate::modules::{ModuleField, Orientation, fit};
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
 use crate::{Code, Id, Refusal, modules};
 
@@ -43,6 +44,11 @@ pub enum Property {
     Light(Option<Light>),
     /// A roof face's setback, metres; cleared, the usual 0.3 m (ADR 35).
     Setback(Option<f64>),
+    /// A module's, turning it a quarter about its own centre; a field's, the one a new module
+    /// takes (ADR 34).
+    Orientation(Orientation),
+    /// A field's, for all its modules at once (ADR 34).
+    ModuleType(Id),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -56,6 +62,8 @@ enum Target {
     Fence,
     /// An opening with glass.
     Glazed,
+    Module,
+    Field,
     Other,
 }
 
@@ -92,6 +100,8 @@ enum Named {
     Body,
     Light,
     Setback,
+    Orientation,
+    ModuleType,
 }
 
 impl TryFrom<Sent> for Set {
@@ -118,6 +128,8 @@ impl TryFrom<Sent> for Set {
             Named::Body => Property::Body(serde_json::from_value(value)?),
             Named::Light => Property::Light(serde_json::from_value(value)?),
             Named::Setback => Property::Setback(serde_json::from_value(value)?),
+            Named::Orientation => Property::Orientation(serde_json::from_value(value)?),
+            Named::ModuleType => Property::ModuleType(serde_json::from_value(value)?),
         };
 
         Ok(Self { ids, property })
@@ -142,6 +154,8 @@ impl Property {
             Self::Finish(GroundFinish::Fence(_)) => target == Target::Fence,
             Self::Device(_) | Self::Colour(_) | Self::Body(_) => target == Target::CarPlace,
             Self::Light(_) => target == Target::Glazed,
+            Self::Orientation(_) => matches!(target, Target::Module | Target::Field),
+            Self::ModuleType(_) => target == Target::Field,
         }
     }
 
@@ -171,7 +185,9 @@ impl Property {
             | Self::Finish(_)
             | Self::Device(_)
             | Self::Light(_)
-            | Self::Setback(_) => None,
+            | Self::Setback(_)
+            | Self::Orientation(_)
+            | Self::ModuleType(_) => None,
         }
     }
 }
@@ -199,9 +215,22 @@ impl Set {
             refuse(code, self.ids.clone())?;
         }
 
+        if let Property::ModuleType(module_type) = self.property
+            && modules::datasheet(&draft.scene.module_types, module_type).is_none()
+        {
+            refuse(Code::WrongKind, vec![module_type])?;
+        }
+
         for building in &mut draft.scene.buildings {
             self.building(building);
+            self.fields(building);
         }
+
+        if let Property::Orientation(orientation) = self.property {
+            modules::turned(draft.scene, &self.ids, |_| orientation);
+        }
+
+        self.fitted(draft.scene)?;
 
         for on in &mut draft.scene.ground {
             if self.ids.contains(&on.id()) {
@@ -262,6 +291,42 @@ impl Set {
         }
     }
 
+    /// Sets the property on the fields of `building` and on their modules that are named.
+    fn fields(&self, building: &mut Building) {
+        let fields = building.fields.iter_mut();
+
+        for field in fields.filter(|field| self.ids.contains(&field.id)) {
+            if let Property::Orientation(orientation) = self.property {
+                field.orientation = orientation;
+            } else if let Property::ModuleType(module_type) = self.property {
+                field.module_type = module_type;
+            }
+        }
+    }
+
+    /// Refuses the first module the set leaves where it does not fit.
+    fn fitted(&self, scene: &Scene) -> Result<(), Refusal> {
+        let named = |field: &ModuleField| {
+            let ids = field.modules.iter().map(|module| module.id);
+
+            ids.filter(|id| self.ids.contains(id) || self.ids.contains(&field.id))
+                .collect::<Vec<Id>>()
+        };
+
+        if !matches!(
+            self.property,
+            Property::Orientation(_) | Property::ModuleType(_)
+        ) {
+            return Ok(());
+        }
+
+        scene.buildings.iter().try_for_each(|building| {
+            let ids: Vec<Id> = building.fields.iter().flat_map(named).collect();
+
+            fit::placed(building, &scene.module_types, &ids)
+        })
+    }
+
     /// Sets `light` on `item` where it is named.
     fn item(&self, item: &mut Item, light: Light) {
         if let Item::Wall {
@@ -288,7 +353,9 @@ impl Set {
             | Property::Colour(_)
             | Property::Body(_)
             | Property::Light(_)
-            | Property::Setback(_) => {}
+            | Property::Setback(_)
+            | Property::Orientation(_)
+            | Property::ModuleType(_) => {}
         }
     }
 
@@ -313,7 +380,9 @@ impl Set {
             | Property::Device(_)
             | Property::Colour(_)
             | Property::Body(_)
-            | Property::Light(_) => {}
+            | Property::Light(_)
+            | Property::Orientation(_)
+            | Property::ModuleType(_) => {}
         }
 
         part.face_notes.retain(|kept| kept.face != face);
@@ -347,6 +416,19 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
 
         if building.parts.iter().any(|part| part.roofed(id)) {
             return Some(Target::Face);
+        }
+
+        if building.fields.iter().any(|field| field.id == id) {
+            return Some(Target::Field);
+        }
+
+        if building
+            .fields
+            .iter()
+            .flat_map(|field| &field.modules)
+            .any(|module| module.id == id)
+        {
+            return Some(Target::Module);
         }
 
         if building.items.iter().any(|item| glazed(item, id)) {

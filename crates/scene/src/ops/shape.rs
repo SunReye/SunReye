@@ -348,7 +348,12 @@ fn merge(building: &mut Building, kept: Id, gone: Id, areas: &[(Id, f64)]) {
             .collect();
 
         if let Some(larger) = larger {
-            relaid(&mut building.items, &mut building.fields, &part_merged, larger);
+            relaid(
+                &mut building.items,
+                &mut building.fields,
+                &part_merged,
+                larger,
+            );
         }
 
         for face in &mut part.faces {

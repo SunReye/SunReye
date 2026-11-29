@@ -104,6 +104,55 @@ pub const fn laid(datasheet: &Datasheet, orientation: Orientation) -> Flat {
     }
 }
 
+/// Where a module of `datasheet` at `at` lying `orientation` lies turned a quarter about its own
+/// centre: its new lower left.
+pub fn quarter(datasheet: &Datasheet, at: Flat, orientation: Orientation) -> Flat {
+    let [across, up] = laid(datasheet, orientation);
+    let half = (across - up) / 2.0;
+
+    rounded([at[0] + half, at[1] - half])
+}
+
+/// Turns each of the modules `ids` in `scene` to what `to` makes of its orientation, a quarter
+/// about its own centre where that changes it.
+pub fn turned(
+    scene: &mut crate::scene::Scene,
+    ids: &[Id],
+    to: impl Fn(Orientation) -> Orientation,
+) {
+    let crate::scene::Scene {
+        buildings,
+        module_types,
+        ..
+    } = scene;
+    let fields = buildings
+        .iter_mut()
+        .flat_map(|building| &mut building.fields);
+    let modules = fields.flat_map(|field| {
+        let datasheet = datasheet(module_types, field.module_type);
+
+        field
+            .modules
+            .iter_mut()
+            .map(move |module| (datasheet, module))
+    });
+    let named = modules.filter(|(_, module)| {
+        ids.contains(&module.id) && to(module.orientation) != module.orientation
+    });
+
+    for (datasheet, module) in named {
+        module.at = datasheet.map_or(module.at, |datasheet| {
+            quarter(datasheet, module.at, module.orientation)
+        });
+        module.orientation = to(module.orientation);
+    }
+}
+
+/// A place on the micrometre, so that rounding's noise never reaches the document.
+pub fn rounded(at: Flat) -> Flat {
+    at.map(|value| (value * 1e6).round() / 1e6 + 0.0)
+}
+
 /// The datasheet of the module type `id` among `types`.
 pub fn datasheet(types: &[ModuleType], id: Id) -> Option<&Datasheet> {
     types

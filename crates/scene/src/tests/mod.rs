@@ -31,6 +31,7 @@ mod kept;
 mod lay_row;
 mod module_fields;
 mod module_places;
+mod module_set;
 mod module_types;
 mod r#move;
 mod move_point;

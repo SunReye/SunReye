@@ -1,6 +1,7 @@
 // What the engine's `set` operation sets (ADR 31), as `crates/scene` reads it.
 
 import type { FenceFinish, SurfaceFinish } from "./ground.d.ts";
+import type { Id, Orientation } from "./names.d.ts";
 
 /** What a roof face is covered with: a note only, every face is drawn and shades alike. */
 export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
@@ -79,4 +80,17 @@ export type Property =
        * the wall lines of the parts on it, not under 0 (`invalid_number`). Without one, 0.3 m. */
       readonly property: "setback";
       readonly value?: number;
+    }
+  | {
+      /** A module's, turning it a quarter about its own centre; a field's, the one a new module
+       * takes, its modules left as they lie. Refused where a module would not fit, as Lay row's
+       * row is. */
+      readonly property: "orientation";
+      readonly value: Orientation;
+    }
+  | {
+      /** A field's module type, for all its modules at once, each keeping its place: one that is
+       * no module type is `wrong_kind`, naming it. Refused where a module would not fit. */
+      readonly property: "moduleType";
+      readonly value: Id;
     };
