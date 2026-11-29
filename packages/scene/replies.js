@@ -31,7 +31,7 @@
  */
 
 /** @type {(value: unknown) => boolean} */
-export const isReply = (value) =>
+const isReply = (value) =>
   value instanceof Object && ("ok" in value || "refused" in value || "error" in value);
 
 /** @type {(value: unknown) => value is Replied<SentAnswer> | Failure} */

@@ -79,33 +79,34 @@ test("in Wire the string picked has a label at its first module with its count a
   expect(editor.view.labels.main?.labels).toEqual([]);
 });
 
-test("in Select a label's numbers read as a module's string and place, a string's count and cold voltage", () => {
+const labelled = (editor: ReturnType<typeof wired>["editor"], kind: "module" | "string") =>
+  labelNumbers(
+    editor.view.labels.main?.labels.at(kind === "module" ? 0 : -1)?.says ?? { kind, name: "" },
+  );
+
+test("in Select a wired module's label reads its string and place", () => {
   const { editor } = wired();
 
   editor.act("level.modules");
   clickAt(editor, onSouth(MIDDLES[15]));
 
-  const [module] = editor.view.labels.main?.labels ?? [];
+  expect(labelled(editor, "module")).toEqual(["String 1", "Nr. 2 von 3"]);
+});
 
-  expect(labelNumbers(module?.says ?? { kind: "module", name: "" })).toEqual([
-    "String 1",
-    "Nr. 2 von 3",
-  ]);
+test("in Select a loose module's label reads that it has no string", () => {
+  const { editor } = wired();
 
+  editor.act("level.modules");
   clickAt(editor, onSouth(MIDDLES[18]));
 
-  const [loose] = editor.view.labels.main?.labels ?? [];
+  expect(labelled(editor, "module")).toEqual(["Ohne String"]);
+});
 
-  expect(labelNumbers(loose?.says ?? { kind: "module", name: "" })).toEqual(["Ohne String"]);
+test("in Select a picked string's label reads its count and cold voltage", () => {
+  const { editor } = wired();
 
   editor.act("level.strings");
   editor.select(21);
 
-  // The module stays selected; the picked string's label comes after it.
-  const string = editor.view.labels.main?.labels.at(-1);
-
-  expect(labelNumbers(string?.says ?? { kind: "string", name: "" })).toEqual([
-    "3 Module",
-    "Leerlauf 132 V bei −10 °C",
-  ]);
+  expect(labelled(editor, "string")).toEqual(["3 Module", "Leerlauf 132 V bei −10 °C"]);
 });
