@@ -16,6 +16,7 @@ export type RowName =
   | "part"
   | "dormer"
   | "face"
+  | "moduleField"
   | OpeningKind
   | RoofKind
   | ObstacleKind
@@ -23,7 +24,7 @@ export type RowName =
   | "balcony";
 
 /** The kinds a level lists under a building. */
-export type Under = "part" | "face" | "opening" | "balcony" | RoofKind;
+export type Under = "part" | "face" | "opening" | "balcony" | RoofKind | "moduleField";
 
 /** What a filter lets pick of each kind listed: a roof chimney and window are roof items. */
 const PICKED = {
@@ -34,6 +35,7 @@ const PICKED = {
   roofChimney: "roofItem",
   roofWindow: "roofItem",
   existingPv: "existingPv",
+  moduleField: "moduleField",
 } as const satisfies Record<Under, Kind>;
 
 export interface Row {
@@ -54,7 +56,7 @@ export interface Row {
  * buildings. Surroundings lists no building, only what stands on the ground. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
   buildings: ["part", "opening", "balcony"],
-  modules: ["face", ...ROOF_KIND_LIST],
+  modules: ["face", ...ROOF_KIND_LIST, "moduleField"],
   surroundings: [],
 };
 
@@ -88,7 +90,7 @@ function counter(): (name: RowName) => number {
 }
 
 const nameOf = ({ kind, standing, opening }: Element): RowName => {
-  if (kind === "face" || kind === "balcony") return kind;
+  if (kind === "face" || kind === "balcony" || kind === "moduleField") return kind;
 
   if (kind === "opening") return opening ?? "window";
 
@@ -178,6 +180,7 @@ const LISTED = new Set<string>([
   "groundSurface",
   "carPlace",
   "fence",
+  "moduleField",
 ]);
 
 const isListed = (kind: string): kind is Kind => LISTED.has(kind);
