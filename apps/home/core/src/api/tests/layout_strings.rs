@@ -454,3 +454,69 @@ async fn a_read_between_two_saves_of_an_open_editor_takes_no_string_from_it() {
             .any(|s| s["name"] == "Nord" && s["id"] != south["id"])
     );
 }
+
+#[tokio::test]
+async fn a_string_stored_before_the_editor_wired_through_placed_modules_keeps_its_id_and_input() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    let stored = core
+        .put_layout(
+            &set_cookie,
+            FIRST,
+            &[string(None, "south", &module, 2, 90.0)],
+        )
+        .await;
+    let served = core.served(&set_cookie, FIRST).await;
+    let mut engine = Engine::default();
+
+    engine.load(served["document"].as_str().unwrap()).unwrap();
+
+    // The string written in, typed: 16 modules at 35° facing west.
+    let south = engine.elements().iter().find_map(|element| {
+        (element.kind == sunreye_scene::Kind::PvString).then_some(element.id.0)
+    });
+    let roof = json!({
+        "op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8,
+        "eaveHeight": 3, "top": 7
+    });
+    let answer = engine
+        .apply(&serde_json::from_value(roof).unwrap())
+        .unwrap();
+    // The Satteldach's south face is its first, falling at 45°.
+    let face = engine.elements().iter().find_map(|element| {
+        let made = answer.created.contains(&element.id);
+
+        (made && element.kind == sunreye_scene::Kind::Face).then_some(element.id.0)
+    });
+    let row = json!({"op": "layRow", "face": face, "start": [2, 6.5], "end": [4.4, 6.5]});
+    let laid = engine.apply(&serde_json::from_value(row).unwrap()).unwrap();
+    // The field's id comes before its modules'.
+    let modules: Vec<u64> = laid.created.iter().skip(1).map(|id| id.0).collect();
+
+    apply(
+        &mut engine,
+        &json!({"op": "wire", "ids": modules, "into": south}),
+    );
+
+    let saved = core
+        .save(&set_cookie, SECOND, &engine.save().unwrap())
+        .await;
+    let row = &saved["strings"][0];
+
+    // Scene-wired from this version on: its count and plane are its modules', the rest stays.
+    assert_eq!(row["id"], stored["strings"][0]["id"]);
+    assert_eq!(
+        (&row["name"], &row["device"], &row["input"], &row["loss"]),
+        (&json!("south"), &json!(1), &json!(2), &json!(2.0))
+    );
+    assert_eq!(row["modules"], json!(3));
+    assert!((row["tilt"].as_f64().unwrap() - 45.0).abs() < 1e-9, "{row}");
+    assert!(row["azimuth"].as_f64().unwrap().abs() < 1e-9, "{row}");
+    assert_eq!(saved["strings"].as_array().unwrap().len(), 1);
+    // The version before it keeps the typed count: history stays.
+    assert_eq!(
+        core.served(&set_cookie, FIRST).await["strings"][0]["modules"],
+        json!(16)
+    );
+}
