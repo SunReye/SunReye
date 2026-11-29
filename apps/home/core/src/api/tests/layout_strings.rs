@@ -356,6 +356,39 @@ async fn the_documents_inverter_type_gives_the_devices_limits() {
     );
 }
 
+/// The layout's answer carries the cold-voltage warning only (ADR 34): the engine's other checks
+/// are the editor's, and a string with a typed count is judged as one of placed modules is.
+#[tokio::test]
+async fn the_answer_carries_the_cold_voltage_warning_only_for_strings_with_a_typed_count_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    core.module_type(&set_cookie).await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+
+    // 18 × 41 V × 1.0945 = 807.741 V at −10 °C, over the Deye's 800 V; the rest are over other
+    // limits the editor tells (a short string under the window, two in parallel of unequal
+    // length, one on no input), which the answer does not carry.
+    let long = typed_string(&mut engine, "long", module_type, 1, 18);
+    typed_string(&mut engine, "short", module_type, 2, 3);
+    typed_string(&mut engine, "paired", module_type, 2, 4);
+
+    apply(&mut engine, &json!({"op": "addString", "name": "loose"}));
+
+    let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+    let warnings = saved["warnings"].as_array().unwrap();
+    let rows = saved["strings"].as_array().unwrap();
+
+    assert_eq!(warnings.len(), 1, "{saved}");
+    assert_eq!(warnings[0]["string"], rows[0]["id"], "{long}");
+    assert!((warnings[0]["openCircuitVoltage"].as_f64().unwrap() - 807.741).abs() < 1e-6);
+    assert_eq!(warnings[0]["maxInputVoltage"], json!(800.0));
+    assert_eq!(
+        warnings[0].as_object().unwrap().keys().collect::<Vec<_>>(),
+        ["maxInputVoltage", "openCircuitVoltage", "string"]
+    );
+}
+
 /// The editor keeps its own document after Save (ADR 34): a string stored before the editor
 /// that its document never held carries on through each save, and a string the editor adds
 /// after takes no id of it.
