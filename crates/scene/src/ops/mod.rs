@@ -129,7 +129,8 @@ impl Operation {
                 | Resize::Railing { id, .. }
                 | Resize::Floor { id, .. }
                 | Resize::Radius { id, .. }
-                | Resize::Length { id, .. },
+                | Resize::Length { id, .. }
+                | Resize::Field { id, .. },
             ) => vec![*id],
             Self::Add(_)
             | Self::AddRoofItem(_)

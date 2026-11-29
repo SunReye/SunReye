@@ -59,6 +59,17 @@ export interface FillFace {
 
 export type ModuleOperation = AddType | LayRow | FillFace;
 
+/** Resize's handle on a module field (`id` the field's): a side of its extent, read from its
+ * modules on its face's sheet, pulled out by `value` metres, in under zero. What a side pulled
+ * out gains is filled in the field's rows and columns, 2 cm apart from its lower left on, where
+ * a module fits; pulled in, the modules no longer wholly inside are deleted, the last taking the
+ * field. Every module that stays keeps its id, place and orientation. */
+export interface FieldHandle {
+  readonly handle: "field";
+  readonly side: "left" | "right" | "bottom" | "top";
+  readonly value: number;
+}
+
 /** A module type, as the document carries it. `delete` with its id is refused while a field is
  * of it (`type_in_use`, naming the fields). */
 export interface ModuleTypeValues {

@@ -12,7 +12,7 @@ import type {
   Template,
 } from "./names.d.ts";
 import type { ExtendFence } from "./ground.d.ts";
-import type { ModuleOperation } from "./module.d.ts";
+import type { FieldHandle, ModuleOperation } from "./module.d.ts";
 import type { PointOperation } from "./points.d.ts";
 import type { Property } from "./property.d.ts";
 
@@ -178,6 +178,7 @@ export type Operation =
         }
       | BalconyHandle
       | GroundHandle
+      | FieldHandle
     ))
   | {
       /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them

@@ -20,6 +20,7 @@ mod elements;
 mod existing_pv;
 mod face_notes;
 mod fences;
+mod field_resize;
 mod fill_face;
 mod fixed_face;
 mod free_lines;
