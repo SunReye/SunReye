@@ -21,18 +21,10 @@ impl AddString {
 
         let id = draft.id();
 
-        draft.scene.strings.push(PvString {
-            id,
-            name: self.name.clone(),
-            device: None,
-            input: None,
-            loss: 0.0,
-            module_type: None,
-            modules: Vec::new(),
-            count: None,
-            tilt: None,
-            azimuth: None,
-        });
+        draft
+            .scene
+            .strings
+            .push(PvString::new(id, self.name.clone()));
 
         Ok(())
     }

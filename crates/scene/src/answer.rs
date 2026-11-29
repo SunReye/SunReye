@@ -353,6 +353,8 @@ pub enum Code {
     InvalidNumber,
     /// A document is not this format's JSON.
     MalformedDocument,
+    /// A string would run through modules of a second module type (ADR 34).
+    MixedModuleType,
     /// An overhang under zero.
     NegativeOverhang,
     /// A face without a base edge has no pitch to set.

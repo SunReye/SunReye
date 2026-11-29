@@ -73,14 +73,32 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "set", "ids": [26], "property": "roofColour", "value": "#a5452c"}),
         json!({"op": "setOverhang", "edge": 8, "overhang": 0.8}),
         json!({"op": "setPitch", "face": 28, "pitch": 40}),
+        json!({"op": "unwire", "ids": [90]}),
+        json!({"op": "wire", "ids": [90, 91], "into": "new"}),
     ];
     // A point in the middle of the house's north wall, the one point there is to join: point 88.
     let split = json!({"op": "insertPoint", "edge": 8, "offset": 3});
     // A fence south of the garage, from (17.5, 20) to (22.5, 20): fence 88.
     let fence = json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}});
+    // Field 89 with modules 90 and 91 on the house's south face, of module type 88.
+    let laid = [
+        json!({"op": "addType", "type": module_type()}),
+        json!({"op": "layRow", "face": 30, "start": [7.5, 8.2], "end": [8.8, 8.2], "orientation": "portrait"}),
+    ];
     let scenario = |wire: Value| {
         let operation = operation(wire)?;
         let before = match needs(&operation) {
+            Needs::Modules => laid
+                .iter()
+                .cloned()
+                .map(self::operation)
+                .collect::<Result<_, _>>()?,
+            Needs::Wired => laid
+                .iter()
+                .cloned()
+                .chain([json!({"op": "wire", "ids": [90, 91], "into": "new"})])
+                .map(self::operation)
+                .collect::<Result<_, _>>()?,
             Needs::Outline => vec![self::operation(outline.clone())?],
             Needs::Split => vec![self::operation(split.clone())?],
             Needs::Fence => vec![self::operation(fence.clone())?],
@@ -107,6 +125,10 @@ enum Needs {
     Fence,
     /// A module type to lay.
     ModuleType,
+    /// Modules to wire.
+    Modules,
+    /// Modules in a string.
+    Wired,
 }
 
 /// What `operation` needs done first.
@@ -116,6 +138,8 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::DeletePoint(_) => Needs::Split,
         Operation::ExtendFence(_) => Needs::Fence,
         Operation::LayRow(_) | Operation::FillFace(_) => Needs::ModuleType,
+        Operation::Wire(_) => Needs::Modules,
+        Operation::Unwire(_) => Needs::Wired,
         Operation::Add(_)
         | Operation::AddRoofItem(_)
         | Operation::AddString(_)
@@ -180,6 +204,8 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::Set(_) => "set",
         Operation::SetOverhang(_) => "setOverhang",
         Operation::SetPitch(_) => "setPitch",
+        Operation::Unwire(_) => "unwire",
+        Operation::Wire(_) => "wire",
     }
 }
 

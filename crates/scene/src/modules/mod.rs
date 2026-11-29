@@ -103,6 +103,33 @@ pub fn among(scene: &crate::scene::Scene, ids: &[Id]) -> Vec<Id> {
     ids.iter().copied().filter(|id| held.contains(id)).collect()
 }
 
+/// The modules `ids` name in `scene`, each once, in the order given.
+///
+/// # Errors
+/// Where an id names no module: `wrong_kind`, or `unknown_id` for one the scene has not; and
+/// where none is named, `unknown_id`.
+pub fn named(scene: &crate::scene::Scene, ids: &[Id]) -> Result<Vec<Id>, crate::Refusal> {
+    let held = among(scene, ids);
+
+    if let Some(&other) = ids.iter().find(|id| !held.contains(id)) {
+        return Err(crate::Refusal::missing(scene.ids().contains(&other), other));
+    }
+
+    let mut modules: Vec<Id> = Vec::new();
+
+    for id in held {
+        if !modules.contains(&id) {
+            modules.push(id);
+        }
+    }
+
+    if modules.is_empty() {
+        return Err(crate::Refusal::of(crate::Code::UnknownId));
+    }
+
+    Ok(modules)
+}
+
 /// The modules `ids` name in `scene`, a field naming all its own, and the ids that name neither.
 pub fn spread(scene: &crate::scene::Scene, ids: &[Id]) -> (Vec<Id>, Vec<Id>) {
     let fields: Vec<&ModuleField> = scene

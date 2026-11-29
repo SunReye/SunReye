@@ -77,6 +77,7 @@ mod traced_dormers;
 mod traced_valley;
 mod undo;
 mod valley;
+mod wiring;
 mod wire;
 
 /// A plan position: x and z.

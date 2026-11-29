@@ -1,0 +1,94 @@
+use serde::Deserialize;
+
+use crate::draft::Draft;
+use crate::strings::PvString;
+use crate::scene::Scene;
+use crate::{Code, Id, Refusal, modules, strings};
+
+/// Puts placed modules after a string's last, in the order given (ADR 31, ADR 34): one named
+/// twice counts once, one in another string leaves it, and one already in the string moves to
+/// its end.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Wire {
+    pub ids: Vec<Id>,
+    pub into: WireInto,
+}
+
+/// What `wire` wires into: a string, or a new one of the modules' field's type on no input,
+/// which the answer names as created.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum WireInto {
+    String(Id),
+    New(New),
+}
+
+/// `"new"` on the wire.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum New {
+    New,
+}
+
+impl Wire {
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let modules = modules::named(draft.scene, &self.ids)?;
+        let module_type = self.one_type(draft.scene, &modules)?;
+        let into = match self.into {
+            WireInto::String(id) => id,
+            WireInto::New(New::New) => {
+                let id = draft.id();
+                let name = strings::unused_name(draft.scene);
+
+                draft.scene.strings.push(PvString::new(id, name));
+
+                id
+            }
+        };
+
+        for string in &mut draft.scene.strings {
+            string.modules.retain(|module| !modules.contains(module));
+
+            if string.id == into {
+                string.modules.extend(&modules);
+                // Scene-wired, its count, plane and type are its modules' (ADR 34).
+                string.module_type = module_type;
+                (string.count, string.tilt, string.azimuth) = (None, None, None);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// The one module type `modules` and the string wired into are of: its own modules' where it
+    /// keeps any, else the first's.
+    fn one_type(&self, scene: &Scene, modules: &[Id]) -> Result<Option<Id>, Refusal> {
+        let kept = match self.into {
+            WireInto::String(id) => {
+                let string = scene.strings.iter().find(|string| string.id == id);
+                let string =
+                    string.ok_or_else(|| Refusal::missing(scene.ids().contains(&id), id))?;
+
+                string.modules.iter().find(|held| !modules.contains(held))
+            }
+            WireInto::New(New::New) => None,
+        };
+        let of = |module: &Id| strings::type_of(scene, *module);
+        let module_type = kept.or(modules.first()).and_then(of);
+        let other: Vec<Id> = modules
+            .iter()
+            .copied()
+            .filter(|module| of(module) != module_type)
+            .collect();
+
+        if other.is_empty() {
+            Ok(module_type)
+        } else {
+            Err(Refusal {
+                code: Code::MixedModuleType,
+                ids: other,
+            })
+        }
+    }
+}

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use sunreye_catalogue::modules::Datasheet;
 use sunreye_pv::{BatteryType, InverterType, MpptInput};
 
-use crate::Id;
+use crate::{Code, Id, Refusal};
 use crate::modules;
 use crate::roof::{self, Frame};
 use crate::scene::{Building, Scene};
@@ -47,6 +47,23 @@ pub struct PvString {
 }
 
 impl PvString {
+    /// A string on no input, of no type and with nothing typed (ADR 34).
+    #[must_use]
+    pub const fn new(id: Id, name: String) -> Self {
+        Self {
+            id,
+            name,
+            device: None,
+            input: None,
+            loss: 0.0,
+            module_type: None,
+            modules: Vec::new(),
+            count: None,
+            tilt: None,
+            azimuth: None,
+        }
+    }
+
     /// Whether its values lie within their ranges: what `set` would refuse is not.
     pub fn sound(&self) -> bool {
         self.input.is_none_or(|input| input >= 1)
@@ -186,6 +203,63 @@ pub fn of(scene: &Scene, id: Id) -> Option<Id> {
         .iter()
         .find(|string| string.modules.contains(&id))
         .map(|string| string.id)
+}
+
+/// The module type of the field module `id` lies in, in `scene`.
+pub fn type_of(scene: &Scene, id: Id) -> Option<Id> {
+    let fields = scene.buildings.iter().flat_map(|building| &building.fields);
+
+    fields
+        .filter(|field| field.modules.iter().any(|module| module.id == id))
+        .map(|field| field.module_type)
+        .next()
+}
+
+/// Gives each scene-wired string of `scene` its modules' type, after a field's type was set.
+///
+/// # Errors
+/// `mixed_module_type`, naming the strings that run through fields of two types.
+pub fn retyped(scene: &mut Scene) -> Result<(), Refusal> {
+    let types: Vec<(Id, Vec<Option<Id>>)> = scene
+        .strings
+        .iter()
+        .filter(|string| string.wired())
+        .map(|string| {
+            let of = string.modules.iter().map(|&module| type_of(scene, module));
+
+            (string.id, of.collect())
+        })
+        .collect();
+    let mixed = types
+        .iter()
+        .filter(|(_, of)| of.iter().any(|one| Some(one) != of.first()));
+    let mixed: Vec<Id> = mixed.map(|(id, _)| *id).collect();
+
+    if !mixed.is_empty() {
+        return Err(Refusal {
+            code: Code::MixedModuleType,
+            ids: mixed,
+        });
+    }
+
+    for (string, (_, of)) in scene
+        .strings
+        .iter_mut()
+        .filter(|string| string.wired())
+        .zip(types)
+    {
+        string.module_type = of.first().copied().flatten();
+    }
+
+    Ok(())
+}
+
+/// A name no string of `scene` has: "String" and one past their number, counted on (ADR 31).
+pub fn unused_name(scene: &Scene) -> String {
+    let taken = |name: &String| scene.strings.iter().any(|string| string.name == *name);
+    let mut names = (scene.strings.len() + 1..).map(|number| format!("String {number}"));
+
+    names.find(|name| !taken(name)).unwrap_or_default()
 }
 
 /// Each module of `building` wired into a string of `scene`, with that string.

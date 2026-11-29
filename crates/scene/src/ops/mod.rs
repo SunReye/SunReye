@@ -66,6 +66,8 @@ mod rotate;
 mod set;
 mod set_overhang;
 mod set_pitch;
+mod unwire;
+mod wire;
 
 operations! {
     add::Add,
@@ -94,6 +96,8 @@ operations! {
     set::Set,
     set_overhang::SetOverhang,
     set_pitch::SetPitch,
+    unwire::Unwire,
+    wire::Wire,
 }
 
 pub use add::{Object, Place};
@@ -102,6 +106,7 @@ pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
 pub use place_template::{LHouse, Template};
 pub use set::Property;
+pub use wire::WireInto;
 
 impl Operation {
     /// The elements it moves or reshapes, as it names them; not those it only places onto, as a
@@ -149,6 +154,8 @@ impl Operation {
             | Self::PlaceDormer(_)
             | Self::PlaceRoof(_)
             | Self::PlaceTemplate(_)
+            | Self::Unwire(_)
+            | Self::Wire(_)
             // What it sets reshapes nothing.
             | Self::Set(_) => Vec::new(),
         }

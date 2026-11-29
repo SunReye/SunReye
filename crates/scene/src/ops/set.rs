@@ -295,6 +295,12 @@ impl Set {
 
         self.fitted(draft.scene)?;
 
+        let field = |(_, target): &(Id, Option<Target>)| *target == Some(Target::Field);
+
+        if matches!(self.property, Property::ModuleType(_)) && targets.iter().any(field) {
+            strings::retyped(draft.scene)?;
+        }
+
         for on in &mut draft.scene.ground {
             if self.ids.contains(&on.id()) {
                 self.grounded(on);
