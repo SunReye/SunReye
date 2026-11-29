@@ -21,6 +21,7 @@ const ROWS = {
   roofWindow: m.editor_row_roof_window,
   existingPv: m.editor_row_existing_pv,
   moduleField: m.editor_row_module_field,
+  moduleType: m.editor_row_module_type,
   balcony: m.editor_row_balcony,
   box: m.editor_row_box,
   cylinder: m.editor_row_cylinder,

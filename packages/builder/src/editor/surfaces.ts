@@ -2,7 +2,7 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Ray, Refused } from "@sunreye/scene";
+import type { Answer, Datasheet, Ray, Refused } from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
@@ -52,6 +52,8 @@ export interface Shell extends Saving {
   readonly obstacles: boolean;
   /** The objects the level lists; none at the root. */
   readonly listed: readonly Row[];
+  /** The library's module types the Modules level offers, but those of the document's names. */
+  readonly library: readonly Datasheet[];
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
 }
@@ -65,6 +67,7 @@ export interface Surfacing extends Opened {
   readonly picks: Picks;
   /** The filter in force at the root. */
   readonly root: string;
+  readonly library?: readonly Datasheet[] | undefined;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
   /** A whole scene came, a template's or a restored draft's: the cameras frame it. */
@@ -76,6 +79,12 @@ export interface Surfacing extends Opened {
   /** The ground under the screen's middle; none where the camera sees no ground there. */
   readonly middle: () => readonly [number, number] | undefined;
 }
+
+/** What of `library` `listed` names no module type of. */
+const offered = (library: readonly Datasheet[], listed: readonly Row[]): readonly Datasheet[] =>
+  library.filter(
+    ({ name }) => !listed.some((row) => row.kind === "moduleType" && row.label === name),
+  );
 
 export class Surfaces {
   readonly session: Session;
@@ -229,6 +238,7 @@ export class Surfaces {
 
     this.#saving = this.session.shown;
     this.#inspected = this.#reach.picks.shown.inspected;
+    const listed = this.#listed();
 
     return {
       ...this.#saving,
@@ -237,7 +247,8 @@ export class Surfaces {
       openings: this.#offers.openings,
       roofItems: this.#offers.roofItems,
       obstacles: this.#offers.obstacles,
-      listed: this.#listed(),
+      listed,
+      library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       ...(measured !== undefined && { measured }),
       ...(level !== undefined && { level }),
     };

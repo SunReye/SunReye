@@ -17,6 +17,7 @@ export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>>
   dormer: Triangle,
   face: Square,
   moduleField: SolarPanel,
+  moduleType: SolarPanel,
   ...WALL_ICONS,
   ...ITEM_ICONS,
 };

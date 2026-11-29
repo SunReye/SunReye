@@ -1,6 +1,6 @@
 // A value entered in the inspector (#908, #941, #944, #945): its foot's day, or one of an
 // element's numbers or properties, set by one operation as one undo step.
-import type { Id, Operation, Property } from "@sunreye/scene";
+import type { Datasheet, Id, Operation, Property } from "@sunreye/scene";
 import { isSizing, sizing, type Sizing } from "./adding.ts";
 import type { Known } from "./known.ts";
 import type { Measure, Measuring } from "./measures.ts";
@@ -8,6 +8,9 @@ import { groundSizing, isGroundSizing, type GroundSizing } from "./obstacle-hand
 
 export type Entry =
   | { readonly day: string }
+  /** A module type added to the document by value, or one deleted from it by id. */
+  | { readonly moduleType: Datasheet }
+  | { readonly deleteType: Id }
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
@@ -25,6 +28,11 @@ export function settingOf(
   known: Pick<Known, "buildingOf">,
 ): Operation | undefined {
   if ("property" in entry) return { op: "set", ...entry };
+
+  if ("moduleType" in entry)
+    return { op: "addType", type: { kind: "module", ...entry.moduleType } };
+
+  if ("deleteType" in entry) return { op: "delete", ids: [entry.deleteType] };
 
   const { id, field, value } = entry;
 

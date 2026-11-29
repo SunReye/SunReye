@@ -13,7 +13,7 @@
   import EditorGround from "./EditorGround.svelte";
   import EditorFields from "./EditorFields.svelte";
   import EditorLevels from "./EditorLevels.svelte";
-  import EditorList from "./EditorList.svelte";
+  import EditorLevel from "./EditorLevel.svelte";
   import EditorReady from "./EditorReady.svelte";
   import EditorRoofAdds from "./EditorRoofAdds.svelte";
   import EditorStart from "./EditorStart.svelte";
@@ -68,7 +68,7 @@
       {onenter}
     />
   {:else if view.level !== undefined}
-    <EditorList rows={view.listed} {onselect} />
+    <EditorLevel {view} {onenter} {onselect} />
   {:else if drillable}
     <EditorLevels {onact} />
   {/if}

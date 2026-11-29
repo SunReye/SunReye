@@ -17,6 +17,7 @@ export type RowName =
   | "dormer"
   | "face"
   | "moduleField"
+  | "moduleType"
   | OpeningKind
   | RoofKind
   | ObstacleKind
@@ -40,7 +41,7 @@ const PICKED = {
 
 export interface Row {
   readonly id: Id;
-  readonly kind: "building" | (typeof GROUND)[number] | Under;
+  readonly kind: "building" | (typeof GROUND)[number] | Under | "moduleType";
   readonly name: RowName;
   /** Its place among the rows of its name: among its building's for a part or face. */
   readonly number: number;
@@ -74,6 +75,27 @@ function grounded(elements: readonly Element[], pickable: readonly Kind[]): read
       ? []
       : [{ id, kind, name, number: next(name), depth: 0, pickable: pickable.includes(kind) }];
   });
+}
+
+/** The document's module types, each by its datasheet's name: none is picked in the scene. */
+function typed(elements: readonly Element[]): readonly Row[] {
+  const next = counter();
+
+  return elements.flatMap(({ id, kind, name }): Row[] =>
+    kind === "moduleType"
+      ? [
+          {
+            id,
+            kind,
+            name: kind,
+            number: next(kind),
+            depth: 0,
+            pickable: false,
+            ...(name !== undefined && { label: name }),
+          },
+        ]
+      : [],
+  );
 }
 
 /** Counts rows by name, each from 1. */
@@ -137,6 +159,17 @@ function rowsOf(
 
   if (level === "surroundings") return grounded(elements, pickable);
 
+  const types = level === "modules" ? typed(elements) : [];
+
+  return [...builtOf(under, elements, pickable), ...types];
+}
+
+/** Each building in `elements` with its rows of `under` kinds under it. */
+function builtOf(
+  under: readonly Under[],
+  elements: readonly Element[],
+  pickable: readonly Kind[],
+): readonly Row[] {
   const next = counter();
 
   const parted = new Set(

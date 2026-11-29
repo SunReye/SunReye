@@ -7,7 +7,7 @@ import { groupsOf } from "../../../../../../packages/builder/src/editor/fields.t
 import { titlesOf } from "../../../../../../packages/builder/src/editor/row-words.ts";
 import { bench, clickAt, documentOf, key } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
-import { ROOF, row, SOUTH, TYPED } from "./modules.harness.ts";
+import { DATASHEET, ROOF, row, SOUTH, TYPED } from "./modules.harness.ts";
 
 /** A typed roof with a row of two modules, 15 and 16, in field 14 on the south face. */
 const laid = (): string => documentOf(ROOF, TYPED, row([2, 6.5], [3.5, 6.5]));
@@ -64,4 +64,59 @@ test("in Select a roof face's setback shows in the inspector, typed in as one un
   key(editor, "z", { ctrl: true });
 
   expect(setback()).toBe(0.3);
+});
+
+/** A second datasheet, as the core's library would offer it. */
+const OTHER = { ...DATASHEET, name: "AIKO-A440-MAH54Dw" };
+
+test("in Select the Modules level lists the document's module types and offers the library's others, one added by value as one undo step", () => {
+  const { editor, engine, calls } = bench(documentOf(ROOF, TYPED), {
+    library: [DATASHEET, OTHER],
+  });
+
+  editor.act("level.modules");
+
+  expect(editor.view.listed.filter(({ kind }) => kind === "moduleType")).toEqual([
+    {
+      id: 13,
+      kind: "moduleType",
+      name: "moduleType",
+      number: 1,
+      depth: 0,
+      pickable: false,
+      label: DATASHEET.name,
+    },
+  ]);
+  expect(editor.view.library).toEqual([OTHER]);
+
+  calls.length = 0;
+  editor.enter({ moduleType: OTHER });
+
+  expect(applied(calls)).toEqual([{ op: "addType", type: { kind: "module", ...OTHER } }]);
+  expect(editor.view.library).toEqual([]);
+  expect(engine.elements().filter(({ kind }) => kind === "moduleType")).toHaveLength(2);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(editor.view.library).toEqual([OTHER]);
+});
+
+test("in Select a module type in use is not deleted, and says why; one unused is", () => {
+  const { editor, engine } = bench(documentOf(ROOF, TYPED, row([5, 6.5]), TYPED));
+
+  const types = (): number[] =>
+    engine
+      .elements()
+      .filter(({ kind }) => kind === "moduleType")
+      .map(({ id }) => id);
+
+  editor.act("level.modules");
+  editor.enter({ deleteType: 13 });
+
+  expect(editor.view.refused?.code).toBe("type_in_use");
+  expect(types()).toEqual([13, 16]);
+
+  editor.enter({ deleteType: 16 });
+
+  expect(types()).toEqual([13]);
 });
