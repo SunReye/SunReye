@@ -127,7 +127,7 @@ export function framingOf(
 }
 
 /** What a canvas holds that framing reads. */
-interface Shown {
+export interface Shown {
   readonly size: Canvas;
   readonly look: Look;
   readonly orbit: Camera;
