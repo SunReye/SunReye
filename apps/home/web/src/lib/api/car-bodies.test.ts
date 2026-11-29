@@ -7,11 +7,11 @@ test("a car body uploads as a GLB under the prefix and answers its id", async ()
   const transport = answering(json("Uploaded", { id: "ab".repeat(32) }, { status: 201 }));
   const glb = new Blob([new Uint8Array([0x67, 0x6c, 0x54, 0x46])]);
 
-  const id = await connect(transport).uploadCarBody(glb);
+  const uploaded = await connect(transport).uploadCarBody(glb);
 
   const [request] = transport.sent;
 
-  expect(id).toBe("ab".repeat(32));
+  expect(uploaded).toEqual({ id: "ab".repeat(32) });
   expect(request?.method).toBe("POST");
   expect(request?.url).toBe(`${BASE}api/v1/car-bodies`);
   expect(request?.headers.get("content-type")).toBe("model/gltf-binary");

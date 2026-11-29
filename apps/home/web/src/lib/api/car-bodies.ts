@@ -4,7 +4,7 @@ import { refusal, type Client, type Problem } from "./client";
 export interface CarBodies {
   /** Stores a GLB of at most 20 MB; answers its id. Admin only. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- fetch sends a plain Blob.
-  uploadCarBody(glb: Blob): Promise<string | Problem>;
+  uploadCarBody(glb: Blob): Promise<{ readonly id: string } | Problem>;
   /** An uploaded body's bytes. */
   carBody(id: string): Promise<ArrayBuffer | Problem>;
 }
@@ -20,7 +20,7 @@ export function carBodies(client: Client): CarBodies {
         headers: { "content-type": "model/gltf-binary" },
       });
 
-      return data ? data.id : refusal(error, response.status);
+      return data ? { id: data.id } : refusal(error, response.status);
     },
     carBody: async (id) => {
       const { data, error, response } = await client.GET("/api/v1/car-bodies/{id}", {
