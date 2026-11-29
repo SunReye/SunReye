@@ -31,6 +31,9 @@ pub enum Derived {
         roof_colour: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         wall_colour: Option<String>,
+        /// No walls, a post at each free corner.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        open: bool,
     },
     #[serde(rename_all = "camelCase")]
     Face {

@@ -5,7 +5,7 @@ use super::placed;
 use crate::{Answer, Code, Engine, Id, Kind, Operation, ReadyRoof, Refusal};
 
 /// `set` as a host sends it: `value` is the JSON after `"value":`, none to clear.
-fn set(
+pub(super) fn set(
     engine: &mut Engine,
     ids: &[u64],
     property: &str,
@@ -20,7 +20,7 @@ fn set(
     engine.apply(&sent(&json))
 }
 
-fn sent(json: &str) -> Operation {
+pub(super) fn sent(json: &str) -> Operation {
     serde_json::from_str(json).unwrap()
 }
 

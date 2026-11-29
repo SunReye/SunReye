@@ -18,4 +18,10 @@ export type Property =
       /** A part's tint for its walls, `#rrggbb` (`invalid_colour`). Without one a wall is clay. */
       readonly property: "wallColour";
       readonly value?: string;
+    }
+  | {
+      /** A part's open mark: no walls, a post at each free corner, one on no other part's wall
+       * line; its roof as any part's. Its wall items need a new place until it is cleared. */
+      readonly property: "open";
+      readonly value?: boolean;
     };

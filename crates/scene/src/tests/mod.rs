@@ -23,6 +23,7 @@ mod kept;
 mod r#move;
 mod move_point;
 mod nearby;
+mod open_part;
 mod pick;
 mod place_dormer;
 mod place_roof;

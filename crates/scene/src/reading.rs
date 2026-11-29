@@ -1,10 +1,10 @@
 //! Meshes and derived values, worked out from the stored scene.
 
 use crate::flat::{self, Flat, NEAR};
-use crate::polygon;
 use crate::roof::{self, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
+use crate::{polygon, posts};
 
 /// The meshes and values of `ids` and of what they are made of.
 pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
@@ -94,8 +94,10 @@ impl Reading {
                 offset,
                 width,
             } => {
-                let lined = own(part)
-                    .is_some_and(|part| part.wall_line.iter().any(|side| side.edge == edge));
+                // An open part has no wall to stand in.
+                let lined = own(part).is_some_and(|part| {
+                    !part.open && part.wall_line.iter().any(|side| side.edge == edge)
+                });
                 let fits =
                     long(building, edge).is_some_and(|length| offset + width <= length + NEAR);
 
@@ -144,6 +146,7 @@ impl Reading {
                     .fold(roof.ridge_height, f64::max),
                 roof_colour: part.roof_colour.clone(),
                 wall_colour: part.wall_colour.clone(),
+                open: part.open,
             },
         );
 
@@ -157,6 +160,12 @@ impl Reading {
 
         for (id, wall) in &roof.walls {
             self.wall(building, part, *id, wall);
+        }
+
+        if part.open {
+            for (id, post) in posts::of(building, part, &roof.walls) {
+                self.meshes.insert(id, post);
+            }
         }
 
         // Its wall line's points are part of it.
@@ -217,7 +226,9 @@ impl Reading {
         );
     }
 
+    /// An open part's wall is drawn as nothing: its edge stays a wall line's, not a drawing's.
     fn wall(&mut self, building: &Building, part: &Part, id: Id, wall: &[Vec<[f64; 3]>]) {
+        let wall = if part.open { &[] } else { wall };
         let mut mesh = Mesh::tinted(part.wall_colour.as_ref());
         let first = wall.first().and_then(|piece| piece.first());
         let [foot_x, _, foot_z] = first.copied().unwrap_or_default();

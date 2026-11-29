@@ -23,6 +23,8 @@ pub enum Property {
     RoofColour(Option<String>),
     /// A part's, `#rrggbb`.
     WallColour(Option<String>),
+    /// A part's mark: no walls, a post at each free corner. Cleared, it has walls again.
+    Open(bool),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -49,6 +51,7 @@ enum Named {
     Name,
     RoofColour,
     WallColour,
+    Open,
 }
 
 impl TryFrom<Sent> for Set {
@@ -66,6 +69,9 @@ impl TryFrom<Sent> for Set {
             Named::Name => Property::Name(serde_json::from_value(value)?),
             Named::RoofColour => Property::RoofColour(serde_json::from_value(value)?),
             Named::WallColour => Property::WallColour(serde_json::from_value(value)?),
+            Named::Open => {
+                Property::Open(serde_json::from_value::<Option<bool>>(value)?.unwrap_or(false))
+            }
         };
 
         Ok(Self { ids, property })
@@ -77,7 +83,7 @@ impl Property {
     fn of(&self, target: Target) -> bool {
         match self {
             Self::Name(_) => target == Target::Building,
-            Self::RoofColour(_) | Self::WallColour(_) => target == Target::Part,
+            Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
         }
     }
 
@@ -90,7 +96,7 @@ impl Property {
             {
                 Some(Code::InvalidColour)
             }
-            Self::Name(_) | Self::RoofColour(_) | Self::WallColour(_) => None,
+            Self::Name(_) | Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => None,
         }
     }
 }
@@ -144,6 +150,7 @@ impl Set {
         match &self.property {
             Property::RoofColour(colour) => part.roof_colour.clone_from(colour),
             Property::WallColour(colour) => part.wall_colour.clone_from(colour),
+            Property::Open(open) => part.open = *open,
             Property::Name(_) => {}
         }
     }

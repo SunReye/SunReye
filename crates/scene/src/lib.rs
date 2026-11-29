@@ -22,6 +22,7 @@ mod nearby;
 mod ops;
 mod pick;
 mod polygon;
+mod posts;
 mod reading;
 mod rectangle;
 mod roof;

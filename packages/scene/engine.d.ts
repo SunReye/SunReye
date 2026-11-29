@@ -25,7 +25,7 @@ export interface Mesh {
  * where it is and an edge its ends, so a host draws a drawing from its answers alone. A part's
  * heights are over its wall line, measured from what it stands on; a face's area is its own, sloped, overhang included. An item
  * reads where it is now, after every split, join and merge, and needs a new place where its
- * part, edge or face is gone or it reaches past its edge's end. */
+ * part, edge or face is gone, it reaches past its edge's end, or its part is open. */
 export type Derived =
   | {
       readonly kind: "part";
@@ -34,6 +34,8 @@ export type Derived =
       /** `#rrggbb`, where it has its own. */
       readonly roofColour?: string;
       readonly wallColour?: string;
+      /** No walls: a post at each free corner, drawn under the id of the point it stands at. */
+      readonly open?: boolean;
     }
   | {
       readonly kind: "face";
