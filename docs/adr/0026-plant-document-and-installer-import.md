@@ -12,7 +12,7 @@ A plant planned in SunReye Plan (ADR 25) should arrive in Home configured: the h
 
 - the plant's location, rounded to 0.01° as the core stores it (ADR 17). The address stays in Plan;
 - module types, inverter types and battery types, copied by value (ADRs 17, 27);
-- the PV layout with its scene (ADRs 17, 20), the equipment objects Plan placed included (amended 2026-11-29, spec #910: equipment markers until ADR 34). The scene is the engine's document, embedded whole (ADR 30): it carries the modules, strings and types, so the plant document repeats none of them. No code reads or writes a plant document yet;
+- the PV layout with its scene (ADRs 17, 20), the equipment objects Plan placed included (amended 2026-11-29, spec #910: equipment markers until ADR 34). The scene is the engine's document, embedded whole (ADR 30). No code reads or writes a plant document yet;
 - the devices: each a name, a kind, and its profile by id where one exists (ADR 5), never a connection, an address or a secret;
 - optionally a tariff (ADR 12): Plan sends the one its offer was calculated with, so the app's first savings figure matches the offer;
 - credits: one line per open-data source the geometry was taken from, each its Land, licence and year.
@@ -32,6 +32,7 @@ A plant planned in SunReye Plan (ADR 25) should arrive in Home configured: the h
 - The host the core fetches from, and whether a custom Plan host can be named.
 - Whether a later design of the same project may be imported as a new layout version.
 - The tariff's shape in the document once ADR 28 moves the arithmetic.
+- (2026-11-29, spec #910) Whether the types listed above stay members of their own now that the embedded document carries them by value (ADR 34).
 
 ## Considered options
 
