@@ -1,23 +1,20 @@
-//! A plant like the owner's under a saved scene: a guard on its shaded output, and the model's
+//! A plant like the owner's under its occluders: a guard on its shaded output, and the model's
 //! cost by stage (`docs/pv-model.md`) and a year's run's, printed by
 //! `cargo test -p sunreye-pv --release profile:: -- --ignored --nocapture`.
 
 use std::hint::black_box;
 use std::time::Instant;
 
-use serde_json::json;
-
 use super::fixtures::MODULE;
 use crate::diode::fit;
 use crate::estimate::{SECONDS_PER_DAY, Tallies, day_of_year};
 use crate::perez::cos_incidence;
-use crate::shade::Casters;
+use crate::shade::{Casters, offset};
 use crate::string::{Curve, Open, Shade};
 use crate::{
-    GridModule, Horizon, Input, Inverter, Layout, Location, Module, ModuleGrid, MpptLimits,
-    Occluder, Place, Plane, Point, PvString, Scene, ShadingTable, Size, Sky, SkyViews, Spot, Sun,
-    Weather, clear_weather, estimate, estimate_with, input_output, plane_irradiance, sun_position,
-    year, year_with,
+    Horizon, Input, Inverter, Layout, Location, Module, MpptLimits, Occluder, Place, Plane, Point,
+    PvString, ShadingTable, Sky, SkyViews, Sun, Weather, clear_weather, estimate, estimate_with,
+    input_output, plane_irradiance, sun_position, year, year_with,
 };
 
 const BERLIN: Location = Location {
@@ -33,56 +30,176 @@ const DECEMBER: i64 = 1_797_811_200;
 const QUARTER: i64 = 900;
 const HOUR: i64 = 3600;
 
-fn grid(face: usize, cells: [u32; 2], string: impl Fn(u32) -> u32) -> ModuleGrid {
-    let [rows, columns] = cells;
-    let modules = (0..rows * columns).map(|cell| GridModule {
-        spot: Spot::Cell {
-            row: cell / columns,
-            column: cell % columns,
-        },
-        string: Some(string(cell)),
-        optimized: false,
-        order: None,
-    });
-    ModuleGrid {
-        block: 0,
-        face,
-        module_type: 1,
-        landscape: false,
-        setback: 0.3,
-        modules: modules.collect(),
+/// One roof face's frame in the shading frame (east, north, up).
+struct FaceFrame {
+    plane: Plane,
+    origin: Point,
+    across: Point,
+    up: Point,
+}
+
+impl FaceFrame {
+    const fn point(&self, u: f64, v: f64) -> Point {
+        offset(offset(self.origin, self.across, u), self.up, v)
+    }
+
+    fn cell(&self, row: u32, column: u32) -> Place {
+        let gap = 0.02;
+        let setback = 0.3;
+        let left = (MODULE.width + gap).mul_add(f64::from(column), setback);
+        let bottom = (MODULE.height + gap).mul_add(f64::from(row), setback);
+        Place {
+            centre: self.point(left + MODULE.width / 2.0, bottom + MODULE.height / 2.0),
+            landscape: false,
+        }
     }
 }
 
-/// An 18 m × 10 m gable house at 35° with a chimney on its south face, a neighbour and a
-/// broadleaf to the south, a conifer to the north-west and a pole. South: strings 0 (16 modules)
-/// and 2 (14); north: string 1 (16).
-fn scene() -> Scene {
-    let mut scene: Scene = serde_json::from_value(json!({
-        "north": 0.0,
-        "blocks": [{
-            "x": 0.0, "z": 0.0, "width": 18.0, "depth": 10.0, "eave": 3.0, "rotation": 0.0,
-            "roof": { "kind": "gable", "pitch": 35.0 },
-        }],
-        "obstacles": [
-            { "kind": "box", "x": -6.0, "z": 14.0, "width": 5.0, "depth": 4.0, "height": 7.0,
-              "rotation": 0.0 },
-            { "kind": "tree", "x": 20.0, "z": 14.0, "radius": 2.5, "height": 9.0 },
-            { "kind": "tree", "x": -3.0, "z": -3.0, "radius": 2.0, "height": 10.0,
-              "crown": "conifer" },
-            { "kind": "cylinder", "x": 9.0, "z": 16.0, "radius": 0.1, "height": 8.0 },
+fn fan(corners: &[Point]) -> impl Iterator<Item = Occluder> + '_ {
+    let first = corners[0];
+    corners[1..]
+        .windows(2)
+        .map(move |pair| Occluder::Triangle([first, pair[0], pair[1]]))
+}
+
+/// Sides and flat top of an upright box over `foot` up to `top`.
+fn prism(foot: [Point; 4], top: f64) -> Vec<Occluder> {
+    let lid = foot.map(|[east, north, _]| [east, north, top]);
+    let mut triangles = Vec::with_capacity(10);
+    for i in 0..4 {
+        let next = (i + 1) % 4;
+        triangles.extend(fan(&[foot[i], foot[next], lid[next], lid[i]]));
+    }
+    triangles.extend(fan(&lid));
+    triangles
+}
+
+/// The 18 m × 10 m gable house at 35° (eave 3 m): four walls and two roof faces.
+fn house_occluders(pitch: f64) -> Vec<Occluder> {
+    let eave = 3.0;
+    let ridge = 5.0_f64.mul_add(pitch.tan(), eave);
+    let faces: &[&[Point]] = &[
+        &[
+            [0.0, 0.0, 0.0],
+            [18.0, 0.0, 0.0],
+            [18.0, 0.0, eave],
+            [0.0, 0.0, eave],
         ],
-        "chimneys": [{
-            "block": 0, "face": 1, "across": 14.0, "up": 3.0, "width": 0.6, "depth": 0.6,
-            "height": 1.2,
-        }],
-    }))
-    .unwrap();
-    scene.grids = vec![
-        grid(1, [3, 10], |cell| if cell < 16 { 0 } else { 2 }),
-        grid(0, [2, 8], |_| 1),
+        &[
+            [18.0, 0.0, 0.0],
+            [18.0, -10.0, 0.0],
+            [18.0, -10.0, eave],
+            [18.0, -5.0, ridge],
+            [18.0, 0.0, eave],
+        ],
+        &[
+            [18.0, -10.0, 0.0],
+            [0.0, -10.0, 0.0],
+            [0.0, -10.0, eave],
+            [18.0, -10.0, eave],
+        ],
+        &[
+            [0.0, -10.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, eave],
+            [0.0, -5.0, ridge],
+            [0.0, -10.0, eave],
+        ],
+        &[
+            [0.0, 0.0, eave],
+            [18.0, 0.0, eave],
+            [18.0, -5.0, ridge],
+            [0.0, -5.0, ridge],
+        ],
+        &[
+            [0.0, -10.0, eave],
+            [18.0, -10.0, eave],
+            [18.0, -5.0, ridge],
+            [0.0, -5.0, ridge],
+        ],
     ];
-    scene
+    faces.iter().flat_map(|c| fan(c)).collect()
+}
+
+/// The chimney on the south face and the four surrounding obstacles: neighbour box, broadleaf
+/// tree, conifer and pole.
+fn surrounding_occluders(south: &FaceFrame, pitch: f64) -> Vec<Occluder> {
+    let mut out = prism(
+        [
+            [-6.0, -14.0, 0.0],
+            [-1.0, -14.0, 0.0],
+            [-1.0, -18.0, 0.0],
+            [-6.0, -18.0, 0.0],
+        ],
+        7.0,
+    );
+    let (hu, hv) = (0.3, 0.3 / pitch.cos());
+    let foot = [
+        south.point(14.0 - hu, 3.0 - hv),
+        south.point(14.0 + hu, 3.0 - hv),
+        south.point(14.0 + hu, 3.0 + hv),
+        south.point(14.0 - hu, 3.0 + hv),
+    ];
+    let chimney_top = foot.iter().map(|[.., z]| *z).fold(f64::MIN, f64::max) + 1.2;
+    out.extend(prism(foot, chimney_top));
+    out.extend([
+        Occluder::Cylinder {
+            base: [20.0, -14.0, 0.0],
+            radius: 0.25,
+            height: 6.5,
+        },
+        Occluder::Sphere {
+            centre: [20.0, -14.0, 6.5],
+            radius: 2.5,
+        },
+        Occluder::Cylinder {
+            base: [-3.0, 3.0, 0.0],
+            radius: 0.2,
+            height: 2.0,
+        },
+        Occluder::Cone {
+            base: [-3.0, 3.0, 2.0],
+            radius: 2.0,
+            height: 8.0,
+        },
+        Occluder::Cylinder {
+            base: [9.0, -16.0, 0.0],
+            radius: 0.1,
+            height: 8.0,
+        },
+    ]);
+    out
+}
+
+/// An 18 m × 10 m gable house at 35° with a chimney on its south face, a neighbour and a
+/// broadleaf to the south, a conifer to the north-west and a pole.
+fn occluders(south: &FaceFrame) -> Vec<Occluder> {
+    let pitch = 35.0_f64.to_radians();
+    [house_occluders(pitch), surrounding_occluders(south, pitch)].concat()
+}
+
+/// The south and north roof face frames of the gable house.
+fn faces() -> (FaceFrame, FaceFrame) {
+    let (sin, cos) = 35.0_f64.to_radians().sin_cos();
+    let south = FaceFrame {
+        plane: Plane {
+            tilt: 35.0,
+            azimuth: 0.0,
+        },
+        origin: [0.0, -10.0, 3.0],
+        across: [1.0, 0.0, 0.0],
+        up: [0.0, cos, sin],
+    };
+    let north = FaceFrame {
+        plane: Plane {
+            tilt: 35.0,
+            azimuth: 180.0,
+        },
+        origin: [18.0, 0.0, 3.0],
+        across: [-1.0, 0.0, 0.0],
+        up: [0.0, -cos, sin],
+    };
+    (south, north)
 }
 
 /// Input 1: strings 0 and 1 in parallel; input 2: string 2. No optimizers, and a maximum input
@@ -92,23 +209,18 @@ fn layout() -> Layout {
 }
 
 /// The plant with an optimizer on each module `optimized` picks by its place along its string,
-/// and each input's maximum current.
+/// and each input's maximum current. South: strings 0 (16 modules) and 2 (14); north: string 1
+/// (16).
 fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
-    let scene = scene();
-    let size = Size {
-        width: MODULE.width,
-        height: MODULE.height,
-    };
-    let placed = scene.modules(|_| Some(size)).unwrap();
-    let string = |id| PvString {
+    let (south, north) = faces();
+    let string = |face: &FaceFrame, columns: u32, cells: std::ops::Range<u32>| PvString {
         module: MODULE,
-        modules: placed
-            .iter()
-            .filter(|p| p.string == Some(id))
+        modules: cells
             .enumerate()
-            .map(|(along, p)| Module {
+            .map(|(along, cell)| Module {
+                plane: face.plane,
                 optimized: optimized(along),
-                ..p.module
+                place: Some(face.cell(cell / columns, cell % columns)),
             })
             .collect(),
         loss: 2.0,
@@ -125,16 +237,16 @@ fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
             inputs: vec![
                 Input {
                     limits,
-                    strings: vec![string(0), string(1)],
+                    strings: vec![string(&south, 10, 0..16), string(&north, 8, 0..16)],
                 },
                 Input {
                     limits,
-                    strings: vec![string(2)],
+                    strings: vec![string(&south, 10, 16..30)],
                 },
             ],
             ac: None,
         }],
-        occluders: scene.occluders(),
+        occluders: occluders(&south),
     }
 }
 

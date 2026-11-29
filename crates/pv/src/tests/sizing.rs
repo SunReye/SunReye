@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::fixtures::MODULE;
 use crate::{
     COLD, InverterLimits, InverterType, MpptInput, MpptLimits, Sizing, Wired, longest_string,
-    peak_voltage, window_warnings,
+    open_circuit_voltage, peak_voltage, window_warnings,
 };
 
 /// Two inputs, each tracking 160–650 V from 160 V at up to 36 A, on an inverter taking 1000 V.
@@ -180,6 +180,13 @@ fn a_strings_peak_voltage_scales_by_the_voltage_coefficient() {
     // 18 × 34 V × (1 + 0.27 % × 35 K) = 669.8 V at −10 °C; 16 × 34 V at 25 °C.
     assert!((peak_voltage(&MODULE, 18, COLD) - 669.834).abs() < 1e-9);
     assert!((peak_voltage(&MODULE, 16, 25.0) - 544.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_string_open_circuit_voltage_rises_in_the_cold() {
+    // 16 × 41 V × (1 + 0.27 %/K × 35 K), worked by hand.
+    assert!((open_circuit_voltage(&MODULE, 16, COLD) - 717.992).abs() < 1e-9);
+    assert!((open_circuit_voltage(&MODULE, 16, 25.0) - 656.0).abs() < 1e-9);
 }
 
 /// The inverter above, taking at most `volts` on its DC side.
