@@ -45,6 +45,8 @@ export const RULES: readonly Rule[] = [
       "settings/ImportSources.svelte":
         "A choice that may be left empty means the default (ADR 21).",
       "scene/PerfOverlay.svelte": "A choice that may be left empty means the default (ADR 21).",
+      "editor/EditorProperties.svelte":
+        "Swatches show a colour, not a word, and six coverings wrap (ADR 35 Colours, Covering).",
     },
   },
   {

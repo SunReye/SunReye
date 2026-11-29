@@ -17,6 +17,8 @@ export interface Inspected {
   readonly kind: Kind;
   /** The engine's values; a building has none of its own. */
   readonly values?: Derived;
+  /** A building's name, where it has one. */
+  readonly name?: string;
 }
 
 export interface Picking {
@@ -43,13 +45,21 @@ export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 export const meshesIn = (reading: Reading | undefined): readonly Id[] =>
   reading === undefined ? [] : [...reading.meshes.keys()].toSorted((a, b) => a - b);
 
-/** `selection` with the values `reading` holds for it. */
+/** `selection` with the values `reading` holds for it, and each building's name as `named`
+ * tells it. */
 export const inspectedOf = (
   selection: readonly Picked[],
   reading: Reading | undefined,
+  named: (id: Id) => string | undefined,
 ): readonly Inspected[] =>
   selection.map(({ id, kind }) => {
     const values = reading?.derived.get(id);
+    const name = kind === "building" ? named(id) : undefined;
 
-    return values === undefined ? { id, kind } : { id, kind, values };
+    return {
+      id,
+      kind,
+      ...(values !== undefined && { values }),
+      ...(name !== undefined && { name }),
+    };
   });
