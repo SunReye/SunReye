@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
+use crate::ground::{Car, CarPlace, Fence, Obstacle, Surface};
+use crate::items::{Light, OpeningKind};
+use crate::scene::Covering;
 use crate::{Id, LevelLine};
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
@@ -13,6 +16,49 @@ use crate::{Id, LevelLine};
 pub struct Mesh {
     pub positions: Vec<f32>,
     pub indices: Vec<u32>,
+    /// The part's own colour, `#rrggbb`, drawn as a flat tint; none for the clay (ADR 35).
+    pub tint: Option<String>,
+    /// What its triangles are drawn as, run by run in the order of `indices`; none for a roof
+    /// face and a wall, which a host tells apart by how they lie.
+    pub finishes: Vec<Run>,
+}
+
+/// A run of a mesh's triangles drawn in one finish.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Run {
+    pub finish: Finish,
+    /// How many of the mesh's indices it takes, three per triangle.
+    pub count: u32,
+}
+
+/// What a part of an item is drawn as (ADR 35, *Look*). The engine names it; the host has the
+/// material.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(serde::Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub enum Finish {
+    /// Off-white clay, as the walls: an opening's bars, sills and canopies, a box, a pole.
+    Frame,
+    /// A pane: dark, mirroring the sky.
+    Glass,
+    /// A pane lit from inside: glass by day, glowing warm as the night comes on (ADR 35 *Night*).
+    Lit,
+    /// A door's leaf: a darker grey.
+    Leaf,
+    /// A tree's crown and a hedge: clay with a breath of green.
+    Crown,
+    /// A tree's trunk: clay with a breath of wood.
+    Trunk,
+    /// Existing PV's field: dark, mirroring the sky as a module does.
+    Module,
+    /// A ground surface's, each a flat grey a step apart from the studio floor and the others.
+    Lawn,
+    Paving,
+    Driveway,
+    Gravel,
+    Path,
+    /// A car place's footprint.
+    Parking,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -22,7 +68,17 @@ pub struct Mesh {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Derived {
     #[serde(rename_all = "camelCase")]
-    Part { eave_height: f64, ridge_height: f64 },
+    Part {
+        eave_height: f64,
+        ridge_height: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        roof_colour: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        wall_colour: Option<String>,
+        /// No walls, a post at each free corner.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        open: bool,
+    },
     #[serde(rename_all = "camelCase")]
     Face {
         pitch: f64,
@@ -37,6 +93,12 @@ pub enum Derived {
         /// The level line on another face it rises from, without a base edge.
         #[serde(skip_serializing_if = "Option::is_none")]
         level_line: Option<LevelLine>,
+        /// What it is covered with; unknown without.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        covering: Option<Covering>,
+        /// Its pitch measured, not estimated.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        pitch_confirmed: bool,
     },
     /// The points an edge runs between, and how far.
     Edge { from: Id, to: Id, length: f64 },
@@ -51,6 +113,123 @@ pub enum Derived {
         width: f64,
         needs_new_place: bool,
     },
+    /// A window or a door (ADR 35): where it stands as a wall item, its size, and whether it
+    /// has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    Opening {
+        opening: OpeningKind,
+        part: Id,
+        edge: Id,
+        offset: f64,
+        width: f64,
+        height: f64,
+        /// Metres from the wall's foot under it, at its highest, to its lower side.
+        sill: f64,
+        /// Its night light; none for a garage door, which has no glass.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        light: Option<Light>,
+        /// Its lower corner at the edge's start side, on the wall: x, y, z. None where its wall
+        /// is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 3]>,
+        /// The level direction its wall runs, one long: x and z.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        along: Option<Flat>,
+        needs_new_place: bool,
+    },
+    /// A roof chimney (ADR 35): where it lies as a roof item, its size and turn, its foot on the
+    /// roof and its level top, and whether it has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    RoofChimney {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        width: f64,
+        depth: f64,
+        height: f64,
+        /// Degrees, clockwise seen from above with the eave below.
+        turn: f64,
+        /// Its footprint's corners on the roof, x, y, z, from its own lower left, counter-
+        /// clockwise seen from above. None where its face is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
+        /// The height of its level top.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        top: Option<f64>,
+        needs_new_place: bool,
+    },
+    /// A roof window (ADR 35): where it lies as a roof item, its size and turn, its pane's
+    /// corners on the roof, and whether it has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    RoofWindow {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        /// Metres across the slope.
+        width: f64,
+        /// Metres up the slope, on the roof.
+        length: f64,
+        /// Degrees, clockwise seen from above with the eave below.
+        turn: f64,
+        /// Its pane's corners on the roof, x, y, z, from its own lower left, counter-
+        /// clockwise seen from above. None where its face is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
+        needs_new_place: bool,
+    },
+    /// Existing PV (ADR 35): where it lies as a roof item, its size, its field's corners on
+    /// the roof, and whether it has lost its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    ExistingPv {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        /// Metres across the slope.
+        width: f64,
+        /// Metres up the slope, on the roof.
+        length: f64,
+        /// Its field's corners on the roof, x, y, z, from its lower left, counter-clockwise
+        /// seen from above. None where its face is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
+        needs_new_place: bool,
+    },
+    /// A balcony (ADR 35): where it stands as a wall item, its size, and whether it has lost
+    /// its place or breaks its rule there.
+    #[serde(rename_all = "camelCase")]
+    Balcony {
+        part: Id,
+        edge: Id,
+        offset: f64,
+        width: f64,
+        /// Metres from the wall's foot under it, at its highest, to its floor.
+        floor: f64,
+        depth: f64,
+        railing: f64,
+        /// Its floor's corner on the wall at the edge's start side: x, y, z. None where its
+        /// wall is gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 3]>,
+        /// The level directions its wall runs and out of it, one long: x and z.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        along: Option<Flat>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        out: Option<Flat>,
+        needs_new_place: bool,
+    },
+    /// A box, a cylinder, a tree or a hedge on the ground (ADR 35): as it is stored, and the
+    /// level direction its width or length runs, one long.
+    Obstacle { obstacle: Obstacle, along: Flat },
+    /// A ground surface (ADR 35): as it is stored, and the level direction its width runs.
+    GroundSurface { surface: Surface, along: Flat },
+    /// A car place (ADR 35): as it is stored, the way its width runs, and where its car stands.
+    CarPlace {
+        place: CarPlace,
+        along: Flat,
+        car: Car,
+    },
+    /// A fence (ADR 35): as it is stored. Its points and lines read as a drawing's do.
+    Fence { fence: Fence },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {
@@ -86,8 +265,16 @@ pub struct Answer {
 pub enum Code {
     /// A face would have no area.
     CollapsingFace,
+    /// An opening would reach above its wall's top edge: the eave, or on a gable wall the roof
+    /// above it.
+    AboveWallTop,
     /// A face's outline would cross or touch itself, or a drawing's line another.
     CrossingFace,
+    /// A broadleaf's crown would reach the ground: its height not over its crown's width.
+    CrownOnGround,
+    /// A door would stand off the ground: with a sill, or in a wall whose foot is not on the
+    /// ground.
+    DoorOffGround,
     /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
     /// `nearby`.
     DragRunning,
@@ -97,6 +284,12 @@ pub enum Code {
     FixedFace,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
+    /// A building's name blank or past 80 characters.
+    InvalidName,
+    /// A car place's body would be no SHA-256 digest in lowercase hex.
+    InvalidBody,
+    /// A colour that is not `#rrggbb`.
+    InvalidColour,
     /// A number is not finite, or outside what its argument allows.
     InvalidNumber,
     /// A document is not this format's JSON.
@@ -107,20 +300,37 @@ pub enum Code {
     NoBaseEdge,
     /// No drag is running.
     NoDrag,
+    /// No wall asked has room for the item added.
+    NoRoom,
     /// Lines that close no loop, or whose loops make no single outline.
     NoOutline,
     /// No step is left to give again.
     NothingToRedo,
     /// No step is left to take back.
     NothingToUndo,
+    /// An item would stand on a wall of an open part, which has none.
+    OpenPart,
     /// A preview names another operation than its drag began with.
     OtherOperation,
-    /// A dormer would not stand wholly on its face.
+    /// A dormer or a roof item would not lie wholly on its face, or its face is gone.
     OffFace,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
-    /// A part placed, traced or moved would stand where another part on the same face stands.
+    /// An opening would share wall with another, or a balcony's slab cross one.
+    OverlappingOpening,
+    /// A balcony would overlap another between slab underside and railing top, or an opening
+    /// cross a balcony's slab.
+    OverlappingBalcony,
+    /// A part placed, traced, moved or turned would stand where another part on the same face
+    /// stands.
     OverlappingPart,
+    /// A roof item would overlap another one it may not: of roof items only two roof chimneys
+    /// may overlap.
+    OverlappingRoofItem,
+    /// A wall item would reach past an end of its wall.
+    PastWallEnd,
+    /// A fence would have fewer than two points.
+    TooFewPoints,
     /// A building made, moved, turned or sized would have its walls touch or cross another
     /// building's.
     TouchingBuilding,
@@ -151,6 +361,19 @@ impl Refusal {
         Self {
             code,
             ids: Vec::new(),
+        }
+    }
+
+    /// Refuses `id`, which the operation found nowhere it looked: an element of another kind
+    /// (`wrong_kind`) where the scene is `known` to hold it, else `unknown_id`.
+    pub(crate) fn missing(known: bool, id: Id) -> Self {
+        Self {
+            code: if known {
+                Code::WrongKind
+            } else {
+                Code::UnknownId
+            },
+            ids: vec![id],
         }
     }
 }

@@ -1,8 +1,11 @@
 //! A part's roof, worked out from its faces' planes (ADR 30): the roof outline, each face's
 //! area of it, the walls' tops and the ridge height. Nothing here is stored.
 
+mod frame;
 mod plane;
 mod surface;
+
+pub use frame::{Frame, overlaps};
 
 use plane::line;
 use surface::Surface;
@@ -81,6 +84,18 @@ pub fn covers(building: &Building, face: Id, at: Flat) -> bool {
         corners
             .map(|(&[ax, _, az], &[bx, _, bz])| ([ax, az], [bx, bz]))
             .all(|(a, b)| cross(a, b, at) <= NEAR * length(a, b))
+    })
+}
+
+/// Whether a wall line round `walls` lies wholly on the roof face `face` of `building`, seen from
+/// above: each corner and the middle of each side, as a dormer must (ADR 35).
+pub fn bears(building: &Building, face: Id, walls: &[Flat]) -> bool {
+    let sides = walls.iter().zip(walls.iter().cycle().skip(1));
+
+    sides.into_iter().all(|(&from, &to)| {
+        let between = [f64::midpoint(from[0], to[0]), f64::midpoint(from[1], to[1])];
+
+        covers(building, face, from) && covers(building, face, between)
     })
 }
 

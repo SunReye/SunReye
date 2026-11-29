@@ -70,25 +70,14 @@ impl PlaceDormer {
         let shape = self.shape(rising.2 * depth)?;
         let place = self.place(&rising);
 
-        let sides = shape
-            .corners
-            .iter()
-            .zip(shape.corners.iter().cycle().skip(1));
-        let covered = |(&from, &to): (&Flat, &Flat)| {
-            let between = [f64::midpoint(from[0], to[0]), f64::midpoint(from[1], to[1])];
+        let walls: Vec<Flat> = shape.corners.iter().map(|&corner| place(corner)).collect();
 
-            roof::covers(building, self.face, place(from))
-                && roof::covers(building, self.face, place(between))
-        };
-
-        if !sides.clone().all(covered) {
+        if !roof::bears(building, self.face, &walls) {
             return Err(Refusal {
                 code: Code::OffFace,
                 ids: named,
             });
         }
-
-        let walls: Vec<Flat> = shape.corners.iter().map(|&corner| place(corner)).collect();
 
         shape::apart(building, self.face, &walls)?;
 

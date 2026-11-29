@@ -2,37 +2,25 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
-import type { Drafts } from "./draft.ts";
+import type { Answer, Ray, Refused } from "@sunreye/scene";
+import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
+import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, type Row } from "./listing.ts";
-import { Measuring, type Measure, type Measured } from "./measures.ts";
-import type { Inspected } from "./picking.ts";
+import { Measuring, type Measured } from "./measures.ts";
+import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
-import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
-import { Session, type Saving, type Store } from "./session.ts";
+import { Session, type Opened, type Saving } from "./session.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Store, Unkept } from "./session.ts";
 
-/** The inspector's drill-in levels (ADR 35 *Layout*), each by the action that opens it. */
-const LEVELS = {
-  "level.buildings": "buildings",
-  "level.surroundings": "surroundings",
-  "level.equipment": "equipment",
-  "level.modules": "modules",
-  "level.strings": "strings",
-} as const;
+export type { Drilled, Level, Levels } from "./levels.ts";
 
-export type Drilled = keyof typeof LEVELS;
-
-export type Level = (typeof LEVELS)[Drilled];
-
-/** The filter each level puts in force, by the host's name for it. */
-export type Levels = Readonly<Record<Level, string>>;
+export type { Entry } from "./entries.ts";
 
 /** What the surfaces ask for without a value: a level, the root, Back, Properties, Save, the
- * draft's offer, a template, a ready shape. */
+ * draft's offer, a template, a ready shape, an opening. */
 export type Surfaced =
   | Drilled
   | "root"
@@ -42,23 +30,12 @@ export type Surfaced =
   | "restore"
   | "decline"
   | Start
-  | Ready;
+  | Offered;
 
 const OTHERS = new Set<string>(["root", "back", "properties", "save", "restore", "decline"]);
 
 export const isSurfaced = (action: string): action is Surfaced =>
-  action in LEVELS || OTHERS.has(action) || isStart(action) || isReady(action);
-
-/** A value entered in the inspector: one of an element's numbers, or its foot's day. */
-export type Entry =
-  | { readonly day: string }
-  | {
-      readonly id: Id;
-      /** A part's eave height above what it stands on, a roof face's pitch, or a building's or
-       * part's measure. */
-      readonly field: "eaveHeight" | "pitch" | Measure;
-      readonly value: number;
-    };
+  action in LEVELS || OTHERS.has(action) || isStart(action) || isOffered(action);
 
 export interface Shell extends Saving {
   /** The level the inspector is drilled into; none at its root. */
@@ -67,18 +44,19 @@ export interface Shell extends Saving {
   readonly templates: boolean;
   /** The add list offers the ready dormers: one sloped roof face is selected. */
   readonly dormers: boolean;
+  /** The add list offers the openings: the filter picks them and a wall stands. */
+  readonly openings: boolean;
+  /** The add list offers the roof items: the filter picks them and a face is selected. */
+  readonly roofItems: boolean;
+  /** The add list offers the obstacles: the filter picks them. */
+  readonly obstacles: boolean;
   /** The objects the level lists; none at the root. */
   readonly listed: readonly Row[];
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
 }
 
-export interface Surfacing {
-  readonly engine: Readonly<Engine>;
-  readonly store: Store;
-  readonly now: () => number;
-  readonly idle: (then: () => void) => void;
-  readonly drafts?: Drafts | undefined;
+export interface Surfacing extends Opened {
   /** The host's levels; none where it has no inspector. */
   readonly levels?: Levels | undefined;
   /** The stored document the scene opens on; none for an empty scene. */
@@ -87,8 +65,6 @@ export interface Surfacing {
   readonly picks: Picks;
   /** The filter in force at the root. */
   readonly root: string;
-  /** Told when a Save's answer changes what shows. */
-  readonly changed: () => void;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
   /** A whole scene came, a template's or a restored draft's: the cameras frame it. */
@@ -97,12 +73,14 @@ export interface Surfacing {
   readonly inForce: (name: string) => void;
   /** A drag runs. */
   readonly running: () => boolean;
+  /** The ground under the screen's middle; none where the camera sees no ground there. */
+  readonly middle: () => readonly [number, number] | undefined;
 }
 
 export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
-  readonly #ready: Readies;
+  readonly #offers: Offers;
   /** The level's list, and what a row clicked selects. */
   readonly listing: Listing;
   readonly #measuring: Measuring;
@@ -111,7 +89,7 @@ export class Surfaces {
   #templates: boolean;
   /** The session's state and the selection the shell was last made of. */
   #saving: Saving;
-  #inspected: readonly Inspected[] = [];
+  #inspected: Picks["shown"]["inspected"] = [];
   #shown: Shell;
 
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
@@ -126,7 +104,7 @@ export class Surfaces {
     if (loaded !== undefined) picks.answered(loaded);
 
     this.#reach = reach;
-    this.#ready = new Readies({ engine, known: picks.known });
+    this.#offers = new Offers(reach);
     this.listing = new Listing(picks, reach.running);
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
@@ -152,8 +130,7 @@ export class Surfaces {
 
     if (isStart(surfaced)) return this.#shown.templates;
 
-    if (isReady(surfaced))
-      return this.#ready.offers(surfaced, this.#reach.picks.shown.menu !== undefined, this.#sloped);
+    if (isOffered(surfaced)) return this.#offers.offers(surfaced);
 
     if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
 
@@ -165,10 +142,10 @@ export class Surfaces {
 
   /** Does what `surfaced` asks, chosen from the `menu` or not; answers the mode it leaves the
    * editor in, where it chooses one. */
-  act(surfaced: Surfaced, menu: boolean): Mode | undefined {
+  act(surfaced: Surfaced, menu?: Picks["shown"]["menu"]): Mode | undefined {
     if (isStart(surfaced)) return this.#start(surfaced);
 
-    if (isReady(surfaced)) this.#place(this.#ready.operationOf(surfaced, menu, this.#sloped));
+    if (isOffered(surfaced)) this.#offers.act(surfaced, menu);
     else if (surfaced === "back") this.#back();
     else if (surfaced === "properties") this.#reach.picks.inspect();
     else if (surfaced === "save") this.session.save();
@@ -179,15 +156,9 @@ export class Surfaces {
     return undefined;
   }
 
-  /** The ready shapes a right click along `ray` offers: dormers on a sloped roof face where
-   * parts are picked, roofs on empty ground where the filter draws. */
-  menu(ray: Ray): readonly { readonly action: Ready }[] {
-    return this.#ready.menu(ray, this.#reach.picks.filter);
-  }
-
-  /** The one sloped roof face selected. */
-  get #sloped(): Id | undefined {
-    return slopedOf(this.#reach.picks.shown.inspected);
+  /** What a right click along `ray` offers to add. */
+  menu(ray: Ray): readonly { readonly action: Offered }[] {
+    return this.#offers.menu(ray);
   }
 
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */
@@ -197,26 +168,11 @@ export class Surfaces {
     this.#templates = false;
     this.#shown = this.#made();
 
-    if (operation === undefined || !this.#place(operation)) return undefined;
+    if (!this.#offers.place(operation)) return undefined;
 
     this.#reach.framed();
 
     return "resize";
-  }
-
-  /** Runs `operation` as one undo step and selects what it made, where the filter picks it, else
-   * keeps the selection; answers whether it was taken. */
-  #place(operation: Operation | undefined): boolean {
-    const { engine, stepped, picks } = this.#reach;
-    const answer = operation === undefined ? undefined : engine.apply(operation);
-
-    if (answer === undefined || !stepped(answer) || "refused" in answer) return false;
-
-    const made = madeBy(answer).filter(({ kind }) => picks.filter.pickable.includes(kind));
-
-    if (made.length > 0) picks.take(made);
-
-    return true;
   }
 
   /** The rows of the level in force. */
@@ -232,26 +188,16 @@ export class Surfaces {
       return;
     }
 
-    const operation = this.#operationOf(entry);
+    const { engine, picks, stepped } = this.#reach;
+    const measuring = this.#measuring;
 
-    if (operation !== undefined) this.#reach.stepped(this.#reach.engine.apply(operation));
-  }
+    const operation = settingOf(
+      entry,
+      (id, field, value) => measuring.operationOf(id, field, value),
+      picks.known,
+    );
 
-  /** The operation that sets an element's number: a part's eave height is Resize's handle. */
-  #operationOf({
-    id,
-    field,
-    value,
-  }: Exclude<Entry, { readonly day: string }>): Operation | undefined {
-    if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
-
-    if (field !== "eaveHeight") return this.#measuring.operationOf(id, field, value);
-
-    const building = this.#reach.picks.known.buildingOf(id);
-
-    return building === undefined
-      ? undefined
-      : { op: "resize", id: building, handle: "eaveHeight", part: id, value };
+    if (operation !== undefined) stepped(engine.apply(operation));
   }
 
   /** Back in the inspector: from the selection to its level, from a level to the root. */
@@ -287,7 +233,10 @@ export class Surfaces {
     return {
       ...this.#saving,
       templates: this.#templates && this.session.untouched,
-      dormers: slopedOf(this.#inspected) !== undefined,
+      dormers: this.#offers.dormers,
+      openings: this.#offers.openings,
+      roofItems: this.#offers.roofItems,
+      obstacles: this.#offers.obstacles,
       listed: this.#listed(),
       ...(measured !== undefined && { measured }),
       ...(level !== undefined && { level }),

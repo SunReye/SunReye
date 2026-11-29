@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 use super::{fixed, shape};
 use crate::draft::Draft;
+use crate::ground;
 use crate::{Id, Refusal};
 
 /// Takes a point out. The two edges it joins become one, the first by direction keeping its
@@ -14,6 +15,12 @@ pub struct DeletePoint {
 
 impl DeletePoint {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        if let Some(shaped) =
+            ground::shaped(draft.scene, self.point, |fence| fence.remove(self.point))
+        {
+            return shaped;
+        }
+
         fixed::unedited(draft.scene, &[self.point])?;
 
         let building = shape::owner(draft.scene, self.point, |building| {

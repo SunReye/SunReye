@@ -1,4 +1,4 @@
-// Where a pointer's ray is on what a handle runs on (ADR 31): along a line, on a level, and
+// Where a pointer's ray is on what a handle runs on (ADR 31): along a line, on a level, on an upright plane, and
 // which way a plan direction heads. Loads no three.js.
 import type { Ray, Vec3 } from "./camera.ts";
 
@@ -24,6 +24,23 @@ export function onLevel(
   if (!Number.isFinite(far) || far <= 0) return undefined;
 
   return [origin[0] + direction[0] * far, origin[2] + direction[2] * far];
+}
+
+/** Where `ray` meets the upright plane through `at` that runs level along `axis`, 1 long: metres
+ * along it from `at`, and metres up; none for a ray that misses it. */
+export function onUpright(
+  { origin, direction }: Ray,
+  at: Vec3,
+  axis: Vec3,
+): readonly [number, number] | undefined {
+  const facing = direction[2] * axis[0] - direction[0] * axis[2];
+  const far = ((at[2] - origin[2]) * axis[0] - (at[0] - origin[0]) * axis[2]) / facing;
+
+  if (!Number.isFinite(far) || far <= 0) return undefined;
+
+  const [x, z] = [origin[0] + direction[0] * far - at[0], origin[2] + direction[2] * far - at[2]];
+
+  return [x * axis[0] + z * axis[2], origin[1] + direction[1] * far - at[1]];
 }
 
 /** Degrees clockwise seen from above from north to the plan direction `x`, `z`. */

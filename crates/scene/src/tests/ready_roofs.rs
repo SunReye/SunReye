@@ -31,11 +31,21 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             Derived::Part {
                 eave_height,
                 ridge_height,
+                ..
             } => Some((fine(eave_height), fine(ridge_height))),
             Derived::Face { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
+            | Derived::Opening { .. }
+            | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
+            | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
+            | Derived::Obstacle { .. }
+            | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. }
+            | Derived::Fence { .. }
             | Derived::Point { .. } => None,
         })
         .collect();

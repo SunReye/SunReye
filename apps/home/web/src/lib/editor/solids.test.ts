@@ -135,7 +135,7 @@ function pitched(east = 0): Mesh[] {
 
 test("a gable roof's faces are trimmed with a ridge cap, gutters and verges", () => {
   const rounds = trimmed(
-    pitched().map((each) => outlineOf(each)),
+    pitched().map((each) => ({ corners: outlineOf(each) })),
     FINISH,
   );
 
@@ -149,7 +149,7 @@ test("a gable roof's faces are trimmed with a ridge cap, gutters and verges", ()
 test("a flat roof has no trim", () => {
   expect(
     trimmed(
-      [FLAT].map((each) => outlineOf(each)),
+      [FLAT].map((each) => ({ corners: outlineOf(each) })),
       FINISH,
     ),
   ).toEqual([]);
@@ -157,13 +157,13 @@ test("a flat roof has no trim", () => {
 
 test("kept trim with room for a run is laid again where the roof went, and the rest is made anew", () => {
   const kept = trimmed(
-    pitched().map((each) => outlineOf(each)),
+    pitched().map((each) => ({ corners: outlineOf(each) })),
     FINISH,
   );
 
   // The ridge, the verges and the gutters, 20 m east: the runs of before have room for them.
   const moved = trimmed(
-    pitched(20).map((each) => outlineOf(each)),
+    pitched(20).map((each) => ({ corners: outlineOf(each) })),
     FINISH,
     kept,
   );
@@ -179,7 +179,7 @@ test("kept trim with room for a run is laid again where the roof went, and the r
   const [, gutters] = kept;
 
   const again = trimmed(
-    pitched().map((each) => outlineOf(each)),
+    pitched().map((each) => ({ corners: outlineOf(each) })),
     FINISH,
     gutters === undefined ? [] : [gutters],
   );

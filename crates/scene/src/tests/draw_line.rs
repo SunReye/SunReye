@@ -21,7 +21,16 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
             Derived::Part { .. }
             | Derived::Face { .. }
             | Derived::WallItem { .. }
-            | Derived::RoofItem { .. } => panic!("{id:?} is no edge"),
+            | Derived::Opening { .. }
+            | Derived::Balcony { .. }
+            | Derived::RoofItem { .. }
+            | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
+            | Derived::Obstacle { .. }
+            | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. }
+            | Derived::Fence { .. } => panic!("{id:?} is no edge"),
         });
 
     lengths.collect()

@@ -14,6 +14,7 @@ mod regenerate;
 )]
 pub(crate) mod selection;
 mod shape;
+mod template_openings;
 
 /// Declares each operation's place in [`Operation`] and its dispatch.
 macro_rules! operations {
@@ -39,6 +40,7 @@ macro_rules! operations {
 
 // A new operation is its module, declared here by name so that `cargo shear` sees it, and one
 // line in the list below: both in alphabetical order.
+mod add;
 mod add_roof_item;
 mod add_wall_item;
 mod delete;
@@ -46,6 +48,7 @@ mod delete_point;
 mod draw_line;
 mod draw_rectangle;
 mod duplicate;
+mod extend_fence;
 mod import_building;
 mod insert_point;
 mod r#move;
@@ -56,10 +59,12 @@ mod place_template;
 mod resize;
 mod roof_from_lines;
 mod rotate;
+mod set;
 mod set_overhang;
 mod set_pitch;
 
 operations! {
+    add::Add,
     add_roof_item::AddRoofItem,
     add_wall_item::AddWallItem,
     delete::Delete,
@@ -67,6 +72,7 @@ operations! {
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
     duplicate::Duplicate,
+    extend_fence::ExtendFence,
     import_building::ImportBuilding,
     insert_point::InsertPoint,
     r#move::Move,
@@ -77,13 +83,16 @@ operations! {
     resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
+    set::Set,
     set_overhang::SetOverhang,
     set_pitch::SetPitch,
 }
 
+pub use add::{Object, Place};
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
 pub use place_template::{LHouse, Template};
+pub use set::Property;
 
 impl Operation {
     /// The elements it moves or reshapes, as it names them; not those it only places onto, as a
@@ -97,6 +106,7 @@ impl Operation {
             Self::MovePoint(MovePoint { point, .. }) | Self::DeletePoint(DeletePoint { point }) => {
                 vec![*point]
             }
+            Self::ExtendFence(ExtendFence { fence, .. }) => vec![*fence],
             Self::InsertPoint(InsertPoint { edge, .. })
             | Self::SetOverhang(SetOverhang { edge, .. }) => vec![*edge],
             Self::SetPitch(SetPitch { face, .. }) => vec![*face],
@@ -104,9 +114,18 @@ impl Operation {
                 Resize::Edge { id, .. }
                 | Resize::Corner { id, .. }
                 | Resize::Pitch { id, .. }
-                | Resize::EaveHeight { id, .. },
+                | Resize::EaveHeight { id, .. }
+                | Resize::Width { id, .. }
+                | Resize::Height { id, .. }
+                | Resize::Sill { id, .. }
+                | Resize::Depth { id, .. }
+                | Resize::Railing { id, .. }
+                | Resize::Floor { id, .. }
+                | Resize::Radius { id, .. }
+                | Resize::Length { id, .. },
             ) => vec![*id],
-            Self::AddRoofItem(_)
+            Self::Add(_)
+            | Self::AddRoofItem(_)
             | Self::AddWallItem(_)
             | Self::DrawLine(_)
             | Self::DrawRectangle(_)
@@ -115,7 +134,9 @@ impl Operation {
             | Self::ImportBuilding(_)
             | Self::PlaceDormer(_)
             | Self::PlaceRoof(_)
-            | Self::PlaceTemplate(_) => Vec::new(),
+            | Self::PlaceTemplate(_)
+            // What it sets reshapes nothing.
+            | Self::Set(_) => Vec::new(),
         }
     }
 }

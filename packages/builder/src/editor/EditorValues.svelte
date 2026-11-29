@@ -7,7 +7,7 @@
   import { Input } from "@sunreye/ui/input";
   import { m } from "../paraglide/messages.js";
   import { shownNumber } from "./numbers.ts";
-  import type { Field, Values } from "./mode.ts";
+  import type { FieldName, Values } from "./mode.ts";
 
   let {
     values,
@@ -28,7 +28,12 @@
     width: { label: m.editor_field_width, unit: "m", digits: 2 },
     pitch: { label: m.editor_field_pitch, unit: "°", digits: 1 },
     height: { label: m.editor_field_height, unit: "m", digits: 2 },
-  } satisfies Record<Field["name"], { label: () => string; unit: string; digits: number }>;
+    tall: { label: m.editor_field_tall, unit: "m", digits: 2 },
+    depth: { label: m.editor_field_depth, unit: "m", digits: 2 },
+    rise: { label: m.editor_field_rise, unit: "m", digits: 2 },
+    railing: { label: m.editor_field_railing, unit: "m", digits: 2 },
+    radius: { label: m.editor_field_radius, unit: "m", digits: 2 },
+  } satisfies Record<FieldName, { label: () => string; unit: string; digits: number }>;
 
   /** A typed number: a decimal comma as a point. */
   const numberOf = (text: string): number => Number(text.trim().replace(",", "."));

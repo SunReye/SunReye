@@ -5,7 +5,14 @@
 -->
 <script lang="ts">
   import type { Core, Live } from "../api/core.ts";
-  import { CHOICE, dashboard, keptChoice, type SceneLayout } from "../live/dashboard.ts";
+  import {
+    bodyReader,
+    CHOICE,
+    connectedLoadpoints,
+    dashboard,
+    keptChoice,
+    type SceneLayout,
+  } from "../live/dashboard.ts";
   import Flow2d from "../flow/Flow2d.svelte";
   import { motion } from "@sunreye/builder/motion";
   import { m } from "../paraglide/messages.js";
@@ -58,6 +65,9 @@
 
   let height = $state(0);
 
+  const connected = $derived(connectedLoadpoints(live));
+  const body = $derived(bodyReader(core));
+
   /** The scene's camera stays put until asked; leaving the dashboard locks it again (ADR 20). */
   let locked = $state(true);
 </script>
@@ -67,7 +77,7 @@
     <Flow2d {core} {live} top={height + 12} {onselect} />
   {/if}
   {#if mode === "3d" && scene !== null}
-    <HeroScene layout={scene} {load} {locked} />
+    <HeroScene layout={scene} {load} {locked} {connected} {body} />
   {/if}
 
   <Headline

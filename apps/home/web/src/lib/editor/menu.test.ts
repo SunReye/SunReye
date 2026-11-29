@@ -137,13 +137,17 @@ test("in Select in Module a right click on a roof selects its face and offers it
   clickAt(editor, ON_A, RIGHT);
 
   expect(editor.view.selection).toEqual([A.face]);
-  // A roof face is not moved, turned or sized, and Module never deletes it.
+  // A roof face is not moved, turned, sized or copied, and Module never deletes it; a roof
+  // chimney or a roof window is added on it (#948, #949).
   expect(editor.view.menu?.items).toEqual([
     { action: "move", why: "wrong_kind" },
     { action: "rotate", why: "wrong_kind" },
     { action: "resize", why: "wrong_kind" },
+    { action: "duplicate", why: "wrong_kind" },
     { action: "delete", why: "roof_not_here" },
     { action: "properties" },
+    { action: "add.roofChimney" },
+    { action: "add.roofWindow" },
   ]);
 });
 
@@ -212,7 +216,8 @@ test("in Select Delete from the menu removes the selection as one undo step", ()
   calls.length = 0;
   editor.act("delete");
 
-  expect(named(calls)).toEqual(["apply"]);
+  // One step: what follows it only reads.
+  expect(named(calls).filter((name) => name !== "elements")).toEqual(["apply"]);
   expect(calls[0]?.args).toEqual([{ op: "delete", ids: [A.part, B.part] }]);
   expect(editor.view).toMatchObject({ selection: [], unsaved: true });
   expect(editor.view.menu).toBeUndefined();

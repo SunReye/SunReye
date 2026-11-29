@@ -17,24 +17,31 @@ mod draft;
 mod elements;
 mod engine;
 mod flat;
+mod ground;
+mod items;
 mod kept;
 mod nearby;
 mod ops;
 mod pick;
 mod polygon;
+mod posts;
 mod reading;
 mod rectangle;
 mod roof;
 mod scene;
+mod shading;
 
-pub use answer::{Answer, Code, Derived, Mesh, Reading, Refusal, Warning};
+pub use answer::{Answer, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
 pub use elements::{Element, Kind};
 pub use engine::Engine;
+pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};
+pub use items::{Light, OpeningKind};
 pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;
 pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
-pub use scene::{Id, LevelLine, Standing};
+pub use scene::{Covering, Id, LevelLine, Standing};
+pub use shading::{ShadeFace, ShadeSolid, Shading, Solid};
 
 #[cfg(test)]
 mod tests;

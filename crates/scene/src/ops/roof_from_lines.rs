@@ -64,19 +64,14 @@ impl RoofFromLines {
             .set_in(&drawing, &traced)
             .ok_or_else(|| refused(Code::CollapsingFace))?;
         let building = walled(&drawing, &traced, &corners);
-        let mut part = Part {
-            id: draft.id(),
-            standing: self.standing,
-            wall_line: traced
-                .outline
-                .iter()
-                .zip(overhangs)
-                .map(wall_edge)
-                .collect(),
-            eave_height: self.eave_height,
-            faces: Vec::new(),
-            fixed_faces: Vec::new(),
-        };
+        let wall_line = traced.outline.iter().zip(overhangs).map(wall_edge);
+        let mut part = Part::new(
+            draft.id(),
+            self.standing,
+            wall_line.collect(),
+            self.eave_height,
+            Vec::new(),
+        );
         let lines = Lines {
             drawing: &drawing,
             building: &building,
@@ -165,11 +160,6 @@ impl RoofFromLines {
 
             faces.any(|held| held.id == face)
         };
-        let code = if scene.ids().contains(&face) {
-            Code::WrongKind
-        } else {
-            Code::UnknownId
-        };
         let host = scene.buildings.iter().position(holds);
         let building = host.and_then(|host| scene.buildings.get(host));
 
@@ -178,10 +168,8 @@ impl RoofFromLines {
             shape::alone(scene, &[drawing, building.id], &[walls.to_vec()])?;
         }
 
-        host.map(Some).ok_or_else(|| Refusal {
-            code,
-            ids: vec![face],
-        })
+        host.map(Some)
+            .ok_or_else(|| Refusal::missing(scene.ids().contains(&face), face))
     }
 
     /// How far the roof rises above its eaves; nothing for a level roof.

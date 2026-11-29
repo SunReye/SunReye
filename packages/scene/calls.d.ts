@@ -1,0 +1,55 @@
+// The geometry engine's calls (ADRs 30, 31): what `openEngine` answers.
+
+import type {
+  Answer,
+  Element,
+  Hit,
+  Id,
+  Nearby,
+  Operation,
+  Ray,
+  Reach,
+  Reading,
+  Rectangle,
+  Refused,
+} from "./engine.d.ts";
+
+/** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
+ * call but `preview`, `commit`, `cancel`, `pick`, `nearby` and `elements` is refused. */
+export interface Engine {
+  /** Replaces the scene with a saved document's and forgets the undo history. */
+  load(document: string): Answer | Refused;
+  /** The scene as one document. */
+  save(): string | Refused;
+  /** One operation as one undo step. */
+  apply(operation: Operation): Answer | Refused;
+  /** Begins a drag of an operation and shows it. Refused, no drag begins. */
+  begin(operation: Operation): Answer | Refused;
+  /** Shows the drag's operation with new arguments, run on the scene from before the drag; the
+   * answer is what changed since the last one shown. Refused, the last valid preview stays. */
+  preview(operation: Operation): Answer | Refused;
+  /** Ends the drag as one undo step; the answer is empty. */
+  commit(): Answer | Refused;
+  /** Ends the drag with the scene as before it began. No id it showed is given out again. */
+  cancel(): Answer | Refused;
+  /** Takes back one of the last 200 steps. No id it deletes is given out again. */
+  undo(): Answer | Refused;
+  redo(): Answer | Refused;
+  /** The current meshes and values of `ids` and of what they are made of. */
+  read(ids: readonly Id[]): Reading | Refused;
+  /** The smallest rectangle around the points of `ids` (buildings, parts or points), to place a
+   * ready roof on. It edits nothing and is no undo step. */
+  rectangle(ids: readonly Id[]): Rectangle | Refused;
+  /** What a ray strikes first, and where; null where it strikes nothing. What lies in front
+   * blocks. It edits nothing and is no undo step. During a drag it answers the scene as last
+   * previewed, passing through what the drag moves, its ids and what they are made of. */
+  pick(ray: Ray): Hit | null | Refused;
+  /** The points and edges within reach of a place on a level, the snap candidates. It edits
+   * nothing and is no undo step. During a drag it answers the scene as last previewed, leaving
+   * out what the drag moves, its ids and what they are made of. */
+  nearby(reach: Reach): Nearby | Refused;
+  /** Every element of the scene by id: its kind, building and part, and each part's standing.
+   * It edits nothing and is no undo step. During a drag it
+   * lists the scene as last previewed and leaves nothing out. */
+  elements(): readonly Element[];
+}

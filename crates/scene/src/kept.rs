@@ -9,14 +9,17 @@ use std::sync::Arc;
 use parry3d_f64::math::Vector;
 use parry3d_f64::shape::TriMesh;
 
+use crate::ground::OnGround;
+use crate::items::{self, Lying, Stood};
 use crate::pick::Struck;
-use crate::scene::{Building, Scene};
+use crate::scene::{Building, RoofKind, Scene};
 use crate::{Answer, Id, Mesh, Reading, reading};
 
-/// What each building of a scene is drawn with.
+/// What each building of a scene, and each thing on its ground, is drawn with.
 #[derive(Clone, Debug, Default)]
 pub struct Kept {
     buildings: BTreeMap<Id, Arc<Drawn>>,
+    ground: BTreeMap<Id, Arc<Drawn>>,
 }
 
 /// One building's meshes and values, as `reading::whole` gives them, and its roof faces and walls
@@ -68,20 +71,38 @@ impl Kept {
             )
         });
 
+        let ground = scene.ground.iter().map(|on| {
+            let kept = sources.iter().find_map(|(source, kept)| {
+                let was = source.ground.iter().find(|was| was.id() == on.id());
+
+                was.filter(|was| *was == on)
+                    .and_then(|_| kept.ground.get(&on.id()))
+            });
+
+            (
+                on.id(),
+                kept.map_or_else(|| Arc::new(grounded(on)), Arc::clone),
+            )
+        });
+
         Self {
             buildings: buildings.collect(),
+            ground: ground.collect(),
         }
     }
 
-    pub fn drawn(&self, building: Id) -> Option<&Drawn> {
-        self.buildings.get(&building).map(AsRef::as_ref)
+    /// What the building, or the thing on the ground, `id` is drawn with.
+    pub fn drawn(&self, id: Id) -> Option<&Drawn> {
+        let drawn = self.buildings.get(&id).or_else(|| self.ground.get(&id));
+
+        drawn.map(AsRef::as_ref)
     }
 
     /// Everything kept, as a host draws it from nothing.
     pub fn all(&self) -> Reading {
         let mut all = Reading::default();
 
-        for drawn in self.buildings.values() {
+        for drawn in self.buildings.values().chain(self.ground.values()) {
             all.meshes.extend(drawn.reading.meshes.clone());
             all.derived.extend(drawn.reading.derived.clone());
         }
@@ -98,17 +119,27 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
     let mut changed = Reading::default();
     let empty = Reading::default();
 
-    for building in &after.buildings {
+    let buildings = after.buildings.iter().map(|building| {
         let was = before.buildings.iter().find(|was| was.id == building.id);
 
-        if was == Some(building) {
+        (building.id, was.is_some(), was == Some(building))
+    });
+    let ground = after.ground.iter().map(|on| {
+        let was = before.ground.iter().find(|was| was.id() == on.id());
+
+        (on.id(), was.is_some(), was == Some(on))
+    });
+
+    for (id, was, same) in buildings.chain(ground) {
+        if same {
             continue;
         }
 
-        let then = was
-            .and_then(|was| then.drawn(was.id))
+        let then = then
+            .drawn(id)
+            .filter(|_| was)
             .map_or(&empty, |drawn| &drawn.reading);
-        let Some(now) = now.drawn(building.id).map(|drawn| &drawn.reading) else {
+        let Some(now) = now.drawn(id).map(|drawn| &drawn.reading) else {
             continue;
         };
 
@@ -151,14 +182,29 @@ fn drawn(building: &Building) -> Drawn {
     Drawn { reading, surfaces }
 }
 
-/// The roof faces and walls of `building` in `reading`, in one mesh; none where it has none.
-fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
-    let (mut corners, mut triangles, mut owners) = (Vec::new(), Vec::new(), Vec::new());
+/// `on`, on the ground, meshed: one surface, struck as its own.
+fn grounded(on: &OnGround) -> Drawn {
+    let mut reading = Reading::default();
+    let id = on.id();
+    let mesh = on.drawn();
+    let (_, struck, _) = on.listed();
+    let owners = |count: usize| vec![(id, id, struck); count];
+    let surfaces = mesh_of(&[&mesh]).map(|mesh| Surfaces {
+        owners: owners(mesh.num_triangles()),
+        mesh,
+    });
 
-    for (&id, mesh) in &reading.meshes {
-        let Some((part, kind)) = owner(building, id) else {
-            continue;
-        };
+    reading.meshes.insert(id, mesh);
+    reading.derived.extend(on.values());
+
+    Drawn { reading, surfaces }
+}
+
+/// `meshes` as one triangle mesh for rays; none where they hold no triangle.
+fn mesh_of(meshes: &[&Mesh]) -> Option<TriMesh> {
+    let (mut corners, mut triangles) = (Vec::new(), Vec::new());
+
+    for mesh in meshes {
         let first = u32::try_from(corners.len()).ok()?;
 
         corners.extend(
@@ -168,20 +214,63 @@ fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
                 .iter()
                 .map(|corner| Vector::from_array(corner.map(f64::from))),
         );
-
-        for triangle in mesh.indices.as_chunks::<3>().0 {
-            triangles.push(triangle.map(|corner| first + corner));
-            owners.push((id, part, kind));
-        }
+        triangles.extend(
+            mesh.indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|triangle| triangle.map(|corner| first + corner)),
+        );
     }
 
-    let mesh = TriMesh::new(corners, triangles).ok()?;
-
-    Some(Surfaces { mesh, owners })
+    TriMesh::new(corners, triangles).ok()
 }
 
-/// The part whose roof face or wall the mesh `id` is, and which of the two.
+/// The roof faces and walls of `building` in `reading`, in one mesh; none where it has none.
+fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
+    let (mut meshes, mut owners) = (Vec::new(), Vec::new());
+
+    for (&id, mesh) in &reading.meshes {
+        let Some((part, kind)) = owner(building, id) else {
+            continue;
+        };
+
+        meshes.push(mesh);
+        owners.extend(std::iter::repeat_n(
+            (id, part, kind),
+            mesh.indices.len() / 3,
+        ));
+    }
+
+    Some(Surfaces {
+        mesh: mesh_of(&meshes)?,
+        owners,
+    })
+}
+
+/// The part whose roof face, wall or item the mesh `id` is, and which of them.
 fn owner(building: &Building, id: Id) -> Option<(Id, Struck)> {
+    let mut items = building.items.iter().filter_map(Stood::of);
+
+    if let Some(stood) = items.find(|stood| stood.id == id) {
+        return Some((stood.part, items::struck(&stood.object)));
+    }
+
+    let mut lain = building.items.iter().filter_map(Lying::of);
+
+    if let Some(lying) = lain.find(|lying| lying.id == id) {
+        let existing = matches!(lying.object, RoofKind::ExistingPv(_));
+
+        return Some((
+            lying.part,
+            if existing {
+                Struck::ExistingPv
+            } else {
+                Struck::RoofItem
+            },
+        ));
+    }
+
     // The last part over an edge, as its wall is the one drawn.
     building.parts.iter().rev().find_map(|part| {
         let faces = part.faces.iter().map(|face| face.id);

@@ -84,7 +84,16 @@ pub fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
             Derived::Part { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
+            | Derived::Opening { .. }
+            | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
+            | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
+            | Derived::Obstacle { .. }
+            | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. }
+            | Derived::Fence { .. }
             | Derived::Point { .. } => None,
         });
     let mut faces: Vec<_> = faces.collect();
@@ -100,7 +109,16 @@ fn pitch(value: &Derived) -> Option<f64> {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
+        | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => None,
     }
 }
@@ -112,7 +130,16 @@ fn part(reading: &Reading) -> (f64, f64) {
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
+        | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => None,
     });
 

@@ -1,10 +1,12 @@
 // Which of the elements a Duplicate created are the copies of what was selected (ADR 31
 // *Duplicate*, #925). The engine's answer names the created ids and no original: a copied
 // building's is the one created element without a value; a copied part's is found by where it
-// stands, as the parts standing on its faces are copied with it.
+// stands, as the parts standing on its faces are copied with it; an item's or an obstacle's is the
+// one created element of its kind.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import type { Picked } from "./filter.ts";
+import { isOnGround, type Picked } from "./filter.ts";
+import { isRoofKind, ROOF_KINDS } from "./roof-kinds.ts";
 
 type Corners = readonly (readonly [number, number])[];
 
@@ -52,6 +54,9 @@ function partsOf(
   });
 }
 
+/** Whether `kind` is a roof item's that a Duplicate copies: existing PV is not copied. */
+const copied = (kind: string | undefined): boolean => isRoofKind(kind) && ROOF_KINDS[kind].copies;
+
 /** The copies of `selection` among what the Duplicate that answered `answer` created. */
 export function copiesOf(
   engine: Pick<Engine, "read">,
@@ -67,10 +72,35 @@ export function copiesOf(
   const buildings = created.filter((id) => !changed.derived.has(id));
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
 
+  // A copied house's roof items are none of the roof items picked.
+  const lying =
+    named("roofItem").length === 0
+      ? []
+      : created.filter((id) => copied(changed.derived.get(id)?.kind));
+
+  // An item's copy is one created element of its kind, in its original's order;
+  // a copied building's own items are none of them.
+  const kinded = (kind: "opening" | "balcony"): Picked[] =>
+    named(kind).length === 0
+      ? []
+      : created.flatMap((id) => (changed.derived.get(id)?.kind === kind ? [{ id, kind }] : []));
+
+  // What stands on the ground is copied as one created item of its kind, in its original's
+  // order; a fence's points and lines are not picked.
+  const grounded = created.flatMap((id) => {
+    const kind = changed.derived.get(id)?.kind;
+
+    return kind !== undefined && isOnGround(kind) ? [{ id, kind }] : [];
+  });
+
   return [
     ...buildings
       .slice(0, named("building").length)
       .map((id) => ({ id, kind: "building" as const })),
     ...partsOf(engine, named("part"), parts).map((id) => ({ id, kind: "part" as const })),
+    ...lying.map((id) => ({ id, kind: "roofItem" as const })),
+    ...kinded("opening"),
+    ...kinded("balcony"),
+    ...grounded,
   ];
 }

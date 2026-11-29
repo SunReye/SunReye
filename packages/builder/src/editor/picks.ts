@@ -2,20 +2,14 @@
 // hovered object, the wall spot, the menu and the last refusal. Every edit's answer passes
 // through here, so the selection keeps only ids that still exist. Ids only: no geometry is kept.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Hit, Id, Notice, Ray, Reading, Refused, WallSpot } from "@sunreye/scene";
+import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
-import {
-  inspectedOf,
-  meshesIn,
-  type Engines,
-  type Inspected,
-  type Outline,
-  type Picking,
-} from "./picking.ts";
+import { inspectedOf, meshesIn, spotsOf } from "./picking.ts";
+import type { Engines, Inspected, Outline, Picking } from "./picking.ts";
 
 export class Picks {
   readonly #engine: Engines;
@@ -27,7 +21,7 @@ export class Picks {
   #inspected: readonly Inspected[] = [];
   #reading: Reading | undefined;
   #menu: Menu | undefined;
-  #wallSpot: WallSpot | undefined;
+  #spot: Hit | undefined;
   #properties: readonly Id[] | undefined;
   #refused: Notice | undefined;
   #red: readonly Id[] = [];
@@ -61,7 +55,7 @@ export class Picks {
     if (filter === undefined) throw new RangeError(`no filter ${name}`);
 
     this.#filter = filter;
-    this.#wallSpot = undefined;
+    this.#spot = undefined;
     this.#hovered = undefined;
     this.#outline = { ...this.#outline, hovered: [] };
     this.#menu = undefined;
@@ -88,7 +82,7 @@ export class Picks {
       this.#select(picked === undefined ? [] : [picked]);
 
     const items = [...itemsFor(this.#selection, modes, this.#filter.pickable), ...more];
-    this.#wallSpot = hit?.wallSpot;
+    this.#spot = hit;
     this.#menu = items.length > 0 ? { at, items } : undefined;
     this.#changed();
   }
@@ -124,7 +118,7 @@ export class Picks {
       kind === undefined || kept.some((each) => each.id === id) ? [] : [{ id, kind }],
     );
 
-    this.#wallSpot = undefined;
+    this.#spot = undefined;
     this.#select([...kept, ...added]);
   }
 
@@ -223,7 +217,7 @@ export class Picks {
   /** An answer outside a drag: learnt, and what it deleted dropped. */
   #settled(result: Answer): void {
     this.#known.changed();
-    this.#wallSpot = undefined;
+    this.#spot = undefined;
     this.#forget(result.deleted);
     this.#select(this.#selection.filter(({ id }) => !result.deleted.includes(id)));
   }
@@ -248,7 +242,7 @@ export class Picks {
   #pick(ray: Ray): Picked | undefined {
     const hit = this.#struck(ray);
 
-    this.#wallSpot = undefined;
+    this.#spot = undefined;
     this.#menu = undefined;
 
     return hit && pickedBy(this.#filter, hit);
@@ -266,7 +260,7 @@ export class Picks {
 
     [this.#selection, this.#reading] = [selection, reading];
     this.#outline = { ...this.#outline, selected: meshesIn(reading) };
-    this.#inspected = inspectedOf(selection, reading);
+    this.#inspected = inspectedOf(selection, reading, (id) => this.#known.elementOf(id));
     this.#changed();
   }
 
@@ -288,7 +282,7 @@ export class Picks {
       warnings: this.#warnings,
       red: this.#red,
       ...(this.#menu !== undefined && { menu: this.#menu }),
-      ...(this.#wallSpot !== undefined && { wallSpot: this.#wallSpot }),
+      ...spotsOf(this.#spot),
       ...(this.#properties !== undefined && { properties: this.#properties }),
       ...(this.#refused !== undefined && { refused: this.#refused }),
     };

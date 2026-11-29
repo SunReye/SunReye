@@ -1,6 +1,7 @@
 <!--
   The dashboard's 3D scene (ADR 35 Live dashboard, #931): the saved house, shown and never edited.
-  Its live values (string glow, chips, cars, the sun and the weather) return with #910 and #911.
+  A car parks on each car place whose loadpoint reports a connected vehicle (#951); the other live
+  values (string glow, chips, the sun and the weather) return with #910 and #911.
 -->
 <script lang="ts">
   import { SceneView, type SceneFailure } from "@sunreye/builder";
@@ -11,6 +12,8 @@
     wasm,
     document: stored,
     locked = false,
+    connected = [],
+    body,
     onready,
     onerror,
   }: {
@@ -20,6 +23,10 @@
     document: string;
     /** The camera stays put and a finger on the scene scrolls the page (ADR 35). */
     locked?: boolean;
+    /** The loadpoints reporting a connected vehicle: their places park a car. */
+    connected?: readonly number[];
+    /** Reads an uploaded car body. */
+    body?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
     /** The first frame is on screen and the scene has started to fade in. */
     onready?: (() => void) | undefined;
     /** The scene could not be drawn. */
@@ -41,6 +48,8 @@
     document={stored}
     kept="sunreye.dashboard.view"
     {locked}
+    {connected}
+    {body}
     onready={() => {
       ready = true;
       onready?.();

@@ -3,10 +3,10 @@
 // it; what the controller shows beside the model (handles, rings, outlines, drawings) is drawn
 // after it, in no shade of it. It draws one frame after a change, never more than the frame limit
 // allows, and none without one, then Ultra's refining burst on the picture it settled on, but not
-// while a drag runs; it holds nothing the controller needs.
+// while a drag runs; it holds nothing the controller needs. A scene shown parks the connected
+// cars on their places (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws on the canvas, and an answer's meshes are typed arrays. */
 import type { Answer } from "@sunreye/scene";
-import { frameLimit } from "../scene/frame-limit.svelte.ts";
 import { frameOf, type Canvas } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
@@ -14,6 +14,7 @@ import { Lens } from "./lens.ts";
 import type { Look } from "./looks.ts";
 import { Marks } from "./marks.ts";
 import { Model } from "./model.ts";
+import { Parking, type Garaged } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
 
 export type { Look };
@@ -30,9 +31,8 @@ export class Renderer {
   /** What the mode showed last: drawings are drawn again with it after an answer. */
   #traced: Look["traced"];
   #line: Look["line"];
+  readonly #parking: Parking;
 
-  /** Holds every frame drawn to this browser's frame limit (ADR 21). */
-  readonly #pace = frameLimit.pace();
   /** The frame asked for, until it is drawn. */
   #asked: number | undefined;
   /** While a drag runs: its next preview is due, and the picture it stands on is not refined. */
@@ -51,7 +51,15 @@ export class Renderer {
       () => this.#dragging,
     );
     // Over the model rather than in it: out of its shadows and its occlusion (ADR 35 Look).
-    this.#stage.studio.scene.add(this.#model.group, ...this.#marks.overlays);
+    this.#stage.studio.scene.add(
+      this.#model.group,
+      this.#model.glow.spill,
+      ...this.#marks.overlays,
+    );
+    this.#parking = new Parking(this.#stage.studio.scene, () => {
+      this.#stage.studio.recast();
+      this.#ask();
+    });
   }
 
   /** Draws what an engine call changed; `dragging` while it is a drag's, which goes on. */
@@ -59,6 +67,8 @@ export class Renderer {
     this.#dragging = dragging;
 
     if (this.#model.show(answer)) this.#stage.fit(this.#model.group);
+
+    this.#parking.learn(answer);
 
     this.#drawings.learn(answer);
     this.#drawings.draw(this.#model.solids.values(), this.#traced);
@@ -92,6 +102,12 @@ export class Renderer {
     this.#ask();
   }
 
+  /** Parks a car on each car place whose loadpoint device is `connected` (ADR 35 *Car places*),
+   * its shadow drawn again with it. */
+  park(connected: ReadonlySet<number>, garaged: Garaged): void {
+    this.#parking.park(connected, garaged);
+  }
+
   /** Fits the picture to its canvas; the studio draws at the screen's pixel ratio and its 3D
    * quality's. */
   resize({ width, height }: Canvas): void {
@@ -103,6 +119,7 @@ export class Renderer {
   dispose(): void {
     if (this.#asked !== undefined) cancelAnimationFrame(this.#asked);
 
+    this.#parking.dispose();
     this.#marks.dispose();
     this.#model.dispose();
     this.#handles.dispose();
@@ -116,7 +133,7 @@ export class Renderer {
     this.#asked ??= requestAnimationFrame((now) => {
       this.#asked = undefined;
 
-      if (!this.#pace.take(now)) {
+      if (!this.#stage.due(now)) {
         this.#ask();
 
         return;

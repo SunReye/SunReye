@@ -5,7 +5,9 @@ import House from "@lucide/svelte/icons/house";
 import PenLine from "@lucide/svelte/icons/pen-line";
 import Square from "@lucide/svelte/icons/square";
 import Triangle from "@lucide/svelte/icons/triangle";
+import { ITEM_ICONS } from "./item-icons.ts";
 import type { RowName } from "./listing.ts";
+import { WALL_ICONS } from "./wall-icons.ts";
 
 export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>> = {
   building: House,
@@ -13,4 +15,6 @@ export const ROW_ICONS: Readonly<Record<RowName, Component<{ class?: string }>>>
   part: Box,
   dormer: Triangle,
   face: Square,
+  ...WALL_ICONS,
+  ...ITEM_ICONS,
 };

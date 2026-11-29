@@ -2,7 +2,10 @@
 
 mod alone;
 mod arms;
+mod balconies;
+mod balcony_look;
 mod benchmark;
+mod car_places;
 mod collide;
 mod delete;
 mod delete_point;
@@ -14,8 +17,13 @@ mod duplicate;
 mod eave_height;
 mod edit_shape;
 mod elements;
+mod existing_pv;
+mod face_notes;
+mod fences;
 mod fixed_face;
 mod free_lines;
+mod ground_free;
+mod ground_surfaces;
 mod import_building;
 mod insert_point;
 mod items;
@@ -23,6 +31,14 @@ mod kept;
 mod r#move;
 mod move_point;
 mod nearby;
+mod night_light;
+mod obstacle_edits;
+mod obstacles;
+mod open_part;
+mod opening_edits;
+mod opening_look;
+mod opening_open_part;
+mod openings;
 mod pick;
 mod place_dormer;
 mod place_roof;
@@ -30,12 +46,21 @@ mod read;
 mod ready_roofs;
 mod rectangle;
 mod resize;
+mod roof_chimney_edits;
+mod roof_chimney_place;
+mod roof_chimneys;
 mod roof_from_lines;
+mod roof_item_overlaps;
+mod roof_window_edits;
+mod roof_windows;
 mod rotate;
+mod set;
 mod set_overhang;
 mod set_pitch;
+mod shading;
 mod specials;
 mod standing;
+mod template_openings;
 mod templates;
 mod traced_dormers;
 mod traced_valley;
@@ -100,7 +125,16 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
+        | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -110,11 +144,21 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         Derived::Part {
             eave_height,
             ridge_height,
+            ..
         } => (eave_height, ridge_height),
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
+        | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

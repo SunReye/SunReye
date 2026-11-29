@@ -174,6 +174,39 @@ test('"+" opens a sheet of the ready roofs; one chosen is added and the sheet cl
     .toBeVisible();
 });
 
+test('"+" offers what lies on the ground; a car place chosen is added and the sheet closes', async () => {
+  await opened();
+  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
+
+  const surroundings = page.getByRole("region", { name: "Zur Umgebung hinzufügen" });
+
+  await expect.element(surroundings.getByRole("button", { name: "Bodenfläche" })).toBeVisible();
+  await expect.element(surroundings.getByRole("button", { name: "Zaun" })).toBeVisible();
+  await userEvent.click(surroundings.getByRole("button", { name: "Stellplatz" }));
+  await expect.element(surroundings).not.toBeInTheDocument();
+
+  await userEvent.click(grip());
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .toBeVisible();
+});
+
+test('"+" offers the obstacles; a hedge chosen is added and the sheet closes', async () => {
+  await opened();
+  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
+
+  const obstacles = page.getByRole("region", { name: "Hindernis hinzufügen" });
+
+  await expect.element(obstacles.getByRole("button", { name: "Laubbaum" })).toBeVisible();
+  await userEvent.click(obstacles.getByRole("button", { name: "Hecke" }));
+  await expect.element(obstacles).not.toBeInTheDocument();
+
+  await userEvent.click(grip());
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .toBeVisible();
+});
+
 test('"+" offers the ready dormers while one sloped roof face is selected', async () => {
   keepOpening();
   await opened(house());

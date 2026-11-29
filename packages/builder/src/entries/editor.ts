@@ -12,4 +12,6 @@ export type { Kept, LayoutVersion, Store, Unkept } from "../editor/session.ts";
 
 export type { Filter } from "../editor/filter.ts";
 
+export type { Garage, Loadpoint } from "../editor/garage.ts";
+
 export type { Level, Levels } from "../editor/surfaces.ts";

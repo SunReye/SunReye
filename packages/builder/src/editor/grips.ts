@@ -1,12 +1,16 @@
 // Where the mode's handles stand (ADR 31, #924, #925), read from the engine for the selection
 // once after each answer. Move's and Rotate's gizmo stands over the selection; Resize's and Edit
 // shape's handles stand on the one selected object, and follow a drag's previews, as the engine
-// refuses reads while one runs.
+// refuses reads while one runs. A selected opening or balcony has handles of its own in every
+// mode, a roof chimney or what stands on the ground in Resize; a fence in Edit shape has its
+// points as a drawing's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import { EDIT_POINTS, type Mode } from "./filter.ts";
+import { EDIT_POINTS, isOnGround, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
+import { itemHandles, itemOf } from "./item-handles.ts";
+import { isRoofKind, unedited } from "./roof-kinds.ts";
 import type { Picks } from "./picks.ts";
 import { sizers } from "./sizing.ts";
 import { folded, stoodOn, type Stood } from "./stood.ts";
@@ -17,14 +21,42 @@ const STANDING: Partial<Record<Mode, (stood: Stood) => readonly Handle[]>> = {
   [EDIT_POINTS]: editHandles,
 };
 
+/** Handles made of what they stand on, and made anew of it as a preview's answer leaves it. */
+interface Following {
+  readonly handles: readonly Handle[];
+  readonly fold: (answer: Answer) => Following;
+}
+
+function following<On>(
+  on: On,
+  fold: (on: On, answer: Answer) => On,
+  handles: (on: On) => readonly Handle[],
+): Following {
+  return {
+    handles: handles(on),
+    fold: (answer) => following(fold(on, answer), fold, handles),
+  };
+}
+
+/** Whether `mode` stands handles of its own on `item`, or on the one object without one: a
+ * chimney, a window or what stands on the ground only in Resize, as Move and Rotate keep the
+ * gizmo. */
+function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
+  if (item === undefined) return STANDING[mode] !== undefined;
+
+  const { kind } = item.value;
+
+  return (!isOnGround(kind) && !isRoofKind(kind)) || mode === "resize";
+}
+
 export class Grips {
   readonly #engine: Pick<Engine, "read">;
   readonly #picks: Picks;
   /** What the grip was read for. */
   #key = "";
   #grip: Grip | undefined;
-  /** What the handles stand on, and what makes them of it. */
-  #stood: { readonly on: Stood; readonly handles: (stood: Stood) => readonly Handle[] } | undefined;
+  /** The handles standing on the model. */
+  #following: Following | undefined;
 
   constructor(engine: Pick<Engine, "read">, picks: Picks) {
     this.#engine = engine;
@@ -48,42 +80,53 @@ export class Grips {
     return this.#grip;
   }
 
-  /** A drag's preview answered: the handles standing on the object follow it. */
+  /** A drag's preview answered: the handles standing on the model follow it. */
   fold(answer: Answer): void {
-    if (this.#stood === undefined || this.#grip === undefined) return;
+    if (this.#following === undefined || this.#grip === undefined) return;
 
-    const on = folded(this.#stood.on, answer);
-
-    this.#stood = { ...this.#stood, on };
-    this.#grip = { ...this.#grip, fixed: this.#stood.handles(on) };
+    this.#following = this.#following.fold(answer);
+    this.#grip = { ...this.#grip, fixed: this.#following.handles };
   }
 
   #read(mode: Mode, ids: readonly Id[]): Grip | undefined {
     const reading = ids.length === 0 ? undefined : this.#engine.read(ids);
-    const grip = reading === undefined || "refused" in reading ? undefined : gripOf(reading);
-    const handles = STANDING[mode];
 
-    this.#stood = undefined;
+    this.#following = undefined;
 
-    if (handles === undefined || grip === undefined) return grip;
+    if (reading === undefined || "refused" in reading) return undefined;
 
-    const on = this.#stand(ids);
+    // A roof kind that is neither moved, turned nor sized, as existing PV: nothing stands over it.
+    if (ids.some((id) => unedited(reading.derived.get(id)?.kind))) return undefined;
 
-    if (on === undefined) return undefined;
+    const grip = gripOf(reading);
+    const item = itemOf(reading, ids, mode);
 
-    this.#stood = { on, handles };
+    if (grip === undefined || !owned(mode, item)) return grip;
 
-    return { ...grip, fixed: handles(on) };
+    this.#following =
+      item === undefined
+        ? this.#stood(ids, STANDING[mode])
+        : following(
+            item.value,
+            (on, { changed }) => itemOf(changed, [item.id], mode)?.value ?? on,
+            (on) => itemHandles(mode, item.id, on),
+          );
+
+    return this.#following && { ...grip, fixed: this.#following.handles };
   }
 
-  /** The reading of the one object `ids` name, with its building; none for several. */
-  #stand(ids: readonly Id[]): Stood | undefined {
+  /** `handles` on the one object `ids` name, read with its building; none for several. */
+  #stood(
+    ids: readonly Id[],
+    handles: ((stood: Stood) => readonly Handle[]) | undefined,
+  ): Following | undefined {
     const [id] = ids;
+    const building = id === undefined ? undefined : this.#picks.known.buildingOf(id);
 
-    if (id === undefined || ids.length > 1) return undefined;
+    if (id === undefined || ids.length > 1 || building === undefined) return undefined;
 
-    const building = this.#picks.known.buildingOf(id);
+    const on = stoodOn(this.#engine, building, id);
 
-    return building === undefined ? undefined : stoodOn(this.#engine, building, id);
+    return on && handles && following(on, folded, handles);
   }
 }

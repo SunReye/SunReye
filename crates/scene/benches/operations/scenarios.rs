@@ -55,7 +55,9 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
     // A Pultdach's outline there, drawn as points 88 to 91 and lines 92 to 95.
     let outline =
         json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]});
+    let window = json!({"kind": "opening", "opening": "window"});
     let alone = [
+        json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
         json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
         json!({"op": "delete", "ids": [26]}),
@@ -63,6 +65,7 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         outline.clone(),
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
         json!({"op": "duplicate", "ids": [13]}),
+        json!({"op": "extendFence", "fence": 88, "to": [30, 25]}),
         model,
         json!({"op": "insertPoint", "edge": 8, "offset": 3}),
         json!({"op": "move", "ids": [13], "offset": [1, 1]}),
@@ -73,16 +76,20 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "resize", "id": 77, "handle": "edge", "edge": 83, "value": 1}),
         json!({"op": "roofFromLines", "edges": [92, 93, 94, 95], "eaves": [93], "eaveHeight": 3, "top": 5}),
         json!({"op": "rotate", "ids": [13], "centre": [6, 6], "angle": 30}),
+        json!({"op": "set", "ids": [26], "property": "roofColour", "value": "#a5452c"}),
         json!({"op": "setOverhang", "edge": 8, "overhang": 0.8}),
         json!({"op": "setPitch", "face": 28, "pitch": 40}),
     ];
     // A point in the middle of the house's north wall, the one point there is to join: point 88.
     let split = json!({"op": "insertPoint", "edge": 8, "offset": 3});
+    // A fence south of the garage, from (17.5, 20) to (22.5, 20): fence 88.
+    let fence = json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}});
     let scenario = |wire: Value| {
         let operation = operation(wire)?;
         let before = match needs(&operation) {
             Needs::Outline => vec![self::operation(outline.clone())?],
             Needs::Split => vec![self::operation(split.clone())?],
+            Needs::Fence => vec![self::operation(fence.clone())?],
             Needs::Nothing => Vec::new(),
         };
 
@@ -99,6 +106,8 @@ enum Needs {
     Outline,
     /// A point to join.
     Split,
+    /// A fence to draw on.
+    Fence,
 }
 
 /// What `operation` needs done first.
@@ -106,7 +115,9 @@ const fn needs(operation: &Operation) -> Needs {
     match operation {
         Operation::RoofFromLines(_) => Needs::Outline,
         Operation::DeletePoint(_) => Needs::Split,
-        Operation::AddRoofItem(_)
+        Operation::ExtendFence(_) => Needs::Fence,
+        Operation::Add(_)
+        | Operation::AddRoofItem(_)
         | Operation::AddWallItem(_)
         | Operation::Delete(_)
         | Operation::DrawLine(_)
@@ -121,6 +132,7 @@ const fn needs(operation: &Operation) -> Needs {
         | Operation::PlaceTemplate(_)
         | Operation::Resize(_)
         | Operation::Rotate(_)
+        | Operation::Set(_)
         | Operation::SetOverhang(_)
         | Operation::SetPitch(_) => Needs::Nothing,
     }
@@ -140,6 +152,7 @@ pub fn drag(step: u32) -> Result<Operation, Error> {
 #[must_use]
 pub const fn name(operation: &Operation) -> &'static str {
     match operation {
+        Operation::Add(_) => "add",
         Operation::AddRoofItem(_) => "addRoofItem",
         Operation::AddWallItem(_) => "addWallItem",
         Operation::Delete(_) => "delete",
@@ -147,6 +160,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::DrawLine(_) => "drawLine",
         Operation::DrawRectangle(_) => "drawRectangle",
         Operation::Duplicate(_) => "duplicate",
+        Operation::ExtendFence(_) => "extendFence",
         Operation::ImportBuilding(_) => "importBuilding",
         Operation::InsertPoint(_) => "insertPoint",
         Operation::Move(_) => "move",
@@ -157,6 +171,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::Resize(_) => "resize",
         Operation::RoofFromLines(_) => "roofFromLines",
         Operation::Rotate(_) => "rotate",
+        Operation::Set(_) => "set",
         Operation::SetOverhang(_) => "setOverhang",
         Operation::SetPitch(_) => "setPitch",
     }

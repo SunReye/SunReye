@@ -148,11 +148,13 @@ export class Editor {
   act(action: Action, chosen?: "menu"): void {
     if (this.#parts.drag.running || !this.#offers(action)) return;
 
+    const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
+
     this.#parts.picks.close();
 
     if (isToggle(action)) this.#pointing.toggle(action);
     else if (action === "alignView") this.#parts.views.align();
-    else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, chosen === "menu"));
+    else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, menu));
     else this.#taken(action);
 
     this.#publish();
@@ -184,14 +186,15 @@ export class Editor {
     this.#publish();
   }
 
-  /** An action the mode takes itself, and forgets what it held of; else a step, Undo, redo, Delete
-   * or Duplicate, after which the mode forgets and a copy is selected in Move (ADR 31); else a
-   * mode chosen. */
+  /** An action the mode takes itself, and forgets what it held of; else a step, Undo, redo, Delete,
+   * Copy, or Duplicate or paste, after which a copy is selected in Move (ADR 31) and else the mode
+   * forgets; else a mode chosen. */
   #taken(action: Taken): void {
     if (this.#chosen.act?.(action, this.#desk(this.#parts.views.first)) === true) return;
 
     if (!isStep(action)) this.#choose(isMode(action) ? action : undefined);
-    else if (this.#parts.steps.take(action) && action === "duplicate") this.#choose("move");
+    else if (this.#parts.steps.take(action) && (action === "duplicate" || action === "paste"))
+      this.#choose("move");
     else this.#chosen.forget?.();
   }
 
@@ -203,7 +206,13 @@ export class Editor {
 
     if (isSurfaced(action)) return this.#parts.surfaces.offers(action);
 
-    return offers(action, this.#modes, this.#parts.picks);
+    const { picks, steps } = this.#parts;
+
+    return offers(action, this.#modes, {
+      filter: picks.filter,
+      picked: picks.picked,
+      copied: steps.copied,
+    });
   }
 
   #desk(name: string): Desk {

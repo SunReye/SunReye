@@ -26,6 +26,21 @@ const COLOURS = {
   eaveHeight: 0x9333ea,
   point: 0x2563eb,
   line: 0x2563eb,
+  slide: 0x334155,
+  width: 0xea580c,
+  height: 0x9333ea,
+  chimneyWidth: 0xea580c,
+  chimneyDepth: 0x2563eb,
+  chimneyHeight: 0x9333ea,
+  windowWidth: 0xea580c,
+  windowLength: 0x2563eb,
+  depth: 0x2563eb,
+  railing: 0x16a34a,
+  groundWidth: 0xea580c,
+  groundLength: 0xea580c,
+  groundDepth: 0x2563eb,
+  groundRadius: 0xea580c,
+  groundHeight: 0x9333ea,
 };
 
 /** What Edit shape has picked. */

@@ -5,6 +5,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { Id, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
+import type { RoofHandle } from "./roof-handles.ts";
+import type { GroundSizer } from "./obstacle-handles.ts";
+import type { OpeningHandle } from "./opening-handles.ts";
+import type { BalconySizer } from "./balcony-handles.ts";
 
 /** Where the gizmo stands: over the middle of the selection, on its top. */
 export interface Grip {
@@ -77,7 +81,11 @@ export type Handle =
   | { readonly handle: "free"; readonly at: Vec3; readonly size: number }
   | { readonly handle: "ring"; readonly centre: Vec3; readonly radius: number }
   | Sizer
-  | EditHandle;
+  | EditHandle
+  | OpeningHandle
+  | RoofHandle
+  | BalconySizer
+  | GroundSizer;
 
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;

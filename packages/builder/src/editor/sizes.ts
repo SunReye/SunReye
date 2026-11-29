@@ -12,7 +12,7 @@ const UP: Vec3 = [0, 1, 0];
 
 /** How far a ray has gone along `axis` through `from` since `first`; none where either runs
  * along the axis, as a camera straight above sees a height. */
-function gone(first: Ray, from: Vec3, axis: Vec3): (now: Ray) => number | undefined {
+export function gone(first: Ray, from: Vec3, axis: Vec3): (now: Ray) => number | undefined {
   const start = along(first, from, axis);
 
   return (now) => {

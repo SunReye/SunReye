@@ -11,6 +11,7 @@ export const HOME_FILTERS = [
       "edge",
       "point",
       "opening",
+      "balcony",
       "obstacle",
       "groundSurface",
       "fence",
@@ -27,11 +28,12 @@ export const HOME_FILTERS = [
       "line",
       "rectangle",
       "roofFromLines",
+      "fence",
     ],
   },
   {
     name: "module",
-    pickable: ["face", "module", "moduleField", "roofItem"],
+    pickable: ["face", "module", "moduleField", "roofItem", "existingPv"],
     modes: ["select", "move", "rotate", "resize", "layRow"],
   },
   {

@@ -2,6 +2,7 @@ import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import { BUILDER_SIZE } from "../../../../../../packages/builder/src/editor/size.ts";
 import type { Live } from "../api/core.ts";
 import { stream } from "../live/stream.svelte.ts";
 import Shell from "./Shell.svelte";
@@ -93,4 +94,51 @@ test("on the phone a lost stream shows above the screen", async () => {
   await expect
     .element(screen.getByRole("status").filter({ hasText: "Verbindung getrennt" }))
     .toBeVisible();
+});
+
+/** A screen as tall as the builder. */
+const full = createRawSnippet(() => ({
+  render: () => `<main data-testid="full" class="${BUILDER_SIZE}"></main>`,
+}));
+
+test("a screen as tall as the screen less the strip leaves no page to scroll while the strip shows", async () => {
+  streamed({ devices: FRESH.devices, lost: NOW - 5000 });
+
+  const screen = await render(Shell, {
+    shell: "rail",
+    current: "/builder",
+    admin: false,
+    goto,
+    children: full,
+  });
+
+  await expect
+    .element(screen.getByRole("status").filter({ hasText: "Verbindung getrennt" }))
+    .toBeVisible();
+  expect(screen.getByTestId("full").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    window.innerHeight,
+  );
+  expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+});
+
+test("on the phone a screen as tall as the screen less the strip and the bar ends above the bar", async () => {
+  await page.viewport(390, 800);
+  streamed({ devices: FRESH.devices, lost: NOW - 5000 });
+
+  const screen = await render(Shell, {
+    shell: "bar",
+    current: "/builder",
+    admin: false,
+    goto,
+    children: full,
+  });
+
+  const bar = screen.getByRole("navigation", { name: "Hauptnavigation" }).element();
+
+  await expect
+    .element(screen.getByRole("status").filter({ hasText: "Verbindung getrennt" }))
+    .toBeVisible();
+  expect(screen.getByTestId("full").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    bar.getBoundingClientRect().top,
+  );
 });

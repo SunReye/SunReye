@@ -1,48 +1,35 @@
 // The engine's named operations (ADR 31), as `crates/scene` reads them.
 
-/** An element's permanent id. */
-export type Id = number;
+import type {
+  AddedObject,
+  AddedPlace,
+  BalconyHandle,
+  GroundHandle,
+  Id,
+  ReadyDormer,
+  ReadyRoof,
+  Standing,
+  Template,
+} from "./names.d.ts";
+import type { ExtendFence } from "./ground.d.ts";
+import type { PointOperation } from "./points.d.ts";
+import type { Property } from "./property.d.ts";
 
-/** A ready roof (ADR 35), by its German name. */
-export type ReadyRoof =
-  | "satteldach"
-  | "pultdach"
-  | "flachdach"
-  | "walmdach"
-  | "zeltdach"
-  | "mansarddach"
-  | "mansardwalmdach"
-  | "tonnendach"
-  | "versetztesPultdach"
-  | "sheddach"
-  | "schmetterlingsdach"
-  | "schleppdach"
-  | "flachdachMitAttika"
-  | "krueppelwalmdach";
+export type { Covering, Light, Property } from "./property.d.ts";
 
-/** What a part stands on: the ground, a level this far above it, or a roof face of another
- * part of its building. */
-export type Standing = "ground" | { readonly height: number } | { readonly face: Id };
-
-/** A ready dormer (ADR 35), by its German name. */
-export type ReadyDormer =
-  | "schleppgaube"
-  | "satteldachgaube"
-  | "walmgaube"
-  | "flachdachgaube"
-  | "zwerchhaus";
-
-/** A template (ADR 35): a starting scene's building at its own size, placed by `placeTemplate`.
- * - `detachedHouse`: a Satteldach over 10 m by 8 m, its eaves 3 m high, at 35°.
- * - `bungalow`: a Flachdach over 12 m by 10 m, 3 m high.
- * - `hipRoofHouse`: a Walmdach over 11 m by 9 m, its eaves 5.5 m high, at 25°.
- * - `lHouse`: one building of two parts over 12 m by 12 m: a gabled house over the north two
- *   thirds, its eaves 5.5 m high, at 35°, and a lower wing south of its east half.
- * - `terraceEnd`: a Satteldach over 6 m by 10 m, its eaves 6 m high, at 40°. */
-export type Template = "detachedHouse" | "bungalow" | "hipRoofHouse" | "lHouse" | "terraceEnd";
+export type * from "./names.d.ts";
 
 /** A named edit of the scene. Metres and degrees; +x east, -z north, +y up. */
 export type Operation =
+  | {
+      /** A new object of a kind at its place: an opening or a balcony on a wall. Its building keeps
+       * its recipe. Refused past its wall's ends (`past_wall_end`), above its wall's top edge
+       * (`above_wall_top`), a door off the ground (`door_off_ground`) or sharing wall with another
+       * item (`overlapping_opening`, `overlapping_balcony`), naming the wall's edge or the item. */
+      readonly op: "add";
+      readonly object: AddedObject;
+      readonly place: AddedPlace;
+    }
   | {
       /** A new roof item: only its place, no rule of its kind. Its building keeps its recipe. */
       readonly op: "addRoofItem";
@@ -72,12 +59,6 @@ export type Operation =
       readonly ids: readonly Id[];
     }
   | {
-      /** Joins the two edges at a point: the first by direction keeps its id, and faces that rose
-       * from the two merge, the larger keeping its id. */
-      readonly op: "deletePoint";
-      readonly point: Id;
-    }
-  | {
       /** A chain of lines from click to click, joined to the drawing it touches: a building
        * without a part. Crossings split both lines; lines on top of each other are one. */
       readonly op: "drawLine";
@@ -94,14 +75,16 @@ export type Operation =
       readonly eaveHeight: number;
     }
   | {
-      /** Copies buildings and parts, each under ids of its own, which the answer names as
+      /** Copies buildings, parts and obstacles, each under ids of its own, which the answer names as
        * created. The copies stand 1 m east past the originals' far side, or 1 m past whatever
        * building stands in the way there, and so on: a place is never refused. A copied
        * building keeps its recipe and its items; a copied part stays a part of its building,
        * whose recipe goes, and takes the parts standing on its faces along. A dormer's copy
-       * stands on the same face, past any part there it would share ground with. */
+       * stands on the same face, past any part there it would share ground with; one landing
+       * off its face answers a warning (`off_face`, naming the copy and the face). */
       readonly op: "duplicate";
-      /** Buildings and parts, copied as one group; anything else is refused (`wrong_kind`). */
+      /** Buildings and parts, copied as one group; or roof chimneys, each to the first free place
+       * to its right on its face, else nearest its middle (`no_room` without). */
       readonly ids: readonly Id[];
     }
   | {
@@ -116,28 +99,30 @@ export type Operation =
       readonly faces: readonly (readonly (readonly [number, number, number])[])[];
     }
   | {
-      /** Splits an edge with a new point: the start piece keeps the edge's id. */
-      readonly op: "insertPoint";
-      readonly edge: Id;
-      /** Metres from the edge's start, inside the edge. */
-      readonly offset: number;
-    }
-  | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
        * naming the buildings in the way), and where it lays a part onto another standing on its
-       * face (`overlapping_part`, naming both). */
+       * face (`overlapping_part`, naming both). An item on a wall is refused where it breaks its
+       * rule as `add` refuses it, naming it first; dragged, it stops at its wall's ends and under
+       * its top edge, and a door stays on the ground. An obstacle's corner or centre goes along. */
       readonly op: "move";
-      /** Buildings, parts and points, moved as one group. */
+      /** Buildings, parts and points, moved as one group; or openings and balconies, each along its
+       * own wall as far as the offset goes that way, and never to another; or roof chimneys, each
+       * in its face, dragged slid along its edge. */
       readonly ids: readonly Id[];
       /** Along x and z. */
       readonly offset: readonly [number, number];
+      /** Metres up its wall, for what stands on one only; 0 without. */
+      readonly up?: number;
     }
   | ({
       /** Sizes a building: made again from its recipe where it has one, every element that
        * survives keeping its id, and stretched from its far side where it has none. Refused
        * where it makes the building touch another it stood clear of (`touching_building`,
-       * naming the buildings in the way). */
+       * naming the buildings in the way). Or sizes an opening or a balcony by its own handles: a
+       * typed size that breaks its rule is refused as `add` refuses it, naming the item first;
+       * dragged, it is kept on its wall and under its top edge, and no smaller than 0.4 m. */
       readonly op: "resize";
+      /** The building, or the item. */
       readonly id: Id;
     } & (
       | {
@@ -171,6 +156,24 @@ export type Operation =
            * or 0 for a part on a face. */
           readonly value: number;
         }
+      | {
+          /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
+           * chimney's or window's: its right side goes. */
+          readonly handle: "width";
+          readonly value: number;
+        }
+      | {
+          /** An opening's height: its upper side goes. A roof chimney's: its top goes. */
+          readonly handle: "height";
+          readonly value: number;
+        }
+      | {
+          /** An opening's sill in metres: it goes up or down its wall as it is. */
+          readonly handle: "sill";
+          readonly value: number;
+        }
+      | BalconyHandle
+      | GroundHandle
     ))
   | {
       /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them
@@ -195,18 +198,11 @@ export type Operation =
       readonly standing?: Standing;
     }
   | {
-      /** A point on a base edge moves that edge and its faces keep their pitch; a point on a
-       * computed line keeps its height and its faces' pitches are solved. */
-      readonly op: "movePoint";
-      readonly point: Id;
-      /** x and z. */
-      readonly to: readonly [number, number];
-    }
-  | {
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
-       * naming the buildings in the way). */
+       * naming the buildings in the way) or lays a part onto another standing on its face
+       * (`overlapping_part`, naming both). A box and a hedge add the angle to their rotation. */
       readonly op: "rotate";
-      /** Buildings, parts and points, turned as one group. */
+      /** Buildings, parts, points and ground items as one group; or roof items, each alone. */
       readonly ids: readonly Id[];
       /** x and z. */
       readonly centre: readonly [number, number];
@@ -262,6 +258,13 @@ export type Operation =
       /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
       readonly turn?: number;
     }
+  | ({
+      /** Sets one property of every element named, in one undo step; no value clears it. An id
+       * whose kind has not the property is refused (`wrong_kind`); it changes no shape and keeps
+       * a recipe. */
+      readonly op: "set";
+      readonly ids: readonly Id[];
+    } & Property)
   | {
       readonly op: "setOverhang";
       /** A roof-outline edge, named by the wall-line edge under it. */
@@ -276,4 +279,6 @@ export type Operation =
       readonly face: Id;
       /** Above 0 and under 90. */
       readonly pitch: number;
-    };
+    }
+  | PointOperation
+  | ExtendFence;

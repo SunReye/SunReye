@@ -4,6 +4,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a mesh's corners are a typed array. */
 import type { Engine } from "@sunreye/scene";
 import { FOV, frameOf, type Camera, type Canvas, type Vec3 } from "./camera.ts";
+import type { Look } from "./cameras.ts";
 
 /** Pixels between what is framed and the zones round it. */
 const MARGIN = 24;
@@ -26,15 +27,16 @@ function boxOf(corners: readonly Vec3[]): Vec3[] {
   return xs.flatMap((x) => ys.flatMap((y) => zs.map((z): Vec3 => [x, y, z])));
 }
 
-/** The corners of every mesh the engine holds, as a box round them; none for an empty scene, or
- * while a drag runs and the engine reads nothing. */
+/** The corners of every mesh the engine holds, its buildings' and what stands on the ground, as a
+ * box round them; none for an empty scene, or while a drag runs and the engine reads nothing. */
 function sceneCorners(engine: Pick<Engine, "elements" | "read">): Vec3[] | undefined {
-  const buildings = engine.elements().filter(({ kind }) => kind === "building");
+  // A building, and a thing on the ground, names itself as its building.
+  const wholes = engine.elements().filter(({ id, building }) => id === building);
   const corners: Vec3[] = [];
 
-  if (buildings.length === 0) return undefined;
+  if (wholes.length === 0) return undefined;
 
-  const reading = engine.read(buildings.map(({ id }) => id));
+  const reading = engine.read(wholes.map(({ id }) => id));
 
   if ("refused" in reading) return undefined;
 
@@ -122,4 +124,28 @@ export function framingOf(
   const corners = sceneCorners(engine);
 
   return (camera, canvas) => (corners === undefined ? camera : framed(camera, corners, canvas));
+}
+
+/** What a canvas holds that framing reads. */
+export interface Shown {
+  readonly size: Canvas;
+  readonly look: Look;
+  readonly orbit: Camera;
+  readonly plan: Camera;
+  readonly roof?: unknown;
+  /** The cameras still where framing put them. */
+  readonly framed?: readonly Look[];
+}
+
+/** `held` with the camera it shows framing the scene as it stands now, where that camera is still
+ * where framing put it (ADR 32): what was added since shows too. */
+export function refitted<Held extends Shown>(
+  held: Held,
+  engine: Pick<Engine, "elements" | "read">,
+): Held {
+  if (held.roof !== undefined || held.framed?.includes(held.look) !== true) return held;
+
+  const camera = framingOf(engine)(held.look === "3d" ? held.orbit : held.plan, held.size);
+
+  return held.look === "3d" ? { ...held, orbit: camera } : { ...held, plan: camera };
 }

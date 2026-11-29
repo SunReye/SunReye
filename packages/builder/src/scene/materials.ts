@@ -2,9 +2,12 @@
 // flat tones, so its form comes from the light alone; only the modules' dark glass and the panes
 // reflect. Two maps are generated in code, a module's cells and the light a lit opening spills.
 import {
+  AdditiveBlending,
   DataTexture,
+  DoubleSide,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   NoColorSpace,
@@ -67,6 +70,17 @@ export const TONE = {
   metal: 0x9da1a6,
 } as const;
 
+/** Each ground surface's flat grey, a step apart from the studio floor and from the others. */
+export const GROUND = {
+  lawn: 0xbcc2b8,
+  paving: 0xdcdcd8,
+  driveway: 0xb3b5b8,
+  gravel: 0xc4c1ba,
+  path: 0xe2ddd3,
+  /** A car place's footprint. */
+  parking: 0xa9acb0,
+} as const;
+
 /** How much stronger glass mirrors the sky than the sky lights the clay: the sky model is kept
  * dim as a light (light.ts), and would leave the glass blank. */
 const GLASS = 3;
@@ -84,6 +98,69 @@ export const roofing = (colour?: string): MeshStandardMaterial => matte(TONE.roo
 
 /** The studio floor the plot stands on. */
 export const floor = (): MeshStandardMaterial => matte(TONE.floor);
+
+/** A pane: dark glass that mirrors the sky. */
+export function darkGlass(): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color: 0x151b22,
+    roughness: 0.06,
+    metalness: 0,
+    envMapIntensity: GLASS,
+  });
+}
+
+/** A lit room's warm light, as its pane glows. */
+const LAMPLIGHT = 0xffb35c;
+
+/** A lit pane: dark glass whose own colour glows warm as the lamps come on (ADR 35 *Night*). */
+export function litGlass(): MeshPhysicalMaterial {
+  const made = darkGlass();
+
+  made.emissive.set(LAMPLIGHT);
+  made.emissiveIntensity = 0;
+
+  return made;
+}
+
+/** The light lit panes spill on the floor or a roof below them: warm light added over what it
+ * lies on, out until the lamps come on. No light source lights it. */
+export function spilt(): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    map: map("spill", "map"),
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    // Pulled toward the camera, so it never flickers into what it lies on.
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
+}
+
+/** Existing PV's field: dark and glassy as a module is, with no cells drawn. */
+export function field(): MeshPhysicalMaterial {
+  return new MeshPhysicalMaterial({
+    color: 0x0d1218,
+    roughness: 0.3,
+    metalness: 0,
+    envMapIntensity: GLASS * 1.5,
+  });
+}
+
+/** A door's leaf: a darker grey than its frame. */
+export const leaf = (): MeshStandardMaterial => matte(TONE.metal);
+
+/** A tree's crown and a hedge: clay with a breath of green. */
+export const foliage = (): MeshStandardMaterial => matte(TONE.foliage);
+
+/** A tree's trunk: clay with a breath of wood. */
+export const wood = (): MeshStandardMaterial => matte(TONE.wood);
+
+/** A ground surface of `finish`, in its flat grey. */
+export const groundFinish = (finish: keyof typeof GROUND) => (): MeshStandardMaterial =>
+  matte(GROUND[finish]);
 
 /**
  * A full-black module: black cells and backsheet under glass that mirrors the sky. Its emissive

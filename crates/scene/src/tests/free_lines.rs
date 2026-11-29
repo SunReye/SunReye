@@ -57,7 +57,16 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
+        | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => None,
     });
     let ridge = derived.values().find_map(|value| match value {
@@ -65,7 +74,16 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
+        | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => None,
     });
 
@@ -407,7 +425,16 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         Derived::Part { .. }
         | Derived::Edge { .. }
         | Derived::WallItem { .. }
+        | Derived::Opening { .. }
+        | Derived::Balcony { .. }
         | Derived::RoofItem { .. }
+        | Derived::RoofChimney { .. }
+        | Derived::RoofWindow { .. }
+        | Derived::ExistingPv { .. }
+        | Derived::Obstacle { .. }
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
+        | Derived::Fence { .. }
         | Derived::Point { .. } => None,
     });
 

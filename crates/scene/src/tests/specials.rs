@@ -67,7 +67,16 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             Derived::Part { .. }
             | Derived::Edge { .. }
             | Derived::WallItem { .. }
+            | Derived::Opening { .. }
+            | Derived::Balcony { .. }
             | Derived::RoofItem { .. }
+            | Derived::RoofChimney { .. }
+            | Derived::RoofWindow { .. }
+            | Derived::ExistingPv { .. }
+            | Derived::Obstacle { .. }
+            | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. }
+            | Derived::Fence { .. }
             | Derived::Point { .. } => None,
         });
 
@@ -497,4 +506,58 @@ fn a_terrace_traced_into_a_roof_is_a_level_part_in_a_cut_of_the_wall_line() {
 #[test]
 fn a_traced_l_shaped_house_loads_back_to_the_same_document() {
     reloads(&super::traced_valley::house().0);
+}
+
+#[test]
+fn an_open_wing_against_a_house_stands_on_posts_at_its_free_corners_alone() {
+    // The terrace roof's case (ADR 35, *Open parts*): the wing of the lower-wing test, opened.
+    let (mut engine, house) = with_a_part_beside(&[
+        &[[10.0, 1.5], [16.3, 1.5], [16.3, 6.5], [10.0, 6.5]],
+        &[[10.0, 4.0], [16.3, 4.0]],
+    ]);
+    let lines = [
+        chain(&[
+            [10.0, 1.5],
+            [16.3, 1.5],
+            [16.3, 4.0],
+            [16.3, 6.5],
+            [10.0, 6.5],
+        ]),
+        chain(&[[10.0, 6.5], [10.0, 4.0], [10.0, 1.5]]),
+        chain(&[[10.0, 4.0], [16.3, 4.0]]),
+    ]
+    .concat();
+    let wing = Traced {
+        lines: &lines,
+        eaves: &[[[10.0, 1.5], [16.3, 1.5]], [[16.3, 6.5], [10.0, 6.5]]],
+        steps: &chain(&[[10.0, 6.5], [10.0, 4.0], [10.0, 1.5]]),
+        heights: (3.0, Some(4.5)),
+        standing: Standing::Ground,
+    }
+    .roofed(&mut engine);
+    let house_walls = walls(&engine, house);
+    let answer = super::set::set(&mut engine, &[wing], "open", Some("true")).unwrap();
+    let drawn: Vec<(Id, Vec<[i64; 3]>)> = answer
+        .changed
+        .meshes
+        .iter()
+        .filter(|(_, mesh)| !mesh.indices.is_empty())
+        .map(|(id, mesh)| (*id, super::sorted(mesh)))
+        .collect();
+
+    // Two posts, at the wing's outer corners (16, 2) and (16, 6): none against the house, none
+    // where the wing's ridge meets its gable wall.
+    assert_eq!(drawn.len(), 2, "{drawn:?}");
+    assert!(
+        drawn
+            .iter()
+            .all(|(_, post)| post.iter().all(|at| (at[0] - 16000).abs() <= 60))
+    );
+    // The house's walls are as they were, its east wall down to the ground.
+    assert!(
+        house_walls
+            .iter()
+            .all(|wall| !answer.changed.meshes.contains_key(wall))
+    );
+    reloads(&engine);
 }

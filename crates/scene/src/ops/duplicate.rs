@@ -6,14 +6,25 @@ use super::regenerate::rename;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::{Flat, meet, shared};
+use crate::ground::{self, OnGround};
+use crate::items;
+use crate::items::lying::{self, Lying};
+use crate::roof;
 use crate::scene::{Building, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
-/// Copies buildings and parts (ADR 31): the copies stand 1 m east past the originals' far
-/// side, or 1 m past what stands in the way there. The place is never refused.
+/// Copies buildings, parts and what stands on the ground (ADR 31): the copies stand 1 m east
+/// past the originals' far side, or 1 m past a building in the way there. The place is never
+/// refused.
+///
+/// A dormer's copy that lands off its face answers a warning (`off_face`).
 ///
 /// A copied building is a building of its own and keeps its recipe and items. A copied part
 /// stays a part of its building, with the parts standing on its faces and the items on it.
+///
+/// Or copies items of a kind, each to the first free place to its right on its own wall or roof
+/// face, else the first free place on the wall or the one nearest the face's middle (ADR 35):
+/// they are copied alone.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Duplicate {
@@ -29,6 +40,28 @@ struct Piece {
 
 impl Duplicate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let lain = lying::among(draft.scene, &self.ids);
+
+        if !lain.is_empty() {
+            return self.alone(draft, &lain, lain_copied);
+        }
+
+        let stood: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| items::holds(draft.scene, *id))
+            .collect();
+
+        if !stood.is_empty() {
+            return self.alone(draft, &stood, items::duplicated);
+        }
+
+        self.wholes(draft)
+    }
+
+    /// Copies buildings, parts and what stands on the ground, one past the other.
+    fn wholes(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         self.kinds(draft.scene)?;
 
         let pieces: Vec<Piece> = draft
@@ -37,37 +70,33 @@ impl Duplicate {
             .iter()
             .filter_map(|building| self.piece(building))
             .collect();
-        let east = pieces.iter().flat_map(|piece| &piece.copy.points);
-        let (near, far) = east.fold((f64::INFINITY, f64::NEG_INFINITY), |(near, far), point| {
-            (near.min(point.x), far.max(point.x))
-        });
-        let mut by = if near <= far { far - near + 1.0 } else { 1.0 };
-
-        // Each step lands past one more thing in the way, so the steps end.
-        while let Some(past) = blocked(draft.scene, &pieces, by) {
-            let on = past + 1.0 - near;
-
-            if on <= by {
-                break;
-            }
-
-            by = on;
-        }
+        let grounded: Vec<OnGround> = draft
+            .scene
+            .ground
+            .iter()
+            .filter(|on| self.ids.contains(&on.id()))
+            .cloned()
+            .collect();
+        let by = distance(draft.scene, &pieces, &grounded);
 
         // In the originals' order of ids, so that a copy is numbered as its original is.
         let copied = pieces.iter().flat_map(|piece| {
             // A part's copy joins its building, which keeps its id.
             piece.copy.ids().skip(usize::from(piece.host.is_some()))
         });
+        let copied = copied.chain(grounded.iter().flat_map(OnGround::ids));
         let mut ids: BTreeMap<Id, Id> = copied.map(|id| (id, id)).collect();
 
         for copy in ids.values_mut() {
             *copy = draft.id();
         }
 
+        let mut parts = Vec::new();
+
         for Piece { host, mut copy } in pieces {
             rename(&mut copy, |id| ids.get(&id).copied().unwrap_or(id));
             shift(&mut copy, by);
+            parts.extend(copy.parts.iter().map(|part| part.id));
 
             let hosts = &mut draft.scene.buildings;
 
@@ -84,16 +113,51 @@ impl Duplicate {
             }
         }
 
+        laid(draft, grounded, &ids, by);
+        borne(draft, &parts);
+
         Ok(())
     }
 
-    /// Refuses ids that are no building and no part.
+    /// Copies the items `alone`, of a kind, each by `copied` on its own wall or face; refuses
+    /// anything else named with them.
+    fn alone(
+        &self,
+        draft: &mut Draft<'_>,
+        alone: &[Id],
+        copied: fn(&mut Scene, Id, Id) -> Result<(), Refusal>,
+    ) -> Result<(), Refusal> {
+        let others: Vec<Id> = self
+            .ids
+            .iter()
+            .copied()
+            .filter(|id| !alone.contains(id))
+            .collect();
+
+        selection::known(draft.scene, &others)?;
+
+        if !others.is_empty() {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: others,
+            });
+        }
+
+        alone.iter().try_for_each(|&id| {
+            let copy = draft.id();
+
+            copied(draft.scene, id, copy)
+        })
+    }
+
+    /// Refuses ids that are no building, no part and nothing on the ground.
     fn kinds(&self, scene: &Scene) -> Result<(), Refusal> {
         let all = scene.ids();
         let copied = |id: &Id| {
-            scene.buildings.iter().any(|building| {
-                building.id == *id || building.parts.iter().any(|part| part.id == *id)
-            })
+            ground::holds(scene, *id)
+                || scene.buildings.iter().any(|building| {
+                    building.id == *id || building.parts.iter().any(|part| part.id == *id)
+                })
         };
         let (other, unknown): (Vec<Id>, Vec<Id>) = self
             .ids
@@ -156,6 +220,7 @@ impl Duplicate {
             host: Some(building.id),
             copy: Building {
                 id: building.id,
+                name: None,
                 points,
                 edges,
                 parts,
@@ -163,6 +228,74 @@ impl Duplicate {
                 items,
             },
         })
+    }
+}
+
+/// How far east the copies of `pieces` and `grounded` land: 1 m past their far side, or 1 m
+/// past what stands in their way there.
+fn distance(scene: &Scene, pieces: &[Piece], grounded: &[OnGround]) -> f64 {
+    let (near, far) = reach(pieces, grounded);
+    let mut by = if near <= far { far - near + 1.0 } else { 1.0 };
+
+    // Each step lands past one more thing in the way, so the steps end.
+    while let Some(past) = blocked(scene, pieces, by) {
+        let on = past + 1.0 - near;
+
+        if on <= by {
+            break;
+        }
+
+        by = on;
+    }
+
+    by
+}
+
+/// How far west and east `pieces` and `grounded` reach together.
+fn reach(pieces: &[Piece], grounded: &[OnGround]) -> (f64, f64) {
+    let east = pieces.iter().flat_map(|piece| &piece.copy.points);
+    let reaches = east.map(|point| [point.x; 2]);
+    let reaches = reaches.chain(grounded.iter().map(OnGround::reach));
+
+    reaches.fold(
+        (f64::INFINITY, f64::NEG_INFINITY),
+        |(near, far), [west, east]| (near.min(west), far.max(east)),
+    )
+}
+
+/// Lays the copies of `grounded` `by` metres east, each under its id in `ids`.
+fn laid(draft: &mut Draft<'_>, grounded: Vec<OnGround>, ids: &BTreeMap<Id, Id>, by: f64) {
+    for mut on in grounded {
+        on.moved([by, 0.0]);
+        on.rename(|id| ids.get(&id).copied().unwrap_or(id));
+        draft.scene.ground.push(on);
+    }
+}
+
+/// Warns of each of the copied `parts` that stands on a face but not wholly on it (ADR 35): a
+/// copy's place is never refused. Named are the part and the face.
+fn borne(draft: &mut Draft<'_>, parts: &[Id]) {
+    let off: Vec<Vec<Id>> = draft
+        .scene
+        .buildings
+        .iter()
+        .flat_map(|building| {
+            let copied = building
+                .parts
+                .iter()
+                .filter(|part| parts.contains(&part.id));
+
+            copied.filter_map(move |part| match part.standing {
+                Standing::Face(face) if !roof::bears(building, face, &part.corners(building)) => {
+                    Some(vec![part.id, face])
+                }
+                Standing::Face(_) | Standing::Ground | Standing::Height(_) => None,
+            })
+        })
+        .collect();
+
+    for ids in off {
+        draft.warn(Code::OffFace, ids);
     }
 }
 
@@ -259,4 +392,25 @@ fn shift(copy: &mut Building, by: f64) {
     if let Some(recipe) = &mut copy.recipe {
         recipe.turn(|[x, z]| [x + by, z], 0.0);
     }
+}
+
+/// Copies the roof item `id` as `copy` (ADR 31): to the first free place to its right on its
+/// face, else the free place nearest the face's middle.
+fn lain_copied(scene: &mut Scene, id: Id, copy: Id) -> Result<(), Refusal> {
+    let building = scene.buildings.iter_mut().find_map(|building| {
+        let lying = building
+            .items
+            .iter()
+            .find_map(|item| Lying::of(item).filter(|lying| lying.id == id))?;
+
+        Some((building, lying))
+    });
+
+    if let Some((building, lying)) = building {
+        let copied = lying::copied(building, &lying, copy)?;
+
+        building.items.push(copied.item());
+    }
+
+    Ok(())
 }

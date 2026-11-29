@@ -17,6 +17,41 @@ pub(super) fn dormer(dormer: ReadyDormer, eave_height: Option<f64>) -> PlaceDorm
     }
 }
 
+/// `engine`'s scene loaded again with its part `part` carried `east` metres along x: a document
+/// may lay one dormer over another, which no edit does.
+pub(super) fn laid_over(engine: &Engine, part: u64, east: f64) -> Engine {
+    let mut saved: serde_json::Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
+    let building = &mut saved["scene"]["buildings"][0];
+    let lines: Vec<u64> = building["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|own| own["id"] == part)
+        .flat_map(|own| own["wallLine"].as_array().unwrap())
+        .filter_map(|side| side["edge"].as_u64())
+        .collect();
+    let ends: Vec<u64> = building["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|edge| edge["id"].as_u64().is_some_and(|id| lines.contains(&id)))
+        .flat_map(|edge| [edge["from"].as_u64(), edge["to"].as_u64()])
+        .flatten()
+        .collect();
+
+    for point in building["points"].as_array_mut().unwrap() {
+        if point["id"].as_u64().is_some_and(|id| ends.contains(&id)) {
+            point["x"] = (point["x"].as_f64().unwrap() + east).into();
+        }
+    }
+
+    let mut loaded = Engine::default();
+
+    loaded.load(&saved.to_string()).unwrap();
+
+    loaded
+}
+
 /// The Satteldach with `placing` on it: part 13, points 14 to 17 from the back's west end round
 /// by the front, edges 18 west cheek, 19 front, 20 east cheek, 21 back, faces from 22.
 pub(super) fn on_a_satteldach(placing: PlaceDormer) -> (Engine, Result<Answer, Refusal>) {
@@ -379,23 +414,18 @@ fn a_dormer_cheek_to_cheek_with_another_is_taken() {
 }
 
 #[test]
-fn dormers_turned_onto_each_other_take_the_place_they_share_out_of_the_module_area_once() {
+fn dormers_laid_over_each_other_take_the_place_they_share_out_of_the_module_area_once() {
     let (mut engine, _) = on_a_satteldach(dormer(ReadyDormer::Schleppgaube, Some(1.0)));
 
     engine.apply(&beside(2.0)).unwrap();
 
-    // A turn is not refused between parts: half a turn about (6.5, 6) lays the second dormer,
-    // part 23, 1 m west onto the first. Seen from above their walls stand on 3 m by 2 m of the
-    // face, not on 2 by 2 twice; the face rises 1 m per metre.
-    let turned = crate::Rotate {
-        ids: vec![Id(23)],
-        centre: [6.5, 6.0],
-        angle: 180.0,
-    };
-    let moved = engine.apply(&Operation::Rotate(turned)).unwrap();
+    // No edit lays one part over another: a document does. The second dormer, part 23, 1 m
+    // west onto the first. Seen from above their walls stand on 3 m by 2 m of the face, not on
+    // 2 by 2 twice; the face rises 1 m per metre.
+    let reading = laid_over(&engine, 23, -1.0).read(&[Id(11)]).unwrap();
     let crate::Derived::Face {
         area, module_area, ..
-    } = moved.changed.derived[&Id(11)]
+    } = reading.derived[&Id(11)]
     else {
         panic!("11 is no face");
     };

@@ -2,9 +2,12 @@
 // selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
 // bring objects add their kinds to the verbs that take them (#909, #910).
 import type { Code } from "@sunreye/scene";
+import type { Adding } from "./adding.ts";
+import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
-import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
+import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
+import type { AddingRoofItem } from "./roof-adding.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -21,9 +24,18 @@ export type Why = Code | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
  * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
- * on a sloped roof face, a ready roof on empty ground, or, in Roof from lines, a step marked or
- * the roof made. */
-export type Choice = Verb | "alignView" | "insertPoint" | Ready | "step" | "makeRoof";
+ * on a sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof from
+ * lines, a step marked or the roof made. */
+export type Choice =
+  | Verb
+  | "alignView"
+  | "insertPoint"
+  | Ready
+  | Adding
+  | AddingRoofItem
+  | Grounding
+  | "step"
+  | "makeRoof";
 
 export interface Item {
   readonly action: Choice;
@@ -53,13 +65,23 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point"],
-  rotate: ["building", "part", "point"],
-  resize: ["building", "part"],
-  [EDIT_POINTS]: ["building", "part"],
-  // Obstacles and ground items join it with the engine's (#909).
-  duplicate: ["building", "part"],
-  delete: ["building", "part", "face", "edge", "point"],
+  move: ["building", "part", "point", "opening", "balcony", "roofItem", ...GROUND],
+  rotate: ["building", "part", "point", "roofItem", ...GROUND],
+  resize: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
+  [EDIT_POINTS]: ["building", "part", "fence"],
+  duplicate: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
+  delete: [
+    "building",
+    "part",
+    "face",
+    "edge",
+    "point",
+    "opening",
+    "balcony",
+    "roofItem",
+    "existingPv",
+    ...GROUND,
+  ],
   properties: [],
 };
 
@@ -83,6 +105,10 @@ export function offered(
 
   return modes.includes("move") && pickable.some((kind) => TAKES.duplicate.includes(kind));
 }
+
+/** Whether Duplicate takes every kind of `selection`: its key copies nothing it does not take. */
+export const duplicates = (selection: readonly Picked[]): boolean =>
+  selection.every(({ kind }) => TAKES.duplicate.includes(kind));
 
 /** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick
  * parts. A stage never touches what it does not own, and Module's is modules (ADR 31). */

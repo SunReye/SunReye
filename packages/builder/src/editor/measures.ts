@@ -3,10 +3,11 @@
 // where Move's gizmo stands. A typed one is the operation its handle's drag sends.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Engine, Id, Operation, Reading } from "@sunreye/scene";
-import type { Picked } from "./filter.ts";
+import { isOnGround, type Picked } from "./filter.ts";
 import type { Sizer } from "./gizmo.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
+import { groundMiddle, isGround } from "./ground-handles.ts";
 import { placesOf, sizers } from "./sizing.ts";
 import { stoodOn, type Stood } from "./stood.ts";
 
@@ -70,11 +71,26 @@ function middleOf(reading: Reading): readonly [number, number] | undefined {
   return [middle(0), middle(1)];
 }
 
-/** The one building or part `selection` holds; none for anything else. */
+/** The one building, part or obstacle `selection` holds; none for anything else. */
 function oneOf(selection: readonly Picked[]): Picked | undefined {
   const [one, ...more] = selection;
+  const kinds: readonly Picked["kind"][] = ["building", "part"];
+  const measured = one !== undefined && (kinds.includes(one.kind) || isOnGround(one.kind));
 
-  return more.length === 0 && (one?.kind === "building" || one?.kind === "part") ? one : undefined;
+  return more.length === 0 && measured ? one : undefined;
+}
+
+/** What stands on the ground measures: its middle, which a typed place moves and a turn turns
+ * about. */
+function grounded(engine: Pick<Engine, "read">, id: Id): Measures | undefined {
+  const reading = engine.read([id]);
+  const value = "refused" in reading ? undefined : reading.derived.get(id);
+
+  if (!isGround(value)) return undefined;
+
+  const [east, south] = groundMiddle(value);
+
+  return { building: id, measured: { id, east, south } };
 }
 
 /** What `stood` measures of `one`: its sides by Resize's handles and its middle. */
@@ -103,6 +119,9 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
 
 function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {
   const one = oneOf(picks.picked);
+
+  if (one !== undefined && isOnGround(one.kind)) return grounded(engine, one.id);
+
   const building = one && picks.known.buildingOf(one.id);
   const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;
 

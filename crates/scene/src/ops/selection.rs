@@ -160,6 +160,21 @@ fn kinds(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// Refuses ids the scene does not have.
+pub fn known(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
+    let all = scene.ids();
+    let unknown: Vec<Id> = ids.iter().filter(|id| !all.contains(id)).copied().collect();
+
+    if unknown.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal {
+            code: Code::UnknownId,
+            ids: unknown,
+        })
+    }
+}
+
 /// The plan positions of the points `ids` name, as [`points`] takes them.
 pub fn places(scene: &Scene, ids: &[Id]) -> Result<Vec<Flat>, Refusal> {
     kinds(scene, ids)?;

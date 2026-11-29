@@ -4,8 +4,10 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ground::OnGround;
+use crate::items::{self, lying};
 use crate::roof;
-use crate::scene::{Building, Face, Item, Part, Scene, Standing};
+use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
 const VERSION: u64 = 1;
@@ -108,7 +110,85 @@ fn sound(document: &Document) -> Result<(), Refusal> {
         }),
     )?;
 
-    placed(document)
+    set(document)?;
+    placed(document)?;
+    grounded(document)
+}
+
+/// Refuses what stands on the ground where it could not have been added.
+fn grounded(document: &Document) -> Result<(), Refusal> {
+    let broken = |code| {
+        let ground = document.scene.ground.iter();
+
+        ground
+            .filter(move |on| on.broken() == Some(code))
+            .map(OnGround::id)
+    };
+
+    refuse(Code::InvalidNumber, broken(Code::InvalidNumber))?;
+    refuse(Code::CrownOnGround, broken(Code::CrownOnGround))?;
+    refuse(Code::InvalidColour, broken(Code::InvalidColour))?;
+    refuse(Code::InvalidBody, broken(Code::InvalidBody))?;
+    refuse(Code::TooFewPoints, broken(Code::TooFewPoints))?;
+    refuse(Code::MalformedDocument, broken(Code::MalformedDocument))
+}
+
+/// Refuses what `set` would: a blank or overlong name, a colour that is not `#rrggbb`.
+fn set(document: &Document) -> Result<(), Refusal> {
+    let buildings = || document.scene.buildings.iter();
+
+    refuse(
+        Code::InvalidName,
+        buildings().filter_map(|building| {
+            let name = building.name.as_deref()?;
+
+            (!scene::named(name)).then_some(building.id)
+        }),
+    )?;
+    refuse(
+        Code::InvalidColour,
+        buildings()
+            .flat_map(|building| &building.parts)
+            .filter(|part| {
+                let colours = [&part.roof_colour, &part.wall_colour];
+
+                colours
+                    .iter()
+                    .copied()
+                    .flatten()
+                    .any(|colour| !scene::coloured(colour))
+            })
+            .map(|part| part.id),
+    )?;
+    noted(document)
+}
+
+/// Refuses a face note on no roof face of its part, and a second one for a face.
+fn noted(document: &Document) -> Result<(), Refusal> {
+    let parts = || {
+        document
+            .scene
+            .buildings
+            .iter()
+            .flat_map(|building| &building.parts)
+    };
+
+    refuse(
+        Code::UnknownId,
+        parts().flat_map(|part| {
+            let notes = part.face_notes.iter().map(|note| note.face);
+
+            notes.filter(|&face| !part.roofed(face))
+        }),
+    )?;
+    refuse(
+        Code::DuplicateId,
+        parts().flat_map(|part| {
+            let faces: Vec<Id> = part.face_notes.iter().map(|note| note.face).collect();
+
+            twice(&faces)
+        }),
+    )
 }
 
 /// Refuses a face that is not one of pitched from a base edge, pitched from a level line and
@@ -186,8 +266,13 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Item::Roof { part, face, .. } => [part, face],
     };
     let sized = |item: &&Item| match **item {
-        Item::Wall { offset, width, .. } => offset >= 0.0 && width > 0.0,
-        Item::Roof { .. } => true,
+        Item::Wall {
+            offset,
+            width,
+            object,
+            ..
+        } => offset >= 0.0 && width > 0.0 && object.as_ref().is_none_or(items::sound),
+        Item::Roof { object, .. } => object.as_ref().is_none_or(lying::sound),
     };
 
     // An id still to come would one day be another element's.

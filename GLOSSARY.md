@@ -281,7 +281,7 @@ Where a right click struck a roof face: the part, the face and the place on it. 
 _Avoid_: Roof spot, anchor, drop point
 
 **Ground spot**:
-Where a right click struck the ground. A ground item added from the right-click menu has its middle there; held by the page, never stored.
+Where a right click struck the ground. An obstacle or a ground item added from the right-click menu has its middle there; held by the page, never stored.
 _Avoid_: Floor spot, anchor, drop point
 
 **Optimizer**:
@@ -397,7 +397,7 @@ Something lying on one roof face of a part: a module field, a roof chimney, a ro
 _Avoid_: Roof object
 
 **Needs a new place**:
-What an item is when the wall or roof face it was on is gone or too short for it: kept, and shown to be placed again.
+What an item is when the wall or roof face it was on is gone, or it no longer stands there by its kind's rule: kept, and shown to be placed again.
 _Avoid_: Orphaned, detached, invalid
 
 **Filter**:
@@ -532,6 +532,18 @@ _Avoid_: Equipment marker, pin, icon
 A window or a door in a building's wall: a window, a French window, a front door or a garage door. It is drawn and never shades.
 _Avoid_: Hole, cutout, aperture
 
+**Night light**:
+Whether a glass opening glows at night: automatic (the front door's fanlight and about three windows in five, chosen by where each sits), lit, or dark. A garage door has none.
+_Avoid_: Lamp, lighting, Nachtlicht (the German UI's word only)
+
+**Sill height**:
+How high an opening's lower edge lies above its wall's foot. A door has none.
+_Avoid_: Parapet height, Brüstung (the German UI's word only)
+
+**Usual size**:
+The size a new object of a kind takes where none is given.
+_Avoid_: Default size, standard size
+
 **Balcony**:
 A slab standing out from a building's wall at a height, with a railing on its three free sides. It shades, and a railing side can carry modules.
 _Avoid_: Loggia, terrace, deck
@@ -559,6 +571,10 @@ _Avoid_: Car model
 **Ground surface**:
 A rectangle on the plot with one finish, such as lawn, paving or a driveway, drawn as a flat grey. Drawn only; it casts no shade.
 _Avoid_: Floor, texture
+
+**Fence**:
+A line through points on the plot with one height and one finish: wood, metal or a wall. Drawn only; it shades no module.
+_Avoid_: Wall (alone), barrier
 
 **Studio floor**:
 The light-grey ground the scene stands on, fading into the page. A plot without ground surfaces shows only it.

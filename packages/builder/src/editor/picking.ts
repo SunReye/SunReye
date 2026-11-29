@@ -1,6 +1,16 @@
 // What picking shows (ADR 31, #923): the part of the view state the controller's picking makes.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { Derived, Engine, Id, Notice, Reading, WallSpot } from "@sunreye/scene";
+import type {
+  Derived,
+  Element,
+  Engine,
+  FaceSpot,
+  Hit,
+  Id,
+  Notice,
+  Reading,
+  WallSpot,
+} from "@sunreye/scene";
 import type { Kind, Picked } from "./filter.ts";
 import type { Menu } from "./menu.ts";
 
@@ -17,6 +27,10 @@ export interface Inspected {
   readonly kind: Kind;
   /** The engine's values; a building has none of its own. */
   readonly values?: Derived;
+  /** The building it is, or a part's building: the one whose name it shows. */
+  readonly building?: Id;
+  /** That building's name, where it has one. */
+  readonly name?: string;
 }
 
 export interface Picking {
@@ -28,6 +42,8 @@ export interface Picking {
   readonly menu?: Menu;
   /** Where the last right click struck a wall, until an edit, an undo or another pick. */
   readonly wallSpot?: WallSpot;
+  /** Where it struck a roof face, as long. */
+  readonly faceSpot?: FaceSpot;
   /** What Properties asked the inspector to show. */
   readonly properties?: readonly Id[];
   /** Why the last step was refused, until the next. */
@@ -43,13 +59,33 @@ export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 export const meshesIn = (reading: Reading | undefined): readonly Id[] =>
   reading === undefined ? [] : [...reading.meshes.keys()].toSorted((a, b) => a - b);
 
-/** `selection` with the values `reading` holds for it. */
+/** `selection` with the values `reading` holds for it, and a building's or part's building and
+ * its name, from the elements `elementOf` gives. */
 export const inspectedOf = (
   selection: readonly Picked[],
   reading: Reading | undefined,
+  elementOf: (id: Id) => Element | undefined,
 ): readonly Inspected[] =>
   selection.map(({ id, kind }) => {
     const values = reading?.derived.get(id);
+    const building = kind === "building" || kind === "part" ? elementOf(id)?.building : undefined;
+    const name = building === undefined ? undefined : elementOf(building)?.name;
 
-    return values === undefined ? { id, kind } : { id, kind, values };
+    return {
+      id,
+      kind,
+      ...(values !== undefined && { values }),
+      ...(building !== undefined && { building }),
+      ...(name !== undefined && { name }),
+    };
   });
+
+/** The spot a right click that struck `hit` keeps: a wall's, or a roof face's, its centre where
+ * the click struck it. */
+export function spotsOf(hit: Hit | undefined): Pick<Picking, "wallSpot" | "faceSpot"> {
+  if (hit?.wallSpot !== undefined) return { wallSpot: hit.wallSpot };
+
+  if (hit?.kind !== "face") return {};
+
+  return { faceSpot: { part: hit.part, face: hit.id, centre: [hit.at[0], hit.at[2]] } };
+}

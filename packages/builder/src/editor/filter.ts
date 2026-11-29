@@ -13,6 +13,7 @@ export type Mode =
   | "line"
   | "rectangle"
   | "roofFromLines"
+  | "fence"
   | "layRow"
   | "wire";
 
@@ -28,6 +29,7 @@ export type Kind =
   | "edge"
   | "point"
   | "opening"
+  | "balcony"
   | "obstacle"
   | "groundSurface"
   | "fence"
@@ -37,6 +39,7 @@ export type Kind =
   | "module"
   | "moduleField"
   | "roofItem"
+  | "existingPv"
   | "optimizer"
   | "microInverter"
   | "string"
@@ -60,9 +63,30 @@ export interface Picked {
   readonly kind: Kind;
 }
 
-/** What a hit picks, nearest the object first: a part before its building, a face last, so a
- * click in Dach picks the part, in Module the roof face. A wall picks no face. */
+/** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
+export const GROUND = ["obstacle", "groundSurface", "carPlace", "fence"] as const satisfies Kind[];
+
+const GROUNDED = new Set<string>(GROUND);
+
+/** Whether a hit of `kind` is on the ground. */
+export const isOnGround = (kind: string): kind is (typeof GROUND)[number] => GROUNDED.has(kind);
+
+/** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV or
+ * what stands on the ground itself, then a part before its building, a face last, so a click in
+ * Dach picks the part, in Module the roof face. A wall picks no face, and an item the filter does
+ * not let pick picks nothing behind it. */
 export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
+  const struck = hit.kind;
+
+  if (
+    struck === "opening" ||
+    struck === "balcony" ||
+    struck === "roofItem" ||
+    struck === "existingPv" ||
+    isOnGround(struck)
+  )
+    return pickable.includes(struck) ? { id: hit.id, kind: struck } : undefined;
+
   const candidates: readonly Picked[] = [
     { id: hit.part, kind: "part" },
     { id: hit.building, kind: "building" },

@@ -1,0 +1,76 @@
+// What the engine's `set` operation sets (ADR 31), as `crates/scene` reads it.
+
+import type { FenceFinish, SurfaceFinish } from "./ground.d.ts";
+
+/** What a roof face is covered with: a note only, every face is drawn and shades alike. */
+export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
+
+/** Whether a glass opening glows at night: by the rule (the front door's fanlight and about
+ * three windows in five), every night, or never. */
+export type Light = "auto" | "on" | "off";
+
+/** What `set` sets, and on which kind; without a value it is cleared. */
+export type Property =
+  | {
+      /** A building's label: not blank, at most 80 characters (`invalid_name`). Without one an
+       * editor numbers the building. */
+      readonly property: "name";
+      readonly value?: string;
+    }
+  | {
+      /** A part's tint for its roof faces, `#rrggbb` (`invalid_colour`). Without one a roof is
+       * grey. */
+      readonly property: "roofColour";
+      readonly value?: string;
+    }
+  | {
+      /** A part's tint for its walls, `#rrggbb` (`invalid_colour`). Without one a wall is clay. */
+      readonly property: "wallColour";
+      readonly value?: string;
+    }
+  | {
+      /** A part's open mark: no walls, a post at each free corner, one on no other part's wall
+       * line; its roof as any part's. Its wall items need a new place until it is cleared. */
+      readonly property: "open";
+      readonly value?: boolean;
+    }
+  | {
+      /** A roof face's covering, a fixed face's too; unknown without one. */
+      readonly property: "covering";
+      readonly value?: Covering;
+    }
+  | {
+      /** A roof face's pitch measured, not estimated; estimated without. A typed pitch leaves it
+       * as it was. */
+      readonly property: "pitchConfirmed";
+      readonly value?: boolean;
+    }
+  | {
+      /** A ground surface's or a fence's finish, one of its kind's (`wrong_kind`); it always has
+       * one. */
+      readonly property: "finish";
+      readonly value: SurfaceFinish | FenceFinish;
+    }
+  | {
+      /** A car place's EVCC loadpoint device, by the core's device id: the engine does not check
+       * it. Without one its car shows nowhere. */
+      readonly property: "device";
+      readonly value?: number;
+    }
+  | {
+      /** A car place's car's paint, `#rrggbb` (`invalid_colour`); the host's default without. */
+      readonly property: "colour";
+      readonly value?: string;
+    }
+  | {
+      /** A car place's uploaded body, its SHA-256 in lowercase hex (`invalid_body`); the default
+       * body without. */
+      readonly property: "body";
+      readonly value?: string;
+    }
+  | {
+      /** A window's, a French window's or a front door's night light; auto without one. A garage
+       * door has no glass (`wrong_kind`). */
+      readonly property: "light";
+      readonly value?: Light;
+    };

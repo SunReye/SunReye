@@ -1,9 +1,13 @@
 // A stored scene shown read-only (#931): the editor's controller on an engine of its own, with a
 // filter that picks nothing and Select alone, so a drag only turns the camera and nothing edits;
-// the editor's renderer draws it. A host that locks the camera keeps the pointers from it.
+// the editor's renderer draws it. A host that locks the camera keeps the pointers from it. The
+// connected cars park on their places once the host asks (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
 import { read, write } from "../kept.ts";
+import { motion } from "../motion/tier.svelte.ts";
+import { loadCar } from "./bodies.ts";
+import carUrl from "./car.glb?url";
 import { flown, shown } from "./canvases.ts";
 import { Editor } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
@@ -22,9 +26,15 @@ export interface Viewed {
   readonly kept: string;
 }
 
+/** An uploaded car body's bytes by id; none where it cannot be read. */
+export type BodyReader = (id: string) => Promise<ArrayBuffer | undefined>;
+
 export interface Viewing {
   /** Keeps the pointers from the camera, or gives them back. */
   readonly lock: (locked: boolean) => void;
+  /** Parks a car on each car place whose loadpoint device is `connected`, in its uploaded body
+   * where `body` reads it. */
+  readonly park: (connected: ReadonlySet<number>, body: BodyReader | undefined) => void;
   readonly stop: () => void;
 }
 
@@ -81,6 +91,13 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
   let unwatch: (() => void) | undefined;
 
   return {
+    park: (connected, body) => {
+      renderer.park(connected, {
+        template: () => loadCar(carUrl),
+        body,
+        still: () => motion.still,
+      });
+    },
     lock: (locked) => {
       unwatch?.();
       unwatch = locked ? undefined : watchPointers(canvas, editor, "main", () => {});

@@ -11,7 +11,7 @@ use super::resize::resize;
 use super::{corners, placed, reloads};
 use crate::{
     Answer, Code, Derived, DrawRectangle, Duplicate, Engine, Id, ImportBuilding, Mesh, Operation,
-    PlaceDormer, ReadyDormer, ReadyRoof, Refusal,
+    PlaceDormer, ReadyDormer, ReadyRoof, Refusal, Warning,
 };
 
 fn duplicated(engine: &mut Engine, ids: &[u64]) -> Result<Answer, Refusal> {
@@ -267,14 +267,16 @@ fn a_copied_part_stays_a_part_of_its_building_whose_recipe_goes() {
         .apply(&serde_json::from_value(house).unwrap())
         .unwrap();
 
-    // The wing, part 13, from x = 6 to 12: a part, four points, four edges and two faces.
+    // The wing, part 13, from x = 6 to 12: a part, four points, four edges and two faces, and
+    // its three openings with it. The template's own openings are 24 to 32.
     let answer = duplicated(&mut engine, &[13]).unwrap();
     let house = &buildings(&engine)[0];
 
-    assert_eq!(answer.created, (24..35).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (33..47).map(Id).collect::<Vec<_>>());
     assert_eq!(buildings(&engine).len(), 1);
     assert_eq!(house["parts"].as_array().unwrap().len(), 3);
-    assert_eq!(house["parts"][2]["id"], json!(24));
+    assert_eq!(house["parts"][2]["id"], json!(33));
+    assert_eq!(house["items"].as_array().unwrap().len(), 12);
     assert_eq!(house["recipe"], Value::Null);
     assert_eq!(last(&engine, 4), (13.0, 19.0));
     reloads(&engine);
@@ -309,6 +311,26 @@ fn a_dormers_copy_stands_on_its_face_past_the_dormer_it_would_share_ground_with(
     assert_eq!(copy["standing"], json!({"face": 11}));
     assert_eq!(last(&engine, 4), (6.5, 8.5));
     reloads(&engine);
+}
+
+#[test]
+fn a_dormers_copy_landing_off_its_face_is_kept_with_a_warning_naming_it_and_the_face() {
+    let mut engine = dormers();
+
+    // The copy of the dormer from 3.5 to 5.5 lands from 6.5 to 8.5: on its face, unwarned.
+    assert_eq!(duplicated(&mut engine, &[23]).unwrap().warnings, []);
+
+    // The face ends at x = 10.3: the next copy, from 9.5 to 11.5, lands off it.
+    let answer = duplicated(&mut engine, &[33]).unwrap();
+
+    assert_eq!(last(&engine, 4), (9.5, 11.5));
+    assert_eq!(
+        answer.warnings,
+        [Warning {
+            code: Code::OffFace,
+            ids: vec![answer.created[0], Id(11)],
+        }]
+    );
 }
 
 #[test]

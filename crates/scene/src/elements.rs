@@ -4,16 +4,19 @@
 
 use serde::Serialize;
 
+use crate::ground::ObstacleKind;
+use crate::items::lying::{self, Lying};
+use crate::items::{self, OpeningKind, Stood};
 use crate::scene::{Building, Item, Part, Scene};
-use crate::{Id, Standing};
+use crate::{Derived, Id, Standing};
 
 /// One element of the scene.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Element {
     pub id: Id,
     pub kind: Kind,
-    /// The building it is of; a building names itself.
+    /// The building it is of; a building, and what stands on the ground, names itself.
     pub building: Id,
     /// The part it is of: a roof face's, a wall-line edge's (the last part over it, whose wall
     /// is drawn under the edge's id), its points', an item's. None for a building, a part and a
@@ -23,6 +26,15 @@ pub struct Element {
     /// A part's: what it stands on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<Standing>,
+    /// An opening's: which it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opening: Option<OpeningKind>,
+    /// An obstacle's: which it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub obstacle: Option<ObstacleKind>,
+    /// A building's name, where it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 /// What kind of element: a building, or what `Derived` names.
@@ -36,13 +48,53 @@ pub enum Kind {
     Face,
     Edge,
     Point,
+    /// A wall item that is only a place.
     WallItem,
     RoofItem,
+    /// A window or a door: a wall item of that kind.
+    Opening,
+    /// A roof item of that kind.
+    RoofChimney,
+    RoofWindow,
+    ExistingPv,
+    /// A balcony: a wall item of that kind.
+    Balcony,
+    /// A box, a cylinder, a tree or a hedge on the ground.
+    Obstacle,
+    GroundSurface,
+    CarPlace,
+    Fence,
 }
 
 /// Every element of `scene`, by id.
 pub fn listed(scene: &Scene) -> Vec<Element> {
     let mut elements: Vec<Element> = scene.buildings.iter().flat_map(of).collect();
+
+    elements.extend(scene.ground.iter().flat_map(|on| {
+        let (kind, _, obstacle) = on.listed();
+        let element = |id, kind, obstacle| Element {
+            id,
+            kind,
+            building: on.id(),
+            part: None,
+            standing: None,
+            opening: None,
+            obstacle,
+            name: None,
+        };
+        // A fence's points and lines, as a drawing's, are its building's.
+        let held = on.values().into_iter().skip(1).map(move |(id, value)| {
+            let kind = if matches!(value, Derived::Point { .. }) {
+                Kind::Point
+            } else {
+                Kind::Edge
+            };
+
+            element(id, kind, None)
+        });
+
+        std::iter::once(element(on.id(), kind, obstacle)).chain(held)
+    }));
 
     elements.sort_unstable_by_key(|element| element.id);
 
@@ -57,8 +109,14 @@ fn of(building: &Building) -> Vec<Element> {
         building: building.id,
         part,
         standing: None,
+        opening: None,
+        obstacle: None,
+        name: None,
     };
-    let mut elements = vec![element(building.id, Kind::Building, None)];
+    let mut elements = vec![Element {
+        name: building.name.clone(),
+        ..element(building.id, Kind::Building, None)
+    }];
 
     for part in &building.parts {
         let faces = part.faces.iter().map(|face| face.id);
@@ -91,12 +149,17 @@ fn of(building: &Building) -> Vec<Element> {
     }
 
     for item in &building.items {
-        let (kind, part) = match *item {
-            Item::Wall { part, .. } => (Kind::WallItem, part),
-            Item::Roof { part, .. } => (Kind::RoofItem, part),
+        let (kind, opening) = match (Stood::of(item), Lying::of(item), item) {
+            (Some(stood), ..) => items::listed(&stood.object),
+            (_, Some(lying), _) => (lying::listed(&lying.object), None),
+            (.., Item::Wall { .. }) => (Kind::WallItem, None),
+            (.., Item::Roof { .. }) => (Kind::RoofItem, None),
         };
 
-        elements.push(element(item.id(), kind, Some(part)));
+        elements.push(Element {
+            opening,
+            ..element(item.id(), kind, Some(item.part()))
+        });
     }
 
     elements

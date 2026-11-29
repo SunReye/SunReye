@@ -145,20 +145,21 @@ test("a template is placed, copied beside itself, raised and refused back onto i
     return answer;
   };
 
-  // A Satteldach over 10 m by 8 m: building 1 with ids to 12.
+  // A Satteldach over 10 m by 8 m: building 1 with ids to 12, and its seven openings to 19.
   applied({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
 
   const copy = applied({ op: "duplicate", ids: [1] });
 
-  expect(copy.created).toEqual([13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
+  // The copy, its openings with it.
+  expect(copy.created).toEqual(Array.from({ length: 19 }, (_, at) => 20 + at));
 
-  // The copy's part, 14: its eaves from 3 m to 4 m.
-  const raised = applied({ op: "resize", id: 13, handle: "eaveHeight", part: 14, value: 4 });
-  const part = raised.changed.derived.get(14);
+  // The copy's part, 21: its eaves from 3 m to 4 m.
+  const raised = applied({ op: "resize", id: 20, handle: "eaveHeight", part: 21, value: 4 });
+  const part = raised.changed.derived.get(21);
 
   expect(part?.kind === "part" && part.eaveHeight).toBe(4);
   // The copy stands 1 m east of its original.
-  expect(engine.apply({ op: "move", ids: [13], offset: [-3, 0] })).toEqual({
+  expect(engine.apply({ op: "move", ids: [20], offset: [-3, 0] })).toEqual({
     refused: { code: "touching_building", ids: [1] },
   });
 });

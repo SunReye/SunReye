@@ -5,11 +5,18 @@ use super::rotate::about;
 use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{ALIGNED, Flat};
+use crate::ground::{self, Size};
+use crate::items::lying::{self, Change as Lying};
+use crate::items::{self, Change};
 use crate::scene::{Building, Edge, Point, Recipe, Standing};
 use crate::{Code, Id, Refusal, SetPitch};
 
 /// Sizes the building `id` by one of its handles (ADR 31). A building with a recipe is made
 /// again from it with the new size; one without stretches.
+///
+/// Or sizes the item `id` by one of its kind's (ADR 35): typed, a size that breaks its rule is
+/// refused; dragged, it is kept on its wall. Or sizes what stands on the ground, its corner or
+/// centre kept; a size that breaks its rule is refused, dragged or not.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "handle", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Resize {
@@ -42,6 +49,81 @@ pub enum Resize {
         /// Metres above what the part stands on.
         value: f64,
     },
+    /// An opening's width: its far side goes, its near end stays. A box's along its x. A roof
+    /// chimney's or window's: its right side goes, its left stays.
+    Width { id: Id, value: f64 },
+    /// An opening's height: its upper side goes. An obstacle's. A roof chimney's: its top goes.
+    Height { id: Id, value: f64 },
+    /// A box's or a hedge's, along its z; a balcony's, out from its wall. A roof chimney's: its
+    /// upper side goes up the slope, its lower stays.
+    Depth { id: Id, value: f64 },
+    /// A cylinder's, or a tree's crown's.
+    Radius { id: Id, value: f64 },
+    /// A hedge's, along its x. A roof window's, up the roof: its upper side goes, its lower
+    /// stays.
+    Length { id: Id, value: f64 },
+    /// An opening's sill: it goes up or down its wall as it is.
+    Sill { id: Id, value: f64 },
+    /// A balcony's railing height above its floor.
+    Railing { id: Id, value: f64 },
+    /// A balcony's floor height: it goes up or down its wall as it is.
+    Floor { id: Id, value: f64 },
+}
+
+/// What a handle sizes, told once from the handle.
+enum Sized {
+    /// A building by one of its own handles.
+    Building(Id, Held),
+    /// An item, or what stands on the ground, by what the handle is to each kind.
+    Item(Id, Takes),
+}
+
+/// What a handle is to a roof item, to an item on a wall and to what stands on the ground; none
+/// where it is none of that kind's.
+type Takes = (Option<Lying>, Option<Change>, Option<Size>);
+
+/// A building's handle: its edge, corner, face or part, and the value it is sized to.
+#[derive(Clone, Copy)]
+enum Held {
+    Edge { edge: Id, value: f64 },
+    Corner { corner: Id, value: Flat },
+    Pitch { face: Id, value: f64 },
+    EaveHeight { part: Id, value: f64 },
+}
+
+impl Held {
+    /// The edge, corner, face or part it holds.
+    const fn id(self) -> Id {
+        match self {
+            Self::Edge { edge: id, .. }
+            | Self::Corner { corner: id, .. }
+            | Self::Pitch { face: id, .. }
+            | Self::EaveHeight { part: id, .. } => id,
+        }
+    }
+}
+
+/// Sizes the item `id`: a roof item by `lain`, what stands on the ground by `size`, an item on
+/// a wall by `change`. Refused where the handle is none of its kind's.
+fn item(draft: &mut Draft<'_>, id: Id, (lain, change, size): Takes) -> Result<(), Refusal> {
+    let keeping = draft.keeping();
+
+    if let Some(lain) = lain
+        && lying::holds(draft.scene, id)
+    {
+        return lying::change(draft.scene, id, lain, keeping);
+    }
+
+    if let Some(size) = size
+        && ground::holds(draft.scene, id)
+    {
+        return ground::sized(draft.scene, id, size);
+    }
+
+    match change {
+        Some(change) => items::sized(draft.scene, id, change, keeping),
+        None => Err(Refusal::missing(draft.scene.ids().contains(&id), id)),
+    }
 }
 
 /// A wall-line edge that moves square to itself.
@@ -55,93 +137,136 @@ struct Pull {
 }
 
 impl Resize {
-    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
-        let (id, handle) = match *self {
-            Self::Edge { id, edge, .. } => (id, edge),
-            Self::Corner { id, corner, .. } => (id, corner),
-            Self::Pitch { id, face, .. } => (id, face),
-            Self::EaveHeight { id, part, .. } => (id, part),
-        };
-        let scene = &draft.scene;
-        let missing = |id| Refusal {
-            code: if scene.ids().contains(&id) {
-                Code::WrongKind
-            } else {
-                Code::UnknownId
-            },
-            ids: vec![id],
-        };
-        let found = scene.buildings.iter().find(|building| building.id == id);
-        // Its own copy: making it again takes ids from the draft.
-        let building = found.cloned().ok_or_else(|| missing(id))?;
-        let (pulls, held) = self.pulls(&building)?.ok_or_else(|| missing(handle))?;
-
-        let resized = match *self {
-            Self::Pitch { face, value, .. } => return SetPitch { face, pitch: value }.run(draft),
-            Self::EaveHeight { part, value, .. } => raised(building, part, value, draft)?,
-            Self::Edge { .. } | Self::Corner { .. } => {
-                // Made again or stretched, the building would lose or leave behind a fixed face.
-                fixed::unedited(draft.scene, &[id])?;
-
-                if !pulls.iter().all(|pull| pull.amount.is_finite()) {
-                    return Err(Refusal::of(Code::InvalidNumber));
-                }
-
-                resized(building, &pulls, held, draft)?.ok_or_else(|| Refusal {
-                    code: Code::CollapsingFace,
-                    ids: vec![handle],
-                })?
+    /// What this handle sizes, and by what.
+    const fn sized(&self) -> Sized {
+        match *self {
+            Self::Edge { id, edge, value } => Sized::Building(id, Held::Edge { edge, value }),
+            Self::Corner { id, corner, value } => {
+                Sized::Building(id, Held::Corner { corner, value })
             }
-        };
-        let touching = shape::touching(draft.scene, &[id]);
-
-        for building in &mut draft.scene.buildings {
-            if building.id == id {
-                building.clone_from(&resized);
+            Self::Pitch { id, face, value } => Sized::Building(id, Held::Pitch { face, value }),
+            Self::EaveHeight { id, part, value } => {
+                Sized::Building(id, Held::EaveHeight { part, value })
             }
+            Self::Width { id, value } => Sized::Item(
+                id,
+                (
+                    Some(Lying::Width(value)),
+                    Some(Change::Width(value)),
+                    Some(Size::Width(value)),
+                ),
+            ),
+            Self::Height { id, value } => Sized::Item(
+                id,
+                (
+                    Some(Lying::Height(value)),
+                    Some(Change::Height(value)),
+                    Some(Size::Height(value)),
+                ),
+            ),
+            Self::Depth { id, value } => Sized::Item(
+                id,
+                (
+                    Some(Lying::Depth(value)),
+                    Some(Change::Depth(value)),
+                    Some(Size::Depth(value)),
+                ),
+            ),
+            Self::Length { id, value } => Sized::Item(
+                id,
+                (Some(Lying::Length(value)), None, Some(Size::Length(value))),
+            ),
+            Self::Radius { id, value } => Sized::Item(id, (None, None, Some(Size::Radius(value)))),
+            Self::Sill { id, value } => Sized::Item(id, (None, Some(Change::Sill(value)), None)),
+            Self::Railing { id, value } => {
+                Sized::Item(id, (None, Some(Change::Railing(value)), None))
+            }
+            Self::Floor { id, value } => Sized::Item(id, (None, Some(Change::Floor(value)), None)),
         }
-
-        shape::untouched(draft.scene, &[id], &touching)
     }
 
-    /// The edges the handle moves and the point it holds; nothing where `building` has no such
-    /// handle. A pitch handle moves none.
-    fn pulls(&self, building: &Building) -> Result<Option<(Vec<Pull>, Id)>, Refusal> {
-        match *self {
-            Self::Edge { edge, value, .. } => {
-                let Some(wall) = walls(building).find(|wall| wall.id == edge) else {
-                    return Ok(None);
-                };
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        match self.sized() {
+            Sized::Building(id, held) => building(draft, id, held),
+            Sized::Item(id, takes) => item(draft, id, takes),
+        }
+    }
+}
 
-                Ok(Some((vec![pull(building, wall, value)?], wall.from)))
-            }
-            Self::Corner { corner, value, .. } => {
-                let into = walls(building).find(|wall| wall.to == corner);
-                let out = walls(building).find(|wall| wall.from == corner);
-                let Some((before, after)) = into.zip(out) else {
-                    return Ok(None);
-                };
-                let into = pull(building, before, 0.0)?;
-                let out = pull(building, after, 0.0)?;
+/// Sizes the building `id` by `held`, one of its edges, corners, faces or parts.
+fn building(draft: &mut Draft<'_>, id: Id, held: Held) -> Result<(), Refusal> {
+    let scene = &draft.scene;
+    let missing = |id| Refusal::missing(scene.ids().contains(&id), id);
+    let found = scene.buildings.iter().find(|building| building.id == id);
+    // Its own copy: making it again takes ids from the draft.
+    let building = found.cloned().ok_or_else(|| missing(id))?;
+    let (pulls, kept) = pulls(&building, held)?.ok_or_else(|| missing(held.id()))?;
 
-                Ok(Some((shared(into, out, value), corner)))
-            }
-            Self::Pitch { face, .. } => {
-                let parts = || building.parts.iter();
-                let mut faces = parts().flat_map(|part| &part.faces).map(|own| own.id);
-                // A fixed face is the building's too: the pitch it is typed is what is refused.
-                let mut fixed = parts().flat_map(|part| &part.fixed_faces).map(|own| own.id);
+    let resized = match held {
+        Held::Pitch { face, value } => return SetPitch { face, pitch: value }.run(draft),
+        Held::EaveHeight { part, value } => raised(building, part, value, draft)?,
+        Held::Edge { .. } | Held::Corner { .. } => {
+            // Made again or stretched, the building would lose or leave behind a fixed face.
+            fixed::unedited(draft.scene, &[id])?;
 
-                Ok(
-                    (faces.any(|own| own == face) || fixed.any(|own| own == face))
-                        .then(|| (Vec::new(), face)),
-                )
+            if !pulls.iter().all(|pull| pull.amount.is_finite()) {
+                return Err(Refusal::of(Code::InvalidNumber));
             }
-            Self::EaveHeight { part, .. } => {
-                let mut parts = building.parts.iter();
 
-                Ok(parts.any(|own| own.id == part).then(|| (Vec::new(), part)))
-            }
+            resized(building, &pulls, kept, draft)?.ok_or_else(|| Refusal {
+                code: Code::CollapsingFace,
+                ids: vec![held.id()],
+            })?
+        }
+    };
+    let touching = shape::touching(draft.scene, &[id]);
+
+    for building in &mut draft.scene.buildings {
+        if building.id == id {
+            building.clone_from(&resized);
+        }
+    }
+
+    shape::untouched(draft.scene, &[id], &touching)
+}
+
+/// The edges `held` moves and the point it keeps; nothing where `building` has no such handle.
+/// A pitch handle moves none.
+fn pulls(building: &Building, held: Held) -> Result<Option<(Vec<Pull>, Id)>, Refusal> {
+    match held {
+        Held::Edge { edge, value } => {
+            let Some(wall) = walls(building).find(|wall| wall.id == edge) else {
+                return Ok(None);
+            };
+
+            Ok(Some((vec![pull(building, wall, value)?], wall.from)))
+        }
+        Held::Corner { corner, value } => {
+            let into = walls(building).find(|wall| wall.to == corner);
+            let out = walls(building).find(|wall| wall.from == corner);
+            let Some((before, after)) = into.zip(out) else {
+                return Ok(None);
+            };
+            let into = pull(building, before, 0.0)?;
+            let out = pull(building, after, 0.0)?;
+
+            Ok(Some((shared(into, out, value), corner)))
+        }
+        Held::Pitch { face, .. } => {
+            let parts = || building.parts.iter();
+            let mut faces = parts().flat_map(|part| &part.faces).map(|own| own.id);
+            // A fixed face is the building's too: the pitch it is typed is what is refused.
+            let mut fixed = parts().flat_map(|part| &part.fixed_faces).map(|own| own.id);
+
+            Ok(
+                (faces.any(|own| own == face) || fixed.any(|own| own == face))
+                    .then(|| (Vec::new(), face)),
+            )
+        }
+        Held::EaveHeight { part, .. } => {
+            let mut parts = building.parts.iter();
+
+            Ok(parts.any(|own| own.id == part).then(|| (Vec::new(), part)))
         }
     }
 }
