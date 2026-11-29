@@ -273,11 +273,7 @@ const STEP: f64 = 0.1;
 /// other roof items of its face and off the parts standing on it. Of places as near, the lower
 /// up the face, then the further left.
 pub fn free(building: &Building, frame: &Frame, lying: &Lying, near: Flat) -> Option<Flat> {
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a face's reach in steps is a few hundred"
-    )]
-    let steps = (frame.reach(near) / STEP).ceil() as i32 + 1;
+    let steps = steps(frame, near);
     let mut places: Vec<(i32, i32)> = (-steps..=steps)
         .flat_map(|across| (-steps..=steps).map(move |up| (across, up)))
         .collect();
@@ -287,39 +283,38 @@ pub fn free(building: &Building, frame: &Frame, lying: &Lying, near: Flat) -> Op
     places.into_iter().find_map(|(across, up)| {
         let at = frame.place(near, [f64::from(across) * STEP, f64::from(up) * STEP]);
 
-        clear(
-            building,
-            frame,
-            &Lying {
-                centre: at,
-                ..*lying
-            },
-        )
-        .then_some(at)
+        clear_at(building, frame, lying, at)
     })
 }
 
 /// The first free place for `lying` to its right on `frame`, as [`free`] judges it.
 pub fn right(building: &Building, frame: &Frame, lying: &Lying) -> Option<Flat> {
+    (1..=steps(frame, lying.centre)).find_map(|step| {
+        let at = frame.place(lying.centre, [f64::from(step) * STEP, 0.0]);
+
+        clear_at(building, frame, lying, at)
+    })
+}
+
+/// How many steps reach from `at` to the farthest of `frame`, and one more.
+fn steps(frame: &Frame, at: Flat) -> i32 {
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a face's reach in steps is a few hundred"
     )]
-    let steps = (frame.reach(lying.centre) / STEP).ceil() as i32 + 1;
+    let steps = (frame.reach(at) / STEP).ceil() as i32;
 
-    (1..=steps).find_map(|step| {
-        let at = frame.place(lying.centre, [f64::from(step) * STEP, 0.0]);
+    steps + 1
+}
 
-        clear(
-            building,
-            frame,
-            &Lying {
-                centre: at,
-                ..*lying
-            },
-        )
-        .then_some(at)
-    })
+/// `at`, where `lying` moved there lies clear on `frame`, as [`free`] judges it.
+fn clear_at(building: &Building, frame: &Frame, lying: &Lying, at: Flat) -> Option<Flat> {
+    let moved = Lying {
+        centre: at,
+        ..*lying
+    };
+
+    clear(building, frame, &moved).then_some(at)
 }
 
 /// Whether `lying` lies on `frame` by its rule, apart from the other roof items of its face and
