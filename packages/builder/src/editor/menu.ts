@@ -5,7 +5,7 @@ import type { Code } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
-import { EDIT_POINTS, type Kind, type Mode, type Picked } from "./filter.ts";
+import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
 
 /** What the menu offers for a selection. */
@@ -63,12 +63,12 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", "obstacle"],
-  rotate: ["building", "part", "point", "obstacle"],
-  resize: ["building", "part", "opening", "obstacle"],
-  [EDIT_POINTS]: ["building", "part"],
-  duplicate: ["building", "part", "obstacle"],
-  delete: ["building", "part", "face", "edge", "point", "opening", "obstacle"],
+  move: ["building", "part", "point", "opening", ...GROUND],
+  rotate: ["building", "part", "point", ...GROUND],
+  resize: ["building", "part", "opening", ...GROUND],
+  [EDIT_POINTS]: ["building", "part", "fence"],
+  duplicate: ["building", "part", ...GROUND],
+  delete: ["building", "part", "face", "edge", "point", "opening", ...GROUND],
   properties: [],
 };
 

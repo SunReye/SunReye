@@ -60,12 +60,20 @@ export interface Picked {
   readonly kind: Kind;
 }
 
-/** What a hit picks, nearest the object first: an opening or an obstacle itself, then a part
+/** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
+export const GROUND = ["obstacle", "groundSurface", "carPlace", "fence"] as const satisfies Kind[];
+
+const GROUNDED = new Set<string>(GROUND);
+
+/** Whether a hit of `kind` is on the ground. */
+export const lies = (kind: string): kind is (typeof GROUND)[number] => GROUNDED.has(kind);
+
+/** What a hit picks, nearest the object first: an opening or what stands on the ground itself, then a part
  * before its building, a face last, so a click in Dach picks the part, in Module the roof face. A
  * wall picks no face, and an opening or obstacle the filter does not let pick picks nothing
  * behind it. */
 export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
-  if (hit.kind === "opening" || hit.kind === "obstacle")
+  if (hit.kind === "opening" || lies(hit.kind))
     return pickable.includes(hit.kind) ? { id: hit.id, kind: hit.kind } : undefined;
 
   const candidates: readonly Picked[] = [

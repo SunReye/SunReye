@@ -3,7 +3,8 @@
 import { m } from "../paraglide/messages.js";
 import type { Sizing } from "./adding.ts";
 import type { Measure, Measured } from "./measures.ts";
-import { sizesOf, type GroundSizing, type ObstacleValue } from "./obstacle-handles.ts";
+import { groundSizes, isGround, type GroundValue } from "./ground-handles.ts";
+import type { GroundSizing } from "./obstacle-handles.ts";
 import type { Inspected } from "./picking.ts";
 
 export type Field = "eaveHeight" | "pitch" | Measure | Sizing | GroundSizing;
@@ -74,15 +75,13 @@ const GROUND_LABELS = {
   obstacleRadius: m.editor_field_radius,
 } satisfies Record<GroundSizing, () => string>;
 
-/** An obstacle's sizes, each typed as Resize sizes it. */
-const obstacleOf = (values: Readonly<ObstacleValue>): Group => ({
-  title: m.editor_size(),
-  rows: sizesOf(values).map(([field, value]) => metres(GROUND_LABELS[field](), value, field)),
-});
+/** What stands on the ground's sizes, each typed as Resize sizes it. */
+const groundOf = (values: GroundValue): readonly Shown[] =>
+  groundSizes(values).map(([field, value]) => metres(GROUND_LABELS[field](), value, field));
 
-/** The size rows of `one`: an obstacle's own, a building's or part's measured. */
+/** The size rows of `one`: what stands on the ground's own, a building's or part's measured. */
 const rowsOf = (one: Inspected, own: Measured | undefined): readonly Shown[] =>
-  one.values?.kind === "obstacle" ? obstacleOf(one.values).rows : sizeOf(one, own);
+  isGround(one.values) ? groundOf(one.values) : sizeOf(one, own);
 
 /** What is to be known of `inspected` beside their numbers: that an opening needs a new place. */
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>

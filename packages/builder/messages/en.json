@@ -245,5 +245,18 @@
   "editor_row_hedge": "Hedge {number}",
   "editor_kind_obstacle": "Obstacle",
   "editor_field_depth": "Depth",
-  "editor_field_radius": "Radius"
+  "editor_field_radius": "Radius",
+  "editor_menu_add_ground_surface": "Add a ground surface",
+  "editor_menu_add_fence": "Add a fence",
+  "editor_menu_add_car_place": "Add a car place",
+  "editor_add_surroundings": "Add to the surroundings",
+  "editor_ground_surface": "Ground surface",
+  "editor_fence": "Fence",
+  "editor_car_place": "Car place",
+  "editor_row_ground_surface": "Ground surface {number}",
+  "editor_row_fence": "Fence {number}",
+  "editor_row_car_place": "Car place {number}",
+  "editor_kind_ground_surface": "Ground surface",
+  "editor_kind_fence": "Fence",
+  "editor_kind_car_place": "Car place"
 }

@@ -245,5 +245,18 @@
   "editor_row_hedge": "Hecke {number}",
   "editor_kind_obstacle": "Hindernis",
   "editor_field_depth": "Tiefe",
-  "editor_field_radius": "Radius"
+  "editor_field_radius": "Radius",
+  "editor_menu_add_ground_surface": "Bodenfläche hinzufügen",
+  "editor_menu_add_fence": "Zaun hinzufügen",
+  "editor_menu_add_car_place": "Stellplatz hinzufügen",
+  "editor_add_surroundings": "Zur Umgebung hinzufügen",
+  "editor_ground_surface": "Bodenfläche",
+  "editor_fence": "Zaun",
+  "editor_car_place": "Stellplatz",
+  "editor_row_ground_surface": "Bodenfläche {number}",
+  "editor_row_fence": "Zaun {number}",
+  "editor_row_car_place": "Stellplatz {number}",
+  "editor_kind_ground_surface": "Bodenfläche",
+  "editor_kind_fence": "Zaun",
+  "editor_kind_car_place": "Stellplatz"
 }

@@ -5,7 +5,7 @@
 // obstacle.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import type { Picked } from "./filter.ts";
+import { lies, type Picked } from "./filter.ts";
 
 type Corners = readonly (readonly [number, number])[];
 
@@ -67,14 +67,20 @@ export function copiesOf(
   // A building is the one element without a value: its copies come in its originals' order.
   const buildings = created.filter((id) => !changed.derived.has(id));
   const parts = created.filter((id) => changed.derived.get(id)?.kind === "part");
-  // An obstacle's copy is one created obstacle, in its original's order.
-  const obstacles = created.filter((id) => changed.derived.get(id)?.kind === "obstacle");
+
+  // What stands on the ground is copied as one created item of its kind, in its original's
+  // order; a fence's points and lines are not picked.
+  const lying = created.flatMap((id) => {
+    const kind = changed.derived.get(id)?.kind;
+
+    return kind !== undefined && lies(kind) ? [{ id, kind }] : [];
+  });
 
   return [
     ...buildings
       .slice(0, named("building").length)
       .map((id) => ({ id, kind: "building" as const })),
     ...partsOf(engine, named("part"), parts).map((id) => ({ id, kind: "part" as const })),
-    ...obstacles.map((id) => ({ id, kind: "obstacle" as const })),
+    ...lying,
   ];
 }

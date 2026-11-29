@@ -21,6 +21,9 @@ const ROWS = {
   cylinder: m.editor_row_cylinder,
   tree: m.editor_row_tree,
   hedge: m.editor_row_hedge,
+  groundSurface: m.editor_row_ground_surface,
+  fence: m.editor_row_fence,
+  carPlace: m.editor_row_car_place,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a row calls its object: its name, else its kind and number. */
@@ -42,6 +45,12 @@ export function kindWords(kind: Kind): string {
   if (kind === "opening") return m.editor_kind_opening();
 
   if (kind === "obstacle") return m.editor_kind_obstacle();
+
+  if (kind === "groundSurface") return m.editor_kind_ground_surface();
+
+  if (kind === "fence") return m.editor_kind_fence();
+
+  if (kind === "carPlace") return m.editor_kind_car_place();
 
   if (kind === "part") return m.editor_kind_part();
 

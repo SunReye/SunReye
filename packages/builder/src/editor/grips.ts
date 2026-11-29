@@ -8,7 +8,7 @@ import type { Answer, Engine, Id, Reading } from "@sunreye/scene";
 import { EDIT_POINTS, type Mode } from "./filter.ts";
 import { gripOf, type Grip, type Handle } from "./gizmo.ts";
 import { editHandles } from "./edit-shape-handles.ts";
-import { obstacleHandles, type ObstacleValue } from "./obstacle-handles.ts";
+import { groundHandles, isGround, type GroundValue } from "./ground-handles.ts";
 import { openingHandles, type Opening } from "./opening-handles.ts";
 import type { Picks } from "./picks.ts";
 import { sizers } from "./sizing.ts";
@@ -37,22 +37,25 @@ function following<On>(
   };
 }
 
-/** The one item `ids` name, an opening or an obstacle, as `reading` reads it; none for
- * anything else. */
+/** The one item `ids` name, an opening or what stands on the ground, as `reading` reads it; none
+ * for anything else, and a fence in Edit shape, whose points are handles as a drawing's. */
 function itemOf(
   { derived }: Reading,
   ids: readonly Id[],
-): { readonly id: Id; readonly value: Opening | ObstacleValue } | undefined {
+  mode: Mode,
+): { readonly id: Id; readonly value: Opening | GroundValue } | undefined {
   const [id] = ids;
   const value = id === undefined || ids.length > 1 ? undefined : derived.get(id);
 
-  return id !== undefined && (value?.kind === "opening" || value?.kind === "obstacle")
+  if (value?.kind === "fence" && mode === EDIT_POINTS) return undefined;
+
+  return id !== undefined && (value?.kind === "opening" || isGround(value))
     ? { id, value }
     : undefined;
 }
 
-/** Whether `mode` stands handles of its own on `item`, or on the one object without one: an
- * obstacle only in Resize, as Move and Rotate keep the gizmo. */
+/** Whether `mode` stands handles of its own on `item`, or on the one object without one: what
+ * stands on the ground only in Resize, as Move and Rotate keep the gizmo. */
 function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
   if (item === undefined) return STANDING[mode] !== undefined;
 
@@ -60,8 +63,8 @@ function owned(mode: Mode, item: ReturnType<typeof itemOf>): boolean {
 }
 
 /** The handles of `mode` on the item `id`. */
-const itemHandles = (mode: Mode, id: Id, value: Opening | ObstacleValue): readonly Handle[] =>
-  value.kind === "opening" ? openingHandles(mode, id, value) : obstacleHandles(mode, id, value);
+const itemHandles = (mode: Mode, id: Id, value: Opening | GroundValue): readonly Handle[] =>
+  value.kind === "opening" ? openingHandles(mode, id, value) : groundHandles(mode, id, value);
 
 export class Grips {
   readonly #engine: Pick<Engine, "read">;
@@ -110,7 +113,7 @@ export class Grips {
     if (reading === undefined || "refused" in reading) return undefined;
 
     const grip = gripOf(reading);
-    const item = itemOf(reading, ids);
+    const item = itemOf(reading, ids, mode);
 
     if (grip === undefined || !owned(mode, item)) return grip;
 
@@ -119,7 +122,7 @@ export class Grips {
         ? this.#stood(ids, STANDING[mode])
         : following(
             item.value,
-            (on, { changed }) => itemOf(changed, [item.id])?.value ?? on,
+            (on, { changed }) => itemOf(changed, [item.id], mode)?.value ?? on,
             (on) => itemHandles(mode, item.id, on),
           );
 

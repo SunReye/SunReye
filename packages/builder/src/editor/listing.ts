@@ -3,7 +3,7 @@
 // it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
-import type { Kind, Picked } from "./filter.ts";
+import { lies, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import type { Level } from "./surfaces.ts";
 
@@ -16,14 +16,15 @@ export type RowName =
   | "dormer"
   | "face"
   | OpeningKind
-  | ObstacleKind;
+  | ObstacleKind
+  | Exclude<(typeof GROUND)[number], "obstacle">;
 
 /** The kinds a level lists under a building. */
 export type Under = "part" | "face" | "opening";
 
 export interface Row {
   readonly id: Id;
-  readonly kind: "building" | "obstacle" | Under;
+  readonly kind: "building" | (typeof GROUND)[number] | Under;
   readonly name: RowName;
   /** Its place among the rows of its name: among its building's for a part or face. */
   readonly number: number;
@@ -43,24 +44,20 @@ const UNDER: Partial<Record<Level, readonly Under[]>> = {
   surroundings: [],
 };
 
-/** The obstacles of `elements`, each numbered among its kind's. */
+/** What stands on the ground in `elements`, each numbered among its kind's: an obstacle by
+ * which it is. */
 function grounded(elements: readonly Element[], pickable: readonly Kind[]): readonly Row[] {
   const next = counter();
 
-  return elements.flatMap(({ id, kind, obstacle }): Row[] =>
-    kind === "obstacle" && obstacle !== undefined
-      ? [
-          {
-            id,
-            kind,
-            name: obstacle,
-            number: next(obstacle),
-            depth: 0,
-            pickable: pickable.includes(kind),
-          },
-        ]
-      : [],
-  );
+  return elements.flatMap(({ id, kind, obstacle }): Row[] => {
+    if (!lies(kind)) return [];
+
+    const name = kind === "obstacle" ? obstacle : kind;
+
+    return name === undefined
+      ? []
+      : [{ id, kind, name, number: next(name), depth: 0, pickable: pickable.includes(kind) }];
+  });
 }
 
 /** Counts rows by name, each from 1. */
@@ -155,7 +152,16 @@ function rowsOf(
 const NONE: readonly Row[] = [];
 
 /** The kinds a row selects. */
-const LISTED = new Set<string>(["building", "part", "face", "opening", "obstacle"]);
+const LISTED = new Set<string>([
+  "building",
+  "part",
+  "face",
+  "opening",
+  "obstacle",
+  "groundSurface",
+  "carPlace",
+  "fence",
+]);
 
 const isListed = (kind: string): kind is Row["kind"] => LISTED.has(kind);
 
