@@ -77,7 +77,7 @@ test("an empty scene offers the templates; one placed shows the dot and Save kee
     .not.toBeInTheDocument();
 });
 
-test("a draft left in the browser is offered back, and Restore loads it", async () => {
+test("a draft left in the browser is offered back, and Restore loads it, keyed where it had no key", async () => {
   const engine = openEngine(wasm);
 
   engine.apply({ op: "placeTemplate", template: "bungalow", corner: [-6, -5] });
@@ -94,7 +94,11 @@ test("a draft left in the browser is offered back, and Restore loads it", async 
   await userEvent.click(page.getByRole("button", { name: "Wiederherstellen" }));
   await userEvent.click(page.getByRole("button", { name: "Speichern" }));
 
-  expect(store.kept).toEqual([draft]);
+  // A draft mirrored before documents had keys gets one (ADR 34); it is otherwise as left.
+  const [kept] = store.kept;
+
+  expect(kept).toMatch(/^\{"version":1,"nextId":\d+,"key":"[^"]+",/u);
+  expect(kept?.replace(/"key":"[^"]+",/u, "")).toBe(draft);
   // Kept: the draft is dropped.
   expect(localStorage.getItem(DRAFT)).toBeNull();
 });
