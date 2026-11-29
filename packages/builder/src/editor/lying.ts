@@ -14,25 +14,29 @@ export const SURFACES = [
   "path",
 ] as const satisfies Finish[];
 
+/** What lies flat on the ground, its materials in this order: a car place's footprint last. */
+export const FLAT = [...SURFACES, "parking"] as const satisfies Finish[];
+
 /** How far each ground surface lies over the one before it, metres. */
 const STEP = 0.004;
 
 /** The ground surfaces' materials, made. */
-export const groundMaterials = () => SURFACES.map((finish) => ground(finish));
+export const groundMaterials = () => FLAT.map((finish) => ground(finish));
 
-const flat = new Set<Finish>(SURFACES);
+const surfaces = new Set<Finish>(SURFACES);
+const flat = new Set<Finish>(FLAT);
 
 export class Lying {
   readonly #ids = new Set<Id>();
 
   /** Learns whether the solid `id` drew `mesh` is a ground surface: one casts no shadow. */
   learn(id: Id, mesh: Answered, solid: Mesh | undefined): void {
-    const lying = (mesh.finishes ?? []).some(({ finish }) => flat.has(finish));
+    const runs = mesh.finishes ?? [];
 
-    if (lying) this.#ids.add(id);
+    if (runs.some(({ finish }) => surfaces.has(finish))) this.#ids.add(id);
     else this.#ids.delete(id);
 
-    if (solid !== undefined) solid.castShadow = !lying;
+    if (solid !== undefined) solid.castShadow = !runs.some(({ finish }) => flat.has(finish));
   }
 
   forget(id: Id): void {

@@ -1,7 +1,7 @@
 // What the engine's operations name (ADRs 30, 31, 35): ids, ready shapes, templates, and what
 // `add` adds and where.
 
-import type { AddedGroundSurface } from "./ground.d.ts";
+import type { AddedCarPlace, AddedGroundSurface } from "./ground.d.ts";
 import type { AddedObstacle } from "./obstacle.d.ts";
 
 export type * from "./obstacle.d.ts";
@@ -78,7 +78,8 @@ export type AddedObject =
     }
   /** On the ground only. */
   | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle }
-  | AddedGroundSurface;
+  | AddedGroundSurface
+  | AddedCarPlace;
 
 /** Where `add` adds it. */
 export type AddedPlace =
@@ -100,7 +101,7 @@ export type AddedPlace =
  * material. `frame`: off-white clay, an opening's bars, sills and canopies, a box, a pole.
  * `glass`: a pane. `leaf`: a door's leaf. `crown`: a tree's crown and a hedge, clay with a breath
  * of green. `trunk`: clay with a breath of wood. A ground surface's finish names its own flat
- * grey, each a step apart from the studio floor and the others. */
+ * grey, each a step apart from the studio floor and the others; `parking` is a car place's. */
 export type Finish =
   | "frame"
   | "glass"
@@ -111,7 +112,8 @@ export type Finish =
   | "paving"
   | "driveway"
   | "gravel"
-  | "path";
+  | "path"
+  | "parking";
 
 /** Resize's handles for what stands on the ground, beside `width` (a box's, along its x) and
  * `height` (any obstacle's). Its corner or centre stays; a size that is no positive number, or a

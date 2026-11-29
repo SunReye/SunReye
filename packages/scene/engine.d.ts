@@ -139,6 +139,7 @@ export type Code =
   | "duplicate_id"
   | "fixed_face"
   | "id_beyond_counter"
+  | "invalid_body"
   | "invalid_colour"
   | "invalid_name"
   | "invalid_number"
@@ -208,7 +209,7 @@ export interface Ray {
 
 /** What kind of element a ray strikes: only these have a surface. An opening is struck in front
  * of its wall. */
-export type Struck = "face" | "wall" | "opening" | "obstacle" | "groundSurface";
+export type Struck = "face" | "wall" | "opening" | "obstacle" | "groundSurface" | "carPlace";
 
 /** The nearest element a ray strikes. */
 export interface Hit {
@@ -260,7 +261,8 @@ export type ElementKind =
   | "roofItem"
   | "opening"
   | "obstacle"
-  | "groundSurface";
+  | "groundSurface"
+  | "carPlace";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {

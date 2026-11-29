@@ -71,6 +71,7 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             | Derived::RoofItem { .. }
             | Derived::Obstacle { .. }
             | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. }
             | Derived::Point { .. } => None,
         });
 

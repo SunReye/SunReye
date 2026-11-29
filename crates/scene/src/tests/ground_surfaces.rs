@@ -239,3 +239,23 @@ fn a_document_with_a_ground_surface_that_could_not_have_been_added_is_refused() 
         Code::UnknownField
     );
 }
+
+#[test]
+fn a_ground_surfaces_finish_is_set_and_no_finish_is_refused() {
+    let mut engine = Engine::default();
+
+    apply(&mut engine, &surface([0.0, 0.0], &json!({}))).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "set", "ids": [1], "property": "finish", "value": "gravel"}),
+    )
+    .unwrap();
+
+    assert_eq!(saved(&engine)[0]["surface"]["finish"], json!("gravel"));
+    assert!(
+        serde_json::from_value::<crate::Operation>(
+            json!({"op": "set", "ids": [1], "property": "finish"})
+        )
+        .is_err()
+    );
+}

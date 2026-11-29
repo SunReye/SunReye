@@ -14,6 +14,7 @@ const WORDS = {
   duplicate_id: m.editor_refusal_duplicate_id,
   fixed_face: m.editor_refusal_fixed_face,
   id_beyond_counter: m.editor_refusal_id_beyond_counter,
+  invalid_body: m.editor_refusal_invalid_body,
   invalid_colour: m.editor_refusal_invalid_colour,
   invalid_name: m.editor_refusal_invalid_name,
   invalid_number: m.editor_refusal_invalid_number,

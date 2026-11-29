@@ -55,6 +55,7 @@
   "editor_refusal_duplicate_id": "The file names an id twice.",
   "editor_refusal_fixed_face": "An imported roof face stays as it is.",
   "editor_refusal_id_beyond_counter": "The file names an id beyond its counter.",
+  "editor_refusal_invalid_body": "A car body must be an uploaded file.",
   "editor_refusal_invalid_colour": "Only a colour as #rrggbb is possible.",
   "editor_refusal_invalid_name": "A name may not be blank and has at most 80 characters.",
   "editor_refusal_invalid_number": "That value is not possible.",

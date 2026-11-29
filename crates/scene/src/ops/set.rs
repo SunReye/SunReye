@@ -2,6 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::draft::Draft;
+use crate::ground::{self, OnGround, SurfaceFinish};
 use crate::scene::{self, Building, Covering, FaceNote, Part, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -29,6 +30,14 @@ pub enum Property {
     Covering(Option<Covering>),
     /// A roof face's: its pitch measured, not estimated.
     PitchConfirmed(bool),
+    /// A ground surface's.
+    Finish(SurfaceFinish),
+    /// A car place's loadpoint device, which the engine does not check.
+    Device(Option<u32>),
+    /// A car place's car's paint, `#rrggbb`.
+    Colour(Option<String>),
+    /// A car place's uploaded body: its SHA-256 in lowercase hex.
+    Body(Option<String>),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -37,6 +46,8 @@ enum Target {
     Building,
     Part,
     Face,
+    Surface,
+    CarPlace,
     Other,
 }
 
@@ -59,6 +70,10 @@ enum Named {
     Open,
     Covering,
     PitchConfirmed,
+    Finish,
+    Device,
+    Colour,
+    Body,
 }
 
 impl TryFrom<Sent> for Set {
@@ -79,6 +94,10 @@ impl TryFrom<Sent> for Set {
             Named::Open => Property::Open(flag(value)?),
             Named::Covering => Property::Covering(serde_json::from_value(value)?),
             Named::PitchConfirmed => Property::PitchConfirmed(flag(value)?),
+            Named::Finish => Property::Finish(serde_json::from_value(value)?),
+            Named::Device => Property::Device(serde_json::from_value(value)?),
+            Named::Colour => Property::Colour(serde_json::from_value(value)?),
+            Named::Body => Property::Body(serde_json::from_value(value)?),
         };
 
         Ok(Self { ids, property })
@@ -97,6 +116,8 @@ impl Property {
             Self::Name(_) => target == Target::Building,
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
             Self::Covering(_) | Self::PitchConfirmed(_) => target == Target::Face,
+            Self::Finish(_) => target == Target::Surface,
+            Self::Device(_) | Self::Colour(_) | Self::Body(_) => target == Target::CarPlace,
         }
     }
 
@@ -104,17 +125,24 @@ impl Property {
     fn refused(&self) -> Option<Code> {
         match self {
             Self::Name(Some(name)) if !scene::named(name) => Some(Code::InvalidName),
-            Self::RoofColour(Some(colour)) | Self::WallColour(Some(colour))
+            Self::RoofColour(Some(colour))
+            | Self::WallColour(Some(colour))
+            | Self::Colour(Some(colour))
                 if !scene::coloured(colour) =>
             {
                 Some(Code::InvalidColour)
             }
+            Self::Body(Some(body)) if !ground::digest(body) => Some(Code::InvalidBody),
             Self::Name(_)
             | Self::RoofColour(_)
             | Self::WallColour(_)
+            | Self::Colour(_)
+            | Self::Body(_)
             | Self::Open(_)
             | Self::Covering(_)
-            | Self::PitchConfirmed(_) => None,
+            | Self::PitchConfirmed(_)
+            | Self::Finish(_)
+            | Self::Device(_) => None,
         }
     }
 }
@@ -146,7 +174,30 @@ impl Set {
             self.building(building);
         }
 
+        for on in &mut draft.scene.ground {
+            if self.ids.contains(&on.id()) {
+                self.lying(on);
+            }
+        }
+
         Ok(())
+    }
+
+    /// Sets the property on `on`, on the ground.
+    fn lying(&self, on: &mut OnGround) {
+        match (on, &self.property) {
+            (OnGround::GroundSurface { surface, .. }, Property::Finish(finish)) => {
+                surface.finish = *finish;
+            }
+            (OnGround::CarPlace { place, .. }, Property::Device(device)) => place.device = *device,
+            (OnGround::CarPlace { place, .. }, Property::Colour(colour)) => {
+                place.colour.clone_from(colour);
+            }
+            (OnGround::CarPlace { place, .. }, Property::Body(body)) => {
+                place.body.clone_from(body);
+            }
+            _ => {}
+        }
     }
 
     /// Sets the property on `building` and what of it is named.
@@ -177,7 +228,7 @@ impl Set {
             Property::RoofColour(colour) => part.roof_colour.clone_from(colour),
             Property::WallColour(colour) => part.wall_colour.clone_from(colour),
             Property::Open(open) => part.open = *open,
-            Property::Name(_) | Property::Covering(_) | Property::PitchConfirmed(_) => {}
+            _ => {}
         }
     }
 
@@ -192,10 +243,7 @@ impl Set {
         match &self.property {
             Property::Covering(covering) => note.covering = *covering,
             Property::PitchConfirmed(confirmed) => note.pitch_confirmed = *confirmed,
-            Property::Name(_)
-            | Property::RoofColour(_)
-            | Property::WallColour(_)
-            | Property::Open(_) => {}
+            _ => {}
         }
 
         part.face_notes.retain(|kept| kept.face != face);
@@ -209,6 +257,14 @@ impl Set {
 
 /// What `id` names in `scene`; none where nothing.
 fn target(scene: &Scene, id: Id) -> Option<Target> {
+    if let Some(on) = scene.ground.iter().find(|on| on.id() == id) {
+        return Some(match on {
+            OnGround::GroundSurface { .. } => Target::Surface,
+            OnGround::CarPlace { .. } => Target::CarPlace,
+            OnGround::Obstacle { .. } => Target::Other,
+        });
+    }
+
     for building in &scene.buildings {
         if building.id == id {
             return Some(Target::Building);

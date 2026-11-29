@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::flat::Flat;
-use crate::ground::{Obstacle, Surface};
+use crate::ground::{Car, CarPlace, Obstacle, Surface};
 use crate::items::OpeningKind;
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
@@ -53,6 +53,8 @@ pub enum Finish {
     Driveway,
     Gravel,
     Path,
+    /// A car place's footprint.
+    Parking,
 }
 
 /// The values the engine derives for an element: metres, square metres, degrees.
@@ -133,6 +135,12 @@ pub enum Derived {
     Obstacle { obstacle: Obstacle, along: Flat },
     /// A ground surface (ADR 35): as it is stored, and the level direction its width runs.
     GroundSurface { surface: Surface, along: Flat },
+    /// A car place (ADR 35): as it is stored, the way its width runs, and where its car stands.
+    CarPlace {
+        place: CarPlace,
+        along: Flat,
+        car: Car,
+    },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]
     RoofItem {
@@ -189,6 +197,8 @@ pub enum Code {
     IdBeyondCounter,
     /// A building's name blank or past 80 characters.
     InvalidName,
+    /// A car place's body would be no SHA-256 digest in lowercase hex.
+    InvalidBody,
     /// A colour that is not `#rrggbb`.
     InvalidColour,
     /// A number is not finite, or outside what its argument allows.

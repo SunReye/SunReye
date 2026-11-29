@@ -55,6 +55,7 @@ pub enum Kind {
     /// A box, a cylinder, a tree or a hedge on the ground.
     Obstacle,
     GroundSurface,
+    CarPlace,
 }
 
 /// Every element of `scene`, by id.

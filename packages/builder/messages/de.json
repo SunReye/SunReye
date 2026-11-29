@@ -55,6 +55,7 @@
   "editor_refusal_duplicate_id": "Die Datei nennt eine Kennung zweimal.",
   "editor_refusal_fixed_face": "Eine übernommene Dachfläche bleibt, wie sie ist.",
   "editor_refusal_id_beyond_counter": "Die Datei nennt eine Kennung über ihrem Zähler.",
+  "editor_refusal_invalid_body": "Ein Fahrzeugmodell muss eine hochgeladene Datei sein.",
   "editor_refusal_invalid_colour": "Nur eine Farbe als #rrggbb geht.",
   "editor_refusal_invalid_name": "Ein Name darf nicht leer sein und hat höchstens 80 Zeichen.",
   "editor_refusal_invalid_number": "Dieser Wert geht nicht.",

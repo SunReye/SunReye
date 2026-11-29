@@ -56,7 +56,8 @@ fn openings(engine: &Engine) -> Vec<(String, u64, u64, i64, bool)> {
             | Derived::WallItem { .. }
             | Derived::RoofItem { .. }
             | Derived::Obstacle { .. }
-            | Derived::GroundSurface { .. } => None,
+            | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. } => None,
         })
         .collect()
 }

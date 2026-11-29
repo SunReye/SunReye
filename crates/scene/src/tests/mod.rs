@@ -3,6 +3,7 @@
 mod alone;
 mod arms;
 mod benchmark;
+mod car_places;
 mod collide;
 mod delete;
 mod delete_point;
@@ -115,6 +116,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::RoofItem { .. }
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -133,6 +135,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::RoofItem { .. }
         | Derived::Obstacle { .. }
         | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

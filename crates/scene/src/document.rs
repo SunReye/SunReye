@@ -126,7 +126,9 @@ fn lying(document: &Document) -> Result<(), Refusal> {
     };
 
     refuse(Code::InvalidNumber, broken(Code::InvalidNumber))?;
-    refuse(Code::CrownOnGround, broken(Code::CrownOnGround))
+    refuse(Code::CrownOnGround, broken(Code::CrownOnGround))?;
+    refuse(Code::InvalidColour, broken(Code::InvalidColour))?;
+    refuse(Code::InvalidBody, broken(Code::InvalidBody))
 }
 
 /// Refuses what `set` would: a blank or overlong name, a colour that is not `#rrggbb`.

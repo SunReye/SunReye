@@ -3,7 +3,7 @@ use serde::Deserialize;
 use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::ground::{OnGround, Sized, SurfaceSized};
+use crate::ground::{CarPlaceSized, OnGround, Sized, SurfaceSized};
 use crate::items::{self, Against, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, Scene, WallKind};
@@ -19,7 +19,7 @@ pub struct Add {
 }
 
 /// What is added. A size left out is its kind's usual one.
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Object {
     Opening {
@@ -32,6 +32,8 @@ pub enum Object {
     Obstacle { obstacle: Sized },
     /// A rectangle on the plot with a finish.
     GroundSurface(SurfaceSized),
+    /// A parking footprint with a device, a colour and a body.
+    CarPlace(CarPlaceSized),
 }
 
 /// Where it is added.
@@ -80,7 +82,7 @@ impl Add {
         let wrong = || Refusal::of(Code::WrongKind);
 
         if let Place::Ground { ground } = self.place {
-            let on = match self.object {
+            let on = match self.object.clone() {
                 Object::Obstacle { obstacle } => OnGround::Obstacle {
                     id,
                     obstacle: obstacle.at(ground),
@@ -89,13 +91,17 @@ impl Add {
                     id,
                     surface: surface.at(ground),
                 },
+                Object::CarPlace(place) => OnGround::CarPlace {
+                    id,
+                    place: place.at(ground),
+                },
                 Object::Opening { .. } => return Err(wrong()),
             };
 
             return lay(draft, on);
         }
 
-        let (width, object) = self.object.sized().ok_or_else(wrong)?;
+        let (width, object) = self.object.clone().sized().ok_or_else(wrong)?;
         let stood = |part, edge, offset, object| Stood {
             id,
             part,

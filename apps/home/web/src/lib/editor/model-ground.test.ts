@@ -67,3 +67,19 @@ test("a later ground surface is drawn over an earlier one, and an earlier one go
 
   expect(model.solids.get(2)?.position.y).toBe(lawn);
 });
+
+test("a car place is drawn flat in its own grey and casts no shadow", () => {
+  const engine = openEngine(instance.exports);
+  const model = new Model();
+
+  model.show(done(engine.apply(surface("driveway"))));
+  model.show(
+    done(engine.apply({ op: "add", object: { kind: "carPlace" }, place: { ground: [0, 0] } })),
+  );
+
+  const [grey] = colours(model, 2);
+
+  expect(grey).not.toBe(colours(model, 1)[0]);
+  expect(grey).not.toBe(TONE.floor);
+  expect(model.solids.get(2)?.castShadow).toBe(false);
+});

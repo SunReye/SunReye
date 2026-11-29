@@ -74,6 +74,8 @@ export const GROUND = {
   driveway: 0xb3b5b8,
   gravel: 0xc4c1ba,
   path: 0xe2ddd3,
+  /** A car place's footprint. */
+  parking: 0xa9acb0,
 } as const;
 
 /** How much stronger glass mirrors the sky than the sky lights the clay: the sky model is kept

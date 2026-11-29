@@ -18,7 +18,7 @@ import {
 } from "three";
 import type { Point } from "../scene/geometry.ts";
 import { clay, darkGlass, foliage, leaf, roofing, wood } from "../scene/materials.ts";
-import { groundMaterials, Lying, SURFACES } from "./lying.ts";
+import { FLAT, groundMaterials, Lying } from "./lying.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
@@ -27,7 +27,7 @@ const NONE: readonly never[] = [];
 const RED = 0xef4444;
 
 /** An item's finishes, in the order of the materials its runs are drawn with. */
-const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk", ...SURFACES];
+const FINISHES: readonly Finish[] = ["frame", "glass", "leaf", "crown", "trunk", ...FLAT];
 
 const PLAIN = { wall: false, faded: false } as const;
 

@@ -197,7 +197,8 @@ fn an_open_part_s_wall_items_need_a_new_place_until_the_mark_is_cleared() {
         | Derived::Point { .. }
         | Derived::RoofItem { .. }
         | Derived::Obstacle { .. }
-        | Derived::GroundSurface { .. } => panic!("no wall item"),
+        | Derived::GroundSurface { .. }
+        | Derived::CarPlace { .. } => panic!("no wall item"),
     };
 
     set(&mut engine, &[2], "open", Some("true")).unwrap();

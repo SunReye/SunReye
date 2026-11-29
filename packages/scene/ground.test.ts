@@ -37,3 +37,23 @@ test("a ground surface is added with its middle at the ground spot, drawn flat i
     kind: "groundSurface",
   });
 });
+
+test("a car place reads where its car stands, and takes its device, colour and body by set", () => {
+  const engine = openEngine(instance.exports);
+
+  engine.apply({ op: "add", object: { kind: "carPlace" }, place: { ground: [0, 0] } });
+
+  const set = engine.apply({ op: "set", ids: [1], property: "device", value: 3 });
+
+  if ("refused" in set) throw new Error(set.refused.code);
+
+  expect(set.changed.derived.get(1)).toEqual({
+    kind: "carPlace",
+    place: { corner: [-1.25, -2.5], width: 2.5, length: 5, rotation: 0, device: 3 },
+    along: [1, 0],
+    car: { at: [0, 0, 0], forward: [0, -1], label: [0, 2.5, 0] },
+  });
+  expect(engine.apply({ op: "set", ids: [1], property: "body", value: "x" })).toEqual({
+    refused: { code: "invalid_body", ids: [1] },
+  });
+});

@@ -59,6 +59,7 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::RoofItem { .. }
             | Derived::Obstacle { .. }
             | Derived::GroundSurface { .. }
+            | Derived::CarPlace { .. }
             | Derived::Point { .. } => None,
         });
 
