@@ -5,7 +5,7 @@ use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::ground::{CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
 use crate::items::lying::{self, Lying};
-use crate::items::{self, Against, Balcony, Opening, OpeningKind, Stood, Wall};
+use crate::items::{self, Against, Balcony, Light, Opening, OpeningKind, Stood, Wall};
 use crate::roof;
 use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
@@ -88,6 +88,7 @@ impl Object {
                     kind: opening,
                     height: height.unwrap_or(usual.height),
                     sill: sill.unwrap_or(usual.sill),
+                    light: Light::Auto,
                 });
 
                 Made::Wall(width.unwrap_or(usual.width), object)

@@ -6,6 +6,7 @@ import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
 import { copiesOf } from "./copies.ts";
 import { wholesOf } from "./wholes.ts";
 import type { Step } from "./keys.ts";
+import type { Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import type { Session } from "./session.ts";
 
@@ -14,6 +15,8 @@ export class Steps {
   readonly #picks: Picks;
   readonly #session: Pick<Session, "edited">;
   readonly #taken: (deleted: readonly Id[]) => void;
+  /** What Copy held, as Duplicate would send it. */
+  #copied: readonly Picked[] = [];
 
   /** `taken` is told what each step deleted, once picking has its answer. */
   constructor(
@@ -40,6 +43,11 @@ export class Steps {
     return this.stepped(result) ? result : undefined;
   }
 
+  /** What Copy holds that is still there. */
+  get copied(): readonly Picked[] {
+    return this.#copied;
+  }
+
   /** Takes the step `action` names; answers whether it was taken. */
   take(action: Step): boolean {
     const engine = this.#engine;
@@ -47,14 +55,24 @@ export class Steps {
 
     if (action === "delete") return this.edit({ op: "delete", ids: picks.selected });
 
-    return action === "duplicate" ? this.#duplicate() : this.stepped(engine[action]());
+    if (action === "copy") {
+      this.#copied = wholesOf(picks.picked, picks.known);
+
+      return true;
+    }
+
+    if (action === "paste") return this.#duplicate(this.#copied);
+
+    return action === "duplicate"
+      ? this.#duplicate(wholesOf(picks.picked, picks.known))
+      : this.stepped(engine[action]());
   }
 
-  /** Copies the selection beside it, a part with its building unless it is a dormer (ADR 31 *Duplicate*) and selects the copies. */
-  #duplicate(): boolean {
+  /** Copies `originals` beside them, a part with its building unless it is a dormer (ADR 31
+   * *Duplicate*), and selects the copies. */
+  #duplicate(originals: readonly Picked[]): boolean {
     const engine = this.#engine;
     const picks = this.#picks;
-    const originals = wholesOf(picks.picked, picks.known);
     const result = engine.apply({ op: "duplicate", ids: originals.map(({ id }) => id) });
 
     if (!this.stepped(result)) return false;
@@ -68,6 +86,7 @@ export class Steps {
   stepped(result: Answer | Refused): result is Answer {
     if (!this.#picks.answered(result)) return false;
 
+    this.#copied = this.#copied.filter(({ id }) => !result.deleted.includes(id));
     this.#taken(result.deleted);
     this.#session.edited();
 

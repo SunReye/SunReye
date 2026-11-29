@@ -94,6 +94,8 @@ test("a front door is drawn with its leaf in the darker grey", () => {
   const tones = {
     frame: TONE.clay,
     glass: GLASS,
+    // By day a lit pane is glass as any other.
+    lit: GLASS,
     leaf: TONE.metal,
     crown: TONE.foliage,
     trunk: TONE.wood,

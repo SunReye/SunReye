@@ -122,12 +122,14 @@ export type AddedPlace =
 
 /** What a part of an item is drawn as (ADR 35 *Look*): the engine names it, the host has the
  * material. `frame`: off-white clay, an opening's bars, sills and canopies, a box, a pole.
- * `glass`: a pane. `leaf`: a door's leaf. `crown`: a tree's crown and a hedge, clay with a breath
- * of green. `trunk`: clay with a breath of wood. A ground surface's finish names its own flat
- * grey, each a step apart from the studio floor and the others; `parking` is a car place's. */
+ * `glass`: a pane. `lit`: a pane lit from inside, glass by day that glows as the night comes on.
+ * `leaf`: a door's leaf. `crown`: a tree's crown and a hedge, clay with a breath of green. `trunk`:
+ * clay with a breath of wood. A ground surface's finish names its own flat grey, each a step apart
+ * from the studio floor and the others; `parking` is a car place's. */
 export type Finish =
   | "frame"
   | "glass"
+  | "lit"
   | "leaf"
   | "crown"
   | "trunk"

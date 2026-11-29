@@ -1,6 +1,7 @@
 // What the inspector offers to set that no handle sizes (#944, ADR 35): the swatches beside a custom
-// colour, the coverings, and the entry each choice sends.
-import type { Covering, FenceFinish, Id, SurfaceFinish } from "@sunreye/scene";
+// colour, the coverings, a glass opening's night lights, a ground surface's and a fence's finishes,
+// a car's swatches, and the entry each choice sends.
+import type { Covering, FenceFinish, Id, Light, SurfaceFinish } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { Entry } from "./surfaces.ts";
 
@@ -66,6 +67,19 @@ export function covered(id: Id, chosen: string): Settable | undefined {
 
   return isCovering(chosen) ? { ids: [id], property: "covering", value: chosen } : undefined;
 }
+
+/** A glass opening's night lights, in the order offered (ADR 35 *Night light per opening*). */
+export const LIGHTS = (): readonly (readonly [Light, string])[] => [
+  ["auto", m.editor_light_auto()],
+  ["on", m.editor_light_on()],
+  ["off", m.editor_light_off()],
+];
+
+/** A night light chosen for opening `id`: auto clears it. */
+export const lit = (id: Id, chosen: Light): Settable =>
+  chosen === "auto"
+    ? { ids: [id], property: "light" }
+    : { ids: [id], property: "light", value: chosen };
 
 /** A name typed for building `id`: blank clears it, so it is numbered again. */
 export const named = (id: Id, text: string): Settable =>

@@ -5,6 +5,10 @@ import type { FenceFinish, SurfaceFinish } from "./ground.d.ts";
 /** What a roof face is covered with: a note only, every face is drawn and shades alike. */
 export type Covering = "tiles" | "slate" | "sheetMetal" | "bitumen" | "glass";
 
+/** Whether a glass opening glows at night: by the rule (the front door's fanlight and about
+ * three windows in five), every night, or never. */
+export type Light = "auto" | "on" | "off";
+
 /** What `set` sets, and on which kind; without a value it is cleared. */
 export type Property =
   | {
@@ -63,4 +67,10 @@ export type Property =
        * body without. */
       readonly property: "body";
       readonly value?: string;
+    }
+  | {
+      /** A window's, a French window's or a front door's night light; auto without one. A garage
+       * door has no glass (`wrong_kind`). */
+      readonly property: "light";
+      readonly value?: Light;
     };

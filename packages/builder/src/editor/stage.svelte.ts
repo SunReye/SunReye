@@ -1,7 +1,7 @@
 // The studio the editor draws in (#930, #939, ADR 35 Look): the model in white clay under the fixed
 // afternoon sun, on a floor that fades into the page, in this browser's 3D quality, with tilt-shift
 // and depth of field off, and Ultra's refining burst on each picture it settles on. It draws when
-// told and keeps no loop; what it asks for is a redraw, which the renderer paces.
+// told and keeps no loop; what it asks for is a redraw, which the frame limit paces.
 import {
   Box3,
   Sphere,

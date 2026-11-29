@@ -5,7 +5,7 @@
 
 use super::place_template::Template;
 use crate::draft::Draft;
-use crate::items::{self, Against, Opening, OpeningKind, Stood};
+use crate::items::{self, Against, Light, Opening, OpeningKind, Stood};
 use crate::scene::WallKind;
 
 /// A template's sides, in its wall lines' order: each wall runs from its left end, seen from
@@ -103,6 +103,7 @@ pub(super) fn stand(template: Template, draft: &mut Draft<'_>) {
                 kind: planned.kind,
                 height: usual.height,
                 sill: usual.sill,
+                light: Light::Auto,
             }),
         };
         let fits = items::wall_of(building, part, edge)

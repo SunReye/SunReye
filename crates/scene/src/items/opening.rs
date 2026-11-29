@@ -19,6 +19,61 @@ pub enum OpeningKind {
     GarageDoor,
 }
 
+/// Whether a glass opening glows at night (ADR 35 *Night light per opening*).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Light {
+    /// By the rule: the front door's fanlight and about three windows in five.
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
+impl Light {
+    /// What the glass of an opening of `kind` whose lower corner is `at` is drawn as: lit where
+    /// it glows at night. On auto a front door's fanlight glows, and a window by a hash of its
+    /// place, to the centimetre: the same ones on every draw, about three in five.
+    fn pane(self, kind: OpeningKind, at: [f64; 3]) -> Finish {
+        let glows = match self {
+            Self::On => true,
+            Self::Off => false,
+            Self::Auto => kind == OpeningKind::FrontDoor || chosen(at),
+        };
+
+        if glows { Finish::Lit } else { Finish::Glass }
+    }
+
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde hands the field by reference"
+    )]
+    fn auto(&self) -> bool {
+        *self == Self::Auto
+    }
+}
+
+/// Whether the window whose lower corner is `at` is one of the `GLOWING` in `OF` that glow.
+fn chosen(at: [f64; 3]) -> bool {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a place in centimetres is far inside i64"
+    )]
+    let centimetres = at.map(|metres| (metres * 100.0).round() as i64);
+    // FNV-1a over the centimetres, finished by splitmix64's mix so every bit counts.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+
+    for byte in centimetres.iter().flat_map(|value| value.to_le_bytes()) {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+    }
+
+    hash = (hash ^ (hash >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    hash = (hash ^ (hash >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    hash ^= hash >> 31;
+
+    hash % OF < GLOWING
+}
+
 /// What an opening stores beside its place and width as a wall item.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -30,6 +85,9 @@ pub struct Opening {
     /// Metres from its wall's foot to its lower side; 0 when left out.
     #[serde(default, skip_serializing_if = "grounded")]
     pub sill: f64,
+    /// Its night light; auto when left out. A garage door has none to set.
+    #[serde(default, skip_serializing_if = "Light::auto")]
+    pub light: Light,
 }
 
 #[expect(
@@ -48,6 +106,10 @@ const SMALLEST: f64 = 0.4;
 const PROUD: f64 = 0.05;
 const BAR: f64 = 0.07;
 const INSET: f64 = 0.012;
+
+/// On auto, how many windows in `OF` glow, chosen by where each sits (ADR 35 *Night*).
+const GLOWING: u64 = 3;
+const OF: u64 = 5;
 
 /// The share of a front door's height its fanlight takes, above the leaf.
 const FANLIGHT: f64 = 0.22;
@@ -126,6 +188,12 @@ pub struct Size {
 }
 
 impl OpeningKind {
+    /// Whether it has glass, and so a night light: all but a garage door.
+    #[must_use]
+    pub const fn glazed(self) -> bool {
+        !matches!(self, Self::GarageDoor)
+    }
+
     /// A door stands on the ground; a window, a French one too, anywhere up its wall.
     #[must_use]
     pub const fn door(self) -> bool {
@@ -269,10 +337,12 @@ impl Opening {
         let (width, height) = (span[1] - span[0], self.height);
         let [across, up] = [width - 2.0 * BAR, height - 2.0 * BAR];
         let transom = height * (1.0 - FANLIGHT);
+        let low = self.heights(wall, span)[0];
+        let pane = self.light.pane(self.kind, wall.place(span[0], low, 0.0));
         let mut laid = Laid {
             wall,
             offset: span[0],
-            low: self.heights(wall, span)[0],
+            low,
             drawing: Drawing::default(),
         };
 
@@ -290,7 +360,7 @@ impl Opening {
                 laid.bar([-past, -thick], [width + 2.0 * past, thick, deep]);
                 laid.drawing.finish(Finish::Frame);
                 laid.sheet([BAR, BAR], [across, up]);
-                laid.drawing.finish(Finish::Glass);
+                laid.drawing.finish(pane);
             }
             OpeningKind::FrontDoor => {
                 let [past, thick, deep, over] = CANOPY;
@@ -299,7 +369,7 @@ impl Opening {
                 laid.bar([-past, height + over], [width + 2.0 * past, thick, deep]);
                 laid.drawing.finish(Finish::Frame);
                 laid.sheet([BAR, transom + BAR], [across, height - transom - 2.0 * BAR]);
-                laid.drawing.finish(Finish::Glass);
+                laid.drawing.finish(pane);
                 laid.sheet([BAR, 0.0], [across, transom]);
                 laid.drawing.finish(Finish::Leaf);
             }

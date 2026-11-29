@@ -21,6 +21,7 @@ const OPERATIONS: &str = concat!(
 const ANSWERS: &str = concat!(
     include_str!("../../../../packages/scene/engine.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
+    include_str!("../../../../packages/scene/opening.d.ts"),
     include_str!("../../../../packages/scene/roof-item.d.ts"),
     include_str!("../../../../packages/scene/ground.d.ts")
 );
@@ -135,4 +136,9 @@ fn the_wrapper_declares_the_properties_set_takes() {
 #[test]
 fn the_wrapper_declares_the_coverings_the_engine_reads() {
     assert_eq!(union(PROPERTIES, "Covering"), read::<Covering>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_night_lights_the_engine_reads() {
+    assert_eq!(union(PROPERTIES, "Light"), read::<crate::Light>(r#""?""#));
 }

@@ -29,6 +29,7 @@ mod kept;
 mod r#move;
 mod move_point;
 mod nearby;
+mod night_light;
 mod obstacle_edits;
 mod obstacles;
 mod open_part;

@@ -106,7 +106,7 @@ fn a_detached_house_starts_with_a_front_door_in_the_middle_of_its_south_wall_and
         json!(answer.changed.derived[&Id(13)]),
         json!({
             "kind": "opening", "opening": "frontDoor", "part": 2, "edge": 8, "offset": 4.5,
-            "width": 1.0, "height": 2.1, "sill": 0.0,
+            "width": 1.0, "height": 2.1, "sill": 0.0, "light": "auto",
             "at": [4.5, 0.0, 8.0], "along": [1.0, 0.0], "needsNewPlace": false
         })
     );

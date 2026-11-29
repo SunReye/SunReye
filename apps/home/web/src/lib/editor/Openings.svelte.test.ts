@@ -115,3 +115,43 @@ test('on a phone "+" offers the openings; one chosen is added and the sheet clos
 
   await expect.element(field("Brüstung")).toHaveValue("0,90");
 });
+
+test("Ctrl+C and Ctrl+V stay a text field's while it has the focus, and off it add a copy (#946)", async () => {
+  await page.viewport(1280, 800);
+  await opened();
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
+  await userEvent.click(field("Breite"));
+  await userEvent.keyboard("{Control>}c{/Control}{Control>}v{/Control}");
+
+  await expect.element(page.getByRole("heading", { name: "Haustür 1" })).toBeVisible();
+
+  // Off the field, the same keys copy the door and add one beside it, picked.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+
+  await userEvent.keyboard("{Control>}c{/Control}{Control>}v{/Control}");
+
+  await expect.element(page.getByRole("heading", { name: "Haustür 2" })).toBeVisible();
+});
+
+test("a glass opening's night light is chosen from Automatisch, Leuchtet and Dunkel; a garage door offers none (#946)", async () => {
+  await page.viewport(1280, 800);
+  await opened();
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
+
+  const light = page.getByRole("group", { name: "Nachtlicht" });
+
+  await expect.element(light.getByRole("radio", { name: "Automatisch" })).toBeChecked();
+  await userEvent.click(light.getByRole("radio", { name: "Leuchtet" }));
+
+  await expect.element(light.getByRole("radio", { name: "Leuchtet" })).toBeChecked();
+
+  // Back on the Buildings level once the door's page has slid away.
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await expect.element(page.getByRole("heading", { name: "Haustür 1" })).not.toBeInTheDocument();
+  await userEvent.click(adds().getByRole("button", { name: "Garagentor" }));
+
+  await expect.element(page.getByRole("heading", { name: "Garagentor 1" })).toBeVisible();
+  await expect.element(light).not.toBeInTheDocument();
+});

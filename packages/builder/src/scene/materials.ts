@@ -2,9 +2,12 @@
 // flat tones, so its form comes from the light alone; only the modules' dark glass and the panes
 // reflect. Two maps are generated in code, a module's cells and the light a lit opening spills.
 import {
+  AdditiveBlending,
   DataTexture,
+  DoubleSide,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   NoColorSpace,
@@ -103,6 +106,36 @@ export function darkGlass(): MeshPhysicalMaterial {
     roughness: 0.06,
     metalness: 0,
     envMapIntensity: GLASS,
+  });
+}
+
+/** A lit room's warm light, as its pane glows. */
+const LAMPLIGHT = 0xffb35c;
+
+/** A lit pane: dark glass whose own colour glows warm as the lamps come on (ADR 35 *Night*). */
+export function litGlass(): MeshPhysicalMaterial {
+  const made = darkGlass();
+
+  made.emissive.set(LAMPLIGHT);
+  made.emissiveIntensity = 0;
+
+  return made;
+}
+
+/** The light lit panes spill on the floor or a roof below them: warm light added over what it
+ * lies on, out until the lamps come on. No light source lights it. */
+export function spilt(): MeshBasicMaterial {
+  return new MeshBasicMaterial({
+    map: map("spill", "map"),
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    // Pulled toward the camera, so it never flickers into what it lies on.
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
   });
 }
 

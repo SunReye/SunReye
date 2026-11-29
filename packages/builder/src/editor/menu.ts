@@ -69,8 +69,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
   rotate: ["building", "part", "point", "roofItem", ...GROUND],
   resize: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
   [EDIT_POINTS]: ["building", "part", "fence"],
-  // An opening's waits for #946.
-  duplicate: ["building", "part", "balcony", "roofItem", ...GROUND],
+  duplicate: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
   delete: [
     "building",
     "part",
