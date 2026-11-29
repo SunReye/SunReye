@@ -181,6 +181,7 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
       engine.hand(limits);
     },
     inputs: (device) => engine.inputs(device),
+    check: () => engine.check(),
   };
 }
 

@@ -2,9 +2,21 @@
 // in linear memory, `ptr << 32 | len`: the header's length, the header as JSON and the meshes'
 // bytes, which a mesh in the header names by byte offset and count.
 
-/** @import { Answer, Derived, Element, Engine, Hit, Id, Mesh, Nearby, Notice, Operation, Reading, Rectangle, Refused, Triangle } from "./engine.d.ts" */
+import {
+  isAnswer,
+  isChecked,
+  isCounted,
+  isHit,
+  isListed,
+  isNearby,
+  isReading,
+  isRectangle,
+  isSaved,
+  isTriangles,
+} from "./replies.js";
 
-/** @typedef {NonNullable<Mesh["finishes"]>} Finishes An item's mesh's runs. */
+/** @import { Answer, Engine, Id, Mesh, Operation, Reading, Refused } from "./engine.d.ts" */
+/** @import { Failure, Replied, Sent, SentAnswer, Span } from "./replies.js" */
 
 /** @typedef {(engine: number, input: number, inputLen: number) => bigint} Call */
 
@@ -34,31 +46,7 @@
  * @property {Ended} engine_undo
  * @property {Ended} engine_redo
  * @property {Ended} engine_elements
- */
-
-/** @typedef {readonly [offset: number, count: number]} Span Bytes after the header. */
-
-/**
- * A reading in a header.
- * @typedef {{
- *   readonly meshes: readonly { readonly id: Id, readonly positions: Span, readonly indices: Span, readonly tint?: string, readonly finishes?: Finishes }[],
- *   readonly derived: readonly (Derived & { readonly id: Id })[],
- * }} Sent
- */
-
-/**
- * @typedef {Sent & {
- *   readonly created: readonly Id[],
- *   readonly deleted: readonly Id[],
- *   readonly warnings: readonly Notice[],
- * }} SentAnswer
- */
-
-/** @typedef {{ readonly error: string }} Failure A call the host got wrong. */
-
-/**
- * @template T
- * @typedef {{ readonly ok: T } | Refused} Replied
+ * @property {Ended} engine_check
  */
 
 /**
@@ -89,6 +77,7 @@ const CALLS = [
   "engine_undo",
   "engine_redo",
   "engine_elements",
+  "engine_check",
 ];
 
 /**
@@ -111,39 +100,6 @@ function isHandle(exports) {
     })
   );
 }
-
-// The glue crate's own shape is trusted past the top level.
-
-/** @type {(value: unknown) => boolean} */
-const isReply = (value) =>
-  value instanceof Object && ("ok" in value || "refused" in value || "error" in value);
-
-/** @type {(value: unknown) => value is Replied<SentAnswer> | Failure} */
-const isAnswer = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is Replied<Sent> | Failure} */
-const isReading = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is Replied<Rectangle> | Failure} */
-const isRectangle = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is Replied<readonly Triangle[]> | Failure} */
-const isTriangles = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is Replied<Hit | null> | Failure} */
-const isHit = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is Replied<Nearby> | Failure} */
-const isNearby = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is { readonly ok: readonly Element[] } | Failure} */
-const isListed = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is Replied<string> | Failure} */
-const isSaved = (value) => isReply(value);
-
-/** @type {(value: unknown) => value is { readonly ok: number | null } | Failure} A count, or none. */
-const isCounted = (value) => isReply(value);
 
 /**
  * @param {Frame<Replied<Sent>>} sent
@@ -296,5 +252,6 @@ export function openEngine(exports) {
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
     ...toldBy(exports, send),
     elements: () => receive(exports.engine_elements(engine), isListed).header.ok,
+    check: () => receive(exports.engine_check(engine), isChecked).header.ok,
   };
 }

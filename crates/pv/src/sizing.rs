@@ -9,11 +9,13 @@ use crate::{COLD, InverterType, ModuleType, MpptLimits, open_circuit_voltage};
 pub const HOT: f64 = 70.0;
 
 /// A string as sizing reads it: its inverter by device, its MPPT input from 1, and its modules.
+/// A string without a device or an input is on no input; one without a module type has no
+/// voltage to judge.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Wired {
-    pub device: u32,
-    pub input: u32,
-    pub module: ModuleType,
+    pub device: Option<u32>,
+    pub input: Option<u32>,
+    pub module: Option<ModuleType>,
     pub modules: u16,
 }
 
@@ -72,6 +74,8 @@ pub enum Sizing {
     Uneven { device: u32, input: u32 },
     /// The string names an input its inverter does not have.
     NoInput { string: usize },
+    /// The string is on no input: it names no inverter or no input of one.
+    Unwired { string: usize },
 }
 
 /// A string's maximum-power voltage at a cell temperature in °C, by the datasheet's voltage
@@ -84,23 +88,24 @@ pub fn peak_voltage(module: &ModuleType, modules: u16, temperature: f64) -> f64 
 }
 
 /// How string `string` leaves the window of its input.
-fn window(string: usize, wired: &Wired, limits: &MpptLimits) -> Vec<Sizing> {
-    let Wired {
-        module, modules, ..
-    } = wired;
-    let open = open_circuit_voltage(module, *modules, COLD);
+fn window(
+    string: usize,
+    (module, modules): (&ModuleType, u16),
+    limits: &MpptLimits,
+) -> Vec<Sizing> {
+    let open = open_circuit_voltage(module, modules, COLD);
     let start = (open < limits.start_voltage).then_some(Sizing::Start {
         string,
         volts: open,
         limit: limits.start_voltage,
     });
-    let hot = peak_voltage(module, *modules, HOT);
+    let hot = peak_voltage(module, modules, HOT);
     let low = (hot < limits.min_voltage).then_some(Sizing::Low {
         string,
         volts: hot,
         limit: limits.min_voltage,
     });
-    let cold = peak_voltage(module, *modules, COLD);
+    let cold = peak_voltage(module, modules, COLD);
     let high = (cold > limits.max_voltage).then_some(Sizing::High {
         string,
         volts: cold,
@@ -110,8 +115,13 @@ fn window(string: usize, wired: &Wired, limits: &MpptLimits) -> Vec<Sizing> {
 }
 
 /// What the strings in parallel on one input do to it together.
-fn shared(device: u32, input: u32, strings: &[&Wired], limits: &MpptLimits) -> Vec<Sizing> {
-    let amperes: f64 = strings.iter().map(|wired| wired.module.isc).sum();
+fn shared(
+    device: u32,
+    input: u32,
+    strings: &[(&Wired, &ModuleType)],
+    limits: &MpptLimits,
+) -> Vec<Sizing> {
+    let amperes: f64 = strings.iter().map(|(_, module)| module.isc).sum();
     let current = (amperes > limits.max_current).then_some(Sizing::Current {
         device,
         input,
@@ -120,15 +130,15 @@ fn shared(device: u32, input: u32, strings: &[&Wired], limits: &MpptLimits) -> V
     });
     let uneven = strings
         .windows(2)
-        .any(|pair| matches!(pair, [a, b] if a.modules != b.modules))
+        .any(|pair| matches!(pair, [(a, _), (b, _)] if a.modules != b.modules))
         .then_some(Sizing::Uneven { device, input });
     [current, uneven].into_iter().flatten().collect()
 }
 
 /// Whether string `string`'s open-circuit voltage at −10 °C exceeds `limit`, the inverter's
 /// maximum DC input voltage.
-fn open(string: usize, wired: &Wired, limit: f64) -> Option<Sizing> {
-    let volts = open_circuit_voltage(&wired.module, wired.modules, COLD);
+fn open(string: usize, (module, modules): (&ModuleType, u16), limit: f64) -> Option<Sizing> {
+    let volts = open_circuit_voltage(module, modules, COLD);
     (volts > limit).then_some(Sizing::Open {
         string,
         volts,
@@ -154,22 +164,35 @@ pub fn window_warnings(
         Some(at.and_then(|at| inputs.get(at)))
     };
     let own = strings.iter().enumerate().flat_map(|(string, wired)| {
-        let mut found = match limits(wired.device, wired.input) {
+        let (Some(device), Some(input)) = (wired.device, wired.input) else {
+            return vec![Sizing::Unwired { string }];
+        };
+        let Some(module) = wired.module.as_ref() else {
+            return Vec::new();
+        };
+        let of = (module, wired.modules);
+        let mut found = match limits(device, input) {
             None => Vec::new(),
             Some(None) => vec![Sizing::NoInput { string }],
             Some(Some(_)) if wired.modules == 0 => Vec::new(),
-            Some(Some(found)) => window(string, wired, found),
+            Some(Some(found)) => window(string, of, found),
         };
         let maximum = inverters
-            .get(&wired.device)
+            .get(&device)
             .and_then(|inverter| inverter.max_input_voltage);
-        found.extend(maximum.and_then(|limit| open(string, wired, limit)));
+        found.extend(maximum.and_then(|limit| open(string, of, limit)));
         found
     });
-    let mut inputs: BTreeMap<(u32, u32), Vec<&Wired>> = BTreeMap::new();
+    let mut inputs: BTreeMap<(u32, u32), Vec<(&Wired, &ModuleType)>> = BTreeMap::new();
     for wired in strings.iter().filter(|wired| wired.modules > 0) {
-        let on = inputs.entry((wired.device, wired.input)).or_default();
-        on.push(wired);
+        if let (Some(device), Some(input), Some(module)) =
+            (wired.device, wired.input, wired.module.as_ref())
+        {
+            inputs
+                .entry((device, input))
+                .or_default()
+                .push((wired, module));
+        }
     }
     let together = inputs.iter().flat_map(|((device, input), on)| {
         limits(*device, *input)

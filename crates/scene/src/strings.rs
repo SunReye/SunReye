@@ -314,44 +314,49 @@ pub fn inputs(scene: &Scene, profiles: &BTreeMap<u32, Limits>, device: u32) -> O
         .or_else(|| profiles.get(&device).map(|limits| limits.inputs.len()))
 }
 
-/// The inverter auto-stringing wires to (ADR 31): the first by device id that lists inputs, in
-/// its type in `scene`, else in the `profiles` handed, with its limits as `pv` cuts by them.
-pub fn first_inverter(
+/// What is known of each inverter's limits (ADR 34): its type's in `scene`, else its profile's in
+/// `profiles`, by device. An inverter that lists no inputs has its maximum voltage alone.
+pub fn inverter_limits(
     scene: &Scene,
     profiles: Option<&BTreeMap<u32, Limits>>,
-) -> Option<(u32, InverterLimits)> {
+) -> BTreeMap<u32, InverterLimits> {
     let typed = scene.inverter_types.keys();
     let devices: BTreeSet<u32> = typed
         .chain(profiles.into_iter().flat_map(BTreeMap::keys))
         .copied()
         .collect();
 
-    devices.into_iter().find_map(|device| {
-        let limits = scene.inverter_types.get(&device).map_or_else(
-            || {
+    devices
+        .into_iter()
+        .filter_map(|device| {
+            let (volts, inputs) = if let Some(typed) = scene.inverter_types.get(&device) {
+                (typed.max_input_voltage, &typed.inputs)
+            } else {
                 let limits = profiles?.get(&device)?;
-                let own = InverterType {
-                    maker: String::new(),
-                    model: String::new(),
-                    maker_country: None,
-                    made_in: None,
-                    max_input_voltage: limits.max_input_voltage,
-                    ac_rating: 0.0,
-                    efficiency: 0.0,
-                    inputs: limits.inputs.clone(),
-                };
 
-                Some(InverterLimits::from(&own))
-            },
-            |typed| Some(InverterLimits::from(typed)),
-        )?;
-        let lists = limits
-            .inputs
-            .as_ref()
-            .is_some_and(|inputs| !inputs.is_empty());
+                (limits.max_input_voltage, &limits.inputs)
+            };
 
-        lists.then_some((device, limits))
-    })
+            Some((
+                device,
+                InverterLimits {
+                    max_input_voltage: Some(volts),
+                    inputs: (!inputs.is_empty()).then(|| inputs.iter().map(Into::into).collect()),
+                },
+            ))
+        })
+        .collect()
+}
+
+/// The inverter auto-stringing wires to (ADR 31): the first by device id that lists inputs, in
+/// its type in `scene`, else in the `profiles` handed, with its limits as `pv` cuts by them.
+pub fn first_inverter(
+    scene: &Scene,
+    profiles: Option<&BTreeMap<u32, Limits>>,
+) -> Option<(u32, InverterLimits)> {
+    inverter_limits(scene, profiles)
+        .into_iter()
+        .find(|(_, limits)| limits.inputs.is_some())
 }
 
 /// The inputs of inverter `device` that strings of `scene` name.

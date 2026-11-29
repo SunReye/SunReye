@@ -12,6 +12,7 @@
 
 mod answer;
 mod arms;
+mod checks;
 mod document;
 mod draft;
 mod elements;
@@ -33,7 +34,7 @@ mod scene;
 mod shading;
 mod strings;
 
-pub use answer::{Answer, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
+pub use answer::{Answer, Check, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
 pub use elements::{Element, Kind};
 pub use engine::Engine;
 pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};

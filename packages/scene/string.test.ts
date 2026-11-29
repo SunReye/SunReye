@@ -140,3 +140,30 @@ test("auto-stringing wires a face's unwired modules to the free inputs of the li
     refused: { code: "no_unwired_module", ids: [12] },
   });
 });
+
+test("the check tells the strings over the limits handed, with the figure and the limit", () => {
+  const engine = laid();
+
+  applied(engine, { op: "wire", ids: [15, 16, 17], into: "new" });
+
+  const [string = 0] = engine.elements().flatMap(({ id, kind }) => (kind === "string" ? [id] : []));
+
+  expect(engine.check()).toEqual([{ code: "on_no_input", ids: [string] }]);
+
+  applied(engine, { op: "set", ids: [string], property: "device", value: 8 });
+  applied(engine, { op: "set", ids: [string], property: "input", value: 1 });
+  // 3 × 43.96314 V = 131.88942 V open at −10 °C, over 125 V.
+  engine.hand({ 8: { maxInputVoltage: 125, inputs: [] } });
+
+  const [found, ...more] = engine.check();
+
+  expect(more).toEqual([]);
+  expect(found).toMatchObject({
+    code: "over_maximum_voltage",
+    ids: [string],
+    device: 8,
+    input: 1,
+    limit: 125,
+  });
+  expect(found?.figure).toBeCloseTo(131.889_42, 6);
+});

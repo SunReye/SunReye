@@ -1,0 +1,65 @@
+// What the glue crate's replies are, in the engine wrapper's terms: the guards that trust its own
+// shape past the top level (ADRs 2, 30).
+
+/** @import { Check, Derived, Element, Hit, Id, Nearby, Notice, Rectangle, Refused, Triangle } from "./engine.d.ts" */
+
+/** @typedef {NonNullable<import("./engine.d.ts").Mesh["finishes"]>} Finishes An item's mesh's runs. */
+
+/** @typedef {readonly [offset: number, count: number]} Span Bytes after the header. */
+
+/**
+ * A reading in a header.
+ * @typedef {{
+ *   readonly meshes: readonly { readonly id: Id, readonly positions: Span, readonly indices: Span, readonly tint?: string, readonly finishes?: Finishes }[],
+ *   readonly derived: readonly (Derived & { readonly id: Id })[],
+ * }} Sent
+ */
+
+/**
+ * @typedef {Sent & {
+ *   readonly created: readonly Id[],
+ *   readonly deleted: readonly Id[],
+ *   readonly warnings: readonly Notice[],
+ * }} SentAnswer
+ */
+
+/** @typedef {{ readonly error: string }} Failure A call the host got wrong. */
+
+/**
+ * @template T
+ * @typedef {{ readonly ok: T } | Refused} Replied
+ */
+
+/** @type {(value: unknown) => boolean} */
+export const isReply = (value) =>
+  value instanceof Object && ("ok" in value || "refused" in value || "error" in value);
+
+/** @type {(value: unknown) => value is Replied<SentAnswer> | Failure} */
+export const isAnswer = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Sent> | Failure} */
+export const isReading = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Rectangle> | Failure} */
+export const isRectangle = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<readonly Triangle[]> | Failure} */
+export const isTriangles = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Hit | null> | Failure} */
+export const isHit = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Nearby> | Failure} */
+export const isNearby = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is { readonly ok: readonly Element[] } | Failure} */
+export const isListed = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is { readonly ok: readonly Check[] } | Failure} */
+export const isChecked = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<string> | Failure} */
+export const isSaved = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is { readonly ok: number | null } | Failure} A count, or none. */
+export const isCounted = (value) => isReply(value);

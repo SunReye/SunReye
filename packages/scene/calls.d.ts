@@ -2,6 +2,7 @@
 
 import type {
   Answer,
+  Check,
   Element,
   Hit,
   Id,
@@ -64,4 +65,8 @@ export interface Engine {
    * It edits nothing and is no undo step. During a drag it
    * lists the scene as last previewed and leaves nothing out. */
   elements(): readonly Element[];
+  /** Where the plant's strings are over a limit its inverter types or the profiles handed give
+   * (ADR 34): each string's own, then each input's, at −10 °C and a 70 °C cell. It warns and
+   * never refuses, edits nothing and is no undo step, and answers during a drag too. */
+  check(): readonly Check[];
 }

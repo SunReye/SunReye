@@ -25,9 +25,9 @@ fn inverter() -> BTreeMap<u32, InverterLimits> {
 
 fn string(input: u32, modules: u16) -> Wired {
     Wired {
-        device: 1,
-        input,
-        module: MODULE,
+        device: Some(1),
+        input: Some(input),
+        module: Some(MODULE),
         modules,
     }
 }
@@ -139,10 +139,35 @@ fn a_string_on_an_input_the_inverter_lacks_warns() {
 }
 
 #[test]
+fn a_string_on_no_input_warns_whatever_it_holds_and_the_others_are_judged_without_it() {
+    let loose = |device, input, module| Wired {
+        device,
+        input,
+        module,
+        modules: 3,
+    };
+    let found = warnings(&[
+        loose(None, None, Some(MODULE)),
+        loose(Some(1), None, Some(MODULE)),
+        loose(None, Some(1), None),
+        string(1, 10),
+    ]);
+
+    assert_eq!(
+        found,
+        vec![
+            Sizing::Unwired { string: 0 },
+            Sizing::Unwired { string: 1 },
+            Sizing::Unwired { string: 2 },
+        ]
+    );
+}
+
+#[test]
 fn an_unwired_string_and_an_inverter_without_limits_warn_nothing() {
     assert_eq!(warnings(&[string(1, 0)]), vec![]);
     let unknown = Wired {
-        device: 9,
+        device: Some(9),
         ..string(5, 3)
     };
     assert_eq!(warnings(&[unknown]), vec![]);

@@ -7,6 +7,7 @@ mod balconies;
 mod balcony_look;
 mod benchmark;
 mod car_places;
+mod checks;
 mod collide;
 mod delete;
 mod delete_point;

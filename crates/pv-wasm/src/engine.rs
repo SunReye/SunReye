@@ -152,6 +152,14 @@ pub fn nearby(handle: u32, reach: &[u8]) -> Vec<u8> {
     })
 }
 
+/// Where the plant's strings are over a limit its types or profiles give; answered during a drag
+/// too.
+pub fn check(handle: u32) -> Vec<u8> {
+    with(handle, |engine| {
+        frame(&json!({ "ok": engine.check() }), &[])
+    })
+}
+
 /// Every element of the scene; answered during a drag too.
 pub fn elements(handle: u32) -> Vec<u8> {
     with(handle, |engine| {

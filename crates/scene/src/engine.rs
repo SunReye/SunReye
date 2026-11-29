@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
+use crate::checks;
 use crate::draft::Draft;
 use crate::kept::{self, Kept};
 use crate::ops::selection;
@@ -8,8 +9,8 @@ use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
-    Answer, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal,
-    Shading, Warning, document, elements, modules, nearby, pick, reading, shading,
+    Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
+    Refusal, Shading, Warning, document, elements, modules, nearby, pick, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -151,6 +152,14 @@ impl Engine {
     #[must_use]
     pub fn strings(&self) -> Vec<Wired> {
         strings::wired(&self.scene)
+    }
+
+    /// Where the plant's strings are over a limit its inverter types or the profiles handed give
+    /// (ADR 34), as one list. It edits nothing, is no step, and answers during a drag too, the
+    /// scene as last previewed.
+    #[must_use]
+    pub fn check(&self) -> Vec<Check> {
+        checks::of(&self.scene, &self.profiles)
     }
 
     /// The devices' inverter and battery types, as the document carries them.

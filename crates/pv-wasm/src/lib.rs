@@ -115,6 +115,12 @@ mod exports {
         leak_bytes(crate::engine::elements(engine))
     }
 
+    /// Where the plant's strings of engine `engine` are over a limit, during a drag too.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_check(engine: u32) -> u64 {
+        leak_bytes(crate::engine::check(engine))
+    }
+
     /// Hands a reply to the host as `ptr << 32 | len`; the host releases it.
     fn leak_bytes(reply: Vec<u8>) -> u64 {
         let bytes = reply.into_boxed_slice();

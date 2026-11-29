@@ -332,6 +332,23 @@ pub enum Code {
     /// A door would stand off the ground: with a sill, or in a wall whose foot is not on the
     /// ground.
     DoorOffGround,
+    /// A warning: a string's open-circuit voltage at −10 °C exceeds its inverter's maximum DC
+    /// input voltage (ADR 34).
+    OverMaximumVoltage,
+    /// A warning: a string's open-circuit voltage at −10 °C stays under its input's start voltage.
+    UnderStartVoltage,
+    /// A warning: a string's maximum-power voltage at a 70 °C cell lies under its input's window.
+    UnderWindow,
+    /// A warning: a string's maximum-power voltage at −10 °C lies over its input's window.
+    OverWindow,
+    /// A warning: the strings in parallel on an input sum over its maximum current.
+    OverMaximumCurrent,
+    /// A warning: the strings in parallel on an input differ in module count.
+    UnequalStrings,
+    /// A warning: a string names an input its inverter does not have.
+    LackingInput,
+    /// A warning: a string names no inverter or no input.
+    OnNoInput,
     /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
     /// `nearby`.
     DragRunning,
@@ -431,6 +448,27 @@ pub struct Refusal {
 pub struct Warning {
     pub code: Code,
     pub ids: Vec<Id>,
+}
+
+/// A datasheet limit the plant is over (ADR 34); it warns and never refuses.
+///
+/// `ids` are the strings it concerns, those in parallel on an input for the input's; `device` and
+/// `input` are where they are wired, as far as they name them.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(serde::Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub struct Check {
+    pub code: Code,
+    pub ids: Vec<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input: Option<u32>,
+    /// Volts or amperes, as the limit is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub figure: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<f64>,
 }
 
 impl Refusal {

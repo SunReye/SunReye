@@ -1,7 +1,7 @@
 // The in-scene context menu (ADR 31 *Every action in the menu*, #923): the verbs for the
 // selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
 // bring objects add their kinds to the verbs that take them (#909, #910).
-import type { Code } from "@sunreye/scene";
+import type { CheckCode, Code } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
@@ -22,7 +22,7 @@ export type Verb =
   | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
-export type Why = Code | "one_object" | "roof_not_here";
+export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
  * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer

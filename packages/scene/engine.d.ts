@@ -13,6 +13,7 @@ import type {
   WallSpot,
 } from "./operation.d.ts";
 import type { Engine } from "./calls.d.ts";
+import type { Notice } from "./codes.d.ts";
 import type { GroundValues } from "./ground.d.ts";
 import type { ModuleDerived } from "./module.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
@@ -28,6 +29,8 @@ export type * from "./ground.d.ts";
 export type * from "./opening.d.ts";
 
 export type * from "./module.d.ts";
+
+export type * from "./codes.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -113,61 +116,6 @@ export type Derived =
 export interface Reading {
   readonly meshes: ReadonlyMap<Id, Mesh>;
   readonly derived: ReadonlyMap<Id, Derived>;
-}
-
-/** Why the engine refused, for the host to word. */
-export type Code =
-  | "above_wall_top"
-  | "collapsing_face"
-  | "crossed_setback"
-  | "crossing_face"
-  | "crown_on_ground"
-  | "door_off_ground"
-  | "drag_running"
-  | "duplicate_id"
-  | "fixed_face"
-  | "id_beyond_counter"
-  | "invalid_body"
-  | "invalid_colour"
-  | "invalid_key"
-  | "invalid_name"
-  | "invalid_number"
-  | "malformed_document"
-  | "mixed_module_type"
-  | "negative_overhang"
-  | "no_base_edge"
-  | "no_drag"
-  | "no_equal_cut"
-  | "no_free_input"
-  | "no_module_type"
-  | "no_outline"
-  | "no_room"
-  | "no_unwired_module"
-  | "nothing_to_redo"
-  | "nothing_to_undo"
-  | "off_face"
-  | "open_part"
-  | "other_operation"
-  | "overhang_shrunk"
-  | "overlapping_balcony"
-  | "overlapping_module"
-  | "overlapping_opening"
-  | "overlapping_part"
-  | "overlapping_roof_item"
-  | "past_wall_end"
-  | "scene_wired"
-  | "too_few_points"
-  | "type_in_use"
-  | "touching_building"
-  | "unknown_field"
-  | "unknown_format_version"
-  | "unknown_id"
-  | "wrong_kind";
-
-/** A code and the elements it is about. */
-export interface Notice {
-  readonly code: Code;
-  readonly ids: readonly Id[];
 }
 
 /** What a call changed: the changed meshes and the touched elements' values. An empty mesh is
