@@ -70,6 +70,7 @@ A stored scene, shown and never edited. Loads three.js: import it where a scene 
   - `kept`: the local-storage key the browser keeps the view under.
   - `locked?`: the camera stays put and a finger on the canvas scrolls the page; otherwise a drag turns it and the wheel zooms, as in the editor's Select.
   - `label?`: the canvas's accessible name; the package's own words without one.
+  - `connected?`: the loadpoint devices reporting a connected vehicle: once the house is on screen a car parks on each car place naming one, fading in, its upload read by `body?(id)` where it names one.
   - `onready`, `onerror`: the first frame is drawn, or why none will be, a `SceneFailure`: `"webgl2"` where the browser has none, `"failed"` where the engine does not read the document.
 - `speak`, `Locale`: the language the package's words are in; `null` gives back the one Paraglide's local-storage key holds.
 
@@ -84,9 +85,10 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `levels?: Levels`: the filter each of the inspector's levels (`Level`: buildings, surroundings, equipment, modules, strings) puts in force; none for an inspector without levels.
   - `document?`: the stored document the scene opens on; none for an empty scene.
   - `refusal(code)`: a refusal's code in the consumer's words.
+  - `garage?: Garage`: what a car place's inspector offers: the plant's EVCC loadpoints (`Loadpoint`: the core's device id and its name), and `upload(glb)`, which stores a car body through the host and answers `{ body }`, its SHA-256, or `{ why }` in the consumer's words. Without one no loadpoint is offered and no body uploaded.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
 - `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
-- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`.
+- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`.
 
 ## `@sunreye/builder/canvas`
 
