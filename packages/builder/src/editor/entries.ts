@@ -11,9 +11,9 @@ export type Entry =
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
-      /** A part's eave height above what it stands on, a roof face's pitch, a building's or
-       * part's measure, an opening's or an obstacle's size. */
-      readonly field: "eaveHeight" | "pitch" | Measure | Sizing | GroundSizing;
+      /** A part's eave height above what it stands on, a roof face's pitch or setback, a
+       * building's or part's measure, an opening's or an obstacle's size. */
+      readonly field: "eaveHeight" | "pitch" | "setback" | Measure | Sizing | GroundSizing;
       readonly value: number;
     };
 
@@ -29,6 +29,8 @@ export function settingOf(
   const { id, field, value } = entry;
 
   if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
+
+  if (field === "setback") return { op: "set", ids: [id], property: "setback", value };
 
   if (isSizing(field)) return sizing(id, field, value);
 

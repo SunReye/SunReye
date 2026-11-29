@@ -8,7 +8,7 @@ import type { GroundSizing } from "./obstacle-handles.ts";
 import type { Inspected } from "./picking.ts";
 import { ROOF_KIND_LIST } from "./roof-kinds.ts";
 
-export type Field = "eaveHeight" | "pitch" | Measure | Sizing | GroundSizing;
+export type Field = "eaveHeight" | "pitch" | "setback" | Measure | Sizing | GroundSizing;
 
 /** One row: a number shown with `digits` decimals, typed into where it has a field. */
 export interface Shown {
@@ -137,13 +137,14 @@ const rowsOf = (one: Inspected, own: Measured | undefined): readonly Shown[] =>
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
   inspected.some((one) => placeless(one)) ? [m.editor_needs_new_place()] : [];
 
-/** A roof face's pitch to type, and its areas. */
+/** A roof face's pitch and setback to type, and its areas. */
 const faceOf = (values: Extract<Inspected["values"], { kind: "face" }>): Group => ({
   title: m.editor_roof(),
   rows: [
     { label: m.editor_pitch(), field: "pitch", value: values.pitch, digits: 1, unit: "°" },
     { label: m.editor_area(), value: values.area, digits: 1, unit: "m²" },
     { label: m.editor_module_area(), value: values.moduleArea, digits: 1, unit: "m²" },
+    metres(m.editor_setback(), values.setback, "setback"),
   ],
 });
 

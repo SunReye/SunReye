@@ -3,9 +3,11 @@
 // module field under its building; a module picked is titled so. Every test names its mode
 // (ADR 31).
 import { expect, test } from "bun:test";
+import { groupsOf } from "../../../../../../packages/builder/src/editor/fields.ts";
 import { titlesOf } from "../../../../../../packages/builder/src/editor/row-words.ts";
-import { bench, clickAt, documentOf } from "./editor.harness.ts";
-import { ROOF, row, TYPED } from "./modules.harness.ts";
+import { bench, clickAt, documentOf, key } from "./editor.harness.ts";
+import { applied } from "./line.harness.ts";
+import { ROOF, row, SOUTH, TYPED } from "./modules.harness.ts";
 
 /** A typed roof with a row of two modules, 15 and 16, in field 14 on the south face. */
 const laid = (): string => documentOf(ROOF, TYPED, row([2, 6.5], [3.5, 6.5]));
@@ -28,4 +30,38 @@ test("in Select a module picked in Module is titled a module", () => {
 
   expect(editor.view.selection).toEqual([15]);
   expect(titlesOf(editor.view).title).toBe("Modul");
+});
+
+test("in Select a roof face's setback shows in the inspector, typed in as one undo step", () => {
+  const { editor, engine, calls } = bench(documentOf(ROOF, TYPED));
+
+  const setback = (): number | undefined => {
+    const reading = engine.read([SOUTH]);
+    const value = "refused" in reading ? undefined : reading.derived.get(SOUTH);
+
+    return value?.kind === "face" ? value.setback : undefined;
+  };
+
+  editor.filter("module");
+  clickAt(editor, [5, 4.5, 6.5]);
+
+  const [face] = editor.view.inspected;
+
+  expect(face === undefined ? [] : groupsOf(face)[0]?.rows).toContainEqual({
+    label: "Abstand zum Rand",
+    field: "setback",
+    value: 0.3,
+    digits: 2,
+    unit: "m",
+  });
+
+  calls.length = 0;
+  editor.enter({ id: SOUTH, field: "setback", value: 0.5 });
+
+  expect(applied(calls)).toEqual([{ op: "set", ids: [SOUTH], property: "setback", value: 0.5 }]);
+  expect(setback()).toBe(0.5);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(setback()).toBe(0.3);
 });
