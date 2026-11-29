@@ -67,8 +67,13 @@ export interface Wiring {
   readonly types: readonly TypeName[];
   /** The modules in no string, in id order: the level's last row counts and selects them. */
   readonly loose: readonly Id[];
-  /** The roof faces that hold modules in no string, each with how many: auto-stringing's. */
-  readonly unstrung: readonly { readonly face: Id; readonly modules: number }[];
+  /** The roof faces that hold modules in no string, each with its number among its building's
+   * faces, as the Modules level lists it, and how many: auto-stringing's. */
+  readonly unstrung: readonly {
+    readonly face: Id;
+    readonly number: number;
+    readonly modules: number;
+  }[];
   /** The string picked: Wire offers it first. */
   readonly picked?: Id;
 }
@@ -186,6 +191,14 @@ export function looseOf(engine: Pick<Engine, "read">, elements: readonly Element
   });
 }
 
+/** Face `face`'s place among its building's faces in `elements`, from 1. */
+function numberOf(elements: readonly Element[], face: Id): number {
+  const building = elements.find(({ id }) => id === face)?.building;
+  const faces = elements.filter((each) => each.kind === "face" && each.building === building);
+
+  return faces.findIndex(({ id }) => id === face) + 1;
+}
+
 /** The roof faces the fields of the `loose` modules lie on, each with how many of them. */
 export function unstrungOf(
   engine: Pick<Engine, "read">,
@@ -211,7 +224,7 @@ export function unstrungOf(
 
   return [...counts.keys()]
     .toSorted((a, b) => a - b)
-    .map((face) => ({ face, modules: counts.get(face) ?? 0 }));
+    .map((face) => ({ face, number: numberOf(elements, face), modules: counts.get(face) ?? 0 }));
 }
 
 /** The document's module types among `elements`, by name. */

@@ -25,6 +25,8 @@ import { WireDraw, type Strung } from "./wire-draw.ts";
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };
 
+const NONE: readonly Id[] = [];
+
 /** Metres a helper lies over the ground, so the floor does not cut it. */
 const OVER = 0.02;
 
@@ -94,7 +96,7 @@ export class Marks {
 
   /** Wire's `strings`, tinted and their wiring order drawn, and the modules `toWire` outlined;
    * no strings outside Wire. */
-  wire(strings: readonly Strung[] | undefined, toWire: readonly Id[] = []): void {
+  wire(strings: readonly Strung[] | undefined, toWire: readonly Id[] = NONE): void {
     this.#wires.draw(strings, toWire);
   }
 

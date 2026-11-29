@@ -178,6 +178,7 @@ export class Editor {
 
     const { views, surfaces } = this.#parts;
 
+    // A string's row picks it, and enters Wire where the filter offers it.
     if (surfaces.listing.stringing.pick(id)) this.#wire();
     else if (surfaces.listing.select(id)?.kind === "face") views.roof(views.first, id);
 
@@ -204,6 +205,8 @@ export class Editor {
 
   /** Enters Wire where the editor is in another mode, and has it take `action`. */
   #wire(action?: Wiring): void {
+    if (!this.#modes.includes("wire")) return;
+
     if (this.#mode !== "wire") this.#choose("wire");
 
     if (action !== undefined) this.#chosen.act?.(action, this.#desk(this.#parts.views.first));

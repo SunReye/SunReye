@@ -44,6 +44,8 @@ export class WireDraw {
   readonly #marker = new SphereGeometry(MARKER, 12, 8);
   #strings: readonly Strung[] | undefined;
   #toWire: readonly Id[] = [];
+  /** The modules are tinted: Wire is drawn. */
+  #drawn = false;
   /** What the lines and markers drawn hold on the GPU. */
   #held: { dispose: () => void }[] = [];
 
@@ -56,18 +58,25 @@ export class WireDraw {
   /** Draws `strings` and the modules `toWire`; no strings, outside Wire, draws nothing. The same
    * ones again change nothing. */
   draw(strings: readonly Strung[] | undefined, toWire: readonly Id[]): void {
-    if (strings === this.#strings && toWire === this.#toWire) return;
+    const before = this.#toWire;
+    const same = toWire.length === before.length && toWire.every((id, at) => id === before[at]);
+
+    if (strings === this.#strings && same) return;
 
     this.#strings = strings;
     this.#toWire = toWire;
     this.trace();
   }
 
-  /** Draws again from the modules' places: after an answer, which may have moved them. */
+  /** Draws again from the modules' places: after an answer, which may have moved them. Outside
+   * Wire, with nothing drawn, it does nothing. */
   trace(): void {
     const strings = this.#strings;
 
+    if (strings === undefined && !this.#drawn) return;
+
     this.#clear();
+    this.#drawn = strings !== undefined;
 
     if (strings === undefined) {
       this.#modules.tint();

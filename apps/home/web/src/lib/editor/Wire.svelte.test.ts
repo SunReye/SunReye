@@ -94,11 +94,13 @@ test("the Strings level enters Wire, and the modules in no string are wired into
 
 test("a face holding modules in no string is auto-strung from the Strings level", async () => {
   await wiring();
-  await userEvent.click(page.getByRole("button", { name: "Automatisch verdrahten (3 Module)" }));
+  await userEvent.click(
+    page.getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" }),
+  );
 
   await expect.element(page.getByRole("button", { name: "String 1 3 Module" })).toBeVisible();
   await expect
-    .element(page.getByRole("button", { name: "Automatisch verdrahten (3 Module)" }))
+    .element(page.getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" }))
     .not.toBeInTheDocument();
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))

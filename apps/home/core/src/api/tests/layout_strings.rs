@@ -455,6 +455,44 @@ async fn a_read_between_two_saves_of_an_open_editor_takes_no_string_from_it() {
     );
 }
 
+/// Lays a row of three modules on a Satteldach's south face, which falls at 45°, and wires
+/// them into the one string `engine` holds.
+fn wire_on_a_roof(engine: &mut Engine) {
+    let listed = |engine: &Engine, kind| {
+        let elements = engine.elements();
+
+        elements
+            .iter()
+            .filter(|element| element.kind == kind)
+            .map(|element| element.id.0)
+            .collect::<Vec<u64>>()
+    };
+    let string = listed(engine, sunreye_scene::Kind::PvString)[0];
+
+    apply(
+        engine,
+        &json!({
+            "op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8,
+            "eaveHeight": 3, "top": 7
+        }),
+    );
+
+    // The south face is the roof's first.
+    let face = listed(engine, sunreye_scene::Kind::Face)[0];
+
+    apply(
+        engine,
+        &json!({"op": "layRow", "face": face, "start": [2, 6.5], "end": [4.4, 6.5]}),
+    );
+
+    let modules = listed(engine, sunreye_scene::Kind::Module);
+
+    apply(
+        engine,
+        &json!({"op": "wire", "ids": modules, "into": string}),
+    );
+}
+
 #[tokio::test]
 async fn a_string_stored_before_the_editor_wired_through_placed_modules_keeps_its_id_and_input() {
     let dir = tempfile::tempdir().unwrap();
@@ -467,37 +505,12 @@ async fn a_string_stored_before_the_editor_wired_through_placed_modules_keeps_it
             &[string(None, "south", &module, 2, 90.0)],
         )
         .await;
+    // The string is written in, typed: 16 modules at 35° facing west.
     let served = core.served(&set_cookie, FIRST).await;
     let mut engine = Engine::default();
 
     engine.load(served["document"].as_str().unwrap()).unwrap();
-
-    // The string written in, typed: 16 modules at 35° facing west.
-    let south = engine.elements().iter().find_map(|element| {
-        (element.kind == sunreye_scene::Kind::PvString).then_some(element.id.0)
-    });
-    let roof = json!({
-        "op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8,
-        "eaveHeight": 3, "top": 7
-    });
-    let answer = engine
-        .apply(&serde_json::from_value(roof).unwrap())
-        .unwrap();
-    // The Satteldach's south face is its first, falling at 45°.
-    let face = engine.elements().iter().find_map(|element| {
-        let made = answer.created.contains(&element.id);
-
-        (made && element.kind == sunreye_scene::Kind::Face).then_some(element.id.0)
-    });
-    let row = json!({"op": "layRow", "face": face, "start": [2, 6.5], "end": [4.4, 6.5]});
-    let laid = engine.apply(&serde_json::from_value(row).unwrap()).unwrap();
-    // The field's id comes before its modules'.
-    let modules: Vec<u64> = laid.created.iter().skip(1).map(|id| id.0).collect();
-
-    apply(
-        &mut engine,
-        &json!({"op": "wire", "ids": modules, "into": south}),
-    );
+    wire_on_a_roof(&mut engine);
 
     let saved = core
         .save(&set_cookie, SECOND, &engine.save().unwrap())

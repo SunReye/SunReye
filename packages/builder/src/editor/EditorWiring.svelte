@@ -1,7 +1,8 @@
 <!--
   Wire's toolbar (ADR 35 *Wiring a selection*, #960): while modules are to wire it says how many
   and offers each string, the one the Strings level picked first, a new string, unwiring and
-  dropping them, each as the menu does. One row that never wraps: what does not fit scrolls.
+  dropping them, each as the menu does. One of them is the primary: the string picked, else the
+  new one. One row that never wraps: what does not fit scrolls.
 -->
 <script lang="ts">
   import X from "@lucide/svelte/icons/x";
@@ -13,6 +14,9 @@
   let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
 
   const count = $derived(view.toWire?.length ?? 0);
+
+  /** What one tap most likely means: into the string picked, else into a new one. */
+  const primary = $derived(view.wiring?.picked ?? "new");
 
   /** Every string, the one picked first. */
   const strings = $derived(
@@ -33,7 +37,7 @@
     </span>
     {#each strings as string (string.id)}
       <Button
-        variant={string.id === view.wiring?.picked ? "secondary" : "ghost"}
+        variant={string.id === primary ? "default" : "ghost"}
         size="sm"
         class="shrink-0 gap-2"
         onclick={() => {
@@ -45,7 +49,7 @@
       </Button>
     {/each}
     <Button
-      variant="ghost"
+      variant={primary === "new" ? "default" : "ghost"}
       size="sm"
       class="shrink-0"
       onclick={() => {

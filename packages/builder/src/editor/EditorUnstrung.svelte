@@ -1,7 +1,7 @@
 <!--
   The foot of the Strings level (ADR 35 *The Strings group*, *Auto-stringing*, #960): a last row
   that counts the modules in no string and selects them, and for each roof face that holds some,
-  "Automatisch verdrahten", one undo step.
+  by its number on the Modules level, "automatisch verdrahten", one undo step.
 -->
 <script lang="ts">
   import Cable from "@lucide/svelte/icons/cable";
@@ -27,7 +27,7 @@
     {m.editor_wire_loose({ count: wiring.loose.length })}
   </Button>
 {/if}
-{#each wiring.unstrung as { face, modules } (face)}
+{#each wiring.unstrung as { face, number, modules } (face)}
   <Button
     variant="outline"
     size="sm"
@@ -37,6 +37,6 @@
     }}
   >
     <Cable />
-    {m.editor_wire_auto_modules({ count: modules })}
+    {m.editor_wire_auto_face({ number, count: modules })}
   </Button>
 {/each}

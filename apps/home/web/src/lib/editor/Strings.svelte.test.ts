@@ -94,12 +94,14 @@ test("the last row counts the modules in no string and selects them, and a face 
   const { acted, shown } = rendered({
     ...WIRING,
     loose: [15, 16, 17],
-    unstrung: [{ face: 11, modules: 3 }],
+    unstrung: [{ face: 11, number: 1, modules: 3 }],
   });
 
   await shown;
   await page.getByRole("button", { name: "3 Module ohne String" }).click();
-  await page.getByRole("button", { name: "Automatisch verdrahten (3 Module)" }).click();
+  await page
+    .getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" })
+    .click();
 
   expect(acted).toEqual(["wire.loose", "wire.auto.11"]);
 });

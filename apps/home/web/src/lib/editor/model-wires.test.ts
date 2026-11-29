@@ -128,3 +128,30 @@ test("in Wire the lines follow a module an answer moved", () => {
 
   expect(cornersOf(named(wires, "order")[0])[1]).toEqual([2, 6.05, 5.03]);
 });
+
+test("in Wire what is drawn stays while the same strings and modules to wire are shown again", () => {
+  const { wires } = wired();
+
+  wires.draw(STRINGS, []);
+
+  const [drawn] = wires.group.children;
+
+  // Each view state brings its own empty list.
+  wires.draw(STRINGS, []);
+  wires.draw(STRINGS, []);
+
+  expect(wires.group.children[0]).toBe(drawn);
+});
+
+test("outside Wire neither a view state nor an answer colours the modules again", () => {
+  const { model, wires } = wired();
+
+  wires.draw(undefined, []);
+
+  const coloured = model.modules.mesh.instanceColor?.version;
+
+  wires.draw(undefined, []);
+  wires.trace();
+
+  expect(model.modules.mesh.instanceColor?.version).toBe(coloured);
+});
