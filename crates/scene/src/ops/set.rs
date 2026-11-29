@@ -293,13 +293,7 @@ impl Set {
             modules::turned(draft.scene, &self.ids, |_| orientation);
         }
 
-        self.fitted(draft.scene)?;
-
-        let field = |(_, target): &(Id, Option<Target>)| *target == Some(Target::Field);
-
-        if matches!(self.property, Property::ModuleType(_)) && targets.iter().any(field) {
-            strings::retyped(draft.scene)?;
-        }
+        self.settled(draft.scene)?;
 
         for on in &mut draft.scene.ground {
             if self.ids.contains(&on.id()) {
@@ -329,6 +323,19 @@ impl Set {
                     .filter(|id| self.ids.contains(id))
                     .collect(),
             )?;
+        }
+
+        Ok(())
+    }
+
+    /// Refuses a module the set leaves where it does not fit, and a field's module type where
+    /// one of its strings also runs through a field of another; else its strings take it
+    /// (ADR 34).
+    fn settled(&self, scene: &mut Scene) -> Result<(), Refusal> {
+        self.fitted(scene)?;
+
+        if matches!(self.property, Property::ModuleType(_)) {
+            strings::retyped(scene)?;
         }
 
         Ok(())

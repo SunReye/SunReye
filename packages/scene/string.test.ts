@@ -69,3 +69,74 @@ test("an inverter's inputs come from its type, else from the profile limits hand
   expect([engine.inputs(7), engine.inputs(8), engine.inputs(9)]).toEqual([2, 3, null]);
   expect(engine.save()).not.toContain("500");
 });
+
+const DATASHEET = {
+  name: "AIKO-A440-MAH54Db",
+  pmax: 440,
+  vmp: 34.38,
+  imp: 12.8,
+  voc: 40.82,
+  isc: 13.92,
+  powerCoefficient: -0.26,
+  voltageCoefficient: -0.22,
+  currentCoefficient: 0.05,
+  width: 1.134,
+  height: 1.757,
+  bypassDiodes: 3,
+};
+
+/** A Satteldach whose south face is 11, with field 14 of modules 15 to 17 on it. */
+function laid(): Engine {
+  const engine = openEngine(instance.exports);
+
+  applied(engine, {
+    op: "placeRoof",
+    roof: "satteldach",
+    corner: [0, 0],
+    width: 10,
+    depth: 8,
+    eaveHeight: 3,
+    top: 7,
+  });
+  applied(engine, { op: "addType", type: { kind: "module", ...DATASHEET } });
+  applied(engine, { op: "layRow", face: 11, start: [2, 6.5], end: [4.4, 6.5] });
+
+  return engine;
+}
+
+const modulesOf = (engine: Readonly<Engine>, id: number): readonly number[] | undefined => {
+  const read = engine.read([id]);
+  const value = "refused" in read ? undefined : read.derived.get(id);
+
+  return value?.kind === "string" ? value.modules : undefined;
+};
+
+test("modules are wired into a new string the answer names, in order, and unwired again", () => {
+  const engine = laid();
+  const answer = applied(engine, { op: "wire", ids: [16, 15], into: "new" });
+  const [string = 0] = answer.created;
+
+  expect(modulesOf(engine, string)).toEqual([16, 15]);
+  expect(answer.changed.derived.get(15)).toMatchObject({ kind: "module", string });
+
+  applied(engine, { op: "wire", ids: [17], into: string });
+  applied(engine, { op: "unwire", ids: [16] });
+
+  expect(modulesOf(engine, string)).toEqual([15, 17]);
+});
+
+test("auto-stringing wires a face's unwired modules to the free inputs of the limits handed", () => {
+  const engine = laid();
+
+  // A window up to 80 V takes two of the module in series.
+  engine.hand({ 8: { maxInputVoltage: 1000, inputs: [{ ...INPUT, maxVoltage: 80 }] } });
+
+  const answer = applied(engine, { op: "autoString", face: 11 });
+  const [string = 0] = answer.created;
+
+  expect(modulesOf(engine, string)).toEqual([15, 16]);
+  expect(answer.warnings).toEqual([{ code: "no_equal_cut", ids: [17] }]);
+  expect(engine.apply({ op: "autoString", face: 12 })).toEqual({
+    refused: { code: "no_unwired_module", ids: [12] },
+  });
+});

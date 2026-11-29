@@ -2,16 +2,16 @@
 //! them. A string is scene-wired, its modules placed and in wiring order, or typed, a count and
 //! a plane entered on the Strings level; never both.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use sunreye_catalogue::modules::Datasheet;
-use sunreye_pv::{BatteryType, InverterType, MpptInput};
+use sunreye_pv::{BatteryType, InverterLimits, InverterType, MpptInput};
 
-use crate::{Code, Id, Refusal};
 use crate::modules;
 use crate::roof::{self, Frame};
 use crate::scene::{Building, Scene};
+use crate::{Code, Id, Refusal};
 
 /// The most modules a typed string counts: the core stores a count in 16 bits.
 const MOST: u32 = 65_535;
@@ -312,4 +312,54 @@ pub fn inputs(scene: &Scene, profiles: &BTreeMap<u32, Limits>, device: u32) -> O
         .get(&device)
         .map(|typed| typed.inputs.len())
         .or_else(|| profiles.get(&device).map(|limits| limits.inputs.len()))
+}
+
+/// The inverter auto-stringing wires to (ADR 31): the first by device id that lists inputs, in
+/// its type in `scene`, else in the `profiles` handed, with its limits as `pv` cuts by them.
+pub fn first_inverter(
+    scene: &Scene,
+    profiles: Option<&BTreeMap<u32, Limits>>,
+) -> Option<(u32, InverterLimits)> {
+    let typed = scene.inverter_types.keys();
+    let devices: BTreeSet<u32> = typed
+        .chain(profiles.into_iter().flat_map(BTreeMap::keys))
+        .copied()
+        .collect();
+
+    devices.into_iter().find_map(|device| {
+        let limits = scene.inverter_types.get(&device).map_or_else(
+            || {
+                let limits = profiles?.get(&device)?;
+                let own = InverterType {
+                    maker: String::new(),
+                    model: String::new(),
+                    maker_country: None,
+                    made_in: None,
+                    max_input_voltage: limits.max_input_voltage,
+                    ac_rating: 0.0,
+                    efficiency: 0.0,
+                    inputs: limits.inputs.clone(),
+                };
+
+                Some(InverterLimits::from(&own))
+            },
+            |typed| Some(InverterLimits::from(typed)),
+        )?;
+        let lists = limits
+            .inputs
+            .as_ref()
+            .is_some_and(|inputs| !inputs.is_empty());
+
+        lists.then_some((device, limits))
+    })
+}
+
+/// The inputs of inverter `device` that strings of `scene` name.
+pub fn inputs_taken(scene: &Scene, device: u32) -> Vec<u32> {
+    let own = scene
+        .strings
+        .iter()
+        .filter(|string| string.device == Some(device));
+
+    own.filter_map(|string| string.input).collect()
 }

@@ -1,0 +1,126 @@
+use serde::Deserialize;
+use sunreye_pv::{Unwired, cut_strings};
+
+use crate::draft::Draft;
+use crate::modules::serpentine::serpentine;
+use crate::scene::Scene;
+use crate::strings::{self, PvString};
+use crate::{Code, Id, Refusal, modules};
+
+/// Wires a roof face's unwired modules into new strings at once (ADR 31, ADR 35).
+///
+/// Each field on it apart, in a serpentine, cut by `pv` over the free inputs of the first
+/// inverter that lists its inputs; without one, into one string on no input. It never changes a
+/// wired module.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AutoString {
+    pub face: Id,
+}
+
+/// One field's unwired modules in wiring order, and the type they are of.
+struct Run {
+    module_type: Id,
+    modules: Vec<Id>,
+}
+
+impl AutoString {
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let runs = self.runs(draft.scene)?;
+        let refuse = |code| Refusal {
+            code,
+            ids: vec![self.face],
+        };
+
+        if runs.is_empty() {
+            return Err(refuse(Code::NoUnwiredModule));
+        }
+
+        let Some((device, limits)) = strings::first_inverter(draft.scene, draft.limits()) else {
+            for run in runs {
+                strung(draft, &run, None, run.modules.clone());
+            }
+
+            return Ok(());
+        };
+        let groups: Vec<Unwired> = runs
+            .iter()
+            .map(|run| Unwired {
+                count: run.modules.len(),
+                module: modules::datasheet(&draft.scene.module_types, run.module_type)
+                    .map(sunreye_catalogue::modules::Datasheet::model),
+            })
+            .collect();
+        let taken = strings::inputs_taken(draft.scene, device);
+        let cuts = cut_strings(&groups, &limits, &taken);
+
+        if cuts.iter().all(|cut| cut.strings.is_empty()) {
+            return Err(refuse(Code::NoFreeInput));
+        }
+
+        for (run, cut) in runs.iter().zip(cuts) {
+            let mut left = run.modules.iter().copied();
+
+            for made in &cut.strings {
+                let modules = left.by_ref().take(made.modules).collect();
+
+                strung(draft, run, Some((device, made.input)), modules);
+            }
+
+            left_over(draft, cut.strings.is_empty(), left.collect());
+        }
+
+        Ok(())
+    }
+
+    /// Each field on the face that holds unwired modules, as a run.
+    fn runs(&self, scene: &Scene) -> Result<Vec<Run>, Refusal> {
+        let found = scene.buildings.iter().find_map(|building| {
+            let part = building.parts.iter().find(|part| part.roofed(self.face))?;
+
+            Some((building, part.id))
+        });
+        let (building, part) =
+            found.ok_or_else(|| Refusal::missing(scene.ids().contains(&self.face), self.face))?;
+        let fields = building
+            .fields
+            .iter()
+            .filter(|field| field.face() == (part, self.face));
+        let runs = fields.map(|field| Run {
+            module_type: field.module_type,
+            modules: serpentine(field, &scene.module_types, |module| {
+                strings::of(scene, module).is_none()
+            }),
+        });
+
+        Ok(runs.filter(|run| !run.modules.is_empty()).collect())
+    }
+}
+
+/// Warns of the modules `left` in no string: no input reached their field, where `unreached`,
+/// else no cut of equal strings holds them.
+fn left_over(draft: &mut Draft<'_>, unreached: bool, left: Vec<Id>) {
+    let code = if unreached {
+        Code::NoFreeInput
+    } else {
+        Code::NoEqualCut
+    };
+
+    if !left.is_empty() {
+        draft.warn(code, left);
+    }
+}
+
+/// A new string of `modules` of `run`'s type, on `input` of a device or on none.
+fn strung(draft: &mut Draft<'_>, run: &Run, input: Option<(u32, u32)>, modules: Vec<Id>) {
+    let id = draft.id();
+    let name = strings::unused_name(draft.scene);
+
+    draft.scene.strings.push(PvString {
+        device: input.map(|(device, _)| device),
+        input: input.map(|(_, input)| input),
+        module_type: Some(run.module_type),
+        modules,
+        ..PvString::new(id, name)
+    });
+}

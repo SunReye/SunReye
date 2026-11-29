@@ -76,7 +76,41 @@ export interface FieldHandle {
   readonly value: number;
 }
 
-export type ModuleOperation = AddType | LayRow | FillFace | AddString;
+/** Puts placed modules after a string's last, in the order given: one named twice counts once,
+ * one in another string leaves it, one already in the string moves to its end. `"new"` makes a
+ * string of their field's module type on no input, named "String" and one past the number of
+ * strings, which `created` names. The modules are all of one type, the string's own modules'
+ * where it has any (`mixed_module_type`, naming those of another). A string without placed
+ * modules takes any type: wired, it loses its typed count, tilt and azimuth. */
+export interface Wire {
+  readonly op: "wire";
+  /** Modules. */
+  readonly ids: readonly Id[];
+  readonly into: Id | "new";
+}
+
+/** Takes placed modules out of their strings, whose rest close up; one in no string is passed
+ * by. A string emptied counts 0, which `set` may type again. */
+export interface Unwire {
+  readonly op: "unwire";
+  /** Modules. */
+  readonly ids: readonly Id[];
+}
+
+/** Wires a roof face's modules in no string into new strings at once, each field on it apart,
+ * in a serpentine row by row from the lower left. The strings go to the inputs no string names
+ * of the first inverter by device id that lists inputs, in its type in the document, else in
+ * the limits handed, cut by its limits; without such an inverter, into one string on no input.
+ * It never changes a wired module. Refused, naming the face: `no_unwired_module`,
+ * `no_free_input`. Warns, naming the modules left in no string: `no_equal_cut`, and
+ * `no_free_input` for a field the inputs did not reach. */
+export interface AutoString {
+  readonly op: "autoString";
+  /** A roof face, or a fixed one. */
+  readonly face: Id;
+}
+
+export type ModuleOperation = AddType | LayRow | FillFace | AddString | Wire | Unwire | AutoString;
 
 /** A module type, as the document carries it. `delete` with its id is refused while a field or a
  * string is of it (`type_in_use`, naming them). */

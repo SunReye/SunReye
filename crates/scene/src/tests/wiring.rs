@@ -41,10 +41,7 @@ fn modules_wired_take_the_places_after_the_strings_last_in_the_order_given_as_on
     assert_eq!(read(&engine, 18)["modules"], json!([16, 17, 15]));
     assert_eq!(read(&engine, 15)["string"], json!(18));
     // The answer carries each module's new string, so a host tints it at once.
-    assert_eq!(
-        json!(answer.changed.derived[&Id(15)]),
-        read(&engine, 15),
-    );
+    assert_eq!(json!(answer.changed.derived[&Id(15)]), read(&engine, 15),);
     assert_eq!(engine.kept(), engine.fresh());
     super::reloads(&engine);
 
@@ -264,7 +261,10 @@ fn a_fields_module_type_set_is_its_strings_type_too() {
     apply(&mut engine, &set(14, "moduleType", &json!(19))).unwrap();
 
     assert_eq!(read(&engine, 18)["moduleType"], json!(19));
-    assert_eq!(json!(engine.strings())[0]["moduleType"]["name"], json!("Other 400"));
+    assert_eq!(
+        json!(engine.strings())[0]["moduleType"]["name"],
+        json!("Other 400")
+    );
     // Nothing is of the first type any more: it goes.
     apply(&mut engine, &json!({"op": "delete", "ids": [13]})).unwrap();
     super::reloads(&engine);
@@ -297,7 +297,8 @@ fn a_moved_wired_module_keeps_its_string_and_its_place_in_the_order() {
 fn every_edit_that_removes_modules_unwires_them_in_the_same_step() {
     // A field's side pulled in over module 17.
     let mut engine = wired();
-    let pulled = json!({"op": "resize", "handle": "field", "id": 14, "side": "right", "value": -1.0});
+    let pulled =
+        json!({"op": "resize", "handle": "field", "id": 14, "side": "right", "value": -1.0});
 
     apply(&mut engine, &pulled).unwrap();
 

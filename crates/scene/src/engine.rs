@@ -169,7 +169,12 @@ impl Engine {
     pub fn apply(&mut self, operation: &Operation) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id, warnings) = ran(operation, &self.scene, self.next_id, false)?;
+        let (scene, next_id, warnings) = ran(
+            operation,
+            &self.scene,
+            (self.next_id, &self.profiles),
+            false,
+        )?;
         let kept = Kept::after(&[(&self.scene, &self.kept)], &scene);
         let answer = Answer {
             warnings,
@@ -217,7 +222,8 @@ impl Engine {
             return Err(Refusal::of(Code::OtherOperation));
         }
 
-        let (scene, next_id, warnings) = ran(operation, &drag.scene, drag.next_id, true)?;
+        let (scene, next_id, warnings) =
+            ran(operation, &drag.scene, (drag.next_id, &self.profiles), true)?;
         let sources = [(&self.scene, &self.kept), (&drag.scene, &drag.kept)];
         let kept = Kept::after(&sources, &scene);
         let answer = Answer {
@@ -460,15 +466,17 @@ impl Engine {
 }
 
 /// `scene` and its id counter after `operation`, and what it warned of; `dragged` where it is a
-/// drag's preview.
+/// drag's preview. `profiles` are the limits the host handed.
 fn ran(
     operation: &Operation,
     before: &Scene,
-    next_id: u64,
+    (next_id, profiles): (u64, &BTreeMap<u32, Limits>),
     dragged: bool,
 ) -> Result<(Scene, u64, Vec<Warning>), Refusal> {
     let (mut scene, mut next_id) = (before.clone(), next_id);
-    let mut draft = Draft::new(&mut scene, &mut next_id).dragged(dragged);
+    let mut draft = Draft::new(&mut scene, &mut next_id)
+        .dragged(dragged)
+        .handed(profiles);
 
     operation.run(&mut draft)?;
 

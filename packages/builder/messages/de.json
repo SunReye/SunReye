@@ -342,5 +342,9 @@
   "editor_string_tilt": "Neigung",
   "editor_string_azimuth": "Ausrichtung",
   "editor_string_loss": "Verluste",
-  "editor_string_delete": "{name} löschen"
+  "editor_string_delete": "{name} löschen",
+  "editor_refusal_mixed_module_type": "Ein String führt nur durch Module eines Typs.",
+  "editor_refusal_no_unwired_module": "Auf dieser Dachfläche liegt kein Modul ohne String.",
+  "editor_refusal_no_free_input": "Kein Eingang des Wechselrichters ist frei.",
+  "editor_refusal_no_equal_cut": "Diese Module bleiben ohne String: Gleich lange Strings fassen sie nicht."
 }

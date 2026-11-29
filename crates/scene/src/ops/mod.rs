@@ -45,6 +45,7 @@ mod add_roof_item;
 mod add_string;
 mod add_type;
 mod add_wall_item;
+mod auto_string;
 mod delete;
 mod delete_point;
 mod draw_line;
@@ -75,6 +76,7 @@ operations! {
     add_string::AddString,
     add_type::AddType,
     add_wall_item::AddWallItem,
+    auto_string::AutoString,
     delete::Delete,
     delete_point::DeletePoint,
     draw_line::DrawLine,
@@ -144,6 +146,7 @@ impl Operation {
             | Self::AddString(_)
             | Self::AddType(_)
             | Self::AddWallItem(_)
+            | Self::AutoString(_)
             | Self::DrawLine(_)
             | Self::DrawRectangle(_)
             | Self::FillFace(_)

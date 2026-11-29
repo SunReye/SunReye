@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
 use crate::draft::Draft;
-use crate::strings::PvString;
 use crate::scene::Scene;
+use crate::strings::PvString;
 use crate::{Code, Id, Refusal, modules, strings};
 
 /// Puts placed modules after a string's last, in the order given (ADR 31, ADR 34): one named
@@ -75,7 +75,7 @@ impl Wire {
             WireInto::New(New::New) => None,
         };
         let of = |module: &Id| strings::type_of(scene, *module);
-        let module_type = kept.or(modules.first()).and_then(of);
+        let module_type = kept.or_else(|| modules.first()).and_then(of);
         let other: Vec<Id> = modules
             .iter()
             .copied()

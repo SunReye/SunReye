@@ -7,6 +7,7 @@ pub mod fit;
 pub mod free;
 pub mod laying;
 pub mod moving;
+pub mod serpentine;
 pub mod settle;
 mod sheet;
 pub mod sizing;

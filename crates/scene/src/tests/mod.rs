@@ -2,6 +2,7 @@
 
 mod alone;
 mod arms;
+mod auto_string;
 mod balconies;
 mod balcony_look;
 mod benchmark;
@@ -77,8 +78,8 @@ mod traced_dormers;
 mod traced_valley;
 mod undo;
 mod valley;
-mod wiring;
 mod wire;
+mod wiring;
 
 /// A plan position: x and z.
 type Flat = [f64; 2];

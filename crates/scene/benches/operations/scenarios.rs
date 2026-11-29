@@ -42,9 +42,6 @@ pub struct Scenario {
 /// # Errors
 /// Where an operation's arguments are no longer the ones it takes.
 pub fn scenarios() -> Result<Vec<Scenario>, Error> {
-    // A Pultdach's outline there, drawn as points 88 to 91 and lines 92 to 95.
-    let outline =
-        json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]});
     let window = json!({"kind": "opening", "opening": "window"});
     let alone = [
         json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
@@ -52,9 +49,10 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "addString", "name": "Süd"}),
         json!({"op": "addType", "type": module_type()}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
+        json!({"op": "autoString", "face": 30}),
         json!({"op": "delete", "ids": [26]}),
         json!({"op": "deletePoint", "point": 88}),
-        outline.clone(),
+        outline(),
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
         json!({"op": "duplicate", "ids": [13]}),
         json!({"op": "extendFence", "fence": 88, "to": [30, 25]}),
@@ -76,42 +74,42 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "unwire", "ids": [90]}),
         json!({"op": "wire", "ids": [90, 91], "into": "new"}),
     ];
-    // A point in the middle of the house's north wall, the one point there is to join: point 88.
-    let split = json!({"op": "insertPoint", "edge": 8, "offset": 3});
-    // A fence south of the garage, from (17.5, 20) to (22.5, 20): fence 88.
-    let fence = json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}});
-    // Field 89 with modules 90 and 91 on the house's south face, of module type 88.
-    let laid = [
-        json!({"op": "addType", "type": module_type()}),
-        json!({"op": "layRow", "face": 30, "start": [7.5, 8.2], "end": [8.8, 8.2], "orientation": "portrait"}),
-    ];
     let scenario = |wire: Value| {
         let operation = operation(wire)?;
-        let before = match needs(&operation) {
-            Needs::Modules => laid
-                .iter()
-                .cloned()
-                .map(self::operation)
-                .collect::<Result<_, _>>()?,
-            Needs::Wired => laid
-                .iter()
-                .cloned()
-                .chain([json!({"op": "wire", "ids": [90, 91], "into": "new"})])
-                .map(self::operation)
-                .collect::<Result<_, _>>()?,
-            Needs::Outline => vec![self::operation(outline.clone())?],
-            Needs::Split => vec![self::operation(split.clone())?],
-            Needs::Fence => vec![self::operation(fence.clone())?],
-            Needs::ModuleType => vec![self::operation(
-                json!({"op": "addType", "type": module_type()}),
-            )?],
-            Needs::Nothing => Vec::new(),
-        };
+        let before = before(&needs(&operation))?;
 
         Ok(Scenario { before, operation })
     };
 
     alone.into_iter().map(scenario).collect()
+}
+
+/// What is done first for an operation that `needs` it.
+fn before(needs: &Needs) -> Result<Vec<Operation>, Error> {
+    // A module type, 88, and field 89 with modules 90 and 91 on the house's south face.
+    let typed = json!({"op": "addType", "type": module_type()});
+    let row = json!({"op": "layRow", "face": 30, "start": [7.5, 8.2], "end": [8.8, 8.2], "orientation": "portrait"});
+    let wired = json!({"op": "wire", "ids": [90, 91], "into": "new"});
+    let first = match needs {
+        // A Pultdach's outline, drawn as points 88 to 91 and lines 92 to 95.
+        Needs::Outline => vec![outline()],
+        // A point in the middle of the house's north wall, the one point there is to join: 88.
+        Needs::Split => vec![json!({"op": "insertPoint", "edge": 8, "offset": 3})],
+        // A fence south of the garage, from (17.5, 20) to (22.5, 20): fence 88.
+        Needs::Fence => {
+            vec![json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}})]
+        }
+        Needs::ModuleType => vec![typed],
+        Needs::Modules => vec![typed, row],
+        Needs::Wired => vec![typed, row, wired],
+        Needs::Nothing => Vec::new(),
+    };
+
+    first.into_iter().map(operation).collect()
+}
+
+fn outline() -> Value {
+    json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]})
 }
 
 /// What an operation needs done before it.
@@ -138,7 +136,7 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::DeletePoint(_) => Needs::Split,
         Operation::ExtendFence(_) => Needs::Fence,
         Operation::LayRow(_) | Operation::FillFace(_) => Needs::ModuleType,
-        Operation::Wire(_) => Needs::Modules,
+        Operation::AutoString(_) | Operation::Wire(_) => Needs::Modules,
         Operation::Unwire(_) => Needs::Wired,
         Operation::Add(_)
         | Operation::AddRoofItem(_)
@@ -183,6 +181,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::AddString(_) => "addString",
         Operation::AddType(_) => "addType",
         Operation::AddWallItem(_) => "addWallItem",
+        Operation::AutoString(_) => "autoString",
         Operation::Delete(_) => "delete",
         Operation::DeletePoint(_) => "deletePoint",
         Operation::DrawLine(_) => "drawLine",

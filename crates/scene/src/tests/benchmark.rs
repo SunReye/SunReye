@@ -79,6 +79,7 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
             "addString",
             "addType",
             "addWallItem",
+            "autoString",
             "delete",
             "deletePoint",
             "drawLine",

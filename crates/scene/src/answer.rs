@@ -361,8 +361,16 @@ pub enum Code {
     NoBaseEdge,
     /// No drag is running.
     NoDrag,
+    /// A warning: auto-stringing left modules in no string, as no cut into equal strings
+    /// holds them (ADR 35).
+    NoEqualCut,
+    /// Auto-stringing finds no free input on its inverter; as a warning, for the modules of a
+    /// field the inputs did not reach.
+    NoFreeInput,
     /// Lay row or Fill face on a face without a field, and the document holds no module type.
     NoModuleType,
+    /// Auto-stringing on a face that holds no module in no string.
+    NoUnwiredModule,
     /// No wall asked has room for the item added; Fill face finds no free roof a module fits on.
     NoRoom,
     /// Lines that close no loop, or whose loops make no single outline.

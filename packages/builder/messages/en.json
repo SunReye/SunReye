@@ -342,5 +342,9 @@
   "editor_string_tilt": "Tilt",
   "editor_string_azimuth": "Azimuth",
   "editor_string_loss": "Losses",
-  "editor_string_delete": "Delete {name}"
+  "editor_string_delete": "Delete {name}",
+  "editor_refusal_mixed_module_type": "A string runs through modules of one type only.",
+  "editor_refusal_no_unwired_module": "This roof face holds no module without a string.",
+  "editor_refusal_no_free_input": "No input of the inverter is free.",
+  "editor_refusal_no_equal_cut": "These modules stay in no string: strings of equal length do not hold them."
 }
