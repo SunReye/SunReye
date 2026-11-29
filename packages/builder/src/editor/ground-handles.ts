@@ -2,7 +2,7 @@
 // own module's; a ground surface's far sides size its width and depth, a car place's its width and
 // length, and a fence's top its height, each kept at its corner. Each stands where the engine reads
 // the item. Move and Rotate have the gizmo, Edit shape a fence's points. Loads no three.js.
-import type { Derived, Id } from "@sunreye/scene";
+import type { Derived, Flat, Id } from "@sunreye/scene";
 import type { Vec3 } from "./camera.ts";
 import type { Mode } from "./filter.ts";
 import {
@@ -18,8 +18,6 @@ import {
 export type GroundValue =
   | ObstacleValue
   | Extract<Derived, { readonly kind: "groundSurface" | "carPlace" | "fence" }>;
-
-type Flat = readonly [number, number];
 
 const GROUND_KINDS = new Set<string>(["obstacle", "groundSurface", "carPlace", "fence"]);
 

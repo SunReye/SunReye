@@ -116,7 +116,7 @@ export const foliage = (): MeshStandardMaterial => matte(TONE.foliage);
 export const wood = (): MeshStandardMaterial => matte(TONE.wood);
 
 /** A ground surface of `finish`, in its flat grey. */
-export const ground = (finish: keyof typeof GROUND) => (): MeshStandardMaterial =>
+export const groundFinish = (finish: keyof typeof GROUND) => (): MeshStandardMaterial =>
   matte(GROUND[finish]);
 
 /**

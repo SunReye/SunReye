@@ -3,16 +3,10 @@
 // a step over the surface of the next lower id, so that a later one is drawn over an earlier one.
 import type { Finish, Id, Mesh as Answered } from "@sunreye/scene";
 import type { Mesh } from "three";
-import { ground } from "../scene/materials.ts";
+import { groundFinish } from "../scene/materials.ts";
 
 /** The ground surfaces' finishes, in the order of their materials after the other items'. */
-export const SURFACES = [
-  "lawn",
-  "paving",
-  "driveway",
-  "gravel",
-  "path",
-] as const satisfies Finish[];
+const SURFACES = ["lawn", "paving", "driveway", "gravel", "path"] as const satisfies Finish[];
 
 /** What lies flat on the ground, its materials in this order: a car place's footprint last. */
 export const FLAT = [...SURFACES, "parking"] as const satisfies Finish[];
@@ -21,7 +15,7 @@ export const FLAT = [...SURFACES, "parking"] as const satisfies Finish[];
 const STEP = 0.004;
 
 /** The ground surfaces' materials, made. */
-export const groundMaterials = () => FLAT.map((finish) => ground(finish));
+export const groundMaterials = () => FLAT.map((finish) => groundFinish(finish));
 
 const surfaces = new Set<Finish>(SURFACES);
 const flat = new Set<Finish>(FLAT);
