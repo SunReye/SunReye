@@ -63,3 +63,21 @@ test("in Fence a click on the chain's last point ends it, and the next click sta
 
   expect(applied(calls)).toMatchObject([{ op: "add", object: { kind: "fence" } }]);
 });
+
+test("in Fence an undo amid the chain ends it: the next click starts another", () => {
+  const { editor, engine, calls } = bench();
+
+  editor.act("fence");
+  clickOn(editor, [0, 0]);
+  clickOn(editor, [4, 0]);
+  clickOn(editor, [4, 3]);
+  key(editor, "z", { ctrl: true });
+  calls.length = 0;
+  clickOn(editor, [8, 0]);
+
+  expect(named(calls)).not.toContain("apply");
+  expect(placesOf(engine, 1)).toEqual([
+    [0, 0],
+    [4, 0],
+  ]);
+});
