@@ -3,7 +3,7 @@
 // devices of the EVCC profile, and the core's car-body upload, a refusal in the app's words.
 import { expect, test } from "bun:test";
 import { connect } from "../api/core.ts";
-import { json, problem, scripted } from "../api/core.harness.ts";
+import { BASE, json, problem, scripted } from "../api/core.harness.ts";
 import { problemText } from "../i18n/problems.ts";
 import { homeGarage } from "./garage.ts";
 
@@ -40,4 +40,21 @@ test("without the devices, as for a viewer, no loadpoint is offered", async () =
   const garage = await homeGarage(connect(scripted(problem(403, "auth.admin"))));
 
   expect(garage.loadpoints).toEqual([]);
+});
+
+test("devices that cannot be read offer no loadpoint, and a body still uploads", async () => {
+  const id = "ab".repeat(32);
+
+  const garage = await homeGarage(
+    connect({
+      base: BASE,
+      fetch: (request) =>
+        new URL(request.url).pathname.endsWith("/devices")
+          ? Promise.reject(new TypeError("offline"))
+          : Promise.resolve(json("Uploaded", { id }, { status: 201 })),
+    }),
+  );
+
+  expect(garage.loadpoints).toEqual([]);
+  expect(await garage.upload(new Blob([new Uint8Array([1])]))).toEqual({ body: id });
 });

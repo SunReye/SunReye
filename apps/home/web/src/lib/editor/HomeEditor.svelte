@@ -16,13 +16,12 @@
 
   let { core }: { core: Core } = $props();
 
-  /** The engine's artifact and the stored document of the layout in force; none without one.
-   * A garage that cannot be read holds nothing back: no loadpoint is offered, no body uploaded. */
+  /** The engine's artifact and the stored document of the layout in force; none without one. */
   async function load(from: Core) {
     const [wasm, layout, garage] = await Promise.all([
       fetchWasm(),
       from.layout(),
-      homeGarage(from).catch(() => null),
+      homeGarage(from),
     ]);
 
     return {
@@ -40,7 +39,7 @@
   <Editor
     {wasm}
     {store}
-    garage={garage ?? undefined}
+    {garage}
     filters={HOME_FILTERS}
     levels={HOME_LEVELS}
     document={stored}
