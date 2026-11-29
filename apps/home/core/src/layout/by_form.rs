@@ -1,6 +1,6 @@
 //! A layout as a plant stored it before the editor (ADR 34): strings by form, each checked
-//! against its inverter, beside a scene that may lack them. Only tests store one so; a change
-//! over the API is a document.
+//! against its inverter, beside a scene that may lack them. The synthetic plant and tests store
+//! one so; a change over the API is a document.
 
 use std::time::SystemTime;
 

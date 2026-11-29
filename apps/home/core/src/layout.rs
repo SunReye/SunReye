@@ -31,11 +31,9 @@ use crate::bus::DeviceId;
 use crate::changes::{self, Action, Entry, Subject};
 use crate::storage::{Database, Error};
 
+mod by_form;
 mod document;
-#[cfg(test)]
-mod fixture;
-#[cfg(test)]
-pub use fixture::{Draft, StringDraft};
+pub use by_form::{Draft, StringDraft};
 #[cfg(test)]
 mod tests;
 
@@ -58,15 +56,11 @@ const ACTOR: &str = "admin";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Refusal {
     /// The string names no known inverter.
-    #[cfg(test)]
     Device,
     /// The inverter's profile declares no such MPPT input.
-    #[cfg(test)]
     Input,
     /// An id no string ever had, or one named twice.
-    #[cfg(test)]
     String,
-    #[cfg(test)]
     ModuleType,
     /// A value out of its physical range: a string's by its position, else the datasheet's.
     Value {
@@ -86,7 +80,6 @@ impl From<Refusal> for Refused {
                 |at| format!("/strings/{at}/{field}"),
             )),
             Refusal::Document => Some("/document".to_owned()),
-            #[cfg(test)]
             Refusal::Device | Refusal::Input | Refusal::String | Refusal::ModuleType => None,
         };
         Self {
@@ -100,13 +93,9 @@ impl From<Refusal> for Refused {
 impl From<Refusal> for Problem {
     fn from(refusal: Refusal) -> Self {
         let code = match refusal {
-            #[cfg(test)]
             Refusal::Device => Code::LayoutDevice,
-            #[cfg(test)]
             Refusal::Input => Code::LayoutInput,
-            #[cfg(test)]
             Refusal::String => Code::LayoutString,
-            #[cfg(test)]
             Refusal::ModuleType => Code::LayoutModuleType,
             Refusal::Value { .. } => Code::LayoutValue,
             Refusal::Document => Code::LayoutDocument,
