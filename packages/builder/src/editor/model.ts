@@ -88,14 +88,17 @@ export class Model {
       }
     }
 
-    if (moved) {
-      this.#retrim();
-
-      // By day nothing spills: a drag's answers cast no rays for it.
-      if (this.glow.on) this.glow.lay(this.#built());
-    }
+    if (moved) this.#moved();
 
     return moved;
+  }
+
+  /** What follows a change: the trim along the roofs, and the spill under the lit panes, which
+   * by day is not laid, so a drag's answers cast no rays for it. */
+  #moved(): void {
+    this.#retrim();
+
+    if (this.glow.on) this.glow.lay(this.#built());
   }
 
   /** How far the lamps are on (`Daylight.lamps`); answers whether anything glows another way. */
