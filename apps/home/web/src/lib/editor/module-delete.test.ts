@@ -3,6 +3,7 @@
 // mode (ADR 31).
 import { expect, test } from "bun:test";
 import { bench, clickAt, key, named, saved } from "./editor.harness.ts";
+import { applied } from "./line.harness.ts";
 import { A, ON_A, twoHouses } from "./selecting.harness.ts";
 
 test("in Select in Module Delete, by key or menu, changes nothing on a roof face; in Dach it removes it", () => {
@@ -24,6 +25,6 @@ test("in Select in Module Delete, by key or menu, changes nothing on a roof face
   editor.filter("dach");
 
   expect(key(editor, "Delete")).toBe(true);
-  expect(calls.at(-1)?.args).toEqual([{ op: "delete", ids: [A.face] }]);
+  expect(applied(calls).at(-1)).toEqual({ op: "delete", ids: [A.face] });
   expect(saved(engine)).not.toBe(before);
 });

@@ -1,4 +1,5 @@
 // The inspector's rows and drilled objects by their names (ADR 31 *Lists*, #941).
+import type { OpeningKind } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { View } from "./editor.ts";
 import type { Kind } from "./filter.ts";
@@ -12,15 +13,29 @@ const ROWS = {
   part: m.editor_row_part,
   dormer: m.editor_row_dormer,
   face: m.editor_row_face,
+  window: m.editor_row_window,
+  frenchWindow: m.editor_row_french_window,
+  frontDoor: m.editor_row_front_door,
+  garageDoor: m.editor_row_garage_door,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a row calls its object. */
 export const rowWords = ({ name, number }: Pick<Row, "name" | "number">): string =>
   ROWS[name]({ number });
 
+/** The openings by their names: in the add list, and over one's numbers. */
+export const OPENING_WORDS = {
+  window: m.editor_opening_window,
+  frenchWindow: m.editor_opening_french_window,
+  frontDoor: m.editor_opening_front_door,
+  garageDoor: m.editor_opening_garage_door,
+} satisfies Record<OpeningKind, () => string>;
+
 /** What the inspector calls an element of `kind`. */
 export function kindWords(kind: Kind): string {
   if (kind === "building") return m.editor_kind_building();
+
+  if (kind === "opening") return m.editor_kind_opening();
 
   if (kind === "part") return m.editor_kind_part();
 
@@ -49,5 +64,7 @@ function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): s
 
   const row = listed.find(({ id }) => id === one.id);
 
-  return row === undefined ? kindWords(one.kind) : rowWords(row);
+  if (row !== undefined) return rowWords(row);
+
+  return one.values?.kind === "opening" ? OPENING_WORDS[one.values.opening]() : kindWords(one.kind);
 }

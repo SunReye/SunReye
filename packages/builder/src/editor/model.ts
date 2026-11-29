@@ -1,10 +1,11 @@
 // The model the editor draws (#930, #939, ADR 35 Look): the engine's meshes in matte clay, walls
 // off-white and roof faces a cooler grey, each under its element's id and redrawn when an answer
-// names it, in place where it kept its corners, so a drag's frames make nothing new on the GPU; the trim along the roof faces, drawn only; a refusal's meshes in red and, in the roof
-// view, all but its face at half opacity. It holds what the engine answered and nothing it could
-// be asked for.
+// names it, in place where it kept its corners, so a drag's frames make nothing new on the GPU;
+// the trim along the roof faces, drawn only; an item's mesh run by run in the finishes the engine
+// names (#945); a refusal's meshes in red and, in the roof view, all but its face at half
+// opacity. It holds what the engine answered and nothing it could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
-import type { Answer, Id, Mesh as Answered } from "@sunreye/scene";
+import type { Answer, Finish, Id, Mesh as Answered } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -15,13 +16,18 @@ import {
   MeshStandardMaterial,
 } from "three";
 import type { Point } from "../scene/geometry.ts";
-import { clay, roofing } from "../scene/materials.ts";
+import { clay, darkGlass, leaf, roofing } from "../scene/materials.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
 const NONE: readonly never[] = [];
 
 /** The red a refusal's meshes are drawn in. */
 const RED = 0xef4444;
+
+/** An item's finishes, in the order of the materials its runs are drawn with. */
+const FINISHES: readonly Finish[] = ["frame", "glass", "leaf"];
+
+const PLAIN = { wall: false, faded: false } as const;
 
 /** The clay a surface is drawn in. The crate promises no winding, so both sides are drawn with
  * the normal of the side seen, and a wall lies a hair back in depth: its top edge is laid in its
@@ -64,13 +70,13 @@ export class Model {
     /** The trim's, kept across answers: a material three.js lets go of takes its program along,
      * and the next frame compiles it again. */
     trim: new MeshStandardMaterial({ roughness: 0.92 }),
-    red: finished(() => new MeshStandardMaterial({ color: RED, roughness: 0.92 }), {
-      wall: false,
-      faded: false,
-    }),
+    red: finished(() => new MeshStandardMaterial({ color: RED, roughness: 0.92 }), PLAIN),
   };
 
-  readonly #surfaces = new Map<Id, Surface>();
+  /** An item's materials, by `FINISHES`: its frame in clay, proud of its wall. */
+  readonly #item = [finished(clay, PLAIN), finished(darkGlass, PLAIN), finished(leaf, PLAIN)];
+
+  readonly #surfaces = new Map<Id, Surface | "item">();
   /** Each roof face's corners, where its trim lies. */
   readonly #outlines = new Map<Id, readonly Point[]>();
   #trim: InstancedMesh[] = [];
@@ -119,7 +125,7 @@ export class Model {
     this.#shed(this.#trim);
     this.#trim = [];
 
-    for (const finish of Object.values(this.#finishes)) finish.dispose();
+    for (const finish of [...Object.values(this.#finishes), ...this.#item]) finish.dispose();
   }
 
   #add(id: Id, mesh: Answered): void {
@@ -138,12 +144,21 @@ export class Model {
     this.group.add(solid);
   }
 
-  /** What `mesh` is, wall or roof, so its clay, and a roof face's outline, for the solid of `id`. */
+  /** What `mesh` is, wall, roof or an item drawn run by run, so its clay, and a roof face's
+   * outline, for the solid of `id`. */
   #learn(id: Id, mesh: Answered): void {
-    const surface = surfaceOf(mesh);
+    const runs = mesh.finishes ?? NONE;
+    const surface = runs.length > 0 ? "item" : surfaceOf(mesh);
     const solid = this.solids.get(id);
+    let start = 0;
 
     this.#surfaces.set(id, surface);
+    solid?.geometry.clearGroups();
+
+    for (const { finish, count } of runs) {
+      solid?.geometry.addGroup(start, count, FINISHES.indexOf(finish));
+      start += count;
+    }
 
     if (surface === "roof") this.#outlines.set(id, outlineOf(mesh));
     else this.#outlines.delete(id);
@@ -195,15 +210,19 @@ export class Model {
     return true;
   }
 
-  #materialOf(id: Id): MeshStandardMaterial {
+  /** What the solid of `id` is drawn in: one material, which draws an item's runs alike, or an
+   * item's own for each run. */
+  #materialOf(id: Id): MeshStandardMaterial | MeshStandardMaterial[] {
     if (this.#red.includes(id)) return this.#finishes.red;
 
-    const roof = this.#surfaces.get(id) === "roof";
+    const surface = this.#surfaces.get(id);
     const faded = this.#face !== undefined && id !== this.#face;
 
-    if (faded) return roof ? this.#finishes.roofFaded : this.#finishes.wallFaded;
+    if (faded) return surface === "roof" ? this.#finishes.roofFaded : this.#finishes.wallFaded;
 
-    return roof ? this.#finishes.roof : this.#finishes.wall;
+    if (surface === "item") return this.#item;
+
+    return surface === "roof" ? this.#finishes.roof : this.#finishes.wall;
   }
 
   #retrim(): void {

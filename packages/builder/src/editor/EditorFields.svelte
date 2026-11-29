@@ -1,8 +1,9 @@
 <!--
   The selection's exact numbers in the inspector (ADR 31 *The inspector's numbers*, #928, #941):
-  one building's or part's length, width, position and a turn to make, a part's eave height and a
-  roof face's pitch take a typed value, Enter or leaving the field sends it as one undo step; the
-  other numbers are shown. Why the last step was refused shows under them.
+  one building's or part's length, width, position and a turn to make, a part's eave height, a
+  roof face's pitch and an opening's width, height and sill take a typed value, Enter or leaving
+  the field sends it as one undo step; the other numbers are shown. An opening that needs a new
+  place says so under them, and so does why the last step was refused.
 -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -10,7 +11,7 @@
   import { Input } from "@sunreye/ui/input";
   import * as Item from "@sunreye/ui/item";
   import type { Entry, View } from "./editor.ts";
-  import { groupsOf, type Field, type Shown } from "./fields.ts";
+  import { groupsOf, notesOf, type Field, type Shown } from "./fields.ts";
   import { shownNumber } from "./numbers.ts";
   import { kindWords } from "./row-words.ts";
   import { worded } from "./words.ts";
@@ -104,6 +105,9 @@
       </div>
     {/each}
   </section>
+{/each}
+{#each notesOf(inspected) as note (note)}
+  <p role="status" class="px-1 text-sm text-warning">{note}</p>
 {/each}
 {#if refused !== undefined}
   <p role="alert" class="px-1 text-sm text-destructive">{worded(refused.code)}</p>

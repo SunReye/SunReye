@@ -70,11 +70,24 @@ export interface Shown {
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
 
+/** The value box's values by name: `height` is an eave's, `tall` an opening's own, `rise` how far
+ * up a drag went. */
+export type FieldName =
+  | "distance"
+  | "direction"
+  | "angle"
+  | "length"
+  | "width"
+  | "pitch"
+  | "height"
+  | "tall"
+  | "rise";
+
 /** One value of the value box: metres for a distance, a length, a width and a height, degrees
  * for a pitch, and degrees clockwise seen from above for a direction (from north) and an angle
  * (from where the drag began). */
 export interface Field {
-  readonly name: "distance" | "direction" | "angle" | "length" | "width" | "pitch" | "height";
+  readonly name: FieldName;
   readonly value: number;
 }
 

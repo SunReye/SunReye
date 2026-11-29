@@ -9,6 +9,7 @@
     "index.d.ts",
     "engine.js",
     "engine.d.ts",
+    "names.d.ts",
     "operation.d.ts",
     "schema.d.ts",
     "README.md"

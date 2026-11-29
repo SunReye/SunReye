@@ -26,6 +26,10 @@
     insertPoint: m.editor_menu_insert_point,
     step: m.editor_menu_step,
     makeRoof: m.editor_menu_make_roof,
+    "add.window": m.editor_menu_add_window,
+    "add.frenchWindow": m.editor_menu_add_french_window,
+    "add.frontDoor": m.editor_menu_add_front_door,
+    "add.garageDoor": m.editor_menu_add_garage_door,
     ...READY_WORDS,
   } satisfies Record<Choice, () => string>;
 </script>

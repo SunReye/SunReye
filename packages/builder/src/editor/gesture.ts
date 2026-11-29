@@ -3,10 +3,10 @@
 import type { Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import type { SnapName } from "./snap.ts";
-import type { Desk, Field } from "./mode.ts";
+import type { Desk, FieldName } from "./mode.ts";
 
 export interface Gesture {
-  readonly names: readonly Field["name"][];
+  readonly names: readonly FieldName[];
   /** The values at the press, where its drag begins: 0 for what counts from the press, the size
    * the engine read for what is sized. */
   readonly start: readonly number[];

@@ -212,7 +212,8 @@ test("in Select Delete from the menu removes the selection as one undo step", ()
   calls.length = 0;
   editor.act("delete");
 
-  expect(named(calls)).toEqual(["apply"]);
+  // One step: what follows it only reads.
+  expect(named(calls).filter((name) => name !== "elements")).toEqual(["apply"]);
   expect(calls[0]?.args).toEqual([{ op: "delete", ids: [A.part, B.part] }]);
   expect(editor.view).toMatchObject({ selection: [], unsaved: true });
   expect(editor.view.menu).toBeUndefined();

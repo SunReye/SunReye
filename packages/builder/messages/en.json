@@ -196,6 +196,6 @@
   "editor_kind_opening": "Opening",
   "editor_field_tall": "Height",
   "editor_field_sill": "Sill",
-  "editor_field_along": "Distance from the wall's start",
+  "editor_field_rise": "Up",
   "editor_needs_new_place": "Needs a new place."
 }
