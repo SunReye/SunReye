@@ -206,7 +206,7 @@ function builtOf(
 const NONE: readonly Row[] = [];
 
 /** What the Strings level reads its strings from, and the host's inverters. */
-interface Strings {
+export interface Strings {
   readonly engine: Pick<Engine, "read" | "inputs" | "hand">;
   readonly devices: readonly Inverter[];
 }

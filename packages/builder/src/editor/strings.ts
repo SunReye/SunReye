@@ -13,7 +13,7 @@ export interface Inverter {
 }
 
 /** The inputs offered where neither the inverter's type nor its profile lists any (ADR 35). */
-export const UNLISTED_INPUTS = 16;
+const UNLISTED_INPUTS = 16;
 
 /** The tints strings are drawn in, by their place in id order, round again after the last. */
 const TINTS = [

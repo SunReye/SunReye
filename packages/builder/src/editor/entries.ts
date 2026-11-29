@@ -23,6 +23,21 @@ export type Entry =
       readonly value: number;
     };
 
+/** An entry of an element's number. */
+type Numbered = Extract<Entry, { readonly field: unknown }>;
+
+/** The operation of an entry that adds or deletes a type or a string. */
+function listedOf(entry: Exclude<Entry, Numbered | { readonly day: string }>): Operation {
+  if ("property" in entry) return { op: "set", ...entry };
+
+  if ("moduleType" in entry)
+    return { op: "addType", type: { kind: "module", ...entry.moduleType } };
+
+  if ("addString" in entry) return { op: "addString", name: entry.addString };
+
+  return { op: "delete", ids: ["deleteType" in entry ? entry.deleteType : entry.deleteString] };
+}
+
 /** The operation that sets an element's number or property: a part's eave height and an
  * opening's sizes are Resize's handles, a property `set`. */
 export function settingOf(
@@ -30,16 +45,7 @@ export function settingOf(
   measure: Measuring["operationOf"],
   known: Pick<Known, "buildingOf">,
 ): Operation | undefined {
-  if ("property" in entry) return { op: "set", ...entry };
-
-  if ("moduleType" in entry)
-    return { op: "addType", type: { kind: "module", ...entry.moduleType } };
-
-  if ("deleteType" in entry) return { op: "delete", ids: [entry.deleteType] };
-
-  if ("addString" in entry) return { op: "addString", name: entry.addString };
-
-  if ("deleteString" in entry) return { op: "delete", ids: [entry.deleteString] };
+  if (!("field" in entry)) return listedOf(entry);
 
   const { id, field, value } = entry;
 

@@ -5,7 +5,7 @@
 import type { Inverter } from "@sunreye/builder/editor";
 import type { Capabilities, Device } from "../api/core.ts";
 
-type Support = Capabilities["devices"][string];
+export type Support = Capabilities["devices"][string];
 
 const isInverter = (support: Support): boolean =>
   (support.maxInputVoltage ?? undefined) !== undefined ||
