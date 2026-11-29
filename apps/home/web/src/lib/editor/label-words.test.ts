@@ -71,7 +71,16 @@ const CASES: readonly Case[] = [
       object: { kind: "obstacle", obstacle: { kind: "box" } },
       place: { ground: [-12, 0] },
     },
-    word: "Hindernis",
+    word: "Quader",
+    picked: "dach",
+  },
+  {
+    added: {
+      op: "add",
+      object: { kind: "obstacle", obstacle: { kind: "tree", crown: "conifer" } },
+      place: { ground: [-12, 8] },
+    },
+    word: "Baum",
     picked: "dach",
   },
   {
