@@ -94,13 +94,20 @@ export class Grips {
     if (reading === undefined || "refused" in reading) return undefined;
 
     const grip = gripOf(reading);
+
+    return grip && this.#on(grip, mode, reading, ids);
+  }
+
+  /** `grip` with the handles of `mode` that stand on the one object `ids` name, as `reading`
+   * reads it, where it has any. */
+  #on(grip: Grip, mode: Mode, reading: Reading, ids: readonly Id[]): Grip | undefined {
     const chimney = chimneyOf(reading, ids);
 
-    if (grip !== undefined && chimney !== undefined) return this.#lying(grip, mode, chimney);
+    if (chimney !== undefined) return this.#lying(grip, mode, chimney);
 
     const opening = openingOf(reading, ids);
 
-    if (grip === undefined || (opening === undefined && STANDING[mode] === undefined)) return grip;
+    if (opening === undefined && STANDING[mode] === undefined) return grip;
 
     this.#following =
       opening === undefined
