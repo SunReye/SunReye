@@ -24,8 +24,9 @@ export interface View extends Shown, Shell, Picking, Toggles {
   readonly flying: boolean;
   /** The mode's handles the camera shows, in scene coordinates. */
   readonly handles: readonly Handle[];
-  /** What the mode waits for: an object picked, and in Resize and Edit shape only one. */
-  readonly asks?: "object";
+  /** What the mode waits for: an object picked, and in Resize and Edit shape only one; in Lay
+   * row a roof face. */
+  readonly asks?: "object" | "face";
   /** Each canvas's labels, by the host's name for it. */
   readonly labels: Readonly<Record<string, Labelled>>;
 }
@@ -79,6 +80,7 @@ function viewOf({
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
   const several = SINGLE.includes(mode) && picking.selection.length > 1;
   const asks = GRIPPED.includes(mode) && (picking.selection.length === 0 || several);
+  const faced = picking.inspected.length === 1 && picking.inspected[0]?.kind === "face";
 
   return {
     mode,
@@ -93,6 +95,7 @@ function viewOf({
     handles: handlesOf(mode, moved, camera),
     labels,
     ...(asks && { asks: "object" }),
+    ...(mode === "layRow" && !faced && { asks: "face" }),
   };
 }
 

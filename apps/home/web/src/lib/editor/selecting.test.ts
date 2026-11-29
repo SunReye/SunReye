@@ -219,7 +219,7 @@ test("a filter change drops what it cannot pick and leaves a mode it does not of
   editor.filter("module");
 
   expect(editor.view).toMatchObject({ filter: "module", mode: "select", selection: [] });
-  expect(editor.view.modes).toEqual(["select", "move", "rotate", "resize"]);
+  expect(editor.view.modes).toEqual(["select", "move", "rotate", "resize", "layRow"]);
 
   // A key works only in a filter that offers its mode.
   expect(key(editor, "b")).toBe(false);

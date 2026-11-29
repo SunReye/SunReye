@@ -27,7 +27,9 @@
     class="canvas-chip no-scrollbar flex h-9 max-w-full items-center gap-3 overflow-x-auto rounded-md px-2.5 text-sm whitespace-nowrap ring-1 ring-border/60"
   >
     {#if view.asks !== undefined}
-      <span role="status" class="shrink-0">{m.editor_asks_object()}</span>
+      <span role="status" class="shrink-0">
+        {view.asks === "face" ? m.editor_asks_face() : m.editor_asks_object()}
+      </span>
     {/if}
     {#each notices as notice (notice)}
       <span aria-live="polite" class="shrink-0">{notice}</span>
