@@ -57,7 +57,7 @@ export interface Shell extends Saving {
   /** The roof the one roof face selected keeps free of modules, shaded; none without one. */
   readonly keptFree?: readonly Triangle[];
   /** The Strings level's inverters, inputs and strings; none on another level. */
-  readonly wiring?: Wiring;
+  readonly wiring?: Wiring | undefined;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
   /** The document's module types, by name, for a field's to be chosen. */
@@ -288,10 +288,10 @@ export class Surfaces {
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       types: typesOf(this.#reach.picks.known.elements),
+      wiring,
       ...(fill !== undefined && { fill }),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
-      ...(wiring !== undefined && { wiring }),
       ...(level !== undefined && { level }),
     };
   }

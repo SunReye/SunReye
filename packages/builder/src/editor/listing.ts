@@ -9,7 +9,7 @@ import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
 import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 import type { Level } from "./surfaces.ts";
 
-export { typesOf, type Inverter, type TypeName, type Wiring } from "./strings.ts";
+export { typesOf, type Inverter, type Wiring } from "./strings.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
  * dormer, an opening, a roof item and an obstacle what it is. */
