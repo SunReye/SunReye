@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 // Modules in the inspector (ADR 31 *Lists*, ADR 35, #957): the Modules level lists each face's
-// module field under its building; a module picked is titled so. Every test names its mode
+// module field under its building; a module picked is titled so; a face selected shades the roof
+// it keeps free of modules. Every test names its mode
 // (ADR 31).
 import { expect, test } from "bun:test";
 import { groupsOf } from "../../../../../../packages/builder/src/editor/fields.ts";
@@ -119,4 +120,27 @@ test("in Select a module type in use is not deleted, and says why; one unused is
   editor.enter({ deleteType: 16 });
 
   expect(types()).toEqual([13]);
+});
+
+test("in Select a roof face selected shades the roof it keeps free, read again once its setback is set", () => {
+  const { editor } = bench(documentOf(ROOF, TYPED));
+
+  editor.filter("module");
+
+  expect(editor.view.keptFree).toBeUndefined();
+
+  clickAt(editor, [5, 4.5, 6.5]);
+
+  const kept = editor.view.keptFree ?? [];
+
+  expect(kept.length).toBeGreaterThan(0);
+
+  editor.enter({ id: SOUTH, field: "setback", value: 0.5 });
+
+  expect(editor.view.keptFree).not.toEqual(kept);
+
+  // Verdrahtung picks no face: the face is dropped from the selection.
+  editor.filter("verdrahtung");
+
+  expect(editor.view.keptFree).toBeUndefined();
 });

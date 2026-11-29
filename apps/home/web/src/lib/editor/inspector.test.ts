@@ -131,7 +131,7 @@ test("in Select a pitch typed for a roof face in the Modules level sets it, one 
   calls.length = 0;
   editor.enter({ id, field: "pitch", value: 40 });
 
-  const applied = calls.filter(({ name }) => name !== "read" && name !== "elements");
+  const applied = calls.filter(({ name }) => !["read", "elements", "keptFree"].includes(name));
 
   expect(named(applied)).toEqual(["apply"]);
   expect(applied[0]?.args).toEqual([{ op: "setPitch", face: id, pitch: 40 }]);

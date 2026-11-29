@@ -84,6 +84,7 @@ export class Renderer {
 
     this.#stage.aim(lens);
     this.#model.paint(look.red ?? NONE, look.face);
+    this.#marks.shade(look.keptFree);
     lens.position.set(...eye);
     lens.up.set(...up);
     lens.lookAt(eye[0] + ahead[0], eye[1] + ahead[1], eye[2] + ahead[2]);

@@ -1,8 +1,9 @@
-// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground and the
-// outlines of what picking names, drawn through it, with the handles' and drawings' groups. All of
+// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the
+// outlines of what picking names, drawn through it, and the roof a selected face keeps free of
+// modules (#957), with the handles' and drawings' groups. All of
 // them are overlays: out of the model's shadows and its occlusion, and drawn after it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
-import type { Id } from "@sunreye/scene";
+import type { Id, Triangle } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -15,6 +16,7 @@ import {
   type Object3D,
 } from "three";
 import { asOverlay } from "../scene/overlays.ts";
+import { KeptShade } from "./kept-shade.ts";
 import type { Outline } from "./picking.ts";
 import type { Shown } from "./mode.ts";
 
@@ -46,6 +48,7 @@ export class Marks {
   });
 
   readonly #solids: ReadonlyMap<Id, Mesh>;
+  readonly #shade = new KeptShade();
 
   /** Marks over the `solids` of the model, beside `others`, the handles' and drawings' groups. */
   constructor(solids: ReadonlyMap<Id, Mesh>, others: readonly Object3D[]) {
@@ -53,7 +56,9 @@ export class Marks {
     this.#rectangle.visible = false;
     this.#rectangle.renderOrder = 1;
     this.#group.renderOrder = 2;
-    this.overlays = [this.#rectangle, this.#group, ...others].map((object) => asOverlay(object));
+    this.overlays = [this.#rectangle, this.#group, this.#shade.mesh, ...others].map((object) =>
+      asOverlay(object),
+    );
   }
 
   /** Rectangle's outline on the ground, or none. */
@@ -70,6 +75,11 @@ export class Marks {
     at.setXYZ(2, to[0], OVER, to[1]);
     at.setXYZ(3, from[0], OVER, to[1]);
     at.needsUpdate = true;
+  }
+
+  /** Shades the roof a selected face keeps free; none hides it. */
+  shade(triangles: readonly Triangle[] | undefined): void {
+    this.#shade.show(triangles);
   }
 
   /** Outlines what `outline` names; the same outline again changes nothing. */
@@ -108,6 +118,7 @@ export class Marks {
   }
 
   dispose(): void {
+    this.#shade.dispose();
     this.#outlined = NO_OUTLINE;
     this.trace();
     this.#rectangle.geometry.dispose();

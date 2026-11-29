@@ -2,7 +2,7 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Datasheet, Ray, Refused } from "@sunreye/scene";
+import type { Answer, Datasheet, Engine, Ray, Refused, Triangle } from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
@@ -54,6 +54,8 @@ export interface Shell extends Saving {
   readonly listed: readonly Row[];
   /** The library's module types the Modules level offers, but those of the document's names. */
   readonly library: readonly Datasheet[];
+  /** The roof the one roof face selected keeps free of modules, shaded; none without one. */
+  readonly keptFree?: readonly Triangle[];
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
 }
@@ -78,6 +80,20 @@ export interface Surfacing extends Opened {
   readonly running: () => boolean;
   /** The ground under the screen's middle; none where the camera sees no ground there. */
   readonly middle: () => readonly [number, number] | undefined;
+}
+
+/** The roof the one roof face `inspected` keeps free; none for anything else. */
+function keptOf(
+  engine: Pick<Engine, "keptFree">,
+  inspected: Picks["shown"]["inspected"],
+): readonly Triangle[] | undefined {
+  const [one, ...more] = inspected;
+
+  if (one?.kind !== "face" || more.length > 0) return undefined;
+
+  const kept = engine.keptFree(one.id);
+
+  return "refused" in kept ? undefined : kept;
 }
 
 /** What of `library` `listed` names no module type of. */
@@ -239,6 +255,7 @@ export class Surfaces {
     this.#saving = this.session.shown;
     this.#inspected = this.#reach.picks.shown.inspected;
     const listed = this.#listed();
+    const kept = keptOf(this.#reach.engine, this.#inspected);
 
     return {
       ...this.#saving,
@@ -250,6 +267,7 @@ export class Surfaces {
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       ...(measured !== undefined && { measured }),
+      ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),
     };
   }
