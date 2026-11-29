@@ -189,6 +189,8 @@ Other features wait.
 
 **(amended 2026-11-29, spec #910)** What the electrical primitives bring to the document (ADR 34):
 - *What it holds.* Beside its buildings and ground items: module fields with their modules, strings, AC circuits, optimizers, micro-inverters, equipment objects, and the types by value: module, optimizer and micro-inverter types, and each device's inverter and battery type. "Strings and types are carried" above ends when the editor writes them: the core derives its rows from the document.
+- *A module field is no roof item.* It is a kind of its own that names its carrier and stores no centre (ADR 34), in place of its mention among the roof items above. It follows its face as a roof item does: with the larger piece of a split face, and needing a new place when its part or face is gone.
+- *A document's key.* A random key the host gives a document when it is first made, kept through every save; the core maps it and a scene string id to its own string id (ADR 34).
 - *Version 1 still.* The new members join version 1: no scene in it is stored on a plant.
 - *Crates.* `crates/scene` depends on `crates/pv` for the electrics and compiles its scene into `pv`'s plant input; `pv` never imports the scene. Build order step 3's "`crates/pv` reads `crates/scene`" means this.
 - *A module that no longer fits* its face or setback needs a new place, told on read as any item's; Save refuses it (ADR 31).

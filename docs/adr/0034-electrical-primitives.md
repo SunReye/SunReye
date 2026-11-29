@@ -38,6 +38,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 **Built in four milestones.** A: modules, module fields on roof faces, strings, wiring, auto-stringing, the warnings and saving. B: optimizers, micro-inverters, AC circuits and the physics seam. C: equipment objects. D: rack fields and the railing carrier. The deploy held since #931 goes out after A. What the format needs for B to D is decided here, and built in A where a later arrival would migrate a stored document.
 
 **Module field.** A plain group, no generator: one module type, the orientation a new module takes, and its modules, each with its own place and orientation. It stores no rectangle, no gap and no fill rule; its extent is read from its modules.
+- *Its own kind.* A field is stored with its carrier and no centre: its modules' places say where it is, so it is no roof item in the format (ADR 30). On a roof face it follows the roof items' rules through edits.
 - *Carrier.* A field names its carrier, a tagged member of the format from A on: a roof face, or a balcony's side (ADR 35). Only the roof face is built in A.
 - *One per face.* The format allows several fields on a carrier; the editor keeps one per face, and so one module type per face.
 - *Only while it holds modules.* The last module deleted takes its field in the same step. A module never leaves its field otherwise: Move keeps it in its face's plane (ADR 31).
@@ -45,7 +46,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Its module type* is set for all its modules at once, and refused (`mixed_module_type`) where one of its strings also runs through a field of another type.
 
 **Strings.** The engine's document holds the strings: name, the inverter's device id, the MPPT input's number, loss, module type and the wiring order as module ids. The engine checks neither the device nor the input. The core's string rows are derived from the document on save; a count or plane a browser sends is never read.
-- *Two ids.* A string has its scene id, for editing and undo, and the core's string id, which `pv.string.power` hangs on (ADR 17): a member the core stamps at the first save. Neither is reused.
+- *Two ids.* A string has its scene id, for editing and undo, and the core's string id, which `pv.string.power` hangs on (ADR 17). The document carries no core id: it has a random key, given by the host when it is first made, and the core keeps the map from that key and a scene string id to its own string id. Neither id is reused. For strings stored before the editor, the core records the map as it writes them into the document.
 - *Without placed modules* a string takes a typed module count, tilt and azimuth: this is the layout form (ADR 17), on the Strings level. Strings stored before the editor are written into the document in that shape by the core when it serves a layout whose document lacks them; a layout without a document, as the live plant's since #931, is served an otherwise empty one that holds them. The first placed module wired into one makes it scene-wired from that layout version on: it keeps both ids, its input and its history, and its count and plane are then derived. A string is one or the other, never both; emptied of placed modules it has a count of 0, which may be typed again.
 - *A new string* from a wire gesture is on no input, listed apart and warned of, until `set` assigns one. Only auto-stringing picks inputs.
 - *Deleted,* a string unwires its modules.
@@ -88,6 +89,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - **Kinds as plug-ins behind a trait object.** Rejected: the plan is compiled flat, and a closed set lets the compiler find every place a new kind must be handled.
 - **Strings kept in the core's tables beside the document.** Rejected: a new string needs its id at once, and one undo history covers wiring (ADR 31).
 - **A DC-coupled battery as a node on an MPPT input.** Waits for the EMS stage.
+- **The core's string id stamped into the document at the first save** (the grilling's first answer). Rejected: the editor does not reload after Save, an undo could take the stamp away, and a draft restored after a closed tab would have the core number a string twice.
 
 - **An optimizer as a flag on a module** (ADR 17). Replaced by optimizers as primitives.
 - **Equipment markers for inverters and batteries only** (ADR 20). Replaced by equipment objects.
