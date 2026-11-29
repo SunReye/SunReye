@@ -3,8 +3,8 @@
 //! A reply is a frame: the header's length as a little-endian `u32`, the header as JSON, then the
 //! meshes' bytes. The header is `{"ok": …}`, `{"refused": {"code", "ids"}}` for a refusal the
 //! person may meet, or `{"error": "…"}` for a call the host got wrong. A mesh in it names its
-//! positions (`f32`) and indices (`u32`) as a byte offset into the bytes and a count, and an
-//! item's its finishes, each with how many indices it takes.
+//! positions (`f32`) and indices (`u32`) as a byte offset into the bytes and a count, its tint
+//! where it has one, and an item's its finishes, each with how many indices it takes.
 
 use std::cell::RefCell;
 
@@ -176,13 +176,19 @@ fn drawn(reading: &Reading) -> (Value, Vec<u8>) {
 
             bytes.extend(mesh.indices.iter().flat_map(|corner| corner.to_le_bytes()));
 
-            if mesh.finishes.is_empty() {
-                json!({ "id": id, "positions": positions, "indices": indices })
-            } else {
-                let finishes = &mesh.finishes;
+            let mut sent = json!({ "id": id, "positions": positions, "indices": indices });
 
-                json!({ "id": id, "positions": positions, "indices": indices, "finishes": finishes })
+            if let Some(fields) = sent.as_object_mut() {
+                if let Some(tint) = &mesh.tint {
+                    fields.insert("tint".into(), json!(tint));
+                }
+
+                if !mesh.finishes.is_empty() {
+                    fields.insert("finishes".into(), json!(mesh.finishes));
+                }
             }
+
+            sent
         })
         .collect();
     let derived: Vec<Value> = reading

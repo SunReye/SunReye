@@ -11,6 +11,7 @@
     "engine.d.ts",
     "names.d.ts",
     "operation.d.ts",
+    "property.d.ts",
     "schema.d.ts",
     "README.md"
   ],

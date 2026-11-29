@@ -82,3 +82,7 @@ export type AddedPlace =
    * middle at the spot's height too, or at its sill where the wall does not take it there. It is
    * never moved elsewhere to fit. */
   | { readonly spot: WallSpot };
+
+/** What a part of an item is drawn as (ADR 35 *Look*): the engine names it, the host has the
+ * material. `frame`: clay bars, sills and canopies. `glass`: a pane. `leaf`: a door's leaf. */
+export type Finish = "frame" | "glass" | "leaf";

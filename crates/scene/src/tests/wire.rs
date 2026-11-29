@@ -6,13 +6,16 @@ use std::collections::BTreeSet;
 
 use serde::de::DeserializeOwned;
 
-use crate::{Code, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template};
+use crate::{
+    Code, Covering, Derived, Kind, Operation, ReadyDormer, ReadyRoof, Resize, Struck, Template,
+};
 
 const OPERATIONS: &str = concat!(
     include_str!("../../../../packages/scene/operation.d.ts"),
     include_str!("../../../../packages/scene/names.d.ts")
 );
 const ANSWERS: &str = include_str!("../../../../packages/scene/engine.d.ts");
+const PROPERTIES: &str = include_str!("../../../../packages/scene/property.d.ts");
 
 /// The names serde reads for `T`, an enum, from `unknown`, a value naming a variant it lacks.
 fn read<T: DeserializeOwned>(unknown: &str) -> BTreeSet<String> {
@@ -109,5 +112,18 @@ fn the_wrapper_declares_the_openings_and_the_finishes_the_engine_names() {
         union(OPERATIONS, "OpeningKind"),
         read::<crate::OpeningKind>(r#""?""#)
     );
-    assert_eq!(union(ANSWERS, "Finish"), read::<crate::Finish>(r#""?""#));
+    assert_eq!(union(OPERATIONS, "Finish"), read::<crate::Finish>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_properties_set_takes() {
+    assert_eq!(
+        tagged(PROPERTIES, "property"),
+        read::<Operation>(r#"{"op":"set","ids":[],"property":"?"}"#)
+    );
+}
+
+#[test]
+fn the_wrapper_declares_the_coverings_the_engine_reads() {
+    assert_eq!(union(PROPERTIES, "Covering"), read::<Covering>(r#""?""#));
 }

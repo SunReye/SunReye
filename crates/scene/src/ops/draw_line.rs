@@ -254,6 +254,7 @@ impl Sketch {
 
             draft.scene.buildings.push(Building {
                 id,
+                name: None,
                 points,
                 edges,
                 parts: Vec::new(),

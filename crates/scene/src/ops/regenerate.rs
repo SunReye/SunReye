@@ -7,8 +7,9 @@ use crate::scene::{Building, Item, Recipe, Standing};
 use crate::{Id, Refusal};
 
 /// `old` as `recipe` makes it. An element survives where the building made again has one of its
-/// kind in its place; one it lacked takes a new id. Overhangs and items are not a recipe's: each
-/// surviving roof-outline edge keeps its own overhang, and the building its items.
+/// kind in its place; one it lacked takes a new id. Overhangs, items and what `set` sets are not a
+/// recipe's: each surviving roof-outline edge keeps its own overhang, the building its items and
+/// name, a surviving part its colours, open mark and face notes.
 pub fn rebuilt(
     old: &Building,
     recipe: &Recipe,
@@ -57,8 +58,24 @@ pub fn rebuilt(
 
     // Items name ids: on a surviving one they stay placed, on one that went they need a new place.
     building.items.clone_from(&old.items);
+    carried(old, &mut building);
 
     Ok(building)
+}
+
+/// What `set` set on `old` and on each of its parts, on `building` and its parts of their ids:
+/// no recipe makes it.
+fn carried(old: &Building, building: &mut Building) {
+    building.name.clone_from(&old.name);
+
+    for part in &mut building.parts {
+        if let Some(was) = old.parts.iter().find(|was| was.id == part.id) {
+            part.roof_colour.clone_from(&was.roof_colour);
+            part.wall_colour.clone_from(&was.wall_colour);
+            part.open = was.open;
+            part.face_notes.clone_from(&was.face_notes);
+        }
+    }
 }
 
 /// A building's ids by kind, each kind in the building's order: itself, its points, its edges,
@@ -114,6 +131,10 @@ pub fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
 
         for face in &mut part.fixed_faces {
             face.id = to(face.id);
+        }
+
+        for note in &mut part.face_notes {
+            note.face = to(note.face);
         }
     }
 

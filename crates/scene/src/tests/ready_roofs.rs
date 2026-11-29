@@ -31,6 +31,7 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             Derived::Part {
                 eave_height,
                 ridge_height,
+                ..
             } => Some((fine(eave_height), fine(ridge_height))),
             Derived::Face { .. }
             | Derived::Edge { .. }

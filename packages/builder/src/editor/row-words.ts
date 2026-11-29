@@ -19,9 +19,9 @@ const ROWS = {
   garageDoor: m.editor_row_garage_door,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
-/** What a row calls its object. */
-export const rowWords = ({ name, number }: Pick<Row, "name" | "number">): string =>
-  ROWS[name]({ number });
+/** What a row calls its object: its name, else its kind and number. */
+export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
+  label ?? ROWS[name]({ number });
 
 /** The openings by their names: in the add list, and over one's numbers. */
 export const OPENING_WORDS = {

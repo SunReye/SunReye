@@ -44,7 +44,12 @@ test("in Select a click on a house drills the inspector to its part with its num
   clickAt(editor, ON_A);
 
   expect(editor.view.inspected).toEqual([
-    { id: A.part, kind: "part", values: { kind: "part", eaveHeight: 3, ridgeHeight: 3 } },
+    {
+      id: A.part,
+      kind: "part",
+      values: { kind: "part", eaveHeight: 3, ridgeHeight: 3 },
+      building: A.building,
+    },
   ]);
 
   clickAt(editor, EMPTY);
@@ -91,7 +96,12 @@ test("in Move an eave height typed in the inspector is one undo step and moves t
     { op: "resize", id: A.building, handle: "eaveHeight", part: A.part, value: 4.5 },
   ]);
   expect(editor.view.inspected).toEqual([
-    { id: A.part, kind: "part", values: { kind: "part", eaveHeight: 4.5, ridgeHeight: 4.5 } },
+    {
+      id: A.part,
+      kind: "part",
+      values: { kind: "part", eaveHeight: 4.5, ridgeHeight: 4.5 },
+      building: A.building,
+    },
   ]);
   expect(arrowsAt(editor.view.handles)).toEqual([4.5, 4.5]);
   expect(editor.view).toMatchObject({ mode: "move", unsaved: true });

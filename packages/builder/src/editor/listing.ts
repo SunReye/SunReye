@@ -1,5 +1,6 @@
 // The inspector's lists (ADR 31 *Lists*, #941): each level's objects of the kinds it owns, from the
-// engine's `elements`, numbered in id order within their kind, as no object has a name yet.
+// engine's `elements`, numbered in id order within their kind; a building with a name is called by
+// it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Element, Id, OpeningKind } from "@sunreye/scene";
 import type { Kind, Picked } from "./filter.ts";
@@ -23,6 +24,8 @@ export interface Row {
   readonly depth: 0 | 1;
   /** The filter in force picks it: a click on it selects it. */
   readonly pickable: boolean;
+  /** A building's name, which it is called by in place of its number. */
+  readonly label?: string;
 }
 
 /** What each level lists under each building, kind by kind: none lists nothing, not even its
@@ -95,7 +98,7 @@ function rowsOf(
     elements.flatMap(({ kind, building }) => (kind === "part" ? [building] : [])),
   );
 
-  return elements.flatMap(({ id, kind }): Row[] => {
+  return elements.flatMap(({ id, kind, name: label }): Row[] => {
     if (kind !== "building") return [];
 
     const name = parted.has(id) ? "building" : "drawing";
@@ -112,6 +115,7 @@ function rowsOf(
         number: next(name),
         depth: 0,
         pickable: pickable.includes("building"),
+        ...(label !== undefined && { label }),
       },
       ...rows,
     ];

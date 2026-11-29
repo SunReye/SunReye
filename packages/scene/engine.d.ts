@@ -1,29 +1,24 @@
 // The geometry engine's calls and answers (ADRs 30, 31), as `crates/scene` gives them.
 
-import type { Id, OpeningKind, Operation, Standing, WallSpot } from "./operation.d.ts";
-
-export type {
-  AddedObject,
-  AddedPlace,
+import type {
+  Covering,
+  Finish,
   Id,
   OpeningKind,
   Operation,
-  ReadyDormer,
-  ReadyRoof,
   Standing,
-  Template,
   WallSpot,
 } from "./operation.d.ts";
 
-/** What a part of an item is drawn as (ADR 35 *Look*): the engine names it, the host has the
- * material. `frame`: clay bars, sills and canopies. `glass`: a pane. `leaf`: a door's leaf. */
-export type Finish = "frame" | "glass" | "leaf";
+export type * from "./operation.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
 export interface Mesh {
   readonly positions: Float32Array<ArrayBuffer>;
   readonly indices: Uint32Array<ArrayBuffer>;
+  /** The part's own roof or wall colour, `#rrggbb`, drawn as a flat tint; none for the clay. */
+  readonly tint?: string;
   /** An item's: what its triangles are drawn as, run by run in the order of `indices`, each
    * `count` of them long. None for a roof face and a wall, which a host tells apart by how they
    * lie. */
@@ -34,11 +29,20 @@ export interface Mesh {
  * where it is and an edge its ends, so a host draws a drawing from its answers alone. A part's
  * heights are over its wall line, measured from what it stands on; a face's area is its own, sloped, overhang included. An item
  * reads where it is now, after every split, join and merge, and needs a new place where its
- * part, edge or face is gone or it reaches past its edge's end, and an opening also where it
- * breaks its rule there: above its wall's top edge, a door off the ground, or sharing wall with
- * an opening of a lower id. */
+ * part, edge or face is gone, it reaches past its edge's end or its part is open, and an opening
+ * also where it breaks its rule there: above its wall's top edge, a door off the ground, or
+ * sharing wall with an opening of a lower id. */
 export type Derived =
-  | { readonly kind: "part"; readonly eaveHeight: number; readonly ridgeHeight: number }
+  | {
+      readonly kind: "part";
+      readonly eaveHeight: number;
+      readonly ridgeHeight: number;
+      /** `#rrggbb`, where it has its own. */
+      readonly roofColour?: string;
+      readonly wallColour?: string;
+      /** No walls: a post at each free corner, drawn under the id of the point it stands at. */
+      readonly open?: boolean;
+    }
   | {
       readonly kind: "face";
       readonly pitch: number;
@@ -52,6 +56,10 @@ export type Derived =
       /** Without a base edge: the face its level line lies on, and how far in from that face's
        * own line. */
       readonly levelLine?: { readonly face: Id; readonly inset: number };
+      /** What is known of it: its covering, unknown without, and its pitch confirmed, estimated
+       * without. */
+      readonly covering?: Covering;
+      readonly pitchConfirmed?: boolean;
     }
   /** The points an edge runs between, and how far. */
   | { readonly kind: "edge"; readonly from: Id; readonly to: Id; readonly length: number }
@@ -107,6 +115,8 @@ export type Code =
   | "duplicate_id"
   | "fixed_face"
   | "id_beyond_counter"
+  | "invalid_colour"
+  | "invalid_name"
   | "invalid_number"
   | "malformed_document"
   | "negative_overhang"
@@ -233,6 +243,8 @@ export interface Element {
   readonly standing?: Standing;
   /** An opening's: which it is. */
   readonly opening?: OpeningKind;
+  /** A building's name, where it has one. */
+  readonly name?: string;
 }
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every

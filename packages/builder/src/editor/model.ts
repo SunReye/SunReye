@@ -1,9 +1,10 @@
 // The model the editor draws (#930, #939, ADR 35 Look): the engine's meshes in matte clay, walls
-// off-white and roof faces a cooler grey, each under its element's id and redrawn when an answer
-// names it, in place where it kept its corners, so a drag's frames make nothing new on the GPU;
-// the trim along the roof faces, drawn only; an item's mesh run by run in the finishes the engine
-// names (#945); a refusal's meshes in red and, in the roof view, all but its face at half
-// opacity. It holds what the engine answered and nothing it could be asked for.
+// off-white and roof faces a cooler grey, or a part's own colour as a flat tint, each under its
+// element's id and redrawn when an answer names it, in place where it kept its corners, so a
+// drag's frames make nothing new on the GPU; the trim along the roof faces, drawn only; an item's
+// mesh run by run in the finishes the engine names (#945); a refusal's meshes in red and, in the
+// roof view, all but its face at half opacity. It holds what the engine answered and nothing it
+// could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
 import type { Answer, Finish, Id, Mesh as Answered } from "@sunreye/scene";
 import {
@@ -76,6 +77,10 @@ export class Model {
   /** An item's materials, by `FINISHES`: its frame in clay, proud of its wall. */
   readonly #item = [finished(clay, PLAIN), finished(darkGlass, PLAIN), finished(leaf, PLAIN)];
 
+  /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
+  readonly #tinted = new Map<string, MeshStandardMaterial>();
+  /** Each tinted mesh's colour: a part's own roof or wall colour. */
+  readonly #tints = new Map<Id, string>();
   readonly #surfaces = new Map<Id, Surface | "item">();
   /** Each roof face's corners, where its trim lies. */
   readonly #outlines = new Map<Id, readonly Point[]>();
@@ -126,6 +131,8 @@ export class Model {
     this.#trim = [];
 
     for (const finish of [...Object.values(this.#finishes), ...this.#item]) finish.dispose();
+
+    for (const finish of this.#tinted.values()) finish.dispose();
   }
 
   #add(id: Id, mesh: Answered): void {
@@ -159,6 +166,9 @@ export class Model {
       solid?.geometry.addGroup(start, count, FINISHES.indexOf(finish));
       start += count;
     }
+
+    if (mesh.tint === undefined) this.#tints.delete(id);
+    else this.#tints.set(id, mesh.tint);
 
     if (surface === "roof") this.#outlines.set(id, outlineOf(mesh));
     else this.#outlines.delete(id);
@@ -205,6 +215,7 @@ export class Model {
     solid.geometry.dispose();
     this.solids.delete(id);
     this.#surfaces.delete(id);
+    this.#tints.delete(id);
     this.#outlines.delete(id);
 
     return true;
@@ -217,12 +228,32 @@ export class Model {
 
     const surface = this.#surfaces.get(id);
     const faded = this.#face !== undefined && id !== this.#face;
+    const tint = this.#tints.get(id);
+
+    if (tint !== undefined) return this.#tintedIn(tint, { roof: surface === "roof", faded });
 
     if (faded) return surface === "roof" ? this.#finishes.roofFaded : this.#finishes.wallFaded;
 
     if (surface === "item") return this.#item;
 
     return surface === "roof" ? this.#finishes.roof : this.#finishes.wall;
+  }
+
+  /** A part's own colour as a flat matte tint, in the clay's finish. */
+  #tintedIn(
+    tint: string,
+    { roof, faded }: { roof: boolean; faded: boolean },
+  ): MeshStandardMaterial {
+    const key = `${roof ? "roof" : "wall"}|${faded ? "faded" : "full"}|${tint}`;
+    const kept = this.#tinted.get(key);
+
+    if (kept !== undefined) return kept;
+
+    const made = finished(() => (roof ? roofing(tint) : clay(tint)), { wall: !roof, faded });
+
+    this.#tinted.set(key, made);
+
+    return made;
   }
 
   #retrim(): void {

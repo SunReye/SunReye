@@ -23,6 +23,7 @@ mod nearby;
 mod ops;
 mod pick;
 mod polygon;
+mod posts;
 mod reading;
 mod rectangle;
 mod roof;
@@ -36,7 +37,7 @@ pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;
 pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
-pub use scene::{Id, LevelLine, Standing};
+pub use scene::{Covering, Id, LevelLine, Standing};
 
 #[cfg(test)]
 mod tests;

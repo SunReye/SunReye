@@ -111,7 +111,9 @@ test("in Select a building's row selects the building, and its part's row the pa
   editor.act("level.buildings");
   editor.select(B.building);
 
-  expect(editor.view.inspected).toEqual([{ id: B.building, kind: "building" }]);
+  expect(editor.view.inspected).toEqual([
+    { id: B.building, kind: "building", building: B.building },
+  ]);
   expect(editor.view.outline.selected).toEqual([...B.meshes]);
 
   editor.select(A.part);
