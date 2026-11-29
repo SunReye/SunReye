@@ -11,7 +11,7 @@ use super::resize::resize;
 use super::{corners, placed, reloads};
 use crate::{
     Answer, Code, Derived, DrawRectangle, Duplicate, Engine, Id, ImportBuilding, Mesh, Operation,
-    PlaceDormer, ReadyDormer, ReadyRoof, Refusal,
+    PlaceDormer, ReadyDormer, ReadyRoof, Refusal, Warning,
 };
 
 fn duplicated(engine: &mut Engine, ids: &[u64]) -> Result<Answer, Refusal> {
@@ -311,6 +311,26 @@ fn a_dormers_copy_stands_on_its_face_past_the_dormer_it_would_share_ground_with(
     assert_eq!(copy["standing"], json!({"face": 11}));
     assert_eq!(last(&engine, 4), (6.5, 8.5));
     reloads(&engine);
+}
+
+#[test]
+fn a_dormers_copy_landing_off_its_face_is_kept_with_a_warning_naming_it_and_the_face() {
+    let mut engine = dormers();
+
+    // The copy of the dormer from 3.5 to 5.5 lands from 6.5 to 8.5: on its face, unwarned.
+    assert_eq!(duplicated(&mut engine, &[23]).unwrap().warnings, []);
+
+    // The face ends at x = 10.3: the next copy, from 9.5 to 11.5, lands off it.
+    let answer = duplicated(&mut engine, &[33]).unwrap();
+
+    assert_eq!(last(&engine, 4), (9.5, 11.5));
+    assert_eq!(
+        answer.warnings,
+        [Warning {
+            code: Code::OffFace,
+            ids: vec![answer.created[0], Id(11)],
+        }]
+    );
 }
 
 #[test]

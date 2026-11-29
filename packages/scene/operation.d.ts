@@ -80,7 +80,8 @@ export type Operation =
        * building stands in the way there, and so on: a place is never refused. A copied
        * building keeps its recipe and its items; a copied part stays a part of its building,
        * whose recipe goes, and takes the parts standing on its faces along. A dormer's copy
-       * stands on the same face, past any part there it would share ground with. */
+       * stands on the same face, past any part there it would share ground with; one landing
+       * off its face answers a warning (`off_face`, naming the copy and the face). */
       readonly op: "duplicate";
       /** Buildings and parts, copied as one group; or roof chimneys, each to the first free place
        * to its right on its face, else nearest its middle (`no_room` without). */

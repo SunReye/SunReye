@@ -9,12 +9,15 @@ use crate::flat::{Flat, meet, shared};
 use crate::ground::{self, OnGround};
 use crate::items;
 use crate::items::lying::{self, Lying};
+use crate::roof;
 use crate::scene::{Building, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
 
 /// Copies buildings, parts and what stands on the ground (ADR 31): the copies stand 1 m east
 /// past the originals' far side, or 1 m past a building in the way there. The place is never
 /// refused.
+///
+/// A dormer's copy that lands off its face answers a warning (`off_face`).
 ///
 /// A copied building is a building of its own and keeps its recipe and items. A copied part
 /// stays a part of its building, with the parts standing on its faces and the items on it.
@@ -74,19 +77,7 @@ impl Duplicate {
             .filter(|on| self.ids.contains(&on.id()))
             .cloned()
             .collect();
-        let (near, far) = reach(&pieces, &lying);
-        let mut by = if near <= far { far - near + 1.0 } else { 1.0 };
-
-        // Each step lands past one more thing in the way, so the steps end.
-        while let Some(past) = blocked(draft.scene, &pieces, by) {
-            let on = past + 1.0 - near;
-
-            if on <= by {
-                break;
-            }
-
-            by = on;
-        }
+        let by = distance(draft.scene, &pieces, &lying);
 
         // In the originals' order of ids, so that a copy is numbered as its original is.
         let copied = pieces.iter().flat_map(|piece| {
@@ -100,9 +91,12 @@ impl Duplicate {
             *copy = draft.id();
         }
 
+        let mut parts = Vec::new();
+
         for Piece { host, mut copy } in pieces {
             rename(&mut copy, |id| ids.get(&id).copied().unwrap_or(id));
             shift(&mut copy, by);
+            parts.extend(copy.parts.iter().map(|part| part.id));
 
             let hosts = &mut draft.scene.buildings;
 
@@ -120,6 +114,7 @@ impl Duplicate {
         }
 
         laid(draft, lying, &ids, by);
+        borne(draft, &parts);
 
         Ok(())
     }
@@ -236,6 +231,26 @@ impl Duplicate {
     }
 }
 
+/// How far east the copies of `pieces` and `lying` land: 1 m past their far side, or 1 m past
+/// what stands in their way there.
+fn distance(scene: &Scene, pieces: &[Piece], lying: &[OnGround]) -> f64 {
+    let (near, far) = reach(pieces, lying);
+    let mut by = if near <= far { far - near + 1.0 } else { 1.0 };
+
+    // Each step lands past one more thing in the way, so the steps end.
+    while let Some(past) = blocked(scene, pieces, by) {
+        let on = past + 1.0 - near;
+
+        if on <= by {
+            break;
+        }
+
+        by = on;
+    }
+
+    by
+}
+
 /// How far west and east `pieces` and `lying` reach together.
 fn reach(pieces: &[Piece], lying: &[OnGround]) -> (f64, f64) {
     let east = pieces.iter().flat_map(|piece| &piece.copy.points);
@@ -254,6 +269,33 @@ fn laid(draft: &mut Draft<'_>, lying: Vec<OnGround>, ids: &BTreeMap<Id, Id>, by:
         on.moved([by, 0.0]);
         on.rename(|id| ids.get(&id).copied().unwrap_or(id));
         draft.scene.ground.push(on);
+    }
+}
+
+/// Warns of each of the copied `parts` that stands on a face but not wholly on it (ADR 35): a
+/// copy's place is never refused. Named are the part and the face.
+fn borne(draft: &mut Draft<'_>, parts: &[Id]) {
+    let off: Vec<Vec<Id>> = draft
+        .scene
+        .buildings
+        .iter()
+        .flat_map(|building| {
+            let copied = building
+                .parts
+                .iter()
+                .filter(|part| parts.contains(&part.id));
+
+            copied.filter_map(move |part| match part.standing {
+                Standing::Face(face) if !roof::bears(building, face, &part.corners(building)) => {
+                    Some(vec![part.id, face])
+                }
+                Standing::Face(_) | Standing::Ground | Standing::Height(_) => None,
+            })
+        })
+        .collect();
+
+    for ids in off {
+        draft.warn(Code::OffFace, ids);
     }
 }
 
