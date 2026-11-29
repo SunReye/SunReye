@@ -86,7 +86,8 @@ export type Operation =
        * whose recipe goes, and takes the parts standing on its faces along. A dormer's copy
        * stands on the same face, past any part there it would share ground with. */
       readonly op: "duplicate";
-      /** Buildings and parts, copied as one group; anything else is refused (`wrong_kind`). */
+      /** Buildings and parts, copied as one group; or roof chimneys, each to the first free place
+       * to its right on its face, else nearest its middle (`no_room` without). */
       readonly ids: readonly Id[];
     }
   | {
@@ -115,7 +116,8 @@ export type Operation =
        * its top edge, and a door stays on the ground. An obstacle's corner or centre goes along. */
       readonly op: "move";
       /** Buildings, parts and points, moved as one group; or openings and balconies, each along its
-       * own wall as far as the offset goes that way, and never to another. */
+       * own wall as far as the offset goes that way, and never to another; or roof chimneys, each
+       * in its face, dragged slid along its edge. */
       readonly ids: readonly Id[];
       /** Along x and z. */
       readonly offset: readonly [number, number];
@@ -165,12 +167,13 @@ export type Operation =
           readonly value: number;
         }
       | {
-          /** An opening's or a balcony's width: its far side goes, its near end stays. */
+          /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
+           * chimney's: its right side goes. */
           readonly handle: "width";
           readonly value: number;
         }
       | {
-          /** An opening's height in metres: its upper side goes. */
+          /** An opening's height: its upper side goes. A roof chimney's: its top goes. */
           readonly handle: "height";
           readonly value: number;
         }
@@ -216,7 +219,8 @@ export type Operation =
       /** Refused where it makes a building touch another it stood clear of (`touching_building`,
        * naming the buildings in the way). A box and a hedge add the angle to their rotation. */
       readonly op: "rotate";
-      /** Buildings, parts and points, turned as one group. */
+      /** Buildings, parts and points, turned as one group; or roof chimneys, each in its face
+       * about its own centre. */
       readonly ids: readonly Id[];
       /** x and z. */
       readonly centre: readonly [number, number];

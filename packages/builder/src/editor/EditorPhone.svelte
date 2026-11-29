@@ -11,6 +11,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
   import EditorAdds from "./EditorAdds.svelte";
+  import EditorRoofAdds from "./EditorRoofAdds.svelte";
   import EditorGround from "./EditorGround.svelte";
   import EditorReady from "./EditorReady.svelte";
 
@@ -20,6 +21,11 @@
 
   /** The filter draws, so ready roofs and a rectangle can be added where nothing is selected. */
   const drawing = $derived(view.modes.includes("rectangle"));
+
+  /** Nothing can be added at this level and selection. */
+  const empty = $derived(
+    !view.dormers && !view.openings && !view.chimneys && !view.obstacles && !drawing,
+  );
 
   /** An addition chosen: the sheet closes, and the item is placed. */
   function add(action: Action) {
@@ -64,6 +70,9 @@
     {#if view.openings}
       <EditorAdds onact={add} />
     {/if}
+    {#if view.chimneys}
+      <EditorRoofAdds onact={add} />
+    {/if}
     {#if view.obstacles}
       <EditorGround onact={add} />
     {/if}
@@ -83,7 +92,7 @@
         </Button>
       </section>
     {/if}
-    {#if !view.dormers && !view.openings && !view.obstacles && !drawing}
+    {#if empty}
       <p class="text-sm text-muted-foreground">{m.editor_level_empty()}</p>
     {/if}
   </div>

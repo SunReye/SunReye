@@ -7,11 +7,15 @@
 //! every one.
 
 mod balcony;
+mod chimney;
 pub mod draw;
+pub mod lying;
 mod opening;
 mod wall;
 
 pub use balcony::Balcony;
+pub use chimney::Chimney;
+pub use lying::Lying;
 pub use opening::{Light, Opening, OpeningKind};
 pub use wall::Wall;
 

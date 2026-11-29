@@ -3,14 +3,13 @@
 // element's id and redrawn when an answer names it, in place where it kept its corners, so a
 // drag's frames make nothing new on the GPU; the trim along the roof faces, drawn only; an item's
 // mesh run by run in the finishes the engine names (#945); a refusal's meshes in red and, in the
-// roof view, all but its face at half opacity; the night light of its lit panes (#946). It holds
-// what the engine answered and nothing it could be asked for.
+// roof view, all but its face and the roof items on it at half opacity; the night light of its
+// lit panes (#946). It holds what the engine answered and nothing it could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
 import type { Answer, Finish, Id, Mesh as Answered } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
-  DoubleSide,
   Group,
   type InstancedMesh,
   Mesh,
@@ -18,6 +17,7 @@ import {
 } from "three";
 import type { Point } from "../scene/geometry.ts";
 import { clay, darkGlass, foliage, leaf, roofing, wood } from "../scene/materials.ts";
+import { finished, PLAIN } from "./finished.ts";
 import { Glow } from "./glow.ts";
 import { outlineOf, surfaceOf, trimmed, type Surface } from "./solids.ts";
 
@@ -28,35 +28,6 @@ const RED = 0xef4444;
 
 /** An item's finishes, in the order of the materials its runs are drawn with. */
 const FINISHES: readonly Finish[] = ["frame", "glass", "lit", "leaf", "crown", "trunk"];
-
-const PLAIN = { wall: false, faded: false } as const;
-
-/** The clay a surface is drawn in. The crate promises no winding, so both sides are drawn with
- * the normal of the side seen, and a wall lies a hair back in depth: its top edge is laid in its
- * roof's plane, and would show through it as a line. */
-function finished(
-  make: () => MeshStandardMaterial,
-  { wall, faded }: { wall: boolean; faded: boolean },
-): MeshStandardMaterial {
-  const material = make();
-
-  material.flatShading = true;
-  material.side = DoubleSide;
-
-  if (wall) {
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = 1;
-    material.polygonOffsetUnits = 4;
-  }
-
-  if (faded) {
-    material.transparent = true;
-    material.opacity = 0.5;
-    material.depthWrite = false;
-  }
-
-  return material;
-}
 
 export class Model {
   /** What the studio's sun shades and its occlusion darkens: the meshes and nothing else. */
@@ -94,11 +65,16 @@ export class Model {
   #red: readonly Id[] = NONE;
   /** The roof view's face; none outside it. */
   #face: Id | undefined;
+  /** Each roof item's face, which it shows with in the roof view. */
+  readonly #onFace = new Map<Id, Id>();
 
   /** Draws what an engine call changed: each changed mesh in place of the one of its id, and none
    * for an element that went or whose mesh is empty. True when the model is not as it was. */
   show({ changed, deleted }: Answer): boolean {
     let moved = false;
+
+    for (const [id, value] of changed.derived)
+      if (value.kind === "roofChimney") this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 
@@ -125,7 +101,8 @@ export class Model {
     return this.glow.light(lamps);
   }
 
-  /** A refusal's meshes red, and in the roof view every mesh but its face's at half opacity.
+  /** A refusal's meshes red, and in the roof view every mesh but its face's and its roof items'
+   * at half opacity.
    * True when anything is drawn another way. */
   paint(red: readonly Id[], face?: Id): boolean {
     if (red === this.#red && face === this.#face) return false;
@@ -235,6 +212,7 @@ export class Model {
     this.#tints.delete(id);
     this.#outlines.delete(id);
     this.glow.forget(id);
+    this.#onFace.delete(id);
 
     return true;
   }
@@ -246,13 +224,19 @@ export class Model {
     );
   }
 
+  /** Whether the solid of `id` shows at half opacity: in the roof view, all but its face and the
+   * roof items on it. */
+  #faded(id: Id): boolean {
+    return this.#face !== undefined && id !== this.#face && this.#onFace.get(id) !== this.#face;
+  }
+
   /** What the solid of `id` is drawn in: one material, which draws an item's runs alike, or an
    * item's own for each run. */
   #materialOf(id: Id): MeshStandardMaterial | MeshStandardMaterial[] {
     if (this.#red.includes(id)) return this.#finishes.red;
 
     const surface = this.#surfaces.get(id);
-    const faded = this.#face !== undefined && id !== this.#face;
+    const faded = this.#faded(id);
     const tint = this.#tints.get(id);
 
     if (tint !== undefined) return this.#tintedIn(tint, { roof: surface === "roof", faded });

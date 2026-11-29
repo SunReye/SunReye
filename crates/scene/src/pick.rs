@@ -48,6 +48,8 @@ pub enum Struck {
     Wall,
     /// A window or a door, drawn in front of its wall.
     Opening,
+    /// A roof item of a kind, drawn on its face: a roof chimney.
+    RoofItem,
     /// A balcony, out from its wall.
     Balcony,
     /// A box, a cylinder, a tree or a hedge: its building and part are its own id.
@@ -204,7 +206,9 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
             .iter()
             .find(|own| own.id == part)
             .and_then(|own| spot(building, own, id, at)),
-        Struck::Face | Struck::Opening | Struck::Balcony | Struck::Obstacle => None,
+        Struck::Face | Struck::Opening | Struck::RoofItem | Struck::Balcony | Struck::Obstacle => {
+            None
+        }
     };
 
     Hit {

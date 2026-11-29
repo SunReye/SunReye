@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { Id, Reading } from "@sunreye/scene";
 import { frameOf, type Camera, type Vec3 } from "./camera.ts";
+import type { ChimneyHandle } from "./chimney-handles.ts";
 import type { ObstacleHandle } from "./obstacle-handles.ts";
 import type { OpeningHandle } from "./opening-handles.ts";
 import type { BalconySizer } from "./balcony-handles.ts";
@@ -82,6 +83,7 @@ export type Handle =
   | Sizer
   | EditHandle
   | OpeningHandle
+  | ChimneyHandle
   | BalconySizer
   | ObstacleHandle;
 

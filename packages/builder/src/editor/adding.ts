@@ -5,7 +5,8 @@
 // sizes are Resize's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type {
-  AddedObject,
+  AddedBalcony,
+  AddedOpening,
   AddedPlace,
   Answer,
   Engine,
@@ -29,8 +30,8 @@ export const ADD_ACTIONS: readonly Adding[] = [
   "add.balcony",
 ];
 
-/** What each adds. */
-const OBJECTS = new Map<string, AddedObject>([
+/** What each adds: what stands on a wall. */
+const OBJECTS = new Map<string, AddedOpening | AddedBalcony>([
   ...OPENINGS.map((opening) => [`add.${opening}`, { kind: "opening", opening }] as const),
   ["add.balcony", { kind: "balcony" }],
 ]);
@@ -40,11 +41,14 @@ export const isAdding = (action: string): action is Adding => OBJECTS.has(action
 /** The kinds added on a wall. */
 const KINDS = ["opening", "balcony"] as const;
 
-/** An opening's and a balcony's sizes the inspector takes a typed value for. */
+/** An opening's, a balcony's and a roof chimney's sizes the inspector takes a typed value for. */
 const SIZES = {
   openingWidth: "width",
   openingHeight: "height",
   sill: "sill",
+  chimneyWidth: "width",
+  chimneyDepth: "depth",
+  chimneyHeight: "height",
   balconyWidth: "width",
   depth: "depth",
   floor: "floor",
@@ -55,7 +59,7 @@ export type Sizing = keyof typeof SIZES;
 
 export const isSizing = (field: string): field is Sizing => field in SIZES;
 
-/** The Resize that sets the size `field` of the opening `id`. */
+/** The Resize that sets the size `field` of the opening or roof chimney `id`. */
 export const sizing = (id: Id, field: Sizing, value: number): Operation => ({
   op: "resize",
   id,

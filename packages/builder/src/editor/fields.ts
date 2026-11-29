@@ -65,6 +65,21 @@ const openingOf = (values: Extract<Inspected["values"], { kind: "opening" }>): G
   ],
 });
 
+/** A roof chimney's width, depth and height, each typed as Resize sizes it. */
+const chimneyOf = (values: Extract<Inspected["values"], { kind: "roofChimney" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "chimneyWidth"),
+    metres(m.editor_field_depth(), values.depth, "chimneyDepth"),
+    metres(m.editor_field_tall(), values.height, "chimneyHeight"),
+  ],
+});
+
+/** Whether `values` are an item's that needs a new place. */
+const placeless = ({ values }: Inspected): boolean =>
+  (values?.kind === "opening" || values?.kind === "balcony" || values?.kind === "roofChimney") &&
+  values.needsNewPlace;
+
 /** A balcony's width, depth, floor and railing, each typed as Resize sizes it. */
 const balconyOf = (values: Extract<Inspected["values"], { kind: "balcony" }>): Group => ({
   title: m.editor_size(),
@@ -95,15 +110,9 @@ const obstacleOf = (values: Readonly<ObstacleValue>): Group => ({
 const rowsOf = (one: Inspected, own: Measured | undefined): readonly Shown[] =>
   one.values?.kind === "obstacle" ? obstacleOf(one.values).rows : sizeOf(one, own);
 
-/** What is to be known of `inspected` beside their numbers: that an item on a wall needs a new
- * place. */
+/** What is to be known of `inspected` beside their numbers: that an item needs a new place. */
 export const notesOf = (inspected: readonly Inspected[]): readonly string[] =>
-  inspected.some(
-    ({ values }) =>
-      (values?.kind === "opening" || values?.kind === "balcony") && values.needsNewPlace,
-  )
-    ? [m.editor_needs_new_place()]
-    : [];
+  inspected.some((one) => placeless(one)) ? [m.editor_needs_new_place()] : [];
 
 /** A roof face's pitch to type, and its areas. */
 const faceOf = (values: Extract<Inspected["values"], { kind: "face" }>): Group => ({
@@ -121,6 +130,8 @@ function ownOf(values: Inspected["values"]): Group | undefined {
   if (values?.kind === "opening") return openingOf(values);
 
   if (values?.kind === "balcony") return balconyOf(values);
+
+  if (values?.kind === "roofChimney") return chimneyOf(values);
 
   return values?.kind === "face" ? faceOf(values) : undefined;
 }
