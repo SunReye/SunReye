@@ -3,10 +3,11 @@ use serde::Deserialize;
 use super::{selection, shape};
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::items;
 use crate::{Code, Id, Refusal};
+use crate::{ground, items};
 
-/// Moves a group of buildings, parts and points: the offset is written into their points.
+/// Moves a group of buildings, parts, points and what stands on the ground: the offset is
+/// written into their points, corners and centres.
 ///
 /// Or moves openings, each along its own wall as far as the offset goes that way, and `up` it
 /// (ADR 35): they move alone, and never to another wall.
@@ -52,25 +53,36 @@ impl Move {
                 .try_for_each(|&id| items::moved(draft.scene, id, self.offset, self.up, keeping));
         }
 
-        let moved = selection::moved(draft.scene, &self.ids);
+        let (lying, ids): (Vec<Id>, Vec<Id>) = self
+            .ids
+            .iter()
+            .partition(|id| ground::holds(draft.scene, **id));
+
+        for on in &mut draft.scene.ground {
+            if lying.contains(&on.id()) {
+                on.moved(self.offset);
+            }
+        }
+
+        let moved = selection::moved(draft.scene, &ids);
         let touching = shape::touching(draft.scene, &moved);
         let overlapping = shape::overlapping(draft.scene, &moved);
 
-        for corner in selection::fixed(draft.scene, &self.ids)? {
+        for corner in selection::fixed(draft.scene, &ids)? {
             corner[0] += x;
             corner[2] += z;
         }
 
-        for point in selection::points(draft.scene, &self.ids)? {
+        for point in selection::points(draft.scene, &ids)? {
             point.x += x;
             point.z += z;
         }
 
-        for centre in selection::centres(draft.scene, &self.ids) {
+        for centre in selection::centres(draft.scene, &ids) {
             *centre = [centre[0] + x, centre[1] + z];
         }
 
-        selection::recipes(draft.scene, &self.ids, |recipe| {
+        selection::recipes(draft.scene, &ids, |recipe| {
             recipe.turn(|[east, south]| [east + x, south + z], 0.0);
         })?;
 

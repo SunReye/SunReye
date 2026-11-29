@@ -50,6 +50,7 @@
   "editor_save_lost": "Nicht gespeichert: Der Core ist nicht erreichbar.",
   "editor_refusal_collapsing_face": "Eine Fläche fiele in sich zusammen.",
   "editor_refusal_crossing_face": "Eine Fläche würde sich selbst kreuzen.",
+  "editor_refusal_crown_on_ground": "Die Krone würde bis zum Boden reichen.",
   "editor_refusal_drag_running": "Erst das Ziehen beenden.",
   "editor_refusal_duplicate_id": "Die Datei nennt eine Kennung zweimal.",
   "editor_refusal_fixed_face": "Eine übernommene Dachfläche bleibt, wie sie ist.",

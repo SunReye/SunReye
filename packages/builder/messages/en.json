@@ -50,6 +50,7 @@
   "editor_save_lost": "Not saved: the core cannot be reached.",
   "editor_refusal_collapsing_face": "A face would collapse.",
   "editor_refusal_crossing_face": "A face would cross itself.",
+  "editor_refusal_crown_on_ground": "The crown would reach the ground.",
   "editor_refusal_drag_running": "Finish the drag first.",
   "editor_refusal_duplicate_id": "The file names an id twice.",
   "editor_refusal_fixed_face": "An imported roof face stays as it is.",

@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ground::OnGround;
 use crate::items;
 use crate::roof;
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
@@ -110,7 +111,22 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     )?;
 
     set(document)?;
-    placed(document)
+    placed(document)?;
+    lying(document)
+}
+
+/// Refuses what stands on the ground where it could not have been added.
+fn lying(document: &Document) -> Result<(), Refusal> {
+    let broken = |code| {
+        let ground = document.scene.ground.iter();
+
+        ground
+            .filter(move |on| on.broken() == Some(code))
+            .map(OnGround::id)
+    };
+
+    refuse(Code::InvalidNumber, broken(Code::InvalidNumber))?;
+    refuse(Code::CrownOnGround, broken(Code::CrownOnGround))
 }
 
 /// Refuses what `set` would: a blank or overlong name, a colour that is not `#rrggbb`.

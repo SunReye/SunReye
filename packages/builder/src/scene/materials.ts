@@ -98,6 +98,12 @@ export function darkGlass(): MeshPhysicalMaterial {
 /** A door's leaf: a darker grey than its frame. */
 export const leaf = (): MeshStandardMaterial => matte(TONE.metal);
 
+/** A tree's crown and a hedge: clay with a breath of green. */
+export const foliage = (): MeshStandardMaterial => matte(TONE.foliage);
+
+/** A tree's trunk: clay with a breath of wood. */
+export const wood = (): MeshStandardMaterial => matte(TONE.wood);
+
 /**
  * A full-black module: black cells and backsheet under glass that mirrors the sky. Its emissive
  * lights the cells only.

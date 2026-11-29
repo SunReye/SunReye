@@ -8,6 +8,7 @@ const WORDS = {
   above_wall_top: m.editor_refusal_above_wall_top,
   collapsing_face: m.editor_refusal_collapsing_face,
   crossing_face: m.editor_refusal_crossing_face,
+  crown_on_ground: m.editor_refusal_crown_on_ground,
   door_off_ground: m.editor_refusal_door_off_ground,
   drag_running: m.editor_refusal_drag_running,
   duplicate_id: m.editor_refusal_duplicate_id,

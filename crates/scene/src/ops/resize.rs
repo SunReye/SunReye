@@ -5,6 +5,7 @@ use super::rotate::about;
 use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::flat::{ALIGNED, Flat};
+use crate::ground::{self, Size};
 use crate::items::{self, Change};
 use crate::scene::{Building, Edge, Point, Recipe, Standing};
 use crate::{Code, Id, Refusal, SetPitch};
@@ -13,7 +14,8 @@ use crate::{Code, Id, Refusal, SetPitch};
 /// again from it with the new size; one without stretches.
 ///
 /// Or sizes the item `id` by one of its kind's (ADR 35): typed, a size that breaks its rule is
-/// refused; dragged, it is kept on its wall.
+/// refused; dragged, it is kept on its wall. Or sizes what stands on the ground, its corner or
+/// centre kept; a size that breaks its rule is refused, dragged or not.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "handle", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Resize {
@@ -46,19 +48,46 @@ pub enum Resize {
         /// Metres above what the part stands on.
         value: f64,
     },
-    /// An opening's width: its far side goes, its near end stays.
+    /// An opening's width: its far side goes, its near end stays. A box's along its x.
     Width { id: Id, value: f64 },
-    /// An opening's height: its upper side goes.
+    /// An opening's height: its upper side goes. An obstacle's.
     Height { id: Id, value: f64 },
+    /// A box's or a hedge's, along its z.
+    Depth { id: Id, value: f64 },
+    /// A cylinder's, or a tree's crown's.
+    Radius { id: Id, value: f64 },
+    /// A hedge's, along its x.
+    Length { id: Id, value: f64 },
     /// An opening's sill: it goes up or down its wall as it is.
     Sill { id: Id, value: f64 },
 }
 
-/// Sizes the item `id` of a kind.
-fn item(draft: &mut Draft<'_>, id: Id, change: Change) -> Result<(), Refusal> {
+/// Sizes the item `id` of a kind, or what stands on the ground: by `size` where it has one.
+fn item(draft: &mut Draft<'_>, id: Id, change: Change, size: Option<Size>) -> Result<(), Refusal> {
     let keeping = draft.keeping();
 
-    items::sized(draft.scene, id, change, keeping)
+    match size {
+        Some(size) if ground::holds(draft.scene, id) => ground::sized(draft.scene, id, size),
+        Some(_) | None => items::sized(draft.scene, id, change, keeping),
+    }
+}
+
+/// Sizes what stands on the ground: a handle no item of a wall takes.
+fn lying(draft: &mut Draft<'_>, id: Id, size: Size) -> Result<(), Refusal> {
+    if ground::holds(draft.scene, id) {
+        return ground::sized(draft.scene, id, size);
+    }
+
+    let code = if draft.scene.ids().contains(&id) {
+        Code::WrongKind
+    } else {
+        Code::UnknownId
+    };
+
+    Err(Refusal {
+        code,
+        ids: vec![id],
+    })
 }
 
 /// A wall-line edge that moves square to itself.
@@ -72,15 +101,47 @@ struct Pull {
 }
 
 impl Resize {
+    /// Sizes an item or what stands on the ground by its handle; none for a building's handle.
+    fn item(&self, draft: &mut Draft<'_>) -> Option<Result<(), Refusal>> {
+        Some(match *self {
+            Self::Width { id, value } => {
+                item(draft, id, Change::Width(value), Some(Size::Width(value)))
+            }
+            Self::Height { id, value } => {
+                item(draft, id, Change::Height(value), Some(Size::Height(value)))
+            }
+            Self::Sill { id, value } => item(draft, id, Change::Sill(value), None),
+            Self::Depth { id, value } => lying(draft, id, Size::Depth(value)),
+            Self::Radius { id, value } => lying(draft, id, Size::Radius(value)),
+            Self::Length { id, value } => lying(draft, id, Size::Length(value)),
+            Self::Edge { .. }
+            | Self::Corner { .. }
+            | Self::Pitch { .. }
+            | Self::EaveHeight { .. } => {
+                return None;
+            }
+        })
+    }
+
+    /// A building's handle: the building and what it holds; none for an item's.
+    const fn held(&self) -> Option<(Id, Id)> {
+        match *self {
+            Self::Edge { id, edge, .. } => Some((id, edge)),
+            Self::Corner { id, corner, .. } => Some((id, corner)),
+            Self::Pitch { id, face, .. } => Some((id, face)),
+            Self::EaveHeight { id, part, .. } => Some((id, part)),
+            Self::Width { .. }
+            | Self::Height { .. }
+            | Self::Sill { .. }
+            | Self::Depth { .. }
+            | Self::Radius { .. }
+            | Self::Length { .. } => None,
+        }
+    }
+
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
-        let (id, handle) = match *self {
-            Self::Edge { id, edge, .. } => (id, edge),
-            Self::Corner { id, corner, .. } => (id, corner),
-            Self::Pitch { id, face, .. } => (id, face),
-            Self::EaveHeight { id, part, .. } => (id, part),
-            Self::Width { id, value } => return item(draft, id, Change::Width(value)),
-            Self::Height { id, value } => return item(draft, id, Change::Height(value)),
-            Self::Sill { id, value } => return item(draft, id, Change::Sill(value)),
+        let Some((id, handle)) = self.held() else {
+            return self.item(draft).unwrap_or(Ok(()));
         };
         let scene = &draft.scene;
         let missing = |id| Refusal {
@@ -97,8 +158,12 @@ impl Resize {
         let (pulls, held) = self.pulls(&building)?.ok_or_else(|| missing(handle))?;
 
         let resized = match *self {
-            // An item's handles: taken above.
-            Self::Width { .. } | Self::Height { .. } | Self::Sill { .. } => return Ok(()),
+            Self::Width { .. }
+            | Self::Height { .. }
+            | Self::Sill { .. }
+            | Self::Depth { .. }
+            | Self::Radius { .. }
+            | Self::Length { .. } => return Ok(()),
             Self::Pitch { face, value, .. } => return SetPitch { face, pitch: value }.run(draft),
             Self::EaveHeight { part, value, .. } => raised(building, part, value, draft)?,
             Self::Edge { .. } | Self::Corner { .. } => {
@@ -131,7 +196,12 @@ impl Resize {
     fn pulls(&self, building: &Building) -> Result<Option<(Vec<Pull>, Id)>, Refusal> {
         match *self {
             // An item's handles are none of a building's.
-            Self::Width { .. } | Self::Height { .. } | Self::Sill { .. } => Ok(None),
+            Self::Width { .. }
+            | Self::Height { .. }
+            | Self::Sill { .. }
+            | Self::Depth { .. }
+            | Self::Radius { .. }
+            | Self::Length { .. } => Ok(None),
             Self::Edge { edge, value, .. } => {
                 let Some(wall) = walls(building).find(|wall| wall.id == edge) else {
                     return Ok(None);

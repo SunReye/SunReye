@@ -137,6 +137,7 @@ fn an_opening_is_listed_with_its_kind_and_its_part() {
         part: Some(Id(2)),
         standing: None,
         opening,
+        obstacle: None,
         name: None,
     };
 

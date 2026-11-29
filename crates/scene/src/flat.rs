@@ -287,3 +287,22 @@ pub fn meet(one: &[Flat], other: &[Flat]) -> bool {
 
     touch || within(one, other) || within(other, one)
 }
+
+/// The sine and cosine of `angle` degrees. A quarter turn's are whole, so that a building turned
+/// square keeps exact coordinates.
+#[expect(clippy::float_cmp, reason = "a whole quarter turn or not one")]
+pub fn turn(angle: f64) -> (f64, f64) {
+    let quarters = angle.rem_euclid(360.0) / 90.0;
+
+    if quarters == 0.0 {
+        (0.0, 1.0)
+    } else if quarters == 1.0 {
+        (1.0, 0.0)
+    } else if quarters == 2.0 {
+        (0.0, -1.0)
+    } else if quarters == 3.0 {
+        (-1.0, 0.0)
+    } else {
+        angle.to_radians().sin_cos()
+    }
+}
