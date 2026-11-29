@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::lay_row::{row, typed};
 use super::openings::{apply, read, refused};
-use super::strings::{set, string};
+use super::strings::{set, stored, string};
 use super::wiring::wire;
 use crate::{Code, Engine, Id, Kind, Limits};
 
@@ -67,7 +67,7 @@ fn without_an_inverters_limits_a_face_is_strung_in_a_serpentine_into_one_string_
     assert_eq!(answer.warnings, []);
     // The lower row from the left, the row over it back from the right.
     assert_eq!(
-        read(&engine, 21),
+        stored(&engine, 21),
         json!({
             "kind": "string", "name": "String 1", "loss": 0.0, "moduleType": 13,
             "modules": [15, 16, 17, 20, 19, 18]

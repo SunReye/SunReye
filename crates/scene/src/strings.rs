@@ -140,39 +140,42 @@ pub fn wired(scene: &Scene) -> Vec<Wired> {
     scene
         .strings
         .iter()
-        .map(|string| {
-            let placed = string.modules.first().and_then(|&id| placed(scene, id));
-            let typed = string
-                .module_type
-                .and_then(|id| modules::datasheet(&scene.module_types, id));
-
-            let (module_type, count, plane) = if string.wired() {
-                let count = u32::try_from(string.modules.len()).unwrap_or(u32::MAX);
-
-                (
-                    placed.as_ref().map(|placed| placed.0.clone()),
-                    count,
-                    placed.map(|placed| placed.1),
-                )
-            } else {
-                let plane = string.tilt.zip(string.azimuth);
-
-                (typed.cloned(), string.count.unwrap_or(0), plane)
-            };
-
-            Wired {
-                id: string.id,
-                name: string.name.clone(),
-                device: string.device,
-                input: string.input,
-                loss: string.loss,
-                module_type,
-                count,
-                tilt: plane.map(|plane| plane.0),
-                azimuth: plane.map(|plane| plane.1),
-            }
-        })
+        .map(|string| wired_string(scene, string))
         .collect()
+}
+
+/// `string` of `scene` as the core reads it.
+pub fn wired_string(scene: &Scene, string: &PvString) -> Wired {
+    let placed = string.modules.first().and_then(|&id| placed(scene, id));
+    let typed = string
+        .module_type
+        .and_then(|id| modules::datasheet(&scene.module_types, id));
+
+    let (module_type, count, plane) = if string.wired() {
+        let count = u32::try_from(string.modules.len()).unwrap_or(u32::MAX);
+
+        (
+            placed.as_ref().map(|placed| placed.0.clone()),
+            count,
+            placed.map(|placed| placed.1),
+        )
+    } else {
+        let plane = string.tilt.zip(string.azimuth);
+
+        (typed.cloned(), string.count.unwrap_or(0), plane)
+    };
+
+    Wired {
+        id: string.id,
+        name: string.name.clone(),
+        device: string.device,
+        input: string.input,
+        loss: string.loss,
+        module_type,
+        count,
+        tilt: plane.map(|plane| plane.0),
+        azimuth: plane.map(|plane| plane.1),
+    }
 }
 
 /// The datasheet of placed module `id` and its face's plane: tilt and azimuth in degrees.

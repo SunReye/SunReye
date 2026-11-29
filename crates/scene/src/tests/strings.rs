@@ -12,6 +12,18 @@ pub(super) fn string(name: &str) -> Value {
     json!({"op": "addString", "name": name})
 }
 
+/// String `id` as it is read, less its cold voltage, which a float's last digits leave out of
+/// reach of a literal: the tests of that voltage read it apart.
+pub(super) fn stored(engine: &Engine, id: u64) -> Value {
+    let mut held = read(engine, id);
+
+    if let Some(held) = held.as_object_mut() {
+        held.remove("coldVoltage");
+    }
+
+    held
+}
+
 pub(super) fn set(id: u64, property: &str, value: &Value) -> Value {
     json!({"op": "set", "ids": [id], "property": property, "value": value})
 }
@@ -83,8 +95,18 @@ fn every_value_of_a_string_is_set_each_as_one_step() {
         apply(&mut engine, &set(2, property, &value)).unwrap();
     }
 
+    let mut held = read(&engine, 2);
+    // 16 × 43.96314 V at −10 °C.
+    let cold = held
+        .as_object_mut()
+        .and_then(|held| held.remove("coldVoltage"));
+
+    assert!(
+        cold.and_then(|cold| cold.as_f64())
+            .is_some_and(|cold| (cold - 703.410_24).abs() < 1e-9)
+    );
     assert_eq!(
-        read(&engine, 2),
+        held,
         json!({
             "kind": "string", "name": "Ost", "device": 7, "input": 2, "loss": 1.5,
             "moduleType": 1, "count": 16, "tilt": 35.0, "azimuth": -90.0, "modules": []
@@ -456,4 +478,20 @@ fn the_document_carries_the_devices_types_and_an_untyped_inverter_reads_its_hand
             .code,
         Code::InvalidNumber
     );
+}
+
+#[test]
+fn a_string_wired_through_placed_modules_reads_the_cold_voltage_of_their_count_and_type() {
+    let mut engine = super::wiring::laid();
+
+    apply(&mut engine, &super::wiring::wire(&[15, 16, 17], &json!(18))).unwrap();
+
+    // 3 × 43.96314 V at −10 °C; a string with no module reads none.
+    let volts = read(&engine, 18)["coldVoltage"].as_f64().unwrap();
+
+    assert!((volts - 131.889_42).abs() < 1e-9);
+
+    apply(&mut engine, &string("Leer")).unwrap();
+
+    assert_eq!(read(&engine, 19).get("coldVoltage"), None);
 }

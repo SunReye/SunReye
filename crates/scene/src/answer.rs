@@ -284,6 +284,10 @@ pub enum Derived {
         #[serde(skip_serializing_if = "Option::is_none")]
         azimuth: Option<f64>,
         modules: Vec<Id>,
+        /// Its open-circuit voltage at −10 °C, in volts, of its modules' type and count; none
+        /// without a type or a module.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cold_voltage: Option<f64>,
     },
     /// Where a roof item lies, and whether it has lost that place.
     #[serde(rename_all = "camelCase")]

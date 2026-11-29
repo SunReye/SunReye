@@ -172,6 +172,9 @@ export interface StringValues {
   readonly azimuth?: number;
   /** Its placed modules in wiring order. */
   readonly modules: readonly Id[];
+  /** Its open-circuit voltage at −10 °C, in volts, of its modules' type and count; none without
+   * a type or a module. */
+  readonly coldVoltage?: number;
 }
 
 /** An inverter's limits from its profile, handed to the engine for an inverter without a type

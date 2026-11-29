@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::lay_row::{row, typed};
 use super::module_types::module_type;
 use super::openings::{apply, read, refused};
-use super::strings::{set, string};
+use super::strings::{set, stored, string};
 use crate::{Code, Engine, Id};
 
 /// Three modules, 15 to 17, in field 14 on face 11, and string 18.
@@ -61,7 +61,7 @@ fn modules_wired_into_a_new_string_make_one_of_their_fields_type_on_no_input_whi
     assert_eq!(answer.created, [Id(19)]);
     // One past the number of strings, counted on until no string has the name.
     assert_eq!(
-        read(&engine, 19),
+        stored(&engine, 19),
         json!({"kind": "string", "name": "String 2", "loss": 0.0, "moduleType": 13, "modules": [16, 15]})
     );
 
@@ -199,7 +199,7 @@ fn the_first_module_wired_into_a_typed_string_makes_it_scene_wired_whatever_was_
 
     // Its input stays; its count, plane and type are its modules' now.
     assert_eq!(
-        read(&engine, 18),
+        stored(&engine, 18),
         json!({
             "kind": "string", "name": "Süd", "device": 7, "input": 2, "loss": 0.0,
             "moduleType": 13, "modules": [15, 16]

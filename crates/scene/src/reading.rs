@@ -11,6 +11,7 @@ use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::strings;
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
 use crate::{polygon, posts};
+use sunreye_pv::{COLD, open_circuit_voltage};
 
 /// The meshes and values of `ids` and of what they are made of.
 pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
@@ -70,6 +71,12 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
 /// String `id` of `scene` as it is stored; none where it is none.
 fn strung(scene: &Scene, id: Id) -> Option<Derived> {
     let string = scene.strings.iter().find(|held| held.id == id)?;
+    let read = strings::wired_string(scene, string);
+    let cold_voltage = read
+        .module_type
+        .as_ref()
+        .zip(u16::try_from(read.count).ok())
+        .map(|(datasheet, count)| open_circuit_voltage(&datasheet.model(), count, COLD));
 
     Some(Derived::PvString {
         name: string.name.clone(),
@@ -81,6 +88,7 @@ fn strung(scene: &Scene, id: Id) -> Option<Derived> {
         tilt: string.tilt,
         azimuth: string.azimuth,
         modules: string.modules.clone(),
+        cold_voltage: cold_voltage.filter(|volts| *volts > 0.0),
     })
 }
 
