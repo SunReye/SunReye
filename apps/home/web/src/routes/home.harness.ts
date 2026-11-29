@@ -71,8 +71,18 @@ function configure(call: string): Response | undefined {
   return call.startsWith("GET ") ? undefined : (answers.get(call)?.() ?? Response.json({}));
 }
 
+/** The core's answers that never change: no module type, and an empty catalogue. */
+const FIXED = new Map<string, () => Response>([
+  ["/api/v1/module-types", () => json("ModuleTypes", { moduleTypes: [] })],
+  ["/api/v1/module-catalogue", () => json("ModuleCatalogue", { sheets: [] })],
+]);
+
 /** The core's answer at `pathname`. */
 function answer(pathname: string): Response | undefined {
+  const fixed = FIXED.get(pathname);
+
+  if (fixed !== undefined) return fixed();
+
   switch (pathname) {
     case "/api/v1/session":
       return served.session === undefined
@@ -84,10 +94,6 @@ function answer(pathname: string): Response | undefined {
       return served.scene
         ? json("Layout", withScene)
         : Response.json({ status: 404, code: "layout.none" }, { status: 404 });
-    case "/api/v1/module-types":
-      return json("ModuleTypes", { moduleTypes: [] });
-    case "/api/v1/module-catalogue":
-      return json("ModuleCatalogue", { sheets: [] });
     case "/api/v1/capabilities":
       return Response.json({ code: "auth.required" }, { status: 401 });
     case "/api/v1/live":
