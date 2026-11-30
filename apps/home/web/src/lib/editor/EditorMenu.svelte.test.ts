@@ -17,3 +17,24 @@ test("a right click released on the editor's menu opens no browser menu", async 
 
   expect(menu.dispatchEvent(released)).toBe(false);
 });
+
+test("a wall's menu words an equipment object, each device of its second menu by name, and why none is left", async () => {
+  await render(EditorMenu, {
+    menu: {
+      at: [20, 20],
+      items: [
+        { action: "add.equipment", why: "no_device" },
+        { action: "add.battery.7", name: "Deye SUN-10K · Batteriespeicher" },
+      ],
+    },
+    onact: () => {},
+  });
+
+  const items = page.getByRole("menu");
+
+  await expect.element(items.getByText("Gerät hinzufügen")).toBeVisible();
+  await expect
+    .element(items.getByRole("menuitem", { name: "Deye SUN-10K · Batteriespeicher" }))
+    .toBeVisible();
+  await expect.element(items.getByText("Kein Gerät ohne Platz.")).toBeVisible();
+});

@@ -16,6 +16,7 @@ const WORDS = {
   door_off_ground: m.editor_refusal_door_off_ground,
   drag_running: m.editor_refusal_drag_running,
   device_placed: m.editor_refusal_device_placed,
+  no_device: m.editor_add_equipment_none,
   duplicate_id: m.editor_refusal_duplicate_id,
   fixed_face: m.editor_refusal_fixed_face,
   id_beyond_counter: m.editor_refusal_id_beyond_counter,

@@ -23,7 +23,7 @@ export type Verb =
   | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
-export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here";
+export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here" | "no_device";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
  * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
@@ -41,6 +41,7 @@ export type Choice =
   | AddingRoofItem
   | Grounding
   | Equipping
+  | "add.equipment"
   | FaceModuling
   | WireAction
   | DeviceAction
