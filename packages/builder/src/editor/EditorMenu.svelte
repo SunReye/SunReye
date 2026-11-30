@@ -49,6 +49,7 @@
     "add.roofChimney": m.editor_menu_add_roof_chimney,
     "add.roofWindow": m.editor_menu_add_roof_window,
     "add.balcony": m.editor_menu_add_balcony,
+    "add.equipment": m.editor_add_equipment,
     fillFace: m.editor_menu_fill_face,
     clearFace: m.editor_menu_clear_face,
     "optimizer.detach": m.editor_optimizer_detach,

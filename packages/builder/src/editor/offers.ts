@@ -4,9 +4,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Flat, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
-import { EquipmentAdds, isEquipping, type EquipmentOffer, type PlantDevice } from "./adding.ts";
+import { EQUIP, EquipmentAdds, isEquipping } from "./adding.ts";
+import type { EquipmentOffer, PlantDevice } from "./adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
-import type { Equipping, Menu } from "./menu.ts";
+import type { Equipping, Menu, Why } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
@@ -34,6 +35,7 @@ export type Offered =
   | AddingRoofItem
   | Grounding
   | Equipping
+  | typeof EQUIP
   | FaceModuling
   | DeviceAction;
 
@@ -43,6 +45,7 @@ export const isOffered = (action: string): action is Offered =>
   isAddingRoofItem(action) ||
   isGrounding(action) ||
   isEquipping(action) ||
+  action === EQUIP ||
   isFaceModuling(action) ||
   isDeviceAction(action);
 
@@ -138,6 +141,8 @@ export class Offers {
 
     if (isEquipping(offered)) return this.#equipment.offers(offered);
 
+    if (offered === EQUIP) return shown.menu !== undefined;
+
     if (isDeviceAction(offered)) return this.#reach.picks.selected.length > 0;
 
     return isReady(offered)
@@ -152,15 +157,21 @@ export class Offers {
     else if (isAddingRoofItem(offered)) addRoofItem(offered, menu, this.#reach);
     else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach, this.#laying);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
-    else if (isEquipping(offered)) this.#equipment.add(offered);
-    else if (isDeviceAction(offered)) deviced(offered, this.#reach);
+    else if (isEquipping(offered)) this.#equipment.add(offered, menu);
+    else if (offered === EQUIP) {
+      if (menu !== undefined) this.#equipment.choose(menu);
+    } else if (isDeviceAction(offered)) deviced(offered, this.#reach);
     else add(offered, menu, this.#reach);
   }
 
   /** What a right click along `ray` offers to add: ready dormers on a sloped roof face where
    * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
-   * picks them, openings on a wall. */
-  menu(ray: Ray): readonly { readonly action: Offered | WireAuto; readonly name?: string }[] {
+   * picks them, openings on a wall, an equipment object on empty ground where it picks one. */
+  menu(ray: Ray): readonly {
+    readonly action: Offered | WireAuto;
+    readonly name?: string;
+    readonly why?: Why;
+  }[] {
     const { engine, picks } = this.#reach;
     const hit = engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
@@ -173,6 +184,7 @@ export class Offers {
       ...deviceable(struck, this.#reach),
       ...autoStringable(struck, engine, picks.known.elements, picks.filter),
       ...this.#ground.menu(struck, ray),
+      ...this.#equipment.menu(struck, ray),
     ];
   }
 

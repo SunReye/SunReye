@@ -62,6 +62,7 @@ const WORDS = {
   wrong_kind: m.editor_refusal_wrong_kind,
   one_object: m.editor_refusal_one_object,
   roof_not_here: m.editor_refusal_roof_not_here,
+  no_device: m.editor_add_equipment_none,
 } satisfies Record<Why, typeof m.editor_refusal_wrong_kind>;
 
 /** Why, in the app's language or `locale`. */

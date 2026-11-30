@@ -21,6 +21,7 @@ import type { Picks } from "./picks.ts";
 
 // Equipment objects stand on a wall too: their adding is their own module's.
 export {
+  EQUIP,
   EquipmentAdds,
   isEquipping,
   type EquipmentOffer,

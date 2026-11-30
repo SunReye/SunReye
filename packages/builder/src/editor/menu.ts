@@ -23,7 +23,7 @@ export type Verb =
   | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
-export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here";
+export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here" | "no_device";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
  * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
@@ -41,6 +41,8 @@ export type Choice =
   | AddingRoofItem
   | Grounding
   | Equipping
+  /** The ground menu's equipment object, its device chosen in a second menu (#981). */
+  | "add.equipment"
   | FaceModuling
   | WireAction
   | DeviceAction
@@ -76,6 +78,10 @@ const VERBS: readonly Verb[] = [
 /** The verbs that take one object. */
 const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
+/** The kinds of equipment object (ADR 34): on the ground Move and Rotate take them as a ground
+ * item's (#981); on a wall the engine refuses them until #980. */
+const EQUIPPED = ["inverter", "battery", "meter", "wallbox"] as const satisfies Kind[];
+
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
   move: [
@@ -88,8 +94,9 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "module",
     "moduleField",
     ...GROUND,
+    ...EQUIPPED,
   ],
-  rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
+  rotate: ["building", "part", "point", "roofItem", "module", ...GROUND, ...EQUIPPED],
   resize: ["building", "part", "opening", "balcony", "roofItem", "moduleField", ...GROUND],
   [EDIT_POINTS]: ["building", "part", "fence"],
   duplicate: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
@@ -108,6 +115,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "optimizer",
     "microInverter",
     ...GROUND,
+    ...EQUIPPED,
   ],
   properties: [],
 };
