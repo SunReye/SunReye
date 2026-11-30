@@ -6,7 +6,6 @@
 
 use serde_json::{Value, json};
 
-use super::module_types::module_type;
 use super::openings::{apply, read, refused};
 use super::wiring::{laid, unwire, wire};
 use crate::{Code, Engine, Id, Kind};
@@ -89,7 +88,7 @@ fn attach_groups_the_modules_in_the_order_given_into_optimizers_each_its_own_id_
     assert_eq!(answer.created, [Id(20), Id(21)]);
     assert_eq!(
         read(&engine, 20),
-        json!({"kind": "optimizer", "optimizerType": 19, "modules": [17]})
+        json!({"kind": "optimizer", "type": 19, "modules": [17]})
     );
     assert_eq!(read(&engine, 21)["modules"], json!([15]));
     assert_eq!(engine.kept(), engine.fresh());

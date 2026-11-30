@@ -5,9 +5,10 @@ use crate::scene::Scene;
 use crate::strings::PvString;
 use crate::{Code, Id, Refusal, modules, optimizers, strings};
 
-/// Puts placed modules after a string's last, in the order given (ADR 31, ADR 34): one named
-/// twice counts once, one in another string leaves it, and one already in the string moves to
-/// its end. An optimizer's modules go together, where its first named stands.
+/// Puts placed modules after a string's last, in the order given (ADR 31, ADR 34).
+///
+/// One named twice counts once, one in another string leaves it, and one already in the string
+/// moves to its end. An optimizer's modules go together, where its first named stands.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Wire {

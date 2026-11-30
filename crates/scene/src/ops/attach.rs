@@ -4,9 +4,10 @@ use crate::draft::Draft;
 use crate::optimizers::{self, Optimizer};
 use crate::{Code, Id, Refusal, modules, strings};
 
-/// Groups modules in the order given into optimizers of as many as their type serves, each with
-/// its own id (ADR 34). Refused whole on modules left over, a module that has a device, and one
-/// optimizer's modules in different strings.
+/// Groups modules in the order given into optimizers of as many as their type serves (ADR 34).
+///
+/// Each optimizer has its own id. Refused whole on modules left over, a module that has a
+/// device, and one optimizer's modules in different strings.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Attach {
@@ -37,11 +38,10 @@ impl Attach {
             groups
                 .clone()
                 .filter(|group| {
-                    let string = |module: &Id| strings::of(scene, *module);
+                    let mut held = group.iter().map(|&module| strings::of(scene, module));
+                    let first = held.next();
 
-                    group
-                        .iter()
-                        .any(|module| string(module) != string(&group[0]))
+                    held.any(|string| Some(string) != first)
                 })
                 .flatten()
                 .copied()
@@ -55,7 +55,7 @@ impl Attach {
 
             draft.scene.optimizers.push(Optimizer {
                 id,
-                optimizer_type: self.r#type,
+                r#type: self.r#type,
                 modules,
             });
         }

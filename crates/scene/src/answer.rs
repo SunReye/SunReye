@@ -240,11 +240,7 @@ pub enum Derived {
     /// An optimizer type, as the document carries it (ADR 34).
     OptimizerType { datasheet: OptimizerType },
     /// An optimizer (ADR 34): its type and its modules, in the order attached.
-    #[serde(rename_all = "camelCase")]
-    Optimizer {
-        optimizer_type: Id,
-        modules: Vec<Id>,
-    },
+    Optimizer { r#type: Id, modules: Vec<Id> },
     /// A module field (ADR 34): what it lies on, the type of its modules and the orientation a
     /// new one takes, and whether its carrier is gone.
     #[serde(rename_all = "camelCase")]

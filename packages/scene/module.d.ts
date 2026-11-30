@@ -156,7 +156,7 @@ export interface OptimizerTypeValues {
  * id leaves its modules; a module deleted takes it, leaving its others without one. */
 export interface OptimizerValues {
   readonly kind: "optimizer";
-  readonly optimizerType: Id;
+  readonly type: Id;
   /** As many as its type serves, in the order attached. */
   readonly modules: readonly Id[];
 }

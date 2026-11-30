@@ -17,11 +17,11 @@ pub struct Type {
 }
 
 /// One optimizer: its type and its modules, as many as the type serves, in the order attached.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Optimizer {
     pub id: Id,
-    pub optimizer_type: Id,
+    pub r#type: Id,
     pub modules: Vec<Id>,
 }
 

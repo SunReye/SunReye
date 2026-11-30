@@ -79,7 +79,7 @@ fn optimized(scene: &Scene, id: Id) -> Option<Derived> {
         let optimizer = scene.optimizers.iter().find(|held| held.id == id)?;
 
         Some(Derived::Optimizer {
-            optimizer_type: optimizer.optimizer_type,
+            r#type: optimizer.r#type,
             modules: optimizer.modules.clone(),
         })
     })

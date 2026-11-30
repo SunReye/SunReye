@@ -1,3 +1,5 @@
+use std::iter::Peekable;
+
 use serde::Deserialize;
 use sunreye_pv::{Unwired, cut_strings};
 
@@ -53,8 +55,8 @@ impl AutoString {
                     .map(sunreye_catalogue::modules::Datasheet::model),
             })
             .collect();
-        let taken = strings::inputs_taken(draft.scene, device);
-        let cuts = cut_strings(&groups, &limits, &taken);
+        let busy = strings::inputs_taken(draft.scene, device);
+        let cuts = cut_strings(&groups, &limits, &busy);
 
         if cuts.iter().all(|cut| cut.strings.is_empty()) {
             return Err(refuse(Code::NoFreeInput));
@@ -66,13 +68,7 @@ impl AutoString {
                 .peekable();
 
             for made in &cut.strings {
-                let mut modules: Vec<Id> = Vec::new();
-
-                while let Some(unit) =
-                    left.next_if(|unit| modules.len() + unit.len() <= made.modules)
-                {
-                    modules.extend(unit);
-                }
+                let modules = taken(&mut left, made.modules);
 
                 strung(draft, run, Some((device, made.input)), modules);
             }
@@ -117,6 +113,17 @@ impl AutoString {
 
         Ok(runs.filter(|run| !run.modules.is_empty()).collect())
     }
+}
+
+/// The modules of the next of `units` that `room` modules hold, each unit whole.
+fn taken(units: &mut Peekable<impl Iterator<Item = Vec<Id>>>, room: usize) -> Vec<Id> {
+    let mut modules: Vec<Id> = Vec::new();
+
+    while let Some(unit) = units.next_if(|unit| modules.len() + unit.len() <= room) {
+        modules.extend(unit);
+    }
+
+    modules
 }
 
 /// Warns of the modules `left` in no string: no input reached their field, where `unreached`,

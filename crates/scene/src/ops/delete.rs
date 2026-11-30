@@ -6,8 +6,10 @@ use crate::scene::{Building, Point, Scene};
 use crate::{Code, Id, Refusal, optimizers};
 
 /// Takes buildings, parts, faces, edges, points, items, what stands on the ground, modules, module
-/// and optimizer types, optimizers and strings out. A deleted string unwires its modules, and a
-/// deleted optimizer leaves them; a deleted module takes its optimizer (ADR 34).
+/// and optimizer types, optimizers and strings out.
+///
+/// A deleted string unwires its modules, and a deleted optimizer leaves them; a deleted module
+/// takes its optimizer (ADR 34).
 ///
 /// A part goes with its wall line, an edge with the parts whose wall line it leaves open, a
 /// point as delete point takes it. Only a building takes its items along: one whose place goes
@@ -104,7 +106,7 @@ impl Delete {
         let optimized = scene
             .optimizers
             .iter()
-            .filter(|optimizer| named(&optimizer.optimizer_type))
+            .filter(|optimizer| named(&optimizer.r#type))
             .map(|optimizer| optimizer.id);
         let strings = scene
             .strings
