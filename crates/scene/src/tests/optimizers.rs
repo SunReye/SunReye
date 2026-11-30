@@ -7,8 +7,9 @@
 use serde_json::{Value, json};
 
 use super::openings::{apply, read, refused};
+use super::strings::set;
 use super::wiring::{laid, unwire, wire};
-use crate::{Code, Engine, Id, Kind};
+use crate::{Code, Engine, Id, Kind, Ray, Struck};
 
 /// A made-up optimizer serving `served` modules, its inputs in series.
 pub(super) fn optimizer_datasheet(model: &str, served: u8) -> Value {
@@ -238,4 +239,115 @@ fn wiring_one_module_of_an_optimizer_wires_all_its_modules_in_its_order() {
 
     assert_eq!(read(&engine, 18)["modules"], json!([17]));
     assert_eq!(read(&engine, 15).get("string"), None);
+}
+
+#[test]
+fn a_ray_on_a_module_names_its_optimizer_beside_its_field() {
+    let mut engine = optimized(1);
+    // Straight down onto module 15.
+    let ray = Ray {
+        origin: [2.0, 20.0, 6.5],
+        direction: [0.0, -1.0, 0.0],
+    };
+
+    assert_eq!(engine.pick(&ray).unwrap().unwrap().optimizer, None);
+
+    apply(&mut engine, &attach(&[15], 19)).unwrap();
+
+    let hit = engine.pick(&ray).unwrap().unwrap();
+
+    assert_eq!(
+        (hit.id, hit.kind, hit.field, hit.optimizer),
+        (Id(15), Struck::Module, Some(Id(14)), Some(Id(20)))
+    );
+}
+
+#[test]
+fn an_optimizer_takes_another_type_serving_as_many_modules_as_one_step() {
+    let mut engine = optimized(2);
+
+    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
+    apply(&mut engine, &optimizer_type("Q", 2)).unwrap();
+    apply(&mut engine, &optimizer_type("R", 1)).unwrap();
+    apply(&mut engine, &set(20, "optimizerType", &json!(21))).unwrap();
+
+    assert_eq!(read(&engine, 20)["type"], json!(21));
+    assert_eq!(
+        apply(&mut engine, &set(20, "optimizerType", &json!(22))),
+        refused(Code::ModulesLeftOver, &[20])
+    );
+    assert_eq!(
+        apply(&mut engine, &set(20, "optimizerType", &json!(13))),
+        refused(Code::WrongKind, &[13])
+    );
+    assert_eq!(
+        apply(&mut engine, &set(15, "optimizerType", &json!(21))),
+        refused(Code::WrongKind, &[15])
+    );
+
+    engine.undo().unwrap();
+
+    assert_eq!(read(&engine, 20)["type"], json!(19));
+}
+
+/// `engine` saved, `from` replaced by `to`, as another build might have written it.
+fn edited(engine: &Engine, from: &str, to: &str) -> String {
+    let saved = engine.save().unwrap();
+
+    assert!(saved.contains(from), "{saved}");
+
+    saved.replace(from, to)
+}
+
+#[test]
+fn loading_refuses_an_optimizer_of_a_type_the_document_lacks_or_serving_a_module_twice() {
+    let mut engine = optimized(1);
+
+    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
+
+    let typeless = edited(
+        &engine,
+        r#""type":19,"modules":[15]"#,
+        r#""type":5,"modules":[15]"#,
+    );
+    let twice = edited(&engine, r#""modules":[16]"#, r#""modules":[15]"#);
+    let unplaced = edited(&engine, r#""modules":[16]"#, r#""modules":[17,16]"#);
+    let unprinted = edited(&engine, r#""efficiency":98.8"#, r#""efficiency":0.0"#);
+
+    assert_eq!(
+        Engine::default().load(&typeless).unwrap_err().code,
+        Code::UnknownId
+    );
+    assert_eq!(
+        Engine::default().load(&twice).unwrap_err().code,
+        Code::DuplicateId
+    );
+    // Not as many as its type serves.
+    assert_eq!(
+        Engine::default().load(&unplaced).unwrap_err().code,
+        Code::MalformedDocument
+    );
+    assert_eq!(
+        Engine::default().load(&unprinted).unwrap_err().code,
+        Code::InvalidNumber
+    );
+}
+
+#[test]
+fn loading_refuses_an_optimizers_modules_in_two_strings() {
+    let mut engine = optimized(2);
+
+    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
+    apply(&mut engine, &wire(&[15], &json!(18))).unwrap();
+
+    let split = edited(
+        &engine,
+        r#""moduleType":13,"modules":[15,16]"#,
+        r#""moduleType":13,"modules":[15]"#,
+    );
+
+    assert_eq!(
+        Engine::default().load(&split).unwrap_err().code,
+        Code::MalformedDocument
+    );
 }

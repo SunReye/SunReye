@@ -190,6 +190,8 @@ export interface Hit {
   readonly wallSpot?: WallSpot;
   /** On a module: its field. A module's part is its face's. */
   readonly field?: Id;
+  /** On a module: its optimizer, where it has one, drawn as a marker on it. */
+  readonly optimizer?: Id;
 }
 
 /** A place on a level and how far around it to look. */
