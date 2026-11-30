@@ -68,8 +68,8 @@ test("in Select the Equipment filter's ground menu adds an inverter at the groun
   editor.act("add.equipment", "menu");
 
   expect(editor.view.menu?.items).toEqual([
-    { action: "add.inverter.7", name: "Deye SUN-10K" },
-    { action: "add.inverter.8", name: "Balkon" },
+    { action: "add.inverter.7", name: "Deye SUN-10K · Wechselrichter" },
+    { action: "add.inverter.8", name: "Balkon · Wechselrichter" },
   ]);
 
   calls.length = 0;
@@ -158,4 +158,42 @@ test("in Move and Rotate one on the ground is carried and turned as a ground ite
   key(editor, "z", { ctrl: true });
 
   expect(saved(engine)).toBe(before);
+});
+
+test("in Select one refused at the ground spot is not added and the menu says why in its place", () => {
+  const { editor, engine } = bench(documentOf(SHED), { plant: [PLANT[0]] });
+  const before = saved(engine);
+
+  editor.act("level.equipment");
+  // Beside the shed's south wall, 5 cm out: its 20 cm depth reaches 5 cm into it.
+  clickAt(editor, [0, 0, 0.45], RIGHT);
+  editor.act("add.equipment", "menu");
+
+  expect(editor.view.menu?.items).toEqual([{ action: "add.equipment", why: "inside_building" }]);
+  expect(saved(engine)).toBe(before);
+});
+
+test("in Move one dragged into a house is refused there and keeps its last place", () => {
+  const { editor, engine } = bench(documentOf(SHED, { ...STOOD, place: { ground: [3, 0] } }), {
+    plant: PLANT,
+  });
+
+  editor.act("level.equipment");
+  clickAt(editor, [3, 0.35, 0]);
+
+  expect(editor.view.selection).toEqual([12]);
+
+  key(editor, "m");
+  pointer(editor, "up", dragArrow(editor, "x", [-1, -3]));
+
+  // A metre west it stood clear; three put it in the shed.
+  expect(standingOf(engine, 12)).toEqual({ middle: [2, 0], rotation: 0 });
+});
+
+test("in Select the Equipment level lists one on the ground by its device's name", () => {
+  const { editor } = bench(documentOf(STOOD), { plant: PLANT });
+
+  editor.act("level.equipment");
+
+  expect(editor.view.listed).toMatchObject([{ id: 1, kind: "inverter", label: "Deye SUN-10K" }]);
 });

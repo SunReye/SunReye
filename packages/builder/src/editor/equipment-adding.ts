@@ -1,21 +1,15 @@
-// Adding equipment objects (ADR 34, #977, #981): the plant's devices the host hands over, each
-// with the kinds it is, and "+" on the Equipment level, which hangs one for a device of a kind
-// that has no object yet in the first free place on a wall: the buildings' walls in their order;
-// where no wall has room, on the free ground nearest the screen's middle. In a filter that picks
-// equipment the ground's menu adds one at the ground spot, a second menu choosing the device
-// where several have none. The new one is picked. A kind joins by `EQUIPMENT_KINDS`.
+// Adding equipment objects (ADR 34, #977, #979, #981): the plant's devices the host hands over,
+// each with the kinds it is, and "+" on the Equipment level, which hangs one for a device of a
+// kind that has no object yet in the first free place on a wall: the buildings' walls in their
+// order, and where none has room the free ground nearest the screen's middle; or a wall's menu, at
+// its wall spot (`equipment-spot.ts`), or in a filter that picks equipment the ground's menu, at
+// its ground spot. The new one is picked where the filter picks it. A kind joins by
+// `EQUIPMENT_KINDS`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type {
-  AddedPlace,
-  Answer,
-  Engine,
-  EquipmentKind,
-  Flat,
-  Hit,
-  Ray,
-  Refused,
-} from "@sunreye/scene";
+import type { AddedPlace, Answer, Engine, EquipmentKind, Flat, Hit, Ray } from "@sunreye/scene";
+import type { Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
+import { ADD_EQUIPMENT, chooser, refusedIn, spotMenu } from "./equipment-spot.ts";
 import type { Equipping, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 
@@ -37,13 +31,12 @@ export const EQUIPMENT_KINDS: readonly EquipmentKind[] = [
 
 const EQUIPPING = new RegExp(`^add\\.(${EQUIPMENT_KINDS.join("|")})\\.(\\d+)$`, "u");
 
-export const isEquipping = (action: string): action is Equipping => EQUIPPING.test(action);
+/** An equipment object asked for: for a device of a kind, or at a wall spot, its device still to
+ * choose. */
+export type Equipment = Equipping | typeof ADD_EQUIPMENT;
 
-/** The ground menu's add, which chooses the device in a second menu where it must. */
-export const EQUIP = "add.equipment";
-
-/** What lies flat on the ground: a right click on it strikes the ground spot too. */
-const FLAT = new Set<string>(["groundSurface", "carPlace"]);
+export const isEquipping = (action: string): action is Equipment =>
+  action === ADD_EQUIPMENT || EQUIPPING.test(action);
 
 /** What the add list offers: one object for a device of a kind, by the device's name. */
 export interface EquipmentOffer {
@@ -64,30 +57,37 @@ export interface Equipments {
   readonly middle: () => Flat | undefined;
 }
 
+/** What lies flat on the ground: a right click on it strikes the ground spot too. */
+const FLAT = new Set<string>(["groundSurface", "carPlace"]);
+
 export class EquipmentAdds {
   readonly #reach: Equipments;
   /** Where the menu's right click struck the ground, held while the menu is open. */
-  #spot: Flat | undefined;
+  #ground: Flat | undefined;
 
   constructor(reach: Equipments) {
     this.#reach = reach;
   }
 
-  /** Each device's kinds the filter picks that have no object yet, devices in the host's order. */
+  /** Each device's kinds the filter picks that have no object yet, devices in the host's order:
+   * the add list's. */
   get offered(): readonly EquipmentOffer[] {
+    const { pickable } = this.#reach.picks.filter;
+
+    return this.#left.filter(({ kind }) => pickable.includes(kind));
+  }
+
+  /** Each device's kinds that have no object yet, whatever the filter: a wall's menu's. */
+  get #left(): readonly EquipmentOffer[] {
     const { picks, plant = [] } = this.#reach;
-    const { pickable } = picks.filter;
     const { elements } = picks.known;
 
     const standing = (kind: EquipmentKind, device: number) =>
       elements.some((element) => element.kind === kind && element.device === device);
 
-    const offers = (kind: EquipmentKind, device: number, kinds: readonly EquipmentKind[]) =>
-      kinds.includes(kind) && pickable.includes(kind) && !standing(kind, device);
-
     return plant.flatMap(({ id: device, name, kinds }) =>
       EQUIPMENT_KINDS.flatMap((kind) =>
-        offers(kind, device, kinds)
+        kinds.includes(kind) && !standing(kind, device)
           ? [{ action: `add.${kind}.${device}` as const, kind, device, name }]
           : [],
       ),
@@ -101,98 +101,105 @@ export class EquipmentAdds {
     return EQUIPMENT_KINDS.some((kind) => pickable.includes(kind));
   }
 
-  offers(equipping: Equipping): boolean {
-    return this.offered.some(({ action }) => action === equipping);
+  /** What a right click along `ray` that struck `hit` offers: at a wall spot, or, where the
+   * filter picks equipment, on empty ground or what lies flat on it, at the ground spot. */
+  menu(hit: Hit | undefined, ray: Ray): ReturnType<typeof spotMenu> {
+    const ground = (hit === undefined || FLAT.has(hit.kind)) && this.picked;
+
+    this.#ground = ground ? onGround(ray) : undefined;
+
+    if (this.#ground === undefined) return spotMenu(hit, this.#left, this.picked);
+
+    return this.offered.length > 0
+      ? [{ action: ADD_EQUIPMENT }]
+      : [{ action: ADD_EQUIPMENT, why: "no_device" }];
   }
 
-  /** What a right click along `ray` that `struck` what it did offers: on empty ground, or on what
-   * lies flat on it, an equipment object at the ground spot where the filter picks one; with no
-   * device left to place it says so rather than opening empty. */
-  menu(
-    struck: Hit | undefined,
-    ray: Ray,
-  ): readonly { readonly action: typeof EQUIP; readonly why?: "no_device" }[] {
-    const ground = struck === undefined || FLAT.has(struck.kind);
+  /** The place the open menu's spot gives: its wall spot's, or its ground spot's. */
+  #spot(menu: boolean): AddedPlace | undefined {
+    const { wallSpot } = this.#reach.picks.shown;
 
-    this.#spot = ground && this.picked ? onGround(ray) : undefined;
+    if (!menu) return undefined;
 
-    if (this.#spot === undefined) return [];
+    if (wallSpot !== undefined) return { spot: wallSpot };
 
-    return this.offered.length > 0 ? [{ action: EQUIP }] : [{ action: EQUIP, why: "no_device" }];
+    return this.#ground === undefined ? undefined : { ground: this.#ground };
   }
 
-  /** The ground menu's add chosen from `menu`: the one device's object at once, else a second
-   * menu of the devices. */
-  choose(menu: Menu): void {
-    const offered = this.offered;
-    const [only] = offered;
+  /** Whether `equipment` is offered: from the open menu at its spot, or from the list. */
+  offers(equipment: Equipment, menu: boolean): boolean {
+    const spot = this.#spot(menu) !== undefined;
 
-    if (offered.length === 1 && only !== undefined) this.add(only.action, menu);
-    else
-      this.#reach.picks.open(
-        menu.at,
-        offered.map(({ action, name }) => ({ action, name })),
-      );
+    if (equipment === ADD_EQUIPMENT) return spot && this.#left.length > 0;
+
+    return (spot ? this.#left : this.offered).some(({ action }) => action === equipment);
   }
 
-  /** Adds what `equipping` names: chosen from a ground menu, at its spot, where one refused is
-   * not added and the menu says why in its place; else as "+" does. */
-  add(equipping: Equipping, menu?: Menu): void {
-    const offer = this.offered.find(({ action }) => action === equipping);
+  /** Adds what `equipment` names: chosen from `menu`, at its wall or ground spot, a second menu
+   * choosing the device where several are left; else in the first free place on a wall, or the
+   * free ground nearest the screen's middle where no wall has room. */
+  add(equipment: Equipment, menu: Menu | undefined): void {
+    const { picks } = this.#reach;
+    const spot = this.#spot(menu !== undefined);
+    const left = spot === undefined || this.#ground !== undefined ? this.offered : this.#left;
+    const [only, ...more] = left;
 
-    if (offer === undefined) return;
+    if (menu !== undefined && spot !== undefined && equipment === ADD_EQUIPMENT) {
+      if (only !== undefined && more.length === 0) this.#hang(only, [spot], menu, equipment);
+      else picks.open(menu.at, chooser(left));
 
-    const spot = menu === undefined ? undefined : this.#spot;
-    const answer = spot === undefined ? this.#hung(offer) : this.#added(offer, { ground: spot });
-
-    this.#told(answer, offer, menu);
-  }
-
-  /** `offer` in the first free place on a building's walls, the buildings in their order; where
-   * none has room, or none stands, on the free ground nearest the screen's middle. */
-  #hung(offer: EquipmentOffer): Answer | Refused | undefined {
-    const { picks, middle } = this.#reach;
-    const buildings = picks.known.elements.filter((element) => element.kind === "part");
-    const ons = [...new Set(buildings.map(({ building }) => building))];
-    let answer: Answer | Refused | undefined;
-
-    for (const on of ons) {
-      answer = this.#added(offer, { on });
-
-      if (!("refused" in answer)) return answer;
+      return;
     }
 
-    const near = middle();
+    const offer = left.find(({ action }) => action === equipment);
 
-    const roomless =
-      answer === undefined || ("refused" in answer && answer.refused.code === "no_room");
-
-    return roomless && near !== undefined ? this.#added(offer, { near }) : answer;
+    if (offer !== undefined)
+      this.#hang(offer, spot === undefined ? this.#walls : [spot], menu, equipment);
   }
 
-  #added({ kind, device }: EquipmentOffer, place: AddedPlace): Answer | Refused {
-    const object = { kind: "equipment", equipment: kind, device } as const;
+  /** The first place on a building's walls, the buildings in their order, then the free ground
+   * nearest the screen's middle. */
+  get #walls(): readonly AddedPlace[] {
+    const parts = this.#reach.picks.known.elements.filter((element) => element.kind === "part");
+    const near = this.#reach.middle();
+    const walls = [...new Set(parts.map(({ building }) => building))].map((on) => ({ on }));
 
-    return this.#reach.engine.apply({ op: "add", object, place });
+    return near === undefined ? walls : [...walls, { near }];
   }
 
-  /** Tells the controller `answer` and picks what it made; a refusal from `menu` is said in the
-   * chosen item's place. */
-  #told(answer: Answer | Refused | undefined, offer: EquipmentOffer, menu?: Menu): void {
-    const { picks, stepped } = this.#reach;
+  /** Hangs `offer` at the first of `places` that takes it; the last refusal is told, in `menu`
+   * in place of `chosen` where it was chosen from one. */
+  #hang(
+    { kind, device }: EquipmentOffer,
+    places: readonly AddedPlace[],
+    menu: Menu | undefined,
+    chosen: Equipment,
+  ): void {
+    const { engine, picks, stepped } = this.#reach;
+    let answer: Answer | Refused | undefined;
+
+    for (const place of places) {
+      // The ground only where no wall had room.
+      const walled = answer !== undefined && "refused" in answer ? answer.refused.code : undefined;
+
+      if ("near" in place && walled !== undefined && walled !== "no_room") break;
+
+      answer = engine.apply({
+        op: "add",
+        object: { kind: "equipment", equipment: kind, device },
+        place,
+      });
+
+      if (!("refused" in answer)) break;
+    }
 
     if (answer === undefined) return;
 
     const taken = stepped(answer);
 
     if ("refused" in answer) {
-      if (menu !== undefined)
-        picks.open(
-          menu.at,
-          menu.items.map((item) =>
-            item.action === offer.action ? { ...item, why: answer.refused.code } : item,
-          ),
-        );
-    } else if (taken) picks.take(answer.created.map((id) => ({ id, kind: offer.kind })));
+      if (menu !== undefined) picks.open(menu.at, refusedIn(menu, chosen, answer.refused.code));
+    } else if (taken && picks.filter.pickable.includes(kind))
+      picks.take(answer.created.map((id) => ({ id, kind })));
   }
 }

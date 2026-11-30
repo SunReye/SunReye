@@ -49,7 +49,6 @@
     "add.roofChimney": m.editor_menu_add_roof_chimney,
     "add.roofWindow": m.editor_menu_add_roof_window,
     "add.balcony": m.editor_menu_add_balcony,
-    "add.equipment": m.editor_add_equipment,
     fillFace: m.editor_menu_fill_face,
     clearFace: m.editor_menu_clear_face,
     "optimizer.detach": m.editor_optimizer_detach,
@@ -59,6 +58,7 @@
     "wire.drop": m.editor_wire_drop,
     "wire.unwired": m.editor_wire_unwired_select,
     "wire.unwiredMicroInverters": m.editor_wire_unwired_micro_inverters_select,
+    "add.equipment": m.editor_add_equipment,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
   } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping>, () => string>;

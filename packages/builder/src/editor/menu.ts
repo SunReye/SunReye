@@ -41,7 +41,6 @@ export type Choice =
   | AddingRoofItem
   | Grounding
   | Equipping
-  /** The ground menu's equipment object, its device chosen in a second menu (#981). */
   | "add.equipment"
   | FaceModuling
   | WireAction
