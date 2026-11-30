@@ -62,20 +62,21 @@ impl Wire {
     }
 
     /// The one module type `modules` and the string wired into are of: its own modules' where it
-    /// keeps any, else the first's.
+    /// keeps any, else its typed type, else the first's (ADR 35).
     fn one_type(&self, scene: &Scene, modules: &[Id]) -> Result<Option<Id>, Refusal> {
-        let kept = match self.into {
+        let of = |module: &Id| strings::type_of(scene, *module);
+        let first = || modules.first().and_then(of);
+        let module_type = match self.into {
             WireInto::String(id) => {
                 let string = scene.strings.iter().find(|string| string.id == id);
                 let string =
                     string.ok_or_else(|| Refusal::missing(scene.ids().contains(&id), id))?;
+                let kept = string.modules.iter().find(|held| !modules.contains(held));
 
-                string.modules.iter().find(|held| !modules.contains(held))
+                kept.map_or_else(|| string.module_type.or_else(first), of)
             }
-            WireInto::New(New::New) => None,
+            WireInto::New(New::New) => first(),
         };
-        let of = |module: &Id| strings::type_of(scene, *module);
-        let module_type = kept.or_else(|| modules.first()).and_then(of);
         let other: Vec<Id> = modules
             .iter()
             .copied()

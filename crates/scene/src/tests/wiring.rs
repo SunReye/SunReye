@@ -181,13 +181,46 @@ fn a_selection_holding_a_second_module_type_is_refused_whole() {
 }
 
 #[test]
-fn the_first_module_wired_into_a_typed_string_makes_it_scene_wired_whatever_was_typed() {
+fn modules_wired_into_a_typed_string_of_another_type_are_refused() {
+    let mut engine = two_types();
+
+    apply(&mut engine, &set(18, "moduleType", &json!(19))).unwrap();
+    apply(&mut engine, &set(18, "count", &json!(16))).unwrap();
+
+    assert_eq!(
+        apply(&mut engine, &wire(&[15, 16], &json!(18))),
+        refused(Code::MixedModuleType, &[15, 16])
+    );
+    assert_eq!(read(&engine, 18)["count"], json!(16));
+
+    // Its own type's modules are taken.
+    apply(&mut engine, &wire(&[21], &json!(18))).unwrap();
+
+    assert_eq!(read(&engine, 18)["modules"], json!([21]));
+}
+
+#[test]
+fn a_string_emptied_of_placed_modules_keeps_their_type_and_refuses_another() {
+    let mut engine = two_types();
+
+    apply(&mut engine, &wire(&[15], &json!(18))).unwrap();
+    apply(&mut engine, &unwire(&[15])).unwrap();
+
+    assert_eq!(read(&engine, 18)["moduleType"], json!(13));
+    assert_eq!(
+        apply(&mut engine, &wire(&[21], &json!(18))),
+        refused(Code::MixedModuleType, &[21])
+    );
+}
+
+#[test]
+fn the_first_module_wired_into_a_typed_string_of_its_type_makes_it_scene_wired() {
     let mut engine = two_types();
 
     for (property, value) in [
         ("device", json!(7)),
         ("input", json!(2)),
-        ("moduleType", json!(19)),
+        ("moduleType", json!(13)),
         ("count", json!(16)),
         ("tilt", json!(30.0)),
         ("azimuth", json!(90.0)),

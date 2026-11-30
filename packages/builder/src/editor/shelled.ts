@@ -35,7 +35,7 @@ export const offered = (
 export interface Restring {
   /** The string it is wired into; none in none. */
   readonly string?: Id;
-  /** The strings that hold no module or modules of its type, in id order. */
+  /** The strings of no module type or of its, in id order. */
   readonly strings: readonly { readonly id: Id; readonly name: string }[];
 }
 
@@ -62,8 +62,9 @@ export function restringOf(
   const joined = strings.flatMap((id) => {
     const string = reading.derived.get(id);
 
+    // A string of no type takes any; one typed or wired takes its own type alone (ADR 35).
     const joins =
-      string?.kind === "string" && (string.modules.length === 0 || string.moduleType === type);
+      string?.kind === "string" && (string.moduleType === undefined || string.moduleType === type);
 
     return joins ? [{ id, name: string.name }] : [];
   });

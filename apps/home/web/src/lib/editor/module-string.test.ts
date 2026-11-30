@@ -55,16 +55,22 @@ test("in Select a module's page offers the strings it may join and wires it into
   expect(editor.view.restring?.string).toBe(24);
 });
 
-test("in Select a module's page offers no string that runs through another module type", () => {
+test("in Select a module's page offers no string of another module type", () => {
   const { editor } = picked();
 
-  // "Süd" typed of the other type still takes any; "Nord" holds module 16 of this one.
+  const offered = (): readonly number[] | undefined =>
+    editor.view.restring?.strings.map(({ id }) => id);
+
+  // "Süd" typed of the other type refuses module 15 (ADR 35).
   editor.enter({ ids: [21], property: "moduleType", value: 23 });
+
+  expect(offered()).toEqual([22]);
+
   editor.enter({ wire: [16], into: 22 });
   editor.enter({ ids: [14], property: "moduleType", value: 23 });
 
   // Module 15 is of type 23 now, as "Nord" is with its field.
-  expect(editor.view.restring?.strings.map(({ id }) => id)).toEqual([21, 22]);
+  expect(offered()).toEqual([21, 22]);
 
   clickAt(editor, [12, 0, 12]);
 
