@@ -443,3 +443,53 @@ fn a_circuit_holding_more_than_its_micro_inverters_allow_is_warned_of_just_past_
         [(Code::MicroOnNoCircuit, vec![22], None, None)]
     );
 }
+
+/// A micro-inverter type serving one module whose input is `input`.
+fn micro_of(input: &Value) -> Value {
+    let mut sent = micro_type("M", 1);
+
+    sent["type"]["inputs"] = json!([input]);
+
+    sent
+}
+
+/// The AIKO 440 W: 40.82 V open, 34.38 V at its peak, −0.22 %/K: 43.96314 V open at −10 °C,
+/// 37.02726 V at its peak there and 30.97638 V at a 70 °C cell. Micro-inverter 21, of type 19,
+/// takes a window of 31 to 37 V and 43.9 V at most; 22, of type 20, starts at 44 V.
+#[test]
+fn the_check_tells_a_micro_inverters_voltage_start_and_window_with_their_figures() {
+    let mut engine = laid();
+    let narrow = json!({
+        "mpptMinVoltage": 31.0, "mpptMaxVoltage": 37.0, "startVoltage": 22.0,
+        "maxVoltage": 43.9, "maxCurrent": 14.0
+    });
+    let late = json!({
+        "mpptMinVoltage": 16.0, "mpptMaxVoltage": 60.0, "startVoltage": 44.0,
+        "maxVoltage": 65.0, "maxCurrent": 14.0
+    });
+
+    apply(&mut engine, &micro_of(&narrow)).unwrap();
+    apply(&mut engine, &micro_of(&late)).unwrap();
+    apply(&mut engine, &attach(&[15], 19)).unwrap();
+    apply(&mut engine, &attach(&[16], 20)).unwrap();
+
+    let found: Vec<Told> = circuit_checks(&engine)
+        .into_iter()
+        .filter(|(code, ..)| *code != Code::MicroOnNoCircuit)
+        .collect();
+    let expected = [
+        (Code::MicroOverInputVoltage, 21, 43.963_14, 43.9),
+        (Code::MicroUnderWindow, 21, 30.976_38, 31.0),
+        (Code::MicroOverWindow, 21, 37.027_26, 37.0),
+        (Code::MicroUnderStartVoltage, 22, 43.963_14, 44.0),
+    ];
+
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for ((code, ids, figure, limit), (want, id, volts, at)) in found.into_iter().zip(expected) {
+        assert_eq!((code, ids, limit), (want, vec![id], Some(at)));
+        assert!(
+            (figure.unwrap() - volts).abs() < 1e-9,
+            "{code:?}: {figure:?}"
+        );
+    }
+}
