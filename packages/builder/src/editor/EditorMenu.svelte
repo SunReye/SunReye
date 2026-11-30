@@ -49,7 +49,7 @@
     "wire.new": m.editor_wire_new,
     "wire.unwire": m.editor_wire_unwire,
     "wire.drop": m.editor_wire_drop,
-    "wire.loose": m.editor_wire_loose_select,
+    "wire.unwired": m.editor_wire_unwired_select,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
   } satisfies Record<Exclude<Choice, WireInto | WireAuto>, () => string>;

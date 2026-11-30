@@ -140,31 +140,31 @@ fn a_string_on_an_input_the_inverter_lacks_warns() {
 
 #[test]
 fn a_string_on_no_input_warns_whatever_it_holds_and_the_others_are_judged_without_it() {
-    let loose = |device, input, module| Wired {
+    let on_no_input = |device, input, module| Wired {
         device,
         input,
         module,
         modules: 3,
     };
     let found = warnings(&[
-        loose(None, None, Some(MODULE)),
-        loose(Some(1), None, Some(MODULE)),
-        loose(None, Some(1), None),
+        on_no_input(None, None, Some(MODULE)),
+        on_no_input(Some(1), None, Some(MODULE)),
+        on_no_input(None, Some(1), None),
         string(1, 10),
     ]);
 
     assert_eq!(
         found,
         vec![
-            Sizing::Unwired { string: 0 },
-            Sizing::Unwired { string: 1 },
-            Sizing::Unwired { string: 2 },
+            Sizing::OnNoInput { string: 0 },
+            Sizing::OnNoInput { string: 1 },
+            Sizing::OnNoInput { string: 2 },
         ]
     );
 }
 
 #[test]
-fn an_unwired_string_and_an_inverter_without_limits_warn_nothing() {
+fn an_empty_string_and_an_inverter_without_limits_warn_nothing() {
     assert_eq!(warnings(&[string(1, 0)]), vec![]);
     let unknown = Wired {
         device: Some(9),

@@ -75,7 +75,7 @@ pub enum Sizing {
     /// The string names an input its inverter does not have.
     NoInput { string: usize },
     /// The string is on no input: it names no inverter or no input of one.
-    Unwired { string: usize },
+    OnNoInput { string: usize },
 }
 
 /// A string's maximum-power voltage at a cell temperature in °C, by the datasheet's voltage
@@ -165,7 +165,7 @@ pub fn window_warnings(
     };
     let own = strings.iter().enumerate().flat_map(|(string, wired)| {
         let (Some(device), Some(input)) = (wired.device, wired.input) else {
-            return vec![Sizing::Unwired { string }];
+            return vec![Sizing::OnNoInput { string }];
         };
         let Some(module) = wired.module.as_ref() else {
             return Vec::new();

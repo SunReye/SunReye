@@ -24,7 +24,7 @@ const wiringOf = (wiring: Wiring | undefined) => ({
     name,
     inputs: inputs.map(({ input, strings }) => [input, strings.map(({ values }) => values.name)]),
   })),
-  unwired: wiring?.unwired.map(({ values }) => values.name),
+  onNoInput: wiring?.onNoInput.map(({ values }) => values.name),
 });
 
 test("in Select the Strings level lists each inverter's inputs and a new string under no input, one undo step", () => {
@@ -50,7 +50,7 @@ test("in Select the Strings level lists each inverter's inputs and a new string 
         inputs: Array.from({ length: 16 }, (_, at) => [at + 1, []]),
       },
     ],
-    unwired: ["Süd"],
+    onNoInput: ["Süd"],
   });
 
   key(editor, "z", { ctrl: true });
@@ -80,7 +80,7 @@ test("in Select a string set on an inverter's input lists under it with its colo
       values: { kind: "string", name: "Süd", device: 1, input: 2, loss: 0, count: 16, modules: [] },
     },
   ]);
-  expect(editor.view.wiring?.unwired).toEqual([]);
+  expect(editor.view.wiring?.onNoInput).toEqual([]);
   expect(editor.view.wiring?.types).toEqual([{ id: 1, name: "AIKO-A440-MAH54Db" }]);
 });
 
@@ -166,7 +166,7 @@ test("in Select a string over its inverter's limit lists the check beside it, an
 
   // 19 × 43.96314 V = 835.29966 V at −10 °C, over 800 V.
   const over = counted(editor, 19, 1);
-  const loose = counted(editor, 10);
+  const onNoInput = counted(editor, 10);
   const [inverter] = editor.view.wiring?.inverters ?? [];
   const [row] = inverter?.inputs[0]?.strings ?? [];
   const [found, ...more] = row?.checks ?? [];
@@ -175,8 +175,8 @@ test("in Select a string over its inverter's limit lists the check beside it, an
   expect(found).toMatchObject({ code: "over_maximum_voltage", ids: [over], device: 1, limit: 800 });
   expect(found?.figure).toBeCloseTo(835.299_66, 4);
   expect(
-    editor.view.wiring?.unwired.map(({ id, checks }) => [id, checks?.map((c) => c.code)]),
-  ).toEqual([[loose, ["on_no_input"]]]);
+    editor.view.wiring?.onNoInput.map(({ id, checks }) => [id, checks?.map((c) => c.code)]),
+  ).toEqual([[onNoInput, ["on_no_input"]]]);
 });
 
 test("in Select the checks of strings in parallel list beside their input, not beside each string", () => {

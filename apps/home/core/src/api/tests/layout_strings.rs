@@ -373,7 +373,10 @@ async fn the_answer_carries_the_cold_voltage_warning_only_for_strings_with_a_typ
     typed_string(&mut engine, "short", module_type, 2, 3);
     typed_string(&mut engine, "paired", module_type, 2, 4);
 
-    apply(&mut engine, &json!({"op": "addString", "name": "loose"}));
+    apply(
+        &mut engine,
+        &json!({"op": "addString", "name": "on no input"}),
+    );
 
     let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
     let warnings = saved["warnings"].as_array().unwrap();

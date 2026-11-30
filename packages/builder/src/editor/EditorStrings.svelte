@@ -15,7 +15,7 @@
   import type { StringRow, Wiring } from "./strings.ts";
   import EditorChecks from "./EditorChecks.svelte";
   import EditorStringForm from "./EditorStringForm.svelte";
-  import EditorUnstrung from "./EditorUnstrung.svelte";
+  import EditorUnwired from "./EditorUnwired.svelte";
 
   let {
     wiring,
@@ -85,13 +85,13 @@
       {/each}
     </div>
   {/each}
-  {#if wiring.unwired.length > 0}
+  {#if wiring.onNoInput.length > 0}
     <div class="flex flex-col gap-1">
-      <h3 class="px-1 text-sm font-medium">{m.editor_strings_unwired()}</h3>
-      {#each wiring.unwired as string (string.id)}
+      <h3 class="px-1 text-sm font-medium">{m.editor_strings_on_no_input()}</h3>
+      {#each wiring.onNoInput as string (string.id)}
         {@render row(string)}
       {/each}
     </div>
   {/if}
-  <EditorUnstrung {wiring} {onact} />
+  <EditorUnwired {wiring} {onact} />
 </section>

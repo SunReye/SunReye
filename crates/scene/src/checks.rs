@@ -102,7 +102,7 @@ const fn parts(found: Sizing) -> (Code, Subject, Option<f64>, Option<f64>) {
             limit,
         } => own(Code::OverWindow, string, volts, limit),
         Sizing::NoInput { string } => (Code::LackingInput, Subject::String(string), None, None),
-        Sizing::Unwired { string } => (Code::OnNoInput, Subject::String(string), None, None),
+        Sizing::OnNoInput { string } => (Code::OnNoInput, Subject::String(string), None, None),
         Sizing::Current {
             device,
             input,

@@ -93,7 +93,7 @@ test("in Select a wired module's label reads its string and place", () => {
   expect(labelled(editor, "module")).toEqual(["String 1", "Nr. 2 von 3"]);
 });
 
-test("in Select a loose module's label reads that it has no string", () => {
+test("in Select an unwired module's label reads that it has no string", () => {
   const { editor } = wired();
 
   editor.act("level.modules");

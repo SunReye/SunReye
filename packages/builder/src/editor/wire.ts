@@ -7,7 +7,7 @@ import type { Answer, Id } from "@sunreye/scene";
 import type { Pixel, Ray } from "./camera.ts";
 import type { Item } from "./menu.ts";
 import { NOTHING, still, type ChosenMode, type Desk, type Pointed, type Shown } from "./mode.ts";
-import { looseOf } from "./strings.ts";
+import { unwiredOf } from "./strings.ts";
 import { isWireAuto, isWireAction, wireInto, stepOf } from "./wire-actions.ts";
 
 interface Held {
@@ -89,7 +89,7 @@ class Wire implements ChosenMode {
 
     const step = stepOf(action, this.#selected);
 
-    if (action === "wire.loose") this.#select(looseOf(desk.reads, desk.known.elements));
+    if (action === "wire.unwired") this.#select(unwiredOf(desk.reads, desk.known.elements));
     else if (step !== undefined && isWireAuto(action)) this.#strung(desk.steps.answer(step));
     else if (step === undefined || (this.#selected.length > 0 && desk.steps.edit(step)))
       this.#select([]);

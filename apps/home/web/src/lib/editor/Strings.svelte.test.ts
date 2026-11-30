@@ -34,12 +34,12 @@ const WIRING: Wiring = {
       ],
     },
   ],
-  unwired: [NEW],
+  onNoInput: [NEW],
   strings: [SOUTH, NEW],
   devices: [{ id: 1, name: "Deye", inputs: 2 }],
   types: [],
-  loose: [],
-  unstrung: [],
+  unwired: [],
+  unwiredFaces: [],
 };
 
 /** What the level was asked for: its entries, the rows clicked and its actions. */
@@ -93,8 +93,8 @@ test("a string is added, its row clicked picks it, and picked it shows its value
 test("the last row counts the modules in no string and selects them, and a face holding some is auto-strung", async () => {
   const { acted, shown } = rendered({
     ...WIRING,
-    loose: [15, 16, 17],
-    unstrung: [{ face: 11, number: 1, modules: 3 }],
+    unwired: [15, 16, 17],
+    unwiredFaces: [{ face: 11, number: 1, modules: 3 }],
   });
 
   await shown;
@@ -103,7 +103,7 @@ test("the last row counts the modules in no string and selects them, and a face 
     .getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" })
     .click();
 
-  expect(acted).toEqual(["wire.loose", "wire.auto.11"]);
+  expect(acted).toEqual(["wire.unwired", "wire.auto.11"]);
 });
 
 const OVER = {
@@ -113,7 +113,7 @@ const OVER = {
   ],
 } as const;
 
-const LOOSE = { ...NEW, checks: [{ code: "on_no_input", ids: [4] }] } as const;
+const ON_NO_INPUT = { ...NEW, checks: [{ code: "on_no_input", ids: [4] }] } as const;
 
 /** The level with a string over its inverter's maximum, two in parallel of unequal length, and
  * one on no input. */
@@ -133,8 +133,8 @@ const CHECKED: Wiring = {
       ],
     },
   ],
-  unwired: [LOOSE],
-  strings: [OVER, LOOSE, { ...SOUTH, id: 5, count: 15 }],
+  onNoInput: [ON_NO_INPUT],
+  strings: [OVER, ON_NO_INPUT, { ...SOUTH, id: 5, count: 15 }],
 };
 
 test("a string over a limit shows a line beside it, an input over one a line beside the input, naming figure and limit", async () => {

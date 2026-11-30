@@ -108,7 +108,7 @@ test("in Wire modules of a second module type are refused whole, and stay to wir
 
   clickAt(editor, onSouth(MIDDLES[15]));
   // Module 23 on the north face is of the other type.
-  editor.act("wire.loose");
+  editor.act("wire.unwired");
 
   expect(editor.view.toWire).toEqual([15, 16, 17, 18, 19, 20, 23]);
 
@@ -124,12 +124,12 @@ test("in Wire the Strings level counts the modules in no string, and selecting t
 
   editor.act("wire.into.21");
 
-  expect(editor.view.wiring?.loose).toEqual([17, 18, 19, 20]);
+  expect(editor.view.wiring?.unwired).toEqual([17, 18, 19, 20]);
 
   // From Select too: it enters Wire.
   key(editor, "escape");
   key(editor, "escape");
-  editor.act("wire.loose");
+  editor.act("wire.unwired");
 
   expect(editor.view.mode).toBe("wire");
   expect(editor.view.toWire).toEqual([17, 18, 19, 20]);
@@ -140,7 +140,7 @@ test("in Wire auto-stringing is offered for a face holding modules in no string,
 
   editor.act("wire.into.21");
 
-  expect(editor.view.wiring?.unstrung).toEqual([{ face: SOUTH, number: 1, modules: 4 }]);
+  expect(editor.view.wiring?.unwiredFaces).toEqual([{ face: SOUTH, number: 1, modules: 4 }]);
 
   calls.length = 0;
   editor.act(`wire.auto.${SOUTH}`);
@@ -148,12 +148,12 @@ test("in Wire auto-stringing is offered for a face holding modules in no string,
   expect(applied(calls)).toEqual([{ op: "autoString", face: SOUTH }]);
   // The serpentine passes the wired modules by: 17, then the row over it back from the right.
   expect(modulesOf(engine, 22)).toEqual([17, 20, 19, 18]);
-  expect(editor.view.wiring?.unstrung).toEqual([]);
-  expect(editor.view.wiring?.loose).toEqual([]);
+  expect(editor.view.wiring?.unwiredFaces).toEqual([]);
+  expect(editor.view.wiring?.unwired).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 
-  expect(editor.view.wiring?.loose).toEqual([17, 18, 19, 20]);
+  expect(editor.view.wiring?.unwired).toEqual([17, 18, 19, 20]);
 });
 
 test("in Wire a roof face's menu offers auto-stringing while it holds modules in no string", () => {

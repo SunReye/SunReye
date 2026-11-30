@@ -58,7 +58,7 @@ export interface TypeName {
 export interface Wiring {
   readonly inverters: readonly InverterRow[];
   /** The strings on no inverter or no input. */
-  readonly unwired: readonly StringRow[];
+  readonly onNoInput: readonly StringRow[];
   /** Every string, in id order. */
   readonly strings: readonly StringRow[];
   /** What a string may be wired to: each inverter and how many inputs it has. */
@@ -70,9 +70,9 @@ export interface Wiring {
   /** The document's module types a string may be of. */
   readonly types: readonly TypeName[];
   /** The modules in no string, in id order: the level's last row counts and selects them. */
-  readonly loose: readonly Id[];
+  readonly unwired: readonly Id[];
   /** The roof faces that hold modules in no string, each with how many: auto-stringing's. */
-  readonly unstrung: readonly FaceCount[];
+  readonly unwiredFaces: readonly FaceCount[];
   /** The string picked: Wire offers it first. */
   readonly picked?: Id;
 }
@@ -183,7 +183,7 @@ export function wiringOf(
   );
 
   const devices = devicesOf(engine, inverters, [...named]);
-  const loose = looseOf(engine, elements);
+  const unwired = unwiredOf(engine, elements);
 
   return {
     inverters: devices.map((device) => ({
@@ -191,19 +191,22 @@ export function wiringOf(
       name: device.name,
       inputs: inputsOf(strings, device, checks),
     })),
-    unwired: strings.filter(
+    onNoInput: strings.filter(
       ({ values }) => values.device === undefined || values.input === undefined,
     ),
     strings,
     devices,
     types: typesOf(elements),
-    loose,
-    unstrung: facesOf(engine, elements, loose),
+    unwired,
+    unwiredFaces: facesOf(engine, elements, unwired),
   };
 }
 
 /** The modules among `elements` wired into no string, as `engine` reads them, in id order. */
-export function looseOf(engine: Pick<Engine, "read">, elements: readonly Element[]): readonly Id[] {
+export function unwiredOf(
+  engine: Pick<Engine, "read">,
+  elements: readonly Element[],
+): readonly Id[] {
   const modules = elements.flatMap(({ id, kind }) => (kind === "module" ? [id] : []));
   const reading = modules.length === 0 ? undefined : engine.read(modules);
 
