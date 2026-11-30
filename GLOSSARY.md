@@ -557,7 +557,7 @@ A picture of the ground from above, north up over its extent, from a state's ser
 _Avoid_: Satellite tiles, map, orthophoto
 
 **Equipment object**:
-An inverter, battery, meter or wallbox in the scene, on a wall or the ground, linked to its device, one per device; its live label hangs above it.
+An inverter, battery, meter or wallbox in the scene, on a wall or the ground, linked to its device, one of a kind per device; its live label hangs above it.
 _Avoid_: Equipment marker, pin, icon
 
 **Opening**:

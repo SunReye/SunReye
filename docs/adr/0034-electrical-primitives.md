@@ -160,6 +160,15 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Optimizers on modules in no string* have a row of their own on the Strings level, after the modules in no string, counting them with the limits they are over beneath.
 - *Micro-inverters alike* over one limit by one figure still make one line, which counts them and, beside a circuit, numbers them as the circuit orders them, as their labels do.
 
+**(amended 2026-11-30, spec #910 milestone C)** What ticketing milestone C settled.
+- *One object per device and kind.* "At most one object per device" above is too narrow: a hybrid inverter is one device with a battery, and each may stand in the scene. `device_placed` refuses a second object of the same kind for a device.
+- *Every kind hangs alike.* A meter and a wallbox on a wall hang by ADR 35's rule as an inverter and a battery do, outside the wall. Nothing is stored for an object behind its wall, as ADR 20's markers had.
+- *On the ground.* The ground's menu in the Equipment filter adds one where the pointer was. "+" takes the first free place on a wall, and the free ground nearest the view only where no wall has room.
+- *Another device.* `set` takes no device for an equipment object: it is deleted and added again.
+- *Save.* An equipment object that needs a new place does not refuse Save, as an opening does not; only a flagged module does.
+- *The format.* Equipment objects are a new member of the document, version 1 still; a build before them refuses a document that holds one.
+- *Not here.* Pending devices (#963): an object names any device the host hands over. Live labels and leader lines (ADR 35): the engine gives only the label's anchor.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
