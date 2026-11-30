@@ -103,7 +103,7 @@ export function spotsOf(hit: Hit | undefined): Pick<Picking, "wallSpot" | "faceS
 
 /** `reading` with the strings its modules are wired into, as `engine` reads them (#961): a
  * module's label names its string and its place in the wiring order. */
-export function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
+function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
   const wired = [...reading.derived.values()].flatMap((value) =>
     value.kind === "module" && value.string !== undefined ? [value.string] : [],
   );

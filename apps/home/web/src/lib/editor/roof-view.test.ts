@@ -15,7 +15,7 @@ import {
   ON_SOUTH,
   onModule,
   RIDGE,
-  SOUTH,
+  HIP_SOUTH,
   ZONES,
 } from "./roof-view.harness.ts";
 
@@ -27,8 +27,8 @@ test("in Select in Module a click on a roof face shows it square on, eave level 
 
   clickAt(editor, ON_SOUTH);
 
-  expect(editor.view.selection).toEqual([SOUTH]);
-  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: SOUTH });
+  expect(editor.view.selection).toEqual([HIP_SOUTH]);
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: HIP_SOUTH });
   expect(editor.view.camera.orthographic).toBe(true);
   // Facing the face down its normal: from the south, 90° less its pitch up.
   expect(editor.view.camera.azimuth).toBeCloseTo(0, 5);
@@ -78,7 +78,7 @@ test("in Select a click on the roof view's own face keeps the camera where it wa
 
   clickAt(editor, ON_SOUTH);
 
-  expect(editor.view.selection).toEqual([SOUTH]);
+  expect(editor.view.selection).toEqual([HIP_SOUTH]);
   expect(editor.view.camera).toEqual(panned);
 });
 
@@ -106,7 +106,7 @@ test("in Select a small face's roof view comes no closer than 4 m across", () =>
   engine.apply({
     op: "placeDormer",
     dormer: "schleppgaube",
-    face: SOUTH,
+    face: HIP_SOUTH,
     middle: [0, 2.5],
     width: 1.5,
     depth: 1,
@@ -116,7 +116,7 @@ test("in Select a small face's roof view comes no closer than 4 m across", () =>
   clickAt(editor, ON_SOUTH);
 
   // The dormer's roof, not the face it stands on.
-  expect(editor.view.selection).not.toEqual([SOUTH]);
+  expect(editor.view.selection).not.toEqual([HIP_SOUTH]);
   expect(editor.view.cameras["main"]?.kind).toBe("roof");
 
   // The view's right runs east: 1 m across is a quarter of the canvas.
@@ -196,7 +196,7 @@ test("in Select leaving the Module filter, or the face going, leaves the roof vi
   editor.filter("module");
   clickAt(editor, ON_SOUTH);
 
-  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: SOUTH });
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: HIP_SOUTH });
 
   key(editor, "z", { ctrl: true, shift: true });
 

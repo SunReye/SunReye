@@ -14,13 +14,13 @@ export function hipRoofHouse(): string {
   return saved(engine);
 }
 
-export const SOUTH = 12;
+export const HIP_SOUTH = 12;
 export const EAST = 13;
 
-export const SLOPE = Math.tan((25 * Math.PI) / 180);
+const SLOPE = Math.tan((25 * Math.PI) / 180);
 
 /** The eave's height, its overhang 0.5 m out, and the ridge's. */
-export const [EAVE_Y, RIDGE_Y] = [5.5 - 0.5 * SLOPE, 5.5 + 4.5 * SLOPE];
+const [EAVE_Y, RIDGE_Y] = [5.5 - 0.5 * SLOPE, 5.5 + 4.5 * SLOPE];
 
 /** A place on the south face, its eave's two ends and its ridge's. */
 export const ON_SOUTH = [0, EAVE_Y + 2.5 * SLOPE, 2.5] as const;
