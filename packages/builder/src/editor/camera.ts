@@ -55,6 +55,15 @@ export const OPENING: Camera = {
   distance: 25,
 };
 
+/** Where the Plan camera opens: straight down on the origin, north up, as wide as the 3D. */
+export const PLAN: Camera = {
+  target: [0, 0, 0],
+  azimuth: 0,
+  elevation: 90,
+  distance: OPENING.distance,
+  orthographic: true,
+};
+
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

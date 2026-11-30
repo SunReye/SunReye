@@ -4,6 +4,7 @@
 import {
   OPENING,
   orbited,
+  PLAN,
   panned,
   pinched,
   zoomed,
@@ -34,15 +35,6 @@ export interface Seen {
   /** The roof view's face: the others show at half opacity. */
   readonly face?: Id;
 }
-
-/** Where the Plan camera opens: straight down on the origin, north up, as wide as the 3D. */
-const PLAN: Camera = {
-  target: [0, 0, 0],
-  azimuth: 0,
-  elevation: 90,
-  distance: OPENING.distance,
-  orthographic: true,
-};
 
 export interface Opened {
   readonly canvases: Readonly<Record<string, Look>>;
@@ -117,19 +109,23 @@ export class Cameras {
   }
 
   /** Shows `face`'s roof view on canvas `name` through `camera`; from one roof view to another,
-   * the camera to come back to stays. */
+   * it flies there and the camera to come back to stays. */
   roof(name: string, face: Id, camera: Camera): void {
     const { flight: _grounded, ...held } = this.#of(name);
 
-    this.#held.set(name, { ...held, roof: { face, camera } });
+    this.#held.set(name, { ...held, roof: { face, camera: held.roof?.camera ?? camera } });
+
+    if (held.roof !== undefined) this.#fly(name, camera);
+
     this.#changed();
   }
 
-  /** Leaves the roof views whose face `leaving` names; answers whether one was left. */
+  /** Leaves the roof views whose face `leaving` names, and their flights; answers whether one
+   * was left. */
   leave(leaving: (face: Id) => boolean = () => true): boolean {
     let left = false;
 
-    for (const [name, { roof, ...held }] of this.#held)
+    for (const [name, { roof, flight: _grounded, ...held }] of this.#held)
       if (roof !== undefined && leaving(roof.face)) {
         this.#held.set(name, held);
         left = true;

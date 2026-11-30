@@ -83,11 +83,13 @@ test("in Select a click on the roof view's own face keeps the camera where it wa
 });
 
 test("in Select a click on a neighbouring face jumps to it; Back restores the camera", () => {
-  const { editor } = onModule();
+  const { editor, later } = onModule();
   const before = editor.view.camera;
 
   clickAt(editor, ON_SOUTH);
   clickAt(editor, ON_EAST);
+  // The jump's flight played out (roof-jumps.test.ts).
+  later(600);
 
   expect(editor.view.selection).toEqual([EAST]);
   expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: EAST });
