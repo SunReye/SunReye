@@ -1,10 +1,12 @@
-//! A plant of primitives (ADR 34): modules, strings and inverters as plain data, joined by
+//! A plant of primitives (ADR 34): modules, optimizers, strings, inverters, micro-inverters and
+//! AC circuits as plain data, joined by
 //! naming each other. `Plan::compile` is the one call that takes it: the plan it returns holds
 //! the plant's warnings and answers its electrical results under any weather.
 
 use std::collections::BTreeMap;
 
 use crate::estimate::sky;
+use crate::micro_inverter::MicroInverter;
 use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
@@ -12,8 +14,8 @@ use crate::plan::{Builder, Nodes};
 use crate::shade::Casters;
 use crate::string::Str;
 use crate::{
-    AcSide, InverterLimits, Location, ModuleType, MpptLimits, Occluder, OptimizerType, Place,
-    Plane, Weather,
+    AcSide, InverterLimits, Location, MicroInverterType, ModuleType, MpptLimits, Occluder,
+    OptimizerType, Place, Plane, Weather,
 };
 
 /// A plant as its primitives. Nothing in it is refused: a string that lacks what it needs to
@@ -27,6 +29,8 @@ pub struct Plant {
     pub optimizers: Vec<PlantOptimizer>,
     pub strings: Vec<PlantString>,
     pub inverters: Vec<PlantInverter>,
+    pub micro_inverters: Vec<PlantMicroInverter>,
+    pub ac_circuits: Vec<PlantAcCircuit>,
 }
 
 /// One placed module.
@@ -44,6 +48,22 @@ pub struct PlantModule {
 pub struct PlantOptimizer {
     pub kind: OptimizerType,
     pub modules: Vec<usize>,
+}
+
+/// A micro-inverter on one, two or four placed modules, as its type serves, by their places
+/// among the plant's, each on its input in order. Its modules are in no string. Its type is its
+/// first module's.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlantMicroInverter {
+    pub kind: MicroInverterType,
+    pub modules: Vec<usize>,
+}
+
+/// Micro-inverters joined on the AC side, by their places among the plant's. One on no circuit
+/// carries no power.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlantAcCircuit {
+    pub micro_inverters: Vec<usize>,
 }
 
 /// Modules in series, and the MPPT input they are wired to as far as they name one.
@@ -144,6 +164,46 @@ pub enum Warning {
         watts: f64,
         limit: f64,
     },
+    /// A micro-inverter's modules, by its place in the plant: their open-circuit voltage at
+    /// −10 °C on one of its inputs exceeds the input's maximum voltage.
+    MicroVoltage {
+        micro: usize,
+        volts: f64,
+        limit: f64,
+    },
+    /// A module's short-circuit current exceeds its input's maximum current.
+    MicroCurrent {
+        micro: usize,
+        amperes: f64,
+        limit: f64,
+    },
+    /// Their open-circuit voltage at −10 °C on one input stays below its start voltage.
+    MicroStart {
+        micro: usize,
+        volts: f64,
+        limit: f64,
+    },
+    /// Their maximum-power voltage at a 70 °C cell on one input lies below its window.
+    MicroLow {
+        micro: usize,
+        volts: f64,
+        limit: f64,
+    },
+    /// Their maximum-power voltage at −10 °C on one input lies above its window.
+    MicroHigh {
+        micro: usize,
+        volts: f64,
+        limit: f64,
+    },
+    /// The micro-inverter is on no AC circuit: its power is counted for none.
+    MicroOnNoCircuit { micro: usize },
+    /// An AC circuit, by its place in the plant, holds more micro-inverters than the smallest
+    /// "most on one circuit" among their types.
+    CircuitCount {
+        circuit: usize,
+        count: u32,
+        limit: u32,
+    },
 }
 
 /// A plant compiled once (ADR 34): its warnings, and its electrical results under any weather.
@@ -156,6 +216,8 @@ pub struct Plan {
     strings: Vec<Option<usize>>,
     /// Each of the plan's inputs: its inverter's place in the plant and its number.
     inputs: Vec<(usize, u32)>,
+    /// Each of the plant's micro-inverters' place among the plan's, where it carries power.
+    micro_inverters: Vec<Option<usize>>,
 }
 
 /// A plant's electrical results under one weather instant.
@@ -168,6 +230,10 @@ pub struct Results {
     pub inputs: Vec<InputPower>,
     /// Each inverter, in the plant's order.
     pub inverters: Vec<InverterPower>,
+    /// Each micro-inverter, in the plant's order; nothing for one on no circuit.
+    pub micro_inverters: Vec<MicroPower>,
+    /// Each AC circuit's AC watts, in the plant's order.
+    pub ac_circuits: Vec<f64>,
 }
 
 /// An MPPT input's operating point.
@@ -189,6 +255,15 @@ pub struct InverterPower {
     pub dc: f64,
     /// Past its efficiency curve and its AC rating; none without an AC side.
     pub ac: Option<f64>,
+}
+
+/// A micro-inverter's watts.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct MicroPower {
+    /// The sum of its inputs.
+    pub dc: f64,
+    /// Past its efficiency curve and its AC rating.
+    pub ac: f64,
 }
 
 /// A string as its checks read it: its module type and its count of modules.
@@ -213,17 +288,20 @@ impl Plan {
             }
             build.inverter(inverter.ac, count);
         }
+        let micro_inverters = add_circuits(&mut build, plant);
         Self {
             occluders: plant.occluders.clone(),
             nodes: build.finish(),
             warnings: warnings(plant, &judged),
             strings,
             inputs,
+            micro_inverters,
         }
     }
 
     /// Where the plant leaves a limit: each string's own in the plant's order, then each
-    /// input's by device and input, then each optimizer's in the plant's order.
+    /// input's by device and input, then each optimizer's, each micro-inverter's and each AC
+    /// circuit's in the plant's order.
     #[must_use]
     pub fn warnings(&self) -> &[Warning] {
         &self.warnings
@@ -268,6 +346,15 @@ impl Plan {
                     ac: inverter.ac.map(|side| side.output(dc).0),
                 })
                 .collect(),
+            micro_inverters: self
+                .micro_inverters
+                .iter()
+                .map(|slot| {
+                    let watts = slot.and_then(|slot| step.micro_inverters.get(slot));
+                    watts.map_or_else(MicroPower::default, |&(dc, ac)| MicroPower { dc, ac })
+                })
+                .collect(),
+            ac_circuits: step.ac_circuits,
         }
     }
 }
@@ -360,7 +447,96 @@ fn warnings(plant: &Plant, judged: &[Judged]) -> Vec<Warning> {
             Listed::Unlisted | Listed::Lacking => Vec::new(),
         }
     });
-    own.chain(together).chain(optimized(plant)).collect()
+    own.chain(together)
+        .chain(optimized(plant))
+        .chain(micro_inverted(plant))
+        .chain(circuited(plant))
+        .collect()
+}
+
+/// Each micro-inverter's checks over `plant`, in its order, by its first module's type: its
+/// inputs' limits, then whether it is on a circuit.
+fn micro_inverted(plant: &Plant) -> impl Iterator<Item = Warning> + '_ {
+    plant
+        .micro_inverters
+        .iter()
+        .enumerate()
+        .flat_map(|(at, micro)| {
+            let modules: Vec<&PlantModule> = micro
+                .modules
+                .iter()
+                .filter_map(|&m| plant.modules.get(m))
+                .collect();
+            let count = u16::try_from(modules.len()).unwrap_or(u16::MAX);
+            let mut found = modules.first().map_or_else(Vec::new, |first| {
+                MicroInverter::check(at, (&first.kind, count), &micro.kind)
+            });
+            let circuited = plant
+                .ac_circuits
+                .iter()
+                .any(|circuit| circuit.micro_inverters.contains(&at));
+            if !circuited {
+                found.push(Warning::MicroOnNoCircuit { micro: at });
+            }
+            found
+        })
+}
+
+/// Each AC circuit's count over `plant`, in its order: more micro-inverters than the smallest
+/// "most on one circuit" among their types.
+fn circuited(plant: &Plant) -> impl Iterator<Item = Warning> + '_ {
+    plant
+        .ac_circuits
+        .iter()
+        .enumerate()
+        .filter_map(|(circuit, held)| {
+            let micro = held
+                .micro_inverters
+                .iter()
+                .filter_map(|&at| plant.micro_inverters.get(at));
+            let count = u32::try_from(micro.clone().count()).unwrap_or(u32::MAX);
+            let limit = micro.map(|micro| micro.kind.max_on_circuit).min()?;
+            (count > limit).then_some(Warning::CircuitCount {
+                circuit,
+                count,
+                limit,
+            })
+        })
+}
+
+/// The plant's AC circuits in its order, each with its micro-inverters and their modules, as
+/// nodes: each micro-inverter's place among the plan's, by its place in the plant, where it is
+/// on a circuit and has modules the plant holds.
+fn add_circuits(build: &mut Builder, plant: &Plant) -> Vec<Option<usize>> {
+    let mut slots = vec![None; plant.micro_inverters.len()];
+    let mut order = 0..;
+    for circuit in &plant.ac_circuits {
+        let mut count = 0;
+        for &at in &circuit.micro_inverters {
+            let Some(micro) = plant.micro_inverters.get(at) else {
+                continue;
+            };
+            let modules: Vec<&PlantModule> = micro
+                .modules
+                .iter()
+                .filter_map(|&m| plant.modules.get(m))
+                .collect();
+            let Some(first) = modules.first() else {
+                continue;
+            };
+            let kind = build.kind(&first.kind);
+            for module in &modules {
+                build.module(kind, (module.plane, module.place), 1);
+            }
+            build.micro_inverter(MicroInverter::of(kind, &micro.kind, modules.len()));
+            if let (Some(slot), Some(next)) = (slots.get_mut(at), order.next()) {
+                slot.get_or_insert(next);
+            }
+            count += 1;
+        }
+        build.ac_circuit(count);
+    }
+    slots
 }
 
 /// Each optimizer's checks over `plant`, in its order, by its first module's type.

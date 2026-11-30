@@ -385,6 +385,24 @@ pub enum Code {
     OptimizerOverInputCurrent,
     /// A warning: its modules' peak power exceeds its maximum input power.
     OptimizerOverInputPower,
+    /// A warning: a micro-inverter's modules' open-circuit voltage at −10 °C on one of its inputs
+    /// exceeds the input's maximum voltage.
+    MicroOverInputVoltage,
+    /// A warning: a micro-inverter's module's short-circuit current exceeds its input's maximum.
+    MicroOverInputCurrent,
+    /// A warning: its modules' open-circuit voltage at −10 °C on one input stays under its start
+    /// voltage.
+    MicroUnderStartVoltage,
+    /// A warning: its modules' maximum-power voltage at a 70 °C cell lies under its input's
+    /// window.
+    MicroUnderWindow,
+    /// A warning: its modules' maximum-power voltage at −10 °C lies over its input's window.
+    MicroOverWindow,
+    /// A warning: a micro-inverter is on no AC circuit.
+    MicroOnNoCircuit,
+    /// A warning: an AC circuit holds more micro-inverters than the smallest "most on one
+    /// circuit" among their types.
+    OverCircuitCount,
     /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
     /// `nearby`.
     DragRunning,
@@ -498,8 +516,10 @@ pub struct Warning {
 
 /// A datasheet limit the plant is over (ADR 34); it warns and never refuses.
 ///
-/// `ids` are the strings it concerns, those in parallel on an input for the input's; `device` and
-/// `input` are where they are wired, as far as they name them.
+/// `ids` are the strings it concerns, those in parallel on an input for the input's; an
+/// optimizer's string and the optimizer; a micro-inverter's AC circuit and the micro-inverter, or
+/// the micro-inverter alone on none; an AC circuit. `device` and `input` are where strings are
+/// wired, as far as they name them.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(rename_all = "camelCase")]

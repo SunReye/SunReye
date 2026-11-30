@@ -321,3 +321,125 @@ fn a_module_reads_its_micro_inverter_and_the_answer_that_attaches_it_carries_it(
     assert_eq!(read(&engine, 15).get("microInverter"), None);
     assert_eq!(json!(answer.changed.derived[&Id(15)]), read(&engine, 15));
 }
+
+/// The plant's modules stand in their field's order, 15, 16, 17, and its micro-inverters in id
+/// order, 20, 21, 22.
+#[test]
+fn the_plant_holds_each_micro_inverter_and_circuit_and_answers_their_ac_power() {
+    let mut engine = garage();
+
+    apply(&mut engine, &wire(&[22, 20], &json!(23))).unwrap();
+
+    let plant = engine.plant();
+    let micro: Vec<(f64, Vec<usize>)> = plant
+        .micro_inverters
+        .iter()
+        .map(|held| (held.kind.ac_rating, held.modules.clone()))
+        .collect();
+    let circuits: Vec<Vec<usize>> = plant
+        .ac_circuits
+        .iter()
+        .map(|held| held.micro_inverters.clone())
+        .collect();
+
+    assert_eq!(
+        micro,
+        [(800.0, vec![0]), (800.0, vec![1]), (800.0, vec![2])]
+    );
+    assert_eq!(circuits, [vec![2, 0]]);
+
+    let berlin = sunreye_pv::Location {
+        latitude: 52.52,
+        longitude: 13.38,
+    };
+    // 11:00 UTC on 2026-12-21.
+    let noon = sunreye_pv::clear_weather(1_797_850_800, berlin);
+    let found = sunreye_pv::Plan::compile(&plant).at(berlin, &noon);
+
+    let [first, unwired, last] = &found.micro_inverters[..] else {
+        panic!("{found:?}");
+    };
+    assert!(first.ac > 50.0 && last.ac > 50.0, "{found:?}");
+    assert_eq!(unwired.ac, 0.0);
+    assert!((found.ac_circuits[0] - first.ac - last.ac).abs() < 1e-9);
+}
+
+/// A check as its code, its ids, its figure and its limit.
+type Told = (Code, Vec<u64>, Option<f64>, Option<f64>);
+
+/// The micro-inverters' and the circuits' checks.
+fn circuit_checks(engine: &Engine) -> Vec<Told> {
+    let codes = [
+        Code::MicroOverInputVoltage,
+        Code::MicroOverInputCurrent,
+        Code::MicroUnderStartVoltage,
+        Code::MicroUnderWindow,
+        Code::MicroOverWindow,
+        Code::MicroOnNoCircuit,
+        Code::OverCircuitCount,
+    ];
+
+    engine
+        .check()
+        .into_iter()
+        .filter(|found| codes.contains(&found.code))
+        .map(|found| {
+            let ids = found.ids.iter().map(|id| id.0).collect();
+
+            (found.code, ids, found.figure, found.limit)
+        })
+        .collect()
+}
+
+/// The AIKO 440 W's 13.92 A short-circuit current is over the type's 13 A: each micro-inverter
+/// is warned of, beside its circuit where it is on one.
+#[test]
+fn the_check_warns_of_a_micro_inverters_modules_beside_its_circuit_and_of_one_on_none() {
+    let mut engine = garage();
+
+    apply(&mut engine, &wire(&[21], &json!(23))).unwrap();
+
+    let found = circuit_checks(&engine);
+    let current = |ids: Vec<u64>| (Code::MicroOverInputCurrent, ids, Some(13.92), Some(13.0));
+    let none = |id: u64| (Code::MicroOnNoCircuit, vec![id], None, None);
+
+    assert_eq!(
+        found,
+        [
+            current(vec![20]),
+            none(20),
+            current(vec![23, 21]),
+            current(vec![22]),
+            none(22),
+        ]
+    );
+    assert!(engine.check().iter().all(|found| found.device.is_none()));
+}
+
+/// `laid` with micro-inverters of a type that may be two to a circuit and takes 14 A, on its
+/// three modules, the first `count` of them on circuit 23.
+fn counted(count: usize) -> Engine {
+    let mut engine = laid();
+    let mut sent = micro_type("M", 1);
+
+    sent["type"]["maxOnCircuit"] = json!(2);
+    sent["type"]["inputs"][0]["maxCurrent"] = json!(14.0);
+    apply(&mut engine, &sent).unwrap();
+    apply(&mut engine, &attach(&[15, 16, 17], 19)).unwrap();
+    apply(&mut engine, &circuit("Garage")).unwrap();
+    apply(&mut engine, &wire(&[20, 21, 22][..count], &json!(23))).unwrap();
+
+    engine
+}
+
+#[test]
+fn a_circuit_holding_more_than_its_micro_inverters_allow_is_warned_of_just_past_it() {
+    assert_eq!(
+        circuit_checks(&counted(3)),
+        [(Code::OverCircuitCount, vec![23], Some(3.0), Some(2.0))]
+    );
+    assert_eq!(
+        circuit_checks(&counted(2)),
+        [(Code::MicroOnNoCircuit, vec![22], None, None)]
+    );
+}

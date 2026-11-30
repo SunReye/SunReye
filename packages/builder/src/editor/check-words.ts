@@ -1,5 +1,5 @@
-// The Strings level's lines for the limits a plant is over (ADR 34, #961, #970): each check of
-// the engine in German and English, naming its figure and its limit.
+// The Strings level's lines for the limits a plant is over (ADR 34, #961, #970, #973): each check
+// of the engine in German and English, naming its figure and its limit.
 import type { Check, CheckCode } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import { shownNumber } from "./numbers.ts";
@@ -32,14 +32,27 @@ const WORDS = {
   optimizer_over_input_voltage: m.editor_check_optimizer_over_input_voltage,
   optimizer_over_input_current: m.editor_check_optimizer_over_input_current,
   optimizer_over_input_power: m.editor_check_optimizer_over_input_power,
+  micro_over_input_voltage: m.editor_check_micro_over_input_voltage,
+  micro_over_input_current: m.editor_check_micro_over_input_current,
+  micro_under_start_voltage: m.editor_check_micro_under_start_voltage,
+  micro_under_window: m.editor_check_micro_under_window,
+  micro_over_window: m.editor_check_micro_over_window,
+  micro_on_no_circuit: m.editor_check_micro_on_no_circuit,
+  over_circuit_count: m.editor_check_over_circuit_count,
 } satisfies Record<CheckCode, Words>;
 
+/** Checks whose figure and limit are counts, worded whole. */
+const COUNTED: ReadonlySet<CheckCode> = new Set(["over_circuit_count"]);
+
 /** The line for `check`, in the app's language. */
-export const checkWords = (check: Check, { counts, inputs }: Named): string =>
-  WORDS[check.code]({
-    figure: shownNumber(check.figure ?? 0, 1),
-    limit: shownNumber(check.limit ?? 0, 1),
+export function checkWords(check: Check, { counts, inputs }: Named): string {
+  const digits = COUNTED.has(check.code) ? 0 : 1;
+
+  return WORDS[check.code]({
+    figure: shownNumber(check.figure ?? 0, digits),
+    limit: shownNumber(check.limit ?? 0, digits),
     counts,
     inputs,
     input: check.input ?? 0,
   });
+}

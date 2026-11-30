@@ -257,6 +257,17 @@ impl From<&MpptInput> for MpptLimits {
     }
 }
 
+impl From<&MicroInput> for MpptLimits {
+    fn from(input: &MicroInput) -> Self {
+        Self {
+            max_current: input.max_current,
+            min_voltage: input.mppt_min_voltage,
+            max_voltage: input.mppt_max_voltage,
+            start_voltage: input.start_voltage,
+        }
+    }
+}
+
 impl InverterType {
     /// Each MPPT input's limits, in order.
     #[must_use]

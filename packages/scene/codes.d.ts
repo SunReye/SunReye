@@ -23,6 +23,12 @@ export type Code =
   | "invalid_number"
   | "lacking_input"
   | "malformed_document"
+  | "micro_on_no_circuit"
+  | "micro_over_input_current"
+  | "micro_over_input_voltage"
+  | "micro_over_window"
+  | "micro_under_start_voltage"
+  | "micro_under_window"
   | "mixed_module_type"
   | "module_has_device"
   | "module_has_micro_inverter"
@@ -46,6 +52,7 @@ export type Code =
   | "optimizer_over_input_power"
   | "optimizer_over_input_voltage"
   | "other_operation"
+  | "over_circuit_count"
   | "over_maximum_current"
   | "over_maximum_voltage"
   | "over_window"
@@ -73,10 +80,17 @@ export type Code =
 export type CheckCode = Extract<
   Code,
   | "lacking_input"
+  | "micro_on_no_circuit"
+  | "micro_over_input_current"
+  | "micro_over_input_voltage"
+  | "micro_over_window"
+  | "micro_under_start_voltage"
+  | "micro_under_window"
   | "on_no_input"
   | "optimizer_over_input_current"
   | "optimizer_over_input_power"
   | "optimizer_over_input_voltage"
+  | "over_circuit_count"
   | "over_maximum_current"
   | "over_maximum_voltage"
   | "over_window"
@@ -93,13 +107,16 @@ export interface Notice {
 
 /** A limit the plant is over, which warns and never refuses (ADR 34). `ids` are the strings it
  * concerns, those in parallel on an input for the input's; an optimizer's names its string, where
- * its modules are in one, then the optimizer. `device` and `input` are where they are wired, as
- * far as they name them. The figure is volts, amperes or watts, as the limit is: the string's
- * cold open-circuit voltage against the inverter's maximum, its cold open-circuit voltage against
- * the input's start voltage, its hot peak voltage under the window, its cold peak over it, the
- * strings' summed short-circuit current over the input's maximum, and an optimizer's modules'
- * cold open-circuit voltage on one input, short-circuit current and peak power over its input
- * maximums. */
+ * its modules are in one, then the optimizer; a micro-inverter's names its AC circuit, where it is
+ * on one, then the micro-inverter; a circuit's count names the circuit. `device` and `input` are
+ * where strings are wired, as far as they name them. The figure is volts, amperes, watts or a
+ * count, as the limit is: the string's cold open-circuit voltage against the inverter's maximum,
+ * its cold open-circuit voltage against the input's start voltage, its hot peak voltage under the
+ * window, its cold peak over it, the strings' summed short-circuit current over the input's
+ * maximum, an optimizer's modules' cold open-circuit voltage on one input, short-circuit current
+ * and peak power over its input maximums, a micro-inverter's modules' the same against its
+ * input's maximum voltage and current, start voltage and window, and a circuit's count of
+ * micro-inverters over the smallest most its types allow. */
 export interface Check {
   readonly code: CheckCode;
   readonly ids: readonly Id[];

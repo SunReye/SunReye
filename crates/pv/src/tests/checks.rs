@@ -55,6 +55,8 @@ fn plant(strings: &[PlantString], inverter: PlantInverter) -> Plant {
         modules: Vec::new(),
         strings: strings.to_vec(),
         inverters: vec![inverter],
+        micro_inverters: Vec::new(),
+        ac_circuits: Vec::new(),
     }
 }
 
@@ -345,6 +347,13 @@ fn each_strings_own_warnings_come_first_in_the_plants_order_then_each_inputs() {
             Warning::OptimizerVoltage { optimizer, .. }
             | Warning::OptimizerCurrent { optimizer, .. }
             | Warning::OptimizerPower { optimizer, .. } => ("optimizer", optimizer),
+            Warning::MicroVoltage { micro, .. }
+            | Warning::MicroCurrent { micro, .. }
+            | Warning::MicroStart { micro, .. }
+            | Warning::MicroLow { micro, .. }
+            | Warning::MicroHigh { micro, .. }
+            | Warning::MicroOnNoCircuit { micro } => ("micro", micro),
+            Warning::CircuitCount { circuit, .. } => ("circuit", circuit),
         })
         .collect();
     // 16 × 44.87 V = 718 V open over 700 V, and 16 × 37.21 V = 595 V at its peak, in the window.

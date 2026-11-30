@@ -86,6 +86,8 @@ fn plant(
             },
             ac: None,
         }],
+        micro_inverters: Vec::new(),
+        ac_circuits: Vec::new(),
     }
 }
 
