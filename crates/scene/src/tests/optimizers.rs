@@ -465,3 +465,15 @@ fn the_plant_holds_each_optimizer_with_its_type_and_its_modules_places() {
     // The plant's modules stand in their field's order: 15, 16, 17.
     assert_eq!(found, [(98.8, vec![2, 1])]);
 }
+
+/// A string without placed modules keeps the optimized count the core stored with it: the
+/// document holds no optimizer for it, and `set` takes none (ADR 34).
+#[test]
+fn set_takes_no_optimizer_for_a_string() {
+    let mut engine = optimized(1);
+
+    assert_eq!(
+        apply(&mut engine, &set(18, "optimizerType", &json!(19))),
+        refused(Code::WrongKind, &[18])
+    );
+}
