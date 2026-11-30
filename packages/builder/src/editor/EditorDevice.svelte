@@ -10,7 +10,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Action, Entry } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
-  import type { Optimized, TypeRow } from "./optimizing.ts";
+  import type { DeviceKind, Held, Optimized } from "./optimizing.ts";
 
   let {
     one,
@@ -32,65 +32,74 @@
     readonly property: "optimizerType" | "microInverterType";
     readonly title: string;
     readonly none: string;
-    readonly types: readonly TypeRow[];
-    readonly device: Id | undefined;
-    readonly type: Id | undefined;
+    readonly held: Held;
   }
 
+  /** A kind's words: its title on a module's page and on a device's, and its removal. */
+  interface Words {
+    readonly property: Section["property"];
+    readonly module: () => string;
+    readonly device: () => string;
+    readonly none: () => string;
+    readonly detach: () => string;
+  }
+
+  const WORDS: Readonly<Record<DeviceKind, Words>> = {
+    optimizer: {
+      property: "optimizerType",
+      module: m.editor_module_optimizer,
+      device: m.editor_optimizer_type,
+      none: m.editor_module_optimizer_none,
+      detach: m.editor_optimizer_detach,
+    },
+    microInverter: {
+      property: "microInverterType",
+      module: m.editor_module_micro_inverter,
+      device: m.editor_micro_inverter_type,
+      none: m.editor_module_micro_inverter_none,
+      detach: m.editor_micro_inverter_detach,
+    },
+  };
+
+  const KINDS: readonly DeviceKind[] = ["optimizer", "microInverter"];
+
   const module = $derived(one.kind === "module");
+
+  /** The kind of the device on it, where one is. */
+  const on = $derived(KINDS.find((kind) => optimized?.[kind].device !== undefined));
 
   const sections = $derived.by((): Section[] => {
     if (optimized === undefined) return [];
 
-    const { optimizer, micro } = optimized;
+    const sectionOf = (kind: DeviceKind): Section => ({
+      property: WORDS[kind].property,
+      title: module ? WORDS[kind].module() : WORDS[kind].device(),
+      none: WORDS[kind].none(),
+      held: optimized[kind],
+    });
 
-    const optimizers: Section = {
-      property: "optimizerType",
-      title: module ? m.editor_module_optimizer() : m.editor_optimizer_type(),
-      none: m.editor_module_optimizer_none(),
-      types: optimized.types,
-      device: optimizer,
-      type: optimized.type,
-    };
-
-    const micros: Section = {
-      property: "microInverterType",
-      title: module ? m.editor_module_micro_inverter() : m.editor_micro_inverter_type(),
-      none: m.editor_module_micro_inverter_none(),
-      types: optimized.microTypes,
-      device: micro,
-      type: optimized.microType,
-    };
-
-    if (!module) return [micro === undefined ? optimizers : micros];
+    if (!module) return [sectionOf(on ?? "optimizer")];
 
     // A module has one device: the kind it has, else each kind there is a type of.
-    return [optimizers, micros].filter(
-      (section) =>
-        section.device !== undefined ||
-        (section.types.length > 0 && optimizer === undefined && micro === undefined),
+    return KINDS.flatMap((kind) =>
+      (on === undefined ? optimized[kind].types.length > 0 : kind === on) ? [sectionOf(kind)] : [],
     );
   });
 
   /** None takes the device off, a type changes it or attaches one. */
-  function chosenFor(section: Section, chosen: string): Entry | undefined {
-    if (chosen === NONE)
-      return section.device === undefined ? undefined : { detach: section.device };
+  function chosenFor({ property, held: { device } }: Section, chosen: string): Entry | undefined {
+    if (chosen === NONE) return device === undefined ? undefined : { detach: device };
 
     if (chosen === "") return undefined;
 
     const type = Number(chosen);
 
-    if (section.device === undefined) return { attach: [one.id], type };
-
-    return section.property === "optimizerType"
-      ? { ids: [section.device], property: "optimizerType", value: type }
-      : { ids: [section.device], property: "microInverterType", value: type };
+    return device === undefined
+      ? { attach: [one.id], type }
+      : { ids: [device], property, value: type };
   }
 
-  const detach = $derived(
-    optimized?.micro === undefined ? m.editor_optimizer_detach() : m.editor_micro_inverter_detach(),
-  );
+  const detach = $derived(WORDS[on ?? "optimizer"].detach());
 </script>
 
 {#each sections as section (section.property)}
@@ -98,9 +107,9 @@
     title={section.title}
     choices={[
       ...(module ? [{ value: NONE, label: section.none }] : []),
-      ...section.types.map(({ id, name }) => ({ value: String(id), label: name })),
+      ...section.held.types.map(({ id, name }) => ({ value: String(id), label: name })),
     ]}
-    current={String(section.type ?? NONE)}
+    current={String(section.held.type ?? NONE)}
     onchoose={(chosen) => {
       const entry = chosenFor(section, chosen);
 

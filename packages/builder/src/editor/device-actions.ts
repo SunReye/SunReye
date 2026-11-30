@@ -5,9 +5,8 @@
 import type { Answer, Engine, Hit, Id, Refused } from "@sunreye/scene";
 import { pickedBy, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
-
-/** Which kind of device an action is of. */
-type Device = "optimizer" | "microInverter";
+import type { DeviceKind } from "./optimizing.ts";
+import { readKinds } from "./read-kinds.ts";
 
 /** Attaches the modules acted on to devices of type `id`. */
 export type DeviceAttach = `optimizer.attach.${number}` | `micro.attach.${number}`;
@@ -28,22 +27,8 @@ export interface Attaching {
 }
 
 /** Each device of `kind` in the scene and its modules. */
-function devicesOf(engine: Attaching["engine"], kind: Device): ReadonlyMap<Id, readonly Id[]> {
-  const ids = engine
-    .elements()
-    .filter((element) => element.kind === kind)
-    .map(({ id }) => id);
-
-  const reading = ids.length === 0 ? undefined : engine.read(ids);
-
-  if (reading === undefined || "refused" in reading) return new Map();
-
-  return new Map(
-    [...reading.derived].flatMap(([id, value]) =>
-      value.kind === kind ? [[id, value.modules] as const] : [],
-    ),
-  );
-}
+const devicesOf = (engine: Attaching["engine"], kind: DeviceKind): ReadonlyMap<Id, readonly Id[]> =>
+  new Map(readKinds(engine, engine.elements(), [kind]).map(([id, value]) => [id, value.modules]));
 
 /** The modules `picked` names: a module itself, a device its own. */
 function modulesIn(picked: readonly Picked[], devices: ReadonlyMap<Id, readonly Id[]>): Id[] {
@@ -67,7 +52,7 @@ const under = (devices: ReadonlyMap<Id, readonly Id[]>, modules: readonly Id[]):
 type MenuType = { readonly action: DeviceAttach; readonly name: string };
 
 /** The types of `kind` the document carries, as menu items. */
-function typesOf(picks: Picks, kind: Device): MenuType[] {
+function typesOf(picks: Picks, kind: DeviceKind): MenuType[] {
   return picks.known.elements.flatMap(({ id, kind: held, name = "" }): MenuType[] => {
     if (kind === "optimizer" && held === "optimizerType")
       return [{ action: `optimizer.attach.${id}` as const, name }];

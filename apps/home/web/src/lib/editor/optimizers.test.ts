@@ -55,23 +55,26 @@ test("in Select the Modules level lists the document's optimizer types and offer
 
   editor.act("level.modules");
 
-  expect(editor.view.optimizing.types).toEqual([{ id: 14, name: "Maker P1", served: 1 }]);
-  expect(editor.view.optimizing.library).toEqual([P2]);
+  expect(editor.view.optimizing.optimizer.types).toEqual([{ id: 14, name: "Maker P1", served: 1 }]);
+  expect(editor.view.optimizing.optimizer.library).toEqual([P2]);
 
   calls.length = 0;
   editor.enter({ optimizerType: P2 });
 
   expect(applied(calls)).toEqual([{ op: "addType", type: { kind: "optimizer", ...P2 } }]);
-  expect(editor.view.optimizing.types.map(({ name }) => name)).toEqual(["Maker P1", "Maker P2"]);
-  expect(editor.view.optimizing.library).toEqual([]);
+  expect(editor.view.optimizing.optimizer.types.map(({ name }) => name)).toEqual([
+    "Maker P1",
+    "Maker P2",
+  ]);
+  expect(editor.view.optimizing.optimizer.library).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 
-  expect(editor.view.optimizing.library).toEqual([P2]);
+  expect(editor.view.optimizing.optimizer.library).toEqual([P2]);
 
   editor.enter({ deleteType: 14 });
 
-  expect(editor.view.optimizing.types).toEqual([]);
+  expect(editor.view.optimizing.optimizer.types).toEqual([]);
 });
 
 test("in Select the menu on modules selected offers each optimizer type, one attached as one undo step", () => {
@@ -92,12 +95,12 @@ test("in Select the menu on modules selected offers each optimizer type, one att
   expect(applied(calls)).toEqual([{ op: "attach", ids: [15, 16], type: 19 }]);
   expect(optimizersOf(engine)).toEqual([{ kind: "optimizer", type: 19, modules: [15, 16] }]);
   // Each drawn with a marker.
-  expect(editor.view.optimizing.marked).toEqual([15, 16]);
+  expect(editor.view.optimizing.optimizer.marked).toEqual([15, 16]);
 
   key(editor, "z", { ctrl: true });
 
   expect(optimizersOf(engine)).toEqual([]);
-  expect(editor.view.optimizing.marked).toEqual([]);
+  expect(editor.view.optimizing.optimizer.marked).toEqual([]);
 });
 
 test("in Select the menu on a module under an optimizer offers removing it, its modules kept", () => {
@@ -122,18 +125,16 @@ test("in Select a module's page shows its optimizer and changes it to none or an
 
   // Without one, the types serving one module.
   expect(editor.view.optimizing.one).toEqual({
-    types: [{ id: 18, name: "Maker P1", served: 1 }],
-    microTypes: [],
+    optimizer: { types: [{ id: 18, name: "Maker P1", served: 1 }] },
+    microInverter: { types: [] },
   });
 
   editor.enter({ attach: [17], type: 18 });
 
   expect(optimizersOf(engine)).toEqual([{ kind: "optimizer", type: 18, modules: [17] }]);
   expect(editor.view.optimizing.one).toEqual({
-    optimizer: 20,
-    type: 18,
-    types: [{ id: 18, name: "Maker P1", served: 1 }],
-    microTypes: [],
+    optimizer: { device: 20, type: 18, types: [{ id: 18, name: "Maker P1", served: 1 }] },
+    microInverter: { types: [] },
   });
 
   editor.enter({ detach: 20 });
@@ -147,7 +148,7 @@ test("in Select an optimizer of two takes another type serving two, as one undo 
   editor.filter("module");
   clickAt(editor, AT_15);
 
-  expect(editor.view.optimizing.one?.types.map(({ id }) => id)).toEqual([19, 20]);
+  expect(editor.view.optimizing.one?.optimizer.types.map(({ id }) => id)).toEqual([19, 20]);
 
   editor.enter({ ids: [21], property: "optimizerType", value: 20 });
 

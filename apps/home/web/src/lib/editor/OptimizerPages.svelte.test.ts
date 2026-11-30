@@ -33,11 +33,9 @@ const MICRO_TYPES = [
 ];
 
 /** EditorModules on module 15, its device as `optimized`, noting what it enters. */
-async function modulePage(optimized: {
-  readonly optimizer?: number;
-  readonly type?: number;
-  readonly micro?: number;
-  readonly microType?: number;
+async function modulePage(held: {
+  readonly optimizer?: { readonly device: number; readonly type: number };
+  readonly microInverter?: { readonly device: number; readonly type: number };
 }): Promise<Entry[]> {
   const entered: Entry[] = [];
 
@@ -48,9 +46,11 @@ async function modulePage(optimized: {
     laying: { orientation: "portrait", gap: 0.02, alignment: "lowerLeft", keepOut: 0 },
     restring: undefined,
     optimized: {
-      ...optimized,
-      types: optimized.micro === undefined ? TYPES : [],
-      microTypes: optimized.optimizer === undefined ? MICRO_TYPES : [],
+      optimizer: { ...held.optimizer, types: held.microInverter === undefined ? TYPES : [] },
+      microInverter: {
+        ...held.microInverter,
+        types: held.optimizer === undefined ? MICRO_TYPES : [],
+      },
     },
     onenter: (entry: Entry) => {
       entered.push(entry);
@@ -91,7 +91,7 @@ test("a module's page attaches an optimizer of a type serving one", async () => 
 });
 
 test("a module's page changes its optimizer's type, or takes it off", async () => {
-  const entered = await modulePage({ optimizer: 20, type: 18 });
+  const entered = await modulePage({ optimizer: { device: 20, type: 18 } });
   const optimizer = page.getByRole("group", { name: "Optimierer" });
 
   await optimizer.getByRole("radio", { name: "Maker Q1" }).click();
@@ -132,7 +132,7 @@ test("a module's page offers both kinds of device while it has none", async () =
 });
 
 test("a module's page changes its micro-inverter's type, or takes it off, and offers no optimizer", async () => {
-  const entered = await modulePage({ micro: 23, microType: 21 });
+  const entered = await modulePage({ microInverter: { device: 23, type: 21 } });
   const micro = page.getByRole("group", { name: "Mikrowechselrichter" });
 
   await micro.getByRole("radio", { name: "Maker N1" }).click();
