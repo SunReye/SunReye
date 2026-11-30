@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use sunreye_catalogue::datasheets::{unprinted_micro_inverter, unprinted_optimizer};
 use sunreye_catalogue::modules::Datasheet;
 use sunreye_pv::{MicroInverterType, OptimizerType};
 
@@ -29,8 +30,8 @@ impl AddType {
         // What a datasheet would not print is a slip in copying one.
         let printed = match &self.r#type {
             NewType::Module(datasheet) => datasheet.check().is_ok(),
-            NewType::Optimizer(datasheet) => datasheet.unphysical().is_none(),
-            NewType::MicroInverter(datasheet) => datasheet.unphysical().is_none(),
+            NewType::Optimizer(datasheet) => unprinted_optimizer(datasheet).is_none(),
+            NewType::MicroInverter(datasheet) => unprinted_micro_inverter(datasheet).is_none(),
         };
 
         if !printed {

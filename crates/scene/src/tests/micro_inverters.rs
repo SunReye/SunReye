@@ -80,6 +80,13 @@ fn a_micro_inverter_type_a_datasheet_would_not_print_is_refused() {
     sent["type"]["maxOnCircuit"] = json!(0);
 
     assert_eq!(apply(&mut engine, &sent), refused(Code::InvalidNumber, &[]));
+
+    // Possible, but no datasheet prints it: kilowatts typed for watts, as the catalogue refuses.
+    let mut sent = micro_inverter_type("M1", 1);
+
+    sent["type"]["acRating"] = json!(0.3);
+
+    assert_eq!(apply(&mut engine, &sent), refused(Code::InvalidNumber, &[]));
 }
 
 #[test]

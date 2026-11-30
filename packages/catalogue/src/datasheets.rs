@@ -110,8 +110,7 @@ impl OptimizerEntry {
     pub fn check(&self) -> Result<(), Invalid> {
         let t = &self.optimizer;
         let field = seat(t.maker_country.as_ref())
-            .or_else(|| t.unphysical())
-            .or_else(|| implausible_optimizer(t))
+            .or_else(|| unprinted_optimizer(t))
             .map(|field| format!("optimizer/{field}"));
         refuse(&t.model, field)
     }
@@ -123,11 +122,23 @@ impl MicroInverterEntry {
     pub fn check(&self) -> Result<(), Invalid> {
         let t = &self.micro_inverter;
         let field = seat(t.maker_country.as_ref())
-            .or_else(|| t.unphysical())
-            .or_else(|| implausible_micro_inverter(t))
+            .or_else(|| unprinted_micro_inverter(t))
             .map(|field| format!("microInverter/{field}"));
         refuse(&t.model, field)
     }
+}
+
+/// The first value of an optimizer type that no datasheet prints, impossible or implausible, by
+/// its field's name: what a catalogue entry and a type typed by hand are both held to (ADR 34).
+#[must_use]
+pub fn unprinted_optimizer(t: &OptimizerType) -> Option<String> {
+    t.unphysical().or_else(|| implausible_optimizer(t))
+}
+
+/// The same of a micro-inverter type, as a JSON pointer below the type without its leading `/`.
+#[must_use]
+pub fn unprinted_micro_inverter(t: &MicroInverterType) -> Option<String> {
+    t.unphysical().or_else(|| implausible_micro_inverter(t))
 }
 
 /// A type may leave its maker's seat out; a catalogue entry names it.

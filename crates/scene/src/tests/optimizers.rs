@@ -79,6 +79,13 @@ fn an_optimizer_type_a_datasheet_would_not_print_is_refused() {
     sent["type"]["efficiency"] = json!(0.0);
 
     assert_eq!(apply(&mut engine, &sent), refused(Code::InvalidNumber, &[]));
+
+    // Possible, but no datasheet prints it: a fraction typed for %, as the catalogue refuses.
+    let mut sent = optimizer_type("P1", 1);
+
+    sent["type"]["efficiency"] = json!(0.988);
+
+    assert_eq!(apply(&mut engine, &sent), refused(Code::InvalidNumber, &[]));
 }
 
 #[test]
