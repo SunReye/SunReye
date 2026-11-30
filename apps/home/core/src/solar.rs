@@ -222,28 +222,27 @@ pub(crate) async fn estimates(
     // Seconds of work on a slow device: on tokio's blocking pool, the I/O thread stays free
     // (ADR 2).
     tokio::task::spawn_blocking(move || {
-        // The scene's sky views, which close diffuse light as the builder's do (ADR 17), are laid
-        // once per version: targets come in order. A run that panicked left the table whole.
+        // Each version's plan is compiled, and the scene's sky views, which close diffuse light as
+        // the builder's do (ADR 17), are laid, once: targets come in order (ADR 34). A run that
+        // panicked left the table whole.
         let mut table = shading.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut laid: Option<(SystemTime, Model, pv::SkyViews<'static>)> = None;
+        let mut laid: Option<(SystemTime, Model, pv::LayoutPlan, pv::SkyViews<'static>)> = None;
         let mut modelled = Vec::with_capacity(weather.len());
         for (target, sky) in weather {
             let Some(version) = in_force(&versions, target) else {
                 modelled.push((target, HashMap::new()));
                 continue;
             };
-            let (_, model, views) = match laid {
+            let (_, model, plan, views) = match laid {
                 Some(ref laid) if laid.0 == version.applies_from => laid,
                 _ => {
                     let model = Model::new(version, &inverters, location);
-                    let views = pv::SkyViews::new(&model.layout, &mut table, None);
-                    laid.insert((version.applies_from, model, views))
+                    let plan = pv::LayoutPlan::of(&model.layout);
+                    let views = plan.sky_views(&mut table, None);
+                    laid.insert((version.applies_from, model, plan, views))
                 }
             };
-            modelled.push((
-                target,
-                model.values(&pv::estimate_with(&model.layout, views, &sky)),
-            ));
+            modelled.push((target, model.values(&plan.estimate_with(views, &sky))));
         }
         drop(table);
         modelled

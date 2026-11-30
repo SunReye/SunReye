@@ -4,31 +4,76 @@
 use crate::module::{Open, Rays, Shade};
 use crate::plan::Nodes;
 use crate::shade::Casters;
-use crate::{Estimate, Layout, Location, Sky, SkyViews, Weather, sun_position};
+use crate::{
+    Estimate, Horizon, Layout, Location, Occluder, ShadingTable, Sky, SkyViews, Weather,
+    sun_position,
+};
 
 pub const SECONDS_PER_DAY: i64 = 86_400;
 
 #[must_use]
 pub fn estimate(layout: &Layout, weather: &Weather) -> Estimate {
-    under(layout, weather, |_| Open::SKY)
+    LayoutPlan::of(layout).estimate(weather)
 }
 
 /// The same under the horizon profile the caller supplies, laid over `layout` once (ADR 17).
 #[must_use]
 pub fn estimate_with(layout: &Layout, views: &SkyViews, weather: &Weather) -> Estimate {
-    under(layout, weather, |sky| views.open(sky.sun))
+    LayoutPlan::of(layout).estimate_with(views, weather)
 }
 
-/// The layout's estimate, its shade traced at the sun, under what `open` leaves of the sky.
-fn under<'a>(layout: &Layout, weather: &Weather, open: impl Fn(&Sky) -> Open<'a>) -> Estimate {
-    let plan = Nodes::of(layout);
-    let sky = sky(layout.location, weather);
-    let casters = Casters::under(sky.sun, &layout.occluders);
-    let rays = Rays {
-        shade: Shade::Traced(&casters),
-        open: open(&sky),
-    };
-    plan.nested(&plan.step(&sky, rays, None))
+/// A layout's plan, compiled once (ADR 34): a caller estimating many instants of one layout, as
+/// the solar forecast does each layout version's targets, holds it instead of compiling the
+/// layout at each.
+#[derive(Debug)]
+pub struct LayoutPlan {
+    location: Location,
+    occluders: Vec<Occluder>,
+    plan: Nodes,
+}
+
+impl LayoutPlan {
+    #[must_use]
+    pub fn of(layout: &Layout) -> Self {
+        Self {
+            location: layout.location,
+            occluders: layout.occluders.clone(),
+            plan: Nodes::of(layout),
+        }
+    }
+
+    /// Its sky views under the horizon profile, refreshing `table` for it first, as
+    /// `SkyViews::new` lays them over its layout.
+    pub fn sky_views<'a>(
+        &self,
+        table: &mut ShadingTable,
+        horizon: Option<&'a Horizon>,
+    ) -> SkyViews<'a> {
+        SkyViews::over(&self.plan, &self.occluders, table, horizon)
+    }
+
+    /// Its estimate under `weather`, its shade traced at the sun.
+    #[must_use]
+    pub fn estimate(&self, weather: &Weather) -> Estimate {
+        self.under(weather, |_| Open::SKY)
+    }
+
+    /// The same under the sky views laid over it.
+    #[must_use]
+    pub fn estimate_with(&self, views: &SkyViews, weather: &Weather) -> Estimate {
+        self.under(weather, |sky| views.open(sky.sun))
+    }
+
+    /// Its estimate, its shade traced at the sun, under what `open` leaves of the sky.
+    fn under<'a>(&self, weather: &Weather, open: impl Fn(&Sky) -> Open<'a>) -> Estimate {
+        let sky = sky(self.location, weather);
+        let casters = Casters::under(sky.sun, &self.occluders);
+        let rays = Rays {
+            shade: Shade::Traced(&casters),
+            open: open(&sky),
+        };
+        self.plan.nested(&self.plan.step(&sky, rays, None))
+    }
 }
 
 /// The weather at `location`.

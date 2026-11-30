@@ -155,6 +155,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 
 **(amended 2026-11-30, #910 milestone B review)** *What the review of milestone B changed.*
 - *A type typed by hand* is held to what the catalogue holds an entry to, but its maker's seat: `addType` refuses an optimizer or micro-inverter type no datasheet prints, impossible or implausible (a fraction for %, kilowatts for watts), `invalid_number`. Loading a document still refuses only the impossible, so a saved document keeps opening.
+- *The forecast compiles once.* `pv::LayoutPlan` is a layout's plan compiled once, with its sky views laid over it; the core's solar forecast holds one per layout version for every target the version is in force at. `estimate` and `estimate_with` still compile one per call.
 
 ## Considered options
 

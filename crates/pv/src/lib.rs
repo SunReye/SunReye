@@ -37,7 +37,7 @@ pub use device_types::{
     BatteryType, Conversion, InverterType, MicroInverterInput, MicroInverterType, MpptInput,
     OptimizerType, Tracking,
 };
-pub use estimate::{estimate, estimate_with};
+pub use estimate::{LayoutPlan, estimate, estimate_with};
 pub use horizon::{Horizon, HorizonRefused};
 pub use mppt::input_output;
 pub use perez::plane_irradiance;
