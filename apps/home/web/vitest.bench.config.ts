@@ -8,15 +8,16 @@ export default defineConfig({
   ...base,
   test: {
     ...base.test,
-    projects: [
-      {
-        extends: true,
-        test: {
+    browser: {
+      ...base.test?.browser,
+      instances: [
+        {
+          browser: "chromium",
           name: "bench",
           include: ["src/lib/editor/drag.bench.ts"],
           provide: { scene: true },
         },
-      },
-    ],
+      ],
+    },
   },
 });

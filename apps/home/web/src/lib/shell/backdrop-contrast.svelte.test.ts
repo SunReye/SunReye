@@ -3,7 +3,7 @@
 // wherever a light is brightest (ADR 21).
 import { toast } from "svelte-sonner";
 import { afterEach, expect, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { cdp, page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Toaster } from "../components/ui/sonner/index.js";
 import { clearToasts, holdToasts } from "../components/toasts.harness.ts";
@@ -65,9 +65,14 @@ const token = (name: string): Rgb => paintedColour(computed("color", "", `var(${
 
 /** Every fourth pixel of the page as painted now. */
 async function paintedPixels(): Promise<Rgb[]> {
+  const { data: png } = await cdp().send("Page.captureScreenshot", {
+    format: "png",
+    optimizeForSpeed: true,
+  });
+
   const image = new Image();
 
-  image.src = `data:image/png;base64,${await page.screenshot({ save: false })}`;
+  image.src = `data:image/png;base64,${png}`;
   await image.decode();
 
   const element = document.createElement("canvas");
@@ -102,9 +107,10 @@ function luminance(colour: Rgb): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** WCAG 2 contrast ratio. */
-function contrast(a: Rgb, b: Rgb): number {
-  const [high = 0, low = 0] = [luminance(a), luminance(b)].toSorted((x, y) => y - x);
+/** WCAG 2 contrast ratio from precomputed relative luminances. */
+function contrastLuminance(a: number, b: number): number {
+  const high = Math.max(a, b);
+  const low = Math.min(a, b);
 
   return (high + 0.05) / (low + 0.05);
 }
@@ -170,18 +176,29 @@ async function statusInks(): Promise<Record<Theme, Record<(typeof STATUSES)[numb
 /** Each ink's lowest contrast on the ambient glass, as painted now over the whole screen. */
 async function weakest(
   status: Record<(typeof STATUSES)[number], Rgb>,
+  themeInks: Record<(typeof INKS)[number], number>,
 ): Promise<Record<Ink, number>> {
-  const glass = await paintedPixels();
+  const behind = (await paintedPixels()).map((rgb) => luminance(rgb));
 
-  const lowest = (ink: Rgb): number => Math.min(...glass.map((behind) => contrast(ink, behind)));
+  const lowest = (ink: number): number => {
+    let min = Infinity;
+
+    for (const pixel of behind) {
+      const ratio = contrastLuminance(ink, pixel);
+
+      if (ratio < min) min = ratio;
+    }
+
+    return min;
+  };
 
   return {
-    "--foreground": lowest(token("--foreground")),
-    "--card-foreground": lowest(token("--card-foreground")),
-    "--muted-foreground": lowest(token("--muted-foreground")),
-    success: lowest(status.success),
-    warning: lowest(status.warning),
-    error: lowest(status.error),
+    "--foreground": lowest(themeInks["--foreground"]),
+    "--card-foreground": lowest(themeInks["--card-foreground"]),
+    "--muted-foreground": lowest(themeInks["--muted-foreground"]),
+    success: lowest(luminance(status.success)),
+    warning: lowest(luminance(status.warning)),
+    error: lowest(luminance(status.error)),
   };
 }
 
@@ -196,12 +213,46 @@ function ambientGlass(): HTMLElement {
   return glass;
 }
 
+/** Checks every tint and drift at one viewport size. */
+async function checkScreen(
+  size: readonly [number, number],
+  container: Element,
+  hand: ReturnType<typeof handBeat>,
+  status: Record<(typeof STATUSES)[number], Rgb>,
+  themeInks: Record<(typeof INKS)[number], number>,
+): Promise<void> {
+  await page.viewport(size[0], size[1]);
+
+  const pictures = [undefined, ...TINTS].flatMap((tint) =>
+    DRIFTS.map((seconds) => ({ tint, seconds })),
+  );
+
+  for (const { tint, seconds } of pictures) {
+    if (tint === undefined) delete root.dataset["tod"];
+    else root.dataset["tod"] = tint;
+
+    hand.at(seconds);
+    // oxlint-disable-next-line no-await-in-loop -- one picture at a time: each is set, then measured.
+    await expect.poll(() => drifts(container).includes(RESTING)).toBe(seconds === 0);
+    // oxlint-disable-next-line no-await-in-loop -- as above.
+    const ratios = await weakest(status, themeInks);
+
+    for (const ink of [...INKS, ...STATUSES])
+      expect(
+        ratios[ink],
+        `${ink}, ${size.join("×")}, ${tint ?? "none"}, ${seconds} s`,
+      ).toBeGreaterThanOrEqual(4.5);
+  }
+}
+
+let cachedStatus: Record<Theme, Record<(typeof STATUSES)[number], Rgb>> | undefined;
+
 test.for(["light", "dark"] as const)(
   "text and a toast's status icon keep AA contrast on ambient glass as painted over the backdrop's lights: %s",
   async (theme) => {
     const produce = plantStream();
     const hand = handBeat();
-    const status = await statusInks();
+    const status = (cachedStatus ??= await statusInks());
     const screen = await render(Backdrop, { core: noon, beat: hand.beat });
 
     produce(1_000_000);
@@ -219,30 +270,16 @@ test.for(["light", "dark"] as const)(
     document.head.append(still);
     root.classList.toggle("dark", theme === "dark");
 
-    const pictures = SCREENS.flatMap((size) =>
-      [undefined, ...TINTS].flatMap((tint) => DRIFTS.map((seconds) => ({ size, tint, seconds }))),
-    );
+    const themeInks: Record<(typeof INKS)[number], number> = {
+      "--foreground": luminance(token("--foreground")),
+      "--card-foreground": luminance(token("--card-foreground")),
+      "--muted-foreground": luminance(token("--muted-foreground")),
+    };
 
     try {
-      for (const { size, tint, seconds } of pictures) {
-        // oxlint-disable-next-line no-await-in-loop -- one picture at a time: each is set, then measured.
-        await page.viewport(size[0], size[1]);
-
-        if (tint === undefined) delete root.dataset["tod"];
-        else root.dataset["tod"] = tint;
-
-        hand.at(seconds);
-        // oxlint-disable-next-line no-await-in-loop -- one picture at a time: each is set, then measured.
-        await expect.poll(() => drifts(screen.container).includes(RESTING)).toBe(seconds === 0);
-        // oxlint-disable-next-line no-await-in-loop -- as above.
-        const ratios = await weakest(status[theme]);
-
-        for (const ink of [...INKS, ...STATUSES])
-          expect(
-            ratios[ink],
-            `${ink}, ${size.join("×")}, ${tint ?? "none"}, ${seconds} s`,
-          ).toBeGreaterThanOrEqual(4.5);
-      }
+      for (const size of SCREENS)
+        // oxlint-disable-next-line no-await-in-loop -- one viewport at a time.
+        await checkScreen(size, screen.container, hand, status[theme], themeInks);
     } finally {
       still.remove();
       glass.remove();

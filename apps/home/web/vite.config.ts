@@ -38,6 +38,12 @@ function release(): string {
 }
 
 const touch = touchFiles(import.meta.dirname);
+const wsEndpoint = process.env["COMPONENT_WS_ENDPOINT"];
+
+const browserProvider =
+  wsEndpoint !== undefined && wsEndpoint !== ""
+    ? playwright({ connectOptions: { wsEndpoint } })
+    : playwright({ launchOptions: launchOptions(renderer(process.env)) });
 
 export default defineConfig({
   plugins: [
@@ -88,25 +94,24 @@ export default defineConfig({
       headless: true,
       // A page opened while every project's dependencies are bundled cold, on a loaded machine.
       connectTimeout: 120_000,
-      provider: playwright({ launchOptions: launchOptions(renderer(process.env)) }),
-      instances: [{ browser: "chromium" }],
-      commands: { frameKnown },
-    },
-    projects: [
-      {
-        extends: true,
-        test: {
+      // Passing tests do not need trace-view step bookkeeping or node_modules sourcemaps in
+      // headless Chromium (reported errors are source-mapped either way).
+      traceView: { mode: "off" },
+      dependencySourcemaps: false,
+      provider: browserProvider,
+      // Instances share one Vite server, one Rolldown dep cache and one Tailwind scan (test.projects
+      // would create a separate Vite server and dep bundle per project).
+      instances: [
+        {
+          browser: "chromium",
           name: "dom",
           include: ["src/**/*.svelte.test.ts"],
           exclude: [...SCENE, ...touch.map(({ file }) => file)],
           // A file here that draws with WebGL fails: it belongs in SCENE (page.setup.ts).
           provide: { scene: false },
-          sequence: { groupOrder: 0 },
         },
-      },
-      {
-        extends: true,
-        test: {
+        {
+          browser: "chromium",
           name: "scene",
           include: SCENE,
           exclude: touch.map(({ file }) => file),
@@ -114,21 +119,19 @@ export default defineConfig({
           // Without a GPU every page's WebGL runs through one software renderer: the studio scenes
           // of files run side by side starve each other into timeouts.
           fileParallelism: false,
-          sequence: { groupOrder: 1 },
         },
-      },
-      // A file that emulates touch leaves its tab without a mouse (touch-tests.ts): each such file
-      // is a project of its own, so no other file shares its tab. A scene one runs after the scene
-      // project, one at a time, for the same software renderer.
-      ...touch.map(({ file, scene }, i) => ({
-        extends: true,
-        test: {
+        // A file that emulates touch leaves its tab without a mouse (touch-tests.ts): each such
+        // file is an instance of its own, so no other file shares its tab. A scene one runs
+        // serially alongside the scene instance for the same renderer.
+        ...touch.map(({ file, scene }) => ({
+          browser: "chromium" as const,
           name: `touch ${file}`,
           include: [file],
           provide: { scene },
-          sequence: { groupOrder: scene ? 2 + i : 0 },
-        },
-      })),
-    ],
+          fileParallelism: !scene,
+        })),
+      ],
+      commands: { frameKnown },
+    },
   },
 });
