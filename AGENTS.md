@@ -15,9 +15,9 @@ No code before the ADR that names it.
 
 ## Gate
 
-`bun run gate` is the only check (ADR 13): every format, lint, type, build and test step, as a parallel DAG that stops at the first failure. A step, and each component test file, whose inputs hash as on its last green run is skipped; `GATE_FRESH=1` runs them all. Run it green before a milestone branch merges into `staging`. `bun run gate:pr` scopes cargo and component tests to what the diff since `staging` reaches; run it green before a ticket merges into its milestone branch.
+`bun run gate` is the only whole check (ADR 13): every format, lint, type, build and test step, as a parallel DAG that stops at the first failure. A step, and each component test file, whose inputs hash as on its last green run is skipped; `GATE_FRESH=1` runs them all. The lead runs it on the milestone branch every few merges and green before the milestone merges into `staging`; a red is bisected by merge commit. A ticket merges into its milestone branch once the tests of what it touched are green: `cargo test -p` of its crates, the component test files it touched, `bun test --changed`.
 
-The pre-commit hook runs `bun run hook` (`scripts/hook.ts`): format and lint of the staged files, types, the bun tests the staged files reach and `cargo test` of the staged crates. A green hook is not a green gate.
+The pre-commit hook runs `bun run hook` (`scripts/hook.ts`): format and lint of the staged files only (`cargo fmt --check` of staged crates, `rsvelte format --check`, oxlint). A green hook is not a green gate.
 
 ## TDD
 
