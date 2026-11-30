@@ -54,6 +54,8 @@ impl Rotate {
             }
         }
 
+        ground::outside(draft.scene, &grounded)?;
+
         let moved = selection::moved(draft.scene, &ids);
         let touching = shape::touching(draft.scene, &moved);
         let overlapping = shape::overlapping(draft.scene, &moved);

@@ -493,18 +493,26 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Item::Roof { object, .. } => object.as_ref().is_none_or(lying::sound),
     };
 
-    let equipped = items().filter(|item| match **item {
+    let hung = items().filter_map(|item| match *item {
         Item::Wall {
             id,
             object: Some(WallKind::Equipment(equipment)),
             ..
-        } => {
-            items::equipment::placed(&document.scene, equipment, id).is_some_and(|other| other < id)
-        }
-        Item::Wall { .. } | Item::Roof { .. } => false,
+        } => Some((id, equipment)),
+        Item::Wall { .. } | Item::Roof { .. } => None,
+    });
+    let grounded = document.scene.ground.iter().filter_map(|on| match on {
+        OnGround::Equipment(standing) => Some((standing.id, standing.equipment())),
+        OnGround::Obstacle { .. }
+        | OnGround::GroundSurface { .. }
+        | OnGround::CarPlace { .. }
+        | OnGround::Fence { .. } => None,
+    });
+    let equipped = hung.chain(grounded).filter(|&(id, equipment)| {
+        items::equipment::placed(&document.scene, equipment, id).is_some_and(|other| other < id)
     });
 
-    refuse(Code::DevicePlaced, equipped.map(Item::id))?;
+    refuse(Code::DevicePlaced, equipped.map(|(id, _)| id))?;
     // An id still to come would one day be another element's.
     refuse(
         Code::IdBeyondCounter,

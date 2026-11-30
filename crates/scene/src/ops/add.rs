@@ -3,7 +3,9 @@ use serde::Deserialize;
 use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
-use crate::ground::{self, CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
+use crate::ground::{
+    self, CarPlaceSized, FenceSized, GroundEquipment, OnGround, Sized, SurfaceSized,
+};
 use crate::items::lying::{self, Lying};
 use crate::items::{
     self, Against, Balcony, Equipment, Floor, Light, Opening, OpeningKind, Stood, Wall,
@@ -86,8 +88,9 @@ pub enum Place {
 
 impl Object {
     /// What it is, each size its kind's usual one where none is given: with its width along its
-    /// wall for a wall item.
-    fn made(self) -> Made {
+    /// wall for a wall item. An equipment object stands on the ground where `place` is the
+    /// ground's.
+    fn made(self, place: Place) -> Made {
         match self {
             Self::Opening {
                 opening,
@@ -126,7 +129,7 @@ impl Object {
 
                 Made::Wall(width.unwrap_or(usual_width), object, had)
             }
-            Self::Equipment(it) => Made::Wall(it.width(), WallKind::Equipment(it), Floor::Sent),
+            Self::Equipment(it) => equipped(it, place),
             Self::RoofChimney {
                 width,
                 depth,
@@ -138,6 +141,20 @@ impl Object {
             Self::GroundSurface(surface) => Made::Ground(Grounded::Surface(surface)),
             Self::CarPlace(place) => Made::Ground(Grounded::CarPlace(place)),
             Self::Fence(fence) => Made::Ground(Grounded::Fence(fence)),
+        }
+    }
+}
+
+/// An equipment object: on the ground where `place` is the ground's, else on a wall.
+const fn equipped(equipment: Equipment, place: Place) -> Made {
+    match place {
+        Place::Ground { .. } | Place::Near { .. } => Made::Ground(Grounded::Equipment(equipment)),
+        Place::On { .. } | Place::Wall { .. } | Place::Spot { .. } | Place::Face { .. } => {
+            Made::Wall(
+                equipment.width(),
+                WallKind::Equipment(equipment),
+                Floor::Sent,
+            )
         }
     }
 }
@@ -157,6 +174,8 @@ enum Grounded {
     Surface(SurfaceSized),
     CarPlace(CarPlaceSized),
     Fence(FenceSized),
+    /// An equipment object, standing on the ground (#981).
+    Equipment(Equipment),
 }
 
 impl Add {
@@ -164,7 +183,7 @@ impl Add {
         let id = draft.id();
         // Only what stands on a wall takes a wall's place, and only an obstacle the ground's.
         let wrong = || Refusal::of(Code::WrongKind);
-        let (width, object, floor) = match self.object.clone().made() {
+        let (width, object, floor) = match self.object.clone().made(self.place) {
             Made::Wall(width, object, floor) => (width, object, floor),
             Made::Roof(object) => return lie(draft.scene, id, object, self.place),
             Made::Ground(grounded) => {
@@ -178,13 +197,8 @@ impl Add {
                 };
             }
         };
-        if let WallKind::Equipment(equipment) = object
-            && let Some(standing) = items::equipment::placed(draft.scene, equipment, id)
-        {
-            return Err(Refusal {
-                code: Code::DevicePlaced,
-                ids: vec![standing],
-            });
+        if let WallKind::Equipment(equipment) = object {
+            unplaced(draft.scene, equipment, id)?;
         }
 
         let stood = |part, edge, offset, object| Stood {
@@ -245,6 +259,11 @@ fn lay(
             id,
             fence: fence.at(ground, || draft.id()),
         },
+        Grounded::Equipment(equipment) => {
+            unplaced(draft.scene, equipment, id)?;
+
+            OnGround::Equipment(GroundEquipment::at(id, equipment, ground))
+        }
     };
 
     if let Some(code) = on.broken() {
@@ -255,11 +274,26 @@ fn lay(
         let [x, z] = ground::nearest(draft.scene, &on, ground);
 
         on.moved([x - ground[0], z - ground[1]]);
+    } else if let OnGround::Equipment(equipment) = &on
+        && equipment.inside(draft.scene)
+    {
+        return Err(Refusal::of(Code::InsideBuilding));
     }
 
     draft.scene.ground.push(on);
 
     Ok(())
+}
+
+/// Refused where `equipment`'s device has an object of its kind other than `id`, naming that one
+/// (ADR 34).
+fn unplaced(scene: &Scene, equipment: Equipment, id: Id) -> Result<(), Refusal> {
+    items::equipment::placed(scene, equipment, id).map_or(Ok(()), |standing| {
+        Err(Refusal {
+            code: Code::DevicePlaced,
+            ids: vec![standing],
+        })
+    })
 }
 
 /// The building of `part` and its wall over `edge`; refused where the scene has no such part

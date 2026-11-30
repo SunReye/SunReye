@@ -13,7 +13,7 @@ import type {
   WallSpot,
 } from "./operation.d.ts";
 import type { Engine } from "./calls.d.ts";
-import type { EquipmentValues } from "./equipment.d.ts";
+import type { EquipmentValues, GroundEquipmentValues } from "./equipment.d.ts";
 import type { Notice } from "./codes.d.ts";
 import type { GroundValues } from "./ground.d.ts";
 import type { ModuleDerived } from "./module.d.ts";
@@ -113,6 +113,7 @@ export type Derived =
   | RoofItemDerived
   | BalconyValues
   | EquipmentValues
+  | GroundEquipmentValues
   | GroundValues
   | ModuleDerived;
 

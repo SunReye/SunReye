@@ -97,6 +97,8 @@ impl Move {
         }
 
         let ids = self.grounded(draft.scene);
+
+        ground::outside(draft.scene, &self.ids)?;
         let moved = selection::moved(draft.scene, &ids);
         let touching = shape::touching(draft.scene, &moved);
         let overlapping = shape::overlapping(draft.scene, &moved);

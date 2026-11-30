@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::draw::{self, Drawing};
 use super::{Stood, Wall};
 use crate::flat::NEAR;
+use crate::ground::OnGround;
 use crate::scene::{Building, Item, Scene, WallKind};
 use crate::{Code, Derived, Finish, Id, Kind, Mesh, Struck, roof};
 
@@ -149,12 +150,21 @@ impl Equipment {
     }
 }
 
-/// The equipment object in `scene` of `equipment`'s kind for its device, other than `id`: one
-/// per device and kind (ADR 34).
+/// The equipment object in `scene` of `equipment`'s kind for its device, other than `id`, on a
+/// wall or the ground: one per device and kind (ADR 34). The first by id.
 pub fn placed(scene: &Scene, equipment: Equipment, id: Id) -> Option<Id> {
-    let mut items = scene.buildings.iter().flat_map(|building| &building.items);
-
-    items.find_map(|item| match *item {
+    let items = scene.buildings.iter().flat_map(|building| &building.items);
+    let grounded = scene.ground.iter().filter_map(|on| match on {
+        OnGround::Equipment(standing) if standing.id != id && standing.equipment() == equipment => {
+            Some(standing.id)
+        }
+        OnGround::Obstacle { .. }
+        | OnGround::GroundSurface { .. }
+        | OnGround::CarPlace { .. }
+        | OnGround::Fence { .. }
+        | OnGround::Equipment(_) => None,
+    });
+    let hung = items.filter_map(|item| match *item {
         Item::Wall {
             id: other,
             object: Some(WallKind::Equipment(standing)),
@@ -166,5 +176,7 @@ pub fn placed(scene: &Scene, equipment: Equipment, id: Id) -> Option<Id> {
             Some(other)
         }
         Item::Wall { .. } | Item::Roof { .. } => None,
-    })
+    });
+
+    hung.chain(grounded).min()
 }
