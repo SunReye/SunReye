@@ -106,6 +106,15 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Load* refuses an optimizer whose type the document lacks or names a module it lacks (`unknown_id`), a module under two (`duplicate_id`), and one whose module count is not its type's or whose modules sit in different strings (`malformed_document`).
 - *The form by hand* is a list of fields, each text, a number in its unit or one of its choices, and what makes the type of their values; the editor draws any such form, so a micro-inverter type is another form.
 
+**(amended 2026-11-30, #971)** *Micro-inverters as built.*
+- *The type:* `MicroInverterType { maker, model, makerCountry?, madeIn?, modulesServed (1|2|4), inputs, acRating, efficiency, maxOnCircuit }`, one `MicroInput { mpptMinVoltage, mpptMaxVoltage, startVoltage, maxVoltage, maxCurrent }` per module served in `inputs`, whose count must equal `modulesServed`. It stores no series-or-tracked choice: the physics ticket decides whether it needs one. The sheet's `microInverters` entries are checked as the optimizers are.
+- *Attach* reuses the optimizer's refusals and adds `module_wired` for a micro-inverter's wired module; a module has one device, so `module_has_device` holds across both kinds. `across_strings` is the optimizer's alone.
+- *Wire* refuses a module under a micro-inverter `module_has_micro_inverter`, naming it. Auto-stringing and the editor's count of modules in no string pass over such modules.
+- *`set` `microInverterType`* takes another micro-inverter type serving as many modules (`modules_left_over` otherwise), `wrong_kind` for an optimizer type.
+- *Load* refuses what `attach` could not make, and a module under two devices of either kind (`duplicate_id`).
+- *`pick`'s* hit carries `microInverter` beside `optimizer`; Verdrahtung picks it. `elements` lists `microInverterType` and `microInverter`.
+- *The editor* draws a micro-inverter as a teal cube high on its panel, an optimizer an amber sphere low on it. The form by hand types the input block once, for each input.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
