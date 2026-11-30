@@ -117,6 +117,9 @@ export class Known {
     return this.#elements().get(id);
   }
 
+  /** Whether `id` stands on the ground, in no part: Rotate turns an equipment object there. */
+  readonly grounded = (id: Id): boolean => this.elementOf(id)?.part === undefined;
+
   /** The building `id` is, or is of. */
   buildingOf(id: Id): Id | undefined {
     return this.elementOf(id)?.building;

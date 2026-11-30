@@ -21,6 +21,7 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::Equipment { .. }
+        | Derived::GroundEquipment { .. }
         | Derived::Edge { .. }
         | Derived::Point { .. }
         | Derived::WallItem { .. }

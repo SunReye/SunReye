@@ -5,7 +5,7 @@
 use serde::Serialize;
 
 use crate::devices::Kind as DeviceKind;
-use crate::ground::ObstacleKind;
+use crate::ground::{ObstacleKind, OnGround};
 use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
 use crate::scene::{Building, Item, Part, Scene, WallKind};
@@ -95,7 +95,14 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
 
     elements.extend(scene.ground.iter().flat_map(|on| {
         let (kind, _, obstacle) = on.listed();
-        let element = |id, kind, obstacle| Element {
+        let device = match on {
+            OnGround::Equipment(equipment) => Some(equipment.device),
+            OnGround::Obstacle { .. }
+            | OnGround::GroundSurface { .. }
+            | OnGround::CarPlace { .. }
+            | OnGround::Fence { .. } => None,
+        };
+        let element = move |id, kind, obstacle| Element {
             id,
             kind,
             building: on.id(),
@@ -105,7 +112,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
             obstacle,
             name: None,
             field: None,
-            device: None,
+            device: if id == on.id() { device } else { None },
         };
         // A fence's points and lines, as a drawing's, are its building's.
         let held = on.values().into_iter().skip(1).map(move |(id, value)| {

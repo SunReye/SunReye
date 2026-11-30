@@ -160,7 +160,8 @@ export class Offers {
 
   /** What a right click along `ray` offers to add: ready dormers on a sloped roof face where
    * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
-   * picks them, openings and equipment objects on a wall, or why none of these. */
+   * picks them, openings and equipment objects on a wall, equipment objects on empty ground where
+   * it picks them, or why none of these. */
   menu(ray: Ray): readonly {
     readonly action: Offered | WireAuto;
     readonly name?: string;
@@ -173,7 +174,7 @@ export class Offers {
     return [
       ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
       ...addable(struck, this.#reach),
-      ...this.#equipment.menu(struck),
+      ...this.#equipment.menu(struck, ray),
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
       ...deviceable(struck, this.#reach),

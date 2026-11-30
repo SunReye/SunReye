@@ -30,6 +30,7 @@ mod field_resize;
 mod fill_face;
 mod fixed_face;
 mod free_lines;
+mod ground_equipment;
 mod ground_free;
 mod ground_surfaces;
 mod import_building;
@@ -150,6 +151,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::Equipment { .. }
+        | Derived::GroundEquipment { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
         | Derived::RoofWindow { .. }
@@ -184,6 +186,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::Equipment { .. }
+        | Derived::GroundEquipment { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
         | Derived::RoofWindow { .. }

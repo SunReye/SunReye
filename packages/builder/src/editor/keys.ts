@@ -2,6 +2,7 @@
 // does: a mode's in a filter that offers it.
 import type { Kind, Mode, Picked } from "./filter.ts";
 import { duplicates, offered, roofKept, unavailableOf, type Choice } from "./menu.ts";
+import type { Grounded } from "./menu.ts";
 import type { Surfaced } from "./surfaces.ts";
 import type { Modifiers } from "./mode.ts";
 import type { WireAction } from "./wire-actions.ts";
@@ -83,6 +84,8 @@ export interface Asked {
   readonly filter: { readonly pickable: readonly Kind[] };
   readonly picked: readonly Picked[];
   readonly copied: readonly Picked[];
+  /** Whether a picked element stands on the ground. */
+  readonly grounded?: Grounded;
 }
 
 /** The actions that are done to the selection, and need one. */
@@ -101,7 +104,7 @@ export type Taken = Exclude<Action, "alignView" | Surfaced | Toggle | WireAction
 export function offers(
   action: Taken,
   modes: readonly Mode[],
-  { filter, picked, copied }: Readonly<Asked>,
+  { filter, picked, copied, grounded }: Readonly<Asked>,
 ): boolean {
   if (action === "undo" || action === "redo") return true;
 
@@ -114,7 +117,9 @@ export function offers(
 
   if (picked.length === 0) return !ON_SELECTION.has(action);
 
-  return as === "duplicate" ? duplicates(picked) : takes(action, picked, modes, filter.pickable);
+  return as === "duplicate"
+    ? duplicates(picked)
+    : takes(action, picked, modes, filter.pickable, grounded);
 }
 
 /** Whether `action` takes `picked`: a mode the selection cannot take is greyed on the rail and
@@ -125,8 +130,9 @@ function takes(
   picked: readonly Picked[],
   modes: readonly Mode[],
   pickable: readonly Kind[],
+  grounded?: Grounded,
 ): boolean {
-  if (Object.hasOwn(unavailableOf(picked, modes, pickable), action)) return false;
+  if (Object.hasOwn(unavailableOf(picked, { modes, pickable }, grounded), action)) return false;
 
   return action !== "delete" || !roofKept(picked, pickable);
 }

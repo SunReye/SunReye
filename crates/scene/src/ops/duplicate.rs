@@ -150,11 +150,11 @@ impl Duplicate {
         })
     }
 
-    /// Refuses ids that are no building, no part and nothing on the ground.
+    /// Refuses ids that are no building, no part and nothing on the ground it copies.
     fn kinds(&self, scene: &Scene) -> Result<(), Refusal> {
         let all = scene.ids();
         let copied = |id: &Id| {
-            ground::holds(scene, *id)
+            ground::copied(scene, *id)
                 || scene.buildings.iter().any(|building| {
                     building.id == *id || building.parts.iter().any(|part| part.id == *id)
                 })

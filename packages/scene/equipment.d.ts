@@ -11,9 +11,12 @@ export type EquipmentKind = "inverter" | "battery" | "meter" | "wallbox";
  * a battery 0.6 m by 1 m by 0.25 m, a meter 0.3 m by 0.45 m by 0.15 m, a wallbox 0.3 m by 0.4 m
  * by 0.15 m. On a wall it hangs with its middle 1.5 m above the wall's foot, at most half its
  * part's eave, its back 10 cm out of the wall; it is judged alone, so an opening or another
- * object sharing its wall refuses neither. A second of one kind for one device is refused
- * (`device_placed`, naming the one that stands); past its wall's ends (`past_wall_end`). A hybrid
- * inverter's device takes an inverter and a battery. */
+ * object sharing its wall refuses neither. A second of one kind for one device, on a wall or the
+ * ground, is refused (`device_placed`, naming the one that stands); past its wall's ends
+ * (`past_wall_end`). A hybrid inverter's device takes an inverter and a battery. At a `ground` or
+ * `near` place it stands on the ground, unturned, its middle there; one at a ground spot inside a
+ * part's wall line is refused (`inside_building`), as is a move or a turn that takes it
+ * there, naming it. */
 export interface AddedEquipment {
   readonly kind: "equipment";
   readonly equipment: EquipmentKind;
@@ -41,4 +44,21 @@ export interface EquipmentValues {
   /** Its label's anchor: over its middle, 1 m above its building's highest point. */
   readonly label?: readonly [x: number, y: number, z: number];
   readonly needsNewPlace: boolean;
+}
+
+/** What the engine reads of an equipment object on the ground: its middle and its turn, degrees
+ * clockwise from +x seen from above. Its width runs `along`, its depth square to it. Its mesh is
+ * under its id. */
+export interface GroundEquipmentValues {
+  readonly kind: "groundEquipment";
+  readonly equipment: EquipmentKind;
+  readonly device: number;
+  readonly middle: readonly [x: number, z: number];
+  readonly rotation: number;
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+  readonly along: readonly [x: number, z: number];
+  /** Its label's anchor: over its middle, 1 m above its top. */
+  readonly label: readonly [x: number, y: number, z: number];
 }

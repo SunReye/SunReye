@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::draw::{self, Drawing};
 use super::{Change, Stood, Wall};
 use crate::flat::NEAR;
+use crate::ground::OnGround;
 use crate::scene::{Building, Item, Scene, WallKind};
 use crate::{Code, Derived, Finish, Id, Kind, Mesh, Struck, roof};
 
@@ -181,13 +182,24 @@ impl Equipment {
     /// inverter, a clay battery, a metal-grey meter with its display and a clay wallbox with its
     /// panel, each glass on its front.
     pub fn drawn(self, wall: &Wall, span: [f64; 2]) -> Mesh {
-        let [width, _, depth] = self.kind.size();
-        let [low, high] = self.heights(wall, span);
-        let (housing, glass) = self.kind.look();
-        let place = |[right, up, out]: [f64; 3]| wall.place(span[0] + right, up, out);
-        let mut drawing = Drawing::default();
+        let [low, _] = self.heights(wall, span);
 
-        for sheet in draw::block_sheets(place, [0.0, low, OFF], [width, high, OFF + depth]) {
+        self.housing(
+            |[right, up, out]| wall.place(span[0] + right, up, out),
+            low,
+            OFF,
+        )
+    }
+
+    /// Its housing and any glass on its front, `place` turning `[right, up, out]` into x, y, z:
+    /// its foot at `low`, its back `back` out. A wall's and the ground's (#981) alike.
+    pub fn housing(self, place: impl Fn([f64; 3]) -> [f64; 3], low: f64, back: f64) -> Mesh {
+        let [width, height, depth] = self.kind.size();
+        let (housing, glass) = self.kind.look();
+        let mut drawing = Drawing::default();
+        let high = low + height;
+
+        for sheet in draw::block_sheets(&place, [0.0, low, back], [width, high, back + depth]) {
             drawing.quad(sheet);
         }
 
@@ -195,7 +207,7 @@ impl Equipment {
 
         if let Some([right, up, across, tall]) = glass {
             // A hair before its front, so it never flickers into it.
-            let front = OFF + depth + 0.002;
+            let front = back + depth + 0.002;
             let [from, to] = [low + up, low + up + tall];
 
             drawing.quad([
@@ -211,12 +223,21 @@ impl Equipment {
     }
 }
 
-/// The equipment object in `scene` of `equipment`'s kind for its device, other than `id`: one
-/// per device and kind (ADR 34).
+/// The equipment object in `scene` of `equipment`'s kind for its device, other than `id`, on a
+/// wall or the ground: one per device and kind (ADR 34). The first by id.
 pub fn placed(scene: &Scene, equipment: Equipment, id: Id) -> Option<Id> {
-    let mut items = scene.buildings.iter().flat_map(|building| &building.items);
-
-    items.find_map(|item| match *item {
+    let items = scene.buildings.iter().flat_map(|building| &building.items);
+    let grounded = scene.ground.iter().filter_map(|on| match on {
+        OnGround::Equipment(standing) if standing.id != id && standing.equipment() == equipment => {
+            Some(standing.id)
+        }
+        OnGround::Obstacle { .. }
+        | OnGround::GroundSurface { .. }
+        | OnGround::CarPlace { .. }
+        | OnGround::Fence { .. }
+        | OnGround::Equipment(_) => None,
+    });
+    let hung = items.filter_map(|item| match *item {
         Item::Wall {
             id: other,
             object: Some(WallKind::Equipment(standing)),
@@ -228,5 +249,7 @@ pub fn placed(scene: &Scene, equipment: Equipment, id: Id) -> Option<Id> {
             Some(other)
         }
         Item::Wall { .. } | Item::Roof { .. } => None,
-    })
+    });
+
+    hung.chain(grounded).min()
 }

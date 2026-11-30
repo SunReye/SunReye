@@ -262,6 +262,20 @@ pub enum Derived {
     },
     /// A fence (ADR 35): as it is stored. Its points and lines read as a drawing's do.
     Fence { fence: Fence },
+    /// An equipment object on the ground (ADR 34, 35): its kind and device, its middle and turn,
+    /// its kind's usual size, the level direction its width runs and its label's anchor, 1 m
+    /// above its top.
+    GroundEquipment {
+        equipment: EquipmentKind,
+        device: u32,
+        middle: Flat,
+        rotation: f64,
+        width: f64,
+        height: f64,
+        depth: f64,
+        along: Flat,
+        label: [f64; 3],
+    },
     /// A module type, as the document carries it.
     ModuleType { datasheet: Datasheet },
     /// An optimizer type, as the document carries it (ADR 34).
@@ -443,6 +457,8 @@ pub enum Code {
     FixedFace,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
+    /// An equipment object on the ground would stand inside a part's wall line (ADR 34).
+    InsideBuilding,
     /// A building's name blank or past 80 characters.
     InvalidName,
     /// A car place's body would be no SHA-256 digest in lowercase hex.

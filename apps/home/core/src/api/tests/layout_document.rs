@@ -166,7 +166,8 @@ async fn a_document_with_an_optimizer_passes_the_core_and_loads_back_still_versi
 }
 
 /// `with_modules` with an equipment object of each kind in the first free place on a wall (ADR
-/// 34): device 7 a hybrid's, an inverter and a battery.
+/// 34): device 7 a hybrid's, an inverter and a battery; and device 10's inverter on the ground
+/// (#981).
 fn with_equipment() -> String {
     let mut engine = Engine::default();
     engine.load(&with_modules()).unwrap();
@@ -185,6 +186,15 @@ fn with_equipment() -> String {
         engine.apply(&serde_json::from_value(add).unwrap()).unwrap();
     }
 
+    let grounded = json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 10},
+        "place": {"ground": [-20.0, -20.0]},
+    });
+    engine
+        .apply(&serde_json::from_value(grounded).unwrap())
+        .unwrap();
+
     engine.save().unwrap()
 }
 
@@ -196,6 +206,7 @@ async fn a_document_with_one_equipment_object_of_each_kind_passes_the_core_and_l
     let document = with_equipment();
 
     assert!(document.contains(r#""version":1,"#) && document.contains(r#""equipment":"wallbox""#));
+    assert!(document.contains(r#""middle":[-20.0,-20.0]"#), "{document}");
 
     let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
 

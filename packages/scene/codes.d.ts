@@ -17,6 +17,7 @@ export type Code =
   | "duplicate_id"
   | "fixed_face"
   | "id_beyond_counter"
+  | "inside_building"
   | "invalid_body"
   | "invalid_colour"
   | "invalid_key"

@@ -408,6 +408,7 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
         | Derived::Equipment { .. }
+        | Derived::GroundEquipment { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
         | Derived::RoofWindow { .. }
