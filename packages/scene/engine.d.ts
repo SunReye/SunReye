@@ -255,7 +255,10 @@ export type ElementKind =
   | "module"
   | "string"
   | "acCircuit"
-  | "inverter";
+  | "inverter"
+  | "battery"
+  | "meter"
+  | "wallbox";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {

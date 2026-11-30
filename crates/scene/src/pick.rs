@@ -75,8 +75,11 @@ pub enum Struck {
     Fence,
     /// A module, drawn on its face; its part its face's.
     Module,
-    /// An equipment object of that kind, out from its wall (ADR 34).
+    /// An equipment object of a kind, out from its wall (ADR 34).
     Inverter,
+    Battery,
+    Meter,
+    Wallbox,
 }
 
 /// Where a ray struck a building's wall (GLOSSARY): what is added from the menu goes there.
@@ -253,6 +256,9 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::ExistingPv
         | Struck::Balcony
         | Struck::Inverter
+        | Struck::Battery
+        | Struck::Meter
+        | Struck::Wallbox
         | Struck::Obstacle
         | Struck::GroundSurface
         | Struck::CarPlace
