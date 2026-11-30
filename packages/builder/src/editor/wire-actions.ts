@@ -53,7 +53,11 @@ export function autoStringable(
   elements: readonly Element[],
   { modes }: Readonly<Filter>,
 ): readonly { readonly action: WireAuto }[] {
-  const face = hit === undefined || !modes.includes("wire") ? undefined : faceUnder(engine, hit.id);
+  // A face, or one of its modules: not what else stands on it.
+  const face =
+    hit !== undefined && modes.includes("wire") && (hit.kind === "face" || hit.kind === "module")
+      ? faceUnder(engine, hit.id)
+      : undefined;
 
   if (face === undefined) return [];
 

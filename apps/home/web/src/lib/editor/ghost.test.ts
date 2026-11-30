@@ -107,3 +107,16 @@ test("in Lay row a step takes the ghost away", () => {
 
   expect(editor.view.ghost).toBeUndefined();
 });
+
+test("in Lay row the ghost over a chimney on the selected face is red, naming it", () => {
+  const { editor, engine } = laying();
+
+  engine.apply({
+    op: "add",
+    object: { kind: "roofChimney" },
+    place: { part: 2, face: SOUTH, centre: [2, 6.5] },
+  });
+  aimedAt(editor, "move", onSouth([2, 6.5]));
+
+  expect(editor.view.ghost?.refused?.code).toBe("overlapping_roof_item");
+});
