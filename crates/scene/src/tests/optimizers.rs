@@ -164,3 +164,62 @@ fn attach_takes_modules_and_an_optimizer_type_alone() {
         refused(Code::WrongKind, &[14])
     );
 }
+
+#[test]
+fn an_optimizer_deleted_leaves_its_modules_and_its_type_then_goes_too() {
+    let mut engine = optimized(2);
+
+    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
+
+    assert_eq!(
+        apply(&mut engine, &json!({"op": "delete", "ids": [19]})),
+        refused(Code::TypeInUse, &[20])
+    );
+
+    let answer = apply(&mut engine, &json!({"op": "delete", "ids": [20]})).unwrap();
+
+    assert_eq!(answer.deleted, [Id(20)]);
+    assert_eq!(read(&engine, 15)["kind"], json!("module"));
+
+    apply(&mut engine, &json!({"op": "delete", "ids": [19]})).unwrap();
+    // The two in one call: the optimizer goes first.
+    engine.undo().unwrap();
+    engine.undo().unwrap();
+    apply(&mut engine, &json!({"op": "delete", "ids": [19, 20]})).unwrap();
+}
+
+#[test]
+fn a_module_deleted_takes_its_optimizer_in_the_same_step_and_leaves_the_others_without_one() {
+    let mut engine = optimized(2);
+
+    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
+
+    let answer = apply(&mut engine, &json!({"op": "delete", "ids": [16]})).unwrap();
+
+    assert_eq!(answer.deleted, [Id(16), Id(20)]);
+    // Bare again, 15 takes another.
+    apply(&mut engine, &optimizer_type("P1", 1)).unwrap();
+    apply(&mut engine, &attach(&[15], 21)).unwrap();
+
+    engine.undo().unwrap();
+    engine.undo().unwrap();
+    engine.undo().unwrap();
+
+    assert_eq!(read(&engine, 20)["modules"], json!([15, 16]));
+}
+
+#[test]
+fn a_field_resized_past_a_module_takes_its_optimizer() {
+    let mut engine = optimized(1);
+
+    apply(&mut engine, &attach(&[15, 17], 19)).unwrap();
+
+    let answer = apply(
+        &mut engine,
+        &json!({"op": "resize", "handle": "field", "id": 14, "side": "right", "value": -1.1}),
+    )
+    .unwrap();
+
+    assert_eq!(answer.deleted, [Id(17), Id(21)]);
+    assert_eq!(read(&engine, 20)["modules"], json!([15]));
+}
