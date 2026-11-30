@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import { aimedAt, bench, clickAt, documentOf, key, named } from "./editor.harness.ts";
-import { ROOF, row, SOUTH, TYPED } from "./modules.harness.ts";
+import { DATASHEET, ROOF, row, SOUTH, TYPED } from "./modules.harness.ts";
 
 /** A place on the south face, x and z: it rises 1 m for each metre north of its eave at z 8. */
 const onSouth = ([x, z]: readonly [number, number]): readonly [number, number, number] => [
@@ -119,6 +119,24 @@ test("in Lay row with no module type it asks for one, and a press is refused", (
 
   expect(editor.view.refused?.code).toBe("no_module_type");
   expect(modulesOf(engine)).toEqual([]);
+});
+
+test("in Lay row the ask for a module type clears once the document holds one", () => {
+  const { editor } = bench(documentOf(ROOF));
+
+  editor.filter("module");
+  key(editor, "p");
+  clickAt(editor, onSouth([5, 6.5]));
+
+  expect(editor.view.asks).toBe("type");
+
+  editor.enter({ moduleType: DATASHEET });
+
+  expect(editor.view.asks).toBeUndefined();
+
+  key(editor, "z", { ctrl: true });
+
+  expect(editor.view.asks).toBe("type");
 });
 
 test("in Select a click on a module in Module picks it", () => {
