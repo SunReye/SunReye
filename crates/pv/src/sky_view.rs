@@ -1,10 +1,11 @@
 //! Diffuse shading (ADR 17): the share of the isotropic sky each substring sees over the shading
 //! table's grid, above the horizon profile the caller supplies and past the scene.
 
+use crate::module::Open;
+use crate::plan::Nodes;
 use crate::shade::WHOLE;
 use crate::shading::{AZIMUTHS, ELEVATIONS, STEP, sun_at};
-use crate::string::Open;
-use crate::{Horizon, Layout, Plane, ShadingTable, Sun};
+use crate::{Horizon, Layout, Occluder, Plane, ShadingTable, Sun};
 
 /// Each substring's sky view, in layout order, computed once for every instant run under one
 /// scene and horizon.
@@ -15,6 +16,7 @@ pub struct SkyViews<'a> {
     /// Each substring's plane's view above the horizon alone, which its cells warm by.
     warming: Vec<f64>,
     /// Where each string's substrings start in `views`, and where the last ends.
+    #[cfg(test)]
     starts: Vec<usize>,
 }
 
@@ -22,23 +24,25 @@ impl<'a> SkyViews<'a> {
     /// Refreshes `table` for `layout` first: a node a substring's beam is shaded at is closed to
     /// its diffuse light too, by the share of the substring in shade there.
     pub fn new(layout: &Layout, table: &mut ShadingTable, horizon: Option<&'a Horizon>) -> Self {
-        table.refresh(layout);
-        let strings = layout
-            .inverters
-            .iter()
-            .flat_map(|inverter| &inverter.inputs)
-            .flat_map(|input| &input.strings);
+        Self::over(&Nodes::of(layout), &layout.occluders, table, horizon)
+    }
+
+    /// The same for a plan under `occluders`.
+    pub(crate) fn over(
+        plan: &Nodes,
+        occluders: &[Occluder],
+        table: &mut ShadingTable,
+        horizon: Option<&'a Horizon>,
+    ) -> Self {
+        table.refresh_for(plan, occluders);
         let mut planes: Vec<(Plane, Weights)> = Vec::new();
         // Each substring's plane's weights, as an index into `planes`.
-        let mut of_plane = Vec::new();
-        let mut starts = vec![0];
-        for string in strings {
-            let parts = usize::from(string.module.bypass_diodes.max(1));
-            for module in &string.modules {
-                let k = weights_of(&mut planes, module.plane, horizon);
-                of_plane.extend(std::iter::repeat_n(k, parts));
-            }
-            starts.push(of_plane.len());
+        let mut of_plane = Vec::with_capacity(plan.substrings());
+        for (module_type, module) in plan.modules() {
+            let parts = usize::from(module_type.bypass_diodes.max(1));
+            let like = usize::try_from(module.like).unwrap_or(usize::MAX);
+            let k = weights_of(&mut planes, module.plane, horizon);
+            of_plane.extend(std::iter::repeat_n(k, parts * like));
         }
         let weights: Vec<&Weights> = of_plane
             .iter()
@@ -66,7 +70,8 @@ impl<'a> SkyViews<'a> {
             horizon,
             views,
             warming,
-            starts,
+            #[cfg(test)]
+            starts: plan.string_starts(),
         }
     }
 
@@ -81,26 +86,23 @@ impl<'a> SkyViews<'a> {
         }
     }
 
-    /// What the horizon and the scene leave the layout's `string`th string under `sun`.
-    pub(crate) fn open(&self, sun: Sun, string: usize) -> Open<'_> {
+    /// What the horizon and the scene leave the plan's substrings under `sun`.
+    pub(crate) fn open(&self, sun: Sun) -> Open<'_> {
         Open {
             sun: self
                 .horizon
                 .is_none_or(|h| 90.0 - sun.zenith >= h.elevation(sun.azimuth)),
-            views: self.of(string),
-            warming: self.part(&self.warming, string),
+            views: &self.views,
+            warming: &self.warming,
             clean: 1.0,
         }
     }
 
     /// The `string`th string's substrings' views, module by module.
+    #[cfg(test)]
     pub(crate) fn of(&self, string: usize) -> &[f64] {
-        self.part(&self.views, string)
-    }
-
-    fn part<'b>(&self, all: &'b [f64], string: usize) -> &'b [f64] {
         match (self.starts.get(string), self.starts.get(string + 1)) {
-            (Some(&start), Some(&stop)) => all.get(start..stop).unwrap_or_default(),
+            (Some(&start), Some(&stop)) => self.views.get(start..stop).unwrap_or_default(),
             _ => &[],
         }
     }
