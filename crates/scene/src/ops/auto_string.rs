@@ -5,13 +5,15 @@ use crate::draft::Draft;
 use crate::modules::serpentine::serpentine;
 use crate::scene::Scene;
 use crate::strings::{self, PvString};
-use crate::{Code, Id, Refusal, modules};
+use crate::{Code, Id, Refusal, modules, optimizers};
 
 /// Wires a roof face's unwired modules into new strings at once (ADR 31, ADR 35).
 ///
 /// Each field on it apart, in a serpentine, cut by `pv` over the free inputs of the first
 /// inverter that lists its inputs; without one, into one string on no input. It never changes a
-/// wired module.
+/// wired module. An optimizer's modules follow its first in the serpentine and go into one
+/// string whole: a string the cut leaves no room in for one ends short, and passes it to the
+/// next (ADR 34).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AutoString {
@@ -59,15 +61,23 @@ impl AutoString {
         }
 
         for (run, cut) in runs.iter().zip(cuts) {
-            let mut left = run.modules.iter().copied();
+            let mut left = optimizers::units(draft.scene, &run.modules)
+                .into_iter()
+                .peekable();
 
             for made in &cut.strings {
-                let modules = left.by_ref().take(made.modules).collect();
+                let mut modules: Vec<Id> = Vec::new();
+
+                while let Some(unit) =
+                    left.next_if(|unit| modules.len() + unit.len() <= made.modules)
+                {
+                    modules.extend(unit);
+                }
 
                 strung(draft, run, Some((device, made.input)), modules);
             }
 
-            left_over(draft, cut.strings.is_empty(), left.collect());
+            left_over(draft, cut.strings.is_empty(), left.flatten().collect());
         }
 
         Ok(())
@@ -86,11 +96,23 @@ impl AutoString {
             .fields
             .iter()
             .filter(|field| field.face() == (part, self.face));
-        let runs = fields.map(|field| Run {
-            module_type: field.module_type,
-            modules: serpentine(field, &scene.module_types, |module| {
+        let runs = fields.map(|field| {
+            let unwired = serpentine(field, &scene.module_types, |module| {
                 strings::of(scene, module).is_none()
-            }),
+            });
+            // An optimizer reaching past this field's unwired modules is not this run's to wire.
+            let whole = |module: &Id| {
+                optimizers::of(scene, *module)
+                    .is_none_or(|held| held.modules.iter().all(|one| unwired.contains(one)))
+            };
+
+            Run {
+                module_type: field.module_type,
+                modules: optimizers::together(scene, &unwired)
+                    .into_iter()
+                    .filter(whole)
+                    .collect(),
+            }
         });
 
         Ok(runs.filter(|run| !run.modules.is_empty()).collect())

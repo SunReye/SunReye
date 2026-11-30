@@ -45,19 +45,21 @@ pub fn of(scene: &Scene, id: Id) -> Option<&Optimizer> {
 /// `modules` with each one's optimizer's other modules beside it, in the optimizer's order where
 /// its first named stands, each once: wiring one module of an optimizer wires them all.
 pub fn together(scene: &Scene, modules: &[Id]) -> Vec<Id> {
-    let mut all: Vec<Id> = Vec::new();
+    units(scene, modules).concat()
+}
+
+/// `modules` as what is wired whole, in order: each optimizer's modules where its first named
+/// stands, and each module without one alone.
+pub fn units(scene: &Scene, modules: &[Id]) -> Vec<Vec<Id>> {
+    let mut units: Vec<Vec<Id>> = Vec::new();
 
     for &module in modules {
-        let group = of(scene, module).map_or_else(|| vec![module], |held| held.modules.clone());
-
-        for one in group {
-            if !all.contains(&one) {
-                all.push(one);
-            }
+        if units.iter().flatten().all(|held| *held != module) {
+            units.push(of(scene, module).map_or_else(|| vec![module], |held| held.modules.clone()));
         }
     }
 
-    all
+    units
 }
 
 /// Takes out of `scene` each optimizer one of whose modules it no longer holds: an optimizer goes

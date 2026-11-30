@@ -223,3 +223,20 @@ fn a_field_resized_past_a_module_takes_its_optimizer() {
     assert_eq!(answer.deleted, [Id(17), Id(21)]);
     assert_eq!(read(&engine, 20)["modules"], json!([15]));
 }
+
+#[test]
+fn wiring_one_module_of_an_optimizer_wires_all_its_modules_in_its_order() {
+    let mut engine = optimized(2);
+
+    apply(&mut engine, &attach(&[16, 15], 19)).unwrap();
+    apply(&mut engine, &wire(&[17, 15], &json!(18))).unwrap();
+
+    // The wiring order stays a list of modules.
+    assert_eq!(read(&engine, 18)["modules"], json!([17, 16, 15]));
+    assert_eq!(engine.kept(), engine.fresh());
+
+    apply(&mut engine, &unwire(&[16])).unwrap();
+
+    assert_eq!(read(&engine, 18)["modules"], json!([17]));
+    assert_eq!(read(&engine, 15).get("string"), None);
+}

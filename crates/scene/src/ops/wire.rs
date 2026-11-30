@@ -3,11 +3,11 @@ use serde::Deserialize;
 use crate::draft::Draft;
 use crate::scene::Scene;
 use crate::strings::PvString;
-use crate::{Code, Id, Refusal, modules, strings};
+use crate::{Code, Id, Refusal, modules, optimizers, strings};
 
 /// Puts placed modules after a string's last, in the order given (ADR 31, ADR 34): one named
 /// twice counts once, one in another string leaves it, and one already in the string moves to
-/// its end.
+/// its end. An optimizer's modules go together, where its first named stands.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Wire {
@@ -33,7 +33,7 @@ pub enum New {
 
 impl Wire {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
-        let modules = modules::named(draft.scene, &self.ids)?;
+        let modules = optimizers::together(draft.scene, &modules::named(draft.scene, &self.ids)?);
         let module_type = self.one_type(draft.scene, &modules)?;
         let into = match self.into {
             WireInto::String(id) => id,
