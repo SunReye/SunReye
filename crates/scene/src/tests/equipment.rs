@@ -396,7 +396,7 @@ fn an_inverter_across_a_split_needs_a_new_place_and_save_does_not_refuse_it() {
 
     assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
     assert!(engine.save().is_ok());
-    assert!(engine.unplaced().unwrap().is_empty());
+    assert_eq!(engine.unplaced().unwrap(), Vec::<Id>::new());
     super::reloads(&engine);
 }
 

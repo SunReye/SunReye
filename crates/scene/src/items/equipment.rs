@@ -81,7 +81,6 @@ impl Equipment {
     /// Its span after `change` on `wall`: slid along it, never up it, and none for any other
     /// change, as it is never sized. `keeping`, a drag's: it stops at the wall's ends.
     pub fn changed(
-        self,
         wall: &Wall,
         [start, end]: [f64; 2],
         change: Change,
