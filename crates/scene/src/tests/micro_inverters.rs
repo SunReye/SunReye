@@ -21,7 +21,7 @@ fn micro_datasheet(model: &str, served: u8) -> Value {
 
     json!({
         "maker": "Maker", "model": model, "modulesServed": served,
-        "inputs": vec![input; usize::from(served)], "acRating": 800.0, "efficiency": 96.5,
+        "inputs": vec![input; usize::from(served)], "tracking": "tracked", "acRating": 800.0, "efficiency": 96.5,
         "maxOnCircuit": 5
     })
 }

@@ -2199,6 +2199,10 @@
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "tracking": {
+            "$ref": "#/components/schemas/OptimizerInputs",
+            "description": "Whether its modules run in series into one tracker, within its first input's limits as\nthe datasheet prints them, or each is tracked on its own input."
           }
         },
         "required": [
@@ -2206,6 +2210,7 @@
           "model",
           "modulesServed",
           "inputs",
+          "tracking",
           "acRating",
           "efficiency",
           "maxOnCircuit"
@@ -2372,7 +2377,7 @@
         "type": "object"
       },
       "OptimizerInputs": {
-        "description": "Whether an optimizer's modules run in series into one tracker, or each has its own.",
+        "description": "Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each\nhas its own.",
         "enum": [
           "series",
           "tracked"

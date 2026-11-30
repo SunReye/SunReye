@@ -341,7 +341,7 @@ fn micro_inverters() -> Value {
         "microInverters": [{
             "microInverter": {
                 "maker": "Maker", "model": "M2", "makerCountry": "US", "modulesServed": 2,
-                "inputs": [input, input], "acRating": 800.0, "efficiency": 96.5,
+                "inputs": [input, input], "tracking": "tracked", "acRating": 800.0, "efficiency": 96.5,
                 "maxOnCircuit": 5,
             },
         }],

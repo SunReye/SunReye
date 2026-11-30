@@ -53,6 +53,7 @@ const MICRO_TYPED_IN = {
   startVoltage: "22",
   maxVoltage: "65",
   maxCurrent: "13",
+  tracking: "tracked",
   acRating: "800",
   efficiency: "96,5",
   maxOnCircuit: "5",
@@ -63,6 +64,9 @@ test("a micro-inverter type entered by hand repeats its input block for each mod
   expect(MICRO_INVERTER_FORM.made({ ...MICRO_TYPED_IN, modulesServed: "4" })).toEqual({
     type: microInverter("M2", 4),
   });
+  expect(MICRO_INVERTER_FORM.made({ ...MICRO_TYPED_IN, tracking: "series" })).toEqual({
+    type: { ...microInverter("M2", 2), tracking: "series" },
+  });
 });
 
 test("a micro-inverter field left blank, not a number or no choice is named, and no type is made", () => {
@@ -72,9 +76,10 @@ test("a micro-inverter field left blank, not a number or no choice is named, and
       maker: "",
       startVoltage: "2l",
       modulesServed: "3",
+      tracking: "parallel",
       maxOnCircuit: "5,5",
     }),
-  ).toEqual({ missing: ["maker", "modulesServed", "startVoltage", "maxOnCircuit"] });
+  ).toEqual({ missing: ["maker", "modulesServed", "startVoltage", "tracking", "maxOnCircuit"] });
 });
 
 test("the form asks for every value of a micro-inverter's datasheet, in its order", () => {

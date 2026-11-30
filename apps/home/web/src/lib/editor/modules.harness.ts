@@ -75,6 +75,7 @@ export const microInverter = (model: string, served: 1 | 2 | 4 = 1): MicroInvert
     maxVoltage: 65,
     maxCurrent: 13,
   })),
+  tracking: "tracked",
   acRating: 800,
   efficiency: 96.5,
   maxOnCircuit: 5,

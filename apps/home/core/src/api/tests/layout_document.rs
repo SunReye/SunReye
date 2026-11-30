@@ -183,7 +183,7 @@ fn with_micro_inverters(mixed: bool) -> String {
     });
     let typed = json!({"op": "addType", "type": {
         "kind": "microInverter", "maker": "Maker", "model": "M1", "modulesServed": 1,
-        "inputs": [input], "acRating": 400, "efficiency": 96.5, "maxOnCircuit": 5
+        "inputs": [input], "tracking": "tracked", "acRating": 400, "efficiency": 96.5, "maxOnCircuit": 5
     }});
     let kind = engine
         .apply(&serde_json::from_value(typed).unwrap())

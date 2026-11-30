@@ -114,6 +114,9 @@ pub struct MicroInverterType {
     pub modules_served: u8,
     /// One per module served, in the order its modules are attached.
     pub inputs: Vec<MicroInput>,
+    /// Whether its modules run in series into one tracker, within its first input's limits as
+    /// the datasheet prints them, or each is tracked on its own input.
+    pub tracking: OptimizerInputs,
     /// Watts of AC output at its rating.
     pub ac_rating: f64,
     /// Its weighted efficiency, in %.
@@ -147,7 +150,8 @@ pub enum Conversion {
     BuckAndBoost,
 }
 
-/// Whether an optimizer's modules run in series into one tracker, or each has its own.
+/// Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
+/// has its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
