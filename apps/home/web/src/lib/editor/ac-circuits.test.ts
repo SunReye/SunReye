@@ -127,7 +127,7 @@ test("in Wire the menu offers the circuit picked first, the others, a new one, u
   editor.select(26);
 
   expect(editor.view.wiring?.picked).toBe(26);
-  // A circuit picked has no label: only a string picked hangs one at its first module.
+  // A circuit without micro-inverters has no module to hang a label at.
   expect(editor.view.labels.main?.labels ?? []).toEqual([]);
 
   aimedAt(editor, "down", onSouth(MIDDLES[18]), { button: 2 });

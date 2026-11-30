@@ -442,5 +442,7 @@
   "editor_circuits": "AC-Kreise",
   "editor_circuits_add": "AC-Kreis hinzufügen",
   "editor_circuit_named": "AC {number}",
-  "editor_circuit_micro_inverters": "{count} Mikrowechselrichter"
+  "editor_circuit_micro_inverters": "{count} Mikrowechselrichter",
+  "editor_kind_ac_circuit": "AC-Kreis",
+  "editor_label_ac_rating": "AC {watts} W"
 }

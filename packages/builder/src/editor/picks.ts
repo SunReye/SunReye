@@ -33,6 +33,11 @@ export class Picks {
   #answers = 0;
   #shown: Picking;
 
+  /** What the engine reads of `ids` and of what their labels name; none for none, or refused. */
+  read(ids: readonly Id[]): Reading | undefined {
+    return readOf(this.#engine, ids);
+  }
+
   constructor(engine: Engines, filters: readonly [Filter, ...Filter[]]) {
     this.#engine = engine;
     this.#known = new Known(engine);

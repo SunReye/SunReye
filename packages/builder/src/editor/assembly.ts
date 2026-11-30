@@ -57,11 +57,7 @@ export function assembled(
     views,
     running: () => drag.running,
     string: () => surfaces.listing.stringing.picked,
-    reading: (ids) => {
-      const read = engine.read(ids);
-
-      return "refused" in read ? undefined : read;
-    },
+    reading: (ids) => picks.read(ids),
   });
 
   return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, now: clock.now };

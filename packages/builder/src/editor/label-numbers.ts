@@ -2,6 +2,7 @@
 // language spoken now. A module says its string, or its micro-inverter's AC circuit, and its place
 // in the wiring order, a string its module count and cold open-circuit voltage.
 import { m } from "../paraglide/messages.js";
+import type { Fitted } from "./label-fitted.ts";
 import type { Said } from "./labels.ts";
 import { shownNumber } from "./numbers.ts";
 
@@ -33,6 +34,17 @@ const stringNumbers = (values: Extract<Values, { kind: "string" }>): readonly st
     : [m.editor_label_cold({ volts: shownNumber(values.coldVoltage, 0) })]),
 ];
 
+/** An optimizer's or micro-inverter's type and module count, or a circuit's micro-inverter count
+ * and AC rating (#974). */
+function fittedNumbers(fitted: Fitted): readonly string[] {
+  if ("type" in fitted) return [fitted.type, m.editor_string_modules({ count: fitted.modules })];
+
+  return [
+    m.editor_circuit_micro_inverters({ count: fitted.micros }),
+    m.editor_label_ac_rating({ watts: shownNumber(fitted.rating, 0) }),
+  ];
+}
+
 /** A roof part's, face's or edge's numbers: the geometry. */
 function geometryNumbers(values: Values | undefined): readonly string[] {
   if (values?.kind === "part") return partNumbers(values);
@@ -46,7 +58,9 @@ function geometryNumbers(values: Values | undefined): readonly string[] {
 }
 
 /** The numbers `says` shows after its name. */
-export function labelNumbers({ values, wired }: Said): readonly string[] {
+export function labelNumbers({ values, wired, fitted }: Said): readonly string[] {
+  if (fitted !== undefined) return fittedNumbers(fitted);
+
   if (values?.kind === "module") return moduleNumbers(values, wired);
 
   if (values?.kind === "string") return stringNumbers(values);

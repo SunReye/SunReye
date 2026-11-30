@@ -105,13 +105,11 @@ export function spotsOf(hit: Hit | undefined): Pick<Picking, "wallSpot" | "faceS
 function withRead(
   engine: Pick<Engine, "read">,
   reading: Reading,
-  of: (value: Derived) => Id | undefined,
+  of: (value: Derived) => readonly Id[],
 ): Reading {
-  const named = [...reading.derived.values()].flatMap((value) => {
-    const id = of(value);
-
-    return id === undefined || reading.derived.has(id) ? [] : [id];
-  });
+  const named = [...reading.derived.values()]
+    .flatMap((value) => of(value))
+    .filter((id) => !reading.derived.has(id));
 
   if (named.length === 0) return reading;
 
@@ -122,17 +120,34 @@ function withRead(
     : { meshes: reading.meshes, derived: new Map([...reading.derived, ...read.derived]) };
 }
 
-/** `reading` with the strings its modules are wired into, as `engine` reads them (#961), and the
- * micro-inverters they are under with their AC circuits (#972): a module's label names its
- * string or circuit and its place in the wiring order. */
-function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
-  const strung = withRead(engine, reading, (value) =>
-    value.kind === "module" ? (value.string ?? value.microInverter) : undefined,
-  );
+/** The ids that make an object's label whole beyond its own: a module's string or micro-inverter
+ * (#961, #972), a micro-inverter's circuit, type and modules, an optimizer's type and modules,
+ * and a circuit's micro-inverters (#974). */
+function related(value: Derived): readonly Id[] {
+  if (value.kind === "module") {
+    const wired = value.string ?? value.microInverter;
 
-  return withRead(engine, strung, (value) =>
-    value.kind === "microInverter" ? value.acCircuit : undefined,
-  );
+    return wired === undefined ? [] : [wired];
+  }
+
+  if (value.kind === "microInverter")
+    return [
+      ...(value.acCircuit === undefined ? [] : [value.acCircuit]),
+      value.type,
+      ...value.modules,
+    ];
+
+  if (value.kind === "optimizer") return [value.type, ...value.modules];
+
+  return value.kind === "acCircuit" ? value.microInverters : [];
+}
+
+/** `reading` with what a label of its objects says of others, as `engine` reads them: a module's
+ * label names its string or circuit and its place in the wiring order, a device's its type and
+ * modules, a circuit's its micro-inverters and their types. Three steps reach the farthest, a
+ * circuit's micro-inverters' types. */
+function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
+  return [0, 1, 2].reduce((read) => withRead(engine, read, related), reading);
 }
 
 /** What `engine` reads of `ids` and of their modules' strings; none for none, or refused. */
