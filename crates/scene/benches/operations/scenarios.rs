@@ -12,11 +12,23 @@ use serde_json::{Error, Value, json};
 /// of it.
 ///
 /// Its south face 28 is filled: module type 88, field 89, modules 90 to 94 in two rows of three
-/// and two, the rows in strings 95 and 96.
+/// and two, the rows in strings 95 and 96. The first row's modules each have an optimizer, 98 to
+/// 100 of type 97. Its west face 27 is filled too: field 102, modules 103 and 104, each under a
+/// micro-inverter of type 101, 105 and 106, the first on AC circuit 107.
 pub const HOUSE: &str = include_str!("house.json");
 
 /// The first id the house leaves free: what its first new element is called.
-pub const NEXT: u64 = 97;
+pub const NEXT: u64 = 108;
+
+/// The house's optimizer type, serving one module.
+const OPTIMIZER_TYPE: u64 = 97;
+
+/// The house's micro-inverter on no circuit, and its circuit.
+const MICRO: u64 = 106;
+const CIRCUIT: u64 = 107;
+
+/// The face the benchmark fills for what needs modules in no string: the wing's south end.
+const BARE_FACE: u64 = 32;
 
 /// The building the smallest rectangle is measured around: the house.
 pub const AROUND: u64 = 13;
@@ -39,29 +51,28 @@ pub const STEPS: u32 = 60;
 
 /// One operation on the house.
 pub struct Scenario {
+    /// Its row in the report: the operation's name, or what it is done to.
+    pub label: &'static str,
     /// What it needs done first, outside the measurement.
     pub before: Vec<Operation>,
     pub operation: Operation,
 }
 
-/// Every operation once, in the order of their names.
-///
-/// # Errors
-/// Where an operation's arguments are no longer the ones it takes.
-pub fn scenarios() -> Result<Vec<Scenario>, Error> {
+/// Every operation's arguments on the house, in the order of the operations' names.
+fn alone() -> [Value; 31] {
     let window = json!({"kind": "opening", "opening": "window"});
     // What the operations that make something name first: a point, a fence, and a drawing's lines.
     let (point, fence, lines) = (NEXT, NEXT, NEXT + 4);
-    let alone = [
+    [
         json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
         json!({"op": "addAcCircuit", "name": "Garage"}),
         json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
         json!({"op": "addString", "name": "Süd"}),
         json!({"op": "addType", "type": module_type()}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
-        // The first row's three modules, each its own optimizer.
-        json!({"op": "attach", "ids": [90, 91, 92], "type": NEXT}),
-        json!({"op": "autoString", "face": 27}),
+        // The second row's two modules, each its own optimizer.
+        json!({"op": "attach", "ids": [93, 94], "type": OPTIMIZER_TYPE}),
+        json!({"op": "autoString", "face": BARE_FACE}),
         json!({"op": "delete", "ids": [26]}),
         json!({"op": "deletePoint", "point": point}),
         outline(),
@@ -86,15 +97,37 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "unwire", "ids": [90]}),
         // Two modules out of one string into the other.
         json!({"op": "wire", "ids": [90, 91], "into": 96}),
-    ];
+    ]
+}
+
+/// Every operation once, in the order of their names.
+///
+/// # Errors
+/// Where an operation's arguments are no longer the ones it takes.
+pub fn scenarios() -> Result<Vec<Scenario>, Error> {
     let scenario = |wire: Value| {
         let operation = operation(wire)?;
         let before = before(&needs(&operation))?;
 
-        Ok(Scenario { before, operation })
+        Ok(Scenario {
+            label: name(&operation),
+            before,
+            operation,
+        })
     };
+    let mut scenarios = alone()
+        .into_iter()
+        .map(scenario)
+        .collect::<Result<Vec<_>, _>>()?;
 
-    alone.into_iter().map(scenario).collect()
+    // The house's second micro-inverter joins the circuit of the first.
+    scenarios.push(Scenario {
+        label: "wire: a circuit",
+        before: Vec::new(),
+        operation: operation(json!({"op": "wire", "ids": [MICRO], "into": CIRCUIT}))?,
+    });
+
+    Ok(scenarios)
 }
 
 /// The roof face the benchmark lays on and drags over: the east wing's north face 30, which is
@@ -120,10 +153,8 @@ fn before(needs: &Needs) -> Result<Vec<Operation>, Error> {
         Needs::Fence => {
             vec![json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}})]
         }
-        // An optimizer type serving one module: 97.
-        Needs::OptimizerType => vec![json!({"op": "addType", "type": optimizer_type()})],
-        // The west face filled, its modules in no string.
-        Needs::Unwired => vec![json!({"op": "fillFace", "face": 27})],
+        // The wing's south end filled, its modules in no string.
+        Needs::Unwired => vec![json!({"op": "fillFace", "face": BARE_FACE})],
         Needs::Nothing => Vec::new(),
     };
 
@@ -143,8 +174,6 @@ enum Needs {
     Split,
     /// A fence to draw on.
     Fence,
-    /// An optimizer type in the document.
-    OptimizerType,
     /// Modules in no string.
     Unwired,
 }
@@ -156,9 +185,9 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::DeletePoint(_) => Needs::Split,
         Operation::ExtendFence(_) => Needs::Fence,
         Operation::AutoString(_) => Needs::Unwired,
-        Operation::Attach(_) => Needs::OptimizerType,
         Operation::Add(_)
         | Operation::AddAcCircuit(_)
+        | Operation::Attach(_)
         | Operation::AddRoofItem(_)
         | Operation::AddString(_)
         | Operation::AddType(_)
@@ -306,16 +335,24 @@ fn module_type() -> Value {
     })
 }
 
-/// A made-up optimizer serving one module.
-fn optimizer_type() -> Value {
-    json!({
-        "kind": "optimizer", "maker": "Maker", "model": "P1", "modulesServed": 1,
-        "maxInputVoltage": 80, "maxInputCurrent": 15, "maxInputPower": 500,
-        "maxOutputVoltage": 60, "maxOutputCurrent": 15, "conversion": "buckAndBoost",
-        "inputs": "series", "efficiency": 99
-    })
-}
-
 fn operation(wire: Value) -> Result<Operation, Error> {
     serde_json::from_value(wire)
+}
+
+/// What the benchmark times besides operations, each answering a count the crate's tests read:
+/// the checks the engine returns, the plant it compiles its scene into, and the plan `pv`
+/// compiles that plant into.
+#[must_use]
+pub fn checked(engine: &crate::Engine) -> usize {
+    engine.check().len()
+}
+
+#[must_use]
+pub fn planted(engine: &crate::Engine) -> sunreye_pv::Plant {
+    engine.plant()
+}
+
+#[must_use]
+pub fn compiled(plant: &sunreye_pv::Plant) -> usize {
+    sunreye_pv::Plan::compile(plant).warnings().len()
 }
