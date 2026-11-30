@@ -158,6 +158,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *The forecast compiles once.* `pv::LayoutPlan` is a layout's plan compiled once, with its sky views laid over it; the core's solar forecast holds one per layout version for every target the version is in force at. `estimate` and `estimate_with` still compile one per call.
 - *An unreadable stored optimizer type*, another build's, is reckoned with ADR 17's optimizer as before, and the core warns of it once per stored string while it runs.
 - *Optimizers on modules in no string* have a row of their own on the Strings level, after the modules in no string, counting them with the limits they are over beneath.
+- *Micro-inverters alike* over one limit by one figure still make one line, which counts them and, beside a circuit, numbers them as the circuit orders them, as their labels do.
 
 ## Considered options
 

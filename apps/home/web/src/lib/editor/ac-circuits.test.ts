@@ -241,7 +241,7 @@ test("in Wire a drag across both modules of a micro-inverter serving two selects
   expect(editor.view.wiring?.circuits.map(({ modules }) => modules)).toEqual([[18, 19]]);
 });
 
-test("in Wire the Strings level lists a micro-inverter's limits beside its circuit once each, and those on none beside their row", () => {
+test("in Wire the Strings level lists a micro-inverter's limits beside its circuit once each, naming every micro-inverter over it, and those on none beside their row", () => {
   // The module's 13.92 A short-circuit current is over 13 A.
   const narrow: Operation = {
     op: "addType",
@@ -261,18 +261,19 @@ test("in Wire the Strings level lists a micro-inverter's limits beside its circu
 
   const current = { code: "micro_inverter_over_input_current", figure: 13.92, limit: 13 } as const;
 
-  expect(editor.view.wiring?.circuits[0]?.checks).toEqual([{ ...current, ids: [25, 22] }]);
+  // 22 and 24 alike over one limit make one line that names them both.
+  expect(editor.view.wiring?.circuits[0]?.checks).toEqual([{ ...current, ids: [25, 22, 24] }]);
   expect(editor.view.wiring?.unwiredMicroInverterChecks).toEqual([
     { ...current, ids: [23] },
     { code: "micro_inverter_on_no_circuit", ids: [23] } as const,
   ]);
 });
 
-test("in Wire micro-inverters on no circuit make one line for each limit beside their row", () => {
+test("in Wire micro-inverters on no circuit make one line for each limit beside their row, naming each", () => {
   const { editor } = wiring(MICROS);
 
   expect(editor.view.wiring?.unwiredMicroInverters).toEqual([22, 23, 24]);
   expect(editor.view.wiring?.unwiredMicroInverterChecks).toEqual([
-    { code: "micro_inverter_on_no_circuit", ids: [22] },
+    { code: "micro_inverter_on_no_circuit", ids: [22, 23, 24] },
   ]);
 });
