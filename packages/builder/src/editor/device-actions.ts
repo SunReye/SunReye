@@ -78,20 +78,28 @@ function typesOf(picks: Picks, kind: Device): MenuType[] {
   });
 }
 
-/** What a right click that struck `hit` offers, on a module or its device's marker where the
- * filter picks either: each optimizer and micro-inverter type of the document, and taking off the
- * devices of the modules it acts on, the selection where `hit` is in it, else what `hit`
- * picks. */
+const ACTED_ON: ReadonlySet<string> = new Set(["module", "optimizer", "microInverter"]);
+
+/** What a right click that struck `hit` acts on, on a module or its device's marker where the
+ * filter picks either: the selection where `hit` is in it, else what `hit` picks. */
+function actedOn(hit: Hit | undefined, picks: Picks): readonly Picked[] | undefined {
+  const struck = hit?.kind === "module" ? pickedBy(picks.filter, hit) : undefined;
+
+  if (struck === undefined || !ACTED_ON.has(struck.kind)) return undefined;
+
+  return picks.picked.some(({ id }) => id === struck.id) ? picks.picked : [struck];
+}
+
+/** What a right click that struck `hit` offers: each optimizer and micro-inverter type of the
+ * document, and taking off the devices of the modules it acts on. */
 export function deviceable(
   hit: Hit | undefined,
   { engine, picks }: Pick<Attaching, "engine" | "picks">,
 ): readonly { readonly action: DeviceAction; readonly name?: string }[] {
-  const struck = hit?.kind === "module" ? pickedBy(picks.filter, hit) : undefined;
+  const selected = actedOn(hit, picks);
 
-  if (struck?.kind !== "module" && struck?.kind !== "optimizer" && struck?.kind !== "microInverter")
-    return [];
+  if (selected === undefined) return [];
 
-  const selected = picks.picked.some(({ id }) => id === struck.id) ? picks.picked : [struck];
   const modules = modulesIn(selected, allDevices(engine));
   const optimized = under(devicesOf(engine, "optimizer"), modules).length > 0;
   const micro = under(devicesOf(engine, "microInverter"), modules).length > 0;

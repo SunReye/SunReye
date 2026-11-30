@@ -142,6 +142,20 @@ interface Rows {
   readonly micros: Device[];
 }
 
+/** The device type `value` is, as a row. */
+const typeRow = (
+  id: Id,
+  { datasheet }: { readonly datasheet: Pick<OptimizerType, "maker" | "model" | "modulesServed"> },
+): TypeRow => ({ id, name: NAMED(datasheet), served: datasheet.modulesServed });
+
+/** Files `value`, the one `id` reads as, among `rows`. */
+function filed(rows: Rows, id: Id, value: Derived): void {
+  if (value.kind === "optimizerType") rows.types.push(typeRow(id, value));
+  else if (value.kind === "optimizer") rows.optimizers.push({ ...value, id });
+  else if (value.kind === "microInverterType") rows.microTypes.push(typeRow(id, value));
+  else if (value.kind === "microInverter") rows.micros.push({ ...value, id });
+}
+
 /** The device types and the devices among `ids`, as `values` reads them. */
 function rowsOf(ids: readonly Id[], values: ReadonlyMap<Id, Derived>): Rows {
   const rows: Rows = { types: [], optimizers: [], microTypes: [], micros: [] };
@@ -149,16 +163,7 @@ function rowsOf(ids: readonly Id[], values: ReadonlyMap<Id, Derived>): Rows {
   for (const id of ids) {
     const value = values.get(id);
 
-    if (value?.kind === "optimizerType")
-      rows.types.push({ id, name: NAMED(value.datasheet), served: value.datasheet.modulesServed });
-    else if (value?.kind === "optimizer") rows.optimizers.push({ ...value, id });
-    else if (value?.kind === "microInverterType")
-      rows.microTypes.push({
-        id,
-        name: NAMED(value.datasheet),
-        served: value.datasheet.modulesServed,
-      });
-    else if (value?.kind === "microInverter") rows.micros.push({ ...value, id });
+    if (value !== undefined) filed(rows, id, value);
   }
 
   return rows;
@@ -185,6 +190,26 @@ const deviceOf = (one: Inspected, kind: string, devices: readonly Device[]): Dev
 const serving = (types: readonly TypeRow[], served: number): TypeRow[] =>
   types.filter((type) => type.served === served);
 
+/** What a module's or device's page knows of its device of one kind: none, or its id and type. */
+const held = (device: Device | undefined, id: "optimizer" | "micro"): Partial<Optimized> =>
+  device === undefined
+    ? {}
+    : id === "optimizer"
+      ? { optimizer: device.id, type: device.type }
+      : { micro: device.id, microType: device.type };
+
+/** What the page of a module or device holding `optimizer` or `micro` offers. */
+function offered(rows: Rows, optimizer: Device | undefined, micro: Device | undefined): Optimized {
+  const served = (optimizer ?? micro)?.modules.length ?? 1;
+
+  return {
+    ...held(optimizer, "optimizer"),
+    ...held(micro, "micro"),
+    types: micro === undefined ? serving(rows.types, served) : [],
+    microTypes: optimizer === undefined ? serving(rows.microTypes, served) : [],
+  };
+}
+
 /** The one module, optimizer or micro-inverter `inspected`, and the types it may take. */
 function oneOf(inspected: readonly Inspected[], rows: Rows): Optimized | undefined {
   const [one, ...more] = inspected;
@@ -194,14 +219,7 @@ function oneOf(inspected: readonly Inspected[], rows: Rows): Optimized | undefin
   const optimizer = deviceOf(one, "optimizer", rows.optimizers);
   const micro = deviceOf(one, "microInverter", rows.micros);
 
-  if (optimizer === undefined && micro === undefined && one.kind !== "module") return undefined;
-
-  const served = (optimizer ?? micro)?.modules.length ?? 1;
-
-  return {
-    ...(optimizer !== undefined && { optimizer: optimizer.id, type: optimizer.type }),
-    ...(micro !== undefined && { micro: micro.id, microType: micro.type }),
-    types: micro === undefined ? serving(rows.types, served) : [],
-    microTypes: optimizer === undefined ? serving(rows.microTypes, served) : [],
-  };
+  return optimizer === undefined && micro === undefined && one.kind !== "module"
+    ? undefined
+    : offered(rows, optimizer, micro);
 }

@@ -43,19 +43,12 @@ impl Attach {
                 .collect(),
         )?;
 
-        match device {
-            Device::Optimizer => {
-                refuse(Code::AcrossStrings, across_strings(scene, groups.clone()))?
-            }
-            Device::MicroInverter => refuse(
-                Code::ModuleWired,
-                modules
-                    .iter()
-                    .copied()
-                    .filter(|&module| strings::of(scene, module).is_some())
-                    .collect(),
-            )?,
-        }
+        let (code, misplaced) = match device {
+            Device::Optimizer => (Code::AcrossStrings, across_strings(scene, groups.clone())),
+            Device::MicroInverter => (Code::ModuleWired, wired(scene, &modules)),
+        };
+
+        refuse(code, misplaced)?;
 
         let groups: Vec<Vec<Id>> = groups.map(<[Id]>::to_vec).collect();
 
@@ -94,6 +87,15 @@ impl Attach {
 
 fn has_device(scene: &Scene, module: Id) -> bool {
     optimizers::of(scene, module).is_some() || micro_inverters::of(scene, module).is_some()
+}
+
+/// The `modules` that are in a string.
+fn wired(scene: &Scene, modules: &[Id]) -> Vec<Id> {
+    modules
+        .iter()
+        .copied()
+        .filter(|&module| strings::of(scene, module).is_some())
+        .collect()
 }
 
 /// The modules of the `groups` whose modules sit in different strings, or some in none.

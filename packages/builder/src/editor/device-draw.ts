@@ -22,21 +22,21 @@ const MARKER = 0.06;
 
 /** What a kind of device looks like: its name, colour, geometry, and how far up its panel it
  * stands, as a share of the panel's height. */
-interface Look {
+export interface DeviceLook {
   readonly name: string;
   readonly colour: Color;
   readonly geometry: () => BufferGeometry;
   readonly up: number;
 }
 
-export const OPTIMIZER_LOOK: Look = {
+export const OPTIMIZER_LOOK: DeviceLook = {
   name: "optimizers",
   colour: new Color(0xf59e0b),
   geometry: () => new SphereGeometry(MARKER, 12, 8),
   up: 0.15,
 };
 
-export const MICRO_INVERTER_LOOK: Look = {
+export const MICRO_INVERTER_LOOK: DeviceLook = {
   name: "micro-inverters",
   colour: new Color(0x14b8a6),
   geometry: () => new BoxGeometry(MARKER * 1.8, MARKER * 1.8, MARKER * 1.8),
@@ -62,13 +62,13 @@ function markerOn(
 export class DeviceDraw {
   readonly group = new Group();
   readonly #modules: ModuleDraw;
-  readonly #look: Look;
+  readonly #look: DeviceLook;
   readonly #geometry: BufferGeometry;
   readonly #material: MeshBasicMaterial;
   #marked: readonly Id[] = [];
   #mesh: InstancedMesh;
 
-  constructor(modules: ModuleDraw, look: Look) {
+  constructor(modules: ModuleDraw, look: DeviceLook) {
     this.#modules = modules;
     this.#look = look;
     this.#geometry = look.geometry();

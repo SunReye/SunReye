@@ -295,8 +295,7 @@ impl Set {
         }
 
         self.stringed(draft.scene)?;
-        self.optimized(draft.scene)?;
-        self.micro_inverted(draft.scene)?;
+        self.devised(draft.scene)?;
 
         for string in &mut draft.scene.strings {
             if self.ids.contains(&string.id) {
@@ -346,6 +345,12 @@ impl Set {
         }
 
         Ok(())
+    }
+
+    /// Gives the optimizers and micro-inverters named a type of their kind (ADR 34).
+    fn devised(&self, scene: &mut Scene) -> Result<(), Refusal> {
+        self.optimized(scene)?;
+        self.micro_inverted(scene)
     }
 
     /// Gives the optimizers named an optimizer type the document carries (`wrong_kind` naming an
