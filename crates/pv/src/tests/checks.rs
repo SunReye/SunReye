@@ -342,6 +342,9 @@ fn each_strings_own_warnings_come_first_in_the_plants_order_then_each_inputs() {
             | Warning::High { string, .. }
             | Warning::NoInput { string }
             | Warning::OnNoInput { string } => ("other", string),
+            Warning::OptimizerVoltage { optimizer, .. }
+            | Warning::OptimizerCurrent { optimizer, .. }
+            | Warning::OptimizerPower { optimizer, .. } => ("optimizer", optimizer),
         })
         .collect();
     // 16 × 44.87 V = 718 V open over 700 V, and 16 × 37.21 V = 595 V at its peak, in the window.

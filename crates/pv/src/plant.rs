@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use crate::estimate::sky;
 use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
-use crate::optimizer::Converter;
+use crate::optimizer::{Converter, Optimizer};
 use crate::plan::{Builder, Nodes};
 use crate::shade::Casters;
 use crate::string::Str;
@@ -125,6 +125,25 @@ pub enum Warning {
     NoInput { string: usize },
     /// The string is on no input: it names no inverter or no input of one.
     OnNoInput { string: usize },
+    /// An optimizer's modules, by its place in the plant: their open-circuit voltage at −10 °C
+    /// on one of its inputs exceeds its maximum input voltage.
+    OptimizerVoltage {
+        optimizer: usize,
+        volts: f64,
+        limit: f64,
+    },
+    /// Their short-circuit current exceeds its maximum input current.
+    OptimizerCurrent {
+        optimizer: usize,
+        amperes: f64,
+        limit: f64,
+    },
+    /// Their power at the datasheet's peak exceeds its maximum input power.
+    OptimizerPower {
+        optimizer: usize,
+        watts: f64,
+        limit: f64,
+    },
 }
 
 /// A plant compiled once (ADR 34): its warnings, and its electrical results under any weather.
@@ -204,7 +223,7 @@ impl Plan {
     }
 
     /// Where the plant leaves a limit: each string's own in the plant's order, then each
-    /// input's by device and input.
+    /// input's by device and input, then each optimizer's in the plant's order.
     #[must_use]
     pub fn warnings(&self) -> &[Warning] {
         &self.warnings
@@ -341,7 +360,26 @@ fn warnings(plant: &Plant, judged: &[Judged]) -> Vec<Warning> {
             Listed::Unlisted | Listed::Lacking => Vec::new(),
         }
     });
-    own.chain(together).collect()
+    own.chain(together).chain(optimized(plant)).collect()
+}
+
+/// Each optimizer's checks over `plant`, in its order, by its first module's type.
+fn optimized(plant: &Plant) -> impl Iterator<Item = Warning> + '_ {
+    plant
+        .optimizers
+        .iter()
+        .enumerate()
+        .flat_map(|(at, optimizer)| {
+            let modules = optimizer
+                .modules
+                .iter()
+                .filter_map(|&m| plant.modules.get(m));
+            let modules: Vec<&PlantModule> = modules.collect();
+            let count = u16::try_from(modules.len()).unwrap_or(u16::MAX);
+            modules.first().map_or_else(Vec::new, |first| {
+                Optimizer::check(at, (&first.kind, count), &optimizer.kind)
+            })
+        })
 }
 
 /// The strings that carry power, by the plant's inverters in its order and each one's inputs

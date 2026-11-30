@@ -5,7 +5,7 @@
 
 use crate::module::{Dc, Kind, Lit};
 use crate::string::{Curve, Shared, circuits};
-use crate::{OptimizerInputs, OptimizerType};
+use crate::{COLD, ModuleType, OptimizerInputs, OptimizerType, Warning, open_circuit_voltage};
 
 /// What a plan holds of an optimizer type: how it converts.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,6 +84,39 @@ impl Own {
 }
 
 impl Optimizer {
+    /// Its own checks: how `modules` of `module` under the plant's `at`th optimizer, of
+    /// `datasheet`, leave its input limits. With its inputs in series one input takes them all;
+    /// tracked, each takes one.
+    pub fn check(
+        at: usize,
+        (module, modules): (&ModuleType, u16),
+        datasheet: &OptimizerType,
+    ) -> Vec<Warning> {
+        let on_one = match datasheet.inputs {
+            OptimizerInputs::Series => modules,
+            OptimizerInputs::Tracked => modules.min(1),
+        };
+        let volts = open_circuit_voltage(module, on_one, COLD);
+        let voltage = (volts > datasheet.max_input_voltage).then_some(Warning::OptimizerVoltage {
+            optimizer: at,
+            volts,
+            limit: datasheet.max_input_voltage,
+        });
+        let current =
+            (module.isc > datasheet.max_input_current).then_some(Warning::OptimizerCurrent {
+                optimizer: at,
+                amperes: module.isc,
+                limit: datasheet.max_input_current,
+            });
+        let watts = module.vmp * module.imp * f64::from(modules);
+        let power = (watts > datasheet.max_input_power).then_some(Warning::OptimizerPower {
+            optimizer: at,
+            watts,
+            limit: datasheet.max_input_power,
+        });
+        [voltage, current, power].into_iter().flatten().collect()
+    }
+
     /// Its power upward: its modules' light, `below`, with their peak, tracked as its type
     /// says, as one unit of its string. Its own operating point is its modules' peak, so
     /// nothing comes down to it.

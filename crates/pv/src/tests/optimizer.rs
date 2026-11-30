@@ -5,8 +5,8 @@
 use super::fixtures::MODULE;
 use crate::{
     Conversion, InverterLimits, Location, MpptLimits, Occluder, OptimizerInputs, OptimizerType,
-    Place, Plan, Plane, Plant, PlantInverter, PlantModule, PlantOptimizer, PlantString, Weather,
-    Wiring, clear_weather,
+    Place, Plan, Plane, Plant, PlantInverter, PlantModule, PlantOptimizer, PlantString, Warning,
+    Weather, Wiring, clear_weather,
 };
 
 const BERLIN: Location = Location {
@@ -211,4 +211,47 @@ fn modules_in_series_and_modules_tracked_each_differ_under_shade_on_one() {
         tracked > series + 1e-3,
         "{tracked} W tracked, {series} W in series"
     );
+}
+
+/// The warnings of two modules under one optimizer of `kind`.
+fn warned(kind: OptimizerType) -> Vec<Warning> {
+    let optimized = plant(modules(2), vec![under(kind, vec![0, 1])], None);
+    Plan::compile(&optimized).warnings().to_vec()
+}
+
+/// The datasheet's module: 41 V open at 25 °C, −0.27 %/K, so 44.8745 V at −10 °C; 12.5 A short;
+/// 34 V × 11.76 A = 399.84 W at its peak.
+#[test]
+fn an_optimizers_modules_over_its_maximum_input_voltage_current_or_power_are_warned_of() {
+    let at = |inputs, voltage: f64, current: f64, power: f64| OptimizerType {
+        inputs,
+        max_input_voltage: voltage,
+        max_input_current: current,
+        max_input_power: power,
+        ..roomy(2)
+    };
+    let series = OptimizerInputs::Series;
+    let tracked = OptimizerInputs::Tracked;
+
+    let past = warned(at(series, 89.74, 12.49, 799.6));
+    let inside = warned(at(series, 89.75, 12.5, 799.69));
+    let each = warned(at(tracked, 44.87, 15.0, 2000.0));
+    let each_inside = warned(at(tracked, 44.88, 15.0, 2000.0));
+
+    let near = |found: f64, expected: f64| (found - expected).abs() < 1e-9;
+    assert!(
+        matches!(past[..], [
+            Warning::OptimizerVoltage { optimizer: 0, volts: v, limit: 89.74 },
+            Warning::OptimizerCurrent { optimizer: 0, amperes: 12.5, limit: 12.49 },
+            Warning::OptimizerPower { optimizer: 0, watts: w, limit: 799.6 },
+        ] if near(v, 89.749) && near(w, 799.68)),
+        "{past:?}"
+    );
+    assert_eq!(inside, []);
+    assert!(
+        matches!(each[..], [Warning::OptimizerVoltage { optimizer: 0, volts: v, limit: 44.87 }]
+            if near(v, 44.8745)),
+        "{each:?}"
+    );
+    assert_eq!(each_inside, []);
 }

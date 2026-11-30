@@ -1,5 +1,5 @@
-// The Strings level's lines for the limits a plant is over (ADR 34, #961): each check of the
-// engine in German and English, naming its figure and its limit.
+// The Strings level's lines for the limits a plant is over (ADR 34, #961, #970): each check of
+// the engine in German and English, naming its figure and its limit.
 import type { Check, CheckCode } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import { shownNumber } from "./numbers.ts";
@@ -29,6 +29,9 @@ const WORDS = {
   unequal_strings: m.editor_check_unequal_strings,
   lacking_input: m.editor_check_lacking_input,
   on_no_input: m.editor_check_on_no_input,
+  optimizer_over_input_voltage: m.editor_check_optimizer_over_input_voltage,
+  optimizer_over_input_current: m.editor_check_optimizer_over_input_current,
+  optimizer_over_input_power: m.editor_check_optimizer_over_input_power,
 } satisfies Record<CheckCode, Words>;
 
 /** The line for `check`, in the app's language. */

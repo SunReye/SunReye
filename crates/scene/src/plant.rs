@@ -6,12 +6,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use sunreye_pv::{
-    InverterLimits, InverterType, Occluder, Place, Plane, Plant, PlantInverter, PlantModule,
-    PlantString, Wiring,
+    InverterLimits, InverterType, Occluder, OptimizerType, Place, Plane, Plant, PlantInverter,
+    PlantModule, PlantOptimizer, PlantString, Wiring,
 };
 
 use crate::modules::sheet::Sheet;
 use crate::modules::{self, Orientation};
+use crate::optimizers::{self, Optimizer};
 use crate::scene::{Building, Scene};
 use crate::shading::{self, Solid};
 use crate::strings::{self, Limits, PvString};
@@ -40,8 +41,8 @@ pub fn wired(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Plant {
 
     Plant {
         occluders: Vec::new(),
+        optimizers: optimizers(scene, &places),
         modules: plant_modules,
-        optimizers: Vec::new(),
         strings: scene
             .strings
             .iter()
@@ -84,6 +85,28 @@ fn add_modules(
             });
         }
     }
+}
+
+/// The scene's optimizers in its order, each with its type and its modules by their places
+/// among the plant's.
+fn optimizers(scene: &Scene, places: &BTreeMap<Id, usize>) -> Vec<PlantOptimizer> {
+    let place = |id| places.get(id).copied().unwrap_or(LOST);
+
+    attached(scene)
+        .map(|(optimizer, kind)| PlantOptimizer {
+            kind: kind.clone(),
+            modules: optimizer.modules.iter().map(place).collect(),
+        })
+        .collect()
+}
+
+/// The scene's optimizers with their types, in the plant's order: one whose type is gone is
+/// none of the plant's.
+pub fn attached(scene: &Scene) -> impl Iterator<Item = (&Optimizer, &OptimizerType)> {
+    scene
+        .optimizers
+        .iter()
+        .filter_map(|optimizer| Some((optimizer, optimizers::datasheet(scene, optimizer.r#type)?)))
 }
 
 /// `string` as the plant's: its placed modules by their places among the plant's, or its typed
