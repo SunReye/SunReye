@@ -92,6 +92,7 @@ export class Renderer {
     this.#marks.shade(look.keptFree);
     this.#marks.ghost(look.ghost);
     this.#marks.wire(look.mode === "wire" ? look.wiring?.strings : undefined, look.toWire);
+    this.#marks.optimize(look.optimizing?.marked ?? NONE);
     lens.position.set(...eye);
     lens.up.set(...up);
     lens.lookAt(eye[0] + ahead[0], eye[1] + ahead[1], eye[2] + ahead[2]);

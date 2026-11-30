@@ -1,6 +1,6 @@
 // What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the
 // outlines of what picking names, drawn through it, a module's round its panel, and the roof a selected face keeps free of
-// modules (#957), Lay row's ghost (#966), Wire's strings (#960), with the handles' and drawings' groups. All of
+// modules (#957), Lay row's ghost (#966), Wire's strings (#960), optimizers' markers (#969), with the handles' and drawings' groups. All of
 // them are overlays: out of the model's shadows and its occlusion, and drawn after it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Id, Landed, Triangle } from "@sunreye/scene";
@@ -19,10 +19,12 @@ import { cssColour } from "../scene/backdrop.ts";
 import { asOverlay } from "../scene/overlays.ts";
 import { GhostDraw } from "./ghost-draw.ts";
 import { KeptShade } from "./kept-shade.ts";
-import type { Outline } from "./picking.ts";
-import type { Shown } from "./mode.ts";
+import type { Look } from "./looks.ts";
 import type { ModuleDraw } from "./module-draw.ts";
+import { OptimizerDraw } from "./optimizer-draw.ts";
 import { WireDraw, type Strung } from "./wire-draw.ts";
+
+type Outline = NonNullable<Look["outline"]>;
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };
 
@@ -58,6 +60,7 @@ export class Marks {
   readonly #shade = new KeptShade();
   readonly #ghost = new GhostDraw();
   readonly #wires: WireDraw;
+  readonly #optimizers: OptimizerDraw;
 
   /** Marks over the `solids` and `modules` of the model, beside `others`, the handles' and
    * drawings' groups. */
@@ -65,6 +68,7 @@ export class Marks {
     this.#solids = solids;
     this.#modules = modules;
     this.#wires = new WireDraw(modules, cssColour);
+    this.#optimizers = new OptimizerDraw(modules);
     this.#rectangle.visible = false;
     this.#rectangle.renderOrder = 1;
     this.#group.renderOrder = 2;
@@ -74,12 +78,13 @@ export class Marks {
       this.#shade.mesh,
       this.#ghost.mesh,
       this.#wires.group,
+      this.#optimizers.group,
       ...others,
     ].map((object) => asOverlay(object));
   }
 
   /** Rectangle's outline on the ground, or none. */
-  rectangle(corners: Shown["rectangle"]): void {
+  rectangle(corners: Look["rectangle"]): void {
     this.#rectangle.visible = corners !== undefined;
 
     if (corners === undefined) return;
@@ -110,6 +115,11 @@ export class Marks {
     this.#wires.draw(strings, toWire);
   }
 
+  /** A marker on each module `marked`, under an optimizer. */
+  optimize(marked: readonly Id[]): void {
+    this.#optimizers.draw(marked);
+  }
+
   /** Outlines what `outline` names; the same outline again changes nothing. */
   outline(outline: Outline = NO_OUTLINE): void {
     if (outline === this.#outlined) return;
@@ -122,6 +132,7 @@ export class Marks {
    * after an answer, which may have replaced them. */
   trace(): void {
     this.#wires.trace();
+    this.#optimizers.trace();
 
     for (const line of this.#lines) line.geometry.dispose();
 
@@ -160,6 +171,7 @@ export class Marks {
 
   dispose(): void {
     this.#wires.dispose();
+    this.#optimizers.dispose();
     this.#shade.dispose();
     this.#ghost.dispose();
     this.#outlined = NO_OUTLINE;
