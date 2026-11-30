@@ -5,7 +5,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use super::fixtures::MODULE;
+use super::fixtures::{MODULE, adr_17};
 use crate::diode::fit;
 use crate::estimate::{SECONDS_PER_DAY, day_of_year};
 use crate::module::{Open, Rays, Shade};
@@ -13,9 +13,9 @@ use crate::perez::cos_incidence;
 use crate::plan::{Nodes, Tallies};
 use crate::shade::{Casters, offset};
 use crate::{
-    Horizon, Input, Inverter, Layout, Location, Module, MpptLimits, Occluder, Place, Plane, Point,
-    PvString, ShadingTable, Sky, SkyViews, Sun, Weather, clear_weather, estimate, estimate_with,
-    input_output, plane_irradiance, sun_position, year, year_with,
+    Horizon, Input, Inverter, Layout, Location, Module, ModuleOptimizer, MpptLimits, Occluder,
+    Place, Plane, Point, PvString, ShadingTable, Sky, SkyViews, Sun, Weather, clear_weather,
+    estimate, estimate_with, input_output, plane_irradiance, sun_position, year, year_with,
 };
 
 const BERLIN: Location = Location {
@@ -216,12 +216,16 @@ fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
     let (south, north) = faces();
     let string = |face: &FaceFrame, columns: u32, cells: std::ops::Range<u32>| PvString {
         module: MODULE,
-        optimizer: None,
+        optimizers: (0..cells.len())
+            .filter(|&along| optimized(along))
+            .map(|along| ModuleOptimizer {
+                kind: adr_17(),
+                modules: vec![along],
+            })
+            .collect(),
         modules: cells
-            .enumerate()
-            .map(|(along, cell)| Module {
+            .map(|cell| Module {
                 plane: face.plane,
-                optimized: optimized(along),
                 place: Some(face.cell(cell / columns, cell % columns)),
             })
             .collect(),

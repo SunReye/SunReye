@@ -28,7 +28,6 @@ fn plant() -> Layout {
     let modules = (0..10)
         .map(|m| Module {
             plane: SOUTH,
-            optimized: false,
             place: Some(Place {
                 centre: [1.2 * f64::from(m), 0.0, 5.0],
                 landscape: false,
@@ -42,7 +41,7 @@ fn plant() -> Layout {
                 limits: None,
                 strings: vec![PvString {
                     module: MODULE,
-                    optimizer: None,
+                    optimizers: vec![],
                     modules,
                     loss: 2.0,
                 }],

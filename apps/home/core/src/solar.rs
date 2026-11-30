@@ -455,6 +455,26 @@ fn input(
     (input, place)
 }
 
+/// ADR 17's optimizer, which a stored optimized count without a type is reckoned with (ADR 34):
+/// 99 %, each module tracked, nothing bounding it.
+const fn assumed_optimizer() -> pv::OptimizerType {
+    pv::OptimizerType {
+        maker: String::new(),
+        model: String::new(),
+        maker_country: None,
+        made_in: None,
+        modules_served: 1,
+        max_input_voltage: f64::INFINITY,
+        max_input_current: f64::INFINITY,
+        max_input_power: f64::INFINITY,
+        max_output_voltage: f64::INFINITY,
+        max_output_current: f64::INFINITY,
+        conversion: pv::Conversion::BuckAndBoost,
+        inputs: pv::OptimizerInputs::Tracked,
+        efficiency: 99.0,
+    }
+}
+
 /// A string on its one plane, with its count of optimized modules and their type (ADR 17, 34).
 fn string(string: &PvString) -> pv::PvString {
     let w = &string.wiring;
@@ -463,10 +483,8 @@ fn string(string: &PvString) -> pv::PvString {
         tilt: w.tilt,
         azimuth: w.azimuth,
     };
-    pv::PvString {
-        optimizer: w.optimizer_type.clone(),
-        ..pv::PvString::on_one_plane(module, plane, w.modules, w.optimized, w.loss)
-    }
+    let kind = w.optimizer_type.clone().unwrap_or_else(assumed_optimizer);
+    pv::PvString::on_one_plane(module, plane, w.modules, w.loss).optimized(&kind, w.optimized)
 }
 
 #[cfg(test)]

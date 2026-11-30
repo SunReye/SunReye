@@ -65,7 +65,7 @@ fn open_roof() -> Layout {
         azimuth: 0.0,
     };
     one_input(
-        vec![PvString::on_one_plane(MODULE, plane, 16, 0, 0.0)],
+        vec![PvString::on_one_plane(MODULE, plane, 16, 0.0)],
         None,
         Vec::new(),
     )
@@ -78,7 +78,7 @@ fn east_west() -> Layout {
             tilt: 20.0,
             azimuth,
         };
-        PvString::on_one_plane(MODULE, plane, 10, 0, 0.0)
+        PvString::on_one_plane(MODULE, plane, 10, 0.0)
     };
     let limits = MpptLimits {
         max_current: 30.0,
@@ -112,7 +112,6 @@ fn row(plane: Plane, count: u16, landscape: bool, foot: f64) -> Vec<Module> {
     (0..count)
         .map(|m| Module {
             plane,
-            optimized: false,
             place: Some(Place {
                 centre: [(across + GAP) * f64::from(m), middle * run, middle * rise],
                 landscape,
@@ -139,7 +138,7 @@ fn shaded_roof() -> Layout {
     .concat();
     let string = PvString {
         module: MODULE,
-        optimizer: None,
+        optimizers: vec![],
         modules,
         loss: 0.0,
     };
@@ -162,7 +161,7 @@ fn rack_field() -> Layout {
     };
     let string = PvString {
         module: MODULE,
-        optimizer: None,
+        optimizers: vec![],
         modules: row(plane, 16, true, 0.0),
         loss: 0.0,
     };

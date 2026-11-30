@@ -12,7 +12,7 @@ use crate::optimizer::{Converter, Optimizer};
 use crate::string::{Curve, Str, Tally};
 use crate::{
     AcSide, Estimate, Input, InputEstimate, InverterEstimate, Layout, ModuleType, MpptLimits,
-    Place, Plane, PvString, Sky,
+    OptimizerType, Place, Plane, PvString, Sky,
 };
 
 /// One node of a plan. A new kind is one more variant, and every match over them names each.
@@ -100,9 +100,9 @@ impl Builder {
             .push(Node::Inverter(Inverter { ac, inputs }));
     }
 
-    /// A layout's input with its strings and their modules: a string's optimized modules, in
-    /// order, under optimizers of its type, each serving as many as it serves, the last perhaps
-    /// fewer; without a type ADR 17's, one per module.
+    /// A layout's input with its strings and their modules: each of a string's optimizers over
+    /// its modules, which are emitted together where the last of them stands, a plain module
+    /// where it stands.
     pub fn input(&mut self, input: &Input) {
         for string in &input.strings {
             self.layout_string(string);
@@ -110,46 +110,43 @@ impl Builder {
         self.mppt(input.limits, input.strings.len());
     }
 
-    /// A layout's string, its optimized modules under optimizers as `input` says.
+    /// A layout's string, its optimizers over their modules.
     fn layout_string(&mut self, string: &PvString) {
         let kind = self.kind(&string.module);
-        let (converter, served) =
-            string
-                .optimizer
-                .as_ref()
-                .map_or((Converter::ASSUMED, 1), |datasheet| {
-                    (
-                        Converter::of(datasheet),
-                        usize::from(datasheet.modules_served.max(1)),
-                    )
-                });
+        let mut waiting: Vec<Vec<&crate::Module>> = vec![Vec::new(); string.optimizers.len()];
         let mut units = 0;
-        let mut waiting = Vec::new();
-        for module in &string.modules {
-            if module.optimized {
-                waiting.push(module);
-            } else {
+        for (at, module) in string.modules.iter().enumerate() {
+            let under = string
+                .optimizers
+                .iter()
+                .zip(&mut waiting)
+                .find(|(o, _)| o.modules.contains(&at));
+            let Some((optimizer, held)) = under else {
                 self.module(kind, (module.plane, module.place), 1);
                 units += 1;
-            }
-            if waiting.len() == served {
-                self.optimized(kind, converter, &std::mem::take(&mut waiting));
+                continue;
+            };
+            held.push(module);
+            if held.len() == optimizer.modules.len() {
+                self.optimized(kind, &optimizer.kind, &std::mem::take(held));
                 units += 1;
             }
         }
-        if !waiting.is_empty() {
-            self.optimized(kind, converter, &waiting);
-            units += 1;
+        for (optimizer, held) in string.optimizers.iter().zip(&waiting) {
+            if !held.is_empty() {
+                self.optimized(kind, &optimizer.kind, held);
+                units += 1;
+            }
         }
         self.string(Some(kind), string.loss, units);
     }
 
-    /// `modules` of type `kind` under one optimizer.
-    fn optimized(&mut self, kind: usize, converter: Converter, modules: &[&crate::Module]) {
+    /// `modules` of type `kind` under one optimizer of type `optimizer`.
+    fn optimized(&mut self, kind: usize, optimizer: &OptimizerType, modules: &[&crate::Module]) {
         for module in modules {
             self.module(kind, (module.plane, module.place), 1);
         }
-        self.optimizer(kind, converter, modules.len());
+        self.optimizer(kind, Converter::of(optimizer), modules.len());
     }
 
     /// A micro-inverter of the last `micro.modules` module nodes.

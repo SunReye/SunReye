@@ -406,7 +406,7 @@ fn wiring(layouts: &Layouts) -> Result<Wiring, Error> {
                             tilt: s.tilt,
                             azimuth: s.azimuth,
                         };
-                        pv::PvString::on_one_plane(module, plane, s.modules, 0, LOSS)
+                        pv::PvString::on_one_plane(module, plane, s.modules, LOSS)
                     })
                     .collect(),
             })

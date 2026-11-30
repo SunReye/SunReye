@@ -23,7 +23,7 @@ fn sky(row: &Row) -> Sky {
 fn alone(plane: Plane) -> Input {
     Input {
         limits: None,
-        strings: vec![PvString::on_one_plane(MODULE, plane, 16, 0, 2.0)],
+        strings: vec![PvString::on_one_plane(MODULE, plane, 16, 2.0)],
     }
 }
 

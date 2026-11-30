@@ -164,8 +164,6 @@ pub struct Place {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Module {
     pub plane: Plane,
-    /// Under an optimizer of its string's optimizer type.
-    pub optimized: bool,
     /// Without a place nothing shades it.
     pub place: Option<Place>,
 }
@@ -198,37 +196,50 @@ pub enum Occluder {
 pub struct PvString {
     pub module: ModuleType,
     pub modules: Vec<Module>,
-    /// Its optimized modules' optimizer type; without one ADR 17's, 99 % and no limits.
-    pub optimizer: Option<OptimizerType>,
+    /// Its optimizers, each over modules of the string; a module is under at most one.
+    pub optimizers: Vec<ModuleOptimizer>,
     /// Wiring, soiling and mismatch a run is not given otherwise, on its current, in %: the loss
     /// chain's string loss (ADR 17).
     pub loss: f64,
 }
 
+/// An optimizer of a layout's string and the modules of the string it serves, by their place in
+/// it (ADR 34).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModuleOptimizer {
+    pub kind: OptimizerType,
+    pub modules: Vec<usize>,
+}
+
 impl PvString {
-    /// A string entered by form: every module on one plane, unplaced, the first `optimized`
-    /// with an optimizer.
+    /// A string entered by form: every module on one plane, unplaced, without optimizers.
     #[must_use]
-    pub fn on_one_plane(
-        module: ModuleType,
-        plane: Plane,
-        modules: u16,
-        optimized: u16,
-        loss: f64,
-    ) -> Self {
+    pub fn on_one_plane(module: ModuleType, plane: Plane, modules: u16, loss: f64) -> Self {
         let modules = (0..modules)
-            .map(|i| Module {
-                plane,
-                optimized: i < optimized,
-                place: None,
-            })
+            .map(|_| Module { plane, place: None })
             .collect();
         Self {
             module,
             modules,
-            optimizer: None,
+            optimizers: Vec::new(),
             loss,
         }
+    }
+
+    /// Its first `count` modules under optimizers of `kind`, in order, as many to each as it
+    /// serves, the last perhaps fewer.
+    #[must_use]
+    pub fn optimized(mut self, kind: &OptimizerType, count: u16) -> Self {
+        let count = usize::from(count).min(self.modules.len());
+        let served = usize::from(kind.modules_served.max(1));
+        self.optimizers = (0..count)
+            .step_by(served)
+            .map(|from| ModuleOptimizer {
+                kind: kind.clone(),
+                modules: (from..(from + served).min(count)).collect(),
+            })
+            .collect();
+        self
     }
 }
 

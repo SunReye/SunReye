@@ -24,7 +24,7 @@ fn string(azimuth: f64, modules: u16) -> PvString {
         tilt: 35.0,
         azimuth,
     };
-    PvString::on_one_plane(MODULE, plane, modules, 0, 2.0)
+    PvString::on_one_plane(MODULE, plane, modules, 2.0)
 }
 
 /// 16 south and 16 north in parallel on one input, 14 south on another; a second inverter with
@@ -322,7 +322,6 @@ fn shaded() -> Layout {
                 tilt: 35.0,
                 azimuth: 0.0,
             },
-            optimized: false,
             place: Some(Place {
                 centre: [1.2 * f64::from(m), 0.0, 5.0],
                 landscape: false,
@@ -336,7 +335,7 @@ fn shaded() -> Layout {
                 limits: None,
                 strings: vec![PvString {
                     module: MODULE,
-                    optimizer: None,
+                    optimizers: vec![],
                     modules,
                     loss: 2.0,
                 }],

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 use std::str::FromStr;
 
-use crate::ModuleType;
+use crate::{Conversion, ModuleType, OptimizerInputs, OptimizerType};
 
 pub struct Row(HashMap<String, String>);
 
@@ -55,4 +55,23 @@ pub fn assert_peak(actual: f64, expected: f64, what: &str) {
         (actual - expected).abs() <= 1e-6 * expected.abs().max(1.0),
         "{what}: {actual} != pvlib {expected}"
     );
+}
+
+/// ADR 17's optimizer as a type: 99 %, nothing bounding it.
+pub fn adr_17() -> OptimizerType {
+    OptimizerType {
+        maker: "ADR".into(),
+        model: "17".into(),
+        maker_country: None,
+        made_in: None,
+        modules_served: 1,
+        max_input_voltage: f64::INFINITY,
+        max_input_current: f64::INFINITY,
+        max_input_power: f64::INFINITY,
+        max_output_voltage: f64::INFINITY,
+        max_output_current: f64::INFINITY,
+        conversion: Conversion::BuckAndBoost,
+        inputs: OptimizerInputs::Tracked,
+        efficiency: 99.0,
+    }
 }
