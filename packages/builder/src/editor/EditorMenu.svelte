@@ -64,6 +64,7 @@
 
 <div
   role="menu"
+  tabindex="-1"
   aria-label={m.editor_menu()}
   class="canvas-chip absolute flex max-h-[calc(100%-6rem)] min-w-40 flex-col overflow-y-auto rounded-md p-1 text-sm ring-1 ring-border/60 elevation-1"
   style:left="min({menu.at[0]}px, calc(100% - 11rem))"
