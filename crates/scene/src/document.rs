@@ -489,13 +489,7 @@ fn placed(document: &Document) -> Result<(), Refusal> {
             width,
             object,
             ..
-        } => {
-            offset >= 0.0
-                && width > 0.0
-                && object
-                    .as_ref()
-                    .is_none_or(|object| items::sound(object, width))
-        }
+        } => offset >= 0.0 && width > 0.0 && object.as_ref().is_none_or(items::sound),
         Item::Roof { object, .. } => object.as_ref().is_none_or(lying::sound),
     };
 

@@ -123,6 +123,34 @@ fn an_inverter_is_judged_alone_an_opening_beside_it_is_not_refused() {
 }
 
 #[test]
+fn an_inverter_past_its_walls_end_is_refused_and_it_is_never_resized() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+    let at = |offset: f64| {
+        json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": "inverter", "device": 7},
+            "place": {"part": 2, "edge": 8, "offset": offset},
+        })
+    };
+
+    // The south wall is 10 m long.
+    assert_eq!(
+        apply(&mut engine, &at(9.6)),
+        refused(Code::PastWallEnd, &[8])
+    );
+    apply(&mut engine, &at(9.5)).unwrap();
+    let before = engine.save().unwrap();
+
+    assert_eq!(
+        engine.apply(&super::resize::resize(
+            r#""id":13,"handle":"width","value":0.8"#
+        )),
+        refused(Code::WrongKind, &[13])
+    );
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
 fn delete_removes_an_inverter_and_one_step_undoes_it() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     let bare = engine.save().unwrap();
@@ -201,7 +229,7 @@ fn a_ray_strikes_an_inverter_and_the_elements_list_it_with_its_device() {
 }
 
 #[test]
-fn a_document_with_two_inverters_for_one_device_or_one_off_its_usual_size_is_refused() {
+fn a_document_with_two_inverters_for_one_device_is_refused_and_one_reads_its_kind_s_width() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
 
     apply(&mut engine, &inverter(7, 1)).unwrap();
@@ -218,15 +246,11 @@ fn a_document_with_two_inverters_for_one_device_or_one_off_its_usual_size_is_ref
             ids: vec![Id(14)]
         })
     );
-    assert_eq!(
-        loaded
-            .load(&saved.replace(r#""offset":1.2,"width":0.5"#, r#""offset":1.2,"width":0.6"#))
-            .map(|_| ()),
-        Err(crate::Refusal {
-            code: Code::InvalidNumber,
-            ids: vec![Id(14)]
-        })
-    );
+    // Its width is its kind's, whatever was stored: a size changed later opens every document.
+    loaded
+        .load(&saved.replace(r#""offset":1.2,"width":0.5"#, r#""offset":1.2,"width":0.6"#))
+        .unwrap();
+    assert_eq!(read(&loaded, 14)["width"], json!(0.5));
     assert_eq!(
         loaded
             .load(&saved.replace(r#""equipment":"inverter""#, r#""equipment":"toaster""#))

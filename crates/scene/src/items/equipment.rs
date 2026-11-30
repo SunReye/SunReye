@@ -68,11 +68,6 @@ impl Equipment {
         self.kind.size()[0]
     }
 
-    /// Whether `width` is its kind's: no other is ever stored.
-    pub fn sized(self, width: f64) -> bool {
-        (width - self.width()).abs() < NEAR
-    }
-
     /// Why it does not hang over `span` of `wall`; none where it does. Other items are not
     /// looked at: it is judged alone.
     pub fn broken(wall: &Wall, span: [f64; 2]) -> Option<Code> {

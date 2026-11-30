@@ -43,7 +43,8 @@ pub struct Stood {
 }
 
 impl Stood {
-    /// `item` where it is a wall item of a kind; none for one that is only a place.
+    /// `item` where it is a wall item of a kind; none for one that is only a place. An
+    /// equipment object is its kind's width, whatever was stored.
     pub const fn of(item: &Item) -> Option<Self> {
         match *item {
             Item::Wall {
@@ -58,7 +59,10 @@ impl Stood {
                 part,
                 edge,
                 offset,
-                width,
+                width: match object {
+                    WallKind::Equipment(equipment) => equipment.width(),
+                    WallKind::Opening(_) | WallKind::Balcony(_) => width,
+                },
                 object,
             }),
             Item::Wall { object: None, .. } | Item::Roof { .. } => None,
@@ -83,13 +87,13 @@ impl Stood {
     }
 }
 
-/// Whether `object`, `width` wide, has the sizes its kind needs, whatever wall it stands on:
-/// one without could not have been added.
-pub fn sound(object: &WallKind, width: f64) -> bool {
+/// Whether `object` has the sizes its kind needs, whatever wall it stands on: one without could
+/// not have been added. An equipment object's are its kind's.
+pub const fn sound(object: &WallKind) -> bool {
     match object {
         WallKind::Opening(opening) => opening.sized(),
         WallKind::Balcony(balcony) => balcony.sized(),
-        WallKind::Equipment(equipment) => equipment.sized(width),
+        WallKind::Equipment(_) => true,
     }
 }
 
@@ -357,9 +361,9 @@ pub fn at_spot(wall: &Wall, width: f64, object: WallKind, spot: [f64; 2]) -> (f6
 
             (offset, WallKind::Opening(opening))
         }
-        WallKind::Balcony(_) | WallKind::Equipment(_) => {
-            (Balcony::at_spot(wall, width, spot[0]), object)
-        }
+        WallKind::Balcony(_) => (Balcony::at_spot(wall, width, spot[0]), object),
+        // Never moved to fit: one past its wall's end is refused (ADR 35).
+        WallKind::Equipment(_) => (spot[0] - width / 2.0, object),
     }
 }
 
