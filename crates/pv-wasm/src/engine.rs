@@ -8,9 +8,10 @@
 
 use std::cell::RefCell;
 
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sunreye_pv::{Location, Plan, Results, Weather};
 use sunreye_scene::{Answer, Engine, Id, Landing, Limits, Operation, Ray, Reach, Reading, Refusal};
 
 thread_local! {
@@ -168,6 +169,71 @@ pub fn nearby(handle: u32, reach: &[u8]) -> Vec<u8> {
 pub fn check(handle: u32) -> Vec<u8> {
     with(handle, |engine| {
         frame(&json!({ "ok": engine.check() }), &[])
+    })
+}
+
+/// Where and when the plant's electrical results are asked for: the weather at one instant, in
+/// `pv`'s own units, and the place the plant stands, which a scene does not know (ADR 34).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Instant {
+    latitude: f64,
+    longitude: f64,
+    unix: i64,
+    ghi: f64,
+    dni: f64,
+    dhi: f64,
+    temperature: f64,
+    #[serde(default)]
+    wind: Option<f64>,
+}
+
+/// The plant's electrical results at one instant: the scene compiled into `pv`'s plant, its plan
+/// run under the weather given, as `pv` answers (ADR 34). It edits nothing; answered during a
+/// drag too.
+pub fn results(handle: u32, instant: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Instant>(instant) {
+        Ok(at) => {
+            let place = Location {
+                latitude: at.latitude,
+                longitude: at.longitude,
+            };
+            let weather = Weather {
+                unix: at.unix,
+                ghi: at.ghi,
+                dni: at.dni,
+                dhi: at.dhi,
+                temperature: at.temperature,
+                wind: at.wind,
+            };
+
+            frame(
+                &json!({ "ok": powered(&Plan::compile(&engine.plant()).at(place, &weather)) }),
+                &[],
+            )
+        }
+        Err(reply) => reply,
+    })
+}
+
+/// `results` as the host reads them, in the plant's orders.
+fn powered(results: &Results) -> Value {
+    json!({
+        "strings": results.strings,
+        "inputs": results.inputs.iter().map(|input| json!({
+            "inverter": input.inverter,
+            "input": input.input,
+            "current": input.current,
+            "voltage": input.voltage,
+            "power": input.power,
+        })).collect::<Vec<_>>(),
+        "inverters": results.inverters.iter()
+            .map(|inverter| json!({ "dc": inverter.dc, "ac": inverter.ac }))
+            .collect::<Vec<_>>(),
+        "microInverters": results.micro_inverters.iter()
+            .map(|micro| json!({ "dc": micro.dc, "ac": micro.ac }))
+            .collect::<Vec<_>>(),
+        "acCircuits": results.ac_circuits,
     })
 }
 

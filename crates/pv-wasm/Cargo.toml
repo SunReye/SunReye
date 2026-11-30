@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+sunreye-pv.workspace = true
 sunreye-scene.workspace = true
 
 [lints]

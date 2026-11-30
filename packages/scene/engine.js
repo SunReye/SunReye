@@ -10,6 +10,7 @@ import {
   isLanded,
   isListed,
   isNearby,
+  isPowered,
   isReading,
   isRectangle,
   isSaved,
@@ -48,6 +49,7 @@ import {
  * @property {Ended} engine_undo
  * @property {Ended} engine_redo
  * @property {Ended} engine_elements
+ * @property {Call} engine_results
  * @property {Ended} engine_check
  */
 
@@ -81,6 +83,7 @@ const CALLS = [
   "engine_redo",
   "engine_elements",
   "engine_check",
+  "engine_results",
 ];
 
 /**
@@ -193,7 +196,7 @@ const receiver =
  * The calls that edit nothing: each answers what it tells or its refusal.
  * @param {Readonly<Handle>} exports
  * @param {Send} send
- * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby">}
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results">}
  */
 const toldBy = (exports, send) => ({
   rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
@@ -205,6 +208,7 @@ const toldBy = (exports, send) => ({
   inputs: (device) => send(exports.engine_inputs, JSON.stringify(device), isCounted).header.ok,
   pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
   nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
+  results: (instant) => send(exports.engine_results, JSON.stringify(instant), isPowered).header.ok,
 });
 
 /**
