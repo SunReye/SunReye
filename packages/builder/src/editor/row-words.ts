@@ -40,6 +40,7 @@ const ITEM_TITLES = new Map<string, () => string>([
   ["module", m.editor_module],
   ["moduleField", m.editor_module_field],
   ["optimizer", m.editor_kind_optimizer],
+  ["microInverter", m.editor_kind_micro_inverter],
 ]);
 
 /** What an obstacle is called where no row names it, as its rows are. */

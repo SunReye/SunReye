@@ -22,6 +22,7 @@ mod ground;
 mod items;
 mod kept;
 mod landing;
+mod micro_inverters;
 mod modules;
 mod nearby;
 mod ops;

@@ -9,7 +9,7 @@ import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
-import type { OptimizerAction } from "./optimizer-actions.ts";
+import type { DeviceAction } from "./device-actions.ts";
 import type { WireAction } from "./wire-actions.ts";
 
 /** What the menu offers for a selection. */
@@ -39,7 +39,7 @@ export type Choice =
   | Grounding
   | FaceModuling
   | WireAction
-  | OptimizerAction
+  | DeviceAction
   | "step"
   | "makeRoof";
 
@@ -47,7 +47,7 @@ export interface Item {
   readonly action: Choice;
   /** Where it cannot be done: why. */
   readonly why?: Why;
-  /** The string a wiring item wires into, or the optimizer type it attaches, by its name. */
+  /** The string a wiring item wires into, or the optimizer or micro-inverter type it attaches, by its name. */
   readonly name?: string;
 }
 
@@ -101,6 +101,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "module",
     "moduleField",
     "optimizer",
+    "microInverter",
     ...GROUND,
   ],
   properties: [],

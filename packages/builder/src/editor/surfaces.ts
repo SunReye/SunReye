@@ -2,7 +2,14 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Datasheet, OptimizerType, Ray, Refused } from "@sunreye/scene";
+import type {
+  Answer,
+  Datasheet,
+  MicroInverterType,
+  OptimizerType,
+  Ray,
+  Refused,
+} from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
@@ -50,6 +57,7 @@ export interface Surfacing extends Opened {
   readonly root: string;
   readonly library?: readonly Datasheet[] | undefined;
   readonly optimizers?: readonly OptimizerType[] | undefined;
+  readonly microInverters?: readonly MicroInverterType[] | undefined;
   readonly devices?: readonly Inverter[] | undefined;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
@@ -98,6 +106,7 @@ export class Surfaces {
       engine,
       devices: reach.devices ?? [],
       optimizers: reach.optimizers,
+      microInverters: reach.microInverters,
     });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;

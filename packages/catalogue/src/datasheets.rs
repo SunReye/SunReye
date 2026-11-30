@@ -1,12 +1,12 @@
 //! The datasheet catalogue's format and checks (ADR 27).
 //!
-//! Inverter, battery and optimizer types copied from a maker's datasheet, under the module catalogue's rules
-//! (ADR 17). This repository holds the format; the collected entries are `SunReye Plan`'s
+//! Inverter, battery, optimizer and micro-inverter types copied from a maker's datasheet, under
+//! the module catalogue's rules (ADR 17). This repository holds the format; the collected entries are `SunReye Plan`'s
 //! (ADR 25).
 
 use serde::{Deserialize, Serialize};
 
-use sunreye_pv::{BatteryType, InverterType, MpptInput, OptimizerType};
+use sunreye_pv::{BatteryType, InverterType, MicroInverterType, MpptInput, OptimizerType};
 
 use crate::Invalid;
 
@@ -36,6 +36,14 @@ pub struct BatteryEntry {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OptimizerEntry {
     pub optimizer: OptimizerType,
+}
+
+/// One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MicroInverterEntry {
+    pub micro_inverter: MicroInverterType,
 }
 
 /// The profile, and its variant where the family has one per model (ADR 5), that reads an
@@ -109,6 +117,19 @@ impl OptimizerEntry {
     }
 }
 
+impl MicroInverterEntry {
+    /// # Errors
+    /// A value is out of its range.
+    pub fn check(&self) -> Result<(), Invalid> {
+        let t = &self.micro_inverter;
+        let field = seat(t.maker_country.as_ref())
+            .or_else(|| t.unphysical())
+            .or_else(|| implausible_micro_inverter(t))
+            .map(|field| format!("microInverter/{field}"));
+        refuse(&t.model, field)
+    }
+}
+
 /// A type may leave its maker's seat out; a catalogue entry names it.
 fn seat(maker_country: Option<&String>) -> Option<String> {
     maker_country.is_none().then(|| "makerCountry".to_owned())
@@ -153,6 +174,24 @@ fn implausible_optimizer(t: &OptimizerType) -> Option<String> {
     ]
     .into_iter()
     .find_map(|(field, within)| (!within).then(|| field.to_owned()))
+}
+
+/// The first value of a physical micro-inverter type that a datasheet would not print.
+fn implausible_micro_inverter(t: &MicroInverterType) -> Option<String> {
+    let named = [
+        ("acRating", (100.0..=5000.0).contains(&t.ac_rating)),
+        ("efficiency", (80.0..100.0).contains(&t.efficiency)),
+        ("maxOnCircuit", t.max_on_circuit <= 100),
+    ]
+    .into_iter()
+    .find_map(|(field, within)| (!within).then(|| field.to_owned()));
+    named.or_else(|| {
+        let at = t
+            .inputs
+            .iter()
+            .position(|i| !(1.0..=100.0).contains(&i.max_current) || i.max_voltage > 1500.0)?;
+        Some(format!("inputs/{at}/maxCurrent"))
+    })
 }
 
 /// The first value of a physical battery type that a datasheet would not print.

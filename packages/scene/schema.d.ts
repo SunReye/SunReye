@@ -125,6 +125,65 @@ export interface components {
              */
             readonly document: string;
         };
+        /** @description One micro-inverter input's limits on a datasheet. */
+        readonly MicroInput: {
+            /**
+             * Format: double
+             * @description Amperes.
+             */
+            readonly maxCurrent: number;
+            /**
+             * Format: double
+             * @description The most volts the input takes, above the window's top.
+             */
+            readonly maxVoltage: number;
+            /** Format: double */
+            readonly mpptMaxVoltage: number;
+            /**
+             * Format: double
+             * @description The MPPT window, in volts.
+             */
+            readonly mpptMinVoltage: number;
+            /**
+             * Format: double
+             * @description Volts.
+             */
+            readonly startVoltage: number;
+        };
+        /**
+         * @description One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one
+         *     input each.
+         */
+        readonly MicroInverterType: {
+            /**
+             * Format: double
+             * @description Watts of AC output at its rating.
+             */
+            readonly acRating: number;
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            readonly efficiency: number;
+            /** @description One per module served, in the order its modules are attached. */
+            readonly inputs: readonly components["schemas"]["MicroInput"][];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            readonly madeIn?: string | null;
+            readonly maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            readonly makerCountry?: string | null;
+            /**
+             * Format: int32
+             * @description The most that may share one AC circuit (ADR 34).
+             */
+            readonly maxOnCircuit: number;
+            readonly model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            readonly modulesServed: number;
+        };
         readonly ModuleType: components["schemas"]["Datasheet"] & {
             /**
              * Format: int32
@@ -294,6 +353,8 @@ export type Datasheet = components['schemas']['Datasheet'];
 export type InverterType = components['schemas']['InverterType'];
 export type Layout = components['schemas']['Layout'];
 export type LayoutChange = components['schemas']['LayoutChange'];
+export type MicroInput = components['schemas']['MicroInput'];
+export type MicroInverterType = components['schemas']['MicroInverterType'];
 export type ModuleType = components['schemas']['ModuleType'];
 export type MpptInput = components['schemas']['MpptInput'];
 export type OptimizerInputs = components['schemas']['OptimizerInputs'];

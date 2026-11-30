@@ -2,15 +2,8 @@
 // input, under each input its strings with colour and module count; strings on no input apart,
 // "ohne Eingang". It is the layout form too: a string without placed modules takes a typed count,
 // tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
-import type {
-  Check,
-  Element,
-  Engine,
-  Id,
-  ModuleValues,
-  ProfileLimits,
-  StringValues,
-} from "@sunreye/scene";
+import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
+import { unwiredOf } from "./unwired.ts";
 
 /** An inverter the host hands the editor: one of the plant's devices, a pending one included,
  * and its profile's limits where it has a profile. */
@@ -209,30 +202,6 @@ export function wiringOf(
     unwiredFaces: facesOf(engine, elements, unwired),
   };
 }
-
-/** The modules among `elements` that `engine` reads as `kept`, in id order. */
-export function modulesWhere(
-  engine: Pick<Engine, "read">,
-  elements: readonly Element[],
-  kept: (module: ModuleValues) => boolean,
-): readonly Id[] {
-  const modules = elements.flatMap(({ id, kind }) => (kind === "module" ? [id] : []));
-  const reading = modules.length === 0 ? undefined : engine.read(modules);
-
-  if (reading === undefined || "refused" in reading) return [];
-
-  return modules.filter((id) => {
-    const value = reading.derived.get(id);
-
-    return value?.kind === "module" && kept(value);
-  });
-}
-
-/** The unwired modules among `elements`, as `engine` reads them, in id order. */
-export const unwiredOf = (
-  engine: Pick<Engine, "read">,
-  elements: readonly Element[],
-): readonly Id[] => modulesWhere(engine, elements, ({ string }) => string === undefined);
 
 /** Face `face`'s place among its building's faces in `elements`, from 1. */
 function numberOf(elements: readonly Element[], face: Id): number {

@@ -1882,6 +1882,69 @@ export interface components {
             /** @description `connection`, `device`, `index`, `location`, `viewer`, `token`, `topology`, `enable`, `profile`, `tariff`, `layout` or `investment`. */
             subject: string;
         };
+        /** @description One micro-inverter input's limits on a datasheet. */
+        MicroInput: {
+            /**
+             * Format: double
+             * @description Amperes.
+             */
+            maxCurrent: number;
+            /**
+             * Format: double
+             * @description The most volts the input takes, above the window's top.
+             */
+            maxVoltage: number;
+            /** Format: double */
+            mpptMaxVoltage: number;
+            /**
+             * Format: double
+             * @description The MPPT window, in volts.
+             */
+            mpptMinVoltage: number;
+            /**
+             * Format: double
+             * @description Volts.
+             */
+            startVoltage: number;
+        };
+        /** @description One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter. */
+        MicroInverterEntry: {
+            microInverter: components["schemas"]["MicroInverterType"];
+        };
+        /**
+         * @description One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one
+         *     input each.
+         */
+        MicroInverterType: {
+            /**
+             * Format: double
+             * @description Watts of AC output at its rating.
+             */
+            acRating: number;
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            efficiency: number;
+            /** @description One per module served, in the order its modules are attached. */
+            inputs: components["schemas"]["MicroInput"][];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            madeIn?: string | null;
+            maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            makerCountry?: string | null;
+            /**
+             * Format: int32
+             * @description The most that may share one AC circuit (ADR 34).
+             */
+            maxOnCircuit: number;
+            model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            modulesServed: number;
+        };
         /** @description The module catalogue's sheets, as the admin picks a datasheet to add as a module type. */
         ModuleCatalogue: {
             sheets: components["schemas"]["Sheet"][];
@@ -2350,13 +2413,14 @@ export interface components {
         };
         /**
          * @description The models one maker's datasheet prints: a module sheet's power classes, or its inverters,
-         *     batteries and optimizers.
+         *     batteries, optimizers and micro-inverters.
          */
         Sheet: {
             batteries?: components["schemas"]["BatteryEntry"][];
             inverters?: components["schemas"]["InverterEntry"][];
             /** @description A module sheet names its maker and series; an inverter or battery type names its own. */
             maker?: string | null;
+            microInverters?: components["schemas"]["MicroInverterEntry"][];
             modules?: components["schemas"]["Datasheet"][];
             optimizers?: components["schemas"]["OptimizerEntry"][];
             series?: string | null;

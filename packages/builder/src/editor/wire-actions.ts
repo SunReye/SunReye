@@ -4,7 +4,8 @@
 import type { Element, Engine, Hit, Id, Operation } from "@sunreye/scene";
 import { faceUnder } from "./roof.ts";
 import type { Filter } from "./filter.ts";
-import { facesOf, unwiredOf } from "./strings.ts";
+import { facesOf } from "./strings.ts";
+import { unwiredOf } from "./unwired.ts";
 
 /** Wires the modules to wire into string `id`. */
 export type WireInto = `wire.into.${number}`;

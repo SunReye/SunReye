@@ -21,7 +21,9 @@
   } = $props();
 
   const label = $derived(
-    field.kind === "number" ? `${field.label()} (${field.unit})` : field.label(),
+    field.kind === "number" && field.unit !== ""
+      ? `${field.label()} (${field.unit})`
+      : field.label(),
   );
 </script>
 

@@ -8,6 +8,7 @@ use sunreye_pv::{BatteryType, InverterType};
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
+use crate::micro_inverters::{self, MicroInverter};
 use crate::modules::{ModuleField, ModuleType};
 use crate::optimizers::{self, Optimizer};
 use crate::strings::PvString;
@@ -34,6 +35,12 @@ pub struct Scene {
     /// The optimizers on its modules (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub optimizers: Vec<Optimizer>,
+    /// The micro-inverter types its micro-inverters are of, by value (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub micro_inverter_types: Vec<micro_inverters::Type>,
+    /// The micro-inverters on its modules (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub micro_inverters: Vec<MicroInverter>,
     /// The strings, which the core derives its rows from (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub strings: Vec<PvString>,
@@ -362,6 +369,8 @@ impl Scene {
         let types = self.module_types.iter().map(|module_type| module_type.id);
         let optimizer_types = self.optimizer_types.iter().map(|held| held.id);
         let optimizers = self.optimizers.iter().map(|optimizer| optimizer.id);
+        let micro_types = self.micro_inverter_types.iter().map(|held| held.id);
+        let micros = self.micro_inverters.iter().map(|micro| micro.id);
         let strings = self.strings.iter().map(|string| string.id);
 
         self.buildings
@@ -371,6 +380,8 @@ impl Scene {
             .chain(types)
             .chain(optimizer_types)
             .chain(optimizers)
+            .chain(micro_types)
+            .chain(micros)
             .chain(strings)
             .collect()
     }

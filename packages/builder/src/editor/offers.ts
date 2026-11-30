@@ -21,13 +21,13 @@ import {
   orientationOn,
 } from "./face-modules.ts";
 import type { FaceModuling, Laying } from "./face-modules.ts";
-import { isOptimizerAction, optimizable, optimized } from "./optimizer-actions.ts";
-import type { OptimizerAction } from "./optimizer-actions.ts";
+import { deviceable, deviced, isDeviceAction } from "./device-actions.ts";
+import type { DeviceAction } from "./device-actions.ts";
 import { autoStringable, type WireAuto } from "./wire-actions.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, an
- * obstacle, a face's modules, or optimizers on modules. */
-export type Offered = Ready | Adding | AddingRoofItem | Grounding | FaceModuling | OptimizerAction;
+ * obstacle, a face's modules, or optimizers and micro-inverters on modules. */
+export type Offered = Ready | Adding | AddingRoofItem | Grounding | FaceModuling | DeviceAction;
 
 export const isOffered = (action: string): action is Offered =>
   isReady(action) ||
@@ -35,7 +35,7 @@ export const isOffered = (action: string): action is Offered =>
   isAddingRoofItem(action) ||
   isGrounding(action) ||
   isFaceModuling(action) ||
-  isOptimizerAction(action);
+  isDeviceAction(action);
 
 export interface Offering {
   readonly engine: Readonly<Engine>;
@@ -113,7 +113,7 @@ export class Offers {
 
     if (isGrounding(offered)) return this.#ground.offers(shown.menu !== undefined);
 
-    if (isOptimizerAction(offered)) return this.#reach.picks.selected.length > 0;
+    if (isDeviceAction(offered)) return this.#reach.picks.selected.length > 0;
 
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
@@ -127,7 +127,7 @@ export class Offers {
     else if (isAddingRoofItem(offered)) addRoofItem(offered, menu, this.#reach);
     else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach, this.#laying);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
-    else if (isOptimizerAction(offered)) optimized(offered, this.#reach);
+    else if (isDeviceAction(offered)) deviced(offered, this.#reach);
     else add(offered, menu, this.#reach);
   }
 
@@ -144,7 +144,7 @@ export class Offers {
       ...addable(struck, this.#reach),
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
-      ...optimizable(struck, this.#reach),
+      ...deviceable(struck, this.#reach),
       ...autoStringable(struck, engine, picks.known.elements, picks.filter),
       ...this.#ground.menu(struck, ray),
     ];

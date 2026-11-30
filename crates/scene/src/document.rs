@@ -9,8 +9,8 @@ use crate::ground::OnGround;
 use crate::items::{self, lying};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
 use crate::{Code, Id, Refusal};
+use crate::{micro_inverters, optimizers, strings};
 use crate::{modules, roof};
-use crate::{optimizers, strings};
 
 const VERSION: u64 = 1;
 
@@ -129,6 +129,7 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     fielded(document)?;
     strung(document)?;
     optimized(document)?;
+    micro_inverted(document)?;
     grounded(document)
 }
 
@@ -232,6 +233,65 @@ fn optimized(document: &Document) -> Result<(), Refusal> {
                 wanted != Some(optimizer.modules.len()) || strings.any(|one| Some(one) != first)
             })
             .map(|optimizer| optimizer.id),
+    )
+}
+
+/// Refuses what `attach` could not have made of a micro-inverter (ADR 34): a type a datasheet
+/// would not print, a micro-inverter of a type the document lacks, serving a module it lacks or
+/// one that has a device already, serving another number of modules than its type, or serving a
+/// module that is in a string.
+fn micro_inverted(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let micros = || scene.micro_inverters.iter();
+    let modules: Vec<Id> = scene
+        .buildings
+        .iter()
+        .flat_map(|building| &building.fields)
+        .flat_map(|field| &field.modules)
+        .map(|module| module.id)
+        .collect();
+    let served: Vec<Id> = micros().flat_map(|micro| micro.modules.clone()).collect();
+    let devices: Vec<Id> = served
+        .iter()
+        .copied()
+        .chain(
+            scene
+                .optimizers
+                .iter()
+                .flat_map(|optimizer| optimizer.modules.clone()),
+        )
+        .collect();
+
+    refuse(
+        Code::InvalidNumber,
+        scene
+            .micro_inverter_types
+            .iter()
+            .filter(|held| held.datasheet.unphysical().is_some())
+            .map(|held| held.id),
+    )?;
+    refuse(
+        Code::UnknownId,
+        micros()
+            .map(|micro| micro.r#type)
+            .filter(|&id| micro_inverters::datasheet(scene, id).is_none())
+            .chain(served.iter().copied().filter(|id| !modules.contains(id))),
+    )?;
+    refuse(Code::DuplicateId, twice(&devices))?;
+    refuse(
+        Code::MalformedDocument,
+        micros()
+            .filter(|micro| {
+                let wanted = micro_inverters::datasheet(scene, micro.r#type)
+                    .map(|datasheet| usize::from(datasheet.modules_served));
+
+                wanted != Some(micro.modules.len())
+                    || micro
+                        .modules
+                        .iter()
+                        .any(|&id| strings::of(scene, id).is_some())
+            })
+            .map(|micro| micro.id),
     )
 }
 
