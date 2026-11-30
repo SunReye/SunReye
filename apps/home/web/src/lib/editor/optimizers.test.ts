@@ -1,5 +1,5 @@
 /// <reference types="bun" />
-// Devices in the editor (ADR 34, #969): their types on the Modules level, from the library or
+// Optimizers in the editor (ADR 34, #969): their types on the Modules level, from the library or
 // entered by hand, attached from the menu, seen and changed on a module's page, a marker on their
 // modules, and picked in Verdrahtung. Each step is one undo step. Every test names its mode
 // (ADR 31).
