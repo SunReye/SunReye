@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::mppt::Mppt;
+use crate::string::Str;
 use crate::{COLD, InverterType, ModuleType, MpptLimits, open_circuit_voltage};
 
 /// The cell temperature in °C a string's lowest maximum-power voltage is reckoned at.
@@ -87,65 +89,6 @@ pub fn peak_voltage(module: &ModuleType, modules: u16, temperature: f64) -> f64 
     per_module * f64::from(modules)
 }
 
-/// How string `string` leaves the window of its input.
-fn window(
-    string: usize,
-    (module, modules): (&ModuleType, u16),
-    limits: &MpptLimits,
-) -> Vec<Sizing> {
-    let open = open_circuit_voltage(module, modules, COLD);
-    let start = (open < limits.start_voltage).then_some(Sizing::Start {
-        string,
-        volts: open,
-        limit: limits.start_voltage,
-    });
-    let hot = peak_voltage(module, modules, HOT);
-    let low = (hot < limits.min_voltage).then_some(Sizing::Low {
-        string,
-        volts: hot,
-        limit: limits.min_voltage,
-    });
-    let cold = peak_voltage(module, modules, COLD);
-    let high = (cold > limits.max_voltage).then_some(Sizing::High {
-        string,
-        volts: cold,
-        limit: limits.max_voltage,
-    });
-    [start, low, high].into_iter().flatten().collect()
-}
-
-/// What the strings in parallel on one input do to it together.
-fn shared(
-    device: u32,
-    input: u32,
-    strings: &[(&Wired, &ModuleType)],
-    limits: &MpptLimits,
-) -> Vec<Sizing> {
-    let amperes: f64 = strings.iter().map(|(_, module)| module.isc).sum();
-    let current = (amperes > limits.max_current).then_some(Sizing::Current {
-        device,
-        input,
-        amperes,
-        limit: limits.max_current,
-    });
-    let uneven = strings
-        .windows(2)
-        .any(|pair| matches!(pair, [(a, _), (b, _)] if a.modules != b.modules))
-        .then_some(Sizing::Uneven { device, input });
-    [current, uneven].into_iter().flatten().collect()
-}
-
-/// Whether string `string`'s open-circuit voltage at −10 °C exceeds `limit`, the inverter's
-/// maximum DC input voltage.
-fn open(string: usize, (module, modules): (&ModuleType, u16), limit: f64) -> Option<Sizing> {
-    let volts = open_circuit_voltage(module, modules, COLD);
-    (volts > limit).then_some(Sizing::Open {
-        string,
-        volts,
-        limit,
-    })
-}
-
 /// Every MPPT window warning of `strings`.
 ///
 /// Each string's own come first in the layout's order, then each input's by device and input.
@@ -175,15 +118,15 @@ pub fn window_warnings(
             None => Vec::new(),
             Some(None) => vec![Sizing::NoInput { string }],
             Some(Some(_)) if wired.modules == 0 => Vec::new(),
-            Some(Some(found)) => window(string, of, found),
+            Some(Some(found)) => Mppt::check(string, of, found),
         };
         let maximum = inverters
             .get(&device)
             .and_then(|inverter| inverter.max_input_voltage);
-        found.extend(maximum.and_then(|limit| open(string, of, limit)));
+        found.extend(maximum.and_then(|limit| Str::check(string, module, wired.modules, limit)));
         found
     });
-    let mut inputs: BTreeMap<(u32, u32), Vec<(&Wired, &ModuleType)>> = BTreeMap::new();
+    let mut inputs: BTreeMap<(u32, u32), Vec<(&ModuleType, u16)>> = BTreeMap::new();
     for wired in strings.iter().filter(|wired| wired.modules > 0) {
         if let (Some(device), Some(input), Some(module)) =
             (wired.device, wired.input, wired.module.as_ref())
@@ -191,13 +134,15 @@ pub fn window_warnings(
             inputs
                 .entry((device, input))
                 .or_default()
-                .push((wired, module));
+                .push((module, wired.modules));
         }
     }
     let together = inputs.iter().flat_map(|((device, input), on)| {
         limits(*device, *input)
             .flatten()
-            .map_or_else(Vec::new, |found| shared(*device, *input, on, found))
+            .map_or_else(Vec::new, |found| {
+                Mppt::check_shared((*device, *input), on, found)
+            })
     });
     own.chain(together).collect()
 }
