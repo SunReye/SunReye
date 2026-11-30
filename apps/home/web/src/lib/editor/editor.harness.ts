@@ -103,7 +103,7 @@ export interface Bench {
 
 /** What a test may open an editor with beside its document. */
 export type Benched = Partial<
-  Pick<Opening, "canvases" | "views" | "filters" | "drafts" | "library" | "devices">
+  Pick<Opening, "canvases" | "views" | "filters" | "drafts" | "library" | "optimizers" | "devices">
 >;
 
 /** An editor on a fresh engine, opened on `document` where one is stored. */

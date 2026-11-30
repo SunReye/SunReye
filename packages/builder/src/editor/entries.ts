@@ -1,6 +1,6 @@
 // A value entered in the inspector (#908, #941, #944, #945): its foot's day, or one of an
 // element's numbers or properties, set by one operation as one undo step.
-import type { Datasheet, Id, Operation, Property } from "@sunreye/scene";
+import type { Datasheet, Id, Operation, OptimizerType, Property } from "@sunreye/scene";
 import { isSizing, sizing, type Sizing } from "./adding.ts";
 import type { Laying } from "./face-modules.ts";
 import type { Known } from "./known.ts";
@@ -13,6 +13,7 @@ export type Entry =
   | { readonly laying: Partial<Laying> }
   /** A module type added to the document by value, or one deleted from it by id. */
   | { readonly moduleType: Datasheet }
+  | { readonly optimizerType: OptimizerType }
   | { readonly deleteType: Id }
   /** A string added by its name, or one deleted by id (ADR 34). */
   | { readonly addString: string }
@@ -20,6 +21,9 @@ export type Entry =
   /** Modules wired into a string or a new one, or unwired (ADR 31). */
   | { readonly wire: readonly Id[]; readonly into: Id | "new" }
   | { readonly unwire: readonly Id[] }
+  /** Modules grouped into optimizers of a type, or an optimizer taken off its modules (ADR 34). */
+  | { readonly attach: readonly Id[]; readonly type: Id }
+  | { readonly detach: Id }
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
@@ -35,6 +39,13 @@ type Numbered = Extract<Entry, { readonly field: unknown }>;
 /** An entry of the editor's own, which no operation sets. */
 type Own = { readonly day: string } | { readonly laying: unknown };
 
+/** An entry that wires modules or attaches a device to them. */
+type Wired =
+  | { readonly wire: unknown }
+  | { readonly unwire: unknown }
+  | { readonly attach: unknown }
+  | { readonly detach: unknown };
+
 /** The operation of an entry that adds or deletes a type or a string. */
 function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
   if ("property" in entry) return { op: "set", ...entry };
@@ -42,13 +53,27 @@ function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
   if ("moduleType" in entry)
     return { op: "addType", type: { kind: "module", ...entry.moduleType } };
 
+  if ("optimizerType" in entry)
+    return { op: "addType", type: { kind: "optimizer", ...entry.optimizerType } };
+
   if ("addString" in entry) return { op: "addString", name: entry.addString };
 
+  if ("deleteType" in entry) return { op: "delete", ids: [entry.deleteType] };
+
+  if ("deleteString" in entry) return { op: "delete", ids: [entry.deleteString] };
+
+  return wiredOf(entry);
+}
+
+/** The operation of an entry that wires modules or attaches a device to them. */
+function wiredOf(entry: Extract<Entry, Wired>): Operation {
   if ("wire" in entry) return { op: "wire", ids: entry.wire, into: entry.into };
 
   if ("unwire" in entry) return { op: "unwire", ids: entry.unwire };
 
-  return { op: "delete", ids: ["deleteType" in entry ? entry.deleteType : entry.deleteString] };
+  if ("attach" in entry) return { op: "attach", ids: entry.attach, type: entry.type };
+
+  return { op: "delete", ids: [entry.detach] };
 }
 
 /** The operation that sets an element's number or property: a part's eave height and an

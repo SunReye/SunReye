@@ -120,4 +120,10 @@ export type Property =
        * field). An id of another kind is `wrong_kind`, an unknown one `unknown_id`, naming it. */
       readonly property: "moduleType";
       readonly value?: Id;
+    }
+  | {
+      /** An optimizer's type: one the document carries serving as many modules as it has, else
+       * `modules_left_over` naming the optimizer. An id of another kind is `wrong_kind`. */
+      readonly property: "optimizerType";
+      readonly value: Id;
     };

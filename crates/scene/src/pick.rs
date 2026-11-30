@@ -11,7 +11,7 @@ use parry3d_f64::query::Ray as Cast;
 use crate::flat::{self, NEAR};
 use crate::kept::{Kept, Surfaces};
 use crate::scene::{Building, Part, Scene};
-use crate::{Code, Id, Refusal, roof};
+use crate::{Code, Id, Refusal, optimizers, roof};
 
 /// A ray in the scene: where it starts and the way it runs, x, y, z.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -39,6 +39,9 @@ pub struct Hit {
     /// On a module: its field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<Id>,
+    /// On a module: its optimizer, where it has one (ADR 34), drawn as a marker on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub optimizer: Option<Id>,
 }
 
 /// What kind of element a ray strikes: only these have a surface.
@@ -114,7 +117,12 @@ pub fn struck(
 
         // Of hits equally near, the first building's.
         if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
-            nearest = Some((distance, hit(building, ray, distance, owner)));
+            let mut hit = hit(building, ray, distance, owner);
+
+            hit.optimizer = optimizers::of(scene, hit.id)
+                .filter(|_| hit.kind == Struck::Module)
+                .map(|optimizer| optimizer.id);
+            nearest = Some((distance, hit));
         }
     }
 
@@ -153,6 +161,7 @@ fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
         ],
         wall_spot: None,
         field: None,
+        optimizer: None,
     }
 }
 
@@ -249,6 +258,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         at,
         wall_spot,
         field,
+        optimizer: None,
     }
 }
 

@@ -72,6 +72,40 @@ fn the_benchmarks_south_face_is_filled_and_wired_into_two_strings() {
     assert!(engine.elements().iter().all(|element| element.id.0 < NEXT));
 }
 
+/// Every operation's name, in order.
+const NAMES: [&str; 30] = [
+    "add",
+    "addRoofItem",
+    "addString",
+    "addType",
+    "addWallItem",
+    "attach",
+    "autoString",
+    "delete",
+    "deletePoint",
+    "drawLine",
+    "drawRectangle",
+    "duplicate",
+    "extendFence",
+    "fillFace",
+    "importBuilding",
+    "insertPoint",
+    "layRow",
+    "move",
+    "movePoint",
+    "placeDormer",
+    "placeRoof",
+    "placeTemplate",
+    "resize",
+    "roofFromLines",
+    "rotate",
+    "set",
+    "setOverhang",
+    "setPitch",
+    "unwire",
+    "wire",
+];
+
 #[test]
 fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
     let mut names = Vec::new();
@@ -96,40 +130,7 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
         names.push(name(&scenario.operation));
     }
 
-    assert_eq!(
-        names,
-        [
-            "add",
-            "addRoofItem",
-            "addString",
-            "addType",
-            "addWallItem",
-            "autoString",
-            "delete",
-            "deletePoint",
-            "drawLine",
-            "drawRectangle",
-            "duplicate",
-            "extendFence",
-            "fillFace",
-            "importBuilding",
-            "insertPoint",
-            "layRow",
-            "move",
-            "movePoint",
-            "placeDormer",
-            "placeRoof",
-            "placeTemplate",
-            "resize",
-            "roofFromLines",
-            "rotate",
-            "set",
-            "setOverhang",
-            "setPitch",
-            "unwire",
-            "wire",
-        ]
-    );
+    assert_eq!(names, NAMES);
 }
 
 #[test]

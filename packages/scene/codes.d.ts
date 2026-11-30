@@ -6,6 +6,7 @@ import type { Id } from "./names.d.ts";
 /** Why the engine refused, for the host to word. */
 export type Code =
   | "above_wall_top"
+  | "across_strings"
   | "collapsing_face"
   | "crossed_setback"
   | "crossing_face"
@@ -23,6 +24,8 @@ export type Code =
   | "lacking_input"
   | "malformed_document"
   | "mixed_module_type"
+  | "module_has_device"
+  | "modules_left_over"
   | "negative_overhang"
   | "no_base_edge"
   | "no_drag"

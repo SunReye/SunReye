@@ -1,7 +1,7 @@
 <!--
   A module's, a field's and a roof face's modules in the inspector (ADR 31, ADR 35, #958): a
-  module's orientation, its string (#960) and its removal; a field's module type, the orientation a new module takes,
-  and its removal; a face's laying (EditorFill), Fill face and Clear face. Each is one undo step.
+  module's orientation, its string (#960), its optimizer (#969) and its removal; a field's module type, the orientation a new module takes, and its
+  removal; a face's laying (EditorFill), Fill face and Clear face. Each is one undo step.
 -->
 <script lang="ts">
   import type { Orientation } from "@sunreye/scene";
@@ -10,6 +10,7 @@
   import type { Action, Entry, View } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
   import EditorFill from "./EditorFill.svelte";
+  import EditorOptimizer from "./EditorOptimizer.svelte";
   import { orientationChoices } from "./words.ts";
   import type { Inspected } from "./picking.ts";
   import type { Restring } from "./shelled.ts";
@@ -20,6 +21,7 @@
     fill,
     laying,
     restring,
+    optimized,
     onenter,
     onact,
   }: {
@@ -32,6 +34,8 @@
     laying: View["laying"];
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
+    /** The module or optimizer selected: its optimizer and the types it may take. */
+    optimized?: View["optimizing"]["one"];
     onenter: (entry: Entry) => void;
     onact: (action: Action) => void;
   } = $props();
@@ -90,6 +94,7 @@
       onchoose={strung}
     />
   {/if}
+  <EditorOptimizer {one} {optimized} {onenter} {onact} />
   {@render button(m.editor_module_remove(), "delete")}
 {:else if values?.kind === "moduleField"}
   <EditorChoice

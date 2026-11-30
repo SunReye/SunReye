@@ -1,6 +1,11 @@
-//! Inverter and battery types (ADR 27): datasheet values, refused when unphysical.
+//! Inverter, battery and optimizer types (ADRs 27, 34): datasheet values, refused when
+//! unphysical.
 
-use crate::{BatteryType, InverterType, MpptInput, MpptLimits};
+use serde_json::json;
+
+use crate::{
+    BatteryType, Conversion, InverterType, MpptInput, MpptLimits, OptimizerInputs, OptimizerType,
+};
 
 /// A field's pointer and how to put a bad value in it.
 type Spoil<T> = (&'static str, fn(&mut T));
@@ -159,4 +164,73 @@ fn a_type_reads_back_as_written_and_leaves_an_unknown_origin_out() {
         serde_json::from_value::<BatteryType>(json).unwrap(),
         battery()
     );
+}
+
+/// A two-module optimizer with its inputs in series, made up where the ticket is silent.
+fn optimizer() -> OptimizerType {
+    OptimizerType {
+        maker: "Maker".into(),
+        model: "P2".into(),
+        maker_country: Some("IL".into()),
+        made_in: None,
+        modules_served: 2,
+        max_input_voltage: 125.0,
+        max_input_current: 14.5,
+        max_input_power: 900.0,
+        max_output_voltage: 80.0,
+        max_output_current: 15.0,
+        conversion: Conversion::BuckAndBoost,
+        inputs: OptimizerInputs::Series,
+        efficiency: 98.8,
+    }
+}
+
+#[test]
+fn a_datasheets_optimizer_type_is_physical_and_reads_back_as_written() {
+    let json = serde_json::to_value(optimizer()).unwrap();
+
+    assert_eq!(optimizer().unphysical(), None);
+    assert_eq!(
+        json,
+        json!({
+            "maker": "Maker", "model": "P2", "makerCountry": "IL", "modulesServed": 2,
+            "maxInputVoltage": 125.0, "maxInputCurrent": 14.5, "maxInputPower": 900.0,
+            "maxOutputVoltage": 80.0, "maxOutputCurrent": 15.0, "conversion": "buckAndBoost",
+            "inputs": "series", "efficiency": 98.8
+        })
+    );
+    assert_eq!(
+        serde_json::from_value::<OptimizerType>(json).unwrap(),
+        optimizer()
+    );
+}
+
+#[test]
+fn an_unphysical_optimizer_type_names_its_first_bad_value() {
+    let cases: [Spoil<OptimizerType>; 10] = [
+        ("model", |t| t.model.clear()),
+        ("makerCountry", |t| t.maker_country = Some("ISR".into())),
+        ("modulesServed", |t| t.modules_served = 3),
+        ("modulesServed", |t| t.modules_served = 0),
+        ("maxInputVoltage", |t| t.max_input_voltage = 0.0),
+        ("maxInputCurrent", |t| t.max_input_current = f64::NAN),
+        ("maxInputPower", |t| t.max_input_power = -1.0),
+        ("maxOutputVoltage", |t| t.max_output_voltage = f64::INFINITY),
+        ("maxOutputCurrent", |t| t.max_output_current = 0.0),
+        ("efficiency", |t| t.efficiency = 101.0),
+    ];
+    for (field, spoil) in cases {
+        let mut optimizer = optimizer();
+        spoil(&mut optimizer);
+
+        assert_eq!(optimizer.unphysical().as_deref(), Some(field));
+    }
+}
+
+#[test]
+fn an_optimizer_type_with_a_field_this_schema_does_not_know_is_refused() {
+    let mut optimizer = serde_json::to_value(optimizer()).unwrap();
+    optimizer["rapidShutdown"] = true.into();
+
+    assert!(serde_json::from_value::<OptimizerType>(optimizer).is_err());
 }

@@ -31,6 +31,8 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

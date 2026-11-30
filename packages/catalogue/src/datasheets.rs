@@ -1,12 +1,12 @@
 //! The datasheet catalogue's format and checks (ADR 27).
 //!
-//! Inverter and battery types copied from a maker's datasheet, under the module catalogue's rules
+//! Inverter, battery and optimizer types copied from a maker's datasheet, under the module catalogue's rules
 //! (ADR 17). This repository holds the format; the collected entries are `SunReye Plan`'s
 //! (ADR 25).
 
 use serde::{Deserialize, Serialize};
 
-use sunreye_pv::{BatteryType, InverterType, MpptInput};
+use sunreye_pv::{BatteryType, InverterType, MpptInput, OptimizerType};
 
 use crate::Invalid;
 
@@ -28,6 +28,14 @@ pub struct BatteryEntry {
     pub battery: BatteryType,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<ProfileLink>,
+}
+
+/// One optimizer model (ADR 34): the type picking it adds. No profile reads an optimizer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OptimizerEntry {
+    pub optimizer: OptimizerType,
 }
 
 /// The profile, and its variant where the family has one per model (ADR 5), that reads an
@@ -88,6 +96,19 @@ impl BatteryEntry {
     }
 }
 
+impl OptimizerEntry {
+    /// # Errors
+    /// A value is out of its range.
+    pub fn check(&self) -> Result<(), Invalid> {
+        let t = &self.optimizer;
+        let field = seat(t.maker_country.as_ref())
+            .or_else(|| t.unphysical())
+            .or_else(|| implausible_optimizer(t))
+            .map(|field| format!("optimizer/{field}"));
+        refuse(&t.model, field)
+    }
+}
+
 /// A type may leave its maker's seat out; a catalogue entry names it.
 fn seat(maker_country: Option<&String>) -> Option<String> {
     maker_country.is_none().then(|| "makerCountry".to_owned())
@@ -112,6 +133,26 @@ fn implausible_inverter(t: &InverterType) -> Option<String> {
         let at = t.inputs.iter().position(|i| !current(i))?;
         Some(format!("inputs/{at}/maxCurrent"))
     })
+}
+
+/// The first value of a physical optimizer type that a datasheet would not print.
+fn implausible_optimizer(t: &OptimizerType) -> Option<String> {
+    // The low-voltage directive ends at 1500 V DC.
+    let volts = |v: f64| v <= 1500.0;
+    let amperes = |a: f64| (1.0..=100.0).contains(&a);
+    [
+        ("maxInputVoltage", volts(t.max_input_voltage)),
+        ("maxInputCurrent", amperes(t.max_input_current)),
+        (
+            "maxInputPower",
+            (50.0..=10_000.0).contains(&t.max_input_power),
+        ),
+        ("maxOutputVoltage", volts(t.max_output_voltage)),
+        ("maxOutputCurrent", amperes(t.max_output_current)),
+        ("efficiency", (80.0..100.0).contains(&t.efficiency)),
+    ]
+    .into_iter()
+    .find_map(|(field, within)| (!within).then(|| field.to_owned()))
 }
 
 /// The first value of a physical battery type that a datasheet would not print.

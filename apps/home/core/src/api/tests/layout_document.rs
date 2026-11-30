@@ -118,6 +118,53 @@ async fn a_document_with_modules_and_their_type_is_stored_and_returned_byte_for_
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// `with_modules`, its two modules under one optimizer serving two (ADR 34).
+fn with_an_optimizer() -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+    let modules: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::Module)
+        .map(|element| element.id)
+        .collect();
+    let typed = json!({"op": "addType", "type": {
+        "kind": "optimizer", "maker": "Maker", "model": "P2", "modulesServed": 2,
+        "maxInputVoltage": 125, "maxInputCurrent": 14.5, "maxInputPower": 900,
+        "maxOutputVoltage": 80, "maxOutputCurrent": 15, "conversion": "buck",
+        "inputs": "tracked", "efficiency": 98.8
+    }});
+    let kind = engine
+        .apply(&serde_json::from_value(typed).unwrap())
+        .unwrap()
+        .created[0];
+    let attach = json!({"op": "attach", "ids": modules, "type": kind});
+    engine
+        .apply(&serde_json::from_value(attach).unwrap())
+        .unwrap();
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_an_optimizer_passes_the_core_and_loads_back_still_version_1() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_an_optimizer();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""optimizers":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
 #[tokio::test]
 async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
     let dir = tempfile::tempdir().unwrap();

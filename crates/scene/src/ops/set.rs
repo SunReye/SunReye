@@ -5,6 +5,7 @@ use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
 use crate::modules::{ModuleField, Orientation, fit};
+use crate::optimizers::{self, Optimizer};
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
 use crate::strings::{self, PvString};
 use crate::{Code, Id, Refusal, modules};
@@ -61,6 +62,8 @@ pub enum Property {
     /// A module's, turning it a quarter about its own centre; a field's, the one a new module
     /// takes (ADR 34).
     Orientation(Orientation),
+    /// An optimizer's: a type the document carries serving as many modules (ADR 34).
+    OptimizerType(Id),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -77,6 +80,7 @@ enum Target {
     String,
     Module,
     Field,
+    Optimizer,
     Other,
 }
 
@@ -120,6 +124,7 @@ enum Named {
     Tilt,
     Azimuth,
     Orientation,
+    OptimizerType,
 }
 
 impl TryFrom<Sent> for Set {
@@ -153,6 +158,7 @@ impl TryFrom<Sent> for Set {
             Named::Tilt => Property::Tilt(serde_json::from_value(value)?),
             Named::Azimuth => Property::Azimuth(serde_json::from_value(value)?),
             Named::Orientation => Property::Orientation(serde_json::from_value(value)?),
+            Named::OptimizerType => Property::OptimizerType(serde_json::from_value(value)?),
         };
 
         Ok(Self { ids, property })
@@ -183,6 +189,7 @@ impl Property {
             }
             Self::ModuleType(_) => matches!(target, Target::String | Target::Field),
             Self::Orientation(_) => matches!(target, Target::Module | Target::Field),
+            Self::OptimizerType(_) => target == Target::Optimizer,
         }
     }
 
@@ -228,7 +235,8 @@ impl Property {
             | Self::Count(_)
             | Self::Tilt(_)
             | Self::Azimuth(_)
-            | Self::Orientation(_) => None,
+            | Self::Orientation(_)
+            | Self::OptimizerType(_) => None,
         }
     }
 
@@ -279,6 +287,7 @@ impl Set {
         }
 
         self.stringed(draft.scene)?;
+        self.optimized(draft.scene)?;
 
         for string in &mut draft.scene.strings {
             if self.ids.contains(&string.id) {
@@ -330,6 +339,38 @@ impl Set {
         Ok(())
     }
 
+    /// Gives the optimizers named an optimizer type the document carries (`wrong_kind` naming an
+    /// id of another kind, else `unknown_id`), refused `modules_left_over` for one that serves
+    /// another number of modules than an optimizer named has.
+    fn optimized(&self, scene: &mut Scene) -> Result<(), Refusal> {
+        let Property::OptimizerType(id) = self.property else {
+            return Ok(());
+        };
+        let served = optimizers::datasheet(scene, id)
+            .ok_or_else(|| Refusal::missing(scene.ids().contains(&id), id))?
+            .modules_served;
+        let named = scene
+            .optimizers
+            .iter_mut()
+            .filter(|optimizer| self.ids.contains(&optimizer.id));
+        let named: Vec<&mut Optimizer> = named.collect();
+
+        refuse(
+            Code::ModulesLeftOver,
+            named
+                .iter()
+                .filter(|optimizer| optimizer.modules.len() != usize::from(served))
+                .map(|optimizer| optimizer.id)
+                .collect(),
+        )?;
+
+        for optimizer in named {
+            optimizer.r#type = id;
+        }
+
+        Ok(())
+    }
+
     /// Refuses a module the set leaves where it does not fit, and a field's module type where
     /// one of its strings also runs through a field of another; else its strings take it
     /// (ADR 34).
@@ -356,6 +397,7 @@ impl Set {
             Property::Azimuth(azimuth) => string.azimuth = *azimuth,
             Property::Name(None)
             | Property::Orientation(_)
+            | Property::OptimizerType(_)
             | Property::RoofColour(_)
             | Property::WallColour(_)
             | Property::Open(_)
@@ -488,7 +530,8 @@ impl Set {
             | Property::Count(_)
             | Property::Tilt(_)
             | Property::Azimuth(_)
-            | Property::Orientation(_) => {}
+            | Property::Orientation(_)
+            | Property::OptimizerType(_) => {}
         }
     }
 
@@ -520,7 +563,8 @@ impl Set {
             | Property::Count(_)
             | Property::Tilt(_)
             | Property::Azimuth(_)
-            | Property::Orientation(_) => {}
+            | Property::Orientation(_)
+            | Property::OptimizerType(_) => {}
         }
 
         part.face_notes.retain(|kept| kept.face != face);
@@ -536,6 +580,10 @@ impl Set {
 fn target(scene: &Scene, id: Id) -> Option<Target> {
     if scene.strings.iter().any(|string| string.id == id) {
         return Some(Target::String);
+    }
+
+    if scene.optimizers.iter().any(|optimizer| optimizer.id == id) {
+        return Some(Target::Optimizer);
     }
 
     if let Some(on) = scene.ground.iter().find(|on| on.id() == id) {
