@@ -351,3 +351,129 @@ fn loading_refuses_an_optimizers_modules_in_two_strings() {
         Code::MalformedDocument
     );
 }
+
+/// `laid` with modules 15 and 16 under optimizer 20 of a type serving two in series, taking at
+/// most `volts`, `amperes` and `watts`.
+fn limited(volts: f64, amperes: f64, watts: f64) -> Engine {
+    let mut engine = laid();
+    let mut sent = optimizer_type("P", 2);
+
+    sent["type"]["maxInputVoltage"] = json!(volts);
+    sent["type"]["maxInputCurrent"] = json!(amperes);
+    sent["type"]["maxInputPower"] = json!(watts);
+    apply(&mut engine, &sent).unwrap();
+    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
+
+    engine
+}
+
+/// A check as its code, its ids, its figure and its limit.
+type Told = (Code, Vec<u64>, Option<f64>, Option<f64>);
+
+/// The optimizers' checks.
+fn optimizer_checks(engine: &Engine) -> Vec<Told> {
+    let codes = [
+        Code::OptimizerOverInputVoltage,
+        Code::OptimizerOverInputCurrent,
+        Code::OptimizerOverInputPower,
+    ];
+
+    engine
+        .check()
+        .into_iter()
+        .filter(|found| codes.contains(&found.code))
+        .map(|found| {
+            let ids = found.ids.iter().map(|id| id.0).collect();
+
+            (found.code, ids, found.figure, found.limit)
+        })
+        .collect()
+}
+
+/// Two AIKO 440 W in series: 2 × 40.82 V × 1.077 = 87.92628 V open at −10 °C, 13.92 A short,
+/// 2 × 34.38 V × 12.8 A = 880.128 W at their peak.
+#[test]
+fn the_check_warns_of_an_optimizers_modules_over_its_input_limits_beside_their_string() {
+    let mut over = limited(87.9, 13.9, 880.1);
+    let mut inside = limited(87.93, 13.92, 880.13);
+
+    for engine in [&mut over, &mut inside] {
+        apply(engine, &wire(&[15], &json!(18))).unwrap();
+    }
+
+    let found = optimizer_checks(&over);
+    let figures: Vec<f64> = found.iter().filter_map(|told| told.2).collect();
+
+    assert_eq!(
+        found
+            .iter()
+            .map(|(code, ids, _, limit)| (*code, ids.clone(), *limit))
+            .collect::<Vec<_>>(),
+        [
+            (Code::OptimizerOverInputVoltage, vec![18, 20], Some(87.9)),
+            (Code::OptimizerOverInputCurrent, vec![18, 20], Some(13.9)),
+            (Code::OptimizerOverInputPower, vec![18, 20], Some(880.1)),
+        ]
+    );
+    for (figure, expected) in figures.iter().zip([87.92628, 13.92, 880.128]) {
+        assert!((figure - expected).abs() < 1e-9, "{figure} for {expected}");
+    }
+    assert_eq!(optimizer_checks(&inside), []);
+}
+
+#[test]
+fn an_optimizer_on_modules_in_no_string_is_warned_of_by_itself() {
+    let engine = limited(87.9, 15.0, 2000.0);
+
+    assert_eq!(
+        optimizer_checks(&engine)
+            .into_iter()
+            .map(|(code, ids, ..)| (code, ids))
+            .collect::<Vec<_>>(),
+        [(Code::OptimizerOverInputVoltage, vec![20])]
+    );
+}
+
+#[test]
+fn the_core_reads_a_wired_strings_optimized_count_and_its_first_optimized_modules_type() {
+    let mut engine = optimized(1);
+
+    apply(&mut engine, &optimizer_type("Q", 1)).unwrap();
+    apply(&mut engine, &attach(&[16], 19)).unwrap();
+    apply(&mut engine, &attach(&[17], 20)).unwrap();
+    apply(&mut engine, &wire(&[17, 15, 16], &json!(18))).unwrap();
+
+    let read = json!(engine.strings());
+
+    assert_eq!(read[0]["optimized"], json!(2));
+    assert_eq!(read[0]["optimizerType"], optimizer_datasheet("Q", 1));
+}
+
+#[test]
+fn the_plant_holds_each_optimizer_with_its_type_and_its_modules_places() {
+    let mut engine = optimized(2);
+
+    apply(&mut engine, &attach(&[17, 16], 19)).unwrap();
+
+    let plant = engine.plant();
+    let found: Vec<(f64, Vec<usize>)> = plant
+        .optimizers
+        .iter()
+        .map(|held| (held.kind.efficiency, held.modules.clone()))
+        .collect();
+
+    // The plant's modules stand in their field's order: 15, 16, 17.
+    assert_eq!(found, [(98.8, vec![2, 1])]);
+}
+
+/// A string without placed modules keeps the optimized count the core stored with it: the
+/// document holds no optimizer for it, and `set` takes none (ADR 34).
+#[test]
+fn set_takes_no_optimizer_for_a_string() {
+    let mut engine = optimized(1);
+
+    assert_eq!(
+        apply(&mut engine, &set(18, "optimizerType", &json!(19))),
+        refused(Code::WrongKind, &[18])
+    );
+}

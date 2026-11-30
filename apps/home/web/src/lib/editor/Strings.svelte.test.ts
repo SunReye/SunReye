@@ -14,7 +14,15 @@ const SOUTH = {
   id: 3,
   colour: "var(--chart-1)",
   count: 16,
-  values: { kind: "string", name: "Süd", device: 1, input: 1, loss: 0, count: 16, modules: [] },
+  values: {
+    kind: "string",
+    name: "Süd",
+    device: 1,
+    input: 1,
+    loss: 0,
+    count: 16,
+    modules: [],
+  },
 } as const;
 
 const NEW = {
@@ -100,7 +108,9 @@ test("the last row counts the modules in no string and selects them, and a face 
   await shown;
   await page.getByRole("button", { name: "3 Module ohne String" }).click();
   await page
-    .getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" })
+    .getByRole("button", {
+      name: "Dachfläche 1 automatisch verdrahten (3 Module)",
+    })
     .click();
 
   expect(acted).toEqual(["wire.unwired", "wire.auto.11"]);
@@ -109,11 +119,21 @@ test("the last row counts the modules in no string and selects them, and a face 
 const OVER = {
   ...SOUTH,
   checks: [
-    { code: "over_maximum_voltage", ids: [3], device: 1, input: 1, figure: 835.299_66, limit: 800 },
+    {
+      code: "over_maximum_voltage",
+      ids: [3],
+      device: 1,
+      input: 1,
+      figure: 835.299_66,
+      limit: 800,
+    },
   ],
 } as const;
 
-const ON_NO_INPUT = { ...NEW, checks: [{ code: "on_no_input", ids: [4] }] } as const;
+const ON_NO_INPUT = {
+  ...NEW,
+  checks: [{ code: "on_no_input", ids: [4] }],
+} as const;
 
 /** The level with a string over its inverter's maximum, two in parallel of unequal length, and
  * one on no input. */
@@ -150,4 +170,29 @@ test("a string over a limit shows a line beside it, an input over one a line bes
   await expect
     .element(page.getByText("Auf keinem Eingang: Seine Leistung zählt für keinen."))
     .toBeVisible();
+});
+
+const OPTIMIZED = {
+  ...SOUTH,
+  checks: [
+    { code: "optimizer_over_input_voltage", ids: [3, 20], figure: 87.926_28, limit: 87.9 },
+    { code: "optimizer_over_input_current", ids: [3, 20], figure: 13.92, limit: 13.5 },
+    { code: "optimizer_over_input_power", ids: [3, 20], figure: 880.128, limit: 800 },
+  ],
+} as const;
+
+test("an optimizer over its input limits shows a line beside its string for each, naming figure and limit", async () => {
+  await rendered({
+    ...WIRING,
+    inverters: [{ device: 1, name: "Deye", inputs: [{ input: 1, strings: [OPTIMIZED] }] }],
+    strings: [OPTIMIZED, NEW],
+  }).shown;
+
+  const lines = [
+    "Optimierer: Leerlaufspannung seiner Module je Eingang bei −10 °C: 87,9 V, über seinem Maximum von 87,9 V.",
+    "Optimierer: Kurzschlussstrom seiner Module: 13,9 A, über seinem Maximum von 13,5 A.",
+    "Optimierer: Leistung seiner Module: 880,1 W, über seinem Maximum von 800,0 W.",
+  ];
+
+  await Promise.all(lines.map((line) => expect.element(page.getByText(line)).toBeVisible()));
 });

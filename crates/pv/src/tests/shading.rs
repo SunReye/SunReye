@@ -53,6 +53,7 @@ fn row(azimuth: f64, count: u8) -> PvString {
         .collect();
     PvString {
         module: MODULE,
+        optimizer: None,
         modules,
         loss: 2.0,
     }

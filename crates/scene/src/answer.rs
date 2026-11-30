@@ -362,6 +362,13 @@ pub enum Code {
     LackingInput,
     /// A warning: a string names no inverter or no input.
     OnNoInput,
+    /// A warning: an optimizer's modules' open-circuit voltage at −10 °C on one of its inputs
+    /// exceeds its maximum input voltage.
+    OptimizerOverInputVoltage,
+    /// A warning: its modules' short-circuit current exceeds its maximum input current.
+    OptimizerOverInputCurrent,
+    /// A warning: its modules' peak power exceeds its maximum input power.
+    OptimizerOverInputPower,
     /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
     /// `nearby`.
     DragRunning,
@@ -487,7 +494,7 @@ pub struct Check {
     pub device: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input: Option<u32>,
-    /// Volts or amperes, as the limit is.
+    /// Volts, amperes or watts, as the limit is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub figure: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]

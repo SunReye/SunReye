@@ -455,7 +455,7 @@ fn input(
     (input, place)
 }
 
-/// A string on its one plane, with its count of optimized modules (ADR 17).
+/// A string on its one plane, with its count of optimized modules and their type (ADR 17, 34).
 fn string(string: &PvString) -> pv::PvString {
     let w = &string.wiring;
     let module = w.datasheet.model();
@@ -463,7 +463,10 @@ fn string(string: &PvString) -> pv::PvString {
         tilt: w.tilt,
         azimuth: w.azimuth,
     };
-    pv::PvString::on_one_plane(module, plane, w.modules, w.optimized, w.loss)
+    pv::PvString {
+        optimizer: w.optimizer_type.clone(),
+        ..pv::PvString::on_one_plane(module, plane, w.modules, w.optimized, w.loss)
+    }
 }
 
 #[cfg(test)]

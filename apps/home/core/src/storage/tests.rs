@@ -1030,6 +1030,39 @@ async fn a_stored_string_keeps_its_module_type_by_value() {
     assert_eq!((north.tilt, north.azimuth, north.loss), (30.0, 180.0, 1.5));
 }
 
+/// A plant upgraded from before optimizer types keeps each string's optimized count, which
+/// names no type: ADR 17's optimizer at 99 % (ADR 34, amended 2026-11-30).
+#[tokio::test]
+async fn a_stored_strings_optimized_count_names_no_optimizer_type_after_the_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("core.sqlite");
+    let old = rusqlite::Connection::open(&path).unwrap();
+    for sql in &super::thread::MIGRATIONS[..44] {
+        old.execute_batch(sql).unwrap();
+    }
+    old.pragma_update(None, "user_version", 44).unwrap();
+    old.execute_batch(
+        "INSERT INTO pv_string DEFAULT VALUES;
+         INSERT INTO layout (applies_from, changed, actor) VALUES (100, 1, 'admin');
+         INSERT INTO layout_string (layout, string, name, module_name, pmax, vmp, imp, voc, isc,
+           power_coefficient, voltage_coefficient, current_coefficient, width, height,
+           bypass_diodes, device, input, modules, optimized, tilt, azimuth, loss)
+         VALUES (1, 1, 'north', 'b', 440, 34.38, 12.8, 40.82, 13.92, -0.26, -0.22, 0.05, 1.134,
+           1.757, 3, 1, 2, 14, 4, 30, 180, 1.5);",
+    )
+    .unwrap();
+    drop(old);
+
+    let storage = Storage::open(&path, epoch(), "UTC", &Bus::default()).unwrap();
+    let layouts =
+        crate::layout::Layouts::new(storage.database(), crate::layout::Inverters::default());
+    let versions = layouts.versions().await.unwrap();
+    let north = &versions[0].strings[0].wiring;
+
+    assert_eq!((north.modules, north.optimized), (14, 4));
+    assert_eq!(north.optimizer_type, None);
+}
+
 /// The served document of an upgraded plant, saved again, stores nothing new and adds nothing
 /// to the library.
 #[tokio::test]

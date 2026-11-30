@@ -179,3 +179,30 @@ test("in Select a click in Verdrahtung on a module under an optimizer picks the 
   expect(optimizersOf(engine)).toEqual([]);
   expect(engine.elements().filter(({ kind }) => kind === "module")).toHaveLength(3);
 });
+
+test("in Select an optimizer over its input voltage lists its check beside its string on the Strings level", () => {
+  // Two modules in series open at some 88 V at −10 °C, over 80 V.
+  const narrow: Operation = {
+    op: "addType",
+    type: { kind: "optimizer", ...optimizer("P80", 2), maxInputVoltage: 80 },
+  };
+
+  const { editor } = bench(
+    laid(
+      narrow,
+      { op: "attach", ids: [15, 16], type: 20 },
+      { op: "addString", name: "Süd" },
+      { op: "wire", ids: [15], into: 22 },
+    ),
+  );
+
+  editor.act("level.strings");
+
+  const [south] = editor.view.wiring?.onNoInput ?? [];
+
+  expect(south?.id).toBe(22);
+  expect(south?.checks?.map(({ code, ids }) => [code, ids])).toEqual([
+    ["on_no_input", [22]],
+    ["optimizer_over_input_voltage", [22, 21]],
+  ]);
+});

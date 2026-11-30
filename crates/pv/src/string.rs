@@ -4,6 +4,7 @@
 use crate::diode::{BYPASS_DROP, Diode};
 use crate::module::{Dc, Kind, LIGHT, Lit};
 use crate::mppt::Point;
+use crate::optimizer::Own;
 use crate::{COLD, ModuleType, Warning, open_circuit_voltage};
 
 /// Substrings at one temperature whose effective irradiance lies within this share above the
@@ -71,14 +72,35 @@ pub struct Curve {
     groups: Vec<Group>,
     /// Substrings without light, bypassed at any current.
     dark: u32,
-    /// What its optimizers deliver, in watts.
+    /// What its optimizers that nothing bounds deliver, in watts.
     optimized: f64,
+    /// Each of its other optimizers.
+    bounded: Vec<Bounded>,
     /// The highest current it carries, before the loss.
     pub top: f64,
     /// What the loss leaves, of 1.
     keep: f64,
     /// Its current and voltage before the loss at each sample, from no current up to `top`.
     sampled: Vec<(f64, f64)>,
+}
+
+/// An optimizer whose output a limit bounds: what it delivers is its own power at any current
+/// up to its maximum output current, within its maximum output voltage, which for one that only
+/// bucks is also its input's voltage at its peak. Past its current it is bypassed.
+struct Bounded {
+    power: f64,
+    max_voltage: f64,
+    max_current: f64,
+}
+
+impl Bounded {
+    /// Volts at `current` amperes: never rising with the current.
+    fn voltage(&self, current: f64) -> f64 {
+        if current > self.max_current || self.power <= 0.0 {
+            return 0.0;
+        }
+        (self.power / current).min(self.max_voltage)
+    }
 }
 
 /// A string's watts at each stage of the loss chain before its own curve (ADR 17).
@@ -192,8 +214,7 @@ impl Curve {
             }
             if let Some(own) = &dc.own {
                 owner.add(tally.as_deref_mut(), &own.shared);
-                curve.optimized = own.efficiency.mul_add(own.power, curve.optimized);
-                curve.top = curve.top.max(own.current);
+                curve.behind(own);
             } else {
                 plain.extend(dc.lit.lights());
             }
@@ -210,6 +231,33 @@ impl Curve {
         curve
     }
 
+    /// Adds an optimizer's output, what its modules give at their peak, `own`.
+    fn behind(&mut self, own: &Own) {
+        let converter = own.converter;
+        if converter.unbounded() {
+            self.optimized = converter.efficiency.mul_add(own.power, self.optimized);
+            self.top = self.top.max(own.current);
+            return;
+        }
+        // In the dark it delivers nothing at any current.
+        if own.power <= 0.0 {
+            return;
+        }
+        let bounded = Bounded {
+            power: converter.efficiency * own.power,
+            max_voltage: if converter.buck {
+                converter.max_voltage.min(own.voltage)
+            } else {
+                converter.max_voltage
+            },
+            max_current: converter.max_current,
+        };
+        // It delivers its power down to its maximum voltage's current.
+        let reach = bounded.max_current.min(bounded.power / bounded.max_voltage);
+        self.top = self.top.max(own.current).max(reach);
+        self.bounded.push(bounded);
+    }
+
     /// The current and the power at the maximum power point of substrings in series, by the
     /// circuits they share: a module on its own.
     pub fn peak_of(shared: &[Shared]) -> (f64, f64) {
@@ -223,6 +271,7 @@ impl Curve {
             groups: Vec::new(),
             dark: 0,
             optimized: 0.0,
+            bounded: Vec::new(),
             top: 0.0,
             keep,
             sampled: Vec::new(),
@@ -275,7 +324,8 @@ impl Curve {
         } else {
             0.0
         };
-        plain - bypassed + optimizers
+        let bounded: f64 = self.bounded.iter().map(|b| b.voltage(current)).sum();
+        plain - bypassed + optimizers + bounded
     }
 
     /// Amperes at `voltage`, after the loss.

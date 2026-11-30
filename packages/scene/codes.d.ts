@@ -42,6 +42,9 @@ export type Code =
   | "off_face"
   | "on_no_input"
   | "open_part"
+  | "optimizer_over_input_current"
+  | "optimizer_over_input_power"
+  | "optimizer_over_input_voltage"
   | "other_operation"
   | "over_maximum_current"
   | "over_maximum_voltage"
@@ -71,6 +74,9 @@ export type CheckCode = Extract<
   Code,
   | "lacking_input"
   | "on_no_input"
+  | "optimizer_over_input_current"
+  | "optimizer_over_input_power"
+  | "optimizer_over_input_voltage"
   | "over_maximum_current"
   | "over_maximum_voltage"
   | "over_window"
@@ -86,11 +92,14 @@ export interface Notice {
 }
 
 /** A limit the plant is over, which warns and never refuses (ADR 34). `ids` are the strings it
- * concerns, those in parallel on an input for the input's; `device` and `input` are where they
- * are wired, as far as they name them. The figure is volts or amperes, as the limit is: the
- * string's cold open-circuit voltage against the inverter's maximum, its cold open-circuit
- * voltage against the input's start voltage, its hot peak voltage under the window, its cold peak
- * over it, and the strings' summed short-circuit current over the input's maximum. */
+ * concerns, those in parallel on an input for the input's; an optimizer's names its string, where
+ * its modules are in one, then the optimizer. `device` and `input` are where they are wired, as
+ * far as they name them. The figure is volts, amperes or watts, as the limit is: the string's
+ * cold open-circuit voltage against the inverter's maximum, its cold open-circuit voltage against
+ * the input's start voltage, its hot peak voltage under the window, its cold peak over it, the
+ * strings' summed short-circuit current over the input's maximum, and an optimizer's modules'
+ * cold open-circuit voltage on one input, short-circuit current and peak power over its input
+ * maximums. */
 export interface Check {
   readonly code: CheckCode;
   readonly ids: readonly Id[];
