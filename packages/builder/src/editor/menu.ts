@@ -176,3 +176,17 @@ export function itemsFor(
     return [why === undefined ? { action } : { action, why }];
   });
 }
+
+/** The modes `modes` offers that cannot be done on `selection`, each with why, as the menu says it:
+ * the rail greys them and their keys choose nothing (#966). */
+export function unavailableOf(
+  selection: readonly Picked[],
+  modes: readonly Mode[],
+  pickable: readonly Kind[],
+): Readonly<Partial<Record<Mode, Why>>> {
+  return Object.fromEntries(
+    itemsFor(selection, modes, pickable).flatMap(({ action, why }) =>
+      why !== undefined && modes.some((mode) => mode === action) ? [[action, why]] : [],
+    ),
+  );
+}

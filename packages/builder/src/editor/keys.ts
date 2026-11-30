@@ -1,7 +1,7 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
 import type { Kind, Mode, Picked } from "./filter.ts";
-import { duplicates, offered, roofKept, type Choice } from "./menu.ts";
+import { duplicates, offered, roofKept, unavailableOf, type Choice } from "./menu.ts";
 import type { Surfaced } from "./surfaces.ts";
 import type { Modifiers } from "./mode.ts";
 import type { WireAction } from "./wire-actions.ts";
@@ -115,6 +115,9 @@ export function offers(
   if (picked.length === 0) return !ON_SELECTION.has(action);
 
   if (as === "duplicate") return duplicates(picked);
+
+  // A mode the selection cannot take is greyed on the rail: its key chooses nothing.
+  if (Object.hasOwn(unavailableOf(picked, modes, filter.pickable), action)) return false;
 
   // Delete is shown with its reason where the filter does not take roof faces: the key does nothing.
   return action !== "delete" || !roofKept(picked, filter.pickable);

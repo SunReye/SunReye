@@ -11,8 +11,8 @@ import type {
   Reading,
   WallSpot,
 } from "@sunreye/scene";
-import type { Kind, Picked } from "./filter.ts";
-import type { Menu } from "./menu.ts";
+import type { Kind, Mode, Picked } from "./filter.ts";
+import type { Menu, Why } from "./menu.ts";
 
 /** The meshes outlined over the model, by element id. */
 export interface Outline {
@@ -40,6 +40,8 @@ export interface Picking {
   /** The selection with its values: the inspector drills to it. */
   readonly inspected: readonly Inspected[];
   readonly menu?: Menu;
+  /** The filter's modes the selection cannot take, each with why, as the menu says it. */
+  readonly unavailable: Readonly<Partial<Record<Mode, Why>>>;
   /** Where the last right click struck a wall, until an edit, an undo or another pick. */
   readonly wallSpot?: WallSpot;
   /** Where it struck a roof face, as long. */
@@ -112,4 +114,13 @@ export function withStrings(engine: Pick<Engine, "read">, reading: Reading): Rea
   return "refused" in strings
     ? reading
     : { meshes: reading.meshes, derived: new Map([...reading.derived, ...strings.derived]) };
+}
+
+/** What `engine` reads of `ids` and of their modules' strings; none for none, or refused. */
+export function readOf(engine: Pick<Engine, "read">, ids: readonly Id[]): Reading | undefined {
+  if (ids.length === 0) return undefined;
+
+  const reading = engine.read(ids);
+
+  return "refused" in reading ? undefined : withStrings(engine, reading);
 }

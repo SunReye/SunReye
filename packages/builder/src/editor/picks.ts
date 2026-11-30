@@ -6,10 +6,10 @@ import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/sc
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
-import { itemsFor, type Item, type Menu } from "./menu.ts";
+import { itemsFor, unavailableOf, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
 import { Made } from "./made.ts";
-import { inspectedOf, outlinedIn, spotsOf, withStrings } from "./picking.ts";
+import { inspectedOf, outlinedIn, readOf, spotsOf } from "./picking.ts";
 import type { Engines, Inspected, Outline, Picking } from "./picking.ts";
 
 export class Picks {
@@ -105,7 +105,7 @@ export class Picks {
     this.#hovered = id;
     this.#outline = {
       ...this.#outline,
-      hovered: outlinedIn(this.#read(id === undefined ? [] : [id])),
+      hovered: outlinedIn(readOf(this.#engine, id === undefined ? [] : [id])),
     };
     this.#changed();
   }
@@ -262,21 +262,15 @@ export class Picks {
 
   /** Selects `selection`: one read outlines it and gives the inspector its values. */
   #select(selection: readonly Picked[]): void {
-    const reading = this.#read(selection.map(({ id }) => id));
+    const reading = readOf(
+      this.#engine,
+      selection.map(({ id }) => id),
+    );
 
     [this.#selection, this.#reading] = [selection, reading];
     this.#outline = { ...this.#outline, selected: outlinedIn(reading) };
     this.#inspected = inspectedOf(selection, reading, (id) => this.#known.elementOf(id));
     this.#changed();
-  }
-
-  /** What the engine reads of `ids` and of their modules' strings; none for none, or refused. */
-  #read(ids: readonly Id[]): Reading | undefined {
-    if (ids.length === 0) return undefined;
-
-    const reading = this.#engine.read(ids);
-
-    return "refused" in reading ? undefined : withStrings(this.#engine, reading);
   }
 
   #made(): Picking {
@@ -287,6 +281,7 @@ export class Picks {
       inspected: this.#inspected,
       warnings: this.#warnings,
       red: this.#red,
+      unavailable: unavailableOf(this.#selection, this.#filter.modes, this.#filter.pickable),
       ...(this.#menu !== undefined && { menu: this.#menu }),
       ...spotsOf(this.#spot),
       ...(this.#properties !== undefined && { properties: this.#properties }),

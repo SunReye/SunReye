@@ -332,6 +332,7 @@ Everything else stays visible and is not pickable.
   - *Editor: a module's page* offers its string as a choice: none, each string of no module type or of its, or a new one.
   - *Drawn.* In Wire each module takes its string's colour, grey in none; each string's wiring order is a line through its modules' middles from a marker on the first; the modules to wire are outlined in the selection's colour with a line of their own. All are overlays, drawn through the model.
 - **(amended 2026-11-29, #961)** *Labels.* Until #911 brings live values, a selected module's label says its string and its place in the wiring order, a selected string's its module count and cold open-circuit voltage (ADR 32).
+- **(amended 2026-11-30, #966)** *The rail greys* each mode the selection cannot take, by the menu's own rule and with its reason as the button's tooltip; its key chooses nothing. A mode chosen first still asks for what it takes as the selection changes.
 
 ## Open
 

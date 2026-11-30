@@ -76,9 +76,11 @@ test("in Resize several objects selected show no handles and ask for one", () =>
   const { editor } = bench(twoHouses());
 
   clickAt(editor, ON_A);
-  clickAt(editor, ON_B, { held: { shift: true } });
+  // Chosen with several selected, Resize is greyed (#966): the second is added in it.
   key(editor, "s");
+  clickAt(editor, ON_B, { held: { shift: true } });
 
+  expect(editor.view.mode).toBe("resize");
   expect(editor.view.selection).toEqual([A.part, B.part]);
   expect(editor.view.handles).toEqual([]);
   expect(editor.view.asks).toBe("object");
