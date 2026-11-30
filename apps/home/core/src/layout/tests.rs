@@ -68,6 +68,7 @@ impl Plant {
                 input,
                 modules,
                 optimized: 0,
+                optimizer_type: None,
                 tilt: 35.0,
                 azimuth: 0.0,
                 loss: 2.0,

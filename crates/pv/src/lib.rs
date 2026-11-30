@@ -12,6 +12,7 @@ mod horizon;
 mod inverter;
 mod module;
 mod mppt;
+mod optimizer;
 mod perez;
 mod plan;
 mod plant;
@@ -39,8 +40,8 @@ pub use horizon::{Horizon, HorizonRefused};
 pub use mppt::input_output;
 pub use perez::plane_irradiance;
 pub use plant::{
-    InputPower, InverterPower, Plan, Plant, PlantInverter, PlantModule, PlantString, Results,
-    Warning, Wiring,
+    InputPower, InverterPower, Plan, Plant, PlantInverter, PlantModule, PlantOptimizer,
+    PlantString, Results, Warning, Wiring,
 };
 pub use shading::ShadingTable;
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
@@ -161,6 +162,7 @@ pub struct Place {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Module {
     pub plane: Plane,
+    /// Under an optimizer of its string's optimizer type.
     pub optimized: bool,
     /// Without a place nothing shades it.
     pub place: Option<Place>,
@@ -194,6 +196,8 @@ pub enum Occluder {
 pub struct PvString {
     pub module: ModuleType,
     pub modules: Vec<Module>,
+    /// Its optimized modules' optimizer type; without one ADR 17's, 99 % and no limits.
+    pub optimizer: Option<OptimizerType>,
     /// Wiring, soiling and mismatch a run is not given otherwise, on its current, in %: the loss
     /// chain's string loss (ADR 17).
     pub loss: f64,
@@ -220,6 +224,7 @@ impl PvString {
         Self {
             module,
             modules,
+            optimizer: None,
             loss,
         }
     }

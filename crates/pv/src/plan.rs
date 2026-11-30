@@ -6,16 +6,18 @@
 use crate::inverter::Inverter;
 use crate::module::{Dc, Kind, Module, Rays};
 use crate::mppt::{Mppt, Point};
+use crate::optimizer::{Converter, Optimizer};
 use crate::string::{Curve, Str, Tally};
 use crate::{
     AcSide, Estimate, Input, InputEstimate, InverterEstimate, Layout, ModuleType, MpptLimits,
-    Place, Plane, Sky,
+    Place, Plane, PvString, Sky,
 };
 
 /// One node of a plan. A new kind is one more variant, and every match over them names each.
 #[derive(Debug)]
 pub enum Node {
     Module(Module),
+    Optimizer(Optimizer),
     String(Str),
     Input(Mppt),
     Inverter(Inverter),
@@ -50,13 +52,7 @@ impl Builder {
     }
 
     /// `like` modules alike of type `kind`; more than one only without a place.
-    pub fn module(
-        &mut self,
-        kind: usize,
-        (plane, at): (Plane, Option<Place>),
-        optimized: bool,
-        like: u32,
-    ) {
+    pub fn module(&mut self, kind: usize, (plane, at): (Plane, Option<Place>), like: u32) {
         let parts = self.plan.kinds.get(kind).map_or(1, Kind::parts);
         let first = self.plan.substrings;
         self.plan.substrings += usize::from(parts) * usize::try_from(like).unwrap_or(usize::MAX);
@@ -64,13 +60,22 @@ impl Builder {
             kind,
             plane,
             place: at,
-            optimized,
             like,
             first,
         }));
     }
 
-    /// A string of the last `modules` module nodes, losing `loss` % of its current.
+    /// An optimizer of the last `modules` module nodes, of type `kind`, converting as
+    /// `converter` says.
+    pub fn optimizer(&mut self, kind: usize, converter: Converter, modules: usize) {
+        self.plan.order.push(Node::Optimizer(Optimizer {
+            kind,
+            converter,
+            modules,
+        }));
+    }
+
+    /// A string of the last `modules` module or optimizer nodes, losing `loss` % of its current.
     pub fn string(&mut self, kind: Option<usize>, loss: f64, modules: usize) {
         self.plan.order.push(Node::String(Str {
             kind,
@@ -91,16 +96,56 @@ impl Builder {
             .push(Node::Inverter(Inverter { ac, inputs }));
     }
 
-    /// A layout's input with its strings and their modules.
+    /// A layout's input with its strings and their modules: a string's optimized modules, in
+    /// order, under optimizers of its type, each serving as many as it serves, the last perhaps
+    /// fewer; without a type ADR 17's, one per module.
     pub fn input(&mut self, input: &Input) {
         for string in &input.strings {
-            let kind = self.kind(&string.module);
-            for module in &string.modules {
-                self.module(kind, (module.plane, module.place), module.optimized, 1);
-            }
-            self.string(Some(kind), string.loss, string.modules.len());
+            self.layout_string(string);
         }
         self.mppt(input.limits, input.strings.len());
+    }
+
+    /// A layout's string, its optimized modules under optimizers as `input` says.
+    fn layout_string(&mut self, string: &PvString) {
+        let kind = self.kind(&string.module);
+        let (converter, served) =
+            string
+                .optimizer
+                .as_ref()
+                .map_or((Converter::ASSUMED, 1), |datasheet| {
+                    (
+                        Converter::of(datasheet),
+                        usize::from(datasheet.modules_served.max(1)),
+                    )
+                });
+        let mut units = 0;
+        let mut waiting = Vec::new();
+        for module in &string.modules {
+            if module.optimized {
+                waiting.push(module);
+            } else {
+                self.module(kind, (module.plane, module.place), 1);
+                units += 1;
+            }
+            if waiting.len() == served {
+                self.optimized(kind, converter, &std::mem::take(&mut waiting));
+                units += 1;
+            }
+        }
+        if !waiting.is_empty() {
+            self.optimized(kind, converter, &waiting);
+            units += 1;
+        }
+        self.string(Some(kind), string.loss, units);
+    }
+
+    /// `modules` of type `kind` under one optimizer.
+    fn optimized(&mut self, kind: usize, converter: Converter, modules: &[&crate::Module]) {
+        for module in modules {
+            self.module(kind, (module.plane, module.place), 1);
+        }
+        self.optimizer(kind, converter, modules.len());
     }
 
     pub fn finish(self) -> Nodes {
@@ -186,6 +231,15 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// An optimizer takes its modules' light and hands it up behind it.
+    fn optimizer(&mut self, optimizer: &Optimizer) {
+        let from = self.light.len().saturating_sub(optimizer.modules);
+        let below: Vec<Dc> = self.light.drain(from..).collect();
+        if let Some(kind) = self.plan.kinds.get(optimizer.kind) {
+            self.light.push(optimizer.up(kind, below));
+        }
+    }
+
     /// A string takes its modules' light and hands up its curve.
     fn string(&mut self, string: &Str) {
         let (from, below) = last(&self.light, string.modules);
@@ -252,6 +306,7 @@ impl Nodes {
         for node in &self.order {
             match node {
                 Node::Module(module) => walk.module(module),
+                Node::Optimizer(optimizer) => walk.optimizer(optimizer),
                 Node::String(string) => walk.string(string),
                 Node::Input(input) => walk.input(input),
                 Node::Inverter(inverter) => walk.inverter(inverter),
@@ -267,6 +322,7 @@ impl Nodes {
         for node in &self.order {
             match node {
                 Node::Module(module) => walk.module(module),
+                Node::Optimizer(optimizer) => walk.optimizer(optimizer),
                 Node::String(string) => walk.string(string),
                 Node::Input(_) | Node::Inverter(_) => {}
             }
@@ -282,7 +338,7 @@ impl Nodes {
         let mut inverters = Vec::new();
         for node in &self.order {
             match node {
-                Node::Module(_) | Node::String(_) => {}
+                Node::Module(_) | Node::Optimizer(_) | Node::String(_) => {}
                 Node::Input(input) => {
                     let at = tracked.next().copied().unwrap_or_default();
                     inputs.push(InputEstimate {
@@ -308,7 +364,7 @@ impl Nodes {
                 let kind = self.kinds.get(module.kind)?;
                 Some((&kind.datasheet, module))
             }
-            Node::String(_) | Node::Input(_) | Node::Inverter(_) => None,
+            Node::Optimizer(_) | Node::String(_) | Node::Input(_) | Node::Inverter(_) => None,
         })
     }
 
@@ -321,7 +377,7 @@ impl Nodes {
     pub fn strings(&self) -> impl Iterator<Item = &Str> {
         self.order.iter().filter_map(|node| match node {
             Node::String(string) => Some(string),
-            Node::Module(_) | Node::Input(_) | Node::Inverter(_) => None,
+            Node::Module(_) | Node::Optimizer(_) | Node::Input(_) | Node::Inverter(_) => None,
         })
     }
 
@@ -329,7 +385,7 @@ impl Nodes {
     pub fn inputs(&self) -> impl Iterator<Item = &Mppt> {
         self.order.iter().filter_map(|node| match node {
             Node::Input(input) => Some(input),
-            Node::Module(_) | Node::String(_) | Node::Inverter(_) => None,
+            Node::Module(_) | Node::Optimizer(_) | Node::String(_) | Node::Inverter(_) => None,
         })
     }
 
@@ -342,7 +398,7 @@ impl Nodes {
                 None
             }
             Node::Inverter(inverter) => Some((inverter, std::mem::take(&mut strings))),
-            Node::Module(_) | Node::String(_) => None,
+            Node::Module(_) | Node::Optimizer(_) | Node::String(_) => None,
         })
     }
 
@@ -358,7 +414,7 @@ impl Nodes {
                     end += usize::from(parts) * module.like as usize;
                 }
                 Node::String(_) => starts.push(end),
-                Node::Input(_) | Node::Inverter(_) => {}
+                Node::Optimizer(_) | Node::Input(_) | Node::Inverter(_) => {}
             }
         }
         starts

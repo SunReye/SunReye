@@ -3961,6 +3961,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "optimizerType": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OptimizerType",
+                "description": "Their optimizer type, by value: its first optimized module's (ADR 34). None for a string\nwithout placed modules, whose optimizers are ADR 17's, 99 % and no limits."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tilt": {
             "description": "Degrees from horizontal.",
             "format": "double",

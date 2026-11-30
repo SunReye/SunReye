@@ -216,6 +216,7 @@ fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
     let (south, north) = faces();
     let string = |face: &FaceFrame, columns: u32, cells: std::ops::Range<u32>| PvString {
         module: MODULE,
+        optimizer: None,
         modules: cells
             .enumerate()
             .map(|(along, cell)| Module {

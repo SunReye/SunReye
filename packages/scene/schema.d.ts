@@ -334,6 +334,7 @@ export interface components {
              * @description How many of its modules have an optimizer.
              */
             readonly optimized: number;
+            readonly optimizerType?: components["schemas"]["OptimizerType"] | null;
             /**
              * Format: double
              * @description Degrees from horizontal.

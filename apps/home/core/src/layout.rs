@@ -238,6 +238,10 @@ pub struct Wiring {
     pub modules: u16,
     /// How many of its modules have an optimizer.
     pub optimized: u16,
+    /// Their optimizer type, by value: its first optimized module's (ADR 34). None for a string
+    /// without placed modules, whose optimizers are ADR 17's, 99 % and no limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optimizer_type: Option<pv::OptimizerType>,
     /// Degrees from horizontal.
     pub tilt: f64,
     /// Degrees: 0 south, −90 east, 90 west.
@@ -702,12 +706,16 @@ fn replace_layout(
 fn insert_string(db: &Connection, layout: i64, s: &PvString) -> rusqlite::Result<()> {
     let w = &s.wiring;
     let d = &w.datasheet;
+    let optimizer_type = w
+        .optimizer_type
+        .as_ref()
+        .and_then(|datasheet| serde_json::to_string(datasheet).ok());
     db.execute(
         "INSERT INTO layout_string (layout, string, name, module_type, module_name, pmax, vmp, imp,
            voc, isc, power_coefficient, voltage_coefficient, current_coefficient, width, height,
-           bypass_diodes, device, input, modules, optimized, tilt, azimuth, loss)
+           bypass_diodes, device, input, modules, optimized, tilt, azimuth, loss, optimizer_type)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-           ?19, ?20, ?21, ?22, ?23)",
+           ?19, ?20, ?21, ?22, ?23, ?24)",
         params![
             layout,
             s.id,
@@ -731,7 +739,8 @@ fn insert_string(db: &Connection, layout: i64, s: &PvString) -> rusqlite::Result
             w.optimized,
             w.tilt,
             w.azimuth,
-            w.loss
+            w.loss,
+            optimizer_type
         ],
     )?;
     Ok(())
@@ -749,7 +758,7 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
     let mut strings = db.prepare(
         "SELECT string, name, module_type, device, input, modules, optimized, tilt, azimuth, loss,
            module_name, pmax, vmp, imp, voc, isc, power_coefficient, voltage_coefficient,
-           current_coefficient, width, height, bypass_diodes
+           current_coefficient, width, height, bypass_diodes, optimizer_type
          FROM layout_string WHERE layout = ?1 ORDER BY string",
     )?;
     let layouts: Vec<Stored> = db
@@ -807,6 +816,9 @@ fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<PvString> {
             input: row.get(4)?,
             modules: row.get(5)?,
             optimized: row.get(6)?,
+            optimizer_type: row
+                .get::<_, Option<String>>(22)?
+                .and_then(|json| serde_json::from_str(&json).ok()),
             tilt: row.get(7)?,
             azimuth: row.get(8)?,
             loss: row.get(9)?,

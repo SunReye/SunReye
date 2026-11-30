@@ -438,8 +438,8 @@ async fn the_editors_own_document_saved_again_keeps_the_strings_it_never_held() 
     );
 }
 
-/// Optimizers are no primitive yet (ADR 34, milestone B): a string's optimized count carries
-/// through the editor's save.
+/// A string without placed modules keeps the optimized count it was stored with through the
+/// editor's save, reckoned with ADR 17's optimizer: it names no type (ADR 34).
 #[tokio::test]
 async fn a_strings_optimized_count_carries_through_a_save_of_its_served_document() {
     let dir = tempfile::tempdir().unwrap();
@@ -456,6 +456,7 @@ async fn a_strings_optimized_count_carries_through_a_save_of_its_served_document
         .await;
 
     assert_eq!(saved["strings"][0]["optimized"], json!(4), "{saved}");
+    assert_eq!(saved["strings"][0]["optimizerType"], Value::Null, "{saved}");
 }
 
 /// A read between two saves of an open editor writes the strings it never held into the stored
@@ -579,4 +580,54 @@ async fn a_string_stored_before_the_editor_wired_through_placed_modules_keeps_it
         core.served(&set_cookie, FIRST).await["strings"][0]["modules"],
         json!(16)
     );
+}
+
+/// A scene-wired string's optimized count and optimizer type are its modules' (ADR 34): the
+/// count it was stored with goes, and the type is its first optimized module's, by value.
+#[tokio::test]
+async fn a_scene_wired_strings_optimizers_are_derived_from_its_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let module = core.module_type(&set_cookie).await;
+    let mut optimized = string(None, "south", &module, 1, 0.0);
+
+    optimized["optimized"] = json!(4);
+    core.put_layout(&set_cookie, FIRST, &[optimized]).await;
+
+    let served = core.served(&set_cookie, FIRST).await;
+    let mut engine = Engine::default();
+
+    engine.load(served["document"].as_str().unwrap()).unwrap();
+    wire_on_a_roof(&mut engine);
+
+    let plain = core
+        .save(&set_cookie, SECOND, &engine.save().unwrap())
+        .await;
+    let datasheet = json!({
+        "maker": "Maker", "model": "P", "modulesServed": 1, "maxInputVoltage": 125.0,
+        "maxInputCurrent": 14.5, "maxInputPower": 900.0, "maxOutputVoltage": 80.0,
+        "maxOutputCurrent": 15.0, "conversion": "buck", "inputs": "series", "efficiency": 98.8
+    });
+    let mut sent = datasheet.clone();
+
+    sent["kind"] = json!("optimizer");
+
+    let kind = apply(&mut engine, &json!({"op": "addType", "type": sent}));
+    let modules: Vec<u64> = engine
+        .elements()
+        .iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::Module)
+        .map(|element| element.id.0)
+        .collect();
+
+    apply(
+        &mut engine,
+        &json!({"op": "attach", "ids": modules[1..], "type": kind}),
+    );
+
+    let saved = core.save(&set_cookie, THIRD, &engine.save().unwrap()).await;
+
+    assert_eq!(plain["strings"][0]["optimized"], json!(0), "{plain}");
+    assert_eq!(saved["strings"][0]["optimized"], json!(2), "{saved}");
+    assert_eq!(saved["strings"][0]["optimizerType"], datasheet, "{saved}");
 }

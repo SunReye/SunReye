@@ -54,6 +54,7 @@ fn wall(from: Point, to: Point, height: f64) -> [Occluder; 2] {
 fn layout(module: ModuleType, plane: Plane, centres: &[Point], occluders: Vec<Occluder>) -> Layout {
     let string = |&centre| PvString {
         module,
+        optimizer: None,
         modules: vec![Module {
             plane,
             optimized: false,
@@ -179,6 +180,7 @@ fn rack_field(pitch: f64) -> Layout {
             .collect();
         PvString {
             module: MODULE,
+            optimizer: None,
             modules,
             loss: 0.0,
         }
