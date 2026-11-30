@@ -114,6 +114,14 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Load* refuses an optimizer whose type the document lacks or names a module it lacks (`unknown_id`), a module under two (`duplicate_id`), and one whose module count is not its type's or whose modules sit in different strings (`malformed_document`).
 - *The form by hand* is a list of fields, each text, a number in its unit or one of its choices, and what makes the type of their values; the editor draws any such form, so a micro-inverter type is another form.
 
+**(amended 2026-11-30, #970)** *Optimizers in the physics, as built.*
+- *The node.* An optimizer takes its modules' light and hands up their peak: in series one curve over all their substrings, tracked each module's own, the peaks added. Its string adds the peak times the type's efficiency at any current, as volts of power ÷ current, capped at the maximum output voltage, and for a type that only bucks at its modules' voltage at their peak; past its maximum output current it adds none, bypassed. Under bypass diodes series and tracked inputs differ only a little: a shaded substring is bypassed either way.
+- *ADR 17's optimizer* is the type with 99 % and no limits, buck and boost, each module tracked. Its watts add up with the others' before the one division, so every layout without optimizer types answers as before to the bit.
+- *The plant* names its optimizers with their types and their modules; its strings take an optimizer's modules together where the first stands. A layout's string carries one optimizer type for its optimized modules, grouped in order by as many as it serves.
+- *Checks.* Per optimizer, by its first module's type: the cold open-circuit voltage on one input (all its modules in series, one tracked) over its maximum input voltage, the short-circuit current over its maximum input current, the modules' peak power over its maximum input power. They come after the inputs', in the plant's order. The engine names the optimizer's string first, then the optimizer; one on modules in no string names only itself and stands beside no string.
+- *The core's row* carries the optimizer type as the datasheet's JSON, null where it has none (migration 45): a scene-wired string's count and type are derived from its document on every save, a typed string keeps its count and names none.
+- *Not built.* A plant's typed string carries no optimized count: the document holds none for it, so the engine's results reckon it without optimizers while the core's forecast keeps its stored count.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
