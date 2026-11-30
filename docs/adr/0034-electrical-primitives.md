@@ -169,6 +169,12 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *The format.* Equipment objects are a new member of the document, version 1 still; a build before them refuses a document that holds one.
 - *Not here.* Pending devices (#963): an object names any device the host hands over. Live labels and leader lines (ADR 35): the engine gives only the label's anchor.
 
+**(amended 2026-11-30, #977)** *An inverter on a wall, as built.*
+- *The format.* "A new member of the document" is a new kind of a wall item's object: `{ "kind": "equipment", "equipment": "inverter", "device": 7 }` beside its part, edge, offset and width. Its width is its kind's whatever is stored, so a usual size changed later opens every document. Loading refuses a second object of one kind for one device (`device_placed`, naming the later); a build before refuses the unknown kind (`malformed_document`).
+- *Operations.* `add` takes it as `{ kind: "equipment", equipment, device }` at any wall place; one past its wall's end is refused `past_wall_end`, never moved to fit. Resize and Move refuse it `wrong_kind` until #980; Duplicate refuses it `wrong_kind` and leaves it out of a copied building or part.
+- *Reading.* Its values are `equipment`, its kind and device, its place, its size, `at`, `along`, `out` and `label`, the anchor. `pick` strikes it as its kind (`inverter`), `elements` lists it as its kind with its `device`.
+- *The host.* The editor's opening takes `plant`, each device with the `kinds` it is; Home makes each device with a DC side or PV series an inverter. The kinds are listed once, `EQUIPMENT_KINDS` in the editor and `EquipmentKind` in the engine.
+
 **(amended 2026-11-30, owner, spec #910 milestone C)** *The grid object and flow lines.*
 - *The grid object.* A fifth kind of equipment object: the grid connection, on the ground, naming no device. A scene with a building has exactly one. Until it is moved the engine stands it on the free ground nearest its first building and stores nothing, so no stored document changes; moved or turned, its place is stored. `delete` refuses it (`grid_stays`). The Equipment filter picks it; a meter stays an object of its own.
 - *Flow lines.* The engine derives a line between two objects power runs between, from the document alone:
