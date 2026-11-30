@@ -127,6 +127,8 @@ test("in Wire the menu offers the circuit picked first, the others, a new one, u
   editor.select(26);
 
   expect(editor.view.wiring?.picked).toBe(26);
+  // A circuit picked has no label: only a string picked hangs one at its first module.
+  expect(editor.view.labels.main?.labels ?? []).toEqual([]);
 
   aimedAt(editor, "down", onSouth(MIDDLES[18]), { button: 2 });
   aimedAt(editor, "up", onSouth(MIDDLES[18]), { button: 2 });
@@ -218,4 +220,23 @@ test("in Select a module under a micro-inverter offers no string on its page: it
 
   expect(editor.view.restring?.string).toBeUndefined();
   expect(editor.view.restring?.strings).toEqual([]);
+});
+
+test("in Wire a drag across both modules of a micro-inverter serving two selects it once, and its circuit holds both modules", () => {
+  // Micro-inverter 22 of type 21, serving two, on modules 18 and 19.
+  const { editor } = wiring([
+    microInverterTyped("M2", 2),
+    { op: "attach", ids: [18, 19], type: 21 },
+  ]);
+
+  aimedAt(editor, "down", onSouth(MIDDLES[18]));
+  aimedAt(editor, "move", onSouth(MIDDLES[19]));
+  aimedAt(editor, "up", onSouth(MIDDLES[19]));
+
+  expect(editor.view.toWire).toEqual([22]);
+  expect(editor.view.toWireModules).toEqual([18, 19]);
+
+  editor.act("wire.new");
+
+  expect(editor.view.wiring?.circuits.map(({ modules }) => modules)).toEqual([[18, 19]]);
 });
