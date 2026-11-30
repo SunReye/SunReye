@@ -5,7 +5,7 @@
 
 use super::fixtures::MODULE;
 use crate::{
-    AcSide, InverterLimits, Location, MicroInverterInput, MicroInverterType, MicroPower,
+    AcSide, InverterLimits, Location, MicroInverterInput, MicroInverterPower, MicroInverterType,
     MpptLimits, Occluder, Place, Plan, Plane, Plant, PlantAcCircuit, PlantInverter,
     PlantMicroInverter, PlantModule, PlantString, Tracking, Warning, Weather, Wiring,
     clear_weather,
@@ -199,7 +199,11 @@ fn a_micro_inverters_modules_short_of_its_window_or_start_voltage_give_nothing()
 
     for input in [high, late] {
         let found = Plan::compile(&plant(modules(1), &with(input))).at(BERLIN, &morning());
-        assert_eq!(found.micro_inverters[0], MicroPower::default(), "{input:?}");
+        assert_eq!(
+            found.micro_inverters[0],
+            MicroInverterPower::default(),
+            "{input:?}"
+        );
     }
 }
 
@@ -260,7 +264,7 @@ fn an_ac_circuit_sums_its_micro_inverters_and_one_on_no_circuit_carries_nothing(
         panic!("{found:?}");
     };
     assert!(first.ac > 300.0 && last.ac > 300.0, "{found:?}");
-    assert_eq!(*unwired, MicroPower::default());
+    assert_eq!(*unwired, MicroInverterPower::default());
     assert_near(
         found.ac_circuits[0],
         first.ac + last.ac,
@@ -320,31 +324,31 @@ fn warned(tracking: Tracking, input: MicroInverterInput) -> Vec<Warning> {
 /// A warning as its name, its micro-inverter, its figure and its limit.
 fn told(warning: &Warning) -> (&'static str, usize, f64, f64) {
     match *warning {
-        Warning::MicroVoltage {
-            micro,
+        Warning::MicroInverterVoltage {
+            micro_inverter,
             volts,
             limit,
-        } => ("voltage", micro, volts, limit),
-        Warning::MicroCurrent {
-            micro,
+        } => ("voltage", micro_inverter, volts, limit),
+        Warning::MicroInverterCurrent {
+            micro_inverter,
             amperes,
             limit,
-        } => ("current", micro, amperes, limit),
-        Warning::MicroStart {
-            micro,
+        } => ("current", micro_inverter, amperes, limit),
+        Warning::MicroInverterStart {
+            micro_inverter,
             volts,
             limit,
-        } => ("start", micro, volts, limit),
-        Warning::MicroLow {
-            micro,
+        } => ("start", micro_inverter, volts, limit),
+        Warning::MicroInverterLow {
+            micro_inverter,
             volts,
             limit,
-        } => ("low", micro, volts, limit),
-        Warning::MicroHigh {
-            micro,
+        } => ("low", micro_inverter, volts, limit),
+        Warning::MicroInverterHigh {
+            micro_inverter,
             volts,
             limit,
-        } => ("high", micro, volts, limit),
+        } => ("high", micro_inverter, volts, limit),
         Warning::Start { .. }
         | Warning::Low { .. }
         | Warning::High { .. }
@@ -356,7 +360,7 @@ fn told(warning: &Warning) -> (&'static str, usize, f64, f64) {
         | Warning::OptimizerVoltage { .. }
         | Warning::OptimizerCurrent { .. }
         | Warning::OptimizerPower { .. }
-        | Warning::MicroOnNoCircuit { .. }
+        | Warning::MicroInverterOnNoCircuit { .. }
         | Warning::CircuitCount { .. } => ("other", 0, f64::NAN, f64::NAN),
     }
 }
@@ -436,8 +440,8 @@ fn a_micro_inverter_tracked_is_judged_by_the_tightest_of_its_inputs() {
 
     assert_eq!(
         found,
-        [Warning::MicroCurrent {
-            micro: 0,
+        [Warning::MicroInverterCurrent {
+            micro_inverter: 0,
             amperes: 12.5,
             limit: 12.0
         }]
@@ -460,7 +464,7 @@ fn a_micro_inverter_on_no_circuit_and_a_circuit_over_its_smallest_count_are_warn
     assert_eq!(
         at(3),
         [
-            Warning::MicroOnNoCircuit { micro: 3 },
+            Warning::MicroInverterOnNoCircuit { micro_inverter: 3 },
             Warning::CircuitCount {
                 circuit: 0,
                 count: 3,
@@ -471,8 +475,8 @@ fn a_micro_inverter_on_no_circuit_and_a_circuit_over_its_smallest_count_are_warn
     assert_eq!(
         at(2),
         [
-            Warning::MicroOnNoCircuit { micro: 2 },
-            Warning::MicroOnNoCircuit { micro: 3 },
+            Warning::MicroInverterOnNoCircuit { micro_inverter: 2 },
+            Warning::MicroInverterOnNoCircuit { micro_inverter: 3 },
         ]
     );
 }

@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::micro_inverters::micro_type;
+use super::micro_inverters::micro_inverter_type;
 use super::openings::{apply, read, refused};
 use super::optimizers::attach;
 use super::strings::set;
@@ -22,7 +22,7 @@ fn circuit(name: &str) -> Value {
 fn wired() -> Engine {
     let mut engine = laid();
 
-    apply(&mut engine, &micro_type("M", 1)).unwrap();
+    apply(&mut engine, &micro_inverter_type("M", 1)).unwrap();
     apply(&mut engine, &attach(&[15, 16, 17], 19)).unwrap();
 
     engine
@@ -132,7 +132,7 @@ fn micro_inverters_of_different_types_share_one_circuit() {
     let mut engine = garage();
 
     apply(&mut engine, &json!({"op": "delete", "ids": [22]})).unwrap();
-    apply(&mut engine, &micro_type("N", 1)).unwrap();
+    apply(&mut engine, &micro_inverter_type("N", 1)).unwrap();
     apply(&mut engine, &attach(&[17], 24)).unwrap();
     apply(&mut engine, &wire(&[20, 25], &json!(23))).unwrap();
 
@@ -308,7 +308,7 @@ fn loading_refuses_a_micro_inverter_on_two_circuits_or_one_the_document_lacks() 
 fn a_module_reads_its_micro_inverter_and_the_answer_that_attaches_it_carries_it() {
     let mut engine = laid();
 
-    apply(&mut engine, &micro_type("M", 1)).unwrap();
+    apply(&mut engine, &micro_inverter_type("M", 1)).unwrap();
 
     let answer = apply(&mut engine, &attach(&[15], 19)).unwrap();
 
@@ -370,12 +370,12 @@ type Told = (Code, Vec<u64>, Option<f64>, Option<f64>);
 /// The micro-inverters' and the circuits' checks.
 fn circuit_checks(engine: &Engine) -> Vec<Told> {
     let codes = [
-        Code::MicroOverInputVoltage,
-        Code::MicroOverInputCurrent,
-        Code::MicroUnderStartVoltage,
-        Code::MicroUnderWindow,
-        Code::MicroOverWindow,
-        Code::MicroOnNoCircuit,
+        Code::MicroInverterOverInputVoltage,
+        Code::MicroInverterOverInputCurrent,
+        Code::MicroInverterUnderStartVoltage,
+        Code::MicroInverterUnderWindow,
+        Code::MicroInverterOverWindow,
+        Code::MicroInverterOnNoCircuit,
         Code::OverCircuitCount,
     ];
 
@@ -400,8 +400,15 @@ fn the_check_warns_of_a_micro_inverters_modules_beside_its_circuit_and_of_one_on
     apply(&mut engine, &wire(&[21], &json!(23))).unwrap();
 
     let found = circuit_checks(&engine);
-    let current = |ids: Vec<u64>| (Code::MicroOverInputCurrent, ids, Some(13.92), Some(13.0));
-    let none = |id: u64| (Code::MicroOnNoCircuit, vec![id], None, None);
+    let current = |ids: Vec<u64>| {
+        (
+            Code::MicroInverterOverInputCurrent,
+            ids,
+            Some(13.92),
+            Some(13.0),
+        )
+    };
+    let none = |id: u64| (Code::MicroInverterOnNoCircuit, vec![id], None, None);
 
     assert_eq!(
         found,
@@ -420,7 +427,7 @@ fn the_check_warns_of_a_micro_inverters_modules_beside_its_circuit_and_of_one_on
 /// three modules, the first `count` of them on circuit 23.
 fn counted(count: usize) -> Engine {
     let mut engine = laid();
-    let mut sent = micro_type("M", 1);
+    let mut sent = micro_inverter_type("M", 1);
 
     sent["type"]["maxOnCircuit"] = json!(2);
     sent["type"]["inputs"][0]["maxCurrent"] = json!(14.0);
@@ -440,13 +447,13 @@ fn a_circuit_holding_more_than_its_micro_inverters_allow_is_warned_of_just_past_
     );
     assert_eq!(
         circuit_checks(&counted(2)),
-        [(Code::MicroOnNoCircuit, vec![22], None, None)]
+        [(Code::MicroInverterOnNoCircuit, vec![22], None, None)]
     );
 }
 
 /// A micro-inverter type serving one module whose input is `input`.
 fn micro_of(input: &Value) -> Value {
-    let mut sent = micro_type("M", 1);
+    let mut sent = micro_inverter_type("M", 1);
 
     sent["type"]["inputs"] = json!([input]);
 
@@ -475,13 +482,13 @@ fn the_check_tells_a_micro_inverters_voltage_start_and_window_with_their_figures
 
     let found: Vec<Told> = circuit_checks(&engine)
         .into_iter()
-        .filter(|(code, ..)| *code != Code::MicroOnNoCircuit)
+        .filter(|(code, ..)| *code != Code::MicroInverterOnNoCircuit)
         .collect();
     let expected = [
-        (Code::MicroOverInputVoltage, 21, 43.963_14, 43.9),
-        (Code::MicroUnderWindow, 21, 30.976_38, 31.0),
-        (Code::MicroOverWindow, 21, 37.027_26, 37.0),
-        (Code::MicroUnderStartVoltage, 22, 43.963_14, 44.0),
+        (Code::MicroInverterOverInputVoltage, 21, 43.963_14, 43.9),
+        (Code::MicroInverterUnderWindow, 21, 30.976_38, 31.0),
+        (Code::MicroInverterOverWindow, 21, 37.027_26, 37.0),
+        (Code::MicroInverterUnderStartVoltage, 22, 43.963_14, 44.0),
     ];
 
     assert_eq!(found.len(), expected.len(), "{found:?}");

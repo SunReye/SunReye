@@ -106,7 +106,10 @@ test("the menu attaches each micro-inverter type by its name, and takes one off"
   await render(EditorMenu, {
     menu: {
       at: [20, 20],
-      items: [{ action: "micro.attach.21", name: "Maker M2" }, { action: "micro.detach" }],
+      items: [
+        { action: "microInverter.attach.21", name: "Maker M2" },
+        { action: "microInverter.detach" },
+      ],
     },
     onact: (action: string) => {
       acted.push(action);
@@ -116,7 +119,7 @@ test("the menu attaches each micro-inverter type by its name, and takes one off"
   await page.getByRole("menuitem", { name: "Mikrowechselrichter Maker M2 anbringen" }).click();
   await page.getByRole("menuitem", { name: "Mikrowechselrichter entfernen" }).click();
 
-  expect(acted).toEqual(["micro.attach.21", "micro.detach"]);
+  expect(acted).toEqual(["microInverter.attach.21", "microInverter.detach"]);
 });
 
 test("a module's page offers both kinds of device while it has none", async () => {

@@ -387,19 +387,19 @@ pub enum Code {
     OptimizerOverInputPower,
     /// A warning: a micro-inverter's modules' open-circuit voltage at −10 °C on one of its inputs
     /// exceeds the input's maximum voltage.
-    MicroOverInputVoltage,
+    MicroInverterOverInputVoltage,
     /// A warning: a micro-inverter's module's short-circuit current exceeds its input's maximum.
-    MicroOverInputCurrent,
+    MicroInverterOverInputCurrent,
     /// A warning: its modules' open-circuit voltage at −10 °C on one input stays under its start
     /// voltage.
-    MicroUnderStartVoltage,
+    MicroInverterUnderStartVoltage,
     /// A warning: its modules' maximum-power voltage at a 70 °C cell lies under its input's
     /// window.
-    MicroUnderWindow,
+    MicroInverterUnderWindow,
     /// A warning: its modules' maximum-power voltage at −10 °C lies over its input's window.
-    MicroOverWindow,
+    MicroInverterOverWindow,
     /// A warning: a micro-inverter is on no AC circuit.
-    MicroOnNoCircuit,
+    MicroInverterOnNoCircuit,
     /// A warning: an AC circuit holds more micro-inverters than the smallest "most on one
     /// circuit" among their types.
     OverCircuitCount,

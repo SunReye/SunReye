@@ -9,15 +9,15 @@ import type { DeviceKind } from "./optimizing.ts";
 import { readKinds } from "./read-kinds.ts";
 
 /** Attaches the modules acted on to devices of type `id`. */
-export type DeviceAttach = `optimizer.attach.${number}` | `micro.attach.${number}`;
+export type DeviceAttach = `optimizer.attach.${number}` | `microInverter.attach.${number}`;
 
-export type DeviceAction = DeviceAttach | "optimizer.detach" | "micro.detach";
+export type DeviceAction = DeviceAttach | "optimizer.detach" | "microInverter.detach";
 
 export const isDeviceAction = (action: string): action is DeviceAction =>
-  action.startsWith("optimizer.") || action.startsWith("micro.");
+  action.startsWith("optimizer.") || action.startsWith("microInverter.");
 
 export const isDeviceAttach = (action: string): action is DeviceAttach =>
-  action.startsWith("optimizer.attach.") || action.startsWith("micro.attach.");
+  action.startsWith("optimizer.attach.") || action.startsWith("microInverter.attach.");
 
 export interface Attaching {
   readonly engine: Pick<Engine, "apply" | "elements" | "read">;
@@ -58,7 +58,7 @@ function typesOf(picks: Picks, kind: DeviceKind): MenuType[] {
       return [{ action: `optimizer.attach.${id}` as const, name }];
 
     return kind === "microInverter" && held === "microInverterType"
-      ? [{ action: `micro.attach.${id}` as const, name }]
+      ? [{ action: `microInverter.attach.${id}` as const, name }]
       : [];
   });
 }
@@ -93,7 +93,7 @@ export function deviceable(
     ...typesOf(picks, "optimizer"),
     ...(optimized ? [{ action: "optimizer.detach" as const }] : []),
     ...typesOf(picks, "microInverter"),
-    ...(micro ? [{ action: "micro.detach" as const }] : []),
+    ...(micro ? [{ action: "microInverter.detach" as const }] : []),
   ];
 }
 

@@ -78,28 +78,28 @@ impl MicroInverter {
         let cold = peak_voltage(module, on_one, COLD);
         let over = |figure: f64, limit: f64| figure > limit;
         [
-            over(open, input.max_voltage).then_some(Warning::MicroVoltage {
-                micro: at,
+            over(open, input.max_voltage).then_some(Warning::MicroInverterVoltage {
+                micro_inverter: at,
                 volts: open,
                 limit: input.max_voltage,
             }),
-            over(module.isc, input.max_current).then_some(Warning::MicroCurrent {
-                micro: at,
+            over(module.isc, input.max_current).then_some(Warning::MicroInverterCurrent {
+                micro_inverter: at,
                 amperes: module.isc,
                 limit: input.max_current,
             }),
-            over(input.start_voltage, open).then_some(Warning::MicroStart {
-                micro: at,
+            over(input.start_voltage, open).then_some(Warning::MicroInverterStart {
+                micro_inverter: at,
                 volts: open,
                 limit: input.start_voltage,
             }),
-            over(input.mppt_min_voltage, hot).then_some(Warning::MicroLow {
-                micro: at,
+            over(input.mppt_min_voltage, hot).then_some(Warning::MicroInverterLow {
+                micro_inverter: at,
                 volts: hot,
                 limit: input.mppt_min_voltage,
             }),
-            over(cold, input.mppt_max_voltage).then_some(Warning::MicroHigh {
-                micro: at,
+            over(cold, input.mppt_max_voltage).then_some(Warning::MicroInverterHigh {
+                micro_inverter: at,
                 volts: cold,
                 limit: input.mppt_max_voltage,
             }),

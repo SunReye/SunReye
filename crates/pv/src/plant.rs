@@ -166,37 +166,37 @@ pub enum Warning {
     },
     /// A micro-inverter's modules, by its place in the plant: their open-circuit voltage at
     /// −10 °C on one of its inputs exceeds the input's maximum voltage.
-    MicroVoltage {
-        micro: usize,
+    MicroInverterVoltage {
+        micro_inverter: usize,
         volts: f64,
         limit: f64,
     },
     /// A module's short-circuit current exceeds its input's maximum current.
-    MicroCurrent {
-        micro: usize,
+    MicroInverterCurrent {
+        micro_inverter: usize,
         amperes: f64,
         limit: f64,
     },
     /// Their open-circuit voltage at −10 °C on one input stays below its start voltage.
-    MicroStart {
-        micro: usize,
+    MicroInverterStart {
+        micro_inverter: usize,
         volts: f64,
         limit: f64,
     },
     /// Their maximum-power voltage at a 70 °C cell on one input lies below its window.
-    MicroLow {
-        micro: usize,
+    MicroInverterLow {
+        micro_inverter: usize,
         volts: f64,
         limit: f64,
     },
     /// Their maximum-power voltage at −10 °C on one input lies above its window.
-    MicroHigh {
-        micro: usize,
+    MicroInverterHigh {
+        micro_inverter: usize,
         volts: f64,
         limit: f64,
     },
     /// The micro-inverter is on no AC circuit: its power is counted for none.
-    MicroOnNoCircuit { micro: usize },
+    MicroInverterOnNoCircuit { micro_inverter: usize },
     /// An AC circuit, by its place in the plant, holds more micro-inverters than the smallest
     /// "most on one circuit" among their types.
     CircuitCount {
@@ -231,7 +231,7 @@ pub struct Results {
     /// Each inverter, in the plant's order.
     pub inverters: Vec<InverterPower>,
     /// Each micro-inverter, in the plant's order; nothing for one on no circuit.
-    pub micro_inverters: Vec<MicroPower>,
+    pub micro_inverters: Vec<MicroInverterPower>,
     /// Each AC circuit's AC watts, in the plant's order.
     pub ac_circuits: Vec<f64>,
 }
@@ -259,7 +259,7 @@ pub struct InverterPower {
 
 /// A micro-inverter's watts.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct MicroPower {
+pub struct MicroInverterPower {
     /// The sum of its inputs.
     pub dc: f64,
     /// Past its efficiency curve and its AC rating.
@@ -351,7 +351,9 @@ impl Plan {
                 .iter()
                 .map(|slot| {
                     let watts = slot.and_then(|slot| step.micro_inverters.get(slot));
-                    watts.map_or_else(MicroPower::default, |&(dc, ac)| MicroPower { dc, ac })
+                    watts.map_or_else(MicroInverterPower::default, |&(dc, ac)| {
+                        MicroInverterPower { dc, ac }
+                    })
                 })
                 .collect(),
             ac_circuits: step.ac_circuits,
@@ -476,7 +478,7 @@ fn micro_inverted(plant: &Plant) -> impl Iterator<Item = Warning> + '_ {
                 .iter()
                 .any(|circuit| circuit.micro_inverters.contains(&at));
             if !circuited {
-                found.push(Warning::MicroOnNoCircuit { micro: at });
+                found.push(Warning::MicroInverterOnNoCircuit { micro_inverter: at });
             }
             found
         })

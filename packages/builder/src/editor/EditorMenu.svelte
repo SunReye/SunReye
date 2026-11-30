@@ -18,14 +18,14 @@
   let {
     menu,
     toWire = 0,
-    micro = false,
+    microInverters = false,
     onact,
   }: {
     menu: Menu;
     /** How many modules Wire has to wire: the menu says so over its items. */
     toWire?: number;
     /** What Wire has to wire are micro-inverters, wired into AC circuits (#972). */
-    micro?: boolean;
+    microInverters?: boolean;
     onact: (action: Action, chosen: "menu") => void;
   } = $props();
 
@@ -51,12 +51,12 @@
     fillFace: m.editor_menu_fill_face,
     clearFace: m.editor_menu_clear_face,
     "optimizer.detach": m.editor_optimizer_detach,
-    "micro.detach": m.editor_micro_inverter_detach,
+    "microInverter.detach": m.editor_micro_inverter_detach,
     "wire.new": m.editor_wire_new,
     "wire.unwire": m.editor_wire_unwire,
     "wire.drop": m.editor_wire_drop,
     "wire.unwired": m.editor_wire_unwired_select,
-    "wire.unwiredMicro": m.editor_wire_unwired_micro_select,
+    "wire.unwiredMicroInverters": m.editor_wire_unwired_micro_inverters_select,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
   } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach>, () => string>;
@@ -66,11 +66,11 @@
     if (isWireInto(action)) return m.editor_wire_into({ name });
 
     if (isDeviceAttach(action))
-      return action.startsWith("micro.")
+      return action.startsWith("microInverter.")
         ? m.editor_micro_inverter_attach({ name })
         : m.editor_optimizer_attach({ name });
 
-    if (action === "wire.new" && micro) return m.editor_wire_new_circuit();
+    if (action === "wire.new" && microInverters) return m.editor_wire_new_circuit();
 
     return isWireAuto(action) ? m.editor_wire_auto() : LABELS[action]();
   }
@@ -90,8 +90,8 @@
 >
   {#if toWire > 0}
     <p class="px-2.5 py-1.5 text-xs text-muted-foreground">
-      {micro
-        ? m.editor_wire_selected_micro({ count: toWire })
+      {microInverters
+        ? m.editor_wire_selected_micro_inverters({ count: toWire })
         : m.editor_wire_selected({ count: toWire })}
     </p>
   {/if}

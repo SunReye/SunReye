@@ -32,12 +32,12 @@ const WORDS = {
   optimizer_over_input_voltage: m.editor_check_optimizer_over_input_voltage,
   optimizer_over_input_current: m.editor_check_optimizer_over_input_current,
   optimizer_over_input_power: m.editor_check_optimizer_over_input_power,
-  micro_over_input_voltage: m.editor_check_micro_over_input_voltage,
-  micro_over_input_current: m.editor_check_micro_over_input_current,
-  micro_under_start_voltage: m.editor_check_micro_under_start_voltage,
-  micro_under_window: m.editor_check_micro_under_window,
-  micro_over_window: m.editor_check_micro_over_window,
-  micro_on_no_circuit: m.editor_check_micro_on_no_circuit,
+  micro_inverter_over_input_voltage: m.editor_check_micro_inverter_over_input_voltage,
+  micro_inverter_over_input_current: m.editor_check_micro_inverter_over_input_current,
+  micro_inverter_under_start_voltage: m.editor_check_micro_inverter_under_start_voltage,
+  micro_inverter_under_window: m.editor_check_micro_inverter_under_window,
+  micro_inverter_over_window: m.editor_check_micro_inverter_over_window,
+  micro_inverter_on_no_circuit: m.editor_check_micro_inverter_on_no_circuit,
   over_circuit_count: m.editor_check_over_circuit_count,
 } satisfies Record<CheckCode, Words>;
 

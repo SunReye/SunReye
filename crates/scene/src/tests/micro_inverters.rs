@@ -13,7 +13,7 @@ use super::wiring::{laid, wire};
 use crate::{Code, Engine, Id, Kind, Ray, Struck};
 
 /// A made-up micro-inverter serving `served` modules, one input each.
-fn micro_datasheet(model: &str, served: u8) -> Value {
+fn micro_inverter_datasheet(model: &str, served: u8) -> Value {
     let input = json!({
         "mpptMinVoltage": 16.0, "mpptMaxVoltage": 60.0, "startVoltage": 22.0,
         "maxVoltage": 65.0, "maxCurrent": 13.0
@@ -26,8 +26,8 @@ fn micro_datasheet(model: &str, served: u8) -> Value {
     })
 }
 
-pub(super) fn micro_type(model: &str, served: u8) -> Value {
-    let mut sent = micro_datasheet(model, served);
+pub(super) fn micro_inverter_type(model: &str, served: u8) -> Value {
+    let mut sent = micro_inverter_datasheet(model, served);
 
     sent["kind"] = json!("microInverter");
 
@@ -38,7 +38,7 @@ pub(super) fn micro_type(model: &str, served: u8) -> Value {
 fn micro(served: u8) -> Engine {
     let mut engine = laid();
 
-    apply(&mut engine, &micro_type("M", served)).unwrap();
+    apply(&mut engine, &micro_inverter_type("M", served)).unwrap();
 
     engine
 }
@@ -46,12 +46,12 @@ fn micro(served: u8) -> Engine {
 #[test]
 fn a_micro_inverter_type_added_is_kept_by_value_listed_read_and_saved() {
     let mut engine = laid();
-    let answer = apply(&mut engine, &micro_type("M2", 2)).unwrap();
+    let answer = apply(&mut engine, &micro_inverter_type("M2", 2)).unwrap();
 
     assert_eq!(answer.created, [Id(19)]);
     assert_eq!(
         read(&engine, 19),
-        json!({"kind": "microInverterType", "datasheet": micro_datasheet("M2", 2)})
+        json!({"kind": "microInverterType", "datasheet": micro_inverter_datasheet("M2", 2)})
     );
 
     let listed = engine.elements().into_iter().find(|one| one.id == Id(19));
@@ -72,7 +72,7 @@ fn a_micro_inverter_type_added_is_kept_by_value_listed_read_and_saved() {
 #[test]
 fn a_micro_inverter_type_a_datasheet_would_not_print_is_refused() {
     let mut engine = laid();
-    let mut sent = micro_type("M3", 3);
+    let mut sent = micro_inverter_type("M3", 3);
 
     assert_eq!(apply(&mut engine, &sent), refused(Code::InvalidNumber, &[]));
 
@@ -128,7 +128,7 @@ fn attach_is_refused_whole_on_a_remainder_a_device_or_a_wired_module() {
 
     apply(&mut engine, &wire(&[17], &json!(18))).unwrap();
 
-    apply(&mut engine, &micro_type("N", 1)).unwrap();
+    apply(&mut engine, &micro_inverter_type("N", 1)).unwrap();
 
     assert_eq!(
         apply(&mut engine, &attach(&[17], 21)),
@@ -289,8 +289,8 @@ fn a_micro_inverter_takes_another_type_serving_as_many_modules_as_one_step() {
     let mut engine = micro(2);
 
     apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
-    apply(&mut engine, &micro_type("Q", 2)).unwrap();
-    apply(&mut engine, &micro_type("R", 1)).unwrap();
+    apply(&mut engine, &micro_inverter_type("Q", 2)).unwrap();
+    apply(&mut engine, &micro_inverter_type("R", 1)).unwrap();
     apply(&mut engine, &set(20, "microInverterType", &json!(21))).unwrap();
 
     assert_eq!(read(&engine, 20)["type"], json!(21));

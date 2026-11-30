@@ -30,9 +30,9 @@ export interface Circuits {
   /** Every AC circuit, in id order. */
   readonly circuits: readonly CircuitRow[];
   /** The micro-inverters on no circuit, in id order. */
-  readonly unwiredMicro: readonly Id[];
+  readonly unwiredMicroInverters: readonly Id[];
   /** The limits they are over, one line each beside their row; none where they are over none. */
-  readonly unwiredMicroChecks?: readonly Check[];
+  readonly unwiredMicroInverterChecks?: readonly Check[];
 }
 
 /** The checks of `checks` whose first id is one of `ids`, each limit once. */
@@ -63,11 +63,11 @@ export function circuitsOf(
       values.kind === "acCircuit" ? [{ id, values }] : [],
   );
 
-  const unwiredMicro = read.flatMap(([id, value]) =>
+  const unwiredMicroInverters = read.flatMap(([id, value]) =>
     value.kind === "microInverter" && value.acCircuit === undefined ? [id] : [],
   );
 
-  const unwiredLines = linesOf(checks, unwiredMicro);
+  const unwiredLines = linesOf(checks, unwiredMicroInverters);
 
   return {
     circuits: circuits.flatMap(({ id, values }, at): CircuitRow[] => [
@@ -80,7 +80,7 @@ export function circuitsOf(
         ...checked(linesOf(checks, [id])),
       },
     ]),
-    unwiredMicro,
-    ...(unwiredLines.length > 0 && { unwiredMicroChecks: unwiredLines }),
+    unwiredMicroInverters,
+    ...(unwiredLines.length > 0 && { unwiredMicroInverterChecks: unwiredLines }),
   };
 }

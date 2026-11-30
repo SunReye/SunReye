@@ -33,7 +33,7 @@
   );
 
   const selected = $derived(
-    micro ? m.editor_wire_selected_micro({ count }) : m.editor_wire_selected({ count }),
+    micro ? m.editor_wire_selected_micro_inverters({ count }) : m.editor_wire_selected({ count }),
   );
 
   const fresh = $derived(micro ? m.editor_wire_new_circuit() : m.editor_wire_new());

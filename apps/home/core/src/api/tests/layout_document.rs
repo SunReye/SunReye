@@ -240,7 +240,7 @@ async fn a_layout_answer_carries_no_micro_inverter_warning() {
         engine
             .check()
             .iter()
-            .any(|found| found.code == sunreye_scene::Code::MicroOnNoCircuit)
+            .any(|found| found.code == sunreye_scene::Code::MicroInverterOnNoCircuit)
     );
 
     let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
@@ -412,7 +412,7 @@ async fn the_engines_check_and_the_cores_save_agree_on_a_plant_with_every_kind()
 
     assert_eq!(status, StatusCode::OK, "{saved}");
     assert!(codes.contains(&sunreye_scene::Code::OptimizerOverInputCurrent));
-    assert!(codes.contains(&sunreye_scene::Code::MicroOverInputCurrent));
+    assert!(codes.contains(&sunreye_scene::Code::MicroInverterOverInputCurrent));
 
     let over = checks
         .iter()

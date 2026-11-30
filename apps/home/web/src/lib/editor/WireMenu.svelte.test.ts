@@ -45,7 +45,7 @@ test("for micro-inverters to wire the menu counts them and offers a new AC circu
       items: [{ action: "wire.into.25", name: "Garage" }, { action: "wire.new" }],
     },
     toWire: 2,
-    micro: true,
+    microInverters: true,
     onact: () => {},
   });
 

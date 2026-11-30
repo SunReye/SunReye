@@ -61,7 +61,7 @@ pub fn wired(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Plant {
 fn micro_inverters(scene: &Scene, places: &BTreeMap<Id, usize>) -> Vec<PlantMicroInverter> {
     let place = |id| places.get(id).copied().unwrap_or(LOST);
 
-    micro_attached(scene)
+    micro_inverters_attached(scene)
         .map(|(micro, kind)| PlantMicroInverter {
             kind: kind.clone(),
             modules: micro.modules.iter().map(place).collect(),
@@ -71,14 +71,18 @@ fn micro_inverters(scene: &Scene, places: &BTreeMap<Id, usize>) -> Vec<PlantMicr
 
 /// The scene's micro-inverters with their types, in the plant's order: one whose type is gone is
 /// none of the plant's.
-pub fn micro_attached(scene: &Scene) -> impl Iterator<Item = (&Device, &MicroInverterType)> {
+pub fn micro_inverters_attached(
+    scene: &Scene,
+) -> impl Iterator<Item = (&Device, &MicroInverterType)> {
     devices::attached(&scene.micro_inverters, &scene.micro_inverter_types)
 }
 
 /// The scene's AC circuits in its order, each naming its micro-inverters by their places among
 /// the plant's.
 fn ac_circuits(scene: &Scene) -> Vec<PlantAcCircuit> {
-    let held: Vec<Id> = micro_attached(scene).map(|(micro, _)| micro.id).collect();
+    let held: Vec<Id> = micro_inverters_attached(scene)
+        .map(|(micro, _)| micro.id)
+        .collect();
 
     scene
         .ac_circuits

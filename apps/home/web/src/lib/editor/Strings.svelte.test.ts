@@ -52,7 +52,7 @@ const WIRING: Wiring = {
   unwired: [],
   unwiredFaces: [],
   circuits: [],
-  unwiredMicro: [],
+  unwiredMicroInverters: [],
 };
 
 /** What the level was asked for: its entries, the rows clicked and its actions. */
@@ -189,7 +189,7 @@ test("the AC circuits list beside the strings with colour and count, one picked 
   const { entered, selected, acted, shown } = rendered({
     ...WIRING,
     circuits: [GARAGE],
-    unwiredMicro: [23],
+    unwiredMicroInverters: [23],
     picked: 25,
   });
 
@@ -203,7 +203,7 @@ test("the AC circuits list beside the strings with colour and count, one picked 
   await page.getByRole("button", { name: "AC-Kreis hinzufügen" }).click();
 
   expect(selected).toEqual([25]);
-  expect(acted).toEqual(["wire.unwiredMicro"]);
+  expect(acted).toEqual(["wire.unwiredMicroInverters"]);
   expect(entered).toEqual([
     { ids: [25], property: "name", value: "Carport" },
     { deleteAcCircuit: 25 },
@@ -246,12 +246,12 @@ const CIRCUIT_OVER = {
   ...GARAGE,
   count: 3,
   checks: [
-    { code: "micro_over_input_voltage", ids: [25, 24], figure: 44.874_5, limit: 44.8 },
-    { code: "micro_over_input_current", ids: [25, 24], figure: 13.92, limit: 13 },
-    { code: "micro_over_input_current", ids: [25, 22], figure: 12.5, limit: 12 },
-    { code: "micro_under_start_voltage", ids: [25, 24], figure: 44.874_5, limit: 45 },
-    { code: "micro_under_window", ids: [25, 24], figure: 29.869, limit: 30 },
-    { code: "micro_over_window", ids: [25, 24], figure: 37.213, limit: 37 },
+    { code: "micro_inverter_over_input_voltage", ids: [25, 24], figure: 44.874_5, limit: 44.8 },
+    { code: "micro_inverter_over_input_current", ids: [25, 24], figure: 13.92, limit: 13 },
+    { code: "micro_inverter_over_input_current", ids: [25, 22], figure: 12.5, limit: 12 },
+    { code: "micro_inverter_under_start_voltage", ids: [25, 24], figure: 44.874_5, limit: 45 },
+    { code: "micro_inverter_under_window", ids: [25, 24], figure: 29.869, limit: 30 },
+    { code: "micro_inverter_over_window", ids: [25, 24], figure: 37.213, limit: 37 },
     { code: "over_circuit_count", ids: [25], figure: 3, limit: 2 },
   ],
 } as const;
@@ -259,8 +259,8 @@ const CIRCUIT_OVER = {
 const ON_NONE = {
   ...WIRING,
   circuits: [CIRCUIT_OVER],
-  unwiredMicro: [23],
-  unwiredMicroChecks: [{ code: "micro_on_no_circuit", ids: [23] }],
+  unwiredMicroInverters: [23],
+  unwiredMicroInverterChecks: [{ code: "micro_inverter_on_no_circuit", ids: [23] }],
 } as const satisfies Wiring;
 
 test("micro-inverters and a circuit over their limits show a line beside the circuit for each, naming figure and limit", async () => {

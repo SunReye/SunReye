@@ -23,7 +23,7 @@ export type WireAction =
   | "wire.unwire"
   | "wire.drop"
   | "wire.unwired"
-  | "wire.unwiredMicro";
+  | "wire.unwiredMicroInverters";
 
 export const isWireAction = (action: string): action is WireAction => action.startsWith("wire.");
 

@@ -47,7 +47,7 @@
   <EditorMenu
     menu={view.menu}
     toWire={view.toWire?.length ?? 0}
-    micro={view.toWireKind === "microInverter"}
+    microInverters={view.toWireKind === "microInverter"}
     {onact}
   />
 {/if}

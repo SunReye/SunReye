@@ -94,12 +94,12 @@ test("in Select the menu on modules selected offers each micro-inverter type, on
   clickAt(editor, AT_16, { held: { shift: true } });
   clickAt(editor, AT_16, { button: 2 });
 
-  expect(menuOf(editor)).toContainEqual({ action: "micro.attach.18", name: "Maker M1" });
-  expect(menuOf(editor)).toContainEqual({ action: "micro.attach.19", name: "Maker M2" });
-  expect(menuOf(editor)).not.toContainEqual({ action: "micro.detach" });
+  expect(menuOf(editor)).toContainEqual({ action: "microInverter.attach.18", name: "Maker M1" });
+  expect(menuOf(editor)).toContainEqual({ action: "microInverter.attach.19", name: "Maker M2" });
+  expect(menuOf(editor)).not.toContainEqual({ action: "microInverter.detach" });
 
   calls.length = 0;
-  editor.act("micro.attach.19", "menu");
+  editor.act("microInverter.attach.19", "menu");
 
   expect(applied(calls)).toEqual([{ op: "attach", ids: [15, 16], type: 19 }]);
   expect(microsOf(engine)).toEqual([{ kind: "microInverter", type: 19, modules: [15, 16] }]);
@@ -119,10 +119,10 @@ test("in Select the menu on a module under a micro-inverter offers removing it, 
   editor.filter("module");
   clickAt(editor, AT_16, { button: 2 });
 
-  expect(menuOf(editor)).toContainEqual({ action: "micro.detach" });
+  expect(menuOf(editor)).toContainEqual({ action: "microInverter.detach" });
   expect(menuOf(editor)).not.toContainEqual({ action: "optimizer.detach" });
 
-  editor.act("micro.detach", "menu");
+  editor.act("microInverter.detach", "menu");
 
   expect(microsOf(engine)).toEqual([]);
   expect(engine.elements().filter(({ kind }) => kind === "module")).toHaveLength(3);
