@@ -1,13 +1,14 @@
-// A type entered by hand (ADR 34, #969): no catalogue entry is bundled, so the Modules level
-// takes an optimizer's datasheet field by field. A form is its fields and what makes the type of
+// A type entered by hand (ADR 34, #969, #971): no catalogue entry is bundled, so the Modules level
+// takes an optimizer's or a micro-inverter's datasheet field by field. A form is its fields and what makes the type of
 // their values; another kind of type is another form, drawn by the same component.
-import type { OptimizerType } from "@sunreye/scene";
+import type { MicroInverterType, OptimizerType } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 
 /** One field of a form: free text, a number in its unit, or one of its choices. */
 export type FormField = { readonly key: string; readonly label: () => string } & (
   | { readonly kind: "text" }
-  | { readonly kind: "number"; readonly unit: string }
+  /** `whole`: only a whole number is one. */
+  | { readonly kind: "number"; readonly unit: string; readonly whole?: boolean }
   | {
       readonly kind: "choice";
       readonly choices: readonly { readonly value: string; readonly label: () => string }[];
@@ -39,7 +40,10 @@ function readOf(field: FormField, typed = ""): Read | undefined {
   // A number in full, so "9OO" is none, not 9.
   const number = /^-?\d+(?:[.,]\d+)?$/u.test(text) ? Number(text.replace(",", ".")) : Number.NaN;
 
-  return Number.isFinite(number) ? number : undefined;
+  if (!Number.isFinite(number) || (field.whole === true && !Number.isInteger(number)))
+    return undefined;
+
+  return number;
 }
 
 /** The values of `fields` read from `values`, or the keys of those that hold none. */
@@ -60,22 +64,29 @@ function readAll(
   return missing.length > 0 ? { missing } : { read };
 }
 
-const number = (key: string, label: () => string, unit: string): FormField => ({
+const number = (key: string, label: () => string, unit: string, whole = false): FormField => ({
   key,
   label,
   kind: "number",
   unit,
+  ...(whole && { whole }),
 });
 
+const MAKER: FormField = { key: "maker", label: m.editor_type_maker, kind: "text" };
+
+const MODEL: FormField = { key: "model", label: m.editor_type_model, kind: "text" };
+
+const MODULES_SERVED: FormField = {
+  key: "modulesServed",
+  label: m.editor_type_modules_served,
+  kind: "choice",
+  choices: ["1", "2", "4"].map((value) => ({ value, label: () => value })),
+};
+
 const FIELDS: readonly FormField[] = [
-  { key: "maker", label: m.editor_type_maker, kind: "text" },
-  { key: "model", label: m.editor_type_model, kind: "text" },
-  {
-    key: "modulesServed",
-    label: m.editor_type_modules_served,
-    kind: "choice",
-    choices: ["1", "2", "4"].map((value) => ({ value, label: () => value })),
-  },
+  MAKER,
+  MODEL,
+  MODULES_SERVED,
   number("maxInputVoltage", m.editor_type_max_input_voltage, "V"),
   number("maxInputCurrent", m.editor_type_max_input_current, "A"),
   number("maxInputPower", m.editor_type_max_input_power, "W"),
@@ -135,5 +146,56 @@ export const OPTIMIZER_FORM: TypeForm<OptimizerType> = {
           },
         }
       : { missing: ["modulesServed"] };
+  },
+};
+
+const MICRO_FIELDS: readonly FormField[] = [
+  MAKER,
+  MODEL,
+  MODULES_SERVED,
+  number("mpptMinVoltage", m.editor_micro_mppt_min_voltage, "V"),
+  number("mpptMaxVoltage", m.editor_micro_mppt_max_voltage, "V"),
+  number("startVoltage", m.editor_micro_start_voltage, "V"),
+  number("maxVoltage", m.editor_micro_max_voltage, "V"),
+  number("maxCurrent", m.editor_micro_max_current, "A"),
+  number("acRating", m.editor_micro_ac_rating, "W"),
+  number("efficiency", m.editor_type_efficiency, "%"),
+  number("maxOnCircuit", m.editor_micro_max_on_circuit, "", true),
+];
+
+/** A micro-inverter's datasheet: its input block is typed once and stands for each of its inputs,
+ * as a datasheet prints it. Whether it would print is the engine's to say (`invalid_number`). */
+export const MICRO_INVERTER_FORM: TypeForm<MicroInverterType> = {
+  fields: MICRO_FIELDS,
+  made: (values) => {
+    const all = readAll(MICRO_FIELDS, values);
+
+    if ("missing" in all) return all;
+
+    const text = (key: string): string => String(all.read.get(key));
+    const value = (key: string): number => Number(all.read.get(key));
+    const served = value("modulesServed");
+
+    if (!isServed(served)) return { missing: ["modulesServed"] };
+
+    const input = {
+      mpptMinVoltage: value("mpptMinVoltage"),
+      mpptMaxVoltage: value("mpptMaxVoltage"),
+      startVoltage: value("startVoltage"),
+      maxVoltage: value("maxVoltage"),
+      maxCurrent: value("maxCurrent"),
+    };
+
+    return {
+      type: {
+        maker: text("maker"),
+        model: text("model"),
+        modulesServed: served,
+        inputs: Array.from({ length: served }, () => ({ ...input })),
+        acRating: value("acRating"),
+        efficiency: value("efficiency"),
+        maxOnCircuit: value("maxOnCircuit"),
+      },
+    };
   },
 };

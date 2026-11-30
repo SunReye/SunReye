@@ -1,25 +1,38 @@
-// Optimizers in the editor (ADR 34, #969): the document's optimizer types and the library's others,
-// the modules under an optimizer, each drawn with a marker, and what one module's or optimizer's
-// page offers: its optimizer and the types it may take.
+// Optimizers and micro-inverters in the editor (ADR 34, #969, #971): the document's device types
+// and the library's others, the modules under a device, each drawn with a marker of its kind, and
+// what one module's or device's page offers: its device and the types it may take.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
-import type { Derived, Element, Engine, Id, OptimizerType } from "@sunreye/scene";
+import type {
+  Derived,
+  Element,
+  Engine,
+  Id,
+  MicroInverterType,
+  OptimizerType,
+} from "@sunreye/scene";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 
-/** A document's optimizer type: its maker and model, and how many modules it serves. */
+/** A document's device type: its maker and model, and how many modules it serves. */
 export interface TypeRow {
   readonly id: Id;
   readonly name: string;
   readonly served: number;
 }
 
-/** One module's optimizer, or one optimizer's own, and the types it may take. */
+/** One module's device, or one device's own, and the types it may take. */
 export interface Optimized {
-  /** None for a module without one. */
+  /** None for a module without an optimizer. */
   readonly optimizer?: Id;
   readonly type?: Id;
-  /** The types serving as many modules as it has: one, for a module without one. */
+  /** None for a module without a micro-inverter. */
+  readonly micro?: Id;
+  readonly microType?: Id;
+  /** The optimizer types serving as many modules as it has (one, for a module without a device):
+   * none where a micro-inverter is on it. */
   readonly types: readonly TypeRow[];
+  /** The micro-inverter types serving as many: none where an optimizer is on it. */
+  readonly microTypes: readonly TypeRow[];
 }
 
 export interface Optimizing {
@@ -29,7 +42,11 @@ export interface Optimizing {
   readonly library: readonly OptimizerType[];
   /** The modules under an optimizer. */
   readonly marked: readonly Id[];
-  /** The one module or optimizer selected; none for anything else. */
+  readonly microTypes: readonly TypeRow[];
+  readonly microLibrary: readonly MicroInverterType[];
+  /** The modules under a micro-inverter. */
+  readonly microMarked: readonly Id[];
+  /** The one module, optimizer or micro-inverter selected; none for anything else. */
   readonly one?: Optimized;
 }
 
@@ -37,23 +54,38 @@ export interface Optimizable {
   readonly engine: Pick<Engine, "read">;
   /** The library's optimizer types: the catalogue's. */
   readonly optimizers?: readonly OptimizerType[] | undefined;
+  /** The library's micro-inverter types: the catalogue's. */
+  readonly microInverters?: readonly MicroInverterType[] | undefined;
 }
-
-type Values<Kind extends Derived["kind"]> = Extract<Derived, { readonly kind: Kind }>;
 
 const NONE: ReadonlyMap<Id, Derived> = new Map();
 
 const NAMED = (type: Pick<OptimizerType, "maker" | "model">): string =>
   `${type.maker} ${type.model}`;
 
-/** What is shown of optimizers, made again only once the elements, the selection or the level
- * changed, and never while a drag runs, whose previews would read the elements at every one. */
+const KINDS: ReadonlySet<string> = new Set([
+  "optimizerType",
+  "optimizer",
+  "microInverterType",
+  "microInverter",
+]);
+
+/** What is shown of optimizers and micro-inverters, made again only once the elements, the
+ * selection or the level changed, and never while a drag runs, whose previews would read the
+ * elements at every one. */
 export class Optimizers {
   readonly #reach: Optimizable;
   readonly #picks: Picks;
   readonly #running: () => boolean;
   #of: readonly unknown[] = [];
-  #shown: Optimizing = { types: [], library: [], marked: [] };
+  #shown: Optimizing = {
+    types: [],
+    library: [],
+    marked: [],
+    microTypes: [],
+    microLibrary: [],
+    microMarked: [],
+  };
 
   constructor(reach: Optimizable, picks: Picks, running: () => boolean) {
     this.#reach = reach;
@@ -82,75 +114,94 @@ export class Optimizers {
     inspected: readonly Inspected[],
     modules: boolean,
   ): Optimizing {
-    const ids = elements.flatMap(({ id, kind }) =>
-      kind === "optimizerType" || kind === "optimizer" ? [id] : [],
-    );
+    const ids = elements.flatMap(({ id, kind }) => (KINDS.has(kind) ? [id] : []));
 
     const reading = ids.length === 0 ? undefined : this.#reach.engine.read(ids);
     const values = reading === undefined || "refused" in reading ? NONE : reading.derived;
-    const { types, optimizers } = rowsOf(ids, values);
-    const one = oneOf(inspected, optimizers, types);
+    const rows = rowsOf(ids, values);
+    const one = oneOf(inspected, rows);
 
     return {
-      types,
-      library: modules ? libraryOf(this.#reach.optimizers ?? [], types) : [],
-      marked: optimizers.flatMap(({ modules: under }) => under),
+      types: rows.types,
+      library: modules ? libraryOf(this.#reach.optimizers ?? [], rows.types) : [],
+      marked: rows.optimizers.flatMap(({ modules: under }) => under),
+      microTypes: rows.microTypes,
+      microLibrary: modules ? libraryOf(this.#reach.microInverters ?? [], rows.microTypes) : [],
+      microMarked: rows.micros.flatMap(({ modules: under }) => under),
       ...(one !== undefined && { one }),
     };
   }
 }
 
-type Held = Values<"optimizer"> & { readonly id: Id };
+type Device = { readonly id: Id; readonly type: Id; readonly modules: readonly Id[] };
 
 interface Rows {
   readonly types: TypeRow[];
-  readonly optimizers: Held[];
+  readonly optimizers: Device[];
+  readonly microTypes: TypeRow[];
+  readonly micros: Device[];
 }
 
-/** The optimizer types and the optimizers among `ids`, as `values` reads them. */
+/** The device types and the devices among `ids`, as `values` reads them. */
 function rowsOf(ids: readonly Id[], values: ReadonlyMap<Id, Derived>): Rows {
-  const types: TypeRow[] = [];
-  const optimizers: Held[] = [];
+  const rows: Rows = { types: [], optimizers: [], microTypes: [], micros: [] };
 
   for (const id of ids) {
     const value = values.get(id);
 
     if (value?.kind === "optimizerType")
-      types.push({ id, name: NAMED(value.datasheet), served: value.datasheet.modulesServed });
-    else if (value?.kind === "optimizer") optimizers.push({ ...value, id });
+      rows.types.push({ id, name: NAMED(value.datasheet), served: value.datasheet.modulesServed });
+    else if (value?.kind === "optimizer") rows.optimizers.push({ ...value, id });
+    else if (value?.kind === "microInverterType")
+      rows.microTypes.push({
+        id,
+        name: NAMED(value.datasheet),
+        served: value.datasheet.modulesServed,
+      });
+    else if (value?.kind === "microInverter") rows.micros.push({ ...value, id });
   }
 
-  return { types, optimizers };
+  return rows;
 }
 
 /** The library's types the document has none of by maker and model, each once. */
-const libraryOf = (library: readonly OptimizerType[], types: readonly TypeRow[]): OptimizerType[] =>
+const libraryOf = <Type extends Pick<OptimizerType, "maker" | "model">>(
+  library: readonly Type[],
+  types: readonly TypeRow[],
+): Type[] =>
   library.filter(
     (type, at, all) =>
       all.findIndex((other) => NAMED(other) === NAMED(type)) === at &&
       !types.some(({ name }) => name === NAMED(type)),
   );
 
-/** The one module or optimizer `inspected`, among `optimizers`, and the `types` it may take. */
-function oneOf(
-  inspected: readonly Inspected[],
-  optimizers: readonly Held[],
-  types: readonly TypeRow[],
-): Optimized | undefined {
+/** The device `one` is, or is the module of, among `devices`. */
+const deviceOf = (one: Inspected, kind: string, devices: readonly Device[]): Device | undefined =>
+  devices.find(({ id, modules }) =>
+    one.kind === kind ? id === one.id : one.kind === "module" && modules.includes(one.id),
+  );
+
+/** The types serving `served` modules. */
+const serving = (types: readonly TypeRow[], served: number): TypeRow[] =>
+  types.filter((type) => type.served === served);
+
+/** The one module, optimizer or micro-inverter `inspected`, and the types it may take. */
+function oneOf(inspected: readonly Inspected[], rows: Rows): Optimized | undefined {
   const [one, ...more] = inspected;
 
   if (one === undefined || more.length > 0) return undefined;
 
-  const optimizer = optimizers.find(({ id, modules }) =>
-    one.kind === "optimizer" ? id === one.id : one.kind === "module" && modules.includes(one.id),
-  );
+  const optimizer = deviceOf(one, "optimizer", rows.optimizers);
+  const micro = deviceOf(one, "microInverter", rows.micros);
 
-  if (optimizer === undefined && one.kind !== "module") return undefined;
+  if (optimizer === undefined && micro === undefined && one.kind !== "module") return undefined;
 
-  const served = optimizer?.modules.length ?? 1;
-  const taken = types.filter((type) => type.served === served);
+  const served = (optimizer ?? micro)?.modules.length ?? 1;
 
-  return optimizer === undefined
-    ? { types: taken }
-    : { optimizer: optimizer.id, type: optimizer.type, types: taken };
+  return {
+    ...(optimizer !== undefined && { optimizer: optimizer.id, type: optimizer.type }),
+    ...(micro !== undefined && { micro: micro.id, microType: micro.type }),
+    types: micro === undefined ? serving(rows.types, served) : [],
+    microTypes: optimizer === undefined ? serving(rows.microTypes, served) : [],
+  };
 }

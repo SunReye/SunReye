@@ -408,5 +408,20 @@
   "editor_optimizer_attach": "Attach optimizer {name}",
   "editor_optimizer_detach": "Remove optimizer",
   "editor_kind_optimizer": "Optimizer",
-  "editor_optimizer_type": "Type"
+  "editor_optimizer_type": "Type",
+  "editor_micro_inverter_types": "Micro-inverter types",
+  "editor_micro_inverter_types_none": "No micro-inverter type yet.",
+  "editor_micro_inverter_attach": "Attach micro-inverter {name}",
+  "editor_micro_inverter_detach": "Remove micro-inverter",
+  "editor_kind_micro_inverter": "Micro-inverter",
+  "editor_module_micro_inverter": "Micro-inverter",
+  "editor_module_micro_inverter_none": "No micro-inverter",
+  "editor_micro_inverter_type": "Type",
+  "editor_micro_mppt_min_voltage": "MPPT window, from (each input)",
+  "editor_micro_mppt_max_voltage": "MPPT window, up to (each input)",
+  "editor_micro_start_voltage": "Start voltage (each input)",
+  "editor_micro_max_voltage": "Max. input voltage (each input)",
+  "editor_micro_max_current": "Max. input current (each input)",
+  "editor_micro_ac_rating": "AC rating",
+  "editor_micro_max_on_circuit": "Most on one AC circuit"
 }

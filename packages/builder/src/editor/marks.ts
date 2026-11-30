@@ -1,6 +1,6 @@
 // What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the
 // outlines of what picking names, drawn through it, a module's round its panel, and the roof a selected face keeps free of
-// modules (#957), Lay row's ghost (#966), Wire's strings (#960), optimizers' markers (#969), with the handles' and drawings' groups. All of
+// modules (#957), Lay row's ghost (#966), Wire's strings (#960), optimizers' and micro-inverters' markers (#969, #971), with the handles' and drawings' groups. All of
 // them are overlays: out of the model's shadows and its occlusion, and drawn after it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Id, Landed, Triangle } from "@sunreye/scene";
@@ -21,7 +21,7 @@ import { GhostDraw } from "./ghost-draw.ts";
 import { KeptShade } from "./kept-shade.ts";
 import type { Look } from "./looks.ts";
 import type { ModuleDraw } from "./module-draw.ts";
-import { OptimizerDraw } from "./optimizer-draw.ts";
+import { DeviceDraw, MICRO_INVERTER_LOOK, OPTIMIZER_LOOK } from "./device-draw.ts";
 import { WireDraw, type Strung } from "./wire-draw.ts";
 
 type Outline = NonNullable<Look["outline"]>;
@@ -60,7 +60,8 @@ export class Marks {
   readonly #shade = new KeptShade();
   readonly #ghost = new GhostDraw();
   readonly #wires: WireDraw;
-  readonly #optimizers: OptimizerDraw;
+  readonly #optimizers: DeviceDraw;
+  readonly #micros: DeviceDraw;
 
   /** Marks over the `solids` and `modules` of the model, beside `others`, the handles' and
    * drawings' groups. */
@@ -68,7 +69,8 @@ export class Marks {
     this.#solids = solids;
     this.#modules = modules;
     this.#wires = new WireDraw(modules, cssColour);
-    this.#optimizers = new OptimizerDraw(modules);
+    this.#optimizers = new DeviceDraw(modules, OPTIMIZER_LOOK);
+    this.#micros = new DeviceDraw(modules, MICRO_INVERTER_LOOK);
     this.#rectangle.visible = false;
     this.#rectangle.renderOrder = 1;
     this.#group.renderOrder = 2;
@@ -79,6 +81,7 @@ export class Marks {
       this.#ghost.mesh,
       this.#wires.group,
       this.#optimizers.group,
+      this.#micros.group,
       ...others,
     ].map((object) => asOverlay(object));
   }
@@ -115,9 +118,11 @@ export class Marks {
     this.#wires.draw(strings, toWire);
   }
 
-  /** A marker on each module `marked`, under an optimizer. */
-  optimize(marked: readonly Id[]): void {
+  /** A marker on each module `marked`, under an optimizer, and one of another look on each
+   * `micro`, under a micro-inverter. */
+  optimize(marked: readonly Id[], micro: readonly Id[]): void {
     this.#optimizers.draw(marked);
+    this.#micros.draw(micro);
   }
 
   /** Outlines what `outline` names; the same outline again changes nothing. */
@@ -133,6 +138,7 @@ export class Marks {
   trace(): void {
     this.#wires.trace();
     this.#optimizers.trace();
+    this.#micros.trace();
 
     for (const line of this.#lines) line.geometry.dispose();
 
@@ -172,6 +178,7 @@ export class Marks {
   dispose(): void {
     this.#wires.dispose();
     this.#optimizers.dispose();
+    this.#micros.dispose();
     this.#shade.dispose();
     this.#ghost.dispose();
     this.#outlined = NO_OUTLINE;

@@ -121,7 +121,10 @@ test("in Select a module's page shows its optimizer and changes it to none or an
   clickAt(editor, AT_17);
 
   // Without one, the types serving one module.
-  expect(editor.view.optimizing.one).toEqual({ types: [{ id: 18, name: "Maker P1", served: 1 }] });
+  expect(editor.view.optimizing.one).toEqual({
+    types: [{ id: 18, name: "Maker P1", served: 1 }],
+    microTypes: [],
+  });
 
   editor.enter({ attach: [17], type: 18 });
 
@@ -130,6 +133,7 @@ test("in Select a module's page shows its optimizer and changes it to none or an
     optimizer: 20,
     type: 18,
     types: [{ id: 18, name: "Maker P1", served: 1 }],
+    microTypes: [],
   });
 
   editor.enter({ detach: 20 });
