@@ -202,10 +202,12 @@ impl Property {
                 Some(Code::InvalidNumber)
             }
             Self::Input(Some(0)) => Some(Code::InvalidNumber),
-            Self::Loss(Some(loss)) if !strings::loss(*loss) => Some(Code::InvalidNumber),
-            Self::Count(Some(count)) if !strings::count(*count) => Some(Code::InvalidNumber),
-            Self::Tilt(Some(tilt)) if !strings::tilt(*tilt) => Some(Code::InvalidNumber),
-            Self::Azimuth(Some(azimuth)) if !strings::azimuth(*azimuth) => {
+            Self::Loss(Some(loss)) if !strings::ranges::loss(*loss) => Some(Code::InvalidNumber),
+            Self::Count(Some(count)) if !strings::ranges::count(*count) => {
+                Some(Code::InvalidNumber)
+            }
+            Self::Tilt(Some(tilt)) if !strings::ranges::tilt(*tilt) => Some(Code::InvalidNumber),
+            Self::Azimuth(Some(azimuth)) if !strings::ranges::azimuth(*azimuth) => {
                 Some(Code::InvalidNumber)
             }
             Self::Name(_)

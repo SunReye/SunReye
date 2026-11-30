@@ -13,9 +13,6 @@ use crate::roof::{self, Frame};
 use crate::scene::{Building, Scene};
 use crate::{Code, Id, Refusal};
 
-/// The most modules a typed string counts: the core stores a count in 16 bits.
-const MOST: u32 = 65_535;
-
 /// Modules in series, wired to an MPPT input of an inverter (ADR 17, 34).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -67,10 +64,10 @@ impl PvString {
     /// Whether its values lie within their ranges: what `set` would refuse is not.
     pub fn sound(&self) -> bool {
         self.input.is_none_or(|input| input >= 1)
-            && loss(self.loss)
-            && self.count.is_none_or(count)
-            && self.tilt.is_none_or(tilt)
-            && self.azimuth.is_none_or(azimuth)
+            && ranges::loss(self.loss)
+            && self.count.is_none_or(ranges::count)
+            && self.tilt.is_none_or(ranges::tilt)
+            && self.azimuth.is_none_or(ranges::azimuth)
     }
 
     /// Whether it holds placed modules: its count and plane are then theirs.
@@ -86,20 +83,34 @@ impl PvString {
     }
 }
 
-pub fn loss(loss: f64) -> bool {
-    (0.0..100.0).contains(&loss)
-}
+/// A string's values' ranges (ADR 34), which `set` refuses outside and the core checks a string
+/// by form against.
+pub mod ranges {
+    /// The most modules a typed string counts: the core stores a count in 16 bits.
+    const MOST: u32 = 65_535;
 
-pub const fn count(count: u32) -> bool {
-    count <= MOST
-}
+    /// Wiring, soiling and mismatch: from 0 to under 100 %.
+    #[must_use]
+    pub fn loss(loss: f64) -> bool {
+        (0.0..100.0).contains(&loss)
+    }
 
-pub fn tilt(tilt: f64) -> bool {
-    (0.0..=90.0).contains(&tilt)
-}
+    #[must_use]
+    pub const fn count(count: u32) -> bool {
+        count <= MOST
+    }
 
-pub fn azimuth(azimuth: f64) -> bool {
-    (-180.0..=180.0).contains(&azimuth)
+    /// Degrees from horizontal.
+    #[must_use]
+    pub fn tilt(tilt: f64) -> bool {
+        (0.0..=90.0).contains(&tilt)
+    }
+
+    /// Degrees: 0 south, −90 east, 90 west.
+    #[must_use]
+    pub fn azimuth(azimuth: f64) -> bool {
+        (-180.0..=180.0).contains(&azimuth)
+    }
 }
 
 /// The devices' inverter and battery types by device id, copied by value (ADR 27), as the

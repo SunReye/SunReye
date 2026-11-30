@@ -45,7 +45,7 @@ pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
 pub use scene::{Covering, Id, LevelLine, Standing};
 pub use shading::{ShadeFace, ShadeSolid, Shading, Solid};
-pub use strings::{DeviceTypes, Limits, PvString, Wired};
+pub use strings::{DeviceTypes, Limits, PvString, Wired, ranges};
 
 #[cfg(test)]
 mod tests;

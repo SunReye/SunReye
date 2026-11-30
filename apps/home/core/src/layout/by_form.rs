@@ -6,6 +6,7 @@ use std::time::SystemTime;
 
 use rusqlite::{Connection, OptionalExtension};
 use serde::Deserialize;
+use sunreye_scene::ranges;
 
 use super::{
     DeviceId, Layouts, PvString, Refusal, Refused, Types, Version, Wiring, document,
@@ -179,9 +180,9 @@ impl Layouts {
         let ranges = [
             ("modules", wiring.modules > 0),
             ("optimized", wiring.optimized <= wiring.modules),
-            ("tilt", (0.0..=90.0).contains(&wiring.tilt)),
-            ("azimuth", (-180.0..=180.0).contains(&wiring.azimuth)),
-            ("loss", (0.0..100.0).contains(&wiring.loss)),
+            ("tilt", ranges::tilt(wiring.tilt)),
+            ("azimuth", ranges::azimuth(wiring.azimuth)),
+            ("loss", ranges::loss(wiring.loss)),
         ];
         match ranges.into_iter().find(|(_, within)| !within) {
             Some((field, _)) => Err(Refusal::Value {
