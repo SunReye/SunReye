@@ -10,7 +10,6 @@
   "scripts": {
     "gate": "bun scripts/gate.ts",
     "gate:fast": "bun scripts/gate.ts --fast",
-    "gate:pr": "bun scripts/gate.ts --pr",
     "hook": "bun scripts/hook.ts",
     "journey": "bun scripts/journey.ts",
     "prepare": "husky",

@@ -1,8 +1,6 @@
 // The one check (ADR 13): dependency-aware parallel DAG, stops and cancels active siblings on the
 // first failure. `--fast` runs the steps marked fast, which need neither the SPA build nor the
-// core compiled; `--pr` scopes cargo and component tests to what the diff since the base branch
-// can reach; the
-// pre-commit hook is `scripts/hook.ts`.
+// core compiled; the pre-commit hook is `scripts/hook.ts`.
 // A check whose inputs hash as they did on its last green run is skipped; a step that builds what
 // a later one reads always runs; a tool installed outside the lock keys its steps with its version.
 // `GATE_FRESH=1` runs every step.
@@ -11,8 +9,6 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { commonDir, hasher, type Reads } from "./gate-cache.ts";
 import { runGate, stepKey, type Cache, type Command, type Step } from "./gate-run.ts";
-import type { PrPlan } from "./reachable.ts";
-import { computePrPlan, resolveBaseRef } from "./reachable-fs.ts";
 
 export { runGate, stepKey, type Cache, type Command, type Step };
 
@@ -26,14 +22,14 @@ const RUST: Reads = {
     ),
 };
 
-export const JS: Reads = {
+const JS: Reads = {
   paths:
     "apps/home/web packages profiles tools fixtures scripts package.json bun.lock bunfig.toml tsconfig.json .oxlintrc.json .oxlintrc.base.json .oxfmtrc.json .fallowrc.json".split(
       " ",
     ),
 };
 
-export const BOTH: Reads = { paths: [...new Set([...JS.paths, ...RUST.paths])] };
+const BOTH: Reads = { paths: [...new Set([...JS.paths, ...RUST.paths])] };
 
 /** The core embeds the SPA's build (ADR 11). */
 const CORE: Reads = { ...RUST, built: ["apps/home/web/build"] };
@@ -156,30 +152,12 @@ function journeyStep(): Step[] {
   ];
 }
 
-function cargoTestStep(pr?: Readonly<PrPlan>): Step[] {
-  if (pr === undefined || pr.crates === "all") {
-    return [
-      {
-        id: "cargo-test",
-        after: ["web-build"],
-        run: ["cargo", "test", "--workspace", "--locked"],
-        reads: CORE,
-      },
-    ];
-  }
-
-  if (pr.crates.length === 0) return [];
-
-  const needsSpa = pr.crates.includes("sunreye-core") || pr.crates.includes("sunreye-synth");
-
-  return [
-    {
-      id: "cargo-test",
-      after: needsSpa ? ["web-build"] : [],
-      run: ["cargo", "test", "--locked", ...pr.crates.flatMap((name) => ["-p", name])],
-    },
-  ];
-}
+const CARGO_TEST: Step = {
+  id: "cargo-test",
+  after: ["web-build"],
+  run: ["cargo", "test", "--workspace", "--locked"],
+  reads: CORE,
+};
 
 // Chromium's software WebGL shards starve if launched beside bundlers and linters; start once
 // those finish. Clippy, in its own build folder, runs beside them as `cargo test` does.
@@ -194,52 +172,30 @@ const BEFORE_COMPONENTS = [
   "journey",
 ] as const;
 
-function componentTestStep(pr?: Readonly<PrPlan>): Step[] {
-  if (pr === undefined || pr.components === "all") {
-    return [
-      {
-        id: "components",
-        after: BEFORE_COMPONENTS,
-        run: ["bun", "scripts/components.ts", "--cache"],
-        reads: BOTH,
-      },
-    ];
-  }
+const COMPONENTS: Step = {
+  id: "components",
+  after: BEFORE_COMPONENTS,
+  run: ["bun", "scripts/components.ts", "--cache"],
+  reads: BOTH,
+};
 
-  if (pr.components.length === 0) return [];
+const CONSUMER: Step = {
+  id: "consumer",
+  after: ["web-sync", "pv-wasm"],
+  run: ["bun", "scripts/consumer.ts"],
+  reads: BOTH,
+};
 
-  return [
-    {
-      id: "components",
-      after: BEFORE_COMPONENTS,
-      run: ["bun", "scripts/components.ts", ...pr.components, "--cache"],
-    },
-  ];
-}
-
-function consumerStep(pr?: Readonly<PrPlan>): Step[] {
-  if (pr !== undefined && !pr.consumer) return [];
-
-  return [
-    {
-      id: "consumer",
-      after: ["web-sync", "pv-wasm"],
-      run: ["bun", "scripts/consumer.ts"],
-      reads: BOTH,
-    },
-  ];
-}
-
-export function gateSteps(timingsDir: string, pr?: Readonly<PrPlan>): readonly Step[] {
+export function gateSteps(timingsDir: string): readonly Step[] {
   return [
     ...PREPARE_STEPS,
     ...CHECK_STEPS,
-    ...cargoTestStep(pr),
+    CARGO_TEST,
     ...bunTestStep(timingsDir),
     ...docsSteps(),
     ...journeyStep(),
-    ...consumerStep(pr),
-    ...componentTestStep(pr),
+    CONSUMER,
+    COMPONENTS,
   ];
 }
 
@@ -250,46 +206,22 @@ export function chosen(all: readonly Step[], fast: boolean): readonly Step[] {
 
 const root = new URL("..", import.meta.url).pathname;
 
-function baseArg(argv: readonly string[]): string | undefined {
-  const index = argv.indexOf("--base");
-
-  return index === -1 ? undefined : argv[index + 1];
-}
-
 if (import.meta.main) {
   const cacheDir = join(commonDir(root), "gate-cache");
   const hash = hasher(root, process.env);
 
   const fast = process.argv.includes("--fast");
-  const prMode = process.argv.includes("--pr");
-  const base = prMode ? resolveBaseRef(root, baseArg(process.argv)) : undefined;
-
-  if (prMode && base === undefined) {
-    process.stderr.write("✗ pr gate: no base to diff against; pass --base <ref> or run the gate\n");
-    process.exit(2);
-  }
-
-  const pr = base === undefined ? undefined : computePrPlan(root, base);
-
-  if (pr !== undefined) {
-    const comp = pr.components === "all" ? "all" : `${pr.components.length} file(s)`;
-    const crates = pr.crates === "all" ? "all" : pr.crates.join(", ") || "none";
-
-    process.stderr.write(
-      `PR scope (${base?.slice(0, 10)}): crates=[${crates}] components=[${comp}]\n`,
-    );
-  }
 
   await mkdir(cacheDir, { recursive: true });
 
-  const steps = chosen(gateSteps(cacheDir, pr), fast);
+  const steps = chosen(gateSteps(cacheDir), fast);
 
   const key = (step: Readonly<Step>) =>
     step.reads === undefined ? null : hash(stepKey(step, steps), step.reads);
 
   const cache = process.env["GATE_FRESH"] === "1" ? undefined : { dir: cacheDir, key };
   const code = await runGate(steps, cache);
-  const name = fast ? "fast checks" : prMode ? "pr gate" : "gate";
+  const name = fast ? "fast checks" : "gate";
 
   process.stderr.write(code === 0 ? `\n✓ ${name} green\n` : `\n✗ ${name} red (exit ${code})\n`);
   process.exitCode = code;
