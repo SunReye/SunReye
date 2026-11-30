@@ -3,8 +3,8 @@
 
 use super::fixtures::{MODULE, Row, adr_17, assert_peak, rows};
 use crate::{
-    Estimate, Input, Inverter, Layout, Location, Module, Occluder, Place, Plane, Point, PvString,
-    Sky, Sun, Weather, estimate, input_output,
+    Estimate, Input, Inverter, Layout, Location, Module, ModuleOptimizer, Occluder, Place, Plane,
+    Point, PvString, Sky, Sun, Weather, estimate, input_output,
 };
 
 const SOUTH: Plane = Plane {
@@ -235,7 +235,15 @@ fn noon() -> Weather {
 
 #[test]
 fn a_form_entered_string_matches_its_per_module_layout() {
-    let form = PvString::on_one_plane(MODULE, SOUTH, 16, 2.0).optimized(&adr_17(), 4);
+    let form = PvString {
+        optimizers: (0..4)
+            .map(|m| ModuleOptimizer {
+                kind: adr_17(),
+                modules: vec![m],
+            })
+            .collect(),
+        ..PvString::on_one_plane(MODULE, SOUTH, 16, 2.0)
+    };
     let modules = (0..16u8)
         .map(|m| Module {
             plane: SOUTH,

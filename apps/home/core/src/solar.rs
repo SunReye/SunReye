@@ -484,7 +484,25 @@ fn string(string: &PvString) -> pv::PvString {
         azimuth: w.azimuth,
     };
     let kind = w.optimizer_type.clone().unwrap_or_else(assumed_optimizer);
-    pv::PvString::on_one_plane(module, plane, w.modules, w.loss).optimized(&kind, w.optimized)
+    pv::PvString {
+        optimizers: optimized(&kind, w.optimized.min(w.modules)),
+        ..pv::PvString::on_one_plane(module, plane, w.modules, w.loss)
+    }
+}
+
+/// The first `count` modules of a string under optimizers of `kind`, in order, as many to each
+/// as it serves, the last perhaps fewer.
+fn optimized(kind: &pv::OptimizerType, count: u16) -> Vec<pv::ModuleOptimizer> {
+    let count = usize::from(count);
+    let served = usize::from(kind.modules_served.max(1));
+
+    (0..count)
+        .step_by(served)
+        .map(|from| pv::ModuleOptimizer {
+            kind: kind.clone(),
+            modules: (from..(from + served).min(count)).collect(),
+        })
+        .collect()
 }
 
 #[cfg(test)]

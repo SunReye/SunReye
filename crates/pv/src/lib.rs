@@ -225,22 +225,6 @@ impl PvString {
             loss,
         }
     }
-
-    /// Its first `count` modules under optimizers of `kind`, in order, as many to each as it
-    /// serves, the last perhaps fewer.
-    #[must_use]
-    pub fn optimized(mut self, kind: &OptimizerType, count: u16) -> Self {
-        let count = usize::from(count).min(self.modules.len());
-        let served = usize::from(kind.modules_served.max(1));
-        self.optimizers = (0..count)
-            .step_by(served)
-            .map(|from| ModuleOptimizer {
-                kind: kind.clone(),
-                modules: (from..(from + served).min(count)).collect(),
-            })
-            .collect();
-        self
-    }
 }
 
 /// One MPPT input's limits, from the inverter profile (ADR 5).
