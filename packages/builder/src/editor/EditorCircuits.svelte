@@ -1,8 +1,8 @@
 <!--
-  The AC circuits on the Strings level (ADR 34, #972), beside the strings: each with its colour
-  and count of micro-inverters, the one picked with its name and its deletion, each one undo step;
-  a circuit added; a last row that counts the micro-inverters on no circuit and selects them.
-  Shown only where the plant has micro-inverters or circuits.
+  The AC circuits on the Strings level (ADR 34, #972), beside the strings and laid out as they are:
+  a circuit added; each with its colour and count of micro-inverters, the one picked with its name
+  and its deletion, each one undo step; a last row that counts the micro-inverters on no circuit
+  and selects them. Shown only where the plant has micro-inverters or circuits.
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
@@ -31,6 +31,17 @@
 {#if wiring.circuits.length > 0 || wiring.unwiredMicro.length > 0}
   <section class="flex flex-col gap-1" aria-label={m.editor_circuits()}>
     <h3 class="px-1 text-sm font-medium">{m.editor_circuits()}</h3>
+    <Button
+      variant="outline"
+      size="sm"
+      class="justify-start"
+      onclick={() => {
+        onenter({ addAcCircuit: m.editor_circuit_named({ number: wiring.circuits.length + 1 }) });
+      }}
+    >
+      <Plus />
+      {m.editor_circuits_add()}
+    </Button>
     {#each wiring.circuits as circuit (circuit.id)}
       <div class="flex flex-col">
         <Button
@@ -86,16 +97,5 @@
         {m.editor_wire_unwired_micro({ count: wiring.unwiredMicro.length })}
       </Button>
     {/if}
-    <Button
-      variant="outline"
-      size="sm"
-      class="justify-start"
-      onclick={() => {
-        onenter({ addAcCircuit: m.editor_circuit_named({ number: wiring.circuits.length + 1 }) });
-      }}
-    >
-      <Plus />
-      {m.editor_circuits_add()}
-    </Button>
   </section>
 {/if}
