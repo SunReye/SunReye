@@ -68,6 +68,10 @@
   class="canvas-chip absolute flex max-h-[calc(100%-6rem)] min-w-40 flex-col overflow-y-auto rounded-md p-1 text-sm ring-1 ring-border/60 elevation-1"
   style:left="min({menu.at[0]}px, calc(100% - 11rem))"
   style:top="min({menu.at[1]}px, calc(100% - 16rem))"
+  oncontextmenu={(event) => {
+    // Opened on the right button's press: where the browser's menu follows the release, it lands here.
+    event.preventDefault();
+  }}
 >
   {#if toWire > 0}
     <p class="px-2.5 py-1.5 text-xs text-muted-foreground">
