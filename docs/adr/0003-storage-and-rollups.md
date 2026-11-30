@@ -1,6 +1,6 @@
 # 3. Storage and rollups
 
-Status: accepted (2026-11-08), amended (2026-11-09, 2026-11-12, 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18)
+Status: accepted (2026-11-08), amended (2026-11-09, 2026-11-12, 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-30)
 
 ## Context
 
@@ -37,6 +37,8 @@ History for years on flash storage, on hardware where memory and write volume ma
 **Retention.** Hourly and daily rollups are kept forever. Change-point retention is a setting in whole days, 1827 by default: five years, leap days included. Estimated, not measured: a hybrid inverter polled every 5 s with the default deadbands stores roughly 100 to 300 MB per device-year. An hour expires once it ends before the last stored instant minus retention. Expiry runs at each clock tick and deletes whole blocks, at most 4096 a tick in batches of 256, each batch followed by an incremental vacuum, so the file shrinks. A rebuild starts no earlier than the first plant-local day whose change points, and the value in force at its start, are all retained: older rollups stay as they were cut.
 
 **Migrations and backup.** Forward-only numbered SQL, embedded and applied at startup in one transaction. The core refuses a database whose schema is newer than it knows. Backup uses SQLite's online backup API into a file the admin names, through the API and the CLI, without secrets unless asked (ADR 7) but always with the core's identity key (ADR 16). A backup is an uncompressed tar, mode 0600, holding `core.sqlite` and `cars/<sha256>.glb` (ADR 20); it never overwrites a file. `POST /api/v1/backups` writes it under `/share`, where the import reads (ADR 18), by a plain file name. `sunreye backup <file> [--secrets]` runs beside a running core. `sunreye restore <file>` replaces the file and `cars/` while the core is stopped: a running core holds a lock on the data directory, and a restore refuses while it does.
+
+**(amended 2026-11-30, spec #910 review)** SQLite drops neither a NOT NULL nor a reference in place, so a migration that must drop one rebuilds the table, copying every row, inside the same startup transaction. A row it cannot carry fails the migration, and the file stays as it was. Migration 44 so rebuilt `layout_string` to carry each string's module type by value (ADR 17, 34). An older build refuses the file after it, so going back needs the backup taken before the upgrade.
 
 **Full disk.** History writing stops, live serving continues, the API reports `storage.full` until a write of change points succeeds. The change points of a failed write are lost: each of their series gets a gap at the first lost point, written with the next ones, and its next reading is stored whatever the deadband. Expiry keeps running and frees space.
 

@@ -340,6 +340,10 @@ _Avoid_: SVF, sky factor
 The datasheet values of one PV module model.
 _Avoid_: Panel model
 
+**Module library**:
+The admin's module types to pick from. A string carries its own module type, whether or not the library holds it.
+_Avoid_: Module types (for the library as a whole)
+
 **Inverter type**:
 The datasheet values of one inverter model, among them each MPPT input's limits; a device carries a copy.
 _Avoid_: Inverter model, inverter profile (a profile describes registers)

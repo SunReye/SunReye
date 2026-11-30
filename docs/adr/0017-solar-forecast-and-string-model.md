@@ -1,6 +1,6 @@
 # 17. Solar forecast and string model
 
-Status: accepted (2026-11-08), amended (2026-11-09, 2026-11-12, 2026-11-13, 2026-11-15, 2026-11-16, 2026-11-17, 2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-23, 2026-11-24, 2026-11-26, 2026-11-29)
+Status: accepted (2026-11-08), amended (2026-11-09, 2026-11-12, 2026-11-13, 2026-11-15, 2026-11-16, 2026-11-17, 2026-11-18, 2026-11-19, 2026-11-20, 2026-11-22, 2026-11-23, 2026-11-24, 2026-11-26, 2026-11-29, 2026-11-30)
 
 ## Context
 
@@ -50,6 +50,8 @@ Status: accepted (2026-11-08), amended (2026-11-09, 2026-11-12, 2026-11-13, 2026
 **Forecasting crate** (2026-11-26, ADR 38). The solar forecast's model run and the correction learner move into `crates/forecast`, which calls this crate for the physics; the core keeps the weather device, scheduling and storage. Until `pv` reads `crates/scene` (ADR 30, step 3), the solar forecast, the correction and the estimates run unshaded on each string's plane from the layout form.
 
 **Strings in the document** (2026-11-29, ADR 34, spec #910). The engine's document (ADR 30) holds the strings, the module types and the devices' types, and is their one writer; the core derives its string rows, each string's module count and its plane from the document on save. `PUT /api/v1/layout` keeps taking the document alone. A string keeps the core's id, which the core maps from the document's key and the string's scene id. The form is the editor's Strings level: a string without placed modules takes a typed module count, tilt and azimuth. An optimizer is a primitive with a type, no flag on a module, and its loss is its type's efficiency, not 1 %.
+
+**(amended 2026-11-30, spec #910 review)** A string carries its module type by value. The layout API's `Wiring` gains `datasheet`, the string's module type as a `Datasheet`, which the forecast, the corrections and the cold-voltage warning read; no reader looks a string's type up in the library. `Wiring.moduleType` turns optional: the library type a string stored before by-value types named, kept while its datasheet is that one's; a string the document brings names none. That is the one change to `v1` that is not additive (ADR 9), forced by a save no longer adding the document's types to the library (ADR 34). A stored string kept its type: migration 44 copied each row's library datasheet into it (ADR 3).
 
 **Parallel-string estimates.** The measured MPPT current is split by each string's modelled current. A string's estimate is the measured `pv.mppt.power` times its share, so the estimates sum to it. The modelled currents are the strings' latest solar forecasts at the target nearest the reading, which are split by modelled current; without one, or when they are all 0 W, the strings share equally. A string alone on its MPPT input is reported as measured. Estimates are history as `pv.string.power` (ADR 4), in the 1 W step the solar forecast issues them in (Storage), since a series' forecast and history share one step; the capabilities document marks them `estimated`.
 
