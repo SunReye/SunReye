@@ -31,7 +31,12 @@ test("an optimizer type entered by hand is added by value, once nothing it needs
 
   await page.getByRole("button", { name: "Von Hand eingeben" }).click();
 
-  await Promise.all(TEXTS.map(([label, value]) => page.getByLabelText(label).fill(value)));
+  // One after another: fills at once race for the focus and type into each other's fields.
+  await TEXTS.reduce(
+    (before: Readonly<Promise<void>>, [label, value]) =>
+      before.then(() => page.getByLabelText(label).fill(value)),
+    Promise.resolve(),
+  );
 
   await page.getByRole("radio", { name: "2", exact: true }).click();
   await page.getByRole("radio", { name: "Ab- und aufwärts" }).click();

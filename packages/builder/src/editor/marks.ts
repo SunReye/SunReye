@@ -121,7 +121,7 @@ export class Marks {
   }
 
   /** Outlines what `outline` names; the same outline again changes nothing. */
-  outline(outline: Outline = NO_OUTLINE): void {
+  outline(outline: Look["outline"] = NO_OUTLINE): void {
     if (outline === this.#outlined) return;
 
     this.#outlined = outline;

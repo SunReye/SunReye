@@ -88,38 +88,53 @@ export class Optimizers {
 
     const reading = ids.length === 0 ? undefined : this.#reach.engine.read(ids);
     const values = reading === undefined || "refused" in reading ? NONE : reading.derived;
-    const types: TypeRow[] = [];
-    const optimizers: (Values<"optimizer"> & { readonly id: Id })[] = [];
-
-    for (const id of ids) {
-      const value = values.get(id);
-
-      if (value?.kind === "optimizerType")
-        types.push({ id, name: NAMED(value.datasheet), served: value.datasheet.modulesServed });
-      else if (value?.kind === "optimizer") optimizers.push({ ...value, id });
-    }
-
-    const library = (this.#reach.optimizers ?? []).filter(
-      (type, at, all) =>
-        all.findIndex((other) => NAMED(other) === NAMED(type)) === at &&
-        !types.some(({ name }) => name === NAMED(type)),
-    );
-
+    const { types, optimizers } = rowsOf(ids, values);
     const one = oneOf(inspected, optimizers, types);
 
     return {
       types,
-      library: modules ? library : [],
+      library: modules ? libraryOf(this.#reach.optimizers ?? [], types) : [],
       marked: optimizers.flatMap(({ modules: under }) => under),
       ...(one !== undefined && { one }),
     };
   }
 }
 
+type Held = Values<"optimizer"> & { readonly id: Id };
+
+interface Rows {
+  readonly types: TypeRow[];
+  readonly optimizers: Held[];
+}
+
+/** The optimizer types and the optimizers among `ids`, as `values` reads them. */
+function rowsOf(ids: readonly Id[], values: ReadonlyMap<Id, Derived>): Rows {
+  const types: TypeRow[] = [];
+  const optimizers: Held[] = [];
+
+  for (const id of ids) {
+    const value = values.get(id);
+
+    if (value?.kind === "optimizerType")
+      types.push({ id, name: NAMED(value.datasheet), served: value.datasheet.modulesServed });
+    else if (value?.kind === "optimizer") optimizers.push({ ...value, id });
+  }
+
+  return { types, optimizers };
+}
+
+/** The library's types the document has none of by maker and model, each once. */
+const libraryOf = (library: readonly OptimizerType[], types: readonly TypeRow[]): OptimizerType[] =>
+  library.filter(
+    (type, at, all) =>
+      all.findIndex((other) => NAMED(other) === NAMED(type)) === at &&
+      !types.some(({ name }) => name === NAMED(type)),
+  );
+
 /** The one module or optimizer `inspected`, among `optimizers`, and the `types` it may take. */
 function oneOf(
   inspected: readonly Inspected[],
-  optimizers: readonly (Values<"optimizer"> & { readonly id: Id })[],
+  optimizers: readonly Held[],
   types: readonly TypeRow[],
 ): Optimized | undefined {
   const [one, ...more] = inspected;

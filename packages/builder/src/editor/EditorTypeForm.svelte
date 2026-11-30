@@ -5,9 +5,8 @@
 -->
 <script lang="ts" generics="Type">
   import { Button } from "@sunreye/ui/button";
-  import { Input } from "@sunreye/ui/input";
   import { m } from "../paraglide/messages.js";
-  import EditorChoice from "./EditorChoice.svelte";
+  import EditorFormField from "./EditorFormField.svelte";
   import type { TypeForm } from "./type-forms.ts";
 
   let {
@@ -42,32 +41,14 @@
 
 <form class="flex flex-col gap-2" aria-label={title} onsubmit={submitted}>
   {#each form.fields as field (field.key)}
-    {@const invalid = missing.includes(field.key)}
-    {#if field.kind === "choice"}
-      <EditorChoice
-        title={field.label()}
-        choices={field.choices.map(({ value, label }) => ({ value, label: label() }))}
-        current={values[field.key]}
-        onchoose={(chosen) => {
-          values[field.key] = chosen;
-        }}
-      />
-    {:else}
-      <label class="flex flex-col gap-1 px-1 text-xs font-medium text-muted-foreground">
-        {field.kind === "number" ? `${field.label()} (${field.unit})` : field.label()}
-        <Input
-          inputmode={field.kind === "number" ? "decimal" : "text"}
-          aria-invalid={invalid}
-          value={values[field.key] ?? ""}
-          oninput={(event) => {
-            values[field.key] = event.currentTarget.value;
-          }}
-        />
-      </label>
-    {/if}
-    {#if invalid}
-      <p class="px-1 text-xs text-destructive">{m.editor_type_missing()}</p>
-    {/if}
+    <EditorFormField
+      {field}
+      value={values[field.key]}
+      invalid={missing.includes(field.key)}
+      onchange={(value) => {
+        values[field.key] = value;
+      }}
+    />
   {/each}
   <Button type="submit" size="sm">{m.editor_type_add()}</Button>
 </form>

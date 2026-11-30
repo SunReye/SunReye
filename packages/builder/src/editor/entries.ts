@@ -39,6 +39,13 @@ type Numbered = Extract<Entry, { readonly field: unknown }>;
 /** An entry of the editor's own, which no operation sets. */
 type Own = { readonly day: string } | { readonly laying: unknown };
 
+/** An entry that wires modules or attaches a device to them. */
+type Wired =
+  | { readonly wire: unknown }
+  | { readonly unwire: unknown }
+  | { readonly attach: unknown }
+  | { readonly detach: unknown };
+
 /** The operation of an entry that adds or deletes a type or a string. */
 function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
   if ("property" in entry) return { op: "set", ...entry };
@@ -51,15 +58,22 @@ function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
 
   if ("addString" in entry) return { op: "addString", name: entry.addString };
 
+  if ("deleteType" in entry) return { op: "delete", ids: [entry.deleteType] };
+
+  if ("deleteString" in entry) return { op: "delete", ids: [entry.deleteString] };
+
+  return wiredOf(entry);
+}
+
+/** The operation of an entry that wires modules or attaches a device to them. */
+function wiredOf(entry: Extract<Entry, Wired>): Operation {
   if ("wire" in entry) return { op: "wire", ids: entry.wire, into: entry.into };
 
   if ("unwire" in entry) return { op: "unwire", ids: entry.unwire };
 
   if ("attach" in entry) return { op: "attach", ids: entry.attach, type: entry.type };
 
-  if ("detach" in entry) return { op: "delete", ids: [entry.detach] };
-
-  return { op: "delete", ids: ["deleteType" in entry ? entry.deleteType : entry.deleteString] };
+  return { op: "delete", ids: [entry.detach] };
 }
 
 /** The operation that sets an element's number or property: a part's eave height and an

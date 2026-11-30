@@ -71,6 +71,20 @@ const GROUNDED = new Set<string>(GROUND);
 /** Whether a hit of `kind` is on the ground. */
 export const isOnGround = (kind: string): kind is (typeof GROUND)[number] => GROUNDED.has(kind);
 
+const ITSELF: ReadonlySet<string> = new Set([
+  "opening",
+  "balcony",
+  "roofItem",
+  "existingPv",
+  "module",
+]);
+
+/** Whether a hit of `kind` picks what it struck itself, not a part, a building or a face. */
+const picksItself = (
+  kind: Hit["kind"],
+): kind is "opening" | "balcony" | "roofItem" | "existingPv" | "module" | (typeof GROUND)[number] =>
+  ITSELF.has(kind) || isOnGround(kind);
+
 /** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV, a
  * module or what stands on the ground itself, then a part before its building, a face last, so a click in
  * Dach picks the part, in Module the roof face. A wall picks no face, and an item the filter does
@@ -82,14 +96,7 @@ export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Pi
   if (hit.optimizer !== undefined && pickable.includes("optimizer"))
     return { id: hit.optimizer, kind: "optimizer" };
 
-  if (
-    struck === "opening" ||
-    struck === "balcony" ||
-    struck === "roofItem" ||
-    struck === "existingPv" ||
-    struck === "module" ||
-    isOnGround(struck)
-  )
+  if (picksItself(struck))
     return pickable.includes(struck) ? { id: hit.id, kind: struck } : undefined;
 
   const candidates: readonly Picked[] = [

@@ -43,7 +43,7 @@ function readOf(field: FormField, typed = ""): Read | undefined {
 }
 
 /** The values of `fields` read from `values`, or the keys of those that hold none. */
-export function readAll(
+function readAll(
   fields: readonly FormField[],
   values: Readonly<Record<string, string>>,
 ): { readonly read: ReadonlyMap<string, Read> } | { readonly missing: readonly string[] } {

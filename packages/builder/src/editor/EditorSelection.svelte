@@ -7,6 +7,7 @@
   import type { Action, Entry, View } from "./editor.ts";
   import EditorFields from "./EditorFields.svelte";
   import EditorModules from "./EditorModules.svelte";
+  import EditorOptimizer from "./EditorOptimizer.svelte";
 
   let {
     view,
@@ -27,7 +28,9 @@
   refused={view.refused}
   {onenter}
 />
-{#if one !== undefined}
+{#if one?.kind === "optimizer"}
+  <EditorOptimizer {one} optimized={view.optimizing.one} {onenter} {onact} />
+{:else if one !== undefined}
   <EditorModules
     {one}
     types={view.types}
