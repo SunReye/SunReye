@@ -51,6 +51,7 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::Optimizer { .. }
             | Derived::MicroInverterType { .. }
             | Derived::MicroInverter { .. }
+            | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }

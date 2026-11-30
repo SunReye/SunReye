@@ -10,6 +10,7 @@
     reason = "a fused multiply is a library call in WASM, so the geometry is written without one"
 )]
 
+mod ac_circuits;
 mod answer;
 mod arms;
 mod checks;

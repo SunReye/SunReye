@@ -67,6 +67,7 @@ fn openings(engine: &Engine) -> Vec<(String, u64, u64, i64, bool)> {
             | Derived::Optimizer { .. }
             | Derived::MicroInverterType { .. }
             | Derived::MicroInverter { .. }
+            | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }

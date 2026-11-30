@@ -194,6 +194,8 @@ export interface Hit {
   readonly optimizer?: Id;
   /** On a module: its micro-inverter, where it has one, drawn as a marker on it. */
   readonly microInverter?: Id;
+  /** On a module under a micro-inverter: the AC circuit that is wired into, where it is. */
+  readonly acCircuit?: Id;
 }
 
 /** A place on a level and how far around it to look. */
@@ -247,7 +249,8 @@ export type ElementKind =
   | "microInverter"
   | "moduleField"
   | "module"
-  | "string";
+  | "string"
+  | "acCircuit";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -265,8 +268,8 @@ export interface Element {
   readonly opening?: OpeningKind;
   readonly obstacle?: ObstacleKind;
   /** A building's name, where it has one; a module type's; an optimizer's or micro-inverter's
-   * type's, its maker and model; a string's. A device, a device type and a string name themselves
-   * as their building. */
+   * type's, its maker and model; a string's; an AC circuit's. A device, a device type, a string
+   * and an AC circuit name themselves as their building. */
   readonly name?: string;
   /** A module's: the field it is in. */
   readonly field?: Id;

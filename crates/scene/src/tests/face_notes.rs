@@ -35,6 +35,7 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         | Derived::Optimizer { .. }
         | Derived::MicroInverterType { .. }
         | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

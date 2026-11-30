@@ -41,6 +41,7 @@ macro_rules! operations {
 // A new operation is its module, declared here by name so that `cargo shear` sees it, and one
 // line in the list below: both in alphabetical order.
 mod add;
+mod add_ac_circuit;
 mod add_roof_item;
 mod add_string;
 mod add_type;
@@ -73,6 +74,7 @@ mod wire;
 
 operations! {
     add::Add,
+    add_ac_circuit::AddAcCircuit,
     add_roof_item::AddRoofItem,
     add_string::AddString,
     add_type::AddType,
@@ -149,6 +151,7 @@ impl Operation {
                 | Resize::Field { id, .. },
             ) => vec![*id],
             Self::Add(_)
+            | Self::AddAcCircuit(_)
             | Self::AddRoofItem(_)
             | Self::AddString(_)
             | Self::AddType(_)

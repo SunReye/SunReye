@@ -1,15 +1,17 @@
 use serde::Deserialize;
 
+use crate::ac_circuits::AcCircuit;
 use crate::draft::Draft;
 use crate::scene::Scene;
 use crate::strings::PvString;
-use crate::{Code, Id, Refusal, micro_inverters, modules, optimizers, strings};
+use crate::{Code, Id, Refusal, ac_circuits, micro_inverters, modules, optimizers, strings};
 
-/// Puts placed modules after a string's last, in the order given (ADR 31, ADR 34).
+/// Puts placed modules after a string's last, or micro-inverters after an AC circuit's last, in
+/// the order given (ADR 31, ADR 34); the first id says which.
 ///
-/// One named twice counts once, one in another string leaves it, and one already in the string
-/// moves to its end. An optimizer's modules go together, where its first named stands; a module
-/// under a micro-inverter is refused.
+/// One named twice counts once, one in another string or circuit leaves it, and one already in
+/// it moves to its end. An optimizer's modules go together, where its first named stands; a
+/// module under a micro-inverter is refused.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Wire {
@@ -17,8 +19,8 @@ pub struct Wire {
     pub into: WireInto,
 }
 
-/// What `wire` wires into: a string, or a new one of the modules' field's type on no input,
-/// which the answer names as created.
+/// What `wire` wires into: a string or an AC circuit, or a new one, which the answer names as
+/// created: a string of the modules' field's type on no input.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(untagged)]
 pub enum WireInto {
@@ -54,6 +56,10 @@ pub enum New {
 
 impl Wire {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        if ac_circuits::wires(draft.scene, &self.ids) {
+            return self.circuited(draft);
+        }
+
         let modules = optimizers::together(draft.scene, &modules::named(draft.scene, &self.ids)?);
 
         under_micro_inverter(draft.scene, &modules)?;
@@ -83,6 +89,28 @@ impl Wire {
         }
 
         Ok(())
+    }
+
+    /// Wires micro-inverters into an AC circuit, or a new one the answer names (ADR 34).
+    fn circuited(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        let micros = ac_circuits::named(draft.scene, &self.ids)?;
+        let into = match self.into {
+            WireInto::String(id) => id,
+            WireInto::New(New::New) => {
+                let id = draft.id();
+                let name = ac_circuits::unused_name(draft.scene);
+
+                draft.scene.ac_circuits.push(AcCircuit {
+                    id,
+                    name,
+                    micro_inverters: Vec::new(),
+                });
+
+                id
+            }
+        };
+
+        ac_circuits::wire(draft.scene, &micros, into)
     }
 
     /// The one module type `modules` and the string wired into are of: its own modules' where it

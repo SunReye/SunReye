@@ -243,8 +243,21 @@ pub enum Derived {
     Optimizer { r#type: Id, modules: Vec<Id> },
     /// A micro-inverter type, as the document carries it (ADR 34).
     MicroInverterType { datasheet: MicroInverterType },
-    /// A micro-inverter (ADR 34): its type and its modules, in the order attached.
-    MicroInverter { r#type: Id, modules: Vec<Id> },
+    /// A micro-inverter (ADR 34): its type, its modules in the order attached, and the AC circuit
+    /// it is wired into, where it is.
+    #[serde(rename_all = "camelCase")]
+    MicroInverter {
+        r#type: Id,
+        modules: Vec<Id>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ac_circuit: Option<Id>,
+    },
+    /// An AC circuit (ADR 34): its name and its micro-inverters in wiring order.
+    #[serde(rename_all = "camelCase")]
+    AcCircuit {
+        name: String,
+        micro_inverters: Vec<Id>,
+    },
     /// A module field (ADR 34): what it lies on, the type of its modules and the orientation a
     /// new one takes, and whether its carrier is gone.
     #[serde(rename_all = "camelCase")]
@@ -267,6 +280,9 @@ pub enum Derived {
         /// The string it is wired into, where it is (ADR 34).
         #[serde(skip_serializing_if = "Option::is_none")]
         string: Option<Id>,
+        /// The micro-inverter it is under, where it is (ADR 34).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        micro_inverter: Option<Id>,
         #[serde(skip_serializing_if = "Option::is_none")]
         corner: Option<[f64; 3]>,
         #[serde(skip_serializing_if = "Option::is_none")]
