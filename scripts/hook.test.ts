@@ -1,13 +1,12 @@
 import { expect, test } from "bun:test";
-import { gateSteps, stepKey } from "./gate.ts";
 import { hookSteps, type Staged } from "./hook.ts";
 
-function staged(files: readonly string[], built = true): Staged {
-  return { files, crateName: (dir) => `name-of-${dir}`, exists: () => built };
+function staged(files: readonly string[]): Staged {
+  return { files, crateName: (dir) => `name-of-${dir}` };
 }
 
-const commands = (files: readonly string[], built = true) =>
-  hookSteps(staged(files, built)).map((step) => step.run.join(" "));
+const commands = (files: readonly string[]) =>
+  hookSteps(staged(files)).map((step) => step.run.join(" "));
 
 test("nothing staged runs nothing", () => {
   expect(hookSteps(staged([]))).toEqual([]);
@@ -24,49 +23,26 @@ test("format and lint read only the staged files", () => {
   );
 });
 
-test("the bun tests are those the staged files reach", () => {
-  expect(commands(["packages/sdk/src/b.ts"])).toContain("bun test --timeout 120000 --changed");
+test("a staged crate is format-checked alone, the core's included", () => {
+  const steps = hookSteps({
+    files: ["crates/pv/src/lib.rs", "apps/home/core/src/main.rs", "packages/catalogue/src/lib.rs"],
+    crateName: (dir) => `name-of-${dir}`,
+  });
+
+  expect(steps.map((step) => step.run.join(" "))).toContain(
+    "cargo fmt --check -p name-of-apps/home/core -p name-of-crates/pv -p name-of-packages/catalogue",
+  );
 });
 
 test("without a staged crate no cargo runs", () => {
   expect(commands(["packages/sdk/src/b.ts"]).filter((run) => run.startsWith("cargo"))).toEqual([]);
 });
 
-test("a staged crate is formatted and tested alone, and the WASM is rebuilt", () => {
-  const run = commands(["crates/pv/src/lib.rs", "packages/catalogue/src/lib.rs"]);
+test("the hook only formats and lints: no types, builds or tests", () => {
+  const run = commands(["crates/pv/src/lib.rs", "apps/home/web/src/a.svelte", "packages/sdk/b.ts"]);
 
-  expect(run).toContain("cargo fmt --check -p name-of-crates/pv -p name-of-packages/catalogue");
-  expect(run).toContain("cargo test --locked -p name-of-crates/pv -p name-of-packages/catalogue");
-  expect(run).toContain("bun run --cwd packages/pv-wasm wasm");
-  expect(run).toContain("bun run --cwd packages/sdk wasm");
-  expect(run).toContain(
-    "bun test --timeout 120000 packages/pv-wasm packages/sdk packages/scene/engine.test.ts",
-  );
-});
-
-test("the core's tests are left to the gate, which builds the SPA it embeds", () => {
-  const steps = hookSteps({
-    files: ["apps/home/core/src/main.rs"],
-    crateName: () => "sunreye-core",
-    exists: () => true,
-  });
-
-  const runs = steps.map((step) => step.run.join(" "));
-  expect(runs).toContain("cargo fmt --check -p sunreye-core");
-  expect(runs.some((run) => run.startsWith("cargo test"))).toBe(false);
-});
-
-test("missing WASM is built though no crate is staged", () => {
-  expect(commands(["packages/sdk/src/b.ts"], false)).toContain("bun run --cwd packages/sdk wasm");
-  expect(commands(["packages/sdk/src/b.ts"])).not.toContain("bun run --cwd packages/sdk wasm");
-});
-
-test("the whole-tree checks key as the gate keys them, so a green gate lets the hook skip them", () => {
-  const hook = hookSteps(staged(["a.ts"]));
-  const gate = gateSteps("cache");
-  const hookTsrs = hook.find((step) => step.run[0] === "tsrs");
-  const gateTsrs = gate.find((step) => step.run[0] === "tsrs");
-
-  expect(hookTsrs?.reads).toBeDefined();
-  expect(hookTsrs && stepKey(hookTsrs, hook)).toBe(gateTsrs && stepKey(gateTsrs, gate));
+  for (const command of run)
+    expect(command).toMatch(
+      /^(?:rsvelte format|cargo fmt|oxlint|bun run --cwd apps\/home\/web sync)/u,
+    );
 });
