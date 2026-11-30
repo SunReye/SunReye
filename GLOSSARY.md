@@ -448,6 +448,10 @@ _Avoid_: Surface, mount, host
 What the editor does with the selection until Esc or another mode: Select, Move, Rotate, Resize, Edit shape, Lay row, Wire, or a drawing tool. Each shows only its own handles; a tool mode owns its drag.
 _Avoid_: Tool (alone), Turn mode, context toolbar (its actions are in the right-click menu)
 
+**Ghost**:
+Where Lay row would lay a module under a mouse or pen with no button down, shown before a press, red where it would not fit. Never stored, never a step, gone when the pointer leaves.
+_Avoid_: Preview (a drag's), hover copy
+
 **Selection**:
 What is picked in the editor, one for both cameras: one object or several the filter lets pick, acted on as one group; in Wire, the modules crossed, in that order. Held by the page, never stored.
 _Avoid_: Marked modules, lasso
