@@ -16,7 +16,12 @@ export interface PlantDevice {
 }
 
 /** The kinds of equipment object, in the list's order: a kind joins here. */
-export const EQUIPMENT_KINDS: readonly EquipmentKind[] = ["inverter"];
+export const EQUIPMENT_KINDS: readonly EquipmentKind[] = [
+  "inverter",
+  "battery",
+  "meter",
+  "wallbox",
+];
 
 const EQUIPPING = new RegExp(`^add\\.(${EQUIPMENT_KINDS.join("|")})\\.(\\d+)$`, "u");
 

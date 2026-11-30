@@ -135,3 +135,40 @@ test("in Select a Dach list offers no equipment: its filter does not pick it", (
 
   expect(editor.view.equipment).toEqual([]);
 });
+
+/** A hybrid inverter's device, which is an inverter and a battery, a meter and a wallbox. */
+const MIXED = [
+  { id: 7, name: "Deye SUN-10K", kinds: ["inverter", "battery"] },
+  { id: 9, name: "Zähler", kinds: ["meter"] },
+  { id: 11, name: "Wallbox", kinds: ["wallbox"] },
+] as const;
+
+test("in Select + offers each device and kind without an object; the list names each by its device", () => {
+  const { editor } = bench(bare(), { plant: MIXED });
+
+  editor.act("level.equipment");
+
+  expect(editor.view.equipment.map(({ action }) => action)).toEqual([
+    "add.inverter.7",
+    "add.battery.7",
+    "add.meter.9",
+    "add.wallbox.11",
+  ]);
+
+  editor.act("add.battery.7");
+  editor.act("add.wallbox.11");
+  key(editor, "Escape");
+
+  expect(editor.view.equipment.map(({ action }) => action)).toEqual([
+    "add.inverter.7",
+    "add.meter.9",
+  ]);
+  expect(editor.view.listed).toMatchObject([
+    { id: 13, kind: "battery", name: "battery", number: 1, pickable: true, label: "Deye SUN-10K" },
+    { id: 14, kind: "wallbox", name: "wallbox", number: 1, pickable: true, label: "Wallbox" },
+  ]);
+
+  editor.select(13);
+
+  expect(editor.view.inspected).toMatchObject([{ id: 13, kind: "battery" }]);
+});

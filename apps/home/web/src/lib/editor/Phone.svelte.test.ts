@@ -270,7 +270,7 @@ test('"+" on the Equipment level offers the plant\'s inverters; one chosen hangs
 
   const devices = page.getByRole("dialog").getByRole("region", { name: "Gerät hinzufügen" });
 
-  await userEvent.click(devices.getByRole("button", { name: "Deye SUN-10K" }));
+  await userEvent.click(devices.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }));
   await expect.element(devices).not.toBeInTheDocument();
 
   await userEvent.click(grip());
