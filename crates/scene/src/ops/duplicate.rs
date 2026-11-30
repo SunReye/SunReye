@@ -226,6 +226,8 @@ impl Duplicate {
                 parts,
                 recipe: None,
                 items,
+                // A copied part's roof is bare: its modules stay where they were laid.
+                fields: Vec::new(),
             },
         })
     }

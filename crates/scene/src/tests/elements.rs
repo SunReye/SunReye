@@ -22,6 +22,7 @@ const fn of(id: u64, kind: Kind, part: Option<u64>) -> Element {
         opening: None,
         obstacle: None,
         name: None,
+        field: None,
     }
 }
 

@@ -153,6 +153,7 @@ fn a_rectangle_answers_with_its_derived_values() {
             level_line: None,
             covering: None,
             pitch_confirmed: false,
+            setback: 0.3,
         }
     );
     assert_eq!(

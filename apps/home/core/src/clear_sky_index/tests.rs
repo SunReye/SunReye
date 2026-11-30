@@ -102,14 +102,14 @@ async fn plant(inverters: &[(DeviceId, Option<f64>)]) -> Plant {
         .map(|&(device, rating)| (device, Arc::new(deye(rating))))
         .collect();
     let layouts = Layouts::new(storage.database(), profiles);
-    let module_type = layouts.add_module_type(datasheet()).await.unwrap().id;
     let strings = inverters
         .iter()
         .map(|&(device, _)| StringDraft {
             id: None,
             wiring: Wiring {
                 name: format!("south {}", device.0),
-                module_type,
+                datasheet: datasheet(),
+                module_type: None,
                 device: device.0,
                 input: 1,
                 modules: 16,

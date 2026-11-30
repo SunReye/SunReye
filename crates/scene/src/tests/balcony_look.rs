@@ -87,6 +87,7 @@ fn a_ray_strikes_a_balcony_before_its_wall_and_it_is_listed_with_its_part() {
             opening: None,
             obstacle: None,
             name: None,
+            field: None,
         }
     );
 }

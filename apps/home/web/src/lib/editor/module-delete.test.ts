@@ -1,12 +1,13 @@
 /// <reference types="bun" />
-// Delete in Module never removes a roof face; in Dach it does (#908, #934). Every test names its
+// Delete in Module never removes a roof face, it clears the face's modules; in Dach it removes the
+// face (#908, #934, #958). Every test names its
 // mode (ADR 31).
 import { expect, test } from "bun:test";
-import { bench, clickAt, key, named, saved } from "./editor.harness.ts";
+import { bench, clickAt, key, saved } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
 import { A, ON_A, twoHouses } from "./selecting.harness.ts";
 
-test("in Select in Module Delete, by key or menu, changes nothing on a roof face; in Dach it removes it", () => {
+test("in Select in Module Delete, by key or menu, changes nothing on a roof face without modules; in Dach it removes it", () => {
   const { editor, engine, calls } = bench(twoHouses());
   const before = saved(engine);
 
@@ -14,11 +15,10 @@ test("in Select in Module Delete, by key or menu, changes nothing on a roof face
   clickAt(editor, ON_A);
   calls.length = 0;
 
-  expect(key(editor, "Delete")).toBe(false);
-
+  key(editor, "Delete");
   editor.act("delete");
 
-  expect(named(calls)).toEqual([]);
+  expect(applied(calls)).toEqual([]);
   expect(saved(engine)).toBe(before);
   expect(editor.view.selection).toEqual([A.face]);
 

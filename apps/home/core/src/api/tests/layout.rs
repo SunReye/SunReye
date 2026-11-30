@@ -37,7 +37,8 @@ pub(super) fn string(
     azimuth: f64,
 ) -> Value {
     let mut string = json!({
-        "name": name, "moduleType": module_type, "device": 1, "input": input, "modules": 16,
+        "name": name, "datasheet": datasheet(), "moduleType": module_type, "device": 1,
+        "input": input, "modules": 16,
         "optimized": 0, "tilt": 35.0, "azimuth": azimuth, "loss": 2.0,
     });
     if let Some(id) = id {
@@ -64,21 +65,16 @@ impl Core {
         body["id"].clone()
     }
 
-    /// What a layout change of `strings` and `types` from `applies_from` answers: the layout as
-    /// the API reads it then, or the refusal as it answers one. Set through the layout module:
-    /// the route takes the scene alone (#931).
+    /// What a layout change of `strings` from `applies_from` answers: the layout as the API
+    /// reads it then, or the refusal as it answers one. Stored through the layout module as a
+    /// plant stored strings before the editor (ADR 34): the route takes a document alone.
     pub(super) async fn try_layout(
         &self,
         set_cookie: &str,
         applies_from: &str,
         strings: &[Value],
-        types: Value,
     ) -> (StatusCode, Value) {
-        let draft = Draft {
-            strings: serde_json::from_value(json!(strings)).unwrap(),
-            types: serde_json::from_value(types).unwrap(),
-            ..Draft::new(Vec::new())
-        };
+        let draft = Draft::new(serde_json::from_value(json!(strings)).unwrap());
         let from: jiff::Timestamp = applies_from.parse().unwrap();
         let now = self.clock.lock().unwrap().unwrap_or_else(SystemTime::now);
         match self.layouts.change(from.into(), draft, now).await {
@@ -99,9 +95,7 @@ impl Core {
         applies_from: &str,
         strings: &[Value],
     ) -> Value {
-        let (status, body) = self
-            .try_layout(set_cookie, applies_from, strings, json!({}))
-            .await;
+        let (status, body) = self.try_layout(set_cookie, applies_from, strings).await;
         assert_eq!(status, StatusCode::OK, "{body}");
         body
     }
@@ -212,7 +206,7 @@ async fn strings_wire_to_a_known_inverters_mppt_inputs_and_known_ids() {
     let module = core.module_type(&set_cookie).await;
     let refused = async |strings: Vec<Value>| {
         let (status, body) = core
-            .try_layout(&set_cookie, "2026-11-01T00:00:00Z", &strings, json!({}))
+            .try_layout(&set_cookie, "2026-11-01T00:00:00Z", &strings)
             .await;
         (status, body["code"].as_str().unwrap().to_owned())
     };
@@ -333,7 +327,7 @@ async fn each_value_refusal_points_at_its_field() {
         second[field] = value;
         let strings = [string(None, "a", &module, 1, 0.0), second];
         let (status, body) = core
-            .try_layout(&set_cookie, "2026-11-01T00:00:00Z", &strings, json!({}))
+            .try_layout(&set_cookie, "2026-11-01T00:00:00Z", &strings)
             .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
         assert_eq!(body["code"], json!("layout.value"));

@@ -17,6 +17,7 @@ import {
   PLANT,
   SPOT_PRICES,
   statistics,
+  STRINGS,
   TOPOLOGY,
 } from "./detail.fixtures.ts";
 
@@ -50,13 +51,6 @@ export const LIVE = {
   [BATTERY]: { "battery.power": 0, "battery.soc": 64, "battery.cycles": 412 },
 };
 
-const WIRING = { device: 1, input: 1, azimuth: 0, tilt: 30, loss: 0, moduleType: 1, modules: 10 };
-
-const STRINGS = [
-  { id: 1, name: "Süd", optimized: 0, ...WIRING },
-  { id: 2, name: "Nord", optimized: 0, ...WIRING },
-];
-
 /** What the core streams: the live values, and each stale value's age in seconds. */
 export interface Served {
   live: Readonly<Record<string, Readonly<Record<string, number>>>>;
@@ -81,8 +75,8 @@ export interface Served {
   publishes: readonly string[];
   /** Answers the inverter's forecasts in place of its plan; null for the plan. */
   forecasts: (() => Response | Promise<Response>) | null;
-  /** Answers the module types in place of the one served; null for it. */
-  types: (() => Response) | null;
+  /** Answers the inputs' corrections in place of the ones served; null for them. */
+  corrections: (() => Response) | null;
 }
 
 export const served: Served = {
@@ -98,7 +92,7 @@ export const served: Served = {
   payback: null,
   publishes: [],
   forecasts: null,
-  types: null,
+  corrections: null,
 };
 
 /** The series catalog: each stored series a measurement since the month began. */
@@ -170,8 +164,6 @@ function streamed(): void {
 
 const plan = () => Response.json(INVERTER_PLAN);
 
-const MODULE_TYPES = { moduleTypes: [{ id: 1, name: "M", pmax: 300 }] };
-
 /** Each path but statistics', and what the fake core answers there to query `q`. */
 const ROUTES = new Map<string, (q: Readonly<URLSearchParams>) => Response | Promise<Response>>([
   ["/api/v1/topology", () => json("Topology", TOPOLOGY)],
@@ -188,8 +180,7 @@ const ROUTES = new Map<string, (q: Readonly<URLSearchParams>) => Response | Prom
     "/api/v1/devices",
     () => Response.json({ status: 403, code: "auth.forbidden" }, { status: 403 }),
   ],
-  ["/api/v1/module-types", () => served.types?.() ?? Response.json(MODULE_TYPES)],
-  ["/api/v1/corrections", () => json("CorrectionList", CORRECTIONS)],
+  ["/api/v1/corrections", () => served.corrections?.() ?? json("CorrectionList", CORRECTIONS)],
   [
     "/api/v1/costs",
     (q) => served.costs?.(q.get("from") ?? "", q.get("to") ?? "") ?? json("CostDays", NO_COSTS),
@@ -263,7 +254,7 @@ export async function prepare(): Promise<void> {
   served.payback = null;
   served.publishes = [];
   served.forecasts = null;
-  served.types = null;
+  served.corrections = null;
   served.last = "2026-11-12T12:00:00Z";
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-12T12:20:00Z") });
   await cdp().send("Emulation.setEmulatedMedia", {

@@ -12,6 +12,7 @@
 
 mod answer;
 mod arms;
+mod checks;
 mod document;
 mod draft;
 mod elements;
@@ -20,6 +21,7 @@ mod flat;
 mod ground;
 mod items;
 mod kept;
+mod modules;
 mod nearby;
 mod ops;
 mod pick;
@@ -30,8 +32,9 @@ mod rectangle;
 mod roof;
 mod scene;
 mod shading;
+mod strings;
 
-pub use answer::{Answer, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
+pub use answer::{Answer, Check, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
 pub use elements::{Element, Kind};
 pub use engine::Engine;
 pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};
@@ -42,6 +45,7 @@ pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
 pub use scene::{Covering, Id, LevelLine, Standing};
 pub use shading::{ShadeFace, ShadeSolid, Shading, Solid};
+pub use strings::{DeviceTypes, Limits, PvString, Wired, ranges};
 
 #[cfg(test)]
 mod tests;

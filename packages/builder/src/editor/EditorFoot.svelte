@@ -9,6 +9,7 @@
   import DateField from "../components/date-field.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
+  import { unkeptWords } from "./words.ts";
 
   let {
     view,
@@ -30,13 +31,10 @@
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   }
 
-  /** Why the last Save was not kept: the core's reason, or that it was not reached. */
+  /** Why the last Save was not kept: the modules it names, the core's reason, or that it was
+   * not reached. */
   const unkept = $derived(
-    view.unkept === undefined
-      ? undefined
-      : view.unkept.problem === undefined
-        ? m.editor_save_lost()
-        : refusal(view.unkept.problem),
+    view.unkept === undefined ? undefined : unkeptWords(view.unkept, view.misplaced, refusal),
   );
 </script>
 

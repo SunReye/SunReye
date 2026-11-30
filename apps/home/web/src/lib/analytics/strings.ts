@@ -31,8 +31,6 @@ export interface StringRow {
 }
 
 export interface StringFigures {
-  /** A module type's watts at standard test conditions. */
-  readonly pmax: (moduleType: number) => number | undefined;
   /** A string's energy in the range, by its id; null before it is read. */
   readonly kwh: (id: number) => number | null;
   readonly corrections: readonly InputCorrection[];
@@ -95,7 +93,7 @@ export function stringRows(
     );
 
   return strings.map((s: Readonly<PvString>) => {
-    const kwp = (s.modules * (figures.pmax(s.moduleType) ?? 0)) / 1000;
+    const kwp = (s.modules * s.datasheet.pmax) / 1000;
     const kwh = figures.kwh(s.id);
 
     const c = figures.corrections.find(

@@ -1,14 +1,16 @@
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
+use crate::checks;
 use crate::draft::Draft;
 use crate::kept::{self, Kept};
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
+use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
-    Answer, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading, Refusal,
-    Shading, Warning, document, elements, nearby, pick, reading, shading,
+    Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
+    Refusal, Shading, Warning, document, elements, modules, nearby, pick, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -24,6 +26,12 @@ pub struct Engine {
     /// Only rises, past every id an answer named; outside the scene so that no snapshot of the
     /// scene can take it back.
     next_id: u64,
+    /// The document's random key, given by the host when it is first made (ADR 34); outside the
+    /// scene, so that no undo takes it away.
+    key: Option<String>,
+    /// The limits of the inverters without a type, from their profiles, as the host handed
+    /// them: never saved.
+    profiles: BTreeMap<u32, Limits>,
     /// The scene before each step, the latest last.
     done: VecDeque<Scene>,
     /// The scene before each undo, the latest last.
@@ -50,6 +58,8 @@ impl Default for Engine {
             scene: Scene::default(),
             kept: Kept::default(),
             next_id: 1,
+            key: None,
+            profiles: BTreeMap::new(),
             done: VecDeque::new(),
             undone: Vec::new(),
             drag: None,
@@ -66,7 +76,7 @@ impl Engine {
     pub fn load(&mut self, document: &str) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id) = document::load(document)?;
+        let (scene, next_id, key) = document::load(document)?;
         let kept = Kept::of(&scene);
         let (mut created, mut deleted) = (scene.ids(), self.scene.ids());
 
@@ -76,13 +86,14 @@ impl Engine {
         let answer = Answer {
             created,
             deleted,
-            changed: kept.all(),
+            changed: kept.all(&scene),
             warnings: Vec::new(),
         };
 
         self.scene = scene;
         self.kept = kept;
         self.next_id = next_id;
+        self.key = key;
         self.done.clear();
         self.undone.clear();
 
@@ -96,7 +107,68 @@ impl Engine {
     pub fn save(&self) -> Result<String, Refusal> {
         self.idle()?;
 
-        Ok(document::save(&self.scene, self.next_id))
+        Ok(document::save(
+            &self.scene,
+            self.next_id,
+            self.key.as_deref(),
+        ))
+    }
+
+    /// The document's key; none in one made before keys, which the core gives one (ADR 34).
+    #[must_use]
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    /// Gives a document without a key its key; one with a key keeps it.
+    ///
+    /// # Errors
+    /// A blank key, or one past 64 characters.
+    pub fn give_key(&mut self, key: &str) -> Result<(), Refusal> {
+        if !document::keyed(key) {
+            return Err(Refusal::of(Code::InvalidKey));
+        }
+
+        self.key.get_or_insert_with(|| key.to_owned());
+
+        Ok(())
+    }
+
+    /// Takes the profile limits of the inverters without a type, which the host hands at load
+    /// (ADR 34), in place of those handed before. They are not saved.
+    pub fn hand(&mut self, profiles: BTreeMap<u32, Limits>) {
+        self.profiles = profiles;
+    }
+
+    /// How many MPPT inputs inverter `device` has, from its type or else its profile; none where
+    /// neither lists them.
+    #[must_use]
+    pub fn inputs(&self, device: u32) -> Option<usize> {
+        strings::inputs(&self.scene, &self.profiles, device)
+    }
+
+    /// Every string as the core reads it (ADR 34): its count and plane typed, or its placed
+    /// modules'.
+    #[must_use]
+    pub fn strings(&self) -> Vec<Wired> {
+        strings::wired(&self.scene)
+    }
+
+    /// Where the plant's strings are over a limit its inverter types or the profiles handed give
+    /// (ADR 34), as one list. It edits nothing, is no step, and answers during a drag too, the
+    /// scene as last previewed.
+    #[must_use]
+    pub fn check(&self) -> Vec<Check> {
+        checks::of(&self.scene, &self.profiles)
+    }
+
+    /// The devices' inverter and battery types, as the document carries them.
+    #[must_use]
+    pub fn types(&self) -> DeviceTypes {
+        DeviceTypes {
+            inverter_types: self.scene.inverter_types.clone(),
+            battery_types: self.scene.battery_types.clone(),
+        }
     }
 
     /// Runs one operation as one step.
@@ -106,7 +178,12 @@ impl Engine {
     pub fn apply(&mut self, operation: &Operation) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id, warnings) = ran(operation, &self.scene, self.next_id, false)?;
+        let (scene, next_id, warnings) = ran(
+            operation,
+            &self.scene,
+            (self.next_id, &self.profiles),
+            false,
+        )?;
         let kept = Kept::after(&[(&self.scene, &self.kept)], &scene);
         let answer = Answer {
             warnings,
@@ -154,7 +231,8 @@ impl Engine {
             return Err(Refusal::of(Code::OtherOperation));
         }
 
-        let (scene, next_id, warnings) = ran(operation, &drag.scene, drag.next_id, true)?;
+        let (scene, next_id, warnings) =
+            ran(operation, &drag.scene, (drag.next_id, &self.profiles), true)?;
         let sources = [(&self.scene, &self.kept), (&drag.scene, &drag.kept)];
         let kept = Kept::after(&sources, &scene);
         let answer = Answer {
@@ -315,6 +393,48 @@ impl Engine {
         elements::listed(&self.scene)
     }
 
+    /// The roof of the roof face `face` no module may lie on (ADR 35), as triangles, each
+    /// corner x, y, z: outside its setback, round the wall lines of the parts on it, and under
+    /// its roof items. It edits nothing and is no step.
+    ///
+    /// # Errors
+    /// Refused during a drag, and for an id that is no roof face.
+    pub fn kept_free(&self, face: Id) -> Result<Vec<[[f64; 3]; 3]>, Refusal> {
+        self.idle()?;
+
+        modules::kept_free(&self.scene, face)
+    }
+
+    /// The modules that need a new place (ADR 31): off their face, across its setback, or over
+    /// a roof item or a module of a lower id. A Save is refused while any does. It edits nothing
+    /// and is no step.
+    ///
+    /// # Errors
+    /// Refused during a drag.
+    pub fn unplaced(&self) -> Result<Vec<Id>, Refusal> {
+        self.idle()?;
+
+        let modules: Vec<Id> = elements::listed(&self.scene)
+            .into_iter()
+            .filter(|element| element.kind == crate::Kind::Module)
+            .map(|element| element.id)
+            .collect();
+        let reading = reading::of(&self.scene, &modules)?;
+
+        Ok(modules
+            .into_iter()
+            .filter(|id| {
+                matches!(
+                    reading.derived.get(id),
+                    Some(Derived::Module {
+                        needs_new_place: true,
+                        ..
+                    })
+                )
+            })
+            .collect())
+    }
+
     /// What the scene shades with (ADR 35): the faces and solids handed to the `pv` crate.
     ///
     /// # Errors
@@ -335,12 +455,12 @@ impl Engine {
     /// The kept meshes, and a fresh build of the same scene's.
     #[cfg(test)]
     pub(crate) fn kept(&self) -> Reading {
-        self.kept.all()
+        self.kept.all(&self.scene)
     }
 
     #[cfg(test)]
     pub(crate) fn fresh(&self) -> Reading {
-        Kept::of(&self.scene).all()
+        Kept::of(&self.scene).all(&self.scene)
     }
 
     /// Refuses during a drag: only its preview, commit and cancel are taken then, and the reads
@@ -355,21 +475,25 @@ impl Engine {
 }
 
 /// `scene` and its id counter after `operation`, and what it warned of; `dragged` where it is a
-/// drag's preview.
+/// drag's preview. `profiles` are the limits the host handed.
 fn ran(
     operation: &Operation,
-    scene: &Scene,
-    next_id: u64,
+    before: &Scene,
+    (next_id, profiles): (u64, &BTreeMap<u32, Limits>),
     dragged: bool,
 ) -> Result<(Scene, u64, Vec<Warning>), Refusal> {
-    let (mut scene, mut next_id) = (scene.clone(), next_id);
-    let mut draft = Draft::new(&mut scene, &mut next_id).dragged(dragged);
+    let (mut scene, mut next_id) = (before.clone(), next_id);
+    let mut draft = Draft::new(&mut scene, &mut next_id)
+        .dragged(dragged)
+        .handed(profiles);
 
     operation.run(&mut draft)?;
 
     let warnings = draft.warnings();
 
+    modules::settle::settled(before, &mut scene);
     scene.forget_lost_notes();
+    strings::forget_lost_modules(&mut scene);
 
     Ok((scene, next_id, warnings))
 }

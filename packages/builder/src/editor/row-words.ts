@@ -20,6 +20,8 @@ const ROWS = {
   roofChimney: m.editor_row_roof_chimney,
   roofWindow: m.editor_row_roof_window,
   existingPv: m.editor_row_existing_pv,
+  moduleField: m.editor_row_module_field,
+  moduleType: m.editor_row_module_type,
   balcony: m.editor_row_balcony,
   box: m.editor_row_box,
   cylinder: m.editor_row_cylinder,
@@ -35,6 +37,8 @@ const ITEM_TITLES = new Map<string, () => string>([
   ["roofChimney", m.editor_roof_chimney],
   ["roofWindow", m.editor_roof_window],
   ["existingPv", m.editor_existing_pv],
+  ["module", m.editor_module],
+  ["moduleField", m.editor_module_field],
 ]);
 
 /** What an obstacle is called where no row names it, as its rows are. */

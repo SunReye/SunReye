@@ -1,5 +1,6 @@
 // What the live scene's component tests share: a layout whose stored document holds a house.
 import type { SceneLayout } from "./dashboard.ts";
+import { DATASHEET } from "../editor/modules.harness.ts";
 
 /** A 10 m × 8 m gabled house round the origin, as the engine saves it. */
 export const HOUSE =
@@ -12,7 +13,7 @@ export const layout: SceneLayout = {
     {
       id: 11,
       name: "Süd",
-      moduleType: 7,
+      datasheet: DATASHEET,
       device: 1,
       input: 1,
       modules: 2,

@@ -12,13 +12,25 @@ import type { Picks } from "./picks.ts";
 import { objectWords } from "./row-words.ts";
 import { Steady } from "./steady.ts";
 
-/** What a label says: a selected object's kind and the engine's values for it. Modules and strings
- * say more (#910, #911). */
+/** A module's string and its place in the wiring order (#961). */
+export interface Wired {
+  readonly name: string;
+  /** From 1. */
+  readonly place: number;
+  /** How many modules the string holds. */
+  readonly of: number;
+}
+
+/** What a label says: a selected object's kind and the engine's values for it. A module says its
+ * string and its place in it, a string its module count and cold voltage (#961); live values wait
+ * for #911. */
 export interface Said {
   readonly kind: Kind;
   /** What the inspector calls it. */
   readonly name: string;
   readonly values?: Derived;
+  /** A module in a string: which, and where in its wiring order. */
+  readonly wired?: Wired;
 }
 
 export interface Label {
@@ -29,6 +41,27 @@ export interface Label {
   /** Where its object showed across the canvas when the label last followed: its row is laid from
    * it. */
   readonly x: number;
+}
+
+/** The picked string's label and the corners round the module it hangs at. */
+interface Strung {
+  readonly label: Label;
+  readonly corners: Places["corners"];
+}
+
+/** A module's string and place in it, as `reading` reads the string; none where it is in none. */
+function wiredOf(
+  id: Id,
+  values: Derived | undefined,
+  reading: Reading | undefined,
+): Wired | undefined {
+  if (values?.kind !== "module" || values.string === undefined) return undefined;
+
+  const string = reading?.derived.get(values.string);
+
+  if (string?.kind !== "string") return undefined;
+
+  return { name: string.name, place: string.modules.indexOf(id) + 1, of: string.modules.length };
 }
 
 /** A box on a canvas, in pixels. */
@@ -55,11 +88,17 @@ export interface Labelling {
   };
   /** A drag runs: the value box speaks, and no label shows. */
   readonly running: () => boolean;
+  /** The string the Strings level picked, which has a label at its first module. */
+  readonly string: () => Id | undefined;
+  /** What the engine reads of `ids`; none where it refuses. */
+  readonly reading: (ids: readonly Id[]) => Reading | undefined;
 }
 
 /** What a canvas's labels were last made of. */
 interface Made {
   readonly reading: Reading | undefined;
+  readonly answers: number;
+  readonly string: Id | undefined;
   readonly running: boolean;
   readonly seen: Readonly<Record<string, Seen>>;
   readonly sizes: readonly Canvas[];
@@ -81,10 +120,18 @@ export class Labels {
 
   /** Each canvas's labels, by the host's name for it: another object whenever they change. */
   get shown(): Readonly<Record<string, Labelled>> {
-    const { picks, views, running } = this.#from;
+    const { picks, views, running, string } = this.#from;
     const names = Object.keys(views.shown);
     const sizes = names.map((name) => views.sizeOf(name));
-    const made = { reading: picks.reading, running: running(), seen: views.shown, sizes };
+
+    const made = {
+      reading: picks.reading,
+      answers: picks.answers,
+      string: string(),
+      running: running(),
+      seen: views.shown,
+      sizes,
+    };
 
     if (this.#made !== undefined && same(this.#made, made)) return this.#shown;
 
@@ -124,12 +171,52 @@ export class Labels {
       const at = top && pixelOf(camera, canvas, top);
       const values = picks.reading?.derived.get(id);
       const named = objectWords(values === undefined ? { kind } : { kind, values });
-      const says = values === undefined ? { kind, name: named } : { kind, name: named, values };
+      const wired = wiredOf(id, values, picks.reading);
+
+      const says: Said = {
+        kind,
+        name: named,
+        ...(values !== undefined && { values }),
+        ...(wired !== undefined && { wired }),
+      };
 
       return at === undefined ? [] : [{ id, says, at, x: steady.follow(String(id), at[0]) }];
     });
 
-    return { canvas, around: aroundOf(camera, canvas, corners, steady), labels };
+    const string = this.#string(camera, canvas, steady);
+
+    return {
+      canvas,
+      around: aroundOf(camera, canvas, [...corners, ...(string?.corners ?? [])], steady),
+      labels: string === undefined ? labels : [...labels, string.label],
+    };
+  }
+
+  /** The string the Strings level picked: its label at its first module, and the corners round
+   * the module, where it has one placed. */
+  #string(camera: Camera, canvas: Canvas, steady: Steady): Strung | undefined {
+    const { picks, string, reading } = this.#from;
+    const id = string();
+
+    if (id === undefined) return undefined;
+
+    const values = reading([id])?.derived.get(id);
+    const [first] = values?.kind === "string" ? values.modules : [];
+
+    if (values?.kind !== "string" || first === undefined) return undefined;
+
+    const places = placesOf([first], reading([first]), (at) => picks.known.elementOf(at));
+    const top = places.tops.get(first);
+    const at = top && pixelOf(camera, canvas, top);
+
+    if (at === undefined) return undefined;
+
+    const says: Said = { kind: "string", name: values.name, values };
+
+    return {
+      corners: places.corners,
+      label: { id, says, at, x: steady.follow(String(id), at[0]) },
+    };
   }
 
   /** Where the selection's objects stand, worked out again for each new read of it. */
@@ -150,6 +237,8 @@ export class Labels {
 /** Whether `a` and `b` are made of the same objects. */
 const same = (a: Made, b: Made): boolean =>
   a.reading === b.reading &&
+  a.answers === b.answers &&
+  a.string === b.string &&
   a.running === b.running &&
   a.seen === b.seen &&
   a.sizes.length === b.sizes.length &&

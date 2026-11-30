@@ -480,6 +480,7 @@ pub(super) fn made(
         parts: Vec::new(),
         recipe: Some(recipe),
         items: Vec::new(),
+        fields: Vec::new(),
     };
     let turned = about([0.0, 0.0], turn);
     let place = |at: Flat| {

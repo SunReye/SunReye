@@ -2,6 +2,7 @@
 // The editor's session through its controller (#908, #922): Save serialises once, writes one
 // layout version, and the unsaved dot clears only once the store kept it.
 import { expect, test } from "bun:test";
+import { keyed } from "../../../../../../packages/builder/src/editor/key.ts";
 import { writes } from "./line.harness.ts";
 import { answered, bench, clickOn, KEPT, key, named, saved, type Bench } from "./editor.harness.ts";
 
@@ -22,7 +23,8 @@ test("Save serialises the scene once and asks for one layout version from today"
 
   editor.act("save");
 
-  expect(named(calls)).toEqual(["save"]);
+  // Serialised once; its modules, none here, are looked over for one that needs a new place.
+  expect(named(calls)).toEqual(["save", "elements"]);
   expect(asked).toHaveLength(1);
   expect(asked[0]?.document).toBe(saved(engine));
   // The day the layout applies from: today's midnight where the person is.
@@ -35,7 +37,7 @@ test("Save serialises the scene once and asks for one layout version from today"
 
   expect(editor.view).toMatchObject({ unsaved: false, saving: false });
   expect(editor.view.unkept).toBeUndefined();
-  expect(named(calls)).toEqual(["save"]);
+  expect(named(calls)).toEqual(["save", "elements"]);
 });
 
 test("Ctrl+S and Cmd+S save as Save does", () => {
@@ -46,7 +48,7 @@ test("Ctrl+S and Cmd+S save as Save does", () => {
   expect(key(editor, "S", { meta: true })).toBe(true);
 
   // One Save at a time: the second waits for no answer and asks for nothing.
-  expect(named(calls)).toEqual(["save"]);
+  expect(named(calls)).toEqual(["save", "elements"]);
   expect(asked).toHaveLength(1);
 });
 
@@ -106,6 +108,17 @@ test("an editor opened on a stored document loads it and has nothing unsaved", (
   expect(reopened.calls[0]?.args).toEqual([document]);
   expect(saved(reopened.engine)).toBe(document);
   expect(reopened.editor.view).toMatchObject({ mode: "select", unsaved: false });
+});
+
+test("Home's new document is keyed: it offers templates, has nothing unsaved, and Save carries its key", () => {
+  const { editor, asked } = bench(keyed(undefined, () => "k"));
+
+  expect(editor.view).toMatchObject({ templates: true, unsaved: false });
+
+  editor.act("template.bungalow");
+  editor.act("save");
+
+  expect(JSON.parse(asked[0]?.document ?? "{}")).toMatchObject({ key: "k" });
 });
 
 test("a stored document the engine does not read fails the open", () => {

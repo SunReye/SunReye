@@ -454,9 +454,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The layout in force at an instant. */
+        /**
+         * The layout in force at an instant. Its document holds every string the version stores
+         *     (ADR 34): one stored before the editor is written in, typed with its count and plane.
+         */
         get: operations["layout"];
-        /** Changes the layout's scene from an instant on. */
+        /** Changes the layout from an instant on: its string rows are derived from the document. */
         put: operations["change_layout"];
         post?: never;
         delete?: never;
@@ -1277,7 +1280,7 @@ export interface components {
          * @description Every stable machine code the core answers with; the SPA maps each to text (ADR 11).
          * @enum {string}
          */
-        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.document" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
+        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.document" | "layout.module-place" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
         Condition: {
             /** @description A stable machine code, such as `clock.unsynced`. */
             code: components["schemas"]["Code"];
@@ -1784,8 +1787,8 @@ export interface components {
             warnings: components["schemas"]["Warning"][];
         };
         /**
-         * @description A layout change: the scene from an instant on. The strings and the devices' types in force
-         *     then carry on. A member this core does not know is refused, not dropped (ADR 25).
+         * @description A layout change: the document from an instant on, the one writer of the strings and the
+         *     devices' types (ADR 34). A member this core does not know is refused, not dropped (ADR 25).
          */
         LayoutChange: {
             /** @description RFC 3339. */
@@ -2056,6 +2059,8 @@ export interface components {
         ProblemDetails: {
             /** @description A stable machine code, such as `auth.required`. */
             code: components["schemas"]["Code"];
+            /** @description The layout document's elements at fault, by scene id, where the core can name them. */
+            ids?: number[];
             /**
              * @description The request body's member at fault, as an RFC 6901 JSON pointer such as
              *     `/strings/0/modules`, where the core can name it.
@@ -2490,6 +2495,8 @@ export interface components {
              * @description Degrees: 0 south, −90 east, 90 west.
              */
             azimuth: number;
+            /** @description The string's module type, by value (ADR 34): what its forecast and checks read. */
+            datasheet: components["schemas"]["Datasheet"];
             /**
              * Format: int32
              * @description The inverter's device id.
@@ -2507,9 +2514,10 @@ export interface components {
             loss: number;
             /**
              * Format: int32
-             * @description A module type id.
+             * @description The library's module type a string stored before by-value types named, while its
+             *     datasheet is that one's; none for a string the document brought (ADR 34).
              */
-            moduleType: number;
+            moduleType?: number | null;
             /** Format: int32 */
             modules: number;
             name: string;

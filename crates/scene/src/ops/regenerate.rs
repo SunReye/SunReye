@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::draft::Draft;
+use crate::modules::Carrier;
 use crate::scene::{Building, Item, Recipe, Standing};
 use crate::{Id, Refusal};
 
@@ -58,6 +59,8 @@ pub fn rebuilt(
 
     // Items name ids: on a surviving one they stay placed, on one that went they need a new place.
     building.items.clone_from(&old.items);
+    // A field lies on its face by place across and up it: on a surviving face it stays.
+    building.fields.clone_from(&old.fields);
     carried(old, &mut building);
 
     Ok(building)
@@ -145,5 +148,17 @@ pub fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
         };
 
         (*id, *part, *on) = (to(*id), to(*part), to(*on));
+    }
+
+    for field in &mut building.fields {
+        field.id = to(field.id);
+
+        let Carrier::RoofFace { part, face } = &mut field.carrier;
+
+        (*part, *face) = (to(*part), to(*face));
+
+        for module in &mut field.modules {
+            module.id = to(module.id);
+        }
     }
 }

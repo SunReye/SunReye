@@ -1,5 +1,5 @@
 //! The layout route (ADR 30, #931): a change is the instant it applies from and the engine's
-//! document, read by the native engine; the strings and the types in force carry on.
+//! document, read by the native engine.
 
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -8,9 +8,18 @@ use sunreye_scene::Engine;
 use super::layout::{send, string};
 use super::{Core, get, json as body_of, with_cookie};
 
+/// An engine on an empty document of the key the browser gave it (ADR 34).
+fn keyed() -> Engine {
+    let mut engine = Engine::default();
+    engine
+        .load(r#"{"version":1,"nextId":1,"key":"k","scene":{"buildings":[]}}"#)
+        .unwrap();
+    engine
+}
+
 /// A document as the browser's engine saves it: a building drawn from two corners, `width` wide.
 fn drawn(width: f64) -> String {
-    let mut engine = Engine::default();
+    let mut engine = keyed();
     let rectangle = json!({
         "op": "drawRectangle", "corners": [[0.0, 0.0], [width, -3.0]], "eaveHeight": 3.0,
     });
@@ -64,6 +73,71 @@ async fn the_engines_document_is_stored_and_returned_byte_for_byte() {
     assert_eq!(saved["strings"], json!([]));
     let (_, read) = core.layout(&set_cookie).await;
     assert_eq!(read["document"], json!(document));
+}
+
+/// A document with a Satteldach and a row of two modules on its south face, as the browser's
+/// engine saves it.
+fn with_modules() -> String {
+    let mut engine = keyed();
+    let calls = [
+        json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
+        json!({"op": "addType", "type": {
+            "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
+            "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
+            "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
+        }}),
+        json!({"op": "layRow", "face": 11, "start": [2, 6.5], "end": [3.5, 6.5], "orientation": "portrait"}),
+    ];
+
+    for call in calls {
+        engine
+            .apply(&serde_json::from_value(call).unwrap())
+            .unwrap();
+    }
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_modules_and_their_type_is_stored_and_returned_byte_for_byte() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_modules();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""fields":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
+#[tokio::test]
+async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let mut engine = Engine::default();
+    // The face's setback made wider than the modules leave free below them.
+    let set = json!({"op": "set", "ids": [11], "property": "setback", "value": 2.5});
+
+    engine.load(&with_modules()).unwrap();
+    engine.apply(&serde_json::from_value(set).unwrap()).unwrap();
+
+    let (status, problem) = core
+        .put_document(&set_cookie, FIRST, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{problem}");
+    assert_eq!(problem["code"], "layout.module-place");
+    assert_eq!(problem["pointer"], "/document");
+    // The modules by scene id, so the editor names and selects them.
+    assert_eq!(problem["ids"], json!([15, 16]));
 }
 
 #[tokio::test]
@@ -125,10 +199,11 @@ async fn a_change_takes_only_the_engines_document() {
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
-/// Until the engine's document holds the wiring (#910), a save of the house keeps the plant's
-/// strings: the forecast and each string's history hang on their ids (ADR 17).
+/// A save of a house that never held the plant's strings keeps them: the forecast and each
+/// string's history hang on their ids (ADR 17, 34). The editor keeps its own document after
+/// Save, so the saved one is as sent; they are written into it when it is next served.
 #[tokio::test]
-async fn a_change_keeps_the_strings_and_the_types_in_force() {
+async fn a_change_keeps_the_strings_in_force_its_document_never_held() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let module = core.module_type(&set_cookie).await;
@@ -144,7 +219,12 @@ async fn a_change_keeps_the_strings_and_the_types_in_force() {
 
     assert_eq!(status, StatusCode::OK, "{saved}");
     assert_eq!(saved["appliesFrom"], SECOND);
-    assert_eq!(saved["document"], json!(drawn(4.0)));
+    assert!(
+        !saved["document"]
+            .as_str()
+            .unwrap()
+            .contains(r#""name":"south""#)
+    );
     assert_eq!(saved["strings"], wired["strings"]);
 }
 

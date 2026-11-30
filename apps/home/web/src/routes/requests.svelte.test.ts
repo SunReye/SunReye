@@ -4,6 +4,7 @@ import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { connect } from "../lib/api/core.ts";
 import {
+  DATASHEET,
   eachSeries,
   fakeClock,
   json,
@@ -36,7 +37,7 @@ const STRING = {
   azimuth: 0,
   tilt: 30,
   loss: 0,
-  moduleType: 1,
+  datasheet: DATASHEET,
   modules: 10,
 };
 
@@ -64,7 +65,6 @@ const ANSWERS = new Map<string, () => Response>([
         devices: {},
       }),
   ],
-  ["/api/v1/module-types", () => json("ModuleTypes", { moduleTypes: [] })],
   ["/api/v1/location", () => json("Location", { latitude: 52.5, longitude: 13.4 })],
   ["/api/v1/series", () => json("SeriesCatalog", { devices: [] })],
   ["/api/v1/topology", () => json("Topology", { appliesFrom: "2026-11-01T00:00:00Z", points: [] })],
@@ -192,7 +192,6 @@ test("History opened from the dashboard reads nothing the dashboard already read
   // The range's figures, and what its strings are read with: the layout is known already.
   expect(tally(urls)).toEqual({
     capabilities: 1,
-    "module-types": 1,
     records: 1,
     payback: 1,
     corrections: 1,

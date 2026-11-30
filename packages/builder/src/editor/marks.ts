@@ -1,8 +1,9 @@
-// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground and the
-// outlines of what picking names, drawn through it, with the handles' and drawings' groups. All of
+// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the
+// outlines of what picking names, drawn through it, a module's round its panel, and the roof a selected face keeps free of
+// modules (#957), Wire's strings (#960), with the handles' and drawings' groups. All of
 // them are overlays: out of the model's shadows and its occlusion, and drawn after it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
-import type { Id } from "@sunreye/scene";
+import type { Id, Triangle } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -14,11 +15,17 @@ import {
   type Mesh,
   type Object3D,
 } from "three";
+import { cssColour } from "../scene/backdrop.ts";
 import { asOverlay } from "../scene/overlays.ts";
+import { KeptShade } from "./kept-shade.ts";
 import type { Outline } from "./picking.ts";
 import type { Shown } from "./mode.ts";
+import type { ModuleDraw } from "./module-draw.ts";
+import { WireDraw, type Strung } from "./wire-draw.ts";
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };
+
+const NONE: readonly Id[] = [];
 
 /** Metres a helper lies over the ground, so the floor does not cut it. */
 const OVER = 0.02;
@@ -35,7 +42,7 @@ export class Marks {
 
   /** The outlines over the model, drawn through it: the selection's, and the hovered faintly. */
   readonly #group = new Group();
-  readonly #lines: LineSegments<EdgesGeometry, LineBasicMaterial>[] = [];
+  readonly #lines: (LineSegments | LineLoop)[] = [];
   #outlined = NO_OUTLINE;
   readonly #selected = new LineBasicMaterial({ color: 0x2563eb, depthTest: false });
   readonly #hovered = new LineBasicMaterial({
@@ -46,14 +53,26 @@ export class Marks {
   });
 
   readonly #solids: ReadonlyMap<Id, Mesh>;
+  readonly #modules: ModuleDraw;
+  readonly #shade = new KeptShade();
+  readonly #wires: WireDraw;
 
-  /** Marks over the `solids` of the model, beside `others`, the handles' and drawings' groups. */
-  constructor(solids: ReadonlyMap<Id, Mesh>, others: readonly Object3D[]) {
+  /** Marks over the `solids` and `modules` of the model, beside `others`, the handles' and
+   * drawings' groups. */
+  constructor(solids: ReadonlyMap<Id, Mesh>, modules: ModuleDraw, others: readonly Object3D[]) {
     this.#solids = solids;
+    this.#modules = modules;
+    this.#wires = new WireDraw(modules, cssColour);
     this.#rectangle.visible = false;
     this.#rectangle.renderOrder = 1;
     this.#group.renderOrder = 2;
-    this.overlays = [this.#rectangle, this.#group, ...others].map((object) => asOverlay(object));
+    this.overlays = [
+      this.#rectangle,
+      this.#group,
+      this.#shade.mesh,
+      this.#wires.group,
+      ...others,
+    ].map((object) => asOverlay(object));
   }
 
   /** Rectangle's outline on the ground, or none. */
@@ -72,6 +91,17 @@ export class Marks {
     at.needsUpdate = true;
   }
 
+  /** Shades the roof a selected face keeps free; none hides it. */
+  shade(triangles: readonly Triangle[] | undefined): void {
+    this.#shade.show(triangles);
+  }
+
+  /** Wire's `strings`, tinted and their wiring order drawn, and the modules `toWire` outlined;
+   * no strings outside Wire. */
+  wire(strings: readonly Strung[] | undefined, toWire: readonly Id[] = NONE): void {
+    this.#wires.draw(strings, toWire);
+  }
+
   /** Outlines what `outline` names; the same outline again changes nothing. */
   outline(outline: Outline = NO_OUTLINE): void {
     if (outline === this.#outlined) return;
@@ -83,6 +113,8 @@ export class Marks {
   /** Outlines the meshes picking names, each drawn without an index so no mesh count grows: again
    * after an answer, which may have replaced them. */
   trace(): void {
+    this.#wires.trace();
+
     for (const line of this.#lines) line.geometry.dispose();
 
     this.#lines.length = 0;
@@ -95,11 +127,9 @@ export class Marks {
       [selected, this.#selected],
     ] as const)
       for (const id of ids) {
-        const solid = this.#solids.get(id);
+        const line = this.#lineOf(id, material);
 
-        if (solid === undefined) continue;
-
-        const line = new LineSegments(new EdgesGeometry(solid.geometry), material);
+        if (line === undefined) continue;
 
         line.renderOrder = 2;
         this.#lines.push(line);
@@ -107,7 +137,22 @@ export class Marks {
       }
   }
 
+  /** The outline of `id`: a solid's edges, or a module's panel round its corners (#910). */
+  #lineOf(id: Id, material: LineBasicMaterial): LineSegments | LineLoop | undefined {
+    const solid = this.#solids.get(id);
+
+    if (solid !== undefined) return new LineSegments(new EdgesGeometry(solid.geometry), material);
+
+    const corners = this.#modules.corners(id);
+
+    return corners === undefined
+      ? undefined
+      : new LineLoop(new BufferGeometry().setFromPoints([...corners]), material);
+  }
+
   dispose(): void {
+    this.#wires.dispose();
+    this.#shade.dispose();
     this.#outlined = NO_OUTLINE;
     this.trace();
     this.#rectangle.geometry.dispose();

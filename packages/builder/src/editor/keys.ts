@@ -4,10 +4,22 @@ import type { Kind, Mode, Picked } from "./filter.ts";
 import { duplicates, offered, roofKept, type Choice } from "./menu.ts";
 import type { Surfaced } from "./surfaces.ts";
 import type { Modifiers } from "./mode.ts";
+import type { WireAction } from "./wire-actions.ts";
+
+export { isWireAction, type WireAction } from "./wire-actions.ts";
 
 /** What a menu item, a button or a key asks for: a mode by its name, a menu's choice, Save, or a
  * step through the history. */
-export type Action = Mode | Choice | Surfaced | Toggle | "save" | "undo" | "redo" | Clipboard;
+export type Action =
+  | Mode
+  | Choice
+  | Surfaced
+  | Toggle
+  | WireAction
+  | "save"
+  | "undo"
+  | "redo"
+  | Clipboard;
 
 /** Ctrl or Cmd with C and V: the selection copied, and added again as Duplicate adds it. */
 export type Clipboard = "copy" | "paste";
@@ -42,6 +54,8 @@ export const KEYS = new Map<string, Action | "back">([
   ["l", "line"],
   ["b", "rectangle"],
   ["f", "roofFromLines"],
+  ["p", "layRow"],
+  ["w", "wire"],
   ["enter", "makeRoof"],
   ["delete", "delete"],
   ["backspace", "delete"],
@@ -80,7 +94,7 @@ const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
 ]);
 
 /** What the controller's modes and steps take: neither the cameras' nor the surfaces'. */
-export type Taken = Exclude<Action, "alignView" | Surfaced | Toggle>;
+export type Taken = Exclude<Action, "alignView" | Surfaced | Toggle | WireAction>;
 
 /** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
  * on a selection, the history always. The surfaces offer their own. */

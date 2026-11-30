@@ -30,6 +30,10 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
             | Derived::Obstacle { .. }
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
+            | Derived::ModuleType { .. }
+            | Derived::PvString { .. }
+            | Derived::ModuleField { .. }
+            | Derived::Module { .. }
             | Derived::Fence { .. } => panic!("{id:?} is no edge"),
         });
 

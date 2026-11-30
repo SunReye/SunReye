@@ -12,7 +12,7 @@ use tokio::sync::watch;
 use super::SolarForecast;
 use crate::bus::{Bus, DeviceId};
 use crate::correction::{Cell as Learned, Grid};
-use crate::layout::{Datasheet, Draft, Inverters, Layouts, StringDraft, Types, Wiring};
+use crate::layout::{Datasheet, Draft, Inverters, Layouts, StringDraft, Wiring};
 use crate::location::Location;
 use crate::profiles::{Catalogue, Chosen};
 use crate::storage::{Issue, Keep, Policy, Storage};
@@ -36,7 +36,7 @@ struct Plant {
     bus: Bus,
     storage: Storage,
     layouts: Layouts,
-    module_type: u32,
+    datasheet: Datasheet,
 }
 
 /// The fixture's noon weather at each of `targets`.
@@ -88,30 +88,26 @@ async fn plant_with(targets: &[u64], family: &str, variant: Option<&str>) -> Pla
     let deye = Catalogue::bundled().unwrap().resolve(&chosen).unwrap();
     let inverters: Inverters = std::iter::once((INVERTER, deye)).collect();
     let layouts = Layouts::new(storage.database(), inverters);
-    let module_type = layouts
-        .add_module_type(Datasheet {
-            name: "fixture".into(),
-            pmax: 400.0,
-            vmp: 34.0,
-            imp: 11.76,
-            voc: 41.0,
-            isc: 12.5,
-            power_coefficient: -0.35,
-            voltage_coefficient: -0.27,
-            current_coefficient: 0.05,
-            width: 1.134,
-            height: 1.722,
-            bypass_diodes: 3,
-        })
-        .await
-        .unwrap()
-        .id;
+    let datasheet = Datasheet {
+        name: "fixture".into(),
+        pmax: 400.0,
+        vmp: 34.0,
+        imp: 11.76,
+        voc: 41.0,
+        isc: 12.5,
+        power_coefficient: -0.35,
+        voltage_coefficient: -0.27,
+        current_coefficient: 0.05,
+        width: 1.134,
+        height: 1.722,
+        bypass_diodes: 3,
+    };
     Plant {
         _dir: dir,
         bus,
         storage,
         layouts,
-        module_type,
+        datasheet,
     }
 }
 
@@ -121,7 +117,8 @@ impl Plant {
             id,
             wiring: Wiring {
                 name: format!("{input} {azimuth}"),
-                module_type: self.module_type,
+                datasheet: self.datasheet.clone(),
+                module_type: None,
                 device: INVERTER.0,
                 input,
                 modules,
@@ -203,6 +200,59 @@ async fn the_owners_strings_inputs_and_inverter_are_forecast() {
     assert_near(input(2).await, 5005.27, "input 2");
     let inverter = plant.forecast("pv.power", None, &[NOON]).await[0];
     assert_near(inverter, 13_444.54, "inverter");
+}
+
+/// The editor's document is the layout (ADR 34): a string typed in it is forecast from the row
+/// the core derives, as one stored by form.
+#[tokio::test]
+async fn a_string_typed_in_the_document_is_forecast_from_its_derived_row() {
+    let plant = plant(&[NOON]).await;
+    let mut engine = sunreye_scene::Engine::default();
+    let empty = r#"{"version":1,"nextId":1,"key":"k","scene":{"buildings":[]}}"#;
+    engine.load(empty).unwrap();
+    let mut apply = |call: serde_json::Value| {
+        let answer = engine
+            .apply(&serde_json::from_value(call).unwrap())
+            .unwrap();
+        answer.created.first().map_or(0, |id| id.0)
+    };
+    let module = apply(serde_json::json!({"op": "addType", "type": {
+        "kind": "module", "name": "fixture", "pmax": 400.0, "vmp": 34.0, "imp": 11.76,
+        "voc": 41.0, "isc": 12.5, "powerCoefficient": -0.35, "voltageCoefficient": -0.27,
+        "currentCoefficient": 0.05, "width": 1.134, "height": 1.722, "bypassDiodes": 3,
+    }}));
+    let string = apply(serde_json::json!({"op": "addString", "name": "Süd"}));
+    for (property, value) in [
+        ("device", serde_json::json!(INVERTER.0)),
+        ("input", serde_json::json!(2)),
+        ("moduleType", serde_json::json!(module)),
+        ("count", serde_json::json!(14)),
+        ("tilt", serde_json::json!(35.0)),
+        ("azimuth", serde_json::json!(0.0)),
+        ("loss", serde_json::json!(2.0)),
+    ] {
+        apply(
+            serde_json::json!({"op": "set", "ids": [string], "property": property, "value": value}),
+        );
+    }
+    let document = engine.save().unwrap();
+    let layout = plant.layouts.draw(at(0), &document, at(0)).await.unwrap();
+    let forecast = SolarForecast::new(plant.layouts.clone(), WEATHER, &plant.bus);
+
+    forecast
+        .refresh(&plant.storage, &HashMap::new(), BERLIN, at(NOON - HOUR))
+        .await
+        .unwrap();
+
+    let id = layout.strings[0].id;
+    let power = plant.forecast("pv.string.power", Some(id), &[NOON]).await[0];
+    // pvlib: 14 south modules alone, 5005.27 W.
+    assert_near(power, 5005.27, "typed string");
+    assert_near(
+        plant.forecast("pv.mppt.power", Some(2), &[NOON]).await[0],
+        5005.27,
+        "input 2",
+    );
 }
 
 /// A clock reads sub-seconds; the issue still covers its own hour from its first second (ADR 15).
@@ -712,16 +762,17 @@ async fn the_inverter_forecast_is_capped_at_its_inverter_types_ac_rating() {
         efficiency: 97.0,
         inputs: vec![input; 2],
     };
-    let types = Types {
-        inverter_types: [(INVERTER.0, datasheet)].into(),
-        battery_types: std::collections::BTreeMap::new(),
-    };
+    // The document carries the type (ADR 34).
+    let document = serde_json::json!({
+        "version": 1, "nextId": 1,
+        "scene": {"buildings": [], "inverterTypes": {INVERTER.0.to_string(): datasheet}},
+    });
     plant
         .layouts
         .change(
             at(0),
             Draft {
-                types,
+                document: document.to_string(),
                 ..Draft::new(vec![
                     plant.string(None, 1, 180.0, 16),
                     plant.string(None, 2, 180.0, 14),

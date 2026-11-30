@@ -6,7 +6,10 @@ import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { isOnGround, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
+import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
+
+export { typesOf, type Inverter, type Wiring } from "./strings.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
  * dormer, an opening, a roof item and an obstacle what it is. */
@@ -16,6 +19,8 @@ export type RowName =
   | "part"
   | "dormer"
   | "face"
+  | "moduleField"
+  | "moduleType"
   | OpeningKind
   | RoofKind
   | ObstacleKind
@@ -23,7 +28,7 @@ export type RowName =
   | "balcony";
 
 /** The kinds a level lists under a building. */
-export type Under = "part" | "face" | "opening" | "balcony" | RoofKind;
+export type Under = "part" | "face" | "opening" | "balcony" | RoofKind | "moduleField";
 
 /** What a filter lets pick of each kind listed: a roof chimney and window are roof items. */
 const PICKED = {
@@ -34,11 +39,12 @@ const PICKED = {
   roofChimney: "roofItem",
   roofWindow: "roofItem",
   existingPv: "existingPv",
+  moduleField: "moduleField",
 } as const satisfies Record<Under, Kind>;
 
 export interface Row {
   readonly id: Id;
-  readonly kind: "building" | (typeof GROUND)[number] | Under;
+  readonly kind: "building" | (typeof GROUND)[number] | Under | "moduleType";
   readonly name: RowName;
   /** Its place among the rows of its name: among its building's for a part or face. */
   readonly number: number;
@@ -54,7 +60,7 @@ export interface Row {
  * buildings. Surroundings lists no building, only what stands on the ground. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
   buildings: ["part", "opening", "balcony"],
-  modules: ["face", ...ROOF_KIND_LIST],
+  modules: ["face", ...ROOF_KIND_LIST, "moduleField"],
   surroundings: [],
 };
 
@@ -74,6 +80,27 @@ function grounded(elements: readonly Element[], pickable: readonly Kind[]): read
   });
 }
 
+/** The document's module types, each by its datasheet's name: none is picked in the scene. */
+function typed(elements: readonly Element[]): readonly Row[] {
+  const next = counter();
+
+  return elements.flatMap(({ id, kind, name }): Row[] =>
+    kind === "moduleType"
+      ? [
+          {
+            id,
+            kind,
+            name: kind,
+            number: next(kind),
+            depth: 0,
+            pickable: false,
+            ...(name !== undefined && { label: name }),
+          },
+        ]
+      : [],
+  );
+}
+
 /** Counts rows by name, each from 1. */
 function counter(): (name: RowName) => number {
   const counts = new Map<RowName, number>();
@@ -88,7 +115,7 @@ function counter(): (name: RowName) => number {
 }
 
 const nameOf = ({ kind, standing, opening }: Element): RowName => {
-  if (kind === "face" || kind === "balcony") return kind;
+  if (kind === "face" || kind === "balcony" || kind === "moduleField") return kind;
 
   if (kind === "opening") return opening ?? "window";
 
@@ -135,6 +162,17 @@ function rowsOf(
 
   if (level === "surroundings") return grounded(elements, pickable);
 
+  const types = level === "modules" ? typed(elements) : [];
+
+  return [...builtOf(under, elements, pickable), ...types];
+}
+
+/** Each building in `elements` with its rows of `under` kinds under it. */
+function builtOf(
+  under: readonly Under[],
+  elements: readonly Element[],
+  pickable: readonly Kind[],
+): readonly Row[] {
   const next = counter();
 
   const parted = new Set(
@@ -178,6 +216,7 @@ const LISTED = new Set<string>([
   "groundSurface",
   "carPlace",
   "fence",
+  "moduleField",
 ]);
 
 const isListed = (kind: string): kind is Kind => LISTED.has(kind);
@@ -196,11 +235,14 @@ export class Listing {
   readonly #running: () => boolean;
   #rows = NONE;
   #of: readonly unknown[] = [];
+  /** The Strings level's list, and the string it has picked. */
+  readonly stringing: Stringing;
 
-  /** `running` holds while a drag runs: its previews keep the list as it was. */
-  constructor(picks: Picks, running: () => boolean) {
+  /** `running` holds while a drag runs: its previews keep the lists as they were. */
+  constructor(picks: Picks, running: () => boolean, strings: Strings) {
     this.#picks = picks;
     this.#running = running;
+    this.stringing = new Stringing(picks, running, strings);
   }
 
   rows(level: Level | undefined): readonly Row[] {

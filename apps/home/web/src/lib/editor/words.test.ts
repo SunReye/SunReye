@@ -3,7 +3,7 @@
 // English (#908, #923).
 import { expect, test } from "bun:test";
 import type { Why } from "../../../../../../packages/builder/src/editor/menu.ts";
-import { worded } from "../../../../../../packages/builder/src/editor/words.ts";
+import { unkeptWords, worded } from "../../../../../../packages/builder/src/editor/words.ts";
 
 /** `crates/scene`'s codes (ADR 31), and the editor's own. */
 const WHYS: readonly Why[] = [
@@ -52,4 +52,18 @@ test.each(["de", "en"] as const)("every code has a word of its own in %s", (loca
 
   expect(new Set(words).size).toBe(WHYS.length);
   expect(words.filter((word) => word.includes("_"))).toEqual([]);
+});
+
+test("a Save refused for its modules' place says how many and their roof faces", () => {
+  const misplaced = [
+    { face: 11, number: 1, modules: 2 },
+    { face: 12, number: 2, modules: 1 },
+  ];
+
+  expect(unkeptWords({ problem: "layout.module-place" }, misplaced, () => "", "en")).toBe(
+    "3 modules need a new place, on roof face 1, 2: move them onto free roof inside the setback, or delete them.",
+  );
+  expect(unkeptWords({ problem: "layout.document" }, undefined, (code) => code)).toBe(
+    "layout.document",
+  );
 });

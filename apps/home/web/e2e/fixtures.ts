@@ -8,8 +8,7 @@ type Schemas = components["schemas"];
 
 const DAY = 86_400_000;
 
-const MODULE = {
-  id: 7,
+const DATASHEET = {
   name: "Owner 400",
   pmax: 400,
   vmp: 34,
@@ -22,13 +21,22 @@ const MODULE = {
   width: 1.134,
   height: 1.722,
   bypassDiodes: 3,
-} satisfies Schemas["ModuleType"];
+} satisfies Schemas["Datasheet"];
+
+const MODULE = { id: 7, ...DATASHEET } satisfies Schemas["ModuleType"];
 
 /** A gabled house, 10 m by 8 m round the origin, as the engine saves it. */
 const DOCUMENT =
   '{"version":1,"nextId":13,"scene":{"buildings":[{"id":1,"points":[{"id":3,"x":-5.0,"z":-4.0},{"id":4,"x":-5.0,"z":4.0},{"id":5,"x":5.0,"z":4.0},{"id":6,"x":5.0,"z":-4.0}],"edges":[{"id":7,"from":3,"to":4},{"id":8,"from":4,"to":5},{"id":9,"from":5,"to":6},{"id":10,"from":6,"to":3}],"parts":[{"id":2,"wallLine":[{"edge":7,"overhang":0.3},{"edge":8,"overhang":0.5},{"edge":9,"overhang":0.3},{"edge":10,"overhang":0.5}],"eaveHeight":3.0,"faces":[{"id":11,"pitch":36.86989764584402,"baseEdge":8},{"id":12,"pitch":36.86989764584402,"baseEdge":10}]}],"recipe":{"generator":"readyRoof","roof":"satteldach","corner":[-5.0,-4.0],"width":10.0,"depth":8.0,"eaveHeight":3.0,"top":6.0,"turn":0.0}}]}}';
 
-const WIRING = { device: INVERTER, moduleType: 7, optimized: 0, tilt: 35, loss: 2 };
+const WIRING = {
+  device: INVERTER,
+  datasheet: DATASHEET,
+  moduleType: 7,
+  optimized: 0,
+  tilt: 35,
+  loss: 2,
+};
 
 const LAYOUT = {
   appliesFrom: "2025-01-01T00:00:00Z",

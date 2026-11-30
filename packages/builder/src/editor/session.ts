@@ -2,12 +2,17 @@
 // which serialises the scene once and hands it to the host's store as one layout version from
 // the day chosen, and the draft mirrored in the browser. The dot clears only once the store kept
 // what is shown.
-import type { Engine } from "@sunreye/scene";
+import { keyed } from "./key.ts";
+import type { Engine, Id } from "@sunreye/scene";
 import { Mirror, type Drafts } from "./draft.ts";
+import { unplacedOf } from "./face-modules.ts";
+import type { Picks } from "./picks.ts";
 
 /** Why a Save was not kept: the core's code (ADR 9), or none where the core was not reached. */
 export interface Unkept {
   readonly problem?: string;
+  /** The modules that need a new place, where the refusal names them (ADR 31). */
+  readonly modules?: readonly Id[];
 }
 
 /** What the core answered a Save it kept. */
@@ -75,6 +80,11 @@ function midnight(day: string): string {
   return new Date(year, month - 1, date).toISOString();
 }
 
+/** Selects `modules`, which a refused Save named. */
+const picked = (picks: Pick<Picks, "take">, modules: readonly Id[]): void => {
+  picks.take(modules.map((id) => ({ id, kind: "module" })));
+};
+
 /** A session on the engine's scene as loaded: nothing unsaved. */
 export class Session {
   readonly #engine: Readonly<Engine>;
@@ -117,8 +127,9 @@ export class Session {
     this.#shown = { ...this.#shown, unsaved: true, restore: this.#mirror.offered };
   }
 
-  /** Saves, unless a Save is under way or a drag runs (ADR 31). */
-  save(): void {
+  /** Saves, unless a Save is under way or a drag runs (ADR 31), or a module needs a new place:
+   * the core would refuse it (ADR 34), so they are selected in `picks`. */
+  save(picks: Pick<Picks, "take">): void {
     if (this.#shown.saving) return;
 
     const document = this.#engine.save();
@@ -126,10 +137,28 @@ export class Session {
     // Refused during a drag: what it shows is no step yet.
     if (document instanceof Object) return;
 
+    const unplaced = unplacedOf(this.#engine);
+
+    if (unplaced.length > 0) {
+      const { unsaved, day, restore } = this.#shown;
+
+      // A refusal replaces what the last Save kept.
+      this.#shown = {
+        unsaved,
+        saving: false,
+        day,
+        restore,
+        unkept: { problem: "layout.module-place", modules: unplaced },
+      };
+      picked(picks, unplaced);
+
+      return;
+    }
+
     const { unsaved, day, restore } = this.#shown;
 
     this.#shown = { unsaved, saving: true, day, restore };
-    void this.#write({ document, appliesFrom: midnight(day) }, this.#made);
+    void this.#write({ document, appliesFrom: midnight(day) }, this.#made, picks);
   }
 
   /** Chooses the day the layout applies from, `YYYY-MM-DD`. */
@@ -143,7 +172,8 @@ export class Session {
 
     this.#shown = { ...this.#shown, restore: this.#mirror.offered };
 
-    return taken;
+    // One mirrored before documents had keys gets one, so each save after names it (ADR 34).
+    return taken === undefined ? undefined : keyed(taken);
   }
 
   /** Declines the draft offered back: it is dropped. */
@@ -152,7 +182,7 @@ export class Session {
     this.#shown = { ...this.#shown, restore: false };
   }
 
-  async #write(version: LayoutVersion, steps: number): Promise<void> {
+  async #write(version: LayoutVersion, steps: number, picks: Pick<Picks, "take">): Promise<void> {
     const answer = await this.#store.save(version).catch((): Unkept => ({}));
     const taken = "appliesFrom" in answer;
 
@@ -170,6 +200,8 @@ export class Session {
       restore,
       ...(taken ? { kept: answer } : { unkept: answer }),
     };
+
+    if (!taken && answer.modules !== undefined) picked(picks, answer.modules);
     this.#changed();
   }
 }

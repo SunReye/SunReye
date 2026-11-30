@@ -11,15 +11,18 @@ export function open(base: string, fetch: (request: Request) => Promise<Response
   return createClient<paths>({ baseUrl: base, fetch });
 }
 
-export type ProblemDetails = components["schemas"]["ProblemDetails"];
+export type ProblemDetails = Readonly<Omit<components["schemas"]["ProblemDetails"], "ids">> & {
+  readonly ids?: readonly number[];
+};
 
 /** A refusal's stable code (ADR 9), such as `auth.required`, and the request body's member at
- * fault where the core names it, as a JSON pointer such as `/strings/0/modules`, or the series a
- * range read refuses. */
+ * fault where the core names it, as a JSON pointer such as `/strings/0/modules`, the series a
+ * range read refuses, or the layout document's elements at fault by scene id. */
 export interface Problem {
   readonly problem: string;
   readonly pointer?: string;
   readonly series?: string;
+  readonly ids?: readonly number[];
 }
 
 /** A read the core refused, thrown so it fails as a lost core does yet keeps the core's reason. */
@@ -55,15 +58,17 @@ export async function settleRead<T>(read: Readonly<Promise<T>>): Promise<Settled
 }
 
 /** A proxy in front of the core may refuse with a body that is no JSON; its status stands in. */
-export function refusal(error: Readonly<ProblemDetails> | string, status: number): Problem {
+export function refusal(error: ProblemDetails | string, status: number): Problem {
   if (!(error instanceof Object)) return { problem: `http.${status}` };
 
-  const { code, pointer, series } = error;
+  const { code, pointer, series, ids } = error;
   let problem: Problem = { problem: code };
 
   if (pointer !== undefined && pointer !== null) problem = { ...problem, pointer };
 
   if (series !== undefined && series !== null) problem = { ...problem, series };
+
+  if (ids !== undefined && ids.length > 0) problem = { ...problem, ids };
 
   return problem;
 }
@@ -129,7 +134,7 @@ export async function bySeries<T extends Named>(
 
 /** Undefined for a success without a body, else why it was refused. */
 export function done(
-  error: Readonly<ProblemDetails> | string | undefined,
+  error: ProblemDetails | string | undefined,
   response: Readonly<Pick<Response, "ok" | "status">>,
 ): Problem | undefined {
   return response.ok ? undefined : refusal(error ?? "", response.status);

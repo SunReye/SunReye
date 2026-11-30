@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use super::fixtures::MODULE;
 use crate::{
     COLD, InverterLimits, InverterType, MpptInput, MpptLimits, Sizing, Wired, longest_string,
-    peak_voltage, window_warnings,
+    open_circuit_voltage, peak_voltage, window_warnings,
 };
 
 /// Two inputs, each tracking 160–650 V from 160 V at up to 36 A, on an inverter taking 1000 V.
@@ -25,9 +25,9 @@ fn inverter() -> BTreeMap<u32, InverterLimits> {
 
 fn string(input: u32, modules: u16) -> Wired {
     Wired {
-        device: 1,
-        input,
-        module: MODULE,
+        device: Some(1),
+        input: Some(input),
+        module: Some(MODULE),
         modules,
     }
 }
@@ -139,10 +139,35 @@ fn a_string_on_an_input_the_inverter_lacks_warns() {
 }
 
 #[test]
-fn an_unwired_string_and_an_inverter_without_limits_warn_nothing() {
+fn a_string_on_no_input_warns_whatever_it_holds_and_the_others_are_judged_without_it() {
+    let on_no_input = |device, input, module| Wired {
+        device,
+        input,
+        module,
+        modules: 3,
+    };
+    let found = warnings(&[
+        on_no_input(None, None, Some(MODULE)),
+        on_no_input(Some(1), None, Some(MODULE)),
+        on_no_input(None, Some(1), None),
+        string(1, 10),
+    ]);
+
+    assert_eq!(
+        found,
+        vec![
+            Sizing::OnNoInput { string: 0 },
+            Sizing::OnNoInput { string: 1 },
+            Sizing::OnNoInput { string: 2 },
+        ]
+    );
+}
+
+#[test]
+fn an_empty_string_and_an_inverter_without_limits_warn_nothing() {
     assert_eq!(warnings(&[string(1, 0)]), vec![]);
     let unknown = Wired {
-        device: 9,
+        device: Some(9),
         ..string(5, 3)
     };
     assert_eq!(warnings(&[unknown]), vec![]);
@@ -180,6 +205,13 @@ fn a_strings_peak_voltage_scales_by_the_voltage_coefficient() {
     // 18 × 34 V × (1 + 0.27 % × 35 K) = 669.8 V at −10 °C; 16 × 34 V at 25 °C.
     assert!((peak_voltage(&MODULE, 18, COLD) - 669.834).abs() < 1e-9);
     assert!((peak_voltage(&MODULE, 16, 25.0) - 544.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_string_open_circuit_voltage_rises_in_the_cold() {
+    // 16 × 41 V × (1 + 0.27 %/K × 35 K), worked by hand.
+    assert!((open_circuit_voltage(&MODULE, 16, COLD) - 717.992).abs() < 1e-9);
+    assert!((open_circuit_voltage(&MODULE, 16, 25.0) - 656.0).abs() < 1e-9);
 }
 
 /// The inverter above, taking at most `volts` on its DC side.

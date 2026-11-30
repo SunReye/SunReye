@@ -10,14 +10,30 @@ import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
+import {
+  faceActedOn,
+  faceModulable,
+  faceModuled,
+  fieldsOn,
+  isFaceModuling,
+  laidBy,
+  LAYING,
+  orientationOn,
+} from "./face-modules.ts";
+import type { FaceModuling, Laying } from "./face-modules.ts";
 import type { Flat } from "./sizing.ts";
+import { autoStringable, type WireAuto } from "./wire-actions.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, or
  * an obstacle. */
-export type Offered = Ready | Adding | AddingRoofItem | Grounding;
+export type Offered = Ready | Adding | AddingRoofItem | Grounding | FaceModuling;
 
 export const isOffered = (action: string): action is Offered =>
-  isReady(action) || isAdding(action) || isAddingRoofItem(action) || isGrounding(action);
+  isReady(action) ||
+  isAdding(action) ||
+  isAddingRoofItem(action) ||
+  isGrounding(action) ||
+  isFaceModuling(action);
 
 export interface Offering {
   readonly engine: Readonly<Engine>;
@@ -32,6 +48,33 @@ export class Offers {
   readonly #reach: Offering;
   readonly #ready: Readies;
   readonly #ground: Ground;
+  /** What new modules are laid by: the editor's, never stored. */
+  #laying: Laying = LAYING;
+
+  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
+   * it holds modules. */
+  get fill(): { readonly clear: boolean } | undefined {
+    const face = faceActedOn(undefined, this.#reach);
+
+    return face === undefined
+      ? undefined
+      : { clear: fieldsOn(this.#reach.engine, face).length > 0 };
+  }
+
+  /** What new modules are laid by. */
+  get laying(): Laying {
+    return this.#laying;
+  }
+
+  /** Changes what new modules are laid by. */
+  lay(entered: Partial<Laying>): void {
+    this.#laying = laidBy(this.#laying, entered);
+  }
+
+  /** The orientation a row on roof face `face` names: the one chosen where it has no field. */
+  orientationOn(face: Id): Laying["orientation"] | undefined {
+    return orientationOn(this.#reach.engine, face, this.#laying);
+  }
 
   constructor(reach: Offering) {
     this.#reach = reach;
@@ -64,6 +107,8 @@ export class Offers {
 
     if (isAddingRoofItem(offered)) return shown.faceSpot !== undefined || this.roofItems;
 
+    if (isFaceModuling(offered)) return faceActedOn(shown.menu, this.#reach) !== undefined;
+
     if (isGrounding(offered)) return this.#ground.offers(shown.menu !== undefined);
 
     return isReady(offered)
@@ -76,6 +121,7 @@ export class Offers {
     if (isReady(offered))
       this.place(this.#ready.operationOf(offered, menu !== undefined, this.#sloped));
     else if (isAddingRoofItem(offered)) addRoofItem(offered, menu, this.#reach);
+    else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach, this.#laying);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
     else add(offered, menu, this.#reach);
   }
@@ -83,14 +129,17 @@ export class Offers {
   /** What a right click along `ray` offers to add: ready dormers on a sloped roof face where
    * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
    * picks them, openings on a wall. */
-  menu(ray: Ray): readonly { readonly action: Offered }[] {
-    const hit = this.#reach.engine.pick(ray);
+  menu(ray: Ray): readonly { readonly action: Offered | WireAuto }[] {
+    const { engine, picks } = this.#reach;
+    const hit = engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
 
     return [
       ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
       ...addable(struck, this.#reach),
       ...roofItemAddable(struck, this.#reach),
+      ...faceModulable(struck, this.#reach),
+      ...autoStringable(struck, engine, picks.known.elements, picks.filter),
       ...this.#ground.menu(struck, ray),
     ];
   }

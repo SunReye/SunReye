@@ -55,9 +55,17 @@ export interface Picking {
 
 export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 
-/** The ids of the meshes `reading` holds, in order. */
-export const meshesIn = (reading: Reading | undefined): readonly Id[] =>
-  reading === undefined ? [] : [...reading.meshes.keys()].toSorted((a, b) => a - b);
+/** What `reading` outlines, in order: its meshes, and its modules, which have none of their own
+ * and are outlined round their panels. */
+export function outlinedIn(reading: Reading | undefined): readonly Id[] {
+  if (reading === undefined) return [];
+
+  const modules = [...reading.derived].flatMap(([id, value]) =>
+    value.kind === "module" ? [id] : [],
+  );
+
+  return [...reading.meshes.keys(), ...modules].toSorted((a, b) => a - b);
+}
 
 /** `selection` with the values `reading` holds for it, and a building's or part's building and
  * its name, from the elements `elementOf` gives. */
@@ -88,4 +96,20 @@ export function spotsOf(hit: Hit | undefined): Pick<Picking, "wallSpot" | "faceS
   if (hit?.kind !== "face") return {};
 
   return { faceSpot: { part: hit.part, face: hit.id, centre: [hit.at[0], hit.at[2]] } };
+}
+
+/** `reading` with the strings its modules are wired into, as `engine` reads them (#961): a
+ * module's label names its string and its place in the wiring order. */
+export function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
+  const wired = [...reading.derived.values()].flatMap((value) =>
+    value.kind === "module" && value.string !== undefined ? [value.string] : [],
+  );
+
+  if (wired.length === 0) return reading;
+
+  const strings = engine.read([...new Set(wired)]);
+
+  return "refused" in strings
+    ? reading
+    : { meshes: reading.meshes, derived: new Map([...reading.derived, ...strings.derived]) };
 }

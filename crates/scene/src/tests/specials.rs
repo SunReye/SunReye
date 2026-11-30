@@ -77,6 +77,10 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
             | Derived::Fence { .. }
+            | Derived::ModuleType { .. }
+            | Derived::PvString { .. }
+            | Derived::ModuleField { .. }
+            | Derived::Module { .. }
             | Derived::Point { .. } => None,
         });
 

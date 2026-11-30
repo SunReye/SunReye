@@ -26,6 +26,8 @@
     refusal,
     cameras = "one",
     garage,
+    library,
+    devices,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -42,6 +44,10 @@
     cameras?: "one" | "both";
     /** The plant's loadpoints and the car-body upload a car place's inspector offers. */
     garage?: Garage | undefined;
+    /** The module types the Modules level offers to add by value. */
+    library?: Opening["library"];
+    /** The plant's inverters, pending ones included, the Strings level wires strings to. */
+    devices?: Opening["devices"];
   } = $props();
 
   // A car place's inspector reads it where it shows.
@@ -77,13 +83,24 @@
    * again must not open the scene anew over unsaved edits.
    */
   function mount(frame: HTMLElement) {
-    const opening = untrack(() => ({ wasm, store, filters, levels, stored, cameras }));
+    const opening = untrack(() => ({
+      wasm,
+      store,
+      filters,
+      levels,
+      stored,
+      cameras,
+      library,
+      devices,
+    }));
 
     const { editor: made, stop } = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
       store: opening.store,
       filters: opening.filters,
       ...(opening.levels !== undefined && { levels: opening.levels }),
+      ...(opening.library !== undefined && { library: opening.library }),
+      ...(opening.devices !== undefined && { devices: opening.devices }),
       canvases: LAYOUTS[opening.cameras],
       kept: `sunreye.editor.views.${opening.cameras}`,
       draft: "sunreye.editor.draft",

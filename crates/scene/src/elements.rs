@@ -32,9 +32,12 @@ pub struct Element {
     /// An obstacle's: which it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub obstacle: Option<ObstacleKind>,
-    /// A building's name, where it has one.
+    /// A building's name, where it has one; a module type's; a string's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// A module's: the field it is in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<Id>,
 }
 
 /// What kind of element: a building, or what `Derived` names.
@@ -64,6 +67,12 @@ pub enum Kind {
     GroundSurface,
     CarPlace,
     Fence,
+    ModuleType,
+    ModuleField,
+    Module,
+    /// A string (ADR 34).
+    #[serde(rename = "string")]
+    PvString,
 }
 
 /// Every element of `scene`, by id.
@@ -81,6 +90,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
             opening: None,
             obstacle,
             name: None,
+            field: None,
         };
         // A fence's points and lines, as a drawing's, are its building's.
         let held = on.values().into_iter().skip(1).map(move |(id, value)| {
@@ -96,6 +106,29 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         std::iter::once(element(on.id(), kind, obstacle)).chain(held)
     }));
 
+    elements.extend(scene.buildings.iter().flat_map(fields));
+    elements.extend(scene.module_types.iter().map(|module_type| Element {
+        id: module_type.id,
+        kind: Kind::ModuleType,
+        building: module_type.id,
+        part: None,
+        standing: None,
+        opening: None,
+        obstacle: None,
+        name: Some(module_type.datasheet.name.clone()),
+        field: None,
+    }));
+    elements.extend(scene.strings.iter().map(|string| Element {
+        id: string.id,
+        kind: Kind::PvString,
+        building: string.id,
+        part: None,
+        standing: None,
+        opening: None,
+        obstacle: None,
+        name: Some(string.name.clone()),
+        field: None,
+    }));
     elements.sort_unstable_by_key(|element| element.id);
 
     elements
@@ -112,6 +145,7 @@ fn of(building: &Building) -> Vec<Element> {
         opening: None,
         obstacle: None,
         name: None,
+        field: None,
     };
     let mut elements = vec![Element {
         name: building.name.clone(),
@@ -136,16 +170,7 @@ fn of(building: &Building) -> Vec<Element> {
     }
 
     for point in &building.points {
-        let part = building.parts.iter().rev().find(|part| {
-            let mut edges = part
-                .wall_line
-                .iter()
-                .filter_map(|side| building.edge(side.edge));
-
-            edges.any(|edge| edge.from == point.id)
-        });
-
-        elements.push(element(point.id, Kind::Point, part.map(|part| part.id)));
+        elements.push(element(point.id, Kind::Point, cornered(building, point.id)));
     }
 
     for item in &building.items {
@@ -170,4 +195,42 @@ fn over(building: &Building, edge: Id) -> Option<&Part> {
     let mut parts = building.parts.iter().rev();
 
     parts.find(|part| part.wall_line.iter().any(|side| side.edge == edge))
+}
+
+/// The module fields of `building` and their modules, each of its face's part.
+fn fields(building: &Building) -> impl Iterator<Item = Element> + '_ {
+    building.fields.iter().flat_map(move |field| {
+        let (part, _) = field.face();
+        let element = move |id, kind, field| Element {
+            id,
+            kind,
+            building: building.id,
+            part: Some(part),
+            standing: None,
+            opening: None,
+            obstacle: None,
+            name: None,
+            field,
+        };
+        let modules = field
+            .modules
+            .iter()
+            .map(move |module| element(module.id, Kind::Module, Some(field.id)));
+
+        std::iter::once(element(field.id, Kind::ModuleField, None)).chain(modules)
+    })
+}
+
+/// The last part whose wall line has a corner at the point `point`.
+fn cornered(building: &Building, point: Id) -> Option<Id> {
+    let part = building.parts.iter().rev().find(|part| {
+        let mut edges = part
+            .wall_line
+            .iter()
+            .filter_map(|side| building.edge(side.edge));
+
+        edges.any(|edge| edge.from == point)
+    });
+
+    part.map(|part| part.id)
 }

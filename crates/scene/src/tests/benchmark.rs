@@ -4,11 +4,11 @@
 #[path = "../../benches/operations/scenarios.rs"]
 mod scenarios;
 
-use scenarios::{AIM, AROUND, HOUSE, MISS, STEPS, drag, name, scenarios};
+use scenarios::{AIM, AROUND, FREE_FACE, HOUSE, MISS, NEXT, STEPS, drags, name, scenarios};
 
-use crate::{Answer, Engine, Id, Kind, Operation, Standing};
+use crate::{Answer, Engine, Id, Kind, Operation, Reading, Standing};
 
-fn house() -> Engine {
+pub(super) fn house() -> Engine {
     let mut engine = Engine::default();
 
     engine.load(HOUSE).unwrap();
@@ -31,7 +31,7 @@ fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_g
         element.kind == Kind::Part && matches!(element.standing, Some(Standing::Face(_)))
     };
 
-    assert_eq!(loaded.created.len(), 75);
+    assert_eq!(loaded.created.len(), 84);
     assert_eq!(count(Kind::Building), 2);
     // The house's part, the garage's, and the four dormers on the house's roof.
     assert_eq!(count(Kind::Part), 6);
@@ -45,6 +45,31 @@ fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_g
 
     assert_eq!(walls.clone().filter(|e| e.kind == Kind::Face).count(), 6);
     assert_eq!(walls.filter(|e| e.kind == Kind::Edge).count(), 6);
+}
+
+#[test]
+fn the_benchmarks_south_face_is_filled_and_wired_into_two_strings() {
+    let engine = house();
+    let read =
+        |id| serde_json::to_value(&engine.read(&[Id(id)]).unwrap().derived[&Id(id)]).unwrap();
+    let count = |kind| {
+        engine
+            .elements()
+            .iter()
+            .filter(|element| element.kind == kind)
+            .count()
+    };
+
+    assert_eq!(count(Kind::ModuleType), 1);
+    assert_eq!(count(Kind::ModuleField), 1);
+    assert_eq!(count(Kind::Module), 5);
+    assert_eq!(count(Kind::PvString), 2);
+    assert_eq!(read(89)["carrier"]["face"], 28);
+    assert_eq!(read(95)["modules"], serde_json::json!([90, 91, 92]));
+    assert_eq!(read(96)["modules"], serde_json::json!([93, 94]));
+    // The first id the house leaves free is what the scenarios name their first new element.
+    assert_eq!(NEXT, 97);
+    assert!(engine.elements().iter().all(|element| element.id.0 < NEXT));
 }
 
 #[test]
@@ -76,15 +101,20 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
         [
             "add",
             "addRoofItem",
+            "addString",
+            "addType",
             "addWallItem",
+            "autoString",
             "delete",
             "deletePoint",
             "drawLine",
             "drawRectangle",
             "duplicate",
             "extendFence",
+            "fillFace",
             "importBuilding",
             "insertPoint",
+            "layRow",
             "move",
             "movePoint",
             "placeDormer",
@@ -96,6 +126,8 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
             "set",
             "setOverhang",
             "setPitch",
+            "unwire",
+            "wire",
         ]
     );
 }
@@ -115,19 +147,94 @@ fn an_operations_name_in_the_benchmark_is_its_name_on_the_wire() {
 }
 
 #[test]
-fn the_benchmarks_drag_is_sixty_previews_that_each_move_the_house() {
-    let mut engine = house();
-
+fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
     assert_eq!(STEPS, 60);
-    engine.begin(&drag(0).unwrap()).unwrap();
 
-    for step in 1..=STEPS {
-        let answer = engine.preview(&drag(step).unwrap()).unwrap();
+    let all = drags().unwrap();
+    let names: Vec<_> = all.iter().map(|drag| drag.name).collect();
 
-        assert_ne!(answer.changed.meshes.len(), 0, "step {step}");
+    assert_eq!(
+        names,
+        [
+            "move the house",
+            "lay a row",
+            "move a module",
+            "resize a field"
+        ]
+    );
+
+    for drag in all {
+        let mut engine = house();
+        let (begin, steps) = drag.steps.split_first().unwrap();
+
+        assert_eq!(steps.len(), 60, "{}", drag.name);
+
+        for before in &drag.before {
+            engine.apply(before).unwrap();
+        }
+
+        let mut created = engine.begin(begin).unwrap().created.len();
+        let mut deleted = 0;
+
+        for (step, preview) in steps.iter().enumerate() {
+            let answer = engine.preview(preview);
+
+            assert!(answer.is_ok(), "{} step {step}: {answer:?}", drag.name);
+
+            let answer = answer.unwrap();
+
+            created += answer.created.len();
+            deleted += answer.deleted.len();
+
+            // The house and the module move at every step; a row and a field change when they
+            // reach a place.
+            if ["move the house", "move a module"].contains(&drag.name) {
+                assert_ne!(
+                    answer.changed,
+                    Reading::default(),
+                    "{} step {step}",
+                    drag.name
+                );
+            }
+        }
+
+        engine.commit().unwrap();
+
+        // The row lays the two modules the face holds across, and the field they join.
+        if drag.name == "lay a row" {
+            assert_eq!(created, 3);
+        }
+
+        // The field pulled in loses the four modules in its two right columns, and stays.
+        if drag.name == "resize a field" {
+            assert_eq!(deleted, 4);
+        }
     }
+}
 
+#[test]
+fn the_benchmarks_drags_lay_on_the_free_wing_face_and_move_its_lone_module() {
+    let mut engine = house();
+    let all = drags().unwrap();
+
+    assert_eq!(FREE_FACE, 30);
+
+    let slide = &all[2];
+
+    engine.apply(&slide.before[0]).unwrap();
+
+    let at = |engine: &Engine| {
+        serde_json::to_value(&engine.read(&[Id(NEXT + 1)]).unwrap().derived[&Id(NEXT + 1)]).unwrap()
+            ["at"]
+            .clone()
+    };
+    let before = at(&engine);
+
+    engine.begin(&slide.steps[0]).unwrap();
+    engine.preview(&slide.steps[60]).unwrap();
     engine.commit().unwrap();
+
+    assert_ne!(at(&engine), before);
 }
 
 #[test]
@@ -138,7 +245,7 @@ fn the_benchmarks_smallest_rectangle_is_the_one_around_the_house() {
 }
 
 #[test]
-fn the_benchmarks_pick_strikes_the_houses_north_face() {
+fn the_benchmarks_pick_strikes_the_houses_south_face() {
     let hit = house().pick(&AIM).unwrap().unwrap();
 
     assert_eq!((hit.id, hit.part), (Id(28), Id(26)));

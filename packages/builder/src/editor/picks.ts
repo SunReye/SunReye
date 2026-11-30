@@ -1,6 +1,6 @@
-// What the controller holds of picking (ADR 31, #923): the filter in force, the selection, the
-// hovered object, the wall spot, the menu and the last refusal. Every edit's answer passes
-// through here, so the selection keeps only ids that still exist. Ids only: no geometry is kept.
+// What the controller holds of picking (ADR 31, #923): the filter, the selection, the hovered
+// object, the wall spot, the menu and the last refusal. Every edit's answer passes through here,
+// so the selection keeps only ids that still exist. Ids only: no geometry is kept.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
@@ -8,7 +8,8 @@ import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
-import { inspectedOf, meshesIn, spotsOf } from "./picking.ts";
+import { Made } from "./made.ts";
+import { inspectedOf, outlinedIn, spotsOf, withStrings } from "./picking.ts";
 import type { Engines, Inspected, Outline, Picking } from "./picking.ts";
 
 export class Picks {
@@ -25,6 +26,7 @@ export class Picks {
   #properties: readonly Id[] | undefined;
   #refused: Notice | undefined;
   #red: readonly Id[] = [];
+  readonly #ghost = new Made();
   #warnings: readonly Notice[] = [];
   readonly #known: Known;
   /** How many answers came: the selection's place is read again after one. */
@@ -103,7 +105,7 @@ export class Picks {
     this.#hovered = id;
     this.#outline = {
       ...this.#outline,
-      hovered: meshesIn(this.#read(id === undefined ? [] : [id])),
+      hovered: outlinedIn(this.#read(id === undefined ? [] : [id])),
     };
     this.#changed();
   }
@@ -182,18 +184,22 @@ export class Picks {
   previewed(result: Answer | Refused): result is Answer {
     if (!this.#noted(result)) return false;
 
+    this.#ghost.shown(result);
     this.#known.changed();
     this.#changed();
 
     return true;
   }
 
-  /** The drag ended. Committed, the last refusal stays shown with its ids red; cancelled, the scene
-   * is as before and so is what shows. */
+  /** The drag ended. Committed, the last refusal stays shown with its ids red but what the drag
+   * made, now laid; cancelled, the scene is as before and so is what shows. */
   ended(result: Answer | Refused, cancelled: boolean): void {
+    const made = this.#ghost.ended();
+
     if ("refused" in result) return;
 
     this.#answers += 1;
+    this.#red = this.#red.filter((id) => !made.has(id));
 
     if (cancelled) [this.#refused, this.#red, this.#warnings] = [undefined, [], []];
 
@@ -207,7 +213,7 @@ export class Picks {
     this.#refused = "refused" in result ? result.refused : undefined;
     const ids = this.#refused?.ids ?? [];
 
-    this.#red = this.#known.meshesOf(ids);
+    this.#red = [...this.#known.meshesOf(ids), ...("refused" in result ? this.#ghost.ids : [])];
 
     if ("refused" in result) this.#changed();
 
@@ -259,18 +265,18 @@ export class Picks {
     const reading = this.#read(selection.map(({ id }) => id));
 
     [this.#selection, this.#reading] = [selection, reading];
-    this.#outline = { ...this.#outline, selected: meshesIn(reading) };
+    this.#outline = { ...this.#outline, selected: outlinedIn(reading) };
     this.#inspected = inspectedOf(selection, reading, (id) => this.#known.elementOf(id));
     this.#changed();
   }
 
-  /** What the engine reads of `ids`; none for none, or refused. */
+  /** What the engine reads of `ids` and of their modules' strings; none for none, or refused. */
   #read(ids: readonly Id[]): Reading | undefined {
     if (ids.length === 0) return undefined;
 
     const reading = this.#engine.read(ids);
 
-    return "refused" in reading ? undefined : reading;
+    return "refused" in reading ? undefined : withStrings(this.#engine, reading);
   }
 
   #made(): Picking {

@@ -260,6 +260,7 @@ impl Sketch {
                 parts: Vec::new(),
                 recipe: None,
                 items: Vec::new(),
+                fields: Vec::new(),
             });
         }
     }

@@ -11,10 +11,10 @@
   import type { Action, Entry, View } from "./editor.ts";
   import EditorAdds from "./EditorAdds.svelte";
   import EditorGround from "./EditorGround.svelte";
-  import EditorFields from "./EditorFields.svelte";
   import EditorLevels from "./EditorLevels.svelte";
-  import EditorList from "./EditorList.svelte";
+  import EditorLevel from "./EditorLevel.svelte";
   import EditorReady from "./EditorReady.svelte";
+  import EditorSelection from "./EditorSelection.svelte";
   import EditorRoofAdds from "./EditorRoofAdds.svelte";
   import EditorStart from "./EditorStart.svelte";
 
@@ -61,14 +61,9 @@
     <EditorStart {view} {onact} />
   {/if}
   {#if selected}
-    <EditorFields
-      inspected={view.inspected}
-      measured={view.measured}
-      refused={view.refused}
-      {onenter}
-    />
+    <EditorSelection {view} {onact} {onenter} />
   {:else if view.level !== undefined}
-    <EditorList rows={view.listed} {onselect} />
+    <EditorLevel {view} {onact} {onenter} {onselect} />
   {:else if drillable}
     <EditorLevels {onact} />
   {/if}

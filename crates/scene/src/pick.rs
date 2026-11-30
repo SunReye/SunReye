@@ -36,6 +36,9 @@ pub struct Hit {
     /// On a wall: where.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wall_spot: Option<WallSpot>,
+    /// On a module: its field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<Id>,
 }
 
 /// What kind of element a ray strikes: only these have a surface.
@@ -60,6 +63,8 @@ pub enum Struck {
     GroundSurface,
     CarPlace,
     Fence,
+    /// A module, drawn on its face; its part its face's.
+    Module,
 }
 
 /// Where a ray struck a building's wall (GLOSSARY): what is added from the menu goes there.
@@ -147,6 +152,7 @@ fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
             z + distance * along_z,
         ],
         wall_spot: None,
+        field: None,
     }
 }
 
@@ -223,8 +229,17 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::Obstacle
         | Struck::GroundSurface
         | Struck::CarPlace
-        | Struck::Fence => None,
+        | Struck::Fence
+        | Struck::Module => None,
     };
+    let field = (kind == Struck::Module)
+        .then(|| {
+            let mut fields = building.fields.iter();
+
+            fields.find(|field| field.modules.iter().any(|module| module.id == id))
+        })
+        .flatten()
+        .map(|field| field.id);
 
     Hit {
         id,
@@ -233,6 +248,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         part,
         at,
         wall_spot,
+        field,
     }
 }
 

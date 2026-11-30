@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-# The scene's OpenAPI schema, for the core's API (ADR 9).
+# The device types' OpenAPI schema, for the core's API (ADR 9, 27).
 openapi = ["dep:utoipa"]
 
 [dependencies]

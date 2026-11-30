@@ -17,7 +17,6 @@
         | "statistics"
         | "forecasts"
         | "capabilities"
-        | "moduleTypes"
         | "corrections"
         | "history"
         | "layout"

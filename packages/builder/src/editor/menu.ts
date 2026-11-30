@@ -1,13 +1,15 @@
 // The in-scene context menu (ADR 31 *Every action in the menu*, #923): the verbs for the
 // selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
 // bring objects add their kinds to the verbs that take them (#909, #910).
-import type { Code } from "@sunreye/scene";
+import type { CheckCode, Code } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
+import type { FaceModuling } from "./face-modules.ts";
+import type { WireAction } from "./wire-actions.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -20,7 +22,7 @@ export type Verb =
   | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
-export type Why = Code | "one_object" | "roof_not_here";
+export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
  * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
@@ -34,6 +36,8 @@ export type Choice =
   | Adding
   | AddingRoofItem
   | Grounding
+  | FaceModuling
+  | WireAction
   | "step"
   | "makeRoof";
 
@@ -41,6 +45,8 @@ export interface Item {
   readonly action: Choice;
   /** Where it cannot be done: why. */
   readonly why?: Why;
+  /** The string a wiring item wires into, by its name. */
+  readonly name?: string;
 }
 
 /** Open beside the pointer. */
@@ -65,9 +71,19 @@ const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
-  move: ["building", "part", "point", "opening", "balcony", "roofItem", ...GROUND],
-  rotate: ["building", "part", "point", "roofItem", ...GROUND],
-  resize: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
+  move: [
+    "building",
+    "part",
+    "point",
+    "opening",
+    "balcony",
+    "roofItem",
+    "module",
+    "moduleField",
+    ...GROUND,
+  ],
+  rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
+  resize: ["building", "part", "opening", "balcony", "roofItem", "moduleField", ...GROUND],
   [EDIT_POINTS]: ["building", "part", "fence"],
   duplicate: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
   delete: [
@@ -80,6 +96,8 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "balcony",
     "roofItem",
     "existingPv",
+    "module",
+    "moduleField",
     ...GROUND,
   ],
   properties: [],
@@ -110,11 +128,19 @@ export function offered(
 export const duplicates = (selection: readonly Picked[]): boolean =>
   selection.every(({ kind }) => TAKES.duplicate.includes(kind));
 
-/** Whether Delete leaves `selection` alone: a roof face where the filter does not let pick
- * parts. A stage never touches what it does not own, and Module's is modules (ADR 31). */
+/** Whether Delete leaves `selection` alone: a roof face where the filter lets pick neither parts
+ * nor modules. A stage never touches what it does not own (ADR 31). */
 export function roofKept(selection: readonly Picked[], pickable: readonly Kind[]): boolean {
-  return !pickable.includes("part") && selection.some(({ kind }) => kind === "face");
+  return (
+    !pickable.includes("part") &&
+    !pickable.includes("module") &&
+    selection.some(({ kind }) => kind === "face")
+  );
 }
+
+/** Whether Delete on a roof face clears its modules: Module's stage owns them, not the face. */
+export const clears = (pickable: readonly Kind[]): boolean =>
+  !pickable.includes("part") && pickable.includes("module");
 
 /** Why `verb` cannot be done on `selection`, a filter letting `pickable` pick; none where it
  * can. Properties takes any kind. */

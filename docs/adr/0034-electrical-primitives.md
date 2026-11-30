@@ -1,6 +1,6 @@
 # 34. Electrical primitives
 
-Status: accepted (2026-11-26), amended (2026-11-29)
+Status: accepted (2026-11-26), amended (2026-11-29, 2026-11-30)
 
 ## Context
 
@@ -46,12 +46,12 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Its module type* is set for all its modules at once, and refused (`mixed_module_type`) where one of its strings also runs through a field of another type.
 
 **Strings.** The engine's document holds the strings: name, the inverter's device id, the MPPT input's number, loss, module type and the wiring order as module ids. The engine checks neither the device nor the input. The core's string rows are derived from the document on save; a count or plane a browser sends is never read.
-- *Two ids.* A string has its scene id, for editing and undo, and the core's string id, which `pv.string.power` hangs on (ADR 17). The document carries no core id: it has a random key, given by the host when it is first made, and the core keeps the map from that key and a scene string id to its own string id. Neither id is reused. For strings stored before the editor, the core records the map as it writes them into the document.
+- *Two ids.* A string has its scene id, for editing and undo, and the core's string id, which `pv.string.power` hangs on (ADR 17). The document carries no core id: it has a random key, and the core keeps the map from that key and a scene string id to its own string id. **(amended 2026-11-30, spec #910 review)** The host gives the key when it makes the document; the core gives a new one, the map copied, whenever it writes strings into a served document (*Written in*, below). Neither id is reused. For strings stored before the editor, the core records the map as it writes them into the document.
 - *Without placed modules* a string takes a typed module count, tilt and azimuth: this is the layout form (ADR 17), on the Strings level. Strings stored before the editor are written into the document in that shape by the core when it serves a layout whose document lacks them; a layout without a document, as the live plant's since #931, is served an otherwise empty one that holds them. The first placed module wired into one makes it scene-wired from that layout version on: it keeps both ids, its input and its history, and its count and plane are then derived. A string is one or the other, never both; emptied of placed modules it has a count of 0, which may be typed again.
 - *A new string* from a wire gesture is on no input, listed apart and warned of, until `set` assigns one. Only auto-stringing picks inputs.
 - *Deleted,* a string unwires its modules.
 
-**Types in the document.** The document carries its module types and its devices' inverter and battery types by value (ADR 27), so a builder without a core edits a whole plant. The core's module types stay the admin's library to pick from. A module type in use is not deleted. For an inverter without a type the host hands its profile's limits (ADR 5) to the engine at load; they are not stored.
+**Types in the document.** The document carries its module types and its devices' inverter and battery types by value (ADR 27), so a builder without a core edits a whole plant. The core's module types stay the admin's library to pick from. **(amended 2026-11-30, spec #910 review)** A save adds nothing to the library: a document's types live in the document, and the core's row of a string carries its module type by value, the datasheet its forecast, corrections and warnings read (*Rows*, below). A library type a stored row still names is not deleted. For an inverter without a type the host hands its profile's limits (ADR 5) to the engine at load; they are not stored.
 
 **New types.** An optimizer type and a micro-inverter type are types as ADR 27's, copied by value into the document. The catalogue's sheet format gains `optimizers` and `microInverters`; this repository bundles no entry.
 - *Optimizer type:* maker, model, modules served (1, 2 or 4), maximum input voltage, input current and input power, maximum output voltage and current, buck or buck and boost, inputs in series or each tracked, efficiency.
@@ -74,6 +74,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *A micro-inverter* tracks each input, or its inputs in series, as its type says, within its window; its AC side is the inverter type's (ADR 17): the PVWatts curve at its efficiency, capped at its AC rating.
 - *A string without placed modules* compiles to its count of like modules on its plane.
 - *Checks,* all returned by one call over the plant. String: cold open-circuit voltage against the inverter's maximum. MPPT input: start voltage, the window hot and cold, summed current, unequal parallel counts, an input the inverter lacks, a string on no input. Optimizer and micro-inverter: their input limits. AC circuit: its count. The layout's answer keeps carrying the cold-voltage warning only (ADR 35).
+  - **(amended 2026-11-29, #961)** *As built.* `Engine::check` returns the eight string and input checks (cold −10 °C, hot 70 °C cell), none refusing and each only where a type or a profile gives its limit; the optimizer, micro-inverter and AC-circuit checks wait for milestone B. A string on no inverter or no input is `on_no_input`. The Strings level shows each as one line beside its string or input, in German and English, and a string's reading carries its cold open-circuit voltage.
 
 **DC-coupled battery.** Not in the graph. A battery belongs to the separate dispatch, and nothing is stored for one on an inverter's DC side until the EMS stage (ADR 27); a later member naming its inverter is additive.
 
@@ -81,6 +82,14 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Wallbox and car place.* Independent objects that may name the same EVCC loadpoint (ADR 10). Neither needs the other, and nothing else is stored between them.
 
 **Racks.** A rack field stands on a flat roof face or on level ground (ADR 35); "in a rack field on the ground" above is too narrow.
+
+**(amended 2026-11-29, #959)** What strings in the document settled:
+- *The format.* A string stores its name, its loss, and where set its device, input and module type; a scene-wired one its modules in wiring order, a typed one its count, tilt and azimuth. Loading refuses a string holding both, a module wired twice or not in the scene, and a type the document lacks. A module's place answers the string it is in; the wiring order is the string's alone. The devices' types are `inverterTypes` and `batteryTypes` by device id in the scene. The key is optional in the format, version 1: a document made before keys has none.
+- *Ranges.* An input from 1, a loss from 0 to under 100 %, a count up to 65 535, a tilt from 0 to 90° and an azimuth from −180 to 180°, refused `invalid_number`. A scene-wired string's count, plane and type are its modules', refused `scene_wired` where `set` names them. Its plane is its first wired module's face's.
+- *The key.* Home gives a new document one, and a draft restored from before keys gets one. The core gives one to a stored document without as it serves it, and refuses a document that holds strings but no key: no save after could name its key again.
+- *Rows.* The core stores a row only for a string with a device, an input, a module type, a count over 0 and a plane; the others carry no row until they have them, keeping their core id. A row keeps the optimized count of the row in force with its id, else 0, until optimizers are primitives (milestone B). **(amended 2026-11-30, spec #910 review)** A row carries the string's module type by value, as the document holds it; the library is left as it is. It names a library type only where the row in force with its id named one and the datasheet is unchanged: a string stored before by-value types keeps naming the type it was stored with (ADR 17).
+- *Written in.* A string stored before the editor is one in force under no map entry of the document's key. On serve the core writes it in as a typed string, mapped to its id, and stores the document so served in place, without a new version, so a second read serves the same. A keyed document written into takes a new key, its old key's map entries copied: an editor still open on the old key keeps its own counter, and the core issues no scene id under a key it holds. On save the document is stored as sent, since the editor keeps its own after Save, and such a string's row carries on beside the derived ones. One with an entry under the key that the document lacks was deleted.
+- *The Strings level* colours each string by its place in id order; the colour is the editor's, not stored. An inverter's inputs come from its type in the document, else from its profile's limits as the host handed them, else 1 to 16.
 
 ## Considered options
 

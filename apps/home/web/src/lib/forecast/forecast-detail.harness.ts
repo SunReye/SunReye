@@ -9,6 +9,7 @@ import { perSeries } from "../api/core.harness.ts";
 import { dayRows } from "../dashboard/today.ts";
 import type { AheadReader } from "./ahead-read.ts";
 import ForecastDetail from "./ForecastDetail.svelte";
+import { DATASHEET } from "../editor/modules.harness.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -67,7 +68,7 @@ const SKY = new Map<string, Watts>(
   }),
 );
 
-const WIRING = { moduleType: 1, modules: 16, optimized: 0, tilt: 35, loss: 2, device: 1 };
+const WIRING = { datasheet: DATASHEET, modules: 16, optimized: 0, tilt: 35, loss: 2, device: 1 };
 
 const LAYOUT = {
   appliesFrom: "2026-11-01T00:00:00Z",

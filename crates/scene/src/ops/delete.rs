@@ -2,10 +2,11 @@ use serde::Deserialize;
 
 use super::{fixed, shape};
 use crate::draft::Draft;
-use crate::scene::{Building, Point};
+use crate::scene::{Building, Point, Scene};
 use crate::{Code, Id, Refusal};
 
-/// Takes buildings, parts, faces, edges, points, items and what stands on the ground out.
+/// Takes buildings, parts, faces, edges, points, items, what stands on the ground, modules, module
+/// types and strings out. A deleted string unwires its modules (ADR 34).
 ///
 /// A part goes with its wall line, an edge with the parts whose wall line it leaves open, a
 /// point as delete point takes it. Only a building takes its items along: one whose place goes
@@ -32,6 +33,8 @@ impl Delete {
                 ids: unknown,
             });
         }
+
+        self.modules(draft.scene)?;
 
         draft
             .scene
@@ -72,6 +75,50 @@ impl Delete {
         }
 
         shape::tidy(draft);
+
+        Ok(())
+    }
+
+    /// Takes the modules, fields, strings and module types the ids name out of `scene` (ADR 34):
+    /// a field goes with its last module, and a type in use by a field or string that stays is
+    /// refused.
+    fn modules(&self, scene: &mut Scene) -> Result<(), Refusal> {
+        let named = |id: &Id| self.ids.contains(id);
+
+        for building in &mut scene.buildings {
+            building.fields.retain(|field| !named(&field.id));
+
+            for field in &mut building.fields {
+                field.modules.retain(|module| !named(&module.id));
+            }
+
+            building.fields.retain(|field| !field.modules.is_empty());
+        }
+
+        scene.strings.retain(|string| !named(&string.id));
+
+        let fields = scene.buildings.iter().flat_map(|building| &building.fields);
+        let strings = scene
+            .strings
+            .iter()
+            .filter(|string| string.module_type.as_ref().is_some_and(named))
+            .map(|string| string.id);
+        let in_use: Vec<Id> = fields
+            .filter(|field| named(&field.module_type))
+            .map(|field| field.id)
+            .chain(strings)
+            .collect();
+
+        if !in_use.is_empty() {
+            return Err(Refusal {
+                code: Code::TypeInUse,
+                ids: in_use,
+            });
+        }
+
+        scene
+            .module_types
+            .retain(|module_type| !named(&module_type.id));
 
         Ok(())
     }

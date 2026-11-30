@@ -1,34 +1,70 @@
 // A value entered in the inspector (#908, #941, #944, #945): its foot's day, or one of an
 // element's numbers or properties, set by one operation as one undo step.
-import type { Id, Operation, Property } from "@sunreye/scene";
+import type { Datasheet, Id, Operation, Property } from "@sunreye/scene";
 import { isSizing, sizing, type Sizing } from "./adding.ts";
+import type { Laying } from "./face-modules.ts";
 import type { Known } from "./known.ts";
 import type { Measure, Measuring } from "./measures.ts";
 import { groundSizing, isGroundSizing, type GroundSizing } from "./obstacle-handles.ts";
 
 export type Entry =
   | { readonly day: string }
+  /** What new modules are laid by, the editor's own (ADR 35): never stored. */
+  | { readonly laying: Partial<Laying> }
+  /** A module type added to the document by value, or one deleted from it by id. */
+  | { readonly moduleType: Datasheet }
+  | { readonly deleteType: Id }
+  /** A string added by its name, or one deleted by id (ADR 34). */
+  | { readonly addString: string }
+  | { readonly deleteString: Id }
+  /** Modules wired into a string or a new one, or unwired (ADR 31). */
+  | { readonly wire: readonly Id[]; readonly into: Id | "new" }
+  | { readonly unwire: readonly Id[] }
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
-      /** A part's eave height above what it stands on, a roof face's pitch, a building's or
-       * part's measure, an opening's or an obstacle's size. */
-      readonly field: "eaveHeight" | "pitch" | Measure | Sizing | GroundSizing;
+      /** A part's eave height above what it stands on, a roof face's pitch or setback, a
+       * building's or part's measure, an opening's or an obstacle's size. */
+      readonly field: "eaveHeight" | "pitch" | "setback" | Measure | Sizing | GroundSizing;
       readonly value: number;
     };
+
+/** An entry of an element's number. */
+type Numbered = Extract<Entry, { readonly field: unknown }>;
+
+/** An entry of the editor's own, which no operation sets. */
+type Own = { readonly day: string } | { readonly laying: unknown };
+
+/** The operation of an entry that adds or deletes a type or a string. */
+function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
+  if ("property" in entry) return { op: "set", ...entry };
+
+  if ("moduleType" in entry)
+    return { op: "addType", type: { kind: "module", ...entry.moduleType } };
+
+  if ("addString" in entry) return { op: "addString", name: entry.addString };
+
+  if ("wire" in entry) return { op: "wire", ids: entry.wire, into: entry.into };
+
+  if ("unwire" in entry) return { op: "unwire", ids: entry.unwire };
+
+  return { op: "delete", ids: ["deleteType" in entry ? entry.deleteType : entry.deleteString] };
+}
 
 /** The operation that sets an element's number or property: a part's eave height and an
  * opening's sizes are Resize's handles, a property `set`. */
 export function settingOf(
-  entry: Exclude<Entry, { readonly day: string }>,
+  entry: Exclude<Entry, { readonly day: string } | { readonly laying: unknown }>,
   measure: Measuring["operationOf"],
   known: Pick<Known, "buildingOf">,
 ): Operation | undefined {
-  if ("property" in entry) return { op: "set", ...entry };
+  if (!("field" in entry)) return listedOf(entry);
 
   const { id, field, value } = entry;
 
   if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
+
+  if (field === "setback") return { op: "set", ids: [id], property: "setback", value };
 
   if (isSizing(field)) return sizing(id, field, value);
 

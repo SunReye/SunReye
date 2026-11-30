@@ -1,8 +1,8 @@
 // What a mode is to the editor's controller (ADR 31, #908 Modes): one small state machine, made
 // anew each time its mode is chosen, that says what a press, a move and a release do.
-import type { Engine, Id } from "@sunreye/scene";
+import type { Engine, Id, Orientation } from "@sunreye/scene";
 import type { Box } from "./box.ts";
-import type { Mode, Picked } from "./filter.ts";
+import type { Filter, Mode, Picked } from "./filter.ts";
 import type { Camera, Canvas, Pixel, Ray, Vec3 } from "./camera.ts";
 import type { Grip, Handle } from "./gizmo.ts";
 import type { Item } from "./menu.ts";
@@ -50,6 +50,10 @@ export interface Shown {
   readonly box?: Box;
   /** The value box beside the pointer: a drag's values, and where typed ones go. */
   readonly values?: Values;
+  /** The modules a held press lifted: a drag now moves them (ADR 31 *Holding a module*). */
+  readonly lifted?: readonly Id[];
+  /** A press waits to lift a module: the host ticks until it does or is let go. */
+  readonly waiting?: true;
   /** How far a Move drag has moved the selection, x and z: the gizmo follows it. */
   readonly offset?: readonly [number, number];
   /** The point or edge Edit shape has picked: what its menu and Delete act on. */
@@ -66,6 +70,8 @@ export interface Shown {
     readonly gables: readonly Id[];
     readonly steps: readonly Id[];
   };
+  /** Wire's modules to wire, in the order they were selected (ADR 35): the page's own. */
+  readonly toWire?: readonly Id[];
   /** What a tap made an outer line, named beside the pointer. */
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
@@ -110,9 +116,18 @@ export interface Desk {
   /** The engine's reads, as it answers them: nothing is picked or kept. */
   readonly reads: Pick<Readonly<Engine>, "pick" | "nearby" | "read">;
   /** The buildings the engine holds, and the building an element is of. */
-  readonly known: Pick<Known, "buildings" | "buildingOf">;
+  readonly known: Pick<Known, "buildings" | "buildingOf" | "elements">;
+  /** The string the Strings level has picked: Wire offers it first. */
+  readonly string: Id | undefined;
+  /** The orientation a row on roof face `face` names: the one chosen for new modules where it
+   * has no field, else none, so its field's holds (ADR 35). */
+  readonly orientationOn: (face: Id) => Orientation | undefined;
   /** The controller's one drag: begun, shown again, then committed or cancelled. */
   readonly drag: Dragging;
+  /** Milliseconds on the editor's clock. */
+  readonly now: () => number;
+  /** The filter in force: what a click picks. */
+  readonly filter: Filter;
   /** Selects `picked` in place of the selection. */
   readonly take: (picked: readonly Picked[]) => void;
   /** Chooses `mode`, made anew: this mode is left. */
@@ -145,6 +160,8 @@ export interface ChosenMode {
   readonly act?: (action: string, desk: Desk) => boolean;
   /** Another step was taken: what the mode held of the last one goes. */
   readonly forget?: () => void;
+  /** Time passed while a press is held: a press may lift what it is on. */
+  readonly tick?: (desk: Desk) => void;
   /** What it shows now: another object whenever that changes, the same one while it does not. */
   readonly shown: Shown;
 }

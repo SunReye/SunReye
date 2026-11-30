@@ -115,4 +115,5 @@ export type Struck =
   | "obstacle"
   | "groundSurface"
   | "carPlace"
-  | "fence";
+  | "fence"
+  | "module";

@@ -2,15 +2,16 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Ray, Refused } from "@sunreye/scene";
+import type { Answer, Datasheet, Ray, Refused, Triangle } from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
-import { Listing, type Row } from "./listing.ts";
-import { Measuring, type Measured } from "./measures.ts";
+import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
+import { keptOf, Measuring, misplacedOf, offered, restringOf } from "./shelled.ts";
+import type { FaceCount, Measured, Restring } from "./shelled.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Store, Unkept } from "./session.ts";
@@ -52,8 +53,29 @@ export interface Shell extends Saving {
   readonly obstacles: boolean;
   /** The objects the level lists; none at the root. */
   readonly listed: readonly Row[];
+  /** The library's module types the Modules level offers, but those of the document's names. */
+  readonly library: readonly Datasheet[];
+  /** The roof the one roof face selected keeps free of modules, shaded; none without one. */
+  readonly keptFree?: readonly Triangle[];
+  /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
+  readonly wiring?: Wiring | undefined;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
+  /** The document's module types, by name, for a field's to be chosen. */
+  readonly types: Wiring["types"];
+  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
+   * it holds modules. */
+  readonly fill?: FaceFill;
+  /** The one module selected: its string and those it may join. */
+  readonly restring?: Restring;
+  /** What new modules are laid by: a face's without a field, and Fill face's rules. */
+  readonly laying: Offers["laying"];
+  /** The roof faces of the modules a refused Save named, each with how many. */
+  readonly misplaced?: readonly FaceCount[];
+}
+
+export interface FaceFill {
+  readonly clear: boolean;
 }
 
 export interface Surfacing extends Opened {
@@ -65,6 +87,8 @@ export interface Surfacing extends Opened {
   readonly picks: Picks;
   /** The filter in force at the root. */
   readonly root: string;
+  readonly library?: readonly Datasheet[] | undefined;
+  readonly devices?: readonly Inverter[] | undefined;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
   /** A whole scene came, a template's or a restored draft's: the cameras frame it. */
@@ -80,7 +104,8 @@ export interface Surfacing extends Opened {
 export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
-  readonly #offers: Offers;
+  /** What the lists and menus add, and what new modules are laid by. */
+  readonly adding: Offers;
   /** The level's list, and what a row clicked selects. */
   readonly listing: Listing;
   readonly #measuring: Measuring;
@@ -90,6 +115,8 @@ export class Surfaces {
   /** The session's state and the selection the shell was last made of. */
   #saving: Saving;
   #inspected: Picks["shown"]["inspected"] = [];
+  /** The Strings level as last shown. */
+  #wired: Wiring | undefined;
   #shown: Shell;
 
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
@@ -104,8 +131,8 @@ export class Surfaces {
     if (loaded !== undefined) picks.answered(loaded);
 
     this.#reach = reach;
-    this.#offers = new Offers(reach);
-    this.listing = new Listing(picks, reach.running);
+    this.adding = new Offers(reach);
+    this.listing = new Listing(picks, reach.running, { engine, devices: reach.devices ?? [] });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
@@ -118,7 +145,8 @@ export class Surfaces {
     if (
       this.#saving !== this.session.shown ||
       this.#inspected !== this.#reach.picks.shown.inspected ||
-      this.#listed() !== this.#shown.listed
+      this.#listed() !== this.#shown.listed ||
+      this.#wired !== this.listing.stringing.shown(this.#level)
     )
       this.#shown = this.#made();
 
@@ -130,7 +158,7 @@ export class Surfaces {
 
     if (isStart(surfaced)) return this.#shown.templates;
 
-    if (isOffered(surfaced)) return this.#offers.offers(surfaced);
+    if (isOffered(surfaced)) return this.adding.offers(surfaced);
 
     if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
 
@@ -145,20 +173,20 @@ export class Surfaces {
   act(surfaced: Surfaced, menu?: Picks["shown"]["menu"]): Mode | undefined {
     if (isStart(surfaced)) return this.#start(surfaced);
 
-    if (isOffered(surfaced)) this.#offers.act(surfaced, menu);
+    if (isOffered(surfaced)) this.adding.act(surfaced, menu);
     else if (surfaced === "back") this.#back();
     else if (surfaced === "properties") this.#reach.picks.inspect();
-    else if (surfaced === "save") this.session.save();
+    else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
-    else this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
+    else return this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
 
     return undefined;
   }
 
   /** What a right click along `ray` offers to add. */
-  menu(ray: Ray): readonly { readonly action: Offered }[] {
-    return this.#offers.menu(ray);
+  menu(ray: Ray): ReturnType<Offers["menu"]> {
+    return this.adding.menu(ray);
   }
 
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */
@@ -168,7 +196,7 @@ export class Surfaces {
     this.#templates = false;
     this.#shown = this.#made();
 
-    if (!this.#offers.place(operation)) return undefined;
+    if (!this.adding.place(operation)) return undefined;
 
     this.#reach.framed();
 
@@ -180,10 +208,17 @@ export class Surfaces {
     return this.listing.rows(this.#level);
   }
 
-  /** A value entered: the day, or an element's number as one undo step. */
+  /** A value entered: the day, the laying, or an element's number as one undo step. */
   enter(entry: Entry): void {
     if ("day" in entry) {
       this.session.day(entry.day);
+
+      return;
+    }
+
+    if ("laying" in entry) {
+      this.adding.lay(entry.laying);
+      this.#shown = this.#made();
 
       return;
     }
@@ -203,7 +238,7 @@ export class Surfaces {
   /** Back in the inspector: from the selection to its level, from a level to the root. */
   #back(): void {
     if (this.#reach.picks.selected.length > 0) this.#reach.picks.take([]);
-    else this.#drill();
+    else void this.#drill();
   }
 
   /** The draft taken back: restored is not saved, a step that loads the draft. */
@@ -214,13 +249,16 @@ export class Surfaces {
       this.#reach.framed();
   }
 
-  /** Drills the inspector into `level`, or back to its root, and puts its filter in force. */
-  #drill(level?: Level): void {
-    const { levels, root, inForce } = this.#reach;
+  /** Drills the inspector into `level`, or back to its root, and puts its filter in force; the
+   * Strings level enters Wire where its filter offers it (ADR 35). */
+  #drill(level?: Level): Mode | undefined {
+    const { levels, root, inForce, picks } = this.#reach;
 
     this.#level = level;
     inForce(level === undefined || levels === undefined ? root : levels[level]);
     this.#shown = this.#made();
+
+    return level === "strings" && picks.filter.modes.includes("wire") ? "wire" : undefined;
   }
 
   #made(): Shell {
@@ -229,16 +267,32 @@ export class Surfaces {
 
     this.#saving = this.session.shown;
     this.#inspected = this.#reach.picks.shown.inspected;
+    const listed = this.#listed();
+    const kept = keptOf(this.#reach.engine, this.#inspected);
+    const wiring = this.listing.stringing.shown(level);
+    const fill = this.adding.fill;
+    const { elements } = this.#reach.picks.known;
+    const restring = restringOf(this.#reach.engine, this.#inspected, elements);
+
+    this.#wired = wiring;
 
     return {
       ...this.#saving,
       templates: this.#templates && this.session.untouched,
-      dormers: this.#offers.dormers,
-      openings: this.#offers.openings,
-      roofItems: this.#offers.roofItems,
-      obstacles: this.#offers.obstacles,
-      listed: this.#listed(),
+      dormers: this.adding.dormers,
+      openings: this.adding.openings,
+      roofItems: this.adding.roofItems,
+      obstacles: this.adding.obstacles,
+      listed,
+      library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
+      types: typesOf(elements),
+      laying: this.adding.laying,
+      wiring,
+      ...(fill !== undefined && { fill }),
+      ...(restring !== undefined && { restring }),
+      ...misplacedOf(this.#reach.engine, elements, this.#saving.unkept),
       ...(measured !== undefined && { measured }),
+      ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),
     };
   }

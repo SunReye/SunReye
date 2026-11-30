@@ -108,8 +108,8 @@ export interface components {
             readonly warnings: readonly components["schemas"]["Warning"][];
         };
         /**
-         * @description A layout change: the scene from an instant on. The strings and the devices' types in force
-         *     then carry on. A member this core does not know is refused, not dropped (ADR 25).
+         * @description A layout change: the document from an instant on, the one writer of the strings and the
+         *     devices' types (ADR 34). A member this core does not know is refused, not dropped (ADR 25).
          */
         readonly LayoutChange: {
             /** @description RFC 3339. */
@@ -192,6 +192,8 @@ export interface components {
              * @description Degrees: 0 south, −90 east, 90 west.
              */
             readonly azimuth: number;
+            /** @description The string's module type, by value (ADR 34): what its forecast and checks read. */
+            readonly datasheet: components["schemas"]["Datasheet"];
             /**
              * Format: int32
              * @description The inverter's device id.
@@ -209,9 +211,10 @@ export interface components {
             readonly loss: number;
             /**
              * Format: int32
-             * @description A module type id.
+             * @description The library's module type a string stored before by-value types named, while its
+             *     datasheet is that one's; none for a string the document brought (ADR 34).
              */
-            readonly moduleType: number;
+            readonly moduleType?: number | null;
             /** Format: int32 */
             readonly modules: number;
             readonly name: string;

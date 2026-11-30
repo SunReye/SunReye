@@ -41,6 +41,10 @@ const COLOURS = {
   groundDepth: 0x2563eb,
   groundRadius: 0xea580c,
   groundHeight: 0x9333ea,
+  fieldLeft: 0xea580c,
+  fieldRight: 0xea580c,
+  fieldBottom: 0x2563eb,
+  fieldTop: 0x2563eb,
 };
 
 /** What Edit shape has picked. */

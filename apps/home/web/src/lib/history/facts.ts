@@ -3,7 +3,7 @@
 import { answerOf, settleRead, type Settled } from "../api/client.ts";
 import { only, PLANT, type Core, type PvString } from "../api/core.ts";
 import type { Payback } from "../api/tariff.ts";
-import { inputCorrections, modulePeaks } from "../analytics/string-energy.ts";
+import { inputCorrections } from "../analytics/string-energy.ts";
 import type { InputCorrection } from "../analytics/strings.ts";
 import { layoutStrings } from "../live/plant-facts.ts";
 import { dayOfIso } from "../range/calendar.ts";
@@ -11,10 +11,7 @@ import { dayOfIso } from "../range/calendar.ts";
 export type { Payback };
 
 export type FactsCore = Readonly<
-  Pick<
-    Core,
-    "layout" | "capabilities" | "statistics" | "records" | "payback" | "corrections" | "moduleTypes"
-  >
+  Pick<Core, "layout" | "capabilities" | "statistics" | "records" | "payback" | "corrections">
 >;
 
 export interface Facts {
@@ -29,8 +26,6 @@ export interface Facts {
   readonly payback: Settled<Payback> | null;
   /** Each MPPT input's learned correction, which flags a weak string. */
   readonly corrections: readonly InputCorrection[];
-  /** Each module type's watts at standard test conditions. */
-  readonly peaks: ReadonlyMap<number, number>;
 }
 
 /** Every registered device's published series: the core lists no computed device (ADR 9). */
@@ -97,13 +92,12 @@ async function payback(core: FactsCore): Promise<Settled<Payback> | null> {
 export const begunOf = (facts: Readonly<Pick<Facts, "begun">> | null): number => facts?.begun ?? 0;
 
 export async function readFacts(core: FactsCore): Promise<Facts> {
-  const [strings, published, first, paid, corrections, peaks] = await Promise.all([
+  const [strings, published, first, paid, corrections] = await Promise.all([
     layoutStrings(core),
     series(core),
     since(core),
     payback(core),
     inputCorrections(core),
-    modulePeaks(core),
   ]);
 
   return {
@@ -113,6 +107,5 @@ export async function readFacts(core: FactsCore): Promise<Facts> {
     ...first,
     payback: paid,
     corrections,
-    peaks,
   };
 }

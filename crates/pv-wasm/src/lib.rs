@@ -69,6 +69,12 @@ mod exports {
         engine_read => crate::engine::read;
         /// The smallest rectangle around the points of the ids given, on engine `engine`.
         engine_rectangle => crate::engine::rectangle;
+        /// The roof of a face no module may lie on, on engine `engine`.
+        engine_kept_free => crate::engine::kept_free;
+        /// Hands engine `engine` the profile limits of the inverters without a type.
+        engine_hand => crate::engine::hand;
+        /// How many MPPT inputs an inverter has, on engine `engine`.
+        engine_inputs => crate::engine::inputs;
         /// Begins a drag of an operation on engine `engine`.
         engine_begin => crate::engine::begin;
         /// Shows the drag of engine `engine` with new arguments.
@@ -107,6 +113,12 @@ mod exports {
     #[unsafe(no_mangle)]
     pub extern "C" fn engine_elements(engine: u32) -> u64 {
         leak_bytes(crate::engine::elements(engine))
+    }
+
+    /// Where the plant's strings of engine `engine` are over a limit, during a drag too.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_check(engine: u32) -> u64 {
+        leak_bytes(crate::engine::check(engine))
     }
 
     /// Hands a reply to the host as `ptr << 32 | len`; the host releases it.

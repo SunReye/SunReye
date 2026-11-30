@@ -1,5 +1,5 @@
-//! The engine's benchmark (ADR 31): every operation, the smallest rectangle, a pick and a drag of
-//! 60 previews on the large house, natively. It reports how long each took and judges nothing:
+//! The engine's benchmark (ADR 31): every operation, the smallest rectangle, a pick and three drags
+//! of 60 previews on the large house, natively. It reports how long each took and judges nothing:
 //! `bun run bench:scene`.
 
 mod scenarios;
@@ -7,7 +7,7 @@ mod scenarios;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use scenarios::{AIM, AROUND, HOUSE, MISS, STEPS, drag, name, scenarios};
+use scenarios::{AIM, AROUND, Drag, HOUSE, MISS, STEPS, drags, name, scenarios};
 use sunreye_scene::{Engine, Id, Operation, Ray};
 
 /// How often each row is measured, each time on the house loaded afresh.
@@ -72,30 +72,34 @@ fn sampled(
     Ok(times)
 }
 
-/// Each preview's time over every sampled drag, and each whole drag's previews together.
-fn dragged() -> Result<(Vec<Duration>, Vec<Duration>), String> {
-    let wire = |error: serde_json::Error| format!("the drag: {error}");
-    let steps = (1..=STEPS)
-        .map(drag)
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(wire)?;
-    let begin = drag(0).map_err(wire)?;
+/// Each preview's time over every sampled `drag`, and each whole drag's previews together.
+fn dragged(drag: &Drag) -> Result<(Vec<Duration>, Vec<Duration>), String> {
+    let label = drag.name;
+    let Some((begin, steps)) = drag.steps.split_first() else {
+        return Err(format!("{label}: no steps"));
+    };
     let (mut previews, mut drags) = (Vec::new(), Vec::with_capacity(SAMPLES));
 
     for _ in 0..SAMPLES {
         let (mut engine, _) = house()?;
         let mut whole = Duration::ZERO;
 
-        engine
-            .begin(&begin)
-            .map_err(|refusal| format!("the drag's begin: {refusal:?}"))?;
+        for operation in &drag.before {
+            engine
+                .apply(operation)
+                .map_err(|refusal| format!("before {label}: {refusal:?}"))?;
+        }
 
-        for step in &steps {
+        engine
+            .begin(begin)
+            .map_err(|refusal| format!("{label}: begin: {refusal:?}"))?;
+
+        for step in steps {
             let start = Instant::now();
             let answer = black_box(engine.preview(black_box(step)));
             let time = start.elapsed();
 
-            answer.map_err(|refusal| format!("a preview: {refusal:?}"))?;
+            answer.map_err(|refusal| format!("{label}: a preview: {refusal:?}"))?;
             previews.push(time);
             whole += time;
         }
@@ -127,7 +131,6 @@ fn main() -> Result<(), String> {
     }
 
     let around = [Id(AROUND)];
-    let (previews, drags) = dragged()?;
 
     row(
         "rectangle",
@@ -147,8 +150,13 @@ fn main() -> Result<(), String> {
             black_box(engine.pick(black_box(&MISS))).is_ok_and(|hit| hit.is_none())
         })?,
     );
-    row("drag: one preview", previews);
-    row(&format!("drag: {STEPS} previews"), drags);
+
+    for drag in drags().map_err(|error| format!("the drags: {error}"))? {
+        let (previews, whole) = dragged(&drag)?;
+
+        row(&format!("{}: one preview", drag.name), previews);
+        row(&format!("{}: {STEPS} previews", drag.name), whole);
+    }
 
     Ok(())
 }

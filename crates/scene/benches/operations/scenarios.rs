@@ -7,17 +7,24 @@ use serde_json::{Error, Value, json};
 /// The large house (ADR 31): an L-house under a hip roof, four dormers and a garage, made by the
 /// engine and saved. Building 13 is the house, its walls the L (0, 0), (0, 12), (12, 12), (12, 7),
 /// (6, 7), (6, 0) and its part 26; edges 7 to 12 are its wall line's, faces 27 to 32 its roof's:
-/// west 27, north 28, east 29, south 30, east of the west wing 31 and the wing's south end 32.
-/// Parts 33, 44, 55 and 65 are its dormers; building 77 is the garage south of it.
+/// west 27, south 28, east 29, the east wing's north face 30, east of the west wing 31 and the
+/// wing's south end 32. Parts 33, 44, 55 and 65 are its dormers; building 77 is the garage south
+/// of it.
+///
+/// Its south face 28 is filled: module type 88, field 89, modules 90 to 94 in two rows of three
+/// and two, the rows in strings 95 and 96.
 pub const HOUSE: &str = include_str!("house.json");
+
+/// The first id the house leaves free: what its first new element is called.
+pub const NEXT: u64 = 97;
 
 /// The building the smallest rectangle is measured around: the house.
 pub const AROUND: u64 = 13;
 
-/// The ray `pick` is measured with: straight down onto the house's north face 28, between its
+/// The ray `pick` is measured with: straight down onto the house's south face 28, between its
 /// dormers.
 pub const AIM: Ray = Ray {
-    origin: [4.0, 20.0, 11.0],
+    origin: [10.0, 20.0, 11.0],
     direction: [0.0, -1.0, 0.0],
 };
 
@@ -42,61 +49,84 @@ pub struct Scenario {
 /// # Errors
 /// Where an operation's arguments are no longer the ones it takes.
 pub fn scenarios() -> Result<Vec<Scenario>, Error> {
-    // A Satteldach of its own 10 m east of the house, as a building model has it.
-    let model = json!({
-        "op": "importBuilding",
-        "wallLine": [[20, 0], [20, 8], [30, 8], [30, 0]],
-        "eaveHeight": 3,
-        "faces": [
-            [[20, 3, 8], [30, 3, 8], [30, 7, 4], [20, 7, 4]],
-            [[30, 3, 0], [20, 3, 0], [20, 7, 4], [30, 7, 4]],
-        ],
-    });
-    // A Pultdach's outline there, drawn as points 88 to 91 and lines 92 to 95.
-    let outline =
-        json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]});
     let window = json!({"kind": "opening", "opening": "window"});
+    // What the operations that make something name first: a point, a fence, and a drawing's lines.
+    let (point, fence, lines) = (NEXT, NEXT, NEXT + 4);
     let alone = [
         json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
         json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
+        json!({"op": "addString", "name": "Süd"}),
+        json!({"op": "addType", "type": module_type()}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
+        json!({"op": "autoString", "face": 27}),
         json!({"op": "delete", "ids": [26]}),
-        json!({"op": "deletePoint", "point": 88}),
-        outline.clone(),
+        json!({"op": "deletePoint", "point": point}),
+        outline(),
         json!({"op": "drawRectangle", "corners": [[20, 0], [30, 8]], "eaveHeight": 3}),
         json!({"op": "duplicate", "ids": [13]}),
-        json!({"op": "extendFence", "fence": 88, "to": [30, 25]}),
-        model,
+        json!({"op": "extendFence", "fence": fence, "to": [30, 25]}),
+        json!({"op": "fillFace", "face": 29}),
+        model(),
         json!({"op": "insertPoint", "edge": 8, "offset": 3}),
+        tap(FREE_FACE, TAP),
         json!({"op": "move", "ids": [13], "offset": [1, 1]}),
         json!({"op": "movePoint", "point": 3, "to": [12.5, 12.5]}),
         json!({"op": "placeDormer", "dormer": "walmgaube", "face": 30, "middle": [7, 8], "width": 2, "depth": 2, "eaveHeight": 1}),
         json!({"op": "placeRoof", "roof": "krueppelwalmdach", "corner": [20, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
         json!({"op": "placeTemplate", "template": "lHouse", "corner": [20, 0]}),
         json!({"op": "resize", "id": 77, "handle": "edge", "edge": 83, "value": 1}),
-        json!({"op": "roofFromLines", "edges": [92, 93, 94, 95], "eaves": [93], "eaveHeight": 3, "top": 5}),
+        json!({"op": "roofFromLines", "edges": [lines, lines + 1, lines + 2, lines + 3], "eaves": [lines + 1], "eaveHeight": 3, "top": 5}),
         json!({"op": "rotate", "ids": [13], "centre": [6, 6], "angle": 30}),
         json!({"op": "set", "ids": [26], "property": "roofColour", "value": "#a5452c"}),
         json!({"op": "setOverhang", "edge": 8, "overhang": 0.8}),
         json!({"op": "setPitch", "face": 28, "pitch": 40}),
+        json!({"op": "unwire", "ids": [90]}),
+        // Two modules out of one string into the other.
+        json!({"op": "wire", "ids": [90, 91], "into": 96}),
     ];
-    // A point in the middle of the house's north wall, the one point there is to join: point 88.
-    let split = json!({"op": "insertPoint", "edge": 8, "offset": 3});
-    // A fence south of the garage, from (17.5, 20) to (22.5, 20): fence 88.
-    let fence = json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}});
     let scenario = |wire: Value| {
         let operation = operation(wire)?;
-        let before = match needs(&operation) {
-            Needs::Outline => vec![self::operation(outline.clone())?],
-            Needs::Split => vec![self::operation(split.clone())?],
-            Needs::Fence => vec![self::operation(fence.clone())?],
-            Needs::Nothing => Vec::new(),
-        };
+        let before = before(&needs(&operation))?;
 
         Ok(Scenario { before, operation })
     };
 
     alone.into_iter().map(scenario).collect()
+}
+
+/// The roof face the benchmark lays on and drags over: the east wing's north face 30, which is
+/// free. Its modules run along -x.
+pub const FREE_FACE: u64 = 30;
+
+/// Where a tap lays a module on it: its middle on the plan, as the face's own fill would.
+pub const TAP: [f64; 2] = [9.325, 7.254];
+
+/// A tap on `face` at `at`.
+fn tap(face: u64, at: [f64; 2]) -> Value {
+    json!({"op": "layRow", "face": face, "start": at, "end": at, "orientation": "portrait"})
+}
+
+/// What is done first for an operation that `needs` it.
+fn before(needs: &Needs) -> Result<Vec<Operation>, Error> {
+    let first = match needs {
+        // A Pultdach's outline, drawn as points 97 to 100 and lines 101 to 104.
+        Needs::Outline => vec![outline()],
+        // A point in the middle of the house's north wall, the one point there is to join: 97.
+        Needs::Split => vec![json!({"op": "insertPoint", "edge": 8, "offset": 3})],
+        // A fence south of the garage, from (17.5, 20) to (22.5, 20): fence 97.
+        Needs::Fence => {
+            vec![json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}})]
+        }
+        // The west face filled, its modules in no string.
+        Needs::Unwired => vec![json!({"op": "fillFace", "face": 27})],
+        Needs::Nothing => Vec::new(),
+    };
+
+    first.into_iter().map(operation).collect()
+}
+
+fn outline() -> Value {
+    json!({"op": "drawLine", "points": [[20, 0], [20, 8], [30, 8], [30, 0], [20, 0]]})
 }
 
 /// What an operation needs done before it.
@@ -108,6 +138,8 @@ enum Needs {
     Split,
     /// A fence to draw on.
     Fence,
+    /// Modules in no string.
+    Unwired,
 }
 
 /// What `operation` needs done first.
@@ -116,15 +148,20 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::RoofFromLines(_) => Needs::Outline,
         Operation::DeletePoint(_) => Needs::Split,
         Operation::ExtendFence(_) => Needs::Fence,
+        Operation::AutoString(_) => Needs::Unwired,
         Operation::Add(_)
         | Operation::AddRoofItem(_)
+        | Operation::AddString(_)
+        | Operation::AddType(_)
         | Operation::AddWallItem(_)
         | Operation::Delete(_)
         | Operation::DrawLine(_)
         | Operation::DrawRectangle(_)
         | Operation::Duplicate(_)
+        | Operation::FillFace(_)
         | Operation::ImportBuilding(_)
         | Operation::InsertPoint(_)
+        | Operation::LayRow(_)
         | Operation::Move(_)
         | Operation::MovePoint(_)
         | Operation::PlaceDormer(_)
@@ -134,18 +171,70 @@ const fn needs(operation: &Operation) -> Needs {
         | Operation::Rotate(_)
         | Operation::Set(_)
         | Operation::SetOverhang(_)
-        | Operation::SetPitch(_) => Needs::Nothing,
+        | Operation::SetPitch(_)
+        | Operation::Unwire(_)
+        | Operation::Wire(_) => Needs::Nothing,
     }
 }
 
-/// The drag's operation at `step`: the whole house moved, a little further each step.
+/// A drag of 60 previews: what it needs first, outside the measurement, and its operation at
+/// each step from 0, which begins it.
+pub struct Drag {
+    pub name: &'static str,
+    pub before: Vec<Operation>,
+    pub steps: Vec<Operation>,
+}
+
+/// The benchmark's drags: the whole house moved, a row laid along the free face, a lone module
+/// moved across it, and the filled face's field pulled in (ADR 31).
 ///
 /// # Errors
-/// Where Move's arguments are no longer these.
-pub fn drag(step: u32) -> Result<Operation, Error> {
-    let far = f64::from(step) * 0.05;
+/// Where an operation's arguments are no longer the ones it takes.
+pub fn drags() -> Result<Vec<Drag>, Error> {
+    let steps = |wire: &dyn Fn(f64) -> Value| {
+        (0..=STEPS)
+            .map(|step| operation(wire(f64::from(step))))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    // The row runs along -x on the face, 1.154 m a module: 1.4 m lays two, a third is out of room.
+    let row = |step: f64| {
+        let end = [step.mul_add(-0.023, TAP[0]), TAP[1]];
 
-    operation(json!({"op": "move", "ids": [13], "offset": [far, far / 2.0]}))
+        json!({"op": "layRow", "face": FREE_FACE, "start": TAP, "end": end, "orientation": "portrait"})
+    };
+    // The module the tap lays is the first element after the house's: field 97, module 98.
+    let slide = |step: f64| json!({"op": "move", "ids": [NEXT + 1], "offset": [step * -0.02, 0]});
+
+    // The right side of the south face's field pulled in 1.2 m deletes the modules in its two
+    // right columns, as the browser's handle would, which does not follow a drag's previews.
+    let pull = |step: f64| json!({"op": "resize", "handle": "field", "id": 89, "side": "right", "value": step * -0.02});
+
+    Ok(vec![
+        Drag {
+            name: "move the house",
+            before: Vec::new(),
+            steps: steps(&|step| {
+                let far = step * 0.05;
+
+                json!({"op": "move", "ids": [AROUND], "offset": [far, far / 2.0]})
+            })?,
+        },
+        Drag {
+            name: "lay a row",
+            before: Vec::new(),
+            steps: steps(&row)?,
+        },
+        Drag {
+            name: "move a module",
+            before: vec![operation(tap(FREE_FACE, TAP))?],
+            steps: steps(&slide)?,
+        },
+        Drag {
+            name: "resize a field",
+            before: Vec::new(),
+            steps: steps(&pull)?,
+        },
+    ])
 }
 
 /// An operation's name on the wire. A new operation needs a scenario above with it.
@@ -154,15 +243,20 @@ pub const fn name(operation: &Operation) -> &'static str {
     match operation {
         Operation::Add(_) => "add",
         Operation::AddRoofItem(_) => "addRoofItem",
+        Operation::AddString(_) => "addString",
+        Operation::AddType(_) => "addType",
         Operation::AddWallItem(_) => "addWallItem",
+        Operation::AutoString(_) => "autoString",
         Operation::Delete(_) => "delete",
         Operation::DeletePoint(_) => "deletePoint",
         Operation::DrawLine(_) => "drawLine",
         Operation::DrawRectangle(_) => "drawRectangle",
         Operation::Duplicate(_) => "duplicate",
         Operation::ExtendFence(_) => "extendFence",
+        Operation::FillFace(_) => "fillFace",
         Operation::ImportBuilding(_) => "importBuilding",
         Operation::InsertPoint(_) => "insertPoint",
+        Operation::LayRow(_) => "layRow",
         Operation::Move(_) => "move",
         Operation::MovePoint(_) => "movePoint",
         Operation::PlaceDormer(_) => "placeDormer",
@@ -174,7 +268,31 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::Set(_) => "set",
         Operation::SetOverhang(_) => "setOverhang",
         Operation::SetPitch(_) => "setPitch",
+        Operation::Unwire(_) => "unwire",
+        Operation::Wire(_) => "wire",
     }
+}
+
+/// A Satteldach of its own 10 m east of the house, as a building model has it.
+fn model() -> Value {
+    json!({
+        "op": "importBuilding",
+        "wallLine": [[20, 0], [20, 8], [30, 8], [30, 0]],
+        "eaveHeight": 3,
+        "faces": [
+            [[20, 3, 8], [30, 3, 8], [30, 7, 4], [20, 7, 4]],
+            [[30, 3, 0], [20, 3, 0], [20, 7, 4], [30, 7, 4]],
+        ],
+    })
+}
+
+/// A module type as the catalogue's AIKO 440 W: 1.134 m by 1.757 m.
+fn module_type() -> Value {
+    json!({
+        "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
+        "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
+        "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
+    })
 }
 
 fn operation(wire: Value) -> Result<Operation, Error> {

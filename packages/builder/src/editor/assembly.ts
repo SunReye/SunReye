@@ -52,7 +52,17 @@ export function assembled(
     views.leave((face) => deleted.includes(face));
   });
 
-  const labels = new Labels({ picks, views, running: () => drag.running });
+  const labels = new Labels({
+    picks,
+    views,
+    running: () => drag.running,
+    string: () => surfaces.listing.stringing.picked,
+    reading: (ids) => {
+      const read = engine.read(ids);
+
+      return "refused" in read ? undefined : read;
+    },
+  });
 
   return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, now: clock.now };
 }
@@ -60,7 +70,7 @@ export function assembled(
 /** The desk of a mode pressed on canvas `name`. */
 export function deskOf(
   name: string,
-  { engine, views, picks, steps, drag, choose }: Workings,
+  { engine, views, picks, steps, drag, surfaces, choose, now }: Workings,
   published: Published,
 ): Desk {
   const camera = views.cameraOf(name);
@@ -75,7 +85,11 @@ export function deskOf(
     steps,
     reads: engine,
     known: picks.known,
+    string: surfaces.listing.stringing.picked,
+    orientationOn: (face) => surfaces.adding.orientationOn(face),
     drag,
+    now,
+    filter: picks.filter,
     take: (picked) => {
       picks.take(picked);
     },

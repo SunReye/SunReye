@@ -9,11 +9,21 @@
   import type { Action } from "./editor.ts";
   import { EDIT_POINTS } from "./filter.ts";
   import { GROUND_MENU_WORDS } from "./ground-words.ts";
-  import type { Choice, Menu } from "./menu.ts";
+  import type { Choice, Item, Menu } from "./menu.ts";
   import { READY_WORDS } from "./ready-words.ts";
+  import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wire-actions.ts";
   import { worded } from "./words.ts";
 
-  let { menu, onact }: { menu: Menu; onact: (action: Action, chosen: "menu") => void } = $props();
+  let {
+    menu,
+    toWire = 0,
+    onact,
+  }: {
+    menu: Menu;
+    /** How many modules Wire has to wire: the menu says so over its items. */
+    toWire?: number;
+    onact: (action: Action, chosen: "menu") => void;
+  } = $props();
 
   const LABELS = {
     move: m.editor_menu_move,
@@ -34,9 +44,22 @@
     "add.roofChimney": m.editor_menu_add_roof_chimney,
     "add.roofWindow": m.editor_menu_add_roof_window,
     "add.balcony": m.editor_menu_add_balcony,
+    fillFace: m.editor_menu_fill_face,
+    clearFace: m.editor_menu_clear_face,
+    "wire.new": m.editor_wire_new,
+    "wire.unwire": m.editor_wire_unwire,
+    "wire.drop": m.editor_wire_drop,
+    "wire.unwired": m.editor_wire_unwired_select,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
-  } satisfies Record<Choice, () => string>;
+  } satisfies Record<Exclude<Choice, WireInto | WireAuto>, () => string>;
+
+  /** An item in words: a string by its name. */
+  function labelOf({ action, name = "" }: Item): string {
+    if (isWireInto(action)) return m.editor_wire_into({ name });
+
+    return isWireAuto(action) ? m.editor_wire_auto() : LABELS[action]();
+  }
 </script>
 
 <div
@@ -46,7 +69,13 @@
   style:left="min({menu.at[0]}px, calc(100% - 11rem))"
   style:top="min({menu.at[1]}px, calc(100% - 16rem))"
 >
-  {#each menu.items as { action, why } (action)}
+  {#if toWire > 0}
+    <p class="px-2.5 py-1.5 text-xs text-muted-foreground">
+      {m.editor_wire_selected({ count: toWire })}
+    </p>
+  {/if}
+  {#each menu.items as item (item.action)}
+    {@const { action, why } = item}
     {#if why === undefined}
       <Button
         variant="ghost"
@@ -57,12 +86,12 @@
           onact(action, "menu");
         }}
       >
-        {LABELS[action]()}
+        {labelOf(item)}
       </Button>
     {:else}
       <!-- Cannot be done here: it says why instead of being chosen. -->
       <div role="menuitem" aria-disabled="true" class="flex flex-col px-2.5 py-1.5">
-        <span class="text-muted-foreground">{LABELS[action]()}</span>
+        <span class="text-muted-foreground">{labelOf(item)}</span>
         <span class="text-xs text-muted-foreground">{worded(why)}</span>
       </div>
     {/if}

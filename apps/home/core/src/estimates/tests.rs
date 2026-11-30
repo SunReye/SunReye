@@ -58,12 +58,12 @@ async fn plant() -> Plant {
     let deye = Profile::load(include_str!("../../../../../profiles/deye-sg05lp3.json")).unwrap();
     let inverters: Inverters = std::iter::once((INVERTER, Arc::new(deye))).collect();
     let layouts = Layouts::new(storage.database(), inverters);
-    let module_type = layouts.add_module_type(datasheet()).await.unwrap().id;
     let string = |input, azimuth, modules| StringDraft {
         id: None,
         wiring: Wiring {
             name: format!("{input} {azimuth}"),
-            module_type,
+            datasheet: datasheet(),
+            module_type: None,
             device: INVERTER.0,
             input,
             modules,

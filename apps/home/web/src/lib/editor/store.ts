@@ -22,7 +22,7 @@ export function homeStore(core: Pick<Core, "saveDocument">): Store {
       const saved = await core.saveDocument(version);
 
       return "problem" in saved
-        ? { problem: saved.problem }
+        ? { problem: saved.problem, ...(saved.ids !== undefined && { modules: saved.ids }) }
         : { appliesFrom: saved.appliesFrom, warnings: warningsOf(saved) };
     },
   };

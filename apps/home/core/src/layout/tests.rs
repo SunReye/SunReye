@@ -14,7 +14,7 @@ struct Plant {
     _dir: tempfile::TempDir,
     _storage: Storage,
     layouts: Layouts,
-    module_type: u32,
+    module_type: super::ModuleType,
 }
 
 async fn plant() -> Plant {
@@ -47,8 +47,7 @@ async fn plant() -> Plant {
             bypass_diodes: 3,
         })
         .await
-        .unwrap()
-        .id;
+        .unwrap();
     Plant {
         _dir: dir,
         _storage: storage,
@@ -63,7 +62,8 @@ impl Plant {
             id,
             wiring: Wiring {
                 name: format!("input {input}"),
-                module_type: self.module_type,
+                datasheet: self.module_type.datasheet.clone(),
+                module_type: Some(self.module_type.id),
                 device: 1,
                 input,
                 modules,

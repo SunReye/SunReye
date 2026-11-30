@@ -12,6 +12,7 @@ import type {
   Template,
 } from "./names.d.ts";
 import type { ExtendFence } from "./ground.d.ts";
+import type { FieldHandle, ModuleOperation } from "./module.d.ts";
 import type { PointOperation } from "./points.d.ts";
 import type { Property } from "./property.d.ts";
 
@@ -107,7 +108,10 @@ export type Operation =
       readonly op: "move";
       /** Buildings, parts and points, moved as one group; or openings and balconies, each along its
        * own wall as far as the offset goes that way, and never to another; or roof chimneys, each
-       * in its face, dragged slid along its edge. */
+       * in its face, dragged slid along its edge; or modules, each named or of a field named,
+       * in their face's plane, each face's group snapped as Lay row's first module is, refused
+       * where one would not fit as `layRow` refuses a module. A roof item or a part moved onto
+       * modules removes those it covers. */
       readonly ids: readonly Id[];
       /** Along x and z. */
       readonly offset: readonly [number, number];
@@ -174,6 +178,7 @@ export type Operation =
         }
       | BalconyHandle
       | GroundHandle
+      | FieldHandle
     ))
   | {
       /** Makes one part of drawn lines: every closed loop of them is a face, the lines round them
@@ -202,7 +207,9 @@ export type Operation =
        * naming the buildings in the way) or lays a part onto another standing on its face
        * (`overlapping_part`, naming both). A box and a hedge add the angle to their rotation. */
       readonly op: "rotate";
-      /** Buildings, parts, points and ground items as one group; or roof items, each alone. */
+      /** Buildings, parts, points and ground items as one group; or roof items, each alone; or
+       * modules, each a quarter about its own centre for an odd number of whole quarters the
+       * angle rounds to, refused where one would not fit. A field does not turn (`wrong_kind`). */
       readonly ids: readonly Id[];
       /** x and z. */
       readonly centre: readonly [number, number];
@@ -281,4 +288,5 @@ export type Operation =
       readonly pitch: number;
     }
   | PointOperation
-  | ExtendFence;
+  | ExtendFence
+  | ModuleOperation;

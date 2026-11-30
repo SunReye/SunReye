@@ -257,8 +257,24 @@ One maximum-power-point tracker input of an inverter: the finest level at which 
 _Avoid_: PV1 (a vendor label), string
 
 **String**:
-Modules in series, wired to one MPPT input; they may sit on different roof faces. Strings on one input are in parallel. Without placed modules it has a typed module count, tilt and azimuth instead.
+Modules in series, wired to one MPPT input; they may sit on different roof faces. Strings on one input are in parallel. It is a scene-wired string or a typed string, never both.
 _Avoid_: Array, panel group
+
+**Scene-wired string**:
+A string holding placed modules in its wiring order: its module count, plane and module type are its modules'.
+_Avoid_: Placed string, drawn string
+
+**Typed string**:
+A string without placed modules: its module count, tilt and azimuth are typed on the Strings level, and it takes placed modules of its own module type only.
+_Avoid_: Form string, virtual string
+
+**String on no input**:
+A string that names no inverter or no MPPT input yet; listed apart and warned of. German UI: ohne Eingang.
+_Avoid_: Loose string, unwired string
+
+**Unwired module**:
+A placed module in no string.
+_Avoid_: Loose module, unstrung module
 
 **Wiring order**:
 The order a string runs through its modules, from its first.
@@ -323,6 +339,10 @@ _Avoid_: SVF, sky factor
 **Module type**:
 The datasheet values of one PV module model.
 _Avoid_: Panel model
+
+**Module library**:
+The admin's module types to pick from. A string carries its own module type, whether or not the library holds it.
+_Avoid_: Module types (for the library as a whole)
 
 **Inverter type**:
 The datasheet values of one inverter model, among them each MPPT input's limits; a device carries a copy.

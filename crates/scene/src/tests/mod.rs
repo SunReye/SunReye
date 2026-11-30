@@ -2,10 +2,12 @@
 
 mod alone;
 mod arms;
+mod auto_string;
 mod balconies;
 mod balcony_look;
 mod benchmark;
 mod car_places;
+mod checks;
 mod collide;
 mod delete;
 mod delete_point;
@@ -20,6 +22,8 @@ mod elements;
 mod existing_pv;
 mod face_notes;
 mod fences;
+mod field_resize;
+mod fill_face;
 mod fixed_face;
 mod free_lines;
 mod ground_free;
@@ -28,6 +32,13 @@ mod import_building;
 mod insert_point;
 mod items;
 mod kept;
+mod lay_row;
+mod module_fields;
+mod module_moves;
+mod module_places;
+mod module_set;
+mod module_turns;
+mod module_types;
 mod r#move;
 mod move_point;
 mod nearby;
@@ -57,9 +68,11 @@ mod rotate;
 mod set;
 mod set_overhang;
 mod set_pitch;
+mod setback;
 mod shading;
 mod specials;
 mod standing;
+mod strings;
 mod template_openings;
 mod templates;
 mod traced_dormers;
@@ -67,6 +80,7 @@ mod traced_valley;
 mod undo;
 mod valley;
 mod wire;
+mod wiring;
 
 /// A plan position: x and z.
 type Flat = [f64; 2];
@@ -135,6 +149,10 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
+        | Derived::ModuleType { .. }
+        | Derived::PvString { .. }
+        | Derived::ModuleField { .. }
+        | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
 }
@@ -159,6 +177,10 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::GroundSurface { .. }
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
+        | Derived::ModuleType { .. }
+        | Derived::PvString { .. }
+        | Derived::ModuleField { .. }
+        | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }
 }

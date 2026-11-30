@@ -1,4 +1,7 @@
+use std::collections::BTreeMap;
+
 use crate::scene::Scene;
+use crate::strings::Limits;
 use crate::{Code, Id, Warning};
 
 /// The scene an operation edits. The engine keeps it only if the operation goes through, and
@@ -10,6 +13,8 @@ pub struct Draft<'a> {
     /// It is a drag's preview: what the pointer takes past a wall's end or a face's edge is
     /// kept there (ADR 35), where a typed value would be refused.
     keeping: bool,
+    /// The profile limits of the inverters without a type, as the host handed them (ADR 34).
+    limits: Option<&'a BTreeMap<u32, Limits>>,
 }
 
 impl<'a> Draft<'a> {
@@ -19,7 +24,20 @@ impl<'a> Draft<'a> {
             next_id,
             warnings: Vec::new(),
             keeping: false,
+            limits: None,
         }
+    }
+
+    /// The same draft with the profile limits the host handed.
+    pub const fn handed(mut self, limits: &'a BTreeMap<u32, Limits>) -> Self {
+        self.limits = Some(limits);
+
+        self
+    }
+
+    /// The profile limits of the inverters without a type, by device.
+    pub const fn limits(&self) -> Option<&'a BTreeMap<u32, Limits>> {
+        self.limits
     }
 
     /// The same draft as a drag's preview, or not.

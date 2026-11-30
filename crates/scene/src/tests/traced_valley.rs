@@ -65,6 +65,10 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
             | Derived::Fence { .. }
+            | Derived::ModuleType { .. }
+            | Derived::PvString { .. }
+            | Derived::ModuleField { .. }
+            | Derived::Module { .. }
             | Derived::Point { .. } => None,
         });
 

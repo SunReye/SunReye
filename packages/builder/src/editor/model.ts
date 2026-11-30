@@ -4,7 +4,8 @@
 // drag's frames make nothing new on the GPU; the trim along the roof faces, drawn only; an item's
 // mesh run by run in the finishes the engine names (#945); a refusal's meshes in red and, in the
 // roof view, all but its face and the roof items on it at half opacity; the night light of its
-// lit panes (#946). It holds what the engine answered and nothing it could be asked for.
+// lit panes (#946); every module in one instanced draw (#957). It holds what the engine answered
+// and nothing it could be asked for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these, and an answer's meshes are typed arrays. */
 import type { Answer, Id, Mesh as Answered } from "@sunreye/scene";
 import {
@@ -19,6 +20,7 @@ import { clay, roofing } from "../scene/materials.ts";
 import { finished, PLAIN } from "./finished.ts";
 import { Glow } from "./glow.ts";
 import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
+import { ModuleDraw } from "./module-draw.ts";
 import { GroundLayers } from "./ground-layers.ts";
 import { isRoofItem } from "./roof-kinds.ts";
 import { outlineOf, surfaceOf, trimmed, type Outline, type Surface } from "./solids.ts";
@@ -50,6 +52,7 @@ export class Model {
   /** An item's materials, by `ITEM_FINISHES`, its lit panes the glow's. */
   readonly #item = itemMaterials(() => this.glow.pane);
   readonly #layers = new GroundLayers();
+  readonly modules = new ModuleDraw();
 
   /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
   readonly #tinted = new Map<string, MeshStandardMaterial>();
@@ -68,26 +71,28 @@ export class Model {
   /** Draws what an engine call changed: each changed mesh in place of the one of its id, and none
    * for an element that went or whose mesh is empty. True when the model is not as it was. */
   show({ changed, deleted }: Answer): boolean {
-    let moved = false;
+    const laid = this.modules.show({ changed, deleted }, this.group);
+    let moved = changed.meshes.size > 0;
 
     for (const [id, value] of changed.derived)
       if (isRoofItem(value)) this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 
-    for (const [id, mesh] of changed.meshes) {
-      moved = true;
-
-      if (mesh.indices.length === 0) this.#drop(id);
-      else if (!this.#refill(id, mesh)) {
-        this.#drop(id);
-        this.#add(id, mesh);
-      }
-    }
+    for (const [id, mesh] of changed.meshes) this.#redraw(id, mesh);
 
     if (moved) this.#moved();
 
-    return moved;
+    return moved || laid;
+  }
+
+  /** `mesh` drawn for `id`, in place where it can be; none where it is empty. */
+  #redraw(id: Id, mesh: Answered): void {
+    if (mesh.indices.length === 0) this.#drop(id);
+    else if (!this.#refill(id, mesh)) {
+      this.#drop(id);
+      this.#add(id, mesh);
+    }
   }
 
   /** What follows a change: the trim along the roofs, and the spill under the lit panes, which
@@ -109,14 +114,13 @@ export class Model {
     return changed;
   }
 
-  /** A refusal's meshes red, and in the roof view every mesh but its face's and its roof items'
-   * at half opacity.
-   * True when anything is drawn another way. */
+  /** A refusal's meshes red, and in the roof view all but its face's and roof items' faded. */
   paint(red: readonly Id[], face?: Id): boolean {
     if (red === this.#red && face === this.#face) return false;
 
     this.#red = red;
     this.#face = face;
+    this.modules.paint(red);
 
     for (const [id, solid] of this.solids) solid.material = this.#materialOf(id);
 
@@ -132,6 +136,7 @@ export class Model {
     for (const finish of [...Object.values(this.#finishes), ...this.#item]) finish.dispose();
 
     this.glow.dispose();
+    this.modules.dispose();
 
     for (const finish of this.#tinted.values()) finish.dispose();
   }

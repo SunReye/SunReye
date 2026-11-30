@@ -3,7 +3,7 @@
 // and the day move on.
 import { afterEach, beforeEach, expect, jest, setSystemTime, test } from "bun:test";
 import { connect } from "../api/core.ts";
-import { eachSeries, json, tally } from "../api/core.harness.ts";
+import { DATASHEET, eachSeries, json, tally } from "../api/core.harness.ts";
 import type { Visibility } from "../api/live.ts";
 import type { Day } from "./day.ts";
 import { followDay } from "./day-follow.ts";
@@ -25,7 +25,7 @@ const LAYOUT = {
       azimuth: 0,
       tilt: 30,
       loss: 0,
-      moduleType: 1,
+      datasheet: DATASHEET,
       modules: 10,
     },
   ],

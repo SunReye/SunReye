@@ -45,7 +45,6 @@
       | "timezone"
       | "statistics"
       | "forecasts"
-      | "moduleTypes"
       | "corrections"
       | "topology"
       | "series"

@@ -32,6 +32,7 @@
   "problem_layout_module_type": "A string names an unknown module type.",
   "problem_layout_value": "A value is outside its physical range.",
   "problem_layout_document": "The building model is in a format this core does not read.",
+  "problem_layout_module_place": "A module needs a new place: move it onto free roof inside the setback, or delete it.",
   "problem_topology_none": "No plant topology has been set up yet.",
   "problem_topology_tree": "The measurement points do not form one tree rooted at the grid connection.",
   "problem_topology_point": "A measurement point id is unknown or used twice.",

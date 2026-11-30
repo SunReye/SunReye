@@ -65,19 +65,22 @@ pub struct BatteryType {
     pub round_trip_efficiency: f64,
 }
 
+impl From<&MpptInput> for MpptLimits {
+    fn from(input: &MpptInput) -> Self {
+        Self {
+            max_current: input.max_current,
+            min_voltage: input.min_voltage,
+            max_voltage: input.max_voltage,
+            start_voltage: input.start_voltage,
+        }
+    }
+}
+
 impl InverterType {
     /// Each MPPT input's limits, in order.
     #[must_use]
     pub fn limits(&self) -> Vec<MpptLimits> {
-        self.inputs
-            .iter()
-            .map(|i| MpptLimits {
-                max_current: i.max_current,
-                min_voltage: i.min_voltage,
-                max_voltage: i.max_voltage,
-                start_voltage: i.start_voltage,
-            })
-            .collect()
+        self.inputs.iter().map(MpptLimits::from).collect()
     }
 
     /// Its AC rating and efficiency, for a year's run.

@@ -1,0 +1,96 @@
+// Why the engine refused or warned, and the limits a plant is over (ADRs 31, 34), as
+// `crates/scene` gives them.
+
+import type { Id } from "./names.d.ts";
+
+/** Why the engine refused, for the host to word. */
+export type Code =
+  | "above_wall_top"
+  | "collapsing_face"
+  | "crossed_setback"
+  | "crossing_face"
+  | "crown_on_ground"
+  | "door_off_ground"
+  | "drag_running"
+  | "duplicate_id"
+  | "fixed_face"
+  | "id_beyond_counter"
+  | "invalid_body"
+  | "invalid_colour"
+  | "invalid_key"
+  | "invalid_name"
+  | "invalid_number"
+  | "lacking_input"
+  | "malformed_document"
+  | "mixed_module_type"
+  | "negative_overhang"
+  | "no_base_edge"
+  | "no_drag"
+  | "no_equal_cut"
+  | "no_free_input"
+  | "no_module_type"
+  | "no_outline"
+  | "no_room"
+  | "no_unwired_module"
+  | "nothing_to_redo"
+  | "nothing_to_undo"
+  | "off_face"
+  | "on_no_input"
+  | "open_part"
+  | "other_operation"
+  | "over_maximum_current"
+  | "over_maximum_voltage"
+  | "over_window"
+  | "overhang_shrunk"
+  | "overlapping_balcony"
+  | "overlapping_module"
+  | "overlapping_opening"
+  | "overlapping_part"
+  | "overlapping_roof_item"
+  | "past_wall_end"
+  | "scene_wired"
+  | "too_few_points"
+  | "type_in_use"
+  | "touching_building"
+  | "under_start_voltage"
+  | "under_window"
+  | "unequal_strings"
+  | "unknown_field"
+  | "unknown_format_version"
+  | "unknown_id"
+  | "wrong_kind";
+
+/** The codes of a limit the plant is over, which only the check tells (ADR 34): they carry
+ * figures, so a host words them apart from a refusal's. */
+export type CheckCode = Extract<
+  Code,
+  | "lacking_input"
+  | "on_no_input"
+  | "over_maximum_current"
+  | "over_maximum_voltage"
+  | "over_window"
+  | "under_start_voltage"
+  | "under_window"
+  | "unequal_strings"
+>;
+
+/** A code and the elements it is about: why a call was refused or what it warned of. */
+export interface Notice {
+  readonly code: Exclude<Code, CheckCode>;
+  readonly ids: readonly Id[];
+}
+
+/** A limit the plant is over, which warns and never refuses (ADR 34). `ids` are the strings it
+ * concerns, those in parallel on an input for the input's; `device` and `input` are where they
+ * are wired, as far as they name them. The figure is volts or amperes, as the limit is: the
+ * string's cold open-circuit voltage against the inverter's maximum, its cold open-circuit
+ * voltage against the input's start voltage, its hot peak voltage under the window, its cold peak
+ * over it, and the strings' summed short-circuit current over the input's maximum. */
+export interface Check {
+  readonly code: CheckCode;
+  readonly ids: readonly Id[];
+  readonly device?: number;
+  readonly input?: number;
+  readonly figure?: number;
+  readonly limit?: number;
+}

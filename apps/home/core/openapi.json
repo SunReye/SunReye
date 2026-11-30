@@ -517,6 +517,7 @@
           "layout.module-type",
           "layout.value",
           "layout.document",
+          "layout.module-place",
           "car.size",
           "car.file",
           "car.uri",
@@ -789,6 +790,7 @@
         "type": "object"
       },
       "Datasheet": {
+        "additionalProperties": false,
         "description": "A PV module model's datasheet values.",
         "properties": {
           "bypassDiodes": {
@@ -1883,7 +1885,7 @@
       },
       "LayoutChange": {
         "additionalProperties": false,
-        "description": "A layout change: the scene from an instant on. The strings and the devices' types in force\nthen carry on. A member this core does not know is refused, not dropped (ADR 25).",
+        "description": "A layout change: the document from an instant on, the one writer of the strings and the\ndevices' types (ADR 34). A member this core does not know is refused, not dropped (ADR 25).",
         "properties": {
           "appliesFrom": {
             "description": "RFC 3339.",
@@ -2477,6 +2479,15 @@
           "code": {
             "$ref": "#/components/schemas/Code",
             "description": "A stable machine code, such as `auth.required`."
+          },
+          "ids": {
+            "description": "The layout document's elements at fault, by scene id, where the core can name them.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
           },
           "pointer": {
             "description": "The request body's member at fault, as an RFC 6901 JSON pointer such as\n`/strings/0/modules`, where the core can name it.",
@@ -3668,6 +3679,10 @@
             "format": "double",
             "type": "number"
           },
+          "datasheet": {
+            "$ref": "#/components/schemas/Datasheet",
+            "description": "The string's module type, by value (ADR 34): what its forecast and checks read."
+          },
           "device": {
             "description": "The inverter's device id.",
             "format": "int32",
@@ -3686,10 +3701,13 @@
             "type": "number"
           },
           "moduleType": {
-            "description": "A module type id.",
+            "description": "The library's module type a string stored before by-value types named, while its\ndatasheet is that one's; none for a string the document brought (ADR 34).",
             "format": "int32",
             "minimum": 0,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "modules": {
             "format": "int32",
@@ -3713,7 +3731,7 @@
         },
         "required": [
           "name",
-          "moduleType",
+          "datasheet",
           "device",
           "input",
           "modules",
@@ -5144,7 +5162,7 @@
             }
           }
         },
-        "summary": "The layout in force at an instant."
+        "summary": "The layout in force at an instant. Its document holds every string the version stores\n(ADR 34): one stored before the editor is written in, typed with its count and plane."
       },
       "put": {
         "operationId": "change_layout",
@@ -5178,7 +5196,7 @@
             }
           }
         },
-        "summary": "Changes the layout's scene from an instant on."
+        "summary": "Changes the layout from an instant on: its string rows are derived from the document."
       }
     },
     "/api/v1/live": {

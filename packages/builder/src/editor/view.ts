@@ -24,8 +24,9 @@ export interface View extends Shown, Shell, Picking, Toggles {
   readonly flying: boolean;
   /** The mode's handles the camera shows, in scene coordinates. */
   readonly handles: readonly Handle[];
-  /** What the mode waits for: an object picked, and in Resize and Edit shape only one. */
-  readonly asks?: "object";
+  /** What the mode waits for: an object picked, and in Resize and Edit shape only one; in Lay
+   * row a module type in the document, then a roof face. */
+  readonly asks?: "object" | "face" | "type";
   /** Each canvas's labels, by the host's name for it. */
   readonly labels: Readonly<Record<string, Labelled>>;
 }
@@ -63,6 +64,24 @@ const PARTS: readonly (keyof Parts)[] = [
 const unchanged = (before: Parts, after: Parts): boolean =>
   PARTS.every((part) => after[part] === before[part]);
 
+/** What `mode` waits for with `picking`'s selection: an object, one object, or Lay row's type
+ * where the document has none, else its face. */
+function asksOf(mode: Mode, picking: Picking, typed: boolean): View["asks"] {
+  if (mode === "layRow") return layRowAsks(picking, typed);
+
+  const { selection } = picking;
+  const several = SINGLE.includes(mode) && selection.length > 1;
+
+  return GRIPPED.includes(mode) && (selection.length === 0 || several) ? "object" : undefined;
+}
+
+/** What Lay row waits for: a module type where the document has none, else one roof face. */
+function layRowAsks({ inspected }: Picking, typed: boolean): View["asks"] {
+  if (!typed) return "type";
+
+  return inspected.length === 1 && inspected[0]?.kind === "face" ? undefined : "face";
+}
+
 function viewOf({
   mode,
   modes,
@@ -77,8 +96,7 @@ function viewOf({
   labels,
 }: Parts): View {
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
-  const several = SINGLE.includes(mode) && picking.selection.length > 1;
-  const asks = GRIPPED.includes(mode) && (picking.selection.length === 0 || several);
+  const asks = asksOf(mode, picking, saving.types.length > 0);
 
   return {
     mode,
@@ -90,9 +108,11 @@ function viewOf({
     ...presses,
     ...picking,
     ...shown,
+    // A press waiting to lift a module ticks as a finger held does.
+    holding: presses.holding || shown.waiting === true,
     handles: handlesOf(mode, moved, camera),
     labels,
-    ...(asks && { asks: "object" }),
+    ...(asks !== undefined && { asks }),
   };
 }
 

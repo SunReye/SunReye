@@ -102,7 +102,9 @@ export interface Bench {
 }
 
 /** What a test may open an editor with beside its document. */
-export type Benched = Partial<Pick<Opening, "canvases" | "views" | "filters" | "drafts">>;
+export type Benched = Partial<
+  Pick<Opening, "canvases" | "views" | "filters" | "drafts" | "library" | "devices">
+>;
 
 /** An editor on a fresh engine, opened on `document` where one is stored. */
 /** A store that asks the test for each Save's answer, noting each in `asked`. */

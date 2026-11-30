@@ -42,15 +42,20 @@ macro_rules! operations {
 // line in the list below: both in alphabetical order.
 mod add;
 mod add_roof_item;
+mod add_string;
+mod add_type;
 mod add_wall_item;
+mod auto_string;
 mod delete;
 mod delete_point;
 mod draw_line;
 mod draw_rectangle;
 mod duplicate;
 mod extend_fence;
+mod fill_face;
 mod import_building;
 mod insert_point;
+mod lay_row;
 mod r#move;
 mod move_point;
 mod place_dormer;
@@ -62,19 +67,26 @@ mod rotate;
 mod set;
 mod set_overhang;
 mod set_pitch;
+mod unwire;
+mod wire;
 
 operations! {
     add::Add,
     add_roof_item::AddRoofItem,
+    add_string::AddString,
+    add_type::AddType,
     add_wall_item::AddWallItem,
+    auto_string::AutoString,
     delete::Delete,
     delete_point::DeletePoint,
     draw_line::DrawLine,
     draw_rectangle::DrawRectangle,
     duplicate::Duplicate,
     extend_fence::ExtendFence,
+    fill_face::FillFace,
     import_building::ImportBuilding,
     insert_point::InsertPoint,
+    lay_row::LayRow,
     r#move::Move,
     move_point::MovePoint,
     place_dormer::PlaceDormer,
@@ -86,13 +98,17 @@ operations! {
     set::Set,
     set_overhang::SetOverhang,
     set_pitch::SetPitch,
+    unwire::Unwire,
+    wire::Wire,
 }
 
 pub use add::{Object, Place};
+pub use add_type::NewType;
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
 pub use place_template::{LHouse, Template};
 pub use set::Property;
+pub use wire::WireInto;
 
 impl Operation {
     /// The elements it moves or reshapes, as it names them; not those it only places onto, as a
@@ -122,19 +138,27 @@ impl Operation {
                 | Resize::Railing { id, .. }
                 | Resize::Floor { id, .. }
                 | Resize::Radius { id, .. }
-                | Resize::Length { id, .. },
+                | Resize::Length { id, .. }
+                | Resize::Field { id, .. },
             ) => vec![*id],
             Self::Add(_)
             | Self::AddRoofItem(_)
+            | Self::AddString(_)
+            | Self::AddType(_)
             | Self::AddWallItem(_)
+            | Self::AutoString(_)
             | Self::DrawLine(_)
             | Self::DrawRectangle(_)
+            | Self::FillFace(_)
             // A copy is new: its originals stay where they are.
             | Self::Duplicate(_)
             | Self::ImportBuilding(_)
+            | Self::LayRow(_)
             | Self::PlaceDormer(_)
             | Self::PlaceRoof(_)
             | Self::PlaceTemplate(_)
+            | Self::Unwire(_)
+            | Self::Wire(_)
             // What it sets reshapes nothing.
             | Self::Set(_) => Vec::new(),
         }

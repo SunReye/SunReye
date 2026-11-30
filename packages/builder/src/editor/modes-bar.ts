@@ -8,6 +8,7 @@ import type { Component } from "svelte";
 import { m } from "../paraglide/messages.js";
 import { DRAWING_MODES } from "./drawing-modes.ts";
 import type { Mode } from "./filter.ts";
+import { MODULE_BAR } from "./module-bar.ts";
 
 export const MODES = [
   ["select", m.editor_mode_select, MousePointer2],
@@ -16,4 +17,5 @@ export const MODES = [
   ["resize", m.editor_mode_resize, Scaling],
   ["editShape", m.editor_mode_edit_shape, PenLine],
   ...DRAWING_MODES,
+  ...MODULE_BAR,
 ] as const satisfies readonly (readonly [Mode, () => string, Component])[];

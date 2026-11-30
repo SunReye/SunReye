@@ -1,0 +1,153 @@
+// The Strings level (#959, #960): each inverter's inputs, an input without a string saying so, a
+// string on no input under "Ohne Eingang"; a string added, picked and deleted from its buttons;
+// the modules in no string counted and selected, and a face holding some auto-strung. The
+// controller's own cases are `strings.test.ts` and `wire-steps.test.ts`.
+import "../../app.css";
+import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { render } from "vitest-browser-svelte";
+import EditorStrings from "../../../../../../packages/builder/src/editor/EditorStrings.svelte";
+import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
+import type { Wiring } from "../../../../../../packages/builder/src/editor/strings.ts";
+
+const SOUTH = {
+  id: 3,
+  colour: "var(--chart-1)",
+  count: 16,
+  values: { kind: "string", name: "Süd", device: 1, input: 1, loss: 0, count: 16, modules: [] },
+} as const;
+
+const NEW = {
+  id: 4,
+  colour: "var(--chart-2)",
+  values: { kind: "string", name: "Neu", loss: 0, modules: [] },
+} as const;
+
+const WIRING: Wiring = {
+  inverters: [
+    {
+      device: 1,
+      name: "Deye",
+      inputs: [
+        { input: 1, strings: [SOUTH] },
+        { input: 2, strings: [] },
+      ],
+    },
+  ],
+  onNoInput: [NEW],
+  strings: [SOUTH, NEW],
+  devices: [{ id: 1, name: "Deye", inputs: 2 }],
+  types: [],
+  unwired: [],
+  unwiredFaces: [],
+};
+
+/** What the level was asked for: its entries, the rows clicked and its actions. */
+function rendered(wiring: Wiring) {
+  const entered: Entry[] = [];
+  const selected: number[] = [];
+  const acted: string[] = [];
+
+  const shown = render(EditorStrings, {
+    wiring,
+    onact: (action: string) => {
+      acted.push(action);
+    },
+    onenter: (entry: Entry) => {
+      entered.push(entry);
+    },
+    onselect: (id: number) => {
+      selected.push(id);
+    },
+  });
+
+  return { entered, selected, acted, shown };
+}
+
+test("each input lists its strings or says it has none, and a string on no input lists apart", async () => {
+  const { entered, shown } = rendered(WIRING);
+
+  await shown;
+  await expect.element(page.getByRole("heading", { name: "Eingang 1" })).toBeVisible();
+  await expect.element(page.getByText("Kein String")).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Ohne Eingang" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Süd 16 Module" })).toBeVisible();
+  expect(entered).toEqual([]);
+});
+
+test("a string is added, its row clicked picks it, and picked it shows its values and is deleted", async () => {
+  const { entered, selected, shown } = rendered({ ...WIRING, picked: 4 });
+
+  await shown;
+  await page.getByRole("button", { name: "String hinzufügen" }).click();
+  await page.getByRole("button", { name: "Süd 16 Module" }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Neu", exact: true }))
+    .toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Neu löschen" }).click();
+
+  expect(selected).toEqual([3]);
+  expect(entered).toEqual([{ addString: "String 3" }, { deleteString: 4 }]);
+});
+
+test("the last row counts the modules in no string and selects them, and a face holding some is auto-strung", async () => {
+  const { acted, shown } = rendered({
+    ...WIRING,
+    unwired: [15, 16, 17],
+    unwiredFaces: [{ face: 11, number: 1, modules: 3 }],
+  });
+
+  await shown;
+  await page.getByRole("button", { name: "3 Module ohne String" }).click();
+  await page
+    .getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" })
+    .click();
+
+  expect(acted).toEqual(["wire.unwired", "wire.auto.11"]);
+});
+
+const OVER = {
+  ...SOUTH,
+  checks: [
+    { code: "over_maximum_voltage", ids: [3], device: 1, input: 1, figure: 835.299_66, limit: 800 },
+  ],
+} as const;
+
+const ON_NO_INPUT = { ...NEW, checks: [{ code: "on_no_input", ids: [4] }] } as const;
+
+/** The level with a string over its inverter's maximum, two in parallel of unequal length, and
+ * one on no input. */
+const CHECKED: Wiring = {
+  ...WIRING,
+  inverters: [
+    {
+      device: 1,
+      name: "Deye",
+      inputs: [
+        {
+          input: 1,
+          strings: [OVER],
+          checks: [{ code: "unequal_strings", ids: [3, 5], device: 1, input: 1 }],
+        },
+        { input: 2, strings: [] },
+      ],
+    },
+  ],
+  onNoInput: [ON_NO_INPUT],
+  strings: [OVER, ON_NO_INPUT, { ...SOUTH, id: 5, count: 15 }],
+};
+
+test("a string over a limit shows a line beside it, an input over one a line beside the input, naming figure and limit", async () => {
+  await rendered(CHECKED).shown;
+
+  const over =
+    "Leerlaufspannung bei −10 °C: 835,3 V, über der maximalen Eingangsspannung des Wechselrichters von 800,0 V.";
+
+  await expect.element(page.getByText(over)).toBeVisible();
+  await expect
+    .element(page.getByText("Die parallelen Strings haben verschieden viele Module: 16, 15."))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Auf keinem Eingang: Seine Leistung zählt für keinen."))
+    .toBeVisible();
+});

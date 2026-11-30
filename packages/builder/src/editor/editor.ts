@@ -6,11 +6,13 @@ import {
   chordOf,
   isStep,
   isToggle,
+  isWireAction,
   KEYS,
   offers,
   type Action,
   type KeyInput,
   type Taken,
+  type WireAction,
 } from "./keys.ts";
 import type { ChosenMode, Desk, Modifiers, PointerInput } from "./mode.ts";
 import { builtOf, GRIPPED, isMode, MODES } from "./modes.ts";
@@ -155,6 +157,7 @@ export class Editor {
     if (isToggle(action)) this.#pointing.toggle(action);
     else if (action === "alignView") this.#parts.views.align();
     else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, menu));
+    else if (isWireAction(action)) this.#wire(action);
     else this.#taken(action);
 
     this.#publish();
@@ -175,7 +178,9 @@ export class Editor {
 
     const { views, surfaces } = this.#parts;
 
-    if (surfaces.listing.select(id)?.kind === "face") views.roof(views.first, id);
+    // A string's row picks it, and enters Wire where the filter offers it.
+    if (surfaces.listing.stringing.pick(id)) this.#wire();
+    else if (surfaces.listing.select(id)?.kind === "face") views.roof(views.first, id);
 
     this.#publish();
   }
@@ -198,9 +203,20 @@ export class Editor {
     else this.#chosen.forget?.();
   }
 
+  /** Enters Wire where the editor is in another mode, and has it take `action`. */
+  #wire(action?: WireAction): void {
+    if (!this.#modes.includes("wire")) return;
+
+    if (this.#mode !== "wire") this.#choose("wire");
+
+    if (action !== undefined) this.#chosen.act?.(action, this.#desk(this.#parts.views.first));
+  }
+
   /** Whether `action` is offered here: by the cameras, the surfaces or the filter's modes. */
   #offers(action: Action): boolean {
     if (isToggle(action)) return true;
+
+    if (isWireAction(action)) return this.#modes.includes("wire");
 
     if (action === "alignView") return this.#parts.views.aligning;
 

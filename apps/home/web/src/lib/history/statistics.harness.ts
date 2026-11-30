@@ -6,6 +6,7 @@ import { eachSeries, json } from "../api/core.harness.ts";
 import { iso } from "../range/calendar.ts";
 import StatisticsScreen from "./StatisticsScreen.svelte";
 import { at, rollups, series, TODAY } from "./statistics.series.ts";
+import { DATASHEET } from "../editor/modules.harness.ts";
 
 const H = 3_600_000;
 const DAY = 24 * H;
@@ -19,7 +20,7 @@ const WIRING = {
   azimuth: 0,
   tilt: 30,
   loss: 0,
-  moduleType: 1,
+  datasheet: { ...DATASHEET, pmax: 400 },
   modules: 10,
   optimized: 0,
 };
@@ -228,7 +229,6 @@ const READS = new Map<string, (q: Query, href: string) => Response>(
           ...WIRING,
         })),
       }),
-    "module-types": () => Response.json({ moduleTypes: [{ id: 1, pmax: 400 }] }),
     corrections: () => json("CorrectionList", { inputs: [] }),
     payback,
     records,

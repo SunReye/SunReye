@@ -79,6 +79,26 @@ impl Frame {
         Self::of(pieces)
     }
 
+    /// The face's tilt and azimuth in degrees (ADR 17): the azimuth 0 facing south, −90 east,
+    /// 90 west; a level face's 0.
+    pub fn plane(&self) -> (f64, f64) {
+        let steep = self.rise[0].hypot(self.rise[1]);
+
+        if steep <= ALIGNED {
+            return (0.0, 0.0);
+        }
+
+        // It faces downhill; +x is east, +z south.
+        let [x, z] = [-self.rise[0] / steep, -self.rise[1] / steep];
+
+        (steep.atan().to_degrees(), (-x).atan2(z).to_degrees())
+    }
+
+    /// The face's convex pieces seen from above.
+    pub fn pieces(&self) -> &[Vec<Flat>] {
+        &self.pieces
+    }
+
     /// The face's height over the plan position `at`, on its plane.
     pub fn height(&self, [x, z]: Flat) -> f64 {
         let [cx, cy, cz] = self.corner;

@@ -13,7 +13,9 @@ import type {
   WallSpot,
 } from "./operation.d.ts";
 import type { Engine } from "./calls.d.ts";
+import type { Notice } from "./codes.d.ts";
 import type { GroundValues } from "./ground.d.ts";
+import type { ModuleDerived } from "./module.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
 import type { OpeningValues } from "./opening.d.ts";
@@ -25,6 +27,10 @@ export type * from "./calls.d.ts";
 export type * from "./ground.d.ts";
 
 export type * from "./opening.d.ts";
+
+export type * from "./module.d.ts";
+
+export type * from "./codes.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -75,6 +81,9 @@ export type Derived =
        * without. */
       readonly covering?: Covering;
       readonly pitchConfirmed?: boolean;
+      /** Metres modules keep from its edges and from the wall lines of the parts on it: its own,
+       * else 0.3. */
+      readonly setback: number;
     }
   /** The points an edge runs between, and how far. */
   | {
@@ -99,58 +108,14 @@ export type Derived =
   | RoofItemValues
   | RoofItemDerived
   | BalconyValues
-  | GroundValues;
+  | GroundValues
+  | ModuleDerived;
 
 /** Meshes and derived values by element id: a roof face's mesh under the face's id, a wall's
  * under its wall-line edge's. */
 export interface Reading {
   readonly meshes: ReadonlyMap<Id, Mesh>;
   readonly derived: ReadonlyMap<Id, Derived>;
-}
-
-/** Why the engine refused, for the host to word. */
-export type Code =
-  | "above_wall_top"
-  | "collapsing_face"
-  | "crossing_face"
-  | "crown_on_ground"
-  | "door_off_ground"
-  | "drag_running"
-  | "duplicate_id"
-  | "fixed_face"
-  | "id_beyond_counter"
-  | "invalid_body"
-  | "invalid_colour"
-  | "invalid_name"
-  | "invalid_number"
-  | "malformed_document"
-  | "negative_overhang"
-  | "no_base_edge"
-  | "no_drag"
-  | "no_outline"
-  | "no_room"
-  | "nothing_to_redo"
-  | "nothing_to_undo"
-  | "off_face"
-  | "open_part"
-  | "other_operation"
-  | "overhang_shrunk"
-  | "overlapping_balcony"
-  | "overlapping_opening"
-  | "overlapping_part"
-  | "overlapping_roof_item"
-  | "past_wall_end"
-  | "too_few_points"
-  | "touching_building"
-  | "unknown_field"
-  | "unknown_format_version"
-  | "unknown_id"
-  | "wrong_kind";
-
-/** A code and the elements it is about. */
-export interface Notice {
-  readonly code: Code;
-  readonly ids: readonly Id[];
 }
 
 /** What a call changed: the changed meshes and the touched elements' values. An empty mesh is
@@ -180,6 +145,9 @@ export interface Rectangle {
 /** A place in the scene: x, y, z. */
 export type Position = readonly [x: number, y: number, z: number];
 
+/** A triangle's three corners. */
+export type Triangle = readonly [Position, Position, Position];
+
 /** A plan position: x and z. */
 export type Flat = readonly [x: number, z: number];
 
@@ -201,6 +169,8 @@ export interface Hit {
   readonly at: Position;
   /** On a wall: where. */
   readonly wallSpot?: WallSpot;
+  /** On a module: its field. A module's part is its face's. */
+  readonly field?: Id;
 }
 
 /** A place on a level and how far around it to look. */
@@ -246,7 +216,11 @@ export type ElementKind =
   | "obstacle"
   | "groundSurface"
   | "carPlace"
-  | "fence";
+  | "fence"
+  | "moduleType"
+  | "moduleField"
+  | "module"
+  | "string";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -263,8 +237,10 @@ export interface Element {
   /** An opening's, an obstacle's: which it is. */
   readonly opening?: OpeningKind;
   readonly obstacle?: ObstacleKind;
-  /** A building's name, where it has one. */
+  /** A building's name, where it has one; a module type's; a string's. */
   readonly name?: string;
+  /** A module's: the field it is in. */
+  readonly field?: Id;
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

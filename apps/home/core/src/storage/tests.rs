@@ -863,3 +863,190 @@ async fn paused_time_holds_while_the_storage_thread_works() {
     pending.abort();
     assert_eq!(start.elapsed(), Duration::ZERO);
 }
+
+/// A file at migration 42 holding three versions: a house with an inverter type, a battery type
+/// with no document, and an empty document; `house`'s and the types' JSON.
+fn seed_types_at_42(path: &std::path::Path) -> (sunreye_scene::Engine, String, &'static str) {
+    let old = rusqlite::Connection::open(path).unwrap();
+    for sql in &super::thread::MIGRATIONS[..42] {
+        old.execute_batch(sql).unwrap();
+    }
+    old.pragma_update(None, "user_version", 42).unwrap();
+    let input = r#"{"maxCurrent":16.0,"minVoltage":120.0,"maxVoltage":550.0,"startVoltage":150.0}"#;
+    let inverter = format!(
+        r#"{{"maker":"Maker","model":"X6","maxInputVoltage":600.0,"acRating":6000.0,"efficiency":97.5,"inputs":[{input}]}}"#
+    );
+    let battery = r#"{"maker":"Maker","model":"B10","usableCapacity":9600.0,"chargePower":5000.0,"dischargePower":6000.0,"roundTripEfficiency":95.0}"#;
+    let mut house = sunreye_scene::Engine::default();
+    house
+        .apply(
+            &serde_json::from_value(serde_json::json!({
+                "op": "drawRectangle", "corners": [[0.0, 0.0], [4.0, -3.0]], "eaveHeight": 3.0,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    old.execute(
+        "INSERT INTO layout (id, applies_from, changed, actor) VALUES
+           (1, 0, 0, 'admin'), (2, 86400, 0, 'admin'), (3, 172800, 0, 'admin')",
+        [],
+    )
+    .unwrap();
+    old.execute(
+        "INSERT INTO layout_document (layout, document) VALUES (1, ?1), (3, ?2)",
+        [
+            house.save().unwrap(),
+            sunreye_scene::Engine::default().save().unwrap(),
+        ],
+    )
+    .unwrap();
+    old.execute(
+        "INSERT INTO layout_types (layout, types) VALUES (1, ?1), (2, ?2)",
+        [
+            format!(r#"{{"inverterTypes":{{"7":{inverter}}}}}"#),
+            format!(r#"{{"batteryTypes":{{"8":{battery}}}}}"#),
+        ],
+    )
+    .unwrap();
+    drop(old);
+    (house, inverter, battery)
+}
+
+/// The devices' types a version stored beside its document move into it (ADR 34); a version
+/// without a document gains one holding only them.
+#[tokio::test]
+async fn layout_types_move_into_their_documents_on_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("core.sqlite");
+    let (house, inverter, battery) = seed_types_at_42(&path);
+
+    let storage = Storage::open(&path, epoch(), "UTC", &Bus::default()).unwrap();
+    let layouts =
+        crate::layout::Layouts::new(storage.database(), crate::layout::Inverters::default());
+    let versions = layouts.versions().await.unwrap();
+    let loaded = |at: usize| {
+        let mut engine = sunreye_scene::Engine::default();
+        engine
+            .load(versions[at].document.as_deref().unwrap())
+            .unwrap();
+        engine
+    };
+    let parsed = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+
+    assert_eq!(versions.len(), 3);
+    assert_eq!(loaded(0).elements().len(), house.elements().len());
+    assert_eq!(
+        serde_json::to_value(&versions[0].types.inverter_types[&7]).unwrap(),
+        parsed(&inverter)
+    );
+    assert_eq!(
+        serde_json::to_value(&loaded(1).types().battery_types[&8]).unwrap(),
+        parsed(battery)
+    );
+    assert!(loaded(2).types().inverter_types.is_empty());
+    let tables: i64 = rusqlite::Connection::open(&path)
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'layout_types'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(tables, 0);
+}
+
+/// A plant at staging's schema (42 migrations), two library types and three string rows over
+/// two versions, opened by this build.
+fn upgraded(dir: &Path) -> (Storage, crate::layout::Layouts) {
+    let path = dir.join("core.sqlite");
+    let old = rusqlite::Connection::open(&path).unwrap();
+    for sql in &super::thread::MIGRATIONS[..42] {
+        old.execute_batch(sql).unwrap();
+    }
+    old.pragma_update(None, "user_version", 42).unwrap();
+    old.execute_batch(
+        "INSERT INTO module_type (name, pmax, vmp, imp, voc, isc, power_coefficient,
+           voltage_coefficient, current_coefficient, width, height, bypass_diodes)
+         VALUES ('a', 400, 34, 11.76, 41, 12.5, -0.35, -0.27, 0.05, 1.134, 1.722, 3),
+                ('b', 440, 34.38, 12.8, 40.82, 13.92, -0.26, -0.22, 0.05, 1.134, 1.757, 3);
+         INSERT INTO pv_string DEFAULT VALUES;
+         INSERT INTO pv_string DEFAULT VALUES;
+         INSERT INTO layout (applies_from, changed, actor) VALUES (100, 1, 'admin'),
+           (200, 2, 'admin');
+         INSERT INTO layout_string (layout, string, name, module_type, device, input, modules,
+           optimized, tilt, azimuth, loss)
+         VALUES (1, 1, 'south', 1, 1, 1, 16, 0, 35, 0, 2),
+                (2, 1, 'south', 1, 1, 1, 16, 0, 35, 0, 2),
+                (2, 2, 'north', 2, 1, 2, 14, 4, 30, 180, 1.5);",
+    )
+    .unwrap();
+    drop(old);
+
+    let storage = Storage::open(&path, epoch(), "UTC", &Bus::default()).unwrap();
+    let profile = include_str!("../../../../../profiles/deye-sg05lp3.json");
+    let profile = sunreye_profile::Profile::load(profile).unwrap();
+    let inverters: crate::layout::Inverters =
+        std::iter::once((DeviceId(1), std::sync::Arc::new(profile))).collect();
+    let layouts = crate::layout::Layouts::new(storage.database(), inverters);
+    (storage, layouts)
+}
+
+/// A plant upgraded from staging's schema keeps each string's module type, now by value
+/// (ADR 34, amended 2026-11-30): copied from the library row it named, which it still names.
+#[tokio::test]
+async fn a_stored_string_keeps_its_module_type_by_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_storage, layouts) = upgraded(dir.path());
+
+    let versions = layouts.versions().await.unwrap();
+    let library = layouts.module_types().await.unwrap();
+
+    let typed: Vec<(u32, Option<u32>, &str)> = versions
+        .iter()
+        .flat_map(|v| &v.strings)
+        .map(|s| (s.id, s.wiring.module_type, s.wiring.datasheet.name.as_str()))
+        .collect();
+    assert_eq!(
+        typed,
+        [(1, Some(1), "a"), (1, Some(1), "a"), (2, Some(2), "b")]
+    );
+    for string in versions.iter().flat_map(|v| &v.strings) {
+        let named = library
+            .iter()
+            .find(|m| Some(m.id) == string.wiring.module_type);
+        assert_eq!(Some(&string.wiring.datasheet), named.map(|m| &m.datasheet));
+    }
+    let north = &versions[1].strings[1].wiring;
+    assert_eq!(
+        (
+            north.name.as_str(),
+            north.device,
+            north.input,
+            north.modules,
+            north.optimized
+        ),
+        ("north", 1, 2, 14, 4)
+    );
+    assert_eq!((north.tilt, north.azimuth, north.loss), (30.0, 180.0, 1.5));
+}
+
+/// The served document of an upgraded plant, saved again, stores nothing new and adds nothing
+/// to the library.
+#[tokio::test]
+async fn an_upgraded_plants_served_document_saved_again_stores_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_storage, layouts) = upgraded(dir.path());
+    let at = UNIX_EPOCH + Duration::from_secs(200);
+    let served = layouts.served(at).await.unwrap().unwrap();
+    let mut changes = layouts.changes();
+    changes.mark_unchanged();
+
+    let saved = layouts
+        .draw(at, served.document.as_deref().unwrap(), at)
+        .await
+        .unwrap();
+
+    assert_eq!(saved.strings, served.strings);
+    assert!(!changes.has_changed().unwrap(), "nothing new is stored");
+    assert_eq!(layouts.module_types().await.unwrap().len(), 2);
+}

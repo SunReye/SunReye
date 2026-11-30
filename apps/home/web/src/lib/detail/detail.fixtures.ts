@@ -1,4 +1,6 @@
 // Fixed answers of the detail sheet tests' fake core (ADR 21).
+import { DATASHEET } from "../editor/modules.harness.ts";
+
 export const INVERTER = "1";
 
 export const PLANT = "4294967294";
@@ -90,3 +92,19 @@ export function statistics(device: string, series: string | null, from: string):
 
   return Response.json({ points: [rollup(at, watts)], period: "hour" });
 }
+
+const WIRING = {
+  device: 1,
+  input: 1,
+  azimuth: 0,
+  tilt: 30,
+  loss: 0,
+  datasheet: { ...DATASHEET, pmax: 300 },
+  modules: 10,
+};
+
+/** The layout's two strings on input 1, of 300 W modules. */
+export const STRINGS = [
+  { id: 1, name: "Süd", optimized: 0, ...WIRING },
+  { id: 2, name: "Nord", optimized: 0, ...WIRING },
+];

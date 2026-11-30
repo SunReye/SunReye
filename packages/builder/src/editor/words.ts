@@ -3,11 +3,14 @@
 import { m } from "../paraglide/messages.js";
 import type { Locale } from "../paraglide/runtime.js";
 import type { Why } from "./menu.ts";
+import type { Unkept } from "./session.ts";
+import type { FaceCount } from "./strings.ts";
 
 const WORDS = {
   above_wall_top: m.editor_refusal_above_wall_top,
   collapsing_face: m.editor_refusal_collapsing_face,
   crossing_face: m.editor_refusal_crossing_face,
+  crossed_setback: m.editor_refusal_crossed_setback,
   crown_on_ground: m.editor_refusal_crown_on_ground,
   door_off_ground: m.editor_refusal_door_off_ground,
   drag_running: m.editor_refusal_drag_running,
@@ -16,14 +19,20 @@ const WORDS = {
   id_beyond_counter: m.editor_refusal_id_beyond_counter,
   invalid_body: m.editor_refusal_invalid_body,
   invalid_colour: m.editor_refusal_invalid_colour,
+  invalid_key: m.editor_refusal_invalid_key,
   invalid_name: m.editor_refusal_invalid_name,
   invalid_number: m.editor_refusal_invalid_number,
   malformed_document: m.editor_refusal_malformed_document,
+  mixed_module_type: m.editor_refusal_mixed_module_type,
   negative_overhang: m.editor_refusal_negative_overhang,
   no_base_edge: m.editor_refusal_no_base_edge,
   no_drag: m.editor_refusal_no_drag,
+  no_equal_cut: m.editor_refusal_no_equal_cut,
+  no_free_input: m.editor_refusal_no_free_input,
+  no_module_type: m.editor_refusal_no_module_type,
   no_outline: m.editor_refusal_no_outline,
   no_room: m.editor_refusal_no_room,
+  no_unwired_module: m.editor_refusal_no_unwired_module,
   nothing_to_redo: m.editor_refusal_nothing_to_redo,
   nothing_to_undo: m.editor_refusal_nothing_to_undo,
   off_face: m.editor_refusal_off_face,
@@ -32,10 +41,13 @@ const WORDS = {
   overhang_shrunk: m.editor_refusal_overhang_shrunk,
   overlapping_opening: m.editor_refusal_overlapping_opening,
   overlapping_balcony: m.editor_refusal_overlapping_balcony,
+  overlapping_module: m.editor_refusal_overlapping_module,
   overlapping_roof_item: m.editor_refusal_overlapping_roof_item,
   overlapping_part: m.editor_refusal_overlapping_part,
   past_wall_end: m.editor_refusal_past_wall_end,
+  scene_wired: m.editor_refusal_scene_wired,
   too_few_points: m.editor_refusal_too_few_points,
+  type_in_use: m.editor_refusal_type_in_use,
   touching_building: m.editor_refusal_touching_building,
   unknown_field: m.editor_refusal_unknown_field,
   unknown_format_version: m.editor_refusal_unknown_format_version,
@@ -48,3 +60,33 @@ const WORDS = {
 /** Why, in the app's language or `locale`. */
 export const worded = (why: Why, locale?: Locale): string =>
   WORDS[why]({}, locale === undefined ? {} : { locale });
+
+/** Why a Save was not kept, in the app's language or `locale`: how many modules need a new
+ * place and on which roof faces where it names them, else the core's code in the host's words
+ * (`refusal`), else that the core was not reached. */
+export function unkeptWords(
+  { problem }: Unkept,
+  misplaced: readonly FaceCount[] | undefined,
+  refusal: (code: string) => string,
+  locale?: Locale,
+): string {
+  const options = locale === undefined ? {} : { locale };
+
+  if (misplaced !== undefined && misplaced.length > 0) {
+    const count = misplaced.reduce((sum, { modules }) => sum + modules, 0);
+    const faces = misplaced.map(({ number }) => number).join(", ");
+
+    return m.editor_save_misplaced({ count, faces }, options);
+  }
+
+  return problem === undefined ? m.editor_save_lost({}, options) : refusal(problem);
+}
+
+/** A module's orientations as the inspector offers them, in the language spoken now. */
+export const orientationChoices = (): readonly {
+  readonly value: "portrait" | "landscape";
+  readonly label: string;
+}[] => [
+  { value: "portrait", label: m.editor_orientation_portrait() },
+  { value: "landscape", label: m.editor_orientation_landscape() },
+];

@@ -26,7 +26,6 @@ export type StatisticsCore = Readonly<
     | "payback"
     | "layout"
     | "capabilities"
-    | "moduleTypes"
     | "corrections"
     | "records"
     | "batteryCapacity"
@@ -121,7 +120,6 @@ export class Statistics {
 
   readonly rows = $derived(
     stringRows(this.facts?.strings ?? [], {
-      pmax: (type) => this.facts?.peaks.get(type),
       kwh: () => null,
       corrections: this.facts?.corrections ?? [],
     }),

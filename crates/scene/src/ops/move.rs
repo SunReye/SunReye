@@ -5,6 +5,7 @@ use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::lying;
+use crate::modules;
 use crate::scene::Scene;
 use crate::{Code, Id, Refusal};
 use crate::{ground, items};
@@ -31,6 +32,12 @@ impl Move {
 
         if !(x.is_finite() && z.is_finite() && self.up.is_finite()) {
             return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        let (modules, others) = modules::spread(draft.scene, &self.ids);
+
+        if !modules.is_empty() {
+            return self.modules(draft, &modules, &others);
         }
 
         let lain = lying::among(draft.scene, &self.ids);
@@ -114,6 +121,25 @@ impl Move {
 
         shape::untouched(draft.scene, &moved, &touching)?;
         shape::unlapped(draft.scene, &moved, &overlapping)
+    }
+
+    /// Moves the modules `laid` (ADR 31), named or of a field named, in their faces' plane:
+    /// alone, and up no wall.
+    fn modules(&self, draft: &mut Draft<'_>, laid: &[Id], others: &[Id]) -> Result<(), Refusal> {
+        selection::known(draft.scene, others)?;
+
+        if !others.is_empty() || self.up != 0.0 {
+            return Err(Refusal {
+                code: Code::WrongKind,
+                ids: if others.is_empty() {
+                    laid.to_vec()
+                } else {
+                    others.to_vec()
+                },
+            });
+        }
+
+        modules::moving::moved(draft.scene, laid, self.offset)
     }
 
     /// Moves the roof items `lain` (ADR 35), each in its own face: alone, and up no wall.

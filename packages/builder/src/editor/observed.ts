@@ -15,11 +15,16 @@ import type {
   Reading,
   Rectangle,
   Refused,
+  Triangle,
 } from "@sunreye/scene";
 
 /** One call of the engine and what it answered. */
 export type Call =
-  | { readonly name: "load"; readonly args: readonly [string]; readonly result: Answer | Refused }
+  | {
+      readonly name: "load";
+      readonly args: readonly [string];
+      readonly result: Answer | Refused;
+    }
   | {
       readonly name: "apply" | "begin" | "preview";
       readonly args: readonly [Operation];
@@ -30,7 +35,11 @@ export type Call =
       readonly args: readonly [];
       readonly result: Answer | Refused;
     }
-  | { readonly name: "save"; readonly args: readonly []; readonly result: string | Refused }
+  | {
+      readonly name: "save";
+      readonly args: readonly [];
+      readonly result: string | Refused;
+    }
   | {
       readonly name: "read";
       readonly args: readonly [readonly Id[]];
@@ -41,8 +50,21 @@ export type Call =
       readonly args: readonly [readonly Id[]];
       readonly result: Rectangle | Refused;
     }
-  | { readonly name: "pick"; readonly args: readonly [Ray]; readonly result: Hit | null | Refused }
-  | { readonly name: "nearby"; readonly args: readonly [Reach]; readonly result: Nearby | Refused }
+  | {
+      readonly name: "keptFree";
+      readonly args: readonly [Id];
+      readonly result: readonly Triangle[] | Refused;
+    }
+  | {
+      readonly name: "pick";
+      readonly args: readonly [Ray];
+      readonly result: Hit | null | Refused;
+    }
+  | {
+      readonly name: "nearby";
+      readonly args: readonly [Reach];
+      readonly result: Nearby | Refused;
+    }
   | {
       readonly name: "elements";
       readonly args: readonly [];
@@ -123,6 +145,17 @@ const reads = (
   },
 });
 
+/** The roof a face keeps free of modules, told. */
+const keptFree =
+  (engine: Readonly<Engine>, observe: Observe) =>
+  (face: Id): readonly Triangle[] | Refused => {
+    const result = engine.keptFree(face);
+
+    observe({ name: "keptFree", args: [face], result });
+
+    return result;
+  };
+
 /** `engine`, with each call told to `observe` once it has answered. Typed as the engine is: a
  * call the engine gains fails the type check here until it is passed through too. */
 export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
@@ -142,6 +175,13 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     undo: ended(engine, observe, "undo"),
     redo: ended(engine, observe, "redo"),
     ...reads(engine, observe),
+    keptFree: keptFree(engine, observe),
+    // Neither changes the scene shown.
+    hand: (limits) => {
+      engine.hand(limits);
+    },
+    inputs: (device) => engine.inputs(device),
+    check: () => engine.check(),
   };
 }
 
