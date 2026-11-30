@@ -4,7 +4,17 @@
 // Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import { aimedAt, bench, clickAt, documentOf, key, named, pointer } from "./editor.harness.ts";
+import {
+  aimedAt,
+  bench,
+  CANVAS,
+  clickAt,
+  documentOf,
+  key,
+  named,
+  pointer,
+  shownAt,
+} from "./editor.harness.ts";
 import { ROOF, row, TYPED } from "./modules.harness.ts";
 import { dragHandle, standing } from "./resize.harness.ts";
 import { dragArrow, dragRing, shownHandles } from "./transform.harness.ts";
@@ -75,6 +85,36 @@ test("in Move a module dragged off its face is drawn red and kept where it last 
 
   expect(placeOf(engine, 15)).toMatchObject({ at: [5.73, 1.95] });
   expect(editor.view.red).toContain(15);
+});
+
+test("in Move modules picked in the roof view show the gizmo on the canvas, sized as in the orbit", () => {
+  const { editor } = bench(documentOf(ROOF, TYPED, row([2, 6.5], [3.5, 6.5])));
+
+  editor.filter("module");
+  // The face's click opens its roof view, orthographic.
+  clickAt(editor, onSouth([7, 6.5]));
+  clickAt(editor, onSouth([2.5, 6.5]));
+  clickAt(editor, onSouth([3.7, 6.5]), { held: { shift: true } });
+  key(editor, "m");
+
+  expect(editor.view.camera.orthographic).toBe(true);
+  expect(shownHandles(editor)).toEqual(["x", "z", "free"]);
+
+  // Each arrow from its foot to its head: on the canvas, about a sixth of its height long.
+  for (const handle of editor.view.handles) {
+    if (handle.handle !== "arrow") continue;
+
+    const [from, to] = [shownAt(editor, handle.from), shownAt(editor, handle.to)];
+
+    for (const [x, y] of [from, to]) {
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(CANVAS.width);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(CANVAS.height);
+    }
+
+    expect(Math.hypot(to[0] - from[0], to[1] - from[1])).toBeGreaterThan(40);
+  }
 });
 
 test("in Rotate a module picked turns a quarter about its own centre by a drag of the ring", () => {

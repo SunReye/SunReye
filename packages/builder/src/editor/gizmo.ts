@@ -92,8 +92,8 @@ export type Handle =
 /** A handle shows only seen at least this far, in degrees, from end-on (ADR 31 *Shallow views*). */
 const SHALLOW = 15;
 
-/** An arrow's length and the ring's radius, as parts of the camera's distance: about one size on
- * the canvas however near. */
+/** An arrow's length and the ring's radius, as parts of how far the camera sees them from: about
+ * one size on the canvas however near, in perspective or orthographic. */
 const ARROW = 0.16;
 const RING = 0.2;
 
@@ -216,6 +216,13 @@ export const movedBy = (grip: Grip, [x, z]: readonly [number, number]): Grip => 
   centre: [grip.centre[0] + x, grip.centre[1], grip.centre[2] + z],
 });
 
+/** How far `camera` sees `at` from, in metres: an orthographic camera's view is as high as a
+ * perspective one's at its distance, and its eye stands far back of that. */
+const farFrom = (camera: Camera, at: Vec3): number =>
+  camera.orthographic === true
+    ? camera.distance
+    : Math.hypot(...frameOf(camera).eye.map((v, i) => v - (at[i] ?? 0)));
+
 /** Degrees between the line of sight to `at` and the ground. */
 function sightElevation(camera: Camera, at: Vec3): number {
   const { eye } = frameOf(camera);
@@ -242,7 +249,7 @@ const AXES: readonly (readonly ["x" | "z" | "eave", (grip: Grip) => Vec3 | undef
 /** Move's arrows and free drag on `grip` as `camera` sees them, end-on ones hidden. */
 function moveHandles(grip: Grip, camera: Camera): readonly Handle[] {
   const { centre } = grip;
-  const length = ARROW * Math.hypot(...frameOf(camera).eye.map((v, i) => v - (centre[i] ?? 0)));
+  const length = ARROW * farFrom(camera, centre);
   const shown: Handle[] = [];
 
   for (const [axis, of] of AXES) {
@@ -276,7 +283,7 @@ export function handlesOf(mode: string, grip: Grip | undefined, camera: Camera):
 
   if (mode !== "rotate" || sightElevation(camera, grip.centre) < SHALLOW) return [];
 
-  const radius = RING * Math.hypot(...frameOf(camera).eye.map((v, i) => v - (grip.centre[i] ?? 0)));
+  const radius = RING * farFrom(camera, grip.centre);
 
   return [{ handle: "ring", centre: grip.centre, radius }];
 }
