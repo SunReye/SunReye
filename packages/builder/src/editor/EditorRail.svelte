@@ -25,8 +25,21 @@
     onact: (action: Action) => void;
   } = $props();
 
-  /** The modes the filter offers, as the rail shows them. */
-  const offered = $derived(MODES.filter(([mode]) => view.modes.includes(mode)));
+  /** The modes the filter offers, as the rail shows them: each named, and greyed with why where
+   * the selection cannot take it. */
+  const offered = $derived(
+    MODES.filter(([mode]) => view.modes.includes(mode)).map(([mode, label, Icon]) => {
+      const why = view.unavailable[mode];
+
+      return {
+        mode,
+        name: label(),
+        Icon,
+        greyed: why !== undefined,
+        title: why === undefined ? label() : `${label()}: ${worded(why)}`,
+      };
+    }),
+  );
 </script>
 
 <div
@@ -35,16 +48,15 @@
   aria-orientation="vertical"
   class="canvas-chip absolute top-1/2 left-3 z-10 flex max-h-[calc(100%-9rem)] -translate-y-1/2 flex-col gap-0.5 overflow-y-auto rounded-md p-0.5 ring-1 ring-border/60 elevation-1"
 >
-  {#each offered as [mode, label, Icon] (mode)}
-    {@const why = view.unavailable[mode]}
+  {#each offered as { mode, name, Icon, greyed, title } (mode)}
     <!-- Greyed, not disabled: the reason stays a tooltip, and the controller refuses the mode. -->
     <Button
       variant={view.mode === mode ? "secondary" : "ghost"}
       size="icon-lg"
-      class={why === undefined ? undefined : "opacity-50"}
-      aria-label={label()}
-      aria-disabled={why !== undefined}
-      title={why === undefined ? label() : `${label()}: ${worded(why)}`}
+      class={{ "opacity-50": greyed }}
+      aria-label={name}
+      aria-disabled={greyed}
+      {title}
       aria-pressed={view.mode === mode}
       onclick={() => {
         onact(mode);

@@ -152,6 +152,12 @@ function eaveOf({ derived }: Reading): Vec3 | undefined {
 class Extent {
   readonly bounds = [Infinity, -Infinity, 0, Infinity, -Infinity];
 
+  /** Widens it to every place of `positions`, x, y and z in turn. */
+  spread(positions: Float32Array): void {
+    for (let at = 0; at < positions.length; at += 3)
+      this.see(positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0);
+  }
+
   /** Widens it to the plan place `x`, `z`, `y` high. */
   see(x: number, y: number, z: number): void {
     const { bounds } = this;
@@ -187,9 +193,7 @@ function seen(extent: Extent, value: Derived): void {
 function extentOf({ meshes, derived }: Reading, ids: readonly Id[]): readonly number[] | undefined {
   const extent = new Extent();
 
-  for (const { positions } of meshes.values())
-    for (let at = 0; at < positions.length; at += 3)
-      extent.see(positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0);
+  for (const { positions } of meshes.values()) extent.spread(positions);
 
   for (const [id, value] of derived)
     if (value.kind !== "module" || ids.includes(id)) seen(extent, value);

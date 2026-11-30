@@ -3,7 +3,7 @@
 // roof, and the release lays it as one undo step; a tap lays one module. A refused preview keeps
 // the last valid row. Without a face selected a click selects what it strikes, as Select's does.
 // Before a press a mouse or pen over the face shows the ghost, read from `landing` (#966).
-import type { Id, Operation, Orientation } from "@sunreye/scene";
+import type { Hit, Id, Operation, Orientation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import { faceUnder } from "./roof.ts";
 import { NOTHING, type ChosenMode, type Desk, type Pointed, type Shown } from "./mode.ts";
@@ -21,11 +21,18 @@ function faceOf({ selection, reads }: Desk): Id | undefined {
   return "refused" in reading || reading.derived.get(face)?.kind !== "face" ? undefined : face;
 }
 
-/** Where `ray` strikes the scene, x and z; none where it strikes nothing. */
-function struck(ray: Ray, { reads }: Desk): Place | undefined {
+/** What `ray` strikes first; none where it strikes nothing. */
+function hitOf(ray: Ray, { reads }: Desk): Hit | undefined {
   const hit = reads.pick(ray);
 
-  return hit === null || "refused" in hit ? undefined : [hit.at[0], hit.at[2]];
+  return hit === null || "refused" in hit ? undefined : hit;
+}
+
+/** Where `ray` strikes the scene, x and z; none where it strikes nothing. */
+function struck(ray: Ray, desk: Desk): Place | undefined {
+  const hit = hitOf(ray, desk);
+
+  return hit && [hit.at[0], hit.at[2]];
 }
 
 /** A row held: the pointer that went down, its face, where it began and the orientation it
@@ -51,21 +58,23 @@ const rowOf = ({ face, start, orientation }: Held, end: Place): Operation => ({
  * selected. The row held; none where none began. */
 function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
   const face = faceOf(desk);
-  const hit = desk.reads.pick(ray);
-  const on = hit === null || "refused" in hit ? undefined : faceUnder(desk.reads, hit.id);
-  const start = hit === null || "refused" in hit ? undefined : ([hit.at[0], hit.at[2]] as const);
+  const hit = hitOf(ray, desk);
 
-  if (face !== undefined && on !== undefined && on !== face) {
+  if (face === undefined || hit === undefined) {
+    desk.click(ray, false);
+
+    return undefined;
+  }
+
+  const on = faceUnder(desk.reads, hit.id);
+
+  if (on !== undefined && on !== face) {
     desk.face(on);
 
     return undefined;
   }
 
-  if (face === undefined || start === undefined) {
-    desk.click(ray, false);
-
-    return undefined;
-  }
+  const start = [hit.at[0], hit.at[2]] as const;
 
   // Chosen at the press: the row's first module makes the face's field.
   const row = { id, face, start, orientation: desk.orientationOn(face) };
@@ -80,9 +89,9 @@ function ghostOf({ phase, kind, ray }: Pointed, desk: Desk): Shown {
 
   if (face === undefined) return NOTHING;
 
-  const hit = desk.reads.pick(ray);
+  const hit = hitOf(ray, desk);
 
-  if (hit === null || "refused" in hit || faceUnder(desk.reads, hit.id) !== face) return NOTHING;
+  if (hit === undefined || faceUnder(desk.reads, hit.id) !== face) return NOTHING;
 
   const orientation = desk.orientationOn(face);
 

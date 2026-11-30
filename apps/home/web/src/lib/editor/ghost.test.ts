@@ -4,7 +4,7 @@
 // no drag opens, so Save stays free. Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import { aimedAt, bench, clickAt, documentOf, key, named } from "./editor.harness.ts";
+import { aimedAt, bench, clickAt, documentOf, key, named, type Bench } from "./editor.harness.ts";
 import { ROOF, row, SOUTH, TYPED } from "./modules.harness.ts";
 
 /** A place on the south face, x and z: it rises 1 m for each metre north of its eave at z 8. */
@@ -25,40 +25,52 @@ function laying(): ReturnType<typeof bench> {
   return benched;
 }
 
+/** What the last `landing` read was asked: its face, and its place to the micrometre. */
+function askedOf(calls: Bench["calls"]) {
+  const call = calls.findLast(({ name }) => name === "landing");
+  const [asked] = call?.name === "landing" ? call.args : [];
+
+  return { face: asked?.face, at: asked?.at.map((at) => Math.round(at * 1e6) / 1e6) };
+}
+
+/** The corner of the module laid last. */
+function lastCorner(engine: Bench["engine"]): readonly number[] | undefined {
+  const id = engine.elements().findLast(({ kind }) => kind === "module")?.id;
+  const reading = engine.read(id === undefined ? [] : [id]);
+  const placed = "refused" in reading || id === undefined ? undefined : reading.derived.get(id);
+
+  return placed?.kind === "module" ? placed.corner : undefined;
+}
+
 test("in Lay row a mouse over the selected face shows the ghost where a tap would lay, and no drag opens", () => {
-  const { editor, engine, calls } = laying();
+  const { editor, calls } = laying();
 
   expect(editor.view.ghost).toBeUndefined();
 
   calls.length = 0;
   aimedAt(editor, "move", onSouth([2, 6.5]));
 
-  const { ghost } = editor.view;
-
   expect(named(calls)).not.toContain("begin");
+  expect(askedOf(calls)).toEqual({ face: SOUTH, at: [2, 6.5] });
+  expect(editor.view.ghost).toMatchObject({ across: [1.134, 0, 0] });
+  expect(editor.view.ghost).not.toHaveProperty("refused");
+});
 
-  const call = calls.find(({ name }) => name === "landing");
-  const [asked] = call?.name === "landing" ? call.args : [];
+test("in Lay row Save is free while the ghost shows, and a tap lays the module it showed", () => {
+  const { editor, engine, calls } = laying();
 
-  expect(asked?.face).toBe(SOUTH);
-  expect(asked?.at.map((at) => Math.round(at * 1e6) / 1e6)).toEqual([2, 6.5]);
-  expect(ghost?.refused).toBeUndefined();
-  expect(ghost?.across.map((at) => Math.round(at * 1000) / 1000)).toEqual([1.134, 0, 0]);
+  aimedAt(editor, "move", onSouth([2, 6.5]));
 
-  // Save is free while it shows.
+  const shown = editor.view.ghost?.corner;
+
   editor.act("save");
 
   expect(named(calls)).toContain("save");
   expect(editor.view.refused).toBeUndefined();
 
-  // A tap there lays the module the ghost showed, and the ghost goes.
   clickAt(editor, onSouth([2, 6.5]));
 
-  const laid = engine.elements().filter(({ kind }) => kind === "module");
-  const reading = engine.read([laid.at(-1)?.id ?? 0]);
-  const placed = "refused" in reading ? undefined : reading.derived.get(laid.at(-1)?.id ?? 0);
-
-  expect(placed?.kind === "module" ? placed.corner : undefined).toEqual(ghost?.corner);
+  expect(lastCorner(engine)).toEqual(shown);
   expect(editor.view.ghost).toBeUndefined();
 });
 

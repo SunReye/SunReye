@@ -114,11 +114,19 @@ export function offers(
 
   if (picked.length === 0) return !ON_SELECTION.has(action);
 
-  if (as === "duplicate") return duplicates(picked);
+  return as === "duplicate" ? duplicates(picked) : takes(action, picked, modes, filter.pickable);
+}
 
-  // A mode the selection cannot take is greyed on the rail: its key chooses nothing.
-  if (Object.hasOwn(unavailableOf(picked, modes, filter.pickable), action)) return false;
+/** Whether `action` takes `picked`: a mode the selection cannot take is greyed on the rail and
+ * Delete is shown with its reason where the filter does not take roof faces, and their keys do
+ * nothing. */
+function takes(
+  action: Taken,
+  picked: readonly Picked[],
+  modes: readonly Mode[],
+  pickable: readonly Kind[],
+): boolean {
+  if (Object.hasOwn(unavailableOf(picked, modes, pickable), action)) return false;
 
-  // Delete is shown with its reason where the filter does not take roof faces: the key does nothing.
-  return action !== "delete" || !roofKept(picked, filter.pickable);
+  return action !== "delete" || !roofKept(picked, pickable);
 }
