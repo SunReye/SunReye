@@ -405,6 +405,18 @@ impl Engine {
         modules::kept_free(&self.scene, face)
     }
 
+    /// Where a tap in Lay row at `landing` would lay its module (ADR 31, #966), by Lay row's own
+    /// snap, and why it would not fit there. It edits nothing and is no step.
+    ///
+    /// # Errors
+    /// Refused during a drag, for a number that is not finite, an id that is no roof face, and a
+    /// face that lays no module type.
+    pub fn landing(&self, landing: &crate::Landing) -> Result<crate::Landed, Refusal> {
+        self.idle()?;
+
+        crate::landing::landed(&self.scene, landing)
+    }
+
     /// The modules that need a new place (ADR 31): off their face, across its setback, or over
     /// a roof item or a module of a lower id. A Save is refused while any does. It edits nothing
     /// and is no step.

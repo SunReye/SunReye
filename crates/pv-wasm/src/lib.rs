@@ -71,6 +71,8 @@ mod exports {
         engine_rectangle => crate::engine::rectangle;
         /// The roof of a face no module may lie on, on engine `engine`.
         engine_kept_free => crate::engine::kept_free;
+        /// Where a tap in Lay row would lay its module, on engine `engine`.
+        engine_landing => crate::engine::landing;
         /// Hands engine `engine` the profile limits of the inverters without a type.
         engine_hand => crate::engine::hand;
         /// How many MPPT inputs an inverter has, on engine `engine`.

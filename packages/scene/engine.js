@@ -7,6 +7,7 @@ import {
   isChecked,
   isCounted,
   isHit,
+  isLanded,
   isListed,
   isNearby,
   isReading,
@@ -37,6 +38,7 @@ import {
  * @property {Call} engine_preview
  * @property {Call} engine_rectangle
  * @property {Call} engine_kept_free
+ * @property {Call} engine_landing
  * @property {Call} engine_hand
  * @property {Call} engine_inputs
  * @property {Call} engine_pick
@@ -68,6 +70,7 @@ const CALLS = [
   "engine_preview",
   "engine_rectangle",
   "engine_kept_free",
+  "engine_landing",
   "engine_hand",
   "engine_inputs",
   "engine_pick",
@@ -190,11 +193,12 @@ const receiver =
  * The calls that edit nothing: each answers what it tells or its refusal.
  * @param {Readonly<Handle>} exports
  * @param {Send} send
- * @returns {Pick<Engine, "rectangle" | "keptFree" | "hand" | "inputs" | "pick" | "nearby">}
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby">}
  */
 const toldBy = (exports, send) => ({
   rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
   keptFree: (face) => told(send(exports.engine_kept_free, JSON.stringify(face), isTriangles)),
+  landing: (landing) => told(send(exports.engine_landing, JSON.stringify(landing), isLanded)),
   hand: (limits) => {
     send(exports.engine_hand, JSON.stringify(limits), isCounted);
   },

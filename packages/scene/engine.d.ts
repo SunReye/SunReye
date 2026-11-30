@@ -16,6 +16,7 @@ import type { Engine } from "./calls.d.ts";
 import type { Notice } from "./codes.d.ts";
 import type { GroundValues } from "./ground.d.ts";
 import type { ModuleDerived } from "./module.d.ts";
+import type { Orientation } from "./names.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
 import type { OpeningValues } from "./opening.d.ts";
@@ -150,6 +151,24 @@ export type Triangle = readonly [Position, Position, Position];
 
 /** A plan position: x and z. */
 export type Flat = readonly [x: number, z: number];
+
+/** Where Lay row would lay a module at a place on a roof face (ADR 31 *The ghost*, #966). */
+export interface Landing {
+  readonly face: Id;
+  /** Where the pointer is, x and z. */
+  readonly at: Flat;
+  /** None: the face's field's, else portrait. */
+  readonly orientation?: Orientation;
+}
+
+/** The module's place as a read carries one, and, where it would not fit, what a tap there
+ * would be refused with, naming what is in its way. */
+export interface Landed {
+  readonly corner: Position;
+  readonly across: Position;
+  readonly up: Position;
+  readonly refused?: Notice;
+}
 
 /** A ray in the scene, as a pointer casts it. */
 export interface Ray {

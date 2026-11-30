@@ -32,6 +32,7 @@ mod import_building;
 mod insert_point;
 mod items;
 mod kept;
+mod landing;
 mod lay_row;
 mod module_fields;
 mod module_moves;

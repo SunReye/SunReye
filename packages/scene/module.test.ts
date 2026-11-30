@@ -92,3 +92,27 @@ test("a row laid reads as places, keeps the roof free and saves and loads as ver
     refused: { code: "type_in_use", ids: [14] },
   });
 });
+
+test("a landing is where a tap would lay its module, and why it would not fit, editing nothing", () => {
+  const engine = openEngine(instance.exports);
+
+  applied(engine, ROOF);
+  applied(engine, { op: "addType", type: { kind: "module", ...DATASHEET } });
+
+  const before = engine.save();
+
+  expect(engine.landing({ face: 11, at: [5, 6.5] })).toMatchObject({
+    across: [1.134, 0, 0],
+  });
+  expect(engine.landing({ face: 11, at: [5, 6.5] })).not.toHaveProperty("refused");
+  expect(engine.save()).toBe(before);
+
+  applied(engine, { op: "layRow", face: 11, start: [5, 6.5], end: [5, 6.5] });
+
+  expect(engine.landing({ face: 11, at: [5.5, 6.5] })).toMatchObject({
+    refused: { code: "overlapping_module", ids: [15] },
+  });
+  expect(engine.landing({ face: 2, at: [5, 6.5] })).toEqual({
+    refused: { code: "wrong_kind", ids: [2] },
+  });
+});

@@ -6,6 +6,8 @@ import type {
   Element,
   Hit,
   Id,
+  Landed,
+  Landing,
   Nearby,
   Operation,
   ProfileLimits,
@@ -47,6 +49,9 @@ export interface Engine {
    * lines of the parts on it and under its roof items, as triangles 1 cm over it, which may
    * overlap. A host shades it while the face is selected. It edits nothing and is no undo step. */
   keptFree(face: Id): readonly Triangle[] | Refused;
+  /** Where a tap in Lay row at `landing` would lay its module, by Lay row's own snap, and why it
+   * would not fit there: the editor's ghost (ADR 31). It edits nothing and is no undo step. */
+  landing(landing: Landing): Landed | Refused;
   /** Takes the profile limits of the inverters without a type by device id, which the host hands
    * at load (ADR 34), in place of those handed before. They are never saved. */
   hand(limits: Readonly<Record<number, ProfileLimits>>): void;

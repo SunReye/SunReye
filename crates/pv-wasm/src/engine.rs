@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use sunreye_scene::{Answer, Engine, Id, Limits, Operation, Ray, Reach, Reading, Refusal};
+use sunreye_scene::{Answer, Engine, Id, Landing, Limits, Operation, Ray, Reach, Reading, Refusal};
 
 thread_local! {
     /// Handle `n` is engine `n - 1`: 0 names none, and no engine is closed before the session is.
@@ -108,6 +108,17 @@ pub fn kept_free(handle: u32, face: &[u8]) -> Vec<u8> {
     with(handle, |engine| match parsed::<Id>(face) {
         Ok(face) => match engine.kept_free(face) {
             Ok(triangles) => frame(&json!({ "ok": triangles }), &[]),
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
+/// Where a tap in Lay row would lay its module, and why it would not fit.
+pub fn landing(handle: u32, landing: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Landing>(landing) {
+        Ok(landing) => match engine.landing(&landing) {
+            Ok(landed) => frame(&json!({ "ok": landed }), &[]),
             Err(refusal) => refused(&refusal),
         },
         Err(reply) => reply,

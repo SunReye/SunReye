@@ -118,7 +118,7 @@ pub(super) fn joined(
 
 /// The type laid on a face, each module's size on the roof and its orientation: the field's,
 /// else the type laid last and portrait, unless `orientation` is named.
-fn typed(
+pub fn typed(
     scene: &Scene,
     field: Option<&ModuleField>,
     orientation: Option<Orientation>,
@@ -139,7 +139,7 @@ fn typed(
 }
 
 /// The building holding the face `face`, by its place in the scene, and the face's part.
-fn roofed(scene: &Scene, face: Id) -> Result<(usize, Id), Refusal> {
+pub fn roofed(scene: &Scene, face: Id) -> Result<(usize, Id), Refusal> {
     let part_of = |building: &Building| {
         let mut parts = building.parts.iter();
 

@@ -8,6 +8,8 @@ import type {
   Engine,
   Hit,
   Id,
+  Landed,
+  Landing,
   Nearby,
   Operation,
   Ray,
@@ -54,6 +56,11 @@ export type Call =
       readonly name: "keptFree";
       readonly args: readonly [Id];
       readonly result: readonly Triangle[] | Refused;
+    }
+  | {
+      readonly name: "landing";
+      readonly args: readonly [Landing];
+      readonly result: Landed | Refused;
     }
   | {
       readonly name: "pick";
@@ -176,6 +183,13 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     redo: ended(engine, observe, "redo"),
     ...reads(engine, observe),
     keptFree: keptFree(engine, observe),
+    landing: (landing) => {
+      const result = engine.landing(landing);
+
+      observe({ name: "landing", args: [landing], result });
+
+      return result;
+    },
     // Neither changes the scene shown.
     hand: (limits) => {
       engine.hand(limits);
