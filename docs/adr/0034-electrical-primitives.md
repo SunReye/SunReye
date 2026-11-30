@@ -175,6 +175,10 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Reading.* Its values are `equipment`, its kind and device, its place, its size, `at`, `along`, `out` and `label`, the anchor. `pick` strikes it as its kind (`inverter`), `elements` lists it as its kind with its `device`.
 - *The host.* The editor's opening takes `plant`, each device with the `kinds` it is; Home makes each device with a DC side or PV series an inverter. The kinds are listed once, `EQUIPMENT_KINDS` in the editor and `EquipmentKind` in the engine.
 
+**(amended 2026-11-30, #978)** *Batteries, meters and wallboxes, as built.*
+- *Kinds.* `battery`, `meter` and `wallbox` join `inverter`, each named by itself in `pick`, `elements`, the list and the inspector, hung by the inverter's rule at its own usual size (ADR 35). A hybrid inverter's device takes an inverter and a battery object; `device_placed` holds per kind.
+- *The host's kinds.* Home makes a device a battery where it reports a `battery.*` series, a meter where it reports a `grid.*` series and is no inverter (an inverter's own meter is part of it), and a wallbox where it is an EVCC loadpoint (the `evcc` profile), as the car place's loadpoints are. A wallbox and a car place on one loadpoint know nothing of each other.
+
 **(amended 2026-11-30, owner, spec #910 milestone C)** *The grid object and flow lines.*
 - *The grid object.* A fifth kind of equipment object: the grid connection, on the ground, naming no device. A scene with a building has exactly one. Until it is moved the engine stands it on the free ground nearest its first building and stores nothing, so no stored document changes; moved or turned, its place is stored. `delete` refuses it (`grid_stays`). The Equipment filter picks it; a meter stays an object of its own.
 - *Flow lines.* The engine derives a line between two objects power runs between, from the document alone:
