@@ -226,6 +226,30 @@ async fn a_document_with_micro_inverters_and_no_string_passes_the_core_with_no_r
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// The engine warns of micro-inverters on no circuit, but the layout's answer carries the cold
+/// open-circuit voltage of its rows alone (ADR 34).
+#[tokio::test]
+async fn a_layout_answer_carries_no_micro_inverter_warning() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_micro_inverters(false);
+    let mut engine = Engine::default();
+    engine.load(&document).unwrap();
+
+    assert!(
+        engine
+            .check()
+            .iter()
+            .any(|found| found.code == sunreye_scene::Code::MicroOnNoCircuit)
+    );
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["warnings"], json!([]));
+    assert_eq!(core.layout(&set_cookie).await.1["warnings"], json!([]));
+}
+
 /// A string on no input has no row, so what a row is made of cannot be shown here: the string
 /// and the micro-inverters pass the core together and come back as saved.
 #[tokio::test]
