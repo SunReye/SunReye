@@ -120,3 +120,21 @@ test("in Lay row the ghost over a chimney on the selected face is red, naming it
 
   expect(editor.view.ghost?.refused?.code).toBe("overlapping_roof_item");
 });
+
+test("in Lay row a press refused shows no ghost until it is let go", () => {
+  const { editor } = laying();
+
+  // By the eave: the row's first module would reach off the face.
+  aimedAt(editor, "down", onSouth([2, 7.9]));
+
+  expect(editor.view.refused?.code).toBe("off_face");
+
+  aimedAt(editor, "move", onSouth([2, 6.5]));
+
+  expect(editor.view.ghost).toBeUndefined();
+
+  aimedAt(editor, "up", onSouth([2, 6.5]));
+  aimedAt(editor, "move", onSouth([2.1, 6.5]));
+
+  expect(editor.view.ghost).toBeDefined();
+});

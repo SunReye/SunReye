@@ -124,17 +124,31 @@ function followed(held: Held, input: Pointed, desk: Desk): Held | undefined {
 export function layRow(): ChosenMode {
   /** The row a pointer holds; none outside a drag. */
   let held: Held | undefined;
+  /** The pointer down, a row begun or not: no ghost shows until it is let go. */
+  let down: number | undefined;
   let shown: Shown = NOTHING;
+
+  /** A press: the ghost goes, and a left one with no row held begins one. */
+  const press = (input: Pointed, desk: Desk): void => {
+    shown = NOTHING;
+    down ??= input.id;
+
+    // A second pointer while a row is held lays nothing of its own.
+    if (input.button === 0 && held === undefined) held = pressed(input, desk);
+  };
 
   return {
     pointer: (input, desk) => {
       if (input.phase === "down") {
-        shown = NOTHING;
+        press(input, desk);
 
-        // A second pointer while a row is held lays nothing of its own.
-        if (input.button === 0 && held === undefined) held = pressed(input, desk);
-      } else if (held === undefined) shown = ghostOf(input, desk);
-      else if (held.id === input.id) held = followed(held, input, desk);
+        return;
+      }
+
+      if (held?.id === input.id) held = followed(held, input, desk);
+      else if (down === undefined) shown = ghostOf(input, desk);
+
+      if (input.phase !== "move" && down === input.id) down = undefined;
     },
     escape: (desk) => {
       if (held === undefined) return false;
