@@ -305,7 +305,7 @@ A DC converter attached to one, two or four modules, as its type says, between t
 _Avoid_: Power optimiser, module electronics
 
 **Micro-inverter**:
-An inverter attached to one, two or four modules, as its type says, feeding an AC circuit; drawn as a marker on its modules.
+An inverter attached to one, two or four modules, as its type says, feeding an AC circuit; its modules are in no string. Drawn as a marker on its modules.
 _Avoid_: Microinverter, module inverter
 
 **AC circuit**:

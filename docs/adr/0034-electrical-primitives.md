@@ -91,6 +91,13 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Written in.* A string stored before the editor is one in force under no map entry of the document's key. On serve the core writes it in as a typed string, mapped to its id, and stores the document so served in place, without a new version, so a second read serves the same. A keyed document written into takes a new key, its old key's map entries copied: an editor still open on the old key keeps its own counter, and the core issues no scene id under a key it holds. On save the document is stored as sent, since the editor keeps its own after Save, and such a string's row carries on beside the derived ones. One with an entry under the key that the document lacks was deleted.
 - *The Strings level* colours each string by its place in id order; the colour is the editor's, not stored. An inverter's inputs come from its type in the document, else from its profile's limits as the host handed them, else 1 to 16.
 
+**(amended 2026-11-30, spec #910 milestone B)** What ticketing milestone B settled.
+- *A type's way in.* `addType` takes an optimizer or a micro-inverter type by value. The editor offers the catalogue's entries and a form to enter one by hand, since no entry is bundled.
+- *Attaching and A's operations.* A micro-inverter attached to a wired module is refused (`module_wired`); unwire first. A module deleted, by Resize too, takes its optimizer or micro-inverter in the same step and leaves the device's other modules without one. Unwiring a module under an optimizer unwires all its modules. Auto-stringing and the count of modules in no string pass over modules under a micro-inverter.
+- *The core's row* carries its string's optimizer type by value beside its optimized count, as it carries the module type. One type per row: the type of the string's first optimized module.
+- *A string without placed modules* keeps the optimized count it was stored with, reckoned with a default optimizer type at 99 % efficiency and no limits, ADR 17's 1 %. `set` takes no optimizer for it. Scene-wired, its optimizers are its modules'.
+- *Micro-inverters and the core.* An AC circuit names no device, so the core stores no row for it and its solar forecast leaves micro-inverters out. The engine's results and checks hold them; a core reading waits for a decision of its own.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
