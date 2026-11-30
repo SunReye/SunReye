@@ -1,6 +1,13 @@
 // A value entered in the inspector (#908, #941, #944, #945): its foot's day, or one of an
 // element's numbers or properties, set by one operation as one undo step.
-import type { Datasheet, Id, Operation, OptimizerType, Property } from "@sunreye/scene";
+import type {
+  Datasheet,
+  Id,
+  MicroInverterType,
+  Operation,
+  OptimizerType,
+  Property,
+} from "@sunreye/scene";
 import { isSizing, sizing, type Sizing } from "./adding.ts";
 import type { Laying } from "./face-modules.ts";
 import type { Known } from "./known.ts";
@@ -14,6 +21,7 @@ export type Entry =
   /** A module type added to the document by value, or one deleted from it by id. */
   | { readonly moduleType: Datasheet }
   | { readonly optimizerType: OptimizerType }
+  | { readonly microInverterType: MicroInverterType }
   | { readonly deleteType: Id }
   /** A string added by its name, or one deleted by id (ADR 34). */
   | { readonly addString: string }
@@ -21,7 +29,7 @@ export type Entry =
   /** Modules wired into a string or a new one, or unwired (ADR 31). */
   | { readonly wire: readonly Id[]; readonly into: Id | "new" }
   | { readonly unwire: readonly Id[] }
-  /** Modules grouped into optimizers of a type, or an optimizer taken off its modules (ADR 34). */
+  /** Modules grouped into optimizers or micro-inverters of a type, or a device taken off its modules (ADR 34). */
   | { readonly attach: readonly Id[]; readonly type: Id }
   | { readonly detach: Id }
   | ({ readonly ids: readonly Id[] } & Property)
@@ -55,6 +63,9 @@ function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
 
   if ("optimizerType" in entry)
     return { op: "addType", type: { kind: "optimizer", ...entry.optimizerType } };
+
+  if ("microInverterType" in entry)
+    return { op: "addType", type: { kind: "microInverter", ...entry.microInverterType } };
 
   if ("addString" in entry) return { op: "addString", name: entry.addString };
 

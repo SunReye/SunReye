@@ -80,6 +80,8 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             | Derived::ModuleType { .. }
             | Derived::OptimizerType { .. }
             | Derived::Optimizer { .. }
+            | Derived::MicroInverterType { .. }
+            | Derived::MicroInverter { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }

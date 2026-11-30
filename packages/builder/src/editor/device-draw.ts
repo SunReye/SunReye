@@ -1,14 +1,18 @@
-// Optimizers drawn (ADR 34, #969): a marker on each module under one, low on its panel, in every
-// mode; an optimizer is never placed on its own. One instanced draw, an overlay through the model.
+// Optimizers and micro-inverters drawn (ADR 34, #969, #971): a marker on each module under one, in
+// every mode; a device is never placed on its own. An optimizer's is an amber sphere low on its
+// panel, a micro-inverter's a teal cube high on it, so the two are told apart at a glance. One
+// instanced draw each, an overlay through the model.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Id } from "@sunreye/scene";
 import {
+  BoxGeometry,
   Color,
   Group,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
   SphereGeometry,
+  type BufferGeometry,
   type Vector3,
 } from "three";
 import type { ModuleDraw } from "./module-draw.ts";
@@ -16,34 +20,60 @@ import type { ModuleDraw } from "./module-draw.ts";
 /** A marker's radius, in metres. */
 const MARKER = 0.06;
 
-/** How far up its panel a marker stands, as a share of the panel's height. */
-const LOW = 0.15;
+/** What a kind of device looks like: its name, colour, geometry, and how far up its panel it
+ * stands, as a share of the panel's height. */
+export interface DeviceLook {
+  readonly name: string;
+  readonly colour: Color;
+  readonly geometry: () => BufferGeometry;
+  readonly up: number;
+}
 
-const AMBER = new Color(0xf59e0b);
+export const OPTIMIZER_LOOK: DeviceLook = {
+  name: "optimizers",
+  colour: new Color(0xf59e0b),
+  geometry: () => new SphereGeometry(MARKER, 12, 8),
+  up: 0.15,
+};
 
-/** Where on the panel between `corners` its marker stands: across its middle, low on it. */
-function markerOn([lowerLeft, lowerRight, , upperLeft]: readonly Vector3[]): Matrix4 | undefined {
+export const MICRO_INVERTER_LOOK: DeviceLook = {
+  name: "micro-inverters",
+  colour: new Color(0x14b8a6),
+  geometry: () => new BoxGeometry(MARKER * 1.8, MARKER * 1.8, MARKER * 1.8),
+  up: 0.85,
+};
+
+/** Where on the panel between `corners` its marker stands: across its middle, `up` of the way. */
+function markerOn(
+  [lowerLeft, lowerRight, , upperLeft]: readonly Vector3[],
+  up: number,
+): Matrix4 | undefined {
   if (lowerLeft === undefined || lowerRight === undefined || upperLeft === undefined)
     return undefined;
 
   const at = lowerLeft
     .clone()
     .lerp(lowerRight, 0.5)
-    .addScaledVector(upperLeft.clone().sub(lowerLeft), LOW);
+    .addScaledVector(upperLeft.clone().sub(lowerLeft), up);
 
   return new Matrix4().setPosition(at);
 }
 
-export class OptimizerDraw {
+export class DeviceDraw {
   readonly group = new Group();
   readonly #modules: ModuleDraw;
-  readonly #geometry = new SphereGeometry(MARKER, 12, 8);
-  readonly #material = new MeshBasicMaterial({ color: AMBER, depthTest: false });
+  readonly #look: DeviceLook;
+  readonly #geometry: BufferGeometry;
+  readonly #material: MeshBasicMaterial;
   #marked: readonly Id[] = [];
-  #mesh = this.#made(16);
+  #mesh: InstancedMesh;
 
-  constructor(modules: ModuleDraw) {
+  constructor(modules: ModuleDraw, look: DeviceLook) {
     this.#modules = modules;
+    this.#look = look;
+    this.#geometry = look.geometry();
+    this.#material = new MeshBasicMaterial({ color: look.colour, depthTest: false });
+    this.#mesh = this.#made(16);
     this.group.renderOrder = 3;
   }
 
@@ -61,7 +91,7 @@ export class OptimizerDraw {
   trace(): void {
     const markers = this.#marked.flatMap((module) => {
       const corners = this.#modules.corners(module);
-      const marker = corners === undefined ? undefined : markerOn(corners);
+      const marker = corners === undefined ? undefined : markerOn(corners, this.#look.up);
 
       return marker === undefined ? [] : [marker];
     });
@@ -89,7 +119,7 @@ export class OptimizerDraw {
   #made(capacity: number): InstancedMesh {
     const mesh = new InstancedMesh(this.#geometry, this.#material, capacity);
 
-    mesh.name = "optimizers";
+    mesh.name = this.#look.name;
     mesh.count = 0;
     mesh.visible = false;
     mesh.renderOrder = 3;

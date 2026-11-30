@@ -165,6 +165,90 @@ async fn a_document_with_an_optimizer_passes_the_core_and_loads_back_still_versi
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// `with_modules`, its modules under micro-inverters serving one each, but the last, which is
+/// wired into a string where `mixed` (ADR 34).
+fn with_micro_inverters(mixed: bool) -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+    let mut modules: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::Module)
+        .map(|element| element.id)
+        .collect();
+    let last = modules.pop().unwrap();
+    let input = json!({
+        "mpptMinVoltage": 16.0, "mpptMaxVoltage": 60.0, "startVoltage": 22.0,
+        "maxVoltage": 65.0, "maxCurrent": 13.0
+    });
+    let typed = json!({"op": "addType", "type": {
+        "kind": "microInverter", "maker": "Maker", "model": "M1", "modulesServed": 1,
+        "inputs": [input], "acRating": 400, "efficiency": 96.5, "maxOnCircuit": 5
+    }});
+    let kind = engine
+        .apply(&serde_json::from_value(typed).unwrap())
+        .unwrap()
+        .created[0];
+    let attach = json!({"op": "attach", "ids": modules, "type": kind});
+    engine
+        .apply(&serde_json::from_value(attach).unwrap())
+        .unwrap();
+
+    if mixed {
+        let wire = json!({"op": "wire", "ids": [last], "into": "new"});
+        engine
+            .apply(&serde_json::from_value(wire).unwrap())
+            .unwrap();
+    }
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_micro_inverters_and_no_string_passes_the_core_with_no_row_for_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_micro_inverters(false);
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""microInverters":[{"#));
+    assert!(!document.contains(r#""strings":["#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
+/// A string on no input has no row, so what a row is made of cannot be shown here: the string
+/// and the micro-inverters pass the core together and come back as saved.
+#[tokio::test]
+async fn a_document_with_both_a_string_and_micro_inverters_passes_the_core_and_loads_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_micro_inverters(true);
+
+    assert!(document.contains(r#""microInverters":[{"#) && document.contains(r#""strings":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
 #[tokio::test]
 async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
     let dir = tempfile::tempdir().unwrap();

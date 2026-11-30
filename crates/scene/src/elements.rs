@@ -70,6 +70,8 @@ pub enum Kind {
     ModuleType,
     OptimizerType,
     Optimizer,
+    MicroInverterType,
+    MicroInverter,
     ModuleField,
     Module,
     /// A string (ADR 34).
@@ -120,7 +122,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         name: Some(module_type.datasheet.name.clone()),
         field: None,
     }));
-    elements.extend(optimized(scene));
+    elements.extend(devices(scene));
     elements.extend(scene.strings.iter().map(|string| Element {
         id: string.id,
         kind: Kind::PvString,
@@ -137,15 +139,25 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
     elements
 }
 
-/// The optimizer types of `scene`, each named by its maker and model, and its optimizers.
-fn optimized(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
+/// The optimizer and micro-inverter types of `scene`, each named by its maker and model, and its
+/// optimizers and micro-inverters.
+fn devices(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
     let types = scene.optimizer_types.iter().map(|held| Element {
         name: Some(format!("{} {}", held.datasheet.maker, held.datasheet.model)),
         ..alone(held.id, Kind::OptimizerType)
     });
     let optimizers = scene.optimizers.iter();
 
-    types.chain(optimizers.map(|optimizer| alone(optimizer.id, Kind::Optimizer)))
+    let micro_types = scene.micro_inverter_types.iter().map(|held| Element {
+        name: Some(format!("{} {}", held.datasheet.maker, held.datasheet.model)),
+        ..alone(held.id, Kind::MicroInverterType)
+    });
+    let micros = scene.micro_inverters.iter();
+
+    types
+        .chain(optimizers.map(|optimizer| alone(optimizer.id, Kind::Optimizer)))
+        .chain(micro_types)
+        .chain(micros.map(|micro| alone(micro.id, Kind::MicroInverter)))
 }
 
 /// An element of no building, naming itself as its building, as a string does.

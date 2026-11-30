@@ -7,13 +7,13 @@ use crate::draft::Draft;
 use crate::modules::serpentine::serpentine;
 use crate::scene::Scene;
 use crate::strings::{self, PvString};
-use crate::{Code, Id, Refusal, modules, optimizers};
+use crate::{Code, Id, Refusal, micro_inverters, modules, optimizers};
 
 /// Wires a roof face's unwired modules into new strings at once (ADR 31, ADR 35).
 ///
 /// Each field on it apart, in a serpentine, cut by `pv` over the free inputs of the first
 /// inverter that lists its inputs; without one, into one string on no input. It never changes a
-/// wired module. An optimizer's modules follow its first in the serpentine and go into one
+/// wired module or one under a micro-inverter. An optimizer's modules follow its first in the serpentine and go into one
 /// string whole: a string the cut leaves no room in for one ends short, and passes it to the
 /// next (ADR 34).
 #[derive(Clone, Debug, Deserialize)]
@@ -94,7 +94,7 @@ impl AutoString {
             .filter(|field| field.face() == (part, self.face));
         let runs = fields.map(|field| {
             let unwired = serpentine(field, &scene.module_types, |module| {
-                strings::of(scene, module).is_none()
+                strings::of(scene, module).is_none() && micro_inverters::of(scene, module).is_none()
             });
             // An optimizer reaching past this field's unwired modules is not this run's to wire.
             let whole = |module: &Id| {

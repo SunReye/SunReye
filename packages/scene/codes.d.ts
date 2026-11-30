@@ -25,6 +25,8 @@ export type Code =
   | "malformed_document"
   | "mixed_module_type"
   | "module_has_device"
+  | "module_has_micro_inverter"
+  | "module_wired"
   | "modules_left_over"
   | "negative_overhang"
   | "no_base_edge"

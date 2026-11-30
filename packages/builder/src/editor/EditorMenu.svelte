@@ -11,7 +11,7 @@
   import { GROUND_MENU_WORDS } from "./ground-words.ts";
   import type { Choice, Item, Menu } from "./menu.ts";
   import { READY_WORDS } from "./ready-words.ts";
-  import { isOptimizerAttach, type OptimizerAttach } from "./optimizer-actions.ts";
+  import { isDeviceAttach, type DeviceAttach } from "./device-actions.ts";
   import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wire-actions.ts";
   import { worded } from "./words.ts";
 
@@ -48,19 +48,23 @@
     fillFace: m.editor_menu_fill_face,
     clearFace: m.editor_menu_clear_face,
     "optimizer.detach": m.editor_optimizer_detach,
+    "micro.detach": m.editor_micro_inverter_detach,
     "wire.new": m.editor_wire_new,
     "wire.unwire": m.editor_wire_unwire,
     "wire.drop": m.editor_wire_drop,
     "wire.unwired": m.editor_wire_unwired_select,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
-  } satisfies Record<Exclude<Choice, WireInto | WireAuto | OptimizerAttach>, () => string>;
+  } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach>, () => string>;
 
-  /** An item in words: a string or an optimizer type by its name. */
+  /** An item in words: a string or a device type by its name. */
   function labelOf({ action, name = "" }: Item): string {
     if (isWireInto(action)) return m.editor_wire_into({ name });
 
-    if (isOptimizerAttach(action)) return m.editor_optimizer_attach({ name });
+    if (isDeviceAttach(action))
+      return action.startsWith("micro.")
+        ? m.editor_micro_inverter_attach({ name })
+        : m.editor_optimizer_attach({ name });
 
     return isWireAuto(action) ? m.editor_wire_auto() : LABELS[action]();
   }

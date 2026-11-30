@@ -11,7 +11,7 @@ use crate::modules::{Carrier, Orientation};
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
 use sunreye_catalogue::modules::Datasheet;
-use sunreye_pv::OptimizerType;
+use sunreye_pv::{MicroInverterType, OptimizerType};
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
 /// counter-clockwise seen from outside.
@@ -241,6 +241,10 @@ pub enum Derived {
     OptimizerType { datasheet: OptimizerType },
     /// An optimizer (ADR 34): its type and its modules, in the order attached.
     Optimizer { r#type: Id, modules: Vec<Id> },
+    /// A micro-inverter type, as the document carries it (ADR 34).
+    MicroInverterType { datasheet: MicroInverterType },
+    /// A micro-inverter (ADR 34): its type and its modules, in the order attached.
+    MicroInverter { r#type: Id, modules: Vec<Id> },
     /// A module field (ADR 34): what it lies on, the type of its modules and the orientation a
     /// new one takes, and whether its carrier is gone.
     #[serde(rename_all = "camelCase")]
@@ -394,6 +398,10 @@ pub enum Code {
     ModulesLeftOver,
     /// Attach names a module that already has an optimizer or a micro-inverter.
     ModuleHasDevice,
+    /// Wire names a module under a micro-inverter: it is in no string.
+    ModuleHasMicroInverter,
+    /// Attach names a module already in a string, for a micro-inverter.
+    ModuleWired,
     /// An overhang under zero.
     NegativeOverhang,
     /// A face without a base edge has no pitch to set.

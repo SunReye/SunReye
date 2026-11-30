@@ -1,10 +1,10 @@
 /// <reference types="bun" />
 // The core's module types as the editor's library (#957): each the datasheet the document
 // carries by value, without the core's id, then the catalogue's; and the catalogue's optimizer
-// types (#969).
+// types (#969) and micro-inverter types (#971).
 import { expect, test } from "bun:test";
-import { datasheetOf, libraryOf, optimizersOf } from "./library.ts";
-import { DATASHEET, optimizer } from "./modules.harness.ts";
+import { datasheetOf, libraryOf, microInvertersOf, optimizersOf } from "./library.ts";
+import { DATASHEET, microInverter, optimizer } from "./modules.harness.ts";
 
 const SOURCE = { revision: "1", title: "Datasheet", url: "https://example.org/sheet.pdf" };
 
@@ -27,4 +27,17 @@ test("the optimizer types offered are each of the catalogue's sheets' optimizers
   const sheet = { optimizers: [{ optimizer: optimizer("P1") }], source: SOURCE };
 
   expect(optimizersOf({ sheets: [{ source: SOURCE }, sheet] })).toEqual([optimizer("P1")]);
+});
+
+test("the micro-inverter types offered are each of the catalogue's sheets' micro-inverters", () => {
+  const model = microInverter("M1", 2);
+
+  const sheet = {
+    microInverters: [{ microInverter: { ...model, inputs: [...model.inputs] } }],
+    source: SOURCE,
+  };
+
+  expect(microInvertersOf({ sheets: [{ source: SOURCE }, sheet] })).toEqual([
+    microInverter("M1", 2),
+  ]);
 });

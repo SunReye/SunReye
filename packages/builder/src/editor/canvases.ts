@@ -13,7 +13,14 @@ import { Renderer } from "./renderer.ts";
 
 export type Hosted = Pick<
   Opening,
-  "store" | "filters" | "levels" | "document" | "library" | "optimizers" | "devices"
+  | "store"
+  | "filters"
+  | "levels"
+  | "document"
+  | "library"
+  | "optimizers"
+  | "microInverters"
+  | "devices"
 > & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;

@@ -1,27 +1,30 @@
-// Modules, optimizers and strings (ADR 34): the operations that add module and optimizer types,
-// lay modules, attach optimizers and add strings, and what the engine reads of them beside
-// `Derived` in `engine.d.ts`.
+// Modules, optimizers, micro-inverters and strings (ADR 34): the operations that add module,
+// optimizer and micro-inverter types, lay modules, attach devices and add strings, and what the
+// engine reads of them beside `Derived` in `engine.d.ts`.
 
-import type { Datasheet, OptimizerType } from "./schema.d.ts";
+import type { Datasheet, MicroInverterType, OptimizerType } from "./schema.d.ts";
 import type { Position } from "./engine.d.ts";
 import type { Carrier, Id, Orientation } from "./names.d.ts";
 
-/** A type copied by value into the document: a module or an optimizer type, from the core's
- * library or the catalogue, or typed by hand. One a datasheet would not print is refused
- * (`invalid_number`); an optimizer serves 1, 2 or 4 modules. */
+/** A type copied by value into the document: a module, optimizer or micro-inverter type, from the
+ * core's library or the catalogue, or typed by hand. One a datasheet would not print is refused
+ * (`invalid_number`); an optimizer or micro-inverter serves 1, 2 or 4 modules, a micro-inverter
+ * with one input for each. */
 export interface AddType {
   readonly op: "addType";
   readonly type:
     | ({ readonly kind: "module" } & Datasheet)
-    | ({ readonly kind: "optimizer" } & OptimizerType);
+    | ({ readonly kind: "optimizer" } & OptimizerType)
+    | ({ readonly kind: "microInverter" } & MicroInverterType);
 }
 
-/** Groups modules in the order given into optimizers of as many as `type` serves, each with its
- * own id, which `created` names in order; one step. Refused whole: a count no multiple of what
- * it serves (`modules_left_over`, the modules over), a module that has one already
- * (`module_has_device`), or one optimizer's modules in two strings, or in a string and in none
- * (`across_strings`, its modules). `type` names an optimizer type the document carries
- * (`wrong_kind` for another). */
+/** Groups modules in the order given into optimizers or micro-inverters of as many as `type`
+ * serves, each with its own id, which `created` names in order; one step. Refused whole: a count
+ * no multiple of what it serves (`modules_left_over`, the modules over), a module that has a
+ * device already (`module_has_device`); for an optimizer, one optimizer's modules in two strings,
+ * or in a string and in none (`across_strings`, its modules); for a micro-inverter, a module in
+ * a string (`module_wired`). `type` names an optimizer or micro-inverter type the document
+ * carries (`wrong_kind` for another). */
 export interface Attach {
   readonly op: "attach";
   /** Modules. */
@@ -161,6 +164,23 @@ export interface OptimizerValues {
   readonly modules: readonly Id[];
 }
 
+/** A micro-inverter type, as the document carries it. `delete` with its id is refused while a
+ * micro-inverter is of it (`type_in_use`, naming them). */
+export interface MicroInverterTypeValues {
+  readonly kind: "microInverterType";
+  readonly datasheet: MicroInverterType;
+}
+
+/** A micro-inverter: drawn as a marker on its modules, never placed on its own. Its modules are
+ * in no string: `wire` refuses one (`module_has_micro_inverter`, naming them). `delete` with its
+ * id leaves its modules; a module deleted takes it, leaving its others without one. */
+export interface MicroInverterValues {
+  readonly kind: "microInverter";
+  readonly type: Id;
+  /** As many as its type serves, in the order attached. */
+  readonly modules: readonly Id[];
+}
+
 /** A module field: a plain group of modules of one type on one carrier. It exists only while it
  * holds modules; `delete` with its id clears it. */
 export interface ModuleFieldValues {
@@ -239,6 +259,8 @@ export type ModuleDerived =
   | ModuleTypeValues
   | OptimizerTypeValues
   | OptimizerValues
+  | MicroInverterTypeValues
+  | MicroInverterValues
   | ModuleFieldValues
   | ModuleValues
   | StringValues;

@@ -1,10 +1,11 @@
-//! Inverter, battery and optimizer types (ADRs 27, 34): datasheet values, refused when
+//! Inverter, battery, optimizer and micro-inverter types (ADRs 27, 34): datasheet values, refused when
 //! unphysical.
 
 use serde_json::json;
 
 use crate::{
-    BatteryType, Conversion, InverterType, MpptInput, MpptLimits, OptimizerInputs, OptimizerType,
+    BatteryType, Conversion, InverterType, MicroInput, MicroInverterType, MpptInput, MpptLimits,
+    OptimizerInputs, OptimizerType,
 };
 
 /// A field's pointer and how to put a bad value in it.
@@ -233,4 +234,96 @@ fn an_optimizer_type_with_a_field_this_schema_does_not_know_is_refused() {
     optimizer["rapidShutdown"] = true.into();
 
     assert!(serde_json::from_value::<OptimizerType>(optimizer).is_err());
+}
+
+/// A two-input micro-inverter, made up where the ticket is silent.
+fn micro() -> MicroInverterType {
+    MicroInverterType {
+        maker: "Maker".into(),
+        model: "M2".into(),
+        maker_country: Some("US".into()),
+        made_in: None,
+        modules_served: 2,
+        inputs: vec![
+            MicroInput {
+                mppt_min_voltage: 16.0,
+                mppt_max_voltage: 60.0,
+                start_voltage: 22.0,
+                max_voltage: 65.0,
+                max_current: 13.0,
+            };
+            2
+        ],
+        ac_rating: 800.0,
+        efficiency: 96.5,
+        max_on_circuit: 5,
+    }
+}
+
+#[test]
+fn a_datasheets_micro_inverter_type_is_physical_and_reads_back_as_written() {
+    let json = serde_json::to_value(micro()).unwrap();
+    let input = json!({
+        "mpptMinVoltage": 16.0, "mpptMaxVoltage": 60.0, "startVoltage": 22.0,
+        "maxVoltage": 65.0, "maxCurrent": 13.0
+    });
+
+    assert_eq!(micro().unphysical(), None);
+    assert_eq!(
+        json,
+        json!({
+            "maker": "Maker", "model": "M2", "makerCountry": "US", "modulesServed": 2,
+            "inputs": [input, input], "acRating": 800.0, "efficiency": 96.5, "maxOnCircuit": 5
+        })
+    );
+    assert_eq!(
+        serde_json::from_value::<MicroInverterType>(json).unwrap(),
+        micro()
+    );
+}
+
+#[test]
+fn an_unphysical_micro_inverter_type_names_its_first_bad_value() {
+    let cases: [Spoil<MicroInverterType>; 14] = [
+        ("model", |t| t.model.clear()),
+        ("makerCountry", |t| t.maker_country = Some("USA".into())),
+        ("modulesServed", |t| t.modules_served = 3),
+        ("inputs", |t| t.inputs.truncate(1)),
+        ("acRating", |t| t.ac_rating = 0.0),
+        ("efficiency", |t| t.efficiency = 101.0),
+        ("maxOnCircuit", |t| t.max_on_circuit = 0),
+        ("inputs/1/maxCurrent", |t| t.inputs[1].max_current = 0.0),
+        ("inputs/0/mpptMinVoltage", |t| {
+            t.inputs[0].mppt_min_voltage = 60.0;
+        }),
+        ("inputs/0/mpptMaxVoltage", |t| {
+            t.inputs[0].mppt_max_voltage = 70.0;
+        }),
+        ("inputs/0/startVoltage", |t| {
+            t.inputs[0].start_voltage = 66.0;
+        }),
+        ("inputs/0/maxVoltage", |t| {
+            t.inputs[0].max_voltage = f64::NAN;
+        }),
+        ("inputs/1/startVoltage", |t| {
+            t.inputs[1].start_voltage = -1.0;
+        }),
+        ("inputs/1/mpptMaxVoltage", |t| {
+            t.inputs[1].mppt_max_voltage = f64::INFINITY;
+        }),
+    ];
+    for (field, spoil) in cases {
+        let mut micro = micro();
+        spoil(&mut micro);
+
+        assert_eq!(micro.unphysical().as_deref(), Some(field));
+    }
+}
+
+#[test]
+fn a_micro_inverter_type_with_a_field_this_schema_does_not_know_is_refused() {
+    let mut micro = serde_json::to_value(micro()).unwrap();
+    micro["rapidShutdown"] = true.into();
+
+    assert!(serde_json::from_value::<MicroInverterType>(micro).is_err());
 }

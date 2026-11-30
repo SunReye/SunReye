@@ -59,32 +59,17 @@ fn a_point_reads_its_plan_position_and_an_edge_its_ends_and_length() {
 fn a_face_reads_the_base_edge_or_the_level_line_it_rises_from() {
     let (engine, _) = placed(ReadyRoof::Mansarddach);
     let reading = engine.read(&[Id(11), Id(13)]).unwrap();
-    let rises = |id: u64| match reading.derived[&Id(id)] {
-        Derived::Face {
+    let rises = |id: u64| {
+        let Derived::Face {
             base_edge,
             level_line,
             ..
-        } => (base_edge, level_line),
-        Derived::Part { .. }
-        | Derived::Edge { .. }
-        | Derived::Point { .. }
-        | Derived::WallItem { .. }
-        | Derived::Opening { .. }
-        | Derived::Balcony { .. }
-        | Derived::RoofItem { .. }
-        | Derived::RoofChimney { .. }
-        | Derived::RoofWindow { .. }
-        | Derived::ExistingPv { .. }
-        | Derived::Obstacle { .. }
-        | Derived::GroundSurface { .. }
-        | Derived::CarPlace { .. }
-        | Derived::ModuleType { .. }
-        | Derived::OptimizerType { .. }
-        | Derived::Optimizer { .. }
-        | Derived::PvString { .. }
-        | Derived::ModuleField { .. }
-        | Derived::Module { .. }
-        | Derived::Fence { .. } => panic!("{id} is no face"),
+        } = reading.derived[&Id(id)]
+        else {
+            panic!("{id} is no face")
+        };
+
+        (base_edge, level_line)
     };
 
     // The south face from the south eave; the face above it from the break, a sixth of the

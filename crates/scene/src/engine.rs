@@ -10,8 +10,8 @@ use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
-    Refusal, Shading, Warning, document, elements, modules, nearby, optimizers, pick, plant,
-    reading, shading,
+    Refusal, Shading, Warning, document, elements, micro_inverters, modules, nearby, optimizers,
+    pick, plant, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -515,6 +515,7 @@ fn ran(
     scene.forget_lost_notes();
     strings::forget_lost_modules(&mut scene);
     optimizers::forget_lost_modules(&mut scene);
+    micro_inverters::forget_lost_modules(&mut scene);
 
     Ok((scene, next_id, warnings))
 }

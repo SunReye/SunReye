@@ -1,13 +1,13 @@
 use serde::Deserialize;
 use sunreye_catalogue::modules::Datasheet;
-use sunreye_pv::OptimizerType;
+use sunreye_pv::{MicroInverterType, OptimizerType};
 
 use crate::draft::Draft;
 use crate::modules::ModuleType;
-use crate::optimizers;
 use crate::{Code, Refusal};
+use crate::{micro_inverters, optimizers};
 
-/// A type copied by value into the document (ADR 34): a module or an optimizer type, from the
+/// A type copied by value into the document (ADR 34): a module, optimizer or micro-inverter type, from the
 /// core's library or the catalogue, or typed by hand.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -21,6 +21,7 @@ pub struct AddType {
 pub enum NewType {
     Module(Datasheet),
     Optimizer(OptimizerType),
+    MicroInverter(MicroInverterType),
 }
 
 impl AddType {
@@ -29,6 +30,7 @@ impl AddType {
         let printed = match &self.r#type {
             NewType::Module(datasheet) => datasheet.check().is_ok(),
             NewType::Optimizer(datasheet) => datasheet.unphysical().is_none(),
+            NewType::MicroInverter(datasheet) => datasheet.unphysical().is_none(),
         };
 
         if !printed {
@@ -46,6 +48,15 @@ impl AddType {
                 id,
                 datasheet: datasheet.clone(),
             }),
+            NewType::MicroInverter(datasheet) => {
+                draft
+                    .scene
+                    .micro_inverter_types
+                    .push(micro_inverters::Type {
+                        id,
+                        datasheet: datasheet.clone(),
+                    });
+            }
         }
 
         Ok(())

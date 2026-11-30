@@ -1,6 +1,6 @@
 // A roof to lay modules on (ADR 34, #957): a Satteldach whose south face is 11, and one module
 // type, 13, added to it.
-import type { Datasheet, Operation, OptimizerType } from "@sunreye/scene";
+import type { Datasheet, MicroInverterType, Operation, OptimizerType } from "@sunreye/scene";
 
 export const DATASHEET: Datasheet = {
   name: "AIKO-A440-MAH54Db",
@@ -60,4 +60,28 @@ export const optimizer = (model: string, served: 1 | 2 | 4 = 1): OptimizerType =
 export const optimizerTyped = (model: string, served: 1 | 2 | 4 = 1): Operation => ({
   op: "addType",
   type: { kind: "optimizer", ...optimizer(model, served) },
+});
+
+/** A made-up micro-inverter serving `served` modules, one input each, as a catalogue's or a
+ * hand's would be. */
+export const microInverter = (model: string, served: 1 | 2 | 4 = 1): MicroInverterType => ({
+  maker: "Maker",
+  model,
+  modulesServed: served,
+  inputs: Array.from({ length: served }, () => ({
+    mpptMinVoltage: 16,
+    mpptMaxVoltage: 60,
+    startVoltage: 22,
+    maxVoltage: 65,
+    maxCurrent: 13,
+  })),
+  acRating: 800,
+  efficiency: 96.5,
+  maxOnCircuit: 5,
+});
+
+/** A micro-inverter type added to the document. */
+export const microInverterTyped = (model: string, served: 1 | 2 | 4 = 1): Operation => ({
+  op: "addType",
+  type: { kind: "microInverter", ...microInverter(model, served) },
 });

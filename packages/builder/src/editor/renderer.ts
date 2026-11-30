@@ -84,7 +84,7 @@ export class Renderer {
     this.#marks.shade(look.keptFree);
     this.#marks.ghost(look.ghost);
     this.#marks.wire(look.mode === "wire" ? look.wiring?.strings : undefined, look.toWire);
-    this.#marks.optimize(look.optimizing?.marked ?? NONE);
+    this.#marks.optimize(look.optimizing?.marked ?? NONE, look.optimizing?.microMarked ?? NONE);
   }
 
   /** Draws from where the controller's camera stands, with what its mode shows. */

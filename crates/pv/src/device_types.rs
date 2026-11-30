@@ -1,6 +1,6 @@
-//! Inverter, battery and optimizer types (ADRs 27, 34): one model's datasheet values, which a
-//! device carries a copy of. A field this schema does not know is refused, so an older core never misreads a
-//! newer plan (ADR 25).
+//! Inverter, battery, optimizer and micro-inverter types (ADRs 27, 34): one model's datasheet
+//! values, which a device carries a copy of. A field this schema does not know is refused, so an
+//! older core never misreads a newer plan (ADR 25).
 
 use serde::{Deserialize, Serialize};
 
@@ -96,6 +96,48 @@ pub struct OptimizerType {
     pub efficiency: f64,
 }
 
+/// One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one
+/// input each.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MicroInverterType {
+    pub maker: String,
+    pub model: String,
+    /// The country of the maker's registered seat, ISO 3166-1 alpha-2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maker_country: Option<String>,
+    /// The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_in: Option<String>,
+    /// 1, 2 or 4.
+    pub modules_served: u8,
+    /// One per module served, in the order its modules are attached.
+    pub inputs: Vec<MicroInput>,
+    /// Watts of AC output at its rating.
+    pub ac_rating: f64,
+    /// Its weighted efficiency, in %.
+    pub efficiency: f64,
+    /// The most that may share one AC circuit (ADR 34).
+    pub max_on_circuit: u32,
+}
+
+/// One micro-inverter input's limits on a datasheet.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MicroInput {
+    /// The MPPT window, in volts.
+    pub mppt_min_voltage: f64,
+    pub mppt_max_voltage: f64,
+    /// Volts.
+    pub start_voltage: f64,
+    /// The most volts the input takes, above the window's top.
+    pub max_voltage: f64,
+    /// Amperes.
+    pub max_current: f64,
+}
+
 /// Whether an optimizer only lowers its modules' voltage, or lowers and raises it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -138,6 +180,65 @@ impl OptimizerType {
             .find_map(|(field, within)| (!within).then_some(field))
         })
         .map(str::to_owned)
+    }
+}
+
+impl MicroInverterType {
+    /// The first value out of its physical range, as a JSON pointer below the type without its
+    /// leading `/`.
+    #[must_use]
+    pub fn unphysical(&self) -> Option<String> {
+        let named = origin(
+            &self.maker,
+            &self.model,
+            self.maker_country.as_deref(),
+            self.made_in.as_deref(),
+        )
+        .or_else(|| {
+            [
+                ("modulesServed", matches!(self.modules_served, 1 | 2 | 4)),
+                (
+                    "inputs",
+                    self.inputs.len() == usize::from(self.modules_served),
+                ),
+                ("acRating", positive(self.ac_rating)),
+                ("efficiency", percent(self.efficiency)),
+                ("maxOnCircuit", self.max_on_circuit > 0),
+            ]
+            .into_iter()
+            .find_map(|(field, within)| (!within).then_some(field))
+        });
+        if let Some(field) = named {
+            return Some(field.to_owned());
+        }
+        self.inputs.iter().enumerate().find_map(|(at, input)| {
+            let field = input.unphysical()?;
+            Some(format!("inputs/{at}/{field}"))
+        })
+    }
+}
+
+impl MicroInput {
+    /// Its window lies inside what it takes, and it starts within it.
+    fn unphysical(&self) -> Option<&'static str> {
+        [
+            ("maxCurrent", positive(self.max_current)),
+            ("maxVoltage", positive(self.max_voltage)),
+            (
+                "mpptMinVoltage",
+                positive(self.mppt_min_voltage) && self.mppt_min_voltage < self.mppt_max_voltage,
+            ),
+            (
+                "mpptMaxVoltage",
+                positive(self.mppt_max_voltage) && self.mppt_max_voltage <= self.max_voltage,
+            ),
+            (
+                "startVoltage",
+                positive(self.start_voltage) && self.start_voltage <= self.max_voltage,
+            ),
+        ]
+        .into_iter()
+        .find_map(|(field, within)| (!within).then_some(field))
     }
 }
 

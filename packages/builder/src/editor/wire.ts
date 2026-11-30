@@ -7,7 +7,7 @@ import type { Answer, Id } from "@sunreye/scene";
 import type { Pixel, Ray } from "./camera.ts";
 import type { Item } from "./menu.ts";
 import { NOTHING, still, type ChosenMode, type Desk, type Pointed, type Shown } from "./mode.ts";
-import { unwiredOf } from "./strings.ts";
+import { unwiredOf } from "./unwired.ts";
 import { isWireAuto, isWireAction, wireInto, stepOf } from "./wire-actions.ts";
 
 interface Held {

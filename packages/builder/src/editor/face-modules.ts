@@ -5,7 +5,7 @@
 import type { Answer, Engine, FillRules, Hit, Id, Orientation, Refused } from "@sunreye/scene";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
-import { modulesWhere } from "./strings.ts";
+import { modulesWhere } from "./unwired.ts";
 
 const ACTIONS = ["fillFace", "clearFace"] as const;
 

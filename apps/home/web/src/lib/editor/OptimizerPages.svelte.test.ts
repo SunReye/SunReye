@@ -1,6 +1,7 @@
-// Optimizers from the menu and a module's page (#969): the menu names each type it attaches and
-// offers taking one off; a module's page attaches one, changes its type or takes it off. The
-// controller's own cases are `optimizers.test.ts`.
+// Optimizers and micro-inverters from the menu and a module's page (#969, #971): the menu names
+// each type it attaches and offers taking one off; a module's page attaches one, changes its type
+// or takes it off. The controller's own cases are `optimizers.test.ts` and
+// `micro-inverters.test.ts`.
 import "../../app.css";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -26,10 +27,17 @@ const TYPES = [
   { id: 19, name: "Maker Q1", served: 1 },
 ];
 
-/** EditorModules on module 15, its optimizer as `optimized`, noting what it enters. */
+const MICRO_TYPES = [
+  { id: 21, name: "Maker M1", served: 1 },
+  { id: 22, name: "Maker N1", served: 1 },
+];
+
+/** EditorModules on module 15, its device as `optimized`, noting what it enters. */
 async function modulePage(optimized: {
   readonly optimizer?: number;
   readonly type?: number;
+  readonly micro?: number;
+  readonly microType?: number;
 }): Promise<Entry[]> {
   const entered: Entry[] = [];
 
@@ -39,7 +47,11 @@ async function modulePage(optimized: {
     fill: undefined,
     laying: { orientation: "portrait", gap: 0.02, alignment: "lowerLeft", keepOut: 0 },
     restring: undefined,
-    optimized: { ...optimized, types: TYPES },
+    optimized: {
+      ...optimized,
+      types: optimized.micro === undefined ? TYPES : [],
+      microTypes: optimized.optimizer === undefined ? MICRO_TYPES : [],
+    },
     onenter: (entry: Entry) => {
       entered.push(entry);
     },
@@ -86,4 +98,49 @@ test("a module's page changes its optimizer's type, or takes it off", async () =
   await optimizer.getByRole("radio", { name: "Kein Optimierer" }).click();
 
   expect(entered).toEqual([{ ids: [20], property: "optimizerType", value: 19 }, { detach: 20 }]);
+});
+
+test("the menu attaches each micro-inverter type by its name, and takes one off", async () => {
+  const acted: string[] = [];
+
+  await render(EditorMenu, {
+    menu: {
+      at: [20, 20],
+      items: [{ action: "micro.attach.21", name: "Maker M2" }, { action: "micro.detach" }],
+    },
+    onact: (action: string) => {
+      acted.push(action);
+    },
+  });
+
+  await page.getByRole("menuitem", { name: "Mikrowechselrichter Maker M2 anbringen" }).click();
+  await page.getByRole("menuitem", { name: "Mikrowechselrichter entfernen" }).click();
+
+  expect(acted).toEqual(["micro.attach.21", "micro.detach"]);
+});
+
+test("a module's page offers both kinds of device while it has none", async () => {
+  const entered = await modulePage({});
+
+  await page
+    .getByRole("group", { name: "Mikrowechselrichter" })
+    .getByRole("radio", { name: "Maker M1" })
+    .click();
+
+  expect(entered).toEqual([{ attach: [15], type: 21 }]);
+  await expect.element(page.getByRole("group", { name: "Optimierer" })).toBeVisible();
+});
+
+test("a module's page changes its micro-inverter's type, or takes it off, and offers no optimizer", async () => {
+  const entered = await modulePage({ micro: 23, microType: 21 });
+  const micro = page.getByRole("group", { name: "Mikrowechselrichter" });
+
+  await micro.getByRole("radio", { name: "Maker N1" }).click();
+  await micro.getByRole("radio", { name: "Kein Mikrowechselrichter" }).click();
+
+  expect(entered).toEqual([
+    { ids: [23], property: "microInverterType", value: 22 },
+    { detach: 23 },
+  ]);
+  expect(page.getByRole("group", { name: "Optimierer" }).elements()).toHaveLength(0);
 });

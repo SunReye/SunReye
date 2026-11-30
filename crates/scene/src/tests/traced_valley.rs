@@ -68,6 +68,8 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::ModuleType { .. }
             | Derived::OptimizerType { .. }
             | Derived::Optimizer { .. }
+            | Derived::MicroInverterType { .. }
+            | Derived::MicroInverter { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }

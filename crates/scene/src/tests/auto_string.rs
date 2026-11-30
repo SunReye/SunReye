@@ -246,3 +246,19 @@ fn an_optimizer_a_string_has_no_room_left_for_goes_to_the_next_and_what_none_hol
         json!([{"code": "no_equal_cut", "ids": [18]}])
     );
 }
+
+#[test]
+fn modules_under_a_micro_inverter_are_passed_over_and_never_named_as_left_out() {
+    let mut engine = two_rows();
+
+    apply(&mut engine, &super::micro_inverters::micro_type("M1", 1)).unwrap();
+    // The second row, 18 to 20, one micro-inverter each.
+    apply(&mut engine, &super::optimizers::attach(&[18, 19, 20], 21)).unwrap();
+    engine.hand(handed(1, 16.0));
+
+    let answer = apply(&mut engine, &auto(11)).unwrap();
+
+    assert_eq!(strings(&engine), [json!(["String 1", 8, 1, [15, 16, 17]])]);
+    assert_eq!(json!(answer.warnings), json!([]));
+    assert_eq!(read(&engine, 18).get("string"), None);
+}

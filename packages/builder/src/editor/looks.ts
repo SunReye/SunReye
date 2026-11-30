@@ -1,7 +1,7 @@
 // What the renderer draws from (#930): the camera, what the mode shows, what picking outlines,
 // the mode's handles, the meshes a refusal names, and the roof view's face, the others drawn at
 // half opacity, the roof a selected face keeps free, in Wire the strings, and the modules under
-// an optimizer.
+// an optimizer or a micro-inverter.
 import type { Id, Triangle } from "@sunreye/scene";
 import type { Camera } from "./camera.ts";
 import type { Handle } from "./gizmo.ts";
@@ -20,6 +20,7 @@ export type Look = {
   readonly mode?: Mode;
   /** The Strings level: in Wire each string's modules are tinted and its wiring order drawn. */
   readonly wiring?: { readonly strings: readonly Strung[] } | undefined;
-  /** Each module under an optimizer carries a marker (ADR 34). */
-  readonly optimizing?: { readonly marked: readonly Id[] };
+  /** Each module under an optimizer or a micro-inverter carries a marker, of a look for each
+   * (ADR 34). */
+  readonly optimizing?: { readonly marked: readonly Id[]; readonly microMarked?: readonly Id[] };
 } & Shown;
