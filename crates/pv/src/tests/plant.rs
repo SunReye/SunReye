@@ -279,6 +279,20 @@ fn a_string_without_placed_modules_compiles_to_its_count_of_like_modules_on_its_
 }
 
 #[test]
+fn a_module_the_plant_lacks_gives_its_string_no_power() {
+    let whole = plant();
+    let mut holed = plant();
+    let Wiring::Placed(places) = &mut holed.strings[2].wiring else {
+        panic!("{:?}", holed.strings);
+    };
+    places.insert(3, usize::MAX);
+
+    let found = Plan::compile(&holed).at(BERLIN, &morning());
+
+    assert_eq!(found, Plan::compile(&whole).at(BERLIN, &morning()));
+}
+
+#[test]
 fn a_string_that_lacks_its_type_its_plane_or_its_modules_gives_nothing_beside_one_that_has_them() {
     let lacking = |module, count, plane| PlantString {
         wiring: Wiring::Typed {

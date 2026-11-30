@@ -289,6 +289,41 @@ fn a_string_of_placed_modules_is_judged_by_their_count_and_their_type() {
 }
 
 #[test]
+fn a_module_the_plant_lacks_counts_among_its_strings_and_gives_it_no_type_when_it_is_the_first() {
+    let module = PlantModule {
+        kind: MODULE,
+        plane: Plane {
+            tilt: 35.0,
+            azimuth: 0.0,
+        },
+        place: None,
+        optimized: false,
+    };
+    let lost = usize::MAX;
+    let wired = |places: Vec<usize>| Plant {
+        modules: vec![module; 13],
+        strings: vec![PlantString {
+            wiring: Wiring::Placed(places),
+            ..string(1, 0)
+        }],
+        ..plant(&[], taking(600.0))
+    };
+    let mut last_lost: Vec<usize> = (0..13).collect();
+    last_lost.push(lost);
+    let mut first_lost = vec![lost];
+    first_lost.extend(0..13);
+
+    // 13 modules stay under 600 V open in the cold, 583.4 V; the lost one makes 14, 628.2 V.
+    let found = Plan::compile(&wired(last_lost)).warnings().to_vec();
+    assert!(
+        matches!(found[..], [Warning::Open { string: 0, volts, .. }] if (volts - 628.243).abs() < 1e-9),
+        "{found:?}"
+    );
+    // Without its first module's type the string has no voltage to judge.
+    assert_eq!(Plan::compile(&wired(first_lost)).warnings(), []);
+}
+
+#[test]
 fn each_strings_own_warnings_come_first_in_the_plants_order_then_each_inputs() {
     // Input 2: three strings over its current, the last too long for the inverter in the cold.
     // Input 1: one string too short to stay in the window when hot.

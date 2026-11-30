@@ -52,7 +52,9 @@ pub struct PlantString {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wiring {
     /// Placed modules in wiring order, each by its place among the plant's. Its module type is
-    /// its first module's: a string holds one type.
+    /// its first module's: a string holds one type. A place the plant lacks names a module that
+    /// lies nowhere: it counts as one of the string's, has no type to judge the string by where
+    /// it is the first, and gives no power.
     Placed(Vec<usize>),
     /// Without placed modules: a count of like modules on one plane, as far as they are typed.
     Typed {
