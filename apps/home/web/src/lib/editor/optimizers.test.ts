@@ -3,10 +3,47 @@
 // entered by hand, attached from the menu, seen and changed on a module's page, a marker on their
 // modules, and picked in Verdrahtung. Each step is one undo step. Every test names its mode
 // (ADR 31).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the bench's editor and engine change in place. */
 import { expect, test } from "bun:test";
-import { bench, documentOf, key } from "./editor.harness.ts";
+import type { Operation } from "@sunreye/scene";
+import { titlesOf } from "../../../../../../packages/builder/src/editor/row-words.ts";
+import { bench, clickAt, documentOf, key } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
-import { optimizer, optimizerTyped, ROOF, TYPED } from "./modules.harness.ts";
+import { optimizer, optimizerTyped, ROOF, row, TYPED } from "./modules.harness.ts";
+
+/** A place on a module of the south face's row, x and z: modules 15, 16 and 17 from x 2 on. */
+const onSouth = (x: number): readonly [number, number, number] => [x, 4.5, 6.5];
+
+const [AT_15, AT_16, AT_17] = [onSouth(2), onSouth(3.1), onSouth(4.3)];
+
+/** A row of three modules, 15 to 17 in field 14, optimizer types 18 serving one and 19 two. */
+const LAID: readonly Operation[] = [
+  ROOF,
+  TYPED,
+  row([2, 6.5], [4.4, 6.5]),
+  optimizerTyped("P1"),
+  optimizerTyped("P2", 2),
+];
+
+const laid = (...more: readonly Operation[]): string => documentOf(...LAID, ...more);
+
+/** 15 and 16 under optimizer 20 of type 19. */
+const PAIRED: Operation = { op: "attach", ids: [15, 16], type: 19 };
+
+const menuOf = (editor: ReturnType<typeof bench>["editor"]): readonly unknown[] =>
+  editor.view.menu?.items ?? [];
+
+/** The optimizers of the scene, each with its type and modules. */
+function optimizersOf(engine: ReturnType<typeof bench>["engine"]): unknown[] {
+  const ids = engine
+    .elements()
+    .filter(({ kind }) => kind === "optimizer")
+    .map(({ id }) => id);
+
+  const reading = ids.length === 0 ? undefined : engine.read(ids);
+
+  return reading === undefined || "refused" in reading ? [] : [...reading.derived.values()];
+}
 
 test("in Select the Modules level lists the document's optimizer types and offers the library's others, one added by value as one undo step", () => {
   const P1 = optimizer("P1");
@@ -35,4 +72,106 @@ test("in Select the Modules level lists the document's optimizer types and offer
   editor.enter({ deleteType: 14 });
 
   expect(editor.view.optimizing.types).toEqual([]);
+});
+
+test("in Select the menu on modules selected offers each optimizer type, one attached as one undo step", () => {
+  const { editor, engine, calls } = bench(laid());
+
+  editor.filter("module");
+  clickAt(editor, AT_15);
+  clickAt(editor, AT_16, { held: { shift: true } });
+  clickAt(editor, AT_16, { button: 2 });
+
+  expect(menuOf(editor)).toContainEqual({ action: "optimizer.attach.18", name: "Maker P1" });
+  expect(menuOf(editor)).toContainEqual({ action: "optimizer.attach.19", name: "Maker P2" });
+  expect(menuOf(editor)).not.toContainEqual({ action: "optimizer.detach" });
+
+  calls.length = 0;
+  editor.act("optimizer.attach.19", "menu");
+
+  expect(applied(calls)).toEqual([{ op: "attach", ids: [15, 16], type: 19 }]);
+  expect(optimizersOf(engine)).toEqual([{ kind: "optimizer", type: 19, modules: [15, 16] }]);
+  // Each drawn with a marker.
+  expect(editor.view.optimizing.marked).toEqual([15, 16]);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(optimizersOf(engine)).toEqual([]);
+  expect(editor.view.optimizing.marked).toEqual([]);
+});
+
+test("in Select the menu on a module under an optimizer offers removing it, its modules kept", () => {
+  const { editor, engine } = bench(laid(PAIRED));
+
+  editor.filter("module");
+  clickAt(editor, AT_16, { button: 2 });
+
+  expect(menuOf(editor)).toContainEqual({ action: "optimizer.detach" });
+
+  editor.act("optimizer.detach", "menu");
+
+  expect(optimizersOf(engine)).toEqual([]);
+  expect(engine.elements().filter(({ kind }) => kind === "module")).toHaveLength(3);
+});
+
+test("in Select a module's page shows its optimizer and changes it to none or another type serving as many", () => {
+  const { editor, engine } = bench(laid());
+
+  editor.filter("module");
+  clickAt(editor, AT_17);
+
+  // Without one, the types serving one module.
+  expect(editor.view.optimizing.one).toEqual({ types: [{ id: 18, name: "Maker P1", served: 1 }] });
+
+  editor.enter({ attach: [17], type: 18 });
+
+  expect(optimizersOf(engine)).toEqual([{ kind: "optimizer", type: 18, modules: [17] }]);
+  expect(editor.view.optimizing.one).toEqual({
+    optimizer: 20,
+    type: 18,
+    types: [{ id: 18, name: "Maker P1", served: 1 }],
+  });
+
+  editor.enter({ detach: 20 });
+
+  expect(optimizersOf(engine)).toEqual([]);
+});
+
+test("in Select an optimizer of two takes another type serving two, as one undo step", () => {
+  const { editor, engine } = bench(laid(optimizerTyped("P3", 2), PAIRED));
+
+  editor.filter("module");
+  clickAt(editor, AT_15);
+
+  expect(editor.view.optimizing.one?.types.map(({ id }) => id)).toEqual([19, 20]);
+
+  editor.enter({ ids: [21], property: "optimizerType", value: 20 });
+
+  expect(optimizersOf(engine)).toEqual([{ kind: "optimizer", type: 20, modules: [15, 16] }]);
+});
+
+test("in Select a click in Verdrahtung on a module under an optimizer picks the optimizer, deleted alone", () => {
+  const { editor, engine } = bench(laid(PAIRED));
+
+  editor.filter("verdrahtung");
+  clickAt(editor, AT_16);
+
+  expect(editor.view.selection).toEqual([20]);
+  expect(titlesOf(editor.view).title).toBe("Optimierer");
+  expect(editor.view.inspected[0]?.values).toEqual({
+    kind: "optimizer",
+    type: 19,
+    modules: [15, 16],
+  });
+
+  // A module without one is picked as a module.
+  clickAt(editor, AT_17);
+
+  expect(editor.view.selection).toEqual([17]);
+
+  clickAt(editor, AT_15);
+  key(editor, "Delete");
+
+  expect(optimizersOf(engine)).toEqual([]);
+  expect(engine.elements().filter(({ kind }) => kind === "module")).toHaveLength(3);
 });

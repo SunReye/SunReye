@@ -1,7 +1,8 @@
 <!--
   A module's, a field's and a roof face's modules in the inspector (ADR 31, ADR 35, #958): a
-  module's orientation, its string (#960) and its removal; a field's module type, the orientation a new module takes,
-  and its removal; a face's laying (EditorFill), Fill face and Clear face. Each is one undo step.
+  module's orientation, its string (#960), its optimizer (#969) and its removal; an optimizer's
+  type and its removal; a field's module type, the orientation a new module takes, and its
+  removal; a face's laying (EditorFill), Fill face and Clear face. Each is one undo step.
 -->
 <script lang="ts">
   import type { Orientation } from "@sunreye/scene";
@@ -12,6 +13,7 @@
   import EditorFill from "./EditorFill.svelte";
   import { orientationChoices } from "./words.ts";
   import type { Inspected } from "./picking.ts";
+  import type { Optimized } from "./optimizing.ts";
   import type { Restring } from "./shelled.ts";
 
   let {
@@ -20,6 +22,7 @@
     fill,
     laying,
     restring,
+    optimized,
     onenter,
     onact,
   }: {
@@ -32,6 +35,8 @@
     laying: View["laying"];
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
+    /** The module or optimizer selected: its optimizer and the types it may take. */
+    optimized?: Optimized | undefined;
     onenter: (entry: Entry) => void;
     onact: (action: Action) => void;
   } = $props();
@@ -52,6 +57,26 @@
     else if (chosen !== "")
       onenter({ wire: [one.id], into: chosen === NEW ? NEW : Number(chosen) });
   }
+
+  /** The module's optimizer chosen: none takes it off, a type changes it or attaches one. */
+  function optimizedTo(chosen: string): void {
+    const optimizer = optimized?.optimizer;
+
+    if (chosen === NONE) {
+      if (optimizer !== undefined) onenter({ detach: optimizer });
+    } else if (chosen !== "") {
+      const type = Number(chosen);
+
+      onenter(
+        optimizer === undefined
+          ? { attach: [one.id], type }
+          : { ids: [optimizer], property: "optimizerType", value: type },
+      );
+    }
+  }
+
+  const typeChoices = (taken: Optimized["types"]): { value: string; label: string }[] =>
+    taken.map(({ id, name }) => ({ value: String(id), label: name }));
 
   function oriented(chosen: string): void {
     if (isOrientation(chosen)) onenter({ ids: [one.id], property: "orientation", value: chosen });
@@ -90,7 +115,28 @@
       onchoose={strung}
     />
   {/if}
+  {#if optimized !== undefined}
+    <EditorChoice
+      title={m.editor_module_optimizer()}
+      choices={[
+        { value: NONE, label: m.editor_module_optimizer_none() },
+        ...typeChoices(optimized.types),
+      ]}
+      current={optimized.type === undefined ? NONE : String(optimized.type)}
+      onchoose={optimizedTo}
+    />
+  {/if}
   {@render button(m.editor_module_remove(), "delete")}
+{:else if values?.kind === "optimizer"}
+  {#if optimized !== undefined}
+    <EditorChoice
+      title={m.editor_optimizer_type()}
+      choices={typeChoices(optimized.types)}
+      current={String(values.type)}
+      onchoose={optimizedTo}
+    />
+  {/if}
+  {@render button(m.editor_optimizer_detach(), "delete")}
 {:else if values?.kind === "moduleField"}
   <EditorChoice
     title={m.editor_field_module_type()}

@@ -1,6 +1,7 @@
 <!--
   The selection in the inspector: its exact numbers and what it carries, and for one module, field
-  or roof face where the filter picks modules, its modules (#958) and a module's string (#960).
+  or roof face where the filter picks modules, its modules (#958), a module's string (#960) and
+  a module's or an optimizer's optimizer (#969).
 -->
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
@@ -33,6 +34,7 @@
     fill={view.fill}
     laying={view.laying}
     restring={view.restring}
+    optimized={view.optimizing.one}
     {onenter}
     {onact}
   />

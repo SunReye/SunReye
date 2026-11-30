@@ -74,9 +74,13 @@ export const isOnGround = (kind: string): kind is (typeof GROUND)[number] => GRO
 /** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV, a
  * module or what stands on the ground itself, then a part before its building, a face last, so a click in
  * Dach picks the part, in Module the roof face. A wall picks no face, and an item the filter does
- * not let pick picks nothing behind it. */
+ * not let pick picks nothing behind it. A module's optimizer, a marker on it, picks before it
+ * where the filter lets pick optimizers (ADR 34). */
 export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
   const struck = hit.kind;
+
+  if (hit.optimizer !== undefined && pickable.includes("optimizer"))
+    return { id: hit.optimizer, kind: "optimizer" };
 
   if (
     struck === "opening" ||

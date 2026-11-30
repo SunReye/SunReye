@@ -21,6 +21,9 @@ export type Entry =
   /** Modules wired into a string or a new one, or unwired (ADR 31). */
   | { readonly wire: readonly Id[]; readonly into: Id | "new" }
   | { readonly unwire: readonly Id[] }
+  /** Modules grouped into optimizers of a type, or an optimizer taken off its modules (ADR 34). */
+  | { readonly attach: readonly Id[]; readonly type: Id }
+  | { readonly detach: Id }
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
@@ -51,6 +54,10 @@ function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
   if ("wire" in entry) return { op: "wire", ids: entry.wire, into: entry.into };
 
   if ("unwire" in entry) return { op: "unwire", ids: entry.unwire };
+
+  if ("attach" in entry) return { op: "attach", ids: entry.attach, type: entry.type };
+
+  if ("detach" in entry) return { op: "delete", ids: [entry.detach] };
 
   return { op: "delete", ids: ["deleteType" in entry ? entry.deleteType : entry.deleteString] };
 }
