@@ -4,7 +4,8 @@
 // place alone, red where a refusal names it or it needs a new place; none drawn, no draw.
 import { expect, test } from "bun:test";
 import { openEngine, type Answer, type Refused } from "@sunreye/scene";
-import { Color, Matrix4, Vector3 } from "three";
+import { Color, LineLoop, Matrix4, Vector3 } from "three";
+import { Marks } from "../../../../../../packages/builder/src/editor/marks.ts";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
 import { ROOF, row, TYPED } from "./modules.harness.ts";
 
@@ -103,4 +104,29 @@ test("a row's previews draw it as it grows and shrinks, and a cancel draws none 
   model.show(done(engine.cancel()));
 
   expect(model.modules.mesh.count).toBe(0);
+});
+
+test("a picked module is outlined round its panel, as other picked objects are", () => {
+  const { model } = laid();
+  const marks = new Marks(model.solids, model.modules, []);
+
+  const loops = (): LineLoop[] =>
+    marks.overlays.flatMap((overlay) =>
+      overlay.children.filter((child): child is LineLoop => child instanceof LineLoop),
+    );
+
+  marks.outline({ selected: [15], hovered: [16] });
+
+  const at = loops().map((loop) => loop.geometry.getAttribute("position"));
+
+  // The hovered faintly first, then the selected: each through its panel's four corners, over
+  // its top, a little off the roof along the face's normal from module 15's corner.
+  expect(at.map((corners) => corners.count)).toEqual([4, 4]);
+  expect(
+    [at[1]?.getX(0), at[1]?.getY(0), at[1]?.getZ(0)].map((v) => Math.round((v ?? 0) * 100) / 100),
+  ).toEqual([1.43, 3.93, 7.15]);
+
+  marks.outline();
+
+  expect(loops()).toEqual([]);
 });
