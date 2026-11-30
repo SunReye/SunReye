@@ -90,7 +90,7 @@ test("in Select a face's field keeps its own orientation for Fill face", () => {
   ]);
 });
 
-test("in Select a gap under 2 cm is 2 cm, and a margin under zero or no number is not taken", () => {
+test("in Select a gap under 2 cm is 2 cm, each in whole centimetres; a margin under zero is not taken", () => {
   const { editor } = bench(documentOf(ROOF, TYPED));
 
   editor.enter({ laying: { gap: 0.01 } });
@@ -99,6 +99,12 @@ test("in Select a gap under 2 cm is 2 cm, and a margin under zero or no number i
 
   editor.enter({ laying: { keepOut: -0.1 } });
   editor.enter({ laying: { gap: Number.NaN } });
+  // Whole centimetres, as the inspector shows them.
+  editor.enter({ laying: { gap: 0.024, keepOut: 0.126 } });
+
+  expect(editor.view.laying).toMatchObject({ gap: 0.02, keepOut: 0.13 });
+
+  editor.enter({ laying: { keepOut: 0 } });
 
   expect(editor.view.laying).toEqual({
     orientation: "portrait",

@@ -44,15 +44,23 @@ export const LAYING: Laying = {
   keepOut: 0,
 };
 
-/** `laying` with what `entered` changes: a gap under 2 cm is 2 cm; a number that is none, or a
- * margin under zero, is not taken. */
+/** `metres` to the whole centimetre. */
+const centimetred = (metres: number): number => Math.round(metres * 100) / 100;
+
+/** `laying` with what `entered` changes, each length to the whole centimetre: a gap under 2 cm is
+ * 2 cm; a number that is none, or a margin under zero, is not taken. */
 export function laidBy(laying: Laying, entered: Partial<Laying>): Laying {
   const { gap, keepOut } = entered;
   const numbers = [gap, keepOut].filter((value) => value !== undefined);
 
   if (numbers.some((value) => !Number.isFinite(value)) || (keepOut ?? 0) < 0) return laying;
 
-  return { ...laying, ...entered, ...(gap !== undefined && { gap: Math.max(gap, GAP) }) };
+  return {
+    ...laying,
+    ...entered,
+    ...(gap !== undefined && { gap: Math.max(centimetred(gap), GAP) }),
+    ...(keepOut !== undefined && { keepOut: centimetred(keepOut) }),
+  };
 }
 
 /** The orientation a step names for roof face `face`: `laying`'s where it has no field, else

@@ -1,7 +1,8 @@
 <!--
   What a roof face's new modules are laid by, in the inspector (ADR 31, ADR 35, #910): the
   orientation a face without a field takes, and Fill face's gap, centring and keep-out margin. They
-  are the editor's, never stored; a typed centimetre value is sent on Enter or on leaving its field.
+  are the editor's, never stored; a typed centimetre value is sent on Enter or on leaving its field,
+  in whole centimetres.
 -->
 <script lang="ts">
   import { tick } from "svelte";
