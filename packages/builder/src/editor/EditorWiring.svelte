@@ -1,8 +1,9 @@
 <!--
-  Wire's toolbar (ADR 35 *Wiring a selection*, #960): while modules are to wire it says how many
-  and offers each string, the one the Strings level picked first, a new string, unwiring and
-  dropping them, each as the menu does. One of them is the primary: the string picked, else the
-  new one. One row that never wraps: what does not fit scrolls.
+  Wire's toolbar (ADR 35 *Wiring a selection*, #960, #972): while modules are to wire it says how
+  many and offers each string, the one the Strings level picked first, a new string, unwiring and
+  dropping them, each as the menu does; while micro-inverters are, each AC circuit and a new one
+  instead. One of them is the primary: the row picked, else the new one. One row that never
+  wraps: what does not fit scrolls.
 -->
 <script lang="ts">
   import X from "@lucide/svelte/icons/x";
@@ -14,15 +15,35 @@
   let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
 
   const count = $derived(view.toWire?.length ?? 0);
+  const micro = $derived(view.toWireKind === "microInverter");
 
-  /** What one tap most likely means: into the string picked, else into a new one. */
-  const primary = $derived(view.wiring?.picked ?? "new");
+  /** The strings, or the circuits for micro-inverters, each by its name and colour. */
+  const rows = $derived(
+    micro
+      ? (view.wiring?.circuits ?? []).map(({ id, values, colour }) => ({
+          id,
+          name: values.name,
+          colour,
+        }))
+      : (view.wiring?.strings ?? []).map(({ id, values, colour }) => ({
+          id,
+          name: values.name,
+          colour,
+        })),
+  );
 
-  /** Every string, the one picked first. */
-  const strings = $derived(
-    (view.wiring?.strings ?? []).toSorted(
-      (a, b) => Number(b.id === view.wiring?.picked) - Number(a.id === view.wiring?.picked),
-    ),
+  const selected = $derived(
+    micro ? m.editor_wire_selected_micro({ count }) : m.editor_wire_selected({ count }),
+  );
+
+  const fresh = $derived(micro ? m.editor_wire_new_circuit() : m.editor_wire_new());
+
+  /** What one tap most likely means: into the row picked, else into a new one. */
+  const primary = $derived(rows.find(({ id }) => id === view.wiring?.picked)?.id ?? "new");
+
+  /** Every row, the one picked first. */
+  const ordered = $derived(
+    rows.toSorted((a, b) => Number(b.id === primary) - Number(a.id === primary)),
   );
 </script>
 
@@ -33,19 +54,19 @@
     class="canvas-chip no-scrollbar flex h-11 max-w-full items-center gap-1 overflow-x-auto rounded-md px-2 text-sm whitespace-nowrap ring-1 ring-border/60 elevation-1"
   >
     <span role="status" class="shrink-0 px-1 tabular-nums">
-      {m.editor_wire_selected({ count })}
+      {selected}
     </span>
-    {#each strings as string (string.id)}
+    {#each ordered as row (row.id)}
       <Button
-        variant={string.id === primary ? "default" : "ghost"}
+        variant={row.id === primary ? "default" : "ghost"}
         size="sm"
         class="shrink-0 gap-2"
         onclick={() => {
-          onact(wireInto(string.id));
+          onact(wireInto(row.id));
         }}
       >
-        <span class="size-3 shrink-0 rounded-full" style:background={string.colour}></span>
-        {m.editor_wire_into({ name: string.values.name })}
+        <span class="size-3 shrink-0 rounded-full" style:background={row.colour}></span>
+        {m.editor_wire_into({ name: row.name })}
       </Button>
     {/each}
     <Button
@@ -56,7 +77,7 @@
         onact("wire.new");
       }}
     >
-      {m.editor_wire_new()}
+      {fresh}
     </Button>
     <Button
       variant="ghost"

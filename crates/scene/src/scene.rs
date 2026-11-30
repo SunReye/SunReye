@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use sunreye_pv::{BatteryType, InverterType};
 
+use crate::ac_circuits::AcCircuit;
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
@@ -44,6 +45,9 @@ pub struct Scene {
     /// The strings, which the core derives its rows from (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub strings: Vec<PvString>,
+    /// The AC circuits its micro-inverters are wired into (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ac_circuits: Vec<AcCircuit>,
     /// The inverter types of the plant's devices by device id, by value (ADR 27, 34).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub inverter_types: BTreeMap<u32, InverterType>,
@@ -372,6 +376,7 @@ impl Scene {
         let micro_types = self.micro_inverter_types.iter().map(|held| held.id);
         let micros = self.micro_inverters.iter().map(|micro| micro.id);
         let strings = self.strings.iter().map(|string| string.id);
+        let circuits = self.ac_circuits.iter().map(|circuit| circuit.id);
 
         self.buildings
             .iter()
@@ -383,6 +388,7 @@ impl Scene {
             .chain(micro_types)
             .chain(micros)
             .chain(strings)
+            .chain(circuits)
             .collect()
     }
 

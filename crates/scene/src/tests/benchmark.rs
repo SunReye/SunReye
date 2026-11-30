@@ -73,8 +73,9 @@ fn the_benchmarks_south_face_is_filled_and_wired_into_two_strings() {
 }
 
 /// Every operation's name, in order.
-const NAMES: [&str; 30] = [
+const NAMES: [&str; 31] = [
     "add",
+    "addAcCircuit",
     "addRoofItem",
     "addString",
     "addType",

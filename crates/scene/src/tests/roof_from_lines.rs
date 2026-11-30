@@ -99,6 +99,7 @@ pub fn faces(reading: &Reading) -> Vec<(i64, i64, Vec<[i64; 3]>)> {
             | Derived::Optimizer { .. }
             | Derived::MicroInverterType { .. }
             | Derived::MicroInverter { .. }
+            | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }
@@ -132,6 +133,7 @@ fn pitch(value: &Derived) -> Option<f64> {
         | Derived::Optimizer { .. }
         | Derived::MicroInverterType { .. }
         | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
@@ -161,6 +163,7 @@ fn part(reading: &Reading) -> (f64, f64) {
         | Derived::Optimizer { .. }
         | Derived::MicroInverterType { .. }
         | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

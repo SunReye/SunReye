@@ -1,5 +1,6 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
+mod ac_circuits;
 mod alone;
 mod arms;
 mod auto_string;
@@ -158,6 +159,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Optimizer { .. }
         | Derived::MicroInverterType { .. }
         | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
@@ -190,6 +192,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::Optimizer { .. }
         | Derived::MicroInverterType { .. }
         | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

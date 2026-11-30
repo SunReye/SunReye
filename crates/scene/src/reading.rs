@@ -8,8 +8,8 @@ use crate::modules::fit::{Bed, area};
 use crate::modules::{self, ModuleField};
 use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
-use crate::strings;
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
+use crate::{ac_circuits, micro_inverters, strings};
 use crate::{polygon, posts};
 use sunreye_pv::{COLD, open_circuit_voltage};
 
@@ -51,6 +51,7 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
             if let Some(string) = strung(scene, id)
                 .or_else(|| optimized(scene, id))
                 .or_else(|| micro_inverted(scene, id))
+                .or_else(|| circuited(scene, id))
             {
                 reading.derived.insert(id, string);
 
@@ -102,7 +103,18 @@ fn micro_inverted(scene: &Scene, id: Id) -> Option<Derived> {
         Some(Derived::MicroInverter {
             r#type: micro.r#type,
             modules: micro.modules.clone(),
+            ac_circuit: ac_circuits::of(scene, id),
         })
+    })
+}
+
+/// AC circuit `id` of `scene` as it is stored; none where it is none.
+fn circuited(scene: &Scene, id: Id) -> Option<Derived> {
+    let circuit = scene.ac_circuits.iter().find(|held| held.id == id)?;
+
+    Some(Derived::AcCircuit {
+        name: circuit.name.clone(),
+        micro_inverters: circuit.micro_inverters.clone(),
     })
 }
 
@@ -243,6 +255,7 @@ impl Reading {
                     at: module.at,
                     orientation: module.orientation,
                     string: strings::of(scene, module.id),
+                    micro_inverter: micro_inverters::of(scene, module.id).map(|micro| micro.id),
                     corner: placed.map(|placed| placed.0),
                     across: placed.map(|placed| placed.1),
                     up: placed.map(|placed| placed.2),

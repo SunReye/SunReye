@@ -26,6 +26,9 @@ export type Entry =
   /** A string added by its name, or one deleted by id (ADR 34). */
   | { readonly addString: string }
   | { readonly deleteString: Id }
+  /** An AC circuit added by its name, or one deleted by id (ADR 34). */
+  | { readonly addAcCircuit: string }
+  | { readonly deleteAcCircuit: Id }
   /** Modules wired into a string or a new one, or unwired (ADR 31). */
   | { readonly wire: readonly Id[]; readonly into: Id | "new" }
   | { readonly unwire: readonly Id[] }
@@ -47,8 +50,11 @@ type Numbered = Extract<Entry, { readonly field: unknown }>;
 /** An entry of the editor's own, which no operation sets. */
 type Own = { readonly day: string } | { readonly laying: unknown };
 
-/** An entry that wires modules or attaches a device to them. */
+/** An entry that wires modules or micro-inverters, adds or deletes an AC circuit, or attaches a
+ * device to modules. */
 type Wired =
+  | { readonly addAcCircuit: unknown }
+  | { readonly deleteAcCircuit: unknown }
   | { readonly wire: unknown }
   | { readonly unwire: unknown }
   | { readonly attach: unknown }
@@ -76,8 +82,12 @@ function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
   return wiredOf(entry);
 }
 
-/** The operation of an entry that wires modules or attaches a device to them. */
+/** The operation of an entry that wires, adds or deletes an AC circuit, or attaches a device. */
 function wiredOf(entry: Extract<Entry, Wired>): Operation {
+  if ("addAcCircuit" in entry) return { op: "addAcCircuit", name: entry.addAcCircuit };
+
+  if ("deleteAcCircuit" in entry) return { op: "delete", ids: [entry.deleteAcCircuit] };
+
   if ("wire" in entry) return { op: "wire", ids: entry.wire, into: entry.into };
 
   if ("unwire" in entry) return { op: "unwire", ids: entry.unwire };

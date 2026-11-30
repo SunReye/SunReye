@@ -6,10 +6,12 @@ use crate::scene::{Building, Point, Scene};
 use crate::{Code, Id, Refusal, micro_inverters, optimizers};
 
 /// Takes buildings, parts, faces, edges, points, items, what stands on the ground, modules, module
-/// and optimizer and micro-inverter types, optimizers, micro-inverters and strings out.
+/// and optimizer and micro-inverter types, optimizers, micro-inverters, strings and AC circuits
+/// out.
 ///
-/// A deleted string unwires its modules, and a deleted optimizer or micro-inverter leaves them; a
-/// deleted module takes its optimizer or micro-inverter (ADR 34).
+/// A deleted string unwires its modules, a deleted AC circuit its micro-inverters, and a deleted
+/// optimizer or micro-inverter leaves its modules; a deleted module takes its optimizer or
+/// micro-inverter, and so its place in a circuit (ADR 34).
 ///
 /// A part goes with its wall line, an edge with the parts whose wall line it leaves open, a
 /// point as delete point takes it. Only a building takes its items along: one whose place goes
@@ -99,6 +101,7 @@ impl Delete {
         }
 
         scene.strings.retain(|string| !named(&string.id));
+        scene.ac_circuits.retain(|circuit| !named(&circuit.id));
         scene.optimizers.retain(|optimizer| !named(&optimizer.id));
         scene.micro_inverters.retain(|micro| !named(&micro.id));
         optimizers::forget_lost_modules(scene);

@@ -426,5 +426,14 @@
   "editor_micro_max_voltage": "Max. Eingangsspannung (je Eingang)",
   "editor_micro_max_current": "Max. Eingangsstrom (je Eingang)",
   "editor_micro_ac_rating": "AC-Nennleistung",
-  "editor_micro_max_on_circuit": "Höchstzahl an einem AC-Kreis"
+  "editor_micro_max_on_circuit": "Höchstzahl an einem AC-Kreis",
+  "editor_label_no_circuit": "Ohne AC-Kreis",
+  "editor_wire_selected_micro": "{count} Mikrowechselrichter ausgewählt",
+  "editor_wire_new_circuit": "In neuen AC-Kreis",
+  "editor_wire_unwired_micro": "{count} Mikrowechselrichter ohne AC-Kreis",
+  "editor_wire_unwired_micro_select": "Mikrowechselrichter ohne AC-Kreis auswählen",
+  "editor_circuits": "AC-Kreise",
+  "editor_circuits_add": "AC-Kreis hinzufügen",
+  "editor_circuit_named": "AC {number}",
+  "editor_circuit_micro_inverters": "{count} Mikrowechselrichter"
 }

@@ -34,6 +34,7 @@ fn a_ray_answers_the_roof_face_it_strikes_and_where() {
             field: None,
             optimizer: None,
             micro_inverter: None,
+            ac_circuit: None,
         })
     );
 }
@@ -58,6 +59,7 @@ fn a_ray_on_a_wall_answers_the_wall_spot() {
             field: None,
             optimizer: None,
             micro_inverter: None,
+            ac_circuit: None,
         })
     );
 }

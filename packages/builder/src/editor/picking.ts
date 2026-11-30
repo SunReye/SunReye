@@ -101,20 +101,38 @@ export function spotsOf(hit: Hit | undefined): Pick<Picking, "wallSpot" | "faceS
   return { faceSpot: { part: hit.part, face: hit.id, centre: [hit.at[0], hit.at[2]] } };
 }
 
-/** `reading` with the strings its modules are wired into, as `engine` reads them (#961): a
- * module's label names its string and its place in the wiring order. */
+/** `reading` with what `engine` reads of the ids `of` names in its values, none twice. */
+function withRead(
+  engine: Pick<Engine, "read">,
+  reading: Reading,
+  of: (value: Derived) => Id | undefined,
+): Reading {
+  const named = [...reading.derived.values()].flatMap((value) => {
+    const id = of(value);
+
+    return id === undefined || reading.derived.has(id) ? [] : [id];
+  });
+
+  if (named.length === 0) return reading;
+
+  const read = engine.read([...new Set(named)]);
+
+  return "refused" in read
+    ? reading
+    : { meshes: reading.meshes, derived: new Map([...reading.derived, ...read.derived]) };
+}
+
+/** `reading` with the strings its modules are wired into, as `engine` reads them (#961), and the
+ * micro-inverters they are under with their AC circuits (#972): a module's label names its
+ * string or circuit and its place in the wiring order. */
 function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
-  const wired = [...reading.derived.values()].flatMap((value) =>
-    value.kind === "module" && value.string !== undefined ? [value.string] : [],
+  const strung = withRead(engine, reading, (value) =>
+    value.kind === "module" ? (value.string ?? value.microInverter) : undefined,
   );
 
-  if (wired.length === 0) return reading;
-
-  const strings = engine.read([...new Set(wired)]);
-
-  return "refused" in strings
-    ? reading
-    : { meshes: reading.meshes, derived: new Map([...reading.derived, ...strings.derived]) };
+  return withRead(engine, strung, (value) =>
+    value.kind === "microInverter" ? value.acCircuit : undefined,
+  );
 }
 
 /** What `engine` reads of `ids` and of their modules' strings; none for none, or refused. */

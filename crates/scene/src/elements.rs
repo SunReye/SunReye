@@ -77,6 +77,7 @@ pub enum Kind {
     /// A string (ADR 34).
     #[serde(rename = "string")]
     PvString,
+    AcCircuit,
 }
 
 /// Every element of `scene`, by id.
@@ -123,17 +124,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         field: None,
     }));
     elements.extend(devices(scene));
-    elements.extend(scene.strings.iter().map(|string| Element {
-        id: string.id,
-        kind: Kind::PvString,
-        building: string.id,
-        part: None,
-        standing: None,
-        opening: None,
-        obstacle: None,
-        name: Some(string.name.clone()),
-        field: None,
-    }));
+    elements.extend(wirings(scene));
     elements.sort_unstable_by_key(|element| element.id);
 
     elements
@@ -158,6 +149,20 @@ fn devices(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
         .chain(optimizers.map(|optimizer| alone(optimizer.id, Kind::Optimizer)))
         .chain(micro_types)
         .chain(micros.map(|micro| alone(micro.id, Kind::MicroInverter)))
+}
+
+/// The strings and AC circuits of `scene`, each named.
+fn wirings(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
+    let strings = scene.strings.iter().map(|string| Element {
+        name: Some(string.name.clone()),
+        ..alone(string.id, Kind::PvString)
+    });
+    let circuits = scene.ac_circuits.iter().map(|circuit| Element {
+        name: Some(circuit.name.clone()),
+        ..alone(circuit.id, Kind::AcCircuit)
+    });
+
+    strings.chain(circuits)
 }
 
 /// An element of no building, naming itself as its building, as a string does.

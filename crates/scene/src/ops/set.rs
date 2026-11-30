@@ -85,6 +85,7 @@ enum Target {
     Field,
     Optimizer,
     MicroInverter,
+    AcCircuit,
     Other,
 }
 
@@ -180,7 +181,10 @@ impl Property {
     /// Whether an element of `target` has it.
     fn of(&self, target: Target) -> bool {
         match self {
-            Self::Name(_) => matches!(target, Target::Building | Target::String),
+            Self::Name(_) => matches!(
+                target,
+                Target::Building | Target::String | Target::AcCircuit
+            ),
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
             Self::Covering(_) | Self::PitchConfirmed(_) | Self::Setback(_) => {
                 target == Target::Face
@@ -283,7 +287,7 @@ impl Set {
         if self.property == Property::Name(None) {
             refuse(
                 Code::InvalidName,
-                offending(&|target| target == Some(Target::String)),
+                offending(&|target| matches!(target, Some(Target::String | Target::AcCircuit))),
             )?;
         }
 
@@ -297,11 +301,7 @@ impl Set {
         self.stringed(draft.scene)?;
         self.devised(draft.scene)?;
 
-        for string in &mut draft.scene.strings {
-            if self.ids.contains(&string.id) {
-                self.string(string);
-            }
-        }
+        self.wirings(draft.scene);
 
         for building in &mut draft.scene.buildings {
             self.building(building);
@@ -428,6 +428,25 @@ impl Set {
         }
 
         Ok(())
+    }
+
+    /// Sets the property on the strings it names, and renames the AC circuits it names.
+    fn wirings(&self, scene: &mut Scene) {
+        for string in &mut scene.strings {
+            if self.ids.contains(&string.id) {
+                self.string(string);
+            }
+        }
+
+        let Property::Name(Some(name)) = &self.property else {
+            return;
+        };
+
+        let named = scene.ac_circuits.iter_mut();
+
+        for circuit in named.filter(|circuit| self.ids.contains(&circuit.id)) {
+            circuit.name.clone_from(name);
+        }
     }
 
     /// Sets the property on `string`.
@@ -637,6 +656,10 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
 
     if scene.micro_inverters.iter().any(|micro| micro.id == id) {
         return Some(Target::MicroInverter);
+    }
+
+    if scene.ac_circuits.iter().any(|circuit| circuit.id == id) {
+        return Some(Target::AcCircuit);
     }
 
     if let Some(on) = scene.ground.iter().find(|on| on.id() == id) {

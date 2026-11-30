@@ -1,8 +1,10 @@
 // The Strings level (ADR 34, ADR 35 *The Strings group*, #959): each inverter, under it each MPPT
 // input, under each input its strings with colour and module count; strings on no input apart,
-// "ohne Eingang". It is the layout form too: a string without placed modules takes a typed count,
-// tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
+// "ohne Eingang"; beside them the AC circuits (#972). It is the layout form too: a string without
+// placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
 import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
+import { circuitsOf, type Circuits } from "./circuits.ts";
+import { tintOf } from "./tints.ts";
 import { unwiredOf } from "./unwired.ts";
 
 /** An inverter the host hands the editor: one of the plant's devices, a pending one included,
@@ -15,15 +17,6 @@ export interface Inverter {
 
 /** The inputs offered where neither the inverter's type nor its profile lists any (ADR 35). */
 const UNLISTED_INPUTS = 16;
-
-/** The tints strings are drawn in, by their place in id order, round again after the last. */
-const TINTS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-];
 
 export interface StringRow {
   readonly id: Id;
@@ -56,7 +49,7 @@ export interface TypeName {
   readonly name: string;
 }
 
-export interface Wiring {
+export interface Wiring extends Circuits {
   readonly inverters: readonly InverterRow[];
   /** The strings on no inverter or no input. */
   readonly onNoInput: readonly StringRow[];
@@ -116,7 +109,7 @@ function rowsOf(
       {
         id,
         values,
-        colour: TINTS[at % TINTS.length] ?? "currentColor",
+        colour: tintOf(at),
         ...(count !== undefined && { count }),
         ...checked(checks.filter((check) => !INPUT_CHECKS.has(check.code) && check.ids[0] === id)),
       },
@@ -200,6 +193,7 @@ export function wiringOf(
     types: typesOf(elements),
     unwired,
     unwiredFaces: facesOf(engine, elements, unwired),
+    ...circuitsOf(engine, elements),
   };
 }
 

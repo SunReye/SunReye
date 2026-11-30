@@ -85,7 +85,7 @@ export interface Restring {
 }
 
 /** What the one module `inspected` may be wired into, among the strings of `elements`; none
- * for anything else. */
+ * for anything else, or for a module under a micro-inverter. */
 export function restringOf(
   engine: Pick<Engine, "read">,
   inspected: readonly Inspected[],
@@ -94,7 +94,9 @@ export function restringOf(
   const [one, ...more] = inspected;
   const module = one?.values;
 
-  if (module?.kind !== "module" || more.length > 0) return undefined;
+  // A module under a micro-inverter is in no string by design (ADR 34).
+  if (module?.kind !== "module" || more.length > 0 || module.microInverter !== undefined)
+    return undefined;
 
   const strings = elements.flatMap(({ id, kind }) => (kind === "string" ? [id] : []));
   const reading = engine.read([module.field, ...strings]);

@@ -14,7 +14,8 @@ export type Light = "auto" | "on" | "off";
 export type Property =
   | {
       /** A building's label: not blank, at most 80 characters (`invalid_name`). Without one an
-       * editor numbers the building. A string's name, which it keeps (`invalid_name`). */
+       * editor numbers the building. A string's or an AC circuit's name, which it keeps
+       * (`invalid_name`). */
       readonly property: "name";
       readonly value?: string;
     }

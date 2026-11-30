@@ -131,6 +131,12 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *The core's row* carries the optimizer type as the datasheet's JSON, null where it has none (migration 45): a scene-wired string's count and type are derived from its document on every save, a typed string keeps its count and names none.
 - *Not built.* A plant's typed string carries no optimized count: the document holds none for it, so the engine's results reckon it without optimizers while the core's forecast keeps its stored count.
 
+**(amended 2026-11-30, #972)** *AC circuits as built.*
+- *The format.* `acCircuits`, each `{ id, name, microInverters }`, skipped when empty: the document stays version 1. Loading refuses a blank name (`invalid_name`), a micro-inverter the document lacks (`unknown_id`), and one on two circuits or twice on one (`duplicate_id`).
+- *Operations.* `addAcCircuit { name }` adds one, `set` `name` renames it, `delete` takes it out and unwires its micro-inverters, each one step. `wire` and `unwire` take module ids or micro-inverter ids, the first id saying which; an id of the other kind, or `into` naming the other wiring, is `wrong_kind`. `"new"` makes a circuit named "AC" and one past their number. A micro-inverter removed, by its module too, leaves its circuit, whose rest close up. The most on one circuit warns with the physics (#973) and never refuses.
+- *Reading.* A circuit reads its name and micro-inverters; a micro-inverter its circuit; a module its micro-inverter beside its string, and an answer that attaches or detaches one names the module. `pick` names a struck module's micro-inverter's circuit; `elements` lists each circuit, its own building.
+- *The editor.* In Wire a module under a micro-inverter stands for it: a tap or a drag selects the micro-inverter, and a selection holds modules or micro-inverters, never both (a tap on the other kind starts it over, a drag keeps to the kind it began on). The menu and the toolbar offer circuits for micro-inverters as they offer strings for modules. Circuits are tinted and their order drawn through their micro-inverters' modules, by their place in id order as strings are. The Strings level lists them after the strings, only where the plant has micro-inverters or circuits, with a row selecting those on none. A module under a micro-inverter is labelled with its circuit and place, or "Ohne AC-Kreis", and its page offers no string.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.

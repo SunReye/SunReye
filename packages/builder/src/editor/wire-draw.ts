@@ -1,6 +1,7 @@
-// Wire drawn over the model (ADR 35 *Strings: Wire mode*, #960): every string's modules tinted in
-// its colour, its wiring order a thin line through their middles from a start marker, and the
-// modules to wire outlined with a line of their own. Overlays, drawn through the model; outside
+// Wire drawn over the model (ADR 35 *Strings: Wire mode*, #960, #972): every string's modules, and
+// every AC circuit's micro-inverters' modules, tinted in its colour, its wiring order a thin line
+// through their middles from a start marker, and the modules to wire outlined with a line of their
+// own. Overlays, drawn through the model; outside
 // Wire nothing of it is drawn and the modules are the panels they were.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Id } from "@sunreye/scene";
@@ -23,6 +24,38 @@ import type { ModuleDraw } from "./module-draw.ts";
 export interface Strung {
   readonly colour: string;
   readonly values: { readonly modules: readonly Id[] };
+}
+
+/** An AC circuit as Wire draws it (#972): its colour, and its micro-inverters' modules in wiring
+ * order, tinted and run through as a string's. */
+export interface Circuited {
+  readonly colour: string;
+  readonly modules: readonly Id[];
+}
+
+/** What Wire draws: the strings, and the AC circuits. */
+export interface Wired {
+  readonly strings: readonly Strung[];
+  readonly circuits?: readonly Circuited[];
+}
+
+/** Each `Wired` drawn, as one list: the same list while it is the same. */
+const runs = new WeakMap<Wired, readonly Strung[]>();
+
+/** The strings and AC circuits of `wired`, as Wire draws them: the same list for the same. */
+export function runsOf(wired: Wired): readonly Strung[] {
+  const { strings, circuits = [] } = wired;
+
+  if (circuits.length === 0) return strings;
+
+  const kept = runs.get(wired) ?? [
+    ...strings,
+    ...circuits.map(({ colour, modules }) => ({ colour, values: { modules } })),
+  ];
+
+  runs.set(wired, kept);
+
+  return kept;
 }
 
 /** The colour of the modules to wire: the selection's. */

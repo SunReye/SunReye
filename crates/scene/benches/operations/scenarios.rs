@@ -54,6 +54,7 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
     let (point, fence, lines) = (NEXT, NEXT, NEXT + 4);
     let alone = [
         json!({"op": "add", "object": window, "place": {"part": 26, "edge": 8, "offset": 3}}),
+        json!({"op": "addAcCircuit", "name": "Garage"}),
         json!({"op": "addRoofItem", "part": 26, "face": 30, "centre": [11, 8]}),
         json!({"op": "addString", "name": "Süd"}),
         json!({"op": "addType", "type": module_type()}),
@@ -157,6 +158,7 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::AutoString(_) => Needs::Unwired,
         Operation::Attach(_) => Needs::OptimizerType,
         Operation::Add(_)
+        | Operation::AddAcCircuit(_)
         | Operation::AddRoofItem(_)
         | Operation::AddString(_)
         | Operation::AddType(_)
@@ -249,6 +251,7 @@ pub fn drags() -> Result<Vec<Drag>, Error> {
 pub const fn name(operation: &Operation) -> &'static str {
     match operation {
         Operation::Add(_) => "add",
+        Operation::AddAcCircuit(_) => "addAcCircuit",
         Operation::AddRoofItem(_) => "addRoofItem",
         Operation::AddString(_) => "addString",
         Operation::AddType(_) => "addType",

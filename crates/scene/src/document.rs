@@ -130,6 +130,7 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     strung(document)?;
     optimized(document)?;
     micro_inverted(document)?;
+    circuited(document)?;
     grounded(document)
 }
 
@@ -293,6 +294,31 @@ fn micro_inverted(document: &Document) -> Result<(), Refusal> {
             })
             .map(|micro| micro.id),
     )
+}
+
+/// Refuses what `wire` could not have made of an AC circuit (ADR 34): a blank name, a
+/// micro-inverter the document lacks, and one on two circuits or twice on one.
+fn circuited(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let circuits = || scene.ac_circuits.iter();
+    let wired: Vec<Id> = circuits()
+        .flat_map(|circuit| circuit.micro_inverters.clone())
+        .collect();
+
+    refuse(
+        Code::InvalidName,
+        circuits()
+            .filter(|circuit| !scene::named(&circuit.name))
+            .map(|circuit| circuit.id),
+    )?;
+    refuse(
+        Code::UnknownId,
+        wired
+            .iter()
+            .copied()
+            .filter(|&id| !scene.micro_inverters.iter().any(|micro| micro.id == id)),
+    )?;
+    refuse(Code::DuplicateId, twice(&wired))
 }
 
 /// Refuses what stands on the ground where it could not have been added.

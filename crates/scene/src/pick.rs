@@ -11,7 +11,7 @@ use parry3d_f64::query::Ray as Cast;
 use crate::flat::{self, NEAR};
 use crate::kept::{Kept, Surfaces};
 use crate::scene::{Building, Part, Scene};
-use crate::{Code, Id, Refusal, micro_inverters, optimizers, roof};
+use crate::{Code, Id, Refusal, ac_circuits, micro_inverters, optimizers, roof};
 
 /// A ray in the scene: where it starts and the way it runs, x, y, z.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -45,6 +45,9 @@ pub struct Hit {
     /// On a module: its micro-inverter, where it has one (ADR 34), drawn as a marker on it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub micro_inverter: Option<Id>,
+    /// On a module under a micro-inverter: the AC circuit that is wired into, where it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ac_circuit: Option<Id>,
 }
 
 /// What kind of element a ray strikes: only these have a surface.
@@ -128,6 +131,9 @@ pub fn struck(
             hit.micro_inverter = micro_inverters::of(scene, hit.id)
                 .filter(|_| hit.kind == Struck::Module)
                 .map(|micro| micro.id);
+            hit.ac_circuit = hit
+                .micro_inverter
+                .and_then(|micro| ac_circuits::of(scene, micro));
             nearest = Some((distance, hit));
         }
     }
@@ -169,6 +175,7 @@ fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
         field: None,
         optimizer: None,
         micro_inverter: None,
+        ac_circuit: None,
     }
 }
 
@@ -267,6 +274,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         field,
         optimizer: None,
         micro_inverter: None,
+        ac_circuit: None,
     }
 }
 

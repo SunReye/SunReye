@@ -83,7 +83,10 @@ export class Renderer {
   #mark(look: Look): void {
     this.#marks.shade(look.keptFree);
     this.#marks.ghost(look.ghost);
-    this.#marks.wire(look.mode === "wire" ? look.wiring?.strings : undefined, look.toWire);
+    this.#marks.wire(
+      look.mode === "wire" ? look.wiring : undefined,
+      look.toWireModules ?? look.toWire,
+    );
     this.#marks.optimize(look.optimizing?.marked ?? NONE, look.optimizing?.microMarked ?? NONE);
   }
 

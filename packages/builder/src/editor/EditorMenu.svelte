@@ -18,11 +18,14 @@
   let {
     menu,
     toWire = 0,
+    micro = false,
     onact,
   }: {
     menu: Menu;
     /** How many modules Wire has to wire: the menu says so over its items. */
     toWire?: number;
+    /** What Wire has to wire are micro-inverters, wired into AC circuits (#972). */
+    micro?: boolean;
     onact: (action: Action, chosen: "menu") => void;
   } = $props();
 
@@ -53,6 +56,7 @@
     "wire.unwire": m.editor_wire_unwire,
     "wire.drop": m.editor_wire_drop,
     "wire.unwired": m.editor_wire_unwired_select,
+    "wire.unwiredMicro": m.editor_wire_unwired_micro_select,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
   } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach>, () => string>;
@@ -65,6 +69,8 @@
       return action.startsWith("micro.")
         ? m.editor_micro_inverter_attach({ name })
         : m.editor_optimizer_attach({ name });
+
+    if (action === "wire.new" && micro) return m.editor_wire_new_circuit();
 
     return isWireAuto(action) ? m.editor_wire_auto() : LABELS[action]();
   }
@@ -84,7 +90,9 @@
 >
   {#if toWire > 0}
     <p class="px-2.5 py-1.5 text-xs text-muted-foreground">
-      {m.editor_wire_selected({ count: toWire })}
+      {micro
+        ? m.editor_wire_selected_micro({ count: toWire })
+        : m.editor_wire_selected({ count: toWire })}
     </p>
   {/if}
   {#each menu.items as item (item.action)}
