@@ -48,7 +48,10 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
                     .insert(id, Derived::ModuleType { datasheet });
             }
 
-            if let Some(string) = strung(scene, id).or_else(|| optimized(scene, id)) {
+            if let Some(string) = strung(scene, id)
+                .or_else(|| optimized(scene, id))
+                .or_else(|| micro_inverted(scene, id))
+            {
                 reading.derived.insert(id, string);
 
                 return false;
@@ -81,6 +84,24 @@ fn optimized(scene: &Scene, id: Id) -> Option<Derived> {
         Some(Derived::Optimizer {
             r#type: optimizer.r#type,
             modules: optimizer.modules.clone(),
+        })
+    })
+}
+
+/// Micro-inverter or micro-inverter type `id` of `scene` as it is stored; none where it is
+/// neither.
+fn micro_inverted(scene: &Scene, id: Id) -> Option<Derived> {
+    let typed = scene.micro_inverter_types.iter().find(|held| held.id == id);
+    let typed = typed.map(|held| Derived::MicroInverterType {
+        datasheet: held.datasheet.clone(),
+    });
+
+    typed.or_else(|| {
+        let micro = scene.micro_inverters.iter().find(|held| held.id == id)?;
+
+        Some(Derived::MicroInverter {
+            r#type: micro.r#type,
+            modules: micro.modules.clone(),
         })
     })
 }

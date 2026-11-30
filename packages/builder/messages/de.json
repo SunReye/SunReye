@@ -380,6 +380,8 @@
   "editor_wire_auto_face": "Dachfläche {number} automatisch verdrahten ({count} Module)",
   "editor_refusal_modules_left_over": "Diese Module bleiben übrig: Der Typ versorgt je Gerät eine andere Anzahl.",
   "editor_refusal_module_has_device": "Diese Module haben schon einen Optimierer oder Mikrowechselrichter.",
+  "editor_refusal_module_wired": "Diese Module liegen in einem String: erst aus dem String nehmen.",
+  "editor_refusal_module_has_micro_inverter": "Diese Module hängen an einem Mikrowechselrichter und liegen deshalb in keinem String.",
   "editor_refusal_across_strings": "Die Module eines Optimierers liegen in einem String, oder alle in keinem.",
   "editor_optimizer_types": "Optimierer-Typen",
   "editor_optimizer_types_none": "Noch kein Optimierer-Typ.",

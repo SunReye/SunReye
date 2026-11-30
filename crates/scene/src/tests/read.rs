@@ -81,6 +81,8 @@ fn a_face_reads_the_base_edge_or_the_level_line_it_rises_from() {
         | Derived::ModuleType { .. }
         | Derived::OptimizerType { .. }
         | Derived::Optimizer { .. }
+        | Derived::MicroInverterType { .. }
+        | Derived::MicroInverter { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

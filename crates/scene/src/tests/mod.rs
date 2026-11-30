@@ -34,6 +34,7 @@ mod items;
 mod kept;
 mod landing;
 mod lay_row;
+mod micro_inverters;
 mod module_fields;
 mod module_moves;
 mod module_places;
@@ -154,6 +155,8 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::ModuleType { .. }
         | Derived::OptimizerType { .. }
         | Derived::Optimizer { .. }
+        | Derived::MicroInverterType { .. }
+        | Derived::MicroInverter { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
@@ -184,6 +187,8 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::ModuleType { .. }
         | Derived::OptimizerType { .. }
         | Derived::Optimizer { .. }
+        | Derived::MicroInverterType { .. }
+        | Derived::MicroInverter { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

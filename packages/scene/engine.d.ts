@@ -192,6 +192,8 @@ export interface Hit {
   readonly field?: Id;
   /** On a module: its optimizer, where it has one, drawn as a marker on it. */
   readonly optimizer?: Id;
+  /** On a module: its micro-inverter, where it has one, drawn as a marker on it. */
+  readonly microInverter?: Id;
 }
 
 /** A place on a level and how far around it to look. */
@@ -241,6 +243,8 @@ export type ElementKind =
   | "moduleType"
   | "optimizerType"
   | "optimizer"
+  | "microInverterType"
+  | "microInverter"
   | "moduleField"
   | "module"
   | "string";
@@ -260,9 +264,9 @@ export interface Element {
   /** An opening's, an obstacle's: which it is. */
   readonly opening?: OpeningKind;
   readonly obstacle?: ObstacleKind;
-  /** A building's name, where it has one; a module type's; an optimizer type's, its maker and
-   * model; a string's. An optimizer, an optimizer type and a string name themselves as their
-   * building. */
+  /** A building's name, where it has one; a module type's; an optimizer's or micro-inverter's
+   * type's, its maker and model; a string's. A device, a device type and a string name themselves
+   * as their building. */
   readonly name?: string;
   /** A module's: the field it is in. */
   readonly field?: Id;

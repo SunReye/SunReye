@@ -2096,6 +2096,122 @@
         ],
         "type": "object"
       },
+      "MicroInput": {
+        "additionalProperties": false,
+        "description": "One micro-inverter input's limits on a datasheet.",
+        "properties": {
+          "maxCurrent": {
+            "description": "Amperes.",
+            "format": "double",
+            "type": "number"
+          },
+          "maxVoltage": {
+            "description": "The most volts the input takes, above the window's top.",
+            "format": "double",
+            "type": "number"
+          },
+          "mpptMaxVoltage": {
+            "format": "double",
+            "type": "number"
+          },
+          "mpptMinVoltage": {
+            "description": "The MPPT window, in volts.",
+            "format": "double",
+            "type": "number"
+          },
+          "startVoltage": {
+            "description": "Volts.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mpptMinVoltage",
+          "mpptMaxVoltage",
+          "startVoltage",
+          "maxVoltage",
+          "maxCurrent"
+        ],
+        "type": "object"
+      },
+      "MicroInverterEntry": {
+        "additionalProperties": false,
+        "description": "One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter.",
+        "properties": {
+          "microInverter": {
+            "$ref": "#/components/schemas/MicroInverterType"
+          }
+        },
+        "required": [
+          "microInverter"
+        ],
+        "type": "object"
+      },
+      "MicroInverterType": {
+        "additionalProperties": false,
+        "description": "One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one\ninput each.",
+        "properties": {
+          "acRating": {
+            "description": "Watts of AC output at its rating.",
+            "format": "double",
+            "type": "number"
+          },
+          "efficiency": {
+            "description": "Its weighted efficiency, in %.",
+            "format": "double",
+            "type": "number"
+          },
+          "inputs": {
+            "description": "One per module served, in the order its modules are attached.",
+            "items": {
+              "$ref": "#/components/schemas/MicroInput"
+            },
+            "type": "array"
+          },
+          "madeIn": {
+            "description": "The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maker": {
+            "type": "string"
+          },
+          "makerCountry": {
+            "description": "The country of the maker's registered seat, ISO 3166-1 alpha-2.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maxOnCircuit": {
+            "description": "The most that may share one AC circuit (ADR 34).",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "modulesServed": {
+            "description": "1, 2 or 4.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "maker",
+          "model",
+          "modulesServed",
+          "inputs",
+          "acRating",
+          "efficiency",
+          "maxOnCircuit"
+        ],
+        "type": "object"
+      },
       "ModuleCatalogue": {
         "description": "The module catalogue's sheets, as the admin picks a datasheet to add as a module type.",
         "properties": {
@@ -3244,7 +3360,7 @@
       },
       "Sheet": {
         "additionalProperties": false,
-        "description": "The models one maker's datasheet prints: a module sheet's power classes, or its inverters,\nbatteries and optimizers.",
+        "description": "The models one maker's datasheet prints: a module sheet's power classes, or its inverters,\nbatteries, optimizers and micro-inverters.",
         "properties": {
           "batteries": {
             "items": {
@@ -3264,6 +3380,12 @@
               "string",
               "null"
             ]
+          },
+          "microInverters": {
+            "items": {
+              "$ref": "#/components/schemas/MicroInverterEntry"
+            },
+            "type": "array"
           },
           "modules": {
             "items": {

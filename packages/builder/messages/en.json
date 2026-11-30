@@ -380,6 +380,8 @@
   "editor_wire_auto_face": "Auto-string roof face {number} ({count} modules)",
   "editor_refusal_modules_left_over": "These modules are left over: the type serves another number per device.",
   "editor_refusal_module_has_device": "These modules already have an optimizer or a micro-inverter.",
+  "editor_refusal_module_wired": "These modules are in a string: unwire them first.",
+  "editor_refusal_module_has_micro_inverter": "These modules are under a micro-inverter, so they are in no string.",
   "editor_refusal_across_strings": "An optimizer's modules sit in one string, or all in none.",
   "editor_optimizer_types": "Optimizer types",
   "editor_optimizer_types_none": "No optimizer type yet.",

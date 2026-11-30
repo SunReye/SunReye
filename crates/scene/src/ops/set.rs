@@ -586,6 +586,10 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
         return Some(Target::Optimizer);
     }
 
+    if scene.micro_inverters.iter().any(|micro| micro.id == id) {
+        return Some(Target::Other);
+    }
+
     if let Some(on) = scene.ground.iter().find(|on| on.id() == id) {
         return Some(match on {
             OnGround::GroundSurface { .. } => Target::Surface,

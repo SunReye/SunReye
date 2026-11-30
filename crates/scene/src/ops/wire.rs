@@ -3,12 +3,13 @@ use serde::Deserialize;
 use crate::draft::Draft;
 use crate::scene::Scene;
 use crate::strings::PvString;
-use crate::{Code, Id, Refusal, modules, optimizers, strings};
+use crate::{Code, Id, Refusal, micro_inverters, modules, optimizers, strings};
 
 /// Puts placed modules after a string's last, in the order given (ADR 31, ADR 34).
 ///
 /// One named twice counts once, one in another string leaves it, and one already in the string
-/// moves to its end. An optimizer's modules go together, where its first named stands.
+/// moves to its end. An optimizer's modules go together, where its first named stands; a module
+/// under a micro-inverter is refused.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Wire {
@@ -25,6 +26,25 @@ pub enum WireInto {
     New(New),
 }
 
+/// Refuses, naming them, the `modules` that are under a micro-inverter: a micro-inverter's modules
+/// are in no string (ADR 34).
+fn under_micro_inverter(scene: &Scene, modules: &[Id]) -> Result<(), Refusal> {
+    let under: Vec<Id> = modules
+        .iter()
+        .copied()
+        .filter(|&module| micro_inverters::of(scene, module).is_some())
+        .collect();
+
+    if under.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal {
+            code: Code::ModuleHasMicroInverter,
+            ids: under,
+        })
+    }
+}
+
 /// `"new"` on the wire.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,6 +55,9 @@ pub enum New {
 impl Wire {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         let modules = optimizers::together(draft.scene, &modules::named(draft.scene, &self.ids)?);
+
+        under_micro_inverter(draft.scene, &modules)?;
+
         let module_type = self.one_type(draft.scene, &modules)?;
         let into = match self.into {
             WireInto::String(id) => id,
