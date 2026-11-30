@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::draw::{self, Drawing};
-use super::{Stood, Wall};
+use super::{Change, Stood, Wall};
 use crate::flat::NEAR;
 use crate::scene::{Building, Item, Scene, WallKind};
 use crate::{Code, Derived, Finish, Id, Kind, Mesh, Struck, roof};
@@ -76,6 +76,28 @@ impl Equipment {
         }
 
         (span[0] < -NEAR || span[1] > wall.length + NEAR).then_some(Code::PastWallEnd)
+    }
+
+    /// Its span after `change` on `wall`: slid along it, never up it, and none for any other
+    /// change, as it is never sized. `keeping`, a drag's: it stops at the wall's ends.
+    pub fn changed(
+        self,
+        wall: &Wall,
+        [start, end]: [f64; 2],
+        change: Change,
+        keeping: bool,
+    ) -> Option<[f64; 2]> {
+        let Change::Moved { along, .. } = change else {
+            return None;
+        };
+        let width = end - start;
+        let start = if keeping {
+            (start + along).clamp(0.0, (wall.length - width).max(0.0))
+        } else {
+            start + along
+        };
+
+        Some([start, start + width])
     }
 
     /// The heights its housing takes over `span` of `wall`: its middle 1.5 m above the wall's

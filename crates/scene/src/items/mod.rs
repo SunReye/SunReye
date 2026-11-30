@@ -445,8 +445,9 @@ fn changed(
         WallKind::Balcony(balcony) => balcony
             .changed(&wall, span, change, keeping)
             .map(|(span, balcony)| (span, WallKind::Balcony(balcony))),
-        // Moved along its wall by #980; never resized.
-        WallKind::Equipment(_) => None,
+        WallKind::Equipment(equipment) => equipment
+            .changed(&wall, span, change, keeping)
+            .map(|span| (span, WallKind::Equipment(equipment))),
     };
     let ([offset, end], object) = edited.ok_or_else(|| refused(Code::WrongKind, vec![id]))?;
     let stood = Stood {
