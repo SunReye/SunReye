@@ -452,5 +452,5 @@
   "editor_row_inverter": "Inverter {number}",
   "editor_kind_inverter": "Inverter",
   "editor_add_equipment": "Add a device",
-  "editor_add_equipment_none": "Every device already stands in the scene."
+  "editor_add_equipment_none": "No device without a place."
 }

@@ -127,8 +127,11 @@ export class Surfaces {
       this.#listed() !== this.#shown.listed ||
       this.#wired !== this.listing.stringing.shown(this.#level) ||
       this.listing.devices(this.#level) !== this.#shown.devices ||
-      // A drag's previews would read the elements again at every one; its end does.
-      (!this.#reach.running() && this.#elements !== this.#reach.picks.known.elements)
+      // Only the equipment offered follows the elements; a drag's previews would read them again
+      // at every one, and its end does.
+      (this.adding.equipping &&
+        !this.#reach.running() &&
+        this.#elements !== this.#reach.picks.known.elements)
     )
       this.#shown = this.#made();
 

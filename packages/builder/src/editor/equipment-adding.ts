@@ -1,7 +1,7 @@
 // Adding equipment objects (ADR 34, #977): the plant's devices the host hands over, each with the
 // kinds it is, and "+" on the Equipment level, which hangs one for a device of a kind that has no
 // object yet in the first free place on a wall: the buildings' walls in their order. The new one
-// is picked. A kind joins by `KINDS`.
+// is picked. A kind joins by `EQUIPMENT_KINDS`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, EquipmentKind, Refused } from "@sunreye/scene";
 import type { Equipping } from "./menu.ts";
@@ -15,12 +15,10 @@ export interface PlantDevice {
   readonly kinds: readonly EquipmentKind[];
 }
 
-/** The kinds of equipment object, in the list's order. */
-const KINDS: readonly EquipmentKind[] = ["inverter"];
+/** The kinds of equipment object, in the list's order: a kind joins here. */
+export const EQUIPMENT_KINDS: readonly EquipmentKind[] = ["inverter"];
 
-export type { Equipping };
-
-const EQUIPPING = new RegExp(`^add\\.(${KINDS.join("|")})\\.(\\d+)$`, "u");
+const EQUIPPING = new RegExp(`^add\\.(${EQUIPMENT_KINDS.join("|")})\\.(\\d+)$`, "u");
 
 export const isEquipping = (action: string): action is Equipping => EQUIPPING.test(action);
 
@@ -61,12 +59,19 @@ export class EquipmentAdds {
       kinds.includes(kind) && pickable.includes(kind) && !standing(kind, device);
 
     return plant.flatMap(({ id: device, name, kinds }) =>
-      KINDS.flatMap((kind) =>
+      EQUIPMENT_KINDS.flatMap((kind) =>
         offers(kind, device, kinds)
           ? [{ action: `add.${kind}.${device}` as const, kind, device, name }]
           : [],
       ),
     );
+  }
+
+  /** The filter picks a kind of equipment object. */
+  get picked(): boolean {
+    const { pickable } = this.#reach.picks.filter;
+
+    return EQUIPMENT_KINDS.some((kind) => pickable.includes(kind));
   }
 
   offers(equipping: Equipping): boolean {

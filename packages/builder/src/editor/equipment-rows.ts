@@ -1,16 +1,16 @@
 // The Equipment level's rows (ADR 34, #977): each equipment object by its device's name, which the
-// host hands over; a kind joins by `EQUIPPED`.
-import type { Element } from "@sunreye/scene";
-import type { PlantDevice } from "./equipment-adding.ts";
+// host hands over.
+import type { Element, EquipmentKind } from "@sunreye/scene";
+import { EQUIPMENT_KINDS, type PlantDevice } from "./equipment-adding.ts";
 import type { Kind } from "./filter.ts";
 import type { Row, RowName } from "./listing.ts";
 
 export type { PlantDevice };
 
 /** The kinds of equipment object a level lists. */
-export type Equipped = "inverter";
+export type Equipped = EquipmentKind;
 
-export const EQUIPPED = new Set<string>(["inverter"] satisfies Equipped[]);
+export const EQUIPPED = new Set<string>(EQUIPMENT_KINDS);
 
 const isEquipped = (kind: string): kind is Equipped => EQUIPPED.has(kind);
 

@@ -107,6 +107,11 @@ export class Offers {
     return this.#equipment.offered;
   }
 
+  /** The filter picks a kind of equipment object: what it offers follows the scene's elements. */
+  get equipping(): boolean {
+    return this.#equipment.picked;
+  }
+
   /** The add list offers the ready dormers: one sloped roof face is selected. */
   get dormers(): boolean {
     return this.#sloped !== undefined;
