@@ -14,6 +14,7 @@ mod module;
 mod mppt;
 mod perez;
 mod plan;
+mod plant;
 mod shade;
 mod shading;
 mod sizing;
@@ -32,12 +33,14 @@ pub use clear_sky::{Irradiance, clear_sky, clear_weather};
 pub use device_types::{BatteryType, InverterType, MpptInput};
 pub use estimate::{estimate, estimate_with};
 pub use horizon::{Horizon, HorizonRefused};
-pub use mppt::{input_output, module_counts_differ};
+pub use mppt::input_output;
 pub use perez::plane_irradiance;
-pub use shading::ShadingTable;
-pub use sizing::{
-    HOT, InverterLimits, Sizing, Wired, longest_string, peak_voltage, window_warnings,
+pub use plant::{
+    InputPower, InverterPower, Plan, Plant, PlantInverter, PlantModule, PlantString, Results,
+    Warning, Wiring,
 };
+pub use shading::ShadingTable;
+pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
 pub use sky_view::SkyViews;
 pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;

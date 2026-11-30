@@ -10,7 +10,7 @@ use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
-    Refusal, Shading, Warning, document, elements, modules, nearby, pick, reading, shading,
+    Refusal, Shading, Warning, document, elements, modules, nearby, pick, plant, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -160,6 +160,13 @@ impl Engine {
     #[must_use]
     pub fn check(&self) -> Vec<Check> {
         checks::of(&self.scene, &self.profiles)
+    }
+
+    /// The scene compiled into `pv`'s plant input (ADR 34): its modules, strings and inverters as
+    /// primitives, and what shades them.
+    #[must_use]
+    pub fn plant(&self) -> sunreye_pv::Plant {
+        plant::of(&self.scene, &self.profiles)
     }
 
     /// The devices' inverter and battery types, as the document carries them.

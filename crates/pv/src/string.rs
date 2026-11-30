@@ -4,7 +4,7 @@
 use crate::diode::{BYPASS_DROP, Diode};
 use crate::module::{Dc, Kind, LIGHT, Lit};
 use crate::mppt::Point;
-use crate::{COLD, ModuleType, Sizing, open_circuit_voltage};
+use crate::{COLD, ModuleType, Warning, open_circuit_voltage};
 
 /// Substrings at one temperature whose effective irradiance lies within this share above the
 /// dimmest of them share one circuit: each distinct circuit costs a diode solve wherever the
@@ -52,9 +52,9 @@ impl Str {
 
     /// Its own check: whether `modules` of `module` in series, the plant's `string`th string,
     /// exceed `limit`, their inverter's maximum DC input voltage, open at −10 °C.
-    pub fn check(string: usize, module: &ModuleType, modules: u16, limit: f64) -> Option<Sizing> {
+    pub fn check(string: usize, module: &ModuleType, modules: u16, limit: f64) -> Option<Warning> {
         let volts = open_circuit_voltage(module, modules, COLD);
-        (volts > limit).then_some(Sizing::Open {
+        (volts > limit).then_some(Warning::Open {
             string,
             volts,
             limit,

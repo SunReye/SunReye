@@ -10,7 +10,7 @@ use crate::shade::Casters;
 use crate::sizing::{HOT, peak_voltage};
 use crate::string::{Curve, peak};
 use crate::{
-    COLD, Input, InputEstimate, ModuleType, MpptLimits, Occluder, PvString, Sizing, Sky,
+    COLD, Input, InputEstimate, ModuleType, MpptLimits, Occluder, Sky, Warning,
     open_circuit_voltage,
 };
 
@@ -98,21 +98,21 @@ impl Mppt {
         string: usize,
         (module, modules): (&ModuleType, u16),
         limits: &MpptLimits,
-    ) -> Vec<Sizing> {
+    ) -> Vec<Warning> {
         let open = open_circuit_voltage(module, modules, COLD);
-        let start = (open < limits.start_voltage).then_some(Sizing::Start {
+        let start = (open < limits.start_voltage).then_some(Warning::Start {
             string,
             volts: open,
             limit: limits.start_voltage,
         });
         let hot = peak_voltage(module, modules, HOT);
-        let low = (hot < limits.min_voltage).then_some(Sizing::Low {
+        let low = (hot < limits.min_voltage).then_some(Warning::Low {
             string,
             volts: hot,
             limit: limits.min_voltage,
         });
         let cold = peak_voltage(module, modules, COLD);
-        let high = (cold > limits.max_voltage).then_some(Sizing::High {
+        let high = (cold > limits.max_voltage).then_some(Warning::High {
             string,
             volts: cold,
             limit: limits.max_voltage,
@@ -126,9 +126,9 @@ impl Mppt {
         (device, input): (u32, u32),
         strings: &[(&ModuleType, u16)],
         limits: &MpptLimits,
-    ) -> Vec<Sizing> {
+    ) -> Vec<Warning> {
         let amperes: f64 = strings.iter().map(|(module, _)| module.isc).sum();
-        let current = (amperes > limits.max_current).then_some(Sizing::Current {
+        let current = (amperes > limits.max_current).then_some(Warning::Current {
             device,
             input,
             amperes,
@@ -137,7 +137,7 @@ impl Mppt {
         let uneven = strings
             .windows(2)
             .any(|pair| matches!(pair, [(_, a), (_, b)] if a != b))
-            .then_some(Sizing::Uneven { device, input });
+            .then_some(Warning::Uneven { device, input });
         [current, uneven].into_iter().flatten().collect()
     }
 }
@@ -206,14 +206,4 @@ fn voltage_at(current: &impl Fn(f64) -> f64, target: f64, mut low: f64, mut high
         }
     }
     f64::midpoint(low, high)
-}
-
-/// The lint for one input's strings: parallel strings of different lengths
-/// force each other off their maximum power point.
-#[must_use]
-pub fn module_counts_differ(strings: &[PvString]) -> bool {
-    strings.windows(2).any(|pair| match pair {
-        [a, b] => a.modules.len() != b.modules.len(),
-        _ => false,
-    })
 }
