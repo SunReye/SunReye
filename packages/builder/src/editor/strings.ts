@@ -193,7 +193,7 @@ export function wiringOf(
     types: typesOf(elements),
     unwired,
     unwiredFaces: facesOf(engine, elements, unwired),
-    ...circuitsOf(engine, elements),
+    ...circuitsOf(engine, elements, checks),
   };
 }
 

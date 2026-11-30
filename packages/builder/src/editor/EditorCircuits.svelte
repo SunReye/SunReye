@@ -2,7 +2,8 @@
   The AC circuits on the Strings level (ADR 34, #972), beside the strings and laid out as they are:
   a circuit added; each with its colour and count of micro-inverters, the one picked with its name
   and its deletion, each one undo step; a last row that counts the micro-inverters on no circuit
-  and selects them. Shown only where the plant has micro-inverters or circuits.
+  and selects them. Beside each, one line for each limit it is over (#973). Shown only where the
+  plant has micro-inverters or circuits.
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
@@ -11,6 +12,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { m } from "../paraglide/messages.js";
+  import EditorChecks from "./EditorChecks.svelte";
   import type { Action, Entry } from "./editor.ts";
   import type { Wiring } from "./strings.ts";
 
@@ -59,6 +61,7 @@
             {m.editor_circuit_micro_inverters({ count: circuit.count })}
           </span>
         </Button>
+        <EditorChecks checks={circuit.checks} {wiring} />
         {#if wiring.picked === circuit.id}
           <div class="flex flex-col gap-1 py-1 pl-5">
             <Input
@@ -96,6 +99,7 @@
         <span class="size-3 shrink-0 rounded-full bg-muted-foreground"></span>
         {m.editor_wire_unwired_micro({ count: wiring.unwiredMicro.length })}
       </Button>
+      <EditorChecks checks={wiring.unwiredMicroChecks} {wiring} />
     {/if}
   </section>
 {/if}

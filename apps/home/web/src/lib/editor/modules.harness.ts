@@ -63,7 +63,7 @@ export const optimizerTyped = (model: string, served: 1 | 2 | 4 = 1): Operation 
 });
 
 /** A made-up micro-inverter serving `served` modules, one input each, as a catalogue's or a
- * hand's would be. */
+ * hand's would be: the harness's module stays within its inputs' limits. */
 export const microInverter = (model: string, served: 1 | 2 | 4 = 1): MicroInverterType => ({
   maker: "Maker",
   model,
@@ -73,7 +73,7 @@ export const microInverter = (model: string, served: 1 | 2 | 4 = 1): MicroInvert
     mpptMaxVoltage: 60,
     startVoltage: 22,
     maxVoltage: 65,
-    maxCurrent: 13,
+    maxCurrent: 14,
   })),
   tracking: "tracked",
   acRating: 800,

@@ -2,15 +2,16 @@
 // string on no input under "Ohne Eingang"; a string added, picked and deleted from its buttons;
 // the modules in no string counted and selected, and a face holding some auto-strung; the AC
 // circuits beside them, added, picked, renamed and deleted, the micro-inverters on none counted
-// and selected (#972). The
+// and selected (#972), and the limits they are over beside them (#973). The
 // controller's own cases are `strings.test.ts` and `wire-steps.test.ts`.
 import "../../app.css";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import EditorStrings from "../../../../../../packages/builder/src/editor/EditorStrings.svelte";
 import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
 import type { Wiring } from "../../../../../../packages/builder/src/editor/strings.ts";
+import { setLocale } from "../../../../../../packages/builder/src/paraglide/runtime.js";
 
 const SOUTH = {
   id: 3,
@@ -236,6 +237,58 @@ test("an optimizer over its input limits shows a line beside its string for each
     "Optimierer: Leerlaufspannung seiner Module je Eingang bei −10 °C: 87,9 V, über seinem Maximum von 87,9 V.",
     "Optimierer: Kurzschlussstrom seiner Module: 13,9 A, über seinem Maximum von 13,5 A.",
     "Optimierer: Leistung seiner Module: 880,1 W, über seinem Maximum von 800,0 W.",
+  ];
+
+  await Promise.all(lines.map((line) => expect.element(page.getByText(line)).toBeVisible()));
+});
+
+const CIRCUIT_OVER = {
+  ...GARAGE,
+  count: 3,
+  checks: [
+    { code: "micro_over_input_voltage", ids: [25, 24], figure: 44.874_5, limit: 44.8 },
+    { code: "micro_over_input_current", ids: [25, 24], figure: 13.92, limit: 13 },
+    { code: "micro_over_input_current", ids: [25, 22], figure: 12.5, limit: 12 },
+    { code: "micro_under_start_voltage", ids: [25, 24], figure: 44.874_5, limit: 45 },
+    { code: "micro_under_window", ids: [25, 24], figure: 29.869, limit: 30 },
+    { code: "micro_over_window", ids: [25, 24], figure: 37.213, limit: 37 },
+    { code: "over_circuit_count", ids: [25], figure: 3, limit: 2 },
+  ],
+} as const;
+
+const ON_NONE = {
+  ...WIRING,
+  circuits: [CIRCUIT_OVER],
+  unwiredMicro: [23],
+  unwiredMicroChecks: [{ code: "micro_on_no_circuit", ids: [23] }],
+} as const satisfies Wiring;
+
+test("micro-inverters and a circuit over their limits show a line beside the circuit for each, naming figure and limit", async () => {
+  await rendered(ON_NONE).shown;
+
+  const lines = [
+    "Mikrowechselrichter: Leerlaufspannung seiner Module je Eingang bei −10 °C: 44,9 V, über dem Maximum des Eingangs von 44,8 V.",
+    "Mikrowechselrichter: Kurzschlussstrom seiner Module: 13,9 A, über dem Maximum des Eingangs von 13,0 A.",
+    "Mikrowechselrichter: Kurzschlussstrom seiner Module: 12,5 A, über dem Maximum des Eingangs von 12,0 A.",
+    "Mikrowechselrichter: Leerlaufspannung je Eingang bei −10 °C: 44,9 V, unter der Startspannung des Eingangs von 45,0 V.",
+    "Mikrowechselrichter: MPP-Spannung je Eingang bei 70 °C Zelltemperatur: 29,9 V, unter dem MPP-Bereich des Eingangs ab 30,0 V.",
+    "Mikrowechselrichter: MPP-Spannung je Eingang bei −10 °C: 37,2 V, über dem MPP-Bereich des Eingangs bis 37,0 V.",
+    "3 Mikrowechselrichter auf dem AC-Kreis, mehr als die 2, die ihre Typen zulassen.",
+    "Mikrowechselrichter auf keinem AC-Kreis: Seine Leistung zählt für keinen.",
+  ];
+
+  await Promise.all(lines.map((line) => expect.element(page.getByText(line)).toBeVisible()));
+});
+
+test("the circuit's lines read in English too", async () => {
+  onTestFinished(() => setLocale("de", { reload: false }));
+  await setLocale("en", { reload: false });
+  await rendered(ON_NONE).shown;
+
+  const lines = [
+    "Micro-inverter: its modules' open-circuit voltage per input at −10 °C: 44.9 V, over the input's maximum of 44.8 V.",
+    "3 micro-inverters on the circuit, over the 2 their types allow.",
+    "Micro-inverter on no AC circuit: its power is counted for none.",
   ];
 
   await Promise.all(lines.map((line) => expect.element(page.getByText(line)).toBeVisible()));

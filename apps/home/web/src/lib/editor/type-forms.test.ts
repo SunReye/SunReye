@@ -52,7 +52,7 @@ const MICRO_TYPED_IN = {
   mpptMaxVoltage: "60",
   startVoltage: "22",
   maxVoltage: "65",
-  maxCurrent: "13",
+  maxCurrent: "14",
   tracking: "tracked",
   acRating: "800",
   efficiency: "96,5",
