@@ -1,4 +1,4 @@
-// Filesystem and git/cargo adapters for `scripts/reachable.ts`.
+// Filesystem adapter for `scripts/reachable.ts`: the import graph of the web and the packages.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, posix, resolve } from "node:path";
@@ -9,10 +9,6 @@ import {
   opaqueSource,
   urlImports,
   type ImportGraph,
-  planPrTests,
-  type CrateNode,
-  type PrPlan,
-  type ReverseGraph,
 } from "./reachable.ts";
 
 const EXTENSIONS = ["", ".ts", ".d.ts", ".js", ".svelte", ".css", "/index.ts", "/index.js"];
@@ -157,112 +153,4 @@ export function buildImportGraph(root: string): ImportGraph {
   }
 
   return { imports, opaque };
-}
-
-/** Builds the reverse import graph (`dependency -> importers`) across web and packages. */
-export function buildReverseGraph(root: string): ReverseGraph {
-  const reverse: Record<string, string[]> = {};
-
-  for (const [file, targets] of Object.entries(buildImportGraph(root).imports)) {
-    for (const target of targets) (reverse[target] ??= []).push(file);
-  }
-
-  return reverse;
-}
-
-function workspaceMemberDirs(root: string): string[] {
-  const toml = readFileSync(resolve(root, "Cargo.toml"), "utf8");
-  const match = /members\s*=\s*\[([^\]]+)\]/su.exec(toml);
-
-  if (match?.[1] === undefined) return [];
-
-  const dirs: string[] = [];
-
-  for (const [, pattern = ""] of match[1].matchAll(/"([^"]+)"/gu)) {
-    for (const manifest of new Glob(`${pattern}/Cargo.toml`).scanSync(root))
-      dirs.push(manifest.replace(/\/Cargo\.toml$/u, ""));
-  }
-
-  return dirs.toSorted();
-}
-
-interface Manifest {
-  readonly dir: string;
-  readonly text: string;
-}
-
-/** Reads workspace crate directories and intra-workspace dependencies from Cargo manifests. */
-export function loadCargoCrates(root: string): CrateNode[] {
-  const manifests: readonly Manifest[] = workspaceMemberDirs(root).map((dir) => ({
-    dir,
-    text: readFileSync(resolve(root, dir, "Cargo.toml"), "utf8"),
-  }));
-
-  const names = new Set(
-    manifests.flatMap((manifest: Readonly<Manifest>) => {
-      const name = /^name\s*=\s*"([^"]+)"/mu.exec(manifest.text)?.[1];
-
-      return name === undefined ? [] : [name];
-    }),
-  );
-
-  return manifests.flatMap((manifest: Readonly<Manifest>) => {
-    const name = /^name\s*=\s*"([^"]+)"/mu.exec(manifest.text)?.[1];
-
-    if (name === undefined) return [];
-
-    const deps = new Set<string>();
-
-    for (const [, dep = ""] of manifest.text.matchAll(/^([a-z0-9_-]+)\s*=/gmu)) {
-      if (dep !== name && names.has(dep)) deps.add(dep);
-    }
-
-    return [{ name, dir: manifest.dir, deps: [...deps].toSorted() }];
-  });
-}
-
-function gitLines(root: string, args: readonly string[]): string[] {
-  const run = Bun.spawnSync(["git", ...args], { cwd: root });
-
-  if (run.exitCode !== 0)
-    throw new Error(`git ${args.join(" ")}: ${new TextDecoder().decode(run.stderr).trim()}`);
-
-  return new TextDecoder().decode(run.stdout).split("\0").filter(Boolean);
-}
-
-/**
- * The merge-base for a PR diff (explicit `--base`, else `staging`); undefined when
- * none resolves, as a diff against HEAD alone would scope the run to almost nothing.
- */
-export function resolveBaseRef(
-  root: string,
-  explicit?: string,
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): string | undefined {
-  const candidates = explicit === undefined ? ["origin/staging", "staging"] : [explicit];
-
-  for (const ref of candidates) {
-    const run = Bun.spawnSync(["git", "merge-base", ref, "HEAD"], { cwd: root, env });
-
-    if (run.exitCode === 0) {
-      const sha = new TextDecoder().decode(run.stdout).trim();
-
-      if (sha.length > 0) return sha;
-    }
-  }
-
-  return undefined;
-}
-
-/** Repo-relative paths changed since `base`, including uncommitted and untracked working files. */
-function changedSinceBase(root: string, base: string): string[] {
-  const committed = gitLines(root, ["diff", "--name-only", "-z", base]);
-  const untracked = gitLines(root, ["ls-files", "--others", "--exclude-standard", "-z"]);
-
-  return [...new Set([...committed, ...untracked])].toSorted();
-}
-
-/** Computes the PR test plan for the current checkout against `base`. */
-export function computePrPlan(root: string, base: string): PrPlan {
-  return planPrTests(changedSinceBase(root, base), loadCargoCrates(root), buildReverseGraph(root));
 }

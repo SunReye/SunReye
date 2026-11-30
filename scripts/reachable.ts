@@ -1,21 +1,5 @@
-// Pure reachability analysis for PR-scoped gate runs: maps changed repo-relative paths to the
-// Cargo crates, browser component tests and consumer checks the diff can reach.
-
-import { Glob } from "bun";
-
-export interface CrateNode {
-  readonly name: string;
-  readonly dir: string;
-  readonly deps: readonly string[];
-}
-
-export type ReverseGraph = Readonly<Record<string, readonly string[]>>;
-
-export interface PrPlan {
-  readonly crates: "all" | readonly string[];
-  readonly components: "all" | readonly string[];
-  readonly consumer: boolean;
-}
+// Pure parts of the import graph the component cache keys on: the imports a source names and the
+// reads no import names.
 
 const IMPORT_RE =
   /(?:from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|(?:^|[;\n])\s*@?import\s+["']([^"']+)["'])/gu;
@@ -71,18 +55,9 @@ export function extractGlobs(source: string): string[] {
   return found;
 }
 
-const GLOBAL_RUST = new Set([
-  "Cargo.toml",
-  "Cargo.lock",
-  "rust-toolchain.toml",
-  "clippy.toml",
-  "deny.toml",
-  "deny.pure.toml",
-]);
-
 /**
  * What every component test reads besides its own imports (ADR 13): config, the page setup, the
- * messages, static assets, tokens, the lockfile and the runner. A change here reaches them all.
+ * messages, static assets, tokens, the lockfile and the runner. A change here keys them all.
  */
 export const SHARED_WEB_INPUTS: readonly string[] = [
   "package.json",
@@ -97,133 +72,3 @@ export const SHARED_WEB_INPUTS: readonly string[] = [
   "packages/*/package.json",
   "scripts/{components,component-cache,reachable,reachable-fs}.ts",
 ];
-
-const SHARED_GLOBS = SHARED_WEB_INPUTS.map((pattern) => new Glob(pattern));
-
-function bfsReverse(seeds: readonly string[], reverse: ReverseGraph): Set<string> {
-  const visited = new Set(seeds);
-  const queue = [...seeds];
-
-  for (const item of queue) {
-    for (const dependent of reverse[item] ?? []) {
-      if (!visited.has(dependent)) {
-        visited.add(dependent);
-        queue.push(dependent);
-      }
-    }
-  }
-
-  return visited;
-}
-
-function addCratesForFile(
-  file: string,
-  crates: readonly CrateNode[],
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- accumulator set.
-  seeds: Set<string>,
-): void {
-  for (const crate of crates) {
-    if (file === crate.dir || file.startsWith(`${crate.dir}/`)) seeds.add(crate.name);
-  }
-
-  if (file.startsWith("profiles/")) {
-    seeds.add("sunreye-profile");
-    seeds.add("sunreye-core");
-  }
-
-  if (file.startsWith("packages/sdk/") || file === "apps/home/web/src/lib/api/schema.d.ts")
-    seeds.add("sunreye-core");
-}
-
-function seedCrates(changed: readonly string[], crates: readonly CrateNode[]): string[] {
-  const seeds = new Set<string>();
-
-  for (const file of changed) addCratesForFile(file, crates, seeds);
-
-  return [...seeds];
-}
-
-/** Workspace crates reachable from `changed` via reverse workspace dependencies. */
-export function reachableCrates(
-  changed: readonly string[],
-  crates: readonly CrateNode[],
-): "all" | string[] {
-  if (changed.some((file) => GLOBAL_RUST.has(file))) return "all";
-
-  const reverse: Record<string, string[]> = {};
-
-  for (const crate of crates) {
-    for (const dep of crate.deps) {
-      const list = reverse[dep] ?? [];
-
-      list.push(crate.name);
-      reverse[dep] = list;
-    }
-  }
-
-  return [...bfsReverse(seedCrates(changed, crates), reverse)].toSorted();
-}
-
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a glob, only matched.
-const isGlobalWeb = (file: string): boolean => SHARED_GLOBS.some((glob) => glob.match(file));
-
-function seedWebFiles(changed: readonly string[]): string[] {
-  const seeds = new Set(changed);
-
-  for (const file of changed) {
-    // The browser's artifact is built from the geometry engine's crate and its glue.
-    if (file.startsWith("crates/scene/") || file.startsWith("crates/pv-wasm/"))
-      seeds.add("packages/pv-wasm/dist/pv.wasm");
-
-    if (file.startsWith("packages/catalogue/")) seeds.add("packages/catalogue/index.js");
-  }
-
-  return [...seeds];
-}
-
-const WEB_PREFIX = "apps/home/web/";
-
-/** Every component test loads it first, so what it imports reaches them all. */
-const PAGE_SETUP = "apps/home/web/src/page.setup.ts";
-
-/** Component `.svelte.test.ts` paths (relative to `apps/home/web`) reachable from `changed`. */
-export function reachableComponents(
-  changed: readonly string[],
-  reverse: ReverseGraph,
-): "all" | string[] {
-  if (changed.some((file) => isGlobalWeb(file))) return "all";
-
-  const reached = bfsReverse(seedWebFiles(changed), reverse);
-
-  if (reached.has(PAGE_SETUP)) return "all";
-
-  const tests: string[] = [];
-
-  for (const file of reached) {
-    if (file.startsWith(WEB_PREFIX) && file.endsWith(".svelte.test.ts"))
-      tests.push(file.slice(WEB_PREFIX.length));
-  }
-
-  return tests.toSorted();
-}
-
-const touchesConsumer = (file: string): boolean =>
-  file.startsWith("packages/") ||
-  file.startsWith("crates/scene/") ||
-  file.startsWith("crates/pv-wasm/") ||
-  file.startsWith("fixtures/consumer/") ||
-  file === "package.json" ||
-  file === "bun.lock";
-
-/** Computes the full PR test plan from changed repo-relative paths. */
-export function planPrTests(
-  changed: readonly string[],
-  crates: readonly CrateNode[],
-  reverse: ReverseGraph,
-): PrPlan {
-  return {
-    crates: reachableCrates(changed, crates),
-    components: reachableComponents(changed, reverse),
-    consumer: changed.some((file) => touchesConsumer(file)),
-  };
-}

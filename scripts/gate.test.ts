@@ -105,8 +105,8 @@ test("the fast run's bun tests, which skip the SPA build, never stand in for the
   expect(tests && stepKey(tests, fast)).not.toBe(tests && stepKey(tests, all));
 });
 
-test("the docs are read against a core binary built in the same run, even when its tests are skipped", () => {
-  const steps = gateSteps("cache", { crates: [], components: [], consumer: false });
+test("the docs are read against a core binary built in the same run, even when `cargo test` is skipped as current", () => {
+  const steps = gateSteps("cache");
   const docs = steps.find((step) => step.id === "docs");
   const bin = steps.find((step) => step.id === "core-bin");
 
@@ -116,23 +116,13 @@ test("the docs are read against a core binary built in the same run, even when i
 });
 
 test("the editor's journey drives the core binary built in the same run, before the component tests start", () => {
-  const steps = gateSteps("cache", {
-    crates: [],
-    components: ["a.svelte.test.ts"],
-    consumer: false,
-  });
+  const steps = gateSteps("cache");
 
   const journey = steps.find((step) => step.id === "journey");
 
   expect(journey?.after).toEqual(["core-bin"]);
   expect(journey?.run).toEqual(["bun", "scripts/journey.ts"]);
   expect(steps.find((step) => step.id === "components")?.after).toContain("journey");
-});
-
-test("a PR-scoped run still runs every bun test, as some read files no import names", () => {
-  const steps = gateSteps("cache", { crates: [], components: [], consumer: false });
-
-  expect(steps.find((step) => step.id === "bun-test")?.run.join(" ")).not.toContain("--changed");
 });
 
 test("the gate's component tests skip the files whose own inputs are as on their last green run", () => {
