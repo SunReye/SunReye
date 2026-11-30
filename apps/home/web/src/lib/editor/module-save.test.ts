@@ -21,7 +21,23 @@ test("in Select Save with a module that needs a new place asks the store nothing
   expect(asked).toHaveLength(0);
   expect(editor.view).toMatchObject({
     saving: false,
-    unkept: { problem: "layout.module-place" },
+    unkept: { problem: "layout.module-place", modules: [15] },
+    misplaced: [{ face: SOUTH, number: 1, modules: 1 }],
+    selection: [15],
+  });
+});
+
+test("in Select a Save the core refuses for its modules' place names and selects them", async () => {
+  const { editor, asked } = bench(documentOf(ROOF, TYPED, row([5, 6.5])));
+
+  editor.enter({ ids: [SOUTH], property: "setback", value: 0.4 });
+  editor.act("save");
+  asked[0]?.answer({ problem: "layout.module-place", modules: [15] });
+  await answered(editor);
+
+  expect(editor.view).toMatchObject({
+    unkept: { problem: "layout.module-place", modules: [15] },
+    misplaced: [{ face: SOUTH, number: 1, modules: 1 }],
     selection: [15],
   });
 });
@@ -37,5 +53,5 @@ test("in Select a Save refused for a module's place replaces what the last Save 
   editor.act("save");
 
   expect(editor.view.kept).toBeUndefined();
-  expect(editor.view.unkept).toEqual({ problem: "layout.module-place" });
+  expect(editor.view.unkept).toEqual({ problem: "layout.module-place", modules: [15] });
 });

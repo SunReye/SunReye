@@ -10,8 +10,8 @@ import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listin
 import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
-import { keptOf, Measuring, offered, restringOf } from "./shelled.ts";
-import type { Measured, Restring } from "./shelled.ts";
+import { keptOf, Measuring, misplacedOf, offered, restringOf } from "./shelled.ts";
+import type { FaceCount, Measured, Restring } from "./shelled.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Store, Unkept } from "./session.ts";
@@ -68,6 +68,8 @@ export interface Shell extends Saving {
   readonly fill?: FaceFill;
   /** The one module selected: its string and those it may join. */
   readonly restring?: Restring;
+  /** The roof faces of the modules a refused Save named, each with how many. */
+  readonly misplaced?: readonly FaceCount[];
 }
 
 export interface FaceFill {
@@ -261,6 +263,7 @@ export class Surfaces {
     const fill = this.#offers.fill;
     const { elements } = this.#reach.picks.known;
     const restring = restringOf(this.#reach.engine, this.#inspected, elements);
+    const misplaced = misplacedOf(this.#reach.engine, elements, this.#saving.unkept);
 
     this.#wired = wiring;
 
@@ -277,6 +280,7 @@ export class Surfaces {
       wiring,
       ...(fill !== undefined && { fill }),
       ...(restring !== undefined && { restring }),
+      ...(misplaced !== undefined && { misplaced }),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),

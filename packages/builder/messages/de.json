@@ -50,6 +50,7 @@
   "editor_field_height": "Traufhöhe",
   "editor_unsaved": "Ungespeicherte Änderungen",
   "editor_save_lost": "Nicht gespeichert: Der Core ist nicht erreichbar.",
+  "editor_save_misplaced": "{count} Module brauchen einen neuen Platz, auf Dachfläche {faces}: Verschiebe sie auf freies Dach innerhalb des Randabstands oder lösche sie.",
   "editor_refusal_collapsing_face": "Eine Fläche fiele in sich zusammen.",
   "editor_refusal_crossing_face": "Eine Fläche würde sich selbst kreuzen.",
   "editor_refusal_crown_on_ground": "Die Krone würde bis zum Boden reichen.",

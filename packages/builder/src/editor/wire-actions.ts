@@ -3,7 +3,7 @@
 // unwired or dropped, the modules in no string selected, and a roof face auto-strung.
 import type { Element, Engine, Hit, Id, Operation } from "@sunreye/scene";
 import type { Filter } from "./filter.ts";
-import { looseOf, unstrungOf } from "./strings.ts";
+import { facesOf, looseOf } from "./strings.ts";
 
 /** Wires the modules to wire into string `id`. */
 export type WireInto = `wire.into.${number}`;
@@ -68,7 +68,7 @@ export function autoStringable(
 
   if (face === undefined) return [];
 
-  const unstrung = unstrungOf(engine, elements, looseOf(engine, elements));
+  const unstrung = facesOf(engine, elements, looseOf(engine, elements));
 
   return unstrung.some((each) => each.face === face) ? [{ action: wireAuto(face) }] : [];
 }

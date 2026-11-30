@@ -3,6 +3,10 @@
 import type { Datasheet, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { Row } from "./listing.ts";
 import type { Inspected } from "./picking.ts";
+import type { Unkept } from "./session.ts";
+import { facesOf, type FaceCount } from "./strings.ts";
+
+export type { FaceCount };
 
 export { Measuring, type Measured } from "./measures.ts";
 
@@ -71,3 +75,12 @@ export function restringOf(
 
   return { strings: joined, ...(module.string !== undefined && { string: module.string }) };
 }
+
+/** The roof faces of the modules a refused Save named, each with how many; none where it named
+ * none. */
+export const misplacedOf = (
+  engine: Pick<Engine, "read">,
+  elements: readonly Element[],
+  unkept: Unkept | undefined,
+): readonly FaceCount[] | undefined =>
+  unkept?.modules === undefined ? undefined : facesOf(engine, elements, unkept.modules);

@@ -3,6 +3,8 @@
 import { m } from "../paraglide/messages.js";
 import type { Locale } from "../paraglide/runtime.js";
 import type { Why } from "./menu.ts";
+import type { Unkept } from "./session.ts";
+import type { FaceCount } from "./strings.ts";
 
 const WORDS = {
   above_wall_top: m.editor_refusal_above_wall_top,
@@ -58,3 +60,24 @@ const WORDS = {
 /** Why, in the app's language or `locale`. */
 export const worded = (why: Why, locale?: Locale): string =>
   WORDS[why]({}, locale === undefined ? {} : { locale });
+
+/** Why a Save was not kept, in the app's language or `locale`: how many modules need a new
+ * place and on which roof faces where it names them, else the core's code in the host's words
+ * (`refusal`), else that the core was not reached. */
+export function unkeptWords(
+  { problem }: Unkept,
+  misplaced: readonly FaceCount[] | undefined,
+  refusal: (code: string) => string,
+  locale?: Locale,
+): string {
+  const options = locale === undefined ? {} : { locale };
+
+  if (misplaced !== undefined && misplaced.length > 0) {
+    const count = misplaced.reduce((sum, { modules }) => sum + modules, 0);
+    const faces = misplaced.map(({ number }) => number).join(", ");
+
+    return m.editor_save_misplaced({ count, faces }, options);
+  }
+
+  return problem === undefined ? m.editor_save_lost({}, options) : refusal(problem);
+}

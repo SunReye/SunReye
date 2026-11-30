@@ -50,6 +50,7 @@
   "editor_field_height": "Eave height",
   "editor_unsaved": "Unsaved changes",
   "editor_save_lost": "Not saved: the core cannot be reached.",
+  "editor_save_misplaced": "{count} modules need a new place, on roof face {faces}: move them onto free roof inside the setback, or delete them.",
   "editor_refusal_collapsing_face": "A face would collapse.",
   "editor_refusal_crossing_face": "A face would cross itself.",
   "editor_refusal_crown_on_ground": "The crown would reach the ground.",

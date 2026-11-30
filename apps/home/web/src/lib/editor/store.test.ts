@@ -81,3 +81,15 @@ test("a Save the core refuses is not kept, with the core's code", async () => {
     problem: "layout.document",
   });
 });
+
+test("a Save the core refuses for its modules' place names the modules", async () => {
+  const refused = Response.json(
+    { status: 422, code: "layout.module-place", pointer: "/document", ids: [15, 16] },
+    { status: 422, headers: { "content-type": "application/problem+json" } },
+  );
+
+  expect(await homeStore(connect(scripted(refused))).save(VERSION)).toEqual({
+    problem: "layout.module-place",
+    modules: [15, 16],
+  });
+});
