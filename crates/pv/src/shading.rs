@@ -3,11 +3,11 @@
 
 use std::borrow::Cow;
 
-use crate::estimate::{Tallies, sky, tallied};
+use crate::module::{Module, Shade};
 use crate::perez::cos_incidence;
+use crate::plan::Nodes;
 use crate::shade::Casters;
-use crate::string::{Open, Shade};
-use crate::{Estimate, Layout, Module, ModuleType, Occluder, Place, Plane, Sun, Weather};
+use crate::{Layout, ModuleType, Occluder, Place, Plane, Sun};
 
 /// Degrees between nodes, in elevation and in azimuth.
 pub const STEP: u16 = 2;
@@ -22,47 +22,45 @@ pub const AZIMUTHS: usize = 360 / STEP as usize;
 pub struct ShadingTable {
     /// What it was traced from.
     scene: Scene,
-    /// Where each string's substrings start in a node's row, in layout order, and where the
-    /// last ends.
-    starts: Vec<usize>,
+    /// How many substrings a node's row holds, in plan order.
+    width: usize,
     /// Row by row, elevation by azimuth: how much of each substring lies in shade, of
     /// `shade::WHOLE`. Empty with nothing to shade.
     nodes: Vec<u8>,
 }
 
-/// What shading reads of a layout: the shade casters and each string's modules.
+/// What shading reads of a plan: the shade casters and each of its modules.
 #[derive(Debug, Default, PartialEq)]
 struct Scene {
     occluders: Vec<Occluder>,
-    strings: Vec<Row>,
+    modules: Vec<Row>,
 }
 
-/// What shading reads of a string: its module size, bypass diodes and modules' planes and
-/// places.
+/// What shading reads of a module: its size, bypass diodes, plane and place, and how many alike
+/// it stands for.
 #[derive(Debug, PartialEq)]
 struct Row {
     width: f64,
     height: f64,
     bypass_diodes: u8,
-    modules: Vec<(Plane, Option<Place>)>,
+    plane: Plane,
+    place: Option<Place>,
+    like: u32,
 }
 
 impl Scene {
-    fn of(layout: &Layout) -> Self {
-        let strings = layout
-            .inverters
-            .iter()
-            .flat_map(|inverter| &inverter.inputs)
-            .flat_map(|input| &input.strings)
-            .map(|string| Row {
-                width: string.module.width,
-                height: string.module.height,
-                bypass_diodes: string.module.bypass_diodes,
-                modules: string.modules.iter().map(|m| (m.plane, m.place)).collect(),
-            });
+    fn of(plan: &Nodes, occluders: &[Occluder]) -> Self {
+        let modules = plan.modules().map(|(module_type, module)| Row {
+            width: module_type.width,
+            height: module_type.height,
+            bypass_diodes: module_type.bypass_diodes,
+            plane: module.plane,
+            place: module.place,
+            like: module.like,
+        });
         Self {
-            occluders: layout.occluders.clone(),
-            strings: strings.collect(),
+            occluders: occluders.to_vec(),
+            modules: modules.collect(),
         }
     }
 }
@@ -71,75 +69,51 @@ impl ShadingTable {
     /// Traces the table again when what shading reads of `layout` changed since it was traced,
     /// and says whether it did.
     pub fn refresh(&mut self, layout: &Layout) -> bool {
-        let scene = Scene::of(layout);
+        self.refresh_for(&Nodes::of(layout), &layout.occluders)
+    }
+
+    /// The same for a plan under `occluders`.
+    pub(crate) fn refresh_for(&mut self, plan: &Nodes, occluders: &[Occluder]) -> bool {
+        let scene = Scene::of(plan, occluders);
         if scene == self.scene {
             return false;
         }
-        *self = Self::trace(layout, scene);
+        *self = Self::trace(plan, scene);
         true
     }
 
-    fn trace(layout: &Layout, scene: Scene) -> Self {
-        let mut starts = vec![0];
-        let mut end = 0;
-        for string in &scene.strings {
-            end += string.modules.len() * usize::from(string.bypass_diodes.max(1));
-            starts.push(end);
-        }
-        let placed = scene
-            .strings
-            .iter()
-            .any(|string| string.modules.iter().any(|(_, place)| place.is_some()));
+    fn trace(plan: &Nodes, scene: Scene) -> Self {
+        let width = plan.substrings();
+        let placed = scene.modules.iter().any(|module| module.place.is_some());
         if scene.occluders.is_empty() || !placed {
             return Self {
                 scene,
-                starts,
+                width,
                 nodes: Vec::new(),
             };
         }
-        let modules: Vec<_> = modules(layout).collect();
-        let mut nodes = vec![0; ELEVATIONS * AZIMUTHS * end];
-        for (node, row) in nodes.chunks_exact_mut(end).enumerate() {
+        let modules: Vec<_> = plan.modules().collect();
+        let mut nodes = vec![0; ELEVATIONS * AZIMUTHS * width];
+        for (node, row) in nodes.chunks_exact_mut(width).enumerate() {
             mark(&modules, sun_at(node), &scene.occluders, row);
         }
         Self {
             scene,
-            starts,
+            width,
             nodes,
         }
     }
 
-    /// The layout's estimate under what `open` leaves each string by its place in the layout's
-    /// order under a sun, each substring's shade as `exact_row` has it, tallying into `tallies`,
-    /// if any.
-    /// The table must have been refreshed for `layout`.
-    pub(crate) fn estimate<'a>(
-        &self,
-        layout: &Layout,
-        weather: &Weather,
-        open: impl Fn(Sun, usize) -> Open<'a>,
-        tallies: Option<&mut Tallies>,
-    ) -> Estimate {
-        let sky = sky(layout, weather);
-        let row = self.exact_row(layout, sky.sun);
-        let row = row.as_deref();
-        let shade = |string| {
-            let of_string = row.and_then(|row| {
-                let (start, stop) = (*self.starts.get(string)?, *self.starts.get(string + 1)?);
-                row.get(start..stop)
-            });
-            (
-                Shade::Looked(of_string.unwrap_or_default()),
-                open(sky.sun, string),
-            )
-        };
-        tallied(layout, &sky, shade, tallies)
+    /// The shade of `plan`'s substrings under `sun`, as `exact_row` has it. The table must have
+    /// been refreshed for `plan` under `occluders`.
+    pub(crate) fn shade(&self, plan: &Nodes, occluders: &[Occluder], sun: Sun) -> Looked<'_> {
+        Looked(self.exact_row(plan, occluders, sun))
     }
 
     /// The substrings at the node nearest `sun`, how much of each lies in shade, except each
     /// module with a substring on whose beam the four nodes around the sun disagree: a shadow's
     /// edge crosses it between them, so it is traced at the sun itself (#890). `None` as `row`.
-    fn exact_row(&self, layout: &Layout, sun: Sun) -> Option<Cow<'_, [u8]>> {
+    fn exact_row(&self, plan: &Nodes, occluders: &[Occluder], sun: Sun) -> Option<Cow<'_, [u8]>> {
         let nearest = self.row(sun)?;
         let width = nearest.len();
         let around = around(90.0 - sun.zenith, sun.azimuth).map(|node| {
@@ -154,17 +128,15 @@ impl ShadingTable {
         if !(0..width).any(disagree) {
             return Some(Cow::Borrowed(nearest));
         }
-        let casters = Casters::under(sun, &layout.occluders);
+        let casters = Casters::under(sun, occluders);
         let mut row = nearest.to_vec();
-        let mut start = 0;
-        for (module_type, module) in modules(layout) {
-            let stop = start + usize::from(module_type.bypass_diodes.max(1));
-            if (start..stop).any(disagree)
-                && let Some(shaded) = row.get_mut(start..stop)
+        for (module_type, module) in plan.modules() {
+            let span = span(module_type, module);
+            if span.clone().any(disagree)
+                && let Some(shaded) = row.get_mut(span)
             {
                 cover(&casters, (module_type, module), sun, shaded);
             }
-            start = stop;
         }
         Some(Cow::Owned(row))
     }
@@ -177,8 +149,7 @@ impl ShadingTable {
     /// Each node's row of substrings, how much of each lies in shade, in node order; none with
     /// nothing to shade.
     pub(crate) fn rows(&self) -> impl Iterator<Item = &[u8]> {
-        let width = self.starts.last().copied().unwrap_or(0);
-        self.nodes.chunks_exact(width.max(1))
+        self.nodes.chunks_exact(self.width.max(1))
     }
 
     /// The substrings at the node nearest `sun`, how much of each lies in shade; `None` with the
@@ -188,33 +159,36 @@ impl ShadingTable {
         if self.nodes.is_empty() || elevation < 0.0 {
             return None;
         }
-        let width = self.starts.last().copied().unwrap_or(0);
         let node = nearest(elevation, sun.azimuth);
-        self.nodes.get(node * width..(node + 1) * width)
+        self.nodes.get(node * self.width..(node + 1) * self.width)
     }
 }
 
-/// The layout's modules with their type, in layout order: a node's row.
-fn modules(layout: &Layout) -> impl Iterator<Item = (&ModuleType, &Module)> {
-    layout
-        .inverters
-        .iter()
-        .flat_map(|inverter| &inverter.inputs)
-        .flat_map(|input| &input.strings)
-        .flat_map(|string| string.modules.iter().map(move |m| (&string.module, m)))
+/// A plan's substrings under one sun, how much of each lies in shade; nothing with the sun down
+/// or nothing to shade.
+pub struct Looked<'a>(Option<Cow<'a, [u8]>>);
+
+impl Looked<'_> {
+    pub(crate) fn shade(&self) -> Shade<'_> {
+        Shade::Looked(self.0.as_deref().unwrap_or_default())
+    }
+}
+
+/// Where the substrings of `module`, and of those alike it stands for, lie in a row.
+fn span(module_type: &ModuleType, module: &Module) -> std::ops::Range<usize> {
+    let parts = usize::from(module_type.bypass_diodes.max(1));
+    let like = usize::try_from(module.like).unwrap_or(usize::MAX);
+    module.first..module.first + parts * like
 }
 
 /// Writes in `row` how much of each substring of `modules`, in their order, lies in shade under
 /// `sun`.
 fn mark(modules: &[(&ModuleType, &Module)], sun: Sun, occluders: &[Occluder], row: &mut [u8]) {
     let casters = Casters::under(sun, occluders);
-    let mut start = 0;
-    for &module in modules {
-        let parts = usize::from(module.0.bypass_diodes.max(1));
-        if let Some(shaded) = row.get_mut(start..start + parts) {
-            cover(&casters, module, sun, shaded);
+    for &(module_type, module) in modules {
+        if let Some(shaded) = row.get_mut(span(module_type, module)) {
+            cover(&casters, (module_type, module), sun, shaded);
         }
-        start += parts;
     }
 }
 

@@ -56,6 +56,7 @@ mod optimizers;
 mod pick;
 mod place_dormer;
 mod place_roof;
+mod plant;
 mod read;
 mod ready_roofs;
 mod rectangle;

@@ -1,10 +1,14 @@
 //! A layout's run over a year of weather (ADR 17): each step's estimate, held for the step, summed
 //! by UTC month and over the run.
 
+use std::ops::Range;
+
 use crate::chain::{Chain, Loss, Step};
-use crate::estimate::{SECONDS_PER_DAY, Tallies, month};
-use crate::string::{Open, Tally};
-use crate::{AcSide, Estimate, Horizon, InverterEstimate, Layout, ShadingTable, SkyViews, Weather};
+use crate::estimate::{SECONDS_PER_DAY, month, sky};
+use crate::module::{Open, Rays};
+use crate::plan::{Nodes, Tallies};
+use crate::string::Tally;
+use crate::{AcSide, Horizon, Layout, ShadingTable, SkyViews, Weather};
 
 /// Watt-hours by UTC month, January first, and over the whole run.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -171,13 +175,11 @@ pub fn year_run(
     weather: &[Weather],
     step: i64,
 ) -> Year {
-    let views = SkyViews::new(layout, table, inputs.horizon);
+    // Compiled once: no step walks the layout.
+    let plan = Nodes::of(layout);
+    let views = SkyViews::over(&plan, &layout.occluders, table, inputs.horizon);
     let clean = 1.0 - inputs.soiling.unwrap_or(0.0) / 100.0;
-    let open = |sun, string| Open {
-        clean,
-        ..views.open(sun, string)
-    };
-    let mut run = empty(layout, &computed(layout, table, inputs), inputs);
+    let mut run = Run::empty(&plan, &computed(&plan, table, inputs), inputs);
     let mut tallies = Tallies::default();
     #[expect(
         clippy::cast_precision_loss,
@@ -189,28 +191,28 @@ pub fn year_run(
         if sample.ghi <= 0.0 && sample.dni <= 0.0 && sample.dhi <= 0.0 {
             continue;
         }
-        let mut estimate = table.estimate(layout, sample, open, Some(&mut tallies));
-        let before = cabled(&mut estimate, &inputs.dc_cables);
-        let at = At {
-            month: month(sample.unix.div_euclid(SECONDS_PER_DAY)),
-            hours,
-            tallies: &tallies,
-            before_cables: &before,
+        let sky = sky(layout.location, sample);
+        let looked = table.shade(&plan, &layout.occluders, sky.sun);
+        let rays = Rays {
+            shade: looked.shade(),
+            open: Open {
+                clean,
+                ..views.open(sky.sun)
+            },
         };
-        add(&mut run, layout, &estimate, &at, inputs);
+        let mut at = plan.step(&sky, rays, Some(&mut tallies));
+        let before = run.cabled(&mut at, &inputs.dc_cables);
+        let month = month(sample.unix.div_euclid(SECONDS_PER_DAY));
+        run.add(&at, &tallies, &before, (month, hours));
     }
-    run
+    run.nested()
 }
 
 /// The losses every inverter's chain has, in order: those a plant computes whatever its
 /// inverters, and those the run's inputs and scene bring.
-fn computed(layout: &Layout, table: &ShadingTable, inputs: &RunInputs) -> Vec<Loss> {
-    let mut all_inputs = layout
-        .inverters
-        .iter()
-        .flat_map(|inverter| &inverter.inputs);
-    let limits = all_inputs.clone().any(|input| input.limits.is_some());
-    let own = all_inputs.any(|input| input.strings.iter().any(|s| s.loss != 0.0));
+fn computed(plan: &Nodes, table: &ShadingTable, inputs: &RunInputs) -> Vec<Loss> {
+    let limits = plan.inputs().any(|input| input.limits.is_some());
+    let own = plan.strings().any(|string| string.loss != 0.0);
     let shading = table.shades();
     let with = [
         (Loss::Horizon, inputs.horizon.is_some()),
@@ -271,15 +273,6 @@ enum Stage {
     Grid,
 }
 
-/// One step's month, length and what its model tallied.
-struct At<'a> {
-    month: usize,
-    hours: f64,
-    tallies: &'a Tallies,
-    /// Each input's watts before its strings' DC cables, in layout order.
-    before_cables: &'a [f64],
-}
-
 /// An inverter's watts at each stage of a step.
 struct Watts {
     tallies: Tally,
@@ -309,29 +302,199 @@ impl Watts {
     }
 }
 
-/// Takes each string's DC cable loss off its watts, and so off its input's and inverter's, and
-/// returns each input's watts before, in layout order. A string's current is its watts over its
-/// input's voltage.
-fn cabled(estimate: &mut Estimate, cables: &[Option<Cable>]) -> Vec<f64> {
-    let mut before = Vec::new();
-    let mut first = 0;
-    for inverter in &mut estimate.inverters {
-        for input in &mut inverter.inputs {
-            before.push(input.power);
-            let from = first;
-            first += input.strings.len();
-            if cables.is_empty() || input.voltage <= 0.0 {
+/// A run's energy as it adds up, flat in plan order: no step walks a nesting.
+struct Run {
+    inverters: Vec<Inverter>,
+    /// Each input's energy and where its strings stand among `strings`.
+    inputs: Vec<(Energy, Range<usize>)>,
+    strings: Vec<Energy>,
+}
+
+/// An inverter's energy as it adds up, and where its inputs and strings stand in the plan.
+struct Inverter {
+    inputs: Range<usize>,
+    strings: Range<usize>,
+    side: Option<AcSide>,
+    ac_cable: Option<AcCable>,
+    dc: Energy,
+    ac: Option<AcYear>,
+    chain: Chain,
+}
+
+/// An inverter's chain, nothing added yet: the `computed` losses, then its AC side's where it
+/// has one, with its AC cable's where the run is given it.
+fn chain(computed: &[Loss], ac: bool, ac_cable: bool) -> Chain {
+    let tail = [
+        (Loss::Inverter, ac),
+        (Loss::Clipping, ac),
+        (Loss::AcCable, ac && ac_cable),
+    ];
+    let tail = tail
+        .into_iter()
+        .filter_map(|(loss, computed)| computed.then_some(loss));
+    let steps = computed
+        .iter()
+        .copied()
+        .chain(tail)
+        .map(|loss| Step {
+            loss,
+            after: Energy::default(),
+        })
+        .collect();
+    Chain {
+        planes: Energy::default(),
+        steps,
+    }
+}
+
+/// The part of `all` that `range` names.
+fn part<'a, T>(all: &'a [T], range: &Range<usize>) -> &'a [T] {
+    all.get(range.clone()).unwrap_or_default()
+}
+
+impl Run {
+    /// Nothing yet, for `plan`, each inverter's chain holding the `computed` losses and its own.
+    fn empty(plan: &Nodes, computed: &[Loss], inputs: &RunInputs) -> Self {
+        let mut strings = 0;
+        let of_inputs: Vec<_> = plan
+            .inputs()
+            .map(|input| {
+                let from = strings;
+                strings += input.strings;
+                (Energy::default(), from..strings)
+            })
+            .collect();
+        let (mut first_input, mut first_string) = (0, 0);
+        let inverters = plan
+            .inverters()
+            .enumerate()
+            .map(|(k, (inverter, strings))| {
+                let ac_cable = inputs.ac_cables.get(k).copied().flatten();
+                let of_inputs = first_input..first_input + inverter.inputs;
+                let of_strings = first_string..first_string + strings;
+                (first_input, first_string) = (of_inputs.end, of_strings.end);
+                Inverter {
+                    inputs: of_inputs,
+                    strings: of_strings,
+                    side: inverter.ac,
+                    ac_cable,
+                    dc: Energy::default(),
+                    ac: inverter.ac.map(|_| AcYear::default()),
+                    chain: chain(computed, inverter.ac.is_some(), ac_cable.is_some()),
+                }
+            })
+            .collect();
+        Self {
+            inverters,
+            inputs: of_inputs,
+            strings: vec![Energy::default(); strings],
+        }
+    }
+
+    /// Takes each string's DC cable loss off its watts, and so off its input's and inverter's,
+    /// and returns each input's watts before, in plan order. A string's current is its watts
+    /// over its input's voltage.
+    fn cabled(&self, at: &mut crate::plan::Step, cables: &[Option<Cable>]) -> Vec<f64> {
+        let before = at.inputs.iter().map(|tracked| tracked.power).collect();
+        if cables.is_empty() {
+            return before;
+        }
+        let inputs = self.inverters.iter().enumerate();
+        for (k, input) in
+            inputs.flat_map(|(k, inverter)| inverter.inputs.clone().map(move |i| (k, i)))
+        {
+            let (Some(tracked), Some((_, strings))) =
+                (at.inputs.get_mut(input), self.inputs.get(input))
+            else {
+                continue;
+            };
+            if tracked.voltage <= 0.0 {
                 continue;
             }
-            let of_input = cables.get(from..).unwrap_or_default();
-            let lost = cable_losses(&mut input.strings, of_input, input.voltage);
-            if lost > 0.0 {
-                input.power -= lost;
-                inverter.power -= lost;
+            let of_input = cables.get(strings.start..).unwrap_or_default();
+            let watts = at.strings.get_mut(strings.clone()).unwrap_or_default();
+            let lost = cable_losses(watts, of_input, tracked.voltage);
+            if let (true, Some(power)) = (lost > 0.0, at.inverters.get_mut(k)) {
+                tracked.power -= lost;
+                *power -= lost;
+            }
+        }
+        before
+    }
+
+    /// Adds one step's energy, held for `hours` in `month`: `at` past its cables, what its
+    /// model tallied, and each input's watts before its strings' cables, in plan order.
+    fn add(
+        &mut self,
+        at: &crate::plan::Step,
+        tallies: &Tallies,
+        before_cables: &[f64],
+        (month, hours): (usize, f64),
+    ) {
+        for (inverter, &dc) in self.inverters.iter_mut().zip(&at.inverters) {
+            let sum_of = |all: &[f64]| -> f64 { part(all, &inverter.inputs).iter().sum() };
+            let (free, before_cables) = (sum_of(&tallies.free), sum_of(before_cables));
+            let stages = Tally::sum(part(&tallies.strings, &inverter.strings));
+
+            inverter.dc.add(month, dc * hours);
+            let (mut ac, mut clipped) = (0.0, 0.0);
+            if let (Some(of), Some(side)) = (&mut inverter.ac, inverter.side) {
+                (ac, clipped) = side.output(dc);
+                of.energy.add(month, ac * hours);
+                of.clipped.add(month, clipped * hours);
+            }
+            let inputs = inverter.inputs.clone();
+            let energies = self.inputs.get_mut(inputs.clone()).unwrap_or_default();
+            for ((energy, _), tracked) in energies.iter_mut().zip(part(&at.inputs, &inputs)) {
+                energy.add(month, tracked.power * hours);
+            }
+            let strings = inverter.strings.clone();
+            let energies = self.strings.get_mut(strings.clone()).unwrap_or_default();
+            for (energy, watts) in energies.iter_mut().zip(part(&at.strings, &strings)) {
+                energy.add(month, watts * hours);
+            }
+
+            let watts = Watts {
+                tallies: stages,
+                free,
+                before_cables,
+                dc,
+                ac,
+                clipped,
+                grid: inverter.ac_cable.map_or(ac, |cable| ac - cable.loss(ac)),
+            };
+            let chain = &mut inverter.chain;
+            chain.planes.add(month, watts.tallies.light[0] * hours);
+            for step in &mut chain.steps {
+                step.after.add(month, watts.at(stage(step.loss)) * hours);
             }
         }
     }
-    before
+
+    /// The run as the layout its plan was compiled from nests it.
+    fn nested(self) -> Year {
+        let Self {
+            inverters,
+            inputs,
+            strings,
+        } = self;
+        let inverters = inverters
+            .into_iter()
+            .map(|inverter| InverterYear {
+                dc: inverter.dc,
+                ac: inverter.ac,
+                inputs: part(&inputs, &inverter.inputs)
+                    .iter()
+                    .map(|(energy, of)| InputYear {
+                        energy: *energy,
+                        strings: part(&strings, of).to_vec(),
+                    })
+                    .collect(),
+                chain: inverter.chain,
+            })
+            .collect();
+        Year { inverters }
+    }
 }
 
 /// Takes each string's cable loss off its watts and returns their sum.
@@ -345,132 +508,4 @@ fn cable_losses(strings: &mut [f64], cables: &[Option<Cable>], voltage: f64) -> 
         }
     }
     lost
-}
-
-fn empty(layout: &Layout, computed: &[Loss], inputs: &RunInputs) -> Year {
-    let inverters = layout
-        .inverters
-        .iter()
-        .enumerate()
-        .map(|(k, inverter)| {
-            let ac = inverter.ac.is_some();
-            let ac_cable = ac && matches!(inputs.ac_cables.get(k), Some(Some(_)));
-            let tail = [
-                (Loss::Inverter, ac),
-                (Loss::Clipping, ac),
-                (Loss::AcCable, ac_cable),
-            ];
-            let tail = tail
-                .into_iter()
-                .filter_map(|(loss, computed)| computed.then_some(loss));
-            let steps = computed
-                .iter()
-                .copied()
-                .chain(tail)
-                .map(|loss| Step {
-                    loss,
-                    after: Energy::default(),
-                })
-                .collect();
-            InverterYear {
-                dc: Energy::default(),
-                ac: inverter.ac.map(|_| AcYear::default()),
-                inputs: inverter
-                    .inputs
-                    .iter()
-                    .map(|input| InputYear {
-                        energy: Energy::default(),
-                        strings: vec![Energy::default(); input.strings.len()],
-                    })
-                    .collect(),
-                chain: Chain {
-                    planes: Energy::default(),
-                    steps,
-                },
-            }
-        })
-        .collect();
-    Year { inverters }
-}
-
-fn add(run: &mut Year, layout: &Layout, estimate: &Estimate, at: &At, inputs: &RunInputs) {
-    let (month, hours) = (at.month, at.hours);
-    let (mut first_string, mut first_input) = (0, 0);
-    let mut inverters = run.inverters.iter_mut().zip(&estimate.inverters);
-    for (k, ((inverter, of), wired)) in inverters.by_ref().zip(&layout.inverters).enumerate() {
-        let strings: usize = wired.inputs.iter().map(|i| i.strings.len()).sum();
-        let count = wired.inputs.len();
-        let tallies = at
-            .tallies
-            .strings
-            .get(first_string..first_string + strings)
-            .unwrap_or_default();
-        let sum_of = |all: &[f64]| -> f64 {
-            all.get(first_input..first_input + count)
-                .unwrap_or_default()
-                .iter()
-                .sum()
-        };
-        let (free, before_cables) = (sum_of(&at.tallies.free), sum_of(at.before_cables));
-        first_string += strings;
-        first_input += count;
-
-        let (ac, clipped) = add_energy(inverter, of, wired.ac, month, hours);
-        let ac_cable = inputs.ac_cables.get(k).copied().flatten();
-        let watts = Watts {
-            tallies: Tally::sum(tallies),
-            free,
-            before_cables,
-            dc: of.power,
-            ac,
-            clipped,
-            grid: ac_cable.map_or(ac, |cable| ac - cable.loss(ac)),
-        };
-        let chain = &mut inverter.chain;
-        chain.planes.add(month, watts.tallies.light[0] * hours);
-        for step in &mut chain.steps {
-            step.after.add(month, watts.at(stage(step.loss)) * hours);
-        }
-    }
-}
-
-/// Adds a step's energy to an inverter's DC sum, its inputs and strings, and its AC side, and
-/// returns its AC watts and the watts clipped.
-fn add_energy(
-    inverter: &mut InverterYear,
-    of: &InverterEstimate,
-    side: Option<AcSide>,
-    month: usize,
-    hours: f64,
-) -> (f64, f64) {
-    inverter.dc.add(month, of.power * hours);
-    let mut sides = (0.0, 0.0);
-    if let (Some(ac), Some(side)) = (&mut inverter.ac, side) {
-        sides = side.output(of.power);
-        ac.energy.add(month, sides.0 * hours);
-        ac.clipped.add(month, sides.1 * hours);
-    }
-    for (input, of) in inverter.inputs.iter_mut().zip(&of.inputs) {
-        input.energy.add(month, of.power * hours);
-        for (string, watts) in input.strings.iter_mut().zip(&of.strings) {
-            string.add(month, watts * hours);
-        }
-    }
-    sides
-}
-
-impl AcSide {
-    /// AC watts and the watts the rating clips, for `dc` watts: pvlib's `inverter.pvwatts`, its
-    /// nominal efficiency the European weighted one and its DC rating the AC rating over that.
-    fn output(self, dc: f64) -> (f64, f64) {
-        if dc <= 0.0 {
-            return (0.0, 0.0);
-        }
-        let nominal = self.efficiency / 100.0;
-        let load = dc * nominal / self.rating;
-        let efficiency = nominal / 0.9637 * (-0.0059 / load + (-0.0162f64).mul_add(load, 0.9858));
-        let curve = (efficiency * dc).max(0.0);
-        let ac = curve.min(self.rating);
-        (ac, curve - ac)
-    }
 }

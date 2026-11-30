@@ -75,6 +75,14 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *A string without placed modules* compiles to its count of like modules on its plane.
 - *Checks,* all returned by one call over the plant. String: cold open-circuit voltage against the inverter's maximum. MPPT input: start voltage, the window hot and cold, summed current, unequal parallel counts, an input the inverter lacks, a string on no input. Optimizer and micro-inverter: their input limits. AC circuit: its count. The layout's answer keeps carrying the cold-voltage warning only (ADR 35).
   - **(amended 2026-11-29, #961)** *As built.* `Engine::check` returns the eight string and input checks (cold −10 °C, hot 70 °C cell), none refusing and each only where a type or a profile gives its limit; the optimizer, micro-inverter and AC-circuit checks wait for milestone B. A string on no inverter or no input is `on_no_input`. The Strings level shows each as one line beside its string or input, in German and English, and a string's reading carries its cold open-circuit voltage.
+- **(amended 2026-11-30, #968)** *As built, under the plant as it is.* Four kinds: module, string, MPPT input and inverter.
+  - *The input* is a plant as plain data: placed modules, strings that name them in wiring order or count like modules on a plane, and inverters by device with what is known of their limits and their AC side. Where it stands is given with the weather, since a scene does not know it.
+  - *One call.* `Plan::compile` takes the plant once. The plan holds the warnings and answers each string's, MPPT input's and inverter's power under any weather; an inverter with an AC side answers its AC power too.
+  - *Nothing is refused.* A string without its type, its plane or its modules, on no input, on an inverter the plant lacks or on an input its inverter lacks carries no power. An inverter that lists no inputs takes a string on any, uncapped (ADR 5).
+  - *What a module hands up* is its substrings' light, not a curve: a string merges its modules' substrings before it solves them (ADR 17), so a curve per module would change the numbers. A module with ADR 17's optimizer hands up its own peak instead, until the optimizer is a kind.
+  - *The operating point* comes down from the MPPT input, which tracks, to its strings as their share of its power.
+  - *A layout* (ADR 17) compiles onto the same plan: `estimate`, the year's run, the shading table and the sky views are entries onto it, and answer the same to the bit. A year's run compiles once and adds its energy up flat. Its cables and its AC side stay the run's.
+  - *The engine* compiles its scene whole for `Engine::plant`, with what shades, and without the occluders for `Engine::check`.
 
 **DC-coupled battery.** Not in the graph. A battery belongs to the separate dispatch, and nothing is stored for one on an inverter's DC side until the EMS stage (ADR 27); a later member naming its inverter is additive.
 

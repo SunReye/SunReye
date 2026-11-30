@@ -3,13 +3,13 @@
 
 use std::collections::BTreeMap;
 
-use sunreye_pv::{Sizing, Wired, window_warnings};
+use sunreye_pv::{Plan, Plant, PlantString, Warning, Wiring};
 
 use crate::scene::Scene;
-use crate::strings::{self, Limits};
-use crate::{Check, Code, Id};
+use crate::strings::Limits;
+use crate::{Check, Code, Id, plant};
 
-/// What a limit concerns: a string by its place in the layout, or the strings in parallel on an
+/// What a limit concerns: a string by its place in the plant, or the strings in parallel on an
 /// input.
 enum Subject {
     String(usize),
@@ -17,38 +17,26 @@ enum Subject {
 }
 
 /// Every limit the strings of `scene` are over, each string's own first in id order, then each
-/// input's.
+/// input's: the warnings of the plant it compiles into.
 pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
-    let read = strings::wired(scene);
-    let ids: Vec<Id> = read.iter().map(|string| string.id).collect();
-    let judged: Vec<Wired> = read
-        .iter()
-        .map(|string| Wired {
-            device: string.device,
-            input: string.input,
-            module: string
-                .module_type
-                .as_ref()
-                .map(sunreye_catalogue::modules::Datasheet::model),
-            modules: u16::try_from(string.count).unwrap_or(u16::MAX),
-        })
-        .collect();
-    let inverters = strings::inverter_limits(scene, Some(profiles));
+    let plant = plant::wired(scene, profiles);
+    let ids: Vec<Id> = scene.strings.iter().map(|string| string.id).collect();
 
-    window_warnings(&judged, &inverters)
-        .into_iter()
-        .filter_map(|found| {
+    Plan::compile(&plant)
+        .warnings()
+        .iter()
+        .filter_map(|&found| {
             let (code, subject, figure, limit) = parts(found);
             let (device, input, on) = match subject {
                 Subject::String(at) => {
-                    let wired = judged.get(at)?;
+                    let wired = plant.strings.get(at)?;
 
                     (wired.device, wired.input, vec![*ids.get(at)?])
                 }
                 Subject::Input(device, input) => (
                     Some(device),
                     Some(input),
-                    parallel(&judged, &ids, (device, input)),
+                    parallel(&plant, &ids, (device, input)),
                 ),
             };
 
@@ -64,11 +52,16 @@ pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
         .collect()
 }
 
-/// The strings in parallel on `input` of `device`, in id order.
-fn parallel(judged: &[Wired], ids: &[Id], (device, input): (u32, u32)) -> Vec<Id> {
-    let counted = |wired: &Wired| wired.modules > 0 && wired.module.is_some();
+/// The strings in parallel on `input` of `device`, in id order: those that hold modules of a
+/// type.
+fn parallel(plant: &Plant, ids: &[Id], (device, input): (u32, u32)) -> Vec<Id> {
+    let counted = |wired: &PlantString| match &wired.wiring {
+        Wiring::Placed(modules) => modules.first().is_some_and(|&at| at < plant.modules.len()),
+        Wiring::Typed { module, count, .. } => module.is_some() && *count > 0,
+    };
 
-    judged
+    plant
+        .strings
         .iter()
         .zip(ids)
         .filter(|(wired, _)| {
@@ -79,31 +72,31 @@ fn parallel(judged: &[Wired], ids: &[Id], (device, input): (u32, u32)) -> Vec<Id
 }
 
 /// `found` as a code, what it concerns, and the figure against its limit where it has them.
-const fn parts(found: Sizing) -> (Code, Subject, Option<f64>, Option<f64>) {
+const fn parts(found: Warning) -> (Code, Subject, Option<f64>, Option<f64>) {
     match found {
-        Sizing::Open {
+        Warning::Open {
             string,
             volts,
             limit,
         } => own(Code::OverMaximumVoltage, string, volts, limit),
-        Sizing::Start {
+        Warning::Start {
             string,
             volts,
             limit,
         } => own(Code::UnderStartVoltage, string, volts, limit),
-        Sizing::Low {
+        Warning::Low {
             string,
             volts,
             limit,
         } => own(Code::UnderWindow, string, volts, limit),
-        Sizing::High {
+        Warning::High {
             string,
             volts,
             limit,
         } => own(Code::OverWindow, string, volts, limit),
-        Sizing::NoInput { string } => (Code::LackingInput, Subject::String(string), None, None),
-        Sizing::OnNoInput { string } => (Code::OnNoInput, Subject::String(string), None, None),
-        Sizing::Current {
+        Warning::NoInput { string } => (Code::LackingInput, Subject::String(string), None, None),
+        Warning::OnNoInput { string } => (Code::OnNoInput, Subject::String(string), None, None),
+        Warning::Current {
             device,
             input,
             amperes,
@@ -114,7 +107,7 @@ const fn parts(found: Sizing) -> (Code, Subject, Option<f64>, Option<f64>) {
             Some(amperes),
             Some(limit),
         ),
-        Sizing::Uneven { device, input } => (
+        Warning::Uneven { device, input } => (
             Code::UnequalStrings,
             Subject::Input(device, input),
             None,

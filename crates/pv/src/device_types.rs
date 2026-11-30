@@ -197,7 +197,10 @@ impl MicroInverterType {
         .or_else(|| {
             [
                 ("modulesServed", matches!(self.modules_served, 1 | 2 | 4)),
-                ("inputs", self.inputs.len() == usize::from(self.modules_served)),
+                (
+                    "inputs",
+                    self.inputs.len() == usize::from(self.modules_served),
+                ),
                 ("acRating", positive(self.ac_rating)),
                 ("efficiency", percent(self.efficiency)),
                 ("maxOnCircuit", self.max_on_circuit > 0),

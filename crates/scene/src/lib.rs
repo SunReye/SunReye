@@ -28,6 +28,7 @@ mod nearby;
 mod ops;
 mod optimizers;
 mod pick;
+mod plant;
 mod polygon;
 mod posts;
 mod reading;

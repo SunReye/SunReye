@@ -1,17 +1,11 @@
-//! One string's current-voltage curve: its substrings in series behind bypass diodes, plus the
-//! power its optimizers deliver whatever the current.
+//! The string kind of the plan (ADR 34): its modules' substrings in series behind bypass diodes,
+//! plus the power its optimizers deliver whatever the current, as one current-voltage curve.
 
-use crate::diode::{BYPASS_DROP, Diode, fit};
-use crate::perez::{Light, Split, cos_incidence};
-use crate::shade::Casters;
-use crate::{Module, ModuleType, PvString, Sky, cell_temperature};
+use crate::diode::{BYPASS_DROP, Diode};
+use crate::module::{Dc, Kind, LIGHT, Lit};
+use crate::mppt::Point;
+use crate::{COLD, ModuleType, Warning, open_circuit_voltage};
 
-/// Martin and Ruiz 2001, pvlib's default for glass-fronted modules.
-const MARTIN_RUIZ_AR: f64 = 0.16;
-/// pvlib's `martin_ruiz_diffuse` sky factor stays within 0.951–0.957 from 0° to 90° tilt.
-const DIFFUSE_IAM: f64 = 0.95;
-/// ADR 17: an optimized module delivers its own maximum power less 1 %.
-const OPTIMIZER: f64 = 0.99;
 /// Substrings at one temperature whose effective irradiance lies within this share above the
 /// dimmest of them share one circuit: each distinct circuit costs a diode solve wherever the
 /// curve is read.
@@ -25,6 +19,47 @@ const TIE: f64 = 1e-12;
 thread_local! {
     /// Each substring its own circuit: the reference merging is measured against.
     pub static EXACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A string of a plan: what hands it its modules' light is the nodes just before it.
+#[derive(Debug)]
+pub struct Str {
+    /// Its modules' type, among the plan's; none for a string without one, which gives nothing.
+    pub kind: Option<usize>,
+    /// Wiring, soiling and mismatch on its current, in %.
+    pub loss: f64,
+    /// How many of the nodes before it hand it their light.
+    pub modules: usize,
+}
+
+impl Str {
+    /// Its curve upward: its modules' substrings in series, as `below` hands them up, its stages
+    /// of the loss chain added to `tally`, if any.
+    pub fn up(&self, kind: Option<&Kind>, below: &[Dc], tally: Option<&mut Tally>) -> Curve {
+        Curve::series(kind, 1.0 - self.loss / 100.0, below, tally)
+    }
+
+    /// Its operating point downward: the watts it carries of its input's at `point`, split by
+    /// current.
+    pub fn down(curve: &Curve, point: Option<Point>) -> f64 {
+        match point {
+            Some(point) if point.total > 0.0 => {
+                point.voltage * point.flowing * curve.current(point.voltage) / point.total
+            }
+            _ => 0.0,
+        }
+    }
+
+    /// Its own check: whether `modules` of `module` in series, the plant's `string`th string,
+    /// exceed `limit`, their inverter's maximum DC input voltage, open at −10 °C.
+    pub fn check(string: usize, module: &ModuleType, modules: u16, limit: f64) -> Option<Warning> {
+        let volts = open_circuit_voltage(module, modules, COLD);
+        (volts > limit).then_some(Warning::Open {
+            string,
+            volts,
+            limit,
+        })
+    }
 }
 
 /// Equal substrings and how many of them.
@@ -72,9 +107,6 @@ impl Tally {
         })
     }
 }
-
-/// The optical stages a tally holds.
-pub const LIGHT: usize = 6;
 
 /// Solves a string's substrings at their own maximum power points for its tally.
 struct Owner<'a> {
@@ -133,62 +165,40 @@ impl Owner<'_> {
 }
 
 impl Curve {
-    #[cfg(test)]
-    #[must_use]
-    pub fn new(string: &PvString, sky: &Sky, shade: Shade, open: Open) -> Self {
-        Self::tallied(string, sky, shade, open, None)
-    }
-
-    /// The same, adding the string's stages of the loss chain to `tally`, if any.
-    #[must_use]
-    pub fn tallied(
-        string: &PvString,
-        sky: &Sky,
-        shade: Shade,
-        open: Open,
-        mut tally: Option<&mut Tally>,
-    ) -> Self {
-        let keep = 1.0 - string.loss / 100.0;
+    /// A string's curve from what its modules hand up, of type `kind` and keeping `keep` of its
+    /// current, adding the string's stages of the loss chain to `tally`, if any.
+    fn series(kind: Option<&Kind>, keep: f64, below: &[Dc], mut tally: Option<&mut Tally>) -> Self {
         let mut curve = Self::empty(keep);
-        let Some(reference) = fit(&string.module) else {
+        let Some((kind, reference)) = kind.and_then(|kind| Some((kind, kind.reference.as_ref()?)))
+        else {
             return curve;
         };
-        let parts = string.module.bypass_diodes.max(1);
+        let module = &kind.datasheet;
         let mut owner = Owner {
-            reference: &reference,
-            module: &string.module,
-            nominal: string.module.vmp * string.module.imp / f64::from(parts) / 1000.0,
+            reference,
+            module,
+            nominal: module.vmp * module.imp / f64::from(kind.parts()) / 1000.0,
             keep,
             owns: Vec::new(),
         };
-        let circuits = |lights: &mut Vec<(f64, f64)>| {
-            circuits(&reference, &string.module, std::mem::take(lights))
-        };
         // The string's plain substrings, merged across modules.
         let mut plain = Vec::new();
-        for (k, module) in string.modules.iter().enumerate() {
-            let lit = substrings(&string.module, (k, module), (sky, open), shade);
+        for (dc, _) in below
+            .iter()
+            .flat_map(|dc| (0..dc.like).map(move |k| (dc, k)))
+        {
             if let Some(tally) = tally.as_deref_mut() {
-                owner.light(tally, &lit);
+                owner.light(tally, &dc.lit);
             }
-            let mut lights: Vec<_> = lit
-                .parts
-                .iter()
-                .map(|part| (part.effective, lit.cell))
-                .collect();
-            if module.optimized {
-                let shared = circuits(&mut lights);
-                owner.add(tally.as_deref_mut(), &shared);
-                let mut own = Self::empty(1.0);
-                own.add_all(&shared);
-                let (current, power) = own.peak_of_own();
-                curve.optimized = OPTIMIZER.mul_add(power, curve.optimized);
-                curve.top = curve.top.max(current);
+            if let Some(own) = &dc.own {
+                owner.add(tally.as_deref_mut(), &own.shared);
+                curve.optimized = own.efficiency.mul_add(own.power, curve.optimized);
+                curve.top = curve.top.max(own.current);
             } else {
-                plain.append(&mut lights);
+                plain.extend(dc.lit.lights());
             }
         }
-        let shared = circuits(&mut plain);
+        let shared = circuits(reference, module, plain);
         owner.add(tally, &shared);
         curve.add_all(&shared);
         if curve.top > 0.0 {
@@ -198,6 +208,14 @@ impl Curve {
                 .collect();
         }
         curve
+    }
+
+    /// The current and the power at the maximum power point of substrings in series, by the
+    /// circuits they share: a module on its own.
+    pub fn peak_of(shared: &[Shared]) -> (f64, f64) {
+        let mut own = Self::empty(1.0);
+        own.add_all(shared);
+        own.peak_of_own()
     }
 
     const fn empty(keep: f64) -> Self {
@@ -330,90 +348,9 @@ fn illinois(f: &impl Fn(f64) -> f64, ends: [(f64, f64); 2], tolerance: f64) -> f
     x
 }
 
-/// Where a string's shaded substrings come from.
-#[derive(Clone, Copy)]
-pub enum Shade<'a> {
-    /// Traced toward the sky's sun.
-    Traced(&'a Casters),
-    /// Looked up: how much of each of the string's substrings, module by module, lies in shade.
-    Looked(&'a [u8]),
-}
-
-impl Shade<'_> {
-    /// Marks each substring of the string's `k`th module, in `shaded`, that loses its beam.
-    fn mark(self, module_type: &ModuleType, (k, module): (usize, &Module), shaded: &mut [bool]) {
-        match self {
-            Self::Traced(casters) => {
-                if let Some(place) = module.place {
-                    casters.mark(module_type, module.plane, place, shaded);
-                }
-            }
-            Self::Looked(looked) => {
-                let parts = shaded.len();
-                let of_module = looked.get(k * parts..(k + 1) * parts).unwrap_or_default();
-                for (mark, &looked) in shaded.iter_mut().zip(of_module) {
-                    *mark = looked > 0;
-                }
-            }
-        }
-    }
-}
-
-/// What a horizon and the scene leave a string's substrings of the sky (ADR 17).
-#[derive(Clone, Copy)]
-pub struct Open<'a> {
-    /// The sun stands above the horizon.
-    pub sun: bool,
-    /// Each substring's sky view, module by module; empty for the whole sky.
-    pub views: &'a [f64],
-    /// Each substring's plane's view above the horizon alone, the same indexing: what its cells
-    /// warm by.
-    pub warming: &'a [f64],
-    /// What soiling leaves of the light reaching the cells, of 1.
-    pub clean: f64,
-}
-
-impl Open<'_> {
-    /// No horizon, and no diffuse shade.
-    pub const SKY: Open<'static> = Open {
-        sun: true,
-        views: &[],
-        warming: &[],
-        clean: 1.0,
-    };
-
-    /// The sky view of each of the `k`th module's `parts` substrings.
-    fn of(self, k: usize, parts: usize) -> impl Iterator<Item = f64> {
-        let views = self
-            .views
-            .get(k * parts..(k + 1) * parts)
-            .unwrap_or_default();
-        (0..parts).map(move |part| views.get(part).copied().unwrap_or(1.0))
-    }
-
-    /// The view the `k`th module's cells warm by, which is also its plane's view above the
-    /// horizon alone.
-    fn warming(self, k: usize, parts: usize) -> f64 {
-        self.warming.get(k * parts).copied().unwrap_or(1.0)
-    }
-}
-
-/// A module's substrings under one sky and their cells' temperature.
-struct Lit {
-    parts: Vec<Part>,
-    cell: f64,
-}
-
-/// A substring's effective irradiance and its light at each optical stage of the loss chain, in
-/// W/m².
-struct Part {
-    effective: f64,
-    light: [f64; LIGHT],
-}
-
 /// Substrings that share one circuit: it, `None` in the dark; how many; and their mean effective
 /// irradiance and cells' temperature.
-struct Shared {
+pub struct Shared {
     circuit: Option<Diode>,
     count: u32,
     effective: f64,
@@ -430,66 +367,10 @@ fn peak_power(circuit: &Diode) -> f64 {
 /// The cell temperature of standard test conditions, in °C.
 const STC_CELL: f64 = 25.0;
 
-/// A module's substrings under one sky, each with its own sky view: the effective irradiance
-/// each takes, in W/m², with its light at each optical stage, and its cells' temperature. A
-/// shaded substring loses its beam and the circumsolar part of its diffuse light, which come
-/// from the same patch of sky.
-fn substrings(
-    module_type: &ModuleType,
-    (k, module): (usize, &Module),
-    (sky, open): (&Sky, Open),
-    shade: Shade,
-) -> Lit {
-    let split = Split::of(module.plane, sky);
-    let parts = module_type.bypass_diodes.max(1);
-    let views: Vec<f64> = open.of(k, usize::from(parts)).collect();
-    let beam = split.beam * incidence_loss(cos_incidence(module.plane, sky.sun));
-    let mut shaded = vec![false; usize::from(parts)];
-    if open.sun && (beam > 0.0 || split.circumsolar > 0.0) {
-        shade.mark(module_type, (k, module), &mut shaded);
-    }
-    // The scene's shade, of beam or of sky, leaves the cells' warmth: modules alike stay alike.
-    let open_sky = Light {
-        sun: open.sun,
-        view: open.warming(k, usize::from(parts)),
-    };
-    let warming =
-        if open.sun { split.beam } else { 0.0 } + split.sky_diffuse(open_sky) + split.ground;
-    let cell = cell_temperature(warming, sky.temperature, sky.wind);
-    let horizon_view = open_sky.view;
-    let parts = views
-        .iter()
-        .zip(&shaded)
-        .map(|(&view, &shaded)| {
-            let sun = open.sun && !shaded;
-            let diffuse = (split.sky_diffuse(Light { sun, view }) + split.ground) * DIFFUSE_IAM;
-            let glass = if sun { beam + diffuse } else { diffuse };
-            let effective = glass * open.clean;
-            let seen = |sun: bool, view| {
-                (if sun { split.beam } else { 0.0 })
-                    + split.sky_diffuse(Light { sun, view })
-                    + split.ground
-            };
-            Part {
-                effective,
-                light: [
-                    seen(true, 1.0),
-                    seen(open.sun, horizon_view),
-                    seen(sun, horizon_view),
-                    seen(sun, view),
-                    glass,
-                    effective,
-                ],
-            }
-        })
-        .collect();
-    Lit { parts, cell }
-}
-
 /// The circuits of substrings, each its effective irradiance and cell temperature: those at one
 /// temperature within `MERGE` above the dimmest of them share one at their mean irradiance,
 /// which keeps their summed photocurrent and shunt conductance, both proportional to it.
-fn circuits(
+pub fn circuits(
     reference: &Diode,
     module_type: &ModuleType,
     mut lights: Vec<(f64, f64)>,
@@ -528,15 +409,6 @@ fn merge() -> f64 {
 #[cfg(not(test))]
 const fn merge() -> f64 {
     MERGE
-}
-
-/// The fraction of beam light the glass lets through.
-fn incidence_loss(cos_aoi: f64) -> f64 {
-    if cos_aoi <= 0.0 {
-        return 0.0;
-    }
-
-    (1.0 - (-cos_aoi / MARTIN_RUIZ_AR).exp()) / (1.0 - (-1.0 / MARTIN_RUIZ_AR).exp())
 }
 
 const fn same(a: &Diode, b: &Diode) -> bool {

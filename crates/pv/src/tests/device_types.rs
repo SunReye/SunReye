@@ -299,9 +299,15 @@ fn an_unphysical_micro_inverter_type_names_its_first_bad_value() {
         ("inputs/0/mpptMaxVoltage", |t| {
             t.inputs[0].mppt_max_voltage = 70.0;
         }),
-        ("inputs/0/startVoltage", |t| t.inputs[0].start_voltage = 66.0),
-        ("inputs/0/maxVoltage", |t| t.inputs[0].max_voltage = f64::NAN),
-        ("inputs/1/startVoltage", |t| t.inputs[1].start_voltage = -1.0),
+        ("inputs/0/startVoltage", |t| {
+            t.inputs[0].start_voltage = 66.0
+        }),
+        ("inputs/0/maxVoltage", |t| {
+            t.inputs[0].max_voltage = f64::NAN
+        }),
+        ("inputs/1/startVoltage", |t| {
+            t.inputs[1].start_voltage = -1.0
+        }),
         ("inputs/1/mpptMaxVoltage", |t| {
             t.inputs[1].mppt_max_voltage = f64::INFINITY;
         }),
