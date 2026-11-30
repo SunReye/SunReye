@@ -102,10 +102,12 @@ export class Picks {
 
     if (id === this.#hovered) return;
 
+    const hovered = id === undefined ? [] : [id];
+
     this.#hovered = id;
     this.#outline = {
       ...this.#outline,
-      hovered: outlinedIn(readOf(this.#engine, id === undefined ? [] : [id])),
+      hovered: outlinedIn(readOf(this.#engine, hovered), hovered),
     };
     this.#changed();
   }
@@ -262,13 +264,11 @@ export class Picks {
 
   /** Selects `selection`: one read outlines it and gives the inspector its values. */
   #select(selection: readonly Picked[]): void {
-    const reading = readOf(
-      this.#engine,
-      selection.map(({ id }) => id),
-    );
+    const ids = selection.map(({ id }) => id);
+    const reading = readOf(this.#engine, ids);
 
     [this.#selection, this.#reading] = [selection, reading];
-    this.#outline = { ...this.#outline, selected: outlinedIn(reading) };
+    this.#outline = { ...this.#outline, selected: outlinedIn(reading, ids) };
     this.#inspected = inspectedOf(selection, reading, (id) => this.#known.elementOf(id));
     this.#changed();
   }

@@ -57,13 +57,14 @@ export interface Picking {
 
 export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 
-/** What `reading` outlines, in order: its meshes, and its modules, which have none of their own
- * and are outlined round their panels. */
-export function outlinedIn(reading: Reading | undefined): readonly Id[] {
+/** What `reading` of `ids` outlines, in order: its meshes, and the modules `ids` name or whose
+ * field they name, which have none of their own and are outlined round their panels. A module's
+ * reading carries its field's other modules (#966). */
+export function outlinedIn(reading: Reading | undefined, ids: readonly Id[]): readonly Id[] {
   if (reading === undefined) return [];
 
   const modules = [...reading.derived].flatMap(([id, value]) =>
-    value.kind === "module" ? [id] : [],
+    value.kind === "module" && (ids.includes(id) || ids.includes(value.field)) ? [id] : [],
   );
 
   return [...reading.meshes.keys(), ...modules].toSorted((a, b) => a - b);

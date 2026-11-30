@@ -145,3 +145,18 @@ test("in Select a roof face selected shades the roof it keeps free, read again o
 
   expect(editor.view.keptFree).toBeUndefined();
 });
+
+test("in Select a picked module is outlined alone, and a field picked from the list all its modules", () => {
+  const { editor } = bench(laid());
+
+  editor.filter("module");
+  clickAt(editor, [2.5, 4.5, 6.5]);
+
+  expect(editor.view.selection).toEqual([15]);
+  expect(editor.view.outline.selected).toEqual([15]);
+
+  editor.act("level.modules");
+  editor.select(14);
+
+  expect(editor.view.outline.selected).toEqual([15, 16]);
+});
