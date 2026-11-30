@@ -2480,6 +2480,15 @@
             "$ref": "#/components/schemas/Code",
             "description": "A stable machine code, such as `auth.required`."
           },
+          "ids": {
+            "description": "The layout document's elements at fault, by scene id, where the core can name them.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "pointer": {
             "description": "The request body's member at fault, as an RFC 6901 JSON pointer such as\n`/strings/0/modules`, where the core can name it.",
             "type": [

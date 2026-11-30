@@ -710,14 +710,18 @@ pub struct ProblemDetails {
     /// The series a range read refuses, where it reads several.
     #[serde(skip_serializing_if = "Option::is_none")]
     series: Option<String>,
+    /// The layout document's elements at fault, by scene id, where the core can name them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    ids: Vec<u64>,
 }
 
-/// A [`Problem`] that names the request body's member or the series at fault.
+/// A [`Problem`] that names the request body's member, the series or the elements at fault.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused {
     pub problem: Problem,
     pub pointer: Option<String>,
     pub series: Option<String>,
+    pub ids: Vec<u64>,
 }
 
 impl From<Problem> for Refused {
@@ -726,6 +730,7 @@ impl From<Problem> for Refused {
             problem,
             pointer: None,
             series: None,
+            ids: Vec::new(),
         }
     }
 }
@@ -736,12 +741,14 @@ impl IntoResponse for Refused {
             problem,
             pointer,
             series,
+            ids,
         } = self;
         let details = ProblemDetails {
             status: problem.status.as_u16(),
             code: problem.code,
             pointer,
             series,
+            ids,
         };
         let mut response = (problem.status, axum::Json(details)).into_response();
         response.headers_mut().insert(

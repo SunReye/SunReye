@@ -91,3 +91,18 @@ test("a refused series catalog reports the problem code", async () => {
 
   expect(await core.series()).toEqual({ problem: "auth.required" });
 });
+
+test("a document refused for its modules' place names them", async () => {
+  const refused = Response.json(
+    { status: 422, code: "layout.module-place", pointer: "/document", ids: [15, 16] },
+    { status: 422, headers: { "content-type": "application/problem+json" } },
+  );
+
+  const core = connect(scripted(refused));
+
+  expect(await core.saveDocument({ document: "{}", appliesFrom: "2026-11-30T00:00:00Z" })).toEqual({
+    problem: "layout.module-place",
+    pointer: "/document",
+    ids: [15, 16],
+  });
+});

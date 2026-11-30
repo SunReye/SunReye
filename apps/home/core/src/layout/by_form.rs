@@ -9,7 +9,7 @@ use serde::Deserialize;
 
 use super::{
     DeviceId, Layouts, PvString, Refusal, Refused, Types, Version, Wiring, document,
-    empty_document, in_force, internal, read_versions, seconds, store, time,
+    empty_document, in_force, internal, placed, read_versions, seconds, store, time,
 };
 
 #[derive(Deserialize)]
@@ -109,12 +109,7 @@ fn issue(
 /// refused where the engine does not read it (ADR 30, *Start fresh*), or while a module needs a
 /// new place (ADR 31).
 fn engine_saved(document: &str) -> Result<String, Refusal> {
-    let mut engine = sunreye_scene::Engine::default();
-    engine.load(document).map_err(|_| Refusal::Document)?;
-    if !engine.unplaced().map_err(|_| Refusal::Document)?.is_empty() {
-        return Err(Refusal::ModulePlace);
-    }
-    engine.save().map_err(|_| Refusal::Document)
+    placed(document)?.save().map_err(|_| Refusal::Document)
 }
 
 /// A kept string's id, once per version, or a fresh one.

@@ -2059,6 +2059,8 @@ export interface components {
         ProblemDetails: {
             /** @description A stable machine code, such as `auth.required`. */
             code: components["schemas"]["Code"];
+            /** @description The layout document's elements at fault, by scene id, where the core can name them. */
+            ids?: number[];
             /**
              * @description The request body's member at fault, as an RFC 6901 JSON pointer such as
              *     `/strings/0/modules`, where the core can name it.

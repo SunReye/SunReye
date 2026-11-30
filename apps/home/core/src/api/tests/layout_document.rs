@@ -136,6 +136,8 @@ async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{problem}");
     assert_eq!(problem["code"], "layout.module-place");
     assert_eq!(problem["pointer"], "/document");
+    // The modules by scene id, so the editor names and selects them.
+    assert_eq!(problem["ids"], json!([15, 16]));
 }
 
 #[tokio::test]

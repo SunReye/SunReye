@@ -53,7 +53,7 @@ const NONE: Problem = Problem {
 const ACTOR: &str = "admin";
 
 /// Why a layout or module type was refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Refusal {
     /// The string names no known inverter.
     Device,
@@ -70,31 +70,37 @@ enum Refusal {
     /// The geometry engine does not read the document: an unknown format version or field, or
     /// one that does not hold together (ADR 30).
     Document,
-    /// A module needs a new place: off its face, across its setback, or over a roof item or
-    /// another module (ADR 31).
-    ModulePlace,
+    /// Modules need a new place: off their face, across its setback, or over a roof item or
+    /// another module (ADR 31). Their scene ids.
+    ModulePlace(Vec<u64>),
 }
 
 impl From<Refusal> for Refused {
     fn from(refusal: Refusal) -> Self {
-        let pointer = match refusal {
+        let pointer = match &refusal {
             Refusal::Value { string, field } => Some(string.map_or_else(
                 || format!("/{field}"),
                 |at| format!("/strings/{at}/{field}"),
             )),
-            Refusal::Document | Refusal::ModulePlace => Some("/document".to_owned()),
+            Refusal::Document | Refusal::ModulePlace(_) => Some("/document".to_owned()),
             Refusal::Device | Refusal::Input | Refusal::String | Refusal::ModuleType => None,
         };
+        let problem = Problem::from(&refusal);
+        let ids = match refusal {
+            Refusal::ModulePlace(ids) => ids,
+            _ => Vec::new(),
+        };
         Self {
-            problem: refusal.into(),
+            problem,
             pointer,
             series: None,
+            ids,
         }
     }
 }
 
-impl From<Refusal> for Problem {
-    fn from(refusal: Refusal) -> Self {
+impl From<&Refusal> for Problem {
+    fn from(refusal: &Refusal) -> Self {
         let code = match refusal {
             Refusal::Device => Code::LayoutDevice,
             Refusal::Input => Code::LayoutInput,
@@ -102,7 +108,7 @@ impl From<Refusal> for Problem {
             Refusal::ModuleType => Code::LayoutModuleType,
             Refusal::Value { .. } => Code::LayoutValue,
             Refusal::Document => Code::LayoutDocument,
-            Refusal::ModulePlace => Code::LayoutModulePlace,
+            Refusal::ModulePlace(_) => Code::LayoutModulePlace,
         };
         Self {
             status: StatusCode::UNPROCESSABLE_ENTITY,
@@ -385,15 +391,10 @@ impl Layouts {
         document: &str,
         changed: SystemTime,
     ) -> Result<Version, Refused> {
-        let mut engine = sunreye_scene::Engine::default();
-        engine.load(document).map_err(|_| Refusal::Document)?;
+        let engine = placed(document)?;
         // Strings under no key could be mapped under none a later save names (ADR 34).
         if engine.key().is_none() && !engine.strings().is_empty() {
             return Err(Refusal::Document.into());
-        }
-        // A module that needs a new place is not stored (ADR 31).
-        if !engine.unplaced().map_err(|_| Refusal::Document)?.is_empty() {
-            return Err(Refusal::ModulePlace.into());
         }
         let stored = self
             .database
@@ -466,6 +467,20 @@ fn seconds(time: SystemTime) -> i64 {
 
 fn time(seconds: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or(0))
+}
+
+/// The engine holding `document`: refused where it does not read it (ADR 30), or while modules
+/// need a new place, naming them (ADR 31).
+fn placed(document: &str) -> Result<sunreye_scene::Engine, Refusal> {
+    let mut engine = sunreye_scene::Engine::default();
+    engine.load(document).map_err(|_| Refusal::Document)?;
+    let unplaced = engine.unplaced().map_err(|_| Refusal::Document)?;
+    if !unplaced.is_empty() {
+        return Err(Refusal::ModulePlace(
+            unplaced.iter().map(|id| id.0).collect(),
+        ));
+    }
+    Ok(engine)
 }
 
 fn insert_module_type(db: &Connection, d: &Datasheet) -> rusqlite::Result<u32> {
