@@ -5,7 +5,14 @@ import type { CheckCode, Code, EquipmentKind } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
-import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
+import {
+  EDIT_POINTS,
+  EQUIPMENT_KINDS,
+  GROUND,
+  type Kind,
+  type Mode,
+  type Picked,
+} from "./filter.ts";
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
@@ -87,6 +94,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "roofItem",
     "module",
     "moduleField",
+    ...EQUIPMENT_KINDS,
     ...GROUND,
   ],
   rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
@@ -107,6 +115,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "moduleField",
     "optimizer",
     "microInverter",
+    ...EQUIPMENT_KINDS,
     ...GROUND,
   ],
   properties: [],

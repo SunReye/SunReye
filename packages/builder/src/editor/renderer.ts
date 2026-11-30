@@ -100,7 +100,7 @@ export class Renderer {
     const lens = this.#lens.aim(camera);
 
     this.#stage.aim(lens);
-    this.#model.paint(look.red ?? NONE, look.face);
+    this.#model.paint(look.red ?? NONE, look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#model.modules.select(look.outline?.selected ?? NONE);
     this.#mark(look);

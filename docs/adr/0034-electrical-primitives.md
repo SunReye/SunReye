@@ -171,13 +171,18 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 
 **(amended 2026-11-30, #977)** *An inverter on a wall, as built.*
 - *The format.* "A new member of the document" is a new kind of a wall item's object: `{ "kind": "equipment", "equipment": "inverter", "device": 7 }` beside its part, edge, offset and width. Its width is its kind's whatever is stored, so a usual size changed later opens every document. Loading refuses a second object of one kind for one device (`device_placed`, naming the later); a build before refuses the unknown kind (`malformed_document`).
-- *Operations.* `add` takes it as `{ kind: "equipment", equipment, device }` at any wall place; one past its wall's end is refused `past_wall_end`, never moved to fit. Resize and Move refuse it `wrong_kind` until #980; Duplicate refuses it `wrong_kind` and leaves it out of a copied building or part.
+- *Operations.* `add` takes it as `{ kind: "equipment", equipment, device }` at any wall place; one past its wall's end is refused `past_wall_end`, never moved to fit. Resize and Rotate refuse it `wrong_kind` and Move slides it along its wall (#980); Duplicate refuses it `wrong_kind` and leaves it out of a copied building or part.
 - *Reading.* Its values are `equipment`, its kind and device, its place, its size, `at`, `along`, `out` and `label`, the anchor. `pick` strikes it as its kind (`inverter`), `elements` lists it as its kind with its `device`.
 - *The host.* The editor's opening takes `plant`, each device with the `kinds` it is; Home makes each device with a DC side or PV series an inverter. The kinds are listed once, `EQUIPMENT_KINDS` in the editor and `EquipmentKind` in the engine.
 
 **(amended 2026-11-30, #978)** *Batteries, meters and wallboxes, as built.*
 - *Kinds.* `battery`, `meter` and `wallbox` join `inverter`, each named by itself in `pick`, `elements`, the list and the inspector, hung by the inverter's rule at its own usual size (ADR 35). A hybrid inverter's device takes an inverter and a battery object; `device_placed` holds per kind.
 - *The host's kinds.* Home makes a device a battery where it reports a `battery.*` series, a meter where it reports a `grid.*` series and is no inverter (an inverter's own meter is part of it), and a wallbox where it is an EVCC loadpoint (the `evcc` profile), as the car place's loadpoints are. A wallbox and a car place on one loadpoint know nothing of each other.
+
+**(amended 2026-11-30, #980)** *An equipment object's life on its wall, as built.*
+- *Move.* `move` slides it along its wall and not up it (`up` is ignored: it hangs by ADR 35's rule); a drag stops at its wall's ends, a typed move past one is refused `past_wall_end` naming it and its edge. `resize` and `rotate` refuse it `wrong_kind`. The editor stands one `slide` handle on its front in Move, none in other modes, and Rotate and Resize are not offered on a wall.
+- *Needs a new place.* Derived on read as for any wall item (a split, a deleted point, a deleted edge or part); Save is not refused for it. The list row says so and the canvas draws it red.
+- *Device gone.* The host's `plant` is the editor's only knowledge of devices. An object whose device it no longer hands over stays in the document, is not drawn and picks nothing; its list row says so and offers removal. Its inspector page shows its kind, its device's name (or that it is gone) and removal, and no other device.
 
 **(amended 2026-11-30, owner, spec #910 milestone C)** *The grid object and flow lines.*
 - *The grid object.* A fifth kind of equipment object: the grid connection, on the ground, naming no device. A scene with a building has exactly one. Until it is moved the engine stands it on the free ground nearest its first building and stores nothing, so no stored document changes; moved or turned, its place is stored. `delete` refuses it (`grid_stays`). The Equipment filter picks it; a meter stays an object of its own.

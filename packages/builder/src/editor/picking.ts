@@ -52,6 +52,8 @@ export interface Picking {
   readonly refused?: Notice;
   /** The meshes the refusal's ids are drawn with, drawn red. */
   readonly red: readonly Id[];
+  /** The meshes drawn not at all: an equipment object whose device the host no longer hands over. */
+  readonly hidden: readonly Id[];
   readonly warnings: readonly Notice[];
 }
 
