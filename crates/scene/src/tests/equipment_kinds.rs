@@ -151,3 +151,17 @@ fn a_document_with_one_of_each_kind_saves_and_loads() {
     );
     super::reloads(&engine);
 }
+
+#[test]
+fn a_wallbox_and_a_car_place_may_name_one_loadpoint_and_neither_changes_the_other() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+    let parked = super::car_places::car_place([20.0, 20.0], &json!({"device": 11}));
+
+    apply(&mut engine, &parked).unwrap();
+    let place = read(&engine, 13);
+
+    apply(&mut engine, &equipment("wallbox", 11)).unwrap();
+    assert_eq!(read(&engine, 13), place);
+    apply(&mut engine, &json!({"op": "delete", "ids": [14]})).unwrap();
+    assert_eq!(read(&engine, 13), place);
+}
