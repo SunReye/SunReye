@@ -147,6 +147,8 @@ test("in Select a click on a module in Module picks it", () => {
 
   expect(editor.view.selection).toEqual([15]);
   expect(editor.view.inspected).toMatchObject([{ id: 15, kind: "module" }]);
+  // Outlined as any picked object is, though a module has no mesh of its own.
+  expect(editor.view.outline.selected).toEqual([15]);
 });
 
 test("in Select a module or its field picked takes each verb without throwing, refused where it is", () => {

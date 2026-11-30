@@ -9,7 +9,7 @@ import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filt
 import { itemsFor, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
 import { Made } from "./made.ts";
-import { inspectedOf, meshesIn, spotsOf, withStrings } from "./picking.ts";
+import { inspectedOf, outlinedIn, spotsOf, withStrings } from "./picking.ts";
 import type { Engines, Inspected, Outline, Picking } from "./picking.ts";
 
 export class Picks {
@@ -105,7 +105,7 @@ export class Picks {
     this.#hovered = id;
     this.#outline = {
       ...this.#outline,
-      hovered: meshesIn(this.#read(id === undefined ? [] : [id])),
+      hovered: outlinedIn(this.#read(id === undefined ? [] : [id])),
     };
     this.#changed();
   }
@@ -265,7 +265,7 @@ export class Picks {
     const reading = this.#read(selection.map(({ id }) => id));
 
     [this.#selection, this.#reading] = [selection, reading];
-    this.#outline = { ...this.#outline, selected: meshesIn(reading) };
+    this.#outline = { ...this.#outline, selected: outlinedIn(reading) };
     this.#inspected = inspectedOf(selection, reading, (id) => this.#known.elementOf(id));
     this.#changed();
   }
