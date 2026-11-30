@@ -453,5 +453,11 @@
   "editor_row_inverter": "Wechselrichter {number}",
   "editor_kind_inverter": "Wechselrichter",
   "editor_add_equipment": "Gerät hinzufügen",
-  "editor_add_equipment_none": "Kein Gerät ohne Platz."
+  "editor_add_equipment_none": "Kein Gerät ohne Platz.",
+  "editor_row_battery": "Batteriespeicher {number}",
+  "editor_row_meter": "Zähler {number}",
+  "editor_row_wallbox": "Wallbox {number}",
+  "editor_kind_battery": "Batteriespeicher",
+  "editor_kind_meter": "Zähler",
+  "editor_kind_wallbox": "Wallbox"
 }

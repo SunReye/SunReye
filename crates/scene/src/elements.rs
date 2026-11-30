@@ -84,6 +84,9 @@ pub enum Kind {
     AcCircuit,
     /// An equipment object of that kind (ADR 34).
     Inverter,
+    Battery,
+    Meter,
+    Wallbox,
 }
 
 /// Every element of `scene`, by id.

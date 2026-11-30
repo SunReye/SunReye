@@ -3,18 +3,20 @@
 
 import type { Id } from "./names.d.ts";
 
-/** What kind of equipment an object is. */
-export type EquipmentKind = "inverter";
+/** What kind of equipment an object is: a meter is what measures the grid connection. */
+export type EquipmentKind = "inverter" | "battery" | "meter" | "wallbox";
 
 /** An equipment object `add` adds for a device the engine does not check, at its kind's usual
- * size, never resized: an inverter 0.5 m wide, 0.7 m high and 0.2 m deep. On a wall it hangs
- * with its middle 1.5 m above the wall's foot, at most half its part's eave, its back 10 cm out
- * of the wall; it is judged alone, so an opening or another object sharing its wall refuses
- * neither. A second of one kind for one device, on a wall or the ground, is refused
- * (`device_placed`, naming the one that stands); past its wall's ends (`past_wall_end`). At a
- * `ground` or `near` place it stands on the ground, unturned, its middle there; one at a ground
- * spot inside a closed part's wall line is refused (`inside_building`), as is a move or a turn
- * that takes it there, naming it. */
+ * size, never resized, wide along its wall, high and deep: an inverter 0.5 m by 0.7 m by 0.2 m,
+ * a battery 0.6 m by 1 m by 0.25 m, a meter 0.3 m by 0.45 m by 0.15 m, a wallbox 0.3 m by 0.4 m
+ * by 0.15 m. On a wall it hangs with its middle 1.5 m above the wall's foot, at most half its
+ * part's eave, its back 10 cm out of the wall; it is judged alone, so an opening or another
+ * object sharing its wall refuses neither. A second of one kind for one device, on a wall or the
+ * ground, is refused (`device_placed`, naming the one that stands); past its wall's ends
+ * (`past_wall_end`). A hybrid inverter's device takes an inverter and a battery. At a `ground` or
+ * `near` place it stands on the ground, unturned, its middle there; one at a ground spot inside a
+ * closed part's wall line is refused (`inside_building`), as is a move or a turn that takes it
+ * there, naming it. */
 export interface AddedEquipment {
   readonly kind: "equipment";
   readonly equipment: EquipmentKind;

@@ -22,6 +22,7 @@ mod eave_height;
 mod edit_shape;
 mod elements;
 mod equipment;
+mod equipment_kinds;
 mod existing_pv;
 mod face_notes;
 mod fences;

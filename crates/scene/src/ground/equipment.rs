@@ -6,10 +6,9 @@ use serde::{Deserialize, Serialize};
 
 use super::lot;
 use crate::flat::{Flat, shared};
-use crate::items::draw::{self, Drawing};
 use crate::items::{Equipment, EquipmentKind};
 use crate::scene::Scene;
-use crate::{Derived, Finish, Id, Mesh};
+use crate::{Derived, Id, Mesh};
 
 /// Metres its label's anchor floats above its top.
 const CLEAR: f64 = 1.0;
@@ -99,26 +98,19 @@ impl GroundEquipment {
         }
     }
 
-    /// Its housing standing on the ground, as one on a wall is drawn.
+    /// Its housing standing on the ground, as one on a wall is drawn: its front on its far z
+    /// side.
     pub fn drawn(&self) -> Mesh {
-        let [width, height, depth] = self.kind.size();
         let corner = self.corner();
-        let mut drawing = Drawing::default();
-        let sheets = draw::block_sheets(
+
+        self.equipment().housing(
             |[right, up, deep]| {
                 let [x, z] = lot::at(corner, self.rotation, [right, deep]);
 
                 [x, up, z]
             },
-            [0.0, 0.0, 0.0],
-            [width, height, depth],
-        );
-
-        for sheet in sheets {
-            drawing.quad(sheet);
-        }
-
-        drawing.finish(Finish::Leaf);
-        drawing.done()
+            0.0,
+            0.0,
+        )
     }
 }

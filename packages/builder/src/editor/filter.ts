@@ -1,7 +1,7 @@
 // Filters (ADR 31 *Filters*, #908): what a host lets a person pick, and which modes it offers, at
 // one stage of work. The host names its own; the editor resolves what a pointer strikes through
 // the filter in force.
-import type { Hit, Id } from "@sunreye/scene";
+import type { EquipmentKind, Hit, Id } from "@sunreye/scene";
 
 /** The modes (ADR 31), each registered by the ticket that builds it. */
 export type Mode =
@@ -78,6 +78,9 @@ const ITSELF: ReadonlySet<string> = new Set([
   "existingPv",
   "module",
   "inverter",
+  "battery",
+  "meter",
+  "wallbox",
 ]);
 
 /** Whether a hit of `kind` picks what it struck itself, not a part, a building or a face. */
@@ -89,7 +92,7 @@ const picksItself = (
   | "roofItem"
   | "existingPv"
   | "module"
-  | "inverter"
+  | EquipmentKind
   | (typeof GROUND)[number] => ITSELF.has(kind) || isOnGround(kind);
 
 /** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV, a

@@ -165,36 +165,47 @@ async fn a_document_with_an_optimizer_passes_the_core_and_loads_back_still_versi
     assert_eq!(engine.save().unwrap(), document);
 }
 
-/// `with_modules` with an inverter for device 7 in the first free place on a wall, and one for
-/// device 8 on the ground (ADR 34, #981).
-fn with_an_inverter() -> String {
+/// `with_modules` with an equipment object of each kind in the first free place on a wall (ADR
+/// 34): device 7 a hybrid's, an inverter and a battery; and device 10's inverter on the ground
+/// (#981).
+fn with_equipment() -> String {
     let mut engine = Engine::default();
     engine.load(&with_modules()).unwrap();
-    let add = |device: u32, place: serde_json::Value| {
-        json!({
-            "op": "add",
-            "object": {"kind": "equipment", "equipment": "inverter", "device": device},
-            "place": place,
-        })
-    };
-    for call in [
-        add(7, json!({"on": 1})),
-        add(8, json!({"ground": [-20.0, -20.0]})),
+
+    for (kind, device) in [
+        ("inverter", 7),
+        ("battery", 7),
+        ("meter", 8),
+        ("wallbox", 9),
     ] {
-        engine
-            .apply(&serde_json::from_value(call).unwrap())
-            .unwrap();
+        let add = json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": kind, "device": device},
+            "place": {"on": 1},
+        });
+        engine.apply(&serde_json::from_value(add).unwrap()).unwrap();
     }
+
+    let grounded = json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 10},
+        "place": {"ground": [-20.0, -20.0]},
+    });
+    engine
+        .apply(&serde_json::from_value(grounded).unwrap())
+        .unwrap();
+
     engine.save().unwrap()
 }
 
 #[tokio::test]
-async fn a_document_with_an_equipment_object_passes_the_core_and_loads_back_still_version_1() {
+async fn a_document_with_one_equipment_object_of_each_kind_passes_the_core_and_loads_back_still_version_1()
+ {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let document = with_an_inverter();
+    let document = with_equipment();
 
-    assert!(document.contains(r#""version":1,"#) && document.contains(r#""equipment":"inverter""#));
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""equipment":"wallbox""#));
     assert!(document.contains(r#""middle":[-20.0,-20.0]"#), "{document}");
 
     let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;

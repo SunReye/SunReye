@@ -1,5 +1,5 @@
 // The inspector's rows and drilled objects by their names (ADR 31 *Lists*, #941).
-import type { ObstacleKind, OpeningKind } from "@sunreye/scene";
+import type { EquipmentKind, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { View } from "./editor.ts";
 import type { Kind } from "./filter.ts";
@@ -31,6 +31,9 @@ const ROWS = {
   fence: m.editor_row_fence,
   carPlace: m.editor_row_car_place,
   inverter: m.editor_row_inverter,
+  battery: m.editor_row_battery,
+  meter: m.editor_row_meter,
+  wallbox: m.editor_row_wallbox,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a roof item is called where no row names it. */
@@ -65,6 +68,16 @@ export const OPENING_WORDS = {
   garageDoor: m.editor_opening_garage_door,
 } satisfies Record<OpeningKind, () => string>;
 
+/** What each kind of equipment object is called. */
+const EQUIPMENT_WORDS = {
+  inverter: m.editor_kind_inverter,
+  battery: m.editor_kind_battery,
+  meter: m.editor_kind_meter,
+  wallbox: m.editor_kind_wallbox,
+} satisfies Record<EquipmentKind, () => string>;
+
+const isEquipment = (kind: string): kind is EquipmentKind => kind in EQUIPMENT_WORDS;
+
 /** What the inspector calls an element of `kind`. */
 export function kindWords(kind: Kind): string {
   if (kind === "building") return m.editor_kind_building();
@@ -81,7 +94,7 @@ export function kindWords(kind: Kind): string {
 
   if (kind === "carPlace") return m.editor_kind_car_place();
 
-  if (kind === "inverter") return m.editor_kind_inverter();
+  if (isEquipment(kind)) return EQUIPMENT_WORDS[kind]();
 
   if (kind === "part") return m.editor_kind_part();
 

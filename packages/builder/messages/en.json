@@ -453,5 +453,11 @@
   "editor_row_inverter": "Inverter {number}",
   "editor_kind_inverter": "Inverter",
   "editor_add_equipment": "Add a device",
-  "editor_add_equipment_none": "No device without a place."
+  "editor_add_equipment_none": "No device without a place.",
+  "editor_row_battery": "Battery {number}",
+  "editor_row_meter": "Meter {number}",
+  "editor_row_wallbox": "Wallbox {number}",
+  "editor_kind_battery": "Battery",
+  "editor_kind_meter": "Meter",
+  "editor_kind_wallbox": "Wallbox"
 }
