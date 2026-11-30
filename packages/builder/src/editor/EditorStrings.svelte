@@ -3,8 +3,9 @@
   MPPT input, under each its strings with colour and module count, an input without a string
   saying so; strings on no input under "Ohne Eingang". It is the layout form: the string picked
   shows its values, each set as one undo step, and Wire offers it first. A scene-wired string's
-  count, plane and type are its modules'. Its last row counts the modules in no string and selects
-  them, and each roof face holding some offers auto-stringing. The AC circuits follow (#972).
+  count, plane and type are its modules'. Its last rows count the modules in no string and select
+  them, offer auto-stringing for each roof face holding some, and count the optimizers on such
+  modules with the limits they are over. The AC circuits follow (#972).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
@@ -95,5 +96,14 @@
     </div>
   {/if}
   <EditorUnwired {wiring} {onact} />
+  {#if wiring.unstrungOptimizers.length > 0}
+    <div class="flex flex-col">
+      <p class="flex h-8 items-center gap-2 px-3 text-sm">
+        <span class="size-3 shrink-0 rounded-full bg-muted-foreground"></span>
+        {m.editor_strings_unstrung_optimizers({ count: wiring.unstrungOptimizers.length })}
+      </p>
+      <EditorChecks checks={wiring.unstrungOptimizerChecks} {wiring} />
+    </div>
+  {/if}
 </section>
 <EditorCircuits {wiring} {onact} {onenter} {onselect} />

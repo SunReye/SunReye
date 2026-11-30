@@ -386,6 +386,7 @@
   "editor_module_string": "String",
   "editor_module_string_none": "No string",
   "editor_module_string_new": "New string",
+  "editor_strings_unstrung_optimizers": "{count} optimizers on modules in no string",
   "editor_wire_unwired_select": "Select the modules in no string",
   "editor_wire_auto_face": "Auto-string roof face {number} ({count} modules)",
   "editor_refusal_modules_left_over": "These modules are left over: the type serves another number per device.",

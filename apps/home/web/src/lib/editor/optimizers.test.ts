@@ -234,3 +234,27 @@ test("in Select two optimizers alike over one limit make one line beside their s
     ["optimizer_over_input_voltage", [23, 21]],
   ]);
 });
+
+test("in Select an optimizer on modules in no string has its own row with its checks on the Strings level", () => {
+  // Two modules in series open at some 88 V at −10 °C, over 80 V.
+  const narrow: Operation = {
+    op: "addType",
+    type: { kind: "optimizer", ...optimizer("P80", 2), maxInputVoltage: 80 },
+  };
+
+  const { editor } = bench(laid(narrow, { op: "attach", ids: [15, 16], type: 20 }));
+
+  editor.act("level.strings");
+
+  expect(editor.view.wiring?.unstrungOptimizers).toEqual([21]);
+  expect(editor.view.wiring?.unstrungOptimizerChecks?.map(({ code, ids }) => [code, ids])).toEqual([
+    ["optimizer_over_input_voltage", [21]],
+  ]);
+
+  // Wired, it stands beside its string instead.
+  editor.enter({ addString: "Süd" });
+  editor.enter({ wire: [15], into: 22 });
+
+  expect(editor.view.wiring?.unstrungOptimizers).toEqual([]);
+  expect(editor.view.wiring?.unstrungOptimizerChecks).toBeUndefined();
+});

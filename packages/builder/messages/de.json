@@ -386,6 +386,7 @@
   "editor_module_string": "String",
   "editor_module_string_none": "Kein String",
   "editor_module_string_new": "Neuer String",
+  "editor_strings_unstrung_optimizers": "{count} Optimierer an Modulen ohne String",
   "editor_wire_unwired_select": "Module ohne String auswählen",
   "editor_wire_auto_face": "Dachfläche {number} automatisch verdrahten ({count} Module)",
   "editor_refusal_modules_left_over": "Diese Module bleiben übrig: Der Typ versorgt je Gerät eine andere Anzahl.",

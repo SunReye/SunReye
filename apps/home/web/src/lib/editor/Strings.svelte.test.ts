@@ -51,6 +51,7 @@ const WIRING: Wiring = {
   types: [],
   unwired: [],
   unwiredFaces: [],
+  unstrungOptimizers: [],
   circuits: [],
   unwiredMicroInverters: [],
 };
