@@ -2,7 +2,7 @@
   The selection in the inspector: its exact numbers and what it carries, and for one module, field
   or roof face where the filter picks modules, its modules (#958), a module's string (#960) and
   a module's or a device's optimizer or micro-inverter (#969, #971), and for an equipment object
-  its device and its removal (#980).
+  its device and its removal, on a wall or the ground (#980, #981).
 -->
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
@@ -22,6 +22,12 @@
   } = $props();
 
   const one = $derived(view.inspected.length === 1 ? view.inspected[0] : undefined);
+
+  const equipment = $derived(
+    one?.values?.kind === "equipment" || one?.values?.kind === "groundEquipment"
+      ? one.values
+      : undefined,
+  );
 </script>
 
 <EditorFields
@@ -30,8 +36,8 @@
   refused={view.refused}
   {onenter}
 />
-{#if one?.values?.kind === "equipment"}
-  <EditorEquipmentPage device={one.values.device} plant={view.plant} {onact} />
+{#if equipment !== undefined}
+  <EditorEquipmentPage device={equipment.device} plant={view.plant} {onact} />
 {:else if one?.kind === "optimizer" || one?.kind === "microInverter"}
   <EditorDevice {one} devices={view.devices.one} {onenter} {onact} />
 {:else if one !== undefined}

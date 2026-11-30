@@ -153,6 +153,22 @@ test("an inverter's page shows its kind, its device and removal, and offers no o
     .toBeVisible();
 });
 
+test("one on the ground has the same page: its device and removal (#981)", async () => {
+  const stood: Operation = {
+    op: "add",
+    object: { kind: "equipment", equipment: "inverter", device: 7 },
+    place: { ground: [8, 8] },
+  };
+
+  await opened(house(stood), PLANT);
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
+
+  const one = page.getByRole("region", { name: "Gerät", exact: true });
+
+  await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
+  await expect.element(one.getByRole("button", { name: "Entfernen" })).toBeVisible();
+});
+
 test("an inverter that needs a new place says so in its list row and on its page", async () => {
   await opened(house(HUNG, { op: "insertPoint", edge: 8, offset: 5.2 }), PLANT);
 
