@@ -3,6 +3,7 @@
 // "ohne Eingang"; beside them the AC circuits (#972). It is the layout form too: a string without
 // placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
 import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
+import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";
 import { tintOf } from "./tints.ts";
 import { unwiredOf } from "./unwired.ts";
@@ -111,7 +112,9 @@ function rowsOf(
         values,
         colour: tintOf(at),
         ...(count !== undefined && { count }),
-        ...checked(checks.filter((check) => !INPUT_CHECKS.has(check.code) && check.ids[0] === id)),
+        ...checked(
+          distinct(checks.filter((check) => !INPUT_CHECKS.has(check.code) && check.ids[0] === id)),
+        ),
       },
     ];
   });

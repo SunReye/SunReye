@@ -3,6 +3,7 @@
 // micro-inverters on no circuit, which the level's row selects, with theirs. Read from the engine
 // alone.
 import type { AcCircuitValues, Check, Element, Engine, Id } from "@sunreye/scene";
+import { distinct } from "./check-words.ts";
 import { tintOf } from "./tints.ts";
 
 export interface CircuitRow {
@@ -26,23 +27,13 @@ export interface Circuits {
   readonly unwiredMicroChecks?: readonly Check[];
 }
 
-/** The checks of `checks` whose first id is `id`, each limit once: micro-inverters alike over the
- * same limit by the same figure make one line. */
-function linesOf(checks: readonly Check[], id: Id): { readonly checks?: readonly Check[] } {
-  const lines = checks.filter(
-    (check, at) =>
-      check.ids[0] === id &&
-      checks.findIndex(
-        (other) =>
-          other.ids[0] === id &&
-          other.code === check.code &&
-          other.figure === check.figure &&
-          other.limit === check.limit,
-      ) === at,
-  );
+/** The checks of `checks` whose first id is one of `ids`, each limit once. */
+const linesOf = (checks: readonly Check[], ids: readonly Id[]): readonly Check[] =>
+  distinct(checks.filter((check) => ids.includes(check.ids[0] ?? -1)));
 
-  return lines.length === 0 ? {} : { checks: lines };
-}
+/** `lines` as `{ checks }` where there are any, else nothing. */
+const checked = (lines: readonly Check[]): { readonly checks?: readonly Check[] } =>
+  lines.length === 0 ? {} : { checks: lines };
 
 /** The AC circuits of `elements` and the micro-inverters on none, as `engine` reads them, with
  * the `checks` that concern them. */
@@ -77,7 +68,7 @@ export function circuitsOf(
     return value?.kind === "microInverter" && value.acCircuit === undefined;
   });
 
-  const unwiredLines = unwiredMicro.flatMap((id) => linesOf(checks, id).checks ?? []);
+  const unwiredLines = linesOf(checks, unwiredMicro);
 
   return {
     circuits: circuits.flatMap(({ id, values }, at): CircuitRow[] => [
@@ -87,7 +78,7 @@ export function circuitsOf(
         colour: tintOf(at),
         count: values.microInverters.length,
         modules: values.microInverters.flatMap(modulesOf),
-        ...linesOf(checks, id),
+        ...checked(linesOf(checks, [id])),
       },
     ]),
     unwiredMicro,

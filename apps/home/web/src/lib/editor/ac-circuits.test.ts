@@ -267,3 +267,12 @@ test("in Wire the Strings level lists a micro-inverter's limits beside its circu
     { code: "micro_on_no_circuit", ids: [23] } as const,
   ]);
 });
+
+test("in Wire micro-inverters on no circuit make one line for each limit beside their row", () => {
+  const { editor } = wiring(MICROS);
+
+  expect(editor.view.wiring?.unwiredMicro).toEqual([22, 23, 24]);
+  expect(editor.view.wiring?.unwiredMicroChecks).toEqual([
+    { code: "micro_on_no_circuit", ids: [22] },
+  ]);
+});

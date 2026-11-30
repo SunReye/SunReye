@@ -41,6 +41,17 @@ const WORDS = {
   over_circuit_count: m.editor_check_over_circuit_count,
 } satisfies Record<CheckCode, Words>;
 
+/** `checks` with each limit once: devices alike over the same limit by the same figure would read
+ * as the same line. */
+export const distinct = (checks: readonly Check[]): readonly Check[] =>
+  checks.filter(
+    (check, at) =>
+      checks.findIndex(
+        (other) =>
+          other.code === check.code && other.figure === check.figure && other.limit === check.limit,
+      ) === at,
+  );
+
 /** Checks whose figure and limit are counts, worded whole. */
 const COUNTED: ReadonlySet<CheckCode> = new Set(["over_circuit_count"]);
 
