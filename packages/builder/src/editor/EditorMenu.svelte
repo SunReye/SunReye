@@ -58,6 +58,7 @@
     "wire.drop": m.editor_wire_drop,
     "wire.unwired": m.editor_wire_unwired_select,
     "wire.unwiredMicroInverters": m.editor_wire_unwired_micro_inverters_select,
+    "add.equipment": m.editor_add_equipment,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
   } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping>, () => string>;
