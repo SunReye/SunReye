@@ -1,6 +1,6 @@
 // The Strings level as the controller holds it (ADR 35 *The Strings group*, #959, #960): read
 // again only once the scene's elements or the string picked changed, never while a drag runs,
-// and the string a row clicked picks, which Wire offers first.
+// and the string or AC circuit a row clicked picks, which Wire offers first.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Engine, Id } from "@sunreye/scene";
 import type { Level } from "./levels.ts";
@@ -30,19 +30,24 @@ export class Stringing {
     strings.engine.hand(limitsOf(strings.devices));
   }
 
-  /** The string picked, while the scene holds it. */
+  /** The string or AC circuit picked, while the scene holds it. */
   get picked(): Id | undefined {
     const picked = this.#picked;
 
-    return picked !== undefined && this.#picks.known.elementOf(picked)?.kind === "string"
-      ? picked
-      : undefined;
+    return picked !== undefined && this.#wires(picked) ? picked : undefined;
   }
 
-  /** A row of string `id` clicked: it is picked, or let go where it was. False for an id that is
-   * no string's. */
+  /** Whether `id` is a string's or an AC circuit's. */
+  #wires(id: Id): boolean {
+    const kind = this.#picks.known.elementOf(id)?.kind;
+
+    return kind === "string" || kind === "acCircuit";
+  }
+
+  /** A row of string or AC circuit `id` clicked: it is picked, or let go where it was. False for
+   * an id that is neither's. */
   pick(id: Id): boolean {
-    if (this.#picks.known.elementOf(id)?.kind !== "string") return false;
+    if (!this.#wires(id)) return false;
 
     this.#picked = this.picked === id ? undefined : id;
 

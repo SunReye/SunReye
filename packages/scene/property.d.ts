@@ -14,7 +14,8 @@ export type Light = "auto" | "on" | "off";
 export type Property =
   | {
       /** A building's label: not blank, at most 80 characters (`invalid_name`). Without one an
-       * editor numbers the building. A string's name, which it keeps (`invalid_name`). */
+       * editor numbers the building. A string's or an AC circuit's name, which it keeps
+       * (`invalid_name`). */
       readonly property: "name";
       readonly value?: string;
     }
@@ -120,4 +121,17 @@ export type Property =
        * field). An id of another kind is `wrong_kind`, an unknown one `unknown_id`, naming it. */
       readonly property: "moduleType";
       readonly value?: Id;
+    }
+  | {
+      /** An optimizer's type: one the document carries serving as many modules as it has, else
+       * `modules_left_over` naming the optimizer. An id of another kind is `wrong_kind`. */
+      readonly property: "optimizerType";
+      readonly value: Id;
+    }
+  | {
+      /** A micro-inverter's type: one the document carries serving as many modules as it has,
+       * else `modules_left_over` naming the micro-inverter. An id of another kind is
+       * `wrong_kind`. */
+      readonly property: "microInverterType";
+      readonly value: Id;
     };

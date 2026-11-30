@@ -400,7 +400,7 @@ fn irradiation_is_perez_on_the_planes_without_shade() {
     // A wall of triangles in front of the modules, which a year's run would see.
     let wall = Occluder::Triangle([[-50.0, -1.0, 0.0], [50.0, -1.0, 0.0], [0.0, -1.0, 100.0]]);
     let south = layout(
-        vec![PvString::on_one_plane(MODULE, SOUTH, 10, 0, 2.0)],
+        vec![PvString::on_one_plane(MODULE, SOUTH, 10, 2.0)],
         vec![wall],
     );
 
@@ -423,8 +423,8 @@ fn each_module_weighs_by_its_datasheet_power() {
     };
     let mixed = layout(
         vec![
-            PvString::on_one_plane(MODULE, SOUTH, 10, 0, 2.0),
-            PvString::on_one_plane(double, EAST, 5, 0, 2.0),
+            PvString::on_one_plane(MODULE, SOUTH, 10, 2.0),
+            PvString::on_one_plane(double, EAST, 5, 2.0),
         ],
         Vec::new(),
     );

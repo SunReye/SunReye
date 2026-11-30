@@ -1,13 +1,17 @@
 <!--
-  A level's page (ADR 31 *Lists*, #941): its objects, on the Modules level its module types apart
-  from them (#957), and on the Strings level its inverters, inputs and strings (#959, #960).
+  A level's page (ADR 31 *Lists*, #941): its objects, on the Modules level its module, optimizer and
+  micro-inverter types apart from them (#957, #969, #971), and on the Strings level its inverters,
+  inputs and strings (#959, #960).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
   import type { Action, Entry, View } from "./editor.ts";
   import EditorList from "./EditorList.svelte";
   import EditorStrings from "./EditorStrings.svelte";
+  import EditorDeviceTypes from "./EditorDeviceTypes.svelte";
   import EditorTypes from "./EditorTypes.svelte";
+  import { m } from "../paraglide/messages.js";
+  import { MICRO_INVERTER_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
 
   let {
     view,
@@ -29,6 +33,24 @@
 <EditorList {rows} {onselect} />
 {#if view.level === "modules"}
   <EditorTypes {types} library={view.library} {onenter} />
+  <EditorDeviceTypes
+    title={m.editor_optimizer_types()}
+    none={m.editor_optimizer_types_none()}
+    types={view.devices.optimizer.types}
+    library={view.devices.optimizer.library}
+    form={OPTIMIZER_FORM}
+    entry={(optimizerType) => ({ optimizerType })}
+    {onenter}
+  />
+  <EditorDeviceTypes
+    title={m.editor_micro_inverter_types()}
+    none={m.editor_micro_inverter_types_none()}
+    types={view.devices.microInverter.types}
+    library={view.devices.microInverter.library}
+    form={MICRO_INVERTER_FORM}
+    entry={(microInverterType) => ({ microInverterType })}
+    {onenter}
+  />
 {/if}
 {#if view.level === "strings" && view.wiring !== undefined}
   <EditorStrings wiring={view.wiring} {onact} {onenter} {onselect} />

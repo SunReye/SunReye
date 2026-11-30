@@ -10,9 +10,11 @@
     reason = "a fused multiply is a library call in WASM, so the geometry is written without one"
 )]
 
+mod ac_circuits;
 mod answer;
 mod arms;
 mod checks;
+mod devices;
 mod document;
 mod draft;
 mod elements;
@@ -26,6 +28,7 @@ mod modules;
 mod nearby;
 mod ops;
 mod pick;
+mod plant;
 mod polygon;
 mod posts;
 mod reading;

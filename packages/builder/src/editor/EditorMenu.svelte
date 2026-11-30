@@ -1,7 +1,8 @@
 <!--
   The in-scene context menu (ADR 31, #923): beside the pointer, the verbs for the selection the
   filter offers and, on a sloped roof face, the ready dormers, on empty ground where the filter
-  draws, the ready roofs (#928), where it picks obstacles, the obstacles (#950); one that cannot be done here says why instead of being chosen.
+  draws, the ready roofs (#928), where it picks obstacles, the obstacles (#950); one that cannot be
+  done here says why instead of being chosen.
 -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
@@ -11,17 +12,21 @@
   import { GROUND_MENU_WORDS } from "./ground-words.ts";
   import type { Choice, Item, Menu } from "./menu.ts";
   import { READY_WORDS } from "./ready-words.ts";
+  import { isDeviceAttach, type DeviceAttach } from "./device-actions.ts";
   import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wire-actions.ts";
   import { worded } from "./words.ts";
 
   let {
     menu,
     toWire = 0,
+    microInverters = false,
     onact,
   }: {
     menu: Menu;
     /** How many modules Wire has to wire: the menu says so over its items. */
     toWire?: number;
+    /** What Wire has to wire are micro-inverters, wired into AC circuits (#972). */
+    microInverters?: boolean;
     onact: (action: Action, chosen: "menu") => void;
   } = $props();
 
@@ -46,17 +51,27 @@
     "add.balcony": m.editor_menu_add_balcony,
     fillFace: m.editor_menu_fill_face,
     clearFace: m.editor_menu_clear_face,
+    "optimizer.detach": m.editor_optimizer_detach,
+    "microInverter.detach": m.editor_micro_inverter_detach,
     "wire.new": m.editor_wire_new,
     "wire.unwire": m.editor_wire_unwire,
     "wire.drop": m.editor_wire_drop,
     "wire.unwired": m.editor_wire_unwired_select,
+    "wire.unwiredMicroInverters": m.editor_wire_unwired_micro_inverters_select,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
-  } satisfies Record<Exclude<Choice, WireInto | WireAuto>, () => string>;
+  } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach>, () => string>;
 
-  /** An item in words: a string by its name. */
+  /** An item in words: a string or a device type by its name. */
   function labelOf({ action, name = "" }: Item): string {
     if (isWireInto(action)) return m.editor_wire_into({ name });
+
+    if (isDeviceAttach(action))
+      return action.startsWith("microInverter.")
+        ? m.editor_micro_inverter_attach({ name })
+        : m.editor_optimizer_attach({ name });
+
+    if (action === "wire.new" && microInverters) return m.editor_wire_new_circuit();
 
     return isWireAuto(action) ? m.editor_wire_auto() : LABELS[action]();
   }
@@ -76,7 +91,9 @@
 >
   {#if toWire > 0}
     <p class="px-2.5 py-1.5 text-xs text-muted-foreground">
-      {m.editor_wire_selected({ count: toWire })}
+      {microInverters
+        ? m.editor_wire_selected_micro_inverters({ count: toWire })
+        : m.editor_wire_selected({ count: toWire })}
     </p>
   {/if}
   {#each menu.items as item (item.action)}

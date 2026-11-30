@@ -1,7 +1,8 @@
-// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the
-// outlines of what picking names, drawn through it, a module's round its panel, and the roof a selected face keeps free of
-// modules (#957), Lay row's ghost (#966), Wire's strings (#960), with the handles' and drawings' groups. All of
-// them are overlays: out of the model's shadows and its occlusion, and drawn after it.
+// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the outlines
+// of what picking names, drawn through it, a module's round its panel, and the roof a selected face
+// keeps free of modules (#957), Lay row's ghost (#966), Wire's strings (#960), optimizers' and
+// micro-inverters' markers (#969, #971), with the handles' and drawings' groups. All of them are
+// overlays: out of the model's shadows and its occlusion, and drawn after it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Id, Landed, Triangle } from "@sunreye/scene";
 import {
@@ -19,10 +20,12 @@ import { cssColour } from "../scene/backdrop.ts";
 import { asOverlay } from "../scene/overlays.ts";
 import { GhostDraw } from "./ghost-draw.ts";
 import { KeptShade } from "./kept-shade.ts";
-import type { Outline } from "./picking.ts";
-import type { Shown } from "./mode.ts";
+import type { Look } from "./looks.ts";
 import type { ModuleDraw } from "./module-draw.ts";
-import { WireDraw, type Strung } from "./wire-draw.ts";
+import { DeviceDraw, MICRO_INVERTER_LOOK, OPTIMIZER_LOOK } from "./device-draw.ts";
+import { runsOf, WireDraw, type Wired } from "./wire-draw.ts";
+
+type Outline = NonNullable<Look["outline"]>;
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };
 
@@ -58,6 +61,8 @@ export class Marks {
   readonly #shade = new KeptShade();
   readonly #ghost = new GhostDraw();
   readonly #wires: WireDraw;
+  readonly #optimizers: DeviceDraw;
+  readonly #micros: DeviceDraw;
 
   /** Marks over the `solids` and `modules` of the model, beside `others`, the handles' and
    * drawings' groups. */
@@ -65,6 +70,8 @@ export class Marks {
     this.#solids = solids;
     this.#modules = modules;
     this.#wires = new WireDraw(modules, cssColour);
+    this.#optimizers = new DeviceDraw(modules, OPTIMIZER_LOOK);
+    this.#micros = new DeviceDraw(modules, MICRO_INVERTER_LOOK);
     this.#rectangle.visible = false;
     this.#rectangle.renderOrder = 1;
     this.#group.renderOrder = 2;
@@ -74,12 +81,14 @@ export class Marks {
       this.#shade.mesh,
       this.#ghost.mesh,
       this.#wires.group,
+      this.#optimizers.group,
+      this.#micros.group,
       ...others,
     ].map((object) => asOverlay(object));
   }
 
   /** Rectangle's outline on the ground, or none. */
-  rectangle(corners: Shown["rectangle"]): void {
+  rectangle(corners: Look["rectangle"]): void {
     this.#rectangle.visible = corners !== undefined;
 
     if (corners === undefined) return;
@@ -104,14 +113,21 @@ export class Marks {
     this.#ghost.show(ghost);
   }
 
-  /** Wire's `strings`, tinted and their wiring order drawn, and the modules `toWire` outlined;
-   * no strings outside Wire. */
-  wire(strings: readonly Strung[] | undefined, toWire: readonly Id[] = NONE): void {
-    this.#wires.draw(strings, toWire);
+  /** Wire's strings and AC circuits, tinted and their wiring order drawn, and the modules
+   * `toWire` outlined; none outside Wire. */
+  wire(wired: Wired | undefined, toWire: readonly Id[] = NONE): void {
+    this.#wires.draw(wired === undefined ? undefined : runsOf(wired), toWire);
+  }
+
+  /** A marker on each module `marked`, under an optimizer, and one of another look on each
+   * `micro`, under a micro-inverter. */
+  markDevices(marked: readonly Id[], micro: readonly Id[]): void {
+    this.#optimizers.draw(marked);
+    this.#micros.draw(micro);
   }
 
   /** Outlines what `outline` names; the same outline again changes nothing. */
-  outline(outline: Outline = NO_OUTLINE): void {
+  outline(outline: Look["outline"] = NO_OUTLINE): void {
     if (outline === this.#outlined) return;
 
     this.#outlined = outline;
@@ -122,6 +138,8 @@ export class Marks {
    * after an answer, which may have replaced them. */
   trace(): void {
     this.#wires.trace();
+    this.#optimizers.trace();
+    this.#micros.trace();
 
     for (const line of this.#lines) line.geometry.dispose();
 
@@ -160,6 +178,8 @@ export class Marks {
 
   dispose(): void {
     this.#wires.dispose();
+    this.#optimizers.dispose();
+    this.#micros.dispose();
     this.#shade.dispose();
     this.#ghost.dispose();
     this.#outlined = NO_OUTLINE;

@@ -108,6 +108,7 @@ async fn plant_of(rating: Option<f64>) -> Plant {
             input: 1,
             modules: 16,
             optimized: 0,
+            optimizer_type: None,
             tilt: 35.0,
             azimuth: 0.0,
             loss: 2.0,
@@ -169,8 +170,8 @@ impl Plant {
             .collect()
     }
 
-    /// Stores hourly means of `role` at `index` in the forecast's 1 W step: `measured` of each hour's modelled mean, the mean
-    /// of the model at the hour's start and end.
+    /// Stores hourly means of `role` at `index` in the forecast's 1 W step: `measured` of each
+    /// hour's modelled mean, the mean of the model at the hour's start and end.
     async fn measure(
         &self,
         role: &str,

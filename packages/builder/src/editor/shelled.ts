@@ -1,14 +1,55 @@
-// Parts of the shell read for the selection (#957, #960): the roof a selected face keeps free,
-// the library's module types the document lacks, and the strings one selected module may join.
+// The shell the surfaces show (#908 *Shell*), and parts of it read for the selection (#957, #960,
+// #969): the roof a selected face keeps free, the library's module types the document lacks, and
+// the strings one selected module may join.
 import type { Datasheet, Element, Engine, Id, Triangle } from "@sunreye/scene";
-import type { Row } from "./listing.ts";
+import type { Level } from "./levels.ts";
+import type { DevicesShown, Row, Wiring } from "./listing.ts";
+import type { Measured } from "./measures.ts";
+import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
-import type { Unkept } from "./session.ts";
+import type { Saving, Unkept } from "./session.ts";
 import { facesOf, type FaceCount } from "./strings.ts";
 
 export type { FaceCount };
 
 export { Measuring, type Measured } from "./measures.ts";
+
+export interface Shell extends Saving {
+  /** The level the inspector is drilled into; none at its root. */
+  readonly level?: Level;
+  /** An empty scene offers the templates, until one is chosen or a step taken. */
+  readonly templates: boolean;
+  /** The add list offers the ready dormers: one sloped roof face is selected. */
+  readonly dormers: boolean;
+  /** The add list offers the openings: the filter picks them and a wall stands. */
+  readonly openings: boolean;
+  /** The add list offers the roof items: the filter picks them and a face is selected. */
+  readonly roofItems: boolean;
+  /** The add list offers the obstacles: the filter picks them. */
+  readonly obstacles: boolean;
+  /** The objects the level lists; none at the root. */
+  readonly listed: readonly Row[];
+  /** The library's module types the Modules level offers, but those of the document's names. */
+  readonly library: readonly Datasheet[];
+  /** The roof the one roof face selected keeps free of modules, shaded; none without one. */
+  readonly keptFree?: readonly Triangle[];
+  /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
+  readonly wiring?: Wiring | undefined;
+  /** The one building or part selected: its lengths and position. */
+  readonly measured?: Measured;
+  /** The document's module types, by name, for a field's to be chosen. */
+  readonly types: Wiring["types"];
+  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
+   * it holds modules. */
+  readonly fill?: NonNullable<Offers["fill"]>;
+  /** The one module selected: its string and those it may join. */
+  readonly restring?: Restring;
+  /** What new modules are laid by: a face's without a field, and Fill face's rules. */
+  readonly laying: Offers["laying"];
+  /** The roof faces of the modules a refused Save named, each with how many. */
+  readonly misplaced?: readonly FaceCount[];
+  readonly devices: DevicesShown;
+}
 
 /** The roof the one roof face `inspected` keeps free; none for anything else. */
 export function keptOf(
@@ -44,7 +85,7 @@ export interface Restring {
 }
 
 /** What the one module `inspected` may be wired into, among the strings of `elements`; none
- * for anything else. */
+ * for anything else, or for a module under a micro-inverter. */
 export function restringOf(
   engine: Pick<Engine, "read">,
   inspected: readonly Inspected[],
@@ -53,7 +94,9 @@ export function restringOf(
   const [one, ...more] = inspected;
   const module = one?.values;
 
-  if (module?.kind !== "module" || more.length > 0) return undefined;
+  // A module under a micro-inverter is in no string by design (ADR 34).
+  if (module?.kind !== "module" || more.length > 0 || module.microInverter !== undefined)
+    return undefined;
 
   const strings = elements.flatMap(({ id, kind }) => (kind === "string" ? [id] : []));
   const reading = engine.read([module.field, ...strings]);

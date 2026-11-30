@@ -47,6 +47,11 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::CarPlace { .. }
             | Derived::Fence { .. }
             | Derived::ModuleType { .. }
+            | Derived::OptimizerType { .. }
+            | Derived::Optimizer { .. }
+            | Derived::MicroInverterType { .. }
+            | Derived::MicroInverter { .. }
+            | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }

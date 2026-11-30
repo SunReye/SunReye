@@ -38,6 +38,22 @@ test("the menu says how many modules are to wire and offers each string by its n
   expect(acted).toEqual(["wire.into.21", "wire.new", "wire.unwire", "wire.drop"]);
 });
 
+test("for micro-inverters to wire the menu counts them and offers a new AC circuit", async () => {
+  await render(EditorMenu, {
+    menu: {
+      at: [20, 20],
+      items: [{ action: "wire.into.25", name: "Garage" }, { action: "wire.new" }],
+    },
+    toWire: 2,
+    microInverters: true,
+    onact: () => {},
+  });
+
+  await expect.element(page.getByText("2 Mikrowechselrichter ausgewählt")).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "In Garage" })).toBeVisible();
+  await expect.element(page.getByRole("menuitem", { name: "In neuen AC-Kreis" })).toBeVisible();
+});
+
 test("a module's page changes its string to another, a new one or none", async () => {
   const entered: Entry[] = [];
 

@@ -1,15 +1,35 @@
-// Modules and strings (ADR 34): the operations that add module types, lay modules and add
-// strings, and what the engine reads of them beside `Derived` in `engine.d.ts`.
+// Modules, optimizers, micro-inverters, strings and AC circuits (ADR 34): the operations that add
+// module, optimizer and micro-inverter types, lay modules, attach devices and add strings and
+// circuits, and what the engine reads of them beside `Derived` in `engine.d.ts`.
 
-import type { Datasheet } from "./schema.d.ts";
+import type { Datasheet, MicroInverterType, OptimizerType } from "./schema.d.ts";
 import type { Position } from "./engine.d.ts";
 import type { Carrier, Id, Orientation } from "./names.d.ts";
 
-/** A type copied by value into the document: a module type, from the core's library or the
- * catalogue, or typed by hand. One a datasheet would not print is refused (`invalid_number`). */
+/** A type copied by value into the document: a module, optimizer or micro-inverter type, from the
+ * core's library or the catalogue, or typed by hand. One a datasheet would not print is refused
+ * (`invalid_number`); an optimizer or micro-inverter serves 1, 2 or 4 modules, a micro-inverter
+ * with one input for each. */
 export interface AddType {
   readonly op: "addType";
-  readonly type: { readonly kind: "module" } & Datasheet;
+  readonly type:
+    | ({ readonly kind: "module" } & Datasheet)
+    | ({ readonly kind: "optimizer" } & OptimizerType)
+    | ({ readonly kind: "microInverter" } & MicroInverterType);
+}
+
+/** Groups modules in the order given into optimizers or micro-inverters of as many as `type`
+ * serves, each with its own id, which `created` names in order; one step. Refused whole: a count
+ * no multiple of what it serves (`modules_left_over`, the modules over), a module that has a
+ * device already (`module_has_device`); for an optimizer, one optimizer's modules in two strings,
+ * or in a string and in none (`across_strings`, its modules); for a micro-inverter, a module in
+ * a string (`module_wired`). `type` names an optimizer or micro-inverter type the document
+ * carries (`wrong_kind` for another). */
+export interface Attach {
+  readonly op: "attach";
+  /** Modules. */
+  readonly ids: readonly Id[];
+  readonly type: Id;
 }
 
 /** Lays a row of modules on a roof face: along its across or up, whichever the drag from `start`
@@ -38,6 +58,14 @@ export interface LayRow {
  * (`invalid_name`). One step; `delete` with its id is another, and unwires its modules. */
 export interface AddString {
   readonly op: "addString";
+  readonly name: string;
+}
+
+/** An AC circuit of no micro-inverters yet (ADR 34): it names no device. Its name is not blank
+ * and at most 80 characters (`invalid_name`). One step; `set` `name` renames it, and `delete`
+ * with its id takes it out and unwires its micro-inverters. */
+export interface AddAcCircuit {
+  readonly op: "addAcCircuit";
   readonly name: string;
 }
 
@@ -76,24 +104,29 @@ export interface FieldHandle {
   readonly value: number;
 }
 
-/** Puts placed modules after a string's last, in the order given: one named twice counts once,
- * one in another string leaves it, one already in the string moves to its end. `"new"` makes a
- * string of their field's module type on no input, named "String" and one past the number of
- * strings, which `created` names. The modules are all of one type, the string's own modules'
- * where it has any (`mixed_module_type`, naming those of another). A string without placed
- * modules takes any type: wired, it loses its typed count, tilt and azimuth. */
+/** Puts placed modules after a string's last, or micro-inverters after an AC circuit's last, in
+ * the order given; the first id says which, and an id of the other kind is refused
+ * (`wrong_kind`, naming it), as is `into` naming the other wiring. One named twice counts once,
+ * one in another string or circuit leaves it, one already in it moves to its end. `"new"` makes
+ * a string of their field's module type on no input, named "String" and one past the number of
+ * strings, or a circuit named "AC" and one past the number of circuits, which `created` names.
+ * The modules are all of one type, the string's own modules' where it has any
+ * (`mixed_module_type`, naming those of another). A string without placed modules takes any
+ * type: wired, it loses its typed count, tilt and azimuth. Micro-inverters of different types
+ * share a circuit. */
 export interface Wire {
   readonly op: "wire";
-  /** Modules. */
+  /** Modules, or micro-inverters. */
   readonly ids: readonly Id[];
   readonly into: Id | "new";
 }
 
-/** Takes placed modules out of their strings, whose rest close up; one in no string is passed
- * by. A string emptied counts 0, which `set` may type again. */
+/** Takes placed modules out of their strings, or micro-inverters off their AC circuits, whose
+ * rest close up; one in none is passed by, and the first id says which kind (`wrong_kind` for
+ * the other). A string emptied counts 0, which `set` may type again. */
 export interface Unwire {
   readonly op: "unwire";
-  /** Modules. */
+  /** Modules, or micro-inverters. */
   readonly ids: readonly Id[];
 }
 
@@ -110,13 +143,66 @@ export interface AutoString {
   readonly face: Id;
 }
 
-export type ModuleOperation = AddType | LayRow | FillFace | AddString | Wire | Unwire | AutoString;
+export type ModuleOperation =
+  | AddType
+  | Attach
+  | LayRow
+  | FillFace
+  | AddString
+  | AddAcCircuit
+  | Wire
+  | Unwire
+  | AutoString;
 
 /** A module type, as the document carries it. `delete` with its id is refused while a field or a
  * string is of it (`type_in_use`, naming them). */
 export interface ModuleTypeValues {
   readonly kind: "moduleType";
   readonly datasheet: Datasheet;
+}
+
+/** An optimizer type, as the document carries it. `delete` with its id is refused while an
+ * optimizer is of it (`type_in_use`, naming them). */
+export interface OptimizerTypeValues {
+  readonly kind: "optimizerType";
+  readonly datasheet: OptimizerType;
+}
+
+/** An optimizer: drawn as a marker on its modules, never placed on its own. Its modules sit in
+ * one string, or all in none: wiring or unwiring one wires or unwires them all. `delete` with its
+ * id leaves its modules; a module deleted takes it, leaving its others without one. */
+export interface OptimizerValues {
+  readonly kind: "optimizer";
+  readonly type: Id;
+  /** As many as its type serves, in the order attached. */
+  readonly modules: readonly Id[];
+}
+
+/** A micro-inverter type, as the document carries it. `delete` with its id is refused while a
+ * micro-inverter is of it (`type_in_use`, naming them). */
+export interface MicroInverterTypeValues {
+  readonly kind: "microInverterType";
+  readonly datasheet: MicroInverterType;
+}
+
+/** A micro-inverter: drawn as a marker on its modules, never placed on its own. Its modules are
+ * in no string: `wire` refuses one (`module_has_micro_inverter`, naming them). `delete` with its
+ * id leaves its modules; a module deleted takes it, leaving its others without one. */
+export interface MicroInverterValues {
+  readonly kind: "microInverter";
+  readonly type: Id;
+  /** As many as its type serves, in the order attached. */
+  readonly modules: readonly Id[];
+  /** The AC circuit it is wired into, where it is. */
+  readonly acCircuit?: Id;
+}
+
+/** An AC circuit: a name and its micro-inverters in wiring order; it names no device. A
+ * micro-inverter removed leaves it, and the rest close up. */
+export interface AcCircuitValues {
+  readonly kind: "acCircuit";
+  readonly name: string;
+  readonly microInverters: readonly Id[];
 }
 
 /** A module field: a plain group of modules of one type on one carrier. It exists only while it
@@ -142,6 +228,8 @@ export interface ModuleValues {
   readonly orientation: Orientation;
   /** The string it is wired into, where it is. */
   readonly string?: Id;
+  /** The micro-inverter it is under, where it is: then it is in no string. */
+  readonly microInverter?: Id;
   /** None of the three where its face is gone. */
   readonly corner?: Position;
   readonly across?: Position;
@@ -193,4 +281,13 @@ export interface ProfileLimits {
   }[];
 }
 
-export type ModuleDerived = ModuleTypeValues | ModuleFieldValues | ModuleValues | StringValues;
+export type ModuleDerived =
+  | ModuleTypeValues
+  | OptimizerTypeValues
+  | OptimizerValues
+  | MicroInverterTypeValues
+  | MicroInverterValues
+  | AcCircuitValues
+  | ModuleFieldValues
+  | ModuleValues
+  | StringValues;

@@ -31,6 +31,11 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
             | Derived::ModuleType { .. }
+            | Derived::OptimizerType { .. }
+            | Derived::Optimizer { .. }
+            | Derived::MicroInverterType { .. }
+            | Derived::MicroInverter { .. }
+            | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }

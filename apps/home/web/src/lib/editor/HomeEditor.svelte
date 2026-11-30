@@ -1,10 +1,10 @@
 <!--
   Home's editor (#908, #931): the editor on the geometry engine, opened on the stored document of
-  the layout in force, its Save written through the core's layout route, its car places offered
-  the plant's loadpoints and the core's car-body upload (#951), its Modules level the core's
-  module types and its catalogue's (#957), its Strings level the plant's inverters (#959). A plant
-  without a layout opens on a new document, given its key here (ADR 34). The builder route and
-  setup's layout step show it.
+  the layout in force, its Save written through the core's layout route, its car places offered the
+  plant's loadpoints and the core's car-body upload (#951), its Modules level the core's module
+  types and its catalogue's (#957) and the catalogue's optimizer and micro-inverter types (#969,
+  #971), its Strings level the plant's inverters (#959). A plant without a layout opens on a new
+  document, given its key here (ADR 34). The builder route and setup's layout step show it.
 -->
 <script lang="ts">
   import type { Core } from "../api/core.ts";
@@ -14,7 +14,7 @@
   import { m } from "../paraglide/messages.js";
   import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
   import { invertersOf } from "./inverters.ts";
-  import { libraryOf } from "./library.ts";
+  import { libraryOf, microInvertersOf, optimizersOf } from "./library.ts";
   import { homeGarage } from "./garage.ts";
   import { homeStore } from "./store.ts";
 
@@ -32,13 +32,14 @@
       from.capabilities(),
     ]);
 
+    const sheets = "problem" in catalogue ? { sheets: [] } : catalogue;
+
     return {
       wasm,
       garage,
-      library: libraryOf(
-        "problem" in types ? [] : types,
-        "problem" in catalogue ? { sheets: [] } : catalogue,
-      ),
+      library: libraryOf("problem" in types ? [] : types, sheets),
+      optimizers: optimizersOf(sheets),
+      microInverters: microInvertersOf(sheets),
       store: homeStore(from),
       stored: keyed("problem" in layout ? undefined : (layout.document ?? undefined)),
       inverters: invertersOf(
@@ -51,12 +52,14 @@
 
 {#await load(core)}
   <Skeleton class={["rounded-none", BUILDER_SIZE]} role="status" aria-label={m.builder_loading()} />
-{:then { wasm, garage, library, store, stored, inverters }}
+{:then { wasm, garage, library, optimizers, microInverters, store, stored, inverters }}
   <Editor
     {wasm}
     {store}
     {garage}
     {library}
+    {optimizers}
+    {microInverters}
     devices={inverters}
     filters={HOME_FILTERS}
     levels={HOME_LEVELS}

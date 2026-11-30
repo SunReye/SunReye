@@ -33,6 +33,8 @@ export type * from "./module.d.ts";
 
 export type * from "./codes.d.ts";
 
+export type * from "./plant.d.ts";
+
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
 export interface Mesh {
@@ -190,6 +192,12 @@ export interface Hit {
   readonly wallSpot?: WallSpot;
   /** On a module: its field. A module's part is its face's. */
   readonly field?: Id;
+  /** On a module: its optimizer, where it has one, drawn as a marker on it. */
+  readonly optimizer?: Id;
+  /** On a module: its micro-inverter, where it has one, drawn as a marker on it. */
+  readonly microInverter?: Id;
+  /** On a module under a micro-inverter: the AC circuit that is wired into, where it is. */
+  readonly acCircuit?: Id;
 }
 
 /** A place on a level and how far around it to look. */
@@ -237,9 +245,14 @@ export type ElementKind =
   | "carPlace"
   | "fence"
   | "moduleType"
+  | "optimizerType"
+  | "optimizer"
+  | "microInverterType"
+  | "microInverter"
   | "moduleField"
   | "module"
-  | "string";
+  | "string"
+  | "acCircuit";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -256,7 +269,9 @@ export interface Element {
   /** An opening's, an obstacle's: which it is. */
   readonly opening?: OpeningKind;
   readonly obstacle?: ObstacleKind;
-  /** A building's name, where it has one; a module type's; a string's. */
+  /** A building's name, where it has one; a module type's; an optimizer's or micro-inverter's
+   * type's, its maker and model; a string's; an AC circuit's. A device, a device type, a string
+   * and an AC circuit name themselves as their building. */
   readonly name?: string;
   /** A module's: the field it is in. */
   readonly field?: Id;

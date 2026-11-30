@@ -6,10 +6,12 @@ import type {
   Element,
   Hit,
   Id,
+  Instant,
   Landed,
   Landing,
   Nearby,
   Operation,
+  Powered,
   ProfileLimits,
   Ray,
   Reach,
@@ -74,4 +76,10 @@ export interface Engine {
    * (ADR 34): each string's own, then each input's, at −10 °C and a 70 °C cell. It warns and
    * never refuses, edits nothing and is no undo step, and answers during a drag too. */
   check(): readonly Check[];
+  /** The plant's electrical results at `instant` (ADR 34): the scene compiled into `pv`'s plant
+   * and run under that weather, every string, MPPT input, inverter, micro-inverter and AC circuit
+   * by its place in the plant, the order `check`'s ids follow. A scene does not know where it
+   * stands, so the instant says. It edits nothing, is no undo step, and answers during a drag
+   * too. */
+  results(instant: Instant): Powered;
 }

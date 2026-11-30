@@ -52,47 +52,19 @@ fn roofed(engine: &mut Engine, edges: &[Id], eaves: &[Id]) -> Result<Answer, Ref
 /// Every face's pitch and area, and the part's ridge height.
 fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
     let derived = whole(engine).derived;
-    let faces = derived.values().filter_map(|value| match value {
-        Derived::Face { pitch, area, .. } => Some((*pitch, *area)),
-        Derived::Part { .. }
-        | Derived::Edge { .. }
-        | Derived::WallItem { .. }
-        | Derived::Opening { .. }
-        | Derived::Balcony { .. }
-        | Derived::RoofItem { .. }
-        | Derived::RoofChimney { .. }
-        | Derived::RoofWindow { .. }
-        | Derived::ExistingPv { .. }
-        | Derived::Obstacle { .. }
-        | Derived::GroundSurface { .. }
-        | Derived::CarPlace { .. }
-        | Derived::Fence { .. }
-        | Derived::ModuleType { .. }
-        | Derived::PvString { .. }
-        | Derived::ModuleField { .. }
-        | Derived::Module { .. }
-        | Derived::Point { .. } => None,
+    let faces = derived.values().filter_map(|value| {
+        let Derived::Face { pitch, area, .. } = value else {
+            return None;
+        };
+
+        Some((*pitch, *area))
     });
-    let ridge = derived.values().find_map(|value| match value {
-        Derived::Part { ridge_height, .. } => Some(*ridge_height),
-        Derived::Face { .. }
-        | Derived::Edge { .. }
-        | Derived::WallItem { .. }
-        | Derived::Opening { .. }
-        | Derived::Balcony { .. }
-        | Derived::RoofItem { .. }
-        | Derived::RoofChimney { .. }
-        | Derived::RoofWindow { .. }
-        | Derived::ExistingPv { .. }
-        | Derived::Obstacle { .. }
-        | Derived::GroundSurface { .. }
-        | Derived::CarPlace { .. }
-        | Derived::Fence { .. }
-        | Derived::ModuleType { .. }
-        | Derived::PvString { .. }
-        | Derived::ModuleField { .. }
-        | Derived::Module { .. }
-        | Derived::Point { .. } => None,
+    let ridge = derived.values().find_map(|value| {
+        let Derived::Part { ridge_height, .. } = value else {
+            return None;
+        };
+
+        Some(*ridge_height)
     });
 
     (faces.collect(), ridge.unwrap())
@@ -444,6 +416,11 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
+        | Derived::MicroInverterType { .. }
+        | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

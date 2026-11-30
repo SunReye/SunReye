@@ -5,16 +5,17 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use super::fixtures::MODULE;
+use super::fixtures::{MODULE, adr_17};
 use crate::diode::fit;
-use crate::estimate::{SECONDS_PER_DAY, Tallies, day_of_year};
+use crate::estimate::{SECONDS_PER_DAY, day_of_year};
+use crate::module::{Open, Rays, Shade};
 use crate::perez::cos_incidence;
+use crate::plan::{Nodes, Tallies};
 use crate::shade::{Casters, offset};
-use crate::string::{Curve, Open, Shade};
 use crate::{
-    Horizon, Input, Inverter, Layout, Location, Module, MpptLimits, Occluder, Place, Plane, Point,
-    PvString, ShadingTable, Sky, SkyViews, Sun, Weather, clear_weather, estimate, estimate_with,
-    input_output, plane_irradiance, sun_position, year, year_with,
+    Horizon, Input, Inverter, Layout, Location, Module, ModuleOptimizer, MpptLimits, Occluder,
+    Place, Plane, Point, PvString, ShadingTable, Sky, SkyViews, Sun, Weather, clear_weather,
+    estimate, estimate_with, input_output, plane_irradiance, sun_position, year, year_with,
 };
 
 const BERLIN: Location = Location {
@@ -215,11 +216,16 @@ fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
     let (south, north) = faces();
     let string = |face: &FaceFrame, columns: u32, cells: std::ops::Range<u32>| PvString {
         module: MODULE,
+        optimizers: (0..cells.len())
+            .filter(|&along| optimized(along))
+            .map(|along| ModuleOptimizer {
+                kind: adr_17(),
+                modules: vec![along],
+            })
+            .collect(),
         modules: cells
-            .enumerate()
-            .map(|(along, cell)| Module {
+            .map(|cell| Module {
                 plane: face.plane,
-                optimized: optimized(along),
                 place: Some(face.cell(cell / columns, cell % columns)),
             })
             .collect(),
@@ -464,6 +470,14 @@ fn time(run: impl Fn()) -> f64 {
     (0..5).map(|_| once()).fold(f64::MAX, f64::min)
 }
 
+/// The beam shade traced past `casters` under an open sky.
+const fn traced(casters: &Casters) -> Rays<'_> {
+    Rays {
+        shade: Shade::Traced(casters),
+        open: Open::SKY,
+    }
+}
+
 /// Milliseconds each stage takes over a day's `weather`.
 fn stages(layout: &Layout, weather: &[Weather]) -> [(&'static str, f64); 7] {
     let skies: Vec<Sky> = weather.iter().map(|w| sky(layout, w)).collect();
@@ -488,11 +502,10 @@ fn stages(layout: &Layout, weather: &[Weather]) -> [(&'static str, f64); 7] {
             black_box(fit(&string.module));
         }
     });
+    let plan = Nodes::of(layout);
     let curves = each(&|sky| {
         let casters = Casters::under(sky.sun, &layout.occluders);
-        for string in strings(layout) {
-            black_box(Curve::new(string, sky, Shade::Traced(&casters), Open::SKY).top);
-        }
+        black_box(plan.curves(sky, traced(&casters)));
     });
     let operating = each(&|sky| {
         for input in layout.inverters.iter().flat_map(|i| &i.inputs) {
@@ -647,11 +660,11 @@ fn diffuse_only() {
     for (what, weather) in [("clear", &clear), ("overcast", &overcast)] {
         let n = f64::from(u32::try_from(weather.len()).unwrap());
         let skies: Vec<Sky> = weather.iter().map(|w| sky(&layout, w)).collect();
+        let plan = Nodes::of(&layout);
         let curves = time(|| {
             for sky in &skies {
                 let casters = Casters::under(sky.sun, &layout.occluders);
-                let shade = Shade::Traced(&casters);
-                strings(&layout).for_each(|s| _ = black_box(Curve::new(s, sky, shade, Open::SKY)));
+                black_box(plan.curves(sky, traced(&casters)));
             }
         });
         let whole = time(|| {
@@ -743,11 +756,16 @@ fn energy(
     let mut wh = vec![0.0; 3];
     // A year's run tallies its loss chain: its cost is part of the run's.
     let mut tallies = Tallies::default();
+    let plan = Nodes::of(layout);
     for w in weather {
-        let open = |sun, string| views.open(sun, string);
-        let at = table.estimate(layout, w, open, Some(&mut tallies));
-        let watts = at.inverters[0].inputs.iter().flat_map(|i| &i.strings);
-        for (wh, watts) in wh.iter_mut().zip(watts) {
+        let sky = sky(layout, w);
+        let looked = table.shade(&plan, &layout.occluders, sky.sun);
+        let rays = Rays {
+            shade: looked.shade(),
+            open: views.open(sky.sun),
+        };
+        let at = plan.step(&sky, rays, Some(&mut tallies));
+        for (wh, watts) in wh.iter_mut().zip(&at.strings) {
             *wh += watts / 4.0;
         }
     }

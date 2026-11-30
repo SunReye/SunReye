@@ -25,7 +25,7 @@ fn string(azimuth: f64, modules: u16) -> PvString {
         tilt: 35.0,
         azimuth,
     };
-    PvString::on_one_plane(MODULE, plane, modules, 0, 2.0)
+    PvString::on_one_plane(MODULE, plane, modules, 2.0)
 }
 
 /// Input 1: 16 south and 16 north in parallel; input 2: 14 south. A second inverter: 10 west.

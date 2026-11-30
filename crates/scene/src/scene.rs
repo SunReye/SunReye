@@ -3,8 +3,10 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use sunreye_pv::{BatteryType, InverterType};
+use sunreye_pv::{BatteryType, InverterType, MicroInverterType, OptimizerType};
 
+use crate::ac_circuits::AcCircuit;
+use crate::devices::{Device, Type};
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
@@ -27,9 +29,24 @@ pub struct Scene {
     /// The module types its fields are of, by value (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub module_types: Vec<ModuleType>,
+    /// The optimizer types its optimizers are of, by value (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub optimizer_types: Vec<Type<OptimizerType>>,
+    /// The optimizers on its modules (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub optimizers: Vec<Device>,
+    /// The micro-inverter types its micro-inverters are of, by value (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub micro_inverter_types: Vec<Type<MicroInverterType>>,
+    /// The micro-inverters on its modules (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub micro_inverters: Vec<Device>,
     /// The strings, which the core derives its rows from (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub strings: Vec<PvString>,
+    /// The AC circuits its micro-inverters are wired into (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ac_circuits: Vec<AcCircuit>,
     /// The inverter types of the plant's devices by device id, by value (ADR 27, 34).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub inverter_types: BTreeMap<u32, InverterType>,
@@ -353,14 +370,24 @@ impl Scene {
         let ground = self.ground.iter().flat_map(OnGround::ids);
 
         let types = self.module_types.iter().map(|module_type| module_type.id);
+        let optimizer_types = self.optimizer_types.iter().map(|held| held.id);
+        let optimizers = self.optimizers.iter().map(|optimizer| optimizer.id);
+        let micro_types = self.micro_inverter_types.iter().map(|held| held.id);
+        let micros = self.micro_inverters.iter().map(|micro| micro.id);
         let strings = self.strings.iter().map(|string| string.id);
+        let circuits = self.ac_circuits.iter().map(|circuit| circuit.id);
 
         self.buildings
             .iter()
             .flat_map(Building::ids)
             .chain(ground)
             .chain(types)
+            .chain(optimizer_types)
+            .chain(optimizers)
+            .chain(micro_types)
+            .chain(micros)
             .chain(strings)
+            .chain(circuits)
             .collect()
     }
 

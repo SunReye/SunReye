@@ -118,6 +118,317 @@ async fn a_document_with_modules_and_their_type_is_stored_and_returned_byte_for_
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// `with_modules`, its two modules under one optimizer serving two (ADR 34).
+fn with_an_optimizer() -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+    let modules: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::Module)
+        .map(|element| element.id)
+        .collect();
+    let typed = json!({"op": "addType", "type": {
+        "kind": "optimizer", "maker": "Maker", "model": "P2", "modulesServed": 2,
+        "maxInputVoltage": 125, "maxInputCurrent": 14.5, "maxInputPower": 900,
+        "maxOutputVoltage": 80, "maxOutputCurrent": 15, "conversion": "buck",
+        "inputs": "tracked", "efficiency": 98.8
+    }});
+    let kind = engine
+        .apply(&serde_json::from_value(typed).unwrap())
+        .unwrap()
+        .created[0];
+    let attach = json!({"op": "attach", "ids": modules, "type": kind});
+    engine
+        .apply(&serde_json::from_value(attach).unwrap())
+        .unwrap();
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_an_optimizer_passes_the_core_and_loads_back_still_version_1() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_an_optimizer();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""optimizers":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
+/// `with_modules`, its modules under micro-inverters serving one each, but the last, which is
+/// wired into a string where `mixed` (ADR 34).
+fn with_micro_inverters(mixed: bool) -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+    let mut modules: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::Module)
+        .map(|element| element.id)
+        .collect();
+    let last = modules.pop().unwrap();
+    let input = json!({
+        "mpptMinVoltage": 16.0, "mpptMaxVoltage": 60.0, "startVoltage": 22.0,
+        "maxVoltage": 65.0, "maxCurrent": 13.0
+    });
+    let typed = json!({"op": "addType", "type": {
+        "kind": "microInverter", "maker": "Maker", "model": "M1", "modulesServed": 1,
+        "inputs": [input], "tracking": "tracked", "acRating": 400, "efficiency": 96.5, "maxOnCircuit": 5
+    }});
+    let kind = engine
+        .apply(&serde_json::from_value(typed).unwrap())
+        .unwrap()
+        .created[0];
+    let attach = json!({"op": "attach", "ids": modules, "type": kind});
+    engine
+        .apply(&serde_json::from_value(attach).unwrap())
+        .unwrap();
+
+    if mixed {
+        let wire = json!({"op": "wire", "ids": [last], "into": "new"});
+        engine
+            .apply(&serde_json::from_value(wire).unwrap())
+            .unwrap();
+    }
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_micro_inverters_and_no_string_passes_the_core_with_no_row_for_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_micro_inverters(false);
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""microInverters":[{"#));
+    assert!(!document.contains(r#""strings":["#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
+/// The engine warns of micro-inverters on no circuit, but the layout's answer carries the cold
+/// open-circuit voltage of its rows alone (ADR 34).
+#[tokio::test]
+async fn a_layout_answer_carries_no_micro_inverter_warning() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_micro_inverters(false);
+    let mut engine = Engine::default();
+    engine.load(&document).unwrap();
+
+    assert!(
+        engine
+            .check()
+            .iter()
+            .any(|found| found.code == sunreye_scene::Code::MicroInverterOnNoCircuit)
+    );
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["warnings"], json!([]));
+    assert_eq!(core.layout(&set_cookie).await.1["warnings"], json!([]));
+}
+
+/// A string on no input has no row, so what a row is made of cannot be shown here: the string
+/// and the micro-inverters pass the core together and come back as saved.
+#[tokio::test]
+async fn a_document_with_both_a_string_and_micro_inverters_passes_the_core_and_loads_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_micro_inverters(true);
+
+    assert!(document.contains(r#""microInverters":[{"#) && document.contains(r#""strings":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
+/// The micro-inverters of `with_micro_inverters`, wired into an AC circuit, which names no
+/// device (ADR 34).
+fn with_an_ac_circuit() -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_micro_inverters(false)).unwrap();
+    let micros: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::MicroInverter)
+        .map(|element| element.id)
+        .collect();
+    let wire = json!({"op": "wire", "ids": micros, "into": "new"});
+    engine
+        .apply(&serde_json::from_value(wire).unwrap())
+        .unwrap();
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_an_ac_circuit_passes_the_core_with_no_row_and_loads_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_an_ac_circuit();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""acCircuits":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
+/// An optimizer type and a micro-inverter type whose inputs take 13 A, under the module's 13.92 A.
+fn devices() -> (Value, Value) {
+    let optimizer = json!({
+        "kind": "optimizer", "maker": "Maker", "model": "P1", "modulesServed": 1,
+        "maxInputVoltage": 80, "maxInputCurrent": 13, "maxInputPower": 500,
+        "maxOutputVoltage": 60, "maxOutputCurrent": 15, "conversion": "buckAndBoost",
+        "inputs": "series", "efficiency": 99
+    });
+    let input = json!({
+        "mpptMinVoltage": 16.0, "mpptMaxVoltage": 60.0, "startVoltage": 22.0,
+        "maxVoltage": 65.0, "maxCurrent": 13.0
+    });
+    let micro = json!({
+        "kind": "microInverter", "maker": "Maker", "model": "M1", "modulesServed": 1,
+        "inputs": [input], "tracking": "tracked", "acRating": 400, "efficiency": 96.5,
+        "maxOnCircuit": 5
+    });
+
+    (optimizer, micro)
+}
+
+/// A roof of 40 m with a row of modules: the first 19 in a string on input 1 of device 1, the next
+/// two each under an optimizer, and the two after each under a micro-inverter, on one AC circuit,
+/// every input taking less current than the module's (ADR 34).
+fn with_every_kind() -> String {
+    let mut engine = keyed();
+    let module = json!({
+        "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
+        "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
+        "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
+    });
+    let (optimizer, micro) = devices();
+    // The ids this makes: the roof's 1 to 14, the module type 15 and the row from 16 on.
+    let row = json!({"op": "layRow", "face": 11, "start": [1.0, 6.5], "end": [38.0, 6.5], "orientation": "portrait"});
+    let roof = json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 40, "depth": 8, "eaveHeight": 3, "top": 7});
+    let mut apply = |call: Value| {
+        engine
+            .apply(&serde_json::from_value(call).unwrap())
+            .unwrap()
+            .created
+    };
+
+    apply(roof);
+    apply(json!({"op": "addType", "type": module}));
+    let modules = apply(row)[1..].to_vec();
+    let string = apply(json!({"op": "wire", "ids": &modules[..19], "into": "new"}))[0];
+    for (property, value) in [("device", 1), ("input", 1)] {
+        apply(json!({"op": "set", "ids": [string], "property": property, "value": value}));
+    }
+    let kind = apply(json!({"op": "addType", "type": optimizer}))[0];
+    apply(json!({"op": "attach", "ids": &modules[19..21], "type": kind}));
+    let kind = apply(json!({"op": "addType", "type": micro}))[0];
+    apply(json!({"op": "attach", "ids": &modules[21..23], "type": kind}));
+    let micros: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::MicroInverter)
+        .map(|element| element.id)
+        .collect();
+    engine
+        .apply(
+            &serde_json::from_value(json!({"op": "wire", "ids": micros, "into": "new"})).unwrap(),
+        )
+        .unwrap();
+
+    engine.save().unwrap()
+}
+
+/// The browser's engine checks a plant before saving and the core runs the same engine on save:
+/// a string over its inverter's maximum voltage is told with the same figure by both, with
+/// optimizers, micro-inverters and an AC circuit in the document, whose own checks only the
+/// engine's list carries (ADR 34, 35).
+#[tokio::test]
+async fn the_engines_check_and_the_cores_save_agree_on_a_plant_with_every_kind() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_every_kind();
+    let mut engine = Engine::default();
+
+    engine.load(&document).unwrap();
+    // The limits the core lists for the Deye in `capabilities`.
+    engine.hand(
+        [(
+            1,
+            sunreye_scene::Limits {
+                max_input_voltage: 800.0,
+                ac_rating: None,
+                inputs: Vec::new(),
+            },
+        )]
+        .into(),
+    );
+
+    let checks = engine.check();
+    let codes: Vec<_> = checks.iter().map(|found| found.code).collect();
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert!(codes.contains(&sunreye_scene::Code::OptimizerOverInputCurrent));
+    assert!(codes.contains(&sunreye_scene::Code::MicroInverterOverInputCurrent));
+
+    let over = checks
+        .iter()
+        .find(|found| found.code == sunreye_scene::Code::OverMaximumVoltage)
+        .unwrap();
+    let warnings = saved["warnings"].as_array().unwrap();
+
+    // 19 modules at −10 °C: 835.299 V over the Deye's 800 V, the one warning the answer carries.
+    assert_eq!(warnings.len(), 1, "{saved}");
+    assert!(
+        (over.figure.unwrap() - warnings[0]["openCircuitVoltage"].as_f64().unwrap()).abs() < 1e-6
+    );
+    assert!((over.figure.unwrap() - 835.299).abs() < 1e-3);
+    assert_eq!(warnings[0]["maxInputVoltage"], json!(800.0));
+}
+
 #[tokio::test]
 async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
     let dir = tempfile::tempdir().unwrap();

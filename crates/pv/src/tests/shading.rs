@@ -2,13 +2,13 @@
 //! position. `estimate_with` traces every instant's beam shade, under the same sky views, and is
 //! the oracle.
 
-use super::fixtures::MODULE;
+use super::fixtures::{MODULE, adr_17};
 use crate::perez::cos_incidence;
 use crate::shade::Casters;
 use crate::{
-    Energy, Estimate, Input, Inverter, Layout, Location, Module, MpptLimits, Occluder, Place,
-    Plane, PvString, ShadingTable, SkyViews, Sun, Weather, clear_weather, estimate_with,
-    sun_position, year, year_with,
+    Energy, Estimate, Input, Inverter, Layout, Location, Module, ModuleOptimizer, MpptLimits,
+    Occluder, Place, Plane, PvString, ShadingTable, SkyViews, Sun, Weather, clear_weather,
+    estimate_with, sun_position, year, year_with,
 };
 
 const QUARTER: i64 = 900;
@@ -44,7 +44,6 @@ fn row(azimuth: f64, count: u8) -> PvString {
                 tilt: 35.0,
                 azimuth,
             },
-            optimized: false,
             place: Some(Place {
                 centre: [1.2 * f64::from(m), 0.0, 5.0],
                 landscape: false,
@@ -53,6 +52,7 @@ fn row(azimuth: f64, count: u8) -> PvString {
         .collect();
     PvString {
         module: MODULE,
+        optimizers: vec![],
         modules,
         loss: 2.0,
     }
@@ -402,7 +402,12 @@ fn kept() -> [Change<'static>; 5] {
         ("the location", &|l| l.location = SYDNEY),
         ("a string's loss", &|l| first(l).loss = 5.0),
         ("a datasheet's electrics", &|l| first(l).module.vmp += 1.0),
-        ("an optimizer", &|l| first(l).modules[0].optimized = true),
+        ("an optimizer", &|l| {
+            first(l).optimizers = vec![ModuleOptimizer {
+                kind: adr_17(),
+                modules: vec![0],
+            }];
+        }),
         ("an input's limits", &|l| {
             l.inverters[0].inputs[0].limits = Some(MpptLimits {
                 max_current: 20.0,

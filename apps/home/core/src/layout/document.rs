@@ -114,8 +114,10 @@ pub(super) fn write_in(
 
 /// The core's strings of the document in `engine`, each a string it can store: on an input,
 /// of a type, with modules and a plane, then each of `current` never written into a document of
-/// its key, as it is. A string new to the core takes a fresh id; one in `current` keeps its
-/// optimized count, and the library type it names while its datasheet is unchanged. The
+/// its key, as it is. A string new to the core takes a fresh id; a typed one in `current` keeps
+/// its optimized count, a scene-wired one counts its modules' optimizers and takes its first
+/// optimized module's type; one in `current` keeps the library type it names while its
+/// datasheet is unchanged. The
 /// module type is the document's, by value: the library is left as it is.
 pub(super) fn derive(
     db: &Connection,
@@ -171,7 +173,16 @@ fn written_rows(
 
         let id = string_id(db, key, wired.id)?;
         let kept = current.iter().find(|string| string.id == id);
-        let optimized = kept.map_or(0, |string| string.wiring.optimized.min(modules));
+        // Scene-wired, its optimizers are its modules'; typed, it keeps its count, ADR 17's.
+        let (optimized, optimizer_type) = if wired.placed {
+            let count = u16::try_from(wired.optimized).unwrap_or(u16::MAX);
+
+            (count.min(modules), wired.optimizer_type)
+        } else {
+            let count = kept.map_or(0, |string| string.wiring.optimized.min(modules));
+
+            (count, None)
+        };
         let module_type = kept
             .filter(|string| string.wiring.datasheet == datasheet)
             .and_then(|string| string.wiring.module_type);
@@ -186,6 +197,7 @@ fn written_rows(
                 input,
                 modules,
                 optimized,
+                optimizer_type,
                 tilt,
                 azimuth,
                 loss: wired.loss,

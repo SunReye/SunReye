@@ -1,5 +1,6 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
+mod ac_circuits;
 mod alone;
 mod arms;
 mod auto_string;
@@ -11,6 +12,7 @@ mod checks;
 mod collide;
 mod delete;
 mod delete_point;
+mod devices;
 mod document;
 mod drag;
 mod draw_line;
@@ -34,6 +36,7 @@ mod items;
 mod kept;
 mod landing;
 mod lay_row;
+mod micro_inverters;
 mod module_fields;
 mod module_moves;
 mod module_places;
@@ -51,9 +54,11 @@ mod opening_edits;
 mod opening_look;
 mod opening_open_part;
 mod openings;
+mod optimizers;
 mod pick;
 mod place_dormer;
 mod place_roof;
+mod plant;
 mod read;
 mod ready_roofs;
 mod rectangle;
@@ -151,6 +156,11 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
+        | Derived::MicroInverterType { .. }
+        | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
@@ -179,6 +189,11 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
+        | Derived::MicroInverterType { .. }
+        | Derived::MicroInverter { .. }
+        | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

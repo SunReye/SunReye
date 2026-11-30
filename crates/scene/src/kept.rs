@@ -120,19 +120,39 @@ impl Kept {
     }
 }
 
-/// The string each module of `scene` is wired into.
-fn wired(scene: &Scene) -> BTreeMap<Id, Id> {
-    let strings = scene.strings.iter();
+/// A module's string and micro-inverter, where it has them: what its value takes from the scene
+/// beside its building.
+type Wires = (Option<Id>, Option<Id>);
 
-    strings
-        .flat_map(|string| string.modules.iter().map(|&module| (module, string.id)))
-        .collect()
+/// The string and the micro-inverter of each module of `scene` that has either.
+fn wired(scene: &Scene) -> BTreeMap<Id, Wires> {
+    let mut wired: BTreeMap<Id, Wires> = BTreeMap::new();
+
+    for string in &scene.strings {
+        for &module in &string.modules {
+            wired.entry(module).or_default().0 = Some(string.id);
+        }
+    }
+
+    for micro in &scene.micro_inverters {
+        for &module in &micro.modules {
+            wired.entry(module).or_default().1 = Some(micro.id);
+        }
+    }
+
+    wired
 }
 
-/// `value`, a module's, in the string `strung` wires module `id` into; any other as it is.
-fn strung_into(mut value: Derived, id: Id, strung: &BTreeMap<Id, Id>) -> Derived {
-    if let Derived::Module { string, .. } = &mut value {
-        *string = strung.get(&id).copied();
+/// `value`, a module's, with the string and micro-inverter `strung` gives module `id`; any other
+/// as it is.
+fn strung_into(mut value: Derived, id: Id, strung: &BTreeMap<Id, Wires>) -> Derived {
+    if let Derived::Module {
+        string,
+        micro_inverter,
+        ..
+    } = &mut value
+    {
+        (*string, *micro_inverter) = strung.get(&id).copied().unwrap_or_default();
     }
 
     value
@@ -141,7 +161,7 @@ fn strung_into(mut value: Derived, id: Id, strung: &BTreeMap<Id, Id>) -> Derived
 /// The modules in the buildings that stand as they were (`unchanged`), as `now` kept them, that
 /// the strings of `after` wire into other strings than before: all that wiring changes of them.
 fn rewired(
-    (was, strung): (&BTreeMap<Id, Id>, &BTreeMap<Id, Id>),
+    (was, strung): (&BTreeMap<Id, Wires>, &BTreeMap<Id, Wires>),
     unchanged: &BTreeSet<Id>,
     (after, now): (&Scene, &Kept),
 ) -> Vec<(Id, Derived)> {
@@ -165,8 +185,8 @@ fn rewired(
         .collect()
 }
 
-/// The string each module is wired into before a step and after it.
-type Wiring = (BTreeMap<Id, Id>, BTreeMap<Id, Id>);
+/// Each module's string and micro-inverter before a step and after it.
+type Wiring = (BTreeMap<Id, Wires>, BTreeMap<Id, Wires>);
 
 /// The meshes and values of `now` that differ from `then`, the building's modules in the strings
 /// their scene wires them into; `new` are the ids the scene holds.
@@ -264,8 +284,13 @@ fn drawn(building: &Building, scene: &Scene) -> Drawn {
     let mut reading = reading::whole(building, scene);
 
     for value in reading.derived.values_mut() {
-        if let Derived::Module { string, .. } = value {
-            *string = None;
+        if let Derived::Module {
+            string,
+            micro_inverter,
+            ..
+        } = value
+        {
+            (*string, *micro_inverter) = (None, None);
         }
     }
 

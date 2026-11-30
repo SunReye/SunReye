@@ -44,5 +44,10 @@
   <EditorValues values={view.values} {ontype} {onescape} />
 {/if}
 {#if view.menu !== undefined}
-  <EditorMenu menu={view.menu} toWire={view.toWire?.length ?? 0} {onact} />
+  <EditorMenu
+    menu={view.menu}
+    toWire={view.toWire?.length ?? 0}
+    microInverters={view.toWireKind === "microInverter"}
+    {onact}
+  />
 {/if}

@@ -72,8 +72,13 @@ export interface Shown {
     readonly gables: readonly Id[];
     readonly steps: readonly Id[];
   };
-  /** Wire's modules to wire, in the order they were selected (ADR 35): the page's own. */
+  /** Wire's modules to wire, in the order they were selected (ADR 35): the page's own. Or its
+   * micro-inverters to wire into AC circuits, never both (#972). */
   readonly toWire?: readonly Id[];
+  /** The things to wire are micro-inverters. */
+  readonly toWireKind?: "microInverter";
+  /** The modules under the micro-inverters to wire, in their order: drawn as modules to wire. */
+  readonly toWireModules?: readonly Id[];
   /** What a tap made an outer line, named beside the pointer. */
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }

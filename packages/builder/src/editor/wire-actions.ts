@@ -1,12 +1,16 @@
 // What the Wire mode is asked for (ADR 35 *Wiring a selection*, *Auto-stringing*, #960), from the
 // menu, the toolbar and the Strings level: the modules to wire wired into a string or a new one,
-// unwired or dropped, the modules in no string selected, and a roof face auto-strung.
+// unwired or dropped, the modules in no string selected, and a roof face auto-strung; the
+// micro-inverters to wire into an AC circuit or a new one, and those on no circuit selected
+// (#972).
 import type { Element, Engine, Hit, Id, Operation } from "@sunreye/scene";
 import { faceUnder } from "./roof.ts";
 import type { Filter } from "./filter.ts";
-import { facesOf, unwiredOf } from "./strings.ts";
+import { facesOf } from "./strings.ts";
+import { unwiredOf } from "./unwired.ts";
 
-/** Wires the modules to wire into string `id`. */
+/** Wires the modules to wire into string `id`, or the micro-inverters to wire into AC circuit
+ * `id`. */
 export type WireInto = `wire.into.${number}`;
 
 /** Auto-strings roof face `id`. */
@@ -18,7 +22,8 @@ export type WireAction =
   | "wire.new"
   | "wire.unwire"
   | "wire.drop"
-  | "wire.unwired";
+  | "wire.unwired"
+  | "wire.unwiredMicroInverters";
 
 export const isWireAction = (action: string): action is WireAction => action.startsWith("wire.");
 

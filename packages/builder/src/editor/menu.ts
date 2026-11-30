@@ -9,6 +9,7 @@ import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
+import type { DeviceAction } from "./device-actions.ts";
 import type { WireAction } from "./wire-actions.ts";
 
 /** What the menu offers for a selection. */
@@ -24,10 +25,10 @@ export type Verb =
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
 export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here";
 
-/** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the
- * Plan camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer
- * on a sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof from
- * lines, a step marked or the roof made. */
+/** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
+ * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
+ * sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof
+ * from lines, a step marked or the roof made. */
 export type Choice =
   | Verb
   | "alignView"
@@ -38,6 +39,7 @@ export type Choice =
   | Grounding
   | FaceModuling
   | WireAction
+  | DeviceAction
   | "step"
   | "makeRoof";
 
@@ -45,7 +47,8 @@ export interface Item {
   readonly action: Choice;
   /** Where it cannot be done: why. */
   readonly why?: Why;
-  /** The string a wiring item wires into, by its name. */
+  /** The string a wiring item wires into, or the optimizer or micro-inverter type it attaches, by
+   * its name. */
   readonly name?: string;
 }
 
@@ -98,6 +101,8 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "existingPv",
     "module",
     "moduleField",
+    "optimizer",
+    "microInverter",
     ...GROUND,
   ],
   properties: [],

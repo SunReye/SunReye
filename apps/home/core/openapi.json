@@ -672,6 +672,14 @@
         ],
         "type": "object"
       },
+      "Conversion": {
+        "description": "Whether an optimizer only lowers its modules' voltage, or lowers and raises it.",
+        "enum": [
+          "buck",
+          "buckAndBoost"
+        ],
+        "type": "string"
+      },
       "CorrectionList": {
         "description": "Every MPPT input any layout version wires a string to.",
         "properties": {
@@ -2088,6 +2096,127 @@
         ],
         "type": "object"
       },
+      "MicroInverterEntry": {
+        "additionalProperties": false,
+        "description": "One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter.",
+        "properties": {
+          "microInverter": {
+            "$ref": "#/components/schemas/MicroInverterType"
+          }
+        },
+        "required": [
+          "microInverter"
+        ],
+        "type": "object"
+      },
+      "MicroInverterInput": {
+        "additionalProperties": false,
+        "description": "One micro-inverter input's limits on a datasheet.",
+        "properties": {
+          "maxCurrent": {
+            "description": "Amperes.",
+            "format": "double",
+            "type": "number"
+          },
+          "maxVoltage": {
+            "description": "The most volts the input takes, above the window's top.",
+            "format": "double",
+            "type": "number"
+          },
+          "mpptMaxVoltage": {
+            "format": "double",
+            "type": "number"
+          },
+          "mpptMinVoltage": {
+            "description": "The MPPT window, in volts.",
+            "format": "double",
+            "type": "number"
+          },
+          "startVoltage": {
+            "description": "Volts.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mpptMinVoltage",
+          "mpptMaxVoltage",
+          "startVoltage",
+          "maxVoltage",
+          "maxCurrent"
+        ],
+        "type": "object"
+      },
+      "MicroInverterType": {
+        "additionalProperties": false,
+        "description": "One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one\ninput each.",
+        "properties": {
+          "acRating": {
+            "description": "Watts of AC output at its rating.",
+            "format": "double",
+            "type": "number"
+          },
+          "efficiency": {
+            "description": "Its weighted efficiency, in %.",
+            "format": "double",
+            "type": "number"
+          },
+          "inputs": {
+            "description": "One per module served, in the order its modules are attached.",
+            "items": {
+              "$ref": "#/components/schemas/MicroInverterInput"
+            },
+            "type": "array"
+          },
+          "madeIn": {
+            "description": "The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maker": {
+            "type": "string"
+          },
+          "makerCountry": {
+            "description": "The country of the maker's registered seat, ISO 3166-1 alpha-2.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maxOnCircuit": {
+            "description": "The most that may share one AC circuit (ADR 34).",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "modulesServed": {
+            "description": "1, 2 or 4.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tracking": {
+            "$ref": "#/components/schemas/Tracking",
+            "description": "Whether its modules run in series into one tracker, within its first input's limits as\nthe datasheet prints them, or each is tracked on its own input."
+          }
+        },
+        "required": [
+          "maker",
+          "model",
+          "modulesServed",
+          "inputs",
+          "tracking",
+          "acRating",
+          "efficiency",
+          "maxOnCircuit"
+        ],
+        "type": "object"
+      },
       "ModuleCatalogue": {
         "description": "The module catalogue's sheets, as the admin picks a datasheet to add as a module type.",
         "properties": {
@@ -2231,6 +2360,100 @@
           "id",
           "version",
           "status"
+        ],
+        "type": "object"
+      },
+      "OptimizerEntry": {
+        "additionalProperties": false,
+        "description": "One optimizer model (ADR 34): the type picking it adds. No profile reads an optimizer.",
+        "properties": {
+          "optimizer": {
+            "$ref": "#/components/schemas/OptimizerType"
+          }
+        },
+        "required": [
+          "optimizer"
+        ],
+        "type": "object"
+      },
+      "OptimizerType": {
+        "additionalProperties": false,
+        "description": "One optimizer model's datasheet values (ADR 34): it serves one, two or four modules.",
+        "properties": {
+          "conversion": {
+            "$ref": "#/components/schemas/Conversion"
+          },
+          "efficiency": {
+            "description": "Its weighted efficiency, in %.",
+            "format": "double",
+            "type": "number"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/Tracking",
+            "description": "How the inputs of one serving several modules run; one serving a module has one input."
+          },
+          "madeIn": {
+            "description": "The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maker": {
+            "type": "string"
+          },
+          "makerCountry": {
+            "description": "The country of the maker's registered seat, ISO 3166-1 alpha-2.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maxInputCurrent": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxInputPower": {
+            "description": "Watts it takes in all.",
+            "format": "double",
+            "type": "number"
+          },
+          "maxInputVoltage": {
+            "description": "Volts and amperes of one input as the datasheet prints them: with inputs in series, the\nmodules' together.",
+            "format": "double",
+            "type": "number"
+          },
+          "maxOutputCurrent": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxOutputVoltage": {
+            "description": "Volts and amperes.",
+            "format": "double",
+            "type": "number"
+          },
+          "model": {
+            "type": "string"
+          },
+          "modulesServed": {
+            "description": "1, 2 or 4.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "maker",
+          "model",
+          "modulesServed",
+          "maxInputVoltage",
+          "maxInputCurrent",
+          "maxInputPower",
+          "maxOutputVoltage",
+          "maxOutputCurrent",
+          "conversion",
+          "inputs",
+          "efficiency"
         ],
         "type": "object"
       },
@@ -3134,7 +3357,7 @@
       },
       "Sheet": {
         "additionalProperties": false,
-        "description": "The models one maker's datasheet prints: a module sheet's power classes, or its inverters and\nbatteries.",
+        "description": "The models one maker's datasheet prints: a module sheet's power classes, or its inverters,\nbatteries, optimizers and micro-inverters.",
         "properties": {
           "batteries": {
             "items": {
@@ -3155,9 +3378,21 @@
               "null"
             ]
           },
+          "microInverters": {
+            "items": {
+              "$ref": "#/components/schemas/MicroInverterEntry"
+            },
+            "type": "array"
+          },
           "modules": {
             "items": {
               "$ref": "#/components/schemas/Datasheet"
+            },
+            "type": "array"
+          },
+          "optimizers": {
+            "items": {
+              "$ref": "#/components/schemas/OptimizerEntry"
             },
             "type": "array"
           },
@@ -3491,6 +3726,14 @@
         ],
         "type": "object"
       },
+      "Tracking": {
+        "description": "Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each\nhas its own.",
+        "enum": [
+          "series",
+          "tracked"
+        ],
+        "type": "string"
+      },
       "Transport": {
         "description": "The wire framing on a connection's endpoint.",
         "enum": [
@@ -3722,6 +3965,17 @@
             "format": "int32",
             "minimum": 0,
             "type": "integer"
+          },
+          "optimizerType": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OptimizerType",
+                "description": "Their optimizer type, by value: its first optimized module's (ADR 34). None for a string\nwithout placed modules, whose optimizers are ADR 17's, 99 % and no limits."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tilt": {
             "description": "Degrees from horizontal.",

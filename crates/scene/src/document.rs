@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::devices::{Datasheet, Kind};
 use crate::ground::OnGround;
 use crate::items::{self, lying};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
@@ -128,6 +129,8 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     placed(document)?;
     fielded(document)?;
     strung(document)?;
+    devised(document)?;
+    circuited(document)?;
     grounded(document)
 }
 
@@ -183,6 +186,89 @@ fn strung(document: &Document) -> Result<(), Refusal> {
             .filter(|string| string.wired() && string.typed())
             .map(|string| string.id),
     )
+}
+
+/// Refuses what `attach` could not have made (ADR 34), kind by kind: a type a datasheet would
+/// not print, a device of a type the document lacks or serving a module it lacks, a module under
+/// two devices, and a device serving another number of modules than its type or modules its kind
+/// cannot serve where they are wired.
+fn devised(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let modules: Vec<Id> = scene
+        .buildings
+        .iter()
+        .flat_map(|building| &building.fields)
+        .flat_map(|field| &field.modules)
+        .map(|module| module.id)
+        .collect();
+
+    for (at, kind) in Kind::ALL.into_iter().enumerate() {
+        let devices = || kind.devices(scene).iter();
+        let served: Vec<Id> = devices()
+            .flat_map(|device| device.modules.clone())
+            .collect();
+        // Each kind's modules are held against its own and those of the kinds before it.
+        let held: Vec<Id> = Kind::ALL
+            .iter()
+            .take(at + 1)
+            .flat_map(|before| before.devices(scene))
+            .flat_map(|device| device.modules.clone())
+            .collect();
+
+        refuse(
+            Code::InvalidNumber,
+            kind.types(scene)
+                .into_iter()
+                .filter(|(_, datasheet)| datasheet.unphysical().is_some())
+                .map(|(id, _)| id),
+        )?;
+        refuse(
+            Code::UnknownId,
+            devices()
+                .map(|device| device.r#type)
+                .filter(|&id| kind.datasheet(scene, id).is_none())
+                .chain(served.iter().copied().filter(|id| !modules.contains(id))),
+        )?;
+        refuse(Code::DuplicateId, twice(&held))?;
+        refuse(
+            Code::MalformedDocument,
+            devices()
+                .filter(|device| {
+                    let wanted = kind.datasheet(scene, device.r#type).map(Datasheet::served);
+
+                    wanted != Some(device.modules.len())
+                        || !kind.misplaced(scene, &device.modules).is_empty()
+                })
+                .map(|device| device.id),
+        )?;
+    }
+
+    Ok(())
+}
+
+/// Refuses what `wire` could not have made of an AC circuit (ADR 34): a blank name, a
+/// micro-inverter the document lacks, and one on two circuits or twice on one.
+fn circuited(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let circuits = || scene.ac_circuits.iter();
+    let wired: Vec<Id> = circuits()
+        .flat_map(|circuit| circuit.micro_inverters.clone())
+        .collect();
+
+    refuse(
+        Code::InvalidName,
+        circuits()
+            .filter(|circuit| !scene::named(&circuit.name))
+            .map(|circuit| circuit.id),
+    )?;
+    refuse(
+        Code::UnknownId,
+        wired
+            .iter()
+            .copied()
+            .filter(|&id| !scene.micro_inverters.iter().any(|micro| micro.id == id)),
+    )?;
+    refuse(Code::DuplicateId, twice(&wired))
 }
 
 /// Refuses what stands on the ground where it could not have been added.

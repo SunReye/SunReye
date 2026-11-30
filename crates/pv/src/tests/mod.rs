@@ -1,3 +1,4 @@
+mod checks;
 mod clear_sky;
 mod device_types;
 mod diode;
@@ -5,9 +6,11 @@ mod estimate;
 mod fixtures;
 mod horizon;
 mod input;
-mod lint;
 mod loss_chain;
+mod micro_inverter;
+mod optimizer;
 mod perez;
+mod plant;
 mod profile;
 mod proof;
 mod shade;

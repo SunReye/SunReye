@@ -7,17 +7,19 @@ import type { Derived, Id, Reading } from "@sunreye/scene";
 import { pixelOf, type Camera, type Canvas, type Pixel } from "./camera.ts";
 import type { Seen } from "./cameras.ts";
 import type { Kind, Picked } from "./filter.ts";
+import { fittedOf, hungOf, type Fitted } from "./label-fitted.ts";
 import { placesOf, type Places } from "./label-places.ts";
 import type { Picks } from "./picks.ts";
 import { objectWords } from "./row-words.ts";
 import { Steady } from "./steady.ts";
 
-/** A module's string and its place in the wiring order (#961). */
+/** A module's string, or its micro-inverter's AC circuit, and its place in the wiring order
+ * (#961, #972). */
 export interface Wired {
   readonly name: string;
   /** From 1. */
   readonly place: number;
-  /** How many modules the string holds. */
+  /** How many modules the string holds, or micro-inverters the circuit. */
   readonly of: number;
 }
 
@@ -29,8 +31,11 @@ export interface Said {
   /** What the inspector calls it. */
   readonly name: string;
   readonly values?: Derived;
-  /** A module in a string: which, and where in its wiring order. */
+  /** A module in a string, or under a micro-inverter on an AC circuit: which, and where in its
+   * wiring order. */
   readonly wired?: Wired;
+  /** An optimizer, micro-inverter or AC circuit: its type and modules, or its micro-inverters. */
+  readonly fitted?: Fitted;
 }
 
 export interface Label {
@@ -49,19 +54,38 @@ interface Strung {
   readonly corners: Places["corners"];
 }
 
-/** A module's string and place in it, as `reading` reads the string; none where it is in none. */
+/** Where `one` stands among `all`, by name, from 1. */
+const placed = (name: string, all: readonly Id[], one: Id): Wired => ({
+  name,
+  place: all.indexOf(one) + 1,
+  of: all.length,
+});
+
+/** Micro-inverter `micro`'s AC circuit and its place there, as `reading` reads them. */
+function circuitedOf(micro: Id, reading: Reading | undefined): Wired | undefined {
+  const under = reading?.derived.get(micro);
+  const id = under?.kind === "microInverter" ? under.acCircuit : undefined;
+  const circuit = id === undefined ? undefined : reading?.derived.get(id);
+
+  return circuit?.kind === "acCircuit"
+    ? placed(circuit.name, circuit.microInverters, micro)
+    : undefined;
+}
+
+/** A module's string and its place in it, or, under a micro-inverter, the AC circuit that is
+ * on and its place there (#972), as `reading` reads them; none where it is in none. */
 function wiredOf(
   id: Id,
   values: Derived | undefined,
   reading: Reading | undefined,
 ): Wired | undefined {
-  if (values?.kind !== "module" || values.string === undefined) return undefined;
+  if (values?.kind !== "module") return undefined;
 
-  const string = reading?.derived.get(values.string);
+  if (values.microInverter !== undefined) return circuitedOf(values.microInverter, reading);
 
-  if (string?.kind !== "string") return undefined;
+  const string = values.string === undefined ? undefined : reading?.derived.get(values.string);
 
-  return { name: string.name, place: string.modules.indexOf(id) + 1, of: string.modules.length };
+  return string?.kind === "string" ? placed(string.name, string.modules, id) : undefined;
 }
 
 /** A box on a canvas, in pixels. */
@@ -172,12 +196,14 @@ export class Labels {
       const values = picks.reading?.derived.get(id);
       const named = objectWords(values === undefined ? { kind } : { kind, values });
       const wired = wiredOf(id, values, picks.reading);
+      const fitted = fittedOf(values, picks.reading);
 
       const says: Said = {
         kind,
         name: named,
         ...(values !== undefined && { values }),
         ...(wired !== undefined && { wired }),
+        ...(fitted !== undefined && { fitted }),
       };
 
       return at === undefined ? [] : [{ id, says, at, x: steady.follow(String(id), at[0]) }];
@@ -192,26 +218,21 @@ export class Labels {
     };
   }
 
-  /** The string the Strings level picked: its label at its first module, and the corners round
-   * the module, where it has one placed. */
+  /** The string or AC circuit the Strings level picked: its label at its first module, and the
+   * corners round the module, where it has one placed. */
   #string(camera: Camera, canvas: Canvas, steady: Steady): Strung | undefined {
     const { picks, string, reading } = this.#from;
     const id = string();
+    const hung = id === undefined ? undefined : hungOf(id, reading);
 
-    if (id === undefined) return undefined;
+    if (id === undefined || hung === undefined) return undefined;
 
-    const values = reading([id])?.derived.get(id);
-    const [first] = values?.kind === "string" ? values.modules : [];
-
-    if (values?.kind !== "string" || first === undefined) return undefined;
-
+    const { first, says } = hung;
     const places = placesOf([first], reading([first]), (at) => picks.known.elementOf(at));
     const top = places.tops.get(first);
     const at = top && pixelOf(camera, canvas, top);
 
     if (at === undefined) return undefined;
-
-    const says: Said = { kind: "string", name: values.name, values };
 
     return {
       corners: places.corners,

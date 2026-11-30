@@ -11,6 +11,7 @@ use crate::modules::{Carrier, Orientation};
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
 use sunreye_catalogue::modules::Datasheet;
+use sunreye_pv::{MicroInverterType, OptimizerType};
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
 /// counter-clockwise seen from outside.
@@ -236,6 +237,27 @@ pub enum Derived {
     Fence { fence: Fence },
     /// A module type, as the document carries it.
     ModuleType { datasheet: Datasheet },
+    /// An optimizer type, as the document carries it (ADR 34).
+    OptimizerType { datasheet: OptimizerType },
+    /// An optimizer (ADR 34): its type and its modules, in the order attached.
+    Optimizer { r#type: Id, modules: Vec<Id> },
+    /// A micro-inverter type, as the document carries it (ADR 34).
+    MicroInverterType { datasheet: MicroInverterType },
+    /// A micro-inverter (ADR 34): its type, its modules in the order attached, and the AC circuit
+    /// it is wired into, where it is.
+    #[serde(rename_all = "camelCase")]
+    MicroInverter {
+        r#type: Id,
+        modules: Vec<Id>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ac_circuit: Option<Id>,
+    },
+    /// An AC circuit (ADR 34): its name and its micro-inverters in wiring order.
+    #[serde(rename_all = "camelCase")]
+    AcCircuit {
+        name: String,
+        micro_inverters: Vec<Id>,
+    },
     /// A module field (ADR 34): what it lies on, the type of its modules and the orientation a
     /// new one takes, and whether its carrier is gone.
     #[serde(rename_all = "camelCase")]
@@ -258,6 +280,9 @@ pub enum Derived {
         /// The string it is wired into, where it is (ADR 34).
         #[serde(skip_serializing_if = "Option::is_none")]
         string: Option<Id>,
+        /// The micro-inverter it is under, where it is (ADR 34).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        micro_inverter: Option<Id>,
         #[serde(skip_serializing_if = "Option::is_none")]
         corner: Option<[f64; 3]>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -353,9 +378,36 @@ pub enum Code {
     LackingInput,
     /// A warning: a string names no inverter or no input.
     OnNoInput,
+    /// A warning: an optimizer's modules' open-circuit voltage at −10 °C on one of its inputs
+    /// exceeds its maximum input voltage.
+    OptimizerOverInputVoltage,
+    /// A warning: its modules' short-circuit current exceeds its maximum input current.
+    OptimizerOverInputCurrent,
+    /// A warning: its modules' peak power exceeds its maximum input power.
+    OptimizerOverInputPower,
+    /// A warning: a micro-inverter's modules' open-circuit voltage at −10 °C on one of its inputs
+    /// exceeds the input's maximum voltage.
+    MicroInverterOverInputVoltage,
+    /// A warning: a micro-inverter's module's short-circuit current exceeds its input's maximum.
+    MicroInverterOverInputCurrent,
+    /// A warning: its modules' open-circuit voltage at −10 °C on one input stays under its start
+    /// voltage.
+    MicroInverterUnderStartVoltage,
+    /// A warning: its modules' maximum-power voltage at a 70 °C cell lies under its input's
+    /// window.
+    MicroInverterUnderWindow,
+    /// A warning: its modules' maximum-power voltage at −10 °C lies over its input's window.
+    MicroInverterOverWindow,
+    /// A warning: a micro-inverter is on no AC circuit.
+    MicroInverterOnNoCircuit,
+    /// A warning: an AC circuit holds more micro-inverters than the smallest "most on one
+    /// circuit" among their types.
+    OverCircuitCount,
     /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
     /// `nearby`.
     DragRunning,
+    /// Attach's modules would be in two strings, or in a string and in none, under one optimizer.
+    AcrossStrings,
     /// A document names one id twice.
     DuplicateId,
     /// A fixed face is not edited: changing it means tracing it again.
@@ -376,6 +428,14 @@ pub enum Code {
     MalformedDocument,
     /// A string would run through modules of a second module type (ADR 34).
     MixedModuleType,
+    /// Attach would leave modules over: their count is no multiple of what the type serves.
+    ModulesLeftOver,
+    /// Attach names a module that already has an optimizer or a micro-inverter.
+    ModuleHasDevice,
+    /// Wire names a module under a micro-inverter: it is in no string.
+    ModuleHasMicroInverter,
+    /// Attach names a module already in a string, for a micro-inverter.
+    ModuleWired,
     /// An overhang under zero.
     NegativeOverhang,
     /// A face without a base edge has no pitch to set.
@@ -456,8 +516,10 @@ pub struct Warning {
 
 /// A datasheet limit the plant is over (ADR 34); it warns and never refuses.
 ///
-/// `ids` are the strings it concerns, those in parallel on an input for the input's; `device` and
-/// `input` are where they are wired, as far as they name them.
+/// `ids` are the strings it concerns, those in parallel on an input for the input's; an
+/// optimizer's string and the optimizer; a micro-inverter's AC circuit and the micro-inverter, or
+/// the micro-inverter alone on none; an AC circuit. `device` and `input` are where strings are
+/// wired, as far as they name them.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[cfg_attr(test, derive(serde::Deserialize))]
 #[serde(rename_all = "camelCase")]
@@ -468,7 +530,7 @@ pub struct Check {
     pub device: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input: Option<u32>,
-    /// Volts or amperes, as the limit is.
+    /// Volts, amperes or watts, as the limit is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub figure: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]

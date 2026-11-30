@@ -28,6 +28,11 @@ export interface components {
              */
             readonly usableCapacity: number;
         };
+        /**
+         * @description Whether an optimizer only lowers its modules' voltage, or lowers and raises it.
+         * @enum {string}
+         */
+        readonly Conversion: "buck" | "buckAndBoost";
         /** @description A PV module model's datasheet values. */
         readonly Datasheet: {
             /** Format: int32 */
@@ -120,6 +125,70 @@ export interface components {
              */
             readonly document: string;
         };
+        /** @description One micro-inverter input's limits on a datasheet. */
+        readonly MicroInverterInput: {
+            /**
+             * Format: double
+             * @description Amperes.
+             */
+            readonly maxCurrent: number;
+            /**
+             * Format: double
+             * @description The most volts the input takes, above the window's top.
+             */
+            readonly maxVoltage: number;
+            /** Format: double */
+            readonly mpptMaxVoltage: number;
+            /**
+             * Format: double
+             * @description The MPPT window, in volts.
+             */
+            readonly mpptMinVoltage: number;
+            /**
+             * Format: double
+             * @description Volts.
+             */
+            readonly startVoltage: number;
+        };
+        /**
+         * @description One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one
+         *     input each.
+         */
+        readonly MicroInverterType: {
+            /**
+             * Format: double
+             * @description Watts of AC output at its rating.
+             */
+            readonly acRating: number;
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            readonly efficiency: number;
+            /** @description One per module served, in the order its modules are attached. */
+            readonly inputs: readonly components["schemas"]["MicroInverterInput"][];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            readonly madeIn?: string | null;
+            readonly maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            readonly makerCountry?: string | null;
+            /**
+             * Format: int32
+             * @description The most that may share one AC circuit (ADR 34).
+             */
+            readonly maxOnCircuit: number;
+            readonly model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            readonly modulesServed: number;
+            /**
+             * @description Whether its modules run in series into one tracker, within its first input's limits as
+             *     the datasheet prints them, or each is tracked on its own input.
+             */
+            readonly tracking: components["schemas"]["Tracking"];
+        };
         readonly ModuleType: components["schemas"]["Datasheet"] & {
             /**
              * Format: int32
@@ -147,6 +216,48 @@ export interface components {
              */
             readonly startVoltage: number;
         };
+        /** @description One optimizer model's datasheet values (ADR 34): it serves one, two or four modules. */
+        readonly OptimizerType: {
+            readonly conversion: components["schemas"]["Conversion"];
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            readonly efficiency: number;
+            /** @description How the inputs of one serving several modules run; one serving a module has one input. */
+            readonly inputs: components["schemas"]["Tracking"];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            readonly madeIn?: string | null;
+            readonly maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            readonly makerCountry?: string | null;
+            /** Format: double */
+            readonly maxInputCurrent: number;
+            /**
+             * Format: double
+             * @description Watts it takes in all.
+             */
+            readonly maxInputPower: number;
+            /**
+             * Format: double
+             * @description Volts and amperes of one input as the datasheet prints them: with inputs in series, the
+             *     modules' together.
+             */
+            readonly maxInputVoltage: number;
+            /** Format: double */
+            readonly maxOutputCurrent: number;
+            /**
+             * Format: double
+             * @description Volts and amperes.
+             */
+            readonly maxOutputVoltage: number;
+            readonly model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            readonly modulesServed: number;
+        };
         /** @description Modules in series on one plane; strings on one MPPT input are in parallel. */
         readonly PvString: components["schemas"]["Wiring"] & {
             /**
@@ -155,6 +266,12 @@ export interface components {
              */
             readonly id: number;
         };
+        /**
+         * @description Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
+         *     has its own.
+         * @enum {string}
+         */
+        readonly Tracking: "series" | "tracked";
         /**
          * @description The inverter and battery types a version's devices carry, by device id, copied by value
          *     (ADR 27). Stored as this JSON, which refuses a member this build does not know (ADR 25).
@@ -223,6 +340,7 @@ export interface components {
              * @description How many of its modules have an optimizer.
              */
             readonly optimized: number;
+            readonly optimizerType?: components["schemas"]["OptimizerType"] | null;
             /**
              * Format: double
              * @description Degrees from horizontal.
@@ -237,13 +355,18 @@ export interface components {
     pathItems: never;
 }
 export type BatteryType = components['schemas']['BatteryType'];
+export type Conversion = components['schemas']['Conversion'];
 export type Datasheet = components['schemas']['Datasheet'];
 export type InverterType = components['schemas']['InverterType'];
 export type Layout = components['schemas']['Layout'];
 export type LayoutChange = components['schemas']['LayoutChange'];
+export type MicroInverterInput = components['schemas']['MicroInverterInput'];
+export type MicroInverterType = components['schemas']['MicroInverterType'];
 export type ModuleType = components['schemas']['ModuleType'];
 export type MpptInput = components['schemas']['MpptInput'];
+export type OptimizerType = components['schemas']['OptimizerType'];
 export type PvString = components['schemas']['PvString'];
+export type Tracking = components['schemas']['Tracking'];
 export type Types = components['schemas']['Types'];
 export type Warning = components['schemas']['Warning'];
 export type Wiring = components['schemas']['Wiring'];

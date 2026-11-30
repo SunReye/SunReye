@@ -8,10 +8,11 @@ use parry3d_f64::math::Vector;
 use parry3d_f64::partitioning::TraversalAction;
 use parry3d_f64::query::Ray as Cast;
 
+use crate::devices::{self, Kind};
 use crate::flat::{self, NEAR};
 use crate::kept::{Kept, Surfaces};
 use crate::scene::{Building, Part, Scene};
-use crate::{Code, Id, Refusal, roof};
+use crate::{Code, Id, Refusal, ac_circuits, roof};
 
 /// A ray in the scene: where it starts and the way it runs, x, y, z.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -39,6 +40,15 @@ pub struct Hit {
     /// On a module: its field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<Id>,
+    /// On a module: its optimizer, where it has one (ADR 34), drawn as a marker on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub optimizer: Option<Id>,
+    /// On a module: its micro-inverter, where it has one (ADR 34), drawn as a marker on it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub micro_inverter: Option<Id>,
+    /// On a module under a micro-inverter: the AC circuit that is wired into, where it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ac_circuit: Option<Id>,
 }
 
 /// What kind of element a ray strikes: only these have a surface.
@@ -114,7 +124,18 @@ pub fn struck(
 
         // Of hits equally near, the first building's.
         if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
-            nearest = Some((distance, hit(building, ray, distance, owner)));
+            let mut hit = hit(building, ray, distance, owner);
+
+            hit.optimizer = devices::of(scene, Kind::Optimizer, hit.id)
+                .filter(|_| hit.kind == Struck::Module)
+                .map(|optimizer| optimizer.id);
+            hit.micro_inverter = devices::of(scene, Kind::MicroInverter, hit.id)
+                .filter(|_| hit.kind == Struck::Module)
+                .map(|micro| micro.id);
+            hit.ac_circuit = hit
+                .micro_inverter
+                .and_then(|micro| ac_circuits::of(scene, micro));
+            nearest = Some((distance, hit));
         }
     }
 
@@ -153,6 +174,9 @@ fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
         ],
         wall_spot: None,
         field: None,
+        optimizer: None,
+        micro_inverter: None,
+        ac_circuit: None,
     }
 }
 
@@ -249,6 +273,9 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         at,
         wall_spot,
         field,
+        optimizer: None,
+        micro_inverter: None,
+        ac_circuit: None,
     }
 }
 

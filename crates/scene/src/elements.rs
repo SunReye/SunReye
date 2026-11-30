@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::devices::Kind as DeviceKind;
 use crate::ground::ObstacleKind;
 use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
@@ -68,11 +69,16 @@ pub enum Kind {
     CarPlace,
     Fence,
     ModuleType,
+    OptimizerType,
+    Optimizer,
+    MicroInverterType,
+    MicroInverter,
     ModuleField,
     Module,
     /// A string (ADR 34).
     #[serde(rename = "string")]
     PvString,
+    AcCircuit,
 }
 
 /// Every element of `scene`, by id.
@@ -118,20 +124,60 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         name: Some(module_type.datasheet.name.clone()),
         field: None,
     }));
-    elements.extend(scene.strings.iter().map(|string| Element {
-        id: string.id,
-        kind: Kind::PvString,
-        building: string.id,
+    elements.extend(devices(scene));
+    elements.extend(wirings(scene));
+    elements.sort_unstable_by_key(|element| element.id);
+
+    elements
+}
+
+/// The device types of `scene`, each named by its maker and model, and its devices.
+fn devices(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
+    DeviceKind::ALL.into_iter().flat_map(|kind| {
+        let (type_kind, device_kind) = match kind {
+            DeviceKind::Optimizer => (Kind::OptimizerType, Kind::Optimizer),
+            DeviceKind::MicroInverter => (Kind::MicroInverterType, Kind::MicroInverter),
+        };
+        let types = kind
+            .types(scene)
+            .into_iter()
+            .map(move |(id, datasheet)| Element {
+                name: Some(datasheet.name()),
+                ..alone(id, type_kind)
+            });
+        let devices = kind.devices(scene).iter();
+
+        types.chain(devices.map(move |held| alone(held.id, device_kind)))
+    })
+}
+
+/// The strings and AC circuits of `scene`, each named.
+fn wirings(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
+    let strings = scene.strings.iter().map(|string| Element {
+        name: Some(string.name.clone()),
+        ..alone(string.id, Kind::PvString)
+    });
+    let circuits = scene.ac_circuits.iter().map(|circuit| Element {
+        name: Some(circuit.name.clone()),
+        ..alone(circuit.id, Kind::AcCircuit)
+    });
+
+    strings.chain(circuits)
+}
+
+/// An element of no building, naming itself as its building, as a string does.
+const fn alone(id: Id, kind: Kind) -> Element {
+    Element {
+        id,
+        kind,
+        building: id,
         part: None,
         standing: None,
         opening: None,
         obstacle: None,
-        name: Some(string.name.clone()),
+        name: None,
         field: None,
-    }));
-    elements.sort_unstable_by_key(|element| element.id);
-
-    elements
+    }
 }
 
 /// The elements of `building`.

@@ -9,7 +9,7 @@ pub mod laying;
 pub mod moving;
 pub mod serpentine;
 pub mod settle;
-mod sheet;
+pub mod sheet;
 pub mod sizing;
 
 pub use sheet::Sheet;

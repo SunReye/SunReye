@@ -15,13 +15,15 @@ import type { Kept } from "../../../../../../packages/builder/src/editor/session
 import {
   Editor,
   type Modifiers,
-  type Opening,
   type PointerInput,
   type Store,
   type Unkept,
 } from "../../../../../../packages/builder/src/editor/editor.ts";
 import { observed, type Call } from "../../../../../../packages/builder/src/editor/observed.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
+import type { Benched } from "./opened.harness.ts";
+
+export type { Benched } from "./opened.harness.ts";
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(
@@ -101,12 +103,6 @@ export interface Bench {
   readonly idle: () => void;
 }
 
-/** What a test may open an editor with beside its document. */
-export type Benched = Partial<
-  Pick<Opening, "canvases" | "views" | "filters" | "drafts" | "library" | "devices">
->;
-
-/** An editor on a fresh engine, opened on `document` where one is stored. */
 /** A store that asks the test for each Save's answer, noting each in `asked`. */
 const storeAsking = (asked: Asked[]): Store => ({
   save: (change) => {
@@ -124,6 +120,7 @@ const storeAsking = (asked: Asked[]): Store => ({
   },
 });
 
+/** An editor on a fresh engine, opened on `document` where one is stored. */
 export function bench(document?: string, opening: Benched = {}): Bench {
   const engine = openEngine(instance.exports);
   const calls: Call[] = [];

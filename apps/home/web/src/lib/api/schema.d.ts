@@ -1305,6 +1305,11 @@ export interface components {
         Connections: {
             connections: components["schemas"]["Connection"][];
         };
+        /**
+         * @description Whether an optimizer only lowers its modules' voltage, or lowers and raises it.
+         * @enum {string}
+         */
+        Conversion: "buck" | "buckAndBoost";
         /** @description Every MPPT input any layout version wires a string to. */
         CorrectionList: {
             inputs: components["schemas"]["InputCorrection"][];
@@ -1877,6 +1882,74 @@ export interface components {
             /** @description `connection`, `device`, `index`, `location`, `viewer`, `token`, `topology`, `enable`, `profile`, `tariff`, `layout` or `investment`. */
             subject: string;
         };
+        /** @description One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter. */
+        MicroInverterEntry: {
+            microInverter: components["schemas"]["MicroInverterType"];
+        };
+        /** @description One micro-inverter input's limits on a datasheet. */
+        MicroInverterInput: {
+            /**
+             * Format: double
+             * @description Amperes.
+             */
+            maxCurrent: number;
+            /**
+             * Format: double
+             * @description The most volts the input takes, above the window's top.
+             */
+            maxVoltage: number;
+            /** Format: double */
+            mpptMaxVoltage: number;
+            /**
+             * Format: double
+             * @description The MPPT window, in volts.
+             */
+            mpptMinVoltage: number;
+            /**
+             * Format: double
+             * @description Volts.
+             */
+            startVoltage: number;
+        };
+        /**
+         * @description One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one
+         *     input each.
+         */
+        MicroInverterType: {
+            /**
+             * Format: double
+             * @description Watts of AC output at its rating.
+             */
+            acRating: number;
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            efficiency: number;
+            /** @description One per module served, in the order its modules are attached. */
+            inputs: components["schemas"]["MicroInverterInput"][];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            madeIn?: string | null;
+            maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            makerCountry?: string | null;
+            /**
+             * Format: int32
+             * @description The most that may share one AC circuit (ADR 34).
+             */
+            maxOnCircuit: number;
+            model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            modulesServed: number;
+            /**
+             * @description Whether its modules run in series into one tracker, within its first input's limits as
+             *     the datasheet prints them, or each is tracked on its own input.
+             */
+            tracking: components["schemas"]["Tracking"];
+        };
         /** @description The module catalogue's sheets, as the admin picks a datasheet to add as a module type. */
         ModuleCatalogue: {
             sheets: components["schemas"]["Sheet"][];
@@ -1943,6 +2016,52 @@ export interface components {
             id: string;
             status: components["schemas"]["Status"];
             version: string;
+        };
+        /** @description One optimizer model (ADR 34): the type picking it adds. No profile reads an optimizer. */
+        OptimizerEntry: {
+            optimizer: components["schemas"]["OptimizerType"];
+        };
+        /** @description One optimizer model's datasheet values (ADR 34): it serves one, two or four modules. */
+        OptimizerType: {
+            conversion: components["schemas"]["Conversion"];
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            efficiency: number;
+            /** @description How the inputs of one serving several modules run; one serving a module has one input. */
+            inputs: components["schemas"]["Tracking"];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            madeIn?: string | null;
+            maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            makerCountry?: string | null;
+            /** Format: double */
+            maxInputCurrent: number;
+            /**
+             * Format: double
+             * @description Watts it takes in all.
+             */
+            maxInputPower: number;
+            /**
+             * Format: double
+             * @description Volts and amperes of one input as the datasheet prints them: with inputs in series, the
+             *     modules' together.
+             */
+            maxInputVoltage: number;
+            /** Format: double */
+            maxOutputCurrent: number;
+            /**
+             * Format: double
+             * @description Volts and amperes.
+             */
+            maxOutputVoltage: number;
+            model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            modulesServed: number;
         };
         /**
          * @description How a write ended.
@@ -2293,15 +2412,17 @@ export interface components {
             path: string;
         };
         /**
-         * @description The models one maker's datasheet prints: a module sheet's power classes, or its inverters and
-         *     batteries.
+         * @description The models one maker's datasheet prints: a module sheet's power classes, or its inverters,
+         *     batteries, optimizers and micro-inverters.
          */
         Sheet: {
             batteries?: components["schemas"]["BatteryEntry"][];
             inverters?: components["schemas"]["InverterEntry"][];
             /** @description A module sheet names its maker and series; an inverter or battery type names its own. */
             maker?: string | null;
+            microInverters?: components["schemas"]["MicroInverterEntry"][];
             modules?: components["schemas"]["Datasheet"][];
+            optimizers?: components["schemas"]["OptimizerEntry"][];
             series?: string | null;
             source: components["schemas"]["Source"];
         };
@@ -2419,6 +2540,12 @@ export interface components {
             points: components["schemas"]["PointView"][];
         };
         /**
+         * @description Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
+         *     has its own.
+         * @enum {string}
+         */
+        Tracking: "series" | "tracked";
+        /**
          * @description The wire framing on a connection's endpoint.
          * @enum {string}
          */
@@ -2526,6 +2653,7 @@ export interface components {
              * @description How many of its modules have an optimizer.
              */
             optimized: number;
+            optimizerType?: components["schemas"]["OptimizerType"] | null;
             /**
              * Format: double
              * @description Degrees from horizontal.

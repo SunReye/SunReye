@@ -1,6 +1,9 @@
+use std::iter::Peekable;
+
 use serde::Deserialize;
 use sunreye_pv::{Unwired, cut_strings};
 
+use crate::devices::{self, Kind};
 use crate::draft::Draft;
 use crate::modules::serpentine::serpentine;
 use crate::scene::Scene;
@@ -9,9 +12,11 @@ use crate::{Code, Id, Refusal, modules};
 
 /// Wires a roof face's unwired modules into new strings at once (ADR 31, ADR 35).
 ///
-/// Each field on it apart, in a serpentine, cut by `pv` over the free inputs of the first
-/// inverter that lists its inputs; without one, into one string on no input. It never changes a
-/// wired module.
+/// Each field on it apart, in a serpentine, cut by `pv` over the free inputs of the first inverter
+/// that lists its inputs; without one, into one string on no input. It never changes a wired module
+/// or one under a micro-inverter. An optimizer's modules follow its first in the serpentine and go
+/// into one string whole: a string the cut leaves no room in for one ends short, and passes it to
+/// the next (ADR 34).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AutoString {
@@ -51,23 +56,25 @@ impl AutoString {
                     .map(sunreye_catalogue::modules::Datasheet::model),
             })
             .collect();
-        let taken = strings::inputs_taken(draft.scene, device);
-        let cuts = cut_strings(&groups, &limits, &taken);
+        let busy = strings::inputs_taken(draft.scene, device);
+        let cuts = cut_strings(&groups, &limits, &busy);
 
         if cuts.iter().all(|cut| cut.strings.is_empty()) {
             return Err(refuse(Code::NoFreeInput));
         }
 
         for (run, cut) in runs.iter().zip(cuts) {
-            let mut left = run.modules.iter().copied();
+            let mut left = devices::units(draft.scene, &run.modules)
+                .into_iter()
+                .peekable();
 
             for made in &cut.strings {
-                let modules = left.by_ref().take(made.modules).collect();
+                let modules = taken(&mut left, made.modules);
 
                 strung(draft, run, Some((device, made.input)), modules);
             }
 
-            left_over(draft, cut.strings.is_empty(), left.collect());
+            left_over(draft, cut.strings.is_empty(), left.flatten().collect());
         }
 
         Ok(())
@@ -86,15 +93,39 @@ impl AutoString {
             .fields
             .iter()
             .filter(|field| field.face() == (part, self.face));
-        let runs = fields.map(|field| Run {
-            module_type: field.module_type,
-            modules: serpentine(field, &scene.module_types, |module| {
+        let runs = fields.map(|field| {
+            let unwired = serpentine(field, &scene.module_types, |module| {
                 strings::of(scene, module).is_none()
-            }),
+                    && devices::of(scene, Kind::MicroInverter, module).is_none()
+            });
+            // An optimizer reaching past this field's unwired modules is not this run's to wire.
+            let whole = |module: &Id| {
+                devices::of(scene, Kind::Optimizer, *module)
+                    .is_none_or(|held| held.modules.iter().all(|one| unwired.contains(one)))
+            };
+
+            Run {
+                module_type: field.module_type,
+                modules: devices::together(scene, &unwired)
+                    .into_iter()
+                    .filter(whole)
+                    .collect(),
+            }
         });
 
         Ok(runs.filter(|run| !run.modules.is_empty()).collect())
     }
+}
+
+/// The modules of the next of `units` that `room` modules hold, each unit whole.
+fn taken(units: &mut Peekable<impl Iterator<Item = Vec<Id>>>, room: usize) -> Vec<Id> {
+    let mut modules: Vec<Id> = Vec::new();
+
+    while let Some(unit) = units.next_if(|unit| modules.len() + unit.len() <= room) {
+        modules.extend(unit);
+    }
+
+    modules
 }
 
 /// Warns of the modules `left` in no string: no input reached their field, where `unreached`,

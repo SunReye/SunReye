@@ -114,6 +114,7 @@ async fn plant(inverters: &[(DeviceId, Option<f64>)]) -> Plant {
                 input: 1,
                 modules: 16,
                 optimized: 0,
+                optimizer_type: None,
                 tilt: 35.0,
                 azimuth: 0.0,
                 loss: 2.0,

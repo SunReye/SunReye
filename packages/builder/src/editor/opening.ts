@@ -1,6 +1,6 @@
 // What an editor is opened on (#908): an engine of its own, the host's clock, store, filters
 // and canvases, the stored document and where the browser keeps the last views.
-import type { Datasheet, Engine } from "@sunreye/scene";
+import type { Datasheet, Engine, MicroInverterType, OptimizerType } from "@sunreye/scene";
 import type { Drafts } from "./draft.ts";
 import type { Filter } from "./filter.ts";
 import type { Inverter } from "./strings.ts";
@@ -35,6 +35,10 @@ export interface Opening {
   readonly views?: Keeping;
   /** The module types the Modules level offers to add by value: the core's library. */
   readonly library?: readonly Datasheet[];
+  /** The optimizer types the Modules level offers to add by value: the catalogue's. */
+  readonly optimizers?: readonly OptimizerType[];
+  /** The micro-inverter types the Modules level offers to add by value: the catalogue's. */
+  readonly microInverters?: readonly MicroInverterType[];
   /** The plant's inverters a string may be wired to, pending ones included, each with its
    * profile's limits, handed to the engine at load (ADR 34). */
   readonly devices?: readonly Inverter[];

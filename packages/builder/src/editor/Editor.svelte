@@ -27,6 +27,8 @@
     cameras = "one",
     garage,
     library,
+    optimizers,
+    microInverters,
     devices,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
@@ -46,6 +48,10 @@
     garage?: Garage | undefined;
     /** The module types the Modules level offers to add by value. */
     library?: Opening["library"];
+    /** The optimizer types the Modules level offers to add by value. */
+    optimizers?: Opening["optimizers"];
+    /** The micro-inverter types the Modules level offers to add by value. */
+    microInverters?: Opening["microInverters"];
     /** The plant's inverters, pending ones included, the Strings level wires strings to. */
     devices?: Opening["devices"];
   } = $props();
@@ -91,6 +97,8 @@
       stored,
       cameras,
       library,
+      optimizers,
+      microInverters,
       devices,
     }));
 
@@ -100,6 +108,8 @@
       filters: opening.filters,
       ...(opening.levels !== undefined && { levels: opening.levels }),
       ...(opening.library !== undefined && { library: opening.library }),
+      ...(opening.optimizers !== undefined && { optimizers: opening.optimizers }),
+      ...(opening.microInverters !== undefined && { microInverters: opening.microInverters }),
       ...(opening.devices !== undefined && { devices: opening.devices }),
       canvases: LAYOUTS[opening.cameras],
       kept: `sunreye.editor.views.${opening.cameras}`,

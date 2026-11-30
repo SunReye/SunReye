@@ -19,6 +19,7 @@
     "module.d.ts",
     "opening.d.ts",
     "operation.d.ts",
+    "plant.d.ts",
     "points.d.ts",
     "property.d.ts",
     "roof-item.d.ts",

@@ -8,6 +8,7 @@ import type { FaceCount } from "./strings.ts";
 
 const WORDS = {
   above_wall_top: m.editor_refusal_above_wall_top,
+  across_strings: m.editor_refusal_across_strings,
   collapsing_face: m.editor_refusal_collapsing_face,
   crossing_face: m.editor_refusal_crossing_face,
   crossed_setback: m.editor_refusal_crossed_setback,
@@ -24,6 +25,10 @@ const WORDS = {
   invalid_number: m.editor_refusal_invalid_number,
   malformed_document: m.editor_refusal_malformed_document,
   mixed_module_type: m.editor_refusal_mixed_module_type,
+  module_has_device: m.editor_refusal_module_has_device,
+  module_has_micro_inverter: m.editor_refusal_module_has_micro_inverter,
+  module_wired: m.editor_refusal_module_wired,
+  modules_left_over: m.editor_refusal_modules_left_over,
   negative_overhang: m.editor_refusal_negative_overhang,
   no_base_edge: m.editor_refusal_no_base_edge,
   no_drag: m.editor_refusal_no_drag,

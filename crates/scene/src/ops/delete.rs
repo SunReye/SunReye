@@ -1,12 +1,18 @@
 use serde::Deserialize;
 
 use super::{fixed, shape};
+use crate::devices::{self, Kind};
 use crate::draft::Draft;
 use crate::scene::{Building, Point, Scene};
 use crate::{Code, Id, Refusal};
 
 /// Takes buildings, parts, faces, edges, points, items, what stands on the ground, modules, module
-/// types and strings out. A deleted string unwires its modules (ADR 34).
+/// and optimizer and micro-inverter types, optimizers, micro-inverters, strings and AC circuits
+/// out.
+///
+/// A deleted string unwires its modules, a deleted AC circuit its micro-inverters, and a deleted
+/// optimizer or micro-inverter leaves its modules; a deleted module takes its optimizer or
+/// micro-inverter, and so its place in a circuit (ADR 34).
 ///
 /// A part goes with its wall line, an edge with the parts whose wall line it leaves open, a
 /// point as delete point takes it. Only a building takes its items along: one whose place goes
@@ -79,9 +85,9 @@ impl Delete {
         Ok(())
     }
 
-    /// Takes the modules, fields, strings and module types the ids name out of `scene` (ADR 34):
-    /// a field goes with its last module, and a type in use by a field or string that stays is
-    /// refused.
+    /// Takes the modules, fields, optimizers, strings and types the ids name out of `scene`
+    /// (ADR 34): a field goes with its last module, an optimizer or micro-inverter with any
+    /// of its modules, and a type in use by a field, device or string that stays is refused.
     fn modules(&self, scene: &mut Scene) -> Result<(), Refusal> {
         let named = |id: &Id| self.ids.contains(id);
 
@@ -96,8 +102,18 @@ impl Delete {
         }
 
         scene.strings.retain(|string| !named(&string.id));
+        scene.ac_circuits.retain(|circuit| !named(&circuit.id));
+        for kind in Kind::ALL {
+            kind.devices_mut(scene).retain(|device| !named(&device.id));
+        }
+        devices::forget_lost_modules(scene);
 
         let fields = scene.buildings.iter().flat_map(|building| &building.fields);
+        let optimized = Kind::ALL
+            .into_iter()
+            .flat_map(|kind| kind.devices(scene))
+            .filter(|device| named(&device.r#type))
+            .map(|device| device.id);
         let strings = scene
             .strings
             .iter()
@@ -106,6 +122,7 @@ impl Delete {
         let in_use: Vec<Id> = fields
             .filter(|field| named(&field.module_type))
             .map(|field| field.id)
+            .chain(optimized)
             .chain(strings)
             .collect();
 
@@ -119,6 +136,8 @@ impl Delete {
         scene
             .module_types
             .retain(|module_type| !named(&module_type.id));
+        scene.optimizer_types.retain(|held| !named(&held.id));
+        scene.micro_inverter_types.retain(|held| !named(&held.id));
 
         Ok(())
     }

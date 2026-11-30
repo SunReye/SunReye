@@ -32,6 +32,9 @@ fn a_ray_answers_the_roof_face_it_strikes_and_where() {
             at: [2.0, 2.5, -1.5],
             wall_spot: None,
             field: None,
+            optimizer: None,
+            micro_inverter: None,
+            ac_circuit: None,
         })
     );
 }
@@ -54,6 +57,9 @@ fn a_ray_on_a_wall_answers_the_wall_spot() {
                 height: 1.0,
             }),
             field: None,
+            optimizer: None,
+            micro_inverter: None,
+            ac_circuit: None,
         })
     );
 }

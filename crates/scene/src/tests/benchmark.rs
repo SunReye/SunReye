@@ -4,9 +4,12 @@
 #[path = "../../benches/operations/scenarios.rs"]
 mod scenarios;
 
-use scenarios::{AIM, AROUND, FREE_FACE, HOUSE, MISS, NEXT, STEPS, drags, name, scenarios};
+use scenarios::{
+    AIM, AROUND, FREE_FACE, HOUSE, MISS, NEXT, STEPS, checked, compiled, drags, name, planted,
+    scenarios,
+};
 
-use crate::{Answer, Engine, Id, Kind, Operation, Reading, Standing};
+use crate::{Engine, Id, Kind, Operation, Reading, Standing};
 
 pub(super) fn house() -> Engine {
     let mut engine = Engine::default();
@@ -31,7 +34,7 @@ fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_g
         element.kind == Kind::Part && matches!(element.standing, Some(Standing::Face(_)))
     };
 
-    assert_eq!(loaded.created.len(), 84);
+    assert_eq!(loaded.created.len(), 84 + 11);
     assert_eq!(count(Kind::Building), 2);
     // The house's part, the garage's, and the four dormers on the house's roof.
     assert_eq!(count(Kind::Part), 6);
@@ -61,16 +64,92 @@ fn the_benchmarks_south_face_is_filled_and_wired_into_two_strings() {
     };
 
     assert_eq!(count(Kind::ModuleType), 1);
-    assert_eq!(count(Kind::ModuleField), 1);
-    assert_eq!(count(Kind::Module), 5);
+    assert_eq!(count(Kind::ModuleField), 2);
+    assert_eq!(count(Kind::Module), 7);
     assert_eq!(count(Kind::PvString), 2);
     assert_eq!(read(89)["carrier"]["face"], 28);
     assert_eq!(read(95)["modules"], serde_json::json!([90, 91, 92]));
     assert_eq!(read(96)["modules"], serde_json::json!([93, 94]));
     // The first id the house leaves free is what the scenarios name their first new element.
-    assert_eq!(NEXT, 97);
+    assert_eq!(NEXT, 108);
     assert!(engine.elements().iter().all(|element| element.id.0 < NEXT));
 }
+
+#[test]
+fn the_benchmarks_first_string_carries_optimizers_and_its_west_face_micro_inverters_on_one_circuit()
+{
+    let engine = house();
+    let read =
+        |id| serde_json::to_value(&engine.read(&[Id(id)]).unwrap().derived[&Id(id)]).unwrap();
+    let count = |kind| {
+        engine
+            .elements()
+            .iter()
+            .filter(|element| element.kind == kind)
+            .count()
+    };
+
+    assert_eq!(count(Kind::Optimizer), 3);
+    assert_eq!(count(Kind::MicroInverter), 2);
+    assert_eq!(count(Kind::AcCircuit), 1);
+    assert_eq!(read(98)["modules"], serde_json::json!([90]));
+    assert_eq!(read(100)["modules"], serde_json::json!([92]));
+    assert_eq!(read(102)["carrier"]["face"], 27);
+    assert_eq!(read(105)["modules"], serde_json::json!([103]));
+    assert_eq!(read(105)["acCircuit"], 107);
+    assert!(read(106).get("acCircuit").is_none());
+    assert_eq!(read(107)["microInverters"], serde_json::json!([105]));
+}
+
+#[test]
+fn the_benchmarks_check_plant_and_plan_each_answer_for_the_house() {
+    let engine = house();
+    let plant = planted(&engine);
+
+    // The strings are on no inverter and the second micro-inverter on no circuit.
+    assert_eq!(checked(&engine), 3);
+    assert_eq!(plant.modules.len(), 7);
+    assert_eq!(plant.optimizers.len(), 3);
+    assert_eq!(plant.micro_inverters.len(), 2);
+    assert_eq!(plant.ac_circuits.len(), 1);
+    assert_eq!(compiled(&plant), 3);
+}
+
+/// Every operation's row, in order: each operation's name, then wiring a circuit.
+const NAMES: [&str; 32] = [
+    "add",
+    "addAcCircuit",
+    "addRoofItem",
+    "addString",
+    "addType",
+    "addWallItem",
+    "attach",
+    "autoString",
+    "delete",
+    "deletePoint",
+    "drawLine",
+    "drawRectangle",
+    "duplicate",
+    "extendFence",
+    "fillFace",
+    "importBuilding",
+    "insertPoint",
+    "layRow",
+    "move",
+    "movePoint",
+    "placeDormer",
+    "placeRoof",
+    "placeTemplate",
+    "resize",
+    "roofFromLines",
+    "rotate",
+    "set",
+    "setOverhang",
+    "setPitch",
+    "unwire",
+    "wire",
+    "wire: a circuit",
+];
 
 #[test]
 fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
@@ -83,53 +162,20 @@ fn the_benchmark_runs_every_operation_and_the_house_takes_each() {
             engine.apply(before).unwrap();
         }
 
+        let before = engine.save().unwrap();
         let answer = engine.apply(&scenario.operation);
 
-        // Each one is taken and edits the scene: a refused or idle one would measure nothing.
+        // Each one is taken and edits the scene: a refused or idle one would measure nothing. A
+        // circuit's wiring is answered with nothing changed that a renderer draws.
         assert!(
-            answer
-                .as_ref()
-                .is_ok_and(|answer| *answer != Answer::default()),
+            answer.is_ok() && engine.save().unwrap() != before,
             "{:?}: {answer:?}",
             scenario.operation
         );
-        names.push(name(&scenario.operation));
+        names.push(scenario.label);
     }
 
-    assert_eq!(
-        names,
-        [
-            "add",
-            "addRoofItem",
-            "addString",
-            "addType",
-            "addWallItem",
-            "autoString",
-            "delete",
-            "deletePoint",
-            "drawLine",
-            "drawRectangle",
-            "duplicate",
-            "extendFence",
-            "fillFace",
-            "importBuilding",
-            "insertPoint",
-            "layRow",
-            "move",
-            "movePoint",
-            "placeDormer",
-            "placeRoof",
-            "placeTemplate",
-            "resize",
-            "roofFromLines",
-            "rotate",
-            "set",
-            "setOverhang",
-            "setPitch",
-            "unwire",
-            "wire",
-        ]
-    );
+    assert_eq!(names, NAMES);
 }
 
 #[test]
@@ -205,9 +251,10 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
             assert_eq!(created, 3);
         }
 
-        // The field pulled in loses the four modules in its two right columns, and stays.
+        // The field pulled in loses the four modules in its two right columns and the two
+        // optimizers on them, and stays.
         if drag.name == "resize a field" {
-            assert_eq!(deleted, 4);
+            assert_eq!(deleted, 6);
         }
     }
 }

@@ -1,12 +1,13 @@
 // Writes schema.d.ts from the core's OpenAPI document, which the crates generate (ADR 9): the
-// layout's and a module type's schemas and every schema they name, each a readonly named type.
+// layout's, a module type's, an optimizer type's and a micro-inverter type's schemas and every
+// schema they name, each a readonly named type.
 // `bun run --cwd packages/scene types` rewrites it.
 
 import openapiTS, { astToString, type OpenAPI3 } from "openapi-typescript";
 import ts from "typescript";
 
 /** The schemas the package publishes; everything they name comes with them. */
-const ROOTS = ["Layout", "LayoutChange", "ModuleType"];
+const ROOTS = ["Layout", "LayoutChange", "ModuleType", "OptimizerType", "MicroInverterType"];
 
 /** What openapi-typescript writes for an API, which a document of schemas alone leaves empty. */
 const EMPTY = new Set(["paths", "webhooks", "$defs", "operations"]);

@@ -1,88 +1,145 @@
-//! Strings in parallel on one MPPT input, within the input's limits.
+//! The MPPT input kind of the plan (ADR 34): strings in parallel on one input, tracked within
+//! the input's limits.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use crate::module::{Open, Rays, Shade};
+use crate::plan::Builder;
 use crate::shade::Casters;
-use crate::string::{Curve, Open, Shade, Tally, peak};
-use crate::{Input, InputEstimate, MpptLimits, Occluder, PvString, Sky};
+use crate::sizing::{HOT, peak_voltage};
+use crate::string::{Curve, peak};
+use crate::{
+    COLD, Input, InputEstimate, ModuleType, MpptLimits, Occluder, Sky, Warning,
+    open_circuit_voltage,
+};
 
 /// The input's operating point: the peak of its strings' summed currents at a shared voltage,
 /// within its voltage window and current limit. Without limits (ADR 5) nothing is capped.
 #[must_use]
 pub fn input_output(input: &Input, sky: &Sky, occluders: &[Occluder]) -> InputEstimate {
+    let mut plan = Builder::default();
+    plan.input(input);
     let casters = Casters::under(sky.sun, occluders);
-    operating_point(input, sky, |_| (Shade::Traced(&casters), Open::SKY))
-}
-
-/// The same with each string's shade and what a horizon leaves it, by its place on the input,
-/// from `shade`.
-pub fn operating_point<'a>(
-    input: &Input,
-    sky: &Sky,
-    shade: impl Fn(usize) -> (Shade<'a>, Open<'a>),
-) -> InputEstimate {
-    tallied_point(input, sky, shade, None).0
-}
-
-/// The same, adding each string's stages of the loss chain to its tally in `tallies`, if any,
-/// with the watts at the peak of the strings' summed curve free of the input's limits.
-pub fn tallied_point<'a>(
-    input: &Input,
-    sky: &Sky,
-    shade: impl Fn(usize) -> (Shade<'a>, Open<'a>),
-    tallies: Option<&mut [Tally]>,
-) -> (InputEstimate, f64) {
-    let tallying = tallies.is_some();
-    let curves = curves(input, sky, shade, tallies);
-    let nothing = InputEstimate {
-        current: 0.0,
-        voltage: 0.0,
-        power: 0.0,
-        strings: vec![0.0; curves.len()],
+    let rays = Rays {
+        shade: Shade::Traced(&casters),
+        open: Open::SKY,
     };
-    if curves.iter().all(|c| c.top <= 0.0) {
-        return (nothing, 0.0);
+    let step = plan.finish().step(sky, rays, None);
+    let point = step.inputs.first().copied().unwrap_or_default();
+    InputEstimate {
+        current: point.current,
+        voltage: point.voltage,
+        power: point.power,
+        strings: step.strings,
     }
-    // A free peak searches again where the input's peak searched: each voltage is summed once.
-    let summed = Summed {
-        curves: &curves,
-        memo: (tallying && input.limits.is_some()).then(RefCell::default),
-    };
-    let current = |v: f64| summed.at(v);
-    let open_circuit = curves.iter().map(|c| c.voltage(0.0)).fold(0.0, f64::max);
-    // Each curve's own samples place the candidates where its knees are.
-    let mut candidates: Vec<f64> = curves.iter().flat_map(Curve::voltages).collect();
-    let Some((low, high, cap)) = window(input.limits, open_circuit, &current) else {
-        let free = tallying.then(|| free_peak(candidates, open_circuit, &current));
-        return (nothing, free.unwrap_or(0.0));
-    };
-    let free = (tallying && input.limits.is_some()).then(|| candidates.clone());
-    let power = |v: f64| v * current(v).min(cap);
-    candidates.extend([low, high]);
-    candidates.retain(|v| v.is_finite());
-    candidates.sort_by(f64::total_cmp);
-    let voltage = peak(&candidates, &power, |v| v >= low && v <= high);
-    let total = current(voltage);
-    let flowing = total.min(cap);
-    let estimate = InputEstimate {
-        current: flowing,
-        voltage,
-        power: voltage * flowing,
-        strings: curves
-            .iter()
-            .map(|c| {
-                if total > 0.0 {
-                    voltage * flowing * c.current(voltage) / total
-                } else {
-                    0.0
-                }
-            })
-            .collect(),
-    };
-    // Without limits the input runs at its free peak.
-    let free = free.map_or(estimate.power, |c| free_peak(c, open_circuit, &current));
-    (estimate, free)
+}
+
+/// An MPPT input of a plan: its strings are the string nodes just before it.
+#[derive(Debug)]
+pub struct Mppt {
+    /// From the inverter's type or profile; without them nothing is capped (ADR 5).
+    pub limits: Option<MpptLimits>,
+    /// How many of the strings before it are in parallel on it.
+    pub strings: usize,
+}
+
+/// Where an input runs, which it hands down to its strings: its voltage, its strings' summed
+/// amperes there, and what of them its current limit lets flow.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Point {
+    pub voltage: f64,
+    pub total: f64,
+    pub flowing: f64,
+}
+
+impl Mppt {
+    /// Its power upward: the operating point at the peak of its strings' summed `curves` within
+    /// its limits, none where they cannot reach its window or its start voltage. With
+    /// `tallying`, also the watts at the peak of the summed curve free of the limits.
+    pub fn up(&self, curves: &[Curve], tallying: bool) -> (Option<Point>, f64) {
+        if curves.iter().all(|c| c.top <= 0.0) {
+            return (None, 0.0);
+        }
+        // A free peak searches again where the input's peak searched: each voltage is summed once.
+        let summed = Summed {
+            curves,
+            memo: (tallying && self.limits.is_some()).then(RefCell::default),
+        };
+        let current = |v: f64| summed.at(v);
+        let open_circuit = curves.iter().map(|c| c.voltage(0.0)).fold(0.0, f64::max);
+        // Each curve's own samples place the candidates where its knees are.
+        let mut candidates: Vec<f64> = curves.iter().flat_map(Curve::voltages).collect();
+        let Some((low, high, cap)) = window(self.limits, open_circuit, &current) else {
+            let free = tallying.then(|| free_peak(candidates, open_circuit, &current));
+            return (None, free.unwrap_or(0.0));
+        };
+        let free = (tallying && self.limits.is_some()).then(|| candidates.clone());
+        let power = |v: f64| v * current(v).min(cap);
+        candidates.extend([low, high]);
+        candidates.retain(|v| v.is_finite());
+        candidates.sort_by(f64::total_cmp);
+        let voltage = peak(&candidates, &power, |v| v >= low && v <= high);
+        let total = current(voltage);
+        let flowing = total.min(cap);
+        // Without limits the input runs at its free peak.
+        let free = free.map_or(voltage * flowing, |c| free_peak(c, open_circuit, &current));
+        let point = Point {
+            voltage,
+            total,
+            flowing,
+        };
+        (Some(point), free)
+    }
+
+    /// Its own checks of one string: how `modules` of `module` in series, the plant's `string`th
+    /// string, leave its window.
+    pub fn check(
+        string: usize,
+        (module, modules): (&ModuleType, u16),
+        limits: &MpptLimits,
+    ) -> Vec<Warning> {
+        let open = open_circuit_voltage(module, modules, COLD);
+        let start = (open < limits.start_voltage).then_some(Warning::Start {
+            string,
+            volts: open,
+            limit: limits.start_voltage,
+        });
+        let hot = peak_voltage(module, modules, HOT);
+        let low = (hot < limits.min_voltage).then_some(Warning::Low {
+            string,
+            volts: hot,
+            limit: limits.min_voltage,
+        });
+        let cold = peak_voltage(module, modules, COLD);
+        let high = (cold > limits.max_voltage).then_some(Warning::High {
+            string,
+            volts: cold,
+            limit: limits.max_voltage,
+        });
+        [start, low, high].into_iter().flatten().collect()
+    }
+
+    /// Its own checks of the strings in parallel on it, input `input` of inverter `device`: each
+    /// its module type and its count of modules.
+    pub fn check_shared(
+        (device, input): (u32, u32),
+        strings: &[(&ModuleType, u16)],
+        limits: &MpptLimits,
+    ) -> Vec<Warning> {
+        let amperes: f64 = strings.iter().map(|(module, _)| module.isc).sum();
+        let current = (amperes > limits.max_current).then_some(Warning::Current {
+            device,
+            input,
+            amperes,
+            limit: limits.max_current,
+        });
+        let uneven = strings
+            .windows(2)
+            .any(|pair| matches!(pair, [(_, a), (_, b)] if a != b))
+            .then_some(Warning::Uneven { device, input });
+        [current, uneven].into_iter().flatten().collect()
+    }
 }
 
 /// The strings' currents summed at a voltage, remembered by voltage when `memo` is there.
@@ -104,25 +161,6 @@ impl Summed<'_> {
         memo.borrow_mut().insert(voltage.to_bits(), amperes);
         amperes
     }
-}
-
-/// Each string's curve, tallied into its tally in `tallies`, if any.
-fn curves<'a>(
-    input: &Input,
-    sky: &Sky,
-    shade: impl Fn(usize) -> (Shade<'a>, Open<'a>),
-    mut tallies: Option<&mut [Tally]>,
-) -> Vec<Curve> {
-    input
-        .strings
-        .iter()
-        .enumerate()
-        .map(|(k, s)| {
-            let (shade, open) = shade(k);
-            let tally = tallies.as_deref_mut().and_then(|t| t.get_mut(k));
-            Curve::tallied(s, sky, shade, open, tally)
-        })
-        .collect()
 }
 
 /// The watts at the peak of `current`'s curve at any voltage up to `open_circuit`, searched
@@ -168,14 +206,4 @@ fn voltage_at(current: &impl Fn(f64) -> f64, target: f64, mut low: f64, mut high
         }
     }
     f64::midpoint(low, high)
-}
-
-/// The lint for one input's strings: parallel strings of different lengths
-/// force each other off their maximum power point.
-#[must_use]
-pub fn module_counts_differ(strings: &[PvString]) -> bool {
-    strings.windows(2).any(|pair| match pair {
-        [a, b] => a.modules.len() != b.modules.len(),
-        _ => false,
-    })
 }

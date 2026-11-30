@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::devices::{self, Device, Kind};
 use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
@@ -61,6 +62,10 @@ pub enum Property {
     /// A module's, turning it a quarter about its own centre; a field's, the one a new module
     /// takes (ADR 34).
     Orientation(Orientation),
+    /// An optimizer's: a type the document carries serving as many modules (ADR 34).
+    OptimizerType(Id),
+    /// A micro-inverter's: a type the document carries serving as many modules (ADR 34).
+    MicroInverterType(Id),
 }
 
 /// What an id names, as far as `set` tells kinds apart.
@@ -77,6 +82,9 @@ enum Target {
     String,
     Module,
     Field,
+    Optimizer,
+    MicroInverter,
+    AcCircuit,
     Other,
 }
 
@@ -120,6 +128,8 @@ enum Named {
     Tilt,
     Azimuth,
     Orientation,
+    OptimizerType,
+    MicroInverterType,
 }
 
 impl TryFrom<Sent> for Set {
@@ -153,6 +163,8 @@ impl TryFrom<Sent> for Set {
             Named::Tilt => Property::Tilt(serde_json::from_value(value)?),
             Named::Azimuth => Property::Azimuth(serde_json::from_value(value)?),
             Named::Orientation => Property::Orientation(serde_json::from_value(value)?),
+            Named::OptimizerType => Property::OptimizerType(serde_json::from_value(value)?),
+            Named::MicroInverterType => Property::MicroInverterType(serde_json::from_value(value)?),
         };
 
         Ok(Self { ids, property })
@@ -168,7 +180,10 @@ impl Property {
     /// Whether an element of `target` has it.
     fn of(&self, target: Target) -> bool {
         match self {
-            Self::Name(_) => matches!(target, Target::Building | Target::String),
+            Self::Name(_) => matches!(
+                target,
+                Target::Building | Target::String | Target::AcCircuit
+            ),
             Self::RoofColour(_) | Self::WallColour(_) | Self::Open(_) => target == Target::Part,
             Self::Covering(_) | Self::PitchConfirmed(_) | Self::Setback(_) => {
                 target == Target::Face
@@ -183,6 +198,8 @@ impl Property {
             }
             Self::ModuleType(_) => matches!(target, Target::String | Target::Field),
             Self::Orientation(_) => matches!(target, Target::Module | Target::Field),
+            Self::OptimizerType(_) => target == Target::Optimizer,
+            Self::MicroInverterType(_) => target == Target::MicroInverter,
         }
     }
 
@@ -228,7 +245,9 @@ impl Property {
             | Self::Count(_)
             | Self::Tilt(_)
             | Self::Azimuth(_)
-            | Self::Orientation(_) => None,
+            | Self::Orientation(_)
+            | Self::OptimizerType(_)
+            | Self::MicroInverterType(_) => None,
         }
     }
 
@@ -267,7 +286,7 @@ impl Set {
         if self.property == Property::Name(None) {
             refuse(
                 Code::InvalidName,
-                offending(&|target| target == Some(Target::String)),
+                offending(&|target| matches!(target, Some(Target::String | Target::AcCircuit))),
             )?;
         }
 
@@ -279,12 +298,9 @@ impl Set {
         }
 
         self.stringed(draft.scene)?;
+        self.devised(draft.scene)?;
 
-        for string in &mut draft.scene.strings {
-            if self.ids.contains(&string.id) {
-                self.string(string);
-            }
-        }
+        self.wirings(draft.scene);
 
         for building in &mut draft.scene.buildings {
             self.building(building);
@@ -330,6 +346,44 @@ impl Set {
         Ok(())
     }
 
+    /// Gives the optimizers or micro-inverters named a type of their kind the document carries
+    /// (ADR 34): `wrong_kind` naming an id of another kind, else `unknown_id`, and refused
+    /// `modules_left_over` for a type that serves another number of modules than a device named
+    /// has.
+    fn devised(&self, scene: &mut Scene) -> Result<(), Refusal> {
+        let (kind, id) = if let Property::OptimizerType(id) = self.property {
+            (Kind::Optimizer, id)
+        } else if let Property::MicroInverterType(id) = self.property {
+            (Kind::MicroInverter, id)
+        } else {
+            return Ok(());
+        };
+        let served = kind
+            .datasheet(scene, id)
+            .ok_or_else(|| Refusal::missing(scene.ids().contains(&id), id))?
+            .served();
+        let named = kind
+            .devices_mut(scene)
+            .iter_mut()
+            .filter(|device| self.ids.contains(&device.id));
+        let named: Vec<&mut Device> = named.collect();
+
+        refuse(
+            Code::ModulesLeftOver,
+            named
+                .iter()
+                .filter(|device| device.modules.len() != served)
+                .map(|device| device.id)
+                .collect(),
+        )?;
+
+        for device in named {
+            device.r#type = id;
+        }
+
+        Ok(())
+    }
+
     /// Refuses a module the set leaves where it does not fit, and a field's module type where
     /// one of its strings also runs through a field of another; else its strings take it
     /// (ADR 34).
@@ -341,6 +395,25 @@ impl Set {
         }
 
         Ok(())
+    }
+
+    /// Sets the property on the strings it names, and renames the AC circuits it names.
+    fn wirings(&self, scene: &mut Scene) {
+        for string in &mut scene.strings {
+            if self.ids.contains(&string.id) {
+                self.string(string);
+            }
+        }
+
+        let Property::Name(Some(name)) = &self.property else {
+            return;
+        };
+
+        let named = scene.ac_circuits.iter_mut();
+
+        for circuit in named.filter(|circuit| self.ids.contains(&circuit.id)) {
+            circuit.name.clone_from(name);
+        }
     }
 
     /// Sets the property on `string`.
@@ -356,6 +429,8 @@ impl Set {
             Property::Azimuth(azimuth) => string.azimuth = *azimuth,
             Property::Name(None)
             | Property::Orientation(_)
+            | Property::OptimizerType(_)
+            | Property::MicroInverterType(_)
             | Property::RoofColour(_)
             | Property::WallColour(_)
             | Property::Open(_)
@@ -488,7 +563,9 @@ impl Set {
             | Property::Count(_)
             | Property::Tilt(_)
             | Property::Azimuth(_)
-            | Property::Orientation(_) => {}
+            | Property::Orientation(_)
+            | Property::OptimizerType(_)
+            | Property::MicroInverterType(_) => {}
         }
     }
 
@@ -520,7 +597,9 @@ impl Set {
             | Property::Count(_)
             | Property::Tilt(_)
             | Property::Azimuth(_)
-            | Property::Orientation(_) => {}
+            | Property::Orientation(_)
+            | Property::OptimizerType(_)
+            | Property::MicroInverterType(_) => {}
         }
 
         part.face_notes.retain(|kept| kept.face != face);
@@ -536,6 +615,17 @@ impl Set {
 fn target(scene: &Scene, id: Id) -> Option<Target> {
     if scene.strings.iter().any(|string| string.id == id) {
         return Some(Target::String);
+    }
+
+    if let Some((kind, _)) = devices::find(scene, id) {
+        return Some(match kind {
+            Kind::Optimizer => Target::Optimizer,
+            Kind::MicroInverter => Target::MicroInverter,
+        });
+    }
+
+    if scene.ac_circuits.iter().any(|circuit| circuit.id == id) {
+        return Some(Target::AcCircuit);
     }
 
     if let Some(on) = scene.ground.iter().find(|on| on.id() == id) {

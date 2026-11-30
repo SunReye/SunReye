@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use sunreye_catalogue::modules::Datasheet;
-use sunreye_pv::{BatteryType, InverterLimits, InverterType, MpptInput};
+use sunreye_pv::{BatteryType, InverterLimits, InverterType, MpptInput, OptimizerType};
 
+use crate::devices::{self, Device, Kind};
 use crate::modules;
 use crate::roof::{self, Frame};
 use crate::scene::{Building, Scene};
@@ -144,6 +145,24 @@ pub struct Wired {
     pub count: u32,
     pub tilt: Option<f64>,
     pub azimuth: Option<f64>,
+    /// Whether it holds placed modules: its count, plane and optimizers are then theirs.
+    #[serde(skip)]
+    pub placed: bool,
+    /// How many of its placed modules have an optimizer; none for a typed string, whose count
+    /// the core keeps (ADR 34).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub optimized: u32,
+    /// The optimizer type of its first optimized module, in wiring order.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub optimizer_type: Option<OptimizerType>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip takes a reference"
+)]
+const fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 /// Every string of `scene` as the core reads it.
@@ -176,7 +195,19 @@ pub fn wired_string(scene: &Scene, string: &PvString) -> Wired {
         (typed.cloned(), string.count.unwrap_or(0), plane)
     };
 
+    let optimized: Vec<&Device> = string
+        .modules
+        .iter()
+        .filter_map(|&module| devices::of(scene, Kind::Optimizer, module))
+        .collect();
+
     Wired {
+        placed: string.wired(),
+        optimized: u32::try_from(optimized.len()).unwrap_or(u32::MAX),
+        optimizer_type: optimized
+            .first()
+            .and_then(|held| devices::datasheet(&scene.optimizer_types, held.r#type))
+            .cloned(),
         id: string.id,
         name: string.name.clone(),
         device: string.device,

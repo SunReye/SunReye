@@ -1,16 +1,14 @@
 // The Strings level (ADR 34, ADR 35 *The Strings group*, #959): each inverter, under it each MPPT
 // input, under each input its strings with colour and module count; strings on no input apart,
-// "ohne Eingang". It is the layout form too: a string without placed modules takes a typed count,
-// tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
-import type {
-  Check,
-  Element,
-  Engine,
-  Id,
-  ModuleValues,
-  ProfileLimits,
-  StringValues,
-} from "@sunreye/scene";
+// "ohne Eingang"; beside them the AC circuits (#972). It is the layout form too: a string without
+// placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is
+// the one writer of strings.
+import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
+import { distinct } from "./check-words.ts";
+import { circuitsOf, type Circuits } from "./circuits.ts";
+import { readKinds } from "./read-kinds.ts";
+import { tintOf } from "./tints.ts";
+import { unwiredOf } from "./unwired.ts";
 
 /** An inverter the host hands the editor: one of the plant's devices, a pending one included,
  * and its profile's limits where it has a profile. */
@@ -22,15 +20,6 @@ export interface Inverter {
 
 /** The inputs offered where neither the inverter's type nor its profile lists any (ADR 35). */
 const UNLISTED_INPUTS = 16;
-
-/** The tints strings are drawn in, by their place in id order, round again after the last. */
-const TINTS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-];
 
 export interface StringRow {
   readonly id: Id;
@@ -63,7 +52,7 @@ export interface TypeName {
   readonly name: string;
 }
 
-export interface Wiring {
+export interface Wiring extends Circuits {
   readonly inverters: readonly InverterRow[];
   /** The strings on no inverter or no input. */
   readonly onNoInput: readonly StringRow[];
@@ -79,6 +68,10 @@ export interface Wiring {
   readonly types: readonly TypeName[];
   /** The modules in no string, in id order: the level's last row counts and selects them. */
   readonly unwired: readonly Id[];
+  /** The optimizers on modules in no string, in id order: a row of their own counts them. */
+  readonly unstrungOptimizers: readonly Id[];
+  /** The limits they are over, one line each beside their row; none where they are over none. */
+  readonly unstrungOptimizerChecks?: readonly Check[];
   /** The roof faces that hold modules in no string, each with how many: auto-stringing's. */
   readonly unwiredFaces: readonly FaceCount[];
   /** The string picked: Wire offers it first. */
@@ -123,9 +116,11 @@ function rowsOf(
       {
         id,
         values,
-        colour: TINTS[at % TINTS.length] ?? "currentColor",
+        colour: tintOf(at),
         ...(count !== undefined && { count }),
-        ...checked(checks.filter((check) => !INPUT_CHECKS.has(check.code) && check.ids[0] === id)),
+        ...checked(
+          distinct(checks.filter((check) => !INPUT_CHECKS.has(check.code) && check.ids[0] === id)),
+        ),
       },
     ];
   });
@@ -206,33 +201,31 @@ export function wiringOf(
     devices,
     types: typesOf(elements),
     unwired,
+    ...unstrungOf(engine, elements, unwired, checks),
     unwiredFaces: facesOf(engine, elements, unwired),
+    ...circuitsOf(engine, elements, checks),
   };
 }
 
-/** The modules among `elements` that `engine` reads as `kept`, in id order. */
-export function modulesWhere(
+/** The optimizers among `elements` on modules of `unwired`, in id order, and the `checks` that
+ * concern them, which name no string. */
+function unstrungOf(
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
-  kept: (module: ModuleValues) => boolean,
-): readonly Id[] {
-  const modules = elements.flatMap(({ id, kind }) => (kind === "module" ? [id] : []));
-  const reading = modules.length === 0 ? undefined : engine.read(modules);
+  unwired: readonly Id[],
+  checks: readonly Check[],
+): Pick<Wiring, "unstrungOptimizers" | "unstrungOptimizerChecks"> {
+  const unstrung = readKinds(engine, elements, ["optimizer"]).flatMap(([id, { modules }]) =>
+    modules.some((module) => unwired.includes(module)) ? [id] : [],
+  );
 
-  if (reading === undefined || "refused" in reading) return [];
+  const lines = distinct(checks.filter((check) => unstrung.includes(check.ids[0] ?? -1)));
 
-  return modules.filter((id) => {
-    const value = reading.derived.get(id);
-
-    return value?.kind === "module" && kept(value);
-  });
+  return {
+    unstrungOptimizers: unstrung,
+    ...(lines.length > 0 && { unstrungOptimizerChecks: lines }),
+  };
 }
-
-/** The unwired modules among `elements`, as `engine` reads them, in id order. */
-export const unwiredOf = (
-  engine: Pick<Engine, "read">,
-  elements: readonly Element[],
-): readonly Id[] => modulesWhere(engine, elements, ({ string }) => string === undefined);
 
 /** Face `face`'s place among its building's faces in `elements`, from 1. */
 function numberOf(elements: readonly Element[], face: Id): number {

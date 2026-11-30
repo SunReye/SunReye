@@ -1,33 +1,85 @@
-//! A layout's output under one weather instant: strings, then their MPPT inputs, then inverters.
+//! A layout's output under one weather instant (ADR 17): today's entry onto the plan (ADR 34),
+//! compiled from the layout and nested back as the layout nests.
 
-use crate::mppt::tallied_point;
+use crate::module::{Open, Rays, Shade};
+use crate::plan::Nodes;
 use crate::shade::Casters;
-use crate::string::{Open, Shade, Tally};
-use crate::{Estimate, InverterEstimate, Layout, Sky, SkyViews, Weather, sun_position};
+use crate::{
+    Estimate, Horizon, Layout, Location, Occluder, ShadingTable, Sky, SkyViews, Weather,
+    sun_position,
+};
 
 pub const SECONDS_PER_DAY: i64 = 86_400;
 
 #[must_use]
 pub fn estimate(layout: &Layout, weather: &Weather) -> Estimate {
-    let sky = sky(layout, weather);
-    let casters = Casters::under(sky.sun, &layout.occluders);
-    shaded(layout, &sky, |_| (Shade::Traced(&casters), Open::SKY))
+    LayoutPlan::of(layout).estimate(weather)
 }
 
 /// The same under the horizon profile the caller supplies, laid over `layout` once (ADR 17).
 #[must_use]
 pub fn estimate_with(layout: &Layout, views: &SkyViews, weather: &Weather) -> Estimate {
-    let sky = sky(layout, weather);
-    let casters = Casters::under(sky.sun, &layout.occluders);
-    shaded(layout, &sky, |string| {
-        (Shade::Traced(&casters), views.open(sky.sun, string))
-    })
+    LayoutPlan::of(layout).estimate_with(views, weather)
 }
 
-/// The weather at the layout's location.
-pub fn sky(layout: &Layout, weather: &Weather) -> Sky {
+/// A layout's plan, compiled once (ADR 34): a caller estimating many instants of one layout, as
+/// the solar forecast does each layout version's targets, holds it instead of compiling the
+/// layout at each.
+#[derive(Debug)]
+pub struct LayoutPlan {
+    location: Location,
+    occluders: Vec<Occluder>,
+    plan: Nodes,
+}
+
+impl LayoutPlan {
+    #[must_use]
+    pub fn of(layout: &Layout) -> Self {
+        Self {
+            location: layout.location,
+            occluders: layout.occluders.clone(),
+            plan: Nodes::of(layout),
+        }
+    }
+
+    /// Its sky views under the horizon profile, refreshing `table` for it first, as
+    /// `SkyViews::new` lays them over its layout.
+    pub fn sky_views<'a>(
+        &self,
+        table: &mut ShadingTable,
+        horizon: Option<&'a Horizon>,
+    ) -> SkyViews<'a> {
+        SkyViews::over(&self.plan, &self.occluders, table, horizon)
+    }
+
+    /// Its estimate under `weather`, its shade traced at the sun.
+    #[must_use]
+    pub fn estimate(&self, weather: &Weather) -> Estimate {
+        self.under(weather, |_| Open::SKY)
+    }
+
+    /// The same under the sky views laid over it.
+    #[must_use]
+    pub fn estimate_with(&self, views: &SkyViews, weather: &Weather) -> Estimate {
+        self.under(weather, |sky| views.open(sky.sun))
+    }
+
+    /// Its estimate, its shade traced at the sun, under what `open` leaves of the sky.
+    fn under<'a>(&self, weather: &Weather, open: impl Fn(&Sky) -> Open<'a>) -> Estimate {
+        let sky = sky(self.location, weather);
+        let casters = Casters::under(sky.sun, &self.occluders);
+        let rays = Rays {
+            shade: Shade::Traced(&casters),
+            open: open(&sky),
+        };
+        self.plan.nested(&self.plan.step(&sky, rays, None))
+    }
+}
+
+/// The weather at `location`.
+pub fn sky(location: Location, weather: &Weather) -> Sky {
     Sky {
-        sun: sun_position(weather.unix, layout.location),
+        sun: sun_position(weather.unix, location),
         day_of_year: day_of_year(weather.unix.div_euclid(SECONDS_PER_DAY)),
         ghi: weather.ghi,
         dni: weather.dni,
@@ -35,66 +87,6 @@ pub fn sky(layout: &Layout, weather: &Weather) -> Sky {
         temperature: weather.temperature,
         wind: weather.wind,
     }
-}
-
-/// The estimate with each string's shade and what a horizon leaves it, by its place in the
-/// layout's order, from `shade`.
-pub fn shaded<'a>(
-    layout: &Layout,
-    sky: &Sky,
-    shade: impl Fn(usize) -> (Shade<'a>, Open<'a>),
-) -> Estimate {
-    tallied(layout, sky, shade, None)
-}
-
-/// Each string's stages of the loss chain, in layout order, and each input's watts free of its
-/// limits, in layout order: what a year's run adds up besides the estimate.
-#[derive(Debug, Default)]
-pub struct Tallies {
-    pub strings: Vec<Tally>,
-    pub free: Vec<f64>,
-}
-
-/// The same, tallying into `tallies`, if any, which it clears first.
-pub fn tallied<'a>(
-    layout: &Layout,
-    sky: &Sky,
-    shade: impl Fn(usize) -> (Shade<'a>, Open<'a>),
-    mut tallies: Option<&mut Tallies>,
-) -> Estimate {
-    if let Some(tallies) = tallies.as_deref_mut() {
-        tallies.strings.clear();
-        tallies.free.clear();
-    }
-    let mut first = 0;
-    let inverters = layout
-        .inverters
-        .iter()
-        .map(|inverter| {
-            let inputs: Vec<_> = inverter
-                .inputs
-                .iter()
-                .map(|input| {
-                    let from = first;
-                    first += input.strings.len();
-                    let shade = |k| shade(from + k);
-                    let Some(tallies) = tallies.as_deref_mut() else {
-                        return tallied_point(input, sky, shade, None).0;
-                    };
-                    let mut strings = vec![Tally::default(); input.strings.len()];
-                    let (estimate, free) = tallied_point(input, sky, shade, Some(&mut strings));
-                    tallies.strings.extend(strings);
-                    tallies.free.push(free);
-                    estimate
-                })
-                .collect();
-            InverterEstimate {
-                power: inputs.iter().map(|i| i.power).sum(),
-                inputs,
-            }
-        })
-        .collect();
-    Estimate { inverters }
 }
 
 /// 0 for January to 11 for December, for the UTC day `days` after 1970-01-01 (Hinnant's

@@ -2,7 +2,14 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Datasheet, Ray, Refused, Triangle } from "@sunreye/scene";
+import type {
+  Answer,
+  Datasheet,
+  MicroInverterType,
+  OptimizerType,
+  Ray,
+  Refused,
+} from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
@@ -10,11 +17,12 @@ import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listin
 import { isOffered, Offers, type Offered } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
-import { keptOf, Measuring, misplacedOf, offered, restringOf } from "./shelled.ts";
-import type { FaceCount, Measured, Restring } from "./shelled.ts";
+import { keptOf, Measuring, misplacedOf, offered, restringOf, type Shell } from "./shelled.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Store, Unkept } from "./session.ts";
+
+export type { Shell } from "./shelled.ts";
 
 export type { Drilled, Level, Levels } from "./levels.ts";
 
@@ -38,46 +46,6 @@ const OTHERS = new Set<string>(["root", "back", "properties", "save", "restore",
 export const isSurfaced = (action: string): action is Surfaced =>
   action in LEVELS || OTHERS.has(action) || isStart(action) || isOffered(action);
 
-export interface Shell extends Saving {
-  /** The level the inspector is drilled into; none at its root. */
-  readonly level?: Level;
-  /** An empty scene offers the templates, until one is chosen or a step taken. */
-  readonly templates: boolean;
-  /** The add list offers the ready dormers: one sloped roof face is selected. */
-  readonly dormers: boolean;
-  /** The add list offers the openings: the filter picks them and a wall stands. */
-  readonly openings: boolean;
-  /** The add list offers the roof items: the filter picks them and a face is selected. */
-  readonly roofItems: boolean;
-  /** The add list offers the obstacles: the filter picks them. */
-  readonly obstacles: boolean;
-  /** The objects the level lists; none at the root. */
-  readonly listed: readonly Row[];
-  /** The library's module types the Modules level offers, but those of the document's names. */
-  readonly library: readonly Datasheet[];
-  /** The roof the one roof face selected keeps free of modules, shaded; none without one. */
-  readonly keptFree?: readonly Triangle[];
-  /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
-  readonly wiring?: Wiring | undefined;
-  /** The one building or part selected: its lengths and position. */
-  readonly measured?: Measured;
-  /** The document's module types, by name, for a field's to be chosen. */
-  readonly types: Wiring["types"];
-  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
-   * it holds modules. */
-  readonly fill?: FaceFill;
-  /** The one module selected: its string and those it may join. */
-  readonly restring?: Restring;
-  /** What new modules are laid by: a face's without a field, and Fill face's rules. */
-  readonly laying: Offers["laying"];
-  /** The roof faces of the modules a refused Save named, each with how many. */
-  readonly misplaced?: readonly FaceCount[];
-}
-
-export interface FaceFill {
-  readonly clear: boolean;
-}
-
 export interface Surfacing extends Opened {
   /** The host's levels; none where it has no inspector. */
   readonly levels?: Levels | undefined;
@@ -88,6 +56,8 @@ export interface Surfacing extends Opened {
   /** The filter in force at the root. */
   readonly root: string;
   readonly library?: readonly Datasheet[] | undefined;
+  readonly optimizers?: readonly OptimizerType[] | undefined;
+  readonly microInverters?: readonly MicroInverterType[] | undefined;
   readonly devices?: readonly Inverter[] | undefined;
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
@@ -132,7 +102,12 @@ export class Surfaces {
 
     this.#reach = reach;
     this.adding = new Offers(reach);
-    this.listing = new Listing(picks, reach.running, { engine, devices: reach.devices ?? [] });
+    this.listing = new Listing(picks, reach.running, {
+      engine,
+      devices: reach.devices ?? [],
+      optimizers: reach.optimizers,
+      microInverters: reach.microInverters,
+    });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
@@ -146,7 +121,8 @@ export class Surfaces {
       this.#saving !== this.session.shown ||
       this.#inspected !== this.#reach.picks.shown.inspected ||
       this.#listed() !== this.#shown.listed ||
-      this.#wired !== this.listing.stringing.shown(this.#level)
+      this.#wired !== this.listing.stringing.shown(this.#level) ||
+      this.listing.devices(this.#level) !== this.#shown.devices
     )
       this.#shown = this.#made();
 
@@ -287,6 +263,7 @@ export class Surfaces {
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       types: typesOf(elements),
       laying: this.adding.laying,
+      devices: this.listing.devices(level),
       wiring,
       ...(fill !== undefined && { fill }),
       ...(restring !== undefined && { restring }),

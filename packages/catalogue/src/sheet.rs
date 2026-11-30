@@ -2,11 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::datasheets::{BatteryEntry, InverterEntry};
+use crate::datasheets::{BatteryEntry, InverterEntry, MicroInverterEntry, OptimizerEntry};
 use crate::modules::Datasheet;
 
-/// The models one maker's datasheet prints: a module sheet's power classes, or its inverters and
-/// batteries.
+/// The models one maker's datasheet prints: a module sheet's power classes, or its inverters,
+/// batteries, optimizers and micro-inverters.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -23,6 +23,10 @@ pub struct Sheet {
     pub inverters: Vec<InverterEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub batteries: Vec<BatteryEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub optimizers: Vec<OptimizerEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub micro_inverters: Vec<MicroInverterEntry>,
 }
 
 impl Sheet {
@@ -43,14 +47,22 @@ impl Sheet {
         if [&source.title, &source.revision, &source.url]
             .iter()
             .any(|text| blank(text))
-            || self.modules.is_empty() && self.inverters.is_empty() && self.batteries.is_empty()
+            || self.modules.is_empty()
+                && self.inverters.is_empty()
+                && self.batteries.is_empty()
+                && self.optimizers.is_empty()
+                && self.micro_inverters.is_empty()
             || !self.modules.is_empty() && (unnamed(&self.maker) || unnamed(&self.series))
         {
             return Err(Invalid::Source);
         }
         self.modules.iter().try_for_each(Datasheet::check)?;
         self.inverters.iter().try_for_each(InverterEntry::check)?;
-        self.batteries.iter().try_for_each(BatteryEntry::check)
+        self.batteries.iter().try_for_each(BatteryEntry::check)?;
+        self.optimizers.iter().try_for_each(OptimizerEntry::check)?;
+        self.micro_inverters
+            .iter()
+            .try_for_each(MicroInverterEntry::check)
     }
 
     /// The first model whose profile link `served` does not know, by its profile id and

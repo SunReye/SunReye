@@ -324,7 +324,8 @@ pub async fn register(
         })
         .collect();
     let from = jiff::Timestamp::try_from(at).map_err(|e| Error::Setup(e.to_string()))?;
-    // No route writes strings since the editor's switch-over (ADR 30): the layout module takes them.
+    // No route writes strings since the editor's switch-over (ADR 30): the layout module takes
+    // them.
     let strings: Vec<StringDraft> =
         serde_json::from_value(Value::Array(strings)).map_err(|e| Error::Setup(e.to_string()))?;
     let layout = layouts
@@ -406,7 +407,7 @@ fn wiring(layouts: &Layouts) -> Result<Wiring, Error> {
                             tilt: s.tilt,
                             azimuth: s.azimuth,
                         };
-                        pv::PvString::on_one_plane(module, plane, s.modules, 0, LOSS)
+                        pv::PvString::on_one_plane(module, plane, s.modules, LOSS)
                     })
                     .collect(),
             })

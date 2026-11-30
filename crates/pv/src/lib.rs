@@ -2,6 +2,7 @@
 //!
 //! Angles are in degrees. Azimuths follow ADR 17: 0 = south, −90 = east, 90 = west.
 
+mod ac_circuit;
 mod cautious;
 mod chain;
 mod clear_sky;
@@ -9,8 +10,14 @@ mod device_types;
 mod diode;
 mod estimate;
 mod horizon;
+mod inverter;
+mod micro_inverter;
+mod module;
 mod mppt;
+mod optimizer;
 mod perez;
+mod plan;
+mod plant;
 mod shade;
 mod shading;
 mod sizing;
@@ -26,15 +33,20 @@ mod year;
 pub use cautious::{Basis, Cautious, cautious, irradiation};
 pub use chain::{Chain, Loss, Step};
 pub use clear_sky::{Irradiance, clear_sky, clear_weather};
-pub use device_types::{BatteryType, InverterType, MpptInput};
-pub use estimate::{estimate, estimate_with};
-pub use horizon::{Horizon, HorizonRefused};
-pub use mppt::{input_output, module_counts_differ};
-pub use perez::plane_irradiance;
-pub use shading::ShadingTable;
-pub use sizing::{
-    HOT, InverterLimits, Sizing, Wired, longest_string, peak_voltage, window_warnings,
+pub use device_types::{
+    BatteryType, Conversion, InverterType, MicroInverterInput, MicroInverterType, MpptInput,
+    OptimizerType, Tracking,
 };
+pub use estimate::{LayoutPlan, estimate, estimate_with};
+pub use horizon::{Horizon, HorizonRefused};
+pub use mppt::input_output;
+pub use perez::plane_irradiance;
+pub use plant::{
+    InputPower, InverterPower, MicroInverterPower, Plan, Plant, PlantAcCircuit, PlantInverter,
+    PlantMicroInverter, PlantModule, PlantOptimizer, PlantString, Results, Warning, Wiring,
+};
+pub use shading::ShadingTable;
+pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
 pub use sky_view::SkyViews;
 pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;
@@ -152,7 +164,6 @@ pub struct Place {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Module {
     pub plane: Plane,
-    pub optimized: bool,
     /// Without a place nothing shades it.
     pub place: Option<Place>,
 }
@@ -185,32 +196,32 @@ pub enum Occluder {
 pub struct PvString {
     pub module: ModuleType,
     pub modules: Vec<Module>,
+    /// Its optimizers, each over modules of the string; a module is under at most one.
+    pub optimizers: Vec<ModuleOptimizer>,
     /// Wiring, soiling and mismatch a run is not given otherwise, on its current, in %: the loss
     /// chain's string loss (ADR 17).
     pub loss: f64,
 }
 
+/// An optimizer of a layout's string and the modules of the string it serves, by their place in
+/// it (ADR 34).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModuleOptimizer {
+    pub kind: OptimizerType,
+    pub modules: Vec<usize>,
+}
+
 impl PvString {
-    /// A string entered by form: every module on one plane, unplaced, the first `optimized`
-    /// with an optimizer.
+    /// A string entered by form: every module on one plane, unplaced, without optimizers.
     #[must_use]
-    pub fn on_one_plane(
-        module: ModuleType,
-        plane: Plane,
-        modules: u16,
-        optimized: u16,
-        loss: f64,
-    ) -> Self {
+    pub fn on_one_plane(module: ModuleType, plane: Plane, modules: u16, loss: f64) -> Self {
         let modules = (0..modules)
-            .map(|i| Module {
-                plane,
-                optimized: i < optimized,
-                place: None,
-            })
+            .map(|_| Module { plane, place: None })
             .collect();
         Self {
             module,
             modules,
+            optimizers: Vec::new(),
             loss,
         }
     }
