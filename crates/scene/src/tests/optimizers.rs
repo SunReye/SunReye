@@ -433,3 +433,35 @@ fn an_optimizer_on_modules_in_no_string_is_warned_of_by_itself() {
         [(Code::OptimizerOverInputVoltage, vec![20])]
     );
 }
+
+#[test]
+fn the_core_reads_a_wired_strings_optimized_count_and_its_first_optimized_modules_type() {
+    let mut engine = optimized(1);
+
+    apply(&mut engine, &optimizer_type("Q", 1)).unwrap();
+    apply(&mut engine, &attach(&[16], 19)).unwrap();
+    apply(&mut engine, &attach(&[17], 20)).unwrap();
+    apply(&mut engine, &wire(&[17, 15, 16], &json!(18))).unwrap();
+
+    let read = json!(engine.strings());
+
+    assert_eq!(read[0]["optimized"], json!(2));
+    assert_eq!(read[0]["optimizerType"], optimizer_datasheet("Q", 1));
+}
+
+#[test]
+fn the_plant_holds_each_optimizer_with_its_type_and_its_modules_places() {
+    let mut engine = optimized(2);
+
+    apply(&mut engine, &attach(&[17, 16], 19)).unwrap();
+
+    let plant = engine.plant();
+    let found: Vec<(f64, Vec<usize>)> = plant
+        .optimizers
+        .iter()
+        .map(|held| (held.kind.efficiency, held.modules.clone()))
+        .collect();
+
+    // The plant's modules stand in their field's order: 15, 16, 17.
+    assert_eq!(found, [(98.8, vec![2, 1])]);
+}

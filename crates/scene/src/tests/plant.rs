@@ -225,3 +225,25 @@ fn the_plants_inverters_are_those_a_type_a_profile_or_a_string_names() {
         ]
     );
 }
+
+#[test]
+fn a_wired_strings_optimizers_pass_on_its_modules_power_at_their_types_efficiency() {
+    let at = |efficiency: f64| {
+        let mut engine = wired();
+        let mut sent = super::optimizers::optimizer_type("P", 1);
+
+        sent["type"]["efficiency"] = json!(efficiency);
+        apply(&mut engine, &sent).unwrap();
+        apply(&mut engine, &super::optimizers::attach(&[15, 16, 17], 19)).unwrap();
+
+        watts(&engine)
+    };
+
+    let (whole, most) = (at(100.0), at(90.0));
+
+    assert!(whole > 100.0, "{whole} W");
+    assert!(
+        (most - 0.9 * whole).abs() < 1e-6 * whole,
+        "{most} W of {whole} W"
+    );
+}
