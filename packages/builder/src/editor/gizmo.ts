@@ -181,23 +181,26 @@ function seen(extent: Extent, value: Derived): void {
   else if (value.kind === "module") for (const [x, y, z] of cornersOf(value)) extent.see(x, y, z);
 }
 
-/** The extent of `reading`'s meshes and points; none where it has neither. A running bound, as
- * a large selection's vertices are too many to spread into one call. */
-function extentOf({ meshes, derived }: Reading): readonly number[] | undefined {
+/** The extent of `reading`'s meshes and points, and of the modules `ids` name: a module's
+ * reading carries its field's others. None where it has neither. A running bound, as a large
+ * selection's vertices are too many to spread into one call. */
+function extentOf({ meshes, derived }: Reading, ids: readonly Id[]): readonly number[] | undefined {
   const extent = new Extent();
 
   for (const { positions } of meshes.values())
     for (let at = 0; at < positions.length; at += 3)
       extent.see(positions[at] ?? 0, positions[at + 1] ?? 0, positions[at + 2] ?? 0);
 
-  for (const value of derived.values()) seen(extent, value);
+  for (const [id, value] of derived)
+    if (value.kind !== "module" || ids.includes(id)) seen(extent, value);
 
   return Number.isFinite(extent.bounds[0]) ? extent.bounds : undefined;
 }
 
-/** Where the gizmo stands for the selection `reading` reads; none where it has no extent. */
-export function gripOf(reading: Reading): Grip | undefined {
-  const extent = extentOf(reading);
+/** Where the gizmo stands for the selection `ids` that `reading` reads, a field's modules among
+ * them; none where it has no extent. */
+export function gripOf(reading: Reading, ids: readonly Id[]): Grip | undefined {
+  const extent = extentOf(reading, ids);
 
   if (extent === undefined) return undefined;
 

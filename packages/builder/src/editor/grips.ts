@@ -90,7 +90,8 @@ export class Grips {
   }
 
   #read(mode: Mode, ids: readonly Id[]): Grip | undefined {
-    const reading = ids.length === 0 ? undefined : this.#engine.read(this.#spread(ids));
+    const spread = this.#spread(ids);
+    const reading = ids.length === 0 ? undefined : this.#engine.read(spread);
 
     this.#following = undefined;
 
@@ -99,7 +100,7 @@ export class Grips {
     // A roof kind that is neither moved, turned nor sized, as existing PV: nothing stands over it.
     if (ids.some((id) => unedited(reading.derived.get(id)?.kind))) return undefined;
 
-    const grip = gripOf(reading);
+    const grip = gripOf(reading, spread);
 
     return grip && this.#fixed(mode, ids, reading, grip);
   }

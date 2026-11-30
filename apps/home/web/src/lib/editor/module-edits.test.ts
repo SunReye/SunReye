@@ -117,6 +117,19 @@ test("in Move modules picked in the roof view show the gizmo on the canvas, size
   }
 });
 
+test("in Move one module of a row shows the gizmo over it, not over its field", () => {
+  const { editor } = bench(documentOf(ROOF, TYPED, row([2, 6.5], [3.5, 6.5])));
+
+  editor.filter("module");
+  clickAt(editor, onSouth([2.5, 6.5]));
+  key(editor, "m");
+
+  const free = editor.view.handles.find(({ handle }) => handle === "free");
+
+  // Module 15 runs from x 1.43 across 1.134 m: its middle is x 1.997.
+  expect(free?.handle === "free" ? Math.round(free.at[0] * 1000) / 1000 : undefined).toBe(1.997);
+});
+
 test("in Rotate a module picked turns a quarter about its own centre by a drag of the ring", () => {
   const { editor, engine } = picked();
 
