@@ -131,6 +131,8 @@ fn plant() -> Plant {
             },
             ..inverter(7, None)
         }],
+        micro_inverters: Vec::new(),
+        ac_circuits: Vec::new(),
     }
 }
 
@@ -187,6 +189,8 @@ fn of(strings: Vec<PlantString>, inverters: Vec<PlantInverter>) -> Plant {
         modules: Vec::new(),
         strings,
         inverters,
+        micro_inverters: Vec::new(),
+        ac_circuits: Vec::new(),
     }
 }
 

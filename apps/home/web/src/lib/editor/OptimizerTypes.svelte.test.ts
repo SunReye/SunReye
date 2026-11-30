@@ -71,7 +71,7 @@ const MICRO_TEXTS = [
   ["MPP-Bereich bis (je Eingang) (V)", "60"],
   ["Startspannung (je Eingang) (V)", "22"],
   ["Max. Eingangsspannung (je Eingang) (V)", "65"],
-  ["Max. Eingangsstrom (je Eingang) (A)", "13"],
+  ["Max. Eingangsstrom (je Eingang) (A)", "14"],
   ["AC-Nennleistung (W)", "800"],
   ["Höchstzahl an einem AC-Kreis", "5"],
 ] as const;
@@ -98,6 +98,7 @@ test("a micro-inverter type entered by hand is added by value, its input block f
     Promise.resolve(),
   );
   await page.getByRole("radio", { name: "2", exact: true }).click();
+  await page.getByRole("radio", { name: "Je eigenes MPP-Tracking" }).click();
   await page.getByRole("button", { name: "Typ hinzufügen" }).click();
 
   // The efficiency is still missing.

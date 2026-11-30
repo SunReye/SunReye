@@ -10,7 +10,7 @@ import type { Engine, Operation } from "@sunreye/scene";
 import { labelNumbers } from "../../../../../../packages/builder/src/editor/label-numbers.ts";
 import { aimedAt, clickAt, key } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
-import { microInverterTyped } from "./modules.harness.ts";
+import { microInverter, microInverterTyped } from "./modules.harness.ts";
 import { MIDDLES, onSouth, wiring } from "./wire.harness.ts";
 
 /** Micro-inverter type 21, and micro-inverters 22, 23 and 24 on modules 15, 16 and 17; 18 to 20
@@ -239,4 +239,40 @@ test("in Wire a drag across both modules of a micro-inverter serving two selects
   editor.act("wire.new");
 
   expect(editor.view.wiring?.circuits.map(({ modules }) => modules)).toEqual([[18, 19]]);
+});
+
+test("in Wire the Strings level lists a micro-inverter's limits beside its circuit once each, and those on none beside their row", () => {
+  // The module's 13.92 A short-circuit current is over 13 A.
+  const narrow: Operation = {
+    op: "addType",
+    type: {
+      kind: "microInverter",
+      ...microInverter("M13"),
+      inputs: [{ ...microInverter("M13").inputs[0]!, maxCurrent: 13 }],
+    },
+  };
+
+  const { editor } = wiring([
+    narrow,
+    { op: "attach", ids: [15, 16, 17], type: 21 },
+    GARAGE,
+    { op: "wire", ids: [24, 22], into: 25 },
+  ]);
+
+  const current = { code: "micro_over_input_current", figure: 13.92, limit: 13 } as const;
+
+  expect(editor.view.wiring?.circuits[0]?.checks).toEqual([{ ...current, ids: [25, 22] }]);
+  expect(editor.view.wiring?.unwiredMicroChecks).toEqual([
+    { ...current, ids: [23] },
+    { code: "micro_on_no_circuit", ids: [23] } as const,
+  ]);
+});
+
+test("in Wire micro-inverters on no circuit make one line for each limit beside their row", () => {
+  const { editor } = wiring(MICROS);
+
+  expect(editor.view.wiring?.unwiredMicro).toEqual([22, 23, 24]);
+  expect(editor.view.wiring?.unwiredMicroChecks).toEqual([
+    { code: "micro_on_no_circuit", ids: [22] },
+  ]);
 });

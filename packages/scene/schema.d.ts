@@ -183,6 +183,11 @@ export interface components {
              * @description 1, 2 or 4.
              */
             readonly modulesServed: number;
+            /**
+             * @description Whether its modules run in series into one tracker, within its first input's limits as
+             *     the datasheet prints them, or each is tracked on its own input.
+             */
+            readonly tracking: components["schemas"]["OptimizerInputs"];
         };
         readonly ModuleType: components["schemas"]["Datasheet"] & {
             /**
@@ -212,7 +217,8 @@ export interface components {
             readonly startVoltage: number;
         };
         /**
-         * @description Whether an optimizer's modules run in series into one tracker, or each has its own.
+         * @description Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
+         *     has its own.
          * @enum {string}
          */
         readonly OptimizerInputs: "series" | "tracked";

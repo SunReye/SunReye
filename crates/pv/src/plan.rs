@@ -1,9 +1,11 @@
 //! The flat plan (ADR 34): a plant's primitives compiled once into nodes of a closed set of
 //! kinds, each after those it reads. A step walks them once: curves pass up from the modules, an
 //! MPPT input finds its operating point and hands it back down to its strings, and power passes
-//! on up. The battery, the meter and the grid are no kinds: they are a dispatch of their own.
+//! on up. A micro-inverter tracks its own modules and hands AC power up to its AC circuit. The battery, the meter and the grid are no kinds: they are a dispatch of their own.
 
+use crate::ac_circuit::AcCircuit;
 use crate::inverter::Inverter;
+use crate::micro_inverter::MicroInverter;
 use crate::module::{Dc, Kind, Module, Rays};
 use crate::mppt::{Mppt, Point};
 use crate::optimizer::{Converter, Optimizer};
@@ -21,6 +23,8 @@ pub enum Node {
     String(Str),
     Input(Mppt),
     Inverter(Inverter),
+    MicroInverter(MicroInverter),
+    AcCircuit(AcCircuit),
 }
 
 /// A plan's nodes in the order a step walks them, and its module types.
@@ -148,6 +152,18 @@ impl Builder {
         self.optimizer(kind, converter, modules.len());
     }
 
+    /// A micro-inverter of the last `micro.modules` module nodes.
+    pub fn micro_inverter(&mut self, micro: MicroInverter) {
+        self.plan.order.push(Node::MicroInverter(micro));
+    }
+
+    /// An AC circuit of the last `micro_inverters` micro-inverters.
+    pub fn ac_circuit(&mut self, micro_inverters: usize) {
+        self.plan
+            .order
+            .push(Node::AcCircuit(AcCircuit { micro_inverters }));
+    }
+
     pub fn finish(self) -> Nodes {
         self.plan
     }
@@ -161,13 +177,16 @@ pub struct Tallies {
     pub free: Vec<f64>,
 }
 
-/// A plan's output under one sky, flat: each string's watts, each input's operating point and
-/// each inverter's DC watts, in plan order.
+/// A plan's output under one sky, flat: each string's watts, each input's operating point,
+/// each inverter's DC watts, each micro-inverter's DC and AC watts and each AC circuit's watts,
+/// in plan order.
 #[derive(Debug, Default)]
 pub struct Step {
     pub strings: Vec<f64>,
     pub inputs: Vec<Tracked>,
     pub inverters: Vec<f64>,
+    pub micro_inverters: Vec<(f64, f64)>,
+    pub ac_circuits: Vec<f64>,
 }
 
 /// An input's amperes, volts and watts where it runs; nothing where it cannot.
@@ -198,6 +217,8 @@ struct Walk<'a> {
     light: Vec<Dc>,
     curves: Vec<Curve>,
     watts: Vec<f64>,
+    /// AC watts.
+    ac: Vec<f64>,
     step: Step,
 }
 
@@ -216,10 +237,13 @@ impl<'a> Walk<'a> {
             light: Vec::new(),
             curves: Vec::new(),
             watts: Vec::new(),
+            ac: Vec::new(),
             step: Step {
                 strings: Vec::new(),
                 inputs: Vec::new(),
                 inverters: Vec::new(),
+                micro_inverters: Vec::new(),
+                ac_circuits: Vec::new(),
             },
         }
     }
@@ -274,6 +298,26 @@ impl<'a> Walk<'a> {
         self.step.inverters.push(Inverter::up(inputs));
         self.watts.truncate(from);
     }
+
+    /// A micro-inverter takes its modules' light and hands up its AC watts.
+    fn micro_inverter(&mut self, micro: &MicroInverter) {
+        let (from, below) = last(&self.light, micro.modules);
+        let watts = self
+            .plan
+            .kinds
+            .get(micro.kind)
+            .map_or((0.0, 0.0), |kind| micro.up(kind, below));
+        self.light.truncate(from);
+        self.ac.push(watts.1);
+        self.step.micro_inverters.push(watts);
+    }
+
+    /// An AC circuit takes its micro-inverters' AC watts.
+    fn ac_circuit(&mut self, circuit: &AcCircuit) {
+        let (from, micro_inverters) = last(&self.ac, circuit.micro_inverters);
+        self.step.ac_circuits.push(AcCircuit::up(micro_inverters));
+        self.ac.truncate(from);
+    }
 }
 
 /// The last `count` of what a kind handed up, which its parent takes.
@@ -310,6 +354,8 @@ impl Nodes {
                 Node::String(string) => walk.string(string),
                 Node::Input(input) => walk.input(input),
                 Node::Inverter(inverter) => walk.inverter(inverter),
+                Node::MicroInverter(micro) => walk.micro_inverter(micro),
+                Node::AcCircuit(circuit) => walk.ac_circuit(circuit),
             }
         }
         walk.step
@@ -324,7 +370,10 @@ impl Nodes {
                 Node::Module(module) => walk.module(module),
                 Node::Optimizer(optimizer) => walk.optimizer(optimizer),
                 Node::String(string) => walk.string(string),
-                Node::Input(_) | Node::Inverter(_) => {}
+                Node::Input(_)
+                | Node::Inverter(_)
+                | Node::MicroInverter(_)
+                | Node::AcCircuit(_) => {}
             }
         }
         walk.curves
@@ -338,7 +387,11 @@ impl Nodes {
         let mut inverters = Vec::new();
         for node in &self.order {
             match node {
-                Node::Module(_) | Node::Optimizer(_) | Node::String(_) => {}
+                Node::Module(_)
+                | Node::Optimizer(_)
+                | Node::String(_)
+                | Node::MicroInverter(_)
+                | Node::AcCircuit(_) => {}
                 Node::Input(input) => {
                     let at = tracked.next().copied().unwrap_or_default();
                     inputs.push(InputEstimate {
@@ -364,7 +417,12 @@ impl Nodes {
                 let kind = self.kinds.get(module.kind)?;
                 Some((&kind.datasheet, module))
             }
-            Node::Optimizer(_) | Node::String(_) | Node::Input(_) | Node::Inverter(_) => None,
+            Node::Optimizer(_)
+            | Node::String(_)
+            | Node::Input(_)
+            | Node::Inverter(_)
+            | Node::MicroInverter(_)
+            | Node::AcCircuit(_) => None,
         })
     }
 
@@ -377,7 +435,12 @@ impl Nodes {
     pub fn strings(&self) -> impl Iterator<Item = &Str> {
         self.order.iter().filter_map(|node| match node {
             Node::String(string) => Some(string),
-            Node::Module(_) | Node::Optimizer(_) | Node::Input(_) | Node::Inverter(_) => None,
+            Node::Module(_)
+            | Node::Optimizer(_)
+            | Node::Input(_)
+            | Node::Inverter(_)
+            | Node::MicroInverter(_)
+            | Node::AcCircuit(_) => None,
         })
     }
 
@@ -385,7 +448,12 @@ impl Nodes {
     pub fn inputs(&self) -> impl Iterator<Item = &Mppt> {
         self.order.iter().filter_map(|node| match node {
             Node::Input(input) => Some(input),
-            Node::Module(_) | Node::Optimizer(_) | Node::String(_) | Node::Inverter(_) => None,
+            Node::Module(_)
+            | Node::Optimizer(_)
+            | Node::String(_)
+            | Node::Inverter(_)
+            | Node::MicroInverter(_)
+            | Node::AcCircuit(_) => None,
         })
     }
 
@@ -398,7 +466,11 @@ impl Nodes {
                 None
             }
             Node::Inverter(inverter) => Some((inverter, std::mem::take(&mut strings))),
-            Node::Module(_) | Node::Optimizer(_) | Node::String(_) => None,
+            Node::Module(_)
+            | Node::Optimizer(_)
+            | Node::String(_)
+            | Node::MicroInverter(_)
+            | Node::AcCircuit(_) => None,
         })
     }
 
@@ -414,7 +486,11 @@ impl Nodes {
                     end += usize::from(parts) * module.like as usize;
                 }
                 Node::String(_) => starts.push(end),
-                Node::Optimizer(_) | Node::Input(_) | Node::Inverter(_) => {}
+                Node::Optimizer(_)
+                | Node::Input(_)
+                | Node::Inverter(_)
+                | Node::MicroInverter(_)
+                | Node::AcCircuit(_) => {}
             }
         }
         starts

@@ -1,6 +1,7 @@
 <!--
-  The limits a string or an input is over (ADR 34, #961), one line each beside it on the Strings
-  level, naming the figure and the limit. A warning only: the plant may already exist.
+  The limits a string, an input, an AC circuit or its micro-inverters are over (ADR 34, #961,
+  #973), one line each beside it on the Strings level, naming the figure and the limit. A warning
+  only: the plant may already exist.
 -->
 <script lang="ts">
   import type { Check } from "@sunreye/scene";
@@ -23,7 +24,7 @@
   }
 </script>
 
-{#each checks ?? [] as check (check.code)}
+{#each checks ?? [] as check (`${check.code} ${check.figure} ${check.limit}`)}
   <p role="status" class="flex items-start gap-1.5 px-1 pl-3 text-xs text-warning">
     <TriangleAlert class="mt-0.5 size-3 shrink-0" />
     <span>{checkWords(check, named(check))}</span>

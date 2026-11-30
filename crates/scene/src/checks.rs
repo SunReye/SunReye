@@ -1,22 +1,26 @@
 //! The check (ADR 34): the plant's strings judged against the limits its inverter types and
-//! the profiles handed give, and its optimizers against their types', by `pv`. It warns and
-//! never refuses.
+//! the profiles handed give, its optimizers and micro-inverters against their types' and its AC
+//! circuits against their micro-inverters' count, by `pv`. It warns and never refuses.
 
 use std::collections::BTreeMap;
 
 use sunreye_pv::{Plan, Plant, PlantString, Warning, Wiring};
 
+use crate::ac_circuits;
+use crate::micro_inverters::MicroInverter;
 use crate::optimizers::Optimizer;
 use crate::scene::Scene;
 use crate::strings::{Limits, PvString};
 use crate::{Check, Code, Id, plant};
 
 /// What a limit concerns: a string by its place in the plant, the strings in parallel on an
-/// input, or an optimizer by its place in the plant.
+/// input, or an optimizer, a micro-inverter or an AC circuit by its place in the plant.
 enum Subject {
     String(usize),
     Input(u32, u32),
     Optimizer(usize),
+    MicroInverter(usize),
+    AcCircuit(usize),
 }
 
 /// Every limit the strings of `scene` are over, each string's own first in id order, then each
@@ -25,6 +29,7 @@ pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
     let plant = plant::wired(scene, profiles);
     let ids: Vec<Id> = scene.strings.iter().map(|string| string.id).collect();
     let attached: Vec<&Optimizer> = plant::attached(scene).map(|(held, _)| held).collect();
+    let micro: Vec<&MicroInverter> = plant::micro_attached(scene).map(|(held, _)| held).collect();
 
     Plan::compile(&plant)
         .warnings()
@@ -43,6 +48,8 @@ pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
                     parallel(&plant, &ids, (device, input)),
                 ),
                 Subject::Optimizer(at) => beside(scene, attached.get(at)?),
+                Subject::MicroInverter(at) => (None, None, circuited(scene, micro.get(at)?.id)),
+                Subject::AcCircuit(at) => (None, None, vec![scene.ac_circuits.get(at)?.id]),
             };
 
             Some(Check {
@@ -73,6 +80,12 @@ fn beside(scene: &Scene, optimizer: &Optimizer) -> (Option<u32>, Option<u32>, Ve
     )
 }
 
+/// Where micro-inverter `id`'s check stands: beside its AC circuit, then the micro-inverter; by
+/// itself where it is on none.
+fn circuited(scene: &Scene, id: Id) -> Vec<Id> {
+    ac_circuits::of(scene, id).map_or_else(|| vec![id], |circuit| vec![circuit, id])
+}
+
 /// The strings in parallel on `input` of `device`, in id order: those that hold modules of a
 /// type.
 fn parallel(plant: &Plant, ids: &[Id], (device, input): (u32, u32)) -> Vec<Id> {
@@ -94,7 +107,7 @@ fn parallel(plant: &Plant, ids: &[Id], (device, input): (u32, u32)) -> Vec<Id> {
 
 /// `found` as a code, what it concerns, and the figure against its limit where it has them.
 #[expect(clippy::too_many_lines, reason = "one arm per warning")]
-const fn parts(found: Warning) -> (Code, Subject, Option<f64>, Option<f64>) {
+fn parts(found: Warning) -> (Code, Subject, Option<f64>, Option<f64>) {
     match found {
         Warning::Open {
             string,
@@ -150,7 +163,62 @@ const fn parts(found: Warning) -> (Code, Subject, Option<f64>, Option<f64>) {
             watts,
             limit,
         } => optimizer_own(Code::OptimizerOverInputPower, optimizer, watts, limit),
+        Warning::MicroVoltage {
+            micro,
+            volts,
+            limit,
+        } => micro_own(Code::MicroOverInputVoltage, micro, volts, limit),
+        Warning::MicroCurrent {
+            micro,
+            amperes,
+            limit,
+        } => micro_own(Code::MicroOverInputCurrent, micro, amperes, limit),
+        Warning::MicroStart {
+            micro,
+            volts,
+            limit,
+        } => micro_own(Code::MicroUnderStartVoltage, micro, volts, limit),
+        Warning::MicroLow {
+            micro,
+            volts,
+            limit,
+        } => micro_own(Code::MicroUnderWindow, micro, volts, limit),
+        Warning::MicroHigh {
+            micro,
+            volts,
+            limit,
+        } => micro_own(Code::MicroOverWindow, micro, volts, limit),
+        Warning::MicroOnNoCircuit { micro } => (
+            Code::MicroOnNoCircuit,
+            Subject::MicroInverter(micro),
+            None,
+            None,
+        ),
+        Warning::CircuitCount {
+            circuit,
+            count,
+            limit,
+        } => (
+            Code::OverCircuitCount,
+            Subject::AcCircuit(circuit),
+            Some(f64::from(count)),
+            Some(f64::from(limit)),
+        ),
     }
+}
+
+const fn micro_own(
+    code: Code,
+    micro: usize,
+    figure: f64,
+    limit: f64,
+) -> (Code, Subject, Option<f64>, Option<f64>) {
+    (
+        code,
+        Subject::MicroInverter(micro),
+        Some(figure),
+        Some(limit),
+    )
 }
 
 const fn own(

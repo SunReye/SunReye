@@ -321,3 +321,175 @@ fn a_module_reads_its_micro_inverter_and_the_answer_that_attaches_it_carries_it(
     assert_eq!(read(&engine, 15).get("microInverter"), None);
     assert_eq!(json!(answer.changed.derived[&Id(15)]), read(&engine, 15));
 }
+
+/// The plant's modules stand in their field's order, 15, 16, 17, and its micro-inverters in id
+/// order, 20, 21, 22.
+#[test]
+fn the_plant_holds_each_micro_inverter_and_circuit_and_answers_their_ac_power() {
+    let mut engine = garage();
+
+    apply(&mut engine, &wire(&[22, 20], &json!(23))).unwrap();
+
+    let plant = engine.plant();
+    let micro: Vec<(f64, Vec<usize>)> = plant
+        .micro_inverters
+        .iter()
+        .map(|held| (held.kind.ac_rating, held.modules.clone()))
+        .collect();
+    let circuits: Vec<Vec<usize>> = plant
+        .ac_circuits
+        .iter()
+        .map(|held| held.micro_inverters.clone())
+        .collect();
+
+    assert_eq!(
+        micro,
+        [(800.0, vec![0]), (800.0, vec![1]), (800.0, vec![2])]
+    );
+    assert_eq!(circuits, [vec![2, 0]]);
+
+    let berlin = sunreye_pv::Location {
+        latitude: 52.52,
+        longitude: 13.38,
+    };
+    // 11:00 UTC on 2026-12-21.
+    let noon = sunreye_pv::clear_weather(1_797_850_800, berlin);
+    let found = sunreye_pv::Plan::compile(&plant).at(berlin, &noon);
+
+    let [first, unwired, last] = &found.micro_inverters[..] else {
+        panic!("{found:?}");
+    };
+    assert!(first.ac > 50.0 && last.ac > 50.0, "{found:?}");
+    assert_eq!(unwired.ac, 0.0);
+    assert!((found.ac_circuits[0] - first.ac - last.ac).abs() < 1e-9);
+}
+
+/// A check as its code, its ids, its figure and its limit.
+type Told = (Code, Vec<u64>, Option<f64>, Option<f64>);
+
+/// The micro-inverters' and the circuits' checks.
+fn circuit_checks(engine: &Engine) -> Vec<Told> {
+    let codes = [
+        Code::MicroOverInputVoltage,
+        Code::MicroOverInputCurrent,
+        Code::MicroUnderStartVoltage,
+        Code::MicroUnderWindow,
+        Code::MicroOverWindow,
+        Code::MicroOnNoCircuit,
+        Code::OverCircuitCount,
+    ];
+
+    engine
+        .check()
+        .into_iter()
+        .filter(|found| codes.contains(&found.code))
+        .map(|found| {
+            let ids = found.ids.iter().map(|id| id.0).collect();
+
+            (found.code, ids, found.figure, found.limit)
+        })
+        .collect()
+}
+
+/// The AIKO 440 W's 13.92 A short-circuit current is over the type's 13 A: each micro-inverter
+/// is warned of, beside its circuit where it is on one.
+#[test]
+fn the_check_warns_of_a_micro_inverters_modules_beside_its_circuit_and_of_one_on_none() {
+    let mut engine = garage();
+
+    apply(&mut engine, &wire(&[21], &json!(23))).unwrap();
+
+    let found = circuit_checks(&engine);
+    let current = |ids: Vec<u64>| (Code::MicroOverInputCurrent, ids, Some(13.92), Some(13.0));
+    let none = |id: u64| (Code::MicroOnNoCircuit, vec![id], None, None);
+
+    assert_eq!(
+        found,
+        [
+            current(vec![20]),
+            none(20),
+            current(vec![23, 21]),
+            current(vec![22]),
+            none(22),
+        ]
+    );
+    assert!(engine.check().iter().all(|found| found.device.is_none()));
+}
+
+/// `laid` with micro-inverters of a type that may be two to a circuit and takes 14 A, on its
+/// three modules, the first `count` of them on circuit 23.
+fn counted(count: usize) -> Engine {
+    let mut engine = laid();
+    let mut sent = micro_type("M", 1);
+
+    sent["type"]["maxOnCircuit"] = json!(2);
+    sent["type"]["inputs"][0]["maxCurrent"] = json!(14.0);
+    apply(&mut engine, &sent).unwrap();
+    apply(&mut engine, &attach(&[15, 16, 17], 19)).unwrap();
+    apply(&mut engine, &circuit("Garage")).unwrap();
+    apply(&mut engine, &wire(&[20, 21, 22][..count], &json!(23))).unwrap();
+
+    engine
+}
+
+#[test]
+fn a_circuit_holding_more_than_its_micro_inverters_allow_is_warned_of_just_past_it() {
+    assert_eq!(
+        circuit_checks(&counted(3)),
+        [(Code::OverCircuitCount, vec![23], Some(3.0), Some(2.0))]
+    );
+    assert_eq!(
+        circuit_checks(&counted(2)),
+        [(Code::MicroOnNoCircuit, vec![22], None, None)]
+    );
+}
+
+/// A micro-inverter type serving one module whose input is `input`.
+fn micro_of(input: &Value) -> Value {
+    let mut sent = micro_type("M", 1);
+
+    sent["type"]["inputs"] = json!([input]);
+
+    sent
+}
+
+/// The AIKO 440 W: 40.82 V open, 34.38 V at its peak, −0.22 %/K: 43.96314 V open at −10 °C,
+/// 37.02726 V at its peak there and 30.97638 V at a 70 °C cell. Micro-inverter 21, of type 19,
+/// takes a window of 31 to 37 V and 43.9 V at most; 22, of type 20, starts at 44 V.
+#[test]
+fn the_check_tells_a_micro_inverters_voltage_start_and_window_with_their_figures() {
+    let mut engine = laid();
+    let narrow = json!({
+        "mpptMinVoltage": 31.0, "mpptMaxVoltage": 37.0, "startVoltage": 22.0,
+        "maxVoltage": 43.9, "maxCurrent": 14.0
+    });
+    let late = json!({
+        "mpptMinVoltage": 16.0, "mpptMaxVoltage": 60.0, "startVoltage": 44.0,
+        "maxVoltage": 65.0, "maxCurrent": 14.0
+    });
+
+    apply(&mut engine, &micro_of(&narrow)).unwrap();
+    apply(&mut engine, &micro_of(&late)).unwrap();
+    apply(&mut engine, &attach(&[15], 19)).unwrap();
+    apply(&mut engine, &attach(&[16], 20)).unwrap();
+
+    let found: Vec<Told> = circuit_checks(&engine)
+        .into_iter()
+        .filter(|(code, ..)| *code != Code::MicroOnNoCircuit)
+        .collect();
+    let expected = [
+        (Code::MicroOverInputVoltage, 21, 43.963_14, 43.9),
+        (Code::MicroUnderWindow, 21, 30.976_38, 31.0),
+        (Code::MicroOverWindow, 21, 37.027_26, 37.0),
+        (Code::MicroUnderStartVoltage, 22, 43.963_14, 44.0),
+    ];
+
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for ((code, ids, figure, limit), (want, id, volts, at)) in found.into_iter().zip(expected) {
+        assert_eq!((code, ids, limit), (want, vec![id], Some(at)));
+        assert!(
+            (figure.unwrap() - volts).abs() < 1e-9,
+            "{code:?}: {figure:?}"
+        );
+    }
+}

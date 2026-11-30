@@ -206,3 +206,30 @@ test("in Select an optimizer over its input voltage lists its check beside its s
     ["optimizer_over_input_voltage", [22, 21]],
   ]);
 });
+
+test("in Select two optimizers alike over one limit make one line beside their string", () => {
+  // One module opens at some 44 V at −10 °C, over 40 V.
+  const narrow: Operation = {
+    op: "addType",
+    type: { kind: "optimizer", ...optimizer("P40", 1), maxInputVoltage: 40 },
+  };
+
+  const { editor } = bench(
+    laid(
+      narrow,
+      { op: "attach", ids: [15, 16], type: 20 },
+      { op: "addString", name: "Süd" },
+      { op: "wire", ids: [15, 16], into: 23 },
+    ),
+  );
+
+  editor.act("level.strings");
+
+  const [south] = editor.view.wiring?.onNoInput ?? [];
+
+  expect(south?.id).toBe(23);
+  expect(south?.checks?.map(({ code, ids }) => [code, ids])).toEqual([
+    ["on_no_input", [23]],
+    ["optimizer_over_input_voltage", [23, 21]],
+  ]);
+});

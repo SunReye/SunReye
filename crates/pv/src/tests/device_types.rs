@@ -254,6 +254,7 @@ fn micro() -> MicroInverterType {
             };
             2
         ],
+        tracking: OptimizerInputs::Tracked,
         ac_rating: 800.0,
         efficiency: 96.5,
         max_on_circuit: 5,
@@ -273,7 +274,7 @@ fn a_datasheets_micro_inverter_type_is_physical_and_reads_back_as_written() {
         json,
         json!({
             "maker": "Maker", "model": "M2", "makerCountry": "US", "modulesServed": 2,
-            "inputs": [input, input], "acRating": 800.0, "efficiency": 96.5, "maxOnCircuit": 5
+            "inputs": [input, input], "tracking": "tracked", "acRating": 800.0, "efficiency": 96.5, "maxOnCircuit": 5
         })
     );
     assert_eq!(

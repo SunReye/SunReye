@@ -83,6 +83,17 @@ const MODULES_SERVED: FormField = {
   choices: ["1", "2", "4"].map((value) => ({ value, label: () => value })),
 };
 
+/** Whether a device's modules run in series into one tracker, or each has its own. */
+const tracking = (key: string): FormField => ({
+  key,
+  label: m.editor_optimizer_inputs,
+  kind: "choice",
+  choices: [
+    { value: "series", label: m.editor_optimizer_series },
+    { value: "tracked", label: m.editor_optimizer_tracked },
+  ],
+});
+
 const FIELDS: readonly FormField[] = [
   MAKER,
   MODEL,
@@ -101,15 +112,7 @@ const FIELDS: readonly FormField[] = [
       { value: "buckAndBoost", label: m.editor_optimizer_buck_and_boost },
     ],
   },
-  {
-    key: "inputs",
-    label: m.editor_optimizer_inputs,
-    kind: "choice",
-    choices: [
-      { value: "series", label: m.editor_optimizer_series },
-      { value: "tracked", label: m.editor_optimizer_tracked },
-    ],
-  },
+  tracking("inputs"),
   number("efficiency", m.editor_type_efficiency, "%"),
 ];
 
@@ -158,13 +161,15 @@ const MICRO_FIELDS: readonly FormField[] = [
   number("startVoltage", m.editor_micro_start_voltage, "V"),
   number("maxVoltage", m.editor_micro_max_voltage, "V"),
   number("maxCurrent", m.editor_micro_max_current, "A"),
+  tracking("tracking"),
   number("acRating", m.editor_micro_ac_rating, "W"),
   number("efficiency", m.editor_type_efficiency, "%"),
   number("maxOnCircuit", m.editor_micro_max_on_circuit, "", true),
 ];
 
 /** A micro-inverter's datasheet: its input block is typed once and stands for each of its inputs,
- * as a datasheet prints it. Whether it would print is the engine's to say (`invalid_number`). */
+ * as a datasheet prints it, or in series for the one input they make. Whether it would print is
+ * the engine's to say (`invalid_number`). */
 export const MICRO_INVERTER_FORM: TypeForm<MicroInverterType> = {
   fields: MICRO_FIELDS,
   made: (values) => {
@@ -192,6 +197,7 @@ export const MICRO_INVERTER_FORM: TypeForm<MicroInverterType> = {
         model: text("model"),
         modulesServed: served,
         inputs: Array.from({ length: served }, () => ({ ...input })),
+        tracking: text("tracking") === "series" ? "series" : "tracked",
         acRating: value("acRating"),
         efficiency: value("efficiency"),
         maxOnCircuit: value("maxOnCircuit"),

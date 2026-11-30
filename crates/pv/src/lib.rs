@@ -2,6 +2,7 @@
 //!
 //! Angles are in degrees. Azimuths follow ADR 17: 0 = south, −90 = east, 90 = west.
 
+mod ac_circuit;
 mod cautious;
 mod chain;
 mod clear_sky;
@@ -10,6 +11,7 @@ mod diode;
 mod estimate;
 mod horizon;
 mod inverter;
+mod micro_inverter;
 mod module;
 mod mppt;
 mod optimizer;
@@ -40,8 +42,8 @@ pub use horizon::{Horizon, HorizonRefused};
 pub use mppt::input_output;
 pub use perez::plane_irradiance;
 pub use plant::{
-    InputPower, InverterPower, Plan, Plant, PlantInverter, PlantModule, PlantOptimizer,
-    PlantString, Results, Warning, Wiring,
+    InputPower, InverterPower, MicroPower, Plan, Plant, PlantAcCircuit, PlantInverter,
+    PlantMicroInverter, PlantModule, PlantOptimizer, PlantString, Results, Warning, Wiring,
 };
 pub use shading::ShadingTable;
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};

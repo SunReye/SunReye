@@ -1,15 +1,18 @@
 //! The plant (ADR 34): the scene compiled into the `pv` crate's plant input, its modules,
-//! strings and inverters as plain primitives and what shades them as occluders.
+//! optimizers, strings, inverters, micro-inverters and AC circuits as plain primitives and what
+//! shades them as occluders.
 //!
 //! The scene's coordinates are metres +x east, +y up and −z north; `pv`'s are east, north, up.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use sunreye_pv::{
-    InverterLimits, InverterType, Occluder, OptimizerType, Place, Plane, Plant, PlantInverter,
-    PlantModule, PlantOptimizer, PlantString, Wiring,
+    InverterLimits, InverterType, MicroInverterType, Occluder, OptimizerType, Place, Plane, Plant,
+    PlantAcCircuit, PlantInverter, PlantMicroInverter, PlantModule, PlantOptimizer, PlantString,
+    Wiring,
 };
 
+use crate::micro_inverters::{self, MicroInverter};
 use crate::modules::sheet::Sheet;
 use crate::modules::{self, Orientation};
 use crate::optimizers::{self, Optimizer};
@@ -49,7 +52,49 @@ pub fn wired(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Plant {
             .map(|string| wired_string(scene, string, &places))
             .collect(),
         inverters: inverters(scene, profiles),
+        micro_inverters: micro_inverters(scene, &places),
+        ac_circuits: ac_circuits(scene),
     }
+}
+
+/// The scene's micro-inverters in its order, each with its type and its modules by their places
+/// among the plant's.
+fn micro_inverters(scene: &Scene, places: &BTreeMap<Id, usize>) -> Vec<PlantMicroInverter> {
+    let place = |id| places.get(id).copied().unwrap_or(LOST);
+
+    micro_attached(scene)
+        .map(|(micro, kind)| PlantMicroInverter {
+            kind: kind.clone(),
+            modules: micro.modules.iter().map(place).collect(),
+        })
+        .collect()
+}
+
+/// The scene's micro-inverters with their types, in the plant's order: one whose type is gone is
+/// none of the plant's.
+pub fn micro_attached(scene: &Scene) -> impl Iterator<Item = (&MicroInverter, &MicroInverterType)> {
+    scene
+        .micro_inverters
+        .iter()
+        .filter_map(|micro| Some((micro, micro_inverters::datasheet(scene, micro.r#type)?)))
+}
+
+/// The scene's AC circuits in its order, each naming its micro-inverters by their places among
+/// the plant's.
+fn ac_circuits(scene: &Scene) -> Vec<PlantAcCircuit> {
+    let held: Vec<Id> = micro_attached(scene).map(|(micro, _)| micro.id).collect();
+
+    scene
+        .ac_circuits
+        .iter()
+        .map(|circuit| PlantAcCircuit {
+            micro_inverters: circuit
+                .micro_inverters
+                .iter()
+                .filter_map(|id| held.iter().position(|at| at == id))
+                .collect(),
+        })
+        .collect()
 }
 
 /// Adds the modules of `building`'s fields, each on its face's plane at its own place, and
