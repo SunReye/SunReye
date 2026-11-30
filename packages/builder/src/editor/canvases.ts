@@ -21,6 +21,7 @@ export type Hosted = Pick<
   | "optimizers"
   | "microInverters"
   | "devices"
+  | "plant"
 > & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;

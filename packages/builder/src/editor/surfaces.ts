@@ -14,7 +14,7 @@ import { settingOf, type Entry } from "./entries.ts";
 import type { Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listing.ts";
-import { isOffered, Offers, type Offered } from "./offers.ts";
+import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
 import { keptOf, Measuring, misplacedOf, offered, restringOf, type Shell } from "./shelled.ts";
@@ -59,6 +59,7 @@ export interface Surfacing extends Opened {
   readonly optimizers?: readonly OptimizerType[] | undefined;
   readonly microInverters?: readonly MicroInverterType[] | undefined;
   readonly devices?: readonly Inverter[] | undefined;
+  readonly plant?: Offering["plant"];
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
   /** A whole scene came, a template's or a restored draft's: the cameras frame it. */
@@ -85,6 +86,8 @@ export class Surfaces {
   /** The session's state and the selection the shell was last made of. */
   #saving: Saving;
   #inspected: Picks["shown"]["inspected"] = [];
+  /** The scene's elements the equipment offered was last read from. */
+  #elements: Picks["known"]["elements"] = [];
   /** The Strings level as last shown. */
   #wired: Wiring | undefined;
   #shown: Shell;
@@ -107,6 +110,7 @@ export class Surfaces {
       devices: reach.devices ?? [],
       optimizers: reach.optimizers,
       microInverters: reach.microInverters,
+      plant: reach.plant,
     });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
@@ -122,7 +126,9 @@ export class Surfaces {
       this.#inspected !== this.#reach.picks.shown.inspected ||
       this.#listed() !== this.#shown.listed ||
       this.#wired !== this.listing.stringing.shown(this.#level) ||
-      this.listing.devices(this.#level) !== this.#shown.devices
+      this.listing.devices(this.#level) !== this.#shown.devices ||
+      // A drag's previews would read the elements again at every one; its end does.
+      (!this.#reach.running() && this.#elements !== this.#reach.picks.known.elements)
     )
       this.#shown = this.#made();
 
@@ -243,6 +249,7 @@ export class Surfaces {
 
     this.#saving = this.session.shown;
     this.#inspected = this.#reach.picks.shown.inspected;
+    this.#elements = this.#reach.picks.known.elements;
     const listed = this.#listed();
     const kept = keptOf(this.#reach.engine, this.#inspected);
     const wiring = this.listing.stringing.shown(level);
@@ -259,6 +266,7 @@ export class Surfaces {
       openings: this.adding.openings,
       roofItems: this.adding.roofItems,
       obstacles: this.adding.obstacles,
+      equipment: this.adding.equipment,
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       types: typesOf(elements),

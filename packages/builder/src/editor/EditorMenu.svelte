@@ -10,7 +10,7 @@
   import type { Action } from "./editor.ts";
   import { EDIT_POINTS } from "./filter.ts";
   import { GROUND_MENU_WORDS } from "./ground-words.ts";
-  import type { Choice, Item, Menu } from "./menu.ts";
+  import type { Choice, Equipping, Item, Menu } from "./menu.ts";
   import { READY_WORDS } from "./ready-words.ts";
   import { isDeviceAttach, type DeviceAttach } from "./device-actions.ts";
   import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wire-actions.ts";
@@ -60,9 +60,11 @@
     "wire.unwiredMicroInverters": m.editor_wire_unwired_micro_inverters_select,
     ...READY_WORDS,
     ...GROUND_MENU_WORDS,
-  } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach>, () => string>;
+  } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping>, () => string>;
 
-  /** An item in words: a string or a device type by its name. */
+  const isLabelled = (action: Choice): action is keyof typeof LABELS => action in LABELS;
+
+  /** An item in words: a string, a device type or a plant's device by its name. */
   function labelOf({ action, name = "" }: Item): string {
     if (isWireInto(action)) return m.editor_wire_into({ name });
 
@@ -73,7 +75,10 @@
 
     if (action === "wire.new" && microInverters) return m.editor_wire_new_circuit();
 
-    return isWireAuto(action) ? m.editor_wire_auto() : LABELS[action]();
+    if (isWireAuto(action)) return m.editor_wire_auto();
+
+    // An equipment object is offered by its device's name.
+    return isLabelled(action) ? LABELS[action]() : name;
   }
 </script>
 

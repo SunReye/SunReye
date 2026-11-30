@@ -447,5 +447,10 @@
   "editor_circuit_named": "AC {number}",
   "editor_circuit_micro_inverters": "{count} Mikrowechselrichter",
   "editor_kind_ac_circuit": "AC-Kreis",
-  "editor_label_ac_rating": "AC {watts} W"
+  "editor_label_ac_rating": "AC {watts} W",
+  "editor_refusal_device_placed": "Für dieses Gerät steht schon eines in der Szene.",
+  "editor_row_inverter": "Wechselrichter {number}",
+  "editor_kind_inverter": "Wechselrichter",
+  "editor_add_equipment": "Gerät hinzufügen",
+  "editor_add_equipment_none": "Jedes Gerät steht schon in der Szene."
 }

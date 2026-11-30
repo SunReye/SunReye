@@ -19,3 +19,5 @@ export type { Level, Levels } from "../editor/surfaces.ts";
 export { keyed } from "../editor/key.ts";
 
 export type { Inverter } from "../editor/strings.ts";
+
+export type { PlantDevice } from "../editor/equipment-adding.ts";

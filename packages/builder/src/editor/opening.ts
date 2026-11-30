@@ -2,6 +2,7 @@
 // and canvases, the stored document and where the browser keeps the last views.
 import type { Datasheet, Engine, MicroInverterType, OptimizerType } from "@sunreye/scene";
 import type { Drafts } from "./draft.ts";
+import type { PlantDevice } from "./equipment-adding.ts";
 import type { Filter } from "./filter.ts";
 import type { Inverter } from "./strings.ts";
 import type { Levels, Store } from "./surfaces.ts";
@@ -42,4 +43,7 @@ export interface Opening {
   /** The plant's inverters a string may be wired to, pending ones included, each with its
    * profile's limits, handed to the engine at load (ADR 34). */
   readonly devices?: readonly Inverter[];
+  /** The plant's devices, pending ones included, each with the kinds of equipment object it may
+   * stand in the scene as (ADR 34). */
+  readonly plant?: readonly PlantDevice[];
 }

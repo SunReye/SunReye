@@ -1,0 +1,137 @@
+/// <reference types="bun" />
+// Equipment objects in the editor (#977, ADR 34): the host hands the plant's devices with their
+// kinds; "+" on the Equipment level hangs an inverter without an object in the first free place
+// on a wall, one undo step, picked; the level lists each by its device's name; the Equipment
+// filter picks it in Select. Every test names its mode (ADR 31).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
+import { expect, test } from "bun:test";
+import type { Operation } from "@sunreye/scene";
+import { bench, clickAt, documentOf, key, saved } from "./editor.harness.ts";
+import { applied } from "./line.harness.ts";
+import { bare, HOUSE } from "./openings.harness.ts";
+
+/** The plant's devices: two inverters, one a hybrid, and a meter, which is no inverter. */
+const PLANT = [
+  { id: 7, name: "Deye SUN-10K", kinds: ["inverter"] },
+  { id: 8, name: "Balkon", kinds: ["inverter"] },
+  { id: 9, name: "Zähler", kinds: [] },
+] as const;
+
+const GABLE: Operation = {
+  op: "placeRoof",
+  roof: "satteldach",
+  corner: [-5, -4],
+  width: 10,
+  depth: 8,
+  eaveHeight: 3,
+  top: 6,
+};
+
+/** The house with device 7's inverter, 13, on its south wall, which the camera faces: from x = 0
+ * to x = 0.5, its middle 1.5 m up, its front 30 cm out of the wall at z = 4. */
+const hung = (): string =>
+  documentOf(GABLE, {
+    op: "add",
+    object: { kind: "equipment", equipment: "inverter", device: 7 },
+    place: { part: HOUSE.part, edge: HOUSE.south, offset: 5 },
+  });
+
+const ON_INVERTER = [0.25, 1.5, 4.3] as const;
+
+const opened = () => bench(bare(), { plant: PLANT });
+
+test("in Select the Equipment level's + offers the inverters without an object", () => {
+  const { editor } = opened();
+
+  editor.act("level.equipment");
+
+  expect(editor.view.equipment).toEqual([
+    { action: "add.inverter.7", kind: "inverter", device: 7, name: "Deye SUN-10K" },
+    { action: "add.inverter.8", kind: "inverter", device: 8, name: "Balkon" },
+  ]);
+  expect(editor.view.listed).toEqual([]);
+});
+
+test("in Select + hangs the chosen inverter in the first free place on a wall, picked, one undo step", () => {
+  const { editor, engine, calls } = opened();
+
+  editor.act("level.equipment");
+  calls.length = 0;
+  editor.act("add.inverter.7");
+
+  expect(applied(calls)).toEqual([
+    {
+      op: "add",
+      object: { kind: "equipment", equipment: "inverter", device: 7 },
+      place: { on: HOUSE.building },
+    },
+  ]);
+  expect(editor.view.selection).toEqual([HOUSE.first]);
+  expect(editor.view.inspected).toMatchObject([
+    { id: HOUSE.first, kind: "inverter", values: { kind: "equipment", device: 7, edge: 7 } },
+  ]);
+  expect(editor.view.equipment.map(({ device }) => device)).toEqual([8]);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(saved(engine)).toBe(bare().replace('"nextId":13', '"nextId":14'));
+  expect(editor.view.equipment.map(({ device }) => device)).toEqual([7, 8]);
+});
+
+test("in Select the Equipment level lists each object by its device's name; a row selects it", () => {
+  const { editor } = opened();
+
+  editor.act("level.equipment");
+  editor.act("add.inverter.8");
+  editor.act("add.inverter.7");
+  key(editor, "Escape");
+
+  expect(editor.view.listed).toEqual([
+    {
+      id: 13,
+      kind: "inverter",
+      name: "inverter",
+      number: 1,
+      depth: 0,
+      pickable: true,
+      label: "Balkon",
+    },
+    {
+      id: 14,
+      kind: "inverter",
+      name: "inverter",
+      number: 2,
+      depth: 0,
+      pickable: true,
+      label: "Deye SUN-10K",
+    },
+  ]);
+
+  editor.select(14);
+
+  expect(editor.view.selection).toEqual([14]);
+});
+
+test("in Select the Equipment filter picks an inverter with a click, and Dach does not", () => {
+  const { editor } = bench(hung(), { plant: PLANT });
+
+  editor.act("level.equipment");
+  clickAt(editor, ON_INVERTER);
+
+  expect(editor.view.selection).toEqual([HOUSE.first]);
+  expect(editor.view.cameras["main"]?.kind).toBe("3d");
+
+  editor.act("root");
+  key(editor, "Escape");
+  clickAt(editor, ON_INVERTER);
+
+  expect(editor.view.selection).not.toContain(HOUSE.first);
+});
+
+test("in Select a Dach list offers no equipment: its filter does not pick it", () => {
+  const { editor } = opened();
+
+  editor.act("level.buildings");
+
+  expect(editor.view.equipment).toEqual([]);
+});

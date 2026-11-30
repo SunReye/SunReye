@@ -77,13 +77,20 @@ const ITSELF: ReadonlySet<string> = new Set([
   "roofItem",
   "existingPv",
   "module",
+  "inverter",
 ]);
 
 /** Whether a hit of `kind` picks what it struck itself, not a part, a building or a face. */
 const picksItself = (
   kind: Hit["kind"],
-): kind is "opening" | "balcony" | "roofItem" | "existingPv" | "module" | (typeof GROUND)[number] =>
-  ITSELF.has(kind) || isOnGround(kind);
+): kind is
+  | "opening"
+  | "balcony"
+  | "roofItem"
+  | "existingPv"
+  | "module"
+  | "inverter"
+  | (typeof GROUND)[number] => ITSELF.has(kind) || isOnGround(kind);
 
 /** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV, a
  * module or what stands on the ground itself, then a part before its building, a face last, so a

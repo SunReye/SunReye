@@ -1,7 +1,8 @@
 <!--
   A level's page (ADR 31 *Lists*, #941): its objects, on the Modules level its module, optimizer and
   micro-inverter types apart from them (#957, #969, #971), and on the Strings level its inverters,
-  inputs and strings (#959, #960).
+  inputs and strings (#959, #960), and on the Equipment level the plant's devices without an
+  object (#977).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
@@ -9,6 +10,7 @@
   import EditorList from "./EditorList.svelte";
   import EditorStrings from "./EditorStrings.svelte";
   import EditorDeviceTypes from "./EditorDeviceTypes.svelte";
+  import EditorEquipment from "./EditorEquipment.svelte";
   import EditorTypes from "./EditorTypes.svelte";
   import { m } from "../paraglide/messages.js";
   import { MICRO_INVERTER_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
@@ -51,6 +53,9 @@
     entry={(microInverterType) => ({ microInverterType })}
     {onenter}
   />
+{/if}
+{#if view.level === "equipment"}
+  <EditorEquipment offered={view.equipment} {onact} />
 {/if}
 {#if view.level === "strings" && view.wiring !== undefined}
   <EditorStrings wiring={view.wiring} {onact} {onenter} {onselect} />

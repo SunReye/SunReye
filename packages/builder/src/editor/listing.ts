@@ -7,6 +7,7 @@ import { isOnGround, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
 import { Devices, type DeviceReach, type DevicesShown } from "./devices.ts";
+import { equipped, EQUIPPED, type Equipped, type PlantDevice } from "./equipment-rows.ts";
 import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
 
@@ -28,7 +29,8 @@ export type RowName =
   | RoofKind
   | ObstacleKind
   | Exclude<(typeof GROUND)[number], "obstacle">
-  | "balcony";
+  | "balcony"
+  | Equipped;
 
 /** The kinds a level lists under a building. */
 export type Under = "part" | "face" | "opening" | "balcony" | RoofKind | "moduleField";
@@ -45,9 +47,11 @@ const PICKED = {
   moduleField: "moduleField",
 } as const satisfies Record<Under, Kind>;
 
+type Planted = { readonly plant?: readonly PlantDevice[] | undefined };
+
 export interface Row {
   readonly id: Id;
-  readonly kind: "building" | (typeof GROUND)[number] | Under | "moduleType";
+  readonly kind: "building" | (typeof GROUND)[number] | Under | "moduleType" | Equipped;
   readonly name: RowName;
   /** Its place among the rows of its name: among its building's for a part or face. */
   readonly number: number;
@@ -65,6 +69,7 @@ const UNDER: Partial<Record<Level, readonly Under[]>> = {
   buildings: ["part", "opening", "balcony"],
   modules: ["face", ...ROOF_KIND_LIST, "moduleField"],
   surroundings: [],
+  equipment: [],
 };
 
 /** What stands on the ground in `elements`, each numbered among its kind's: an obstacle by
@@ -158,12 +163,15 @@ function rowsOf(
   level: Level | undefined,
   elements: readonly Element[],
   pickable: readonly Kind[],
+  plant: readonly PlantDevice[],
 ): readonly Row[] {
   const under = level === undefined ? undefined : UNDER[level];
 
   if (under === undefined) return [];
 
   if (level === "surroundings") return grounded(elements, pickable);
+
+  if (level === "equipment") return equipped(elements, pickable, plant, counter());
 
   const types = level === "modules" ? typed(elements) : [];
 
@@ -220,6 +228,7 @@ const LISTED = new Set<string>([
   "carPlace",
   "fence",
   "moduleField",
+  ...EQUIPPED,
 ]);
 
 const isListed = (kind: string): kind is Kind => LISTED.has(kind);
@@ -241,10 +250,13 @@ export class Listing {
   /** The Strings level's list, and the string it has picked. */
   readonly stringing: Stringing;
   readonly #devices: Devices;
+  readonly #plant: readonly PlantDevice[];
 
-  /** `running` holds while a drag runs: its previews keep the lists as they were. */
-  constructor(picks: Picks, running: () => boolean, strings: Strings & DeviceReach) {
+  /** `running` holds while a drag runs: its previews keep the lists as they were. `plant` names
+   * the equipment objects' devices. */
+  constructor(picks: Picks, running: () => boolean, strings: Strings & DeviceReach & Planted) {
     this.#picks = picks;
+    this.#plant = strings.plant ?? [];
     this.#running = running;
     this.stringing = new Stringing(picks, running, strings);
     this.#devices = new Devices(strings, picks, running);
@@ -269,7 +281,7 @@ export class Listing {
 
     if (of.some((each, at) => each !== this.#of[at])) {
       this.#of = of;
-      this.#rows = rowsOf(level, elements, pickable);
+      this.#rows = rowsOf(level, elements, pickable, this.#plant);
     }
 
     return this.#rows;
