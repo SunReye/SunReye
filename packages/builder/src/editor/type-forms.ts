@@ -86,11 +86,11 @@ const MODULES_SERVED: FormField = {
 /** Whether a device's modules run in series into one tracker, or each has its own. */
 const tracking = (key: string): FormField => ({
   key,
-  label: m.editor_optimizer_inputs,
+  label: m.editor_tracking,
   kind: "choice",
   choices: [
-    { value: "series", label: m.editor_optimizer_series },
-    { value: "tracked", label: m.editor_optimizer_tracked },
+    { value: "series", label: m.editor_tracking_series },
+    { value: "tracked", label: m.editor_tracking_tracked },
   ],
 });
 
