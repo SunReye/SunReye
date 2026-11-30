@@ -66,6 +66,14 @@ export interface Picked {
 /** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
 export const GROUND = ["obstacle", "groundSurface", "carPlace", "fence"] as const satisfies Kind[];
 
+/** The kinds of equipment object, in the list's order: a kind joins here. */
+export const EQUIPMENT_KINDS: readonly EquipmentKind[] = [
+  "inverter",
+  "battery",
+  "meter",
+  "wallbox",
+];
+
 const GROUNDED = new Set<string>(GROUND);
 
 /** Whether a hit of `kind` is on the ground. */

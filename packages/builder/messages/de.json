@@ -459,5 +459,8 @@
   "editor_row_wallbox": "Wallbox {number}",
   "editor_kind_battery": "Batteriespeicher",
   "editor_kind_meter": "Zähler",
-  "editor_kind_wallbox": "Wallbox"
+  "editor_kind_wallbox": "Wallbox",
+  "editor_equipment_device": "Gerät",
+  "editor_equipment_device_gone": "Gerät nicht mehr vorhanden.",
+  "editor_equipment_remove": "Entfernen"
 }

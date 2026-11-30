@@ -16,6 +16,8 @@ export type Look = {
   readonly outline?: Outline;
   readonly handles?: readonly Handle[];
   readonly red?: readonly Id[];
+  /** The meshes not drawn: an equipment object whose device is gone. */
+  readonly hidden?: readonly Id[];
   readonly face?: Id;
   readonly keptFree?: readonly Triangle[];
   readonly mode?: Mode;

@@ -1,11 +1,19 @@
 // The in-scene context menu (ADR 31 *Every action in the menu*, #923): the verbs for the
 // selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
 // bring objects add their kinds to the verbs that take them (#909, #910).
-import type { CheckCode, Code, EquipmentKind } from "@sunreye/scene";
+import type { CheckCode, Code, EquipmentKind, Id } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
-import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
+import {
+  EDIT_POINTS,
+  EQUIPMENT_KINDS,
+  GROUND,
+  type Filter,
+  type Kind,
+  type Mode,
+  type Picked,
+} from "./filter.ts";
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
@@ -77,10 +85,6 @@ const VERBS: readonly Verb[] = [
 /** The verbs that take one object. */
 const SINGLE: ReadonlySet<Verb> = new Set(["resize", "editShape"]);
 
-/** The kinds of equipment object (ADR 34): on the ground Move and Rotate take them as a ground
- * item's (#981); on a wall the engine refuses them until #980. */
-const EQUIPPED = ["inverter", "battery", "meter", "wallbox"] as const satisfies Kind[];
-
 /** The kinds each verb takes, as the engine's operations take them (ADR 31 *Operations*). */
 const TAKES: Record<Verb, readonly Kind[]> = {
   move: [
@@ -92,10 +96,10 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "roofItem",
     "module",
     "moduleField",
+    ...EQUIPMENT_KINDS,
     ...GROUND,
-    ...EQUIPPED,
   ],
-  rotate: ["building", "part", "point", "roofItem", "module", ...GROUND, ...EQUIPPED],
+  rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
   resize: ["building", "part", "opening", "balcony", "roofItem", "moduleField", ...GROUND],
   [EDIT_POINTS]: ["building", "part", "fence"],
   duplicate: ["building", "part", "opening", "balcony", "roofItem", ...GROUND],
@@ -113,8 +117,8 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "moduleField",
     "optimizer",
     "microInverter",
+    ...EQUIPMENT_KINDS,
     ...GROUND,
-    ...EQUIPPED,
   ],
   properties: [],
 };
@@ -164,16 +168,28 @@ function whyNot(
   verb: Verb,
   selection: readonly Picked[],
   pickable: readonly Kind[],
+  grounded: Grounded,
 ): Why | undefined {
   const takes = TAKES[verb];
 
-  if (verb !== "properties" && selection.some(({ kind }) => !takes.includes(kind)))
-    return "wrong_kind";
+  const taken = ({ id, kind }: Picked): boolean =>
+    takes.includes(kind) || (verb === "rotate" && isEquipment(kind) && grounded(id));
+
+  if (verb !== "properties" && !selection.every((picked) => taken(picked))) return "wrong_kind";
 
   if (verb === "delete" && roofKept(selection, pickable)) return "roof_not_here";
 
   return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
+
+/** Whether a picked element stands on the ground: Rotate turns an equipment object there, not one
+ * on a wall (#980, #981). */
+export type Grounded = (id: Id) => boolean;
+
+const NOWHERE: Grounded = () => false;
+
+const isEquipment = (kind: Kind): boolean =>
+  EQUIPMENT_KINDS.some((equipment) => equipment === kind);
 
 /** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
  * nothing selected. */
@@ -181,27 +197,28 @@ export function itemsFor(
   selection: readonly Picked[],
   modes: readonly Mode[],
   pickable: readonly Kind[],
+  grounded: Grounded = NOWHERE,
 ): readonly Item[] {
   if (selection.length === 0) return [];
 
   return VERBS.flatMap((action): Item[] => {
     if (!offered(action, modes, pickable)) return [];
 
-    const why = whyNot(action, selection, pickable);
+    const why = whyNot(action, selection, pickable, grounded);
 
     return [why === undefined ? { action } : { action, why }];
   });
 }
 
-/** The modes `modes` offers that cannot be done on `selection`, each with why, as the menu says it:
- * the rail greys them and their keys choose nothing (#966). */
+/** The modes `filter` offers that cannot be done on `selection`, each with why, as the menu says
+ * it: the rail greys them and their keys choose nothing (#966). */
 export function unavailableOf(
   selection: readonly Picked[],
-  modes: readonly Mode[],
-  pickable: readonly Kind[],
+  { modes, pickable }: Pick<Filter, "modes" | "pickable">,
+  grounded: Grounded = NOWHERE,
 ): Readonly<Partial<Record<Mode, Why>>> {
   return Object.fromEntries(
-    itemsFor(selection, modes, pickable).flatMap(({ action, why }) =>
+    itemsFor(selection, modes, pickable, grounded).flatMap(({ action, why }) =>
       why !== undefined && modes.some((mode) => mode === action) ? [[action, why]] : [],
     ),
   );

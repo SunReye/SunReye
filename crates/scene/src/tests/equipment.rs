@@ -7,7 +7,7 @@
 
 use serde_json::{Value, json};
 
-use super::openings::{apply, read, refused, window};
+use super::openings::{apply, operation, read, refused, window};
 use super::pick::ray;
 use super::placed;
 use crate::{Code, Engine, Id, ReadyRoof};
@@ -260,4 +260,185 @@ fn a_document_with_two_inverters_for_one_device_is_refused_and_one_reads_its_kin
             ids: vec![]
         })
     );
+}
+
+/// An inverter for device 7 on the south wall (edge 8, 10 m long) `offset` metres along: 13.
+fn south(offset: f64) -> Engine {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    apply(
+        &mut engine,
+        &json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": "inverter", "device": 7},
+            "place": {"part": 2, "edge": 8, "offset": offset},
+        }),
+    )
+    .unwrap();
+
+    engine
+}
+
+fn moved(offset: [f64; 2], up: f64) -> Value {
+    json!({"op": "move", "ids": [13], "offset": offset, "up": up})
+}
+
+#[test]
+fn a_move_slides_an_inverter_along_its_wall_only_and_one_undo_takes_it_back() {
+    let mut engine = south(2.0);
+    let hung = engine.save().unwrap();
+    let height = read(&engine, 13)["at"][1].as_f64().unwrap();
+    // The south wall runs east: what goes north moves it nowhere, and it goes up no wall.
+    let answer = apply(&mut engine, &moved([1.5, 4.0], 0.7)).unwrap();
+    let derived = json!(answer.changed.derived[&Id(13)]);
+
+    assert_eq!(derived["offset"], json!(3.5));
+    assert_eq!(derived["at"][1], json!(height));
+    assert_eq!(answer.changed.derived.keys().collect::<Vec<_>>(), [&Id(13)]);
+    assert!(answer.changed.meshes.contains_key(&Id(13)));
+    super::reloads(&engine);
+    engine.undo().unwrap();
+    assert_eq!(engine.save().unwrap(), hung);
+}
+
+#[test]
+fn a_move_past_its_walls_end_is_refused_naming_it_and_the_wall_and_changes_nothing() {
+    let mut engine = south(2.0);
+    let before = engine.save().unwrap();
+
+    assert_eq!(
+        apply(&mut engine, &moved([8.0, 0.0], 0.0)),
+        refused(Code::PastWallEnd, &[13, 8])
+    );
+    assert_eq!(
+        apply(&mut engine, &moved([-2.5, 0.0], 0.0)),
+        refused(Code::PastWallEnd, &[13, 8])
+    );
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
+fn a_dragged_inverter_stops_at_its_walls_ends_and_a_cancel_leaves_the_document_byte_identical() {
+    let mut engine = south(2.0);
+    let before = engine.save().unwrap();
+
+    engine.begin(&operation(&moved([0.0, 0.0], 0.0))).unwrap();
+
+    let mut preview = |offset: f64| {
+        let answer = engine
+            .preview(&operation(&moved([offset, 0.0], 0.0)))
+            .unwrap();
+
+        json!(answer.changed.derived[&Id(13)])
+    };
+
+    assert_eq!(preview(20.0)["offset"], json!(9.5));
+    assert_eq!(preview(-20.0)["offset"], json!(0.0));
+    assert_eq!(preview(1.0)["offset"], json!(3.0));
+    engine.cancel().unwrap();
+    assert_eq!(engine.save().unwrap(), before);
+    assert_eq!(read(&engine, 13)["offset"], json!(2.0));
+
+    engine.begin(&operation(&moved([0.0, 0.0], 0.0))).unwrap();
+    engine.preview(&operation(&moved([1.0, 0.0], 0.0))).unwrap();
+    engine.commit().unwrap();
+    assert_eq!(read(&engine, 13)["offset"], json!(3.0));
+    engine.undo().unwrap();
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
+fn an_inverter_cannot_be_turned_or_sized() {
+    let mut engine = south(2.0);
+    let before = engine.save().unwrap();
+
+    for handle in ["width", "height", "sill", "depth"] {
+        assert_eq!(
+            engine.apply(&operation(
+                &json!({"op": "resize", "id": 13, "handle": handle, "value": 1.0})
+            )),
+            refused(Code::WrongKind, &[13])
+        );
+    }
+
+    let turned = engine.apply(&operation(
+        &json!({"op": "rotate", "ids": [13], "centre": [0.0, 0.0], "angle": 45.0}),
+    ));
+
+    assert!(turned.is_err(), "{turned:?}");
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
+fn a_split_edge_keeps_an_inverters_offset_on_the_piece_it_stands_on() {
+    let mut engine = south(5.0);
+    // The south wall split 4 m along: point 14, and the end piece is edge 15.
+    engine
+        .apply(&super::insert_point::inserted(8, 4.0))
+        .unwrap();
+    let derived = read(&engine, 13);
+
+    assert_eq!(
+        (&derived["edge"], &derived["offset"]),
+        (&json!(15), &json!(1.0))
+    );
+    assert_eq!(derived["needsNewPlace"], json!(false));
+    super::reloads(&engine);
+}
+
+#[test]
+fn an_inverter_across_a_split_needs_a_new_place_and_save_does_not_refuse_it() {
+    let mut engine = south(3.8);
+
+    engine
+        .apply(&super::insert_point::inserted(8, 4.0))
+        .unwrap();
+
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
+    assert!(engine.save().is_ok());
+    assert_eq!(engine.unplaced().unwrap(), Vec::<Id>::new());
+    super::reloads(&engine);
+}
+
+#[test]
+fn a_deleted_point_adds_the_kept_edges_length_to_an_inverter_that_stood_on_the_other() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    // The south wall in two pieces: edge 8 for 4 m, then edge 14.
+    engine
+        .apply(&super::insert_point::inserted(8, 4.0))
+        .unwrap();
+    for (device, edge, offset) in [(7, 8, 1.0), (8, 14, 2.0)] {
+        apply(
+            &mut engine,
+            &json!({
+                "op": "add",
+                "object": {"kind": "equipment", "equipment": "inverter", "device": device},
+                "place": {"part": 2, "edge": edge, "offset": offset},
+            }),
+        )
+        .unwrap();
+    }
+
+    engine.apply(&super::delete_point::deleted(13)).unwrap();
+
+    assert_eq!(read(&engine, 16)["edge"], json!(8));
+    assert_eq!(read(&engine, 16)["offset"], json!(6.0));
+    assert_eq!(read(&engine, 16)["needsNewPlace"], json!(false));
+    super::reloads(&engine);
+}
+
+#[test]
+fn an_inverter_whose_wall_or_part_is_deleted_is_kept_and_needs_a_new_place() {
+    let mut engine = south(2.0);
+    let answer = engine
+        .apply(&operation(&json!({"op": "delete", "ids": [8]})))
+        .unwrap();
+
+    // The wall goes, and with it the part.
+    assert!(answer.deleted.contains(&Id(2)) && !answer.deleted.contains(&Id(13)));
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
+    assert_eq!(read(&engine, 13)["at"], json!(null));
+    assert!(engine.save().is_ok());
+    super::reloads(&engine);
 }

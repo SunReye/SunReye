@@ -270,6 +270,7 @@ export class Surfaces {
       roofItems: this.adding.roofItems,
       obstacles: this.adding.obstacles,
       equipment: this.adding.equipment,
+      plant: this.#reach.plant ?? [],
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       types: typesOf(elements),

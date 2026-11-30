@@ -4,11 +4,12 @@
 // order, and where none has room the free ground nearest the screen's middle; or a wall's menu, at
 // its wall spot (`equipment-spot.ts`), or in a filter that picks equipment the ground's menu, at
 // its ground spot. The new one is picked where the filter picks it. A kind joins by
-// `EQUIPMENT_KINDS`.
+// `EQUIPMENT_KINDS`, in `filter.ts`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { AddedPlace, Answer, Engine, EquipmentKind, Flat, Hit, Ray } from "@sunreye/scene";
 import type { Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
+import { EQUIPMENT_KINDS } from "./filter.ts";
 import { ADD_EQUIPMENT, chooser, refusedIn, spotMenu } from "./equipment-spot.ts";
 import type { Equipping, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
@@ -20,14 +21,6 @@ export interface PlantDevice {
   readonly name: string;
   readonly kinds: readonly EquipmentKind[];
 }
-
-/** The kinds of equipment object, in the list's order: a kind joins here. */
-export const EQUIPMENT_KINDS: readonly EquipmentKind[] = [
-  "inverter",
-  "battery",
-  "meter",
-  "wallbox",
-];
 
 const EQUIPPING = new RegExp(`^add\\.(${EQUIPMENT_KINDS.join("|")})\\.(\\d+)$`, "u");
 

@@ -459,5 +459,8 @@
   "editor_row_wallbox": "Wallbox {number}",
   "editor_kind_battery": "Battery",
   "editor_kind_meter": "Meter",
-  "editor_kind_wallbox": "Wallbox"
+  "editor_kind_wallbox": "Wallbox",
+  "editor_equipment_device": "Device",
+  "editor_equipment_device_gone": "Device gone.",
+  "editor_equipment_remove": "Remove"
 }

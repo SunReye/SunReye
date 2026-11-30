@@ -1,6 +1,5 @@
-// What the controller holds of picking (ADR 31, #923): the filter, the selection, the hovered
-// object, the wall spot, the menu and the last refusal. Every edit's answer passes through here,
-// so the selection keeps only ids that still exist. Ids only: no geometry is kept.
+// What the controller holds of picking (ADR 31, #923): the filter, the selection, the hovered object,
+// the wall spot, the menu and the last refusal; every answer passes here, so only live ids are kept.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
@@ -88,7 +87,8 @@ export class Picks {
     if (picked === undefined || !this.#selection.some(({ id }) => id === picked.id))
       this.#select(picked === undefined ? [] : [picked]);
 
-    const items = [...itemsFor(this.#selection, modes, this.#filter.pickable), ...more];
+    const { pickable } = this.#filter;
+    const items = [...itemsFor(this.#selection, modes, pickable, this.#known.grounded), ...more];
     this.#spot = hit;
     this.#menu = items.length > 0 ? { at, items } : undefined;
     this.#changed();
@@ -192,7 +192,7 @@ export class Picks {
     if (!this.#noted(result)) return false;
 
     this.#ghost.shown(result);
-    this.#known.changed();
+    this.#known.previewed();
     this.#changed();
 
     return true;
@@ -248,7 +248,7 @@ export class Picks {
   #struck(ray: Ray): Hit | undefined {
     const hit = this.#engine.pick(ray);
 
-    return hit instanceof Object && !("refused" in hit) ? hit : undefined;
+    return this.#known.shown(hit instanceof Object && !("refused" in hit) ? hit : undefined);
   }
 
   /** What a click along `ray` picks; it forgets the wall spot and closes the menu. */
@@ -285,8 +285,8 @@ export class Picks {
       outline: this.#outline,
       inspected: this.#inspected,
       warnings: this.#warnings,
-      red: this.#red,
-      unavailable: unavailableOf(this.#selection, this.#filter.modes, this.#filter.pickable),
+      ...this.#known.looked(this.#red),
+      unavailable: unavailableOf(this.#selection, this.#filter, this.#known.grounded),
       ...(this.#menu !== undefined && { menu: this.#menu }),
       ...spotsOf(this.#spot),
       ...(this.#properties !== undefined && { properties: this.#properties }),
