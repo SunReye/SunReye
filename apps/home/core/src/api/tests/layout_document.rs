@@ -249,6 +249,46 @@ async fn a_document_with_both_a_string_and_micro_inverters_passes_the_core_and_l
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// The micro-inverters of `with_micro_inverters`, wired into an AC circuit, which names no
+/// device (ADR 34).
+fn with_an_ac_circuit() -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_micro_inverters(false)).unwrap();
+    let micros: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| element.kind == sunreye_scene::Kind::MicroInverter)
+        .map(|element| element.id)
+        .collect();
+    let wire = json!({"op": "wire", "ids": micros, "into": "new"});
+    engine
+        .apply(&serde_json::from_value(wire).unwrap())
+        .unwrap();
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_an_ac_circuit_passes_the_core_with_no_row_and_loads_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_an_ac_circuit();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""acCircuits":[{"#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
 #[tokio::test]
 async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
     let dir = tempfile::tempdir().unwrap();
