@@ -30,26 +30,40 @@ function expectOnCanvas(editor: Editor, places: readonly Vec3[]): void {
   }
 }
 
-/** Move's or Rotate's gizmo: its middle shown on the canvas, and its first arrow from foot to
- * head, or the ring's radius, about a sixth of the canvas as in the orbit: not a sliver, and not
- * kilometres long as when sized by the eye's distance. */
+/** Move's free square's middle, or Rotate's ring's. */
+function middleOf(handles: readonly Handle[]): Vec3 {
+  for (const handle of handles) {
+    if (handle.handle === "free") return handle.at;
+
+    if (handle.handle === "ring") return handle.centre;
+  }
+
+  throw new TypeError("no gizmo");
+}
+
+/** Move's first arrow from foot to head, or Rotate's ring's radius out from `middle`. */
+function reachOf([handle]: readonly Handle[], middle: Vec3): readonly [Vec3, Vec3] {
+  if (handle?.handle === "arrow") return [handle.from, handle.to];
+
+  const radius = handle?.handle === "ring" ? handle.radius : 0;
+
+  return [middle, [middle[0] + radius, middle[1], middle[2]]];
+}
+
+/** Move's or Rotate's gizmo: its middle shown on the canvas, and its reach about a sixth of the
+ * canvas as in the orbit: not a sliver, and not kilometres long as when sized by the eye's
+ * distance. */
 function expectGizmo(editor: Editor): void {
-  const [handle] = editor.view.handles;
-  const middle = handle?.handle === "ring" ? handle.centre : undefined;
-  const free = editor.view.handles.find((each) => each.handle === "free");
-  const centre = middle ?? (free?.handle === "free" ? free.at : undefined);
+  const { handles } = editor.view;
+  const middle = middleOf(handles);
 
-  if (centre === undefined) throw new TypeError("no gizmo");
+  expectOnCanvas(editor, [middle]);
 
-  expectOnCanvas(editor, [centre]);
+  const [from = [0, 0], to = [0, 0]] = reachOf(handles, middle).map((place) =>
+    shownAt(editor, place),
+  );
 
-  const [from, to] =
-    handle?.handle === "arrow"
-      ? [shownAt(editor, handle.from), shownAt(editor, handle.to)]
-      : [shownAt(editor, centre), shownAt(editor, [centre[0] + 1, centre[1], centre[2]])];
-
-  const pixels =
-    Math.hypot(to[0] - from[0], to[1] - from[1]) * (handle?.handle === "ring" ? handle.radius : 1);
+  const pixels = Math.hypot(to[0] - from[0], to[1] - from[1]);
 
   expect(pixels).toBeGreaterThan(40);
   expect(pixels).toBeLessThan(CANVAS.height / 2);
