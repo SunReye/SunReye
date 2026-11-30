@@ -5,7 +5,9 @@ use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::ground::{self, CarPlaceSized, FenceSized, OnGround, Sized, SurfaceSized};
 use crate::items::lying::{self, Lying};
-use crate::items::{self, Against, Balcony, Floor, Light, Opening, OpeningKind, Stood, Wall};
+use crate::items::{
+    self, Against, Balcony, Equipment, Floor, Light, Opening, OpeningKind, Stood, Wall,
+};
 use crate::roof;
 use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
@@ -49,6 +51,8 @@ pub enum Object {
         depth: Option<f64>,
         railing: Option<f64>,
     },
+    /// An equipment object for a device (ADR 34): its kind's usual size, never another.
+    Equipment(Equipment),
     /// A box, a cylinder, a tree or a hedge.
     Obstacle { obstacle: Sized },
     /// A rectangle on the plot with a finish.
@@ -122,6 +126,7 @@ impl Object {
 
                 Made::Wall(width.unwrap_or(usual_width), object, had)
             }
+            Self::Equipment(it) => Made::Wall(it.width(), WallKind::Equipment(it), Floor::Sent),
             Self::RoofChimney {
                 width,
                 depth,
@@ -173,6 +178,15 @@ impl Add {
                 };
             }
         };
+        if let WallKind::Equipment(equipment) = object
+            && let Some(standing) = items::equipment::placed(draft.scene, equipment, id)
+        {
+            return Err(Refusal {
+                code: Code::DevicePlaced,
+                ids: vec![standing],
+            });
+        }
+
         let stood = |part, edge, offset, object| Stood {
             id,
             part,

@@ -11,6 +11,7 @@
     "replies.js",
     "engine.d.ts",
     "balcony.d.ts",
+    "equipment.d.ts",
     "calls.d.ts",
     "codes.d.ts",
     "ground.d.ts",

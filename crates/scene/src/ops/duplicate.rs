@@ -186,10 +186,11 @@ impl Duplicate {
     /// their wall lines, the parts standing on their faces and the items on them.
     fn piece(&self, building: &Building) -> Option<Piece> {
         if self.ids.contains(&building.id) {
-            return Some(Piece {
-                host: None,
-                copy: building.clone(),
-            });
+            let mut copy = building.clone();
+
+            copy.items.retain(items::copied);
+
+            return Some(Piece { host: None, copy });
         }
 
         let named = selection::parts(building, &self.ids);
@@ -214,7 +215,12 @@ impl Duplicate {
 
         let points = building.points.iter().filter(|point| ends(point.id));
         let points = points.cloned().collect();
-        let items = building.items.iter().filter(on).cloned().collect();
+        let items = building
+            .items
+            .iter()
+            .filter(on)
+            .filter(|item| items::copied(item));
+        let items = items.cloned().collect();
 
         (!parts.is_empty()).then_some(Piece {
             host: Some(building.id),

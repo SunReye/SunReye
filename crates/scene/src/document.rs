@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::devices::{Datasheet, Kind};
 use crate::ground::OnGround;
 use crate::items::{self, lying};
-use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
+use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
 use crate::strings;
 use crate::{Code, Id, Refusal};
 use crate::{modules, roof};
@@ -489,10 +489,28 @@ fn placed(document: &Document) -> Result<(), Refusal> {
             width,
             object,
             ..
-        } => offset >= 0.0 && width > 0.0 && object.as_ref().is_none_or(items::sound),
+        } => {
+            offset >= 0.0
+                && width > 0.0
+                && object
+                    .as_ref()
+                    .is_none_or(|object| items::sound(object, width))
+        }
         Item::Roof { object, .. } => object.as_ref().is_none_or(lying::sound),
     };
 
+    let equipped = items().filter(|item| match **item {
+        Item::Wall {
+            id,
+            object: Some(WallKind::Equipment(equipment)),
+            ..
+        } => {
+            items::equipment::placed(&document.scene, equipment, id).is_some_and(|other| other < id)
+        }
+        Item::Wall { .. } | Item::Roof { .. } => false,
+    });
+
+    refuse(Code::DevicePlaced, equipped.map(Item::id))?;
     // An id still to come would one day be another element's.
     refuse(
         Code::IdBeyondCounter,

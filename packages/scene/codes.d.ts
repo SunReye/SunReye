@@ -13,6 +13,7 @@ export type Code =
   | "crown_on_ground"
   | "door_off_ground"
   | "drag_running"
+  | "device_placed"
   | "duplicate_id"
   | "fixed_face"
   | "id_beyond_counter"

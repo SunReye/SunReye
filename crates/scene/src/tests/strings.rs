@@ -50,6 +50,7 @@ fn a_string_added_is_one_step_read_listed_and_saved() {
             obstacle: None,
             name: Some("Süd".into()),
             field: None,
+            device: None,
         }]
     );
     assert!(
