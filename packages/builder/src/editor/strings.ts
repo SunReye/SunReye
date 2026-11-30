@@ -1,7 +1,8 @@
 // The Strings level (ADR 34, ADR 35 *The Strings group*, #959): each inverter, under it each MPPT
 // input, under each input its strings with colour and module count; strings on no input apart,
 // "ohne Eingang"; beside them the AC circuits (#972). It is the layout form too: a string without
-// placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
+// placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is
+// the one writer of strings.
 import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
 import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";

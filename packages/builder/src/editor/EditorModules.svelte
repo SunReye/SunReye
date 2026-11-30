@@ -1,7 +1,8 @@
 <!--
   A module's, a field's and a roof face's modules in the inspector (ADR 31, ADR 35, #958): a
-  module's orientation, its string (#960), its optimizer or micro-inverter (#969, #971) and its removal; a field's module type, the orientation a new module takes, and its
-  removal; a face's laying (EditorFill), Fill face and Clear face. Each is one undo step.
+  module's orientation, its string (#960), its optimizer or micro-inverter (#969, #971) and its
+  removal; a field's module type, the orientation a new module takes, and its removal; a face's
+  laying (EditorFill), Fill face and Clear face. Each is one undo step.
 -->
 <script lang="ts">
   import type { Orientation } from "@sunreye/scene";

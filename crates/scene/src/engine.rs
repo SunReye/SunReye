@@ -17,8 +17,8 @@ use crate::{
 /// The steps undo keeps (ADR 31).
 const STEPS: usize = 200;
 
-/// One scene, its id counter and its undo history. Every call either goes through whole or is refused and leaves
-/// the scene as it was.
+/// One scene, its id counter and its undo history. Every call either goes through whole or is
+/// refused and leaves the scene as it was.
 #[derive(Debug)]
 pub struct Engine {
     scene: Scene,

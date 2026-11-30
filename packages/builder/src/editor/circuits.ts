@@ -22,7 +22,8 @@ export interface CircuitRow {
   readonly count: number;
   /** Its micro-inverters' modules, in wiring order: Wire tints them and draws its order. */
   readonly modules: readonly Id[];
-  /** The limits it and its micro-inverters are over, one line each; none where they are over none. */
+  /** The limits it and its micro-inverters are over, one line each; none where they are over none.
+   * */
   readonly checks?: readonly Check[];
 }
 

@@ -86,10 +86,10 @@ const picksItself = (
   ITSELF.has(kind) || isOnGround(kind);
 
 /** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV, a
- * module or what stands on the ground itself, then a part before its building, a face last, so a click in
- * Dach picks the part, in Module the roof face. A wall picks no face, and an item the filter does
- * not let pick picks nothing behind it. A module's optimizer or micro-inverter, a marker on it, picks before it
- * where the filter lets pick them (ADR 34). */
+ * module or what stands on the ground itself, then a part before its building, a face last, so a
+ * click in Dach picks the part, in Module the roof face. A wall picks no face, and an item the
+ * filter does not let pick picks nothing behind it. A module's optimizer or micro-inverter, a
+ * marker on it, picks before it where the filter lets pick them (ADR 34). */
 export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
   const struck = hit.kind;
 

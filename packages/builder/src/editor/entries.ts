@@ -32,7 +32,8 @@ export type Entry =
   /** Modules wired into a string or a new one, or unwired (ADR 31). */
   | { readonly wire: readonly Id[]; readonly into: Id | "new" }
   | { readonly unwire: readonly Id[] }
-  /** Modules grouped into optimizers or micro-inverters of a type, or a device taken off its modules (ADR 34). */
+  /** Modules grouped into optimizers or micro-inverters of a type, or a device taken off its modules
+   * (ADR 34). */
   | { readonly attach: readonly Id[]; readonly type: Id }
   | { readonly detach: Id }
   | ({ readonly ids: readonly Id[] } & Property)

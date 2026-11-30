@@ -12,11 +12,11 @@ use crate::{Code, Id, Refusal, modules};
 
 /// Wires a roof face's unwired modules into new strings at once (ADR 31, ADR 35).
 ///
-/// Each field on it apart, in a serpentine, cut by `pv` over the free inputs of the first
-/// inverter that lists its inputs; without one, into one string on no input. It never changes a
-/// wired module or one under a micro-inverter. An optimizer's modules follow its first in the serpentine and go into one
-/// string whole: a string the cut leaves no room in for one ends short, and passes it to the
-/// next (ADR 34).
+/// Each field on it apart, in a serpentine, cut by `pv` over the free inputs of the first inverter
+/// that lists its inputs; without one, into one string on no input. It never changes a wired module
+/// or one under a micro-inverter. An optimizer's modules follow its first in the serpentine and go
+/// into one string whole: a string the cut leaves no room in for one ends short, and passes it to
+/// the next (ADR 34).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AutoString {

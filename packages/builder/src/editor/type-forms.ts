@@ -1,6 +1,7 @@
 // A type entered by hand (ADR 34, #969, #971): no catalogue entry is bundled, so the Modules level
-// takes an optimizer's or a micro-inverter's datasheet field by field. A form is its fields and what makes the type of
-// their values; another kind of type is another form, drawn by the same component.
+// takes an optimizer's or a micro-inverter's datasheet field by field. A form is its fields and
+// what makes the type of their values; another kind of type is another form, drawn by the same
+// component.
 import type { MicroInverterType, OptimizerType } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 

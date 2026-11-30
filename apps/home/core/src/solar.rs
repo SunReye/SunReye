@@ -2,8 +2,8 @@
 //!
 //! The `pv` model runs over the stored weather forecast and the layout in force at each target;
 //! each MPPT input's learned correction scales it and its strings at the plant-local month and
-//! hour, and the results are stored as forecasts of each inverter's `pv.string.power`, `pv.mppt.power` and
-//! `pv.power`.
+//! hour, and the results are stored as forecasts of each inverter's `pv.string.power`,
+//! `pv.mppt.power` and `pv.power`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::PoisonError;
@@ -86,11 +86,11 @@ impl SolarForecast {
         }
     }
 
-    /// Issues a forecast at `issued` for the plant at `location`, for every weather target from the start of its hour on,
-    /// with each MPPT input's grid from `corrections` applied.
-    /// Every string, input and inverter any layout version has is issued, 0 W where the version
-    /// in force at a target lacks it, so a removed string's earlier issue is superseded.
-    /// A series storage refuses is logged and skipped.
+    /// Issues a forecast at `issued` for the plant at `location`, for every weather target from the
+    /// start of its hour on, with each MPPT input's grid from `corrections` applied. Every string,
+    /// input and inverter any layout version has is issued, 0 W where the version in force at a
+    /// target lacks it, so a removed string's earlier issue is superseded. A series storage refuses
+    /// is logged and skipped.
     ///
     /// # Errors
     /// Storage stopped, or the weather, layouts or corrections could not be read.
@@ -219,7 +219,8 @@ pub(crate) async fn estimates(
     let versions = versions.to_vec();
     let inverters = layouts.inverters().clone();
     let shading = layouts.shading();
-    // Seconds of work on a slow device: on tokio's blocking pool, the I/O thread stays free (ADR 2).
+    // Seconds of work on a slow device: on tokio's blocking pool, the I/O thread stays free
+    // (ADR 2).
     tokio::task::spawn_blocking(move || {
         // The scene's sky views, which close diffuse light as the builder's do (ADR 17), are laid
         // once per version: targets come in order. A run that panicked left the table whole.

@@ -1,7 +1,7 @@
 <!--
   A level's page (ADR 31 *Lists*, #941): its objects, on the Modules level its module, optimizer and
-  micro-inverter types apart from them (#957, #969, #971), and on the Strings level its inverters, inputs and strings
-  (#959, #960).
+  micro-inverter types apart from them (#957, #969, #971), and on the Strings level its inverters,
+  inputs and strings (#959, #960).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";

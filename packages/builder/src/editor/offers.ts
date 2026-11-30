@@ -1,6 +1,6 @@
-// What the add lists and a right click offer to add (ADR 35 *Ready shapes*, *Openings*, #928,
-// #945, #948, #950): ready roofs and dormers, openings, roof chimneys and windows and obstacles. Each is one
-// undo step, and what it made is selected.
+// What the add lists and a right click offer to add (ADR 35 *Ready shapes*, *Openings*, #928, #945,
+// #948, #950): ready roofs and dormers, openings, roof chimneys and windows and obstacles. Each is
+// one undo step, and what it made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Flat, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";

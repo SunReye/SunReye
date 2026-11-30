@@ -1,8 +1,8 @@
 //! The datasheet catalogue's format and checks (ADR 27).
 //!
-//! Inverter, battery, optimizer and micro-inverter types copied from a maker's datasheet, under
-//! the module catalogue's rules (ADR 17). This repository holds the format; the collected entries are `SunReye Plan`'s
-//! (ADR 25).
+//! Inverter, battery, optimizer and micro-inverter types copied from a maker's datasheet, under the
+//! module catalogue's rules (ADR 17). This repository holds the format; the collected entries are
+//! `SunReye Plan`'s (ADR 25).
 
 use serde::{Deserialize, Serialize};
 

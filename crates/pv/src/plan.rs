@@ -1,7 +1,8 @@
-//! The flat plan (ADR 34): a plant's primitives compiled once into nodes of a closed set of
-//! kinds, each after those it reads. A step walks them once: curves pass up from the modules, an
-//! MPPT input finds its operating point and hands it back down to its strings, and power passes
-//! on up. A micro-inverter tracks its own modules and hands AC power up to its AC circuit. The battery, the meter and the grid are no kinds: they are a dispatch of their own.
+//! The flat plan (ADR 34): a plant's primitives compiled once into nodes of a closed set of kinds,
+//! each after those it reads. A step walks them once: curves pass up from the modules, an MPPT
+//! input finds its operating point and hands it back down to its strings, and power passes on up. A
+//! micro-inverter tracks its own modules and hands AC power up to its AC circuit. The battery, the
+//! meter and the grid are no kinds: they are a dispatch of their own.
 
 use crate::ac_circuit::AcCircuit;
 use crate::inverter::Inverter;

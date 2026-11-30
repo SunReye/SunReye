@@ -1,6 +1,6 @@
 // What the renderer draws of optimizers and micro-inverters (#969, #971, ADR 34): a marker on each
-// module under one, in every mode, and none on a module without one; no marker stands on its own. Nothing here judges
-// a pixel: which modules are marked is `optimizers.test.ts`'s.
+// module under one, in every mode, and none on a module without one; no marker stands on its own.
+// Nothing here judges a pixel: which modules are marked is `optimizers.test.ts`'s.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";

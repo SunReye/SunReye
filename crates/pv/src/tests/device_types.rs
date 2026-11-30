@@ -1,5 +1,5 @@
-//! Inverter, battery, optimizer and micro-inverter types (ADRs 27, 34): datasheet values, refused when
-//! unphysical.
+//! Inverter, battery, optimizer and micro-inverter types (ADRs 27, 34): datasheet values, refused
+//! when unphysical.
 
 use serde_json::json;
 
