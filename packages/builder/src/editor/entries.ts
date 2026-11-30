@@ -2,12 +2,15 @@
 // element's numbers or properties, set by one operation as one undo step.
 import type { Datasheet, Id, Operation, Property } from "@sunreye/scene";
 import { isSizing, sizing, type Sizing } from "./adding.ts";
+import type { Laying } from "./face-modules.ts";
 import type { Known } from "./known.ts";
 import type { Measure, Measuring } from "./measures.ts";
 import { groundSizing, isGroundSizing, type GroundSizing } from "./obstacle-handles.ts";
 
 export type Entry =
   | { readonly day: string }
+  /** What new modules are laid by, the editor's own (ADR 35): never stored. */
+  | { readonly laying: Partial<Laying> }
   /** A module type added to the document by value, or one deleted from it by id. */
   | { readonly moduleType: Datasheet }
   | { readonly deleteType: Id }
@@ -29,8 +32,11 @@ export type Entry =
 /** An entry of an element's number. */
 type Numbered = Extract<Entry, { readonly field: unknown }>;
 
+/** An entry of the editor's own, which no operation sets. */
+type Own = { readonly day: string } | { readonly laying: unknown };
+
 /** The operation of an entry that adds or deletes a type or a string. */
-function listedOf(entry: Exclude<Entry, Numbered | { readonly day: string }>): Operation {
+function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
   if ("property" in entry) return { op: "set", ...entry };
 
   if ("moduleType" in entry)
@@ -48,7 +54,7 @@ function listedOf(entry: Exclude<Entry, Numbered | { readonly day: string }>): O
 /** The operation that sets an element's number or property: a part's eave height and an
  * opening's sizes are Resize's handles, a property `set`. */
 export function settingOf(
-  entry: Exclude<Entry, { readonly day: string }>,
+  entry: Exclude<Entry, Own>,
   measure: Measuring["operationOf"],
   known: Pick<Known, "buildingOf">,
 ): Operation | undefined {

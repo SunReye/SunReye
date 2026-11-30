@@ -1,6 +1,6 @@
 // What a mode is to the editor's controller (ADR 31, #908 Modes): one small state machine, made
 // anew each time its mode is chosen, that says what a press, a move and a release do.
-import type { Engine, Id } from "@sunreye/scene";
+import type { Engine, Id, Orientation } from "@sunreye/scene";
 import type { Box } from "./box.ts";
 import type { Filter, Mode, Picked } from "./filter.ts";
 import type { Camera, Canvas, Pixel, Ray, Vec3 } from "./camera.ts";
@@ -119,6 +119,9 @@ export interface Desk {
   readonly known: Pick<Known, "buildings" | "buildingOf" | "elements">;
   /** The string the Strings level has picked: Wire offers it first. */
   readonly string: Id | undefined;
+  /** The orientation a row on roof face `face` names: the one chosen for new modules where it
+   * has no field, else none, so its field's holds (ADR 35). */
+  readonly orientationOn: (face: Id) => Orientation | undefined;
   /** The controller's one drag: begun, shown again, then committed or cancelled. */
   readonly drag: Dragging;
   /** Milliseconds on the editor's clock. */

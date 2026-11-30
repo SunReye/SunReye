@@ -36,12 +36,76 @@ test("in Select a face's menu in Module offers Fill face, which fills it as one 
   calls.length = 0;
   editor.act("fillFace", "menu");
 
-  expect(applied(calls)).toEqual([{ op: "fillFace", face: SOUTH }]);
+  // The builder's own rules, and portrait on a face without a field.
+  expect(applied(calls)).toEqual([
+    {
+      op: "fillFace",
+      face: SOUTH,
+      rules: { gap: 0.02, alignment: "lowerLeft", keepOut: 0 },
+      orientation: "portrait",
+    },
+  ]);
   expect(modulesOf(engine)).toHaveLength(24);
 
   key(editor, "z", { ctrl: true });
 
   expect(modulesOf(engine)).toEqual([]);
+});
+
+test("in Select Fill face lays by the gap, centring, margin and orientation chosen, none stored", () => {
+  const { editor, engine, calls } = bench(documentOf(ROOF, TYPED));
+
+  editor.filter("module");
+  clickAt(editor, onSouth([5, 6]));
+  editor.enter({
+    laying: { gap: 0.1, alignment: "centred", keepOut: 0.5, orientation: "landscape" },
+  });
+  calls.length = 0;
+  editor.act("fillFace");
+
+  expect(applied(calls)).toEqual([
+    {
+      op: "fillFace",
+      face: SOUTH,
+      rules: { gap: 0.1, alignment: "centred", keepOut: 0.5 },
+      orientation: "landscape",
+    },
+  ]);
+  expect(modulesOf(engine).length).toBeGreaterThan(0);
+  // They are the operation's: the document holds no fill rule (ADR 34).
+  expect(engine.save()).not.toMatch(/gap|alignment|keepOut/u);
+});
+
+test("in Select a face's field keeps its own orientation for Fill face", () => {
+  const { editor, calls } = bench(documentOf(ROOF, TYPED, row([2, 6.5])));
+
+  editor.filter("module");
+  clickAt(editor, onSouth([8, 6]));
+  editor.enter({ laying: { orientation: "landscape" } });
+  calls.length = 0;
+  editor.act("fillFace");
+
+  expect(applied(calls)).toEqual([
+    { op: "fillFace", face: SOUTH, rules: { gap: 0.02, alignment: "lowerLeft", keepOut: 0 } },
+  ]);
+});
+
+test("in Select a gap under 2 cm is 2 cm, and a margin under zero or no number is not taken", () => {
+  const { editor } = bench(documentOf(ROOF, TYPED));
+
+  editor.enter({ laying: { gap: 0.01 } });
+
+  expect(editor.view.laying.gap).toBe(0.02);
+
+  editor.enter({ laying: { keepOut: -0.1 } });
+  editor.enter({ laying: { gap: Number.NaN } });
+
+  expect(editor.view.laying).toEqual({
+    orientation: "portrait",
+    gap: 0.02,
+    alignment: "lowerLeft",
+    keepOut: 0,
+  });
 });
 
 test("in Select a face with modules is cleared from its menu, the inspector and by Delete", () => {

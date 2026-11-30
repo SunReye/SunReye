@@ -1,8 +1,8 @@
-// A roof face's modules (ADR 31, ADR 35, #958): Fill face fills its free roof by the builder's own
-// rules, and Clear face deletes its fields, each one undo step, from the face's menu where the
-// filter picks modules, or for the one face selected from the inspector.
+// A roof face's modules (ADR 31, ADR 35, #958): Fill face fills its free roof by the rules the
+// editor holds, and Clear face deletes its fields, each one undo step, from the face's menu where
+// the filter picks modules, or for the one face selected from the inspector.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Hit, Id, Refused } from "@sunreye/scene";
+import type { Answer, Engine, FillRules, Hit, Id, Orientation, Refused } from "@sunreye/scene";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 
@@ -19,6 +19,49 @@ export interface Fills {
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
 }
+
+/** What the editor lays new modules by (ADR 31, ADR 35, #910): the orientation a roof face without
+ * a field takes, and Fill face's gap, centring and keep-out margin. The operations' parameters,
+ * never stored: a field stores no fill rule (ADR 34). */
+export interface Laying {
+  readonly orientation: Orientation;
+  /** Metres between two modules, at least 2 cm. */
+  readonly gap: number;
+  readonly alignment: NonNullable<FillRules["alignment"]>;
+  /** Metres kept free round what lies or stands on the face. */
+  readonly keepOut: number;
+}
+
+/** The least gap between two modules, in metres. */
+const GAP = 0.02;
+
+/** The builder's own: portrait, 2 cm apart, from the lower left, no margin. */
+export const LAYING: Laying = {
+  orientation: "portrait",
+  gap: GAP,
+  alignment: "lowerLeft",
+  keepOut: 0,
+};
+
+/** `laying` with what `entered` changes: a gap under 2 cm is 2 cm; a number that is none, or a
+ * margin under zero, is not taken. */
+export function laidBy(laying: Laying, entered: Partial<Laying>): Laying {
+  const { gap, keepOut } = entered;
+  const numbers = [gap, keepOut].filter((value) => value !== undefined);
+
+  if (numbers.some((value) => !Number.isFinite(value)) || (keepOut ?? 0) < 0) return laying;
+
+  return { ...laying, ...entered, ...(gap !== undefined && { gap: Math.max(gap, GAP) }) };
+}
+
+/** The orientation a step names for roof face `face`: `laying`'s where it has no field, else
+ * none, so its field's holds. */
+export const orientationOn = (
+  engine: Pick<Engine, "elements" | "read">,
+  face: Id,
+  laying: Laying,
+): Orientation | undefined =>
+  fieldsOn(engine, face).length === 0 ? laying.orientation : undefined;
 
 /** The module fields lying on roof face `face`, by id. */
 export function fieldsOn(engine: Pick<Engine, "elements" | "read">, face: Id): readonly Id[] {
@@ -66,8 +109,13 @@ export function faceActedOn(
     : undefined;
 }
 
-/** Fills or clears the face acted on, as one undo step. */
-export function faceModuled(action: FaceModuling, menu: Menu | undefined, fills: Fills): void {
+/** Fills the face acted on by `laying`, or clears it, as one undo step. */
+export function faceModuled(
+  action: FaceModuling,
+  menu: Menu | undefined,
+  fills: Fills,
+  laying: Laying,
+): void {
   const face = faceActedOn(menu, fills);
 
   if (face === undefined) return;
@@ -76,9 +124,14 @@ export function faceModuled(action: FaceModuling, menu: Menu | undefined, fills:
 
   if (action === "clearFace" && fields.length === 0) return;
 
+  const { orientation, gap, alignment, keepOut } = laying;
+  const rules = { gap, alignment, keepOut };
+
   fills.stepped(
     fills.engine.apply(
-      action === "fillFace" ? { op: "fillFace", face } : { op: "delete", ids: fields },
+      action === "clearFace"
+        ? { op: "delete", ids: fields }
+        : { op: "fillFace", face, rules, ...(fields.length === 0 && { orientation }) },
     ),
   );
 }

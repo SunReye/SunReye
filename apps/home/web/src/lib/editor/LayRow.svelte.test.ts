@@ -1,6 +1,7 @@
 // Lay row in the editor (#957, ADR 31): at the Modules level a roof face picked from the list, P
 // chooses Lay row and a tap on the face lays a module, drawn, one unsaved step, and its field is
-// listed; Fill face and Clear face from the inspector (#958). The controller's own cases are
+// listed; Fill face and Clear face from the inspector (#958), and what Fill face lays by (#910).
+// The controller's own cases are
 // `lay-row.test.ts` and `face-modules.test.ts`.
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
@@ -110,4 +111,39 @@ test("a roof face picked at the Modules level is filled and cleared from the ins
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
+});
+
+test("a roof face's inspector sets the orientation, gap, rows and margin Fill face lays by", async () => {
+  keepOpening();
+  fakeFrames();
+  await render(Editor, {
+    wasm,
+    store,
+    filters: HOME_FILTERS,
+    levels: HOME_LEVELS,
+    refusal: (code: string) => code,
+    document: typed(),
+  });
+  await settle(() => page.getByRole("complementary").query() !== null);
+  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
+  await userEvent.click(page.getByRole("radio", { name: "Quer" }));
+  await userEvent.click(page.getByRole("radio", { name: "Zentriert" }));
+
+  const gap = page.getByRole("textbox", { name: "Abstand der Module" });
+
+  await userEvent.fill(gap, "1");
+  await userEvent.keyboard("{Enter}");
+
+  // Under 2 cm is 2 cm.
+  await expect.element(gap).toHaveValue("2");
+
+  await userEvent.fill(page.getByRole("textbox", { name: "Freihalteabstand" }), "30");
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(page.getByRole("button", { name: "Dachfläche füllen" }));
+
+  // The face holds its field now: its orientation is the field's, offered on the field's page.
+  await expect.element(page.getByRole("radio", { name: "Quer" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("radio", { name: "Zentriert" })).toBeChecked();
+  await expect.element(page.getByRole("textbox", { name: "Freihalteabstand" })).toHaveValue("30");
 });

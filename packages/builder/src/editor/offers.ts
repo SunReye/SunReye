@@ -16,8 +16,11 @@ import {
   faceModuled,
   fieldsOn,
   isFaceModuling,
+  laidBy,
+  LAYING,
+  orientationOn,
 } from "./face-modules.ts";
-import type { FaceModuling } from "./face-modules.ts";
+import type { FaceModuling, Laying } from "./face-modules.ts";
 import type { Flat } from "./sizing.ts";
 import { autoStringable, type WireAuto } from "./wire-actions.ts";
 
@@ -45,6 +48,8 @@ export class Offers {
   readonly #reach: Offering;
   readonly #ready: Readies;
   readonly #ground: Ground;
+  /** What new modules are laid by: the editor's, never stored. */
+  #laying: Laying = LAYING;
 
   /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
    * it holds modules. */
@@ -54,6 +59,21 @@ export class Offers {
     return face === undefined
       ? undefined
       : { clear: fieldsOn(this.#reach.engine, face).length > 0 };
+  }
+
+  /** What new modules are laid by. */
+  get laying(): Laying {
+    return this.#laying;
+  }
+
+  /** Changes what new modules are laid by. */
+  lay(entered: Partial<Laying>): void {
+    this.#laying = laidBy(this.#laying, entered);
+  }
+
+  /** The orientation a row on roof face `face` names: the one chosen where it has no field. */
+  orientationOn(face: Id): Laying["orientation"] | undefined {
+    return orientationOn(this.#reach.engine, face, this.#laying);
   }
 
   constructor(reach: Offering) {
@@ -101,7 +121,7 @@ export class Offers {
     if (isReady(offered))
       this.place(this.#ready.operationOf(offered, menu !== undefined, this.#sloped));
     else if (isAddingRoofItem(offered)) addRoofItem(offered, menu, this.#reach);
-    else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach);
+    else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach, this.#laying);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
     else add(offered, menu, this.#reach);
   }

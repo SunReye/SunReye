@@ -86,6 +86,7 @@ export function deskOf(
     reads: engine,
     known: picks.known,
     string: surfaces.listing.stringing.picked,
+    orientationOn: (face) => surfaces.adding.orientationOn(face),
     drag,
     now,
     filter: picks.filter,

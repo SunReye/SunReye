@@ -187,3 +187,23 @@ test("in Lay row a field set landscape in the inspector lays its new modules lan
 
   expect(value).toMatchObject({ kind: "module", field: 14, orientation: "landscape" });
 });
+
+test("in Lay row a face without a field lays its first modules in the orientation chosen", () => {
+  const { editor, engine } = laying();
+
+  expect(editor.view.laying.orientation).toBe("portrait");
+
+  editor.enter({ laying: { orientation: "landscape" } });
+  clickAt(editor, onSouth([5, 6.5]));
+
+  const reading = engine.read([14, 15]);
+
+  expect("refused" in reading ? undefined : reading.derived.get(14)).toMatchObject({
+    kind: "moduleField",
+    orientation: "landscape",
+  });
+  expect("refused" in reading ? undefined : reading.derived.get(15)).toMatchObject({
+    kind: "module",
+    orientation: "landscape",
+  });
+});

@@ -56,6 +56,7 @@ test("a module's page changes its string to another, a new one or none", async (
     },
     types: [],
     fill: undefined,
+    laying: { orientation: "portrait", gap: 0.02, alignment: "lowerLeft", keepOut: 0 },
     restring: {
       string: 21,
       strings: [

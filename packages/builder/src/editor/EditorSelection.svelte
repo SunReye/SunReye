@@ -31,6 +31,7 @@
     {one}
     types={view.types}
     fill={view.fill}
+    laying={view.laying}
     restring={view.restring}
     {onenter}
     {onact}

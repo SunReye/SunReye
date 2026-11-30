@@ -68,6 +68,8 @@ export interface Shell extends Saving {
   readonly fill?: FaceFill;
   /** The one module selected: its string and those it may join. */
   readonly restring?: Restring;
+  /** What new modules are laid by: a face's without a field, and Fill face's rules. */
+  readonly laying: Offers["laying"];
   /** The roof faces of the modules a refused Save named, each with how many. */
   readonly misplaced?: readonly FaceCount[];
 }
@@ -102,7 +104,8 @@ export interface Surfacing extends Opened {
 export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
-  readonly #offers: Offers;
+  /** What the lists and menus add, and what new modules are laid by. */
+  readonly adding: Offers;
   /** The level's list, and what a row clicked selects. */
   readonly listing: Listing;
   readonly #measuring: Measuring;
@@ -128,7 +131,7 @@ export class Surfaces {
     if (loaded !== undefined) picks.answered(loaded);
 
     this.#reach = reach;
-    this.#offers = new Offers(reach);
+    this.adding = new Offers(reach);
     this.listing = new Listing(picks, reach.running, { engine, devices: reach.devices ?? [] });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
@@ -155,7 +158,7 @@ export class Surfaces {
 
     if (isStart(surfaced)) return this.#shown.templates;
 
-    if (isOffered(surfaced)) return this.#offers.offers(surfaced);
+    if (isOffered(surfaced)) return this.adding.offers(surfaced);
 
     if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
 
@@ -170,7 +173,7 @@ export class Surfaces {
   act(surfaced: Surfaced, menu?: Picks["shown"]["menu"]): Mode | undefined {
     if (isStart(surfaced)) return this.#start(surfaced);
 
-    if (isOffered(surfaced)) this.#offers.act(surfaced, menu);
+    if (isOffered(surfaced)) this.adding.act(surfaced, menu);
     else if (surfaced === "back") this.#back();
     else if (surfaced === "properties") this.#reach.picks.inspect();
     else if (surfaced === "save") this.session.save(this.#reach.picks);
@@ -183,7 +186,7 @@ export class Surfaces {
 
   /** What a right click along `ray` offers to add. */
   menu(ray: Ray): ReturnType<Offers["menu"]> {
-    return this.#offers.menu(ray);
+    return this.adding.menu(ray);
   }
 
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */
@@ -193,7 +196,7 @@ export class Surfaces {
     this.#templates = false;
     this.#shown = this.#made();
 
-    if (!this.#offers.place(operation)) return undefined;
+    if (!this.adding.place(operation)) return undefined;
 
     this.#reach.framed();
 
@@ -205,10 +208,17 @@ export class Surfaces {
     return this.listing.rows(this.#level);
   }
 
-  /** A value entered: the day, or an element's number as one undo step. */
+  /** A value entered: the day, the laying, or an element's number as one undo step. */
   enter(entry: Entry): void {
     if ("day" in entry) {
       this.session.day(entry.day);
+
+      return;
+    }
+
+    if ("laying" in entry) {
+      this.adding.lay(entry.laying);
+      this.#shown = this.#made();
 
       return;
     }
@@ -260,7 +270,7 @@ export class Surfaces {
     const listed = this.#listed();
     const kept = keptOf(this.#reach.engine, this.#inspected);
     const wiring = this.listing.stringing.shown(level);
-    const fill = this.#offers.fill;
+    const fill = this.adding.fill;
     const { elements } = this.#reach.picks.known;
     const restring = restringOf(this.#reach.engine, this.#inspected, elements);
     const misplaced = misplacedOf(this.#reach.engine, elements, this.#saving.unkept);
@@ -270,13 +280,14 @@ export class Surfaces {
     return {
       ...this.#saving,
       templates: this.#templates && this.session.untouched,
-      dormers: this.#offers.dormers,
-      openings: this.#offers.openings,
-      roofItems: this.#offers.roofItems,
-      obstacles: this.#offers.obstacles,
+      dormers: this.adding.dormers,
+      openings: this.adding.openings,
+      roofItems: this.adding.roofItems,
+      obstacles: this.adding.obstacles,
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       types: typesOf(elements),
+      laying: this.adding.laying,
       wiring,
       ...(fill !== undefined && { fill }),
       ...(restring !== undefined && { restring }),
