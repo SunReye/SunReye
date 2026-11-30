@@ -184,6 +184,8 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Needs a new place.* Derived on read as for any wall item (a split, a deleted point, a deleted edge or part); Save is not refused for it. The list row says so and the canvas draws it red.
 - *Device gone.* The host's `plant` is the editor's only knowledge of devices. An object whose device it no longer hands over stays in the document, is not drawn and picks nothing; its list row says so and offers removal. Its inspector page shows its kind, its device's name (or that it is gone) and removal, and no other device.
 
+**(amended 2026-11-30, #979)** *At a wall spot, as built.* The wall's menu offers one item, "Gerät hinzufügen" (`add.equipment`), for every device and kind without an object, whatever the filter picks: Dach offers it after the openings only while one is left, and the Equipment filter says `no_device` ("Kein Gerät ohne Platz") when none is. With one left it is taken; with several a second menu names each by its device and kind. It is picked only where the filter picks its kind, so not in Dach.
+
 **(amended 2026-11-30, owner, spec #910 milestone C)** *The grid object and flow lines.*
 - *The grid object.* A fifth kind of equipment object: the grid connection, on the ground, naming no device. A scene with a building has exactly one. Until it is moved the engine stands it on the free ground nearest its first building and stores nothing, so no stored document changes; moved or turned, its place is stored. `delete` refuses it (`grid_stays`). The Equipment filter picks it; a meter stays an object of its own.
 - *Flow lines.* The engine derives a line between two objects power runs between, from the document alone:
