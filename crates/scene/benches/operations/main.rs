@@ -7,7 +7,9 @@ mod scenarios;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use scenarios::{AIM, AROUND, Drag, HOUSE, MISS, STEPS, drags, name, scenarios};
+use scenarios::{
+    AIM, AROUND, Drag, HOUSE, MISS, STEPS, checked, compiled, drags, planted, scenarios,
+};
 use sunreye_scene::{Engine, Id, Operation, Ray};
 
 /// How often each row is measured, each time on the house loaded afresh.
@@ -110,6 +112,35 @@ fn dragged(drag: &Drag) -> Result<(Vec<Duration>, Vec<Duration>), String> {
     Ok((previews, drags))
 }
 
+/// What the engine hands over besides edits: its checks, the plant it compiles its scene into and
+/// the plan `pv` compiles that into.
+fn plant_rows() -> Result<(), String> {
+    row(
+        "check",
+        sampled("check", &[], |engine| black_box(checked(engine)) > 0)?,
+    );
+    row(
+        "plant",
+        sampled("plant", &[], |engine| {
+            !black_box(planted(engine)).modules.is_empty()
+        })?,
+    );
+
+    let held = planted(&house()?.0);
+    let mut times = Vec::with_capacity(SAMPLES);
+
+    for _ in 0..SAMPLES {
+        let start = Instant::now();
+
+        black_box(compiled(black_box(&held)));
+        times.push(start.elapsed());
+    }
+
+    row("plan: compile", times);
+
+    Ok(())
+}
+
 #[expect(
     clippy::print_stdout,
     reason = "the report is the benchmark's whole output"
@@ -122,7 +153,7 @@ fn main() -> Result<(), String> {
     println!("{:<24}{:>12}{:>12}", "", "median", "worst");
 
     for scenario in scenarios().map_err(|error| format!("the scenarios: {error}"))? {
-        let label = name(&scenario.operation);
+        let label = scenario.label;
         let times = sampled(label, &scenario.before, |engine| {
             black_box(engine.apply(black_box(&scenario.operation))).is_ok()
         })?;
@@ -150,6 +181,8 @@ fn main() -> Result<(), String> {
             black_box(engine.pick(black_box(&MISS))).is_ok_and(|hit| hit.is_none())
         })?,
     );
+
+    plant_rows()?;
 
     for drag in drags().map_err(|error| format!("the drags: {error}"))? {
         let (previews, whole) = dragged(&drag)?;

@@ -22,16 +22,6 @@ pub struct Converter {
 }
 
 impl Converter {
-    /// ADR 17's optimizer: 99 %, no limits, each module tracked. A string without placed
-    /// modules reckons its stored optimized count with it (ADR 34).
-    pub const ASSUMED: Self = Self {
-        efficiency: 0.99,
-        max_voltage: f64::INFINITY,
-        max_current: f64::INFINITY,
-        buck: false,
-        series: false,
-    };
-
     #[must_use]
     pub fn of(datasheet: &OptimizerType) -> Self {
         Self {

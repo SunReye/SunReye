@@ -1,7 +1,7 @@
 //! Scene geometry: what shades which substrings, checked against the pvlib cases in
 //! `fixtures/input.csv`, and a form-entered string against its per-module twin.
 
-use super::fixtures::{MODULE, Row, assert_peak, rows};
+use super::fixtures::{MODULE, Row, adr_17, assert_peak, rows};
 use crate::{
     Estimate, Input, Inverter, Layout, Location, Module, Occluder, Place, Plane, Point, PvString,
     Sky, Sun, Weather, estimate, input_output,
@@ -94,7 +94,6 @@ fn string(landscape: bool) -> Input {
     let modules = (0..16u8)
         .map(|m| Module {
             plane: SOUTH,
-            optimized: false,
             place: Some(Place {
                 centre: [3.0 * f64::from(m), 0.0, 5.0],
                 landscape,
@@ -105,7 +104,7 @@ fn string(landscape: bool) -> Input {
         limits: None,
         strings: vec![PvString {
             module: MODULE,
-            optimizer: None,
+            optimizers: vec![],
             modules,
             loss: 2.0,
         }],
@@ -236,11 +235,10 @@ fn noon() -> Weather {
 
 #[test]
 fn a_form_entered_string_matches_its_per_module_layout() {
-    let form = PvString::on_one_plane(MODULE, SOUTH, 16, 4, 2.0);
+    let form = PvString::on_one_plane(MODULE, SOUTH, 16, 2.0).optimized(&adr_17(), 4);
     let modules = (0..16u8)
         .map(|m| Module {
             plane: SOUTH,
-            optimized: m < 4,
             place: Some(Place {
                 centre: [1.2 * f64::from(m), 0.0, 5.0],
                 landscape: false,
@@ -248,8 +246,8 @@ fn a_form_entered_string_matches_its_per_module_layout() {
         })
         .collect();
     let placed = PvString {
+        optimizers: form.optimizers.clone(),
         module: MODULE,
-        optimizer: None,
         modules,
         loss: 2.0,
     };

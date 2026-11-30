@@ -4,9 +4,10 @@
 
 use super::fixtures::MODULE;
 use crate::{
-    Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, MpptLimits, Occluder,
-    OptimizerInputs, OptimizerType, Place, Plan, Plane, Plant, PlantInverter, PlantModule,
-    PlantOptimizer, PlantString, PvString, Warning, Weather, Wiring, clear_weather, estimate,
+    Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, ModuleOptimizer,
+    MpptLimits, Occluder, OptimizerInputs, OptimizerType, Place, Plan, Plane, Plant, PlantInverter,
+    PlantModule, PlantOptimizer, PlantString, PvString, Warning, Weather, Wiring, clear_weather,
+    estimate,
 };
 
 const BERLIN: Location = Location {
@@ -287,14 +288,18 @@ fn a_layouts_optimized_modules_go_under_its_optimizer_type_as_many_to_each_as_it
                     module: MODULE,
                     modules: placed
                         .iter()
-                        .enumerate()
-                        .map(|(at, module)| Module {
-                            plane: module.plane,
-                            optimized: at < 5,
-                            place: module.place,
+                        .map(|m| Module {
+                            plane: m.plane,
+                            place: m.place,
                         })
                         .collect(),
-                    optimizer: Some(kind.clone()),
+                    optimizers: [vec![0, 1], vec![2, 3], vec![4]]
+                        .into_iter()
+                        .map(|modules| ModuleOptimizer {
+                            kind: kind.clone(),
+                            modules,
+                        })
+                        .collect(),
                     loss: 0.0,
                 }],
             }],

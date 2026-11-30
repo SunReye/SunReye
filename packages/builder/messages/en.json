@@ -442,5 +442,7 @@
   "editor_circuits": "AC circuits",
   "editor_circuits_add": "Add an AC circuit",
   "editor_circuit_named": "AC {number}",
-  "editor_circuit_micro_inverters": "{count} micro-inverters"
+  "editor_circuit_micro_inverters": "{count} micro-inverters",
+  "editor_kind_ac_circuit": "AC circuit",
+  "editor_label_ac_rating": "AC {watts} W"
 }

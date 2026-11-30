@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "nextId": 97,
+  "nextId": 108,
   "scene": {
     "buildings": [
       {
@@ -146,6 +146,16 @@
               { "id": 93, "at": [3.762, 2.077], "orientation": "portrait" },
               { "id": 94, "at": [4.916, 2.077], "orientation": "portrait" }
             ]
+          },
+          {
+            "id": 102,
+            "carrier": { "kind": "roofFace", "part": 26, "face": 27 },
+            "moduleType": 88,
+            "orientation": "portrait",
+            "modules": [
+              { "id": 103, "at": [6.07, 0.3], "orientation": "portrait" },
+              { "id": 104, "at": [6.07, 2.077], "orientation": "portrait" }
+            ]
           }
         ]
       },
@@ -207,9 +217,60 @@
         }
       }
     ],
+    "optimizerTypes": [
+      {
+        "id": 97,
+        "datasheet": {
+          "maker": "Maker",
+          "model": "P1",
+          "modulesServed": 1,
+          "maxInputVoltage": 80.0,
+          "maxInputCurrent": 15.0,
+          "maxInputPower": 500.0,
+          "maxOutputVoltage": 60.0,
+          "maxOutputCurrent": 15.0,
+          "conversion": "buckAndBoost",
+          "inputs": "series",
+          "efficiency": 99.0
+        }
+      }
+    ],
+    "optimizers": [
+      { "id": 98, "type": 97, "modules": [90] },
+      { "id": 99, "type": 97, "modules": [91] },
+      { "id": 100, "type": 97, "modules": [92] }
+    ],
+    "microInverterTypes": [
+      {
+        "id": 101,
+        "datasheet": {
+          "maker": "Maker",
+          "model": "M1",
+          "modulesServed": 1,
+          "inputs": [
+            {
+              "mpptMinVoltage": 16.0,
+              "mpptMaxVoltage": 60.0,
+              "startVoltage": 22.0,
+              "maxVoltage": 65.0,
+              "maxCurrent": 14.0
+            }
+          ],
+          "tracking": "tracked",
+          "acRating": 800.0,
+          "efficiency": 96.5,
+          "maxOnCircuit": 5
+        }
+      }
+    ],
+    "microInverters": [
+      { "id": 105, "type": 101, "modules": [103] },
+      { "id": 106, "type": 101, "modules": [104] }
+    ],
     "strings": [
       { "id": 95, "name": "String 1", "loss": 0.0, "moduleType": 88, "modules": [90, 91, 92] },
       { "id": 96, "name": "String 2", "loss": 0.0, "moduleType": 88, "modules": [93, 94] }
-    ]
+    ],
+    "acCircuits": [{ "id": 107, "name": "Dach West", "microInverters": [105] }]
   }
 }

@@ -97,6 +97,34 @@ function moduleOf(reading: Reading | undefined, id: Id): Extent | undefined {
   return extent;
 }
 
+/** The modules a device's or circuit's label stands over, read in `reading`: an optimizer's or
+ * micro-inverter's own, a circuit's micro-inverters' (#974). */
+function modulesUnder(reading: Reading | undefined, value: Derived | undefined): readonly Id[] {
+  if (value?.kind === "optimizer" || value?.kind === "microInverter") return value.modules;
+
+  if (value?.kind !== "acCircuit") return [];
+
+  return value.microInverters.flatMap((micro) => {
+    const held = reading?.derived.get(micro);
+
+    return held?.kind === "microInverter" ? held.modules : [];
+  });
+}
+
+/** The extent of the modules a device or circuit `id` stands over: a marker has no mesh either. */
+function fittedOf(reading: Reading | undefined, id: Id): Extent | undefined {
+  const extent = new Extent();
+
+  for (const module of modulesUnder(reading, reading?.derived.get(id)))
+    extent.merge(moduleOf(reading, module));
+
+  return extent.empty ? undefined : extent;
+}
+
+/** The extent of object `id` that has none of its own mesh: a module's, or a device's. */
+const standingOf = (reading: Reading | undefined, id: Id): Extent | undefined =>
+  moduleOf(reading, id) ?? fittedOf(reading, id);
+
 /** Where the objects `ids` stand, from `reading`, their meshes'; with several, `elementOf` says
  * whose a mesh is. */
 export function placesOf(
@@ -106,11 +134,11 @@ export function placesOf(
 ): Places {
   const all = extentOf(reading, () => true);
 
-  for (const id of ids) all.merge(moduleOf(reading, id));
+  for (const id of ids) all.merge(standingOf(reading, id));
 
   const tops = ids.flatMap((id): [Id, Vec3][] => {
     const own =
-      moduleOf(reading, id) ??
+      standingOf(reading, id) ??
       extentOf(reading, (mesh) => ids.length === 1 || isOf(id, elementOf(mesh)));
 
     return own.empty ? [] : [[id, own.top]];

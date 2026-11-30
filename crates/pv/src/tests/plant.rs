@@ -2,12 +2,11 @@
 //! under any weather out. A layout is the same plant by another entry, which the pvlib fixtures
 //! and the proof hold, so a plant is checked against its layout.
 
-use super::fixtures::MODULE;
+use super::fixtures::{MODULE, adr_17};
 use crate::{
-    AcSide, Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, MpptLimits,
-    Occluder, OptimizerInputs, OptimizerType, Place, Plan, Plane, Plant, PlantInverter,
-    PlantModule, PlantOptimizer, PlantString, PvString, Warning, Weather, Wiring, clear_weather,
-    estimate,
+    AcSide, Input, Inverter, InverterLimits, Layout, Location, Module, ModuleOptimizer, MpptLimits,
+    Occluder, Place, Plan, Plane, Plant, PlantInverter, PlantModule, PlantOptimizer, PlantString,
+    PvString, Warning, Weather, Wiring, clear_weather, estimate,
 };
 
 const BERLIN: Location = Location {
@@ -40,12 +39,11 @@ fn ball() -> Occluder {
     }
 }
 
-/// `count` modules on `plane`, 1.2 m apart from `east` on, every third with an optimizer.
+/// `count` modules on `plane`, 1.2 m apart from `east` on.
 fn placed(plane: Plane, east: f64, count: u8) -> Vec<Module> {
     (0..count)
         .map(|m| Module {
             plane,
-            optimized: m % 3 == 0,
             place: Some(Place {
                 centre: [1.2f64.mul_add(f64::from(m), east), 0.0, 5.0],
                 landscape: false,
@@ -57,9 +55,16 @@ fn placed(plane: Plane, east: f64, count: u8) -> Vec<Module> {
 /// An inverter of two inputs: a south and a north string in parallel on input 1, a short south
 /// string on input 2, under a ball.
 fn layout() -> Layout {
-    let string = |modules, loss| PvString {
+    // Every third module has an optimizer.
+    let string = |modules: Vec<Module>, loss| PvString {
         module: MODULE,
-        optimizer: None,
+        optimizers: (0..modules.len())
+            .step_by(3)
+            .map(|at| ModuleOptimizer {
+                kind: adr_17(),
+                modules: vec![at],
+            })
+            .collect(),
         modules,
         loss,
     };
@@ -98,14 +103,9 @@ fn plant() -> Plant {
     let mut wired = Vec::new();
     for (string, input) in strings.zip([1, 1, 2]) {
         let from = modules.len();
-        let optimized = string
-            .modules
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| m.optimized);
-        optimizers.extend(optimized.map(|(at, _)| PlantOptimizer {
-            kind: adr_17(),
-            modules: vec![from + at],
+        optimizers.extend(string.optimizers.iter().map(|o| PlantOptimizer {
+            kind: o.kind.clone(),
+            modules: o.modules.iter().map(|at| from + at).collect(),
         }));
         modules.extend(string.modules.iter().map(|module| PlantModule {
             kind: string.module,
@@ -133,25 +133,6 @@ fn plant() -> Plant {
         }],
         micro_inverters: Vec::new(),
         ac_circuits: Vec::new(),
-    }
-}
-
-/// ADR 17's optimizer as a type: 99 %, nothing bounding it.
-fn adr_17() -> OptimizerType {
-    OptimizerType {
-        maker: "ADR".into(),
-        model: "17".into(),
-        maker_country: None,
-        made_in: None,
-        modules_served: 1,
-        max_input_voltage: f64::INFINITY,
-        max_input_current: f64::INFINITY,
-        max_input_power: f64::INFINITY,
-        max_output_voltage: f64::INFINITY,
-        max_output_current: f64::INFINITY,
-        conversion: Conversion::BuckAndBoost,
-        inputs: OptimizerInputs::Tracked,
-        efficiency: 99.0,
     }
 }
 

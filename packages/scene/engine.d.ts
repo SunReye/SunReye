@@ -33,6 +33,8 @@ export type * from "./module.d.ts";
 
 export type * from "./codes.d.ts";
 
+export type * from "./plant.d.ts";
+
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
 export interface Mesh {

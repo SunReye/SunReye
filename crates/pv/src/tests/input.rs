@@ -1,8 +1,9 @@
 //! Shade, optimizers and MPPT limits on one input against pvlib 0.16.1 (`fixtures/input.csv`).
 
-use super::fixtures::{MODULE, Row, assert_peak, rows};
+use super::fixtures::{MODULE, Row, adr_17, assert_peak, rows};
 use crate::{
-    Input, Module, MpptLimits, Occluder, Place, Plane, Point, PvString, Sky, Sun, input_output,
+    Input, Module, ModuleOptimizer, MpptLimits, Occluder, Place, Plane, Point, PvString, Sky, Sun,
+    input_output,
 };
 
 fn sky(row: &Row) -> Sky {
@@ -57,6 +58,16 @@ fn limits(row: &Row) -> Option<MpptLimits> {
     }
 }
 
+/// An ADR 17 optimizer on each of the modules `at`.
+fn alone(at: &[usize]) -> Vec<ModuleOptimizer> {
+    at.iter()
+        .map(|&module| ModuleOptimizer {
+            kind: adr_17(),
+            modules: vec![module],
+        })
+        .collect()
+}
+
 /// The row's strings, each module 3 m from the next, and a small ball on the sun's ray through
 /// each substring the row shades.
 fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
@@ -66,6 +77,7 @@ fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
     let spec: String = row.get("strings");
     for (s, modules) in spec.split('|').enumerate() {
         let mut built = Vec::new();
+        let mut under = Vec::new();
         for (m, token) in modules.split(' ').enumerate() {
             let [tilt, azimuth, optimizer, shaded] = token.split(':').collect::<Vec<_>>()[..]
             else {
@@ -89,9 +101,11 @@ fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
                     radius: 0.05,
                 });
             }
+            if optimizer == "o" {
+                under.push(m);
+            }
             built.push(Module {
                 plane,
-                optimized: optimizer == "o",
                 place: Some(Place {
                     centre,
                     landscape: false,
@@ -100,7 +114,7 @@ fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
         }
         strings.push(PvString {
             module: MODULE,
-            optimizer: None,
+            optimizers: alone(&under),
             modules: built,
             loss: 2.0,
         });
