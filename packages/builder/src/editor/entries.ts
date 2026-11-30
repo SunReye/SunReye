@@ -1,6 +1,6 @@
 // A value entered in the inspector (#908, #941, #944, #945): its foot's day, or one of an
 // element's numbers or properties, set by one operation as one undo step.
-import type { Datasheet, Id, Operation, Property } from "@sunreye/scene";
+import type { Datasheet, Id, Operation, OptimizerType, Property } from "@sunreye/scene";
 import { isSizing, sizing, type Sizing } from "./adding.ts";
 import type { Laying } from "./face-modules.ts";
 import type { Known } from "./known.ts";
@@ -13,6 +13,7 @@ export type Entry =
   | { readonly laying: Partial<Laying> }
   /** A module type added to the document by value, or one deleted from it by id. */
   | { readonly moduleType: Datasheet }
+  | { readonly optimizerType: OptimizerType }
   | { readonly deleteType: Id }
   /** A string added by its name, or one deleted by id (ADR 34). */
   | { readonly addString: string }
@@ -41,6 +42,9 @@ function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
 
   if ("moduleType" in entry)
     return { op: "addType", type: { kind: "module", ...entry.moduleType } };
+
+  if ("optimizerType" in entry)
+    return { op: "addType", type: { kind: "optimizer", ...entry.optimizerType } };
 
   if ("addString" in entry) return { op: "addString", name: entry.addString };
 
