@@ -145,6 +145,14 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *The engine* names a micro-inverter's check by its circuit, then itself, or itself alone on none; a circuit's count by the circuit. The Strings level shows each as one line beside its circuit, or beside the row of micro-inverters on none; micro-inverters alike over one limit by one figure make one line.
 - *The layout's answer* in the core still carries the cold-voltage warning of its rows alone: micro-inverters have no row.
 
+**(amended 2026-11-30, #974)** *Closing milestone B, as built.*
+- *The flag is gone.* `pv::Module` has no `optimized`, and `pv` holds no fixed 99 %: a layout's string names its optimizers (`ModuleOptimizer`, a type and the modules of the string it serves), and `PvString::optimized(type, count)` groups a form string's first modules by what the type serves. The core hands ADR 17's optimizer, 99 % with no limits, as a type for a stored optimized count that names none. Every output is as before to the bit; the pvlib fixtures and the proof keep their bounds.
+- *The results over WASM.* `engine_results` on the engine handle takes an instant (`latitude`, `longitude`, `unix`, `ghi`, `dni`, `dhi`, `temperature`, `wind`) and answers `Plan::compile(Engine::plant()).at(…)`: `strings`, `inputs` (inverter place, input, current, voltage, power), `inverters` (`dc`, `ac` or null), `microInverters` (`dc`, `ac`) and `acCircuits`, each in the plant's order. `@sunreye/scene` types it as `Engine.results(instant)`, and the warnings stay in `check`. It edits nothing and answers during a drag.
+- *The benchmark house* (ADR 31) carries optimizers on its first string and micro-inverters on its west face, on one AC circuit; the benchmark reports `attach`, `wire: a circuit`, `check`, `plant` and `plan: compile`.
+- *Labels.* A selected optimizer or micro-inverter says its type and how many modules it serves, an AC circuit picked on the Strings level, hung at its first micro-inverter's first module, how many micro-inverters it holds and their AC ratings' sum.
+- *Before saving.* The browser's `check` and the core's save run one engine: a document with every kind passes the core as the browser saved it, and the string over its inverter's maximum voltage is told with the same figure by both. The core's answer still carries that warning alone.
+- *What `#911` reads.* `Engine::plant()` (`crates/scene/src/plant.rs::of`) is the plant input, compiled by `Plan::compile` per call, and `Plan::at(location, &weather) -> Results` and `Plan::warnings()` are the answer. Not yet there: a year's run over a plant, the sky views and the horizon in `Plan::at` (it traces shade at the sun), the few centimetres a drawn module lies above its roof, and an optimized count for a typed string in the engine's plant.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
