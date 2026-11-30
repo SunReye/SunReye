@@ -145,6 +145,9 @@ pub struct Wired {
     pub count: u32,
     pub tilt: Option<f64>,
     pub azimuth: Option<f64>,
+    /// Whether it holds placed modules: its count, plane and optimizers are then theirs.
+    #[serde(skip)]
+    pub placed: bool,
     /// How many of its placed modules have an optimizer; none for a typed string, whose count
     /// the core keeps (ADR 34).
     #[serde(skip_serializing_if = "is_zero")]
@@ -199,6 +202,7 @@ pub fn wired_string(scene: &Scene, string: &PvString) -> Wired {
         .collect();
 
     Wired {
+        placed: string.wired(),
         optimized: u32::try_from(optimized.len()).unwrap_or(u32::MAX),
         optimizer_type: optimized
             .first()

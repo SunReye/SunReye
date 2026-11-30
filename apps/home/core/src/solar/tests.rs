@@ -123,6 +123,7 @@ impl Plant {
                 input,
                 modules,
                 optimized: 0,
+                optimizer_type: None,
                 tilt: 35.0,
                 azimuth,
                 loss: 2.0,
@@ -637,6 +638,58 @@ async fn a_form_entered_strings_optimizers_reach_the_model() {
     let (plain, optimized) = (power(0).await, power(1).await);
     // Equal modules in one sun: each optimizer delivers its module's own peak less 1 %.
     assert_near(optimized, 0.99 * plain, "optimized");
+}
+
+/// A string with its optimizer type by value, as a scene-wired one's row carries it (ADR 34):
+/// the forecast reckons its optimizers at the type's efficiency, not ADR 17's 99 %.
+#[tokio::test]
+async fn a_strings_optimizer_type_sets_its_optimizers_efficiency_in_the_forecast() {
+    let plant = plant(&[NOON]).await;
+    let datasheet = sunreye_pv::OptimizerType {
+        maker: "Maker".into(),
+        model: "P".into(),
+        maker_country: None,
+        made_in: None,
+        modules_served: 1,
+        max_input_voltage: 125.0,
+        max_input_current: 15.0,
+        max_input_power: 900.0,
+        max_output_voltage: 80.0,
+        max_output_current: 15.0,
+        conversion: sunreye_pv::Conversion::BuckAndBoost,
+        inputs: sunreye_pv::OptimizerInputs::Tracked,
+        efficiency: 95.0,
+    };
+    let optimized = StringDraft {
+        wiring: Wiring {
+            optimized: 16,
+            optimizer_type: Some(datasheet),
+            ..plant.string(None, 2, 0.0, 16).wiring
+        },
+        ..plant.string(None, 2, 0.0, 16)
+    };
+    let layout = plant
+        .layouts
+        .change(
+            at(0),
+            Draft::new(vec![plant.string(None, 1, 0.0, 16), optimized]),
+            at(0),
+        )
+        .await
+        .unwrap();
+    let forecast = SolarForecast::new(plant.layouts.clone(), WEATHER, &plant.bus);
+
+    forecast
+        .refresh(&plant.storage, &HashMap::new(), BERLIN, at(NOON - HOUR))
+        .await
+        .unwrap();
+
+    let power = async |i: usize| {
+        let id = layout.strings[i].id;
+        plant.forecast("pv.string.power", Some(id), &[NOON]).await[0]
+    };
+    let (plain, optimized) = (power(0).await, power(1).await);
+    assert_near(optimized, 0.95 * plain, "optimized");
 }
 
 /// Issue times a second apart from an hour before noon, one per call, counted in `calls`.
