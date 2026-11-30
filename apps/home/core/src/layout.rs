@@ -86,9 +86,10 @@ impl From<Refusal> for Refused {
             Refusal::Device | Refusal::Input | Refusal::String | Refusal::ModuleType => None,
         };
         let problem = Problem::from(&refusal);
-        let ids = match refusal {
-            Refusal::ModulePlace(ids) => ids,
-            _ => Vec::new(),
+        let ids = if let Refusal::ModulePlace(ids) = refusal {
+            ids
+        } else {
+            Vec::new()
         };
         Self {
             problem,
