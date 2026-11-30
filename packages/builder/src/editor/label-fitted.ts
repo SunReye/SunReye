@@ -52,38 +52,37 @@ export function fittedOf(
   return { micros: values.microInverters.length, rating };
 }
 
-/** What the Strings level's picked string or AC circuit `id` hangs its label on, and says: its
- * first module, which for a circuit is its first micro-inverter's (#974). */
-export function hungOf(
-  id: Id,
-  reading: (ids: readonly Id[]) => Reading | undefined,
-): { readonly first: Id; readonly says: Said } | undefined {
-  const read = reading([id]);
-  const values = read?.derived.get(id);
+export type Hung = { readonly first: Id; readonly says: Said } | undefined;
 
-  if (values?.kind === "string") {
-    const [first] = values.modules;
+/** A string's label hangs at its first module. */
+function stringHung(values: Extract<Derived, { kind: "string" }>): Hung {
+  const [first] = values.modules;
 
-    return first === undefined
-      ? undefined
-      : { first, says: { kind: "string", name: values.name, values } };
-  }
+  return first === undefined
+    ? undefined
+    : { first, says: { kind: "string", name: values.name, values } };
+}
 
-  if (values?.kind !== "acCircuit") return undefined;
-
-  const micro = read?.derived.get(values.microInverters[0] ?? id);
+/** An AC circuit's label hangs at its first micro-inverter's first module. */
+function circuitHung(values: Extract<Derived, { kind: "acCircuit" }>, read: Reading): Hung {
+  const micro = read.derived.get(values.microInverters[0] ?? 0);
   const [first] = micro?.kind === "microInverter" ? micro.modules : [];
   const fitted = fittedOf(values, read);
 
-  return first === undefined || fitted === undefined
-    ? undefined
-    : {
-        first,
-        says: {
-          kind: "acCircuit",
-          name: objectWords({ kind: "acCircuit", values }),
-          values,
-          fitted,
-        },
-      };
+  if (first === undefined || fitted === undefined) return undefined;
+
+  const name = objectWords({ kind: "acCircuit", values });
+
+  return { first, says: { kind: "acCircuit", name, values, fitted } };
+}
+
+/** What the Strings level's picked string or AC circuit `id` hangs its label on, and says: its
+ * first module, which for a circuit is its first micro-inverter's (#974). */
+export function hungOf(id: Id, reading: (ids: readonly Id[]) => Reading | undefined): Hung {
+  const read = reading([id]);
+  const values = read?.derived.get(id);
+
+  if (values?.kind === "string") return stringHung(values);
+
+  return read !== undefined && values?.kind === "acCircuit" ? circuitHung(values, read) : undefined;
 }
