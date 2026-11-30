@@ -309,7 +309,7 @@ An inverter attached to one, two or four modules, as its type says, feeding an A
 _Avoid_: Microinverter, module inverter
 
 **AC circuit**:
-Micro-inverters joined on one AC line, in order, as many as their type allows; the AC side's counterpart of a string. It names no device.
+Micro-inverters joined on one AC line, in order, as many as their type allows; the AC side's counterpart of a string. It names no device. German UI: AC-Kreis.
 _Avoid_: AC string, branch circuit
 
 **MPPT window**:
