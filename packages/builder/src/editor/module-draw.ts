@@ -1,7 +1,8 @@
 // The modules drawn (ADR 34, #957): every module of the scene in one instanced draw, each a thin
 // panel from its place alone, its corner, its across and its up as the engine read them. Red
 // where a refusal names it or it needs a new place; a held press's modules lifted off the roof
-// (#958); in Wire each tinted in its string's colour, grey in none (#960).
+// (#958); in Wire each tinted in its string's colour, grey in none (#960); a selected one glows in
+// the selection's colour, as its outline alone was too faint on a dark panel (#966).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Answer, Derived, Id, ModuleValues } from "@sunreye/scene";
 import {
@@ -23,6 +24,9 @@ const LIFT = 0.15;
 const PANEL = new Color(0x1f2a3a);
 const RED = new Color(0xef4444);
 const LIFTED = new Color(0x3a4f6e);
+
+/** Selected: the selection's blue, lighter than its outline's so a dark panel lights up. */
+const SELECTED = new Color(0x3b82f6);
 
 /** In Wire, a module in no string. */
 const GREY = new Color(0x6b7280);
@@ -54,6 +58,7 @@ export class ModuleDraw {
   readonly #places = new Map<Id, Placed>();
   #red: ReadonlySet<Id> = new Set();
   #lifted: readonly Id[] = [];
+  #selected: readonly Id[] = [];
   /** Wire's tints by module; none outside Wire. */
   #strung: ReadonlyMap<Id, Color> | undefined;
   #mesh = this.#made(16);
@@ -95,6 +100,14 @@ export class ModuleDraw {
   /** `red` drawn red. */
   paint(red: readonly Id[]): void {
     this.#red = new Set(red);
+    this.#colour();
+  }
+
+  /** `selected` glowing, where they are modules; coloured again only once it changed. */
+  select(selected: readonly Id[]): void {
+    if (selected === this.#selected) return;
+
+    this.#selected = selected;
     this.#colour();
   }
 
@@ -170,6 +183,8 @@ export class ModuleDraw {
     if (this.#red.has(id) || needsNewPlace) return RED;
 
     if (this.#lifted.includes(id)) return LIFTED;
+
+    if (this.#selected.includes(id)) return SELECTED;
 
     return this.#strung === undefined ? PANEL : (this.#strung.get(id) ?? GREY);
   }

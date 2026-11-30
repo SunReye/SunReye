@@ -15,7 +15,7 @@ ADR 20 drew the plan and the 3D view as separate canvases with separate navigati
 
 **Navigation.** In Select (ADR 31) a drag orbits in 3D and pans in the Plan camera; a Shift-drag and a held press on a module are ADR 31's. Carried from ADR 20 (2026-11-25): the wheel and a pinch zoom to the cursor; the middle button and Space held pan; the right button opens the menu only when released where it was pressed.
 
-**Editor look.** The model is white. Ambient occlusion and sun shadows fall on the model only. Handles, rings, labels, outlines and every helper are drawn after the model, never in its occlusion or its shadows. Tilt-shift and depth of field are off in the editor; they belong to Home's dashboard alone (ADR 35, *Camera effects*).
+**Editor look.** The model is white. Ambient occlusion and sun shadows fall on the model only. Handles, rings, labels, outlines and every helper are drawn after the model, never in its occlusion or its shadows. Tilt-shift and depth of field are off in the editor; they belong to Home's dashboard alone (ADR 35, *Camera effects*). **(amended 2026-11-30, #966)** A selected module glows: its panel takes the selection's blue in the one instanced draw, under red and a held press's lift, as its outline alone was too faint on a dark panel.
 
 **Roof view.** The Equipment filter has none. Clicking a roof face in the Module filter (ADR 31, *Filters*) switches to the roof view:
 - an orthographic camera facing the face square on, its eave level at the bottom, the face filling the view with a margin;

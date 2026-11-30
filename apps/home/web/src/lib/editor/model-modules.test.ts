@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's objects and the engine's answers, read in place. */
 // Modules drawn (ADR 34, #957): every module of the scene in one instanced draw, each from its
-// place alone, red where a refusal names it or it needs a new place; none drawn, no draw.
+// place alone, red where a refusal names it or it needs a new place, glowing where selected
+// (#966); none drawn, no draw.
 import { expect, test } from "bun:test";
 import { openEngine, type Answer, type Refused } from "@sunreye/scene";
 import { Color, LineLoop, Matrix4, Vector3 } from "three";
@@ -84,6 +85,32 @@ test("a module a refusal names is drawn red, the others as they were", () => {
 
   expect(model.paint([16])).toBe(true);
   expect(colour(1)).toBe("ef4444");
+  expect(colour(0)).toBe(drawn);
+});
+
+test("a selected module glows in the selection's colour, red over it, and lets go when deselected", () => {
+  const { model } = laid();
+
+  const colour = (index: number): string => {
+    const seen = new Color();
+
+    model.modules.mesh.getColorAt(index, seen);
+
+    return seen.getHexString();
+  };
+
+  const drawn = colour(0);
+
+  model.modules.select([15, 16]);
+
+  expect([colour(0), colour(1)]).toEqual(["3b82f6", "3b82f6"]);
+
+  model.paint([16]);
+
+  expect(colour(1)).toBe("ef4444");
+
+  model.modules.select([]);
+
   expect(colour(0)).toBe(drawn);
 });
 
