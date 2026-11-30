@@ -1,19 +1,16 @@
 //! The module kind of the plan (ADR 34): a module's substrings under one sky. It hands up their
-//! light, which its string joins in series with its neighbours', or, with an optimizer, its own
-//! maximum power.
+//! light, which its string joins in series with its neighbours', or its optimizer tracks.
 
 use crate::diode::{Diode, fit};
+use crate::optimizer::Own;
 use crate::perez::{Light, Split, cos_incidence};
 use crate::shade::Casters;
-use crate::string::{Curve, Shared, circuits};
 use crate::{ModuleType, Place, Plane, Sky, cell_temperature};
 
 /// Martin and Ruiz 2001, pvlib's default for glass-fronted modules.
 const MARTIN_RUIZ_AR: f64 = 0.16;
 /// pvlib's `martin_ruiz_diffuse` sky factor stays within 0.951–0.957 from 0° to 90° tilt.
 const DIFFUSE_IAM: f64 = 0.95;
-/// ADR 17: an optimized module delivers its own maximum power less 1 %.
-const OPTIMIZER: f64 = 0.99;
 
 /// The optical stages a tally holds.
 pub const LIGHT: usize = 6;
@@ -49,8 +46,6 @@ pub struct Module {
     pub plane: Plane,
     /// Without a place nothing shades it.
     pub place: Option<Place>,
-    /// ADR 17's optimizer, until optimizers are a kind of their own.
-    pub optimized: bool,
     /// How many modules it stands for; more than one only without a place.
     pub like: u32,
     /// Where its substrings start among the plan's, in plan order: its place in a row of the
@@ -58,48 +53,22 @@ pub struct Module {
     pub first: usize,
 }
 
-/// What a module hands up its DC port under one sky.
+/// What a module, or an optimizer of modules, hands up its DC port under one sky.
 pub struct Dc {
     pub lit: Lit,
-    /// With an optimizer: tracked on its own.
+    /// Behind an optimizer: tracked on their own.
     pub own: Option<Own>,
     /// How many modules alike it stands for.
     pub like: u32,
 }
 
-/// A module at its own maximum power point.
-pub struct Own {
-    /// Its substrings by the circuits they share.
-    pub shared: Vec<Shared>,
-    /// Amperes and watts at its peak.
-    pub current: f64,
-    pub power: f64,
-    /// What its optimizer passes on of that power, of 1.
-    pub efficiency: f64,
-}
-
 impl Module {
-    /// Its curve upward: its substrings' light under `sky`, and its own peak where it has an
-    /// optimizer. Its operating point comes down to its string alone, and it has no check of
-    /// its own.
+    /// Its curve upward: its substrings' light under `sky`. Its operating point comes down to
+    /// its string or its optimizer, and it has no check of its own.
     pub fn up(&self, kind: &Kind, sky: &Sky, light: Rays) -> Dc {
-        let lit = self.lit(kind, sky, light);
-        let own = match (&kind.reference, self.optimized) {
-            (Some(reference), true) => {
-                let shared = circuits(reference, &kind.datasheet, lit.lights().collect());
-                let (current, power) = Curve::peak_of(&shared);
-                Some(Own {
-                    shared,
-                    current,
-                    power,
-                    efficiency: OPTIMIZER,
-                })
-            }
-            _ => None,
-        };
         Dc {
-            lit,
-            own,
+            lit: self.lit(kind, sky, light),
+            own: None,
             like: self.like,
         }
     }
@@ -128,18 +97,19 @@ impl Module {
         let parts = views
             .iter()
             .zip(&shaded)
-            .map(|(&view, &shaded)| part(&split, beam, open, (open_sky.view, view), shaded))
+            .map(|(&view, &shaded)| part(&split, (beam, cell), open, (open_sky.view, view), shaded))
             .collect();
-        Lit { parts, cell }
+        Lit { parts }
     }
 }
 
-/// A substring of a plane that takes `beam` through its glass where the sun reaches it, under
+/// A substring of a plane that takes `beam` through its glass where the sun reaches it, its cells
+/// at `cell` °C, under
 /// what `open` leaves of the sky: its plane's view above the horizon alone and its own, and
 /// whether the scene shades it.
 fn part(
     split: &Split,
-    beam: f64,
+    (beam, cell): (f64, f64),
     open: Open,
     (horizon_view, view): (f64, f64),
     shaded: bool,
@@ -153,6 +123,7 @@ fn part(
     };
     Part {
         effective,
+        cell,
         light: [
             seen(true, 1.0),
             seen(open.sun, horizon_view),
@@ -238,23 +209,30 @@ impl Open<'_> {
     }
 }
 
-/// A module's substrings under one sky and their cells' temperature.
+/// The substrings of a module, or of an optimizer's modules, under one sky.
 pub struct Lit {
     pub parts: Vec<Part>,
-    pub cell: f64,
 }
 
 impl Lit {
     /// Each substring's effective irradiance and its cells' temperature.
     pub fn lights(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
-        self.parts.iter().map(|part| (part.effective, self.cell))
+        self.parts.iter().map(|part| (part.effective, part.cell))
+    }
+
+    /// Several modules' substrings as one.
+    pub fn joined(lits: Vec<Self>) -> Self {
+        Self {
+            parts: lits.into_iter().flat_map(|lit| lit.parts).collect(),
+        }
     }
 }
 
-/// A substring's effective irradiance and its light at each optical stage of the loss chain, in
-/// W/m².
+/// A substring's effective irradiance, its cells' temperature, and its light at each optical
+/// stage of the loss chain, in W/m².
 pub struct Part {
     pub effective: f64,
+    pub cell: f64,
     pub light: [f64; LIGHT],
 }
 

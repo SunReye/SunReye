@@ -4,9 +4,10 @@
 
 use super::fixtures::MODULE;
 use crate::{
-    AcSide, Input, Inverter, InverterLimits, Layout, Location, Module, MpptLimits, Occluder, Place,
-    Plan, Plane, Plant, PlantInverter, PlantModule, PlantString, PvString, Warning, Weather,
-    Wiring, clear_weather, estimate,
+    AcSide, Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, MpptLimits,
+    Occluder, OptimizerInputs, OptimizerType, Place, Plan, Plane, Plant, PlantInverter,
+    PlantModule, PlantOptimizer, PlantString, PvString, Warning, Weather, Wiring, clear_weather,
+    estimate,
 };
 
 const BERLIN: Location = Location {
@@ -58,6 +59,7 @@ fn placed(plane: Plane, east: f64, count: u8) -> Vec<Module> {
 fn layout() -> Layout {
     let string = |modules, loss| PvString {
         module: MODULE,
+        optimizer: None,
         modules,
         loss,
     };
@@ -92,14 +94,23 @@ fn plant() -> Plant {
         .iter()
         .flat_map(|input| &input.strings);
     let mut modules = Vec::new();
+    let mut optimizers = Vec::new();
     let mut wired = Vec::new();
     for (string, input) in strings.zip([1, 1, 2]) {
         let from = modules.len();
+        let optimized = string
+            .modules
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.optimized);
+        optimizers.extend(optimized.map(|(at, _)| PlantOptimizer {
+            kind: adr_17(),
+            modules: vec![from + at],
+        }));
         modules.extend(string.modules.iter().map(|module| PlantModule {
             kind: string.module,
             plane: module.plane,
             place: module.place,
-            optimized: module.optimized,
         }));
         wired.push(PlantString {
             wiring: Wiring::Placed((from..modules.len()).collect()),
@@ -110,6 +121,7 @@ fn plant() -> Plant {
     }
     Plant {
         occluders: layout.occluders,
+        optimizers,
         modules,
         strings: wired,
         inverters: vec![PlantInverter {
@@ -119,6 +131,25 @@ fn plant() -> Plant {
             },
             ..inverter(7, None)
         }],
+    }
+}
+
+/// ADR 17's optimizer as a type: 99 %, nothing bounding it.
+fn adr_17() -> OptimizerType {
+    OptimizerType {
+        maker: "ADR".into(),
+        model: "17".into(),
+        maker_country: None,
+        made_in: None,
+        modules_served: 1,
+        max_input_voltage: f64::INFINITY,
+        max_input_current: f64::INFINITY,
+        max_input_power: f64::INFINITY,
+        max_output_voltage: f64::INFINITY,
+        max_output_current: f64::INFINITY,
+        conversion: Conversion::BuckAndBoost,
+        inputs: OptimizerInputs::Tracked,
+        efficiency: 99.0,
     }
 }
 
@@ -152,6 +183,7 @@ fn typed(count: u16) -> PlantString {
 fn of(strings: Vec<PlantString>, inverters: Vec<PlantInverter>) -> Plant {
     Plant {
         occluders: Vec::new(),
+        optimizers: Vec::new(),
         modules: Vec::new(),
         strings,
         inverters,
@@ -256,7 +288,6 @@ fn a_string_without_placed_modules_compiles_to_its_count_of_like_modules_on_its_
         kind: MODULE,
         plane: SOUTH,
         place: None,
-        optimized: false,
     };
     let counted = of(vec![typed(16)], vec![inverter(7, None)]);
     let listed = Plant {

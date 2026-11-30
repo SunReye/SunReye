@@ -51,6 +51,7 @@ fn string(input: u32, modules: u16) -> PlantString {
 fn plant(strings: &[PlantString], inverter: PlantInverter) -> Plant {
     Plant {
         occluders: Vec::new(),
+        optimizers: Vec::new(),
         modules: Vec::new(),
         strings: strings.to_vec(),
         inverters: vec![inverter],
@@ -268,7 +269,6 @@ fn a_string_of_placed_modules_is_judged_by_their_count_and_their_type() {
             azimuth: 0.0,
         },
         place: None,
-        optimized: false,
     };
     let placed = |count: usize| Plant {
         modules: vec![module; count],
@@ -297,7 +297,6 @@ fn a_module_the_plant_lacks_counts_among_its_strings_and_gives_it_no_type_when_i
             azimuth: 0.0,
         },
         place: None,
-        optimized: false,
     };
     let lost = usize::MAX;
     let wired = |places: Vec<usize>| Plant {

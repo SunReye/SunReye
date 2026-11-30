@@ -139,6 +139,7 @@ fn shaded_roof() -> Layout {
     .concat();
     let string = PvString {
         module: MODULE,
+        optimizer: None,
         modules,
         loss: 0.0,
     };
@@ -161,6 +162,7 @@ fn rack_field() -> Layout {
     };
     let string = PvString {
         module: MODULE,
+        optimizer: None,
         modules: row(plane, 16, true, 0.0),
         loss: 0.0,
     };

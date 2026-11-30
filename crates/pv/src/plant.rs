@@ -7,11 +7,13 @@ use std::collections::BTreeMap;
 use crate::estimate::sky;
 use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
+use crate::optimizer::Converter;
 use crate::plan::{Builder, Nodes};
 use crate::shade::Casters;
 use crate::string::Str;
 use crate::{
-    AcSide, InverterLimits, Location, ModuleType, MpptLimits, Occluder, Place, Plane, Weather,
+    AcSide, InverterLimits, Location, ModuleType, MpptLimits, Occluder, OptimizerType, Place,
+    Plane, Weather,
 };
 
 /// A plant as its primitives. Nothing in it is refused: a string that lacks what it needs to
@@ -22,6 +24,7 @@ pub struct Plant {
     pub occluders: Vec<Occluder>,
     /// The placed modules, which a string names by their place in this list.
     pub modules: Vec<PlantModule>,
+    pub optimizers: Vec<PlantOptimizer>,
     pub strings: Vec<PlantString>,
     pub inverters: Vec<PlantInverter>,
 }
@@ -33,8 +36,14 @@ pub struct PlantModule {
     pub plane: Plane,
     /// Without a place nothing shades it.
     pub place: Option<Place>,
-    /// ADR 17's optimizer, until optimizers are primitives.
-    pub optimized: bool,
+}
+
+/// An optimizer on one, two or four placed modules, as its type serves, by their places among
+/// the plant's. Its modules sit in one string, or in none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlantOptimizer {
+    pub kind: OptimizerType,
+    pub modules: Vec<usize>,
 }
 
 /// Modules in series, and the MPPT input they are wired to as far as they name one.
@@ -390,24 +399,14 @@ fn add_string(
         return;
     };
     let (kind, modules) = match &string.wiring {
-        Wiring::Placed(named) => {
-            let placed: Vec<&PlantModule> = named
-                .iter()
-                .filter_map(|&at| plant.modules.get(at))
-                .collect();
-            let kind = placed.first().map(|first| build.kind(&first.kind));
-            for (module, kind) in placed.iter().zip(std::iter::repeat(kind).flatten()) {
-                build.module(kind, (module.plane, module.place), module.optimized, 1);
-            }
-            (kind, placed.len())
-        }
+        Wiring::Placed(named) => add_placed(build, plant, named),
         Wiring::Typed {
             module: Some(module),
             count,
             plane: Some(on),
         } if *count > 0 => {
             let kind = build.kind(module);
-            build.module(kind, (*on, None), false, u32::from(*count));
+            build.module(kind, (*on, None), u32::from(*count));
             (Some(kind), 1)
         }
         Wiring::Typed { .. } => (None, 0),
@@ -416,4 +415,43 @@ fn add_string(
     if let Some(carried) = strings.get_mut(wired) {
         *carried = Some(slot);
     }
+}
+
+/// The placed modules `named`, in wiring order, as nodes of their first one's type: each
+/// optimizer's modules in the string together where its first stands, behind it. Its type, and
+/// how many nodes its string takes.
+fn add_placed(build: &mut Builder, plant: &Plant, named: &[usize]) -> (Option<usize>, usize) {
+    let placed = named
+        .iter()
+        .filter_map(|&at| Some((at, plant.modules.get(at)?)));
+    let placed: Vec<(usize, &PlantModule)> = placed.collect();
+    let Some(kind) = placed.first().map(|(_, first)| build.kind(&first.kind)) else {
+        return (None, 0);
+    };
+    let node = |build: &mut Builder, module: &PlantModule| {
+        build.module(kind, (module.plane, module.place), 1);
+    };
+    let mut behind = Vec::new();
+    let mut units = 0;
+    for &(at, module) in &placed {
+        let optimizer = plant
+            .optimizers
+            .iter()
+            .position(|o| o.modules.contains(&at));
+        match optimizer.and_then(|o| Some((o, plant.optimizers.get(o)?))) {
+            None => node(build, module),
+            Some((o, _)) if behind.contains(&o) => continue,
+            Some((o, optimizer)) => {
+                behind.push(o);
+                let own = optimizer.modules.iter().filter(|at| named.contains(at));
+                let own: Vec<&PlantModule> = own.filter_map(|&at| plant.modules.get(at)).collect();
+                for module in &own {
+                    node(build, module);
+                }
+                build.optimizer(kind, Converter::of(&optimizer.kind), own.len());
+            }
+        }
+        units += 1;
+    }
+    (Some(kind), units)
 }

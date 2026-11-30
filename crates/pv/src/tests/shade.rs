@@ -105,6 +105,7 @@ fn string(landscape: bool) -> Input {
         limits: None,
         strings: vec![PvString {
             module: MODULE,
+            optimizer: None,
             modules,
             loss: 2.0,
         }],
@@ -248,6 +249,7 @@ fn a_form_entered_string_matches_its_per_module_layout() {
         .collect();
     let placed = PvString {
         module: MODULE,
+        optimizer: None,
         modules,
         loss: 2.0,
     };

@@ -100,6 +100,7 @@ fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
         }
         strings.push(PvString {
             module: MODULE,
+            optimizer: None,
             modules: built,
             loss: 2.0,
         });

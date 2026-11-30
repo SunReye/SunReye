@@ -41,6 +41,7 @@ pub fn wired(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Plant {
     Plant {
         occluders: Vec::new(),
         modules: plant_modules,
+        optimizers: Vec::new(),
         strings: scene
             .strings
             .iter()
@@ -80,7 +81,6 @@ fn add_modules(
                     centre: east_north_up(sheet.point(middle, 0.0)),
                     landscape: module.orientation == Orientation::Landscape,
                 }),
-                optimized: false,
             });
         }
     }

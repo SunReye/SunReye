@@ -336,6 +336,7 @@ fn shaded() -> Layout {
                 limits: None,
                 strings: vec![PvString {
                     module: MODULE,
+                    optimizer: None,
                     modules,
                     loss: 2.0,
                 }],
