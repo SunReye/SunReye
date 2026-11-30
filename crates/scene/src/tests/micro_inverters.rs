@@ -285,15 +285,36 @@ fn a_ray_on_a_module_names_its_micro_inverter_beside_its_field() {
 }
 
 #[test]
-fn a_micro_inverters_type_is_not_a_property_an_optimizers_type_takes() {
-    let mut engine = micro(1);
+fn a_micro_inverter_takes_another_type_serving_as_many_modules_as_one_step() {
+    let mut engine = micro(2);
 
-    apply(&mut engine, &attach(&[15], 19)).unwrap();
+    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
+    apply(&mut engine, &micro_type("Q", 2)).unwrap();
+    apply(&mut engine, &micro_type("R", 1)).unwrap();
+    apply(&mut engine, &set(20, "microInverterType", &json!(21))).unwrap();
 
+    assert_eq!(read(&engine, 20)["type"], json!(21));
     assert_eq!(
-        apply(&mut engine, &set(20, "optimizerType", &json!(19))),
+        apply(&mut engine, &set(20, "microInverterType", &json!(22))),
+        refused(Code::ModulesLeftOver, &[20])
+    );
+    assert_eq!(
+        apply(&mut engine, &set(20, "microInverterType", &json!(13))),
+        refused(Code::WrongKind, &[13])
+    );
+    assert_eq!(
+        apply(&mut engine, &set(15, "microInverterType", &json!(21))),
+        refused(Code::WrongKind, &[15])
+    );
+    // The two kinds' types are not each other's.
+    assert_eq!(
+        apply(&mut engine, &set(20, "optimizerType", &json!(21))),
         refused(Code::WrongKind, &[20])
     );
+
+    engine.undo().unwrap();
+
+    assert_eq!(read(&engine, 20)["type"], json!(19));
 }
 
 /// `engine` saved, `from` replaced by `to`, as another build might have written it.
