@@ -560,6 +560,14 @@ _Avoid_: Satellite tiles, map, orthophoto
 An inverter, battery, meter or wallbox in the scene, on a wall or the ground, linked to its device, one of a kind per device; its live label hangs above it.
 _Avoid_: Equipment marker, pin, icon
 
+**Grid object**:
+The grid connection in the scene: an equipment object on the ground that names no device, one in every scene with a building, never deleted.
+_Avoid_: Grid marker, pole, meter
+
+**Flow line**:
+A line in the scene between two objects power runs between, on a path the engine derives; on the dashboard it moves with the live power.
+_Avoid_: Cable, wire, rail, leader line
+
 **Opening**:
 A window or a door in a building's wall: a window, a French window, a front door or a garage door. It is drawn and never shades.
 _Avoid_: Hole, cutout, aperture

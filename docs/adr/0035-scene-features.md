@@ -131,7 +131,7 @@ ADR 20 held the whole 3D house builder. Its geometry, editing, views and site mo
 
 Every frame of the scene, the loop's, a flight's, an orbit's or a tint's, is held to the browser's frame limit (ADR 21).
 
-Energy flow shows as tint and label arrows.
+Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And as flow lines between the scene's objects, ADR 34's, moving with the live power.
 
 **Labels.** Labels are canvas chips (ADR 21) with an icon, an animated value and a flow-colour dot. They sit in rows around the house, never overlapping and inside the canvas, below the hero's headline: the strings above the house; below it the inverter and battery nearest, then grid, house and car. A row runs in its equipment objects' order across the canvas, so its leader lines do not cross, and wraps when it is too wide; a chip without an object sits beside its row's other chips. A leader is a thin line from a ring at the object to the chip's edge. The chips follow the camera only once it has moved the house or an object by more than about 16 px, so a small move leaves them in place. Tapping a chip opens that equipment's detail sheet.
 

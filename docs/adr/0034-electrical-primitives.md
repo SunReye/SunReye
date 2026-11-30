@@ -169,6 +169,16 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *The format.* Equipment objects are a new member of the document, version 1 still; a build before them refuses a document that holds one.
 - *Not here.* Pending devices (#963): an object names any device the host hands over. Live labels and leader lines (ADR 35): the engine gives only the label's anchor.
 
+**(amended 2026-11-30, owner, spec #910 milestone C)** *The grid object and flow lines.*
+- *The grid object.* A fifth kind of equipment object: the grid connection, on the ground, naming no device. A scene with a building has exactly one. Until it is moved the engine stands it on the free ground nearest its first building and stores nothing, so no stored document changes; moved or turned, its place is stored. `delete` refuses it (`grid_stays`). The Equipment filter picks it; a meter stays an object of its own.
+- *Flow lines.* The engine derives a line between two objects power runs between, from the document alone:
+  - a string to its inverter's object, from its first module in the wiring order;
+  - a battery to the inverter object of its own device, a hybrid's;
+  - every inverter, every other battery, every wallbox and every meter to the grid object.
+  - A line whose end has no object is not drawn. An AC circuit names no device and has none.
+- *A line's path* runs as a cable would: down its wall to the ground, along the ground and up to the other object; from a module down its roof face to the eave, then the wall. It is derived on read, never stored and never edited. An answer carries the lines that changed, each its two ends and its points.
+- *Drawn* in the editor as they stand, and on the dashboard moving with the live power and its direction, as the 2D power flow's rails do (ADR 21). ADR 35's "energy flow shows as tint and label arrows" ends with them.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.
@@ -179,5 +189,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - **The core's string id stamped into the document at the first save** (the grilling's first answer). Rejected: the editor does not reload after Save, an undo could take the stamp away, and a draft restored after a closed tab would have the core number a string twice.
 
 - **An optimizer as a flag on a module** (ADR 17). Replaced by optimizers as primitives.
+- **Flow lines from the plant's measurement points, handed over by the host.** Rejected: a builder without a core would draw none, and the AC side of a home meets at its grid connection anyway.
+- **The meter as the grid's end.** Rejected: a plant without a meter device would have no end for its lines.
 - **Equipment markers for inverters and batteries only** (ADR 20). Replaced by equipment objects.
 - **A module grid per face** (ADR 20). Replaced by modules and module fields.
