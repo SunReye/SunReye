@@ -27,6 +27,8 @@ export interface Shell extends Saving {
   readonly roofItems: boolean;
   /** The add list offers the obstacles: the filter picks them. */
   readonly obstacles: boolean;
+  /** The equipment objects the add list offers: each device's kinds without one. */
+  readonly equipment: Offers["equipment"];
   /** The objects the level lists; none at the root. */
   readonly listed: readonly Row[];
   /** The library's module types the Modules level offers, but those of the document's names. */

@@ -340,7 +340,7 @@ impl Reading {
         let built = wall.as_ref().filter(|wall| !wall.open);
 
         self.derived
-            .insert(stood.id, items::derived(built, stood, !held));
+            .insert(stood.id, items::derived(building, built, stood, !held));
 
         if let Some(wall) = built {
             self.meshes.insert(stood.id, items::drawn(wall, stood));

@@ -20,6 +20,7 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         Derived::Part { .. }
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
+        | Derived::Equipment { .. }
         | Derived::Edge { .. }
         | Derived::Point { .. }
         | Derived::WallItem { .. }

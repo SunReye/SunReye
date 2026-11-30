@@ -1,7 +1,7 @@
 // The in-scene context menu (ADR 31 *Every action in the menu*, #923): the verbs for the
 // selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
 // bring objects add their kinds to the verbs that take them (#909, #910).
-import type { CheckCode, Code } from "@sunreye/scene";
+import type { CheckCode, Code, EquipmentKind } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
@@ -29,6 +29,9 @@ export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here";
  * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
  * sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof
  * from lines, a step marked or the roof made. */
+/** An equipment object asked for: of a kind, for a device (#977). */
+export type Equipping = `add.${EquipmentKind}.${number}`;
+
 export type Choice =
   | Verb
   | "alignView"
@@ -37,6 +40,7 @@ export type Choice =
   | Adding
   | AddingRoofItem
   | Grounding
+  | Equipping
   | FaceModuling
   | WireAction
   | DeviceAction

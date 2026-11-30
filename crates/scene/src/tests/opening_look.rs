@@ -150,6 +150,7 @@ fn an_opening_is_listed_with_its_kind_and_its_part() {
         obstacle: None,
         name: None,
         field: None,
+        device: None,
     };
 
     assert_eq!(

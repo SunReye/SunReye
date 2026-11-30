@@ -8,7 +8,7 @@ use crate::devices::Kind as DeviceKind;
 use crate::ground::ObstacleKind;
 use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
-use crate::scene::{Building, Item, Part, Scene};
+use crate::scene::{Building, Item, Part, Scene, WallKind};
 use crate::{Derived, Id, Standing};
 
 /// One element of the scene.
@@ -39,6 +39,9 @@ pub struct Element {
     /// A module's: the field it is in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<Id>,
+    /// An equipment object's: the plant's device it stands for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<u32>,
 }
 
 /// What kind of element: a building, or what `Derived` names.
@@ -79,6 +82,8 @@ pub enum Kind {
     #[serde(rename = "string")]
     PvString,
     AcCircuit,
+    /// An equipment object of that kind (ADR 34).
+    Inverter,
 }
 
 /// Every element of `scene`, by id.
@@ -97,6 +102,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
             obstacle,
             name: None,
             field: None,
+            device: None,
         };
         // A fence's points and lines, as a drawing's, are its building's.
         let held = on.values().into_iter().skip(1).map(move |(id, value)| {
@@ -123,6 +129,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         obstacle: None,
         name: Some(module_type.datasheet.name.clone()),
         field: None,
+        device: None,
     }));
     elements.extend(devices(scene));
     elements.extend(wirings(scene));
@@ -177,6 +184,7 @@ const fn alone(id: Id, kind: Kind) -> Element {
         obstacle: None,
         name: None,
         field: None,
+        device: None,
     }
 }
 
@@ -192,6 +200,7 @@ fn of(building: &Building) -> Vec<Element> {
         obstacle: None,
         name: None,
         field: None,
+        device: None,
     };
     let mut elements = vec![Element {
         name: building.name.clone(),
@@ -220,6 +229,10 @@ fn of(building: &Building) -> Vec<Element> {
     }
 
     for item in &building.items {
+        let device = Stood::of(item).and_then(|stood| match stood.object {
+            WallKind::Equipment(equipment) => Some(equipment.device),
+            WallKind::Opening(_) | WallKind::Balcony(_) => None,
+        });
         let (kind, opening) = match (Stood::of(item), Lying::of(item), item) {
             (Some(stood), ..) => items::listed(&stood.object),
             (_, Some(lying), _) => (lying::listed(&lying.object), None),
@@ -229,6 +242,7 @@ fn of(building: &Building) -> Vec<Element> {
 
         elements.push(Element {
             opening,
+            device,
             ..element(item.id(), kind, Some(item.part()))
         });
     }
@@ -257,6 +271,7 @@ fn fields(building: &Building) -> impl Iterator<Item = Element> + '_ {
             obstacle: None,
             name: None,
             field,
+            device: None,
         };
         let modules = field
             .modules

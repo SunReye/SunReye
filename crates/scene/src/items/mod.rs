@@ -9,6 +9,7 @@
 mod balcony;
 mod chimney;
 pub mod draw;
+pub mod equipment;
 mod existing_pv;
 pub mod lying;
 mod opening;
@@ -18,6 +19,7 @@ mod wall;
 
 pub use balcony::Balcony;
 pub use chimney::Chimney;
+pub use equipment::{Equipment, EquipmentKind};
 pub use existing_pv::ExistingPv;
 pub use lying::Lying;
 pub use opening::{Light, Opening, OpeningKind};
@@ -41,7 +43,8 @@ pub struct Stood {
 }
 
 impl Stood {
-    /// `item` where it is a wall item of a kind; none for one that is only a place.
+    /// `item` where it is a wall item of a kind; none for one that is only a place. An
+    /// equipment object is its kind's width, whatever was stored.
     pub const fn of(item: &Item) -> Option<Self> {
         match *item {
             Item::Wall {
@@ -56,7 +59,10 @@ impl Stood {
                 part,
                 edge,
                 offset,
-                width,
+                width: match object {
+                    WallKind::Equipment(equipment) => equipment.width(),
+                    WallKind::Opening(_) | WallKind::Balcony(_) => width,
+                },
                 object,
             }),
             Item::Wall { object: None, .. } | Item::Roof { .. } => None,
@@ -82,12 +88,24 @@ impl Stood {
 }
 
 /// Whether `object` has the sizes its kind needs, whatever wall it stands on: one without could
-/// not have been added.
+/// not have been added. An equipment object's are its kind's.
 pub const fn sound(object: &WallKind) -> bool {
     match object {
         WallKind::Opening(opening) => opening.sized(),
         WallKind::Balcony(balcony) => balcony.sized(),
+        WallKind::Equipment(_) => true,
     }
+}
+
+/// Whether `item` is copied with its building or part: an equipment object is not, as it
+/// would name its device twice (ADR 34).
+pub fn copied(item: &Item) -> bool {
+    Stood::of(item).is_none_or(|stood| !alone(&stood.object))
+}
+
+/// Whether `object` is judged alone: what shares wall with it is in nobody's way (ADR 35).
+const fn alone(object: &WallKind) -> bool {
+    matches!(object, WallKind::Equipment(_))
 }
 
 /// Which other items of its wall one is judged against.
@@ -134,7 +152,9 @@ pub fn broken(
         return Some(Refusal { code, ids });
     }
 
-    let shared = sharing(building, wall, stood, against, 0.0);
+    let mut shared = sharing(building, wall, stood, against, 0.0);
+
+    shared.retain(|other| !alone(&stood.object) && !alone(&other.object));
     let balconies = shared
         .iter()
         .filter(|other| matches!(other.object, WallKind::Balcony(_)));
@@ -156,6 +176,7 @@ fn ruled(wall: &Wall, stood: &Stood) -> Option<Code> {
     match stood.object {
         WallKind::Opening(opening) => opening.broken(wall, stood.span()),
         WallKind::Balcony(balcony) => balcony.broken(wall, stood.span()),
+        WallKind::Equipment(_) => Equipment::broken(wall, stood.span()),
     }
 }
 
@@ -166,7 +187,10 @@ fn heights(wall: &Wall, (one, span): (&WallKind, [f64; 2]), other: &WallKind) ->
     match (one, other) {
         (WallKind::Opening(opening), _) => opening.heights(wall, span),
         (WallKind::Balcony(balcony), WallKind::Opening(_)) => balcony.heights(wall, span).0,
-        (WallKind::Balcony(balcony), WallKind::Balcony(_)) => balcony.heights(wall, span).1,
+        (WallKind::Balcony(balcony), WallKind::Balcony(_) | WallKind::Equipment(_)) => {
+            balcony.heights(wall, span).1
+        }
+        (WallKind::Equipment(equipment), _) => equipment.heights(wall, span),
     }
 }
 
@@ -221,7 +245,8 @@ fn fitted(wall: &Wall, stood: Stood, floor: Floor) -> Stood {
             object: WallKind::Balcony(balcony.fitted(wall, stood.span())),
             ..stood
         },
-        (WallKind::Opening(_), _) | (WallKind::Balcony(_), Floor::Sent) => stood,
+        (WallKind::Opening(_) | WallKind::Equipment(_), _)
+        | (WallKind::Balcony(_), Floor::Sent) => stood,
     }
 }
 
@@ -309,6 +334,15 @@ pub fn duplicated(scene: &mut Scene, id: Id, copy: Id) -> Result<(), Refusal> {
         Some((building, stood))
     });
     let (building, stood) = found.ok_or_else(no_room)?;
+
+    // One per device: a copy would name its device twice.
+    if alone(&stood.object) {
+        return Err(Refusal {
+            code: Code::WrongKind,
+            ids: vec![id],
+        });
+    }
+
     let wall = wall_of(building, stood.part, stood.edge).ok_or_else(no_room)?;
     let copied = Stood { id: copy, ..stood };
     let copy = right_of(building, &wall, &copied).ok_or_else(no_room)?;
@@ -328,6 +362,8 @@ pub fn at_spot(wall: &Wall, width: f64, object: WallKind, spot: [f64; 2]) -> (f6
             (offset, WallKind::Opening(opening))
         }
         WallKind::Balcony(_) => (Balcony::at_spot(wall, width, spot[0]), object),
+        // Never moved to fit: one past its wall's end is refused (ADR 35).
+        WallKind::Equipment(_) => (spot[0] - width / 2.0, object),
     }
 }
 
@@ -409,6 +445,8 @@ fn changed(
         WallKind::Balcony(balcony) => balcony
             .changed(&wall, span, change, keeping)
             .map(|(span, balcony)| (span, WallKind::Balcony(balcony))),
+        // Moved along its wall by #980; never resized.
+        WallKind::Equipment(_) => None,
     };
     let ([offset, end], object) = edited.ok_or_else(|| refused(Code::WrongKind, vec![id]))?;
     let stood = Stood {
@@ -428,8 +466,13 @@ fn changed(
     }
 }
 
-/// What the engine reads of `stood`, on `wall` where its wall still stands.
-pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Derived {
+/// What the engine reads of `stood`, on `wall` of `building` where its wall still stands.
+pub fn derived(
+    building: &Building,
+    wall: Option<&Wall>,
+    stood: &Stood,
+    needs_new_place: bool,
+) -> Derived {
     match stood.object {
         WallKind::Opening(Opening {
             kind,
@@ -470,6 +513,7 @@ pub fn derived(wall: Option<&Wall>, stood: &Stood, needs_new_place: bool) -> Der
             out: wall.map(|wall| wall.out),
             needs_new_place,
         },
+        WallKind::Equipment(equipment) => equipment.derived(building, wall, stood, needs_new_place),
     }
 }
 
@@ -478,6 +522,7 @@ pub fn drawn(wall: &Wall, stood: &Stood) -> Mesh {
     match stood.object {
         WallKind::Opening(opening) => opening.drawn(wall, stood.span()),
         WallKind::Balcony(balcony) => balcony.drawn(wall, stood.span()),
+        WallKind::Equipment(equipment) => equipment.drawn(wall, stood.span()),
     }
 }
 
@@ -490,7 +535,7 @@ pub fn shading(wall: &Wall, stood: &Stood) -> Vec<Vec<[f64; 3]>> {
             .into_iter()
             .map(Vec::from)
             .collect(),
-        WallKind::Opening(_) => Vec::new(),
+        WallKind::Opening(_) | WallKind::Equipment(_) => Vec::new(),
     }
 }
 
@@ -499,6 +544,7 @@ pub const fn listed(object: &WallKind) -> (Kind, Option<OpeningKind>) {
     match object {
         WallKind::Opening(opening) => (Kind::Opening, Some(opening.kind)),
         WallKind::Balcony(_) => (Kind::Balcony, None),
+        WallKind::Equipment(equipment) => (equipment.kind.listed(), None),
     }
 }
 
@@ -507,5 +553,6 @@ pub const fn struck(object: &WallKind) -> Struck {
     match object {
         WallKind::Opening(_) => Struck::Opening,
         WallKind::Balcony(_) => Struck::Balcony,
+        WallKind::Equipment(equipment) => equipment.kind.struck(),
     }
 }

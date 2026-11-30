@@ -42,7 +42,7 @@ pub use answer::{Answer, Check, Code, Derived, Finish, Mesh, Reading, Refusal, R
 pub use elements::{Element, Kind};
 pub use engine::Engine;
 pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};
-pub use items::{Light, OpeningKind};
+pub use items::{EquipmentKind, Light, OpeningKind};
 pub use landing::{Landed, Landing};
 pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;

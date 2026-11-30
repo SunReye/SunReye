@@ -10,9 +10,7 @@
   import ResponsiveSheet from "../components/responsive-sheet.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
-  import EditorAdds from "./EditorAdds.svelte";
-  import EditorRoofAdds from "./EditorRoofAdds.svelte";
-  import EditorGround from "./EditorGround.svelte";
+  import EditorOffers from "./EditorOffers.svelte";
   import EditorReady from "./EditorReady.svelte";
 
   let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
@@ -24,7 +22,12 @@
 
   /** Nothing can be added at this level and selection. */
   const empty = $derived(
-    !view.dormers && !view.openings && !view.roofItems && !view.obstacles && !drawing,
+    !view.dormers &&
+      !view.openings &&
+      !view.roofItems &&
+      !view.obstacles &&
+      view.equipment.length === 0 &&
+      !drawing,
   );
 
   /** An addition chosen: the sheet closes, and the item is placed. */
@@ -64,18 +67,7 @@
     data-vaul-no-drag
   >
     <h2 class="px-1 text-lg font-semibold">{m.builder_add()}</h2>
-    {#if view.dormers}
-      <EditorReady kind="dormer" onact={add} />
-    {/if}
-    {#if view.openings}
-      <EditorAdds onact={add} />
-    {/if}
-    {#if view.roofItems}
-      <EditorRoofAdds onact={add} />
-    {/if}
-    {#if view.obstacles}
-      <EditorGround onact={add} />
-    {/if}
+    <EditorOffers {view} onact={add} />
     {#if drawing}
       <EditorReady kind="roof" onact={add} />
       <section class="flex flex-col gap-1" aria-label={m.editor_add_draw()}>

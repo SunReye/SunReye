@@ -1,11 +1,12 @@
 // What the add lists and a right click offer to add (ADR 35 *Ready shapes*, *Openings*, #928, #945,
-// #948, #950): ready roofs and dormers, openings, roof chimneys and windows and obstacles. Each is
-// one undo step, and what it made is selected.
+// #948, #950, #977): ready roofs and dormers, openings, roof chimneys and windows, obstacles and
+// equipment objects. Each is one undo step, and what it made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Flat, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
+import { EquipmentAdds, isEquipping, type EquipmentOffer, type PlantDevice } from "./adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
-import type { Menu } from "./menu.ts";
+import type { Equipping, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
@@ -26,14 +27,22 @@ import type { DeviceAction } from "./device-actions.ts";
 import { autoStringable, type WireAuto } from "./wire-actions.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, an
- * obstacle, a face's modules, or optimizers and micro-inverters on modules. */
-export type Offered = Ready | Adding | AddingRoofItem | Grounding | FaceModuling | DeviceAction;
+ * obstacle, an equipment object, a face's modules, or optimizers and micro-inverters on modules. */
+export type Offered =
+  | Ready
+  | Adding
+  | AddingRoofItem
+  | Grounding
+  | Equipping
+  | FaceModuling
+  | DeviceAction;
 
 export const isOffered = (action: string): action is Offered =>
   isReady(action) ||
   isAdding(action) ||
   isAddingRoofItem(action) ||
   isGrounding(action) ||
+  isEquipping(action) ||
   isFaceModuling(action) ||
   isDeviceAction(action);
 
@@ -44,12 +53,15 @@ export interface Offering {
   readonly stepped: (result: Answer | Refused) => boolean;
   /** The ground under the screen's middle, where an obstacle from the add list goes. */
   readonly middle: () => Flat | undefined;
+  /** The plant's devices, each with the kinds of equipment it is. */
+  readonly plant?: readonly PlantDevice[] | undefined;
 }
 
 export class Offers {
   readonly #reach: Offering;
   readonly #ready: Readies;
   readonly #ground: Ground;
+  readonly #equipment: EquipmentAdds;
   /** What new modules are laid by: the editor's, never stored. */
   #laying: Laying = LAYING;
 
@@ -82,11 +94,22 @@ export class Offers {
     this.#reach = reach;
     this.#ready = new Readies({ engine: reach.engine, known: reach.picks.known });
     this.#ground = new Ground(reach);
+    this.#equipment = new EquipmentAdds(reach);
   }
 
   /** The add list offers the obstacles: the filter picks them. */
   get obstacles(): boolean {
     return this.#ground.offered;
+  }
+
+  /** The equipment objects the add list offers: each device's kinds without one. */
+  get equipment(): readonly EquipmentOffer[] {
+    return this.#equipment.offered;
+  }
+
+  /** The filter picks a kind of equipment object: what it offers follows the scene's elements. */
+  get equipping(): boolean {
+    return this.#equipment.picked;
   }
 
   /** The add list offers the ready dormers: one sloped roof face is selected. */
@@ -113,6 +136,8 @@ export class Offers {
 
     if (isGrounding(offered)) return this.#ground.offers(shown.menu !== undefined);
 
+    if (isEquipping(offered)) return this.#equipment.offers(offered);
+
     if (isDeviceAction(offered)) return this.#reach.picks.selected.length > 0;
 
     return isReady(offered)
@@ -127,6 +152,7 @@ export class Offers {
     else if (isAddingRoofItem(offered)) addRoofItem(offered, menu, this.#reach);
     else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach, this.#laying);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
+    else if (isEquipping(offered)) this.#equipment.add(offered);
     else if (isDeviceAction(offered)) deviced(offered, this.#reach);
     else add(offered, menu, this.#reach);
   }

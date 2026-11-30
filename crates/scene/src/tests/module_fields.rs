@@ -26,6 +26,7 @@ fn of(id: u64, kind: Kind, field: Option<u64>) -> Element {
         obstacle: None,
         name: None,
         field: field.map(Id),
+        device: None,
     }
 }
 

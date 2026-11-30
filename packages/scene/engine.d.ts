@@ -13,6 +13,7 @@ import type {
   WallSpot,
 } from "./operation.d.ts";
 import type { Engine } from "./calls.d.ts";
+import type { EquipmentValues } from "./equipment.d.ts";
 import type { Notice } from "./codes.d.ts";
 import type { GroundValues } from "./ground.d.ts";
 import type { ModuleDerived } from "./module.d.ts";
@@ -111,6 +112,7 @@ export type Derived =
   | RoofItemValues
   | RoofItemDerived
   | BalconyValues
+  | EquipmentValues
   | GroundValues
   | ModuleDerived;
 
@@ -252,7 +254,8 @@ export type ElementKind =
   | "moduleField"
   | "module"
   | "string"
-  | "acCircuit";
+  | "acCircuit"
+  | "inverter";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -275,6 +278,8 @@ export interface Element {
   readonly name?: string;
   /** A module's: the field it is in. */
   readonly field?: Id;
+  /** An equipment object's: the plant's device it stands for. */
+  readonly device?: number;
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

@@ -21,6 +21,7 @@ mod duplicate;
 mod eave_height;
 mod edit_shape;
 mod elements;
+mod equipment;
 mod existing_pv;
 mod face_notes;
 mod fences;
@@ -147,6 +148,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
+        | Derived::Equipment { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
         | Derived::RoofWindow { .. }
@@ -180,6 +182,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
+        | Derived::Equipment { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
         | Derived::RoofWindow { .. }

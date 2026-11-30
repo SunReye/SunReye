@@ -193,6 +193,7 @@ fn an_open_part_s_wall_items_need_a_new_place_until_the_mark_is_cleared() {
         Derived::Part { .. }
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
+        | Derived::Equipment { .. }
         | Derived::Face { .. }
         | Derived::Edge { .. }
         | Derived::Point { .. }

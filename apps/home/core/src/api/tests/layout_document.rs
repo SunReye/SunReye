@@ -165,6 +165,41 @@ async fn a_document_with_an_optimizer_passes_the_core_and_loads_back_still_versi
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// `with_modules` with an inverter for device 7 in the first free place on a wall (ADR 34).
+fn with_an_inverter() -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+    let add = json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 7},
+        "place": {"on": 1},
+    });
+    engine.apply(&serde_json::from_value(add).unwrap()).unwrap();
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_an_equipment_object_passes_the_core_and_loads_back_still_version_1() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_an_inverter();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""equipment":"inverter""#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    // The core stores nothing else for it: the layout's rows are the modules' alone.
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
 /// `with_modules`, its modules under micro-inverters serving one each, but the last, which is
 /// wired into a string where `mixed` (ADR 34).
 fn with_micro_inverters(mixed: bool) -> String {

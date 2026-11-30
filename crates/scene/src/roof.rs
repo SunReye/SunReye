@@ -227,3 +227,24 @@ pub fn pitched(building: &Building, part: &Part, face: &Face) -> bool {
 pub fn foot(building: &Building, part: &Part, at: Flat) -> f64 {
     plane::Foot::of(building, part, building.parts.len()).at(at)
 }
+
+/// The height of `building`'s highest point: its roof faces' corners, its fixed faces' and its
+/// walls' tops.
+pub fn highest(building: &Building) -> f64 {
+    let heights = building.parts.iter().flat_map(|part| {
+        let roof = of(building, part);
+        let faces = roof.faces.into_iter().flat_map(|(_, pieces)| pieces);
+        let walls = roof.walls.into_iter().flat_map(|(_, pieces)| pieces);
+        let fixed = part.fixed_faces.iter().flat_map(|face| &face.polygon);
+        let fixed: Vec<[f64; 3]> = fixed.copied().collect();
+
+        faces
+            .chain(walls)
+            .flatten()
+            .chain(fixed)
+            .map(|corner| corner[1])
+            .collect::<Vec<_>>()
+    });
+
+    heights.fold(0.0, f64::max)
+}

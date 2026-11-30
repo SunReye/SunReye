@@ -447,5 +447,10 @@
   "editor_circuit_named": "AC {number}",
   "editor_circuit_micro_inverters": "{count} micro-inverters",
   "editor_kind_ac_circuit": "AC circuit",
-  "editor_label_ac_rating": "AC {watts} W"
+  "editor_label_ac_rating": "AC {watts} W",
+  "editor_refusal_device_placed": "This device already has one in the scene.",
+  "editor_row_inverter": "Inverter {number}",
+  "editor_kind_inverter": "Inverter",
+  "editor_add_equipment": "Add a device",
+  "editor_add_equipment_none": "No device without a place."
 }

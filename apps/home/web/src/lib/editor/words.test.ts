@@ -12,6 +12,7 @@ const WHYS: readonly Why[] = [
   "crossing_face",
   "door_off_ground",
   "drag_running",
+  "device_placed",
   "duplicate_id",
   "fixed_face",
   "id_beyond_counter",

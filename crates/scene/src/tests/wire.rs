@@ -15,6 +15,7 @@ const OPERATIONS: &str = concat!(
     include_str!("../../../../packages/scene/names.d.ts"),
     include_str!("../../../../packages/scene/points.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
+    include_str!("../../../../packages/scene/equipment.d.ts"),
     include_str!("../../../../packages/scene/roof-item.d.ts"),
     include_str!("../../../../packages/scene/ground.d.ts"),
     include_str!("../../../../packages/scene/module.d.ts")
@@ -23,6 +24,7 @@ const ANSWERS: &str = concat!(
     include_str!("../../../../packages/scene/engine.d.ts"),
     include_str!("../../../../packages/scene/codes.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
+    include_str!("../../../../packages/scene/equipment.d.ts"),
     include_str!("../../../../packages/scene/opening.d.ts"),
     include_str!("../../../../packages/scene/roof-item.d.ts"),
     include_str!("../../../../packages/scene/ground.d.ts"),
@@ -126,6 +128,14 @@ fn the_wrapper_declares_the_openings_and_the_finishes_the_engine_names() {
         read::<crate::OpeningKind>(r#""?""#)
     );
     assert_eq!(union(OPERATIONS, "Finish"), read::<crate::Finish>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_kinds_of_equipment_the_engine_reads() {
+    assert_eq!(
+        union(OPERATIONS, "EquipmentKind"),
+        read::<crate::EquipmentKind>(r#""?""#)
+    );
 }
 
 #[test]

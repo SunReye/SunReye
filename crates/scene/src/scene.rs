@@ -9,7 +9,7 @@ use crate::ac_circuits::AcCircuit;
 use crate::devices::{Device, Type};
 use crate::flat::Flat;
 use crate::ground::OnGround;
-use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
+use crate::items::{Balcony, Chimney, Equipment, ExistingPv, Opening, Window};
 use crate::modules::{ModuleField, ModuleType};
 use crate::strings::PvString;
 use crate::{LHouse, PlaceRoof};
@@ -111,6 +111,8 @@ pub enum Item {
 pub enum WallKind {
     Opening(Opening),
     Balcony(Balcony),
+    /// An equipment object (ADR 34), hung outside its wall.
+    Equipment(Equipment),
 }
 
 /// What lies on a roof face (ADR 35), beside its place as a roof item. A kind that lies on a
