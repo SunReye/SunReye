@@ -1,9 +1,10 @@
 use serde::Deserialize;
 
 use super::{fixed, shape};
+use crate::devices::{self, Kind};
 use crate::draft::Draft;
 use crate::scene::{Building, Point, Scene};
-use crate::{Code, Id, Refusal, micro_inverters, optimizers};
+use crate::{Code, Id, Refusal};
 
 /// Takes buildings, parts, faces, edges, points, items, what stands on the ground, modules, module
 /// and optimizer and micro-inverter types, optimizers, micro-inverters, strings and AC circuits
@@ -102,24 +103,17 @@ impl Delete {
 
         scene.strings.retain(|string| !named(&string.id));
         scene.ac_circuits.retain(|circuit| !named(&circuit.id));
-        scene.optimizers.retain(|optimizer| !named(&optimizer.id));
-        scene.micro_inverters.retain(|micro| !named(&micro.id));
-        optimizers::forget_lost_modules(scene);
-        micro_inverters::forget_lost_modules(scene);
+        for kind in Kind::ALL {
+            kind.devices_mut(scene).retain(|device| !named(&device.id));
+        }
+        devices::forget_lost_modules(scene);
 
         let fields = scene.buildings.iter().flat_map(|building| &building.fields);
-        let optimized = scene
-            .optimizers
-            .iter()
-            .filter(|optimizer| named(&optimizer.r#type))
-            .map(|optimizer| optimizer.id)
-            .chain(
-                scene
-                    .micro_inverters
-                    .iter()
-                    .filter(|micro| named(&micro.r#type))
-                    .map(|micro| micro.id),
-            );
+        let optimized = Kind::ALL
+            .into_iter()
+            .flat_map(|kind| kind.devices(scene))
+            .filter(|device| named(&device.r#type))
+            .map(|device| device.id);
         let strings = scene
             .strings
             .iter()

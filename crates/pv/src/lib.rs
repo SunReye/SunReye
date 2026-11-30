@@ -34,15 +34,15 @@ pub use cautious::{Basis, Cautious, cautious, irradiation};
 pub use chain::{Chain, Loss, Step};
 pub use clear_sky::{Irradiance, clear_sky, clear_weather};
 pub use device_types::{
-    BatteryType, Conversion, InverterType, MicroInput, MicroInverterType, MpptInput,
-    OptimizerInputs, OptimizerType,
+    BatteryType, Conversion, InverterType, MicroInverterInput, MicroInverterType, MpptInput,
+    OptimizerType, Tracking,
 };
-pub use estimate::{estimate, estimate_with};
+pub use estimate::{LayoutPlan, estimate, estimate_with};
 pub use horizon::{Horizon, HorizonRefused};
 pub use mppt::input_output;
 pub use perez::plane_irradiance;
 pub use plant::{
-    InputPower, InverterPower, MicroPower, Plan, Plant, PlantAcCircuit, PlantInverter,
+    InputPower, InverterPower, MicroInverterPower, Plan, Plant, PlantAcCircuit, PlantInverter,
     PlantMicroInverter, PlantModule, PlantOptimizer, PlantString, Results, Warning, Wiring,
 };
 pub use shading::ShadingTable;
@@ -224,22 +224,6 @@ impl PvString {
             optimizers: Vec::new(),
             loss,
         }
-    }
-
-    /// Its first `count` modules under optimizers of `kind`, in order, as many to each as it
-    /// serves, the last perhaps fewer.
-    #[must_use]
-    pub fn optimized(mut self, kind: &OptimizerType, count: u16) -> Self {
-        let count = usize::from(count).min(self.modules.len());
-        let served = usize::from(kind.modules_served.max(1));
-        self.optimizers = (0..count)
-            .step_by(served)
-            .map(|from| ModuleOptimizer {
-                kind: kind.clone(),
-                modules: (from..(from + served).min(count)).collect(),
-            })
-            .collect();
-        self
     }
 }
 

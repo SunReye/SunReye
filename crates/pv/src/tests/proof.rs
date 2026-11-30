@@ -6,8 +6,8 @@
 
 use super::fixtures::{MODULE, rows};
 use crate::{
-    Energy, Input, Inverter, Layout, Location, Module, MpptLimits, Occluder, Place, Plane, Point,
-    PvString, ShadingTable, SkyViews, Weather, estimate_with, year,
+    Energy, Input, Inverter, Layout, LayoutPlan, Location, Module, MpptLimits, Occluder, Place,
+    Plane, Point, PvString, ShadingTable, SkyViews, Weather, estimate_with, year,
 };
 
 const BERLIN: Location = Location {
@@ -300,6 +300,27 @@ fn a_substrings_sky_view_is_pvlibs_mean_over_its_strip() {
 
 /// How far a substring's view may stand from pvlib's.
 const SKY_VIEW_TOLERANCE: f64 = 0.001;
+
+/// A shaded plant's plan compiled once answers each hour as one compiled at that hour does, to
+/// the bit: the solar forecast compiles a layout version once for all its targets (ADR 34).
+#[test]
+fn a_plan_compiled_once_answers_each_hour_as_one_compiled_at_each() {
+    for plant in ["shaded_roof", "rack_field"] {
+        let layout = layout(plant);
+        let plan = LayoutPlan::of(&layout);
+        let views = plan.sky_views(&mut ShadingTable::default(), None);
+        let each = SkyViews::new(&layout, &mut ShadingTable::default(), None);
+
+        for sample in weather().iter().step_by(5) {
+            assert_eq!(
+                plan.estimate_with(&views, sample),
+                estimate_with(&layout, &each, sample),
+                "{plant} at {}",
+                sample.unix
+            );
+        }
+    }
+}
 
 /// The shaded plants' months with the beam's shade traced at each hour's own sun, under the same
 /// sky views, as `estimate_with` serves the solar forecast.

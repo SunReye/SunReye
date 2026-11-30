@@ -12,6 +12,7 @@ mod checks;
 mod collide;
 mod delete;
 mod delete_point;
+mod devices;
 mod document;
 mod drag;
 mod draw_line;

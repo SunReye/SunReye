@@ -91,7 +91,7 @@ pub struct OptimizerType {
     pub max_output_current: f64,
     pub conversion: Conversion,
     /// How the inputs of one serving several modules run; one serving a module has one input.
-    pub inputs: OptimizerInputs,
+    pub inputs: Tracking,
     /// Its weighted efficiency, in %.
     pub efficiency: f64,
 }
@@ -113,10 +113,10 @@ pub struct MicroInverterType {
     /// 1, 2 or 4.
     pub modules_served: u8,
     /// One per module served, in the order its modules are attached.
-    pub inputs: Vec<MicroInput>,
+    pub inputs: Vec<MicroInverterInput>,
     /// Whether its modules run in series into one tracker, within its first input's limits as
     /// the datasheet prints them, or each is tracked on its own input.
-    pub tracking: OptimizerInputs,
+    pub tracking: Tracking,
     /// Watts of AC output at its rating.
     pub ac_rating: f64,
     /// Its weighted efficiency, in %.
@@ -129,7 +129,7 @@ pub struct MicroInverterType {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MicroInput {
+pub struct MicroInverterInput {
     /// The MPPT window, in volts.
     pub mppt_min_voltage: f64,
     pub mppt_max_voltage: f64,
@@ -155,7 +155,7 @@ pub enum Conversion {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(rename_all = "camelCase")]
-pub enum OptimizerInputs {
+pub enum Tracking {
     Series,
     Tracked,
 }
@@ -222,7 +222,7 @@ impl MicroInverterType {
     }
 }
 
-impl MicroInput {
+impl MicroInverterInput {
     /// Its window lies inside what it takes, and it starts within it.
     fn unphysical(&self) -> Option<&'static str> {
         [
@@ -257,8 +257,8 @@ impl From<&MpptInput> for MpptLimits {
     }
 }
 
-impl From<&MicroInput> for MpptLimits {
-    fn from(input: &MicroInput) -> Self {
+impl From<&MicroInverterInput> for MpptLimits {
+    fn from(input: &MicroInverterInput) -> Self {
         Self {
             max_current: input.max_current,
             min_voltage: input.mppt_min_voltage,

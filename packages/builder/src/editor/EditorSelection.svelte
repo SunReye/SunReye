@@ -29,7 +29,7 @@
   {onenter}
 />
 {#if one?.kind === "optimizer" || one?.kind === "microInverter"}
-  <EditorDevice {one} optimized={view.optimizing.one} {onenter} {onact} />
+  <EditorDevice {one} devices={view.devices.one} {onenter} {onact} />
 {:else if one !== undefined}
   <EditorModules
     {one}
@@ -37,7 +37,7 @@
     fill={view.fill}
     laying={view.laying}
     restring={view.restring}
-    optimized={view.optimizing.one}
+    devices={view.devices.one}
     {onenter}
     {onact}
   />

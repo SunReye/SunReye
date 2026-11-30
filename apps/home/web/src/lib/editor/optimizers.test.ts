@@ -55,23 +55,26 @@ test("in Select the Modules level lists the document's optimizer types and offer
 
   editor.act("level.modules");
 
-  expect(editor.view.optimizing.types).toEqual([{ id: 14, name: "Maker P1", served: 1 }]);
-  expect(editor.view.optimizing.library).toEqual([P2]);
+  expect(editor.view.devices.optimizer.types).toEqual([{ id: 14, name: "Maker P1", served: 1 }]);
+  expect(editor.view.devices.optimizer.library).toEqual([P2]);
 
   calls.length = 0;
   editor.enter({ optimizerType: P2 });
 
   expect(applied(calls)).toEqual([{ op: "addType", type: { kind: "optimizer", ...P2 } }]);
-  expect(editor.view.optimizing.types.map(({ name }) => name)).toEqual(["Maker P1", "Maker P2"]);
-  expect(editor.view.optimizing.library).toEqual([]);
+  expect(editor.view.devices.optimizer.types.map(({ name }) => name)).toEqual([
+    "Maker P1",
+    "Maker P2",
+  ]);
+  expect(editor.view.devices.optimizer.library).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 
-  expect(editor.view.optimizing.library).toEqual([P2]);
+  expect(editor.view.devices.optimizer.library).toEqual([P2]);
 
   editor.enter({ deleteType: 14 });
 
-  expect(editor.view.optimizing.types).toEqual([]);
+  expect(editor.view.devices.optimizer.types).toEqual([]);
 });
 
 test("in Select the menu on modules selected offers each optimizer type, one attached as one undo step", () => {
@@ -92,12 +95,12 @@ test("in Select the menu on modules selected offers each optimizer type, one att
   expect(applied(calls)).toEqual([{ op: "attach", ids: [15, 16], type: 19 }]);
   expect(optimizersOf(engine)).toEqual([{ kind: "optimizer", type: 19, modules: [15, 16] }]);
   // Each drawn with a marker.
-  expect(editor.view.optimizing.marked).toEqual([15, 16]);
+  expect(editor.view.devices.optimizer.marked).toEqual([15, 16]);
 
   key(editor, "z", { ctrl: true });
 
   expect(optimizersOf(engine)).toEqual([]);
-  expect(editor.view.optimizing.marked).toEqual([]);
+  expect(editor.view.devices.optimizer.marked).toEqual([]);
 });
 
 test("in Select the menu on a module under an optimizer offers removing it, its modules kept", () => {
@@ -121,19 +124,17 @@ test("in Select a module's page shows its optimizer and changes it to none or an
   clickAt(editor, AT_17);
 
   // Without one, the types serving one module.
-  expect(editor.view.optimizing.one).toEqual({
-    types: [{ id: 18, name: "Maker P1", served: 1 }],
-    microTypes: [],
+  expect(editor.view.devices.one).toEqual({
+    optimizer: { types: [{ id: 18, name: "Maker P1", served: 1 }] },
+    microInverter: { types: [] },
   });
 
   editor.enter({ attach: [17], type: 18 });
 
   expect(optimizersOf(engine)).toEqual([{ kind: "optimizer", type: 18, modules: [17] }]);
-  expect(editor.view.optimizing.one).toEqual({
-    optimizer: 20,
-    type: 18,
-    types: [{ id: 18, name: "Maker P1", served: 1 }],
-    microTypes: [],
+  expect(editor.view.devices.one).toEqual({
+    optimizer: { device: 20, type: 18, types: [{ id: 18, name: "Maker P1", served: 1 }] },
+    microInverter: { types: [] },
   });
 
   editor.enter({ detach: 20 });
@@ -147,7 +148,7 @@ test("in Select an optimizer of two takes another type serving two, as one undo 
   editor.filter("module");
   clickAt(editor, AT_15);
 
-  expect(editor.view.optimizing.one?.types.map(({ id }) => id)).toEqual([19, 20]);
+  expect(editor.view.devices.one?.optimizer.types.map(({ id }) => id)).toEqual([19, 20]);
 
   editor.enter({ ids: [21], property: "optimizerType", value: 20 });
 
@@ -232,4 +233,28 @@ test("in Select two optimizers alike over one limit make one line beside their s
     ["on_no_input", [23]],
     ["optimizer_over_input_voltage", [23, 21]],
   ]);
+});
+
+test("in Select an optimizer on modules in no string has its own row with its checks on the Strings level", () => {
+  // Two modules in series open at some 88 V at −10 °C, over 80 V.
+  const narrow: Operation = {
+    op: "addType",
+    type: { kind: "optimizer", ...optimizer("P80", 2), maxInputVoltage: 80 },
+  };
+
+  const { editor } = bench(laid(narrow, { op: "attach", ids: [15, 16], type: 20 }));
+
+  editor.act("level.strings");
+
+  expect(editor.view.wiring?.unstrungOptimizers).toEqual([21]);
+  expect(editor.view.wiring?.unstrungOptimizerChecks?.map(({ code, ids }) => [code, ids])).toEqual([
+    ["optimizer_over_input_voltage", [21]],
+  ]);
+
+  // Wired, it stands beside its string instead.
+  editor.enter({ addString: "Süd" });
+  editor.enter({ wire: [15], into: 22 });
+
+  expect(editor.view.wiring?.unstrungOptimizers).toEqual([]);
+  expect(editor.view.wiring?.unstrungOptimizerChecks).toBeUndefined();
 });

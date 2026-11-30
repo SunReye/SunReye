@@ -2,8 +2,16 @@
 // of micro-inverters, their modules in wiring order and the limits it and they are over, and the
 // micro-inverters on no circuit, which the level's row selects, with theirs. Read from the engine
 // alone.
-import type { AcCircuitValues, Check, Element, Engine, Id } from "@sunreye/scene";
+import type {
+  AcCircuitValues,
+  Check,
+  Element,
+  Engine,
+  Id,
+  MicroInverterValues,
+} from "@sunreye/scene";
 import { distinct } from "./check-words.ts";
+import { readKinds } from "./read-kinds.ts";
 import { tintOf } from "./tints.ts";
 
 export interface CircuitRow {
@@ -14,7 +22,8 @@ export interface CircuitRow {
   readonly count: number;
   /** Its micro-inverters' modules, in wiring order: Wire tints them and draws its order. */
   readonly modules: readonly Id[];
-  /** The limits it and its micro-inverters are over, one line each; none where they are over none. */
+  /** The limits it and its micro-inverters are over, one line each; none where they are over none.
+   * */
   readonly checks?: readonly Check[];
 }
 
@@ -22,9 +31,9 @@ export interface Circuits {
   /** Every AC circuit, in id order. */
   readonly circuits: readonly CircuitRow[];
   /** The micro-inverters on no circuit, in id order. */
-  readonly unwiredMicro: readonly Id[];
+  readonly unwiredMicroInverters: readonly Id[];
   /** The limits they are over, one line each beside their row; none where they are over none. */
-  readonly unwiredMicroChecks?: readonly Check[];
+  readonly unwiredMicroInverterChecks?: readonly Check[];
 }
 
 /** The checks of `checks` whose first id is one of `ids`, each limit once. */
@@ -42,33 +51,24 @@ export function circuitsOf(
   elements: readonly Element[],
   checks: readonly Check[] = [],
 ): Circuits {
-  const ids = elements.flatMap(({ id, kind }) =>
-    kind === "acCircuit" || kind === "microInverter" ? [id] : [],
+  const read = readKinds(engine, elements, ["acCircuit", "microInverter"]);
+
+  const micros: ReadonlyMap<Id, MicroInverterValues> = new Map(
+    read.flatMap(([id, value]) => (value.kind === "microInverter" ? [[id, value] as const] : [])),
   );
 
-  const reading = ids.length === 0 ? undefined : engine.read(ids);
+  const modulesOf = (micro: Id): readonly Id[] => micros.get(micro)?.modules ?? [];
 
-  if (reading === undefined || "refused" in reading) return { circuits: [], unwiredMicro: [] };
+  const circuits = read.flatMap(
+    ([id, values]): { readonly id: Id; readonly values: AcCircuitValues }[] =>
+      values.kind === "acCircuit" ? [{ id, values }] : [],
+  );
 
-  const modulesOf = (micro: Id): readonly Id[] => {
-    const value = reading.derived.get(micro);
+  const unwiredMicroInverters = read.flatMap(([id, value]) =>
+    value.kind === "microInverter" && value.acCircuit === undefined ? [id] : [],
+  );
 
-    return value?.kind === "microInverter" ? value.modules : [];
-  };
-
-  const circuits = ids.flatMap((id): { readonly id: Id; readonly values: AcCircuitValues }[] => {
-    const values = reading.derived.get(id);
-
-    return values?.kind === "acCircuit" ? [{ id, values }] : [];
-  });
-
-  const unwiredMicro = ids.filter((id) => {
-    const value = reading.derived.get(id);
-
-    return value?.kind === "microInverter" && value.acCircuit === undefined;
-  });
-
-  const unwiredLines = linesOf(checks, unwiredMicro);
+  const unwiredLines = linesOf(checks, unwiredMicroInverters);
 
   return {
     circuits: circuits.flatMap(({ id, values }, at): CircuitRow[] => [
@@ -81,7 +81,7 @@ export function circuitsOf(
         ...checked(linesOf(checks, [id])),
       },
     ]),
-    unwiredMicro,
-    ...(unwiredLines.length > 0 && { unwiredMicroChecks: unwiredLines }),
+    unwiredMicroInverters,
+    ...(unwiredLines.length > 0 && { unwiredMicroInverterChecks: unwiredLines }),
   };
 }

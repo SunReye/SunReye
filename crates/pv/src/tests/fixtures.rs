@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 use std::str::FromStr;
 
-use crate::{Conversion, ModuleType, OptimizerInputs, OptimizerType};
+use crate::{Conversion, ModuleType, OptimizerType, Tracking};
 
 pub struct Row(HashMap<String, String>);
 
@@ -71,7 +71,7 @@ pub fn adr_17() -> OptimizerType {
         max_output_voltage: f64::INFINITY,
         max_output_current: f64::INFINITY,
         conversion: Conversion::BuckAndBoost,
-        inputs: OptimizerInputs::Tracked,
+        inputs: Tracking::Tracked,
         efficiency: 99.0,
     }
 }

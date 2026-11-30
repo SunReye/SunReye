@@ -99,8 +99,8 @@ test("micro-inverters attached and wired into a circuit are checked, run under a
 
   // The module's 13.92 A is over each input's 13 A; no string is wired.
   expect(engine.check()).toEqual([
-    { code: "micro_over_input_current", ids: [21, 19], figure: 13.92, limit: 13 },
-    { code: "micro_over_input_current", ids: [21, 20], figure: 13.92, limit: 13 },
+    { code: "micro_inverter_over_input_current", ids: [21, 19], figure: 13.92, limit: 13 },
+    { code: "micro_inverter_over_input_current", ids: [21, 20], figure: 13.92, limit: 13 },
   ]);
   expect(strings).toEqual([]);
   expect(microInverters).toHaveLength(2);

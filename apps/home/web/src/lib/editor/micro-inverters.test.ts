@@ -62,26 +62,28 @@ test("in Select the Modules level lists the document's micro-inverter types and 
 
   editor.act("level.modules");
 
-  expect(editor.view.optimizing.microTypes).toEqual([{ id: 14, name: "Maker M1", served: 1 }]);
-  expect(editor.view.optimizing.microLibrary).toEqual([M2]);
+  expect(editor.view.devices.microInverter.types).toEqual([
+    { id: 14, name: "Maker M1", served: 1 },
+  ]);
+  expect(editor.view.devices.microInverter.library).toEqual([M2]);
 
   calls.length = 0;
   editor.enter({ microInverterType: M2 });
 
   expect(applied(calls)).toEqual([{ op: "addType", type: { kind: "microInverter", ...M2 } }]);
-  expect(editor.view.optimizing.microTypes.map(({ name }) => name)).toEqual([
+  expect(editor.view.devices.microInverter.types.map(({ name }) => name)).toEqual([
     "Maker M1",
     "Maker M2",
   ]);
-  expect(editor.view.optimizing.microLibrary).toEqual([]);
+  expect(editor.view.devices.microInverter.library).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 
-  expect(editor.view.optimizing.microLibrary).toEqual([M2]);
+  expect(editor.view.devices.microInverter.library).toEqual([M2]);
 
   editor.enter({ deleteType: 14 });
 
-  expect(editor.view.optimizing.microTypes).toEqual([]);
+  expect(editor.view.devices.microInverter.types).toEqual([]);
 });
 
 test("in Select the menu on modules selected offers each micro-inverter type, one attached as one undo step", () => {
@@ -92,23 +94,23 @@ test("in Select the menu on modules selected offers each micro-inverter type, on
   clickAt(editor, AT_16, { held: { shift: true } });
   clickAt(editor, AT_16, { button: 2 });
 
-  expect(menuOf(editor)).toContainEqual({ action: "micro.attach.18", name: "Maker M1" });
-  expect(menuOf(editor)).toContainEqual({ action: "micro.attach.19", name: "Maker M2" });
-  expect(menuOf(editor)).not.toContainEqual({ action: "micro.detach" });
+  expect(menuOf(editor)).toContainEqual({ action: "microInverter.attach.18", name: "Maker M1" });
+  expect(menuOf(editor)).toContainEqual({ action: "microInverter.attach.19", name: "Maker M2" });
+  expect(menuOf(editor)).not.toContainEqual({ action: "microInverter.detach" });
 
   calls.length = 0;
-  editor.act("micro.attach.19", "menu");
+  editor.act("microInverter.attach.19", "menu");
 
   expect(applied(calls)).toEqual([{ op: "attach", ids: [15, 16], type: 19 }]);
   expect(microsOf(engine)).toEqual([{ kind: "microInverter", type: 19, modules: [15, 16] }]);
   // Each drawn with a marker of its own, no optimizer's.
-  expect(editor.view.optimizing.microMarked).toEqual([15, 16]);
-  expect(editor.view.optimizing.marked).toEqual([]);
+  expect(editor.view.devices.microInverter.marked).toEqual([15, 16]);
+  expect(editor.view.devices.optimizer.marked).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 
   expect(microsOf(engine)).toEqual([]);
-  expect(editor.view.optimizing.microMarked).toEqual([]);
+  expect(editor.view.devices.microInverter.marked).toEqual([]);
 });
 
 test("in Select the menu on a module under a micro-inverter offers removing it, its modules kept", () => {
@@ -117,10 +119,10 @@ test("in Select the menu on a module under a micro-inverter offers removing it, 
   editor.filter("module");
   clickAt(editor, AT_16, { button: 2 });
 
-  expect(menuOf(editor)).toContainEqual({ action: "micro.detach" });
+  expect(menuOf(editor)).toContainEqual({ action: "microInverter.detach" });
   expect(menuOf(editor)).not.toContainEqual({ action: "optimizer.detach" });
 
-  editor.act("micro.detach", "menu");
+  editor.act("microInverter.detach", "menu");
 
   expect(microsOf(engine)).toEqual([]);
   expect(engine.elements().filter(({ kind }) => kind === "module")).toHaveLength(3);
@@ -146,19 +148,17 @@ test("in Select a module's page shows its micro-inverter and takes it off", () =
   clickAt(editor, AT_17);
 
   // Without one, the types serving one module.
-  expect(editor.view.optimizing.one).toEqual({
-    types: [],
-    microTypes: [{ id: 18, name: "Maker M1", served: 1 }],
+  expect(editor.view.devices.one).toEqual({
+    optimizer: { types: [] },
+    microInverter: { types: [{ id: 18, name: "Maker M1", served: 1 }] },
   });
 
   editor.enter({ attach: [17], type: 18 });
 
   expect(microsOf(engine)).toEqual([{ kind: "microInverter", type: 18, modules: [17] }]);
-  expect(editor.view.optimizing.one).toEqual({
-    micro: 20,
-    microType: 18,
-    types: [],
-    microTypes: [{ id: 18, name: "Maker M1", served: 1 }],
+  expect(editor.view.devices.one).toEqual({
+    optimizer: { types: [] },
+    microInverter: { device: 20, type: 18, types: [{ id: 18, name: "Maker M1", served: 1 }] },
   });
 
   editor.enter({ detach: 20 });
@@ -172,12 +172,12 @@ test("in Select a module with an optimizer is offered no micro-inverter, and one
   editor.filter("module");
   clickAt(editor, AT_17);
 
-  expect(editor.view.optimizing.one?.microTypes).toEqual([]);
+  expect(editor.view.devices.one?.microInverter.types).toEqual([]);
 
   clickAt(editor, AT_15);
   editor.enter({ attach: [15], type: 18 });
 
-  expect(editor.view.optimizing.one?.types).toEqual([]);
+  expect(editor.view.devices.one?.optimizer.types).toEqual([]);
 });
 
 test("in Select a micro-inverter of two takes another type serving two, as one undo step", () => {
@@ -186,7 +186,7 @@ test("in Select a micro-inverter of two takes another type serving two, as one u
   editor.filter("module");
   clickAt(editor, AT_15);
 
-  expect(editor.view.optimizing.one?.microTypes.map(({ id }) => id)).toEqual([19, 20]);
+  expect(editor.view.devices.one?.microInverter.types.map(({ id }) => id)).toEqual([19, 20]);
 
   editor.enter({ ids: [21], property: "microInverterType", value: 20 });
 

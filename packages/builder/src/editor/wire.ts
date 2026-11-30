@@ -17,16 +17,16 @@ import { isWireAuto, isWireAction, wireInto, stepOf } from "./wire-actions.ts";
 /** What a press can select: a module, or the micro-inverter one is under. */
 interface Wirable {
   readonly id: Id;
-  readonly micro: boolean;
+  readonly microInverter: boolean;
 }
 
 /** What is to wire: modules, or micro-inverters. */
 interface ToWire {
   readonly ids: readonly Id[];
-  readonly micro: boolean;
+  readonly microInverter: boolean;
 }
 
-const NONE: ToWire = { ids: [], micro: false };
+const NONE: ToWire = { ids: [], microInverter: false };
 
 interface Held {
   /** The pointer that pressed. */
@@ -49,21 +49,21 @@ function wirableAt(ray: Ray, { reads }: Desk): Wirable | undefined {
   if (hit === null || "refused" in hit || hit.kind !== "module") return undefined;
 
   return hit.microInverter === undefined
-    ? { id: hit.id, micro: false }
-    : { id: hit.microInverter, micro: true };
+    ? { id: hit.id, microInverter: false }
+    : { id: hit.microInverter, microInverter: true };
 }
 
 /** `chosen` with `one` added at its end, or taken out where it is among them; started over with
  * `one` where it is of another kind. */
 function toggled(chosen: ToWire, one: Wirable): ToWire {
-  if (chosen.ids.length > 0 && chosen.micro !== one.micro)
-    return { ids: [one.id], micro: one.micro };
+  if (chosen.ids.length > 0 && chosen.microInverter !== one.microInverter)
+    return { ids: [one.id], microInverter: one.microInverter };
 
   const ids = chosen.ids.includes(one.id)
     ? chosen.ids.filter((id) => id !== one.id)
     : [...chosen.ids, one.id];
 
-  return { ids, micro: one.micro };
+  return { ids, microInverter: one.microInverter };
 }
 
 /** What the menu offers for what is to wire: each string, or each AC circuit for
@@ -124,7 +124,9 @@ class Wire implements ChosenMode {
   }
 
   context(_input: Pointed, desk: Desk): readonly Item[] | undefined {
-    return this.#selected.ids.length === 0 ? undefined : itemsOf(desk, this.#selected.micro);
+    return this.#selected.ids.length === 0
+      ? undefined
+      : itemsOf(desk, this.#selected.microInverter);
   }
 
   /** A wiring action: a step taken wires or unwires what is to wire, and it is dropped; refused,
@@ -135,10 +137,13 @@ class Wire implements ChosenMode {
     const step = stepOf(action, this.#selected.ids);
 
     if (action === "wire.unwired")
-      this.#select({ ids: unwiredOf(desk.reads, desk.known.elements), micro: false });
-    else if (action === "wire.unwiredMicro")
+      this.#select({ ids: unwiredOf(desk.reads, desk.known.elements), microInverter: false });
+    else if (action === "wire.unwiredMicroInverters")
       this.#select(
-        { ids: circuitsOf(desk.reads, desk.known.elements).unwiredMicro, micro: true },
+        {
+          ids: circuitsOf(desk.reads, desk.known.elements).unwiredMicroInverters,
+          microInverter: true,
+        },
         desk,
       );
     else if (step !== undefined && isWireAuto(action)) this.#strung(desk.steps.answer(step));
@@ -151,7 +156,7 @@ class Wire implements ChosenMode {
   /** What auto-stringing answered: the modules its warnings name stay to wire. */
   #strung(answer: Pick<Answer, "warnings"> | undefined): void {
     if (answer !== undefined)
-      this.#select({ ids: answer.warnings.flatMap(({ ids }) => ids), micro: false });
+      this.#select({ ids: answer.warnings.flatMap(({ ids }) => ids), microInverter: false });
   }
 
   /** Another step was taken, which may have deleted them: what is to wire goes. */
@@ -193,9 +198,13 @@ class Wire implements ChosenMode {
     else {
       const crossed = held.dragged ? this.#selected.ids : [on.id];
       const over = wirableAt(ray, desk);
-      const joins = over !== undefined && over.micro === on.micro && !crossed.includes(over.id);
+      const kept = over?.microInverter === on.microInverter;
+      const joins = over !== undefined && kept && !crossed.includes(over.id);
 
-      this.#select({ ids: joins ? [...crossed, over.id] : crossed, micro: on.micro }, desk);
+      this.#select(
+        { ids: joins ? [...crossed, over.id] : crossed, microInverter: on.microInverter },
+        desk,
+      );
     }
 
     return { ...held, at: pixel, dragged: true };
@@ -207,7 +216,7 @@ class Wire implements ChosenMode {
     const before = this.#selected;
 
     const same =
-      chosen.micro === before.micro &&
+      chosen.microInverter === before.microInverter &&
       chosen.ids.length === before.ids.length &&
       chosen.ids.every((id, at) => id === before.ids[at]);
 
@@ -217,10 +226,10 @@ class Wire implements ChosenMode {
     this.#shown = this.#showing(chosen, desk);
   }
 
-  #showing({ ids, micro }: ToWire, desk: Desk | undefined): Shown {
+  #showing({ ids, microInverter }: ToWire, desk: Desk | undefined): Shown {
     if (ids.length === 0) return NOTHING;
 
-    if (!micro || desk === undefined) return { toWire: ids };
+    if (!microInverter || desk === undefined) return { toWire: ids };
 
     return { toWire: ids, toWireKind: "microInverter", toWireModules: modulesUnder(ids, desk) };
   }

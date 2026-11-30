@@ -2,8 +2,8 @@
 //!
 //! The `pv` model runs over the stored weather forecast and the layout in force at each target;
 //! each MPPT input's learned correction scales it and its strings at the plant-local month and
-//! hour, and the results are stored as forecasts of each inverter's `pv.string.power`, `pv.mppt.power` and
-//! `pv.power`.
+//! hour, and the results are stored as forecasts of each inverter's `pv.string.power`,
+//! `pv.mppt.power` and `pv.power`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::PoisonError;
@@ -86,11 +86,11 @@ impl SolarForecast {
         }
     }
 
-    /// Issues a forecast at `issued` for the plant at `location`, for every weather target from the start of its hour on,
-    /// with each MPPT input's grid from `corrections` applied.
-    /// Every string, input and inverter any layout version has is issued, 0 W where the version
-    /// in force at a target lacks it, so a removed string's earlier issue is superseded.
-    /// A series storage refuses is logged and skipped.
+    /// Issues a forecast at `issued` for the plant at `location`, for every weather target from the
+    /// start of its hour on, with each MPPT input's grid from `corrections` applied. Every string,
+    /// input and inverter any layout version has is issued, 0 W where the version in force at a
+    /// target lacks it, so a removed string's earlier issue is superseded. A series storage refuses
+    /// is logged and skipped.
     ///
     /// # Errors
     /// Storage stopped, or the weather, layouts or corrections could not be read.
@@ -219,30 +219,30 @@ pub(crate) async fn estimates(
     let versions = versions.to_vec();
     let inverters = layouts.inverters().clone();
     let shading = layouts.shading();
-    // Seconds of work on a slow device: on tokio's blocking pool, the I/O thread stays free (ADR 2).
+    // Seconds of work on a slow device: on tokio's blocking pool, the I/O thread stays free
+    // (ADR 2).
     tokio::task::spawn_blocking(move || {
-        // The scene's sky views, which close diffuse light as the builder's do (ADR 17), are laid
-        // once per version: targets come in order. A run that panicked left the table whole.
+        // Each version's plan is compiled, and the scene's sky views, which close diffuse light as
+        // the builder's do (ADR 17), are laid, once: targets come in order (ADR 34). A run that
+        // panicked left the table whole.
         let mut table = shading.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut laid: Option<(SystemTime, Model, pv::SkyViews<'static>)> = None;
+        let mut laid: Option<(SystemTime, Model, pv::LayoutPlan, pv::SkyViews<'static>)> = None;
         let mut modelled = Vec::with_capacity(weather.len());
         for (target, sky) in weather {
             let Some(version) = in_force(&versions, target) else {
                 modelled.push((target, HashMap::new()));
                 continue;
             };
-            let (_, model, views) = match laid {
+            let (_, model, plan, views) = match laid {
                 Some(ref laid) if laid.0 == version.applies_from => laid,
                 _ => {
                     let model = Model::new(version, &inverters, location);
-                    let views = pv::SkyViews::new(&model.layout, &mut table, None);
-                    laid.insert((version.applies_from, model, views))
+                    let plan = pv::LayoutPlan::of(&model.layout);
+                    let views = plan.sky_views(&mut table, None);
+                    laid.insert((version.applies_from, model, plan, views))
                 }
             };
-            modelled.push((
-                target,
-                model.values(&pv::estimate_with(&model.layout, views, &sky)),
-            ));
+            modelled.push((target, model.values(&plan.estimate_with(views, &sky))));
         }
         drop(table);
         modelled
@@ -470,7 +470,7 @@ const fn assumed_optimizer() -> pv::OptimizerType {
         max_output_voltage: f64::INFINITY,
         max_output_current: f64::INFINITY,
         conversion: pv::Conversion::BuckAndBoost,
-        inputs: pv::OptimizerInputs::Tracked,
+        inputs: pv::Tracking::Tracked,
         efficiency: 99.0,
     }
 }
@@ -484,7 +484,25 @@ fn string(string: &PvString) -> pv::PvString {
         azimuth: w.azimuth,
     };
     let kind = w.optimizer_type.clone().unwrap_or_else(assumed_optimizer);
-    pv::PvString::on_one_plane(module, plane, w.modules, w.loss).optimized(&kind, w.optimized)
+    pv::PvString {
+        optimizers: optimized(&kind, w.optimized.min(w.modules)),
+        ..pv::PvString::on_one_plane(module, plane, w.modules, w.loss)
+    }
+}
+
+/// The first `count` modules of a string under optimizers of `kind`, in order, as many to each
+/// as it serves, the last perhaps fewer.
+fn optimized(kind: &pv::OptimizerType, count: u16) -> Vec<pv::ModuleOptimizer> {
+    let count = usize::from(count);
+    let served = usize::from(kind.modules_served.max(1));
+
+    (0..count)
+        .step_by(served)
+        .map(|from| pv::ModuleOptimizer {
+            kind: kind.clone(),
+            modules: (from..(from + served).min(count)).collect(),
+        })
+        .collect()
 }
 
 #[cfg(test)]

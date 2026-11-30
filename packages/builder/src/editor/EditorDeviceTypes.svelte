@@ -11,7 +11,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Entry } from "./editor.ts";
   import EditorTypeForm from "./EditorTypeForm.svelte";
-  import type { TypeRow } from "./optimizing.ts";
+  import type { TypeRow } from "./devices.ts";
   import type { TypeForm } from "./type-forms.ts";
 
   let {

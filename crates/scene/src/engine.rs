@@ -10,15 +10,15 @@ use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
-    Refusal, Shading, Warning, ac_circuits, document, elements, micro_inverters, modules, nearby,
-    optimizers, pick, plant, reading, shading,
+    Refusal, Shading, Warning, ac_circuits, devices, document, elements, modules, nearby, pick,
+    plant, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
 const STEPS: usize = 200;
 
-/// One scene, its id counter and its undo history. Every call either goes through whole or is refused and leaves
-/// the scene as it was.
+/// One scene, its id counter and its undo history. Every call either goes through whole or is
+/// refused and leaves the scene as it was.
 #[derive(Debug)]
 pub struct Engine {
     scene: Scene,
@@ -514,8 +514,7 @@ fn ran(
     modules::settle::settled(before, &mut scene);
     scene.forget_lost_notes();
     strings::forget_lost_modules(&mut scene);
-    optimizers::forget_lost_modules(&mut scene);
-    micro_inverters::forget_lost_modules(&mut scene);
+    devices::forget_lost_modules(&mut scene);
     ac_circuits::forget_lost_micro_inverters(&mut scene);
 
     Ok((scene, next_id, warnings))

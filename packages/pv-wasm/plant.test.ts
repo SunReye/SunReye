@@ -74,8 +74,8 @@ test("an engine handle attaches micro-inverters, wires a circuit, checks, answer
 
   expect(frame(wasm.engine_check(engine)).header).toMatchObject({
     ok: [
-      { code: "micro_over_input_current", ids: [21, 19] },
-      { code: "micro_over_input_current", ids: [21, 20] },
+      { code: "micro_inverter_over_input_current", ids: [21, 19] },
+      { code: "micro_inverter_over_input_current", ids: [21, 20] },
     ],
   });
 

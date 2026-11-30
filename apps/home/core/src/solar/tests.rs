@@ -657,7 +657,7 @@ async fn a_strings_optimizer_type_sets_its_optimizers_efficiency_in_the_forecast
         max_output_voltage: 80.0,
         max_output_current: 15.0,
         conversion: sunreye_pv::Conversion::BuckAndBoost,
-        inputs: sunreye_pv::OptimizerInputs::Tracked,
+        inputs: sunreye_pv::Tracking::Tracked,
         efficiency: 95.0,
     };
     let optimized = StringDraft {

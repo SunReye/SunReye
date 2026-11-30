@@ -239,7 +239,7 @@ fn a_wired_strings_optimizers_pass_on_its_modules_power_at_their_types_efficienc
         watts(&engine)
     };
 
-    let (whole, most) = (at(100.0), at(90.0));
+    let (whole, most) = (at(99.0), at(89.1));
 
     assert!(whole > 100.0, "{whole} W");
     assert!(

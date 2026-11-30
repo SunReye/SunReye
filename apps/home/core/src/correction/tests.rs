@@ -170,8 +170,8 @@ impl Plant {
             .collect()
     }
 
-    /// Stores hourly means of `role` at `index` in the forecast's 1 W step: `measured` of each hour's modelled mean, the mean
-    /// of the model at the hour's start and end.
+    /// Stores hourly means of `role` at `index` in the forecast's 1 W step: `measured` of each
+    /// hour's modelled mean, the mean of the model at the hour's start and end.
     async fn measure(
         &self,
         role: &str,

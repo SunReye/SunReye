@@ -3,8 +3,8 @@
   MPPT input, under each its strings with colour and module count, an input without a string
   saying so; strings on no input under "Ohne Eingang". It is the layout form: the string picked
   shows its values, each set as one undo step, and Wire offers it first. A scene-wired string's
-  count, plane and type are its modules'. Its last row counts the modules in no string and selects
-  them, and each roof face holding some offers auto-stringing. The AC circuits follow (#972).
+  count, plane and type are its modules'. Its last rows count the modules in no string and select
+  them, and the rest of its foot is EditorUnwired's. The AC circuits follow (#972).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";

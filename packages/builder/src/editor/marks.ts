@@ -1,7 +1,8 @@
-// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the
-// outlines of what picking names, drawn through it, a module's round its panel, and the roof a selected face keeps free of
-// modules (#957), Lay row's ghost (#966), Wire's strings (#960), optimizers' and micro-inverters' markers (#969, #971), with the handles' and drawings' groups. All of
-// them are overlays: out of the model's shadows and its occlusion, and drawn after it.
+// What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the outlines
+// of what picking names, drawn through it, a module's round its panel, and the roof a selected face
+// keeps free of modules (#957), Lay row's ghost (#966), Wire's strings (#960), optimizers' and
+// micro-inverters' markers (#969, #971), with the handles' and drawings' groups. All of them are
+// overlays: out of the model's shadows and its occlusion, and drawn after it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Id, Landed, Triangle } from "@sunreye/scene";
 import {
@@ -120,7 +121,7 @@ export class Marks {
 
   /** A marker on each module `marked`, under an optimizer, and one of another look on each
    * `micro`, under a micro-inverter. */
-  optimize(marked: readonly Id[], micro: readonly Id[]): void {
+  markDevices(marked: readonly Id[], micro: readonly Id[]): void {
     this.#optimizers.draw(marked);
     this.#micros.draw(micro);
   }

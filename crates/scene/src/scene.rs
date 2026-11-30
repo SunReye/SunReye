@@ -3,15 +3,14 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use sunreye_pv::{BatteryType, InverterType};
+use sunreye_pv::{BatteryType, InverterType, MicroInverterType, OptimizerType};
 
 use crate::ac_circuits::AcCircuit;
+use crate::devices::{Device, Type};
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
-use crate::micro_inverters::{self, MicroInverter};
 use crate::modules::{ModuleField, ModuleType};
-use crate::optimizers::{self, Optimizer};
 use crate::strings::PvString;
 use crate::{LHouse, PlaceRoof};
 
@@ -32,16 +31,16 @@ pub struct Scene {
     pub module_types: Vec<ModuleType>,
     /// The optimizer types its optimizers are of, by value (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub optimizer_types: Vec<optimizers::Type>,
+    pub optimizer_types: Vec<Type<OptimizerType>>,
     /// The optimizers on its modules (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub optimizers: Vec<Optimizer>,
+    pub optimizers: Vec<Device>,
     /// The micro-inverter types its micro-inverters are of, by value (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub micro_inverter_types: Vec<micro_inverters::Type>,
+    pub micro_inverter_types: Vec<Type<MicroInverterType>>,
     /// The micro-inverters on its modules (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub micro_inverters: Vec<MicroInverter>,
+    pub micro_inverters: Vec<Device>,
     /// The strings, which the core derives its rows from (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub strings: Vec<PvString>,

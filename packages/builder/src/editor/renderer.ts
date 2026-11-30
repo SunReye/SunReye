@@ -87,7 +87,10 @@ export class Renderer {
       look.mode === "wire" ? look.wiring : undefined,
       look.toWireModules ?? look.toWire,
     );
-    this.#marks.optimize(look.optimizing?.marked ?? NONE, look.optimizing?.microMarked ?? NONE);
+    this.#marks.markDevices(
+      look.devices?.optimizer?.marked ?? NONE,
+      look.devices?.microInverter?.marked ?? NONE,
+    );
   }
 
   /** Draws from where the controller's camera stands, with what its mode shows. */

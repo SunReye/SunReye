@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 use sunreye_pv::{Plan, Plant, PlantString, Warning, Wiring};
 
 use crate::ac_circuits;
-use crate::micro_inverters::MicroInverter;
-use crate::optimizers::Optimizer;
+use crate::devices::Device;
 use crate::scene::Scene;
 use crate::strings::{Limits, PvString};
 use crate::{Check, Code, Id, plant};
@@ -28,8 +27,10 @@ enum Subject {
 pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
     let plant = plant::wired(scene, profiles);
     let ids: Vec<Id> = scene.strings.iter().map(|string| string.id).collect();
-    let attached: Vec<&Optimizer> = plant::attached(scene).map(|(held, _)| held).collect();
-    let micro: Vec<&MicroInverter> = plant::micro_attached(scene).map(|(held, _)| held).collect();
+    let attached: Vec<&Device> = plant::attached(scene).map(|(held, _)| held).collect();
+    let micro: Vec<&Device> = plant::micro_inverters_attached(scene)
+        .map(|(held, _)| held)
+        .collect();
 
     Plan::compile(&plant)
         .warnings()
@@ -66,7 +67,7 @@ pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
 
 /// Where an optimizer's check stands: beside the string its modules are in, its device and
 /// input, then the optimizer; by itself where they are in none.
-fn beside(scene: &Scene, optimizer: &Optimizer) -> (Option<u32>, Option<u32>, Vec<Id>) {
+fn beside(scene: &Scene, optimizer: &Device) -> (Option<u32>, Option<u32>, Vec<Id>) {
     let first = optimizer.modules.first().copied();
     let wired = first.and_then(|module| {
         let in_it = |string: &&PvString| string.modules.contains(&module);
@@ -163,34 +164,49 @@ fn parts(found: Warning) -> (Code, Subject, Option<f64>, Option<f64>) {
             watts,
             limit,
         } => optimizer_own(Code::OptimizerOverInputPower, optimizer, watts, limit),
-        Warning::MicroVoltage {
-            micro,
+        Warning::MicroInverterVoltage {
+            micro_inverter,
             volts,
             limit,
-        } => micro_own(Code::MicroOverInputVoltage, micro, volts, limit),
-        Warning::MicroCurrent {
-            micro,
+        } => micro_inverter_own(
+            Code::MicroInverterOverInputVoltage,
+            micro_inverter,
+            volts,
+            limit,
+        ),
+        Warning::MicroInverterCurrent {
+            micro_inverter,
             amperes,
             limit,
-        } => micro_own(Code::MicroOverInputCurrent, micro, amperes, limit),
-        Warning::MicroStart {
-            micro,
+        } => micro_inverter_own(
+            Code::MicroInverterOverInputCurrent,
+            micro_inverter,
+            amperes,
+            limit,
+        ),
+        Warning::MicroInverterStart {
+            micro_inverter,
             volts,
             limit,
-        } => micro_own(Code::MicroUnderStartVoltage, micro, volts, limit),
-        Warning::MicroLow {
-            micro,
+        } => micro_inverter_own(
+            Code::MicroInverterUnderStartVoltage,
+            micro_inverter,
             volts,
             limit,
-        } => micro_own(Code::MicroUnderWindow, micro, volts, limit),
-        Warning::MicroHigh {
-            micro,
+        ),
+        Warning::MicroInverterLow {
+            micro_inverter,
             volts,
             limit,
-        } => micro_own(Code::MicroOverWindow, micro, volts, limit),
-        Warning::MicroOnNoCircuit { micro } => (
-            Code::MicroOnNoCircuit,
-            Subject::MicroInverter(micro),
+        } => micro_inverter_own(Code::MicroInverterUnderWindow, micro_inverter, volts, limit),
+        Warning::MicroInverterHigh {
+            micro_inverter,
+            volts,
+            limit,
+        } => micro_inverter_own(Code::MicroInverterOverWindow, micro_inverter, volts, limit),
+        Warning::MicroInverterOnNoCircuit { micro_inverter } => (
+            Code::MicroInverterOnNoCircuit,
+            Subject::MicroInverter(micro_inverter),
             None,
             None,
         ),
@@ -207,7 +223,7 @@ fn parts(found: Warning) -> (Code, Subject, Option<f64>, Option<f64>) {
     }
 }
 
-const fn micro_own(
+const fn micro_inverter_own(
     code: Code,
     micro: usize,
     figure: f64,

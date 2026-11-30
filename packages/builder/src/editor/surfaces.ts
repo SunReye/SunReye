@@ -122,7 +122,7 @@ export class Surfaces {
       this.#inspected !== this.#reach.picks.shown.inspected ||
       this.#listed() !== this.#shown.listed ||
       this.#wired !== this.listing.stringing.shown(this.#level) ||
-      this.listing.optimizing(this.#level) !== this.#shown.optimizing
+      this.listing.devices(this.#level) !== this.#shown.devices
     )
       this.#shown = this.#made();
 
@@ -263,7 +263,7 @@ export class Surfaces {
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       types: typesOf(elements),
       laying: this.adding.laying,
-      optimizing: this.listing.optimizing(level),
+      devices: this.listing.devices(level),
       wiring,
       ...(fill !== undefined && { fill }),
       ...(restring !== undefined && { restring }),

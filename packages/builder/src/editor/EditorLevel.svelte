@@ -1,7 +1,7 @@
 <!--
   A level's page (ADR 31 *Lists*, #941): its objects, on the Modules level its module, optimizer and
-  micro-inverter types apart from them (#957, #969, #971), and on the Strings level its inverters, inputs and strings
-  (#959, #960).
+  micro-inverter types apart from them (#957, #969, #971), and on the Strings level its inverters,
+  inputs and strings (#959, #960).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
@@ -36,8 +36,8 @@
   <EditorDeviceTypes
     title={m.editor_optimizer_types()}
     none={m.editor_optimizer_types_none()}
-    types={view.optimizing.types}
-    library={view.optimizing.library}
+    types={view.devices.optimizer.types}
+    library={view.devices.optimizer.library}
     form={OPTIMIZER_FORM}
     entry={(optimizerType) => ({ optimizerType })}
     {onenter}
@@ -45,8 +45,8 @@
   <EditorDeviceTypes
     title={m.editor_micro_inverter_types()}
     none={m.editor_micro_inverter_types_none()}
-    types={view.optimizing.microTypes}
-    library={view.optimizing.microLibrary}
+    types={view.devices.microInverter.types}
+    library={view.devices.microInverter.library}
     form={MICRO_INVERTER_FORM}
     entry={(microInverterType) => ({ microInverterType })}
     {onenter}

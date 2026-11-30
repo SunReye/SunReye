@@ -1,6 +1,7 @@
 // A type entered by hand (ADR 34, #969, #971): no catalogue entry is bundled, so the Modules level
-// takes an optimizer's or a micro-inverter's datasheet field by field. A form is its fields and what makes the type of
-// their values; another kind of type is another form, drawn by the same component.
+// takes an optimizer's or a micro-inverter's datasheet field by field. A form is its fields and
+// what makes the type of their values; another kind of type is another form, drawn by the same
+// component.
 import type { MicroInverterType, OptimizerType } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 
@@ -86,11 +87,11 @@ const MODULES_SERVED: FormField = {
 /** Whether a device's modules run in series into one tracker, or each has its own. */
 const tracking = (key: string): FormField => ({
   key,
-  label: m.editor_optimizer_inputs,
+  label: m.editor_tracking,
   kind: "choice",
   choices: [
-    { value: "series", label: m.editor_optimizer_series },
-    { value: "tracked", label: m.editor_optimizer_tracked },
+    { value: "series", label: m.editor_tracking_series },
+    { value: "tracked", label: m.editor_tracking_tracked },
   ],
 });
 
@@ -156,15 +157,15 @@ const MICRO_FIELDS: readonly FormField[] = [
   MAKER,
   MODEL,
   MODULES_SERVED,
-  number("mpptMinVoltage", m.editor_micro_mppt_min_voltage, "V"),
-  number("mpptMaxVoltage", m.editor_micro_mppt_max_voltage, "V"),
-  number("startVoltage", m.editor_micro_start_voltage, "V"),
-  number("maxVoltage", m.editor_micro_max_voltage, "V"),
-  number("maxCurrent", m.editor_micro_max_current, "A"),
+  number("mpptMinVoltage", m.editor_micro_inverter_mppt_min_voltage, "V"),
+  number("mpptMaxVoltage", m.editor_micro_inverter_mppt_max_voltage, "V"),
+  number("startVoltage", m.editor_micro_inverter_start_voltage, "V"),
+  number("maxVoltage", m.editor_micro_inverter_max_voltage, "V"),
+  number("maxCurrent", m.editor_micro_inverter_max_current, "A"),
   tracking("tracking"),
-  number("acRating", m.editor_micro_ac_rating, "W"),
+  number("acRating", m.editor_micro_inverter_ac_rating, "W"),
   number("efficiency", m.editor_type_efficiency, "%"),
-  number("maxOnCircuit", m.editor_micro_max_on_circuit, "", true),
+  number("maxOnCircuit", m.editor_micro_inverter_max_on_circuit, "", true),
 ];
 
 /** A micro-inverter's datasheet: its input block is typed once and stands for each of its inputs,

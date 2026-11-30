@@ -1,7 +1,7 @@
 use serde::Deserialize;
 
 use crate::draft::Draft;
-use crate::{Id, Refusal, ac_circuits, modules, optimizers};
+use crate::{Id, Refusal, ac_circuits, devices, modules};
 
 /// Takes placed modules out of their strings, or micro-inverters off their AC circuits, whose
 /// rest close up (ADR 31, ADR 34); one in none is passed by. An optimizer's modules go together.
@@ -21,7 +21,7 @@ impl Unwire {
             return Ok(());
         }
 
-        let modules = optimizers::together(draft.scene, &modules::named(draft.scene, &self.ids)?);
+        let modules = devices::together(draft.scene, &modules::named(draft.scene, &self.ids)?);
 
         for string in &mut draft.scene.strings {
             string.modules.retain(|module| !modules.contains(module));

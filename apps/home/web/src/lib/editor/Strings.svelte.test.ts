@@ -51,8 +51,9 @@ const WIRING: Wiring = {
   types: [],
   unwired: [],
   unwiredFaces: [],
+  unstrungOptimizers: [],
   circuits: [],
-  unwiredMicro: [],
+  unwiredMicroInverters: [],
 };
 
 /** What the level was asked for: its entries, the rows clicked and its actions. */
@@ -189,7 +190,7 @@ test("the AC circuits list beside the strings with colour and count, one picked 
   const { entered, selected, acted, shown } = rendered({
     ...WIRING,
     circuits: [GARAGE],
-    unwiredMicro: [23],
+    unwiredMicroInverters: [23],
     picked: 25,
   });
 
@@ -203,7 +204,7 @@ test("the AC circuits list beside the strings with colour and count, one picked 
   await page.getByRole("button", { name: "AC-Kreis hinzufügen" }).click();
 
   expect(selected).toEqual([25]);
-  expect(acted).toEqual(["wire.unwiredMicro"]);
+  expect(acted).toEqual(["wire.unwiredMicroInverters"]);
   expect(entered).toEqual([
     { ids: [25], property: "name", value: "Carport" },
     { deleteAcCircuit: 25 },
@@ -246,12 +247,12 @@ const CIRCUIT_OVER = {
   ...GARAGE,
   count: 3,
   checks: [
-    { code: "micro_over_input_voltage", ids: [25, 24], figure: 44.874_5, limit: 44.8 },
-    { code: "micro_over_input_current", ids: [25, 24], figure: 13.92, limit: 13 },
-    { code: "micro_over_input_current", ids: [25, 22], figure: 12.5, limit: 12 },
-    { code: "micro_under_start_voltage", ids: [25, 24], figure: 44.874_5, limit: 45 },
-    { code: "micro_under_window", ids: [25, 24], figure: 29.869, limit: 30 },
-    { code: "micro_over_window", ids: [25, 24], figure: 37.213, limit: 37 },
+    { code: "micro_inverter_over_input_voltage", ids: [25, 24], figure: 44.874_5, limit: 44.8 },
+    { code: "micro_inverter_over_input_current", ids: [25, 24], figure: 13.92, limit: 13 },
+    { code: "micro_inverter_over_input_current", ids: [25, 22], figure: 12.5, limit: 12 },
+    { code: "micro_inverter_under_start_voltage", ids: [25, 24], figure: 44.874_5, limit: 45 },
+    { code: "micro_inverter_under_window", ids: [25, 24], figure: 29.869, limit: 30 },
+    { code: "micro_inverter_over_window", ids: [25, 24], figure: 37.213, limit: 37 },
     { code: "over_circuit_count", ids: [25], figure: 3, limit: 2 },
   ],
 } as const;
@@ -259,22 +260,22 @@ const CIRCUIT_OVER = {
 const ON_NONE = {
   ...WIRING,
   circuits: [CIRCUIT_OVER],
-  unwiredMicro: [23],
-  unwiredMicroChecks: [{ code: "micro_on_no_circuit", ids: [23] }],
+  unwiredMicroInverters: [23],
+  unwiredMicroInverterChecks: [{ code: "micro_inverter_on_no_circuit", ids: [23] }],
 } as const satisfies Wiring;
 
 test("micro-inverters and a circuit over their limits show a line beside the circuit for each, naming figure and limit", async () => {
   await rendered(ON_NONE).shown;
 
   const lines = [
-    "Mikrowechselrichter: Leerlaufspannung seiner Module je Eingang bei −10 °C: 44,9 V, über dem Maximum des Eingangs von 44,8 V.",
-    "Mikrowechselrichter: Kurzschlussstrom seiner Module: 13,9 A, über dem Maximum des Eingangs von 13,0 A.",
-    "Mikrowechselrichter: Kurzschlussstrom seiner Module: 12,5 A, über dem Maximum des Eingangs von 12,0 A.",
-    "Mikrowechselrichter: Leerlaufspannung je Eingang bei −10 °C: 44,9 V, unter der Startspannung des Eingangs von 45,0 V.",
-    "Mikrowechselrichter: MPP-Spannung je Eingang bei 70 °C Zelltemperatur: 29,9 V, unter dem MPP-Bereich des Eingangs ab 30,0 V.",
-    "Mikrowechselrichter: MPP-Spannung je Eingang bei −10 °C: 37,2 V, über dem MPP-Bereich des Eingangs bis 37,0 V.",
+    "1 × Mikrowechselrichter (Nr. 1): Leerlaufspannung seiner Module je Eingang bei −10 °C: 44,9 V, über dem Maximum des Eingangs von 44,8 V.",
+    "1 × Mikrowechselrichter (Nr. 1): Kurzschlussstrom seiner Module: 13,9 A, über dem Maximum des Eingangs von 13,0 A.",
+    "1 × Mikrowechselrichter (Nr. 2): Kurzschlussstrom seiner Module: 12,5 A, über dem Maximum des Eingangs von 12,0 A.",
+    "1 × Mikrowechselrichter (Nr. 1): Leerlaufspannung je Eingang bei −10 °C: 44,9 V, unter der Startspannung des Eingangs von 45,0 V.",
+    "1 × Mikrowechselrichter (Nr. 1): MPP-Spannung je Eingang bei 70 °C Zelltemperatur: 29,9 V, unter dem MPP-Bereich des Eingangs ab 30,0 V.",
+    "1 × Mikrowechselrichter (Nr. 1): MPP-Spannung je Eingang bei −10 °C: 37,2 V, über dem MPP-Bereich des Eingangs bis 37,0 V.",
     "3 Mikrowechselrichter auf dem AC-Kreis, mehr als die 2, die ihre Typen zulassen.",
-    "Mikrowechselrichter auf keinem AC-Kreis: Seine Leistung zählt für keinen.",
+    "1 × Mikrowechselrichter auf keinem AC-Kreis: Die Leistung zählt für keinen.",
   ];
 
   await Promise.all(lines.map((line) => expect.element(page.getByText(line)).toBeVisible()));
@@ -286,9 +287,9 @@ test("the circuit's lines read in English too", async () => {
   await rendered(ON_NONE).shown;
 
   const lines = [
-    "Micro-inverter: its modules' open-circuit voltage per input at −10 °C: 44.9 V, over the input's maximum of 44.8 V.",
+    "1 × micro-inverter (no. 1): its modules' open-circuit voltage per input at −10 °C: 44.9 V, over the input's maximum of 44.8 V.",
     "3 micro-inverters on the circuit, over the 2 their types allow.",
-    "Micro-inverter on no AC circuit: its power is counted for none.",
+    "1 × micro-inverter on no AC circuit: the power is counted for none.",
   ];
 
   await Promise.all(lines.map((line) => expect.element(page.getByText(line)).toBeVisible()));

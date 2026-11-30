@@ -7,8 +7,8 @@
 //! The document is the one writer of the strings and the devices' inverter and battery types
 //! (ADR 34): a version's string rows are derived from it on save.
 
-use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex, RwLock};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::Json;
@@ -319,6 +319,9 @@ pub struct Layouts {
     inverters: Inverters,
     changed: Arc<watch::Sender<()>>,
     shading: Arc<Mutex<pv::ShadingTable>>,
+    /// The stored strings, by layout and string, whose optimizer type was found unreadable and
+    /// warned of: each once.
+    unreadable: Arc<Mutex<BTreeSet<StoredString>>>,
 }
 
 impl Layouts {
@@ -329,6 +332,7 @@ impl Layouts {
             inverters,
             changed: Arc::new(watch::channel(()).0),
             shading: Arc::default(),
+            unreadable: Arc::default(),
         }
     }
 
@@ -363,7 +367,22 @@ impl Layouts {
     /// # Errors
     /// The file cannot be read.
     pub async fn versions(&self) -> Result<Vec<Version>, Error> {
-        self.database.run(read_versions).await
+        let (versions, unreadable) = self.database.run(read_checked).await?;
+        let mut warned = self
+            .unreadable
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for (layout, string) in unreadable {
+            if warned.insert((layout, string)) {
+                // Another build's format: the string is reckoned with ADR 17's optimizer.
+                tracing::warn!(
+                    layout,
+                    string,
+                    "stored optimizer type unreadable, 99 % assumed"
+                );
+            }
+        }
+        Ok(versions)
     }
 
     /// Adds a module type with a fresh id.
@@ -755,6 +774,15 @@ struct Stored {
 
 /// Every version, by the instant it applies from.
 fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
+    read_checked(db).map(|(versions, _)| versions)
+}
+
+/// A stored string by its layout's row id and its own id.
+type StoredString = (i64, u32);
+
+/// The same, and each stored string whose optimizer type it could not read and so reckons with
+/// none.
+fn read_checked(db: &Connection) -> rusqlite::Result<(Vec<Version>, Vec<StoredString>)> {
     let mut strings = db.prepare(
         "SELECT string, name, module_type, device, input, modules, optimized, tilt, azimuth, loss,
            module_name, pmax, vmp, imp, voc, isc, power_coefficient, voltage_coefficient,
@@ -775,12 +803,22 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
-    layouts
+    let mut unreadable = Vec::new();
+    let versions = layouts
         .into_iter()
         .map(|stored| {
-            let strings = strings
+            let read: Vec<(PvString, bool)> = strings
                 .query_map([stored.id], read_string)?
                 .collect::<rusqlite::Result<_>>()?;
+            let strings = read
+                .into_iter()
+                .map(|(string, readable)| {
+                    if !readable {
+                        unreadable.push((stored.id, string.id));
+                    }
+                    string
+                })
+                .collect();
             Ok(Version {
                 applies_from: time(stored.applies_from),
                 strings,
@@ -788,12 +826,19 @@ fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
                 document: stored.document,
             })
         })
-        .collect()
+        .collect::<rusqlite::Result<_>>()?;
+    Ok((versions, unreadable))
 }
 
-/// A `layout_string` row as its string.
-fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<PvString> {
-    Ok(PvString {
+/// A `layout_string` row as its string, and whether its optimizer type, where it stores one,
+/// was read: one another build wrote unreadably is none.
+fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<(PvString, bool)> {
+    let stored = row.get::<_, Option<String>>(22)?;
+    let optimizer_type = stored
+        .as_deref()
+        .and_then(|json| serde_json::from_str(json).ok());
+    let readable = stored.is_none() || optimizer_type.is_some();
+    let string = PvString {
         id: row.get(0)?,
         wiring: Wiring {
             name: row.get(1)?,
@@ -816,14 +861,13 @@ fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<PvString> {
             input: row.get(4)?,
             modules: row.get(5)?,
             optimized: row.get(6)?,
-            optimizer_type: row
-                .get::<_, Option<String>>(22)?
-                .and_then(|json| serde_json::from_str(&json).ok()),
+            optimizer_type,
             tilt: row.get(7)?,
             azimuth: row.get(8)?,
             loss: row.get(9)?,
         },
-    })
+    };
+    Ok((string, readable))
 }
 
 type LayoutState = State<(Layouts, Clock)>;

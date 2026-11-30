@@ -30,7 +30,7 @@
   } = $props();
 </script>
 
-{#if wiring.circuits.length > 0 || wiring.unwiredMicro.length > 0}
+{#if wiring.circuits.length > 0 || wiring.unwiredMicroInverters.length > 0}
   <section class="flex flex-col gap-1" aria-label={m.editor_circuits()}>
     <h3 class="px-1 text-sm font-medium">{m.editor_circuits()}</h3>
     <Button
@@ -87,19 +87,19 @@
         {/if}
       </div>
     {/each}
-    {#if wiring.unwiredMicro.length > 0}
+    {#if wiring.unwiredMicroInverters.length > 0}
       <Button
         variant="ghost"
         size="sm"
         class="justify-start gap-2"
         onclick={() => {
-          onact("wire.unwiredMicro");
+          onact("wire.unwiredMicroInverters");
         }}
       >
         <span class="size-3 shrink-0 rounded-full bg-muted-foreground"></span>
-        {m.editor_wire_unwired_micro({ count: wiring.unwiredMicro.length })}
+        {m.editor_wire_unwired_micro_inverters({ count: wiring.unwiredMicroInverters.length })}
       </Button>
-      <EditorChecks checks={wiring.unwiredMicroChecks} {wiring} />
+      <EditorChecks checks={wiring.unwiredMicroInverterChecks} {wiring} />
     {/if}
   </section>
 {/if}

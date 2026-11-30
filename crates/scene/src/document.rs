@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::devices::{Datasheet, Kind};
 use crate::ground::OnGround;
 use crate::items::{self, lying};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing};
+use crate::strings;
 use crate::{Code, Id, Refusal};
-use crate::{micro_inverters, optimizers, strings};
 use crate::{modules, roof};
 
 const VERSION: u64 = 1;
@@ -128,8 +129,7 @@ fn sound(document: &Document) -> Result<(), Refusal> {
     placed(document)?;
     fielded(document)?;
     strung(document)?;
-    optimized(document)?;
-    micro_inverted(document)?;
+    devised(document)?;
     circuited(document)?;
     grounded(document)
 }
@@ -188,13 +188,12 @@ fn strung(document: &Document) -> Result<(), Refusal> {
     )
 }
 
-/// Refuses what `attach` could not have made (ADR 34): an optimizer type a datasheet would not
-/// print, an optimizer of a type the document lacks, serving a module it lacks or one another
-/// optimizer serves, serving another number of modules than its type, or whose modules lie in
-/// two strings or in a string and in none.
-fn optimized(document: &Document) -> Result<(), Refusal> {
+/// Refuses what `attach` could not have made (ADR 34), kind by kind: a type a datasheet would
+/// not print, a device of a type the document lacks or serving a module it lacks, a module under
+/// two devices, and a device serving another number of modules than its type or modules its kind
+/// cannot serve where they are wired.
+fn devised(document: &Document) -> Result<(), Refusal> {
     let scene = &document.scene;
-    let optimizers = || scene.optimizers.iter();
     let modules: Vec<Id> = scene
         .buildings
         .iter()
@@ -202,98 +201,49 @@ fn optimized(document: &Document) -> Result<(), Refusal> {
         .flat_map(|field| &field.modules)
         .map(|module| module.id)
         .collect();
-    let served: Vec<Id> = optimizers()
-        .flat_map(|optimizer| optimizer.modules.clone())
-        .collect();
 
-    refuse(
-        Code::InvalidNumber,
-        scene
-            .optimizer_types
+    for (at, kind) in Kind::ALL.into_iter().enumerate() {
+        let devices = || kind.devices(scene).iter();
+        let served: Vec<Id> = devices()
+            .flat_map(|device| device.modules.clone())
+            .collect();
+        // Each kind's modules are held against its own and those of the kinds before it.
+        let held: Vec<Id> = Kind::ALL
             .iter()
-            .filter(|held| held.datasheet.unphysical().is_some())
-            .map(|held| held.id),
-    )?;
-    refuse(
-        Code::UnknownId,
-        optimizers()
-            .map(|optimizer| optimizer.r#type)
-            .filter(|&id| optimizers::datasheet(scene, id).is_none())
-            .chain(served.iter().copied().filter(|id| !modules.contains(id))),
-    )?;
-    refuse(Code::DuplicateId, twice(&served))?;
-    refuse(
-        Code::MalformedDocument,
-        optimizers()
-            .filter(|optimizer| {
-                let wanted = optimizers::datasheet(scene, optimizer.r#type)
-                    .map(|datasheet| usize::from(datasheet.modules_served));
-                let mut strings = optimizer.modules.iter().map(|&id| strings::of(scene, id));
-                let first = strings.next();
+            .take(at + 1)
+            .flat_map(|before| before.devices(scene))
+            .flat_map(|device| device.modules.clone())
+            .collect();
 
-                wanted != Some(optimizer.modules.len()) || strings.any(|one| Some(one) != first)
-            })
-            .map(|optimizer| optimizer.id),
-    )
-}
+        refuse(
+            Code::InvalidNumber,
+            kind.types(scene)
+                .into_iter()
+                .filter(|(_, datasheet)| datasheet.unphysical().is_some())
+                .map(|(id, _)| id),
+        )?;
+        refuse(
+            Code::UnknownId,
+            devices()
+                .map(|device| device.r#type)
+                .filter(|&id| kind.datasheet(scene, id).is_none())
+                .chain(served.iter().copied().filter(|id| !modules.contains(id))),
+        )?;
+        refuse(Code::DuplicateId, twice(&held))?;
+        refuse(
+            Code::MalformedDocument,
+            devices()
+                .filter(|device| {
+                    let wanted = kind.datasheet(scene, device.r#type).map(Datasheet::served);
 
-/// Refuses what `attach` could not have made of a micro-inverter (ADR 34): a type a datasheet
-/// would not print, a micro-inverter of a type the document lacks, serving a module it lacks or
-/// one that has a device already, serving another number of modules than its type, or serving a
-/// module that is in a string.
-fn micro_inverted(document: &Document) -> Result<(), Refusal> {
-    let scene = &document.scene;
-    let micros = || scene.micro_inverters.iter();
-    let modules: Vec<Id> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id)
-        .collect();
-    let served: Vec<Id> = micros().flat_map(|micro| micro.modules.clone()).collect();
-    let devices: Vec<Id> = served
-        .iter()
-        .copied()
-        .chain(
-            scene
-                .optimizers
-                .iter()
-                .flat_map(|optimizer| optimizer.modules.clone()),
-        )
-        .collect();
+                    wanted != Some(device.modules.len())
+                        || !kind.misplaced(scene, &device.modules).is_empty()
+                })
+                .map(|device| device.id),
+        )?;
+    }
 
-    refuse(
-        Code::InvalidNumber,
-        scene
-            .micro_inverter_types
-            .iter()
-            .filter(|held| held.datasheet.unphysical().is_some())
-            .map(|held| held.id),
-    )?;
-    refuse(
-        Code::UnknownId,
-        micros()
-            .map(|micro| micro.r#type)
-            .filter(|&id| micro_inverters::datasheet(scene, id).is_none())
-            .chain(served.iter().copied().filter(|id| !modules.contains(id))),
-    )?;
-    refuse(Code::DuplicateId, twice(&devices))?;
-    refuse(
-        Code::MalformedDocument,
-        micros()
-            .filter(|micro| {
-                let wanted = micro_inverters::datasheet(scene, micro.r#type)
-                    .map(|datasheet| usize::from(datasheet.modules_served));
-
-                wanted != Some(micro.modules.len())
-                    || micro
-                        .modules
-                        .iter()
-                        .any(|&id| strings::of(scene, id).is_some())
-            })
-            .map(|micro| micro.id),
-    )
+    Ok(())
 }
 
 /// Refuses what `wire` could not have made of an AC circuit (ADR 34): a blank name, a

@@ -8,6 +8,7 @@ import type { Handle } from "./gizmo.ts";
 import type { Outline } from "./picking.ts";
 import type { Mode } from "./filter.ts";
 import type { Shown } from "./mode.ts";
+import type { DeviceKind } from "./devices.ts";
 import type { Wired } from "./wire-draw.ts";
 
 export type Look = {
@@ -23,5 +24,7 @@ export type Look = {
   readonly wiring?: Wired | undefined;
   /** Each module under an optimizer or a micro-inverter carries a marker, of a look for each
    * (ADR 34). */
-  readonly optimizing?: { readonly marked: readonly Id[]; readonly microMarked?: readonly Id[] };
+  readonly devices?: {
+    readonly [Kind in DeviceKind]?: { readonly marked: readonly Id[] };
+  };
 } & Shown;

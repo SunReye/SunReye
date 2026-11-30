@@ -1,10 +1,12 @@
 // The Strings level (ADR 34, ADR 35 *The Strings group*, #959): each inverter, under it each MPPT
 // input, under each input its strings with colour and module count; strings on no input apart,
 // "ohne Eingang"; beside them the AC circuits (#972). It is the layout form too: a string without
-// placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is the one writer of strings.
+// placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is
+// the one writer of strings.
 import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
 import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";
+import { readKinds } from "./read-kinds.ts";
 import { tintOf } from "./tints.ts";
 import { unwiredOf } from "./unwired.ts";
 
@@ -66,6 +68,10 @@ export interface Wiring extends Circuits {
   readonly types: readonly TypeName[];
   /** The modules in no string, in id order: the level's last row counts and selects them. */
   readonly unwired: readonly Id[];
+  /** The optimizers on modules in no string, in id order: a row of their own counts them. */
+  readonly unstrungOptimizers: readonly Id[];
+  /** The limits they are over, one line each beside their row; none where they are over none. */
+  readonly unstrungOptimizerChecks?: readonly Check[];
   /** The roof faces that hold modules in no string, each with how many: auto-stringing's. */
   readonly unwiredFaces: readonly FaceCount[];
   /** The string picked: Wire offers it first. */
@@ -195,8 +201,29 @@ export function wiringOf(
     devices,
     types: typesOf(elements),
     unwired,
+    ...unstrungOf(engine, elements, unwired, checks),
     unwiredFaces: facesOf(engine, elements, unwired),
     ...circuitsOf(engine, elements, checks),
+  };
+}
+
+/** The optimizers among `elements` on modules of `unwired`, in id order, and the `checks` that
+ * concern them, which name no string. */
+function unstrungOf(
+  engine: Pick<Engine, "read">,
+  elements: readonly Element[],
+  unwired: readonly Id[],
+  checks: readonly Check[],
+): Pick<Wiring, "unstrungOptimizers" | "unstrungOptimizerChecks"> {
+  const unstrung = readKinds(engine, elements, ["optimizer"]).flatMap(([id, { modules }]) =>
+    modules.some((module) => unwired.includes(module)) ? [id] : [],
+  );
+
+  const lines = distinct(checks.filter((check) => unstrung.includes(check.ids[0] ?? -1)));
+
+  return {
+    unstrungOptimizers: unstrung,
+    ...(lines.length > 0 && { unstrungOptimizerChecks: lines }),
   };
 }
 

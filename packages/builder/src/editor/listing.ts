@@ -6,13 +6,13 @@ import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { isOnGround, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
-import { Optimizers, type Optimizable, type Optimizing } from "./optimizing.ts";
+import { Devices, type DeviceReach, type DevicesShown } from "./devices.ts";
 import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
 
 export { typesOf, type Inverter, type Wiring } from "./strings.ts";
 
-export type { Optimizing } from "./optimizing.ts";
+export type { DevicesShown } from "./devices.ts";
 
 /** What a row calls its object: a building with no part is a drawing, a part on a roof face a
  * dormer, an opening, a roof item and an obstacle what it is. */
@@ -240,20 +240,20 @@ export class Listing {
   #of: readonly unknown[] = [];
   /** The Strings level's list, and the string it has picked. */
   readonly stringing: Stringing;
-  readonly #optimizers: Optimizers;
+  readonly #devices: Devices;
 
   /** `running` holds while a drag runs: its previews keep the lists as they were. */
-  constructor(picks: Picks, running: () => boolean, strings: Strings & Optimizable) {
+  constructor(picks: Picks, running: () => boolean, strings: Strings & DeviceReach) {
     this.#picks = picks;
     this.#running = running;
     this.stringing = new Stringing(picks, running, strings);
-    this.#optimizers = new Optimizers(strings, picks, running);
+    this.#devices = new Devices(strings, picks, running);
   }
 
   /** The optimizer types, the library's others on the Modules `level`, and the modules under an
    * optimizer, the one module or optimizer selected's. */
-  optimizing(level: Level | undefined): Optimizing {
-    return this.#optimizers.shown(level === "modules");
+  devices(level: Level | undefined): DevicesShown {
+    return this.#devices.shown(level === "modules");
   }
 
   rows(level: Level | undefined): readonly Row[] {

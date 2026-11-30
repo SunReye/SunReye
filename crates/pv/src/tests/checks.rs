@@ -347,12 +347,14 @@ fn each_strings_own_warnings_come_first_in_the_plants_order_then_each_inputs() {
             Warning::OptimizerVoltage { optimizer, .. }
             | Warning::OptimizerCurrent { optimizer, .. }
             | Warning::OptimizerPower { optimizer, .. } => ("optimizer", optimizer),
-            Warning::MicroVoltage { micro, .. }
-            | Warning::MicroCurrent { micro, .. }
-            | Warning::MicroStart { micro, .. }
-            | Warning::MicroLow { micro, .. }
-            | Warning::MicroHigh { micro, .. }
-            | Warning::MicroOnNoCircuit { micro } => ("micro", micro),
+            Warning::MicroInverterVoltage { micro_inverter, .. }
+            | Warning::MicroInverterCurrent { micro_inverter, .. }
+            | Warning::MicroInverterStart { micro_inverter, .. }
+            | Warning::MicroInverterLow { micro_inverter, .. }
+            | Warning::MicroInverterHigh { micro_inverter, .. }
+            | Warning::MicroInverterOnNoCircuit { micro_inverter } => {
+                ("micro_inverter", micro_inverter)
+            }
             Warning::CircuitCount { circuit, .. } => ("circuit", circuit),
         })
         .collect();

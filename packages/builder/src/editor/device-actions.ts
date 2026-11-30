@@ -5,20 +5,19 @@
 import type { Answer, Engine, Hit, Id, Refused } from "@sunreye/scene";
 import { pickedBy, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
-
-/** Which kind of device an action is of. */
-type Device = "optimizer" | "microInverter";
+import type { DeviceKind } from "./devices.ts";
+import { readKinds } from "./read-kinds.ts";
 
 /** Attaches the modules acted on to devices of type `id`. */
-export type DeviceAttach = `optimizer.attach.${number}` | `micro.attach.${number}`;
+export type DeviceAttach = `optimizer.attach.${number}` | `microInverter.attach.${number}`;
 
-export type DeviceAction = DeviceAttach | "optimizer.detach" | "micro.detach";
+export type DeviceAction = DeviceAttach | "optimizer.detach" | "microInverter.detach";
 
 export const isDeviceAction = (action: string): action is DeviceAction =>
-  action.startsWith("optimizer.") || action.startsWith("micro.");
+  action.startsWith("optimizer.") || action.startsWith("microInverter.");
 
 export const isDeviceAttach = (action: string): action is DeviceAttach =>
-  action.startsWith("optimizer.attach.") || action.startsWith("micro.attach.");
+  action.startsWith("optimizer.attach.") || action.startsWith("microInverter.attach.");
 
 export interface Attaching {
   readonly engine: Pick<Engine, "apply" | "elements" | "read">;
@@ -28,22 +27,8 @@ export interface Attaching {
 }
 
 /** Each device of `kind` in the scene and its modules. */
-function devicesOf(engine: Attaching["engine"], kind: Device): ReadonlyMap<Id, readonly Id[]> {
-  const ids = engine
-    .elements()
-    .filter((element) => element.kind === kind)
-    .map(({ id }) => id);
-
-  const reading = ids.length === 0 ? undefined : engine.read(ids);
-
-  if (reading === undefined || "refused" in reading) return new Map();
-
-  return new Map(
-    [...reading.derived].flatMap(([id, value]) =>
-      value.kind === kind ? [[id, value.modules] as const] : [],
-    ),
-  );
-}
+const devicesOf = (engine: Attaching["engine"], kind: DeviceKind): ReadonlyMap<Id, readonly Id[]> =>
+  new Map(readKinds(engine, engine.elements(), [kind]).map(([id, value]) => [id, value.modules]));
 
 /** The modules `picked` names: a module itself, a device its own. */
 function modulesIn(picked: readonly Picked[], devices: ReadonlyMap<Id, readonly Id[]>): Id[] {
@@ -67,13 +52,13 @@ const under = (devices: ReadonlyMap<Id, readonly Id[]>, modules: readonly Id[]):
 type MenuType = { readonly action: DeviceAttach; readonly name: string };
 
 /** The types of `kind` the document carries, as menu items. */
-function typesOf(picks: Picks, kind: Device): MenuType[] {
+function typesOf(picks: Picks, kind: DeviceKind): MenuType[] {
   return picks.known.elements.flatMap(({ id, kind: held, name = "" }): MenuType[] => {
     if (kind === "optimizer" && held === "optimizerType")
       return [{ action: `optimizer.attach.${id}` as const, name }];
 
     return kind === "microInverter" && held === "microInverterType"
-      ? [{ action: `micro.attach.${id}` as const, name }]
+      ? [{ action: `microInverter.attach.${id}` as const, name }]
       : [];
   });
 }
@@ -108,7 +93,7 @@ export function deviceable(
     ...typesOf(picks, "optimizer"),
     ...(optimized ? [{ action: "optimizer.detach" as const }] : []),
     ...typesOf(picks, "microInverter"),
-    ...(micro ? [{ action: "micro.detach" as const }] : []),
+    ...(micro ? [{ action: "microInverter.detach" as const }] : []),
   ];
 }
 

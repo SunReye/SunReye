@@ -1,6 +1,6 @@
 // What the renderer draws of optimizers and micro-inverters (#969, #971, ADR 34): a marker on each
-// module under one, in every mode, and none on a module without one; no marker stands on its own. Nothing here judges
-// a pixel: which modules are marked is `optimizers.test.ts`'s.
+// module under one, in every mode, and none on a module without one; no marker stands on its own.
+// Nothing here judges a pixel: which modules are marked is `optimizers.test.ts`'s.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
@@ -49,18 +49,18 @@ test("a module under an optimizer is marked, and none once it has none", () => {
     renderer.show(done(engine.apply(operation)));
 
   renderer.show(done(engine.apply({ op: "attach", ids: [16], type: 18 })));
-  renderer.look({ camera: OPENING, optimizing: { marked: [] } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   const unmarked = drawn();
 
-  renderer.look({ camera: OPENING, optimizing: { marked: [16] } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [16] } } });
   played();
 
   // Beside what was drawn before, one more instanced draw: the one module's marker.
   expect(drawn().difference(unmarked)).toEqual(new Set([1]));
 
-  renderer.look({ camera: OPENING, optimizing: { marked: [] } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   expect(drawn()).toEqual(unmarked);
@@ -80,18 +80,18 @@ test("a module under a micro-inverter is marked by a draw of its own, apart from
     renderer.show(done(engine.apply(operation)));
 
   renderer.show(done(engine.apply({ op: "attach", ids: [16], type: 18 })));
-  renderer.look({ camera: OPENING, optimizing: { marked: [] } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   const unmarked = drawn();
 
-  renderer.look({ camera: OPENING, optimizing: { marked: [], microMarked: [16] } });
+  renderer.look({ camera: OPENING, devices: { microInverter: { marked: [16] } } });
   played();
 
   // Beside what was drawn before, one more instanced draw: the one module's marker.
   expect(drawn().difference(unmarked)).toEqual(new Set([1]));
 
-  renderer.look({ camera: OPENING, optimizing: { marked: [] } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   expect(drawn()).toEqual(unmarked);

@@ -2096,7 +2096,20 @@
         ],
         "type": "object"
       },
-      "MicroInput": {
+      "MicroInverterEntry": {
+        "additionalProperties": false,
+        "description": "One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter.",
+        "properties": {
+          "microInverter": {
+            "$ref": "#/components/schemas/MicroInverterType"
+          }
+        },
+        "required": [
+          "microInverter"
+        ],
+        "type": "object"
+      },
+      "MicroInverterInput": {
         "additionalProperties": false,
         "description": "One micro-inverter input's limits on a datasheet.",
         "properties": {
@@ -2134,19 +2147,6 @@
         ],
         "type": "object"
       },
-      "MicroInverterEntry": {
-        "additionalProperties": false,
-        "description": "One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter.",
-        "properties": {
-          "microInverter": {
-            "$ref": "#/components/schemas/MicroInverterType"
-          }
-        },
-        "required": [
-          "microInverter"
-        ],
-        "type": "object"
-      },
       "MicroInverterType": {
         "additionalProperties": false,
         "description": "One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one\ninput each.",
@@ -2164,7 +2164,7 @@
           "inputs": {
             "description": "One per module served, in the order its modules are attached.",
             "items": {
-              "$ref": "#/components/schemas/MicroInput"
+              "$ref": "#/components/schemas/MicroInverterInput"
             },
             "type": "array"
           },
@@ -2201,7 +2201,7 @@
             "type": "integer"
           },
           "tracking": {
-            "$ref": "#/components/schemas/OptimizerInputs",
+            "$ref": "#/components/schemas/Tracking",
             "description": "Whether its modules run in series into one tracker, within its first input's limits as\nthe datasheet prints them, or each is tracked on its own input."
           }
         },
@@ -2376,14 +2376,6 @@
         ],
         "type": "object"
       },
-      "OptimizerInputs": {
-        "description": "Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each\nhas its own.",
-        "enum": [
-          "series",
-          "tracked"
-        ],
-        "type": "string"
-      },
       "OptimizerType": {
         "additionalProperties": false,
         "description": "One optimizer model's datasheet values (ADR 34): it serves one, two or four modules.",
@@ -2397,7 +2389,7 @@
             "type": "number"
           },
           "inputs": {
-            "$ref": "#/components/schemas/OptimizerInputs",
+            "$ref": "#/components/schemas/Tracking",
             "description": "How the inputs of one serving several modules run; one serving a module has one input."
           },
           "madeIn": {
@@ -3733,6 +3725,14 @@
           "points"
         ],
         "type": "object"
+      },
+      "Tracking": {
+        "description": "Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each\nhas its own.",
+        "enum": [
+          "series",
+          "tracked"
+        ],
+        "type": "string"
       },
       "Transport": {
         "description": "The wire framing on a connection's endpoint.",

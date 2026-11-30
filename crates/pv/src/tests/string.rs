@@ -61,7 +61,8 @@ fn a_strings_maximum_power_point_matches_pvlib() {
 
 #[test]
 fn at_standard_test_conditions_a_string_delivers_its_datasheet() {
-    // The sun overhead: 1000 W/m² of beam, no diffuse; a NOCT rise of 31.25 K holds the cell at 25 °C.
+    // The sun overhead: 1000 W/m² of beam, no diffuse; a NOCT rise of 31.25 K holds the cell at 25
+    // °C.
     let stc = Sky {
         sun: Sun {
             zenith: 0.0,

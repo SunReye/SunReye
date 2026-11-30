@@ -5,8 +5,8 @@
 use super::fixtures::MODULE;
 use crate::{
     Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, ModuleOptimizer,
-    MpptLimits, Occluder, OptimizerInputs, OptimizerType, Place, Plan, Plane, Plant, PlantInverter,
-    PlantModule, PlantOptimizer, PlantString, PvString, Warning, Weather, Wiring, clear_weather,
+    MpptLimits, Occluder, OptimizerType, Place, Plan, Plane, Plant, PlantInverter, PlantModule,
+    PlantOptimizer, PlantString, PvString, Tracking, Warning, Weather, Wiring, clear_weather,
     estimate,
 };
 
@@ -44,7 +44,7 @@ fn roomy(served: u8) -> OptimizerType {
         max_output_voltage: 500.0,
         max_output_current: 50.0,
         conversion: Conversion::BuckAndBoost,
-        inputs: OptimizerInputs::Series,
+        inputs: Tracking::Series,
         efficiency: 100.0,
     }
 }
@@ -206,10 +206,10 @@ fn modules_in_series_and_modules_tracked_each_differ_under_shade_on_one() {
         ..shaded(inputs)
     };
 
-    let (series, _) = morning_of(&shaded(OptimizerInputs::Series));
-    let (tracked, _) = morning_of(&shaded(OptimizerInputs::Tracked));
-    let (series_open, _) = morning_of(&open(OptimizerInputs::Series));
-    let (tracked_open, _) = morning_of(&open(OptimizerInputs::Tracked));
+    let (series, _) = morning_of(&shaded(Tracking::Series));
+    let (tracked, _) = morning_of(&shaded(Tracking::Tracked));
+    let (series_open, _) = morning_of(&open(Tracking::Series));
+    let (tracked_open, _) = morning_of(&open(Tracking::Tracked));
 
     assert_near(series_open, tracked_open, "in full sun");
     assert!(
@@ -240,8 +240,8 @@ fn an_optimizers_modules_over_its_maximum_input_voltage_current_or_power_are_war
         max_input_power: power,
         ..roomy(2)
     };
-    let series = OptimizerInputs::Series;
-    let tracked = OptimizerInputs::Tracked;
+    let series = Tracking::Series;
+    let tracked = Tracking::Tracked;
 
     let past = warned(at(series, 89.74, 12.49, 799.6));
     let inside = warned(at(series, 89.75, 12.5, 799.69));
