@@ -16,8 +16,8 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from "three";
-import { clay, roofing } from "../scene/materials.ts";
 import { finished, PLAIN } from "./finished.ts";
+import { Clays } from "./clays.ts";
 import { Glow } from "./glow.ts";
 import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
 import { ModuleDraw } from "./module-draw.ts";
@@ -39,10 +39,6 @@ export class Model {
   readonly glow = new Glow();
 
   readonly #finishes = {
-    wall: finished(clay, { wall: true, faded: false }),
-    roof: finished(roofing, { wall: false, faded: false }),
-    wallFaded: finished(clay, { wall: true, faded: true }),
-    roofFaded: finished(roofing, { wall: false, faded: true }),
     /** The trim's, kept across answers: a material three.js lets go of takes its program along,
      * and the next frame compiles it again. */
     trim: new MeshStandardMaterial({ roughness: 0.92 }),
@@ -54,8 +50,7 @@ export class Model {
   readonly #layers = new GroundLayers();
   readonly modules = new ModuleDraw();
 
-  /** Tinted finishes by surface, fade and colour, kept across answers as the clay's are. */
-  readonly #tinted = new Map<string, MeshStandardMaterial>();
+  readonly #clays = new Clays();
   /** Each tinted mesh's colour: a part's own roof or wall colour. */
   readonly #tints = new Map<Id, string>();
   readonly #surfaces = new Map<Id, Surface | "item">();
@@ -63,6 +58,7 @@ export class Model {
   readonly #outlines = new Map<Id, Outline>();
   #trim: InstancedMesh[] = [];
   #red: readonly Id[] = NONE;
+  #hidden: readonly Id[] = NONE;
   /** The roof view's face; none outside it. */
   #face: Id | undefined;
   /** Each roof item's face, which it shows with in the roof view. */
@@ -114,15 +110,20 @@ export class Model {
     return changed;
   }
 
-  /** A refusal's meshes red, and in the roof view all but its face's and roof items' faded. */
-  paint(red: readonly Id[], face?: Id): boolean {
-    if (red === this.#red && face === this.#face) return false;
+  /** A refusal's meshes red, and in the roof view all but its face's and roof items' faded; the
+   * meshes of `hidden` are not drawn. */
+  paint(red: readonly Id[], face?: Id, hidden: readonly Id[] = NONE): boolean {
+    if (red === this.#red && face === this.#face && hidden === this.#hidden) return false;
 
     this.#red = red;
     this.#face = face;
+    this.#hidden = hidden;
     this.modules.paint(red);
 
-    for (const [id, solid] of this.solids) solid.material = this.#materialOf(id);
+    for (const [id, solid] of this.solids) {
+      solid.material = this.#materialOf(id);
+      solid.visible = !hidden.includes(id);
+    }
 
     return true;
   }
@@ -138,7 +139,7 @@ export class Model {
     this.glow.dispose();
     this.modules.dispose();
 
-    for (const finish of this.#tinted.values()) finish.dispose();
+    this.#clays.dispose();
   }
 
   #add(id: Id, mesh: Answered): void {
@@ -152,6 +153,7 @@ export class Model {
     const solid = new Mesh(geometry);
 
     solid.castShadow = solid.receiveShadow = true;
+    solid.visible = !this.#hidden.includes(id);
     this.solids.set(id, solid);
     this.#learn(id, mesh);
     this.group.add(solid);
@@ -255,30 +257,11 @@ export class Model {
     const faded = this.#faded(id);
     const tint = this.#tints.get(id);
 
-    if (tint !== undefined) return this.#tintedIn(tint, { roof: surface === "roof", faded });
+    const roof = surface === "roof";
 
-    if (faded) return surface === "roof" ? this.#finishes.roofFaded : this.#finishes.wallFaded;
+    if (tint !== undefined || faded) return this.#clays.of(tint, { roof, faded });
 
-    if (surface === "item") return this.#item;
-
-    return surface === "roof" ? this.#finishes.roof : this.#finishes.wall;
-  }
-
-  /** A part's own colour as a flat matte tint, in the clay's finish. */
-  #tintedIn(
-    tint: string,
-    { roof, faded }: { roof: boolean; faded: boolean },
-  ): MeshStandardMaterial {
-    const key = `${roof ? "roof" : "wall"}|${faded ? "faded" : "full"}|${tint}`;
-    const kept = this.#tinted.get(key);
-
-    if (kept !== undefined) return kept;
-
-    const made = finished(() => (roof ? roofing(tint) : clay(tint)), { wall: !roof, faded });
-
-    this.#tinted.set(key, made);
-
-    return made;
+    return surface === "item" ? this.#item : this.#clays.of(undefined, { roof, faded });
   }
 
   #retrim(): void {

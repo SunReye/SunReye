@@ -2,6 +2,7 @@
 // #969): the roof a selected face keeps free, the library's module types the document lacks, and
 // the strings one selected module may join.
 import type { Datasheet, Element, Engine, Id, Triangle } from "@sunreye/scene";
+import type { PlantDevice } from "./equipment-adding.ts";
 import type { Level } from "./levels.ts";
 import type { DevicesShown, Row, Wiring } from "./listing.ts";
 import type { Measured } from "./measures.ts";
@@ -29,6 +30,8 @@ export interface Shell extends Saving {
   readonly obstacles: boolean;
   /** The equipment objects the add list offers: each device's kinds without one. */
   readonly equipment: Offers["equipment"];
+  /** The devices the host hands over, in its order: the inspector names an equipment object's. */
+  readonly plant: readonly PlantDevice[];
   /** The objects the level lists; none at the root. */
   readonly listed: readonly Row[];
   /** The library's module types the Modules level offers, but those of the document's names. */

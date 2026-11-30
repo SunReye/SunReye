@@ -192,7 +192,7 @@ export class Picks {
     if (!this.#noted(result)) return false;
 
     this.#ghost.shown(result);
-    this.#known.changed();
+    this.#known.previewed();
     this.#changed();
 
     return true;
@@ -248,7 +248,7 @@ export class Picks {
   #struck(ray: Ray): Hit | undefined {
     const hit = this.#engine.pick(ray);
 
-    return hit instanceof Object && !("refused" in hit) ? hit : undefined;
+    return this.#known.shown(hit instanceof Object && !("refused" in hit) ? hit : undefined);
   }
 
   /** What a click along `ray` picks; it forgets the wall spot and closes the menu. */
@@ -285,7 +285,7 @@ export class Picks {
       outline: this.#outline,
       inspected: this.#inspected,
       warnings: this.#warnings,
-      red: this.#red,
+      ...this.#known.looked(this.#red),
       unavailable: unavailableOf(this.#selection, this.#filter.modes, this.#filter.pickable),
       ...(this.#menu !== undefined && { menu: this.#menu }),
       ...spotsOf(this.#spot),

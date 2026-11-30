@@ -64,3 +64,48 @@ test("an inverter is drawn as one metal-grey solid that casts a shadow, and red 
 
   expect(hex(Array.isArray(solid?.material) ? undefined : solid?.material)).toBe(0xef4444);
 });
+
+test("an inverter whose device is gone is not drawn, whether its mesh was there or comes later", () => {
+  const engine = openEngine(instance.exports);
+  const model = new Model();
+
+  model.show(
+    done(
+      engine.apply({
+        op: "placeRoof",
+        roof: "satteldach",
+        corner: [-5, -4],
+        width: 10,
+        depth: 8,
+        eaveHeight: 3,
+        top: 6,
+      }),
+    ),
+  );
+  model.show(
+    done(
+      engine.apply({
+        op: "add",
+        object: { kind: "equipment", equipment: "inverter", device: 7 },
+        place: { part: 2, edge: 8, offset: 2 },
+      }),
+    ),
+  );
+
+  expect(model.solids.get(13)?.visible).toBe(true);
+
+  model.paint([], undefined, [13]);
+
+  expect(model.solids.get(13)?.visible).toBe(false);
+  // The roof and walls stay.
+  expect([...model.solids].every(([id, solid]) => id === 13 || solid.visible)).toBe(true);
+
+  // A move draws a mesh anew: still hidden.
+  model.show(done(engine.apply({ op: "move", ids: [13], offset: [1, 0] })));
+
+  expect(model.solids.get(13)?.visible).toBe(false);
+
+  model.paint([], undefined, []);
+
+  expect(model.solids.get(13)?.visible).toBe(true);
+});

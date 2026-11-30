@@ -32,7 +32,14 @@
   const types = $derived(view.listed.filter(({ kind }) => kind === "moduleType"));
 </script>
 
-<EditorList {rows} {onselect} />
+<EditorList
+  {rows}
+  {onselect}
+  onremove={(id) => {
+    onselect(id);
+    onact("delete");
+  }}
+/>
 {#if view.level === "modules"}
   <EditorTypes {types} library={view.library} {onenter} />
   <EditorDeviceTypes

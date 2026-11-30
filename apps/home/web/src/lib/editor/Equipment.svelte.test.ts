@@ -6,7 +6,7 @@ import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
-import { openEngine } from "@sunreye/scene";
+import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
 import { keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
@@ -19,8 +19,8 @@ const store: Store = {
   save: () => Promise.resolve({ appliesFrom: "2026-11-28T00:00:00Z", warnings: [] }),
 };
 
-/** A gabled house round the origin, 10 m by 8 m, its eaves 3 m high. */
-function house(): string {
+/** A gabled house round the origin, 10 m by 8 m, its eaves 3 m high, then `more`. */
+function house(...more: readonly Operation[]): string {
   const engine = openEngine(wasm);
 
   engine.apply({
@@ -32,6 +32,8 @@ function house(): string {
     eaveHeight: 3,
     top: 6,
   });
+
+  for (const operation of more) engine.apply(operation);
 
   const document = engine.save();
 
@@ -107,4 +109,64 @@ test("a hybrid's device is offered once as an inverter and once as a battery, ea
   await expect
     .element(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }))
     .toBeVisible();
+});
+
+/** Device 7's inverter on the south wall, 5 m along it: object 13. */
+const HUNG: Operation = {
+  op: "add",
+  object: { kind: "equipment", equipment: "inverter", device: 7 },
+  place: { part: 2, edge: 8, offset: 5 },
+};
+
+async function opened(document: string, plant: typeof PLANT | readonly never[]): Promise<void> {
+  keepOpening();
+  await render(Editor, {
+    wasm,
+    store,
+    filters: HOME_FILTERS,
+    levels: HOME_LEVELS,
+    refusal: (code: string) => code,
+    document,
+    plant,
+  });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+}
+
+test("an inverter's page shows its kind, its device and removal, and offers no other device", async () => {
+  await opened(house(HUNG), PLANT);
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
+
+  const one = page.getByRole("region", { name: "Gerät", exact: true });
+
+  await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
+  await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
+  await userEvent.click(one.getByRole("button", { name: "Entfernen" }));
+
+  // One undo step took it out: its device is offered again.
+  await expect
+    .element(
+      page
+        .getByRole("region", { name: "Gerät hinzufügen" })
+        .getByRole("button", { name: /Deye SUN-10K/u }),
+    )
+    .toBeVisible();
+});
+
+test("an inverter that needs a new place says so in its list row and on its page", async () => {
+  await opened(house(HUNG, { op: "insertPoint", edge: 8, offset: 5.2 }), PLANT);
+
+  await expect.element(page.getByText("Braucht einen neuen Platz.")).toBeVisible();
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
+  await expect.element(page.getByRole("status")).toHaveTextContent("Braucht einen neuen Platz.");
+});
+
+test("an inverter whose device the host no longer hands over is listed as gone and removed from its row", async () => {
+  await opened(house(HUNG), []);
+
+  const row = page.getByRole("list");
+
+  await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).toBeVisible();
+  await userEvent.click(row.getByRole("button", { name: "Entfernen" }));
+  await expect.element(page.getByText("Hier ist noch nichts.")).toBeVisible();
 });

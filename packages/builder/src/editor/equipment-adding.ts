@@ -2,9 +2,10 @@
 // the kinds it is, and "+" on the Equipment level, which hangs one for a device of a kind that has
 // no object yet in the first free place on a wall: the buildings' walls in their order; or a
 // wall's menu, at its wall spot (`equipment-spot.ts`). The new one is picked where the filter
-// picks it. A kind joins by `EQUIPMENT_KINDS`.
+// picks it. A kind joins by `EQUIPMENT_KINDS`, in `filter.ts`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { AddedPlace, Answer, Engine, EquipmentKind, Hit, Refused } from "@sunreye/scene";
+import { EQUIPMENT_KINDS } from "./filter.ts";
 import { ADD_EQUIPMENT, chooser, refusedIn, spotMenu } from "./equipment-spot.ts";
 import type { Equipping, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
@@ -16,14 +17,6 @@ export interface PlantDevice {
   readonly name: string;
   readonly kinds: readonly EquipmentKind[];
 }
-
-/** The kinds of equipment object, in the list's order: a kind joins here. */
-export const EQUIPMENT_KINDS: readonly EquipmentKind[] = [
-  "inverter",
-  "battery",
-  "meter",
-  "wallbox",
-];
 
 const EQUIPPING = new RegExp(`^add\\.(${EQUIPMENT_KINDS.join("|")})\\.(\\d+)$`, "u");
 

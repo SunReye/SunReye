@@ -1,9 +1,10 @@
-// The handles an item has of its own (ADR 35): an opening's and a balcony's on their wall, a roof
+// The handles an item has of its own (ADR 35): an opening's, a balcony's and an equipment object's on their wall, a roof
 // chimney's on its face, and on the ground an obstacle's, a ground surface's, a car place's and a
 // fence's. Loads no three.js.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
-import type { BalconyValues, Derived, Id, Reading } from "@sunreye/scene";
+import type { BalconyValues, Derived, EquipmentValues, Id, Reading } from "@sunreye/scene";
 import { balconyHandles } from "./balcony-handles.ts";
+import { equipmentHandles } from "./equipment-handles.ts";
 import { roofHandles } from "./roof-handles.ts";
 import { isSizedRoofItem, type SizedRoofValue } from "./roof-kinds.ts";
 import { EDIT_POINTS, type Mode } from "./filter.ts";
@@ -13,9 +14,9 @@ import { openingHandles, type Opening } from "./opening-handles.ts";
 
 /** What has handles of its own: an item on a wall, a roof chimney or window, or what stands on
  * the ground. */
-export type Own = Opening | BalconyValues | SizedRoofValue | GroundValue;
+export type Own = Opening | BalconyValues | EquipmentValues | SizedRoofValue | GroundValue;
 
-const ON_WALLS = new Set<string>(["opening", "balcony"] satisfies Own["kind"][]);
+const ON_WALLS = new Set<string>(["opening", "balcony", "equipment"] satisfies Own["kind"][]);
 
 const isOwn = (value: Derived | undefined): value is Own =>
   value !== undefined && (ON_WALLS.has(value.kind) || isSizedRoofItem(value) || isGround(value));
@@ -41,6 +42,8 @@ export function itemHandles(mode: Mode, id: Id, value: Own): readonly Handle[] {
   if (value.kind === "opening") return openingHandles(mode, id, value);
 
   if (value.kind === "balcony") return balconyHandles(mode, id, value);
+
+  if (value.kind === "equipment") return equipmentHandles(mode, id, value);
 
   return isSizedRoofItem(value) ? roofHandles(mode, id, value) : groundHandles(mode, id, value);
 }
