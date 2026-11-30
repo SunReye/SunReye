@@ -22,7 +22,7 @@ import { KeptShade } from "./kept-shade.ts";
 import type { Look } from "./looks.ts";
 import type { ModuleDraw } from "./module-draw.ts";
 import { DeviceDraw, MICRO_INVERTER_LOOK, OPTIMIZER_LOOK } from "./device-draw.ts";
-import { WireDraw, type Strung } from "./wire-draw.ts";
+import { runsOf, WireDraw, type Wired } from "./wire-draw.ts";
 
 type Outline = NonNullable<Look["outline"]>;
 
@@ -112,10 +112,10 @@ export class Marks {
     this.#ghost.show(ghost);
   }
 
-  /** Wire's `strings`, tinted and their wiring order drawn, and the modules `toWire` outlined;
-   * no strings outside Wire. */
-  wire(strings: readonly Strung[] | undefined, toWire: readonly Id[] = NONE): void {
-    this.#wires.draw(strings, toWire);
+  /** Wire's strings and AC circuits, tinted and their wiring order drawn, and the modules
+   * `toWire` outlined; none outside Wire. */
+  wire(wired: Wired | undefined, toWire: readonly Id[] = NONE): void {
+    this.#wires.draw(wired === undefined ? undefined : runsOf(wired), toWire);
   }
 
   /** A marker on each module `marked`, under an optimizer, and one of another look on each

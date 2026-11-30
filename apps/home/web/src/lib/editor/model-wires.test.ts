@@ -7,7 +7,7 @@ import { expect, test } from "bun:test";
 import { openEngine, type Answer, type Refused } from "@sunreye/scene";
 import { Color, Line, type Object3D } from "three";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
-import { WireDraw } from "../../../../../../packages/builder/src/editor/wire-draw.ts";
+import { runsOf, WireDraw } from "../../../../../../packages/builder/src/editor/wire-draw.ts";
 import { ROOF, row, TYPED } from "./modules.harness.ts";
 
 const { instance } = await WebAssembly.instantiate(
@@ -154,4 +154,20 @@ test("outside Wire neither a view state nor an answer colours the modules again"
   wires.trace();
 
   expect(model.modules.mesh.instanceColor?.version).toBe(coloured);
+});
+
+test("in Wire an AC circuit's micro-inverters' modules are tinted in its colour and its order drawn, the same list while the same", () => {
+  const { model, wires } = wired();
+  const wiring = { strings: [], circuits: [{ colour: "var(--chart-2)", modules: [17, 15] }] };
+  const runs = runsOf(wiring);
+
+  expect(runsOf(wiring)).toBe(runs);
+
+  wires.draw(runs, []);
+
+  expect([0, 1, 2].map((index) => colourOf(model, index))).toEqual(["00ff00", "6b7280", "00ff00"]);
+  expect(cornersOf(named(wires, "order")[0])).toEqual([
+    [4.3, 4.55, 6.53],
+    [2, 4.55, 6.53],
+  ]);
 });

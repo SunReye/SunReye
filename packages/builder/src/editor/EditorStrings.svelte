@@ -4,7 +4,7 @@
   saying so; strings on no input under "Ohne Eingang". It is the layout form: the string picked
   shows its values, each set as one undo step, and Wire offers it first. A scene-wired string's
   count, plane and type are its modules'. Its last row counts the modules in no string and selects
-  them, and each roof face holding some offers auto-stringing.
+  them, and each roof face holding some offers auto-stringing. The AC circuits follow (#972).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
@@ -14,6 +14,7 @@
   import type { Action, Entry } from "./editor.ts";
   import type { StringRow, Wiring } from "./strings.ts";
   import EditorChecks from "./EditorChecks.svelte";
+  import EditorCircuits from "./EditorCircuits.svelte";
   import EditorStringForm from "./EditorStringForm.svelte";
   import EditorUnwired from "./EditorUnwired.svelte";
 
@@ -95,3 +96,4 @@
   {/if}
   <EditorUnwired {wiring} {onact} />
 </section>
+<EditorCircuits {wiring} {onact} {onenter} {onselect} />

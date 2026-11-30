@@ -1,10 +1,12 @@
 // The Strings level (#959, #960): each inverter's inputs, an input without a string saying so, a
 // string on no input under "Ohne Eingang"; a string added, picked and deleted from its buttons;
-// the modules in no string counted and selected, and a face holding some auto-strung. The
+// the modules in no string counted and selected, and a face holding some auto-strung; the AC
+// circuits beside them, added, picked, renamed and deleted, the micro-inverters on none counted
+// and selected (#972). The
 // controller's own cases are `strings.test.ts` and `wire-steps.test.ts`.
 import "../../app.css";
 import { expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import EditorStrings from "../../../../../../packages/builder/src/editor/EditorStrings.svelte";
 import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
@@ -40,6 +42,8 @@ const WIRING: Wiring = {
   types: [],
   unwired: [],
   unwiredFaces: [],
+  circuits: [],
+  unwiredMicro: [],
 };
 
 /** What the level was asked for: its entries, the rows clicked and its actions. */
@@ -150,4 +154,44 @@ test("a string over a limit shows a line beside it, an input over one a line bes
   await expect
     .element(page.getByText("Auf keinem Eingang: Seine Leistung zählt für keinen."))
     .toBeVisible();
+});
+
+const GARAGE = {
+  id: 25,
+  colour: "var(--chart-1)",
+  count: 2,
+  modules: [17, 15],
+  values: { kind: "acCircuit", name: "Garage", microInverters: [24, 22] },
+} as const;
+
+test("the AC circuits list beside the strings with colour and count, one picked is renamed and deleted, and the micro-inverters on none are selected", async () => {
+  const { entered, selected, acted, shown } = rendered({
+    ...WIRING,
+    circuits: [GARAGE],
+    unwiredMicro: [23],
+    picked: 25,
+  });
+
+  await shown;
+  await expect.element(page.getByRole("heading", { name: "AC-Kreise" })).toBeVisible();
+  await page.getByRole("button", { name: "Garage 2 Mikrowechselrichter" }).click();
+  await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Carport");
+  await userEvent.keyboard("{Tab}");
+  await page.getByRole("button", { name: "Garage löschen" }).click();
+  await page.getByRole("button", { name: "1 Mikrowechselrichter ohne AC-Kreis" }).click();
+  await page.getByRole("button", { name: "AC-Kreis hinzufügen" }).click();
+
+  expect(selected).toEqual([25]);
+  expect(acted).toEqual(["wire.unwiredMicro"]);
+  expect(entered).toEqual([
+    { ids: [25], property: "name", value: "Carport" },
+    { deleteAcCircuit: 25 },
+    { addAcCircuit: "AC 2" },
+  ]);
+});
+
+test("a plant without micro-inverters shows no AC circuits", async () => {
+  await rendered(WIRING).shown;
+
+  await expect.element(page.getByRole("heading", { name: "AC-Kreise" })).not.toBeInTheDocument();
 });
