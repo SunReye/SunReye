@@ -54,7 +54,7 @@ function listedOf(entry: Exclude<Entry, Numbered | Own>): Operation {
 /** The operation that sets an element's number or property: a part's eave height and an
  * opening's sizes are Resize's handles, a property `set`. */
 export function settingOf(
-  entry: Exclude<Entry, Own>,
+  entry: Exclude<Entry, { readonly day: string } | { readonly laying: unknown }>,
   measure: Measuring["operationOf"],
   known: Pick<Known, "buildingOf">,
 ): Operation | undefined {

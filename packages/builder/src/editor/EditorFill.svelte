@@ -1,35 +1,29 @@
 <!--
   What a roof face's new modules are laid by, in the inspector (ADR 31, ADR 35, #910): the
-  orientation a face without a field takes, Fill face's gap, centring and keep-out margin, then Fill
-  face and, while it holds modules, Clear face. They are the editor's, never stored; a typed
-  centimetre value is sent on Enter or on leaving its field.
+  orientation a face without a field takes, and Fill face's gap, centring and keep-out margin. They
+  are the editor's, never stored; a typed centimetre value is sent on Enter or on leaving its field.
 -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { Button } from "@sunreye/ui/button";
   import { Input } from "@sunreye/ui/input";
   import * as Item from "@sunreye/ui/item";
   import { m } from "../paraglide/messages.js";
-  import type { Action, Entry, View } from "./editor.ts";
+  import type { Entry, View } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
   import { shownNumber } from "./numbers.ts";
+  import { orientationChoices } from "./words.ts";
 
   let {
     laying,
     fill,
     onenter,
-    onact,
   }: {
     laying: View["laying"];
     fill: NonNullable<View["fill"]>;
     onenter: (entry: Entry) => void;
-    onact: (action: Action) => void;
   } = $props();
 
-  const ORIENTATIONS = $derived([
-    { value: "portrait", label: m.editor_orientation_portrait() },
-    { value: "landscape", label: m.editor_orientation_landscape() },
-  ]);
+  const ORIENTATIONS = $derived(orientationChoices());
 
   const ALIGNMENTS = $derived([
     { value: "lowerLeft", label: m.editor_laying_lower_left() },
@@ -84,19 +78,6 @@
   </Item.Root>
 {/snippet}
 
-{#snippet button(label: string, action: Action)}
-  <Button
-    variant="outline"
-    size="sm"
-    class="justify-start"
-    onclick={() => {
-      onact(action);
-    }}
-  >
-    {label}
-  </Button>
-{/snippet}
-
 {#if !fill.clear}
   <EditorChoice
     title={m.editor_orientation_new()}
@@ -123,7 +104,3 @@
     if (chosen === "lowerLeft" || chosen === "centred") onenter({ laying: { alignment: chosen } });
   }}
 />
-{@render button(m.editor_menu_fill_face(), "fillFace")}
-{#if fill.clear}
-  {@render button(m.editor_menu_clear_face(), "clearFace")}
-{/if}

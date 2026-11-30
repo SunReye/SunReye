@@ -273,7 +273,6 @@ export class Surfaces {
     const fill = this.adding.fill;
     const { elements } = this.#reach.picks.known;
     const restring = restringOf(this.#reach.engine, this.#inspected, elements);
-    const misplaced = misplacedOf(this.#reach.engine, elements, this.#saving.unkept);
 
     this.#wired = wiring;
 
@@ -291,7 +290,7 @@ export class Surfaces {
       wiring,
       ...(fill !== undefined && { fill }),
       ...(restring !== undefined && { restring }),
-      ...(misplaced !== undefined && { misplaced }),
+      ...misplacedOf(this.#reach.engine, elements, this.#saving.unkept),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),

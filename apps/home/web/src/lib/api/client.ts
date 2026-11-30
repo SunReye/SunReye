@@ -11,9 +11,9 @@ export function open(base: string, fetch: (request: Request) => Promise<Response
   return createClient<paths>({ baseUrl: base, fetch });
 }
 
-type Details = components["schemas"]["ProblemDetails"];
-
-export type ProblemDetails = Readonly<Omit<Details, "ids">> & { readonly ids?: readonly number[] };
+export type ProblemDetails = Readonly<Omit<components["schemas"]["ProblemDetails"], "ids">> & {
+  readonly ids?: readonly number[];
+};
 
 /** A refusal's stable code (ADR 9), such as `auth.required`, and the request body's member at
  * fault where the core names it, as a JSON pointer such as `/strings/0/modules`, the series a

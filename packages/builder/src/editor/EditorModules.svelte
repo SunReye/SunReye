@@ -1,8 +1,7 @@
 <!--
   A module's, a field's and a roof face's modules in the inspector (ADR 31, ADR 35, #958): a
   module's orientation, its string (#960) and its removal; a field's module type, the orientation a new module takes,
-  and its removal; a face's laying and its Fill face and Clear face (EditorFill). Each is one undo
-  step.
+  and its removal; a face's laying (EditorFill), Fill face and Clear face. Each is one undo step.
 -->
 <script lang="ts">
   import type { Orientation } from "@sunreye/scene";
@@ -11,10 +10,9 @@
   import type { Action, Entry, View } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
   import EditorFill from "./EditorFill.svelte";
+  import { orientationChoices } from "./words.ts";
   import type { Inspected } from "./picking.ts";
-  import type { TypeName } from "./strings.ts";
   import type { Restring } from "./shelled.ts";
-  import type { FaceFill } from "./surfaces.ts";
 
   let {
     one,
@@ -27,9 +25,9 @@
   }: {
     one: Inspected;
     /** The document's module types. */
-    types: readonly TypeName[];
+    types: View["types"];
     /** What the face selected offers; none for anything else. */
-    fill: FaceFill | undefined;
+    fill: View["fill"];
     /** What new modules are laid by. */
     laying: View["laying"];
     /** The module selected: its string and those it may join. */
@@ -40,10 +38,7 @@
 
   const values = $derived(one.values);
 
-  const ORIENTATIONS = $derived([
-    { value: "portrait", label: m.editor_orientation_portrait() },
-    { value: "landscape", label: m.editor_orientation_landscape() },
-  ]);
+  const ORIENTATIONS = $derived(orientationChoices());
 
   const NONE = "none";
   const NEW = "new";
@@ -113,5 +108,9 @@
   />
   {@render button(m.editor_field_clear(), "delete")}
 {:else if fill !== undefined}
-  <EditorFill {laying} {fill} {onenter} {onact} />
+  <EditorFill {laying} {fill} {onenter} />
+  {@render button(m.editor_menu_fill_face(), "fillFace")}
+  {#if fill.clear}
+    {@render button(m.editor_menu_clear_face(), "clearFace")}
+  {/if}
 {/if}

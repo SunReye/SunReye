@@ -81,3 +81,12 @@ export function unkeptWords(
 
   return problem === undefined ? m.editor_save_lost({}, options) : refusal(problem);
 }
+
+/** A module's orientations as the inspector offers them, in the language spoken now. */
+export const orientationChoices = (): readonly {
+  readonly value: "portrait" | "landscape";
+  readonly label: string;
+}[] => [
+  { value: "portrait", label: m.editor_orientation_portrait() },
+  { value: "landscape", label: m.editor_orientation_landscape() },
+];

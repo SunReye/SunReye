@@ -76,11 +76,11 @@ export function restringOf(
   return { strings: joined, ...(module.string !== undefined && { string: module.string }) };
 }
 
-/** The roof faces of the modules a refused Save named, each with how many; none where it named
- * none. */
+/** The roof faces of the modules a refused Save named, each with how many, as `misplaced`;
+ * nothing where it named none. */
 export const misplacedOf = (
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
   unkept: Unkept | undefined,
-): readonly FaceCount[] | undefined =>
-  unkept?.modules === undefined ? undefined : facesOf(engine, elements, unkept.modules);
+): { readonly misplaced?: readonly FaceCount[] } =>
+  unkept?.modules === undefined ? {} : { misplaced: facesOf(engine, elements, unkept.modules) };
