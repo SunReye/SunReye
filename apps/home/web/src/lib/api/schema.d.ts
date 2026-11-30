@@ -1305,6 +1305,11 @@ export interface components {
         Connections: {
             connections: components["schemas"]["Connection"][];
         };
+        /**
+         * @description Whether an optimizer only lowers its modules' voltage, or lowers and raises it.
+         * @enum {string}
+         */
+        Conversion: "buck" | "buckAndBoost";
         /** @description Every MPPT input any layout version wires a string to. */
         CorrectionList: {
             inputs: components["schemas"]["InputCorrection"][];
@@ -1944,6 +1949,57 @@ export interface components {
             status: components["schemas"]["Status"];
             version: string;
         };
+        /** @description One optimizer model (ADR 34): the type picking it adds. No profile reads an optimizer. */
+        OptimizerEntry: {
+            optimizer: components["schemas"]["OptimizerType"];
+        };
+        /**
+         * @description Whether an optimizer's modules run in series into one tracker, or each has its own.
+         * @enum {string}
+         */
+        OptimizerInputs: "series" | "tracked";
+        /** @description One optimizer model's datasheet values (ADR 34): it serves one, two or four modules. */
+        OptimizerType: {
+            conversion: components["schemas"]["Conversion"];
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            efficiency: number;
+            /** @description How the inputs of one serving several modules run; one serving a module has one input. */
+            inputs: components["schemas"]["OptimizerInputs"];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            madeIn?: string | null;
+            maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            makerCountry?: string | null;
+            /** Format: double */
+            maxInputCurrent: number;
+            /**
+             * Format: double
+             * @description Watts it takes in all.
+             */
+            maxInputPower: number;
+            /**
+             * Format: double
+             * @description Volts and amperes of one input as the datasheet prints them: with inputs in series, the
+             *     modules' together.
+             */
+            maxInputVoltage: number;
+            /** Format: double */
+            maxOutputCurrent: number;
+            /**
+             * Format: double
+             * @description Volts and amperes.
+             */
+            maxOutputVoltage: number;
+            model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            modulesServed: number;
+        };
         /**
          * @description How a write ended.
          * @enum {string}
@@ -2293,8 +2349,8 @@ export interface components {
             path: string;
         };
         /**
-         * @description The models one maker's datasheet prints: a module sheet's power classes, or its inverters and
-         *     batteries.
+         * @description The models one maker's datasheet prints: a module sheet's power classes, or its inverters,
+         *     batteries and optimizers.
          */
         Sheet: {
             batteries?: components["schemas"]["BatteryEntry"][];
@@ -2302,6 +2358,7 @@ export interface components {
             /** @description A module sheet names its maker and series; an inverter or battery type names its own. */
             maker?: string | null;
             modules?: components["schemas"]["Datasheet"][];
+            optimizers?: components["schemas"]["OptimizerEntry"][];
             series?: string | null;
             source: components["schemas"]["Source"];
         };

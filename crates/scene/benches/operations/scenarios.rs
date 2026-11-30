@@ -58,6 +58,8 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         json!({"op": "addString", "name": "Süd"}),
         json!({"op": "addType", "type": module_type()}),
         json!({"op": "addWallItem", "part": 26, "edge": 8, "offset": 1, "width": 1}),
+        // The first row's three modules, each its own optimizer.
+        json!({"op": "attach", "ids": [90, 91, 92], "type": NEXT}),
         json!({"op": "autoString", "face": 27}),
         json!({"op": "delete", "ids": [26]}),
         json!({"op": "deletePoint", "point": point}),
@@ -117,6 +119,8 @@ fn before(needs: &Needs) -> Result<Vec<Operation>, Error> {
         Needs::Fence => {
             vec![json!({"op": "add", "object": {"kind": "fence"}, "place": {"ground": [20, 20]}})]
         }
+        // An optimizer type serving one module: 97.
+        Needs::OptimizerType => vec![json!({"op": "addType", "type": optimizer_type()})],
         // The west face filled, its modules in no string.
         Needs::Unwired => vec![json!({"op": "fillFace", "face": 27})],
         Needs::Nothing => Vec::new(),
@@ -138,6 +142,8 @@ enum Needs {
     Split,
     /// A fence to draw on.
     Fence,
+    /// An optimizer type in the document.
+    OptimizerType,
     /// Modules in no string.
     Unwired,
 }
@@ -149,6 +155,7 @@ const fn needs(operation: &Operation) -> Needs {
         Operation::DeletePoint(_) => Needs::Split,
         Operation::ExtendFence(_) => Needs::Fence,
         Operation::AutoString(_) => Needs::Unwired,
+        Operation::Attach(_) => Needs::OptimizerType,
         Operation::Add(_)
         | Operation::AddRoofItem(_)
         | Operation::AddString(_)
@@ -246,6 +253,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::AddString(_) => "addString",
         Operation::AddType(_) => "addType",
         Operation::AddWallItem(_) => "addWallItem",
+        Operation::Attach(_) => "attach",
         Operation::AutoString(_) => "autoString",
         Operation::Delete(_) => "delete",
         Operation::DeletePoint(_) => "deletePoint",
@@ -292,6 +300,16 @@ fn module_type() -> Value {
         "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
         "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
         "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
+    })
+}
+
+/// A made-up optimizer serving one module.
+fn optimizer_type() -> Value {
+    json!({
+        "kind": "optimizer", "maker": "Maker", "model": "P1", "modulesServed": 1,
+        "maxInputVoltage": 80, "maxInputCurrent": 15, "maxInputPower": 500,
+        "maxOutputVoltage": 60, "maxOutputCurrent": 15, "conversion": "buckAndBoost",
+        "inputs": "series", "efficiency": 99
     })
 }
 

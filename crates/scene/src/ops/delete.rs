@@ -3,10 +3,13 @@ use serde::Deserialize;
 use super::{fixed, shape};
 use crate::draft::Draft;
 use crate::scene::{Building, Point, Scene};
-use crate::{Code, Id, Refusal};
+use crate::{Code, Id, Refusal, optimizers};
 
 /// Takes buildings, parts, faces, edges, points, items, what stands on the ground, modules, module
-/// types and strings out. A deleted string unwires its modules (ADR 34).
+/// and optimizer types, optimizers and strings out.
+///
+/// A deleted string unwires its modules, and a deleted optimizer leaves them; a deleted module
+/// takes its optimizer (ADR 34).
 ///
 /// A part goes with its wall line, an edge with the parts whose wall line it leaves open, a
 /// point as delete point takes it. Only a building takes its items along: one whose place goes
@@ -79,9 +82,9 @@ impl Delete {
         Ok(())
     }
 
-    /// Takes the modules, fields, strings and module types the ids name out of `scene` (ADR 34):
-    /// a field goes with its last module, and a type in use by a field or string that stays is
-    /// refused.
+    /// Takes the modules, fields, optimizers, strings and types the ids name out of `scene`
+    /// (ADR 34): a field goes with its last module, an optimizer with any of its modules, and a
+    /// type in use by a field, optimizer or string that stays is refused.
     fn modules(&self, scene: &mut Scene) -> Result<(), Refusal> {
         let named = |id: &Id| self.ids.contains(id);
 
@@ -96,8 +99,15 @@ impl Delete {
         }
 
         scene.strings.retain(|string| !named(&string.id));
+        scene.optimizers.retain(|optimizer| !named(&optimizer.id));
+        optimizers::forget_lost_modules(scene);
 
         let fields = scene.buildings.iter().flat_map(|building| &building.fields);
+        let optimized = scene
+            .optimizers
+            .iter()
+            .filter(|optimizer| named(&optimizer.r#type))
+            .map(|optimizer| optimizer.id);
         let strings = scene
             .strings
             .iter()
@@ -106,6 +116,7 @@ impl Delete {
         let in_use: Vec<Id> = fields
             .filter(|field| named(&field.module_type))
             .map(|field| field.id)
+            .chain(optimized)
             .chain(strings)
             .collect();
 
@@ -119,6 +130,7 @@ impl Delete {
         scene
             .module_types
             .retain(|module_type| !named(&module_type.id));
+        scene.optimizer_types.retain(|held| !named(&held.id));
 
         Ok(())
     }

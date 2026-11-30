@@ -195,3 +195,54 @@ fn with_no_free_input_or_no_unwired_module_nothing_is_strung_and_the_reason_is_s
         refused(Code::UnknownId, &[99])
     );
 }
+
+/// Two rows with an optimizer type serving two, 21, on `pairs`.
+fn optimized(pairs: &[[u64; 2]]) -> Engine {
+    let mut engine = two_rows();
+
+    apply(&mut engine, &super::optimizers::optimizer_type("P2", 2)).unwrap();
+
+    for pair in pairs {
+        apply(&mut engine, &super::optimizers::attach(pair, 21)).unwrap();
+    }
+
+    engine
+}
+
+#[test]
+fn an_optimizers_modules_follow_its_first_in_the_serpentine_into_one_string() {
+    let mut engine = optimized(&[[19, 16]]);
+
+    engine.hand(handed(3, 16.0));
+    apply(&mut engine, &auto(11)).unwrap();
+
+    assert_eq!(
+        strings(&engine),
+        [
+            json!(["String 1", 8, 1, [15, 19, 16]]),
+            json!(["String 2", 8, 2, [17, 20, 18]]),
+        ]
+    );
+}
+
+#[test]
+fn an_optimizer_a_string_has_no_room_left_for_goes_to_the_next_and_what_none_holds_is_named() {
+    let mut engine = optimized(&[[17, 20]]);
+
+    engine.hand(handed(3, 16.0));
+
+    let answer = apply(&mut engine, &auto(11)).unwrap();
+
+    // The cut's strings of three: none is made longer.
+    assert_eq!(
+        strings(&engine),
+        [
+            json!(["String 1", 8, 1, [15, 16]]),
+            json!(["String 2", 8, 2, [17, 20, 19]]),
+        ]
+    );
+    assert_eq!(
+        json!(answer.warnings),
+        json!([{"code": "no_equal_cut", "ids": [18]}])
+    );
+}

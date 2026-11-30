@@ -106,6 +106,14 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *A string without placed modules* keeps the optimized count it was stored with, reckoned with a default optimizer type at 99 % efficiency and no limits, ADR 17's 1 %. `set` takes no optimizer for it. Scene-wired, its optimizers are its modules'.
 - *Micro-inverters and the core.* An AC circuit names no device, so the core stores no row for it and its solar forecast leaves micro-inverters out. The engine's results and checks hold them; a core reading waits for a decision of its own.
 
+**(amended 2026-11-30, #969)** *Optimizers as built.*
+- *Refusals.* `attach` refuses a remainder `modules_left_over` naming the modules left over, a module with a device `module_has_device`, and a group whose modules sit in different strings, or some in none, `across_strings` naming the group. The codes name no device kind, so micro-inverters reuse them.
+- *Changing a type.* `set` `optimizerType` on an optimizer takes another optimizer type serving as many modules; one serving another count is refused `modules_left_over`.
+- *Auto-stringing* keeps an optimizer's modules together: a string ends short rather than split one.
+- *Picking.* `pick` names a struck module's optimizer beside it; where the filter picks optimizers (Verdrahtung) the module's optimizer is picked. `elements` lists each optimizer and optimizer type, each its own building.
+- *Load* refuses an optimizer whose type the document lacks or names a module it lacks (`unknown_id`), a module under two (`duplicate_id`), and one whose module count is not its type's or whose modules sit in different strings (`malformed_document`).
+- *The form by hand* is a list of fields, each text, a number in its unit or one of its choices, and what makes the type of their values; the editor draws any such form, so a micro-inverter type is another form.
+
 ## Considered options
 
 - **A module field that lays its modules again when sized** (this ADR, 2026-11-26). Replaced: a plain group keeps hand-placed modules.

@@ -68,6 +68,8 @@ pub enum Kind {
     CarPlace,
     Fence,
     ModuleType,
+    OptimizerType,
+    Optimizer,
     ModuleField,
     Module,
     /// A string (ADR 34).
@@ -118,6 +120,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         name: Some(module_type.datasheet.name.clone()),
         field: None,
     }));
+    elements.extend(optimized(scene));
     elements.extend(scene.strings.iter().map(|string| Element {
         id: string.id,
         kind: Kind::PvString,
@@ -132,6 +135,32 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
     elements.sort_unstable_by_key(|element| element.id);
 
     elements
+}
+
+/// The optimizer types of `scene`, each named by its maker and model, and its optimizers.
+fn optimized(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
+    let types = scene.optimizer_types.iter().map(|held| Element {
+        name: Some(format!("{} {}", held.datasheet.maker, held.datasheet.model)),
+        ..alone(held.id, Kind::OptimizerType)
+    });
+    let optimizers = scene.optimizers.iter();
+
+    types.chain(optimizers.map(|optimizer| alone(optimizer.id, Kind::Optimizer)))
+}
+
+/// An element of no building, naming itself as its building, as a string does.
+const fn alone(id: Id, kind: Kind) -> Element {
+    Element {
+        id,
+        kind,
+        building: id,
+        part: None,
+        standing: None,
+        opening: None,
+        obstacle: None,
+        name: None,
+        field: None,
+    }
 }
 
 /// The elements of `building`.

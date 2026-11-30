@@ -261,3 +261,69 @@ fn an_entry_is_checked_on_its_own_as_in_a_sheet() {
         })
     );
 }
+
+/// A sheet of one two-module optimizer, made up where the ticket is silent.
+fn optimizers() -> Value {
+    json!({
+        "source": { "title": "P2 power optimizer", "revision": "2026-01",
+            "url": "https://maker.example/p2.pdf" },
+        "optimizers": [{
+            "optimizer": {
+                "maker": "Maker", "model": "P2", "makerCountry": "IL", "modulesServed": 2,
+                "maxInputVoltage": 125.0, "maxInputCurrent": 14.5, "maxInputPower": 900.0,
+                "maxOutputVoltage": 80.0, "maxOutputCurrent": 15.0, "conversion": "buck",
+                "inputs": "tracked", "efficiency": 98.8,
+            },
+        }],
+    })
+}
+
+#[test]
+fn a_sheet_of_optimizers_alone_passes_under_the_rules_of_its_inverters() {
+    let sheet = load(&optimizers()).unwrap();
+
+    assert_eq!(sheet.optimizers[0].optimizer.model, "P2");
+
+    let mut seat = optimizers();
+    seat["optimizers"][0]["optimizer"]
+        .as_object_mut()
+        .unwrap()
+        .remove("makerCountry");
+    assert_eq!(
+        refused_at(&seat),
+        ("P2".into(), "optimizer/makerCountry".into())
+    );
+
+    let mut served = optimizers();
+    served["optimizers"][0]["optimizer"]["modulesServed"] = json!(3);
+    assert_eq!(
+        refused_at(&served),
+        ("P2".into(), "optimizer/modulesServed".into())
+    );
+
+    let mut unknown = optimizers();
+    unknown["optimizers"][0]["warranty"] = json!(25);
+    assert!(serde_json::from_value::<Sheet>(unknown).is_err());
+}
+
+#[test]
+fn an_optimizer_value_copied_in_the_wrong_unit_or_out_of_its_range_is_refused() {
+    let out_of_range = [
+        ("maxInputVoltage", json!(2000.0)), // above the low-voltage directive's 1500 V DC
+        ("maxOutputVoltage", json!(2000.0)),
+        ("maxInputPower", json!(0.9)), // kilowatts, not watts
+        ("maxInputCurrent", json!(150.0)),
+        ("maxOutputCurrent", json!(150.0)),
+        ("efficiency", json!(0.988)), // a fraction, not %
+        ("efficiency", json!(100.0)),
+    ];
+    for (field, value) in out_of_range {
+        let mut bad = optimizers();
+        bad["optimizers"][0]["optimizer"][field] = value.clone();
+        assert_eq!(
+            refused_at(&bad),
+            ("P2".into(), format!("optimizer/{field}")),
+            "{field} {value}"
+        );
+    }
+}

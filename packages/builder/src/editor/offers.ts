@@ -2,7 +2,7 @@
 // #945, #948, #950): ready roofs and dormers, openings, roof chimneys and windows and obstacles. Each is one
 // undo step, and what it made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id, Operation, Ray, Refused } from "@sunreye/scene";
+import type { Answer, Engine, Flat, Id, Operation, Ray, Refused } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
 import type { Menu } from "./menu.ts";
@@ -21,19 +21,21 @@ import {
   orientationOn,
 } from "./face-modules.ts";
 import type { FaceModuling, Laying } from "./face-modules.ts";
-import type { Flat } from "./sizing.ts";
+import { isOptimizerAction, optimizable, optimized } from "./optimizer-actions.ts";
+import type { OptimizerAction } from "./optimizer-actions.ts";
 import { autoStringable, type WireAuto } from "./wire-actions.ts";
 
-/** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, or
- * an obstacle. */
-export type Offered = Ready | Adding | AddingRoofItem | Grounding | FaceModuling;
+/** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, an
+ * obstacle, a face's modules, or optimizers on modules. */
+export type Offered = Ready | Adding | AddingRoofItem | Grounding | FaceModuling | OptimizerAction;
 
 export const isOffered = (action: string): action is Offered =>
   isReady(action) ||
   isAdding(action) ||
   isAddingRoofItem(action) ||
   isGrounding(action) ||
-  isFaceModuling(action);
+  isFaceModuling(action) ||
+  isOptimizerAction(action);
 
 export interface Offering {
   readonly engine: Readonly<Engine>;
@@ -111,6 +113,8 @@ export class Offers {
 
     if (isGrounding(offered)) return this.#ground.offers(shown.menu !== undefined);
 
+    if (isOptimizerAction(offered)) return this.#reach.picks.selected.length > 0;
+
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
       : shown.wallSpot !== undefined || this.openings;
@@ -123,13 +127,14 @@ export class Offers {
     else if (isAddingRoofItem(offered)) addRoofItem(offered, menu, this.#reach);
     else if (isFaceModuling(offered)) faceModuled(offered, menu, this.#reach, this.#laying);
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
+    else if (isOptimizerAction(offered)) optimized(offered, this.#reach);
     else add(offered, menu, this.#reach);
   }
 
   /** What a right click along `ray` offers to add: ready dormers on a sloped roof face where
    * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
    * picks them, openings on a wall. */
-  menu(ray: Ray): readonly { readonly action: Offered | WireAuto }[] {
+  menu(ray: Ray): readonly { readonly action: Offered | WireAuto; readonly name?: string }[] {
     const { engine, picks } = this.#reach;
     const hit = engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
@@ -139,6 +144,7 @@ export class Offers {
       ...addable(struck, this.#reach),
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
+      ...optimizable(struck, this.#reach),
       ...autoStringable(struck, engine, picks.known.elements, picks.filter),
       ...this.#ground.menu(struck, ray),
     ];

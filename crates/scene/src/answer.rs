@@ -11,6 +11,7 @@ use crate::modules::{Carrier, Orientation};
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
 use sunreye_catalogue::modules::Datasheet;
+use sunreye_pv::OptimizerType;
 
 /// Triangles: `positions` holds x, y, z per corner, `indices` three corners per triangle,
 /// counter-clockwise seen from outside.
@@ -236,6 +237,10 @@ pub enum Derived {
     Fence { fence: Fence },
     /// A module type, as the document carries it.
     ModuleType { datasheet: Datasheet },
+    /// An optimizer type, as the document carries it (ADR 34).
+    OptimizerType { datasheet: OptimizerType },
+    /// An optimizer (ADR 34): its type and its modules, in the order attached.
+    Optimizer { r#type: Id, modules: Vec<Id> },
     /// A module field (ADR 34): what it lies on, the type of its modules and the orientation a
     /// new one takes, and whether its carrier is gone.
     #[serde(rename_all = "camelCase")]
@@ -356,6 +361,8 @@ pub enum Code {
     /// A drag is running: only its preview, commit and cancel are taken, and `pick` and
     /// `nearby`.
     DragRunning,
+    /// Attach's modules would be in two strings, or in a string and in none, under one optimizer.
+    AcrossStrings,
     /// A document names one id twice.
     DuplicateId,
     /// A fixed face is not edited: changing it means tracing it again.
@@ -376,6 +383,10 @@ pub enum Code {
     MalformedDocument,
     /// A string would run through modules of a second module type (ADR 34).
     MixedModuleType,
+    /// Attach would leave modules over: their count is no multiple of what the type serves.
+    ModulesLeftOver,
+    /// Attach names a module that already has an optimizer or a micro-inverter.
+    ModuleHasDevice,
     /// An overhang under zero.
     NegativeOverhang,
     /// A face without a base edge has no pitch to set.

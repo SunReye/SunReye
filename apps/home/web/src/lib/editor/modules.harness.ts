@@ -1,6 +1,6 @@
 // A roof to lay modules on (ADR 34, #957): a Satteldach whose south face is 11, and one module
 // type, 13, added to it.
-import type { Datasheet, Operation } from "@sunreye/scene";
+import type { Datasheet, Operation, OptimizerType } from "@sunreye/scene";
 
 export const DATASHEET: Datasheet = {
   name: "AIKO-A440-MAH54Db",
@@ -39,4 +39,25 @@ export const row = (start: readonly [number, number], end = start): Operation =>
   start,
   end,
   orientation: "portrait",
+});
+
+/** A made-up optimizer serving `served` modules, as a catalogue's or a hand's would be. */
+export const optimizer = (model: string, served: 1 | 2 | 4 = 1): OptimizerType => ({
+  maker: "Maker",
+  model,
+  modulesServed: served,
+  maxInputVoltage: 125,
+  maxInputCurrent: 14.5,
+  maxInputPower: 900,
+  maxOutputVoltage: 80,
+  maxOutputCurrent: 15,
+  conversion: "buckAndBoost",
+  inputs: "series",
+  efficiency: 98.8,
+});
+
+/** An optimizer type added to the document. */
+export const optimizerTyped = (model: string, served: 1 | 2 | 4 = 1): Operation => ({
+  op: "addType",
+  type: { kind: "optimizer", ...optimizer(model, served) },
 });

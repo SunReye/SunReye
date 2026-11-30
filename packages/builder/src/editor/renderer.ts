@@ -79,6 +79,14 @@ export class Renderer {
     this.#ask();
   }
 
+  /** What is drawn over the model: the kept-free roof, the ghost, Wire's strings, the markers. */
+  #mark(look: Look): void {
+    this.#marks.shade(look.keptFree);
+    this.#marks.ghost(look.ghost);
+    this.#marks.wire(look.mode === "wire" ? look.wiring?.strings : undefined, look.toWire);
+    this.#marks.optimize(look.optimizing?.marked ?? NONE);
+  }
+
   /** Draws from where the controller's camera stands, with what its mode shows. */
   look(look: Look): void {
     const { camera, rectangle, handles = NONE } = look;
@@ -89,9 +97,7 @@ export class Renderer {
     this.#model.paint(look.red ?? NONE, look.face);
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#model.modules.select(look.outline?.selected ?? NONE);
-    this.#marks.shade(look.keptFree);
-    this.#marks.ghost(look.ghost);
-    this.#marks.wire(look.mode === "wire" ? look.wiring?.strings : undefined, look.toWire);
+    this.#mark(look);
     lens.position.set(...eye);
     lens.up.set(...up);
     lens.lookAt(eye[0] + ahead[0], eye[1] + ahead[1], eye[2] + ahead[2]);

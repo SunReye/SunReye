@@ -1,5 +1,5 @@
-//! Inverter and battery types (ADR 27): one model's datasheet values, which a device carries a
-//! copy of. A field this schema does not know is refused, so an older core never misreads a
+//! Inverter, battery and optimizer types (ADRs 27, 34): one model's datasheet values, which a
+//! device carries a copy of. A field this schema does not know is refused, so an older core never misreads a
 //! newer plan (ADR 25).
 
 use serde::{Deserialize, Serialize};
@@ -63,6 +63,82 @@ pub struct BatteryType {
     pub discharge_power: f64,
     /// In %.
     pub round_trip_efficiency: f64,
+}
+
+/// One optimizer model's datasheet values (ADR 34): it serves one, two or four modules.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OptimizerType {
+    pub maker: String,
+    pub model: String,
+    /// The country of the maker's registered seat, ISO 3166-1 alpha-2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maker_country: Option<String>,
+    /// The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_in: Option<String>,
+    /// 1, 2 or 4.
+    pub modules_served: u8,
+    /// Volts and amperes of one input as the datasheet prints them: with inputs in series, the
+    /// modules' together.
+    pub max_input_voltage: f64,
+    pub max_input_current: f64,
+    /// Watts it takes in all.
+    pub max_input_power: f64,
+    /// Volts and amperes.
+    pub max_output_voltage: f64,
+    pub max_output_current: f64,
+    pub conversion: Conversion,
+    /// How the inputs of one serving several modules run; one serving a module has one input.
+    pub inputs: OptimizerInputs,
+    /// Its weighted efficiency, in %.
+    pub efficiency: f64,
+}
+
+/// Whether an optimizer only lowers its modules' voltage, or lowers and raises it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum Conversion {
+    Buck,
+    BuckAndBoost,
+}
+
+/// Whether an optimizer's modules run in series into one tracker, or each has its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum OptimizerInputs {
+    Series,
+    Tracked,
+}
+
+impl OptimizerType {
+    /// The first value out of its physical range, by its field's name.
+    #[must_use]
+    pub fn unphysical(&self) -> Option<String> {
+        origin(
+            &self.maker,
+            &self.model,
+            self.maker_country.as_deref(),
+            self.made_in.as_deref(),
+        )
+        .or_else(|| {
+            [
+                ("modulesServed", matches!(self.modules_served, 1 | 2 | 4)),
+                ("maxInputVoltage", positive(self.max_input_voltage)),
+                ("maxInputCurrent", positive(self.max_input_current)),
+                ("maxInputPower", positive(self.max_input_power)),
+                ("maxOutputVoltage", positive(self.max_output_voltage)),
+                ("maxOutputCurrent", positive(self.max_output_current)),
+                ("efficiency", percent(self.efficiency)),
+            ]
+            .into_iter()
+            .find_map(|(field, within)| (!within).then_some(field))
+        })
+        .map(str::to_owned)
+    }
 }
 
 impl From<&MpptInput> for MpptLimits {

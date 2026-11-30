@@ -28,6 +28,11 @@ export interface components {
              */
             readonly usableCapacity: number;
         };
+        /**
+         * @description Whether an optimizer only lowers its modules' voltage, or lowers and raises it.
+         * @enum {string}
+         */
+        readonly Conversion: "buck" | "buckAndBoost";
         /** @description A PV module model's datasheet values. */
         readonly Datasheet: {
             /** Format: int32 */
@@ -147,6 +152,53 @@ export interface components {
              */
             readonly startVoltage: number;
         };
+        /**
+         * @description Whether an optimizer's modules run in series into one tracker, or each has its own.
+         * @enum {string}
+         */
+        readonly OptimizerInputs: "series" | "tracked";
+        /** @description One optimizer model's datasheet values (ADR 34): it serves one, two or four modules. */
+        readonly OptimizerType: {
+            readonly conversion: components["schemas"]["Conversion"];
+            /**
+             * Format: double
+             * @description Its weighted efficiency, in %.
+             */
+            readonly efficiency: number;
+            /** @description How the inputs of one serving several modules run; one serving a module has one input. */
+            readonly inputs: components["schemas"]["OptimizerInputs"];
+            /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
+            readonly madeIn?: string | null;
+            readonly maker: string;
+            /** @description The country of the maker's registered seat, ISO 3166-1 alpha-2. */
+            readonly makerCountry?: string | null;
+            /** Format: double */
+            readonly maxInputCurrent: number;
+            /**
+             * Format: double
+             * @description Watts it takes in all.
+             */
+            readonly maxInputPower: number;
+            /**
+             * Format: double
+             * @description Volts and amperes of one input as the datasheet prints them: with inputs in series, the
+             *     modules' together.
+             */
+            readonly maxInputVoltage: number;
+            /** Format: double */
+            readonly maxOutputCurrent: number;
+            /**
+             * Format: double
+             * @description Volts and amperes.
+             */
+            readonly maxOutputVoltage: number;
+            readonly model: string;
+            /**
+             * Format: int32
+             * @description 1, 2 or 4.
+             */
+            readonly modulesServed: number;
+        };
         /** @description Modules in series on one plane; strings on one MPPT input are in parallel. */
         readonly PvString: components["schemas"]["Wiring"] & {
             /**
@@ -237,12 +289,15 @@ export interface components {
     pathItems: never;
 }
 export type BatteryType = components['schemas']['BatteryType'];
+export type Conversion = components['schemas']['Conversion'];
 export type Datasheet = components['schemas']['Datasheet'];
 export type InverterType = components['schemas']['InverterType'];
 export type Layout = components['schemas']['Layout'];
 export type LayoutChange = components['schemas']['LayoutChange'];
 export type ModuleType = components['schemas']['ModuleType'];
 export type MpptInput = components['schemas']['MpptInput'];
+export type OptimizerInputs = components['schemas']['OptimizerInputs'];
+export type OptimizerType = components['schemas']['OptimizerType'];
 export type PvString = components['schemas']['PvString'];
 export type Types = components['schemas']['Types'];
 export type Warning = components['schemas']['Warning'];

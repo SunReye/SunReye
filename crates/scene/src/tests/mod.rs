@@ -51,6 +51,7 @@ mod opening_edits;
 mod opening_look;
 mod opening_open_part;
 mod openings;
+mod optimizers;
 mod pick;
 mod place_dormer;
 mod place_roof;
@@ -152,6 +153,8 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
@@ -180,6 +183,8 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
