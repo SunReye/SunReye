@@ -457,7 +457,7 @@ pub enum Code {
     FixedFace,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
-    /// An equipment object on the ground would stand inside a closed part's wall line (ADR 34).
+    /// An equipment object on the ground would stand inside a part's wall line (ADR 34).
     InsideBuilding,
     /// A building's name blank or past 80 characters.
     InvalidName,

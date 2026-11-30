@@ -15,7 +15,7 @@ export type EquipmentKind = "inverter" | "battery" | "meter" | "wallbox";
  * ground, is refused (`device_placed`, naming the one that stands); past its wall's ends
  * (`past_wall_end`). A hybrid inverter's device takes an inverter and a battery. At a `ground` or
  * `near` place it stands on the ground, unturned, its middle there; one at a ground spot inside a
- * closed part's wall line is refused (`inside_building`), as is a move or a turn that takes it
+ * part's wall line is refused (`inside_building`), as is a move or a turn that takes it
  * there, naming it. */
 export interface AddedEquipment {
   readonly kind: "equipment";

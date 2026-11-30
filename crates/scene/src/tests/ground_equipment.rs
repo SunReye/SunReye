@@ -1,5 +1,5 @@
-//! Equipment objects on the ground (ADR 34, 35, #981): an inverter for a device standing on the
-//! ground at its kind's usual size, its middle at a place and turned, added, read, picked,
+//! Equipment objects on the ground (ADR 34, 35, #981): one of each kind for a device standing on
+//! the ground at its kind's usual size, its middle at a place and turned, added, read, picked,
 //! listed, moved, turned, saved and refused.
 //!
 //! The Satteldach of `placed` is 10 m along x and 8 m along z from the origin, its eaves 3 m and
@@ -11,8 +11,9 @@ use super::equipment::inverter;
 use super::obstacles::saved;
 use super::openings::{apply, read, refused};
 use super::pick::down;
+use super::set::set;
 use super::{placed, reloads};
-use crate::{Code, Engine, Id, ReadyRoof};
+use crate::{Code, Engine, Finish, Id, ReadyRoof};
 
 /// An inverter for `device` with its middle at `place`: a ground spot or the free ground
 /// nearest a point.
@@ -222,4 +223,79 @@ fn one_on_the_ground_is_never_resized_and_shades_nothing() {
         refused(Code::WrongKind, &[1])
     );
     assert_eq!(engine.shading().unwrap().faces.len(), 0);
+}
+
+#[test]
+fn each_kind_stands_on_the_ground_at_its_usual_size_drawn_as_on_a_wall() {
+    // Width, height, depth, and whether its front has glass (ADR 35).
+    let kinds = [
+        ("inverter", [0.5, 0.7, 0.2], false),
+        ("battery", [0.6, 1.0, 0.25], false),
+        ("meter", [0.3, 0.45, 0.15], true),
+        ("wallbox", [0.3, 0.4, 0.15], true),
+    ];
+
+    for (kind, [width, height, depth], glass) in kinds {
+        let mut engine = Engine::default();
+        let add = json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": kind, "device": 7},
+            "place": {"ground": [0.0, 0.0]},
+        });
+        let answer = apply(&mut engine, &add).unwrap();
+        let mesh = &answer.changed.meshes[&Id(1)];
+        let tallest = mesh
+            .positions
+            .iter()
+            .skip(1)
+            .step_by(3)
+            .fold(0.0, |most, y| y.max(most));
+
+        assert_eq!(
+            [
+                &read(&engine, 1)["width"],
+                &read(&engine, 1)["height"],
+                &read(&engine, 1)["depth"]
+            ],
+            [&json!(width), &json!(height), &json!(depth)],
+            "{kind}"
+        );
+        assert!(
+            (f64::from(tallest) - height).abs() < 1e-6,
+            "{kind}: {tallest}"
+        );
+        assert_eq!(
+            mesh.finishes.iter().any(|run| run.finish == Finish::Glass),
+            glass,
+            "{kind}"
+        );
+    }
+}
+
+#[test]
+fn a_hybrid_s_inverter_on_a_wall_and_its_battery_on_the_ground_both_stand() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+    let battery = json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "battery", "device": 7},
+        "place": {"ground": [-5.0, -5.0]},
+    });
+
+    apply(&mut engine, &inverter(7, 1)).unwrap();
+    apply(&mut engine, &battery).unwrap();
+
+    assert_eq!(read(&engine, 14)["kind"], json!("groundEquipment"));
+    reloads(&engine);
+}
+
+#[test]
+fn under_an_open_part_s_roof_it_is_inside_its_building_too() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    set(&mut engine, &[2], "open", Some("true")).unwrap();
+
+    assert_eq!(
+        apply(&mut engine, &grounded(7, &json!({"ground": [5.0, 4.0]}))),
+        refused(Code::InsideBuilding, &[])
+    );
 }

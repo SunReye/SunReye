@@ -69,13 +69,13 @@ impl GroundEquipment {
         lot::sound(self.middle, self.rotation, self.sizes())
     }
 
-    /// Whether it stands inside a closed part's wall line in `scene`: sharing more than a
-    /// sliver with it, so one against a wall, or under a carport's roof, stands.
+    /// Whether it stands inside a part's wall line in `scene`, an open part's too: sharing more
+    /// than a sliver with it, so one against a wall stands.
     pub fn inside(&self, scene: &Scene) -> bool {
         let corners = self.corners();
 
         scene.buildings.iter().any(|building| {
-            let mut parts = building.parts.iter().filter(|part| !part.open);
+            let mut parts = building.parts.iter();
 
             parts.any(|part| shared(&corners, &part.corners(building)))
         })
