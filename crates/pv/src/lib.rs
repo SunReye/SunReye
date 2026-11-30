@@ -34,8 +34,8 @@ pub use cautious::{Basis, Cautious, cautious, irradiation};
 pub use chain::{Chain, Loss, Step};
 pub use clear_sky::{Irradiance, clear_sky, clear_weather};
 pub use device_types::{
-    BatteryType, Conversion, InverterType, MicroInput, MicroInverterType, MpptInput,
-    OptimizerInputs, OptimizerType,
+    BatteryType, Conversion, InverterType, MicroInverterInput, MicroInverterType, MpptInput,
+    OptimizerType, Tracking,
 };
 pub use estimate::{estimate, estimate_with};
 pub use horizon::{Horizon, HorizonRefused};

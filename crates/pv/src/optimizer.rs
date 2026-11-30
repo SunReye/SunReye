@@ -5,7 +5,7 @@
 
 use crate::module::{Dc, Kind, Lit};
 use crate::string::{Curve, Shared, circuits};
-use crate::{COLD, ModuleType, OptimizerInputs, OptimizerType, Warning, open_circuit_voltage};
+use crate::{COLD, ModuleType, OptimizerType, Tracking, Warning, open_circuit_voltage};
 
 /// What a plan holds of an optimizer type: how it converts.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,7 +29,7 @@ impl Converter {
             max_voltage: datasheet.max_output_voltage,
             max_current: datasheet.max_output_current,
             buck: datasheet.conversion == crate::Conversion::Buck,
-            series: datasheet.inputs == OptimizerInputs::Series,
+            series: datasheet.inputs == Tracking::Series,
         }
     }
 
@@ -83,8 +83,8 @@ impl Optimizer {
         datasheet: &OptimizerType,
     ) -> Vec<Warning> {
         let on_one = match datasheet.inputs {
-            OptimizerInputs::Series => modules,
-            OptimizerInputs::Tracked => modules.min(1),
+            Tracking::Series => modules,
+            Tracking::Tracked => modules.min(1),
         };
         let volts = open_circuit_voltage(module, on_one, COLD);
         let voltage = (volts > datasheet.max_input_voltage).then_some(Warning::OptimizerVoltage {

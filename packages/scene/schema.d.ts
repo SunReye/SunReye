@@ -126,7 +126,7 @@ export interface components {
             readonly document: string;
         };
         /** @description One micro-inverter input's limits on a datasheet. */
-        readonly MicroInput: {
+        readonly MicroInverterInput: {
             /**
              * Format: double
              * @description Amperes.
@@ -166,7 +166,7 @@ export interface components {
              */
             readonly efficiency: number;
             /** @description One per module served, in the order its modules are attached. */
-            readonly inputs: readonly components["schemas"]["MicroInput"][];
+            readonly inputs: readonly components["schemas"]["MicroInverterInput"][];
             /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
             readonly madeIn?: string | null;
             readonly maker: string;
@@ -187,7 +187,7 @@ export interface components {
              * @description Whether its modules run in series into one tracker, within its first input's limits as
              *     the datasheet prints them, or each is tracked on its own input.
              */
-            readonly tracking: components["schemas"]["OptimizerInputs"];
+            readonly tracking: components["schemas"]["Tracking"];
         };
         readonly ModuleType: components["schemas"]["Datasheet"] & {
             /**
@@ -216,12 +216,6 @@ export interface components {
              */
             readonly startVoltage: number;
         };
-        /**
-         * @description Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
-         *     has its own.
-         * @enum {string}
-         */
-        readonly OptimizerInputs: "series" | "tracked";
         /** @description One optimizer model's datasheet values (ADR 34): it serves one, two or four modules. */
         readonly OptimizerType: {
             readonly conversion: components["schemas"]["Conversion"];
@@ -231,7 +225,7 @@ export interface components {
              */
             readonly efficiency: number;
             /** @description How the inputs of one serving several modules run; one serving a module has one input. */
-            readonly inputs: components["schemas"]["OptimizerInputs"];
+            readonly inputs: components["schemas"]["Tracking"];
             /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
             readonly madeIn?: string | null;
             readonly maker: string;
@@ -272,6 +266,12 @@ export interface components {
              */
             readonly id: number;
         };
+        /**
+         * @description Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
+         *     has its own.
+         * @enum {string}
+         */
+        readonly Tracking: "series" | "tracked";
         /**
          * @description The inverter and battery types a version's devices carry, by device id, copied by value
          *     (ADR 27). Stored as this JSON, which refuses a member this build does not know (ADR 25).
@@ -360,13 +360,13 @@ export type Datasheet = components['schemas']['Datasheet'];
 export type InverterType = components['schemas']['InverterType'];
 export type Layout = components['schemas']['Layout'];
 export type LayoutChange = components['schemas']['LayoutChange'];
-export type MicroInput = components['schemas']['MicroInput'];
+export type MicroInverterInput = components['schemas']['MicroInverterInput'];
 export type MicroInverterType = components['schemas']['MicroInverterType'];
 export type ModuleType = components['schemas']['ModuleType'];
 export type MpptInput = components['schemas']['MpptInput'];
-export type OptimizerInputs = components['schemas']['OptimizerInputs'];
 export type OptimizerType = components['schemas']['OptimizerType'];
 export type PvString = components['schemas']['PvString'];
+export type Tracking = components['schemas']['Tracking'];
 export type Types = components['schemas']['Types'];
 export type Warning = components['schemas']['Warning'];
 export type Wiring = components['schemas']['Wiring'];

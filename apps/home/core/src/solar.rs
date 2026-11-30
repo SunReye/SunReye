@@ -470,7 +470,7 @@ const fn assumed_optimizer() -> pv::OptimizerType {
         max_output_voltage: f64::INFINITY,
         max_output_current: f64::INFINITY,
         conversion: pv::Conversion::BuckAndBoost,
-        inputs: pv::OptimizerInputs::Tracked,
+        inputs: pv::Tracking::Tracked,
         efficiency: 99.0,
     }
 }

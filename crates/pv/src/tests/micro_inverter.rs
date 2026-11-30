@@ -5,9 +5,10 @@
 
 use super::fixtures::MODULE;
 use crate::{
-    AcSide, InverterLimits, Location, MicroInput, MicroInverterType, MicroPower, MpptLimits,
-    Occluder, OptimizerInputs, Place, Plan, Plane, Plant, PlantAcCircuit, PlantInverter,
-    PlantMicroInverter, PlantModule, PlantString, Warning, Weather, Wiring, clear_weather,
+    AcSide, InverterLimits, Location, MicroInverterInput, MicroInverterType, MicroPower,
+    MpptLimits, Occluder, Place, Plan, Plane, Plant, PlantAcCircuit, PlantInverter,
+    PlantMicroInverter, PlantModule, PlantString, Tracking, Warning, Weather, Wiring,
+    clear_weather,
 };
 
 const BERLIN: Location = Location {
@@ -26,7 +27,7 @@ fn morning() -> Weather {
 }
 
 /// An input that nothing in these tests reaches but what each sets.
-const ROOMY: MicroInput = MicroInput {
+const ROOMY: MicroInverterInput = MicroInverterInput {
     mppt_min_voltage: 16.0,
     mppt_max_voltage: 120.0,
     start_voltage: 20.0,
@@ -43,7 +44,7 @@ fn micro(served: u8) -> MicroInverterType {
         made_in: None,
         modules_served: served,
         inputs: vec![ROOMY; usize::from(served)],
-        tracking: OptimizerInputs::Tracked,
+        tracking: Tracking::Tracked,
         ac_rating: 2000.0,
         efficiency: 96.5,
         max_on_circuit: 8,
@@ -114,7 +115,7 @@ fn strung(modules: Vec<PlantModule>, inputs: Vec<MpptLimits>, ac: AcSide) -> Pla
     }
 }
 
-const fn limits(input: &MicroInput) -> MpptLimits {
+const fn limits(input: &MicroInverterInput) -> MpptLimits {
     MpptLimits {
         max_current: input.max_current,
         min_voltage: input.mppt_min_voltage,
@@ -133,7 +134,7 @@ fn assert_near(actual: f64, expected: f64, what: &str) {
 #[test]
 fn a_micro_inverter_tracks_each_input_within_its_window_and_converts_as_an_inverter_does() {
     // A current limit under the module's peak current: its input runs where it caps it.
-    let narrow = MicroInput {
+    let narrow = MicroInverterInput {
         max_current: 9.0,
         ..ROOMY
     };
@@ -183,11 +184,11 @@ fn a_micro_inverters_ac_power_is_capped_at_its_rating() {
 #[test]
 fn a_micro_inverters_modules_short_of_its_window_or_start_voltage_give_nothing() {
     // One module gives some 40 V open: an input from 50 V never runs.
-    let high = MicroInput {
+    let high = MicroInverterInput {
         mppt_min_voltage: 50.0,
         ..ROOMY
     };
-    let late = MicroInput {
+    let late = MicroInverterInput {
         start_voltage: 50.0,
         ..ROOMY
     };
@@ -224,13 +225,10 @@ fn inputs_in_series_and_inputs_each_tracked_give_different_power_under_shade_on_
     let dc = |plant: &Plant| Plan::compile(plant).at(BERLIN, &morning()).micro_inverters[0].dc;
 
     let (series, tracked) = (
-        dc(&shaded(OptimizerInputs::Series)),
-        dc(&shaded(OptimizerInputs::Tracked)),
+        dc(&shaded(Tracking::Series)),
+        dc(&shaded(Tracking::Tracked)),
     );
-    let (series_open, tracked_open) = (
-        dc(&open(OptimizerInputs::Series)),
-        dc(&open(OptimizerInputs::Tracked)),
-    );
+    let (series_open, tracked_open) = (dc(&open(Tracking::Series)), dc(&open(Tracking::Tracked)));
 
     assert!(
         (series_open - tracked_open).abs() < 1e-6 * tracked_open,
@@ -310,7 +308,7 @@ fn a_plant_of_micro_inverters_alone_warns_of_no_string_or_input() {
 
 /// The warnings of two modules under one micro-inverter whose inputs are `input`, tracked as
 /// `tracking`.
-fn warned(tracking: OptimizerInputs, input: MicroInput) -> Vec<Warning> {
+fn warned(tracking: Tracking, input: MicroInverterInput) -> Vec<Warning> {
     let kind = MicroInverterType {
         tracking,
         inputs: vec![input; 2],
@@ -365,8 +363,8 @@ fn told(warning: &Warning) -> (&'static str, usize, f64, f64) {
 
 /// `past` warns once, as `name` of `figure` against its limit; `inside` warns of nothing.
 fn warns(
-    tracking: OptimizerInputs,
-    (past, inside): (MicroInput, MicroInput),
+    tracking: Tracking,
+    (past, inside): (MicroInverterInput, MicroInverterInput),
     name: &str,
     figure: f64,
 ) {
@@ -384,32 +382,33 @@ fn warns(
 /// each voltage.
 #[test]
 fn a_micro_inverters_modules_past_an_inputs_limit_are_warned_of_just_past_it_and_not_inside() {
-    let tracked = OptimizerInputs::Tracked;
-    let pair = |set: fn(f64) -> MicroInput, past: f64, inside: f64| (set(past), set(inside));
-    let max_voltage = |max_voltage| MicroInput {
+    let tracked = Tracking::Tracked;
+    let pair =
+        |set: fn(f64) -> MicroInverterInput, past: f64, inside: f64| (set(past), set(inside));
+    let max_voltage = |max_voltage| MicroInverterInput {
         max_voltage,
         ..ROOMY
     };
-    let max_current = |max_current| MicroInput {
+    let max_current = |max_current| MicroInverterInput {
         max_current,
         ..ROOMY
     };
-    let start_voltage = |start_voltage| MicroInput {
+    let start_voltage = |start_voltage| MicroInverterInput {
         start_voltage,
         ..ROOMY
     };
-    let low = |mppt_min_voltage| MicroInput {
+    let low = |mppt_min_voltage| MicroInverterInput {
         mppt_min_voltage,
         ..ROOMY
     };
-    let high = |mppt_max_voltage| MicroInput {
+    let high = |mppt_max_voltage| MicroInverterInput {
         mppt_max_voltage,
         ..ROOMY
     };
 
     warns(tracked, pair(max_voltage, 44.87, 44.88), "voltage", 44.8745);
     warns(
-        OptimizerInputs::Series,
+        Tracking::Series,
         pair(max_voltage, 89.74, 89.75),
         "voltage",
         89.749,
@@ -425,7 +424,7 @@ fn a_micro_inverter_tracked_is_judged_by_the_tightest_of_its_inputs() {
     let kind = MicroInverterType {
         inputs: vec![
             ROOMY,
-            MicroInput {
+            MicroInverterInput {
                 max_current: 12.0,
                 ..ROOMY
             },

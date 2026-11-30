@@ -1882,8 +1882,12 @@ export interface components {
             /** @description `connection`, `device`, `index`, `location`, `viewer`, `token`, `topology`, `enable`, `profile`, `tariff`, `layout` or `investment`. */
             subject: string;
         };
+        /** @description One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter. */
+        MicroInverterEntry: {
+            microInverter: components["schemas"]["MicroInverterType"];
+        };
         /** @description One micro-inverter input's limits on a datasheet. */
-        MicroInput: {
+        MicroInverterInput: {
             /**
              * Format: double
              * @description Amperes.
@@ -1907,10 +1911,6 @@ export interface components {
              */
             startVoltage: number;
         };
-        /** @description One micro-inverter model (ADR 34): the type picking it adds. No profile reads a micro-inverter. */
-        MicroInverterEntry: {
-            microInverter: components["schemas"]["MicroInverterType"];
-        };
         /**
          * @description One micro-inverter model's datasheet values (ADR 34): it serves one, two or four modules, one
          *     input each.
@@ -1927,7 +1927,7 @@ export interface components {
              */
             efficiency: number;
             /** @description One per module served, in the order its modules are attached. */
-            inputs: components["schemas"]["MicroInput"][];
+            inputs: components["schemas"]["MicroInverterInput"][];
             /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
             madeIn?: string | null;
             maker: string;
@@ -1948,7 +1948,7 @@ export interface components {
              * @description Whether its modules run in series into one tracker, within its first input's limits as
              *     the datasheet prints them, or each is tracked on its own input.
              */
-            tracking: components["schemas"]["OptimizerInputs"];
+            tracking: components["schemas"]["Tracking"];
         };
         /** @description The module catalogue's sheets, as the admin picks a datasheet to add as a module type. */
         ModuleCatalogue: {
@@ -2021,12 +2021,6 @@ export interface components {
         OptimizerEntry: {
             optimizer: components["schemas"]["OptimizerType"];
         };
-        /**
-         * @description Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
-         *     has its own.
-         * @enum {string}
-         */
-        OptimizerInputs: "series" | "tracked";
         /** @description One optimizer model's datasheet values (ADR 34): it serves one, two or four modules. */
         OptimizerType: {
             conversion: components["schemas"]["Conversion"];
@@ -2036,7 +2030,7 @@ export interface components {
              */
             efficiency: number;
             /** @description How the inputs of one serving several modules run; one serving a module has one input. */
-            inputs: components["schemas"]["OptimizerInputs"];
+            inputs: components["schemas"]["Tracking"];
             /** @description The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one. */
             madeIn?: string | null;
             maker: string;
@@ -2545,6 +2539,12 @@ export interface components {
             /** @description Each parent before its children, the root first. */
             points: components["schemas"]["PointView"][];
         };
+        /**
+         * @description Whether an optimizer's or a micro-inverter's modules run in series into one tracker, or each
+         *     has its own.
+         * @enum {string}
+         */
+        Tracking: "series" | "tracked";
         /**
          * @description The wire framing on a connection's endpoint.
          * @enum {string}

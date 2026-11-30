@@ -4,8 +4,8 @@
 use serde_json::json;
 
 use crate::{
-    BatteryType, Conversion, InverterType, MicroInput, MicroInverterType, MpptInput, MpptLimits,
-    OptimizerInputs, OptimizerType,
+    BatteryType, Conversion, InverterType, MicroInverterInput, MicroInverterType, MpptInput,
+    MpptLimits, OptimizerType, Tracking,
 };
 
 /// A field's pointer and how to put a bad value in it.
@@ -181,7 +181,7 @@ fn optimizer() -> OptimizerType {
         max_output_voltage: 80.0,
         max_output_current: 15.0,
         conversion: Conversion::BuckAndBoost,
-        inputs: OptimizerInputs::Series,
+        inputs: Tracking::Series,
         efficiency: 98.8,
     }
 }
@@ -245,7 +245,7 @@ fn micro() -> MicroInverterType {
         made_in: None,
         modules_served: 2,
         inputs: vec![
-            MicroInput {
+            MicroInverterInput {
                 mppt_min_voltage: 16.0,
                 mppt_max_voltage: 60.0,
                 start_voltage: 22.0,
@@ -254,7 +254,7 @@ fn micro() -> MicroInverterType {
             };
             2
         ],
-        tracking: OptimizerInputs::Tracked,
+        tracking: Tracking::Tracked,
         ac_rating: 800.0,
         efficiency: 96.5,
         max_on_circuit: 5,

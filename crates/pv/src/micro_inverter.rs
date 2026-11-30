@@ -8,7 +8,7 @@ use crate::plan::Tracked;
 use crate::sizing::{HOT, peak_voltage};
 use crate::string::Str;
 use crate::{
-    AcSide, COLD, MicroInput, MicroInverterType, ModuleType, MpptLimits, OptimizerInputs, Warning,
+    AcSide, COLD, MicroInverterInput, MicroInverterType, ModuleType, MpptLimits, Tracking, Warning,
     open_circuit_voltage,
 };
 
@@ -32,7 +32,7 @@ impl MicroInverter {
         Self {
             kind,
             inputs: datasheet.inputs.iter().map(MpptLimits::from).collect(),
-            series: datasheet.tracking == OptimizerInputs::Series,
+            series: datasheet.tracking == Tracking::Series,
             ac: AcSide {
                 rating: datasheet.ac_rating,
                 efficiency: datasheet.efficiency,
@@ -67,8 +67,8 @@ impl MicroInverter {
         datasheet: &MicroInverterType,
     ) -> Vec<Warning> {
         let (on_one, input) = match datasheet.tracking {
-            OptimizerInputs::Series => (modules, datasheet.inputs.first().copied()),
-            OptimizerInputs::Tracked => (modules.min(1), tightest(&datasheet.inputs)),
+            Tracking::Series => (modules, datasheet.inputs.first().copied()),
+            Tracking::Tracked => (modules.min(1), tightest(&datasheet.inputs)),
         };
         let Some(input) = input.filter(|_| on_one > 0) else {
             return Vec::new();
@@ -127,8 +127,8 @@ fn track(kind: &Kind, below: &[Dc], limits: MpptLimits) -> f64 {
 }
 
 /// The limits every one of `inputs` keeps: the lowest maxima, the highest minima.
-fn tightest(inputs: &[MicroInput]) -> Option<MicroInput> {
-    inputs.iter().copied().reduce(|a, b| MicroInput {
+fn tightest(inputs: &[MicroInverterInput]) -> Option<MicroInverterInput> {
+    inputs.iter().copied().reduce(|a, b| MicroInverterInput {
         mppt_min_voltage: a.mppt_min_voltage.max(b.mppt_min_voltage),
         mppt_max_voltage: a.mppt_max_voltage.min(b.mppt_max_voltage),
         start_voltage: a.start_voltage.max(b.start_voltage),
