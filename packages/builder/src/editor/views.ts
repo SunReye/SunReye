@@ -19,7 +19,7 @@ import { Hands, type Taken } from "./hands.ts";
 import { keptOf, type Keeping } from "./kept-views.ts";
 import { boxedKind, type Filter } from "./filter.ts";
 import type { Item } from "./menu.ts";
-import { roofCamera } from "./roof.ts";
+import { faceUnder, roofCamera } from "./roof.ts";
 import type { Pointed } from "./mode.ts";
 
 export type { Asked, Canvas, Keeping, Look, Seen };
@@ -204,6 +204,15 @@ export class Views {
     const camera = mesh && roofCamera(mesh.positions, mesh.indices, this.sizeOf(name));
 
     if (camera !== undefined) this.#cameras.roof(name, face, camera);
+  }
+
+  /** A plain click on canvas `name` picked `id`, `filter` in force: a roof face, or a module on
+   * one, opens its roof view, where the filter picks faces before their parts (ADR 32). */
+  clicked(name: string, id: Id | undefined, filter: Readonly<Filter>): void {
+    const face =
+      id === undefined || boxedKind(filter) !== "face" ? undefined : faceUnder(this.#engine, id);
+
+    if (face !== undefined) this.roof(name, face);
   }
 
   /** Leaves the roof views whose face `leaving` names, every one where it names none; answers

@@ -97,9 +97,11 @@ export function deskOf(
     click: (ray, adding) => {
       const picked = picks.click(ray, adding);
 
-      // A roof face clicked opens its roof view (ADR 32): only a filter that picks faces before
-      // their parts does.
-      if (!adding && picked?.kind === "face") views.roof(name, picked.id);
+      if (!adding) views.clicked(name, picked?.id, picks.filter);
+    },
+    face: (face) => {
+      picks.take([{ id: face, kind: "face" }]);
+      views.roof(name, face);
     },
     box: (box) => {
       picks.box(box, { camera, canvas });

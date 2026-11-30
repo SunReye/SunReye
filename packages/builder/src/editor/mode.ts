@@ -134,6 +134,8 @@ export interface Desk {
   readonly choose: (mode: Mode) => void;
   /** Selects what `ray` strikes, as the filter lets pick it; `adding` adds it or takes it out. */
   readonly click: (ray: Ray, adding: boolean) => void;
+  /** Selects roof face `face` and shows its roof view (ADR 32). */
+  readonly face: (face: Id) => void;
   /** Adds what shows wholly inside `box` to the selection. */
   readonly box: (box: Box) => void;
   /** Outlines faintly what `ray` would pick, a mouse's or a pen's; nothing without one. */

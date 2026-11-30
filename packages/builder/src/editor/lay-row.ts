@@ -4,6 +4,7 @@
 // the last valid row. Without a face selected a click selects what it strikes, as Select's does.
 import type { Id, Operation, Orientation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
+import { faceUnder } from "./roof.ts";
 import { NOTHING, type ChosenMode, type Desk, type Pointed } from "./mode.ts";
 
 type Place = readonly [number, number];
@@ -44,11 +45,20 @@ const rowOf = ({ face, start, orientation }: Held, end: Place): Operation => ({
   ...(orientation !== undefined && { orientation }),
 });
 
-/** A left press: a row begun on the face selected, else what it strikes selected. The row held;
- * none where none began. */
+/** A left press: a row begun on the face selected; on another face, or a module on it, that face
+ * selected in its roof view (ADR 31: Lay row works in the roof view); else what it strikes
+ * selected. The row held; none where none began. */
 function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
   const face = faceOf(desk);
-  const start = struck(ray, desk);
+  const hit = desk.reads.pick(ray);
+  const on = hit === null || "refused" in hit ? undefined : faceUnder(desk.reads, hit.id);
+  const start = hit === null || "refused" in hit ? undefined : ([hit.at[0], hit.at[2]] as const);
+
+  if (face !== undefined && on !== undefined && on !== face) {
+    desk.face(on);
+
+    return undefined;
+  }
 
   if (face === undefined || start === undefined) {
     desk.click(ray, false);

@@ -6,66 +6,21 @@
 import { expect, test } from "bun:test";
 import type { Editor } from "../../../../../../packages/builder/src/editor/editor.ts";
 import type { Filter } from "../../../../../../packages/builder/src/editor/filter.ts";
+import { bench, CANVAS, clickAt, key, pointer, shownAt } from "./editor.harness.ts";
 import {
-  bench,
-  CANVAS,
-  clickAt,
-  key,
-  pointer,
-  saved,
-  shownAt,
-  type Benched,
-} from "./editor.harness.ts";
-
-/** The fixed zones along the canvas's top and bottom, in pixels. */
-const ZONES = { top: 56, right: 0, bottom: 40, left: 0 } as const;
-
-/** A hip-roofed house over 11 × 9 m round the origin, its eaves 5.5 m high, at 25°, its
- * overhang 0.5 m: roof faces west 11, south 12, east 13 and north 14. */
-function hipRoofHouse(): string {
-  const { engine } = bench();
-
-  engine.apply({ op: "placeTemplate", template: "hipRoofHouse", corner: [-5.5, -4.5] });
-
-  return saved(engine);
-}
-
-const SOUTH = 12;
-const EAST = 13;
-
-const SLOPE = Math.tan((25 * Math.PI) / 180);
-
-/** The eave's height, its overhang 0.5 m out, and the ridge's. */
-const [EAVE_Y, RIDGE_Y] = [5.5 - 0.5 * SLOPE, 5.5 + 4.5 * SLOPE];
-
-/** A place on the south face, its eave's two ends and its ridge's. */
-const ON_SOUTH = [0, EAVE_Y + 2.5 * SLOPE, 2.5] as const;
-
-const EAVE = [
-  [-6, EAVE_Y, 5],
-  [6, EAVE_Y, 5],
-] as const;
-
-const RIDGE = [
-  [-1, RIDGE_Y, 0],
-  [1, RIDGE_Y, 0],
-] as const;
-
-/** Inside the east face, clear of the south face seen square on. */
-const ON_EAST = [13 / 3, (EAVE_Y * 2 + RIDGE_Y) / 3, 0] as const;
+  EAST,
+  EAVE,
+  hipRoofHouse,
+  ON_EAST,
+  ON_SOUTH,
+  onModule,
+  RIDGE,
+  SOUTH,
+  ZONES,
+} from "./roof-view.harness.ts";
 
 /** The mesh crosses as 32-bit floats: a pixel is judged to a thousandth. */
 const PX = 3;
-
-/** An editor on the hip-roofed house in Module, its canvas's zones told. */
-function onModule(opening: Benched = {}): ReturnType<typeof bench> {
-  const benched = bench(hipRoofHouse(), opening);
-
-  benched.editor.canvas({ ...CANVAS, zones: ZONES });
-  benched.editor.filter(opening.filters?.[0].name ?? "module");
-
-  return benched;
-}
 
 test("in Select in Module a click on a roof face shows it square on, eave level at the bottom, between the zones", () => {
   const { editor } = onModule();

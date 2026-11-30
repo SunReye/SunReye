@@ -2,6 +2,7 @@
 // menu, the toolbar and the Strings level: the modules to wire wired into a string or a new one,
 // unwired or dropped, the modules in no string selected, and a roof face auto-strung.
 import type { Element, Engine, Hit, Id, Operation } from "@sunreye/scene";
+import { faceUnder } from "./roof.ts";
 import type { Filter } from "./filter.ts";
 import { facesOf, unwiredOf } from "./strings.ts";
 
@@ -44,18 +45,6 @@ export function stepOf(action: WireAction, modules: readonly Id[]): Operation | 
   return isWireInto(action) ? { op: "wire", ids: modules, into: named(action) } : undefined;
 }
 
-/** The roof face a `hit` is on: the face itself, or a module's field's. */
-function faceOf(engine: Pick<Engine, "read">, hit: Hit): Id | undefined {
-  if (hit.kind === "face") return hit.id;
-
-  const reading = hit.field === undefined ? undefined : engine.read([hit.field]);
-
-  const field =
-    reading === undefined || "refused" in reading ? undefined : reading.derived.get(hit.field ?? 0);
-
-  return field?.kind === "moduleField" ? field.carrier.face : undefined;
-}
-
 /** What a right click that struck `hit` offers where the `filter` offers Wire: auto-stringing,
  * on a roof face that holds modules in no string, or on one of its modules. */
 export function autoStringable(
@@ -64,7 +53,7 @@ export function autoStringable(
   elements: readonly Element[],
   { modes }: Readonly<Filter>,
 ): readonly { readonly action: WireAuto }[] {
-  const face = hit === undefined || !modes.includes("wire") ? undefined : faceOf(engine, hit);
+  const face = hit === undefined || !modes.includes("wire") ? undefined : faceUnder(engine, hit.id);
 
   if (face === undefined) return [];
 

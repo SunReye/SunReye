@@ -1,8 +1,9 @@
 // The roof view's camera (ADR 32 *Roof view*): orthographic, facing a roof face down its normal,
 // its eave level at the bottom, the face filling the canvas between its zones with a 24 px
 // margin, the view never under 4 m across. Worked out from the face's mesh as the engine reads it;
-// nothing is kept.
+// nothing is kept. And the face a click opens it on: a face's, or a module's on it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a mesh's corners are a typed array. */
+import type { Engine, Id } from "@sunreye/scene";
 import type { Camera, Canvas, Vec3 } from "./camera.ts";
 import { framed } from "./framing.ts";
 
@@ -73,4 +74,22 @@ export function roofCamera(
   };
 
   return framed(facing, corners, canvas);
+}
+
+/** The roof face `id` lies on: a face itself, a module's or a field's face; none for anything
+ * else, or a field whose face is gone. */
+export function faceUnder(engine: Pick<Engine, "read">, id: Id): Id | undefined {
+  const value = (of: Id) => {
+    const reading = engine.read([of]);
+
+    return "refused" in reading ? undefined : reading.derived.get(of);
+  };
+
+  const struck = value(id);
+
+  if (struck?.kind === "face") return id;
+
+  const field = struck?.kind === "module" ? value(struck.field) : struck;
+
+  return field?.kind === "moduleField" ? field.carrier.face : undefined;
 }
