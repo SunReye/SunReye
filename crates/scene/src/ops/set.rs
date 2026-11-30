@@ -1,12 +1,11 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::devices::{self, Device, Kind};
 use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
-use crate::micro_inverters::{self, MicroInverter};
 use crate::modules::{ModuleField, Orientation, fit};
-use crate::optimizers::{self, Optimizer};
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
 use crate::strings::{self, PvString};
 use crate::{Code, Id, Refusal, modules};
@@ -347,71 +346,39 @@ impl Set {
         Ok(())
     }
 
-    /// Gives the optimizers and micro-inverters named a type of their kind (ADR 34).
+    /// Gives the optimizers or micro-inverters named a type of their kind the document carries
+    /// (ADR 34): `wrong_kind` naming an id of another kind, else `unknown_id`, and refused
+    /// `modules_left_over` for a type that serves another number of modules than a device named
+    /// has.
     fn devised(&self, scene: &mut Scene) -> Result<(), Refusal> {
-        self.optimized(scene)?;
-        self.micro_inverted(scene)
-    }
-
-    /// Gives the optimizers named an optimizer type the document carries (`wrong_kind` naming an
-    /// id of another kind, else `unknown_id`), refused `modules_left_over` for one that serves
-    /// another number of modules than an optimizer named has.
-    fn optimized(&self, scene: &mut Scene) -> Result<(), Refusal> {
-        let Property::OptimizerType(id) = self.property else {
+        let (kind, id) = if let Property::OptimizerType(id) = self.property {
+            (Kind::Optimizer, id)
+        } else if let Property::MicroInverterType(id) = self.property {
+            (Kind::MicroInverter, id)
+        } else {
             return Ok(());
         };
-        let served = optimizers::datasheet(scene, id)
+        let served = kind
+            .datasheet(scene, id)
             .ok_or_else(|| Refusal::missing(scene.ids().contains(&id), id))?
-            .modules_served;
-        let named = scene
-            .optimizers
+            .served();
+        let named = kind
+            .devices_mut(scene)
             .iter_mut()
-            .filter(|optimizer| self.ids.contains(&optimizer.id));
-        let named: Vec<&mut Optimizer> = named.collect();
+            .filter(|device| self.ids.contains(&device.id));
+        let named: Vec<&mut Device> = named.collect();
 
         refuse(
             Code::ModulesLeftOver,
             named
                 .iter()
-                .filter(|optimizer| optimizer.modules.len() != usize::from(served))
-                .map(|optimizer| optimizer.id)
+                .filter(|device| device.modules.len() != served)
+                .map(|device| device.id)
                 .collect(),
         )?;
 
-        for optimizer in named {
-            optimizer.r#type = id;
-        }
-
-        Ok(())
-    }
-
-    /// Gives the micro-inverters named a micro-inverter type the document carries (`wrong_kind`
-    /// naming an id of another kind, else `unknown_id`), refused `modules_left_over` for one that
-    /// serves another number of modules than a micro-inverter named has.
-    fn micro_inverted(&self, scene: &mut Scene) -> Result<(), Refusal> {
-        let Property::MicroInverterType(id) = self.property else {
-            return Ok(());
-        };
-        let served = micro_inverters::datasheet(scene, id)
-            .ok_or_else(|| Refusal::missing(scene.ids().contains(&id), id))?
-            .modules_served;
-        let named = scene
-            .micro_inverters
-            .iter_mut()
-            .filter(|micro| self.ids.contains(&micro.id));
-        let named: Vec<&mut MicroInverter> = named.collect();
-
-        refuse(
-            Code::ModulesLeftOver,
-            named
-                .iter()
-                .filter(|micro| micro.modules.len() != usize::from(served))
-                .map(|micro| micro.id)
-                .collect(),
-        )?;
-
-        for micro in named {
-            micro.r#type = id;
+        for device in named {
+            device.r#type = id;
         }
 
         Ok(())
@@ -650,12 +617,11 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
         return Some(Target::String);
     }
 
-    if scene.optimizers.iter().any(|optimizer| optimizer.id == id) {
-        return Some(Target::Optimizer);
-    }
-
-    if scene.micro_inverters.iter().any(|micro| micro.id == id) {
-        return Some(Target::MicroInverter);
+    if let Some((kind, _)) = devices::find(scene, id) {
+        return Some(match kind {
+            Kind::Optimizer => Target::Optimizer,
+            Kind::MicroInverter => Target::MicroInverter,
+        });
     }
 
     if scene.ac_circuits.iter().any(|circuit| circuit.id == id) {

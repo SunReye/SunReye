@@ -1,10 +1,11 @@
 use serde::Deserialize;
 
 use crate::ac_circuits::AcCircuit;
+use crate::devices::{self, Kind};
 use crate::draft::Draft;
 use crate::scene::Scene;
 use crate::strings::PvString;
-use crate::{Code, Id, Refusal, ac_circuits, micro_inverters, modules, optimizers, strings};
+use crate::{Code, Id, Refusal, ac_circuits, modules, strings};
 
 /// Puts placed modules after a string's last, or micro-inverters after an AC circuit's last, in
 /// the order given (ADR 31, ADR 34); the first id says which.
@@ -34,7 +35,7 @@ fn under_micro_inverter(scene: &Scene, modules: &[Id]) -> Result<(), Refusal> {
     let under: Vec<Id> = modules
         .iter()
         .copied()
-        .filter(|&module| micro_inverters::of(scene, module).is_some())
+        .filter(|&module| devices::of(scene, Kind::MicroInverter, module).is_some())
         .collect();
 
     if under.is_empty() {
@@ -60,7 +61,7 @@ impl Wire {
             return self.circuited(draft);
         }
 
-        let modules = optimizers::together(draft.scene, &modules::named(draft.scene, &self.ids)?);
+        let modules = devices::together(draft.scene, &modules::named(draft.scene, &self.ids)?);
 
         under_micro_inverter(draft.scene, &modules)?;
 

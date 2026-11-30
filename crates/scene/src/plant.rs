@@ -12,10 +12,9 @@ use sunreye_pv::{
     Wiring,
 };
 
-use crate::micro_inverters::{self, MicroInverter};
+use crate::devices::{self, Device};
 use crate::modules::sheet::Sheet;
 use crate::modules::{self, Orientation};
-use crate::optimizers::{self, Optimizer};
 use crate::scene::{Building, Scene};
 use crate::shading::{self, Solid};
 use crate::strings::{self, Limits, PvString};
@@ -72,11 +71,8 @@ fn micro_inverters(scene: &Scene, places: &BTreeMap<Id, usize>) -> Vec<PlantMicr
 
 /// The scene's micro-inverters with their types, in the plant's order: one whose type is gone is
 /// none of the plant's.
-pub fn micro_attached(scene: &Scene) -> impl Iterator<Item = (&MicroInverter, &MicroInverterType)> {
-    scene
-        .micro_inverters
-        .iter()
-        .filter_map(|micro| Some((micro, micro_inverters::datasheet(scene, micro.r#type)?)))
+pub fn micro_attached(scene: &Scene) -> impl Iterator<Item = (&Device, &MicroInverterType)> {
+    devices::attached(&scene.micro_inverters, &scene.micro_inverter_types)
 }
 
 /// The scene's AC circuits in its order, each naming its micro-inverters by their places among
@@ -147,11 +143,8 @@ fn optimizers(scene: &Scene, places: &BTreeMap<Id, usize>) -> Vec<PlantOptimizer
 
 /// The scene's optimizers with their types, in the plant's order: one whose type is gone is
 /// none of the plant's.
-pub fn attached(scene: &Scene) -> impl Iterator<Item = (&Optimizer, &OptimizerType)> {
-    scene
-        .optimizers
-        .iter()
-        .filter_map(|optimizer| Some((optimizer, optimizers::datasheet(scene, optimizer.r#type)?)))
+pub fn attached(scene: &Scene) -> impl Iterator<Item = (&Device, &OptimizerType)> {
+    devices::attached(&scene.optimizers, &scene.optimizer_types)
 }
 
 /// `string` as the plant's: its placed modules by their places among the plant's, or its typed

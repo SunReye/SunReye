@@ -4,6 +4,7 @@
 
 use serde::Serialize;
 
+use crate::devices::Kind as DeviceKind;
 use crate::ground::ObstacleKind;
 use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
@@ -130,25 +131,24 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
     elements
 }
 
-/// The optimizer and micro-inverter types of `scene`, each named by its maker and model, and its
-/// optimizers and micro-inverters.
+/// The device types of `scene`, each named by its maker and model, and its devices.
 fn devices(scene: &Scene) -> impl Iterator<Item = Element> + '_ {
-    let types = scene.optimizer_types.iter().map(|held| Element {
-        name: Some(format!("{} {}", held.datasheet.maker, held.datasheet.model)),
-        ..alone(held.id, Kind::OptimizerType)
-    });
-    let optimizers = scene.optimizers.iter();
+    DeviceKind::ALL.into_iter().flat_map(|kind| {
+        let (type_kind, device_kind) = match kind {
+            DeviceKind::Optimizer => (Kind::OptimizerType, Kind::Optimizer),
+            DeviceKind::MicroInverter => (Kind::MicroInverterType, Kind::MicroInverter),
+        };
+        let types = kind
+            .types(scene)
+            .into_iter()
+            .map(move |(id, datasheet)| Element {
+                name: Some(datasheet.name()),
+                ..alone(id, type_kind)
+            });
+        let devices = kind.devices(scene).iter();
 
-    let micro_types = scene.micro_inverter_types.iter().map(|held| Element {
-        name: Some(format!("{} {}", held.datasheet.maker, held.datasheet.model)),
-        ..alone(held.id, Kind::MicroInverterType)
-    });
-    let micros = scene.micro_inverters.iter();
-
-    types
-        .chain(optimizers.map(|optimizer| alone(optimizer.id, Kind::Optimizer)))
-        .chain(micro_types)
-        .chain(micros.map(|micro| alone(micro.id, Kind::MicroInverter)))
+        types.chain(devices.map(move |held| alone(held.id, device_kind)))
+    })
 }
 
 /// The strings and AC circuits of `scene`, each named.

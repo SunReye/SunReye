@@ -8,10 +8,11 @@ use parry3d_f64::math::Vector;
 use parry3d_f64::partitioning::TraversalAction;
 use parry3d_f64::query::Ray as Cast;
 
+use crate::devices::{self, Kind};
 use crate::flat::{self, NEAR};
 use crate::kept::{Kept, Surfaces};
 use crate::scene::{Building, Part, Scene};
-use crate::{Code, Id, Refusal, ac_circuits, micro_inverters, optimizers, roof};
+use crate::{Code, Id, Refusal, ac_circuits, roof};
 
 /// A ray in the scene: where it starts and the way it runs, x, y, z.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -125,10 +126,10 @@ pub fn struck(
         if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
             let mut hit = hit(building, ray, distance, owner);
 
-            hit.optimizer = optimizers::of(scene, hit.id)
+            hit.optimizer = devices::of(scene, Kind::Optimizer, hit.id)
                 .filter(|_| hit.kind == Struck::Module)
                 .map(|optimizer| optimizer.id);
-            hit.micro_inverter = micro_inverters::of(scene, hit.id)
+            hit.micro_inverter = devices::of(scene, Kind::MicroInverter, hit.id)
                 .filter(|_| hit.kind == Struck::Module)
                 .map(|micro| micro.id);
             hit.ac_circuit = hit

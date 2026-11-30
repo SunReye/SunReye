@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use sunreye_catalogue::modules::Datasheet;
 use sunreye_pv::{BatteryType, InverterLimits, InverterType, MpptInput, OptimizerType};
 
+use crate::devices::{self, Device, Kind};
 use crate::modules;
-use crate::optimizers::{self, Optimizer};
 use crate::roof::{self, Frame};
 use crate::scene::{Building, Scene};
 use crate::{Code, Id, Refusal};
@@ -195,10 +195,10 @@ pub fn wired_string(scene: &Scene, string: &PvString) -> Wired {
         (typed.cloned(), string.count.unwrap_or(0), plane)
     };
 
-    let optimized: Vec<&Optimizer> = string
+    let optimized: Vec<&Device> = string
         .modules
         .iter()
-        .filter_map(|&module| optimizers::of(scene, module))
+        .filter_map(|&module| devices::of(scene, Kind::Optimizer, module))
         .collect();
 
     Wired {
@@ -206,7 +206,7 @@ pub fn wired_string(scene: &Scene, string: &PvString) -> Wired {
         optimized: u32::try_from(optimized.len()).unwrap_or(u32::MAX),
         optimizer_type: optimized
             .first()
-            .and_then(|held| optimizers::datasheet(scene, held.r#type))
+            .and_then(|held| devices::datasheet(&scene.optimizer_types, held.r#type))
             .cloned(),
         id: string.id,
         name: string.name.clone(),

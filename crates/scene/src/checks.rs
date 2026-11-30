@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 use sunreye_pv::{Plan, Plant, PlantString, Warning, Wiring};
 
 use crate::ac_circuits;
-use crate::micro_inverters::MicroInverter;
-use crate::optimizers::Optimizer;
+use crate::devices::Device;
 use crate::scene::Scene;
 use crate::strings::{Limits, PvString};
 use crate::{Check, Code, Id, plant};
@@ -28,8 +27,8 @@ enum Subject {
 pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
     let plant = plant::wired(scene, profiles);
     let ids: Vec<Id> = scene.strings.iter().map(|string| string.id).collect();
-    let attached: Vec<&Optimizer> = plant::attached(scene).map(|(held, _)| held).collect();
-    let micro: Vec<&MicroInverter> = plant::micro_attached(scene).map(|(held, _)| held).collect();
+    let attached: Vec<&Device> = plant::attached(scene).map(|(held, _)| held).collect();
+    let micro: Vec<&Device> = plant::micro_attached(scene).map(|(held, _)| held).collect();
 
     Plan::compile(&plant)
         .warnings()
@@ -66,7 +65,7 @@ pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<Check> {
 
 /// Where an optimizer's check stands: beside the string its modules are in, its device and
 /// input, then the optimizer; by itself where they are in none.
-fn beside(scene: &Scene, optimizer: &Optimizer) -> (Option<u32>, Option<u32>, Vec<Id>) {
+fn beside(scene: &Scene, optimizer: &Device) -> (Option<u32>, Option<u32>, Vec<Id>) {
     let first = optimizer.modules.first().copied();
     let wired = first.and_then(|module| {
         let in_it = |string: &&PvString| string.modules.contains(&module);

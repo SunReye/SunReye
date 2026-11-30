@@ -1,5 +1,6 @@
 //! Meshes and derived values, worked out from the stored scene.
 
+use crate::devices::{self, Kind};
 use crate::flat::{self, Flat, NEAR};
 use crate::items::lying::{self, Lying};
 use crate::items::pane::FIELD;
@@ -9,7 +10,7 @@ use crate::modules::{self, ModuleField};
 use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
-use crate::{ac_circuits, micro_inverters, strings};
+use crate::{ac_circuits, strings};
 use crate::{polygon, posts};
 use sunreye_pv::{COLD, open_circuit_voltage};
 
@@ -49,8 +50,7 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
             }
 
             if let Some(string) = strung(scene, id)
-                .or_else(|| optimized(scene, id))
-                .or_else(|| micro_inverted(scene, id))
+                .or_else(|| devised(scene, id))
                 .or_else(|| circuited(scene, id))
             {
                 reading.derived.insert(id, string);
@@ -72,38 +72,31 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
     }
 }
 
-/// Optimizer or optimizer type `id` of `scene` as it is stored; none where it is neither.
-fn optimized(scene: &Scene, id: Id) -> Option<Derived> {
-    let typed = scene.optimizer_types.iter().find(|held| held.id == id);
-    let typed = typed.map(|held| Derived::OptimizerType {
-        datasheet: held.datasheet.clone(),
-    });
-
-    typed.or_else(|| {
-        let optimizer = scene.optimizers.iter().find(|held| held.id == id)?;
-
-        Some(Derived::Optimizer {
-            r#type: optimizer.r#type,
-            modules: optimizer.modules.clone(),
+/// Device or device type `id` of `scene` as it is stored; none where it is neither.
+fn devised(scene: &Scene, id: Id) -> Option<Derived> {
+    let optimizer = devices::datasheet(&scene.optimizer_types, id);
+    let micro = devices::datasheet(&scene.micro_inverter_types, id);
+    let typed = optimizer
+        .map(|datasheet| Derived::OptimizerType {
+            datasheet: datasheet.clone(),
         })
-    })
-}
-
-/// Micro-inverter or micro-inverter type `id` of `scene` as it is stored; none where it is
-/// neither.
-fn micro_inverted(scene: &Scene, id: Id) -> Option<Derived> {
-    let typed = scene.micro_inverter_types.iter().find(|held| held.id == id);
-    let typed = typed.map(|held| Derived::MicroInverterType {
-        datasheet: held.datasheet.clone(),
-    });
+        .or_else(|| {
+            micro.map(|datasheet| Derived::MicroInverterType {
+                datasheet: datasheet.clone(),
+            })
+        });
 
     typed.or_else(|| {
-        let micro = scene.micro_inverters.iter().find(|held| held.id == id)?;
+        let (kind, device) = devices::find(scene, id)?;
+        let (r#type, modules) = (device.r#type, device.modules.clone());
 
-        Some(Derived::MicroInverter {
-            r#type: micro.r#type,
-            modules: micro.modules.clone(),
-            ac_circuit: ac_circuits::of(scene, id),
+        Some(match kind {
+            Kind::Optimizer => Derived::Optimizer { r#type, modules },
+            Kind::MicroInverter => Derived::MicroInverter {
+                r#type,
+                modules,
+                ac_circuit: ac_circuits::of(scene, id),
+            },
         })
     })
 }
@@ -255,7 +248,8 @@ impl Reading {
                     at: module.at,
                     orientation: module.orientation,
                     string: strings::of(scene, module.id),
-                    micro_inverter: micro_inverters::of(scene, module.id).map(|micro| micro.id),
+                    micro_inverter: devices::of(scene, Kind::MicroInverter, module.id)
+                        .map(|micro| micro.id),
                     corner: placed.map(|placed| placed.0),
                     across: placed.map(|placed| placed.1),
                     up: placed.map(|placed| placed.2),
