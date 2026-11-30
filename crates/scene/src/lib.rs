@@ -25,6 +25,7 @@ mod landing;
 mod modules;
 mod nearby;
 mod ops;
+mod optimizers;
 mod pick;
 mod polygon;
 mod posts;

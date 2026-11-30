@@ -63,6 +63,8 @@ fn openings(engine: &Engine) -> Vec<(String, u64, u64, i64, bool)> {
             | Derived::GroundSurface { .. }
             | Derived::CarPlace { .. }
             | Derived::ModuleType { .. }
+            | Derived::OptimizerType { .. }
+            | Derived::Optimizer { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }

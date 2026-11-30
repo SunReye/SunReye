@@ -672,6 +672,14 @@
         ],
         "type": "object"
       },
+      "Conversion": {
+        "description": "Whether an optimizer only lowers its modules' voltage, or lowers and raises it.",
+        "enum": [
+          "buck",
+          "buckAndBoost"
+        ],
+        "type": "string"
+      },
       "CorrectionList": {
         "description": "Every MPPT input any layout version wires a string to.",
         "properties": {
@@ -2234,6 +2242,108 @@
         ],
         "type": "object"
       },
+      "OptimizerEntry": {
+        "additionalProperties": false,
+        "description": "One optimizer model (ADR 34): the type picking it adds. No profile reads an optimizer.",
+        "properties": {
+          "optimizer": {
+            "$ref": "#/components/schemas/OptimizerType"
+          }
+        },
+        "required": [
+          "optimizer"
+        ],
+        "type": "object"
+      },
+      "OptimizerInputs": {
+        "description": "Whether an optimizer's modules run in series into one tracker, or each has its own.",
+        "enum": [
+          "series",
+          "tracked"
+        ],
+        "type": "string"
+      },
+      "OptimizerType": {
+        "additionalProperties": false,
+        "description": "One optimizer model's datasheet values (ADR 34): it serves one, two or four modules.",
+        "properties": {
+          "conversion": {
+            "$ref": "#/components/schemas/Conversion"
+          },
+          "efficiency": {
+            "description": "Its weighted efficiency, in %.",
+            "format": "double",
+            "type": "number"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/OptimizerInputs",
+            "description": "How the inputs of one serving several modules run; one serving a module has one input."
+          },
+          "madeIn": {
+            "description": "The country of manufacture, ISO 3166-1 alpha-2, only where the datasheet states one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maker": {
+            "type": "string"
+          },
+          "makerCountry": {
+            "description": "The country of the maker's registered seat, ISO 3166-1 alpha-2.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maxInputCurrent": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxInputPower": {
+            "description": "Watts it takes in all.",
+            "format": "double",
+            "type": "number"
+          },
+          "maxInputVoltage": {
+            "description": "Volts and amperes of one input as the datasheet prints them: with inputs in series, the\nmodules' together.",
+            "format": "double",
+            "type": "number"
+          },
+          "maxOutputCurrent": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxOutputVoltage": {
+            "description": "Volts and amperes.",
+            "format": "double",
+            "type": "number"
+          },
+          "model": {
+            "type": "string"
+          },
+          "modulesServed": {
+            "description": "1, 2 or 4.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "maker",
+          "model",
+          "modulesServed",
+          "maxInputVoltage",
+          "maxInputCurrent",
+          "maxInputPower",
+          "maxOutputVoltage",
+          "maxOutputCurrent",
+          "conversion",
+          "inputs",
+          "efficiency"
+        ],
+        "type": "object"
+      },
       "Outcome": {
         "description": "How a write ended.",
         "enum": [
@@ -3134,7 +3244,7 @@
       },
       "Sheet": {
         "additionalProperties": false,
-        "description": "The models one maker's datasheet prints: a module sheet's power classes, or its inverters and\nbatteries.",
+        "description": "The models one maker's datasheet prints: a module sheet's power classes, or its inverters,\nbatteries and optimizers.",
         "properties": {
           "batteries": {
             "items": {
@@ -3158,6 +3268,12 @@
           "modules": {
             "items": {
               "$ref": "#/components/schemas/Datasheet"
+            },
+            "type": "array"
+          },
+          "optimizers": {
+            "items": {
+              "$ref": "#/components/schemas/OptimizerEntry"
             },
             "type": "array"
           },

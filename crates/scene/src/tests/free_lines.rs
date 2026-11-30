@@ -68,6 +68,8 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
@@ -89,6 +91,8 @@ fn roof(engine: &Engine) -> (Vec<(f64, f64)>, f64) {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }
@@ -444,6 +448,8 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         | Derived::CarPlace { .. }
         | Derived::Fence { .. }
         | Derived::ModuleType { .. }
+        | Derived::OptimizerType { .. }
+        | Derived::Optimizer { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
         | Derived::Module { .. }

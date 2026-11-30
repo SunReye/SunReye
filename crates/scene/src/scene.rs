@@ -9,6 +9,7 @@ use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::{Balcony, Chimney, ExistingPv, Opening, Window};
 use crate::modules::{ModuleField, ModuleType};
+use crate::optimizers::{self, Optimizer};
 use crate::strings::PvString;
 use crate::{LHouse, PlaceRoof};
 
@@ -27,6 +28,12 @@ pub struct Scene {
     /// The module types its fields are of, by value (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub module_types: Vec<ModuleType>,
+    /// The optimizer types its optimizers are of, by value (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub optimizer_types: Vec<optimizers::Type>,
+    /// The optimizers on its modules (ADR 34).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub optimizers: Vec<Optimizer>,
     /// The strings, which the core derives its rows from (ADR 34).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub strings: Vec<PvString>,
@@ -353,6 +360,8 @@ impl Scene {
         let ground = self.ground.iter().flat_map(OnGround::ids);
 
         let types = self.module_types.iter().map(|module_type| module_type.id);
+        let optimizer_types = self.optimizer_types.iter().map(|held| held.id);
+        let optimizers = self.optimizers.iter().map(|optimizer| optimizer.id);
         let strings = self.strings.iter().map(|string| string.id);
 
         self.buildings
@@ -360,6 +369,8 @@ impl Scene {
             .flat_map(Building::ids)
             .chain(ground)
             .chain(types)
+            .chain(optimizer_types)
+            .chain(optimizers)
             .chain(strings)
             .collect()
     }

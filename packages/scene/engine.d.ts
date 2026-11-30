@@ -237,6 +237,8 @@ export type ElementKind =
   | "carPlace"
   | "fence"
   | "moduleType"
+  | "optimizerType"
+  | "optimizer"
   | "moduleField"
   | "module"
   | "string";
@@ -256,7 +258,9 @@ export interface Element {
   /** An opening's, an obstacle's: which it is. */
   readonly opening?: OpeningKind;
   readonly obstacle?: ObstacleKind;
-  /** A building's name, where it has one; a module type's; a string's. */
+  /** A building's name, where it has one; a module type's; an optimizer type's, its maker and
+   * model; a string's. An optimizer, an optimizer type and a string name themselves as their
+   * building. */
   readonly name?: string;
   /** A module's: the field it is in. */
   readonly field?: Id;

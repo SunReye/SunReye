@@ -1,15 +1,32 @@
-// Modules and strings (ADR 34): the operations that add module types, lay modules and add
-// strings, and what the engine reads of them beside `Derived` in `engine.d.ts`.
+// Modules, optimizers and strings (ADR 34): the operations that add module and optimizer types,
+// lay modules, attach optimizers and add strings, and what the engine reads of them beside
+// `Derived` in `engine.d.ts`.
 
-import type { Datasheet } from "./schema.d.ts";
+import type { Datasheet, OptimizerType } from "./schema.d.ts";
 import type { Position } from "./engine.d.ts";
 import type { Carrier, Id, Orientation } from "./names.d.ts";
 
-/** A type copied by value into the document: a module type, from the core's library or the
- * catalogue, or typed by hand. One a datasheet would not print is refused (`invalid_number`). */
+/** A type copied by value into the document: a module or an optimizer type, from the core's
+ * library or the catalogue, or typed by hand. One a datasheet would not print is refused
+ * (`invalid_number`); an optimizer serves 1, 2 or 4 modules. */
 export interface AddType {
   readonly op: "addType";
-  readonly type: { readonly kind: "module" } & Datasheet;
+  readonly type:
+    | ({ readonly kind: "module" } & Datasheet)
+    | ({ readonly kind: "optimizer" } & OptimizerType);
+}
+
+/** Groups modules in the order given into optimizers of as many as `type` serves, each with its
+ * own id, which `created` names in order; one step. Refused whole: a count no multiple of what
+ * it serves (`modules_left_over`, the modules over), a module that has one already
+ * (`module_has_device`), or one optimizer's modules in two strings, or in a string and in none
+ * (`across_strings`, its modules). `type` names an optimizer type the document carries
+ * (`wrong_kind` for another). */
+export interface Attach {
+  readonly op: "attach";
+  /** Modules. */
+  readonly ids: readonly Id[];
+  readonly type: Id;
 }
 
 /** Lays a row of modules on a roof face: along its across or up, whichever the drag from `start`
@@ -110,13 +127,38 @@ export interface AutoString {
   readonly face: Id;
 }
 
-export type ModuleOperation = AddType | LayRow | FillFace | AddString | Wire | Unwire | AutoString;
+export type ModuleOperation =
+  | AddType
+  | Attach
+  | LayRow
+  | FillFace
+  | AddString
+  | Wire
+  | Unwire
+  | AutoString;
 
 /** A module type, as the document carries it. `delete` with its id is refused while a field or a
  * string is of it (`type_in_use`, naming them). */
 export interface ModuleTypeValues {
   readonly kind: "moduleType";
   readonly datasheet: Datasheet;
+}
+
+/** An optimizer type, as the document carries it. `delete` with its id is refused while an
+ * optimizer is of it (`type_in_use`, naming them). */
+export interface OptimizerTypeValues {
+  readonly kind: "optimizerType";
+  readonly datasheet: OptimizerType;
+}
+
+/** An optimizer: drawn as a marker on its modules, never placed on its own. Its modules sit in
+ * one string, or all in none: wiring or unwiring one wires or unwires them all. `delete` with its
+ * id leaves its modules; a module deleted takes it, leaving its others without one. */
+export interface OptimizerValues {
+  readonly kind: "optimizer";
+  readonly optimizerType: Id;
+  /** As many as its type serves, in the order attached. */
+  readonly modules: readonly Id[];
 }
 
 /** A module field: a plain group of modules of one type on one carrier. It exists only while it
@@ -193,4 +235,10 @@ export interface ProfileLimits {
   }[];
 }
 
-export type ModuleDerived = ModuleTypeValues | ModuleFieldValues | ModuleValues | StringValues;
+export type ModuleDerived =
+  | ModuleTypeValues
+  | OptimizerTypeValues
+  | OptimizerValues
+  | ModuleFieldValues
+  | ModuleValues
+  | StringValues;

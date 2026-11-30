@@ -48,7 +48,7 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
                     .insert(id, Derived::ModuleType { datasheet });
             }
 
-            if let Some(string) = strung(scene, id) {
+            if let Some(string) = strung(scene, id).or_else(|| optimized(scene, id)) {
                 reading.derived.insert(id, string);
 
                 return false;
@@ -66,6 +66,23 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
             ids: unknown,
         })
     }
+}
+
+/// Optimizer or optimizer type `id` of `scene` as it is stored; none where it is neither.
+fn optimized(scene: &Scene, id: Id) -> Option<Derived> {
+    let typed = scene.optimizer_types.iter().find(|held| held.id == id);
+    let typed = typed.map(|held| Derived::OptimizerType {
+        datasheet: held.datasheet.clone(),
+    });
+
+    typed.or_else(|| {
+        let optimizer = scene.optimizers.iter().find(|held| held.id == id)?;
+
+        Some(Derived::Optimizer {
+            optimizer_type: optimizer.optimizer_type,
+            modules: optimizer.modules.clone(),
+        })
+    })
 }
 
 /// String `id` of `scene` as it is stored; none where it is none.

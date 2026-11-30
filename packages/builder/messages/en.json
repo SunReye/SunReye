@@ -330,7 +330,7 @@
   "editor_refusal_crossed_setback": "A module would cross the setback.",
   "editor_refusal_no_module_type": "Pick a module type first.",
   "editor_refusal_overlapping_module": "Modules keep 2 cm apart.",
-  "editor_refusal_type_in_use": "Modules or strings of this type are still there.",
+  "editor_refusal_type_in_use": "Modules, optimizers or strings of this type are still there.",
   "editor_refusal_invalid_key": "The document's key may not be blank and has at most 64 characters.",
   "editor_refusal_scene_wired": "This string's count, tilt, azimuth and type come from its placed modules.",
   "editor_strings": "Strings",
@@ -377,5 +377,8 @@
   "editor_module_string_none": "No string",
   "editor_module_string_new": "New string",
   "editor_wire_unwired_select": "Select the modules in no string",
-  "editor_wire_auto_face": "Auto-string roof face {number} ({count} modules)"
+  "editor_wire_auto_face": "Auto-string roof face {number} ({count} modules)",
+  "editor_refusal_modules_left_over": "These modules are left over: the type serves another number per device.",
+  "editor_refusal_module_has_device": "These modules already have an optimizer or a micro-inverter.",
+  "editor_refusal_across_strings": "An optimizer's modules sit in one string, or all in none."
 }

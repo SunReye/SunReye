@@ -66,6 +66,8 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::CarPlace { .. }
             | Derived::Fence { .. }
             | Derived::ModuleType { .. }
+            | Derived::OptimizerType { .. }
+            | Derived::Optimizer { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
             | Derived::Module { .. }
