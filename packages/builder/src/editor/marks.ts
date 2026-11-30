@@ -1,9 +1,9 @@
 // What is drawn over the model (#930, ADR 35 Look): Rectangle's outline on the ground, the
 // outlines of what picking names, drawn through it, a module's round its panel, and the roof a selected face keeps free of
-// modules (#957), Wire's strings (#960), with the handles' and drawings' groups. All of
+// modules (#957), Lay row's ghost (#966), Wire's strings (#960), with the handles' and drawings' groups. All of
 // them are overlays: out of the model's shadows and its occlusion, and drawn after it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
-import type { Id, Triangle } from "@sunreye/scene";
+import type { Id, Landed, Triangle } from "@sunreye/scene";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -17,6 +17,7 @@ import {
 } from "three";
 import { cssColour } from "../scene/backdrop.ts";
 import { asOverlay } from "../scene/overlays.ts";
+import { GhostDraw } from "./ghost-draw.ts";
 import { KeptShade } from "./kept-shade.ts";
 import type { Outline } from "./picking.ts";
 import type { Shown } from "./mode.ts";
@@ -55,6 +56,7 @@ export class Marks {
   readonly #solids: ReadonlyMap<Id, Mesh>;
   readonly #modules: ModuleDraw;
   readonly #shade = new KeptShade();
+  readonly #ghost = new GhostDraw();
   readonly #wires: WireDraw;
 
   /** Marks over the `solids` and `modules` of the model, beside `others`, the handles' and
@@ -70,6 +72,7 @@ export class Marks {
       this.#rectangle,
       this.#group,
       this.#shade.mesh,
+      this.#ghost.mesh,
       this.#wires.group,
       ...others,
     ].map((object) => asOverlay(object));
@@ -94,6 +97,11 @@ export class Marks {
   /** Shades the roof a selected face keeps free; none hides it. */
   shade(triangles: readonly Triangle[] | undefined): void {
     this.#shade.show(triangles);
+  }
+
+  /** Lay row's ghost; none hides it. */
+  ghost(ghost?: Landed): void {
+    this.#ghost.show(ghost);
   }
 
   /** Wire's `strings`, tinted and their wiring order drawn, and the modules `toWire` outlined;
@@ -153,6 +161,7 @@ export class Marks {
   dispose(): void {
     this.#wires.dispose();
     this.#shade.dispose();
+    this.#ghost.dispose();
     this.#outlined = NO_OUTLINE;
     this.trace();
     this.#rectangle.geometry.dispose();

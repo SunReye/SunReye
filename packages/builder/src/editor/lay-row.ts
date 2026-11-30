@@ -2,10 +2,11 @@
 // it begins a drag of a row from there, each move shows the row to where the pointer is on the
 // roof, and the release lays it as one undo step; a tap lays one module. A refused preview keeps
 // the last valid row. Without a face selected a click selects what it strikes, as Select's does.
+// Before a press a mouse or pen over the face shows the ghost, read from `landing` (#966).
 import type { Id, Operation, Orientation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import { faceUnder } from "./roof.ts";
-import { NOTHING, type ChosenMode, type Desk, type Pointed } from "./mode.ts";
+import { NOTHING, type ChosenMode, type Desk, type Pointed, type Shown } from "./mode.ts";
 
 type Place = readonly [number, number];
 
@@ -72,33 +73,59 @@ function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
   return desk.drag.begin(rowOf(row, start)) ? row : undefined;
 }
 
+/** The ghost under a mouse or pen moving over the selected face, or a module on it: where a tap
+ * there would lay its module (ADR 31 *The ghost*); none anywhere else, or for a finger. */
+function ghostOf({ phase, kind, ray }: Pointed, desk: Desk): Shown {
+  const face = phase !== "move" || kind === "touch" ? undefined : faceOf(desk);
+
+  if (face === undefined) return NOTHING;
+
+  const hit = desk.reads.pick(ray);
+
+  if (hit === null || "refused" in hit || faceUnder(desk.reads, hit.id) !== face) return NOTHING;
+
+  const orientation = desk.orientationOn(face);
+
+  const landed = desk.reads.landing({
+    face,
+    at: [hit.at[0], hit.at[2]],
+    ...(orientation !== undefined && { orientation }),
+  });
+
+  return "corner" in landed ? { ghost: landed } : NOTHING;
+}
+
+/** A move, release or cancel of the pointer holding `held`: the row shown to where it is, or
+ * laid, or taken back. The row still held. */
+function followed(held: Held, input: Pointed, desk: Desk): Held | undefined {
+  if (input.phase === "move") {
+    const end = struck(input.ray, desk);
+
+    if (end !== undefined) desk.drag.preview(rowOf(held, end));
+
+    return held;
+  }
+
+  if (input.phase === "up") desk.drag.commit();
+  else desk.drag.cancel();
+
+  return undefined;
+}
+
 export function layRow(): ChosenMode {
   /** The row a pointer holds; none outside a drag. */
   let held: Held | undefined;
+  let shown: Shown = NOTHING;
 
   return {
     pointer: (input, desk) => {
       if (input.phase === "down") {
+        shown = NOTHING;
+
         // A second pointer while a row is held lays nothing of its own.
         if (input.button === 0 && held === undefined) held = pressed(input, desk);
-
-        return;
-      }
-
-      if (held?.id !== input.id) return;
-
-      if (input.phase === "move") {
-        const end = struck(input.ray, desk);
-
-        if (end !== undefined) desk.drag.preview(rowOf(held, end));
-
-        return;
-      }
-
-      held = undefined;
-
-      if (input.phase === "up") desk.drag.commit();
-      else desk.drag.cancel();
+      } else if (held === undefined) shown = ghostOf(input, desk);
+      else if (held.id === input.id) held = followed(held, input, desk);
     },
     escape: (desk) => {
       if (held === undefined) return false;
@@ -108,6 +135,11 @@ export function layRow(): ChosenMode {
 
       return true;
     },
-    shown: NOTHING,
+    forget: () => {
+      shown = NOTHING;
+    },
+    get shown() {
+      return shown;
+    },
   };
 }

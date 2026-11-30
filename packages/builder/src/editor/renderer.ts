@@ -90,6 +90,7 @@ export class Renderer {
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#model.modules.select(look.outline?.selected ?? NONE);
     this.#marks.shade(look.keptFree);
+    this.#marks.ghost(look.ghost);
     this.#marks.wire(look.mode === "wire" ? look.wiring?.strings : undefined, look.toWire);
     lens.position.set(...eye);
     lens.up.set(...up);

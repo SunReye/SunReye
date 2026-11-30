@@ -1,6 +1,6 @@
 // What a mode is to the editor's controller (ADR 31, #908 Modes): one small state machine, made
 // anew each time its mode is chosen, that says what a press, a move and a release do.
-import type { Engine, Id, Orientation } from "@sunreye/scene";
+import type { Engine, Id, Landed, Orientation } from "@sunreye/scene";
 import type { Box } from "./box.ts";
 import type { Filter, Mode, Picked } from "./filter.ts";
 import type { Camera, Canvas, Pixel, Ray, Vec3 } from "./camera.ts";
@@ -52,6 +52,8 @@ export interface Shown {
   readonly values?: Values;
   /** The modules a held press lifted: a drag now moves them (ADR 31 *Holding a module*). */
   readonly lifted?: readonly Id[];
+  /** Lay row's ghost: where a tap under the pointer would lay its module (ADR 31). */
+  readonly ghost?: Landed;
   /** A press waits to lift a module: the host ticks until it does or is let go. */
   readonly waiting?: true;
   /** How far a Move drag has moved the selection, x and z: the gizmo follows it. */
@@ -114,7 +116,7 @@ export interface Desk {
   /** One-step edits: refused, one changes nothing. */
   readonly steps: Readonly<Steps>;
   /** The engine's reads, as it answers them: nothing is picked or kept. */
-  readonly reads: Pick<Readonly<Engine>, "pick" | "nearby" | "read">;
+  readonly reads: Pick<Readonly<Engine>, "pick" | "nearby" | "read" | "landing">;
   /** The buildings the engine holds, and the building an element is of. */
   readonly known: Pick<Known, "buildings" | "buildingOf" | "elements">;
   /** The string the Strings level has picked: Wire offers it first. */
