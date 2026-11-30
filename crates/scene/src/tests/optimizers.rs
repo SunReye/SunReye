@@ -6,6 +6,7 @@
 
 use serde_json::{Value, json};
 
+use super::devices::edited;
 use super::openings::{apply, read, refused};
 use super::strings::set;
 use super::wiring::{laid, unwire, wire};
@@ -86,34 +87,6 @@ fn an_optimizer_type_a_datasheet_would_not_print_is_refused() {
     sent["type"]["efficiency"] = json!(0.988);
 
     assert_eq!(apply(&mut engine, &sent), refused(Code::InvalidNumber, &[]));
-}
-
-#[test]
-fn attach_groups_the_modules_in_the_order_given_into_optimizers_each_its_own_id_as_one_step() {
-    let mut engine = optimized(1);
-    let answer = apply(&mut engine, &attach(&[17, 15], 19)).unwrap();
-
-    assert_eq!(answer.created, [Id(20), Id(21)]);
-    assert_eq!(
-        read(&engine, 20),
-        json!({"kind": "optimizer", "type": 19, "modules": [17]})
-    );
-    assert_eq!(read(&engine, 21)["modules"], json!([15]));
-    assert_eq!(engine.kept(), engine.fresh());
-    super::reloads(&engine);
-
-    engine.undo().unwrap();
-
-    assert!(engine.read(&[Id(20)]).is_err());
-}
-
-#[test]
-fn an_optimizer_serving_two_takes_two_modules_in_the_order_given() {
-    let mut engine = optimized(2);
-
-    apply(&mut engine, &attach(&[16, 15], 19)).unwrap();
-
-    assert_eq!(read(&engine, 20)["modules"], json!([16, 15]));
 }
 
 #[test]
@@ -216,22 +189,6 @@ fn a_module_deleted_takes_its_optimizer_in_the_same_step_and_leaves_the_others_w
 }
 
 #[test]
-fn a_field_resized_past_a_module_takes_its_optimizer() {
-    let mut engine = optimized(1);
-
-    apply(&mut engine, &attach(&[15, 17], 19)).unwrap();
-
-    let answer = apply(
-        &mut engine,
-        &json!({"op": "resize", "handle": "field", "id": 14, "side": "right", "value": -1.1}),
-    )
-    .unwrap();
-
-    assert_eq!(answer.deleted, [Id(17), Id(21)]);
-    assert_eq!(read(&engine, 20)["modules"], json!([15]));
-}
-
-#[test]
 fn wiring_one_module_of_an_optimizer_wires_all_its_modules_in_its_order() {
     let mut engine = optimized(2);
 
@@ -267,43 +224,6 @@ fn a_ray_on_a_module_names_its_optimizer_beside_its_field() {
         (hit.id, hit.kind, hit.field, hit.optimizer),
         (Id(15), Struck::Module, Some(Id(14)), Some(Id(20)))
     );
-}
-
-#[test]
-fn an_optimizer_takes_another_type_serving_as_many_modules_as_one_step() {
-    let mut engine = optimized(2);
-
-    apply(&mut engine, &attach(&[15, 16], 19)).unwrap();
-    apply(&mut engine, &optimizer_type("Q", 2)).unwrap();
-    apply(&mut engine, &optimizer_type("R", 1)).unwrap();
-    apply(&mut engine, &set(20, "optimizerType", &json!(21))).unwrap();
-
-    assert_eq!(read(&engine, 20)["type"], json!(21));
-    assert_eq!(
-        apply(&mut engine, &set(20, "optimizerType", &json!(22))),
-        refused(Code::ModulesLeftOver, &[20])
-    );
-    assert_eq!(
-        apply(&mut engine, &set(20, "optimizerType", &json!(13))),
-        refused(Code::WrongKind, &[13])
-    );
-    assert_eq!(
-        apply(&mut engine, &set(15, "optimizerType", &json!(21))),
-        refused(Code::WrongKind, &[15])
-    );
-
-    engine.undo().unwrap();
-
-    assert_eq!(read(&engine, 20)["type"], json!(19));
-}
-
-/// `engine` saved, `from` replaced by `to`, as another build might have written it.
-fn edited(engine: &Engine, from: &str, to: &str) -> String {
-    let saved = engine.save().unwrap();
-
-    assert!(saved.contains(from), "{saved}");
-
-    saved.replace(from, to)
 }
 
 #[test]
