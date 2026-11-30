@@ -3,7 +3,7 @@
 // the strings one selected module may join.
 import type { Datasheet, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { Level } from "./levels.ts";
-import type { Optimizing, Row, Wiring } from "./listing.ts";
+import type { DevicesShown, Row, Wiring } from "./listing.ts";
 import type { Measured } from "./measures.ts";
 import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
@@ -48,7 +48,7 @@ export interface Shell extends Saving {
   readonly laying: Offers["laying"];
   /** The roof faces of the modules a refused Save named, each with how many. */
   readonly misplaced?: readonly FaceCount[];
-  readonly optimizing: Optimizing;
+  readonly devices: DevicesShown;
 }
 
 /** The roof the one roof face `inspected` keeps free; none for anything else. */

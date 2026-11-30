@@ -49,18 +49,18 @@ test("a module under an optimizer is marked, and none once it has none", () => {
     renderer.show(done(engine.apply(operation)));
 
   renderer.show(done(engine.apply({ op: "attach", ids: [16], type: 18 })));
-  renderer.look({ camera: OPENING, optimizing: { optimizer: { marked: [] } } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   const unmarked = drawn();
 
-  renderer.look({ camera: OPENING, optimizing: { optimizer: { marked: [16] } } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [16] } } });
   played();
 
   // Beside what was drawn before, one more instanced draw: the one module's marker.
   expect(drawn().difference(unmarked)).toEqual(new Set([1]));
 
-  renderer.look({ camera: OPENING, optimizing: { optimizer: { marked: [] } } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   expect(drawn()).toEqual(unmarked);
@@ -80,18 +80,18 @@ test("a module under a micro-inverter is marked by a draw of its own, apart from
     renderer.show(done(engine.apply(operation)));
 
   renderer.show(done(engine.apply({ op: "attach", ids: [16], type: 18 })));
-  renderer.look({ camera: OPENING, optimizing: { optimizer: { marked: [] } } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   const unmarked = drawn();
 
-  renderer.look({ camera: OPENING, optimizing: { microInverter: { marked: [16] } } });
+  renderer.look({ camera: OPENING, devices: { microInverter: { marked: [16] } } });
   played();
 
   // Beside what was drawn before, one more instanced draw: the one module's marker.
   expect(drawn().difference(unmarked)).toEqual(new Set([1]));
 
-  renderer.look({ camera: OPENING, optimizing: { optimizer: { marked: [] } } });
+  renderer.look({ camera: OPENING, devices: { optimizer: { marked: [] } } });
   played();
 
   expect(drawn()).toEqual(unmarked);

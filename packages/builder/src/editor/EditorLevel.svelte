@@ -36,8 +36,8 @@
   <EditorDeviceTypes
     title={m.editor_optimizer_types()}
     none={m.editor_optimizer_types_none()}
-    types={view.optimizing.optimizer.types}
-    library={view.optimizing.optimizer.library}
+    types={view.devices.optimizer.types}
+    library={view.devices.optimizer.library}
     form={OPTIMIZER_FORM}
     entry={(optimizerType) => ({ optimizerType })}
     {onenter}
@@ -45,8 +45,8 @@
   <EditorDeviceTypes
     title={m.editor_micro_inverter_types()}
     none={m.editor_micro_inverter_types_none()}
-    types={view.optimizing.microInverter.types}
-    library={view.optimizing.microInverter.library}
+    types={view.devices.microInverter.types}
+    library={view.devices.microInverter.library}
     form={MICRO_INVERTER_FORM}
     entry={(microInverterType) => ({ microInverterType })}
     {onenter}

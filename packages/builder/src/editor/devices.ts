@@ -27,7 +27,7 @@ export interface Held {
   readonly types: readonly TypeRow[];
 }
 
-export type Optimized = { readonly [Kind in DeviceKind]: Held };
+export type DevicesHeld = { readonly [Kind in DeviceKind]: Held };
 
 /** Each kind's datasheet. */
 interface Sheets {
@@ -45,12 +45,12 @@ export interface KindShown<Type> {
   readonly marked: readonly Id[];
 }
 
-export type Optimizing = { readonly [Kind in DeviceKind]: KindShown<Sheets[Kind]> } & {
+export type DevicesShown = { readonly [Kind in DeviceKind]: KindShown<Sheets[Kind]> } & {
   /** The one module, optimizer or micro-inverter selected; none for anything else. */
-  readonly one?: Optimized;
+  readonly one?: DevicesHeld;
 };
 
-export interface Optimizable {
+export interface DeviceReach {
   readonly engine: Pick<Engine, "read">;
   /** The library's optimizer types: the catalogue's. */
   readonly optimizers?: readonly OptimizerType[] | undefined;
@@ -68,21 +68,21 @@ const EMPTY: KindShown<never> = { types: [], library: [], marked: [] };
 /** What is shown of optimizers and micro-inverters, made again only once the elements, the
  * selection or the level changed, and never while a drag runs, whose previews would read the
  * elements at every one. */
-export class Optimizers {
-  readonly #reach: Optimizable;
+export class Devices {
+  readonly #reach: DeviceReach;
   readonly #picks: Picks;
   readonly #running: () => boolean;
   #of: readonly unknown[] = [];
-  #shown: Optimizing = { optimizer: EMPTY, microInverter: EMPTY };
+  #shown: DevicesShown = { optimizer: EMPTY, microInverter: EMPTY };
 
-  constructor(reach: Optimizable, picks: Picks, running: () => boolean) {
+  constructor(reach: DeviceReach, picks: Picks, running: () => boolean) {
     this.#reach = reach;
     this.#picks = picks;
     this.#running = running;
   }
 
   /** On the Modules level where `modules`. Made first as the scene opens, before a drag can run. */
-  shown(modules: boolean): Optimizing {
+  shown(modules: boolean): DevicesShown {
     if (this.#of.length > 0 && this.#running()) return this.#shown;
 
     const { elements } = this.#picks.known;
@@ -101,7 +101,7 @@ export class Optimizers {
     elements: readonly Element[],
     inspected: readonly Inspected[],
     modules: boolean,
-  ): Optimizing {
+  ): DevicesShown {
     const rows = rowsOf(readKinds(this.#reach.engine, elements, KINDS));
     const one = oneOf(inspected, rows);
 
@@ -189,7 +189,7 @@ const held = (
 };
 
 /** The one module, optimizer or micro-inverter `inspected`, and the types it may take. */
-function oneOf(inspected: readonly Inspected[], rows: Rows): Optimized | undefined {
+function oneOf(inspected: readonly Inspected[], rows: Rows): DevicesHeld | undefined {
   const [one, ...more] = inspected;
 
   if (one === undefined || more.length > 0) return undefined;

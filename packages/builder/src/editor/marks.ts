@@ -120,7 +120,7 @@ export class Marks {
 
   /** A marker on each module `marked`, under an optimizer, and one of another look on each
    * `micro`, under a micro-inverter. */
-  optimize(marked: readonly Id[], micro: readonly Id[]): void {
+  markDevices(marked: readonly Id[], micro: readonly Id[]): void {
     this.#optimizers.draw(marked);
     this.#micros.draw(micro);
   }

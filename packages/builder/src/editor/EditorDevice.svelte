@@ -10,17 +10,17 @@
   import { m } from "../paraglide/messages.js";
   import type { Action, Entry } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
-  import type { DeviceKind, Held, Optimized } from "./optimizing.ts";
+  import type { DeviceKind, Held, DevicesHeld } from "./devices.ts";
 
   let {
     one,
-    optimized,
+    devices,
     onenter,
     onact,
   }: {
     /** The module, optimizer or micro-inverter selected. */
     one: { readonly id: number; readonly kind: string };
-    optimized: Optimized | undefined;
+    devices: DevicesHeld | undefined;
     onenter: (entry: Entry) => void;
     onact: (action: Action) => void;
   } = $props();
@@ -66,23 +66,23 @@
   const module = $derived(one.kind === "module");
 
   /** The kind of the device on it, where one is. */
-  const on = $derived(KINDS.find((kind) => optimized?.[kind].device !== undefined));
+  const on = $derived(KINDS.find((kind) => devices?.[kind].device !== undefined));
 
   const sections = $derived.by((): Section[] => {
-    if (optimized === undefined) return [];
+    if (devices === undefined) return [];
 
     const sectionOf = (kind: DeviceKind): Section => ({
       property: WORDS[kind].property,
       title: module ? WORDS[kind].module() : WORDS[kind].device(),
       none: WORDS[kind].none(),
-      held: optimized[kind],
+      held: devices[kind],
     });
 
     if (!module) return [sectionOf(on ?? "optimizer")];
 
     // A module has one device: the kind it has, else each kind there is a type of.
     return KINDS.flatMap((kind) =>
-      (on === undefined ? optimized[kind].types.length > 0 : kind === on) ? [sectionOf(kind)] : [],
+      (on === undefined ? devices[kind].types.length > 0 : kind === on) ? [sectionOf(kind)] : [],
     );
   });
 
@@ -117,7 +117,7 @@
     }}
   />
 {/each}
-{#if !module && optimized !== undefined}
+{#if !module && devices !== undefined}
   <Button
     variant="outline"
     size="sm"

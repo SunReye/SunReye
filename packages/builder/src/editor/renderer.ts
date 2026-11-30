@@ -87,9 +87,9 @@ export class Renderer {
       look.mode === "wire" ? look.wiring : undefined,
       look.toWireModules ?? look.toWire,
     );
-    this.#marks.optimize(
-      look.optimizing?.optimizer?.marked ?? NONE,
-      look.optimizing?.microInverter?.marked ?? NONE,
+    this.#marks.markDevices(
+      look.devices?.optimizer?.marked ?? NONE,
+      look.devices?.microInverter?.marked ?? NONE,
     );
   }
 

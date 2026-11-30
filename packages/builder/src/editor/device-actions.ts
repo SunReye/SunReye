@@ -5,7 +5,7 @@
 import type { Answer, Engine, Hit, Id, Refused } from "@sunreye/scene";
 import { pickedBy, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
-import type { DeviceKind } from "./optimizing.ts";
+import type { DeviceKind } from "./devices.ts";
 import { readKinds } from "./read-kinds.ts";
 
 /** Attaches the modules acted on to devices of type `id`. */

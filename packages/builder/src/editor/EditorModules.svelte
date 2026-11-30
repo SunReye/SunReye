@@ -21,7 +21,7 @@
     fill,
     laying,
     restring,
-    optimized,
+    devices,
     onenter,
     onact,
   }: {
@@ -35,7 +35,7 @@
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
     /** The module, optimizer or micro-inverter selected: its device and the types it may take. */
-    optimized?: View["optimizing"]["one"];
+    devices?: View["devices"]["one"];
     onenter: (entry: Entry) => void;
     onact: (action: Action) => void;
   } = $props();
@@ -94,7 +94,7 @@
       onchoose={strung}
     />
   {/if}
-  <EditorDevice {one} {optimized} {onenter} {onact} />
+  <EditorDevice {one} {devices} {onenter} {onact} />
   {@render button(m.editor_module_remove(), "delete")}
 {:else if values?.kind === "moduleField"}
   <EditorChoice

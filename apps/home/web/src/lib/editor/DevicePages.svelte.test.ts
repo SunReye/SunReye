@@ -32,7 +32,7 @@ const MICRO_TYPES = [
   { id: 22, name: "Maker N1", served: 1 },
 ];
 
-/** EditorModules on module 15, its device as `optimized`, noting what it enters. */
+/** EditorModules on module 15, its devices as `devices`, noting what it enters. */
 async function modulePage(held: {
   readonly optimizer?: { readonly device: number; readonly type: number };
   readonly microInverter?: { readonly device: number; readonly type: number };
@@ -45,7 +45,7 @@ async function modulePage(held: {
     fill: undefined,
     laying: { orientation: "portrait", gap: 0.02, alignment: "lowerLeft", keepOut: 0 },
     restring: undefined,
-    optimized: {
+    devices: {
       optimizer: { ...held.optimizer, types: held.microInverter === undefined ? TYPES : [] },
       microInverter: {
         ...held.microInverter,

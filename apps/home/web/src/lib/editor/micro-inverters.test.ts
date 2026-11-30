@@ -62,28 +62,28 @@ test("in Select the Modules level lists the document's micro-inverter types and 
 
   editor.act("level.modules");
 
-  expect(editor.view.optimizing.microInverter.types).toEqual([
+  expect(editor.view.devices.microInverter.types).toEqual([
     { id: 14, name: "Maker M1", served: 1 },
   ]);
-  expect(editor.view.optimizing.microInverter.library).toEqual([M2]);
+  expect(editor.view.devices.microInverter.library).toEqual([M2]);
 
   calls.length = 0;
   editor.enter({ microInverterType: M2 });
 
   expect(applied(calls)).toEqual([{ op: "addType", type: { kind: "microInverter", ...M2 } }]);
-  expect(editor.view.optimizing.microInverter.types.map(({ name }) => name)).toEqual([
+  expect(editor.view.devices.microInverter.types.map(({ name }) => name)).toEqual([
     "Maker M1",
     "Maker M2",
   ]);
-  expect(editor.view.optimizing.microInverter.library).toEqual([]);
+  expect(editor.view.devices.microInverter.library).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 
-  expect(editor.view.optimizing.microInverter.library).toEqual([M2]);
+  expect(editor.view.devices.microInverter.library).toEqual([M2]);
 
   editor.enter({ deleteType: 14 });
 
-  expect(editor.view.optimizing.microInverter.types).toEqual([]);
+  expect(editor.view.devices.microInverter.types).toEqual([]);
 });
 
 test("in Select the menu on modules selected offers each micro-inverter type, one attached as one undo step", () => {
@@ -104,13 +104,13 @@ test("in Select the menu on modules selected offers each micro-inverter type, on
   expect(applied(calls)).toEqual([{ op: "attach", ids: [15, 16], type: 19 }]);
   expect(microsOf(engine)).toEqual([{ kind: "microInverter", type: 19, modules: [15, 16] }]);
   // Each drawn with a marker of its own, no optimizer's.
-  expect(editor.view.optimizing.microInverter.marked).toEqual([15, 16]);
-  expect(editor.view.optimizing.optimizer.marked).toEqual([]);
+  expect(editor.view.devices.microInverter.marked).toEqual([15, 16]);
+  expect(editor.view.devices.optimizer.marked).toEqual([]);
 
   key(editor, "z", { ctrl: true });
 
   expect(microsOf(engine)).toEqual([]);
-  expect(editor.view.optimizing.microInverter.marked).toEqual([]);
+  expect(editor.view.devices.microInverter.marked).toEqual([]);
 });
 
 test("in Select the menu on a module under a micro-inverter offers removing it, its modules kept", () => {
@@ -148,7 +148,7 @@ test("in Select a module's page shows its micro-inverter and takes it off", () =
   clickAt(editor, AT_17);
 
   // Without one, the types serving one module.
-  expect(editor.view.optimizing.one).toEqual({
+  expect(editor.view.devices.one).toEqual({
     optimizer: { types: [] },
     microInverter: { types: [{ id: 18, name: "Maker M1", served: 1 }] },
   });
@@ -156,7 +156,7 @@ test("in Select a module's page shows its micro-inverter and takes it off", () =
   editor.enter({ attach: [17], type: 18 });
 
   expect(microsOf(engine)).toEqual([{ kind: "microInverter", type: 18, modules: [17] }]);
-  expect(editor.view.optimizing.one).toEqual({
+  expect(editor.view.devices.one).toEqual({
     optimizer: { types: [] },
     microInverter: { device: 20, type: 18, types: [{ id: 18, name: "Maker M1", served: 1 }] },
   });
@@ -172,12 +172,12 @@ test("in Select a module with an optimizer is offered no micro-inverter, and one
   editor.filter("module");
   clickAt(editor, AT_17);
 
-  expect(editor.view.optimizing.one?.microInverter.types).toEqual([]);
+  expect(editor.view.devices.one?.microInverter.types).toEqual([]);
 
   clickAt(editor, AT_15);
   editor.enter({ attach: [15], type: 18 });
 
-  expect(editor.view.optimizing.one?.optimizer.types).toEqual([]);
+  expect(editor.view.devices.one?.optimizer.types).toEqual([]);
 });
 
 test("in Select a micro-inverter of two takes another type serving two, as one undo step", () => {
@@ -186,7 +186,7 @@ test("in Select a micro-inverter of two takes another type serving two, as one u
   editor.filter("module");
   clickAt(editor, AT_15);
 
-  expect(editor.view.optimizing.one?.microInverter.types.map(({ id }) => id)).toEqual([19, 20]);
+  expect(editor.view.devices.one?.microInverter.types.map(({ id }) => id)).toEqual([19, 20]);
 
   editor.enter({ ids: [21], property: "microInverterType", value: 20 });
 
