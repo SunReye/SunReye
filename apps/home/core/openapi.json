@@ -3679,6 +3679,10 @@
             "format": "double",
             "type": "number"
           },
+          "datasheet": {
+            "$ref": "#/components/schemas/Datasheet",
+            "description": "The string's module type, by value (ADR 34): what its forecast and checks read."
+          },
           "device": {
             "description": "The inverter's device id.",
             "format": "int32",
@@ -3697,10 +3701,13 @@
             "type": "number"
           },
           "moduleType": {
-            "description": "A module type id.",
+            "description": "The library's module type a string stored before by-value types named, while its\ndatasheet is that one's; none for a string the document brought (ADR 34).",
             "format": "int32",
             "minimum": 0,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "modules": {
             "format": "int32",
@@ -3724,7 +3731,7 @@
         },
         "required": [
           "name",
-          "moduleType",
+          "datasheet",
           "device",
           "input",
           "modules",

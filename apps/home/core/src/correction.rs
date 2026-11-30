@@ -325,7 +325,6 @@ impl Corrections {
         let versions = self.layouts.versions().await?;
         Ok(Plant {
             modelled: Modelled::new(&self.layouts, &versions, location, weather).await?,
-            nameplates: Nameplates::new(&self.layouts).await?,
             versions,
             zone: zone.clone(),
         })
@@ -392,37 +391,22 @@ impl Modelled {
     }
 }
 
-/// Watts peak by inverter and input, from each version's strings.
-struct Nameplates(HashMap<u32, f64>);
-
-impl Nameplates {
-    async fn new(layouts: &Layouts) -> Result<Self, storage::Error> {
-        let types = layouts.module_types().await?;
-        Ok(Self(
-            types
-                .into_iter()
-                .map(|m| (m.id, m.datasheet.pmax))
-                .collect(),
-        ))
-    }
-
-    /// The input's and its inverter's watts peak in `version`.
-    fn of(&self, version: &Version, (device, input): Input) -> (f64, f64) {
-        let mut sums = (0.0, 0.0);
-        for s in version
-            .strings
-            .iter()
-            .filter(|s| s.wiring.device == device.0)
-        {
-            let w = &s.wiring;
-            let peak = f64::from(w.modules) * self.0.get(&w.module_type).copied().unwrap_or(0.0);
-            sums.1 += peak;
-            if w.input == input {
-                sums.0 += peak;
-            }
+/// The input's and its inverter's watts peak in `version`, from each string's own datasheet.
+fn nameplates(version: &Version, (device, input): Input) -> (f64, f64) {
+    let mut sums = (0.0, 0.0);
+    for s in version
+        .strings
+        .iter()
+        .filter(|s| s.wiring.device == device.0)
+    {
+        let w = &s.wiring;
+        let peak = f64::from(w.modules) * w.datasheet.pmax;
+        sums.1 += peak;
+        if w.input == input {
+            sums.0 += peak;
         }
-        sums
     }
+    sums
 }
 
 /// What an input and its inverter measured, by hour start: mean and peak watts.
@@ -439,7 +423,6 @@ impl Measured {}
 struct Plant {
     versions: Vec<Version>,
     modelled: Modelled,
-    nameplates: Nameplates,
     zone: TimeZone,
 }
 
@@ -513,7 +496,7 @@ impl Plant {
         let version = in_force(&self.versions, start)?;
         let inverter_modelled = self.modelled.mean(&(device, "pv.power", None), start)?;
         let inverter = measured.inverter.get(&start).copied();
-        let (input_nameplate, inverter_nameplate) = self.nameplates.of(version, (device, input));
+        let (input_nameplate, inverter_nameplate) = nameplates(version, (device, input));
         let (expected, value, nameplate) = match &measured.own {
             Some(own) => (
                 self.modelled

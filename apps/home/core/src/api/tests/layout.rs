@@ -37,7 +37,8 @@ pub(super) fn string(
     azimuth: f64,
 ) -> Value {
     let mut string = json!({
-        "name": name, "moduleType": module_type, "device": 1, "input": input, "modules": 16,
+        "name": name, "datasheet": datasheet(), "moduleType": module_type, "device": 1,
+        "input": input, "modules": 16,
         "optimized": 0, "tilt": 35.0, "azimuth": azimuth, "loss": 2.0,
     });
     if let Some(id) = id {

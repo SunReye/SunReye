@@ -84,29 +84,26 @@ async fn plant_of(rating: Option<f64>) -> Plant {
     let deye = deye(rating);
     let inverters: Inverters = std::iter::once((INVERTER, Arc::new(deye))).collect();
     let layouts = Layouts::new(storage.database(), inverters);
-    let module_type = layouts
-        .add_module_type(Datasheet {
-            name: "fixture".into(),
-            pmax: 400.0,
-            vmp: 34.0,
-            imp: 11.76,
-            voc: 41.0,
-            isc: 12.5,
-            power_coefficient: -0.35,
-            voltage_coefficient: -0.27,
-            current_coefficient: 0.05,
-            width: 1.134,
-            height: 1.722,
-            bypass_diodes: 3,
-        })
-        .await
-        .unwrap()
-        .id;
+    let datasheet = Datasheet {
+        name: "fixture".into(),
+        pmax: 400.0,
+        vmp: 34.0,
+        imp: 11.76,
+        voc: 41.0,
+        isc: 12.5,
+        power_coefficient: -0.35,
+        voltage_coefficient: -0.27,
+        current_coefficient: 0.05,
+        width: 1.134,
+        height: 1.722,
+        bypass_diodes: 3,
+    };
     let string = StringDraft {
         id: None,
         wiring: Wiring {
             name: "south".into(),
-            module_type,
+            datasheet,
+            module_type: None,
             device: INVERTER.0,
             input: 1,
             modules: 16,

@@ -16,7 +16,6 @@ const ANSWERS = {
   hour: { points: [{ date: "2025-11-05", start: "2025-11-05T07:00:00Z" }] },
   payback: { investment: 12_000, remaining: 9000, savings: 3000 },
   corrections: { inputs: [] },
-  "module-types": { moduleTypes: [{ id: 1, pmax: 400 }] },
 };
 
 /** The longest statistics range the core serves (ADR 9): 1,498 days of 23 hours. */
@@ -80,7 +79,6 @@ test("the plant's strings, its battery and EV, its first recorded day and paybac
     begun: Date.parse("2025-11-05T07:00:00Z"),
     payback: { failed: false, data: { investment: 12_000, remaining: 9000, savings: 3000 } },
     corrections: [],
-    peaks: new Map([[1, 400]]),
   });
   // The first day is looked for in the oldest recorded year alone.
   expect(asked).toEqual([2024, 2025]);

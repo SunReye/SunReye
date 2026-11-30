@@ -954,3 +954,99 @@ async fn layout_types_move_into_their_documents_on_upgrade() {
         .unwrap();
     assert_eq!(tables, 0);
 }
+
+/// A plant at staging's schema (42 migrations), two library types and three string rows over
+/// two versions, opened by this build.
+fn upgraded(dir: &Path) -> (Storage, crate::layout::Layouts) {
+    let path = dir.join("core.sqlite");
+    let old = rusqlite::Connection::open(&path).unwrap();
+    for sql in &super::thread::MIGRATIONS[..42] {
+        old.execute_batch(sql).unwrap();
+    }
+    old.pragma_update(None, "user_version", 42).unwrap();
+    old.execute_batch(
+        "INSERT INTO module_type (name, pmax, vmp, imp, voc, isc, power_coefficient,
+           voltage_coefficient, current_coefficient, width, height, bypass_diodes)
+         VALUES ('a', 400, 34, 11.76, 41, 12.5, -0.35, -0.27, 0.05, 1.134, 1.722, 3),
+                ('b', 440, 34.38, 12.8, 40.82, 13.92, -0.26, -0.22, 0.05, 1.134, 1.757, 3);
+         INSERT INTO pv_string DEFAULT VALUES;
+         INSERT INTO pv_string DEFAULT VALUES;
+         INSERT INTO layout (applies_from, changed, actor) VALUES (100, 1, 'admin'),
+           (200, 2, 'admin');
+         INSERT INTO layout_string (layout, string, name, module_type, device, input, modules,
+           optimized, tilt, azimuth, loss)
+         VALUES (1, 1, 'south', 1, 1, 1, 16, 0, 35, 0, 2),
+                (2, 1, 'south', 1, 1, 1, 16, 0, 35, 0, 2),
+                (2, 2, 'north', 2, 1, 2, 14, 4, 30, 180, 1.5);",
+    )
+    .unwrap();
+    drop(old);
+
+    let storage = Storage::open(&path, epoch(), "UTC", &Bus::default()).unwrap();
+    let profile = include_str!("../../../../../profiles/deye-sg05lp3.json");
+    let profile = sunreye_profile::Profile::load(profile).unwrap();
+    let inverters: crate::layout::Inverters =
+        std::iter::once((DeviceId(1), std::sync::Arc::new(profile))).collect();
+    let layouts = crate::layout::Layouts::new(storage.database(), inverters);
+    (storage, layouts)
+}
+
+/// A plant upgraded from staging's schema keeps each string's module type, now by value
+/// (ADR 34, amended 2026-11-30): copied from the library row it named, which it still names.
+#[tokio::test]
+async fn a_stored_string_keeps_its_module_type_by_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_storage, layouts) = upgraded(dir.path());
+
+    let versions = layouts.versions().await.unwrap();
+    let library = layouts.module_types().await.unwrap();
+
+    let typed: Vec<(u32, Option<u32>, &str)> = versions
+        .iter()
+        .flat_map(|v| &v.strings)
+        .map(|s| (s.id, s.wiring.module_type, s.wiring.datasheet.name.as_str()))
+        .collect();
+    assert_eq!(
+        typed,
+        [(1, Some(1), "a"), (1, Some(1), "a"), (2, Some(2), "b")]
+    );
+    for string in versions.iter().flat_map(|v| &v.strings) {
+        let named = library
+            .iter()
+            .find(|m| Some(m.id) == string.wiring.module_type);
+        assert_eq!(Some(&string.wiring.datasheet), named.map(|m| &m.datasheet));
+    }
+    let north = &versions[1].strings[1].wiring;
+    assert_eq!(
+        (
+            north.name.as_str(),
+            north.device,
+            north.input,
+            north.modules,
+            north.optimized
+        ),
+        ("north", 1, 2, 14, 4)
+    );
+    assert_eq!((north.tilt, north.azimuth, north.loss), (30.0, 180.0, 1.5));
+}
+
+/// The served document of an upgraded plant, saved again, stores nothing new and adds nothing
+/// to the library.
+#[tokio::test]
+async fn an_upgraded_plants_served_document_saved_again_stores_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_storage, layouts) = upgraded(dir.path());
+    let at = UNIX_EPOCH + Duration::from_secs(200);
+    let served = layouts.served(at).await.unwrap().unwrap();
+    let mut changes = layouts.changes();
+    changes.mark_unchanged();
+
+    let saved = layouts
+        .draw(at, served.document.as_deref().unwrap(), at)
+        .await
+        .unwrap();
+
+    assert_eq!(saved.strings, served.strings);
+    assert!(!changes.has_changed().unwrap(), "nothing new is stored");
+    assert_eq!(layouts.module_types().await.unwrap().len(), 2);
+}

@@ -26,6 +26,9 @@ export function json<K extends keyof Schemas>(
   return Response.json(body, init);
 }
 
+/** A string's module type by value, as the layout carries it (ADR 34). */
+export { DATASHEET } from "../editor/modules.harness.ts";
+
 export const BASE = "http://core.test/prefix/";
 
 export function sse(...events: readonly string[]): Response {

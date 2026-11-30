@@ -268,11 +268,6 @@ async fn configure(address: SocketAddr, device: SocketAddr, data_dir: &std::path
     let deye = r#"{"name":"Deye","connection":1,"profile":"deye-sg05lp3","unit":0}"#;
     let (status, _) = request(address, "POST", "/api/v1/devices", &headers, deye).await;
     assert_eq!(status, 201);
-    let module = r#"{"name":"M","pmax":400,"vmp":34,"imp":11.76,"voc":41,"isc":12.5,
-        "powerCoefficient":-0.35,"voltageCoefficient":-0.27,"currentCoefficient":0.05,
-        "width":1.1,"height":1.7,"bypassDiodes":3}"#;
-    let (status, _) = request(address, "POST", "/api/v1/module-types", &headers, module).await;
-    assert_eq!(status, 201);
     let layout = r#"{"appliesFrom":"2026-11-01T00:00:00Z",
         "document":"{\"version\":1,\"nextId\":1,\"scene\":{\"buildings\":[]}}"}"#;
     let (status, response) = request(address, "PUT", "/api/v1/layout", &headers, layout).await;
@@ -283,9 +278,11 @@ async fn configure(address: SocketAddr, device: SocketAddr, data_dir: &std::path
         .unwrap()
         .execute_batch(
             "INSERT INTO pv_string DEFAULT VALUES;
-             INSERT INTO layout_string (layout, string, name, module_type, device, input, modules,
-               optimized, tilt, azimuth, loss)
-             SELECT id, 1, 'south', 1, 1, 2, 16, 0, 35, 0, 2 FROM layout;",
+             INSERT INTO layout_string (layout, string, name, module_name, pmax, vmp, imp, voc,
+               isc, power_coefficient, voltage_coefficient, current_coefficient, width, height,
+               bypass_diodes, device, input, modules, optimized, tilt, azimuth, loss)
+             SELECT id, 1, 'south', 'M', 400, 34, 11.76, 41, 12.5, -0.35, -0.27, 0.05, 1.1, 1.7,
+               3, 1, 2, 16, 0, 35, 0, 2 FROM layout;",
         )
         .unwrap();
     headers

@@ -11,9 +11,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 use sunreye_scene::{AddString, AddType, Engine, Id, Kind, NewType, Operation, Property, Set};
 
-use super::{
-    Datasheet, ModuleType, PvString, Types, Wiring, insert_module_type, read_module_types,
-};
+use super::{Datasheet, PvString, Types, Wiring};
 
 /// The key and the devices' types of a stored document, read without the engine: every read of
 /// the versions takes them.
@@ -99,14 +97,9 @@ pub(super) fn write_in(
 
     let key = engine.key().unwrap_or_default().to_owned();
     let mapped = mapped(db, &key)?;
-    let library = read_module_types(db)?;
 
     for string in strings.iter().filter(|string| !mapped.contains(&string.id)) {
-        let datasheet = library
-            .iter()
-            .find(|module_type| module_type.id == string.wiring.module_type)
-            .map(|module_type| &module_type.datasheet);
-        let Some(scene) = written(engine, &string.wiring, datasheet) else {
+        let Some(scene) = written(engine, &string.wiring) else {
             continue;
         };
 
@@ -122,7 +115,8 @@ pub(super) fn write_in(
 /// The core's strings of the document in `engine`, each a string it can store: on an input,
 /// of a type, with modules and a plane, then each of `current` never written into a document of
 /// its key, as it is. A string new to the core takes a fresh id; one in `current` keeps its
-/// optimized count; a module type the core's library lacks joins it.
+/// optimized count, and the library type it names while its datasheet is unchanged. The
+/// module type is the document's, by value: the library is left as it is.
 pub(super) fn derive(
     db: &Connection,
     engine: &Engine,
@@ -155,7 +149,6 @@ fn written_rows(
     current: &[PvString],
 ) -> rusqlite::Result<Vec<PvString>> {
     let key = engine.key().unwrap_or_default();
-    let mut library = read_module_types(db)?;
     let mut strings = Vec::new();
 
     for wired in engine.strings() {
@@ -176,17 +169,18 @@ fn written_rows(
             continue;
         }
 
-        let module_type = library_type(db, &mut library, datasheet)?;
         let id = string_id(db, key, wired.id)?;
-        let optimized = current
-            .iter()
-            .find(|string| string.id == id)
-            .map_or(0, |string| string.wiring.optimized.min(modules));
+        let kept = current.iter().find(|string| string.id == id);
+        let optimized = kept.map_or(0, |string| string.wiring.optimized.min(modules));
+        let module_type = kept
+            .filter(|string| string.wiring.datasheet == datasheet)
+            .and_then(|string| string.wiring.module_type);
 
         strings.push(PvString {
             id,
             wiring: Wiring {
                 name: wired.name,
+                datasheet,
                 module_type,
                 device,
                 input,
@@ -235,25 +229,9 @@ fn string_id(db: &Connection, key: &str, scene: Id) -> rusqlite::Result<u32> {
     Ok(id)
 }
 
-/// The id of `datasheet` in the core's library, added where it is not there.
-fn library_type(
-    db: &Connection,
-    library: &mut Vec<ModuleType>,
-    datasheet: Datasheet,
-) -> rusqlite::Result<u32> {
-    if let Some(held) = library.iter().find(|held| held.datasheet == datasheet) {
-        return Ok(held.id);
-    }
-
-    let id = insert_module_type(db, &datasheet)?;
-
-    library.push(ModuleType { id, datasheet });
-
-    Ok(id)
-}
-
-/// Writes `wiring` into the document in `engine` as a typed string of `datasheet`; its scene id.
-fn written(engine: &mut Engine, wiring: &Wiring, datasheet: Option<&Datasheet>) -> Option<Id> {
+/// Writes `wiring` into the document in `engine` as a typed string of its datasheet; its scene
+/// id.
+fn written(engine: &mut Engine, wiring: &Wiring) -> Option<Id> {
     let named = AddString {
         name: wiring.name.clone(),
     };
@@ -268,7 +246,7 @@ fn written(engine: &mut Engine, wiring: &Wiring, datasheet: Option<&Datasheet>) 
         })
         .ok()?;
     let id = *added.created.first()?;
-    let module_type = datasheet.and_then(|datasheet| document_type(engine, datasheet));
+    let module_type = document_type(engine, &wiring.datasheet);
     let values = [
         Property::Device(Some(wiring.device)),
         Property::Input(Some(wiring.input)),

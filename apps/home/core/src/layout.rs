@@ -225,8 +225,12 @@ pub struct ModuleType {
 #[serde(rename_all = "camelCase")]
 pub struct Wiring {
     pub name: String,
-    /// A module type id.
-    pub module_type: u32,
+    /// The string's module type, by value (ADR 34): what its forecast and checks read.
+    pub datasheet: Datasheet,
+    /// The library's module type a string stored before by-value types named, while its
+    /// datasheet is that one's; none for a string the document brought (ADR 34).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub module_type: Option<u32>,
     /// The inverter's device id.
     pub device: u32,
     /// The MPPT input, from 1, as the `pv.mppt.*` index.
@@ -426,30 +430,25 @@ impl Layouts {
 
     /// Each string of `version` whose open-circuit voltage at −10 °C exceeds its inverter's
     /// maximum DC input voltage (ADR 20), from its inverter type or else its profile (ADR 27).
-    ///
-    /// # Errors
-    /// The file cannot be read.
-    pub async fn warnings(&self, version: &Version) -> Result<Vec<Warning>, Error> {
-        let module_types = self.module_types().await?;
-        Ok(version
+    #[must_use]
+    pub fn warnings(&self, version: &Version) -> Vec<Warning> {
+        version
             .strings
             .iter()
             .filter_map(|string| {
                 let w = &string.wiring;
-                let module = module_types.iter().find(|m| m.id == w.module_type)?;
                 let limits = self
                     .inverters
                     .limits(DeviceId(w.device), Some(&version.types))?;
                 let limit = limits.max_input_voltage;
-                let voltage =
-                    pv::open_circuit_voltage(&module.datasheet.model(), w.modules, pv::COLD);
+                let voltage = pv::open_circuit_voltage(&w.datasheet.model(), w.modules, pv::COLD);
                 (voltage > limit).then_some(Warning {
                     string: string.id,
                     open_circuit_voltage: voltage,
                     max_input_voltage: limit,
                 })
             })
-            .collect())
+            .collect()
     }
 
     /// The module type and layout routes; viewers read them (ADR 20).
@@ -702,15 +701,30 @@ fn replace_layout(
 
 fn insert_string(db: &Connection, layout: i64, s: &PvString) -> rusqlite::Result<()> {
     let w = &s.wiring;
+    let d = &w.datasheet;
     db.execute(
-        "INSERT INTO layout_string (layout, string, name, module_type, device, input, modules,
-           optimized, tilt, azimuth, loss)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+        "INSERT INTO layout_string (layout, string, name, module_type, module_name, pmax, vmp, imp,
+           voc, isc, power_coefficient, voltage_coefficient, current_coefficient, width, height,
+           bypass_diodes, device, input, modules, optimized, tilt, azimuth, loss)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+           ?19, ?20, ?21, ?22, ?23)",
         params![
             layout,
             s.id,
             w.name,
             w.module_type,
+            d.name,
+            d.pmax,
+            d.vmp,
+            d.imp,
+            d.voc,
+            d.isc,
+            d.power_coefficient,
+            d.voltage_coefficient,
+            d.current_coefficient,
+            d.width,
+            d.height,
+            d.bypass_diodes,
             w.device,
             w.input,
             w.modules,
@@ -733,7 +747,9 @@ struct Stored {
 /// Every version, by the instant it applies from.
 fn read_versions(db: &Connection) -> rusqlite::Result<Vec<Version>> {
     let mut strings = db.prepare(
-        "SELECT string, name, module_type, device, input, modules, optimized, tilt, azimuth, loss
+        "SELECT string, name, module_type, device, input, modules, optimized, tilt, azimuth, loss,
+           module_name, pmax, vmp, imp, voc, isc, power_coefficient, voltage_coefficient,
+           current_coefficient, width, height, bypass_diodes
          FROM layout_string WHERE layout = ?1 ORDER BY string",
     )?;
     let layouts: Vec<Stored> = db
@@ -772,6 +788,20 @@ fn read_string(row: &rusqlite::Row<'_>) -> rusqlite::Result<PvString> {
         id: row.get(0)?,
         wiring: Wiring {
             name: row.get(1)?,
+            datasheet: Datasheet {
+                name: row.get(10)?,
+                pmax: row.get(11)?,
+                vmp: row.get(12)?,
+                imp: row.get(13)?,
+                voc: row.get(14)?,
+                isc: row.get(15)?,
+                power_coefficient: row.get(16)?,
+                voltage_coefficient: row.get(17)?,
+                current_coefficient: row.get(18)?,
+                width: row.get(19)?,
+                height: row.get(20)?,
+                bypass_diodes: row.get(21)?,
+            },
             module_type: row.get(2)?,
             device: row.get(3)?,
             input: row.get(4)?,
@@ -880,7 +910,7 @@ async fn layout(
     let Query(At { at }) = at.map_err(|_| QUERY)?;
     let at = at.as_deref().map_or_else(|| Ok(clock()), instant)?;
     let version = layouts.served(at).await.map_err(internal)?.ok_or(NONE)?;
-    let warnings = layouts.warnings(&version).await.map_err(internal)?;
+    let warnings = layouts.warnings(&version);
     Ok(Json(Layout::new(&version, warnings)))
 }
 
@@ -910,7 +940,7 @@ async fn change_layout(
     let version = layouts
         .draw(applies_from, &change.document, clock())
         .await?;
-    let warnings = layouts.warnings(&version).await.map_err(internal)?;
+    let warnings = layouts.warnings(&version);
     Ok(Json(Layout::new(&version, warnings)))
 }
 

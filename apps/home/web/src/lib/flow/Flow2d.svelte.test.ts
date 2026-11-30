@@ -4,11 +4,20 @@ import "../../app.css";
 import { connect, type Live, type Transport } from "../api/core.ts";
 import Flow2d from "./Flow2d.svelte";
 import { json } from "../api/core.harness.ts";
+import { DATASHEET } from "../editor/modules.harness.ts";
 
 const PLANT = "4294967294";
 const INVERTER = "1";
 
-const WIRING = { device: 1, input: 1, azimuth: 0, tilt: 30, loss: 0, moduleType: 1, modules: 10 };
+const WIRING = {
+  device: 1,
+  input: 1,
+  azimuth: 0,
+  tilt: 30,
+  loss: 0,
+  datasheet: DATASHEET,
+  modules: 10,
+};
 
 const STRINGS = [
   { id: 1, name: "Süd", optimized: 0, ...WIRING },

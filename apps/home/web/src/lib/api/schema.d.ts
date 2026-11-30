@@ -2495,6 +2495,8 @@ export interface components {
              * @description Degrees: 0 south, −90 east, 90 west.
              */
             azimuth: number;
+            /** @description The string's module type, by value (ADR 34): what its forecast and checks read. */
+            datasheet: components["schemas"]["Datasheet"];
             /**
              * Format: int32
              * @description The inverter's device id.
@@ -2512,9 +2514,10 @@ export interface components {
             loss: number;
             /**
              * Format: int32
-             * @description A module type id.
+             * @description The library's module type a string stored before by-value types named, while its
+             *     datasheet is that one's; none for a string the document brought (ADR 34).
              */
-            moduleType: number;
+            moduleType?: number | null;
             /** Format: int32 */
             modules: number;
             name: string;

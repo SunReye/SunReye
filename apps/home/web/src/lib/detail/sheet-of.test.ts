@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { sheetOf } from "./sheet-of.ts";
+import { DATASHEET } from "../editor/modules.harness.ts";
 
 /** What sheet `id` charts over its range. */
 const analyticsOf = (id: string, strings: Parameters<typeof sheetOf>[1]) =>
@@ -14,7 +15,7 @@ const energyOf = (id: string) => {
 
 const PLANT = 4_294_967_294;
 
-const WIRING = { azimuth: 0, tilt: 30, loss: 0, optimized: 0, modules: 10, moduleType: 1 };
+const WIRING = { azimuth: 0, tilt: 30, loss: 0, optimized: 0, modules: 10, datasheet: DATASHEET };
 
 const STRINGS = [
   { id: 4, name: "Süd", device: 3, input: 1, ...WIRING },

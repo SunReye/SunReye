@@ -1,7 +1,22 @@
 import { expect, test } from "bun:test";
 import { correctionGrid, stringRows } from "./strings.ts";
 
-const WIRING = { device: 1, azimuth: 0, tilt: 30, loss: 0, moduleType: 7, optimized: 0 };
+const DATASHEET = {
+  name: "M",
+  pmax: 400,
+  vmp: 34,
+  imp: 11.76,
+  voc: 41,
+  isc: 12.5,
+  powerCoefficient: -0.35,
+  voltageCoefficient: -0.27,
+  currentCoefficient: 0.05,
+  width: 1.134,
+  height: 1.722,
+  bypassDiodes: 3,
+};
+
+const WIRING = { device: 1, azimuth: 0, tilt: 30, loss: 0, datasheet: DATASHEET, optimized: 0 };
 
 const STRINGS = [
   { id: 1, name: "Süd", input: 1, modules: 10, ...WIRING },
@@ -13,7 +28,6 @@ const cell = (month: number, hour: number, factor: number) => ({ month, hour, fa
 
 test("strings compare by specific yield; a shared input makes its strings estimated", () => {
   const rows = stringRows(STRINGS, {
-    pmax: () => 400,
     kwh: (id) => ({ 1: 20, 2: 6 })[id] ?? null,
     corrections: [],
   });
@@ -25,9 +39,15 @@ test("strings compare by specific yield; a shared input makes its strings estima
   ]);
 });
 
+test("a string's peak is its modules times its own datasheet's, in the library or not", () => {
+  const larger = { ...STRINGS[2]!, datasheet: { ...DATASHEET, pmax: 440 } };
+  const rows = stringRows([STRINGS[0]!, larger], { kwh: () => null, corrections: [] });
+
+  expect(rows.map((r) => r.kwp)).toEqual([4, 3.52]);
+});
+
 test("measured over modelled is the input's last 30 days; under 92 % flags the string weak", () => {
   const rows = stringRows(STRINGS, {
-    pmax: () => 400,
     kwh: () => null,
     corrections: [
       { device: 1, input: 1, factors: [], recent: { measured: 90, modelled: 100 } },
@@ -48,7 +68,6 @@ test("mornings well over the model and afternoons under it flag the face", () =>
   factors.push(...[14, 15, 16, 17].map((h) => cell(6, h, 0.95)));
 
   const [row] = stringRows(STRINGS.slice(2), {
-    pmax: () => 400,
     kwh: () => null,
     corrections: [{ device: 1, input: 2, factors, recent: { measured: 99, modelled: 100 } }],
   });

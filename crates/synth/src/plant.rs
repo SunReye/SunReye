@@ -316,7 +316,8 @@ pub async fn register(
         .iter()
         .map(|s| {
             json!({
-                "name": s.name, "moduleType": module.get("id"), "device": ids.get(s.inverter),
+                "name": s.name, "datasheet": module_type(), "moduleType": module.get("id"),
+                "device": ids.get(s.inverter),
                 "input": s.input, "modules": s.modules, "optimized": 0, "tilt": s.tilt,
                 "azimuth": s.azimuth, "loss": LOSS,
             })

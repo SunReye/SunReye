@@ -16,7 +16,6 @@ export type PaneCore = Readonly<
     | "costs"
     | "forecasts"
     | "tariff"
-    | "moduleTypes"
     | "corrections"
     | "records"
     | "batteryCapacity"

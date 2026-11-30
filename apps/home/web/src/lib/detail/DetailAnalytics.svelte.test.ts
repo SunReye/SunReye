@@ -224,8 +224,8 @@ test("the compare tab ranks strings by yield per kWp and flags a weak one", asyn
   );
 });
 
-test("a compare tab whose module types the core refuses says why, never a blank yield", async () => {
-  served.types = () => Response.json({ status: 500, code: "internal" }, { status: 500 });
+test("a compare tab whose corrections the core refuses says why, never a blank yield", async () => {
+  served.corrections = () => Response.json({ status: 500, code: "internal" }, { status: 500 });
 
   const { screen } = await show("string-2", "range=week");
   const sheet = screen.getByRole("dialog", { name: "Nord" });
@@ -237,7 +237,7 @@ test("a compare tab whose module types the core refuses says why, never a blank 
   await expect.element(failed.getByText("Interner Fehler im SunReye-Kern.")).toBeVisible();
   expect(sheet.getByRole("table", { name: "Strings im Vergleich" }).query()).toBeNull();
 
-  served.types = null;
+  served.corrections = null;
   await failed.getByRole("button", { name: "Erneut laden" }).click();
 
   await expect

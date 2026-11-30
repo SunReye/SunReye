@@ -38,15 +38,13 @@
   let kwh = $state.raw<ReadonlyMap<number, number>>(new Map());
   let picked = $state<number | null>(null);
 
-  /** The module types and the corrections; undefined until read. */
+  /** The inputs' corrections; undefined until read. */
   let facts = $state.raw<StringFacts>();
 
   /** Raised to read them again. */
   let again = $state(0);
 
-  const [pmax, corrections] = $derived(
-    facts?.failed === false ? facts.data : [new Map<number, number>(), []],
-  );
+  const corrections = $derived(facts?.failed === false ? facts.data : []);
 
   // What does not follow the range is read once.
   $effect(() => {
@@ -77,7 +75,6 @@
 
   const rows = $derived(
     stringRows(strings, {
-      pmax: (type) => pmax.get(type),
       kwh: (id) => kwh.get(id) ?? null,
       corrections,
     }),

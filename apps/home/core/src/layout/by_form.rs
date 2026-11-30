@@ -88,15 +88,18 @@ fn issue(
             Ok(id) => id,
             Err(refusal) => return Ok(Err(refusal)),
         };
-        let module = db
-            .query_row(
-                "SELECT 1 FROM module_type WHERE id = ?1",
-                [draft.wiring.module_type],
-                |_| Ok(()),
-            )
-            .optional()?;
-        if module.is_none() {
-            return Ok(Err(Refusal::ModuleType));
+        // A library type the string names is one the library has; its datasheet is by value.
+        if let Some(module_type) = draft.wiring.module_type {
+            let module = db
+                .query_row(
+                    "SELECT 1 FROM module_type WHERE id = ?1",
+                    [module_type],
+                    |_| Ok(()),
+                )
+                .optional()?;
+            if module.is_none() {
+                return Ok(Err(Refusal::ModuleType));
+            }
         }
         strings.push(PvString {
             id,

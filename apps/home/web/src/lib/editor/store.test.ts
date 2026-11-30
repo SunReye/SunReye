@@ -5,6 +5,7 @@ import { expect, test } from "bun:test";
 import { connect } from "../api/core.ts";
 import { json, problem, scripted, type Frozen, type Schema } from "../api/core.harness.ts";
 import { homeStore } from "./store.ts";
+import { DATASHEET } from "./modules.harness.ts";
 
 const DOCUMENT = '{"version":1,"nextId":1,"scene":{"buildings":[]}}';
 
@@ -13,7 +14,7 @@ const VERSION = { document: DOCUMENT, appliesFrom: "2026-11-26T23:00:00.000Z" };
 const SOUTH = {
   id: 5,
   name: "Süd",
-  moduleType: 7,
+  datasheet: DATASHEET,
   device: 1,
   input: 1,
   modules: 16,

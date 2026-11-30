@@ -216,12 +216,6 @@ pub(crate) async fn estimates(
     location: Location,
     weather: Vec<(SystemTime, pv::Weather)>,
 ) -> Result<Vec<(SystemTime, HashMap<Key, f64>)>, storage::Error> {
-    let module_types: HashMap<u32, pv::ModuleType> = layouts
-        .module_types()
-        .await?
-        .into_iter()
-        .map(|m| (m.id, m.datasheet.model()))
-        .collect();
     let versions = versions.to_vec();
     let inverters = layouts.inverters().clone();
     let shading = layouts.shading();
@@ -240,7 +234,7 @@ pub(crate) async fn estimates(
             let (_, model, views) = match laid {
                 Some(ref laid) if laid.0 == version.applies_from => laid,
                 _ => {
-                    let model = Model::new(version, &module_types, &inverters, location);
+                    let model = Model::new(version, &inverters, location);
                     let views = pv::SkyViews::new(&model.layout, &mut table, None);
                     laid.insert((version.applies_from, model, views))
                 }
@@ -373,12 +367,7 @@ struct InputPlace {
 type Wired<'a> = BTreeMap<u32, BTreeMap<u32, Vec<&'a PvString>>>;
 
 impl Model {
-    fn new(
-        version: &Version,
-        module_types: &HashMap<u32, pv::ModuleType>,
-        inverters: &Inverters,
-        location: Location,
-    ) -> Self {
+    fn new(version: &Version, inverters: &Inverters, location: Location) -> Self {
         let mut wired: Wired<'_> = BTreeMap::new();
         for string in &version.strings {
             let w = &string.wiring;
@@ -399,7 +388,7 @@ impl Model {
                     .unwrap_or_default();
                 let (inputs, places) = inputs
                     .into_iter()
-                    .map(|(index, strings)| input(index, &strings, declared, module_types))
+                    .map(|(index, strings)| input(index, &strings, declared))
                     .unzip();
                 let inverter = pv::Inverter { inputs, ac: None };
                 let place = InverterPlace {
@@ -449,16 +438,12 @@ fn input(
     index: u32,
     strings: &[&PvString],
     declared: &[pv::MpptLimits],
-    module_types: &HashMap<u32, pv::ModuleType>,
 ) -> (pv::Input, InputPlace) {
     let limits = usize::try_from(index)
         .ok()
         .and_then(|n| declared.get(n.checked_sub(1)?))
         .copied();
-    let modelled: Vec<(u32, pv::PvString)> = strings
-        .iter()
-        .filter_map(|s| Some((s.id, string(s, *module_types.get(&s.wiring.module_type)?))))
-        .collect();
+    let modelled: Vec<(u32, pv::PvString)> = strings.iter().map(|s| (s.id, string(s))).collect();
     let place = InputPlace {
         index,
         strings: modelled.iter().map(|(id, _)| *id).collect(),
@@ -471,8 +456,9 @@ fn input(
 }
 
 /// A string on its one plane, with its count of optimized modules (ADR 17).
-fn string(string: &PvString, module: pv::ModuleType) -> pv::PvString {
+fn string(string: &PvString) -> pv::PvString {
     let w = &string.wiring;
+    let module = w.datasheet.model();
     let plane = pv::Plane {
         tilt: w.tilt,
         azimuth: w.azimuth,

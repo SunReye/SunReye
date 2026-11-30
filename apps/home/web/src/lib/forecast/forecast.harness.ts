@@ -2,8 +2,9 @@
 import { page } from "vitest/browser";
 import type { Transport } from "../api/core.ts";
 import { eachSeries } from "../api/core.harness.ts";
+import { DATASHEET } from "../editor/modules.harness.ts";
 
-const WIRING = { moduleType: 1, modules: 16, optimized: 0, tilt: 35, loss: 2 };
+const WIRING = { datasheet: DATASHEET, modules: 16, optimized: 0, tilt: 35, loss: 2 };
 
 /** The owner's layout: south and north in parallel on device 1's input 1, garage alone on device 2. */
 const LAYOUT = {

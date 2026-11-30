@@ -36,7 +36,7 @@ struct Plant {
     bus: Bus,
     storage: Storage,
     layouts: Layouts,
-    module_type: u32,
+    datasheet: Datasheet,
 }
 
 /// The fixture's noon weather at each of `targets`.
@@ -88,30 +88,26 @@ async fn plant_with(targets: &[u64], family: &str, variant: Option<&str>) -> Pla
     let deye = Catalogue::bundled().unwrap().resolve(&chosen).unwrap();
     let inverters: Inverters = std::iter::once((INVERTER, deye)).collect();
     let layouts = Layouts::new(storage.database(), inverters);
-    let module_type = layouts
-        .add_module_type(Datasheet {
-            name: "fixture".into(),
-            pmax: 400.0,
-            vmp: 34.0,
-            imp: 11.76,
-            voc: 41.0,
-            isc: 12.5,
-            power_coefficient: -0.35,
-            voltage_coefficient: -0.27,
-            current_coefficient: 0.05,
-            width: 1.134,
-            height: 1.722,
-            bypass_diodes: 3,
-        })
-        .await
-        .unwrap()
-        .id;
+    let datasheet = Datasheet {
+        name: "fixture".into(),
+        pmax: 400.0,
+        vmp: 34.0,
+        imp: 11.76,
+        voc: 41.0,
+        isc: 12.5,
+        power_coefficient: -0.35,
+        voltage_coefficient: -0.27,
+        current_coefficient: 0.05,
+        width: 1.134,
+        height: 1.722,
+        bypass_diodes: 3,
+    };
     Plant {
         _dir: dir,
         bus,
         storage,
         layouts,
-        module_type,
+        datasheet,
     }
 }
 
@@ -121,7 +117,8 @@ impl Plant {
             id,
             wiring: Wiring {
                 name: format!("{input} {azimuth}"),
-                module_type: self.module_type,
+                datasheet: self.datasheet.clone(),
+                module_type: None,
                 device: INVERTER.0,
                 input,
                 modules,

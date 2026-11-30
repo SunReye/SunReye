@@ -22,6 +22,14 @@ fn module() -> Value {
     })
 }
 
+/// The owner's module as a string carries it (ADR 34).
+fn datasheet() -> Value {
+    let mut datasheet = module();
+
+    datasheet.as_object_mut().unwrap().remove("kind");
+    datasheet
+}
+
 /// An engine on an empty document of key `key`.
 fn keyed(key: &str) -> Engine {
     let mut engine = Engine::default();
@@ -113,9 +121,9 @@ fn strings_of(layout: &Value) -> Vec<Value> {
 async fn a_documents_strings_are_the_cores_rows_and_saving_again_issues_no_new_id() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
-    let library = core.module_type(&set_cookie).await;
     let mut engine = keyed("k");
     let module_type = typed(&mut engine);
+    let datasheet = datasheet();
 
     let south = typed_string(&mut engine, "Süd", module_type, 1, 16);
 
@@ -125,7 +133,7 @@ async fn a_documents_strings_are_the_cores_rows_and_saving_again_issues_no_new_i
     assert_eq!(
         saved["strings"],
         json!([{
-            "id": id, "name": "Süd", "moduleType": library, "device": 1, "input": 1,
+            "id": id, "name": "Süd", "datasheet": datasheet, "device": 1, "input": 1,
             "modules": 16, "optimized": 0, "tilt": 35.0, "azimuth": 0.0, "loss": 2.0,
         }])
     );
@@ -189,26 +197,29 @@ async fn a_string_the_core_cannot_store_yet_has_no_row() {
     assert_eq!(saved["strings"], json!([]));
 }
 
+/// A string carries its module type by value (ADR 34, amended 2026-11-30): a save leaves the
+/// admin's library as it was, and the cold-voltage check reads the string's own datasheet.
 #[tokio::test]
-async fn a_module_type_the_library_lacks_joins_it() {
+async fn a_module_type_the_library_lacks_stays_out_of_it_and_the_string_carries_it() {
     let dir = tempfile::tempdir().unwrap();
     let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let mut engine = keyed("k");
     let module_type = typed(&mut engine);
 
-    typed_string(&mut engine, "Süd", module_type, 1, 16);
+    // 18 × 41 V × 1.0945 = 807.741 V at −10 °C, over the Deye's 800 V.
+    typed_string(&mut engine, "Süd", module_type, 1, 18);
 
     let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
     let response = core
         .send(with_cookie(&set_cookie, get("/api/v1/module-types")))
         .await;
     let library = body_of(response).await;
+    let datasheet = datasheet();
 
-    assert_eq!(library["moduleTypes"][0]["name"], "Owner 400");
-    assert_eq!(
-        saved["strings"][0]["moduleType"],
-        library["moduleTypes"][0]["id"]
-    );
+    assert_eq!(library["moduleTypes"], json!([]));
+    assert_eq!(saved["strings"][0]["datasheet"], datasheet);
+    assert_eq!(saved["strings"][0].get("moduleType"), None);
+    assert_eq!(saved["warnings"][0]["string"], saved["strings"][0]["id"]);
 }
 
 #[tokio::test]
