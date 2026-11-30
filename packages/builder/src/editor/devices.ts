@@ -30,7 +30,7 @@ export interface Held {
 export type DevicesHeld = { readonly [Kind in DeviceKind]: Held };
 
 /** Each kind's datasheet. */
-interface Sheets {
+export interface Sheets {
   readonly optimizer: OptimizerType;
   readonly microInverter: MicroInverterType;
 }
