@@ -1,4 +1,5 @@
-//! Equipment objects (ADR 34, 35): a device's inverter in the scene, linked by the device's id,
+//! Equipment objects (ADR 34, 35): a device's inverter, battery, meter or wallbox in the scene,
+//! linked by the device's id,
 //! which the engine does not check. What one is holds no place, so the wall and the ground
 //! (#981) take it alike; on a wall it is a wall item, hung by ADR 35's rule at its kind's usual
 //! size, never resized.
@@ -16,6 +17,10 @@ use crate::{Code, Derived, Finish, Id, Kind, Mesh, Struck, roof};
 #[serde(rename_all = "camelCase")]
 pub enum EquipmentKind {
     Inverter,
+    Battery,
+    /// What measures the grid connection.
+    Meter,
+    Wallbox,
 }
 
 /// What an equipment object is: its kind and its device.
@@ -42,6 +47,11 @@ impl EquipmentKind {
         match self {
             // A wall-hung string or hybrid inverter's housing.
             Self::Inverter => [0.5, 0.7, 0.2],
+            // A wall-hung high-voltage battery's stack.
+            Self::Battery => [0.6, 1.0, 0.25],
+            // A smart meter in its box.
+            Self::Meter => [0.3, 0.45, 0.15],
+            Self::Wallbox => [0.3, 0.4, 0.15],
         }
     }
 
@@ -50,6 +60,9 @@ impl EquipmentKind {
     pub const fn listed(self) -> Kind {
         match self {
             Self::Inverter => Kind::Inverter,
+            Self::Battery => Kind::Battery,
+            Self::Meter => Kind::Meter,
+            Self::Wallbox => Kind::Wallbox,
         }
     }
 
@@ -58,6 +71,20 @@ impl EquipmentKind {
     pub const fn struck(self) -> Struck {
         match self {
             Self::Inverter => Struck::Inverter,
+            Self::Battery => Struck::Battery,
+            Self::Meter => Struck::Meter,
+            Self::Wallbox => Struck::Wallbox,
+        }
+    }
+
+    /// What its housing is drawn as, and its front's glass where it has one, a display or a
+    /// lit panel: metres across and up from its housing's lower corner, and its size.
+    const fn look(self) -> (Finish, Option<[f64; 4]>) {
+        match self {
+            Self::Inverter => (Finish::Leaf, None),
+            Self::Battery => (Finish::Frame, None),
+            Self::Meter => (Finish::Leaf, Some([0.05, 0.25, 0.2, 0.12])),
+            Self::Wallbox => (Finish::Frame, Some([0.05, 0.1, 0.2, 0.25])),
         }
     }
 }
@@ -129,22 +156,36 @@ impl Equipment {
         }
     }
 
-    /// It as it is drawn over `span` of `wall`: a grey housing standing off the wall.
+    /// It as it is drawn over `span` of `wall`: a housing standing off the wall, a metal-grey
+    /// inverter, a clay battery, a metal-grey meter with its display and a clay wallbox with its
+    /// panel, each glass on its front.
     pub fn drawn(self, wall: &Wall, span: [f64; 2]) -> Mesh {
         let [width, _, depth] = self.kind.size();
         let [low, high] = self.heights(wall, span);
+        let (housing, glass) = self.kind.look();
+        let place = |[right, up, out]: [f64; 3]| wall.place(span[0] + right, up, out);
         let mut drawing = Drawing::default();
-        let sheets = draw::block_sheets(
-            |[right, up, out]| wall.place(span[0] + right, up, out),
-            [0.0, low, OFF],
-            [width, high, OFF + depth],
-        );
 
-        for sheet in sheets {
+        for sheet in draw::block_sheets(place, [0.0, low, OFF], [width, high, OFF + depth]) {
             drawing.quad(sheet);
         }
 
-        drawing.finish(Finish::Leaf);
+        drawing.finish(housing);
+
+        if let Some([right, up, across, tall]) = glass {
+            // A hair before its front, so it never flickers into it.
+            let front = OFF + depth + 0.002;
+            let [from, to] = [low + up, low + up + tall];
+
+            drawing.quad([
+                place([right, from, front]),
+                place([right + across, from, front]),
+                place([right + across, to, front]),
+                place([right, to, front]),
+            ]);
+            drawing.finish(Finish::Glass);
+        }
+
         drawing.done()
     }
 }

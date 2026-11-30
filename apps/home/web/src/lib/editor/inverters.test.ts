@@ -38,7 +38,7 @@ test("an inverter is a device with a DC side or PV series, handed with its input
   ]);
 });
 
-test("the plant's devices are handed with the kinds of equipment each is: an inverter by its DC side", () => {
+test("the plant's devices are handed with the kinds of equipment each is, in their order", () => {
   const devices = [device(1, "Deye"), device(2, "Meter"), device(3, "Balkon"), device(4, "Neu")];
 
   const capabilities = {
@@ -49,8 +49,33 @@ test("the plant's devices are handed with the kinds of equipment each is: an inv
 
   expect(plantOf(devices, capabilities)).toEqual([
     { id: 1, name: "Deye", kinds: ["inverter"] },
-    { id: 2, name: "Meter", kinds: [] },
+    { id: 2, name: "Meter", kinds: ["meter"] },
     { id: 3, name: "Balkon", kinds: ["inverter"] },
     { id: 4, name: "Neu", kinds: [] },
+  ]);
+});
+
+test("a device is a battery where it reports one, a meter where only it measures the grid, a wallbox for an EVCC loadpoint", () => {
+  const devices = [
+    device(1, "Hybrid"),
+    device(2, "Zähler"),
+    { ...device(3, "Garage"), profile: "evcc" },
+    device(4, "Speicher"),
+  ];
+
+  const capabilities = {
+    1: support(["pv.power", "battery.power", "battery.soc", "grid.power"], {
+      maxInputVoltage: 800,
+    }),
+    2: support(["grid.power", "grid.energy.imported.total"]),
+    3: support(["ev.charge.power"]),
+    4: support(["battery.power"]),
+  };
+
+  expect(plantOf(devices, capabilities).map(({ kinds }) => kinds)).toEqual([
+    ["inverter", "battery"],
+    ["meter"],
+    ["wallbox"],
+    ["battery"],
   ]);
 });

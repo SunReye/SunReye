@@ -65,8 +65,8 @@ test("the Equipment level's + hangs an inverter chosen by its device's name, lis
 
   const adds = page.getByRole("region", { name: "Gerät hinzufügen" });
 
-  await expect.element(adds.getByRole("button", { name: "Balkon" })).toBeVisible();
-  await userEvent.click(adds.getByRole("button", { name: "Deye SUN-10K" }));
+  await expect.element(adds.getByRole("button", { name: "Balkon Wechselrichter" })).toBeVisible();
+  await userEvent.click(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }));
   // Picked, named by its device; back to the level, named on its button.
   await expect.element(page.getByRole("heading", { name: "Deye SUN-10K" })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
@@ -74,5 +74,37 @@ test("the Equipment level's + hangs an inverter chosen by its device's name, lis
   await expect
     .element(page.getByRole("list").getByRole("button", { name: "Deye SUN-10K" }))
     .toBeVisible();
-  await expect.element(adds.getByRole("button", { name: "Deye SUN-10K" })).not.toBeInTheDocument();
+  await expect
+    .element(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }))
+    .not.toBeInTheDocument();
+});
+
+test("a hybrid's device is offered once as an inverter and once as a battery, each named by its kind", async () => {
+  keepOpening();
+  await render(Editor, {
+    wasm,
+    store,
+    filters: HOME_FILTERS,
+    levels: HOME_LEVELS,
+    refusal: (code: string) => code,
+    document: house(),
+    plant: [{ id: 7, name: "Deye SUN-10K", kinds: ["inverter", "battery"] }],
+  });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+
+  const adds = page.getByRole("region", { name: "Gerät hinzufügen" });
+
+  await expect
+    .element(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }))
+    .toBeVisible();
+  await userEvent.click(adds.getByRole("button", { name: "Deye SUN-10K Batteriespeicher" }));
+  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+
+  await expect
+    .element(adds.getByRole("button", { name: "Deye SUN-10K Batteriespeicher" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }))
+    .toBeVisible();
 });
