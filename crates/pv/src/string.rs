@@ -239,6 +239,10 @@ impl Curve {
             self.top = self.top.max(own.current);
             return;
         }
+        // In the dark it delivers nothing at any current.
+        if own.power <= 0.0 {
+            return;
+        }
         let bounded = Bounded {
             power: converter.efficiency * own.power,
             max_voltage: if converter.buck {

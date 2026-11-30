@@ -4,9 +4,9 @@
 
 use super::fixtures::MODULE;
 use crate::{
-    Conversion, InverterLimits, Location, MpptLimits, Occluder, OptimizerInputs, OptimizerType,
-    Place, Plan, Plane, Plant, PlantInverter, PlantModule, PlantOptimizer, PlantString, Warning,
-    Weather, Wiring, clear_weather,
+    Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, MpptLimits, Occluder,
+    OptimizerInputs, OptimizerType, Place, Plan, Plane, Plant, PlantInverter, PlantModule,
+    PlantOptimizer, PlantString, PvString, Warning, Weather, Wiring, clear_weather, estimate,
 };
 
 const BERLIN: Location = Location {
@@ -22,6 +22,11 @@ const SOUTH: Plane = Plane {
 
 fn morning() -> Weather {
     clear_weather(MORNING, BERLIN)
+}
+
+/// 22:00 UTC the same day.
+fn dark() -> Weather {
+    clear_weather(MORNING + 12 * 3600, BERLIN)
 }
 
 /// A type serving `served` modules that nothing in these tests reaches but what each sets.
@@ -174,6 +179,8 @@ fn an_optimizer_that_only_bucks_never_raises_its_modules_voltage() {
     assert_near(raised, plain, "raised into the window");
     assert!(volts >= 150.0, "{volts} V");
     assert_eq!(lowered, 0.0);
+    let night = Plan::compile(&plant(modules(2), each(&buck), None)).at(BERLIN, &dark());
+    assert_eq!((night.strings[0], night.inputs[0].voltage), (0.0, 0.0));
 }
 
 #[test]
@@ -184,10 +191,10 @@ fn modules_in_series_and_modules_tracked_each_differ_under_shade_on_one() {
             vec![under(OptimizerType { inputs, ..roomy(2) }, vec![0, 1])],
             None,
         );
-        // Between the first module and the sun: it keeps only its diffuse light.
+        // Between the first module and the sun: it keeps only its diffuse light, some 24 W.
         plant.occluders = vec![Occluder::Sphere {
-            centre: [0.3, -0.9, 6.5],
-            radius: 0.2,
+            centre: [0.2, -0.9, 6.5],
+            radius: 0.5,
         }];
         plant
     };
@@ -254,4 +261,58 @@ fn an_optimizers_modules_over_its_maximum_input_voltage_current_or_power_are_war
         "{each:?}"
     );
     assert_eq!(each_inside, []);
+}
+
+/// A layout's string names one optimizer type for its optimized modules, as the core's row does:
+/// they go under optimizers of it in order, as many to each as it serves, the last fewer.
+#[test]
+fn a_layouts_optimized_modules_go_under_its_optimizer_type_as_many_to_each_as_it_serves() {
+    let ball = Occluder::Sphere {
+        centre: [0.2, -0.9, 6.5],
+        radius: 0.5,
+    };
+    let kind = OptimizerType {
+        max_output_voltage: 90.0,
+        ..roomy(2)
+    };
+    let placed = modules(6);
+    let layout = Layout {
+        location: BERLIN,
+        inverters: vec![Inverter {
+            inputs: vec![Input {
+                limits: None,
+                strings: vec![PvString {
+                    module: MODULE,
+                    modules: placed
+                        .iter()
+                        .enumerate()
+                        .map(|(at, module)| Module {
+                            plane: module.plane,
+                            optimized: at < 5,
+                            place: module.place,
+                        })
+                        .collect(),
+                    optimizer: Some(kind.clone()),
+                    loss: 0.0,
+                }],
+            }],
+            ac: None,
+        }],
+        occluders: vec![ball],
+    };
+    let mut plant = plant(
+        placed,
+        [vec![0, 1], vec![2, 3], vec![4]]
+            .into_iter()
+            .map(|modules| under(kind.clone(), modules))
+            .collect(),
+        None,
+    );
+    plant.occluders = vec![ball];
+
+    let (expected, _) = morning_of(&plant);
+    let found = estimate(&layout, &morning()).inverters[0].power;
+
+    assert!(expected > 1000.0, "{expected} W");
+    assert_near(found, expected, "the layout against the plant");
 }
