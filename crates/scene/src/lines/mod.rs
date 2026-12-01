@@ -114,27 +114,30 @@ pub fn of(scene: &Scene) -> Vec<Line> {
 /// Every line of `after`, and each line of `before` gone since without points: what a load's
 /// answer carries, as it draws everything anew.
 pub fn anew(before: &[Line], after: &[Line]) -> Vec<Line> {
-    let gone: Vec<Line> = before
-        .iter()
-        .filter(|line| after.iter().all(|other| other.from != line.from))
-        .cloned()
-        .collect();
-
-    between(&gone, after)
+    sorted(after.iter().cloned().chain(gone(before, after)))
 }
 
 /// The lines of `after` new or changed since `before`, and each line of `before` gone since
 /// without points: what an answer carries.
 pub fn between(before: &[Line], after: &[Line]) -> Vec<Line> {
     let changed = after.iter().filter(|line| !before.contains(line)).cloned();
-    let gone = before
+
+    sorted(changed.chain(gone(before, after)))
+}
+
+/// Each line of `before` whose object `after` has no line from, without points.
+fn gone<'a>(before: &'a [Line], after: &'a [Line]) -> impl Iterator<Item = Line> + 'a {
+    before
         .iter()
         .filter(|line| after.iter().all(|other| other.from != line.from))
         .map(|line| Line {
             points: Vec::new(),
             ..line.clone()
-        });
-    let mut lines: Vec<Line> = changed.chain(gone).collect();
+        })
+}
+
+fn sorted(lines: impl Iterator<Item = Line>) -> Vec<Line> {
+    let mut lines: Vec<Line> = lines.collect();
 
     lines.sort_by_key(|line| line.from);
 

@@ -7,6 +7,7 @@
   import type { Action, View } from "./editor.ts";
   import EditorAdds from "./EditorAdds.svelte";
   import EditorEquipment from "./EditorEquipment.svelte";
+  import { listsEquipment } from "./equipment-adding.ts";
   import EditorGround from "./EditorGround.svelte";
   import EditorReady from "./EditorReady.svelte";
   import EditorRoofAdds from "./EditorRoofAdds.svelte";
@@ -26,7 +27,6 @@
 {#if view.obstacles}
   <EditorGround {onact} />
 {/if}
-<!-- On the Equipment level it shows as the level's own list does, saying when no device is left. -->
-{#if view.equipment.length > 0 || view.level === "equipment"}
+{#if listsEquipment(view)}
   <EditorEquipment offered={view.equipment} {onact} />
 {/if}

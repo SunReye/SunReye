@@ -233,3 +233,10 @@ export class EquipmentAdds {
 function elsewhere(answer: Answer | Refused | undefined): boolean {
   return answer !== undefined && "refused" in answer && answer.refused.code !== "no_room";
 }
+
+/** Whether an add list shows the equipment objects: where any is offered, and always on the
+ * Equipment level, to say when no device is left (#982). */
+export const listsEquipment = (view: {
+  readonly equipment: readonly EquipmentOffer[];
+  readonly level?: string | undefined;
+}): boolean => view.equipment.length > 0 || view.level === "equipment";

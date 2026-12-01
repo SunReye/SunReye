@@ -88,7 +88,7 @@ export class Picks {
       this.#select(picked === undefined ? [] : [picked]);
 
     const { pickable } = this.#filter;
-    const items = [...itemsFor(this.#selection, modes, pickable, this.#known.grounded), ...more];
+    const items = [...itemsFor(this.#selection, modes, pickable, this.#known.partless), ...more];
     this.#spot = hit;
     this.#menu = items.length > 0 ? { at, items } : undefined;
     this.#changed();
@@ -286,7 +286,7 @@ export class Picks {
       inspected: this.#inspected,
       warnings: this.#warnings,
       ...this.#known.looked(this.#red),
-      unavailable: unavailableOf(this.#selection, this.#filter, this.#known.grounded),
+      unavailable: unavailableOf(this.#selection, this.#filter, this.#known.partless),
       ...(this.#menu !== undefined && { menu: this.#menu }),
       ...spotsOf(this.#spot),
       ...(this.#properties !== undefined && { properties: this.#properties }),

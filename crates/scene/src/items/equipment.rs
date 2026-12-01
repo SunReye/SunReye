@@ -130,15 +130,10 @@ impl EquipmentKind {
         drawing.done()
     }
 
-    /// Whether one of it hangs on a wall: the grid connection stands on the ground only.
+    /// Whether one of it is a device's: it names one and may hang on a wall. The grid connection
+    /// names none and stands on the ground only.
     #[must_use]
-    pub const fn hangs(self) -> bool {
-        !matches!(self, Self::Grid)
-    }
-
-    /// Whether one of it names a device: the grid connection names none.
-    #[must_use]
-    pub const fn named(self) -> bool {
+    pub const fn of_device(self) -> bool {
         !matches!(self, Self::Grid)
     }
 }

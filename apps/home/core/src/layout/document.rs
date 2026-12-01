@@ -31,10 +31,19 @@ struct CarriedScene {
     battery_types: BTreeMap<u32, sunreye_pv::BatteryType>,
 }
 
+/// What `document` carries; none where it does not read.
+fn carried(document: Option<&str>) -> Option<Carried> {
+    document.and_then(|document| serde_json::from_str::<Carried>(document).ok())
+}
+
+/// The key `document` names; none where it names none or does not read.
+fn key(document: Option<&str>) -> Option<String> {
+    carried(document).and_then(|carried| carried.key)
+}
+
 /// The devices' types `document` carries; none where it does not read.
 pub(super) fn types(document: Option<&str>) -> Types {
-    document
-        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
+    carried(document)
         .map(|carried| Types {
             inverter_types: carried.scene.inverter_types,
             battery_types: carried.scene.battery_types,
@@ -49,10 +58,7 @@ pub(super) fn complete(
     document: Option<&str>,
     strings: &[PvString],
 ) -> rusqlite::Result<bool> {
-    let Some(key) = document
-        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
-        .and_then(|carried| carried.key)
-    else {
+    let Some(key) = key(document) else {
         return Ok(false);
     };
     let mapped = mapped(db, &key)?;
@@ -67,10 +73,7 @@ pub(super) fn scenes(
     document: Option<&str>,
     strings: &[PvString],
 ) -> rusqlite::Result<BTreeMap<u64, u32>> {
-    let Some(key) = document
-        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
-        .and_then(|carried| carried.key)
-    else {
+    let Some(key) = key(document) else {
         return Ok(BTreeMap::new());
     };
     let mut held = db.prepare("SELECT scene, string FROM layout_string_key WHERE key = ?1")?;

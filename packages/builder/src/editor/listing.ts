@@ -2,14 +2,14 @@
 // engine's `elements`, numbered in id order within their kind; a building with a name is called by
 // it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
-import type { Element, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
-import { type GROUND, type Kind, type Picked } from "./filter.ts";
+import type { Element, EquipmentKind, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
+import { EQUIPMENT_KINDS, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
 import { Devices, type DeviceReach, type DevicesShown } from "./devices.ts";
 import type { Unwell } from "./known.ts";
 import { counter, grounded, typed } from "./plain-rows.ts";
-import { equipped, EQUIPPED, type Equipped, type PlantDevice } from "./equipment-rows.ts";
+import { equipped, type PlantDevice } from "./equipment-rows.ts";
 import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
 
@@ -32,7 +32,7 @@ export type RowName =
   | ObstacleKind
   | Exclude<(typeof GROUND)[number], "obstacle">
   | "balcony"
-  | Equipped;
+  | EquipmentKind;
 
 /** The kinds a level lists under a building. */
 export type Under = "part" | "face" | "opening" | "balcony" | RoofKind | "moduleField";
@@ -53,7 +53,7 @@ export type Planted = { readonly plant?: readonly PlantDevice[] | undefined };
 
 export interface Row {
   readonly id: Id;
-  readonly kind: "building" | (typeof GROUND)[number] | Under | "moduleType" | Equipped;
+  readonly kind: "building" | (typeof GROUND)[number] | Under | "moduleType" | EquipmentKind;
   readonly name: RowName;
   /** Its place among the rows of its name: among its building's for a part or face. */
   readonly number: number;
@@ -185,7 +185,7 @@ const LISTED = new Set<string>([
   "carPlace",
   "fence",
   "moduleField",
-  ...EQUIPPED,
+  ...EQUIPMENT_KINDS,
 ]);
 
 const isListed = (kind: string): kind is Kind => LISTED.has(kind);
