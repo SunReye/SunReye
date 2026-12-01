@@ -44,6 +44,6 @@ export interface Opening {
    * profile's limits, handed to the engine at load (ADR 34). */
   readonly devices?: readonly Inverter[];
   /** The plant's devices, pending ones included, each with the kinds of equipment object it may
-   * stand in the scene as (ADR 34). */
-  readonly plant?: readonly PlantDevice[];
+   * stand in the scene as (ADR 34). None knows every device: no object's device is gone. */
+  readonly plant?: readonly PlantDevice[] | undefined;
 }

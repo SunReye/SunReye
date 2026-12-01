@@ -1,7 +1,8 @@
 <!--
   The dashboard's 3D scene (ADR 35 Live dashboard, #931): the saved house, shown and never edited.
-  A car parks on each car place whose loadpoint reports a connected vehicle (#951), and the flow
-  lines move with the live power as `flows` reads it (#985); the other live values (string glow,
+  A car parks on each car place whose loadpoint reports a connected vehicle (#951), an equipment
+  object stands where its device is the plant's (#982), and the flow lines move with the live
+  power as `flows` reads it (#985); the other live values (string glow,
   chips, the sun and the weather) return with #910 and #911.
 -->
 <script lang="ts">
@@ -13,6 +14,7 @@
   let {
     wasm,
     document: stored,
+    plant,
     locked = false,
     connected = [],
     body,
@@ -24,6 +26,8 @@
     wasm: WebAssembly.Exports;
     /** The layout's stored document. */
     document: string;
+    /** The plant's devices by id: an equipment object of another is not drawn. None knows all. */
+    plant?: ReadonlySet<number> | undefined;
     /** The camera stays put and a finger on the scene scrolls the page (ADR 35). */
     locked?: boolean;
     /** The loadpoints reporting a connected vehicle: their places park a car. */
@@ -51,6 +55,7 @@
   <SceneView
     {wasm}
     document={stored}
+    {plant}
     kept="sunreye.dashboard.view"
     {locked}
     {connected}

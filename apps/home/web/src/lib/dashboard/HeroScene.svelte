@@ -1,6 +1,7 @@
 <!--
   The hero's 3D layer (ADR 20 Loading): the studio stand-in until the scene fades in over it. The
-  scene's flow lines move with the live power, drawn against the 2D flow's remembered peak (#985).
+  scene's flow lines move with the live power, drawn against the 2D flow's remembered peak (#985),
+  and an equipment object or a line of a device the plant lacks is not drawn (#982).
 -->
 <script lang="ts">
   import type { FlowLine } from "@sunreye/scene";
@@ -35,11 +36,14 @@
     load: SceneLoad;
   } = $props();
 
-  /** The plant's devices: a line of any other's is hidden. None until read. */
+  /** The plant's devices, as they are read: an object or a line of any other's is hidden. */
+  const reading = $derived(plantDevices(core));
+
+  /** None until read, or where they cannot be. */
   let devices = $state.raw<ReadonlySet<number>>();
 
   $effect(() => {
-    void plantDevices(core).then((read) => (devices = read));
+    void reading.then((read) => (devices = read));
   });
 
   const values = $derived(live !== undefined && "devices" in live ? live.devices : {});
@@ -67,6 +71,7 @@
   <div class="absolute inset-0">
     <Scene3d
       {layout}
+      plant={reading}
       {locked}
       {connected}
       {body}

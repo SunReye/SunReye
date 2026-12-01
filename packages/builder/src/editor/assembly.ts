@@ -29,7 +29,7 @@ export function assembled(
   const views = new Views({ engine, canvases, now: clock.now, keeping });
   const picks = new Picks(engine, filters);
 
-  picks.known.plant = opening.plant ?? [];
+  picks.known.plant = opening.plant;
 
   const surfaces = new Surfaces({
     ...opening,

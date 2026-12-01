@@ -3,8 +3,9 @@
 // wall by one handle, a drag is one undo step and a cancel leaves the document byte-identical;
 // Rotate and Resize are not offered on a wall. One that needs a new place is flagged in the list
 // and red on the canvas, and Save is not refused for it; one whose device the host no longer
-// hands over is hidden from the canvas, listed as gone, and picks nothing. Every test names its
-// mode (ADR 31).
+// hands over is hidden from the canvas, listed as gone, and picks nothing; a host that hands over
+// no plant, as the dashboard whose devices could not be read, knows every device (#982). Every
+// test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import type { Operation } from "@sunreye/scene";
@@ -180,6 +181,16 @@ test("in Select an inverter whose device is gone is hidden, listed as gone and p
   key(editor, "z", { ctrl: true });
 
   expect(saved(engine)).toBe(before);
+});
+
+test("in Select, opened with no plant from its host, every device is known: nothing is hidden", () => {
+  const { editor } = bench(hung());
+
+  editor.act("level.equipment");
+
+  expect(editor.view.hidden).toEqual([]);
+  expect(editor.view.listed).toMatchObject([GRID_ROW, { id: 13, kind: "inverter" }]);
+  expect(editor.view.listed[1]).not.toHaveProperty("deviceGone", true);
 });
 
 test("the plant the host hands over is told to the inspector", () => {

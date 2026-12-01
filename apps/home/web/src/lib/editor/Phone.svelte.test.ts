@@ -261,7 +261,7 @@ test("the modes are a vertical rail along the canvas's left edge, centred", asyn
   await expect.element(page.getByRole("button", { name: "Mehrfach" })).not.toBeInTheDocument();
 });
 
-test('"+" on the Equipment level offers the plant\'s inverters; one chosen hangs and the sheet closes', async () => {
+test('"+" on the Equipment level offers the plant\'s inverters; one chosen hangs, and then none is left', async () => {
   await mount(house(), [{ id: 7, name: "Deye SUN-10K", kinds: ["inverter"] }]);
   await userEvent.click(grip());
   await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
@@ -272,6 +272,12 @@ test('"+" on the Equipment level offers the plant\'s inverters; one chosen hangs
 
   await userEvent.click(devices.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }));
   await expect.element(devices).not.toBeInTheDocument();
+
+  // As the level's own list says, not that the level holds nothing.
+  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
+  await expect.element(devices.getByText("Kein Gerät ohne Platz.")).toBeVisible();
+  await expect.element(page.getByText("Hier ist noch nichts.")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
 
   await userEvent.click(grip());
   await expect

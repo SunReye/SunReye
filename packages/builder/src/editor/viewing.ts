@@ -24,6 +24,9 @@ export interface Viewed {
   readonly document: string;
   /** Where the browser keeps the view. */
   readonly kept: string;
+  /** The plant's devices by id: an equipment object of another is not drawn. None knows every
+   * device, as where they could not be read. */
+  readonly plant?: ReadonlySet<number> | undefined;
 }
 
 /** An uploaded car body's bytes by id; none where it cannot be read. */
@@ -46,7 +49,7 @@ const NO_ZONES = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 /** A controller that only looks: on an engine of its own holding `document`, which `renderer`
  * draws. One the engine does not read throws. */
-function looking(renderer: Renderer, { wasm, document, kept }: Viewed): [Editor, Engine] {
+function looking(renderer: Renderer, { wasm, document, kept, plant }: Viewed): [Editor, Engine] {
   const engine = observed(openEngine(wasm), (call) => {
     const change = changeOf(call);
 
@@ -60,6 +63,8 @@ function looking(renderer: Renderer, { wasm, document, kept }: Viewed): [Editor,
     // Nothing saves: no surface of the editor is shown.
     store: { save: () => Promise.resolve({}) },
     filters: [{ name: "view", pickable: [], modes: ["select"] }],
+    // Only whether a device is the plant's is read here: nothing lists or offers them.
+    plant: plant && [...plant].map((id) => ({ id, name: "", kinds: [] })),
     views: {
       read: () => read(kept),
       write: (text) => {

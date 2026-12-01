@@ -515,6 +515,77 @@ async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
     assert_eq!(problem["ids"], json!([15, 16]));
 }
 
+/// `with_modules` with device 7's inverter on a wall split under it, so that it needs a new place,
+/// and device 99's wallbox on the ground, a device the core does not have (ADR 34).
+fn with_unwell_equipment() -> Engine {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+    let mut apply = |call: Value| {
+        engine
+            .apply(&serde_json::from_value(call).unwrap())
+            .unwrap()
+            .created
+    };
+    let add = json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 7},
+        "place": {"on": 1},
+    });
+    let inverter = apply(add)[0];
+    apply(json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "wallbox", "device": 99},
+        "place": {"ground": [-20.0, -20.0]},
+    }));
+    let read = |engine: &Engine| {
+        serde_json::to_value(&engine.read(&[inverter]).unwrap().derived[&inverter]).unwrap()
+    };
+    let hung = read(&engine);
+    let split = json!({
+        "op": "insertPoint",
+        "edge": hung["edge"],
+        "offset": hung["offset"].as_f64().unwrap() + 0.2,
+    });
+    engine
+        .apply(&serde_json::from_value(split).unwrap())
+        .unwrap();
+    assert_eq!(read(&engine)["needsNewPlace"], json!(true));
+
+    engine
+}
+
+/// The browser refuses a Save only for what `Engine::unplaced` names, and the core runs the same
+/// engine on save: an equipment object that needs a new place, or whose device the core does not
+/// have, refuses neither; a flagged module beside them is named alone by both (ADR 34, #982).
+#[tokio::test]
+async fn the_engines_unplaced_and_the_cores_save_agree_on_equipment_objects() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let mut engine = with_unwell_equipment();
+
+    assert_eq!(engine.unplaced().unwrap(), []);
+
+    let (status, saved) = core
+        .put_document(&set_cookie, FIRST, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+
+    // The face's setback made wider than the modules leave free below them.
+    let set = json!({"op": "set", "ids": [11], "property": "setback", "value": 2.5});
+
+    engine.apply(&serde_json::from_value(set).unwrap()).unwrap();
+
+    let unplaced: Vec<_> = engine.unplaced().unwrap().iter().map(|id| id.0).collect();
+    let (status, problem) = core
+        .put_document(&set_cookie, FIRST, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{problem}");
+    assert_eq!(unplaced, [15, 16]);
+    assert_eq!(problem["ids"], json!(unplaced));
+}
+
 #[tokio::test]
 async fn a_document_of_an_unknown_format_version_or_with_an_unknown_field_is_refused() {
     let dir = tempfile::tempdir().unwrap();

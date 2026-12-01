@@ -35,8 +35,11 @@ async function fetched(input: RequestInfo | URL, init?: RequestInit): Promise<Re
 
 const transport: Transport = {
   base: "http://core.test/",
-  // The live stream stays silent.
-  fetch: () => Promise.withResolvers<Response>().promise,
+  // The plant has no devices; the live stream stays silent.
+  fetch: (input) =>
+    new URL(input.url).pathname.endsWith("/devices")
+      ? Promise.resolve(Response.json({ devices: [] }))
+      : Promise.withResolvers<Response>().promise,
 };
 
 beforeEach(async () => {

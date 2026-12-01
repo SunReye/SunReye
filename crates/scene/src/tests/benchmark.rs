@@ -34,8 +34,8 @@ fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_g
         element.kind == Kind::Part && matches!(element.standing, Some(Standing::Face(_)))
     };
 
-    // And the grid object.
-    assert_eq!(loaded.created.len(), 84 + 11 + 1);
+    // Its devices, its equipment objects and the grid object.
+    assert_eq!(loaded.created.len(), 84 + 11 + 4 + 1);
     assert_eq!(count(Kind::Building), 2);
     // The house's part, the garage's, and the four dormers on the house's roof.
     assert_eq!(count(Kind::Part), 6);
@@ -72,7 +72,7 @@ fn the_benchmarks_south_face_is_filled_and_wired_into_two_strings() {
     assert_eq!(read(95)["modules"], serde_json::json!([90, 91, 92]));
     assert_eq!(read(96)["modules"], serde_json::json!([93, 94]));
     // The first id the house leaves free is what the scenarios name their first new element.
-    assert_eq!(NEXT, 108);
+    assert_eq!(NEXT, 112);
     assert!(engine.elements().iter().all(|element| element.id.0 < NEXT));
 }
 
@@ -107,7 +107,7 @@ fn the_benchmarks_check_plant_and_plan_each_answer_for_the_house() {
     let engine = house();
     let plant = planted(&engine);
 
-    // The strings are on no inverter and the second micro-inverter on no circuit.
+    // The strings are on an inverter but on no input, and the second micro-inverter on no circuit.
     assert_eq!(checked(&engine), 3);
     assert_eq!(plant.modules.len(), 7);
     assert_eq!(plant.optimizers.len(), 3);
@@ -116,8 +116,9 @@ fn the_benchmarks_check_plant_and_plan_each_answer_for_the_house() {
     assert_eq!(compiled(&plant), 3);
 }
 
-/// Every operation's row, in order: each operation's name, then wiring a circuit.
-const NAMES: [&str; 32] = [
+/// Every operation's row, in order: each operation's name, then wiring a circuit and hanging an
+/// inverter.
+const NAMES: [&str; 33] = [
     "add",
     "addAcCircuit",
     "addRoofItem",
@@ -150,6 +151,7 @@ const NAMES: [&str; 32] = [
     "unwire",
     "wire",
     "wire: a circuit",
+    "add: an inverter",
 ];
 
 #[test]
@@ -206,7 +208,8 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
             "move the house",
             "lay a row",
             "move a module",
-            "resize a field"
+            "resize a field",
+            "move a battery"
         ]
     );
 
@@ -233,9 +236,9 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
             created += answer.created.len();
             deleted += answer.deleted.len();
 
-            // The house and the module move at every step; a row and a field change when they
-            // reach a place.
-            if ["move the house", "move a module"].contains(&drag.name) {
+            // The house, the module and the battery move at every step; a row and a field change
+            // when they reach a place.
+            if ["move the house", "move a module", "move a battery"].contains(&drag.name) {
                 assert_ne!(
                     answer.changed,
                     Reading::default(),
@@ -301,13 +304,8 @@ fn the_benchmarks_pick_strikes_the_houses_south_face() {
 }
 
 #[test]
-fn the_benchmarks_equipped_house_has_a_flow_line_of_every_kind_none_through_a_building() {
-    let mut engine = house();
-
-    for operation in scenarios::equipped().unwrap() {
-        engine.apply(&operation).unwrap();
-    }
-
+fn the_benchmarks_house_has_a_flow_line_of_every_kind_none_through_a_building() {
+    let engine = house();
     let lines: Vec<serde_json::Value> = engine
         .lines()
         .iter()
@@ -356,11 +354,13 @@ fn a_line_from_a_dormers_wall_steps_out_of_the_house_before_it_runs_on_the_groun
     let mut engine = house();
     let add = serde_json::json!({
         "op": "add",
-        "object": {"kind": "equipment", "equipment": "inverter", "device": 1},
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 5},
         "place": {"on": 33},
     });
-
-    engine.apply(&serde_json::from_value(add).unwrap()).unwrap();
+    let made = engine
+        .apply(&serde_json::from_value(add).unwrap())
+        .unwrap()
+        .created[0];
 
     let house = [
         [0.0, 0.0],
@@ -373,6 +373,7 @@ fn a_line_from_a_dormers_wall_steps_out_of_the_house_before_it_runs_on_the_groun
     let lines: Vec<serde_json::Value> = engine
         .lines()
         .iter()
+        .filter(|line| line.from == made)
         .map(|line| serde_json::json!(line))
         .collect();
 
