@@ -327,10 +327,15 @@ fn lay(
         let [x, z] = ground::nearest(draft.scene, &on, ground);
 
         on.moved([x - ground[0], z - ground[1]]);
-    } else if let OnGround::Equipment(equipment) = &on
-        && equipment.inside(draft.scene)
-    {
-        return Err(Refusal::of(Code::InsideBuilding));
+    } else if let OnGround::Equipment(equipment) = &on {
+        let inside = equipment.stood_in(draft.scene);
+
+        if !inside.is_empty() {
+            return Err(Refusal {
+                code: Code::InsideBuilding,
+                ids: inside,
+            });
+        }
     }
 
     draft.scene.ground.push(on);
@@ -501,18 +506,7 @@ fn grounded(
     sized: RackSized,
     (at, free): (Flat, bool),
 ) -> Result<(), Refusal> {
-    let (mut rack, stance) = sized.recipe(draft.scene)?;
-
-    // Refused before an id is drawn for its places.
-    if let Some(code) = rack.broken_on_ground(at, stance) {
-        return Err(Refusal {
-            code,
-            ids: Vec::new(),
-        });
-    }
-
-    rack.modules = racked::grid(&rack, stance, &[], &mut || draft.id());
-
+    let (rack, stance) = sized.recipe(draft.scene)?;
     let mut on = OnGround::RackField {
         id,
         centre: at,
@@ -523,10 +517,15 @@ fn grounded(
         let [x, z] = ground::nearest(draft.scene, &on, at);
 
         on.moved([x - at[0], z - at[1]]);
-    } else if let OnGround::RackField { rack, centre, .. } = &on
-        && ground::rack_inside(draft.scene, rack, *centre)
-    {
-        return Err(Refusal::of(Code::InsideBuilding));
+    }
+
+    if let OnGround::RackField { rack, centre, .. } = &mut on {
+        // Judged before an id is drawn for its places.
+        if let Some(refusal) = racked::judged_on_ground(draft.scene, rack, *centre) {
+            return Err(refusal);
+        }
+
+        rack.modules = racked::grid(rack, stance, &[], &mut || draft.id());
     }
 
     draft.scene.ground.push(on);

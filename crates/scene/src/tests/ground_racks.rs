@@ -121,10 +121,10 @@ fn a_ground_rack_is_refused_inside_a_buildings_wall_line_with_rows_that_touch_an
         (refusal.code, refusal.ids)
     };
 
-    // Its middle inside the house, and a rack against its wall, clear of it by a sliver.
+    // Its middle inside the house, named, and a rack against its wall, clear of it by a sliver.
     assert_eq!(
         refused(&mut engine, &ground([5.0, 4.0], &json!({}))),
-        (Code::InsideBuilding, vec![])
+        (Code::InsideBuilding, vec![Id(1)])
     );
     assert_eq!(
         refused(&mut engine, &ground([20.0, 4.0], &json!({"spacing": 1.0}))),
@@ -343,6 +343,24 @@ fn a_ground_rack_is_moved_and_turned_with_its_modules_refused_inside_a_building(
     engine.undo().unwrap();
 
     assert_eq!(read(&engine, 13)["turn"], json!(0.0));
+}
+
+#[test]
+fn a_ground_rack_sized_into_a_house_is_refused_naming_it_and_the_house() {
+    let mut engine = flat();
+
+    apply(&mut engine, &ground([-2.4, 4.0], &json!({}))).unwrap();
+
+    let refusal = apply(
+        &mut engine,
+        &json!({"op": "resize", "handle": "width", "id": 13, "value": 6.9}),
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        (refusal.code, refusal.ids),
+        (Code::InsideBuilding, vec![Id(13), Id(1)])
+    );
 }
 
 #[test]
