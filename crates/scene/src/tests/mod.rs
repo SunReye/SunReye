@@ -65,6 +65,7 @@ mod pick;
 mod place_dormer;
 mod place_roof;
 mod plant;
+mod railing_fields;
 mod read;
 mod ready_roofs;
 mod rectangle;

@@ -8,6 +8,7 @@ pub mod free;
 pub mod held;
 pub mod laying;
 pub mod moving;
+pub mod railing;
 pub mod serpentine;
 pub mod settle;
 pub mod sheet;
@@ -51,11 +52,23 @@ pub enum Orientation {
 
 /// What a module field lies on (ADR 34): a tagged member from the first stored field on, so a
 /// balcony's side joins without a migration.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Carrier {
     /// The roof face `face` of `part`.
     RoofFace { part: Id, face: Id },
+    /// One side of the railing of the balcony `balcony`, a wall item of `part`.
+    BalconyRailing { part: Id, balcony: Id, side: Side },
+}
+
+/// A side of a balcony's railing, seen from outside (ADR 35): its front out from the wall, its
+/// left and its right where the wall runs to the left and to the right.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Side {
+    Front,
+    Left,
+    Right,
 }
 
 /// A plain group of modules of one type on one carrier (ADR 34). It stores no rectangle, gap or
@@ -89,6 +102,15 @@ impl Carrier {
                 part: to(part),
                 face: to(face),
             },
+            Self::BalconyRailing {
+                part,
+                balcony,
+                side,
+            } => Self::BalconyRailing {
+                part: to(part),
+                balcony: to(balcony),
+                side,
+            },
         }
     }
 
@@ -98,7 +120,7 @@ impl Carrier {
             Self::RoofFace { part, face } if merged.contains(&face) => {
                 Self::RoofFace { part, face: larger }
             }
-            Self::RoofFace { .. } => self,
+            Self::RoofFace { .. } | Self::BalconyRailing { .. } => self,
         }
     }
 }
@@ -109,10 +131,11 @@ impl ModuleField {
         std::iter::once(self.id).chain(self.modules.iter().map(|module| module.id))
     }
 
-    /// The part and face it lies on.
-    pub const fn face(&self) -> (Id, Id) {
+    /// The part and roof face it lies on; none for a field on a railing.
+    pub const fn face(&self) -> Option<(Id, Id)> {
         match self.carrier {
-            Carrier::RoofFace { part, face } => (part, face),
+            Carrier::RoofFace { part, face } => Some((part, face)),
+            Carrier::BalconyRailing { .. } => None,
         }
     }
 }

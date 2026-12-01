@@ -49,6 +49,7 @@ export type Code =
   | "nothing_to_redo"
   | "nothing_to_undo"
   | "off_face"
+  | "off_railing"
   | "on_no_input"
   | "open_part"
   | "optimizer_over_input_current"
