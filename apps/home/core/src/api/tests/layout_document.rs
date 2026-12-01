@@ -130,6 +130,10 @@ fn with_a_rack_field() -> String {
             "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
         }}),
         json!({"op": "add", "object": {"kind": "rackField"}, "place": {"part": 2, "face": 11, "centre": [5, 4]}}),
+        // Back to back, its pairs 3.5 m apart, and its second module's place left out (#988).
+        json!({"op": "set", "ids": [13], "property": "spacing", "value": 3.5}),
+        json!({"op": "set", "ids": [13], "property": "backToBack", "value": true}),
+        json!({"op": "delete", "ids": [15]}),
     ];
 
     for call in calls {
@@ -148,6 +152,10 @@ async fn a_document_with_a_rack_field_passes_the_core_and_loads_back_still_versi
     let document = with_a_rack_field();
 
     assert!(document.contains(r#""version":1,"#) && document.contains(r#""kind":"rackField""#));
+    assert!(
+        document.contains(r#""backToBack":true,"modules":[[14,null,16],[22,23,24]]"#),
+        "{document}"
+    );
 
     let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
 
