@@ -84,7 +84,9 @@ test("a mesh is drawn from both sides, with the normal of the side seen", () => 
   const { model } = drawn(FLAT);
 
   for (const solid of solids(model)) {
-    expect(solid.material).toMatchObject({ side: 2, flatShading: true });
+    // The grid object's pillar and door are two materials.
+    for (const material of [solid.material].flat())
+      expect(material).toMatchObject({ side: 2, flatShading: true });
   }
 });
 
@@ -110,7 +112,8 @@ test("an answered mesh is drawn in place of the one of its id, and the trim foll
   model.show({ ...answer, changed: { ...answer.changed, meshes: new Map() }, deleted: faces });
 
   expect(trims(model)).toHaveLength(0);
-  expect(solids(model)).toHaveLength(4);
+  // The four walls and the grid object.
+  expect(solids(model)).toHaveLength(5);
 });
 
 /** The spheres the renderer culls the model's meshes and trim by: each worked out once, and kept
@@ -227,9 +230,10 @@ function mismatched(engine: Engine, answer: Answer): string[] {
 
   model.show(answer);
 
-  // A dormer's back has a wall of no triangles: nothing is drawn for it.
+  // A dormer's back has a wall of no triangles: nothing is drawn for it. The grid object is no
+  // building's.
   const solid = [...answer.changed.meshes].filter(
-    ([id, mesh]) => mesh.indices.length > 0 && kinds.get(id) !== "opening",
+    ([id, mesh]) => mesh.indices.length > 0 && !["opening", "grid"].includes(kinds.get(id) ?? ""),
   );
 
   return solid.flatMap(([id]) => {

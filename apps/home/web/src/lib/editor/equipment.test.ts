@@ -8,7 +8,7 @@ import { expect, test } from "bun:test";
 import type { Operation } from "@sunreye/scene";
 import { bench, clickAt, documentOf, key, saved } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
-import { bare, HOUSE } from "./openings.harness.ts";
+import { bare, GRID_ROW, HOUSE } from "./openings.harness.ts";
 
 /** The plant's devices: two inverters, one a hybrid, and a meter, which is no inverter. */
 const PLANT = [
@@ -49,7 +49,7 @@ test("in Select the Equipment level's + offers the inverters without an object",
     { action: "add.inverter.7", kind: "inverter", device: 7, name: "Deye SUN-10K" },
     { action: "add.inverter.8", kind: "inverter", device: 8, name: "Balkon" },
   ]);
-  expect(editor.view.listed).toEqual([]);
+  expect(editor.view.listed).toEqual([GRID_ROW]);
 });
 
 test("in Select + hangs the chosen inverter in the first free place on a wall, picked, one undo step", () => {
@@ -87,6 +87,7 @@ test("in Select the Equipment level lists each object by its device's name; a ro
   key(editor, "Escape");
 
   expect(editor.view.listed).toEqual([
+    GRID_ROW,
     {
       id: 13,
       kind: "inverter",
@@ -164,6 +165,7 @@ test("in Select + offers each device and kind without an object; the list names 
     "add.meter.9",
   ]);
   expect(editor.view.listed).toMatchObject([
+    GRID_ROW,
     { id: 13, kind: "battery", name: "battery", number: 1, pickable: true, label: "Deye SUN-10K" },
     { id: 14, kind: "wallbox", name: "wallbox", number: 1, pickable: true, label: "Wallbox" },
   ]);

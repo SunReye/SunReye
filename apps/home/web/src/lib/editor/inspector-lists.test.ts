@@ -4,20 +4,25 @@
 // would. Every test names its mode (ADR 31).
 import { expect, test } from "bun:test";
 import { bench, clickAt, documentOf, key, named, pointer } from "./editor.harness.ts";
+import { GRID_ROW } from "./openings.harness.ts";
 import { dragArrow } from "./transform.harness.ts";
 import { A, B, ON_A, twoHouses } from "./selecting.harness.ts";
 import { dormered, DORMERS, GABLED } from "./shapes.harness.ts";
 
-test("in Select the root and a level without kinds list nothing", () => {
+test("in Select the root and a level without kinds list nothing, the Equipment level only the grid object", () => {
   const { editor } = bench(twoHouses());
 
   expect(editor.view.listed).toEqual([]);
 
-  for (const level of ["surroundings", "equipment", "strings"] as const) {
+  for (const level of ["surroundings", "strings"] as const) {
     editor.act(`level.${level}`);
 
     expect(editor.view.listed).toEqual([]);
   }
+
+  editor.act("level.equipment");
+
+  expect(editor.view.listed).toEqual([GRID_ROW]);
 });
 
 test("in Select the Buildings level lists each building with its parts under it, a dormer named so", () => {

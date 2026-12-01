@@ -43,7 +43,7 @@ export const HOME_FILTERS = [
   },
   {
     name: "equipment",
-    pickable: ["inverter", "battery", "meter", "wallbox"],
+    pickable: ["inverter", "battery", "meter", "wallbox", "grid"],
     modes: ["select", "move", "rotate"],
   },
 ] as const satisfies readonly [Filter, ...Filter[]];

@@ -9,7 +9,7 @@
 import { expect, test } from "bun:test";
 import type { Operation } from "@sunreye/scene";
 import { bench, clickAt, documentOf, key, pointer, saved } from "./editor.harness.ts";
-import { bare, HOUSE, movesOf } from "./openings.harness.ts";
+import { bare, GRID_ROW, HOUSE, movesOf } from "./openings.harness.ts";
 import { dragHandle, micro, standing } from "./resize.harness.ts";
 
 const PLANT = [
@@ -121,7 +121,10 @@ test("in Select an inverter whose wall split under it needs a new place: listed 
 
   editor.act("level.equipment");
 
-  expect(editor.view.listed).toMatchObject([{ id: 13, kind: "inverter", needsNewPlace: true }]);
+  expect(editor.view.listed).toMatchObject([
+    GRID_ROW,
+    { id: 13, kind: "inverter", needsNewPlace: true },
+  ]);
   expect(editor.view.red).toEqual([13]);
 
   key(editor, "s", { ctrl: true });
@@ -136,6 +139,7 @@ test("in Select an inverter with a place is listed and drawn plain", () => {
   editor.act("level.equipment");
 
   expect(editor.view.listed).toEqual([
+    GRID_ROW,
     {
       id: 13,
       kind: "inverter",
@@ -157,8 +161,11 @@ test("in Select an inverter whose device is gone is hidden, listed as gone and p
   editor.act("level.equipment");
 
   expect(editor.view.hidden).toEqual([13]);
-  expect(editor.view.listed).toMatchObject([{ id: 13, kind: "inverter", deviceGone: true }]);
-  expect(editor.view.listed[0]?.label).toBeUndefined();
+  expect(editor.view.listed).toMatchObject([
+    GRID_ROW,
+    { id: 13, kind: "inverter", deviceGone: true },
+  ]);
+  expect(editor.view.listed[1]?.label).toBeUndefined();
 
   clickAt(editor, ON_INVERTER);
 
@@ -168,7 +175,7 @@ test("in Select an inverter whose device is gone is hidden, listed as gone and p
   editor.select(13);
   key(editor, "Delete");
 
-  expect(editor.view.listed).toEqual([]);
+  expect(editor.view.listed).toEqual([GRID_ROW]);
 
   key(editor, "z", { ctrl: true });
 

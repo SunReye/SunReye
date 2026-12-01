@@ -34,6 +34,7 @@ const ROWS = {
   battery: m.editor_row_battery,
   meter: m.editor_row_meter,
   wallbox: m.editor_row_wallbox,
+  grid: m.editor_row_grid,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a roof item is called where no row names it. */
@@ -74,6 +75,7 @@ const EQUIPMENT_WORDS = {
   battery: m.editor_kind_battery,
   meter: m.editor_kind_meter,
   wallbox: m.editor_kind_wallbox,
+  grid: m.editor_kind_grid,
 } satisfies Record<EquipmentKind, () => string>;
 
 const isEquipment = (kind: string): kind is EquipmentKind => kind in EQUIPMENT_WORDS;
