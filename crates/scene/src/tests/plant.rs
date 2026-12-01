@@ -127,7 +127,7 @@ fn a_string_of_placed_modules_names_them_in_wiring_order_each_on_its_faces_plane
     for (module, id) in placed.iter().zip([17, 15, 16]) {
         assert_eq!((module.plane.tilt, module.plane.azimuth), (45.0, 0.0));
         assert!((module.kind.width - 1.134).abs() < 1e-12);
-        // Its middle as it is drawn, a few centimetres above the roof: x east, −z north, y up.
+        // Its middle where it is drawn, 2 cm above the roof (ADR 17): x east, −z north, y up.
         let [corner, across, up] = ["corner", "across", "up"].map(|name| vector(&engine, id, name));
         let drawn: Vec<f64> = (0..3)
             .map(|axis| corner[axis] + across[axis] / 2.0 + up[axis] / 2.0)
@@ -139,7 +139,7 @@ fn a_string_of_placed_modules_names_them_in_wiring_order_each_on_its_faces_plane
             place.centre[2] - drawn[1],
         ];
         assert!(
-            apart.iter().all(|axis| axis.abs() < 0.05),
+            apart.iter().all(|axis| axis.abs() < 1e-9),
             "module {id} at {:?}, drawn at {drawn:?}",
             place.centre
         );

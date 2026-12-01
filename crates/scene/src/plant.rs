@@ -13,6 +13,7 @@ use sunreye_pv::{
 };
 
 use crate::devices::{self, Device};
+use crate::items::pane::FIELD;
 use crate::modules::{self, Orientation, held};
 use crate::roof::Roofs;
 use crate::scene::Scene;
@@ -108,7 +109,9 @@ fn add_modules(scene: &Scene, found: &mut Vec<PlantModule>, places: &mut BTreeMa
 
         for module in holding.modules() {
             let (tilt, azimuth) = module.plane(lay);
-            let Some(middle) = module.middle(lay, lay.lift()) else {
+            // Read where it is drawn (ADR 17), which is where a racked one shades (ADR 35): read
+            // under its own face it would shade itself.
+            let Some(middle) = module.middle(lay, FIELD) else {
                 continue;
             };
 
