@@ -1,5 +1,6 @@
 //! A flow line's run along the ground (#984): the shortest way round every building's outline
-//! on the ground, through corners a little outside each outline, never through one.
+//! on the ground, through corners a little outside each outline, never through one. Where no such
+//! way is seen, it runs round the convex hull of the outlines in its way.
 
 use crate::flat::{self, Flat, NEAR, cross, length};
 use crate::scene::{Scene, Standing};
@@ -34,6 +35,8 @@ pub struct Ground {
     outlines: Vec<Vec<Flat>>,
     sides: Vec<[Flat; 2]>,
     corners: Vec<Flat>,
+    /// Each outline's corners `AROUND` outside it, every one, by outline.
+    rings: Vec<Vec<Flat>>,
 }
 
 impl Ground {
@@ -57,11 +60,15 @@ impl Ground {
             outlines: Vec::new(),
             sides: Vec::new(),
             corners: Vec::new(),
+            rings: Vec::new(),
         };
         let mut around = Vec::new();
 
         for own in parts {
-            around.extend(flat::widened(&own, &vec![AROUND; own.len()]));
+            let ring = flat::widened(&own, &vec![AROUND; own.len()]);
+
+            around.extend(ring.iter().copied());
+            ground.rings.push(ring);
             ground
                 .outlines
                 .push(own.iter().map(|side| side[0]).collect());
@@ -77,7 +84,8 @@ impl Ground {
     }
 
     /// The shortest run from `from` to `to` round the outlines, its turns at their corners:
-    /// straight where nothing stands between, or where no way round is found.
+    /// straight where nothing stands between, round the hull of what stands between where no way
+    /// round is seen.
     pub fn route(&self, from: Flat, to: Flat) -> Vec<Flat> {
         if self.clear(from, to) {
             return vec![from, to];
@@ -92,7 +100,7 @@ impl Ground {
             .map(|(at, (node, corner))| (at, node.best + length(*corner, to)))
             .min_by(|one, other| one.1.total_cmp(&other.1));
         let Some((mut at, _)) = last else {
-            return vec![from, to];
+            return self.round(from, to);
         };
         let mut path = vec![to];
 
@@ -110,6 +118,64 @@ impl Ground {
         path.reverse();
 
         path
+    }
+
+    /// The run from `from` to `to` along the convex hull of the corners outside every outline the
+    /// straight run crosses: on to its corner nearest `from`, along it the shorter way to its
+    /// corner nearest `to`, then on to `to`. An end shut in by outlines joins it straight.
+    fn round(&self, from: Flat, to: Flat) -> Vec<Flat> {
+        let blocking = self
+            .outlines
+            .iter()
+            .zip(&self.rings)
+            .filter(|(outline, _)| {
+                let sides = outline.iter().zip(outline.iter().cycle().skip(1));
+
+                sides
+                    .into_iter()
+                    .any(|(&a, &b)| flat::crosses([from, to], [a, b]))
+            })
+            .flat_map(|(_, ring)| ring.iter().copied());
+        let hull = flat::hull(&blocking.collect::<Vec<_>>());
+        let nearest = |at: Flat| {
+            hull.iter()
+                .enumerate()
+                .min_by(|one, other| length(at, *one.1).total_cmp(&length(at, *other.1)))
+                .map(|(index, _)| index)
+        };
+        let (Some(enter), Some(leave)) = (nearest(from), nearest(to)) else {
+            return vec![from, to];
+        };
+        // The hull from where the run joins it, and how many corners on it leaves it.
+        let ring: Vec<Flat> = hull
+            .iter()
+            .cycle()
+            .skip(enter)
+            .take(hull.len())
+            .copied()
+            .collect();
+        let on = (leave + hull.len() - enter) % hull.len();
+        let ahead: Vec<Flat> = ring.iter().take(on + 1).copied().collect();
+        let behind: Vec<Flat> = ring
+            .iter()
+            .take(1)
+            .chain(ring.iter().skip(on).rev())
+            .copied()
+            .collect();
+        let run = |corners: &[Flat]| {
+            corners
+                .iter()
+                .zip(corners.iter().skip(1))
+                .map(|(&one, &other)| length(one, other))
+                .sum::<f64>()
+        };
+        let shorter = if run(&ahead) <= run(&behind) {
+            ahead
+        } else {
+            behind
+        };
+
+        [vec![from], shorter, vec![to]].concat()
     }
 
     /// How far each corner lies from `from` round the outlines, and the corner before it on the
@@ -249,4 +315,49 @@ fn leaves(piece: &[Flat], at: Flat, way: Flat) -> Option<f64> {
         .fold(f64::INFINITY, f64::min);
 
     out.is_finite().then_some(out.max(0.0) + flat::INSIDE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AROUND, Ground};
+    use crate::flat::{self, Flat};
+
+    /// A 4 m square house round the origin, and nothing else on the ground.
+    fn square() -> Ground {
+        let corners: [Flat; 4] = [[-2.0, -2.0], [-2.0, 2.0], [2.0, 2.0], [2.0, -2.0]];
+        let sides: Vec<[Flat; 2]> = (0..4)
+            .map(|at| [corners[at], corners[(at + 1) % 4]])
+            .collect();
+        let rings = vec![flat::widened(&sides, &[AROUND; 4])];
+
+        Ground {
+            outlines: vec![corners.to_vec()],
+            sides,
+            corners: rings[0].clone(),
+            rings,
+        }
+    }
+
+    /// Where no way round is seen, as from a place on the outline's own side, the run still goes
+    /// round the outline's hull, never straight through it.
+    #[test]
+    fn a_run_that_finds_no_way_round_goes_round_the_hull_of_what_blocks_it() {
+        let ground = square();
+        let (from, to) = ([-2.0, 0.0], [6.0, 0.0]);
+        let path = ground.route(from, to);
+
+        assert!(path.len() > 2, "{path:?}");
+        assert_eq!((path[0], path[path.len() - 1]), (from, to));
+
+        // Past its first step off the wall, no step touches the house.
+        for step in path[1..].windows(2) {
+            assert!(
+                ground
+                    .sides
+                    .iter()
+                    .all(|&side| !flat::crosses([step[0], step[1]], side)),
+                "{step:?} in {path:?}"
+            );
+        }
+    }
 }
