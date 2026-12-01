@@ -365,3 +365,35 @@ fn a_rack_field_its_face_no_longer_holds_needs_a_new_place_and_is_named_for_a_sa
     assert_eq!(read(&pitched, 13)["needsNewPlace"], json!(true));
     assert_eq!(pitched.unplaced().unwrap(), [Id(13)]);
 }
+
+#[test]
+fn a_rack_field_sized_onto_a_roof_item_is_refused_naming_it() {
+    let mut engine = racked();
+
+    apply(&mut engine, &chimney([8.6, 5.3])).unwrap();
+
+    // Six columns reach x 9.604: the fifth and sixth stand on the chimney.
+    let wider = json!({"op": "resize", "id": 13, "handle": "width", "value": 7.0});
+
+    assert_eq!(
+        refused(&mut engine, &wider),
+        (Code::OverlappingRoofItem, vec![Id(13), Id(22)])
+    );
+    assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [18, 19, 20, 21]]));
+}
+
+#[test]
+fn a_rack_fields_recipe_changed_keeps_the_strings_of_the_places_that_stay() {
+    let mut engine = racked();
+
+    apply(&mut engine, &string("Rack")).unwrap();
+    apply(&mut engine, &wire(&[14, 15, 18], &json!(22))).unwrap();
+
+    // Spacing 3.5 m holds one row: 18 goes, and leaves its string.
+    let answer = apply(&mut engine, &set("spacing", &json!(3.5))).unwrap();
+
+    assert_eq!(answer.deleted, [Id(18), Id(19), Id(20), Id(21)]);
+    assert_eq!(read(&engine, 22)["modules"], json!([14, 15]));
+    assert_eq!(read(&engine, 14)["string"], json!(22));
+    super::reloads(&engine);
+}
