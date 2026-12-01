@@ -617,7 +617,10 @@ impl Set {
         }
 
         scene.buildings.iter().try_for_each(|building| {
-            let ids: Vec<Id> = held::of(building, types).flat_map(named).collect();
+            // A rack field's modules stand by its rule, judged where its recipe is set.
+            let laid = held::of(building, types)
+                .filter(|holding| matches!(holding.holder, Holder::Field { .. }));
+            let ids: Vec<Id> = laid.flat_map(named).collect();
 
             fit::placed(building, types, &ids)
         })
