@@ -12,7 +12,7 @@
   import EditorChoice from "./EditorChoice.svelte";
   import EditorFill from "./EditorFill.svelte";
   import EditorDevice from "./EditorDevice.svelte";
-  import { orientationChoices } from "./words.ts";
+  import { orientationChoices, placeWords } from "./words.ts";
   import type { Inspected } from "./picking.ts";
   import type { Restring } from "./shelled.ts";
 
@@ -22,6 +22,7 @@
     fill,
     laying,
     restring,
+    lies,
     devices,
     onenter,
     onact,
@@ -35,6 +36,8 @@
     laying: View["laying"];
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
+    /** The field selected: what it lies on. */
+    lies: View["lies"];
     /** The module, optimizer or micro-inverter selected: its device and the types it may take. */
     devices?: View["devices"]["one"];
     onenter: (entry: Entry) => void;
@@ -98,6 +101,9 @@
   <EditorDevice {one} {devices} {onenter} {onact} />
   {@render button(m.editor_module_remove(), "delete")}
 {:else if values?.kind === "moduleField"}
+  {#if lies !== undefined}
+    <p class="px-1 text-sm text-muted-foreground">{m.editor_field_on()}: {placeWords(lies)}</p>
+  {/if}
   <EditorChoice
     title={m.editor_field_module_type()}
     choices={types.map(({ id, name }) => ({ value: String(id), label: name }))}
@@ -115,7 +121,10 @@
   {@render button(m.editor_field_clear(), "delete")}
 {:else if fill !== undefined}
   <EditorFill {laying} {fill} {onenter} />
-  {@render button(m.editor_menu_fill_face(), "fillFace")}
+  {@render button(
+    fill.railing ? m.editor_menu_fill_railing() : m.editor_menu_fill_face(),
+    "fillFace",
+  )}
   {#if fill.clear}
     {@render button(m.editor_menu_clear_face(), "clearFace")}
   {/if}

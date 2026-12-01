@@ -1,6 +1,6 @@
 // What a mode is to the editor's controller (ADR 31, #908 Modes): one small state machine, made
 // anew each time its mode is chosen, that says what a press, a move and a release do.
-import type { Engine, Id, Landed, Orientation } from "@sunreye/scene";
+import type { Engine, Id, Landed, Orientation, RailingSide } from "@sunreye/scene";
 import type { Box } from "./box.ts";
 import type { Filter, Mode, Picked } from "./filter.ts";
 import type { Camera, Canvas, Pixel, Ray, Vec3 } from "./camera.ts";
@@ -112,6 +112,23 @@ export interface Values {
   readonly fields: readonly Field[];
 }
 
+/** The railing side selected alone, as `Desk` has it: its balcony and the side. */
+export interface Railing {
+  readonly balcony: Id;
+  readonly side: RailingSide;
+}
+
+/** The railing side among `inspected`, where it is the one selected. */
+export function railingOf(
+  inspected: readonly { readonly id: Id; readonly kind: string; readonly side?: RailingSide }[],
+): Railing | undefined {
+  const [one, ...more] = inspected;
+
+  return one?.kind === "railing" && one.side !== undefined && more.length === 0
+    ? { balcony: one.id, side: one.side }
+    : undefined;
+}
+
 /** What a mode reaches of its editor. */
 export interface Desk {
   readonly camera: Camera;
@@ -126,9 +143,10 @@ export interface Desk {
   readonly known: Pick<Known, "buildings" | "buildingOf" | "elements">;
   /** The string the Strings level has picked: Wire offers it first. */
   readonly string: Id | undefined;
-  /** The orientation a row on roof face `face` names: the one chosen for new modules where it
-   * has no field, else none, so its field's holds (ADR 35). */
-  readonly orientationOn: (face: Id) => Orientation | undefined;
+  /** The orientation a row on roof face `face`, or on the railing `side` of the balcony `face`,
+   * names: the one chosen for new modules where it has no field, else none, so its field's holds
+   * (ADR 35). */
+  readonly orientationOn: (face: Id, side?: RailingSide) => Orientation | undefined;
   /** The controller's one drag: begun, shown again, then committed or cancelled. */
   readonly drag: Dragging;
   /** Milliseconds on the editor's clock. */
@@ -148,6 +166,8 @@ export interface Desk {
   /** Outlines faintly what `ray` would pick, a mouse's or a pen's; nothing without one. */
   readonly hover: (ray: Ray | undefined) => void;
   readonly selection: readonly Id[];
+  /** The railing side selected alone: a balcony and its side; none otherwise. */
+  readonly railing: Railing | undefined;
   /** Where the gizmo stands; none without a selection. */
   readonly grip: Grip | undefined;
   readonly handles: readonly Handle[];

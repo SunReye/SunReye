@@ -118,3 +118,44 @@ test("micro-inverters attached and wired into a circuit are checked, run under a
   expect(loaded.results(NOON)).toEqual(engine.results(NOON));
   expect(loaded.check()).toEqual(engine.check());
 });
+
+test("a module on a balcony's railing is a vertical plane the pv crate runs under a weather (#992)", () => {
+  const engine = openEngine(instance.exports);
+
+  const steps: readonly Operation[] = [
+    {
+      op: "placeRoof",
+      roof: "satteldach",
+      corner: [0, 0],
+      width: 10,
+      depth: 8,
+      eaveHeight: 3,
+      top: 7,
+    },
+    { op: "addType", type: { ...MODULE, width: 0.4, height: 0.8 } },
+    { op: "add", object: { kind: "balcony" }, place: { part: 2, edge: 8, offset: 2 } },
+    { op: "addType", type: MICRO },
+    // The module type is 13, 0.4 m by 0.8 m, the balcony 14, the micro-inverter type 15; the
+    // field is 16 and its first module 17.
+    { op: "fillFace", face: 14, side: "front", orientation: "portrait" },
+  ];
+
+  for (const step of steps) applied(engine, step);
+
+  const attached = applied(engine, { op: "attach", ids: [17], type: 15 });
+
+  applied(engine, { op: "wire", ids: attached.created, into: "new" });
+
+  const [micro] = engine.results(NOON).microInverters;
+
+  // Facing south at a low December sun: the vertical plane takes light.
+  expect(micro?.dc).toBeGreaterThan(0);
+
+  const document = engine.save();
+
+  if (document instanceof Object) throw new TypeError(document.refused.code);
+
+  expect(document).toContain(
+    '"carrier":{"kind":"balconyRailing","part":2,"balcony":14,"side":"front"}',
+  );
+});
