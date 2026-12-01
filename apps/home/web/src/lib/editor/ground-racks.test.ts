@@ -85,7 +85,7 @@ test("the modules of a ground rack count under it as the face a roof rack's coun
   const { engine } = bench(gardened());
 
   expect(facesOf(engine, engine.elements(), [14, 15])).toEqual([
-    { face: RACKED.rack, rack: true, number: 1, modules: 2 },
+    { on: RACKED.rack, rackField: true, number: 1, modules: 2 },
   ]);
 });
 
@@ -97,7 +97,7 @@ test("in Wire the modules of a ground rack are taken in order, counted in no str
 
   expect(editor.view.wiring?.unwired).toHaveLength(8);
   expect(editor.view.wiring?.unwiredFaces).toEqual([
-    { face: RACKED.rack, rack: true, number: 1, modules: 8 },
+    { on: RACKED.rack, rackField: true, number: 1, modules: 8 },
   ]);
 
   aimedAt(editor, "down", ON_GARDEN_RACK, { button: 2 });
@@ -195,7 +195,7 @@ test("in Select Save with a building moved onto a ground rack asks the store not
     problem: "layout.module-place",
     modules: [RACKED.rack],
   });
-  expect(misplaced).toEqual([{ face: RACKED.rack, rack: true, number: 1, modules: 8 }]);
+  expect(misplaced).toEqual([{ on: RACKED.rack, rackField: true, number: 1, modules: 8 }]);
   expect(editor.view.selection).toEqual([RACKED.rack]);
   expect(unkept && unkeptWords(unkept, misplaced, String, "de")).toContain("Gestellfeld 1");
 });

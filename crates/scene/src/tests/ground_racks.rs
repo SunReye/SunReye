@@ -121,10 +121,10 @@ fn a_ground_rack_is_refused_inside_a_buildings_wall_line_with_rows_that_touch_an
         (refusal.code, refusal.ids)
     };
 
-    // Its middle inside the house, and a rack against its wall, clear of it by a sliver.
+    // Its middle inside the house, named, and a rack against its wall, clear of it by a sliver.
     assert_eq!(
         refused(&mut engine, &ground([5.0, 4.0], &json!({}))),
-        (Code::InsideBuilding, vec![])
+        (Code::InsideBuilding, vec![Id(1)])
     );
     assert_eq!(
         refused(&mut engine, &ground([20.0, 4.0], &json!({"spacing": 1.0}))),
@@ -174,6 +174,30 @@ fn a_ground_rack_added_near_a_point_inside_a_house_takes_the_nearest_free_ground
     // North or south of the house, whose roof reaches from z −0.3 to 8.3.
     assert!(z(0).min(z(2)) > 8.3 || z(0).max(z(2)) < -0.3, "{rack}");
     assert!((at[0] - 5.0).abs() < 1e-9, "{rack}");
+}
+
+#[test]
+fn a_ground_rack_added_near_a_point_is_refused_as_at_one_by_its_recipe() {
+    let mut engine = flat();
+    let near = |sized: Value| {
+        let mut object = json!({"kind": "rackField"});
+
+        for (name, value) in sized.as_object().into_iter().flatten() {
+            object[name] = value.clone();
+        }
+
+        json!({"op": "add", "object": object, "place": {"near": [20.0, 4.0]}})
+    };
+
+    for (sized, code) in [
+        (json!({"spacing": 1.0}), Code::RowsTouch),
+        (json!({"width": 0.5}), Code::NoRoom),
+        (json!({"width": 60.0, "length": 60.0}), Code::TooManyModules),
+    ] {
+        let refusal = apply(&mut engine, &near(sized)).unwrap_err();
+
+        assert_eq!((refusal.code, refusal.ids), (code, vec![]));
+    }
 }
 
 #[test]
@@ -343,6 +367,24 @@ fn a_ground_rack_is_moved_and_turned_with_its_modules_refused_inside_a_building(
     engine.undo().unwrap();
 
     assert_eq!(read(&engine, 13)["turn"], json!(0.0));
+}
+
+#[test]
+fn a_ground_rack_sized_into_a_house_is_refused_naming_it_and_the_house() {
+    let mut engine = flat();
+
+    apply(&mut engine, &ground([-2.4, 4.0], &json!({}))).unwrap();
+
+    let refusal = apply(
+        &mut engine,
+        &json!({"op": "resize", "handle": "width", "id": 13, "value": 6.9}),
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        (refusal.code, refusal.ids),
+        (Code::InsideBuilding, vec![Id(13), Id(1)])
+    );
 }
 
 #[test]

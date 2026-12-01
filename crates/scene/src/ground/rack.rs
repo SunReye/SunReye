@@ -3,7 +3,7 @@
 //! rack's, read through `held`; what differs is where it stands.
 
 use super::{Size, lot};
-use crate::flat::{Flat, shared};
+use crate::flat::Flat;
 use crate::items::draw::Drawing;
 use crate::items::rack::Rack;
 use crate::roof::Frame;
@@ -19,16 +19,10 @@ pub fn footprint(rack: &Rack, centre: Flat) -> [Flat; 4] {
     rack.pane().footprint(&Frame::ground(), centre)
 }
 
-/// Whether it overlaps a part's wall line in `scene`, an open part's too: sharing more than a
-/// sliver with it, so one against a wall stands.
-pub fn inside(scene: &Scene, rack: &Rack, centre: Flat) -> bool {
-    let corners = footprint(rack, centre);
-
-    scene.buildings.iter().any(|building| {
-        let mut parts = building.parts.iter();
-
-        parts.any(|part| shared(&corners, &part.corners(building)))
-    })
+/// The buildings in `scene` whose part's wall line it overlaps, an open part's too: sharing more
+/// than a sliver with it, so one against a wall stands.
+pub fn stood_in(scene: &Scene, rack: &Rack, centre: Flat) -> Vec<Id> {
+    super::stood_in(scene, &footprint(rack, centre))
 }
 
 /// Sized to `size`, its anchor corner kept: its width along its rows, its length back from its

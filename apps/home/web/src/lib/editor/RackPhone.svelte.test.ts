@@ -6,9 +6,9 @@ import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
-import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
 import { keepOpening } from "./canvas.harness.ts";
+import { documentFrom } from "./document.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { TYPED } from "./modules.harness.ts";
 
@@ -18,22 +18,10 @@ const store: Store = {
   save: () => Promise.resolve({ appliesFrom: "2026-12-01T00:00:00Z", warnings: [] }),
 };
 
-/** The document `operations` make, as the core stores it. */
-function stored(...operations: readonly Operation[]): string {
-  const engine = openEngine(wasm);
-
-  for (const operation of operations) engine.apply(operation);
-
-  const document = engine.save();
-
-  if (document instanceof Object) throw new TypeError(document.refused.code);
-
-  return document;
-}
-
 /** A Flachdach with the usual rack field, 13, on it. */
 const racked = (): string =>
-  stored(
+  documentFrom(
+    wasm,
     {
       op: "placeRoof",
       roof: "flachdach",
@@ -82,7 +70,7 @@ test("on a phone a rack field's inspector level opens in the pulled-up sheet wit
 });
 
 test('on a phone "+" offers a rack field on the ground; one chosen is added and the sheet closes', async () => {
-  await opened(stored(TYPED));
+  await opened(documentFrom(wasm, TYPED));
   await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
 
   const surroundings = page.getByRole("region", { name: "Zur Umgebung hinzufügen" });

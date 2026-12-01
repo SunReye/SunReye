@@ -1,25 +1,37 @@
-// Where module fields lie (ADR 35, #992): the carrier of each, and the roof face or railing side
-// it names.
-import type { Carrier, Engine, Id, RailingSide } from "@sunreye/scene";
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the engine's derived values, read in place. */
+// Where module fields lie (ADR 35, #992): the carrier of each, and the roof face, balcony side
+// or rack field it names.
+import type { Carrier, Derived, Engine, Id, RailingSide } from "@sunreye/scene";
 
-/** The roof face or balcony a carrier lies on, with the railing side of the latter. */
-export const placeOf = (carrier: Carrier): { readonly face: Id; readonly side?: RailingSide } =>
-  carrier.kind === "roofFace"
-    ? { face: carrier.face }
-    : { face: carrier.balcony, side: carrier.side };
+/** What modules lie on, by the id the engine's `face` carries: a roof face, a balcony with the
+ * `side` of its railing, or a rack field. */
+export interface CarrierTarget {
+  readonly on: Id;
+  readonly side?: RailingSide;
+}
 
-/** The carrier of each of `fields`, in order, as `engine` reads them: a rack field's is its roof
- * face. None where it is refused. */
-export function carriersOf(
+/** The target `carrier` names: its roof face, or its balcony with its railing side. */
+export const targetOf = (carrier: Carrier): CarrierTarget =>
+  carrier.kind === "roofFace" ? { on: carrier.face } : { on: carrier.balcony, side: carrier.side };
+
+/** What `engine` reads of `fields`; nothing where it refuses. */
+export function readFields(
   engine: Pick<Engine, "read">,
   fields: readonly Id[],
-): readonly Carrier[] {
+): ReadonlyMap<Id, Derived> {
   const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
 
-  if (reading === undefined || "refused" in reading) return [];
+  return reading === undefined || "refused" in reading ? new Map() : reading.derived;
+}
 
+/** The carrier of each of `fields` among `values`, in order: a rack field's is its roof face.
+ * None where it is refused. */
+export function carriersOf(
+  values: ReadonlyMap<Id, Derived>,
+  fields: readonly Id[],
+): readonly Carrier[] {
   return fields.flatMap((field) => {
-    const value = reading.derived.get(field);
+    const value = values.get(field);
 
     // A racked module's field is its rack field, on its roof face; none on the ground.
     if (value?.kind === "rackField")
@@ -31,19 +43,15 @@ export function carriersOf(
   });
 }
 
-/** The rack fields among `fields`, as `engine` reads them, each whether it stands on the ground:
+/** The rack fields among `fields` as `values` read them, each whether it stands on the ground:
  * it lies on no roof face. */
 export function rackFieldsOf(
-  engine: Pick<Engine, "read">,
+  values: ReadonlyMap<Id, Derived>,
   fields: readonly Id[],
 ): ReadonlyMap<Id, boolean> {
-  const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
-
-  if (reading === undefined || "refused" in reading) return new Map();
-
   return new Map(
     fields.flatMap((field): [Id, boolean][] => {
-      const value = reading.derived.get(field);
+      const value = values.get(field);
 
       return value?.kind === "rackField" ? [[field, value.face === undefined]] : [];
     }),

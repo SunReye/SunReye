@@ -4,7 +4,7 @@
 // micro-inverters to wire into an AC circuit or a new one, and those on no circuit selected
 // (#972).
 import type { Element, Engine, Hit, Id, Operation } from "@sunreye/scene";
-import { rackFieldsOf } from "./carriers.ts";
+import { readFields, rackFieldsOf } from "./carriers.ts";
 import { autoTargetsOf } from "./face-counts.ts";
 import type { Filter } from "./filter.ts";
 import { faceUnder } from "./roof.ts";
@@ -57,7 +57,7 @@ function rackOf(engine: Pick<Engine, "read">, id: Id): Id | undefined {
   const struck = "refused" in reading ? undefined : reading.derived.get(id);
   const field = struck?.kind === "module" ? struck.field : id;
 
-  return rackFieldsOf(engine, [field]).has(field) ? field : undefined;
+  return rackFieldsOf(readFields(engine, [field]), [field]).has(field) ? field : undefined;
 }
 
 /** What auto-stringing takes for what `hit` struck: a rack field or a racked module's rack field,
@@ -88,5 +88,5 @@ export function autoStringable(
 
   const targets = autoTargetsOf(engine, elements, unwiredOf(engine, elements));
 
-  return targets.some((each) => each.face === struck) ? [{ action: wireAuto(struck) }] : [];
+  return targets.some((each) => each.on === struck) ? [{ action: wireAuto(struck) }] : [];
 }

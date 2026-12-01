@@ -20,10 +20,13 @@ import {
   type Unkept,
 } from "../../../../../../packages/builder/src/editor/editor.ts";
 import { observed, type Call } from "../../../../../../packages/builder/src/editor/observed.ts";
+import { documentFrom, saved } from "./document.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import type { Benched } from "./opened.harness.ts";
 
 export type { Benched } from "./opened.harness.ts";
+
+export { saved };
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(
@@ -32,17 +35,8 @@ const { instance } = await WebAssembly.instantiate(
 );
 
 /** The document of an empty scene once `operations` ran, each as one step. */
-export function documentOf(...operations: readonly Operation[]): string {
-  const engine = openEngine(instance.exports);
-
-  for (const operation of operations) {
-    const result = engine.apply(operation);
-
-    if ("refused" in result) throw new Error(result.refused.code);
-  }
-
-  return saved(engine);
-}
+export const documentOf = (...operations: readonly Operation[]): string =>
+  documentFrom(instance.exports, ...operations);
 
 /** The canvas every test draws on, in CSS pixels. */
 export const CANVAS: Canvas = { width: 800, height: 600 };
@@ -262,15 +256,6 @@ export function key(editor: Editor, name: string, held: Partial<Modifiers> = {})
 /** A key let go. */
 export function keyUp(editor: Editor, name: string): void {
   editor.keyUp({ key: name, modifiers: PLAIN });
-}
-
-/** The engine's scene as a document. */
-export function saved(engine: Readonly<Engine>): string {
-  const document = engine.save();
-
-  if (document instanceof Object) throw new TypeError(document.refused.code);
-
-  return document;
 }
 
 /** The view state once the Save under way is answered. */

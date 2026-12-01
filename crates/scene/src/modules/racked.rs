@@ -189,7 +189,12 @@ pub fn judged_on_ground(scene: &Scene, rack: &Rack, centre: Flat) -> Option<Refu
         });
     }
 
-    crate::ground::rack_inside(scene, rack, centre).then(|| Refusal::of(Code::InsideBuilding))
+    let inside = crate::ground::rack_stood_in(scene, rack, centre);
+
+    (!inside.is_empty()).then_some(Refusal {
+        code: Code::InsideBuilding,
+        ids: inside,
+    })
 }
 
 /// `rack`'s module grid for its recipe with modules standing `stance`: each place that `kept`

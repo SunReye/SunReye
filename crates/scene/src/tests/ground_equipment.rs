@@ -183,7 +183,7 @@ fn one_may_not_stand_inside_a_building_s_wall_line_refused_with_its_id() {
 
     assert_eq!(
         apply(&mut engine, &grounded(7, &json!({"ground": [5.0, 4.0]}))),
-        refused(Code::InsideBuilding, &[])
+        refused(Code::InsideBuilding, &[1])
     );
     // Against the west wall, its 50 cm width from x = -0.5 to 0: it stands.
     apply(&mut engine, &grounded(7, &json!({"ground": [-0.25, 4.0]}))).unwrap();
@@ -356,6 +356,6 @@ fn under_an_open_part_s_roof_it_is_inside_its_building_too() {
 
     assert_eq!(
         apply(&mut engine, &grounded(7, &json!({"ground": [5.0, 4.0]}))),
-        refused(Code::InsideBuilding, &[])
+        refused(Code::InsideBuilding, &[1])
     );
 }

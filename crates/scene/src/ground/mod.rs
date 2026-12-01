@@ -21,13 +21,13 @@ pub use fence::{Fence, FenceFinish, Sized as FenceSized};
 pub use free::nearest;
 pub use grid::{others, settled, stays, taken};
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
-pub use rack::{inside as rack_inside, needs_new_place as rack_needs_new_place};
+pub use rack::{needs_new_place as rack_needs_new_place, stood_in as rack_stood_in};
 pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 
 use serde::{Deserialize, Serialize};
 
 use crate::elements::Kind;
-use crate::flat::Flat;
+use crate::flat::{Flat, shared};
 use crate::items::rack::Rack;
 use crate::pick::Struck;
 use crate::scene::Scene;
@@ -321,6 +321,21 @@ pub fn holds(scene: &Scene, id: Id) -> bool {
     scene.ground.iter().any(|on| on.id() == id)
 }
 
+/// The buildings of `scene` with a part, an open part's too, whose wall line `corners` share more
+/// than a sliver with, so a lot against a wall stands outside (ADR 34, 35).
+pub fn stood_in(scene: &Scene, corners: &[Flat; 4]) -> Vec<Id> {
+    scene
+        .buildings
+        .iter()
+        .filter(|building| {
+            let mut parts = building.parts.iter();
+
+            parts.any(|part| shared(corners, &part.corners(building)))
+        })
+        .map(|building| building.id)
+        .collect()
+}
+
 /// Ends a move or a turn of what stands on the ground among `ids`: refused where it left an
 /// equipment object or a rack field inside a building's wall line, naming those that are (ADR 34,
 /// 35).
@@ -330,12 +345,12 @@ pub fn outside(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
         .iter()
         .filter_map(|on| match on {
             OnGround::Equipment(equipment)
-                if ids.contains(&equipment.id) && equipment.inside(scene) =>
+                if ids.contains(&equipment.id) && !equipment.stood_in(scene).is_empty() =>
             {
                 Some(equipment.id)
             }
             OnGround::RackField { id, centre, rack }
-                if ids.contains(id) && rack::inside(scene, rack, *centre) =>
+                if ids.contains(id) && !rack::stood_in(scene, rack, *centre).is_empty() =>
             {
                 Some(*id)
             }

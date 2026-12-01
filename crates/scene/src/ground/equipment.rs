@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::lot;
-use crate::flat::{Flat, shared};
+use crate::flat::Flat;
 use crate::items::{Equipment, EquipmentKind};
 use crate::scene::Scene;
 use crate::{Derived, Id, Mesh};
@@ -96,16 +96,10 @@ impl GroundEquipment {
         lot::sound(self.middle, self.rotation, self.sizes())
     }
 
-    /// Whether it stands inside a part's wall line in `scene`, an open part's too: sharing more
-    /// than a sliver with it, so one against a wall stands.
-    pub fn inside(&self, scene: &Scene) -> bool {
-        let corners = self.corners();
-
-        scene.buildings.iter().any(|building| {
-            let mut parts = building.parts.iter();
-
-            parts.any(|part| shared(&corners, &part.corners(building)))
-        })
+    /// The buildings in `scene` whose part's wall line it stands inside, an open part's too:
+    /// sharing more than a sliver with it, so one against a wall stands.
+    pub fn stood_in(&self, scene: &Scene) -> Vec<Id> {
+        super::stood_in(scene, &self.corners())
     }
 
     /// What the engine reads of it alone: whether it needs a new place is `placed`'s, which reads
@@ -163,5 +157,5 @@ pub(super) fn placed(scene: &Scene, id: Id, value: &mut Derived) {
         }
     });
 
-    *needs_new_place = standing.is_some_and(|standing| standing.inside(scene));
+    *needs_new_place = standing.is_some_and(|standing| !standing.stood_in(scene).is_empty());
 }
