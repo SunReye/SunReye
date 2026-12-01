@@ -6,14 +6,14 @@
 import type { Core } from "../api/core.ts";
 
 /** How long the scene waits for the devices, in ms. */
-export const WAIT_MS = 2000;
+const WAIT_MS = 2000;
 
 const waited = () =>
   new Promise<void>((done) => {
     setTimeout(done, WAIT_MS);
   });
 
-type Read = ReadonlySet<number> | undefined;
+export type Read = ReadonlySet<number> | undefined;
 
 /** The plant's devices by id; none where they cannot be read in time. `wait` ends the time. */
 export function plantDevices(
