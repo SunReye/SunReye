@@ -194,6 +194,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 
 **(amended 2026-11-30, owner, spec #910 milestone C)** *The grid object and flow lines.*
 - *The grid object.* A fifth kind of equipment object: the grid connection, on the ground, naming no device. A scene with a building has exactly one. Until it is moved the engine stands it on the free ground nearest its first building and stores nothing, so no stored document changes; moved or turned, its place is stored. `delete` refuses it (`grid_stays`). The Equipment filter picks it; a meter stays an object of its own.
+  - **(amended 2026-12-01, #983)** Its id is always 0, so nothing is stored to name it. The engine settles it after every step and on load: none without a building that has a part (a drawing has none), else the stored one, else one stood at the free ground nearest the middle of the first part's bounding box, found again only when the buildings or the other ground items change. A drag's preview settles it too. Deleting the last part takes it in the same step. `add` of a grid object is refused (`wrong_kind`), as are duplicating, resizing and hanging it on a wall.
 - *Flow lines.* The engine derives a line between two objects power runs between, from the document alone:
   - a string to its inverter's object, from its first module in the wiring order;
   - a battery to the inverter object of its own device, a hybrid's;
