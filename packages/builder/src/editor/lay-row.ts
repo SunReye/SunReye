@@ -5,22 +5,17 @@
 // Select's does. Before a press a mouse or pen over it shows the ghost, read from `landing`
 // (#966). A railing side has no roof view: the row hangs on it where the pointer strikes it or
 // a module of it, and the engine takes the way along it.
-import type { Hit, Id, Operation, Orientation, RailingSide } from "@sunreye/scene";
+import type { Hit, Id, Operation, Orientation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
+import type { CarrierTarget } from "./carriers.ts";
 import { faceUnder } from "./roof.ts";
 import { NOTHING, type ChosenMode, type Desk, type Pointed, type Shown } from "./mode.ts";
 
 type Place = readonly [number, number];
 
-/** What a row is laid on: a roof face, or with `side` the railing side of the balcony `face`. */
-interface Target {
-  readonly face: Id;
-  readonly side?: RailingSide;
-}
-
 /** The roof face or railing side selected, alone; none otherwise. */
-function targetOf({ selection, reads, railing }: Desk): Target | undefined {
-  if (railing !== undefined) return { face: railing.balcony, side: railing.side };
+function targetOf({ selection, reads, railing }: Desk): CarrierTarget | undefined {
+  if (railing !== undefined) return { on: railing.balcony, side: railing.side };
 
   const [face, ...more] = selection;
 
@@ -28,12 +23,14 @@ function targetOf({ selection, reads, railing }: Desk): Target | undefined {
 
   const reading = reads.read([face]);
 
-  return "refused" in reading || reading.derived.get(face)?.kind !== "face" ? undefined : { face };
+  return "refused" in reading || reading.derived.get(face)?.kind !== "face"
+    ? undefined
+    : { on: face };
 }
 
 /** Whether `hit` is on the railing `target`: its balcony, or a module of a field on it. */
-function onRailing(hit: Hit, { face, side }: Target, { reads }: Desk): boolean {
-  if (hit.kind === "balcony") return hit.id === face;
+function onRailing(hit: Hit, { on, side }: CarrierTarget, { reads }: Desk): boolean {
+  if (hit.kind === "balcony") return hit.id === on;
 
   if (hit.kind !== "module" || hit.field === undefined) return false;
 
@@ -43,7 +40,7 @@ function onRailing(hit: Hit, { face, side }: Target, { reads }: Desk): boolean {
   return (
     field?.kind === "moduleField" &&
     field.carrier.kind === "balconyRailing" &&
-    field.carrier.balcony === face &&
+    field.carrier.balcony === on &&
     field.carrier.side === side
   );
 }
@@ -55,29 +52,40 @@ function hitOf(ray: Ray, { reads }: Desk): Hit | undefined {
   return hit === null || "refused" in hit ? undefined : hit;
 }
 
+/** The roof face or railing side `hit` lies on as `target` reads it: a railing side takes its
+ * own balcony and the modules of its field, a roof face whatever lies on any face. */
+function carrierUnder(hit: Hit, target: CarrierTarget, desk: Desk): Id | undefined {
+  if (target.side === undefined) return faceUnder(desk.reads, hit.id);
+
+  return onRailing(hit, target, desk) ? target.on : undefined;
+}
+
+/** Whether `hit` is off the railing side `target`; a roof face takes any hit. */
+const strays = (hit: Hit, target: CarrierTarget, desk: Desk): boolean =>
+  target.side !== undefined && carrierUnder(hit, target, desk) !== target.on;
+
 /** Where `ray` strikes the scene, x and z; none where it strikes nothing, or, for a railing
  * side, something else. */
-function struck(ray: Ray, desk: Desk, target: Target): Place | undefined {
+function struck(ray: Ray, desk: Desk, target: CarrierTarget): Place | undefined {
   const hit = hitOf(ray, desk);
 
-  if (hit === undefined || (target.side !== undefined && !onRailing(hit, target, desk)))
-    return undefined;
+  if (hit === undefined || strays(hit, target, desk)) return undefined;
 
   return [hit.at[0], hit.at[2]];
 }
 
 /** A row held: the pointer that went down, its face, where it began and the orientation it
  * names. */
-interface Held extends Target {
+interface Held extends CarrierTarget {
   readonly id: number;
   readonly start: Place;
   readonly orientation: Orientation | undefined;
 }
 
 /** `held`'s row to `end`, in its orientation, else its field's. */
-const rowOf = ({ face, side, start, orientation }: Held, end: Place): Operation => ({
+const rowOf = ({ on, side, start, orientation }: Held, end: Place): Operation => ({
   op: "layRow",
-  face,
+  face: on,
   ...(side !== undefined && { side }),
   start,
   end,
@@ -91,22 +99,16 @@ function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
   const target = targetOf(desk);
   const hit = hitOf(ray, desk);
 
-  if (target === undefined || hit === undefined) {
+  if (target === undefined || hit === undefined || strays(hit, target, desk)) {
     desk.click(ray, false);
 
     return undefined;
   }
 
-  if (target.side !== undefined && !onRailing(hit, target, desk)) {
-    desk.click(ray, false);
+  const under = carrierUnder(hit, target, desk);
 
-    return undefined;
-  }
-
-  const on = target.side === undefined ? faceUnder(desk.reads, hit.id) : undefined;
-
-  if (on !== undefined && on !== target.face) {
-    desk.face(on);
+  if (under !== undefined && under !== target.on) {
+    desk.face(under);
 
     return undefined;
   }
@@ -118,7 +120,7 @@ function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
     id,
     ...target,
     start,
-    orientation: desk.orientationOn(target.face, target.side),
+    orientation: desk.orientationOn(target.on, target.side),
   };
 
   return desk.drag.begin(rowOf(row, start)) ? row : undefined;
@@ -131,21 +133,17 @@ function ghostOf({ phase, kind, ray }: Pointed, desk: Desk): Shown {
   const target = phase !== "move" || kind === "touch" ? undefined : targetOf(desk);
   const hit = target && hitOf(ray, desk);
 
-  return target && hit && lies(hit, target, desk) ? landedOn(hit, target, desk) : NOTHING;
+  return target && hit && carrierUnder(hit, target, desk) === target.on
+    ? landedOn(hit, target, desk)
+    : NOTHING;
 }
 
-/** Whether `hit` is on `target`, a roof face or a railing side. */
-const lies = (hit: Hit, target: Target, desk: Desk): boolean =>
-  target.side === undefined
-    ? faceUnder(desk.reads, hit.id) === target.face
-    : onRailing(hit, target, desk);
-
 /** The ghost where a tap at `hit` on `target` would lay its module; none where it reads none. */
-function landedOn(hit: Hit, { face, side }: Target, desk: Desk): Shown {
-  const orientation = desk.orientationOn(face, side);
+function landedOn(hit: Hit, { on, side }: CarrierTarget, desk: Desk): Shown {
+  const orientation = desk.orientationOn(on, side);
 
   const landed = desk.reads.landing({
-    face,
+    face: on,
     ...(side !== undefined && { side }),
     at: [hit.at[0], hit.at[2]],
     ...(orientation !== undefined && { orientation }),

@@ -24,7 +24,7 @@ test("a racked module lies on its rack field's face and takes a string of its ra
 
   expect(faceUnder(engine, RACKED.module)).toBe(RACKED.face);
   expect(facesOf(engine, elements, [RACKED.module, RACKED.module + 1])).toEqual([
-    { face: RACKED.face, number: 1, modules: 2 },
+    { on: RACKED.face, number: 1, modules: 2 },
   ]);
   expect(restringOf(engine, [one], elements)?.strings.map(({ name }) => name)).toEqual(["S1"]);
 });
@@ -44,7 +44,7 @@ test("in Wire the modules of a rack field in no string are counted under it, and
 
   expect(editor.view.wiring?.unwired).toEqual([14, 15, 16, 17, 18, 19, 20, 21]);
   expect(editor.view.wiring?.unwiredFaces).toEqual([
-    { face: RACKED.rack, rack: true, number: 1, modules: 8 },
+    { on: RACKED.rack, rackField: true, number: 1, modules: 8 },
   ]);
 
   editor.act(`wire.auto.${RACKED.rack}`);
@@ -84,6 +84,6 @@ test("in Wire the taps on racked modules pick them in order, and wire them into 
   expect(editor.view.wiring?.strings.map(({ values }) => values.modules)).toEqual([[15, 14]]);
   expect(editor.view.wiring?.unwired).toEqual([16, 17, 18, 19, 20, 21]);
   expect(editor.view.wiring?.unwiredFaces).toEqual([
-    { face: RACKED.rack, rack: true, number: 1, modules: 6 },
+    { on: RACKED.rack, rackField: true, number: 1, modules: 6 },
   ]);
 });

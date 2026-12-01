@@ -108,8 +108,8 @@ test("the last row counts the modules in no string and selects them, and a face 
     ...WIRING,
     unwired: [15, 16, 17],
     unwiredFaces: [
-      { face: 11, number: 1, modules: 3 },
-      { face: 13, rack: true, number: 2, modules: 2 },
+      { on: 11, number: 1, modules: 3 },
+      { on: 13, rackField: true, number: 2, modules: 2 },
     ],
   });
 

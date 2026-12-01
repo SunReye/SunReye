@@ -29,17 +29,17 @@
     {m.editor_wire_unwired({ count: wiring.unwired.length })}
   </Button>
 {/if}
-{#each wiring.unwiredFaces as { face, number, modules, rack } (face)}
+{#each wiring.unwiredFaces as { on, number, modules, rackField } (on)}
   <Button
     variant="outline"
     size="sm"
     class="justify-start"
     onclick={() => {
-      onact(wireAuto(face));
+      onact(wireAuto(on));
     }}
   >
     <Cable />
-    {(rack ? m.editor_wire_auto_rack : m.editor_wire_auto_face)({ number, count: modules })}
+    {(rackField ? m.editor_wire_auto_rack : m.editor_wire_auto_face)({ number, count: modules })}
   </Button>
 {/each}
 {#if wiring.unstrungOptimizers.length > 0}

@@ -89,7 +89,7 @@ export function unkeptWords(
   if (misplaced !== undefined && misplaced.length > 0) {
     const count = misplaced.reduce((sum, { modules }) => sum + modules, 0);
 
-    if (misplaced.some(({ side, rack }) => side !== undefined || rack !== undefined)) {
+    if (misplaced.some(({ side, rackField }) => side !== undefined || rackField !== undefined)) {
       const places = misplaced.map((place) => placeWords(place, locale)).join(", ");
 
       return m.editor_save_misplaced_places({ count, places }, options);
@@ -112,12 +112,12 @@ const SIDES = {
 /** Where a field lies, by its number among its building's roof faces or balconies, as the Save's
  * refusal and the inspector say it: a roof face, or a side of a balcony's railing. */
 export function placeWords(
-  { number, side, rack }: Pick<FaceCount, "number" | "side" | "rack">,
+  { number, side, rackField }: Pick<FaceCount, "number" | "side" | "rackField">,
   locale?: Locale,
 ): string {
   const options = locale === undefined ? {} : { locale };
 
-  if (rack !== undefined) return m.editor_place_rack({ number }, options);
+  if (rackField !== undefined) return m.editor_place_rack({ number }, options);
 
   return side === undefined
     ? m.editor_place_face({ number }, options)
