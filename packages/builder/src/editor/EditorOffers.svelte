@@ -26,6 +26,7 @@
 {#if view.obstacles}
   <EditorGround {onact} />
 {/if}
-{#if view.equipment.length > 0}
+<!-- On the Equipment level it shows as the level's own list does, saying when no device is left. -->
+{#if view.equipment.length > 0 || view.level === "equipment"}
   <EditorEquipment offered={view.equipment} {onact} />
 {/if}

@@ -27,6 +27,7 @@
       !view.roofItems &&
       !view.obstacles &&
       view.equipment.length === 0 &&
+      view.level !== "equipment" &&
       !drawing,
   );
 
