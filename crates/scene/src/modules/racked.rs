@@ -122,7 +122,7 @@ fn covered(
             let (at, back) = rack.place(stance, place);
             let footprint = rows.footprint(at, [stance.across, stance.long], back);
             let under: Vec<Id> = bed
-                .under(&footprint)
+                .crowding(&footprint)
                 .into_iter()
                 .filter(|&other| !racked(other))
                 .collect();

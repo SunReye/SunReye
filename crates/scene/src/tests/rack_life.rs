@@ -507,3 +507,68 @@ fn a_rack_field_turned_onto_a_roof_item_or_moved_onto_a_module_field_is_refused(
     assert_eq!(refused(&mut engine, &moved).0, Code::OverlappingModule);
     assert_eq!(read(&engine, 13)["centre"], json!([5.0, 4.0]));
 }
+
+/// The Flachdach with a dormer, part 30, standing on face 11 over x 7.45 to 8.45 and z 3 to 5:
+/// a document, as no operation stands a part on a level face. Module type 40, rack 41.
+fn dormered() -> Engine {
+    let (host, _) = super::placed(crate::ReadyRoof::Flachdach);
+    let mut saved: Value = serde_json::from_str(&host.save().unwrap()).unwrap();
+    let building = &mut saved["scene"]["buildings"][0];
+    let walls = [[7.45, 3.0], [7.45, 5.0], [8.45, 5.0], [8.45, 3.0]];
+
+    for (nth, [x, z]) in (0..).zip(walls) {
+        building["points"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id": 31 + nth, "x": x, "z": z}));
+        building["edges"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id": 35 + nth, "from": 31 + nth, "to": 31 + (nth + 1) % 4}));
+    }
+
+    building["parts"].as_array_mut().unwrap().push(json!({
+        "id": 30,
+        "standing": {"face": 11},
+        "wallLine": (35..39).map(|edge| json!({"edge": edge, "overhang": 0.0})).collect::<Vec<_>>(),
+        "eaveHeight": 1.0,
+        "faces": [{"id": 39, "pitch": 20.0, "baseEdge": 36}],
+    }));
+    saved["nextId"] = 40.into();
+
+    let mut engine = Engine::default();
+
+    engine.load(&saved.to_string()).unwrap();
+    apply(&mut engine, &super::module_types::module_type("AIKO 440")).unwrap();
+
+    engine
+}
+
+#[test]
+fn a_racked_module_nearer_a_dormers_wall_line_than_the_setback_is_refused_naming_the_dormer() {
+    let mut engine = dormered();
+
+    // About x 5 the east column ends at x 7.298, 15 cm off the wall line, inside the 30 cm setback;
+    // about x 4.8 it ends at 7.098, 35 cm off.
+    assert_eq!(
+        refused(&mut engine, &rack([5.0, 4.0], &json!({}))),
+        (Code::CrossedSetback, vec![Id(30)])
+    );
+    apply(&mut engine, &rack([4.8, 4.0], &json!({}))).unwrap();
+}
+
+#[test]
+fn a_rack_field_moved_within_a_dormers_setback_is_refused_naming_it_and_the_dormer() {
+    let mut engine = dormered();
+
+    apply(&mut engine, &rack([4.8, 4.0], &json!({}))).unwrap();
+
+    // 4.8 + 0.2: the east column's end, 7.298 m, stands 15 cm off the wall line.
+    let east = json!({"op": "move", "ids": [41], "offset": [0.2, 0.0]});
+
+    assert_eq!(
+        refused(&mut engine, &east),
+        (Code::CrossedSetback, vec![Id(41), Id(30)])
+    );
+    assert_eq!(read(&engine, 41)["centre"], json!([4.8, 4.0]));
+}
