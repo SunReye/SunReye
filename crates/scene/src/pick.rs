@@ -11,6 +11,7 @@ use parry3d_f64::query::Ray as Cast;
 use crate::devices::{self, Kind};
 use crate::flat::{self, NEAR};
 use crate::kept::{Kept, Surfaces};
+use crate::modules::held;
 use crate::scene::{Building, Part, Scene};
 use crate::{Code, Id, Refusal, ac_circuits, roof};
 
@@ -133,6 +134,10 @@ pub fn struck(
         if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
             let mut hit = hit(building, ray, distance, owner);
 
+            hit.field = (hit.kind == Struck::Module)
+                .then(|| held::find(scene, hit.id))
+                .flatten()
+                .map(|module| module.holding.holder.id());
             hit.optimizer = devices::of(scene, Kind::Optimizer, hit.id)
                 .filter(|_| hit.kind == Struck::Module)
                 .map(|optimizer| optimizer.id);
@@ -268,15 +273,6 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::Fence
         | Struck::Module => None,
     };
-    let field = (kind == Struck::Module)
-        .then(|| {
-            let mut fields = building.fields.iter();
-
-            fields.find(|field| field.modules.iter().any(|module| module.id == id))
-        })
-        .flatten()
-        .map(|field| field.id);
-
     Hit {
         id,
         kind,
@@ -284,7 +280,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         part,
         at,
         wall_spot,
-        field,
+        field: None,
         optimizer: None,
         micro_inverter: None,
         ac_circuit: None,

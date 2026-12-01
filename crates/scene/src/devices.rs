@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use sunreye_pv::{MicroInverterType, OptimizerType};
 
+use crate::modules::held;
 use crate::scene::Scene;
 use crate::{Id, strings};
 
@@ -216,13 +217,7 @@ pub fn units(scene: &Scene, modules: &[Id]) -> Vec<Vec<Id>> {
 /// Takes out of `scene` each device one of whose modules it no longer holds: a device goes with
 /// its module, and leaves its other modules without one (ADR 34).
 pub fn forget_lost_modules(scene: &mut Scene) {
-    let held: Vec<Id> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id)
-        .collect();
+    let held: Vec<Id> = held::every(scene).map(|module| module.id).collect();
 
     for kind in Kind::ALL {
         kind.devices_mut(scene)

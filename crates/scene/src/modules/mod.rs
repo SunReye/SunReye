@@ -5,6 +5,7 @@
 pub mod filling;
 pub mod fit;
 pub mod free;
+pub mod held;
 pub mod laying;
 pub mod moving;
 pub mod serpentine;
@@ -80,6 +81,28 @@ pub struct Module {
     pub orientation: Orientation,
 }
 
+impl Carrier {
+    /// It with its ids renumbered by `to`.
+    pub fn renumbered(self, to: impl Fn(Id) -> Id) -> Self {
+        match self {
+            Self::RoofFace { part, face } => Self::RoofFace {
+                part: to(part),
+                face: to(face),
+            },
+        }
+    }
+
+    /// It on the face `larger` where it was one of the faces `merged` into it (ADR 30).
+    pub fn relaid(self, merged: &[Id], larger: Id) -> Self {
+        match self {
+            Self::RoofFace { part, face } if merged.contains(&face) => {
+                Self::RoofFace { part, face: larger }
+            }
+            Self::RoofFace { .. } => self,
+        }
+    }
+}
+
 impl ModuleField {
     /// Its own id and its modules'.
     pub fn ids(&self) -> impl Iterator<Item = Id> {
@@ -96,10 +119,7 @@ impl ModuleField {
 
 /// The modules among `ids` in `scene`.
 pub fn among(scene: &crate::scene::Scene, ids: &[Id]) -> Vec<Id> {
-    let fields = scene.buildings.iter().flat_map(|building| &building.fields);
-    let held: Vec<Id> = fields
-        .flat_map(|field| field.modules.iter().map(|module| module.id))
-        .collect();
+    let held: Vec<Id> = held::every(scene).map(|module| module.id).collect();
 
     ids.iter().copied().filter(|id| held.contains(id)).collect()
 }
@@ -133,21 +153,14 @@ pub fn named(scene: &crate::scene::Scene, ids: &[Id]) -> Result<Vec<Id>, crate::
 
 /// The modules `ids` name in `scene`, a field naming all its own, and the ids that name neither.
 pub fn spread(scene: &crate::scene::Scene, ids: &[Id]) -> (Vec<Id>, Vec<Id>) {
-    let fields: Vec<&ModuleField> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .collect();
+    let holdings: Vec<held::Holding> = held::holdings(scene).collect();
     let mut modules = Vec::new();
     let mut others = Vec::new();
 
     for &id in ids {
-        if let Some(field) = fields.iter().find(|field| field.id == id) {
-            modules.extend(field.modules.iter().map(|module| module.id));
-        } else if fields
-            .iter()
-            .any(|field| field.modules.iter().any(|module| module.id == id))
-        {
+        if let Some(holding) = holdings.iter().find(|holding| holding.holder.id() == id) {
+            modules.extend(holding.modules().map(|module| module.id));
+        } else if holdings.iter().any(|holding| holding.holds(id)) {
             modules.push(id);
         } else {
             others.push(id);

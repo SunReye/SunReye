@@ -1,26 +1,20 @@
 //! The order auto-stringing wires a field's modules in (ADR 35): a serpentine, row by row from
 //! the lower left, so the cable between two rows stays short.
 
-use super::{ModuleField, ModuleType, datasheet, laid};
+use super::held::Holding;
 use crate::Id;
 
 /// Metres up its face a module's centre may lie over a row's lowest and still be in that row.
 const BAND: f64 = 0.4;
 
-/// The modules of `field` that `takes` lets through, in a serpentine over their centres on the
-/// face's sheet: rows from the lowest, alternately left to right and right to left.
-pub fn serpentine(
-    field: &ModuleField,
-    types: &[ModuleType],
-    takes: impl Fn(Id) -> bool,
-) -> Vec<Id> {
-    let sheet = datasheet(types, field.module_type);
-    let mut centres: Vec<(Id, [f64; 2])> = field
-        .modules
-        .iter()
+/// The modules of `holding` that `takes` lets through, in a serpentine over their centres on
+/// its sheet: rows from the lowest, alternately left to right and right to left.
+pub fn serpentine(holding: Holding<'_>, takes: impl Fn(Id) -> bool) -> Vec<Id> {
+    let mut centres: Vec<(Id, [f64; 2])> = holding
+        .modules()
         .filter(|module| takes(module.id))
         .map(|module| {
-            let [across, up] = sheet.map_or([0.0; 2], |sheet| laid(sheet, module.orientation));
+            let [across, up] = module.size().unwrap_or([0.0; 2]);
 
             (
                 module.id,

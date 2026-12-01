@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 
 use crate::draft::Draft;
-use crate::modules::Carrier;
 use crate::scene::{Building, Item, Recipe, Standing};
 use crate::{Id, Refusal};
 
@@ -153,9 +152,7 @@ pub fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
     for field in &mut building.fields {
         field.id = to(field.id);
 
-        let Carrier::RoofFace { part, face } = &mut field.carrier;
-
-        (*part, *face) = (to(*part), to(*face));
+        field.carrier = field.carrier.renumbered(&to);
 
         for module in &mut field.modules {
             module.id = to(module.id);

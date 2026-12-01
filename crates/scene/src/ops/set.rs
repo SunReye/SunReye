@@ -5,7 +5,8 @@ use crate::devices::{self, Device, Kind};
 use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
-use crate::modules::{ModuleField, Orientation, fit};
+use crate::modules::held::{self, Holder, Holding};
+use crate::modules::{Orientation, fit};
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
 use crate::strings::{self, PvString};
 use crate::{Code, Id, Refusal, modules};
@@ -509,10 +510,12 @@ impl Set {
 
     /// Refuses the first module the set leaves where it does not fit.
     fn fitted(&self, scene: &Scene) -> Result<(), Refusal> {
-        let named = |field: &ModuleField| {
-            let ids = field.modules.iter().map(|module| module.id);
+        let types = &scene.module_types;
+        let named = |holding: Holding| {
+            let whole = self.ids.contains(&holding.holder.id());
+            let ids = holding.modules().map(|module| module.id);
 
-            ids.filter(|id| self.ids.contains(id) || self.ids.contains(&field.id))
+            ids.filter(|id| whole || self.ids.contains(id))
                 .collect::<Vec<Id>>()
         };
 
@@ -524,9 +527,9 @@ impl Set {
         }
 
         scene.buildings.iter().try_for_each(|building| {
-            let ids: Vec<Id> = building.fields.iter().flat_map(named).collect();
+            let ids: Vec<Id> = held::of(building, types).flat_map(named).collect();
 
-            fit::placed(building, &scene.module_types, &ids)
+            fit::placed(building, types, &ids)
         })
     }
 
@@ -651,17 +654,13 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
             return Some(Target::Face);
         }
 
-        if building.fields.iter().any(|field| field.id == id) {
-            return Some(Target::Field);
-        }
-
-        if building
-            .fields
-            .iter()
-            .flat_map(|field| &field.modules)
-            .any(|module| module.id == id)
+        if let Some(holding) =
+            held::of(building, &scene.module_types).find(|holding| holding.holds(id))
         {
-            return Some(Target::Module);
+            return Some(match holding.holder {
+                Holder::Field { id: field, .. } if field == id => Target::Field,
+                Holder::Field { .. } => Target::Module,
+            });
         }
 
         if building.items.iter().any(|item| glazed(item, id)) {

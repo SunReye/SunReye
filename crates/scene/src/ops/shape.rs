@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 use crate::draft::Draft;
 use crate::flat::{Flat, crosses, length, meet, parallel, run, shared, span};
-use crate::modules::{Carrier, ModuleField};
+use crate::modules::ModuleField;
 use crate::scene::{Building, Edge, Face, Item, Part, Point, Scene, Standing};
 use crate::{Code, Id, Refusal, polygon, roof};
 
@@ -382,11 +382,7 @@ fn relaid(items: &mut [Item], fields: &mut [ModuleField], merged: &[Id], larger:
     }
 
     for field in fields {
-        let Carrier::RoofFace { face, .. } = &mut field.carrier;
-
-        if merged.contains(face) {
-            *face = larger;
-        }
+        field.carrier = field.carrier.relaid(merged, larger);
     }
 }
 

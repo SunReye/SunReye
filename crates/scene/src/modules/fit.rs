@@ -308,22 +308,17 @@ fn crosses([[left, low], [right, high]]: Area, [from, to]: [Flat; 2]) -> bool {
 /// # Errors
 /// The first module's refusal, as [`Bed::refusal`] has it.
 pub fn placed(building: &Building, types: &[super::ModuleType], ids: &[Id]) -> Result<(), Refusal> {
-    for field in &building.fields {
-        let named = field
-            .modules
-            .iter()
-            .filter(|module| ids.contains(&module.id));
-        let bed = Bed::of(building, field.face(), types, |_| true);
-        let datasheet = super::datasheet(types, field.module_type);
+    for holding in super::held::of(building, types) {
+        let named = holding.modules().filter(|module| ids.contains(&module.id));
+        let bed = holding.bed(types, |_| true);
 
         for module in named {
-            let (Some(bed), Some(datasheet)) = (&bed, datasheet) else {
+            let (Some(bed), Some(size)) = (&bed, module.size()) else {
                 return Err(Refusal {
                     code: Code::OffFace,
-                    ids: vec![module.id, field.face().1],
+                    ids: vec![module.id, holding.carrier()],
                 });
             };
-            let size = super::laid(datasheet, module.orientation);
 
             if let Some(refusal) = bed.refusal(module.id, area(module.at, size)) {
                 return Err(refusal);

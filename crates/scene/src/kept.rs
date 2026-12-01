@@ -11,6 +11,8 @@ use parry3d_f64::shape::TriMesh;
 
 use crate::ground::OnGround;
 use crate::items::{self, Lying, Stood};
+use crate::modules::ModuleType;
+use crate::modules::held::{self, Holding};
 use crate::pick::Struck;
 use crate::scene::{Building, RoofKind, Scene};
 use crate::{Answer, Derived, Id, Mesh, Reading, lines, reading};
@@ -296,7 +298,7 @@ fn drawn(building: &Building, scene: &Scene) -> Drawn {
         }
     }
 
-    let surfaces = surfaces(building, &reading);
+    let surfaces = surfaces(building, &reading, &scene.module_types);
 
     Drawn { reading, surfaces }
 }
@@ -346,7 +348,7 @@ fn mesh_of(meshes: &[&Mesh]) -> Option<TriMesh> {
 }
 
 /// The roof faces and walls of `building` in `reading`, in one mesh; none where it has none.
-fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
+fn surfaces(building: &Building, reading: &Reading, types: &[ModuleType]) -> Option<Surfaces> {
     let (mut meshes, mut owners) = (Vec::new(), Vec::new());
 
     for (&id, mesh) in &reading.meshes {
@@ -361,7 +363,7 @@ fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
         ));
     }
 
-    let laid = modules(building, reading);
+    let laid = modules(building, reading, types);
 
     meshes.extend(laid.iter().map(|(_, mesh)| mesh));
     owners.extend(laid.iter().flat_map(|&(owner, _)| [owner; 2]));
@@ -374,11 +376,15 @@ fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
 
 /// The modules of `building` as `reading` places them, each two triangles for rays: a host
 /// draws them from their places alone.
-fn modules(building: &Building, reading: &Reading) -> Vec<((Id, Id, Struck), Mesh)> {
-    let fields = building.fields.iter();
-    let laid = fields.flat_map(|field| field.modules.iter().map(move |module| (field, module.id)));
+fn modules(
+    building: &Building,
+    reading: &Reading,
+    types: &[ModuleType],
+) -> Vec<((Id, Id, Struck), Mesh)> {
+    let laid = held::of(building, types).flat_map(Holding::modules);
 
-    laid.filter_map(|(field, id)| {
+    laid.filter_map(|module| {
+        let (id, part) = (module.id, module.holding.part());
         let Some(&Derived::Module {
             corner: Some(corner),
             across: Some(across),
@@ -409,7 +415,7 @@ fn modules(building: &Building, reading: &Reading) -> Vec<((Id, Id, Struck), Mes
             ..Mesh::default()
         };
 
-        Some(((id, field.face().0, Struck::Module), mesh))
+        Some(((id, part, Struck::Module), mesh))
     })
     .collect()
 }

@@ -4,6 +4,7 @@ use super::{fixed, shape};
 use crate::devices::{self, Kind};
 use crate::draft::Draft;
 use crate::ground;
+use crate::modules::held;
 use crate::scene::{Building, Point, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -111,7 +112,6 @@ impl Delete {
         }
         devices::forget_lost_modules(scene);
 
-        let fields = scene.buildings.iter().flat_map(|building| &building.fields);
         let optimized = Kind::ALL
             .into_iter()
             .flat_map(|kind| kind.devices(scene))
@@ -122,9 +122,9 @@ impl Delete {
             .iter()
             .filter(|string| string.module_type.as_ref().is_some_and(named))
             .map(|string| string.id);
-        let in_use: Vec<Id> = fields
-            .filter(|field| named(&field.module_type))
-            .map(|field| field.id)
+        let in_use: Vec<Id> = held::holdings(scene)
+            .filter(|holding| named(&holding.module_type))
+            .map(|holding| holding.holder.id())
             .chain(optimized)
             .chain(strings)
             .collect();
