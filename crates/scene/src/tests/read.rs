@@ -25,8 +25,9 @@ fn reading_a_building_or_its_part_reads_all_they_are_made_of() {
     let engine = drawn();
     let answer = Engine::default().apply(&rectangle()).unwrap();
 
-    assert_eq!(engine.read(&[Id(1)]).unwrap(), answer.changed);
-    assert_eq!(engine.read(&[Id(2)]).unwrap(), answer.changed);
+    // The answer also draws the grid object, which is no part of either.
+    assert_eq!(engine.read(&[Id(0), Id(1)]).unwrap(), answer.changed);
+    assert_eq!(engine.read(&[Id(0), Id(2)]).unwrap(), answer.changed);
 }
 
 #[test]
@@ -140,10 +141,10 @@ fn reading_several_ids_reads_each_once() {
 #[test]
 fn reading_an_unknown_id_is_refused_with_every_unknown_id() {
     assert_eq!(
-        drawn().read(&[Id(11), Id(12), Id(0)]),
+        drawn().read(&[Id(11), Id(12), Id(40)]),
         Err(Refusal {
             code: Code::UnknownId,
-            ids: vec![Id(12), Id(0)]
+            ids: vec![Id(12), Id(40)]
         })
     );
 }

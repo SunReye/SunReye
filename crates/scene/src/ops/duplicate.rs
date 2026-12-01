@@ -40,6 +40,13 @@ struct Piece {
 
 impl Duplicate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        // The grid object is left out of a copy with more; alone, it is refused as no copy.
+        let others = ground::others(draft.scene, &self.ids);
+
+        if !others.is_empty() && others.len() < self.ids.len() {
+            return Self { ids: others }.run(draft);
+        }
+
         let lain = lying::among(draft.scene, &self.ids);
 
         if !lain.is_empty() {

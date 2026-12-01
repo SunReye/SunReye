@@ -10,6 +10,9 @@ use crate::items::{Equipment, EquipmentKind};
 use crate::scene::Scene;
 use crate::{Derived, Id, Mesh};
 
+/// The grid object's id: always the same, so that one the engine stands needs nothing stored.
+pub const GRID: Id = Id(0);
+
 /// Metres its label's anchor floats above its top.
 const CLEAR: f64 = 1.0;
 
@@ -22,9 +25,15 @@ pub struct GroundEquipment {
     pub id: Id,
     #[serde(rename = "equipment")]
     pub kind: EquipmentKind,
-    pub device: u32,
+    /// The plant's device it stands for; the grid object names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<u32>,
     pub middle: Flat,
     pub rotation: f64,
+    /// The engine stood it and nothing stores it: the grid object until it is moved or turned
+    /// (#983). Never saved.
+    #[serde(skip)]
+    pub unmoved: bool,
 }
 
 impl GroundEquipment {
@@ -32,17 +41,35 @@ impl GroundEquipment {
         Self {
             id,
             kind: equipment.kind,
-            device: equipment.device,
+            device: Some(equipment.device),
             middle,
             rotation: 0.0,
+            unmoved: false,
         }
     }
 
-    pub const fn equipment(&self) -> Equipment {
-        Equipment {
-            kind: self.kind,
-            device: self.device,
+    /// The grid object the engine stands with its middle at `middle`, stored nowhere.
+    pub const fn grid(middle: Flat) -> Self {
+        Self {
+            id: GRID,
+            kind: EquipmentKind::Grid,
+            device: None,
+            middle,
+            rotation: 0.0,
+            unmoved: true,
         }
+    }
+
+    /// What it is, for one per device and kind; none for the grid object, which names none.
+    pub fn equipment(&self) -> Option<Equipment> {
+        self.device.map(|device| Equipment {
+            kind: self.kind,
+            device,
+        })
+    }
+
+    pub const fn is_grid(&self) -> bool {
+        matches!(self.kind, EquipmentKind::Grid)
     }
 
     /// Its width and depth on the ground.
@@ -103,7 +130,7 @@ impl GroundEquipment {
     pub fn drawn(&self) -> Mesh {
         let corner = self.corner();
 
-        self.equipment().housing(
+        self.kind.housing(
             |[right, up, deep]| {
                 let [x, z] = lot::at(corner, self.rotation, [right, deep]);
 

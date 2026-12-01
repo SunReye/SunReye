@@ -87,6 +87,8 @@ pub enum Kind {
     Battery,
     Meter,
     Wallbox,
+    /// The grid connection (#983).
+    Grid,
 }
 
 /// Every element of `scene`, by id.
@@ -96,7 +98,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
     elements.extend(scene.ground.iter().flat_map(|on| {
         let (kind, _, obstacle) = on.listed();
         let device = match on {
-            OnGround::Equipment(equipment) => Some(equipment.device),
+            OnGround::Equipment(equipment) => equipment.device,
             OnGround::Obstacle { .. }
             | OnGround::GroundSurface { .. }
             | OnGround::CarPlace { .. }

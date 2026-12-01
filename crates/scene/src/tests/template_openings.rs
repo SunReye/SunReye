@@ -98,8 +98,8 @@ fn a_detached_house_starts_with_a_front_door_in_the_middle_of_its_south_wall_and
     let mut engine = Engine::default();
     let answer = engine.apply(&template("detachedHouse", 0.0)).unwrap();
 
-    // The house's twelve elements, then its seven openings.
-    assert_eq!(answer.created, (1..20).map(Id).collect::<Vec<_>>());
+    // The grid object, the house's twelve elements, then its seven openings.
+    assert_eq!(answer.created, (0..20).map(Id).collect::<Vec<_>>());
     assert_eq!(
         stood(&engine),
         planned(&[

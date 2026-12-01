@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::devices::{Datasheet, Kind};
-use crate::ground::OnGround;
+use crate::ground::{self, OnGround};
 use crate::items::{self, lying};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
 use crate::strings;
@@ -35,11 +35,18 @@ pub fn keyed(key: &str) -> bool {
 }
 
 pub fn save(scene: &Scene, next_id: u64, key: Option<&str>) -> String {
+    let mut scene = scene.clone();
+
+    // The grid object the engine stood is stored nowhere (#983).
+    scene
+        .ground
+        .retain(|on| !matches!(on, OnGround::Equipment(grid) if grid.unmoved));
+
     let document = Document {
         version: VERSION,
         next_id,
         key: key.map(str::to_owned),
-        scene: scene.clone(),
+        scene,
     };
 
     // Cannot fail: the document has no map and no fallible `Serialize`.
@@ -83,6 +90,7 @@ pub fn load(text: &str) -> Result<(Scene, u64, Option<String>), Refusal> {
 /// Refuses a document that does not hold together.
 fn sound(document: &Document) -> Result<(), Refusal> {
     refuse(Code::DuplicateId, twice(&document.scene.ids()))?;
+    refuse(Code::DuplicateId, ground::taken(&document.scene))?;
     refuse(
         Code::IdBeyondCounter,
         document
@@ -502,7 +510,9 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Item::Wall { .. } | Item::Roof { .. } => None,
     });
     let grounded = document.scene.ground.iter().filter_map(|on| match on {
-        OnGround::Equipment(standing) => Some((standing.id, standing.equipment())),
+        OnGround::Equipment(standing) => standing
+            .equipment()
+            .map(|equipment| (standing.id, equipment)),
         OnGround::Obstacle { .. }
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }

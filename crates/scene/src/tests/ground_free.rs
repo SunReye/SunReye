@@ -68,6 +68,14 @@ fn centre(engine: &Engine, id: u64) -> [f64; 2] {
 fn a_tree_near_a_point_inside_a_house_takes_the_nearest_free_ground_clear_of_it() {
     let mut engine = housed();
     let house = plan_box(&engine, &[1]);
+
+    // The grid object stands north of the house's middle: out of the tree's way.
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [0], "offset": [-20.0, 0.0]}),
+    )
+    .unwrap();
+
     let answer = apply(&mut engine, &near(&tree(), [5.0, 1.0])).unwrap();
     let id = answer.created[0].0;
     let [x, z] = centre(&engine, id);

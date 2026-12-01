@@ -120,4 +120,5 @@ export type Struck =
   | "inverter"
   | "battery"
   | "meter"
-  | "wallbox";
+  | "wallbox"
+  | "grid";

@@ -80,6 +80,8 @@ pub enum Struck {
     Battery,
     Meter,
     Wallbox,
+    /// The grid connection, on the ground (#983).
+    Grid,
 }
 
 /// Where a ray struck a building's wall (GLOSSARY): what is added from the menu goes there.
@@ -259,6 +261,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::Battery
         | Struck::Meter
         | Struck::Wallbox
+        | Struck::Grid
         | Struck::Obstacle
         | Struck::GroundSurface
         | Struck::CarPlace

@@ -267,7 +267,8 @@ pub enum Derived {
     /// above its top.
     GroundEquipment {
         equipment: EquipmentKind,
-        device: u32,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        device: Option<u32>,
         middle: Flat,
         rotation: f64,
         width: f64,
@@ -455,6 +456,8 @@ pub enum Code {
     DuplicateId,
     /// A fixed face is not edited: changing it means tracing it again.
     FixedFace,
+    /// The grid object is never deleted (ADR 34): it goes with the last building.
+    GridStays,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
     /// An equipment object on the ground would stand inside a part's wall line (ADR 34).

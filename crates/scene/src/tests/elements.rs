@@ -43,6 +43,11 @@ fn every_element_is_listed_with_its_kind_building_and_part_and_each_part_with_it
     assert_eq!(
         dormer().elements(),
         [
+            // The grid object, its own building.
+            vec![Element {
+                building: Id(0),
+                ..of(0, Kind::Grid, None)
+            }],
             vec![of(1, Kind::Building, None), part(2, Standing::Ground)],
             (3..=6).map(point).collect(),
             (7..=10).map(|id| of(id, Kind::Edge, Some(2))).collect(),

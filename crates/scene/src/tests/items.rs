@@ -319,7 +319,8 @@ fn a_deleted_edge_leaves_its_parts_items_needing_a_new_place() {
     // The south wall goes, and with it the part: its other edges stay as lines.
     let answer = engine.apply(&deleted(&[8])).unwrap();
 
-    assert_eq!(answer.deleted, [2, 8, 11, 12].map(Id).to_vec());
+    // No part is left: the grid object goes too.
+    assert_eq!(answer.deleted, [0, 2, 8, 11, 12].map(Id).to_vec());
     assert!([13, 14, 15].iter().all(|&id| needs_new_place(&engine, id)));
     assert_eq!(
         answer.changed.derived.keys().copied().collect::<Vec<_>>(),
@@ -334,7 +335,11 @@ fn a_building_that_only_items_are_left_of_stays_until_it_is_deleted() {
     // The part takes its wall line along: no point or edge is left.
     let answer = engine.apply(&deleted(&[2])).unwrap();
 
-    assert_eq!(answer.deleted, (2..=12).map(Id).collect::<Vec<_>>());
+    // And the grid object, as no part is left.
+    assert_eq!(
+        answer.deleted,
+        std::iter::once(0).chain(2..=12).map(Id).collect::<Vec<_>>()
+    );
     assert!([13, 14, 15].iter().all(|&id| needs_new_place(&engine, id)));
     super::reloads(&engine);
 

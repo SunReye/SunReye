@@ -82,7 +82,7 @@ fn up(mesh: &Mesh) -> Vec<bool> {
 fn a_rectangle_answers_with_its_ids_and_nothing_deleted() {
     let answer = Engine::default().apply(&rectangle()).unwrap();
 
-    assert_eq!(answer.created, (1..=11).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=11).map(Id).collect::<Vec<_>>());
     assert_eq!(answer.deleted, []);
     assert_eq!(answer.warnings, []);
 }
@@ -125,7 +125,8 @@ fn a_rectangle_answers_with_a_wall_over_each_wall_line_edge_facing_out() {
             4.0, 0.0, -3.0, 0.0, 0.0, -3.0, 0.0, 2.5, -3.0, 4.0, 2.5, -3.0
         ]
     );
-    assert_eq!(answer.changed.meshes.len(), 5);
+    // Four walls, the face and the grid object.
+    assert_eq!(answer.changed.meshes.len(), 6);
 }
 
 #[test]
@@ -172,8 +173,8 @@ fn a_rectangle_answers_with_its_derived_values() {
             length: 3.0
         }
     );
-    // With its four points.
-    assert_eq!(derived.len(), 10);
+    // With its four points, and the grid object.
+    assert_eq!(derived.len(), 11);
 }
 
 #[test]

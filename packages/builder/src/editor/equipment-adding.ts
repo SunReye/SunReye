@@ -6,7 +6,8 @@
 // its ground spot. The new one is picked where the filter picks it. A kind joins by
 // `EQUIPMENT_KINDS`, in `filter.ts`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { AddedPlace, Answer, Engine, EquipmentKind, Flat, Hit, Ray } from "@sunreye/scene";
+import type { AddedPlace, Answer, Engine, Flat, Hit, Ray } from "@sunreye/scene";
+import type { DeviceEquipmentKind as EquipmentKind } from "@sunreye/scene";
 import type { Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
 import { EQUIPMENT_KINDS } from "./filter.ts";

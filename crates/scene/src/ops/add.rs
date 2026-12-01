@@ -180,6 +180,11 @@ enum Grounded {
 
 impl Add {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        // The grid object is the engine's: never added (#983).
+        if matches!(&self.object, Object::Equipment(equipment) if !equipment.kind.named()) {
+            return Err(Refusal::of(Code::WrongKind));
+        }
+
         let id = draft.id();
         // Only what stands on a wall takes a wall's place, and only an obstacle the ground's.
         let wrong = || Refusal::of(Code::WrongKind);

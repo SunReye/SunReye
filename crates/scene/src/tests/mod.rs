@@ -30,6 +30,7 @@ mod field_resize;
 mod fill_face;
 mod fixed_face;
 mod free_lines;
+mod grid;
 mod ground_equipment;
 mod ground_free;
 mod ground_surfaces;

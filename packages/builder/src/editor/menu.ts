@@ -1,13 +1,14 @@
 // The in-scene context menu (ADR 31 *Every action in the menu*, #923): the verbs for the
 // selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
 // bring objects add their kinds to the verbs that take them (#909, #910).
-import type { CheckCode, Code, EquipmentKind, Id } from "@sunreye/scene";
+import type { CheckCode, Code, DeviceEquipmentKind, Id } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import {
   EDIT_POINTS,
   EQUIPMENT_KINDS,
+  EQUIPPED_KINDS,
   GROUND,
   type Filter,
   type Kind,
@@ -38,7 +39,7 @@ export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here" | "n
  * sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof
  * from lines, a step marked or the roof made. */
 /** An equipment object asked for: of a kind, for a device (#977). */
-export type Equipping = `add.${EquipmentKind}.${number}`;
+export type Equipping = `add.${DeviceEquipmentKind}.${number}`;
 
 export type Choice =
   | Verb
@@ -96,7 +97,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "roofItem",
     "module",
     "moduleField",
-    ...EQUIPMENT_KINDS,
+    ...EQUIPPED_KINDS,
     ...GROUND,
   ],
   rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
@@ -175,6 +176,9 @@ function whyNot(
   const taken = ({ id, kind }: Picked): boolean =>
     takes.includes(kind) || (verb === "rotate" && isEquipment(kind) && grounded(id));
 
+  // The grid object goes only with the last building (#983).
+  if (verb === "delete" && selection.some(({ kind }) => kind === "grid")) return "grid_stays";
+
   if (verb !== "properties" && !selection.every((picked) => taken(picked))) return "wrong_kind";
 
   if (verb === "delete" && roofKept(selection, pickable)) return "roof_not_here";
@@ -188,8 +192,7 @@ export type Grounded = (id: Id) => boolean;
 
 const NOWHERE: Grounded = () => false;
 
-const isEquipment = (kind: Kind): boolean =>
-  EQUIPMENT_KINDS.some((equipment) => equipment === kind);
+const isEquipment = (kind: Kind): boolean => EQUIPPED_KINDS.some((equipment) => equipment === kind);
 
 /** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
  * nothing selected. */

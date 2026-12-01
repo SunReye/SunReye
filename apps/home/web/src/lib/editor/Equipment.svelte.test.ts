@@ -169,6 +169,17 @@ test("one on the ground has the same page: its device and removal (#981)", async
   await expect.element(one.getByRole("button", { name: "Entfernen" })).toBeVisible();
 });
 
+test("the grid object is listed by its name and its page has no device and no removal (#983)", async () => {
+  await opened(house(), PLANT);
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: "Netzanschluss" }));
+
+  await expect.element(page.getByRole("heading", { name: "Netzanschluss" })).toBeVisible();
+  await expect
+    .element(page.getByRole("region", { name: "Gerät", exact: true }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
+});
+
 test("an inverter that needs a new place says so in its list row and on its page", async () => {
   await opened(house(HUNG, { op: "insertPoint", edge: 8, offset: 5.2 }), PLANT);
 
@@ -184,5 +195,7 @@ test("an inverter whose device the host no longer hands over is listed as gone a
 
   await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).toBeVisible();
   await userEvent.click(row.getByRole("button", { name: "Entfernen" }));
-  await expect.element(page.getByText("Hier ist noch nichts.")).toBeVisible();
+  // Only the grid object stays (#983).
+  await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).not.toBeInTheDocument();
+  await expect.element(row.getByRole("button", { name: "Netzanschluss" })).toBeVisible();
 });

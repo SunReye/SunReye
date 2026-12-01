@@ -1,7 +1,7 @@
 // Filters (ADR 31 *Filters*, #908): what a host lets a person pick, and which modes it offers, at
 // one stage of work. The host names its own; the editor resolves what a pointer strikes through
 // the filter in force.
-import type { EquipmentKind, Hit, Id } from "@sunreye/scene";
+import type { DeviceEquipmentKind, EquipmentKind, Hit, Id } from "@sunreye/scene";
 
 /** The modes (ADR 31), each registered by the ticket that builds it. */
 export type Mode =
@@ -47,7 +47,8 @@ export type Kind =
   | "inverter"
   | "battery"
   | "meter"
-  | "wallbox";
+  | "wallbox"
+  | "grid";
 
 export interface Filter {
   /** The host's name for it. */
@@ -66,13 +67,16 @@ export interface Picked {
 /** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
 export const GROUND = ["obstacle", "groundSurface", "carPlace", "fence"] as const satisfies Kind[];
 
-/** The kinds of equipment object, in the list's order: a kind joins here. */
-export const EQUIPMENT_KINDS: readonly EquipmentKind[] = [
+/** The kinds of equipment object a device is, in the list's order: a kind joins here. */
+export const EQUIPMENT_KINDS: readonly DeviceEquipmentKind[] = [
   "inverter",
   "battery",
   "meter",
   "wallbox",
 ];
+
+/** Every kind of equipment object: the grid object too, which names no device (#983). */
+export const EQUIPPED_KINDS: readonly EquipmentKind[] = [...EQUIPMENT_KINDS, "grid"];
 
 const GROUNDED = new Set<string>(GROUND);
 
@@ -89,6 +93,7 @@ const ITSELF: ReadonlySet<string> = new Set([
   "battery",
   "meter",
   "wallbox",
+  "grid",
 ]);
 
 /** Whether a hit of `kind` picks what it struck itself, not a part, a building or a face. */
