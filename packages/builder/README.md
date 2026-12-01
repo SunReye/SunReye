@@ -93,6 +93,7 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
 - `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
 - `keyed`: `(document?)`, the document with a key: a new empty one of a random key where none is given, the given one keyed where it has none (ADR 34). The host keys a document it first makes.
 - The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`, `PlantDevice`.
+- `EQUIPMENT_KINDS`: the kinds of equipment object a device may stand as, in the order the editor offers them; a host names a `PlantDevice`'s `kinds` from it.
 
 ## `@sunreye/builder/canvas`
 
