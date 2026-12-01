@@ -136,24 +136,7 @@ pub fn struck(
 
         // Of hits equally near, the first building's.
         if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
-            let mut hit = hit(building, ray, distance, owner);
-
-            hit.side = (hit.kind == Struck::Balcony)
-                .then(|| railing::struck(building, (hit.part, hit.id), hit.at))
-                .flatten();
-            hit.field = (hit.kind == Struck::Module)
-                .then(|| held::find(scene, hit.id))
-                .flatten()
-                .map(|module| module.holding.holder.id());
-            hit.optimizer = devices::of(scene, Kind::Optimizer, hit.id)
-                .filter(|_| hit.kind == Struck::Module)
-                .map(|optimizer| optimizer.id);
-            hit.micro_inverter = devices::of(scene, Kind::MicroInverter, hit.id)
-                .filter(|_| hit.kind == Struck::Module)
-                .map(|micro| micro.id);
-            hit.ac_circuit = hit
-                .micro_inverter
-                .and_then(|micro| ac_circuits::of(scene, micro));
+            let hit = described(scene, building, hit(building, ray, distance, owner));
             nearest = Some((distance, hit));
         }
     }
@@ -175,6 +158,29 @@ pub fn struck(
     }
 
     Ok(nearest.map(|(_, hit)| hit))
+}
+
+/// `hit` with what it names beside its element: a module's field and devices, a balcony's
+/// railing side.
+fn described(scene: &Scene, building: &Building, mut hit: Hit) -> Hit {
+    hit.side = (hit.kind == Struck::Balcony)
+        .then(|| railing::struck(building, (hit.part, hit.id), hit.at))
+        .flatten();
+    hit.field = (hit.kind == Struck::Module)
+        .then(|| held::find(scene, hit.id))
+        .flatten()
+        .map(|module| module.holding.holder.id());
+    hit.optimizer = devices::of(scene, Kind::Optimizer, hit.id)
+        .filter(|_| hit.kind == Struck::Module)
+        .map(|optimizer| optimizer.id);
+    hit.micro_inverter = devices::of(scene, Kind::MicroInverter, hit.id)
+        .filter(|_| hit.kind == Struck::Module)
+        .map(|micro| micro.id);
+    hit.ac_circuit = hit
+        .micro_inverter
+        .and_then(|micro| ac_circuits::of(scene, micro));
+
+    hit
 }
 
 /// The hit on `id` on the ground, `distance` along `ray`: its building and part are its own.
