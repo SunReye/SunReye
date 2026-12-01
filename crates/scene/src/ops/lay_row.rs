@@ -3,7 +3,8 @@ use serde::Deserialize;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::modules::fit::{Bed, area};
-use crate::modules::{self, Carrier, Module, ModuleField, Orientation, held, laying};
+use crate::modules::held::{self, Holding};
+use crate::modules::{self, Carrier, Module, ModuleField, Orientation, laying};
 use crate::scene::{Building, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -82,17 +83,15 @@ pub(super) fn joined(
         .buildings
         .get(at)
         .ok_or(Refusal::of(Code::UnknownId))?;
-    let field = building
-        .fields
-        .iter()
-        .find(|field| field.carrier == Carrier::RoofFace { part, face });
+    let field = held::of(building, &scene.module_types)
+        .find(|holding| holding.carried_by() == [part, face]);
     let (module_type, size, orientation) = typed(scene, field, orientation)?;
     let bed = Bed::of(building, (part, face), &scene.module_types, |_| true);
     let bed = bed.ok_or_else(|| Refusal {
         code: Code::OffFace,
         ids: vec![face],
     })?;
-    let joined = field.map(|field| field.id);
+    let joined = field.map(|holding| holding.holder.id());
     let field = joined.unwrap_or_else(|| draft.id());
     let laid = lay(bed, (size, orientation), &mut || draft.id())?;
     let building = draft
@@ -120,7 +119,7 @@ pub(super) fn joined(
 /// else the type laid last and portrait, unless `orientation` is named.
 pub fn typed(
     scene: &Scene,
-    field: Option<&ModuleField>,
+    field: Option<Holding<'_>>,
     orientation: Option<Orientation>,
 ) -> Result<(Id, Flat, Orientation), Refusal> {
     let module_type = field
