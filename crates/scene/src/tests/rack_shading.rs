@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use sunreye_pv::{Plan, ShadingTable, Sun};
 
 use super::balconies::balcony;
@@ -49,19 +49,46 @@ fn beam_shade(engine: &Engine, sun: Sun) -> Vec<Vec<f64>> {
     Plan::compile(&engine.plant()).beam_shade(sun)
 }
 
-/// Rows of landscape modules at 30°, `spacing` apart: a module reaches 1.134 cos 30° =
-/// 0.982079 m north and rises 0.567 m. Four columns and two rows, its front row 14 to 17 and
-/// its back row 18 to 21, each a string.
-fn rows(spacing: f64) -> Engine {
-    let mut engine = flat();
-    let sized = json!({
+/// Rows of landscape modules at 30°, `spacing` apart, as a rack field's recipe: a module reaches
+/// 1.134 cos 30° = 0.982079 m north and rises 0.567 m. Four columns and two rows.
+fn recipe(spacing: f64) -> Value {
+    json!({
         "orientation": "landscape", "tilt": 30.0, "spacing": spacing,
         "width": 7.09, "length": spacing + 0.99,
-    });
+    })
+}
 
-    apply(&mut engine, &rack([5.0, 4.0], &sized)).unwrap();
+/// Each row of rack field 13 a string: its front row 14 to 17, its back row 18 to 21.
+fn strung_by_row(mut engine: Engine) -> Engine {
     strung(&mut engine, &[14, 15, 16, 17]);
     strung(&mut engine, &[18, 19, 20, 21]);
+
+    engine
+}
+
+/// The rows of [`recipe`] on the Flachdach, each a string.
+fn rows(spacing: f64) -> Engine {
+    let mut engine = flat();
+
+    apply(&mut engine, &rack([5.0, 4.0], &recipe(spacing))).unwrap();
+
+    strung_by_row(engine)
+}
+
+/// A rack field of `sized` on the ground east of the Flachdach, about [20, 4].
+fn grounded(sized: &Value) -> Engine {
+    let mut engine = flat();
+    let mut object = json!({"kind": "rackField"});
+
+    for (name, value) in sized.as_object().into_iter().flatten() {
+        object[name] = value.clone();
+    }
+
+    apply(
+        &mut engine,
+        &json!({"op": "add", "object": object, "place": {"ground": [20.0, 4.0]}}),
+    )
+    .unwrap();
 
     engine
 }
@@ -170,6 +197,33 @@ fn rows_spaced_past_the_shadow_leave_the_back_row_unshaded() {
     let shade = beam_shade(&engine, south(20.0));
 
     assert_eq!(shade, vec![vec![0.0; 12]; 2]);
+}
+
+#[test]
+fn a_rack_field_on_the_ground_shades_as_one_on_a_roof_face_does() {
+    // The usual rack: module 15 is drawn from [18.854, 0.02, 6.155], as on the roof 3 m lower.
+    let shading = grounded(&json!({})).shading().unwrap();
+
+    assert_eq!(
+        faces(&shading, 15),
+        vec![vec![
+            [18.854, 0.02, 6.155],
+            [19.988, 0.02, 6.155],
+            [19.988, 0.474_745, 4.457_868],
+            [18.854, 0.474_745, 4.457_868],
+        ]]
+    );
+    assert!(faces(&shading, 13).is_empty());
+
+    // Its rows shade each other as the roof's do, and not once they stand apart.
+    let near = strung_by_row(grounded(&recipe(2.0)));
+    let apart = strung_by_row(grounded(&recipe(2.6)));
+
+    assert_eq!(
+        beam_shade(&near, south(20.0)),
+        vec![vec![0.0; 12], [0.75, 0.0, 0.0].repeat(4)]
+    );
+    assert_eq!(beam_shade(&apart, south(20.0)), vec![vec![0.0; 12]; 2]);
 }
 
 #[test]
