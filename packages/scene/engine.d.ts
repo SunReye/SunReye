@@ -17,7 +17,7 @@ import type { EquipmentValues, GroundEquipmentValues } from "./equipment.d.ts";
 import type { Notice } from "./codes.d.ts";
 import type { GroundValues } from "./ground.d.ts";
 import type { ModuleDerived } from "./module.d.ts";
-import type { Orientation } from "./names.d.ts";
+import type { Orientation, RailingSide } from "./names.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
 import type { OpeningValues } from "./opening.d.ts";
@@ -162,10 +162,11 @@ export type Triangle = readonly [Position, Position, Position];
 /** A plan position: x and z. */
 export type Flat = readonly [x: number, z: number];
 
-/** Where Lay row would lay a module at a place on a roof face (ADR 31 *The ghost*, #966). */
+/** Where Lay row would lay a module at a place on a face or railing side (#966). */
 export interface Landing {
+  /** A roof face, or with `side` a balcony. */
   readonly face: Id;
-  /** Where the pointer is, x and z. */
+  readonly side?: RailingSide;
   readonly at: Flat;
   /** None: the face's field's, else portrait. */
   readonly orientation?: Orientation;
@@ -198,8 +199,10 @@ export interface Hit {
   readonly at: Position;
   /** On a wall: where. */
   readonly wallSpot?: WallSpot;
-  /** On a module: its field. A module's part is its face's. */
+  /** On a module: its field. A module's part is its carrier's. */
   readonly field?: Id;
+  /** On a balcony: the railing side struck; none on its slab. */
+  readonly side?: RailingSide;
   /** On a module: its optimizer, where it has one, drawn as a marker on it. */
   readonly optimizer?: Id;
   /** On a module: its micro-inverter, where it has one, drawn as a marker on it. */
