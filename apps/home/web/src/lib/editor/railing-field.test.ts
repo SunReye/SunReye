@@ -98,3 +98,15 @@ test("in Select the field's inspector names the railing side it lies on", () => 
 
   expect(editor.view.lies).toEqual({ face: 13, side: "front", number: 1, modules: 7 });
 });
+
+test("in Resize a field on a railing shows no handles: it is one row along its side", () => {
+  const { editor, engine } = railed();
+
+  clickAt(editor, FRONT(-1.5));
+  editor.act("fillFace");
+  editor.select(engine.elements().find(({ kind }) => kind === "moduleField")?.id ?? 0);
+  key(editor, "s");
+
+  expect(editor.view.mode).toBe("resize");
+  expect(editor.view.handles).toEqual([]);
+});
