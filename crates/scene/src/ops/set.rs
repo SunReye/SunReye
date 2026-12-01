@@ -6,7 +6,7 @@ use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
 use crate::modules::held::{self, Holder, Holding};
-use crate::modules::racked::{self, Recipe};
+use crate::modules::racked::{self, Pairing, Recipe};
 use crate::modules::{Orientation, fit};
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
 use crate::strings::{self, PvString};
@@ -62,7 +62,7 @@ pub enum Property {
     /// A rack field's row spacing, metres front to front seen from above.
     Spacing(f64),
     /// A rack field's rows, single or back to back.
-    BackToBack(bool),
+    BackToBack(Pairing),
     /// A rack field's places left out, each its row and column; cleared, none.
     LeftOut(Option<Vec<[usize; 2]>>),
     /// A typed string's azimuth in degrees: 0 south, −90 east, 90 west.
@@ -114,6 +114,12 @@ struct Sent {
     property: Named,
     #[serde(default)]
     value: Option<Value>,
+    /// With `backToBack`: the tilt and spacing the switch is to leave, which win over the
+    /// ones it makes.
+    #[serde(default)]
+    tilt: Option<f64>,
+    #[serde(default)]
+    spacing: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -153,8 +159,16 @@ impl TryFrom<Sent> for Set {
             ids,
             property,
             value,
+            tilt,
+            spacing,
         }: Sent,
     ) -> Result<Self, Self::Error> {
+        if (tilt.is_some() || spacing.is_some()) && !matches!(property, Named::BackToBack) {
+            return Err(serde::de::Error::custom(
+                "a tilt or a spacing is sent only with backToBack",
+            ));
+        }
+
         let value = value.unwrap_or(Value::Null);
         let property = match property {
             Named::Name => Property::Name(serde_json::from_value(value)?),
@@ -175,7 +189,11 @@ impl TryFrom<Sent> for Set {
             Named::Count => Property::Count(serde_json::from_value(value)?),
             Named::Tilt => Property::Tilt(serde_json::from_value(value)?),
             Named::Spacing => Property::Spacing(serde_json::from_value(value)?),
-            Named::BackToBack => Property::BackToBack(flag(value)?),
+            Named::BackToBack => Property::BackToBack(Pairing {
+                pairs: flag(value)?,
+                tilt,
+                spacing,
+            }),
             Named::LeftOut => Property::LeftOut(serde_json::from_value(value)?),
             Named::Azimuth => Property::Azimuth(serde_json::from_value(value)?),
             Named::Orientation => Property::Orientation(serde_json::from_value(value)?),
@@ -247,9 +265,10 @@ impl Property {
             Self::Azimuth(Some(azimuth)) if !strings::ranges::azimuth(*azimuth) => {
                 Some(Code::InvalidNumber)
             }
-            Self::Spacing(spacing) if !(spacing.is_finite() && *spacing > 0.0) => {
-                Some(Code::InvalidNumber)
+            Self::Spacing(spacing) => {
+                (!(spacing.is_finite() && *spacing > 0.0)).then_some(Code::InvalidNumber)
             }
+            Self::BackToBack(pairing) => (!pairing.sized()).then_some(Code::InvalidNumber),
             Self::Name(_)
             | Self::RoofColour(_)
             | Self::WallColour(_)
@@ -267,8 +286,6 @@ impl Property {
             | Self::ModuleType(_)
             | Self::Count(_)
             | Self::Tilt(_)
-            | Self::Spacing(_)
-            | Self::BackToBack(_)
             | Self::LeftOut(_)
             | Self::Azimuth(_)
             | Self::Orientation(_)
@@ -385,7 +402,7 @@ impl Set {
             Property::Tilt(Some(tilt)) => Recipe::Tilt(*tilt),
             Property::Spacing(spacing) => Recipe::Spacing(*spacing),
             Property::Orientation(orientation) => Recipe::Orientation(*orientation),
-            Property::BackToBack(back_to_back) => Recipe::BackToBack(*back_to_back),
+            Property::BackToBack(pairing) => Recipe::BackToBack(*pairing),
             Property::LeftOut(places) => Recipe::LeftOut(places.clone().unwrap_or_default()),
             Property::Name(_)
             | Property::RoofColour(_)

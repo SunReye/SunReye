@@ -132,7 +132,7 @@ fn with_a_rack_field() -> String {
         json!({"op": "add", "object": {"kind": "rackField"}, "place": {"part": 2, "face": 11, "centre": [5, 4]}}),
         // Back to back, its pairs 3.5 m apart, and its second module's place left out (#988).
         json!({"op": "set", "ids": [13], "property": "spacing", "value": 3.5}),
-        json!({"op": "set", "ids": [13], "property": "backToBack", "value": true}),
+        json!({"op": "set", "ids": [13], "property": "backToBack", "value": true, "tilt": 15.0, "spacing": 3.5}),
         json!({"op": "delete", "ids": [15]}),
     ];
 

@@ -6,7 +6,7 @@ use super::{ModuleType, Orientation, datasheet};
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::Lying;
-use crate::items::rack::{Rack, Stance};
+use crate::items::rack::{PAIRED_TILT, Rack, Stance, TILT, spaced};
 use crate::roof::Frame;
 use crate::scene::{Building, Item, RoofKind, Scene};
 use crate::{Code, Id, Refusal};
@@ -122,7 +122,7 @@ fn covered(
             let (at, back) = rack.place(stance, place);
             let footprint = rows.footprint(at, [stance.across, stance.long], back);
             let under: Vec<Id> = bed
-                .under(&footprint)
+                .crowding(&footprint)
                 .into_iter()
                 .filter(|&other| !racked(other))
                 .collect();
@@ -294,6 +294,14 @@ pub fn regrown(scene: &mut Scene, id: Id, fresh: &mut dyn FnMut() -> Id) -> Resu
     })
 }
 
+/// Rows single or back to back, and the tilt and spacing sent with the switch.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pairing {
+    pub pairs: bool,
+    pub tilt: Option<f64>,
+    pub spacing: Option<f64>,
+}
+
 /// A change of a rack field's recipe (ADR 35 *Racks*, #988), as `set` takes it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Recipe {
@@ -301,7 +309,7 @@ pub enum Recipe {
     Tilt(f64),
     Spacing(f64),
     Orientation(Orientation),
-    BackToBack(bool),
+    BackToBack(Pairing),
     /// The places left out, each its row and column: every other place holds a module.
     LeftOut(Vec<[usize; 2]>),
 }
@@ -344,11 +352,15 @@ pub fn reset(
             }
         }
     } else {
-        recipe.applied(&mut rack);
-
+        let switched = recipe.applied(&mut rack);
         let stance = stance(&rack, &scene.module_types).ok_or_else(|| {
             Refusal::missing(scene.ids().contains(&rack.module_type), rack.module_type)
         })?;
+
+        // A switch of rows makes the spacing its own, unless one came with it.
+        if let (true, Recipe::BackToBack(Pairing { spacing: None, .. })) = (switched, recipe) {
+            rack.spacing = spaced(stance, rack.back_to_back);
+        }
 
         if rack.crowded(stance) {
             return Err(refused(Code::TooManyModules));
@@ -392,16 +404,46 @@ fn racks_mut(scene: &mut Scene) -> impl Iterator<Item = (Id, &mut Rack)> {
 }
 
 impl Recipe {
-    /// `rack` with this change of its recipe, its grid as it was.
-    const fn applied(&self, rack: &mut Rack) {
+    /// `rack` with this change of its recipe, its grid as it was; whether it switched its rows
+    /// between single and back to back, which sets its tilt (a spacing is made once its
+    /// stance is known).
+    fn applied(&self, rack: &mut Rack) -> bool {
         match *self {
             Self::ModuleType(module_type) => rack.module_type = module_type,
             Self::Tilt(tilt) => rack.tilt = tilt,
             Self::Spacing(spacing) => rack.spacing = spacing,
             Self::Orientation(orientation) => rack.orientation = orientation,
-            Self::BackToBack(back_to_back) => rack.back_to_back = back_to_back,
+            Self::BackToBack(pairing) => return pairing.applied(rack),
             Self::LeftOut(_) => {}
         }
+
+        false
+    }
+}
+
+impl Pairing {
+    /// Whether the tilt and spacing sent, if any, are a rack's numbers.
+    pub fn sized(self) -> bool {
+        self.tilt.is_none_or(crate::strings::ranges::tilt)
+            && self
+                .spacing
+                .is_none_or(|spacing| spacing.is_finite() && spacing > 0.0)
+    }
+
+    /// `rack` with its rows as this says; whether that switched them.
+    fn applied(self, rack: &mut Rack) -> bool {
+        let switched = rack.back_to_back != self.pairs;
+
+        rack.back_to_back = self.pairs;
+
+        if switched {
+            rack.tilt = if self.pairs { PAIRED_TILT } else { TILT };
+        }
+
+        rack.tilt = self.tilt.unwrap_or(rack.tilt);
+        rack.spacing = self.spacing.unwrap_or(rack.spacing);
+
+        switched
     }
 }
 
