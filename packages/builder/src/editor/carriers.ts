@@ -21,10 +21,31 @@ export function carriersOf(
   return fields.flatMap((field) => {
     const value = reading.derived.get(field);
 
-    // A racked module's field is its rack field, on its roof face.
+    // A racked module's field is its rack field, on its roof face; none on the ground.
     if (value?.kind === "rackField")
-      return [{ kind: "roofFace" as const, part: value.part, face: value.face }];
+      return value.part === undefined || value.face === undefined
+        ? []
+        : [{ kind: "roofFace" as const, part: value.part, face: value.face }];
 
     return value?.kind === "moduleField" ? [value.carrier] : [];
   });
+}
+
+/** The rack fields among `fields`, as `engine` reads them, each whether it stands on the ground:
+ * it lies on no roof face. */
+export function rackFieldsOf(
+  engine: Pick<Engine, "read">,
+  fields: readonly Id[],
+): ReadonlyMap<Id, boolean> {
+  const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
+
+  if (reading === undefined || "refused" in reading) return new Map();
+
+  return new Map(
+    fields.flatMap((field): [Id, boolean][] => {
+      const value = reading.derived.get(field);
+
+      return value?.kind === "rackField" ? [[field, value.face === undefined]] : [];
+    }),
+  );
 }

@@ -5,7 +5,7 @@ import type { RailingSide } from "@sunreye/scene";
 import type { Locale } from "../paraglide/runtime.js";
 import type { Why } from "./menu.ts";
 import type { Unkept } from "./session.ts";
-import type { FaceCount } from "./strings.ts";
+import type { FaceCount } from "./face-counts.ts";
 
 const WORDS = {
   above_wall_top: m.editor_refusal_above_wall_top,
@@ -89,7 +89,7 @@ export function unkeptWords(
   if (misplaced !== undefined && misplaced.length > 0) {
     const count = misplaced.reduce((sum, { modules }) => sum + modules, 0);
 
-    if (misplaced.some(({ side }) => side !== undefined)) {
+    if (misplaced.some(({ side, rack }) => side !== undefined || rack !== undefined)) {
       const places = misplaced.map((place) => placeWords(place, locale)).join(", ");
 
       return m.editor_save_misplaced_places({ count, places }, options);
@@ -112,10 +112,12 @@ const SIDES = {
 /** Where a field lies, by its number among its building's roof faces or balconies, as the Save's
  * refusal and the inspector say it: a roof face, or a side of a balcony's railing. */
 export function placeWords(
-  { number, side }: Pick<FaceCount, "number" | "side">,
+  { number, side, rack }: Pick<FaceCount, "number" | "side" | "rack">,
   locale?: Locale,
 ): string {
   const options = locale === undefined ? {} : { locale };
+
+  if (rack !== undefined) return m.editor_place_rack({ number }, options);
 
   return side === undefined
     ? m.editor_place_face({ number }, options)

@@ -4,16 +4,17 @@
 // micro-inverters to wire into an AC circuit or a new one, and those on no circuit selected
 // (#972).
 import type { Element, Engine, Hit, Id, Operation } from "@sunreye/scene";
-import { faceUnder } from "./roof.ts";
+import { rackFieldsOf } from "./carriers.ts";
+import { autoTargetsOf } from "./face-counts.ts";
 import type { Filter } from "./filter.ts";
-import { facesOf } from "./strings.ts";
+import { faceUnder } from "./roof.ts";
 import { unwiredOf } from "./unwired.ts";
 
 /** Wires the modules to wire into string `id`, or the micro-inverters to wire into AC circuit
  * `id`. */
 export type WireInto = `wire.into.${number}`;
 
-/** Auto-strings roof face `id`. */
+/** Auto-strings roof face, balcony or rack field `id`. */
 export type WireAuto = `wire.auto.${number}`;
 
 export type WireAction =
@@ -50,23 +51,42 @@ export function stepOf(action: WireAction, modules: readonly Id[]): Operation | 
   return isWireInto(action) ? { op: "wire", ids: modules, into: named(action) } : undefined;
 }
 
+/** The rack field `id` is, or is a module of. */
+function rackOf(engine: Pick<Engine, "read">, id: Id): Id | undefined {
+  const reading = engine.read([id]);
+  const struck = "refused" in reading ? undefined : reading.derived.get(id);
+  const field = struck?.kind === "module" ? struck.field : id;
+
+  return rackFieldsOf(engine, [field]).has(field) ? field : undefined;
+}
+
+/** What auto-stringing takes for what `hit` struck: a rack field or a racked module's rack field,
+ * else the roof face a face or a module lies on; nothing for what else stands on a face. */
+function autoTargetUnder(
+  engine: Pick<Engine, "read">,
+  { kind, id }: Readonly<Hit>,
+): Id | undefined {
+  if (kind === "roofItem" || kind === "groundRackField") return rackOf(engine, id);
+
+  if (kind !== "face" && kind !== "module") return undefined;
+
+  return rackOf(engine, id) ?? faceUnder(engine, id);
+}
+
 /** What a right click that struck `hit` offers where the `filter` offers Wire: auto-stringing,
- * on a roof face that holds modules in no string, or on one of its modules. */
+ * on a roof face or rack field that holds modules in no string, or on one of its modules. */
 export function autoStringable(
   hit: Hit | undefined,
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
   { modes }: Readonly<Filter>,
 ): readonly { readonly action: WireAuto }[] {
-  // A face, or one of its modules: not what else stands on it.
-  const face =
-    hit !== undefined && modes.includes("wire") && (hit.kind === "face" || hit.kind === "module")
-      ? faceUnder(engine, hit.id)
-      : undefined;
+  const struck =
+    hit !== undefined && modes.includes("wire") ? autoTargetUnder(engine, hit) : undefined;
 
-  if (face === undefined) return [];
+  if (struck === undefined) return [];
 
-  const faces = facesOf(engine, elements, unwiredOf(engine, elements));
+  const targets = autoTargetsOf(engine, elements, unwiredOf(engine, elements));
 
-  return faces.some((each) => each.face === face) ? [{ action: wireAuto(face) }] : [];
+  return targets.some((each) => each.face === struck) ? [{ action: wireAuto(struck) }] : [];
 }

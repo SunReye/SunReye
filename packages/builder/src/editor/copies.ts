@@ -5,7 +5,8 @@
 // one created element of its kind.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Engine, Id } from "@sunreye/scene";
-import { isOnGround, type Picked } from "./filter.ts";
+import type { Picked } from "./filter.ts";
+import { groundKindOf } from "./ground-handles.ts";
 import { isRoofKind, ROOF_KINDS } from "./roof-kinds.ts";
 
 type Corners = readonly (readonly [number, number])[];
@@ -88,9 +89,9 @@ export function copiesOf(
   // What stands on the ground is copied as one created item of its kind, in its original's
   // order; a fence's points and lines are not picked.
   const grounded = created.flatMap((id) => {
-    const kind = changed.derived.get(id)?.kind;
+    const kind = groundKindOf(changed.derived.get(id));
 
-    return kind !== undefined && isOnGround(kind) ? [{ id, kind }] : [];
+    return kind === undefined ? [] : [{ id, kind }];
   });
 
   return [

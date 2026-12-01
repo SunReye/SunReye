@@ -3,18 +3,10 @@
 // "ohne Eingang"; beside them the AC circuits (#972). It is the layout form too: a string without
 // placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is
 // the one writer of strings.
-import type {
-  Check,
-  Element,
-  Engine,
-  Id,
-  ProfileLimits,
-  RailingSide,
-  StringValues,
-} from "@sunreye/scene";
-import { carriersOf, placeOf } from "./carriers.ts";
+import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
 import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";
+import { autoTargetsOf, type FaceCount } from "./face-counts.ts";
 import { readKinds } from "./read-kinds.ts";
 import { tintOf } from "./tints.ts";
 import { unwiredOf } from "./unwired.ts";
@@ -211,7 +203,7 @@ export function wiringOf(
     types: typesOf(elements),
     unwired,
     ...unstrungOf(engine, elements, unwired, checks),
-    unwiredFaces: facesOf(engine, elements, unwired),
+    unwiredFaces: autoTargetsOf(engine, elements, unwired),
     ...circuitsOf(engine, elements, checks),
   };
 }
@@ -234,53 +226,6 @@ function unstrungOf(
     unstrungOptimizers: unstrung,
     ...(lines.length > 0 && { unstrungOptimizerChecks: lines }),
   };
-}
-
-/** The place of `element` among its building's elements of its kind, from 1. */
-function numberOf(elements: readonly Element[], element: Id): number {
-  const one = elements.find(({ id }) => id === element);
-
-  const like = elements.filter(
-    ({ kind, building }) => kind === one?.kind && building === one.building,
-  );
-
-  return like.findIndex(({ id }) => id === element) + 1;
-}
-
-/** A roof face with its number among its building's faces, or a balcony with `side` of its
- * railing, and how many of some modules it holds. */
-export interface FaceCount {
-  readonly face: Id;
-  readonly side?: RailingSide;
-  readonly number: number;
-  readonly modules: number;
-}
-
-/** The roof faces and railing sides the fields of `modules` lie on, each with how many of them. */
-export function facesOf(
-  engine: Pick<Engine, "read">,
-  elements: readonly Element[],
-  modules: readonly Id[],
-): readonly FaceCount[] {
-  const fields = elements.flatMap(({ id, field }) =>
-    field !== undefined && modules.includes(id) ? [field] : [],
-  );
-
-  const counts = new Map<string, FaceCount>();
-
-  for (const { face, side } of carriersOf(engine, fields).map((carrier) => placeOf(carrier))) {
-    const key = `${face}${side ?? ""}`;
-    const counted = counts.get(key)?.modules ?? 0;
-
-    counts.set(key, {
-      face,
-      ...(side !== undefined && { side }),
-      number: numberOf(elements, face),
-      modules: counted + 1,
-    });
-  }
-
-  return [...counts.values()].toSorted((a, b) => a.face - b.face);
 }
 
 /** The document's module types among `elements`, by name. */

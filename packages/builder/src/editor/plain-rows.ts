@@ -1,7 +1,7 @@
 // The inspector's rows of what stands on the ground and of the document's module types (ADR 31
 // *Lists*, #941), and the count of rows by name they are numbered with.
-import type { Element } from "@sunreye/scene";
-import { isOnGround, type Kind } from "./filter.ts";
+import type { Element, Id } from "@sunreye/scene";
+import { isOnGround, type GROUND, type Kind } from "./filter.ts";
 import type { Row, RowName } from "./listing.ts";
 
 /** What stands on the ground in `elements`, each numbered among its kind's: an obstacle by
@@ -9,15 +9,27 @@ import type { Row, RowName } from "./listing.ts";
 export function grounded(elements: readonly Element[], pickable: readonly Kind[]): readonly Row[] {
   const next = counter();
 
-  return elements.flatMap(({ id, kind, obstacle }): Row[] => {
+  return elements.flatMap(({ id, kind, part, obstacle }): Row[] => {
+    // A rack field on the ground is of no part: it is listed as the rack field it is.
+    if (kind === "rackField" && part === undefined)
+      return [row(id, ["groundRackField", kind], next, pickable)];
+
     if (!isOnGround(kind)) return [];
 
     const name = kind === "obstacle" ? obstacle : kind;
 
-    return name === undefined
-      ? []
-      : [{ id, kind, name, number: next(name), depth: 0, pickable: pickable.includes(kind) }];
+    return name === undefined ? [] : [row(id, [kind, name], next, pickable)];
   });
+}
+
+/** The row of what stands on the ground as `id`, picked as `kind` and called `name`. */
+function row(
+  id: Id,
+  [kind, name]: readonly [(typeof GROUND)[number], RowName],
+  next: (name: RowName) => number,
+  pickable: readonly Kind[],
+): Row {
+  return { id, kind, name, number: next(name), depth: 0, pickable: pickable.includes(kind) };
 }
 
 /** The document's module types, each by its datasheet's name: none is picked in the scene. */
