@@ -49,7 +49,7 @@ const PICKED = {
   moduleField: "moduleField",
 } as const satisfies Record<Under, Kind>;
 
-type Planted = { readonly plant?: readonly PlantDevice[] | undefined };
+export type Planted = { readonly plant?: readonly PlantDevice[] | undefined };
 
 export interface Row {
   readonly id: Id;

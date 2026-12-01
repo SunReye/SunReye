@@ -248,17 +248,12 @@ export class Surfaces {
 
   #made(): Shell {
     const level = this.#level;
-    const measured = this.#measuring.measured;
 
     this.#saving = this.session.shown;
     this.#inspected = this.#reach.picks.shown.inspected;
     this.#elements = this.#reach.picks.known.elements;
     const listed = this.#listed();
-    const kept = keptOf(this.#reach.engine, this.#inspected);
     const wiring = this.listing.stringing.shown(level);
-    const fill = this.adding.fill;
-    const { elements } = this.#reach.picks.known;
-    const restring = restringOf(this.#reach.engine, this.#inspected, elements);
 
     this.#wired = wiring;
 
@@ -273,13 +268,26 @@ export class Surfaces {
       plant: this.#reach.plant ?? [],
       listed,
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
-      types: typesOf(elements),
+      types: typesOf(this.#elements),
       laying: this.adding.laying,
       devices: this.listing.devices(level),
       wiring,
+      ...this.#present(level),
+    };
+  }
+
+  /** What the shell carries only where it applies. */
+  #present(level: Level | undefined): Partial<Shell> {
+    const { engine } = this.#reach;
+    const { measured } = this.#measuring;
+    const { fill } = this.adding;
+    const kept = keptOf(engine, this.#inspected);
+    const restring = restringOf(engine, this.#inspected, this.#elements);
+
+    return {
       ...(fill !== undefined && { fill }),
       ...(restring !== undefined && { restring }),
-      ...misplacedOf(this.#reach.engine, elements, this.#saving.unkept),
+      ...misplacedOf(engine, this.#elements, this.#saving.unkept),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),

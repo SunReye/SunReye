@@ -133,14 +133,11 @@ export class EquipmentAdds {
    * choosing the device where several are left; else in the first free place on a wall, or the
    * free ground nearest the screen's middle where no wall has room. */
   add(equipment: Equipment, menu: Menu | undefined): void {
-    const { picks } = this.#reach;
     const spot = this.#spot(menu !== undefined);
     const left = spot === undefined || this.#ground !== undefined ? this.offered : this.#left;
-    const [only, ...more] = left;
 
     if (menu !== undefined && spot !== undefined && equipment === ADD_EQUIPMENT) {
-      if (only !== undefined && more.length === 0) this.#hang(only, [spot], menu, equipment);
-      else picks.open(menu.at, chooser(left));
+      this.#chosenFrom(left, spot, menu, equipment);
 
       return;
     }
@@ -149,6 +146,19 @@ export class EquipmentAdds {
 
     if (offer !== undefined)
       this.#hang(offer, spot === undefined ? this.#walls : [spot], menu, equipment);
+  }
+
+  /** The one device left is hung at `spot`; where several are, a second menu chooses. */
+  #chosenFrom(
+    left: readonly EquipmentOffer[],
+    spot: AddedPlace,
+    menu: Menu,
+    equipment: Equipment,
+  ): void {
+    const [only, ...more] = left;
+
+    if (only !== undefined && more.length === 0) this.#hang(only, [spot], menu, equipment);
+    else this.#reach.picks.open(menu.at, chooser(left));
   }
 
   /** The first place on a building's walls, the buildings in their order, then the free ground
@@ -164,21 +174,35 @@ export class EquipmentAdds {
   /** Hangs `offer` at the first of `places` that takes it; the last refusal is told, in `menu`
    * in place of `chosen` where it was chosen from one. */
   #hang(
-    { kind, device }: EquipmentOffer,
+    offer: EquipmentOffer,
     places: readonly AddedPlace[],
     menu: Menu | undefined,
     chosen: Equipment,
   ): void {
-    const { engine, picks, stepped } = this.#reach;
+    const { picks, stepped } = this.#reach;
+    const answer = this.#tried(offer, places);
+
+    if (answer === undefined) return;
+
+    const taken = stepped(answer);
+
+    if ("refused" in answer) {
+      if (menu !== undefined) picks.open(menu.at, refusedIn(menu, chosen, answer.refused.code));
+    } else if (taken && picks.filter.pickable.includes(offer.kind))
+      picks.take(answer.created.map((id) => ({ id, kind: offer.kind })));
+  }
+
+  /** The engine's answer at the first of `places` that takes `offer`, else the last refusal. */
+  #tried(
+    { kind, device }: EquipmentOffer,
+    places: readonly AddedPlace[],
+  ): Answer | Refused | undefined {
     let answer: Answer | Refused | undefined;
 
     for (const place of places) {
-      // The ground only where no wall had room.
-      const walled = answer !== undefined && "refused" in answer ? answer.refused.code : undefined;
+      if ("near" in place && elsewhere(answer)) break;
 
-      if ("near" in place && walled !== undefined && walled !== "no_room") break;
-
-      answer = engine.apply({
+      answer = this.#reach.engine.apply({
         op: "add",
         object: { kind: "equipment", equipment: kind, device },
         place,
@@ -187,13 +211,11 @@ export class EquipmentAdds {
       if (!("refused" in answer)) break;
     }
 
-    if (answer === undefined) return;
-
-    const taken = stepped(answer);
-
-    if ("refused" in answer) {
-      if (menu !== undefined) picks.open(menu.at, refusedIn(menu, chosen, answer.refused.code));
-    } else if (taken && picks.filter.pickable.includes(kind))
-      picks.take(answer.created.map((id) => ({ id, kind })));
+    return answer;
   }
+}
+
+/** The ground only where no wall had room: any other refusal of a wall stands. */
+function elsewhere(answer: Answer | Refused | undefined): boolean {
+  return answer !== undefined && "refused" in answer && answer.refused.code !== "no_room";
 }

@@ -71,6 +71,7 @@ A stored scene, shown and never edited. Loads three.js: import it where a scene 
   - `locked?`: the camera stays put and a finger on the canvas scrolls the page; otherwise a drag turns it and the wheel zooms, as in the editor's Select.
   - `label?`: the canvas's accessible name; the package's own words without one.
   - `connected?`: the loadpoint devices reporting a connected vehicle: once the house is on screen a car parks on each car place naming one, fading in, its upload read by `body?(id)` where it names one.
+  - `flows?`: given the scene's flow lines, each live tick's `LiveLines`: every line's `Flowing` state (colour, way, share, seconds to cross) by what it runs from, and whether nothing travels; none leaves the lines resting.
   - `onready`, `onerror`: the first frame is drawn, or why none will be, a `SceneFailure`: `"webgl2"` where the browser has none, `"failed"` where the engine does not read the document.
 - `speak`, `Locale`: the language the package's words are in; `null` gives back the one Paraglide's local-storage key holds.
 

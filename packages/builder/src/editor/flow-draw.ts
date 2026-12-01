@@ -199,28 +199,12 @@ export class FlowDraw {
   /** Dresses `drawn` as its state asks: none is the editor's look. */
   #look(drawn: Drawn): void {
     const { line, charge, kind, state } = drawn;
-    const material = line.material;
-    const lit = state !== undefined && (state.way === "forward" || state.way === "back");
 
     line.visible = state?.way !== "hidden";
-    charge.visible = line.visible && lit && !this.#still;
-    material.color.copy(
-      this.#colour(state === undefined ? SOURCE_COLOURS[kind] : lit ? state.colour : CABLE),
-    );
-    charge.material.color.copy(material.color);
-
-    if (state === undefined) {
-      material.linewidth = WIDE;
-      material.opacity = 1;
-    } else if (lit) {
-      // The 2D flow's lite rail: wider and brighter as the plant works harder.
-      material.linewidth = 2 + state.share * 3;
-      material.opacity = 0.4 + state.share * 0.48;
-      charge.material.linewidth = material.linewidth + 1;
-    } else {
-      material.linewidth = CABLE_WIDE;
-      material.opacity = 0.15;
-    }
+    charge.visible = line.visible && isLit(state) && !this.#still;
+    line.material.color.copy(this.#colour(colourOf(kind, state)));
+    charge.material.color.copy(line.material.color);
+    weigh(drawn);
   }
 
   #colour(css: string): Color {
@@ -274,4 +258,31 @@ function travel(drawn: Drawn, still: boolean): number {
   if (drawn.state?.way === "forward") return 1;
 
   return drawn.state?.way === "back" ? -1 : 0;
+}
+
+const isLit = (state: Flowing | undefined): boolean =>
+  state?.way === "forward" || state?.way === "back";
+
+const colourOf = (kind: Drawn["kind"], state: Flowing | undefined): string => {
+  if (state === undefined) return SOURCE_COLOURS[kind];
+
+  return isLit(state) ? state.colour : CABLE;
+};
+
+/** The rail's width and opacity, and its charges': the 2D flow's lite rail is wider and brighter
+ * as the plant works harder. */
+function weigh({ line, charge, state }: Drawn): void {
+  const material = line.material;
+
+  if (state === undefined) {
+    material.linewidth = WIDE;
+    material.opacity = 1;
+  } else if (isLit(state)) {
+    material.linewidth = 2 + state.share * 3;
+    material.opacity = 0.4 + state.share * 0.48;
+    charge.material.linewidth = material.linewidth + 1;
+  } else {
+    material.linewidth = CABLE_WIDE;
+    material.opacity = 0.15;
+  }
 }
