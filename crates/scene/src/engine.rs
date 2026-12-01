@@ -1,12 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
+use sunreye_pv::{Horizon, Location, Plan, Results, Weather};
+
 use crate::checks;
 use crate::draft::Draft;
 use crate::kept::{self, Kept};
 use crate::lines;
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
+use crate::results::{Neighbour, YearResults, YearRun};
 use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
@@ -34,6 +37,11 @@ pub struct Engine {
     /// The limits of the inverters without a type, from their profiles, as the host handed
     /// them: never saved.
     profiles: BTreeMap<u32, Limits>,
+    /// The buildings around the plant, as the host handed them (ADR 33): never saved.
+    neighbours: Vec<Neighbour>,
+    /// The plant last run, compiled, with its shading table and sky views (ADR 17): a run
+    /// traces and lays them again only where what they read changed.
+    plan: Option<Plan>,
     /// The scene before each step, the latest last.
     done: VecDeque<Scene>,
     /// The scene before each undo, the latest last.
@@ -62,6 +70,8 @@ impl Default for Engine {
             next_id: 1,
             key: None,
             profiles: BTreeMap::new(),
+            neighbours: Vec::new(),
+            plan: None,
             done: VecDeque::new(),
             undone: Vec::new(),
             drag: None,
@@ -179,7 +189,56 @@ impl Engine {
     /// primitives, and what shades them.
     #[must_use]
     pub fn plant(&self) -> sunreye_pv::Plant {
-        plant::of(&self.scene, &self.profiles)
+        plant::of(&self.scene, &self.profiles, &self.neighbours)
+    }
+
+    /// Takes the buildings around the plant (ADR 33), in place of those handed before. They are
+    /// not saved; a hidden one still shades and a deleted one does not.
+    pub fn surround(&mut self, neighbours: Vec<Neighbour>) {
+        self.neighbours = neighbours;
+    }
+
+    /// The plant's electrical results at `location` under `weather` and the horizon profile, if
+    /// any (ADR 37): an instant's results, its shade read off the shading table the engine keeps.
+    /// It edits nothing, and answers during a drag too, the scene as last previewed.
+    pub fn results(
+        &mut self,
+        location: Location,
+        weather: &Weather,
+        horizon: Option<&Horizon>,
+    ) -> Results {
+        self.compiled().at(location, weather, horizon)
+    }
+
+    /// The plant's year's run (ADR 37): a year's results under the scene's ids. It edits nothing,
+    /// and answers during a drag too, the scene as last previewed.
+    ///
+    /// # Errors
+    /// A refusal naming what the run is given that the scene lacks or that is no number.
+    pub fn year(&mut self, run: &YearRun) -> Result<YearResults, Refusal> {
+        let samples = run.samples()?;
+        let plant = self.plant();
+        let given = run.given(&self.scene, &plant)?;
+        let plan = self.compiled_from(&plant);
+        let year = plan.year(run.location(), &given, &samples, run.weather.step);
+
+        Ok(YearResults::of(&self.scene, &plant, &year, run.warranty))
+    }
+
+    /// The plan of the plant as it stands, keeping the last one's shading table and sky views.
+    fn compiled(&mut self) -> &mut Plan {
+        let plant = self.plant();
+
+        self.compiled_from(&plant)
+    }
+
+    fn compiled_from(&mut self, plant: &sunreye_pv::Plant) -> &mut Plan {
+        let plan = self
+            .plan
+            .take()
+            .map_or_else(|| Plan::compile(plant), |kept| kept.recompile(plant));
+
+        self.plan.insert(plan)
     }
 
     /// The devices' inverter and battery types, as the document carries them.
