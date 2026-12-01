@@ -177,6 +177,30 @@ fn a_ground_rack_added_near_a_point_inside_a_house_takes_the_nearest_free_ground
 }
 
 #[test]
+fn a_ground_rack_added_near_a_point_is_refused_as_at_one_by_its_recipe() {
+    let mut engine = flat();
+    let near = |sized: Value| {
+        let mut object = json!({"kind": "rackField"});
+
+        for (name, value) in sized.as_object().into_iter().flatten() {
+            object[name] = value.clone();
+        }
+
+        json!({"op": "add", "object": object, "place": {"near": [20.0, 4.0]}})
+    };
+
+    for (sized, code) in [
+        (json!({"spacing": 1.0}), Code::RowsTouch),
+        (json!({"width": 0.5}), Code::NoRoom),
+        (json!({"width": 60.0, "length": 60.0}), Code::TooManyModules),
+    ] {
+        let refusal = apply(&mut engine, &near(sized)).unwrap_err();
+
+        assert_eq!((refusal.code, refusal.ids), (code, vec![]));
+    }
+}
+
+#[test]
 fn a_ray_strikes_a_ground_racks_footprint_between_its_rows_and_its_modules_as_modules() {
     let engine = standing();
     let between = engine.pick(&down(20.0, 4.0)).unwrap().unwrap();
