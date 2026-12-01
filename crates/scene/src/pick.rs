@@ -11,7 +11,7 @@ use parry3d_f64::query::Ray as Cast;
 use crate::devices::{self, Kind};
 use crate::flat::{self, NEAR};
 use crate::kept::{Kept, Surfaces};
-use crate::modules::held;
+use crate::modules::{Side, held, railing};
 use crate::scene::{Building, Part, Scene};
 use crate::{Code, Id, Refusal, ac_circuits, roof};
 
@@ -41,6 +41,10 @@ pub struct Hit {
     /// On a module: its field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<Id>,
+    /// On a balcony: the side of its railing struck, where it struck one: what a click on a
+    /// railing picks in the Module filter (ADR 35).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
     /// On a module: its optimizer, where it has one (ADR 34), drawn as a marker on it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub optimizer: Option<Id>,
@@ -134,6 +138,9 @@ pub fn struck(
         if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
             let mut hit = hit(building, ray, distance, owner);
 
+            hit.side = (hit.kind == Struck::Balcony)
+                .then(|| railing::struck(building, (hit.part, hit.id), hit.at))
+                .flatten();
             hit.field = (hit.kind == Struck::Module)
                 .then(|| held::find(scene, hit.id))
                 .flatten()
@@ -186,6 +193,7 @@ fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
         ],
         wall_spot: None,
         field: None,
+        side: None,
         optimizer: None,
         micro_inverter: None,
         ac_circuit: None,
@@ -281,6 +289,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         at,
         wall_spot,
         field: None,
+        side: None,
         optimizer: None,
         micro_inverter: None,
         ac_circuit: None,

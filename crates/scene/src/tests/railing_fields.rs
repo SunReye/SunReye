@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use super::balconies::balcony;
 use super::module_types::datasheet;
 use super::openings::{apply, read, refused};
+use super::optimizers::{attach, optimizer_type};
 use super::placed;
 use super::roof_chimneys::micro;
 use super::strings::{set, string};
@@ -447,4 +448,103 @@ fn a_balcony_deleted_leaves_its_field_needing_a_new_place_and_a_copy_leaves_it_o
     // The field and its modules are deleted as any: by the field's id.
     apply(&mut engine, &json!({"op": "delete", "ids": [15]})).unwrap();
     assert_eq!(engine.unplaced().unwrap(), []);
+}
+
+fn struck(engine: &Engine, origin: [f64; 3], direction: [f64; 3]) -> crate::Hit {
+    engine
+        .pick(&crate::Ray { origin, direction })
+        .unwrap()
+        .unwrap()
+}
+
+#[test]
+fn a_ray_strikes_a_module_hung_on_a_railing_naming_its_field_and_a_balcony_naming_its_side() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+
+    // The module's middle, from the south, outside the railing.
+    let module = struck(&engine, [2.2, 3.2, 20.0], [0.0, 0.0, -1.0]);
+
+    assert_eq!(
+        (module.id, module.kind, module.field, module.side),
+        (Id(16), crate::Struck::Module, Some(Id(15)), None)
+    );
+
+    // Where no module hangs, the balcony: its front from the south, its left from the west, its
+    // right from the east; its slab from below names none.
+    let balcony = |origin, direction| {
+        let hit = struck(&engine, origin, direction);
+
+        (hit.id, hit.kind, hit.side)
+    };
+    let (kind, id) = (crate::Struck::Balcony, Id(BALCONY));
+
+    assert_eq!(
+        balcony([2.2, 3.7, 20.0], [0.0, 0.0, -1.0]),
+        (id, kind, Some(Side::Front))
+    );
+    assert_eq!(
+        balcony([-5.0, 3.3, 8.6], [1.0, 0.0, 0.0]),
+        (id, kind, Some(Side::Left))
+    );
+    assert_eq!(
+        balcony([15.0, 3.3, 8.6], [-1.0, 0.0, 0.0]),
+        (id, kind, Some(Side::Right))
+    );
+    assert_eq!(balcony([3.5, -5.0, 8.6], [0.0, 1.0, 0.0]), (id, kind, None));
+}
+
+#[test]
+fn a_wall_deleted_leaves_the_field_on_its_balcony_needing_a_new_place() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+    apply(&mut engine, &json!({"op": "delete", "ids": [8]})).unwrap();
+
+    assert_eq!(read(&engine, 15)["needsNewPlace"], json!(true));
+    assert_eq!(
+        engine.unplaced().unwrap(),
+        ids(&[16, 17, 18, 19, 20, 21, 22])
+    );
+    super::reloads(&engine);
+}
+
+#[test]
+fn elements_list_the_field_and_its_modules_with_the_part_their_balcony_stands_on() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("left")).unwrap();
+
+    let listed: Vec<_> = engine
+        .elements()
+        .into_iter()
+        .filter(|element| matches!(element.kind, crate::Kind::ModuleField | crate::Kind::Module))
+        .map(|element| (element.id, element.kind, element.part, element.field))
+        .collect();
+
+    assert_eq!(
+        listed,
+        [
+            (Id(15), crate::Kind::ModuleField, Some(Id(2)), None),
+            (Id(16), crate::Kind::Module, Some(Id(2)), Some(Id(15))),
+            (Id(17), crate::Kind::Module, Some(Id(2)), Some(Id(15))),
+        ]
+    );
+}
+
+#[test]
+fn an_optimizer_attaches_to_modules_on_a_railing_as_to_modules_on_a_roof_face() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+    apply(&mut engine, &optimizer_type("T", 2)).unwrap();
+
+    // The type is 23; its devices 24 and on, the modules in the order given.
+    let answer = apply(&mut engine, &attach(&[17, 16], 23)).unwrap();
+
+    assert_eq!(answer.created, [Id(24)]);
+    assert_eq!(read(&engine, 24)["modules"], json!([17, 16]));
+    assert_eq!(engine.kept(), engine.fresh());
+    super::reloads(&engine);
 }
