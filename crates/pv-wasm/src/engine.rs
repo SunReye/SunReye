@@ -213,7 +213,7 @@ pub fn results(handle: u32, instant: &[u8]) -> Vec<u8> {
             };
 
             frame(
-                &json!({ "ok": powered(&Plan::compile(&engine.plant()).at(place, &weather)) }),
+                &json!({ "ok": powered(&Plan::compile(&engine.plant()).at(place, &weather, None)) }),
                 &[],
             )
         }

@@ -4,7 +4,7 @@
 use super::fixtures::MODULE;
 use crate::{
     InverterLimits, ModuleType, Occluder, Place, Plan, Plane, Plant, PlantInverter, PlantModule,
-    PlantString, Point, ShadingTable, Sun, Wiring,
+    PlantString, Point, Sun, Wiring,
 };
 
 const FLAT: Plane = Plane {
@@ -103,9 +103,9 @@ fn a_plan_reads_each_strings_substrings_sky_views_over_its_table() {
         Occluder::Triangle([[2.0, -300.0, 0.0], [2.0, 300.0, 1.0], [2.0, -300.0, 1.0]]),
     ];
     let centres = [([0.0, 0.0, 0.0], true), ([0.0, 0.0, 0.0], false)];
-    let plan = Plan::compile(&plant(POINT, &centres, wall.into()));
+    let mut plan = Plan::compile(&plant(POINT, &centres, wall.into()));
 
-    let views = plan.sky_views(&mut ShadingTable::default(), None);
+    let views = plan.sky_views(None);
 
     let [wired, unwired] = &views[..] else {
         panic!("{views:?}");
@@ -120,10 +120,12 @@ fn a_plan_reads_each_strings_substrings_sky_views_over_its_table() {
 #[test]
 fn a_plan_traces_a_table_once_until_what_shading_reads_changes() {
     let centres = [([0.0, 0.0, 0.0], true)];
-    let under = |height| Plan::compile(&plant(MODULE, &centres, lid(-1.0, 1.0, height).into()));
-    let mut table = ShadingTable::default();
+    let under = |height| plant(MODULE, &centres, lid(-1.0, 1.0, height).into());
+    let mut plan = Plan::compile(&under(1.0));
 
-    assert!(under(1.0).trace(&mut table));
-    assert!(!under(1.0).trace(&mut table));
-    assert!(under(2.0).trace(&mut table));
+    assert!(plan.trace());
+    plan = plan.recompile(&under(1.0));
+    assert!(!plan.trace());
+    plan = plan.recompile(&under(2.0));
+    assert!(plan.trace());
 }

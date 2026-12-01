@@ -5,18 +5,22 @@
 
 use std::collections::BTreeMap;
 
+use crate::chain::Chain;
 use crate::estimate::sky;
 use crate::micro_inverter::MicroInverter;
-use crate::module::{Open, Rays, Shade};
+use crate::module::Rays;
 use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
 use crate::plan::{Builder, Nodes};
-use crate::shade::{Casters, WHOLE};
+use crate::shade::WHOLE;
 use crate::shading;
+use crate::sky_view::Views;
 use crate::string::Str;
+use crate::year::{self, Run, Shaded};
 use crate::{
-    AcSide, Horizon, InverterLimits, Location, MicroInverterType, ModuleType, MpptLimits, Occluder,
-    OptimizerType, Place, Plane, ShadingTable, SkyViews, Sun, Weather,
+    AcCable, AcSide, AcYear, Cable, Energy, Horizon, InverterLimits, Location, MicroInverterType,
+    ModuleType, MpptLimits, Occluder, OptimizerType, Place, Plane, RunInputs, ShadingTable, Sun,
+    Weather,
 };
 
 /// A plant as its primitives. Nothing in it is refused: a string that lacks what it needs to
@@ -208,6 +212,9 @@ pub enum Warning {
 }
 
 /// A plant compiled once (ADR 34): its warnings, and its electrical results under any weather.
+///
+/// It keeps its shading table and sky views between runs (ADR 17), traced and laid again only
+/// where what they read changed.
 #[derive(Debug)]
 pub struct Plan {
     occluders: Vec<Occluder>,
@@ -219,6 +226,117 @@ pub struct Plan {
     inputs: Vec<(usize, u32)>,
     /// Each of the plant's micro-inverters' place among the plan's, where it carries power.
     micro_inverters: Vec<Option<usize>>,
+    shading: Kept,
+}
+
+/// What a plan keeps of its shade: its shading table, and its sky views with the horizon they
+/// were laid under.
+#[derive(Debug, Default)]
+struct Kept {
+    table: ShadingTable,
+    laid: Option<(Option<Horizon>, Views)>,
+}
+
+impl Kept {
+    /// Traces the table again where what shading reads of `nodes` under `occluders` changed,
+    /// dropping the views laid over it, and says whether it did.
+    fn trace(&mut self, nodes: &Nodes, occluders: &[Occluder]) -> bool {
+        let traced = self.table.refresh_for(nodes, occluders);
+        if traced {
+            self.laid = None;
+        }
+        traced
+    }
+
+    /// The table refreshed and the views laid under `horizon`, each only where what it reads
+    /// changed; whether the table was traced again.
+    fn lay(&mut self, nodes: &Nodes, occluders: &[Occluder], horizon: Option<&Horizon>) -> bool {
+        let traced = self.trace(nodes, occluders);
+        let laid = self
+            .laid
+            .as_ref()
+            .is_some_and(|(under, _)| under.as_ref() == horizon);
+        if !laid {
+            let views = Views::laid(nodes, &self.table, horizon);
+            self.laid = Some((horizon.cloned(), views));
+        }
+        traced
+    }
+
+    /// The views last laid; none before the first.
+    fn views(&self) -> Option<&Views> {
+        self.laid.as_ref().map(|(_, views)| views)
+    }
+}
+
+/// What a plant's year's run is given beside its weather, never part of the plant (ADR 17).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlantRun {
+    /// The far horizon.
+    pub horizon: Option<Horizon>,
+    /// Of the light reaching the cells, in %.
+    pub soiling: Option<f64>,
+    /// Each string's cable to its inverter, by the plant's strings in its order; none where
+    /// missing.
+    pub dc_cables: Vec<Option<Cable>>,
+    /// Each inverter's cable to the grid connection, by the plant's inverters in its order; none
+    /// where missing.
+    pub ac_cables: Vec<Option<AcCable>>,
+}
+
+/// A plant's energy over a year's run, in Wh by UTC month, each list in the plant's order as
+/// [`Results`] has it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlantYear {
+    /// Each string's energy at its inverter, past its DC cable; nothing for one that carries no
+    /// power.
+    pub strings: Vec<Energy>,
+    /// Each MPPT input that carries strings, by its inverter's place in the plant, then its
+    /// number.
+    pub inputs: Vec<PlantInputYear>,
+    pub inverters: Vec<PlantInverterYear>,
+    /// Each micro-inverter; nothing, and no chain, for one on no circuit.
+    pub micro_inverters: Vec<MicroInverterYear>,
+    /// Each AC circuit's AC energy.
+    pub ac_circuits: Vec<Energy>,
+    /// The plant's loss chain: its inverters' and micro-inverters' added, over the losses all of
+    /// them have.
+    pub chain: Chain,
+    /// Whether this run traced the shading table again: what shading reads of the plant changed
+    /// since the plan's table was last traced.
+    pub traced: bool,
+}
+
+/// An MPPT input's energy, past its strings' DC cables.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlantInputYear {
+    /// Its inverter's place in the plant, and its number from 1.
+    pub inverter: usize,
+    pub input: u32,
+    pub energy: Energy,
+}
+
+/// An inverter's energy.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlantInverterYear {
+    /// The sum of its inputs.
+    pub dc: Energy,
+    /// Past its efficiency curve and its AC rating, and what the rating cut; none without an AC
+    /// side.
+    pub ac: Option<AcYear>,
+    /// From the planes to its DC sum, or with an AC side to what it delivers past its AC cable.
+    pub chain: Chain,
+}
+
+/// A micro-inverter's energy.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MicroInverterYear {
+    /// The sum of its inputs.
+    pub dc: Energy,
+    /// Past its efficiency curve and its AC rating, and what the rating cut.
+    pub ac: AcYear,
+    /// From the planes to its AC output.
+    pub chain: Option<Chain>,
 }
 
 /// A plant's electrical results under one weather instant.
@@ -297,6 +415,17 @@ impl Plan {
             strings,
             inputs,
             micro_inverters,
+            shading: Kept::default(),
+        }
+    }
+
+    /// `plant` compiled, keeping this plan's shading table and sky views: its next run traces
+    /// and lays them again only where what they read of `plant` changed (ADR 17).
+    #[must_use]
+    pub fn recompile(self, plant: &Plant) -> Self {
+        Self {
+            shading: self.shading,
+            ..Self::compile(plant)
         }
     }
 
@@ -308,17 +437,34 @@ impl Plan {
         &self.warnings
     }
 
-    /// The plant's electrical results at `location` under `weather`, its shade traced at the
-    /// sun. Where it stands is no part of a plant: a scene does not know it.
-    #[must_use]
-    pub fn at(&self, location: Location, weather: &Weather) -> Results {
+    /// The plant's electrical results at `location` under `weather` and the horizon profile,
+    /// if any: its sky views laid and its shade read off its kept table as a year's run reads
+    /// them. Where it stands is no part of a plant: a scene does not know it.
+    pub fn at(
+        &mut self,
+        location: Location,
+        weather: &Weather,
+        horizon: Option<&Horizon>,
+    ) -> Results {
+        self.shading.lay(&self.nodes, &self.occluders, horizon);
         let sky = sky(location, weather);
-        let casters = Casters::under(sky.sun, &self.occluders);
+        let looked = self
+            .shading
+            .table
+            .shade(&self.nodes, &self.occluders, sky.sun);
+        let views = self.shading.views();
         let rays = Rays {
-            shade: Shade::Traced(&casters),
-            open: Open::SKY,
+            shade: looked.shade(),
+            open: views.map_or(crate::module::Open::SKY, |views| {
+                views.open(horizon, sky.sun)
+            }),
         };
         let step = self.nodes.step(&sky, rays, None);
+        self.in_plant_order_at(step)
+    }
+
+    /// A step flat in plan order as the plant orders it.
+    fn in_plant_order_at(&self, step: crate::plan::Step) -> Results {
         let watts = |slot: usize| step.strings.get(slot).copied();
         Results {
             strings: self
@@ -361,10 +507,101 @@ impl Plan {
         }
     }
 
-    /// Traces `table` again where what shading reads of the plant changed since it was traced
-    /// (ADR 17), and says whether it did.
-    pub fn trace(&self, table: &mut ShadingTable) -> bool {
-        table.refresh_for(&self.nodes, &self.occluders)
+    /// The plant's year's run at `location` over `weather` at `step` seconds, under what `run`
+    /// gives it (ADR 17): each sample's power held for the step and counted in the UTC month of
+    /// its instant, its shade read off the kept table and its sky views laid under the run's
+    /// horizon.
+    pub fn year(
+        &mut self,
+        location: Location,
+        run: &PlantRun,
+        weather: &[Weather],
+        step: i64,
+    ) -> PlantYear {
+        let traced = self
+            .shading
+            .lay(&self.nodes, &self.occluders, run.horizon.as_ref());
+        let mut dc_cables = vec![None; self.nodes.strings().count()];
+        for (slot, cable) in self.strings.iter().zip(&run.dc_cables) {
+            if let Some(at) = slot.and_then(|slot| dc_cables.get_mut(slot)) {
+                *at = *cable;
+            }
+        }
+        let inputs = RunInputs {
+            horizon: run.horizon.as_ref(),
+            soiling: run.soiling,
+            dc_cables,
+            ac_cables: run.ac_cables.clone(),
+        };
+        let open = Views::open_sky();
+        let shaded = Shaded {
+            plan: &self.nodes,
+            occluders: &self.occluders,
+            table: &self.shading.table,
+            views: self.shading.views().unwrap_or(&open),
+        };
+        let ran = year::run(&shaded, location, &inputs, weather, step);
+        self.in_plant_order(ran, traced)
+    }
+
+    /// A run flat in plan order as the plant orders it.
+    fn in_plant_order(&self, ran: Run, traced: bool) -> PlantYear {
+        let of_string = |slot: &Option<usize>| {
+            slot.and_then(|slot| ran.strings.get(slot).copied())
+                .unwrap_or_default()
+        };
+        let inverters: Vec<PlantInverterYear> = ran
+            .inverters
+            .into_iter()
+            .map(|inverter| PlantInverterYear {
+                dc: inverter.dc,
+                ac: inverter.ac,
+                chain: inverter.chain,
+            })
+            .collect();
+        let micro: Vec<_> = ran.micro_inverters.into_iter().map(Some).collect();
+        let mut micro = micro;
+        let micro_inverters: Vec<MicroInverterYear> = self
+            .micro_inverters
+            .iter()
+            .map(|slot| {
+                let ran = slot.and_then(|slot| micro.get_mut(slot)?.take());
+                ran.map_or_else(MicroInverterYear::default, |ran| MicroInverterYear {
+                    dc: ran.dc,
+                    ac: ran.ac,
+                    chain: Some(ran.chain),
+                })
+            })
+            .collect();
+        let chains = inverters.iter().map(|inverter| &inverter.chain).chain(
+            micro_inverters
+                .iter()
+                .filter_map(|micro| micro.chain.as_ref()),
+        );
+        PlantYear {
+            strings: self.strings.iter().map(of_string).collect(),
+            inputs: self
+                .inputs
+                .iter()
+                .zip(&ran.inputs)
+                .map(|(&(inverter, input), (energy, _))| PlantInputYear {
+                    inverter,
+                    input,
+                    energy: *energy,
+                })
+                .collect(),
+            chain: Chain::sum(chains),
+            inverters,
+            micro_inverters,
+            ac_circuits: ran.ac_circuits,
+            traced,
+        }
+    }
+
+    /// Traces its shading table again where what shading reads of the plant changed since it
+    /// was traced (ADR 17), and says whether it did.
+    pub fn trace(&mut self) -> bool {
+        self.shading.trace(&self.nodes, &self.occluders)
     }
 
     /// How much of each substring lies in beam shade under `sun`, of 1, traced at the sun: by the
@@ -381,11 +618,12 @@ impl Plan {
         self.by_string(&shares)
     }
 
-    /// Each substring's view of the sky (ADR 17) under the horizon profile, `table` traced for
-    /// the plant first: by the plant's strings, as [`Self::beam_shade`] has them.
-    pub fn sky_views(&self, table: &mut ShadingTable, horizon: Option<&Horizon>) -> Vec<Vec<f64>> {
-        let views = SkyViews::over(&self.nodes, &self.occluders, table, horizon);
-        self.by_string(views.all())
+    /// Each substring's view of the sky (ADR 17) under the horizon profile, its table traced
+    /// first where it must be: by the plant's strings, as [`Self::beam_shade`] has them.
+    pub fn sky_views(&mut self, horizon: Option<&Horizon>) -> Vec<Vec<f64>> {
+        self.shading.lay(&self.nodes, &self.occluders, horizon);
+        let views = self.shading.views().map_or(&[][..], Views::all);
+        self.by_string(views)
     }
 
     /// `substrings`, the plan's in its order, by the plant's strings in its order.

@@ -147,9 +147,9 @@ fn a_micro_inverter_tracks_each_input_within_its_window_and_converts_as_an_inver
         efficiency: kind.efficiency,
     };
     let inverter = strung(modules(2), vec![limits(&ROOMY), limits(&narrow)], side);
-    let expected = Plan::compile(&inverter).at(BERLIN, &morning());
+    let expected = Plan::compile(&inverter).at(BERLIN, &morning(), None);
 
-    let found = Plan::compile(&plant(modules(2), &kind)).at(BERLIN, &morning());
+    let found = Plan::compile(&plant(modules(2), &kind)).at(BERLIN, &morning(), None);
 
     let [roomy, capped] = &expected.inputs[..] else {
         panic!("{expected:?}");
@@ -175,7 +175,7 @@ fn a_micro_inverters_ac_power_is_capped_at_its_rating() {
         ..micro(1)
     };
 
-    let found = Plan::compile(&plant(modules(1), &small)).at(BERLIN, &morning());
+    let found = Plan::compile(&plant(modules(1), &small)).at(BERLIN, &morning(), None);
 
     assert!(found.micro_inverters[0].dc > 300.0, "{found:?}");
     assert_eq!(found.micro_inverters[0].ac, 250.0);
@@ -198,7 +198,7 @@ fn a_micro_inverters_modules_short_of_its_window_or_start_voltage_give_nothing()
     };
 
     for input in [high, late] {
-        let found = Plan::compile(&plant(modules(1), &with(input))).at(BERLIN, &morning());
+        let found = Plan::compile(&plant(modules(1), &with(input))).at(BERLIN, &morning(), None);
         assert_eq!(
             found.micro_inverters[0],
             MicroInverterPower::default(),
@@ -226,7 +226,12 @@ fn inputs_in_series_and_inputs_each_tracked_give_different_power_under_shade_on_
         occluders: Vec::new(),
         ..shaded(tracking)
     };
-    let dc = |plant: &Plant| Plan::compile(plant).at(BERLIN, &morning()).micro_inverters[0].dc;
+    let dc = |plant: &Plant| {
+        Plan::compile(plant)
+            .at(BERLIN, &morning(), None)
+            .micro_inverters[0]
+            .dc
+    };
 
     let (series, tracked) = (
         dc(&shaded(Tracking::Series)),
@@ -258,7 +263,7 @@ fn an_ac_circuit_sums_its_micro_inverters_and_one_on_no_circuit_carries_nothing(
         },
     ];
 
-    let found = Plan::compile(&plant).at(BERLIN, &morning());
+    let found = Plan::compile(&plant).at(BERLIN, &morning(), None);
 
     let [first, unwired, last] = &found.micro_inverters[..] else {
         panic!("{found:?}");
@@ -292,7 +297,7 @@ fn a_plant_mixing_strings_and_micro_inverters_answers_both_sides() {
         })
         .collect();
     mixed.ac_circuits = micro_alone.ac_circuits.clone();
-    let at = |plant: &Plant| Plan::compile(plant).at(BERLIN, &morning());
+    let at = |plant: &Plant| Plan::compile(plant).at(BERLIN, &morning(), None);
 
     let found = at(&mixed);
 

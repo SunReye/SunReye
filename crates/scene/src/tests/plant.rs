@@ -53,7 +53,9 @@ fn vector(engine: &Engine, id: u64, name: &str) -> [f64; 3] {
 
 /// The watts the plant's first string carries at a clear December noon in Berlin.
 fn watts(engine: &Engine) -> f64 {
-    Plan::compile(&engine.plant()).at(BERLIN, &noon()).strings[0]
+    Plan::compile(&engine.plant())
+        .at(BERLIN, &noon(), None)
+        .strings[0]
 }
 
 /// A box 4 m wide and 8 m high with its middle at the ground spot `[x, z]`.
@@ -105,7 +107,7 @@ fn a_string_without_placed_modules_compiles_to_its_count_of_like_modules_on_its_
     assert!((west.loss - 1.5).abs() < 1e-12, "{west:?}");
     assert_eq!(compiled.modules.len(), 0);
     // 12 × 440 W facing west at a third of the way up: a few hundred watts of a low sun.
-    let found = Plan::compile(&compiled).at(BERLIN, &noon());
+    let found = Plan::compile(&compiled).at(BERLIN, &noon(), None);
     assert!(
         found.strings[0] > 300.0 && found.strings[0] < 2000.0,
         "{found:?}"

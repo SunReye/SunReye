@@ -6,7 +6,7 @@
 
 use crate::ac_circuit::AcCircuit;
 use crate::inverter::Inverter;
-use crate::micro_inverter::MicroInverter;
+use crate::micro_inverter::{MicroInverter, Tallied};
 use crate::module::{Dc, Kind, Module, Rays};
 use crate::mppt::{Mppt, Point};
 use crate::optimizer::{Converter, Optimizer};
@@ -167,12 +167,14 @@ impl Builder {
     }
 }
 
-/// Each string's stages of the loss chain, in plan order, and each input's watts free of its
-/// limits, in plan order: what a year's run adds up besides the step.
+/// Each string's stages of the loss chain, in plan order, each input's watts free of its
+/// limits, in plan order, and each micro-inverter's of both, in plan order: what a year's run
+/// adds up besides the step.
 #[derive(Debug, Default)]
 pub struct Tallies {
     pub strings: Vec<Tally>,
     pub free: Vec<f64>,
+    pub micro_inverters: Vec<Tallied>,
 }
 
 /// A plan's output under one sky, flat: each string's watts, each input's operating point,
@@ -300,12 +302,16 @@ impl<'a> Walk<'a> {
     /// A micro-inverter takes its modules' light and hands up its AC watts.
     fn micro_inverter(&mut self, micro: &MicroInverter) {
         let (from, below) = last(&self.light, micro.modules);
+        let mut tally = self.tallies.is_some().then(Tallied::default);
         let watts = self
             .plan
             .kinds
             .get(micro.kind)
-            .map_or((0.0, 0.0), |kind| micro.up(kind, below));
+            .map_or((0.0, 0.0), |kind| micro.up(kind, below, tally.as_mut()));
         self.light.truncate(from);
+        if let (Some(tallies), Some(tally)) = (self.tallies.as_deref_mut(), tally) {
+            tallies.micro_inverters.push(tally);
+        }
         self.ac.push(watts.1);
         self.step.micro_inverters.push(watts);
     }
@@ -343,6 +349,7 @@ impl Nodes {
         if let Some(tallies) = tallies.as_deref_mut() {
             tallies.strings.clear();
             tallies.free.clear();
+            tallies.micro_inverters.clear();
         }
         let mut walk = Walk::over(self, sky, rays, tallies);
         for node in &self.order {
@@ -469,6 +476,32 @@ impl Nodes {
             | Node::String(_)
             | Node::MicroInverter(_)
             | Node::AcCircuit(_) => None,
+        })
+    }
+
+    /// Its micro-inverters, in plan order.
+    pub fn micro_inverters(&self) -> impl Iterator<Item = &MicroInverter> {
+        self.order.iter().filter_map(|node| match node {
+            Node::MicroInverter(micro) => Some(micro),
+            Node::Module(_)
+            | Node::Optimizer(_)
+            | Node::String(_)
+            | Node::Input(_)
+            | Node::Inverter(_)
+            | Node::AcCircuit(_) => None,
+        })
+    }
+
+    /// Its AC circuits, in plan order, each with how many micro-inverters it holds.
+    pub fn ac_circuits(&self) -> impl Iterator<Item = &AcCircuit> {
+        self.order.iter().filter_map(|node| match node {
+            Node::AcCircuit(circuit) => Some(circuit),
+            Node::Module(_)
+            | Node::Optimizer(_)
+            | Node::String(_)
+            | Node::Input(_)
+            | Node::Inverter(_)
+            | Node::MicroInverter(_) => None,
         })
     }
 

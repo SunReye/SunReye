@@ -129,7 +129,9 @@ fn a_racked_string_runs_through_pv_at_its_racks_tilt_and_azimuth() {
         longitude: 13.38,
     };
     let weather = clear_weather(1_797_850_800, berlin);
-    let rack = Plan::compile(&engine.plant()).at(berlin, &weather).strings[0];
+    let rack = Plan::compile(&engine.plant())
+        .at(berlin, &weather, None)
+        .strings[0];
 
     // The same four modules as a typed string at 15° facing south.
     let mut typed = flat();
@@ -141,7 +143,9 @@ fn a_racked_string_runs_through_pv_at_its_racks_tilt_and_azimuth() {
     apply(&mut typed, &set(13, "tilt", &json!(15.0))).unwrap();
     apply(&mut typed, &set(13, "azimuth", &json!(0.0))).unwrap();
 
-    let same = Plan::compile(&typed.plant()).at(berlin, &weather).strings[0];
+    let same = Plan::compile(&typed.plant())
+        .at(berlin, &weather, None)
+        .strings[0];
 
     assert!(rack > 0.0);
     assert!((rack - same).abs() / same < 0.02, "{rack} {same}");

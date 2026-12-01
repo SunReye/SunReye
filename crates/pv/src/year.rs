@@ -7,10 +7,12 @@ use crate::chain::{Chain, Loss, Step};
 use crate::estimate::{SECONDS_PER_DAY, month, sky};
 use crate::module::{Open, Rays};
 use crate::plan::{Nodes, Tallies};
+use crate::sky_view::Views;
 use crate::string::Tally;
-use crate::{AcSide, Horizon, Layout, ShadingTable, SkyViews, Weather};
+use crate::{AcSide, Horizon, Layout, Location, Occluder, ShadingTable, Weather};
 
-/// Watt-hours by UTC month, January first, and over the whole run.
+/// Watt-hours by UTC month, January first, and over the whole run: its months' sum, added in
+/// calendar order once the run ends, so a run split by months adds up to the same bits.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Energy {
     pub months: [f64; 12],
@@ -34,7 +36,32 @@ impl Energy {
         if let Some(of_month) = self.months.get_mut(month) {
             *of_month += wh;
         }
-        self.total += wh;
+    }
+
+    /// Its total, its months added in calendar order.
+    fn totalled(mut self) -> Self {
+        self.total = self.months.iter().sum();
+        self
+    }
+}
+
+impl Chain {
+    /// Its energies totalled.
+    fn totalled(mut self) -> Self {
+        self.planes = self.planes.totalled();
+        for step in &mut self.steps {
+            step.after = step.after.totalled();
+        }
+        self
+    }
+}
+
+impl AcYear {
+    fn totalled(self) -> Self {
+        Self {
+            energy: self.energy.totalled(),
+            clipped: self.clipped.totalled(),
+        }
     }
 }
 
@@ -177,9 +204,44 @@ pub fn year_run(
 ) -> Year {
     // Compiled once: no step walks the layout.
     let plan = Nodes::of(layout);
-    let views = SkyViews::over(&plan, &layout.occluders, table, inputs.horizon);
+    table.refresh_for(&plan, &layout.occluders);
+    let views = Views::laid(&plan, table, inputs.horizon);
+    let shaded = Shaded {
+        plan: &plan,
+        occluders: &layout.occluders,
+        table,
+        views: &views,
+    };
+    run(&shaded, layout.location, inputs, weather, step).nested()
+}
+
+/// A compiled plan and what shades it: its shading table, refreshed for it, and its sky views
+/// laid over that table under the run's horizon.
+pub struct Shaded<'a> {
+    pub plan: &'a Nodes,
+    pub occluders: &'a [Occluder],
+    pub table: &'a ShadingTable,
+    pub views: &'a Views,
+}
+
+/// The run of `shaded` at `location` over `weather`, each sample's power held for `step` seconds
+/// and counted in the UTC month of its instant, flat in plan order. Its cables are in plan
+/// order.
+pub fn run(
+    shaded: &Shaded,
+    location: Location,
+    inputs: &RunInputs,
+    weather: &[Weather],
+    step: i64,
+) -> Run {
+    let Shaded {
+        plan,
+        occluders,
+        table,
+        views,
+    } = *shaded;
     let clean = 1.0 - inputs.soiling.unwrap_or(0.0) / 100.0;
-    let mut run = Run::empty(&plan, &computed(&plan, table, inputs), inputs);
+    let mut run = Run::empty(plan, &computed(plan, table, inputs), inputs);
     let mut tallies = Tallies::default();
     #[expect(
         clippy::cast_precision_loss,
@@ -191,13 +253,13 @@ pub fn year_run(
         if sample.ghi <= 0.0 && sample.dni <= 0.0 && sample.dhi <= 0.0 {
             continue;
         }
-        let sky = sky(layout.location, sample);
-        let looked = table.shade(&plan, &layout.occluders, sky.sun);
+        let sky = sky(location, sample);
+        let looked = table.shade(plan, occluders, sky.sun);
         let rays = Rays {
             shade: looked.shade(),
             open: Open {
                 clean,
-                ..views.open(sky.sun)
+                ..views.open(inputs.horizon, sky.sun)
             },
         };
         let mut at = plan.step(&sky, rays, Some(&mut tallies));
@@ -205,13 +267,14 @@ pub fn year_run(
         let month = month(sample.unix.div_euclid(SECONDS_PER_DAY));
         run.add(&at, &tallies, &before, (month, hours));
     }
-    run.nested()
+    run.totalled()
 }
 
 /// The losses every inverter's chain has, in order: those a plant computes whatever its
 /// inverters, and those the run's inputs and scene bring.
 fn computed(plan: &Nodes, table: &ShadingTable, inputs: &RunInputs) -> Vec<Loss> {
-    let limits = plan.inputs().any(|input| input.limits.is_some());
+    let limits = plan.inputs().any(|input| input.limits.is_some())
+        || plan.micro_inverters().next().is_some();
     let own = plan.strings().any(|string| string.loss != 0.0);
     let shading = table.shades();
     let with = [
@@ -286,6 +349,14 @@ struct Watts {
 }
 
 impl Watts {
+    /// Adds these watts, held for `hours` in `month`, to `chain`'s stages.
+    fn add(&self, chain: &mut Chain, (month, hours): (usize, f64)) {
+        chain.planes.add(month, self.tallies.light[0] * hours);
+        for step in &mut chain.steps {
+            step.after.add(month, self.at(stage(step.loss)) * hours);
+        }
+    }
+
     fn at(&self, stage: Stage) -> f64 {
         match stage {
             Stage::Light(n) => self.tallies.light.get(n).copied().unwrap_or(0.0),
@@ -303,22 +374,34 @@ impl Watts {
 }
 
 /// A run's energy as it adds up, flat in plan order: no step walks a nesting.
-struct Run {
-    inverters: Vec<Inverter>,
+pub struct Run {
+    pub inverters: Vec<Inverter>,
     /// Each input's energy and where its strings stand among `strings`.
-    inputs: Vec<(Energy, Range<usize>)>,
-    strings: Vec<Energy>,
+    pub inputs: Vec<(Energy, Range<usize>)>,
+    pub strings: Vec<Energy>,
+    pub micro_inverters: Vec<Micro>,
+    /// Each AC circuit's AC energy.
+    pub ac_circuits: Vec<Energy>,
+}
+
+/// A micro-inverter's energy as it adds up: its DC sum, its AC side, and its chain from the
+/// planes to its AC output.
+pub struct Micro {
+    side: AcSide,
+    pub dc: Energy,
+    pub ac: AcYear,
+    pub chain: Chain,
 }
 
 /// An inverter's energy as it adds up, and where its inputs and strings stand in the plan.
-struct Inverter {
-    inputs: Range<usize>,
+pub struct Inverter {
+    pub inputs: Range<usize>,
     strings: Range<usize>,
     side: Option<AcSide>,
     ac_cable: Option<AcCable>,
-    dc: Energy,
-    ac: Option<AcYear>,
-    chain: Chain,
+    pub dc: Energy,
+    pub ac: Option<AcYear>,
+    pub chain: Chain,
 }
 
 /// An inverter's chain, nothing added yet: the `computed` losses, then its AC side's where it
@@ -384,10 +467,58 @@ impl Run {
                 }
             })
             .collect();
+        let micro_inverters = plan
+            .micro_inverters()
+            .map(|micro| Micro {
+                side: micro.ac,
+                dc: Energy::default(),
+                ac: AcYear::default(),
+                chain: chain(computed, true, false),
+            })
+            .collect();
         Self {
             inverters,
             inputs: of_inputs,
             strings: vec![Energy::default(); strings],
+            micro_inverters,
+            ac_circuits: vec![Energy::default(); plan.ac_circuits().count()],
+        }
+    }
+
+    /// Its energies totalled, each its months added in calendar order.
+    fn totalled(self) -> Self {
+        let Self {
+            inverters,
+            inputs,
+            strings,
+            micro_inverters,
+            ac_circuits,
+        } = self;
+        Self {
+            inverters: inverters
+                .into_iter()
+                .map(|inverter| Inverter {
+                    dc: inverter.dc.totalled(),
+                    ac: inverter.ac.map(AcYear::totalled),
+                    chain: inverter.chain.totalled(),
+                    ..inverter
+                })
+                .collect(),
+            inputs: inputs
+                .into_iter()
+                .map(|(energy, of)| (energy.totalled(), of))
+                .collect(),
+            strings: strings.into_iter().map(Energy::totalled).collect(),
+            micro_inverters: micro_inverters
+                .into_iter()
+                .map(|micro| Micro {
+                    dc: micro.dc.totalled(),
+                    ac: micro.ac.totalled(),
+                    chain: micro.chain.totalled(),
+                    ..micro
+                })
+                .collect(),
+            ac_circuits: ac_circuits.into_iter().map(Energy::totalled).collect(),
         }
     }
 
@@ -463,11 +594,40 @@ impl Run {
                 clipped,
                 grid: inverter.ac_cable.map_or(ac, |cable| ac - cable.loss(ac)),
             };
-            let chain = &mut inverter.chain;
-            chain.planes.add(month, watts.tallies.light[0] * hours);
-            for step in &mut chain.steps {
-                step.after.add(month, watts.at(stage(step.loss)) * hours);
-            }
+            watts.add(&mut inverter.chain, (month, hours));
+        }
+        self.add_micro(at, tallies, (month, hours));
+    }
+
+    /// Adds one step's energy of the micro-inverters and AC circuits, held for `hours` in
+    /// `month`.
+    fn add_micro(
+        &mut self,
+        at: &crate::plan::Step,
+        tallies: &Tallies,
+        (month, hours): (usize, f64),
+    ) {
+        let micro = self.micro_inverters.iter_mut();
+        for ((micro, &(dc, ac)), tally) in
+            micro.zip(&at.micro_inverters).zip(&tallies.micro_inverters)
+        {
+            let clipped = micro.side.output(dc).1;
+            micro.dc.add(month, dc * hours);
+            micro.ac.energy.add(month, ac * hours);
+            micro.ac.clipped.add(month, clipped * hours);
+            let watts = Watts {
+                tallies: tally.stages,
+                free: tally.free,
+                before_cables: dc,
+                dc,
+                ac,
+                clipped,
+                grid: ac,
+            };
+            watts.add(&mut micro.chain, (month, hours));
+        }
+        for (energy, watts) in self.ac_circuits.iter_mut().zip(&at.ac_circuits) {
+            energy.add(month, watts * hours);
         }
     }
 
@@ -477,6 +637,7 @@ impl Run {
             inverters,
             inputs,
             strings,
+            ..
         } = self;
         let inverters = inverters
             .into_iter()
