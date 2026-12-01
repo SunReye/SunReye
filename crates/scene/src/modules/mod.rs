@@ -167,7 +167,10 @@ pub fn spread(scene: &crate::scene::Scene, ids: &[Id]) -> (Vec<Id>, Vec<Id>) {
 
         if let Some(holding) = field {
             modules.extend(holding.modules().map(|module| module.id));
-        } else if holdings.iter().any(|holding| holding.holds(id)) {
+        } else if holdings
+            .iter()
+            .any(|holding| holding.holder.id() != id && holding.holds(id))
+        {
             modules.push(id);
         } else {
             others.push(id);

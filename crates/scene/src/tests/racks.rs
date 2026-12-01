@@ -249,7 +249,7 @@ fn deleting_a_rack_field_takes_its_modules_in_one_undo_step() {
 }
 
 #[test]
-fn a_racked_module_is_refused_a_move_a_turn_and_a_delete_of_its_own() {
+fn racked_modules_and_their_field_are_refused_what_waits_for_988() {
     let mut engine = flat();
 
     apply(&mut engine, &rack([5.0, 4.0], &json!({}))).unwrap();
@@ -264,6 +264,12 @@ fn a_racked_module_is_refused_a_move_a_turn_and_a_delete_of_its_own() {
         ),
         (json!({"op": "delete", "ids": [15]}), 15),
         (json!({"op": "duplicate", "ids": [13]}), 13),
+        // Moving and turning the rack field itself wait for #988.
+        (json!({"op": "move", "ids": [13], "offset": [0.5, 0.0]}), 13),
+        (
+            json!({"op": "rotate", "ids": [13], "centre": [5.0, 4.0], "angle": 10.0}),
+            13,
+        ),
     ] {
         assert_eq!(
             refused(&mut engine, &call),
