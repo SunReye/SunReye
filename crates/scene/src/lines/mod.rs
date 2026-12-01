@@ -5,6 +5,8 @@
 mod ends;
 mod route;
 
+use std::cell::OnceCell;
+
 use serde::Serialize;
 
 use crate::Id;
@@ -44,7 +46,9 @@ pub fn of(scene: &Scene) -> Vec<Line> {
         return Vec::new();
     }
 
-    let ground = Ground::of(scene);
+    // Worked out only where a line runs: a scene of many buildings and no lines pays nothing.
+    let ground = OnceCell::new();
+    let ground = || ground.get_or_init(|| Ground::of(scene));
     let inverter = |device: Option<u32>| {
         objects
             .iter()
@@ -60,7 +64,7 @@ pub fn of(scene: &Scene) -> Vec<Line> {
         let from = to.and_then(|_| ends::module(scene, &string.modules, &mut roofs));
 
         if let Some((to, from)) = to.zip(from) {
-            lines.push(line((string.id, &from), to, Current::Dc, &ground));
+            lines.push(line((string.id, &from), to, Current::Dc, ground()));
         }
     }
 
@@ -78,7 +82,7 @@ pub fn of(scene: &Scene) -> Vec<Line> {
         };
 
         if let Some(to) = to {
-            lines.push(line((object.id, &object.end), to, current, &ground));
+            lines.push(line((object.id, &object.end), to, current, ground()));
         }
     }
 

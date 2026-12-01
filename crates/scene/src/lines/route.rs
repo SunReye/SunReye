@@ -19,9 +19,10 @@ struct Node {
 }
 
 impl Node {
-    /// Takes the way through `before`, `through` long, where it sees it and is shorter.
-    fn reach(&mut self, before: Option<usize>, through: f64, sees: bool) {
-        if !self.done && sees && through < self.best - NEAR {
+    /// Takes the way through `before`, `through` long, where it is shorter and it `sees` it:
+    /// asked last, as it is what costs.
+    fn reach(&mut self, before: Option<usize>, through: f64, sees: impl FnOnce() -> bool) {
+        if !self.done && through < self.best - NEAR && sees() {
             self.best = through;
             self.before = before;
         }
@@ -33,8 +34,6 @@ pub struct Ground {
     outlines: Vec<Vec<Flat>>,
     sides: Vec<[Flat; 2]>,
     corners: Vec<Flat>,
-    /// Which corners see each other: no side between.
-    seen: Vec<Vec<bool>>,
 }
 
 impl Ground {
@@ -58,7 +57,6 @@ impl Ground {
             outlines: Vec::new(),
             sides: Vec::new(),
             corners: Vec::new(),
-            seen: Vec::new(),
         };
         let mut around = Vec::new();
 
@@ -70,21 +68,10 @@ impl Ground {
             ground.sides.extend(own);
         }
 
-        let corners: Vec<Flat> = around
+        ground.corners = around
             .into_iter()
             .filter(|&at| at.iter().all(|value| value.is_finite()) && !ground.inside(at))
             .collect();
-
-        ground.seen = corners
-            .iter()
-            .map(|&one| {
-                corners
-                    .iter()
-                    .map(|&other| ground.clear(one, other))
-                    .collect()
-            })
-            .collect();
-        ground.corners = corners;
 
         ground
     }
@@ -151,11 +138,11 @@ impl Ground {
             .map(|(next, node)| (next, node.at, node.best))
         {
             let (index, at, best) = next;
-            let seen = self.seen.get(index).map_or(&[][..], Vec::as_slice);
+            for (other, node) in nodes.iter_mut().enumerate() {
+                let (to, through) = (node.at, best + length(at, node.at));
 
-            for (other, (node, &sees)) in nodes.iter_mut().zip(seen).enumerate() {
                 node.done |= other == index;
-                node.reach(Some(index), best + length(at, node.at), sees);
+                node.reach(Some(index), through, || self.clear(at, to));
             }
         }
 
