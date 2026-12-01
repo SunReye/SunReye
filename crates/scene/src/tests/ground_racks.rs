@@ -224,18 +224,71 @@ fn a_ground_racks_modules_are_wired_unwired_and_strung_as_a_roof_racks() {
 }
 
 #[test]
-fn one_of_a_ground_racks_modules_is_never_moved_turned_or_deleted_alone() {
+fn one_of_a_ground_racks_modules_is_never_moved_or_turned_alone_and_deleted_leaves_its_place_out() {
     let mut engine = standing();
 
     for call in [
         json!({"op": "move", "ids": [14], "offset": [1.0, 0.0]}),
         json!({"op": "rotate", "ids": [14], "centre": [18.0, 5.0], "angle": 90.0}),
-        json!({"op": "delete", "ids": [14]}),
     ] {
         let refusal = apply(&mut engine, &call).unwrap_err();
 
         assert_eq!((refusal.code, refusal.ids), (Code::WrongKind, vec![Id(14)]));
     }
+
+    // #988: its place is left out, and brought back by `set`.
+    let answer = apply(&mut engine, &json!({"op": "delete", "ids": [14]})).unwrap();
+
+    assert_eq!(answer.deleted, [Id(14)]);
+    assert_eq!(
+        read(&engine, 13)["modules"],
+        json!([[null, 15, 16, 17], [18, 19, 20, 21]])
+    );
+
+    let back = json!({"op": "set", "ids": [13], "property": "leftOut", "value": null});
+
+    assert_eq!(apply(&mut engine, &back).unwrap().created, [Id(22)]);
+    super::reloads(&engine);
+}
+
+#[test]
+fn a_ground_racks_recipe_is_set_its_modules_made_again_and_back_to_back() {
+    let mut engine = standing();
+    let set = |property: &str, value: Value| json!({"op": "set", "ids": [13], "property": property, "value": value});
+
+    // Spacing 3.5 m holds one row of four; back to back, one pair of three along its length.
+    let answer = apply(&mut engine, &set("spacing", json!(3.5))).unwrap();
+
+    assert_eq!(answer.deleted, [Id(18), Id(19), Id(20), Id(21)]);
+    apply(&mut engine, &set("backToBack", json!(true))).unwrap();
+    assert_eq!(
+        read(&engine, 13)["modules"],
+        json!([[14, 15, 16], [22, 23, 24]])
+    );
+
+    let planes: Vec<f64> = engine
+        .plant()
+        .modules
+        .iter()
+        .map(|module| module.plane.azimuth)
+        .collect();
+
+    assert_eq!(planes, [90.0, 90.0, 90.0, -90.0, -90.0, -90.0]);
+
+    // Sized wider to a second pair, the first stays where it stood.
+    let corner = |engine: &Engine| micro(&read(engine, 14))["corner"].clone();
+    let before = corner(&engine);
+    let wider = json!({"op": "resize", "id": 13, "handle": "width", "value": 6.9});
+
+    apply(&mut engine, &wider).unwrap();
+    assert_eq!(corner(&engine), before);
+    assert_eq!(
+        apply(&mut engine, &set("spacing", json!(2.0)))
+            .unwrap_err()
+            .code,
+        Code::RowsTouch
+    );
+    super::reloads(&engine);
 }
 
 #[test]
@@ -411,11 +464,8 @@ fn a_building_moved_onto_a_ground_rack_is_not_refused_and_the_rack_needs_a_new_p
 
     assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
     assert_eq!(read(&engine, 14)["needsNewPlace"], json!(true));
-    // Save is refused for the modules, as for any that need a new place.
-    assert_eq!(
-        engine.unplaced().unwrap(),
-        (14..=21).map(Id).collect::<Vec<_>>()
-    );
+    // Save is refused naming the rack field (#988), not its modules.
+    assert_eq!(engine.unplaced().unwrap(), [Id(13)]);
     assert_eq!(engine.kept(), engine.fresh());
 
     engine.undo().unwrap();

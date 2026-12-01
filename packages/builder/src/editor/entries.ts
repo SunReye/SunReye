@@ -8,11 +8,12 @@ import type {
   OptimizerType,
   Property,
 } from "@sunreye/scene";
-import { isSizing, sizing, type Sizing } from "./adding.ts";
+import { isSizing, sizing } from "./adding.ts";
 import type { Laying } from "./face-modules.ts";
+import type { Field } from "./fields.ts";
 import type { Known } from "./known.ts";
-import type { Measure, Measuring } from "./measures.ts";
-import { groundSizing, isGroundSizing, type GroundSizing } from "./obstacle-handles.ts";
+import type { Measuring } from "./measures.ts";
+import { groundSizing, isGroundSizing } from "./obstacle-handles.ts";
 
 export type Entry =
   | { readonly day: string }
@@ -39,9 +40,10 @@ export type Entry =
   | ({ readonly ids: readonly Id[] } & Property)
   | {
       readonly id: Id;
-      /** A part's eave height above what it stands on, a roof face's pitch or setback, a
-       * building's or part's measure, an opening's or an obstacle's size. */
-      readonly field: "eaveHeight" | "pitch" | "setback" | Measure | Sizing | GroundSizing;
+      /** A part's eave height above what it stands on, a roof face's pitch or setback, a rack
+       * field's tilt or spacing, a building's or part's measure, an opening's or an obstacle's
+       * size. */
+      readonly field: Field;
       readonly value: number;
     };
 
@@ -111,7 +113,8 @@ export function settingOf(
 
   if (field === "pitch") return { op: "setPitch", face: id, pitch: value };
 
-  if (field === "setback") return { op: "set", ids: [id], property: "setback", value };
+  if (field === "setback" || field === "tilt" || field === "spacing")
+    return { op: "set", ids: [id], property: field, value };
 
   if (isSizing(field)) return sizing(id, field, value);
 

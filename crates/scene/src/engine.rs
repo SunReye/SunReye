@@ -437,8 +437,9 @@ impl Engine {
         crate::landing::landed(&self.scene, landing)
     }
 
-    /// The modules that need a new place (ADR 31): off their face, across its setback, or over
-    /// a roof item or a module of a lower id. A Save is refused while any does. It edits nothing
+    /// The modules and rack fields that need a new place (ADR 31, 35): off their face, across
+    /// its setback, or over a roof item or a module of a lower id; a rack field's modules are
+    /// named by it. A Save is refused while any does. It edits nothing
     /// and is no step.
     ///
     /// # Errors
@@ -446,23 +447,31 @@ impl Engine {
     pub fn unplaced(&self) -> Result<Vec<Id>, Refusal> {
         self.idle()?;
 
-        let modules: Vec<Id> = elements::listed(&self.scene)
+        let placed: Vec<Id> = elements::listed(&self.scene)
             .into_iter()
-            .filter(|element| element.kind == crate::Kind::Module)
+            .filter(|element| matches!(element.kind, crate::Kind::Module | crate::Kind::RackField))
             .map(|element| element.id)
             .collect();
-        let reading = reading::of(&self.scene, &modules)?;
+        let reading = reading::of(&self.scene, &placed)?;
+        let racks: Vec<Id> = placed
+            .iter()
+            .copied()
+            .filter(|id| matches!(reading.derived.get(id), Some(Derived::RackField { .. })))
+            .collect();
 
-        Ok(modules
+        // A rack field is named, not its modules, which stand by it.
+        Ok(placed
             .into_iter()
-            .filter(|id| {
-                matches!(
-                    reading.derived.get(id),
-                    Some(Derived::Module {
-                        needs_new_place: true,
-                        ..
-                    })
-                )
+            .filter(|id| match reading.derived.get(id) {
+                Some(Derived::Module {
+                    needs_new_place,
+                    field,
+                    ..
+                }) => *needs_new_place && !racks.contains(field),
+                Some(Derived::RackField {
+                    needs_new_place, ..
+                }) => *needs_new_place,
+                _ => false,
             })
             .collect())
     }

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 // Rack fields in the editor (#987, ADR 35 *Racks*): added from a level face's menu in Module at the
-// face spot, listed with their numbers, sized by handles as one drag, never moved, turned or
-// copied. Every test names its mode (ADR 31).
+// face spot, listed with their numbers, sized by handles as one drag, never copied; moved and
+// turned in `rack-life.test.ts`. Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import { groupsOf } from "../../../../../../packages/builder/src/editor/fields.ts";
@@ -20,7 +20,9 @@ const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
 /** The rack's modules by row and column, as the engine reads them. */
-function modulesOf(engine: ReturnType<typeof bench>["engine"]): readonly (readonly number[])[] {
+function modulesOf(
+  engine: ReturnType<typeof bench>["engine"],
+): readonly (readonly (number | null)[])[] {
   const reading = engine.read([RACKED.rack]);
   const value = "refused" in reading ? undefined : reading.derived.get(RACKED.rack);
 
@@ -97,19 +99,17 @@ test("in Select the Modules level lists a rack field under its building with its
   expect(rows.map(({ field, value }) => [field, value])).toEqual([
     ["rackWidth", 4.6],
     ["rackLength", 4.31],
-    [undefined, 15],
-    [undefined, 2.61],
+    ["tilt", 15],
+    ["spacing", 2.61],
   ]);
 });
 
-test("in Select a rack field is sized, and neither moved nor turned", () => {
+test("in Resize a rack field stands its width and length handles", () => {
   const { editor } = bench(racked());
 
   editor.filter("module");
   editor.act("level.modules");
   editor.select(RACKED.rack);
-
-  expect(editor.view.unavailable).toEqual({ move: "wrong_kind", rotate: "wrong_kind" });
 
   key(editor, "s");
 

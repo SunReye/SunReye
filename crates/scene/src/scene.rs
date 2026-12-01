@@ -164,7 +164,7 @@ impl Item {
     pub fn ids(&self) -> impl Iterator<Item = Id> + '_ {
         let racked = self.rack().map_or(&[][..], |rack| rack.modules.as_slice());
 
-        std::iter::once(self.id()).chain(racked.iter().flatten().copied())
+        std::iter::once(self.id()).chain(racked.iter().flatten().flatten().copied())
     }
 
     /// The part it stands or lies on.

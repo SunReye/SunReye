@@ -153,7 +153,7 @@ pub fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
             .into_iter()
             .flat_map(|rack| &mut rack.modules);
 
-        for module in racked.flatten() {
+        for module in racked.flatten().flatten() {
             *module = to(*module);
         }
     }

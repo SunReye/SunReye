@@ -174,3 +174,14 @@ export function boxedKind({ pickable }: Readonly<Filter>): "part" | "face" | und
 
   return !pickable.includes("building") && pickable.includes("face") ? "face" : undefined;
 }
+
+/** Whether a right click on `hit`, which picks `picked`, keeps `selection`: it holds what it
+ * picks, or the rack field whose module it struck. */
+export const keptBy = (
+  selection: readonly Picked[],
+  picked: Picked | undefined,
+  hit: Readonly<Hit> | undefined,
+): boolean =>
+  selection.some(
+    ({ id, kind }) => id === picked?.id || (kind === "rackField" && id === hit?.field),
+  );

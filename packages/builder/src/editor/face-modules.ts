@@ -14,7 +14,7 @@ import type {
 } from "@sunreye/scene";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
-import { modulesWhere } from "./unwired.ts";
+import { readKinds } from "./read-kinds.ts";
 
 const ACTIONS = ["fillFace", "clearFace"] as const;
 
@@ -194,6 +194,13 @@ export function faceModuled(
   );
 }
 
-/** The modules that need a new place, by id: a Save of them is refused (ADR 34). */
-export const unplacedOf = (engine: Pick<Engine, "elements" | "read">): readonly Id[] =>
-  modulesWhere(engine, engine.elements(), ({ needsNewPlace }) => needsNewPlace);
+/** The modules and rack fields that need a new place, by id, as `Engine::unplaced` names them: a
+ * Save of them is refused (ADR 34, ADR 35 *Racks*). A rack field is named, not its modules. */
+export function unplacedOf(engine: Pick<Engine, "elements" | "read">): readonly Id[] {
+  const read = readKinds(engine, engine.elements(), ["module", "rackField"]);
+  const racks = new Set(read.flatMap(([id, { kind }]) => (kind === "rackField" ? [id] : [])));
+
+  return read.flatMap(([id, value]) =>
+    value.needsNewPlace && !(value.kind === "module" && racks.has(value.field)) ? [id] : [],
+  );
+}

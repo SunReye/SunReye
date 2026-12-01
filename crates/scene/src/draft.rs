@@ -61,6 +61,20 @@ impl<'a> Draft<'a> {
         id
     }
 
+    /// The scene, and new ids drawn as `id` draws them, at once: for an edit that draws only
+    /// the ids it turns out to need.
+    pub fn split(&mut self) -> (&mut Scene, impl FnMut() -> Id + '_) {
+        let next = &mut *self.next_id;
+
+        (&mut *self.scene, move || {
+            let id = Id(*next);
+
+            *next += 1;
+
+            id
+        })
+    }
+
     /// Tells the person something about an operation that goes through.
     pub fn warn(&mut self, code: Code, ids: Vec<Id>) {
         self.warnings.push(Warning { code, ids });

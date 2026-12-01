@@ -97,10 +97,11 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "roofItem",
     "module",
     "moduleField",
+    "rackField",
     ...EQUIPMENT_KINDS,
     ...GROUND,
   ],
-  rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
+  rotate: ["building", "part", "point", "roofItem", "module", "rackField", ...GROUND],
   resize: [
     "building",
     "part",

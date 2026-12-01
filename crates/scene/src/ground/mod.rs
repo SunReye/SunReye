@@ -82,7 +82,7 @@ impl OnGround {
 
         match self {
             Self::Fence { fence, .. } => ids.extend(fence.ids()),
-            Self::RackField { rack, .. } => ids.extend(rack.modules.iter().flatten().copied()),
+            Self::RackField { rack, .. } => ids.extend(rack.modules.iter().flatten().flatten()),
             Self::Obstacle { .. }
             | Self::GroundSurface { .. }
             | Self::CarPlace { .. }
@@ -102,7 +102,7 @@ impl OnGround {
             Self::RackField { id, rack, .. } => {
                 *id = to(*id);
 
-                for module in rack.modules.iter_mut().flatten() {
+                for module in rack.modules.iter_mut().flatten().flatten() {
                     *module = to(*module);
                 }
             }

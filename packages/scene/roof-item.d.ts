@@ -134,8 +134,8 @@ export interface RackFieldValues {
   readonly spacing: number;
   readonly orientation: Orientation;
   readonly backToBack: boolean;
-  /** Its modules' ids, row by row from its front, each from its left. */
-  readonly modules: readonly (readonly Id[])[];
+  /** Its modules' ids, row by row from its front, each from its left; null at a place left out. */
+  readonly modules: readonly (readonly (Id | null)[])[];
   /** The azimuth its modules face, in degrees: 0 south, −90 east, 90 west. None where its face is
    * gone. */
   readonly azimuth?: number;
