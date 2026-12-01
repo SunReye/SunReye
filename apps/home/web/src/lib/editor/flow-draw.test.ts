@@ -39,12 +39,20 @@ const line = (from: number, kind: FlowLine["kind"], points = 2): FlowLine => ({
         ],
 });
 
+/** The line from what `from` names: its rail, and the charges travelling over it. */
 function drawn(flows: FlowDraw, from: number) {
-  const found = flows.group.getObjectByName(`flow ${String(from)}`);
+  const named = (name: string) => {
+    const found = flows.group.getObjectByName(name);
 
-  if (!(found instanceof Line2)) throw new TypeError(`no line from ${String(from)}`);
+    if (!(found instanceof Line2)) throw new TypeError(`no ${name}`);
 
-  return { line: found, material: found.material };
+    return found;
+  };
+
+  const rail = named(`flow ${String(from)}`);
+  const charge = named(`flow ${String(from)} charges`);
+
+  return { line: rail, material: rail.material, charge, charges: charge.material };
 }
 
 const flowing = (way: Flowing["way"], share = 0.5, dur = 2): Flowing => ({
@@ -68,9 +76,9 @@ test("in the editor each line is solid and wide in its source's 2D flow colour",
   ]);
 
   for (const from of [1, 2, 3, 4]) {
-    const { material } = drawn(flows, from);
+    const { material, charge } = drawn(flows, from);
 
-    expect(material.dashed).toBe(false);
+    expect(charge.visible).toBe(false);
     expect(material.linewidth).toBeGreaterThanOrEqual(3);
   }
 
@@ -92,21 +100,23 @@ test("a flowing line's dashes travel its length in its crossing time, backwards 
     ),
   ).toBe(true);
 
-  const forward = drawn(flows, 1).material;
-  const back = drawn(flows, 2).material;
+  const [one, other] = [drawn(flows, 1), drawn(flows, 2)];
+  const [forward, back] = [one.charges, other.charges];
 
-  expect([forward.dashed, back.dashed]).toEqual([true, true]);
-  // The 2D flow's lite rail: 2 px and 3 px more at the plant's peak.
-  expect([forward.linewidth, back.linewidth]).toEqual([3.5, 5]);
+  expect([one.charge.visible, forward.dashed, back.dashed]).toEqual([true, true, true]);
+  // The 2D flow's lite rail under them: 2 px and 3 px more at the plant's peak, brighter too.
+  expect([one.material.linewidth, other.material.linewidth]).toEqual([3.5, 5]);
+  expect(one.material.opacity).toBeCloseTo(0.64, 9);
+  expect(one.material.dashed).toBe(false);
 
   expect(flows.advance(1000)).toBe(true);
 
-  const [from, other] = [forward.dashOffset, back.dashOffset];
+  const [ahead, behind] = [forward.dashOffset, back.dashOffset];
 
   expect(flows.advance(1200)).toBe(true);
   // 10 m in 2 s, a fifth of a second on; 10 m in 4 s the other way.
-  expect(forward.dashOffset - from).toBeCloseTo(-1, 9);
-  expect(back.dashOffset - other).toBeCloseTo(0.5, 9);
+  expect(forward.dashOffset - ahead).toBeCloseTo(-1, 9);
+  expect(back.dashOffset - behind).toBeCloseTo(0.5, 9);
 });
 
 test("a resting line is a faint cable, a removed device's is not drawn, and neither moves", () => {
@@ -123,9 +133,9 @@ test("a resting line is a faint cable, a removed device's is not drawn, and neit
 
   const resting = drawn(flows, 1);
 
-  expect(resting.material.dashed).toBe(false);
+  expect(resting.charge.visible).toBe(false);
   expect(resting.material.opacity).toBeLessThan(0.4);
-  expect(drawn(flows, 2).line.visible).toBe(false);
+  expect([drawn(flows, 2).line.visible, drawn(flows, 2).charge.visible]).toEqual([false, false]);
   expect(flows.advance(0)).toBe(false);
   expect(flows.advance(1000)).toBe(false);
 });
@@ -136,9 +146,9 @@ test("with nothing to move, a flowing line is lit and still", () => {
   flows.show([line(1, "string")]);
   flows.live(new Map([[1, flowing("forward", 1)]]), true);
 
-  const { material } = drawn(flows, 1);
+  const { material, charge } = drawn(flows, 1);
 
-  expect(material.dashed).toBe(false);
+  expect(charge.visible).toBe(false);
   expect(material.opacity).toBeCloseTo(0.88, 9);
   expect(flows.advance(0)).toBe(false);
 });

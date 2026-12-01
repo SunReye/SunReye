@@ -2,8 +2,9 @@
 // enough to read. In the editor each is solid in the 2D flow's colour of what it runs from (ADR
 // 21): a string's and an inverter's the sun's, a battery's, a wallbox's the car's, a meter's the
 // grid's import. On the dashboard the host hands each line's live state: a resting line is a faint
-// cable as the 2D flow's idle rail; a flowing one is its lit rail, its dashes travelling the line
-// in its crossing time, or lit and still where nothing moves; a removed device's is not drawn.
+// cable as the 2D flow's idle rail; a flowing one is its lit rail with charges, solid dashes one
+// pixel wider, travelling the line in its crossing time, or lit and still where nothing moves; a
+// removed device's is not drawn.
 // Nothing picks them: the engine's pick never strikes a line.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { FlowLine, FlowSource, Id } from "@sunreye/scene";
@@ -62,7 +63,9 @@ const GAP = 0.5;
 const LONGEST_STEP = 0.25;
 
 interface Drawn {
+  /** The rail, and the charges over it, along the same points. */
   readonly line: Line2;
+  readonly charge: Line2;
   readonly kind: FlowSource;
   /** Metres from its start to its end. */
   length: number;
@@ -141,7 +144,7 @@ export class FlowDraw {
 
       const speed = drawn.length / (drawn.state?.dur ?? 1);
 
-      drawn.line.material.dashOffset -= way * speed * step;
+      drawn.charge.material.dashOffset -= way * speed * step;
       travels = true;
     }
 
@@ -160,24 +163,30 @@ export class FlowDraw {
   }
 
   #add(line: FlowLine): void {
+    const geometry = new LineGeometry();
+
     const drawn: Drawn = {
-      line: new Line2(new LineGeometry(), new LineMaterial({ transparent: true })),
+      line: new Line2(geometry, new LineMaterial({ transparent: true })),
+      charge: new Line2(geometry, new LineMaterial({ dashed: true, dashSize: DASH, gapSize: GAP })),
       kind: line.kind,
       length: 0,
       state: this.#live ? RESTING : undefined,
     };
 
     drawn.line.name = `flow ${String(line.from)}`;
+    drawn.charge.name = `flow ${String(line.from)} charges`;
     drawn.line.renderOrder = 1;
+    drawn.charge.renderOrder = 2;
     this.#trace(drawn, line);
     this.#look(drawn);
     this.#lines.set(line.from, drawn);
-    this.group.add(drawn.line);
+    this.group.add(drawn.line, drawn.charge);
   }
 
   #trace(drawn: Drawn, { points }: FlowLine): void {
     drawn.line.geometry.setPositions(points.flat());
-    drawn.line.computeLineDistances();
+    // One geometry: the charges' distances are the rail's.
+    drawn.charge.computeLineDistances();
     drawn.length = points
       .slice(1)
       .reduce(
@@ -189,17 +198,16 @@ export class FlowDraw {
 
   /** Dresses `drawn` as its state asks: none is the editor's look. */
   #look(drawn: Drawn): void {
-    const { line, kind, state } = drawn;
+    const { line, charge, kind, state } = drawn;
     const material = line.material;
     const lit = state !== undefined && (state.way === "forward" || state.way === "back");
 
     line.visible = state?.way !== "hidden";
+    charge.visible = line.visible && lit && !this.#still;
     material.color.copy(
       this.#colour(state === undefined ? SOURCE_COLOURS[kind] : lit ? state.colour : CABLE),
     );
-    material.dashed = lit && !this.#still;
-    material.dashSize = DASH;
-    material.gapSize = GAP;
+    charge.material.color.copy(material.color);
 
     if (state === undefined) {
       material.linewidth = WIDE;
@@ -208,6 +216,7 @@ export class FlowDraw {
       // The 2D flow's lite rail: wider and brighter as the plant works harder.
       material.linewidth = 2 + state.share * 3;
       material.opacity = 0.4 + state.share * 0.48;
+      charge.material.linewidth = material.linewidth + 1;
     } else {
       material.linewidth = CABLE_WIDE;
       material.opacity = 0.15;
@@ -239,9 +248,10 @@ export class FlowDraw {
 
     if (drawn === undefined) return;
 
-    this.group.remove(drawn.line);
+    this.group.remove(drawn.line, drawn.charge);
     drawn.line.geometry.dispose();
     drawn.line.material.dispose();
+    drawn.charge.material.dispose();
     this.#lines.delete(from);
   }
 }
