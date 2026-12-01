@@ -403,3 +403,78 @@ fn a_scene_shades_as_before_its_rack_field_to_the_bit_once_the_rack_field_is_gon
 
     assert_eq!(bits(&engine.shading().unwrap()), bare);
 }
+
+#[test]
+fn a_left_out_place_shades_nothing_and_the_module_behind_it_sees_the_sun() {
+    let mut engine = rows(2.0);
+
+    // Module 15, the front row's second, left out (#988).
+    apply(&mut engine, &json!({"op": "delete", "ids": [15]})).unwrap();
+
+    let shading = engine.shading().unwrap();
+    let shade = beam_shade(&engine, south(20.0));
+
+    assert_eq!(
+        ids(&shading)
+            .into_iter()
+            .filter(|id| (13..=21).contains(&id.0))
+            .collect::<Vec<_>>(),
+        [14, 16, 17, 18, 19, 20, 21].map(Id)
+    );
+    assert_eq!(shade[0], vec![0.0; 9]);
+    // Module 19, behind the left-out place, sees the sun; its neighbours are shaded as before.
+    assert_eq!(
+        shade[1],
+        [
+            [0.75, 0.0, 0.0],
+            [0.0; 3],
+            [0.75, 0.0, 0.0],
+            [0.75, 0.0, 0.0]
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn a_back_to_back_pair_shades_neither_side_and_each_face_lies_where_pv_samples_it() {
+    // One pair on the ground, 3.5 m wide: its rows run north along its 4.31 m length, three
+    // modules each, 14 to 16 facing west and 17 to 19 east (#988).
+    let mut engine = grounded(&json!({"spacing": 3.5, "width": 3.5}));
+
+    apply(&mut engine, &set(13, "backToBack", &json!(true))).unwrap();
+
+    strung(&mut engine, &[14, 15, 16]);
+    strung(&mut engine, &[17, 18, 19]);
+
+    let shading = engine.shading().unwrap();
+    let plant = engine.plant();
+    let azimuths: Vec<f64> = plant
+        .modules
+        .iter()
+        .map(|module| module.plane.azimuth)
+        .collect();
+
+    assert_eq!(azimuths, [90.0, 90.0, 90.0, -90.0, -90.0, -90.0]);
+    for (module, id) in plant.modules.iter().zip(14..) {
+        let face = shading.faces.iter().find(|face| face.id == Id(id)).unwrap();
+
+        for (corner, sample) in face.corners.iter().zip(sampled(module)) {
+            let [x, y, z] = *corner;
+
+            for (found, expected) in [x, -z, y].into_iter().zip(sample) {
+                assert!((found - expected).abs() < 1e-9, "{id} {face:?} {sample:?}");
+            }
+        }
+    }
+
+    // Suns 60° up from the east, the south, the west and the north: its tops meet, so neither
+    // side shades the other.
+    for azimuth in [-90.0, 0.0, 90.0, 180.0] {
+        let sun = Sun {
+            zenith: 30.0,
+            azimuth,
+        };
+
+        assert_eq!(beam_shade(&engine, sun), vec![vec![0.0; 9]; 2], "{sun:?}");
+    }
+}
