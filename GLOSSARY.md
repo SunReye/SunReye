@@ -525,7 +525,7 @@ What a roof face is covered with: tiles, slate, sheet metal, bitumen or glass; u
 _Avoid_: Roofing, material, Eindeckung
 
 **Rack field**:
-Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; its modules are wired like any other and never moved one by one.
+Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; its modules are wired like any other and never moved one by one. Its rows cast shade, on each other and on what stands behind them; its frame casts none.
 _Avoid_: Ground mount, elevation, substructure, Aufständerung
 
 **Roof chimney**:
