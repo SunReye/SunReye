@@ -11,6 +11,7 @@ mod micro_inverter;
 mod optimizer;
 mod perez;
 mod plant;
+mod plant_shade;
 mod profile;
 mod proof;
 mod shade;

@@ -181,6 +181,15 @@ fn span(module_type: &ModuleType, module: &Module) -> std::ops::Range<usize> {
     module.first..module.first + parts * like
 }
 
+/// How much of each of `plan`'s substrings lies in shade under `sun`, of `shade::WHOLE`, traced at
+/// the sun itself.
+pub fn traced(plan: &Nodes, occluders: &[Occluder], sun: Sun) -> Vec<u8> {
+    let modules: Vec<_> = plan.modules().collect();
+    let mut row = vec![0; plan.substrings()];
+    mark(&modules, sun, occluders, &mut row);
+    row
+}
+
 /// Writes in `row` how much of each substring of `modules`, in their order, lies in shade under
 /// `sun`.
 fn mark(modules: &[(&ModuleType, &Module)], sun: Sun, occluders: &[Occluder], row: &mut [u8]) {

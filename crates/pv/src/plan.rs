@@ -473,7 +473,6 @@ impl Nodes {
     }
 
     /// Where each string's substrings start among the plan's, and where the last ends.
-    #[cfg(test)]
     pub fn string_starts(&self) -> Vec<usize> {
         let mut starts = vec![0];
         let mut end = 0;
