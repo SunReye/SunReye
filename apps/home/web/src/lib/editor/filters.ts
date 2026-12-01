@@ -1,5 +1,5 @@
 // Home's filters (ADR 31 *Filters*): the builder's levels choose one (#928); Dach opens.
-import type { Filter, Levels } from "@sunreye/builder/editor";
+import { EQUIPMENT_KINDS, type Filter, type Levels } from "@sunreye/builder/editor";
 
 export const HOME_FILTERS = [
   {
@@ -43,7 +43,7 @@ export const HOME_FILTERS = [
   },
   {
     name: "equipment",
-    pickable: ["inverter", "battery", "meter", "wallbox", "grid"],
+    pickable: EQUIPMENT_KINDS,
     modes: ["select", "move", "rotate"],
   },
 ] as const satisfies readonly [Filter, ...Filter[]];

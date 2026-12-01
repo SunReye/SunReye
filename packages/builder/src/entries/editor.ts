@@ -10,7 +10,7 @@ export { BUILDER_SIZE } from "../editor/size.ts";
 
 export type { Kept, LayoutVersion, Store, Unkept } from "../editor/session.ts";
 
-export type { Filter } from "../editor/filter.ts";
+export { EQUIPMENT_KINDS, type Filter } from "../editor/filter.ts";
 
 export type { Garage, Loadpoint } from "../editor/garage.ts";
 

@@ -7,8 +7,8 @@ import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import {
   EDIT_POINTS,
+  DEVICE_KINDS,
   EQUIPMENT_KINDS,
-  EQUIPPED_KINDS,
   GROUND,
   type Filter,
   type Kind,
@@ -97,7 +97,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "roofItem",
     "module",
     "moduleField",
-    ...EQUIPPED_KINDS,
+    ...EQUIPMENT_KINDS,
     ...GROUND,
   ],
   rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
@@ -118,7 +118,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "moduleField",
     "optimizer",
     "microInverter",
-    ...EQUIPMENT_KINDS,
+    ...DEVICE_KINDS,
     ...GROUND,
   ],
   properties: [],
@@ -192,7 +192,8 @@ export type Grounded = (id: Id) => boolean;
 
 const NOWHERE: Grounded = () => false;
 
-const isEquipment = (kind: Kind): boolean => EQUIPPED_KINDS.some((equipment) => equipment === kind);
+const isEquipment = (kind: Kind): boolean =>
+  EQUIPMENT_KINDS.some((equipment) => equipment === kind);
 
 /** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
  * nothing selected. */

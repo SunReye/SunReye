@@ -5,7 +5,7 @@
 import type { Element, Engine, Hit, Id } from "@sunreye/scene";
 import type { Picking } from "./picking.ts";
 import type { PlantDevice } from "./equipment-adding.ts";
-import { EQUIPPED_KINDS } from "./filter.ts";
+import { EQUIPMENT_KINDS } from "./filter.ts";
 import { ROOF_KIND_LIST } from "./roof-kinds.ts";
 
 interface Listed {
@@ -84,7 +84,7 @@ export class Known {
   #judged(): Unwell {
     // The grid object too: it may need a new place, though it names no device.
     const objects = this.#read().elements.filter(({ kind }) =>
-      EQUIPPED_KINDS.some((equipment) => equipment === kind),
+      EQUIPMENT_KINDS.some((equipment) => equipment === kind),
     );
 
     if (objects.length === 0) return NOBODY;

@@ -2,7 +2,7 @@
 import type { EquipmentKind, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { View } from "./editor.ts";
-import type { Kind } from "./filter.ts";
+import { EQUIPMENT_KINDS, type Kind } from "./filter.ts";
 import { titleOf } from "./level-words.ts";
 import type { Row, RowName } from "./listing.ts";
 import type { Inspected } from "./picking.ts";
@@ -79,7 +79,7 @@ const EQUIPMENT_WORDS = {
 } satisfies Record<EquipmentKind, () => string>;
 
 /** What the inspector calls an element of each kind; the others are "other". */
-const KIND_WORDS = new Map<string, () => string>([
+const KIND_WORDS = new Map<Kind, () => string>([
   ["building", m.editor_kind_building],
   ["opening", m.editor_kind_opening],
   ["balcony", m.editor_balcony],
@@ -89,7 +89,7 @@ const KIND_WORDS = new Map<string, () => string>([
   ["carPlace", m.editor_kind_car_place],
   ["part", m.editor_kind_part],
   ["face", m.editor_kind_face],
-  ...Object.entries(EQUIPMENT_WORDS),
+  ...EQUIPMENT_KINDS.map((kind) => [kind, EQUIPMENT_WORDS[kind]] as const),
 ]);
 
 /** What the inspector calls an element of `kind`. */

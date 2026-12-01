@@ -5,13 +5,13 @@
 // its wall spot (`equipment-spot.ts`), or in a filter that picks equipment the ground's menu, at
 // its ground spot. The new one is picked, on the Equipment level where the filter in force picks
 // no equipment. A kind joins by
-// `EQUIPMENT_KINDS`, in `filter.ts`.
+// `DEVICE_KINDS`, in `filter.ts`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { AddedPlace, Answer, Engine, Flat, Hit, Ray } from "@sunreye/scene";
 import type { DeviceEquipmentKind as EquipmentKind } from "@sunreye/scene";
 import type { Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
-import { EQUIPMENT_KINDS } from "./filter.ts";
+import { DEVICE_KINDS } from "./filter.ts";
 import { ADD_EQUIPMENT, chooser, refusedIn, spotMenu } from "./equipment-spot.ts";
 import type { Equipping, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
@@ -24,7 +24,7 @@ export interface PlantDevice {
   readonly kinds: readonly EquipmentKind[];
 }
 
-const EQUIPPING = new RegExp(`^add\\.(${EQUIPMENT_KINDS.join("|")})\\.(\\d+)$`, "u");
+const EQUIPPING = new RegExp(`^add\\.(${DEVICE_KINDS.join("|")})\\.(\\d+)$`, "u");
 
 /** An equipment object asked for: for a device of a kind, or at a wall spot, its device still to
  * choose. */
@@ -84,7 +84,7 @@ export class EquipmentAdds {
       elements.some((element) => element.kind === kind && element.device === device);
 
     return plant.flatMap(({ id: device, name, kinds }) =>
-      EQUIPMENT_KINDS.flatMap((kind) =>
+      DEVICE_KINDS.flatMap((kind) =>
         kinds.includes(kind) && !standing(kind, device)
           ? [{ action: `add.${kind}.${device}` as const, kind, device, name }]
           : [],
@@ -96,7 +96,7 @@ export class EquipmentAdds {
   get picked(): boolean {
     const { pickable } = this.#reach.picks.filter;
 
-    return EQUIPMENT_KINDS.some((kind) => pickable.includes(kind));
+    return DEVICE_KINDS.some((kind) => pickable.includes(kind));
   }
 
   /** What a right click along `ray` that struck `hit` offers: at a wall spot, or, where the
