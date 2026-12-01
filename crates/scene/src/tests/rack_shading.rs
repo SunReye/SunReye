@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use sunreye_pv::{Plan, ShadingTable, Sun};
+use sunreye_pv::{Plan, PlantModule, ShadingTable, Sun};
 
 use super::balconies::balcony;
 use super::lay_row::tap;
@@ -224,6 +224,65 @@ fn a_rack_field_on_the_ground_shades_as_one_on_a_roof_face_does() {
         vec![vec![0.0; 12], [0.75, 0.0, 0.0].repeat(4)]
     );
     assert_eq!(beam_shade(&apart, south(20.0)), vec![vec![0.0; 12]; 2]);
+}
+
+/// The corners of `module` as `pv` lays its sample points from its centre, its plane and its
+/// size (ADR 17: azimuth 0 south, −90 east), east, north and up: from its lower left,
+/// counter-clockwise seen from its front. Portrait: its width across, its height up its slope.
+fn sampled(module: &PlantModule) -> [[f64; 3]; 4] {
+    let (tilt, azimuth) = (
+        module.plane.tilt.to_radians(),
+        module.plane.azimuth.to_radians(),
+    );
+    let across = [azimuth.cos(), -azimuth.sin(), 0.0].map(|at| at * module.kind.width / 2.0);
+    let up = [
+        azimuth.sin() * tilt.cos(),
+        azimuth.cos() * tilt.cos(),
+        tilt.sin(),
+    ]
+    .map(|at| at * module.kind.height / 2.0);
+    let centre = module.place.unwrap().centre;
+    let at = |a: f64, u: f64| [0, 1, 2].map(|axis| centre[axis] + a * across[axis] + u * up[axis]);
+
+    [at(-1.0, -1.0), at(1.0, -1.0), at(1.0, 1.0), at(-1.0, 1.0)]
+}
+
+#[test]
+fn a_turned_racks_faces_lie_where_pv_samples_its_modules_and_it_never_shades_itself() {
+    // One row on the ground, turned 37° about its middle: it faces 37° off south.
+    let mut engine = grounded(&json!({"length": 1.7}));
+
+    apply(
+        &mut engine,
+        &json!({"op": "rotate", "ids": [13], "centre": [20.0, 4.0], "angle": 37.0}),
+    )
+    .unwrap();
+    strung(&mut engine, &[14, 15, 16, 17]);
+
+    let shading = engine.shading().unwrap();
+    let plant = engine.plant();
+
+    assert!((plant.modules[0].plane.azimuth.abs() - 37.0).abs() < 1e-9);
+    for (module, id) in plant.modules.iter().zip(14..) {
+        let face = shading.faces.iter().find(|face| face.id == Id(id)).unwrap();
+
+        for (corner, sample) in face.corners.iter().zip(sampled(module)) {
+            let [x, y, z] = *corner;
+
+            for (found, expected) in [x, -z, y].into_iter().zip(sample) {
+                assert!((found - expected).abs() < 1e-9, "{face:?} {sample:?}");
+            }
+        }
+    }
+
+    // Suns before it, low along its row from either end, and behind it.
+    for azimuth in [-170.0, -127.0, -53.0, -37.0, 0.0, 37.0, 53.0, 127.0, 170.0] {
+        for zenith in [30.0, 86.0] {
+            let sun = Sun { zenith, azimuth };
+
+            assert_eq!(beam_shade(&engine, sun), vec![vec![0.0; 12]], "{sun:?}");
+        }
+    }
 }
 
 #[test]

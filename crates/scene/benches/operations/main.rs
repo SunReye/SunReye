@@ -19,8 +19,8 @@ const SAMPLES: usize = 200;
 /// How often a rack field's rows are measured: the largest takes seconds a sample.
 const RACK_SAMPLES: usize = 20;
 
-/// How often the shading table's trace is measured: it takes seconds a sample.
-const TRACE_SAMPLES: usize = 5;
+/// How often the shading table's trace is measured: it takes minutes a sample.
+const TRACE_SAMPLES: usize = 2;
 
 /// The middle and the longest of `times`, in microseconds.
 fn spread(mut times: Vec<Duration>) -> (f64, f64) {
