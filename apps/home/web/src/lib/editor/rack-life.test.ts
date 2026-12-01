@@ -137,6 +137,7 @@ test("in Select Save with a rack field its face no longer holds asks the store n
   expect(editor.view).toMatchObject({
     saving: false,
     unkept: { problem: "layout.module-place", modules: [RACKED.rack] },
+    misplaced: [{ face: RACKED.face, number: 1, modules: 8 }],
     selection: [RACKED.rack],
   });
 });

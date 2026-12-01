@@ -193,10 +193,10 @@ test("in Select Save with a building moved onto a ground rack asks the store not
   expect(asked).toHaveLength(0);
   expect(unkept).toEqual({
     problem: "layout.module-place",
-    modules: [14, 15, 16, 17, 18, 19, 20, 21],
+    modules: [RACKED.rack],
   });
   expect(misplaced).toEqual([{ face: RACKED.rack, rack: true, number: 1, modules: 8 }]);
-  expect(editor.view.selection).toEqual([14, 15, 16, 17, 18, 19, 20, 21]);
+  expect(editor.view.selection).toEqual([RACKED.rack]);
   expect(unkept && unkeptWords(unkept, misplaced, String, "de")).toContain("Gestellfeld 1");
 });
 

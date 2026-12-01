@@ -153,7 +153,16 @@ export function placesOf(
   const [lies] = field === undefined ? [] : facesOf(engine, elements, modules);
 
   return {
-    ...(unkept?.modules !== undefined && { misplaced: facesOf(engine, elements, unkept.modules) }),
+    ...(unkept?.modules !== undefined && {
+      misplaced: facesOf(engine, elements, heldIn(elements, unkept.modules)),
+    }),
     ...(lies !== undefined && { lies }),
   };
 }
+
+/** `ids` with the modules of the rack fields among them: a Save names a rack field, not its
+ * modules, and they are counted where it stands (ADR 35 *Racks*). */
+const heldIn = (elements: readonly Element[], ids: readonly Id[]): readonly Id[] => [
+  ...ids,
+  ...elements.flatMap(({ id, field }) => (field !== undefined && ids.includes(field) ? [id] : [])),
+];
