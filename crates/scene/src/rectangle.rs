@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::flat::{Flat, cross};
+use crate::flat::{Flat, hull};
 
 /// A rectangle on the ground as Place roof takes it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -60,33 +60,4 @@ fn along(points: &[Flat], from: Flat, to: Flat) -> Option<Rectangle> {
 
 fn span(values: impl Iterator<Item = f64> + Clone) -> Option<(f64, f64)> {
     Some((values.clone().reduce(f64::min)?, values.reduce(f64::max)?))
-}
-
-/// The convex hull of `points`, without the points along its sides.
-fn hull(points: &[Flat]) -> Vec<Flat> {
-    let mut sorted = points.to_vec();
-
-    sorted.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-
-    let half = |points: &mut dyn Iterator<Item = Flat>| {
-        let mut kept: Vec<Flat> = Vec::new();
-
-        for point in points {
-            while let [.., before, last] = kept.as_slice()
-                && cross(*before, *last, point) <= 0.0
-            {
-                kept.pop();
-            }
-
-            kept.push(point);
-        }
-
-        kept.pop();
-
-        kept
-    };
-    let lower = half(&mut sorted.iter().copied());
-    let upper = half(&mut sorted.iter().rev().copied());
-
-    [lower, upper].concat()
 }

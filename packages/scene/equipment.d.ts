@@ -11,9 +11,7 @@ export type EquipmentKind = "inverter" | "battery" | "meter" | "wallbox" | "grid
 export type DeviceEquipmentKind = Exclude<EquipmentKind, "grid">;
 
 /** An equipment object `add` adds for a device the engine does not check, at its kind's usual
- * size, never resized, wide along its wall, high and deep: an inverter 0.5 m by 0.7 m by 0.2 m,
- * a battery 0.6 m by 1 m by 0.25 m, a meter 0.3 m by 0.45 m by 0.15 m, a wallbox 0.3 m by 0.4 m
- * by 0.15 m. On a wall it hangs with its middle 1.5 m above the wall's foot, at most half its
+ * size (ADR 35), never resized. On a wall it hangs with its middle 1.5 m above the wall's foot, at most half its
  * part's eave, its back 10 cm out of the wall; it is judged alone, so an opening or another
  * object sharing its wall refuses neither. A second of one kind for one device, on a wall or the
  * ground, is refused (`device_placed`, naming the one that stands); past its wall's ends
@@ -72,4 +70,7 @@ export interface GroundEquipmentValues {
   readonly along: readonly [x: number, z: number];
   /** Its label's anchor: over its middle, 1 m above its top. */
   readonly label: readonly [x: number, y: number, z: number];
+  /** It stands inside a building's outline, as a building moved onto it leaves it: derived on
+   * read, and Save goes on (#982). */
+  readonly needsNewPlace: boolean;
 }

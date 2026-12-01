@@ -1,5 +1,5 @@
-// What the controller holds of picking (ADR 31, #923): the filter, the selection, the hovered object,
-// the wall spot, the menu and the last refusal; every answer passes here, so only live ids are kept.
+// What the controller holds of picking, ids only, no geometry (ADR 31, #923): filter, selection,
+// hover, wall spot, menu and last refusal; every answer passes here, so only live ids are kept.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
@@ -88,7 +88,7 @@ export class Picks {
       this.#select(picked === undefined ? [] : [picked]);
 
     const { pickable } = this.#filter;
-    const items = [...itemsFor(this.#selection, modes, pickable, this.#known.grounded), ...more];
+    const items = [...itemsFor(this.#selection, modes, pickable, this.#known.partless), ...more];
     this.#spot = hit;
     this.#menu = items.length > 0 ? { at, items } : undefined;
     this.#changed();
@@ -286,7 +286,7 @@ export class Picks {
       inspected: this.#inspected,
       warnings: this.#warnings,
       ...this.#known.looked(this.#red),
-      unavailable: unavailableOf(this.#selection, this.#filter, this.#known.grounded),
+      unavailable: unavailableOf(this.#selection, this.#filter, this.#known.partless),
       ...(this.#menu !== undefined && { menu: this.#menu }),
       ...spotsOf(this.#spot),
       ...(this.#properties !== undefined && { properties: this.#properties }),

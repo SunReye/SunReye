@@ -181,7 +181,7 @@ enum Grounded {
 impl Add {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
         // The grid object is the engine's: never added (#983).
-        if matches!(&self.object, Object::Equipment(equipment) if !equipment.kind.named()) {
+        if matches!(&self.object, Object::Equipment(equipment) if !equipment.kind.of_device()) {
             return Err(Refusal::of(Code::WrongKind));
         }
 

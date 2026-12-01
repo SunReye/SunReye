@@ -197,3 +197,45 @@ test("in Select the Equipment level lists one on the ground by its device's name
 
   expect(editor.view.listed).toMatchObject([{ id: 1, kind: "inverter", label: "Deye SUN-10K" }]);
 });
+
+test("in Select an inverter a house was moved onto needs a new place: listed flagged, red, and Save goes on", () => {
+  const document = documentOf(
+    SHED,
+    {
+      op: "add",
+      object: { kind: "equipment", equipment: "inverter", device: 7 },
+      place: { ground: [2, 0] },
+    },
+    { op: "move", ids: [1], offset: [2, 0] },
+  );
+
+  const { editor, asked } = bench(document, { plant: PLANT });
+
+  editor.act("level.equipment");
+
+  const flagged = editor.view.listed.filter((row) => row.kind === "inverter");
+
+  expect(flagged).toMatchObject([{ needsNewPlace: true }]);
+  expect(editor.view.red).toHaveLength(1);
+
+  key(editor, "s", { ctrl: true });
+
+  expect(asked).toHaveLength(1);
+  expect(editor.view.unkept).toBeUndefined();
+});
+
+test("in Select the grid object a house was moved onto needs a new place too, red", () => {
+  // Moved, so stored where the engine stood it; then the shed is moved over it.
+  const stored: Operation = { op: "move", ids: [0], offset: [0, 0] };
+  const { engine } = bench(documentOf(SHED, stored));
+  const reading = engine.read([0]);
+  const grid = "refused" in reading ? undefined : reading.derived.get(0);
+  const [x, z] = grid?.kind === "groundEquipment" ? grid.middle : [0, 0];
+  const document = documentOf(SHED, stored, { op: "move", ids: [1], offset: [x, z] });
+  const { editor } = bench(document, { plant: PLANT });
+
+  editor.act("level.equipment");
+
+  expect(editor.view.red).toEqual([0]);
+  expect(editor.view.hidden).toEqual([]);
+});

@@ -3,7 +3,7 @@
 import { CEILING_FLOOR_W } from "./ceiling.ts";
 import type { Direction } from "./schematic.ts";
 
-/** Watts either side of zero a reading counts as no flow: `power-graph.ts`'s dead band. */
+/** Watts either side of zero a reading counts as no flow: the 2D flow's and the 3D lines'. */
 export const DEAD_BAND_W = 0.5;
 
 /** Total power the plant is moving right now: what the ceiling is fed. */
@@ -63,6 +63,8 @@ export type RailPulse = {
   readonly glow: number;
   /** Overlay stroke width (px) for the reduced-motion still. */
   readonly width: number;
+  /** The overlay's opacity: a busier rail is brighter. */
+  readonly opacity: number;
 };
 
 /**
@@ -92,6 +94,7 @@ export function railPulse(watts: number | undefined, ceilingW: number): RailPuls
     blur: round1(1.6 + share * 1.6),
     glow: round1(3 + share * 9),
     width: round1(2 + share * 3),
+    opacity: round2(0.4 + share * 0.48),
   };
 }
 

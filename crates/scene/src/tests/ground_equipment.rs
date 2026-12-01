@@ -47,6 +47,7 @@ fn an_inverter_stands_on_the_ground_at_a_ground_spot_in_its_usual_size() {
             "along": [1.0, 0.0],
             // 1 m above its top, over its middle.
             "label": [5.0, 1.7, 5.0],
+            "needsNewPlace": false,
         })
     );
     assert_eq!(
@@ -132,13 +133,24 @@ fn duplicate_leaves_one_on_the_ground_out_alone_and_beside_another_ground_item()
     .unwrap();
     let before = engine.save().unwrap();
 
-    for ids in [json!([1]), json!([2, 1])] {
-        assert_eq!(
-            apply(&mut engine, &json!({"op": "duplicate", "ids": ids})),
-            refused(Code::WrongKind, &[1])
-        );
-        assert_eq!(engine.save().unwrap(), before);
-    }
+    assert_eq!(
+        apply(&mut engine, &json!({"op": "duplicate", "ids": [1]})),
+        refused(Code::WrongKind, &[1])
+    );
+    assert_eq!(engine.save().unwrap(), before);
+
+    // Beside another, it is left out of the copy: the car place alone is duplicated.
+    let answer = apply(&mut engine, &json!({"op": "duplicate", "ids": [2, 1]})).unwrap();
+    let stored = saved(&engine);
+    let kinds: Vec<&str> = stored
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|on| on["kind"].as_str().unwrap())
+        .collect();
+
+    assert_eq!(answer.created.len(), 1);
+    assert_eq!(kinds, ["equipment", "carPlace", "carPlace"]);
 }
 
 #[test]
@@ -193,6 +205,54 @@ fn one_may_not_stand_inside_a_building_s_wall_line_refused_with_its_id() {
         refused(Code::InsideBuilding, &[13])
     );
     assert_eq!(engine.save().unwrap(), before);
+}
+
+/// A building moved onto one, or a document holding one inside a building, is not refused: the
+/// object, the grid object too, needs a new place, derived on read, and Save goes on (#982).
+#[test]
+fn one_a_building_is_moved_onto_needs_a_new_place_and_saves() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    // Against the west wall, and the grid object moved, so stored, 1 m west of it.
+    apply(&mut engine, &grounded(7, &json!({"ground": [-0.25, 4.0]}))).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [0], "offset": [0.0, 0.0]}),
+    )
+    .unwrap();
+    let grid = read(&engine, 0)["middle"].clone();
+    let to = [
+        -1.5 - grid[0].as_f64().unwrap(),
+        6.0 - grid[1].as_f64().unwrap(),
+    ];
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [0], "offset": to}),
+    )
+    .unwrap();
+
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(false));
+    assert_eq!(read(&engine, 0)["needsNewPlace"], json!(false));
+
+    // The house moved 2 m west stands over both.
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [1], "offset": [-2.0, 0.0]}),
+    )
+    .unwrap();
+
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
+    assert_eq!(read(&engine, 0)["needsNewPlace"], json!(true));
+    assert_eq!(engine.unplaced().unwrap(), []);
+
+    let mut loaded = Engine::default();
+    let answer = loaded.load(&engine.save().unwrap()).unwrap();
+
+    assert_eq!(read(&loaded, 13)["needsNewPlace"], json!(true));
+    assert_eq!(
+        serde_json::to_value(&answer.changed.derived[&Id(13)]).unwrap()["needsNewPlace"],
+        json!(true)
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Where a flow line leaves an object (#984): an equipment object's underside, on a wall or on
-//! the ground, or a string's first module, down its roof face to the eave.
+//! the ground, or a string's first module, down its roof face to the eave. One on a dormer's wall
+//! comes down to the roof the dormer stands on and runs down it as a module's line does.
 
 use std::collections::BTreeMap;
 
@@ -11,7 +12,7 @@ use crate::items::pane::FIELD;
 use crate::items::{EquipmentKind, Stood, Wall};
 use crate::modules::{self, sheet::Sheet};
 use crate::roof::{self, Frame, Roof};
-use crate::scene::{Building, Item, Part, Scene, WallKind};
+use crate::scene::{Building, Item, Part, Scene, Standing, WallKind};
 
 /// Metres a line from a module runs on past its roof face's edge before it drops: off the eave.
 const PAST: f64 = 0.1;
@@ -84,16 +85,36 @@ fn hung(building: &Building, item: &Item, roofs: &mut Roofs) -> Option<Object> {
     let part = building.parts.iter().find(|own| own.id == stood.part)?;
     let wall = Wall::of(building, part, roofs.of(building, part), stood.edge)?;
     let bottom = equipment.bottom(&wall, stood.span());
+    let end = match part.standing {
+        Standing::Face(face) => roofed(building, face, bottom, roofs),
+        Standing::Ground | Standing::Height(_) => None,
+    };
 
     Some(Object {
         id: stood.id,
         kind: equipment.kind,
         device: Some(equipment.device),
-        end: End {
+        end: end.unwrap_or_else(|| End {
             drop: vec![bottom, [bottom[0], route::LIFT, bottom[2]]],
             ground: [bottom[0], bottom[2]],
-        },
+        }),
     })
+}
+
+/// The end from `bottom` of an object on a wall that stands on roof face `face` of another part,
+/// as a dormer's: down to that face, down its fall line past its edge, then down to the ground,
+/// as a cable runs. None where no part of `building` has the face.
+fn roofed(building: &Building, face: Id, bottom: [f64; 3], roofs: &mut Roofs) -> Option<End> {
+    let frame = building
+        .parts
+        .iter()
+        .find_map(|below| Frame::on(below, roofs.of(building, below), face))?;
+    let on = [bottom[0], frame.height([bottom[0], bottom[2]]), bottom[2]];
+    let mut end = fallen(&frame, on);
+
+    end.drop.insert(0, bottom);
+
+    Some(end)
 }
 
 /// Where a string's line leaves the first of `modules` that has a place: its middle, then down
@@ -120,6 +141,7 @@ pub fn module(scene: &Scene, modules: &[Id], roofs: &mut Roofs) -> Option<End> {
         })
     })
 }
+
 /// The end from `middle` on `frame`'s face: down its fall line to the face's edge, `PAST` on,
 /// and down to the ground.
 fn fallen(frame: &Frame, middle: [f64; 3]) -> End {

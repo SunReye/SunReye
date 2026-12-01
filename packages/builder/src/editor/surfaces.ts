@@ -104,7 +104,10 @@ export class Surfaces {
     if (loaded !== undefined) picks.answered(loaded);
 
     this.#reach = reach;
-    this.adding = new Offers(reach);
+    this.adding = new Offers({
+      ...reach,
+      equipping: reach.levels?.equipment === undefined ? undefined : () => this.#drill("equipment"),
+    });
     this.listing = new Listing(picks, reach.running, {
       engine,
       devices: reach.devices ?? [],

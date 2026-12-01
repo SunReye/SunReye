@@ -2,6 +2,7 @@
 // lib/inverter/power-graph.ts) by way of the prototype: routing, anchors and orientation rules are
 // v3's; every node and rail carries its one energy colour.
 import { flowColour } from "../energy-colours.ts";
+import { DEAD_BAND_W } from "./flow-pulse.ts";
 import type { FlowReading } from "./reading.ts";
 import type {
   Direction,
@@ -32,13 +33,13 @@ type Sense = { readonly flow: Direction; readonly state: NodeState };
 
 const IDLE: Sense = { flow: "idle", state: "idle" };
 
-/** Direction of a signed reading, with a ±0.5 W dead band around zero. */
+/** Direction of a signed reading, with a dead band around zero. */
 function sense(value: number | undefined, positive: Sense, negative: Sense): Sense {
   const v = value ?? 0;
 
-  if (v > 0.5) return positive;
+  if (v > DEAD_BAND_W) return positive;
 
-  if (v < -0.5) return negative;
+  if (v < -DEAD_BAND_W) return negative;
 
   return IDLE;
 }
@@ -145,7 +146,7 @@ function chargerBottom(r: FlowReading): BottomSpec | null {
   const c = r.charger;
 
   if (!c) return null;
-  const flow: Direction = c.power > 0.5 ? "out" : "idle";
+  const flow: Direction = c.power > DEAD_BAND_W ? "out" : "idle";
 
   const state: NodeState =
     c.charging || flow === "out" ? "charging" : c.connected ? "plugged" : "idle";

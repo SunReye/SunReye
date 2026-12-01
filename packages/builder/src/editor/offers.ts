@@ -2,12 +2,12 @@
 // #948, #950, #977): ready roofs and dormers, openings, roof chimneys and windows, obstacles and
 // equipment objects. Each is one undo step, and what it made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Flat, Id, Operation, Ray, Refused } from "@sunreye/scene";
+import type { Engine, Id, Operation, Ray } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
-import { EquipmentAdds, isEquipping, type EquipmentOffer, type PlantDevice } from "./adding.ts";
+import { EquipmentAdds, isEquipping } from "./equipment-adding.ts";
+import type { EquipmentOffer, Equipments } from "./equipment-adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
 import type { Equipping, Menu, Why } from "./menu.ts";
-import type { Picks } from "./picks.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
@@ -47,15 +47,10 @@ export const isOffered = (action: string): action is Offered =>
   isFaceModuling(action) ||
   isDeviceAction(action);
 
-export interface Offering {
+/** What the add lists reach: the equipment objects' reach, on the whole engine; the ground under
+ * the screen's middle is where an obstacle from the add list goes too. */
+export interface Offering extends Equipments {
   readonly engine: Readonly<Engine>;
-  readonly picks: Picks;
-  /** A step's answer, told to the controller; answers whether it was taken. */
-  readonly stepped: (result: Answer | Refused) => boolean;
-  /** The ground under the screen's middle, where an obstacle from the add list goes. */
-  readonly middle: () => Flat | undefined;
-  /** The plant's devices, each with the kinds of equipment it is. */
-  readonly plant?: readonly PlantDevice[] | undefined;
 }
 
 export class Offers {

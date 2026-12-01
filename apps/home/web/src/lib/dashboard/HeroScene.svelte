@@ -9,7 +9,8 @@
   import { plantCeiling } from "../flow/plant-ceiling.svelte.ts";
   import { stalled } from "../flow/reading.ts";
   import type { SceneLayout } from "../live/dashboard.ts";
-  import { lineFlows, plantDevices, plantThroughput } from "../live/line-flows.ts";
+  import { lineFlows, plantThroughput } from "../live/line-flows.ts";
+  import { plantDevices } from "../live/plant-devices.ts";
   import Scene3d from "../live/Scene3d.svelte";
   import type { SceneLoad } from "./scene-load.svelte.ts";
   import SceneStandIn from "./SceneStandIn.svelte";
@@ -36,15 +37,8 @@
     load: SceneLoad;
   } = $props();
 
-  /** The plant's devices, as they are read: an object or a line of any other's is hidden. */
+  /** The plant's devices, as they are read: the scene hides an object or a line of any other's. */
   const reading = $derived(plantDevices(core));
-
-  /** None until read, or where they cannot be. */
-  let devices = $state.raw<ReadonlySet<number>>();
-
-  $effect(() => {
-    void reading.then((read) => (devices = read));
-  });
 
   const values = $derived(live !== undefined && "devices" in live ? live.devices : {});
 
@@ -56,7 +50,6 @@
   const flows = $derived((lines: readonly FlowLine[]) => ({
     states: lineFlows(lines, {
       values,
-      devices,
       sceneStrings: layout.sceneStrings ?? {},
       ceiling: plantCeiling.watts,
     }),

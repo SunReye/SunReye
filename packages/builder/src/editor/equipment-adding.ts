@@ -3,14 +3,15 @@
 // kind that has no object yet in the first free place on a wall: the buildings' walls in their
 // order, and where none has room the free ground nearest the screen's middle; or a wall's menu, at
 // its wall spot (`equipment-spot.ts`), or in a filter that picks equipment the ground's menu, at
-// its ground spot. The new one is picked where the filter picks it. A kind joins by
-// `EQUIPMENT_KINDS`, in `filter.ts`.
+// its ground spot. The new one is picked, on the Equipment level where the filter in force picks
+// no equipment. A kind joins by
+// `DEVICE_KINDS`, in `filter.ts`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { AddedPlace, Answer, Engine, Flat, Hit, Ray } from "@sunreye/scene";
 import type { DeviceEquipmentKind as EquipmentKind } from "@sunreye/scene";
 import type { Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
-import { EQUIPMENT_KINDS } from "./filter.ts";
+import { DEVICE_KINDS } from "./filter.ts";
 import { ADD_EQUIPMENT, chooser, refusedIn, spotMenu } from "./equipment-spot.ts";
 import type { Equipping, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
@@ -23,7 +24,7 @@ export interface PlantDevice {
   readonly kinds: readonly EquipmentKind[];
 }
 
-const EQUIPPING = new RegExp(`^add\\.(${EQUIPMENT_KINDS.join("|")})\\.(\\d+)$`, "u");
+const EQUIPPING = new RegExp(`^add\\.(${DEVICE_KINDS.join("|")})\\.(\\d+)$`, "u");
 
 /** An equipment object asked for: for a device of a kind, or at a wall spot, its device still to
  * choose. */
@@ -49,6 +50,9 @@ export interface Equipments {
   readonly plant?: readonly PlantDevice[] | undefined;
   /** The ground under the screen's middle; none where the camera sees no ground there. */
   readonly middle: () => Flat | undefined;
+  /** Puts the Equipment level in force, whose filter picks every kind; none where the editor has
+   * no levels. */
+  readonly equipping?: (() => void) | undefined;
 }
 
 /** What lies flat on the ground: a right click on it strikes the ground spot too. */
@@ -80,7 +84,7 @@ export class EquipmentAdds {
       elements.some((element) => element.kind === kind && element.device === device);
 
     return plant.flatMap(({ id: device, name, kinds }) =>
-      EQUIPMENT_KINDS.flatMap((kind) =>
+      DEVICE_KINDS.flatMap((kind) =>
         kinds.includes(kind) && !standing(kind, device)
           ? [{ action: `add.${kind}.${device}` as const, kind, device, name }]
           : [],
@@ -92,7 +96,7 @@ export class EquipmentAdds {
   get picked(): boolean {
     const { pickable } = this.#reach.picks.filter;
 
-    return EQUIPMENT_KINDS.some((kind) => pickable.includes(kind));
+    return DEVICE_KINDS.some((kind) => pickable.includes(kind));
   }
 
   /** What a right click along `ray` that struck `hit` offers: at a wall spot, or, where the
@@ -188,7 +192,17 @@ export class EquipmentAdds {
 
     if ("refused" in answer) {
       if (menu !== undefined) picks.open(menu.at, refusedIn(menu, chosen, answer.refused.code));
-    } else if (taken && picks.filter.pickable.includes(offer.kind))
+
+      return;
+    }
+
+    if (!taken) return;
+
+    // Added where the filter picks no equipment, as from Dach's wall menu: the Equipment level
+    // takes over, so that the new one is picked.
+    if (!picks.filter.pickable.includes(offer.kind)) this.#reach.equipping?.();
+
+    if (picks.filter.pickable.includes(offer.kind))
       picks.take(answer.created.map((id) => ({ id, kind: offer.kind })));
   }
 
@@ -219,3 +233,10 @@ export class EquipmentAdds {
 function elsewhere(answer: Answer | Refused | undefined): boolean {
   return answer !== undefined && "refused" in answer && answer.refused.code !== "no_room";
 }
+
+/** Whether an add list shows the equipment objects: where any is offered, and always on the
+ * Equipment level, to say when no device is left (#982). */
+export const listsEquipment = (view: {
+  readonly equipment: readonly EquipmentOffer[];
+  readonly level?: string | undefined;
+}): boolean => view.equipment.length > 0 || view.level === "equipment";

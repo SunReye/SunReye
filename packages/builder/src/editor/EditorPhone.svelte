@@ -11,6 +11,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
   import EditorOffers from "./EditorOffers.svelte";
+  import { listsEquipment } from "./equipment-adding.ts";
   import EditorReady from "./EditorReady.svelte";
 
   let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
@@ -26,8 +27,7 @@
       !view.openings &&
       !view.roofItems &&
       !view.obstacles &&
-      view.equipment.length === 0 &&
-      view.level !== "equipment" &&
+      !listsEquipment(view) &&
       !drawing,
   );
 

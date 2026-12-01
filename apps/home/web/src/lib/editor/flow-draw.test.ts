@@ -1,14 +1,19 @@
 /// <reference types="bun" />
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's objects, read in place. */
-// The flow lines drawn (#984, #985, ADR 34): in the editor each line solid in its source's 2D flow
-// colour; on the dashboard each rests as a faint cable, or carries dashes along it in its power's
-// direction at the 2D flow's crossing time, and a line of a removed device is not drawn. Time is
-// what `advance` is handed: nothing here reads a clock.
+// The flow lines drawn (#984, #985, ADR 34): in the editor each line solid, told apart by DC and
+// AC as the 2D flow tells them; on the dashboard each rests faint, or carries dashes along it in
+// its power's direction at the 2D flow's crossing time, its width and brightness easing to each
+// tick (ADR 21), and a line of a removed device is not drawn. Time is what `advance` is handed:
+// nothing here reads a clock.
 import { expect, test } from "bun:test";
 import type { FlowLine } from "@sunreye/scene";
 import { Color } from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
-import { FlowDraw, type Flowing } from "../../../../../../packages/builder/src/editor/flow-draw.ts";
+import {
+  EASE_MS,
+  FlowDraw,
+  type Flowing,
+} from "../../../../../../packages/builder/src/editor/flow-draw.ts";
 
 /** Each colour asked for, as a colour of its own. */
 function colours() {
@@ -39,7 +44,7 @@ const line = (from: number, kind: FlowLine["kind"], points = 2): FlowLine => ({
         ],
 });
 
-/** The line from what `from` names: its rail, and the charges travelling over it. */
+/** The line from what `from` names, and the charges travelling over it. */
 function drawn(flows: FlowDraw, from: number) {
   const named = (name: string) => {
     const found = flows.group.getObjectByName(name);
@@ -49,31 +54,31 @@ function drawn(flows: FlowDraw, from: number) {
     return found;
   };
 
-  const rail = named(`flow ${String(from)}`);
+  const shown = named(`flow ${String(from)}`);
   const charge = named(`flow ${String(from)} charges`);
 
-  return { line: rail, material: rail.material, charge, charges: charge.material };
+  return { line: shown, material: shown.material, charge, charges: charge.material };
 }
 
+/** A line's state at the 2D flow's look for `share` of the plant's peak. */
 const flowing = (way: Flowing["way"], share = 0.5, dur = 2): Flowing => ({
   colour: "var(--e-solar)",
   way,
-  share,
+  width: 2 + share * 3,
+  opacity: 0.4 + share * 0.48,
   dur,
 });
 
-test("in the editor each line is solid and wide in its source's 2D flow colour", () => {
+test("in the editor each line is solid and wide, its DC lines told apart from its AC lines", () => {
   const { asked, of } = colours();
   const flows = new FlowDraw(of);
 
   flows.show([line(1, "string"), line(2, "battery"), line(3, "wallbox"), line(4, "meter")]);
 
-  expect(asked.map((css) => /^var\((--[a-z-]+)/u.exec(css)?.[1])).toEqual([
-    "--e-solar",
-    "--e-battery",
-    "--e-ev",
-    "--e-import",
-  ]);
+  // As the 2D flow's inverter takes DC in sunlight's colour and gives AC to the house's.
+  expect(asked).toEqual(["var(--e-solar)", "var(--e-house)"]);
+  expect(drawn(flows, 1).material.color).not.toEqual(drawn(flows, 2).material.color);
+  expect(drawn(flows, 2).material.color).toEqual(drawn(flows, 4).material.color);
 
   for (const from of [1, 2, 3, 4]) {
     const { material, charge } = drawn(flows, from);
@@ -104,11 +109,7 @@ test("a flowing line's dashes travel its length in its crossing time, backwards 
   const [forward, back] = [one.charges, other.charges];
 
   expect([one.charge.visible, forward.dashed, back.dashed]).toEqual([true, true, true]);
-  // The 2D flow's lite rail under them: 2 px and 3 px more at the plant's peak, brighter too.
-  expect([one.material.linewidth, other.material.linewidth]).toEqual([3.5, 5]);
-  expect(one.material.opacity).toBeCloseTo(0.64, 9);
   expect(one.material.dashed).toBe(false);
-
   expect(flows.advance(1000)).toBe(true);
 
   const [ahead, behind] = [forward.dashOffset, back.dashOffset];
@@ -117,9 +118,47 @@ test("a flowing line's dashes travel its length in its crossing time, backwards 
   // 10 m in 2 s, a fifth of a second on; 10 m in 4 s the other way.
   expect(forward.dashOffset - ahead).toBeCloseTo(-1, 9);
   expect(back.dashOffset - behind).toBeCloseTo(0.5, 9);
+
+  flows.advance(1000 + EASE_MS);
+
+  // Eased in: the width and brightness the host handed, the charges a pixel wider.
+  expect([one.material.linewidth, other.material.linewidth]).toEqual([3.5, 5]);
+  expect(one.material.opacity).toBeCloseTo(0.64, 9);
+  expect(forward.linewidth).toBe(4.5);
 });
 
-test("a resting line is a faint cable, a removed device's is not drawn, and neither moves", () => {
+test("a line's width and brightness ease to each tick, never past it", () => {
+  const flows = new FlowDraw(colours().of);
+
+  flows.show([line(1, "string")]);
+  flows.live(new Map([[1, flowing("forward", 0)]]), false);
+  flows.advance(0);
+  flows.advance(EASE_MS);
+
+  const { material } = drawn(flows, 1);
+
+  expect(material.linewidth).toBe(2);
+
+  flows.live(new Map([[1, flowing("forward", 1)]]), false);
+
+  // Nothing moves before the next frame.
+  expect(material.linewidth).toBe(2);
+
+  flows.advance(EASE_MS + 100);
+
+  const widths = [0.25, 0.5, 0.75, 1, 1.5].map((share) => {
+    flows.advance(EASE_MS + 100 + share * EASE_MS);
+
+    return material.linewidth;
+  });
+
+  expect(widths.slice(0, 3).every((width) => width > 2 && width < 5)).toBe(true);
+  expect(widths).toEqual(widths.toSorted((a, b) => a - b));
+  expect(widths.slice(3)).toEqual([5, 5]);
+  expect(material.opacity).toBeCloseTo(0.88, 9);
+});
+
+test("a resting line is faint, a removed device's is not drawn, and neither moves", () => {
   const flows = new FlowDraw(colours().of);
 
   flows.show([line(1, "string"), line(2, "wallbox")]);
@@ -140,7 +179,7 @@ test("a resting line is a faint cable, a removed device's is not drawn, and neit
   expect(flows.advance(1000)).toBe(false);
 });
 
-test("with nothing to move, a flowing line is lit and still", () => {
+test("with nothing to move, a flowing line is lit and still at once", () => {
   const flows = new FlowDraw(colours().of);
 
   flows.show([line(1, "string")]);

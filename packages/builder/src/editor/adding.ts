@@ -19,14 +19,6 @@ import type {
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 
-// Equipment objects stand on a wall too: their adding is their own module's.
-export {
-  EquipmentAdds,
-  isEquipping,
-  type EquipmentOffer,
-  type PlantDevice,
-} from "./equipment-adding.ts";
-
 const OPENINGS: readonly OpeningKind[] = ["window", "frenchWindow", "frontDoor", "garageDoor"];
 
 /** An opening or a balcony asked for, from the menu or the add list. */

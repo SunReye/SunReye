@@ -108,6 +108,8 @@ impl GroundEquipment {
         })
     }
 
+    /// What the engine reads of it alone: whether it needs a new place is `placed`'s, which reads
+    /// the scene.
     pub fn derived(&self) -> Derived {
         let [width, height, depth] = self.kind.size();
         let [x, z] = self.middle;
@@ -122,6 +124,7 @@ impl GroundEquipment {
             depth,
             along: lot::along(self.rotation),
             label: [x, height + CLEAR, z],
+            needs_new_place: false,
         }
     }
 
@@ -140,4 +143,25 @@ impl GroundEquipment {
             0.0,
         )
     }
+}
+
+/// `value`, of `id` in `scene`, with whether it needs a new place where it is an equipment
+/// object on the ground: inside a building's outline, as a building moved onto it or a document
+/// leaves it (#982). Nothing refuses that, and Save goes on.
+pub fn placed(scene: &Scene, id: Id, value: &mut Derived) {
+    let Derived::GroundEquipment {
+        needs_new_place, ..
+    } = value
+    else {
+        return;
+    };
+    let standing = scene.ground.iter().find_map(|on| {
+        if let super::OnGround::Equipment(standing) = on {
+            (standing.id == id).then_some(standing)
+        } else {
+            None
+        }
+    });
+
+    *needs_new_place = standing.is_some_and(|standing| standing.inside(scene));
 }

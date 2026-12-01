@@ -44,11 +44,7 @@ export type Kind =
   | "microInverter"
   | "string"
   | "acCircuit"
-  | "inverter"
-  | "battery"
-  | "meter"
-  | "wallbox"
-  | "grid";
+  | EquipmentKind;
 
 export interface Filter {
   /** The host's name for it. */
@@ -67,16 +63,20 @@ export interface Picked {
 /** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
 export const GROUND = ["obstacle", "groundSurface", "carPlace", "fence"] as const satisfies Kind[];
 
-/** The kinds of equipment object a device is, in the list's order: a kind joins here. */
-export const EQUIPMENT_KINDS: readonly DeviceEquipmentKind[] = [
+/** Every kind of equipment object, in the lists' order, the grid object last, as it names no
+ * device (#983): the one list of them, as `EquipmentKind` is the one type. */
+export const EQUIPMENT_KINDS = [
   "inverter",
   "battery",
   "meter",
   "wallbox",
-];
+  "grid",
+] as const satisfies readonly EquipmentKind[];
 
-/** Every kind of equipment object: the grid object too, which names no device (#983). */
-export const EQUIPPED_KINDS: readonly EquipmentKind[] = [...EQUIPMENT_KINDS, "grid"];
+/** The kinds of equipment object a device is: all but the grid object. */
+export const DEVICE_KINDS: readonly DeviceEquipmentKind[] = EQUIPMENT_KINDS.filter(
+  (kind) => kind !== "grid",
+);
 
 const GROUNDED = new Set<string>(GROUND);
 
@@ -89,11 +89,7 @@ const ITSELF: ReadonlySet<string> = new Set([
   "roofItem",
   "existingPv",
   "module",
-  "inverter",
-  "battery",
-  "meter",
-  "wallbox",
-  "grid",
+  ...EQUIPMENT_KINDS,
 ]);
 
 /** Whether a hit of `kind` picks what it struck itself, not a part, a building or a face. */

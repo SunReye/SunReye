@@ -87,7 +87,7 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `document?`: the stored document the scene opens on; none for an empty scene.
   - `refusal(code)`: a refusal's code in the consumer's words.
   - `devices?: Inverter[]`: the plant's inverters the Strings level wires strings to, pending ones included: each its device `id`, `name` and, where it has a profile, its `limits` (`ProfileLimits`), handed to the engine at load and never stored.
-  - `plant?: PlantDevice[]`: the plant's devices, pending ones included: each its device `id`, `name` and the `kinds` of equipment object it may stand in the scene as (`inverter`). The Equipment level's "+" hangs one for each kind without an object, and lists each object by its device's name; never stored.
+  - `plant?: PlantDevice[]`: the plant's devices, pending ones included: each its device `id`, `name` and the `kinds` of equipment object it may stand in the scene as (`inverter`, `battery`, `meter`, `wallbox`). The Equipment level's "+" hangs one for each kind without an object, and lists each object by its device's name; never stored.
   - `garage?: Garage`: what a car place's inspector offers: the plant's EVCC loadpoints (`Loadpoint`: the core's device id and its name), and `upload(glb)`, which stores a car body through the host and answers `{ body }`, its SHA-256, or `{ why }` in the consumer's words. Without one no loadpoint is offered and no body uploaded.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
 - `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.

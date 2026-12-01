@@ -7,8 +7,8 @@ import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import {
   EDIT_POINTS,
+  DEVICE_KINDS,
   EQUIPMENT_KINDS,
-  EQUIPPED_KINDS,
   GROUND,
   type Filter,
   type Kind,
@@ -34,13 +34,13 @@ export type Verb =
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
 export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here" | "no_device";
 
-/** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
- * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
- * sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof
- * from lines, a step marked or the roof made. */
 /** An equipment object asked for: of a kind, for a device (#977). */
 export type Equipping = `add.${DeviceEquipmentKind}.${number}`;
 
+/** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
+ * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
+ * sloped roof face, a ready roof or an obstacle on empty ground, an opening or an equipment object
+ * on a wall or the ground, or, in Roof from lines, a step marked or the roof made. */
 export type Choice =
   | Verb
   | "alignView"
@@ -97,7 +97,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "roofItem",
     "module",
     "moduleField",
-    ...EQUIPPED_KINDS,
+    ...EQUIPMENT_KINDS,
     ...GROUND,
   ],
   rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
@@ -118,7 +118,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "moduleField",
     "optimizer",
     "microInverter",
-    ...EQUIPMENT_KINDS,
+    ...DEVICE_KINDS,
     ...GROUND,
   ],
   properties: [],
@@ -192,7 +192,8 @@ export type Grounded = (id: Id) => boolean;
 
 const NOWHERE: Grounded = () => false;
 
-const isEquipment = (kind: Kind): boolean => EQUIPPED_KINDS.some((equipment) => equipment === kind);
+const isEquipment = (kind: Kind): boolean =>
+  EQUIPMENT_KINDS.some((equipment) => equipment === kind);
 
 /** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
  * nothing selected. */

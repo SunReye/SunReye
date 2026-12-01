@@ -2,19 +2,15 @@
 // host hands over; the grid object, which names none, by its kind (#983).
 import type { Element, EquipmentKind } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
-import { EQUIPPED_KINDS } from "./filter.ts";
+import { EQUIPMENT_KINDS } from "./filter.ts";
 import type { Kind } from "./filter.ts";
 import type { Unwell } from "./known.ts";
 import type { Row, RowName } from "./listing.ts";
 
 export type { PlantDevice };
 
-/** The kinds of equipment object a level lists. */
-export type Equipped = EquipmentKind;
-
-export const EQUIPPED = new Set<string>(EQUIPPED_KINDS);
-
-const isEquipped = (kind: string): kind is Equipped => EQUIPPED.has(kind);
+const isEquipped = (kind: string): kind is EquipmentKind =>
+  EQUIPMENT_KINDS.some((equipment) => equipment === kind);
 
 /** The equipment objects in `elements`, each by its device's name among `plant`, numbered among
  * its kind's, and marked where `unwell` says it needs a new place or its device is gone. */

@@ -1,59 +1,28 @@
-// The flow lines the engine derives (#984, #985, ADR 34 *The grid object and flow lines*), wide
-// enough to read. In the editor each is solid in the 2D flow's colour of what it runs from (ADR
-// 21): a string's and an inverter's the sun's, a battery's, a wallbox's the car's, a meter's the
-// grid's import. On the dashboard the host hands each line's live state: a resting line is a faint
-// cable as the 2D flow's idle rail; a flowing one is its lit rail with charges, solid dashes one
-// pixel wider, travelling the line in its crossing time, or lit and still where nothing moves; a
-// removed device's is not drawn.
+// The flow lines the engine derives (#984, #985, ADR 34 *The grid object and flow lines*), drawn
+// as `flow-looks.ts` dresses them: on the dashboard a flowing one's width and brightness ease to
+// each tick, and its charges, solid dashes a pixel wider, travel it in its crossing time, unless
+// nothing moves.
 // Nothing picks them: the engine's pick never strikes a line.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
-import type { FlowLine, FlowSource, Id } from "@sunreye/scene";
+import type { FlowLine, Id } from "@sunreye/scene";
 import { type Color, Group } from "three";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { cssColour } from "../scene/backdrop.ts";
+import { isLit, lineColour, RESTING, same, sameState, WIDE, weightOf } from "./flow-looks.ts";
+import type { Flowing, Weight } from "./flow-looks.ts";
 
-/** Each source's colour in the 2D flow, and what stands for it on a page without its tokens. */
-const SOURCE_COLOURS: Readonly<Record<FlowSource, string>> = {
-  string: "var(--e-solar, oklch(0.665 0.148 67))",
-  inverter: "var(--e-solar, oklch(0.665 0.148 67))",
-  battery: "var(--e-battery, oklch(0.645 0.14 157))",
-  wallbox: "var(--e-ev, oklch(0.56 0.2 300))",
-  meter: "var(--e-import, oklch(0.56 0.217 22))",
-};
+export type { Flowing, LiveLines } from "./flow-looks.ts";
 
-/** The 2D flow's idle rail: the page's foreground, faint. */
-const CABLE = "var(--foreground, oklch(0.2 0 0))";
-
-/** What the host hands of one line each live tick: its colour, which way its power runs, if it
- * runs, or whether its device is gone, and its 2D flow pulse's share and crossing seconds. */
-export interface Flowing {
-  readonly colour: string;
-  readonly way: "forward" | "back" | "rest" | "hidden";
-  readonly share: number;
-  readonly dur: number;
-}
-
-/** Every flow line's live state by what it runs from, and whether nothing travels: a stalled
- * plant stops the charges with the numbers (ADR 21). */
-export interface LiveLines {
-  readonly states: ReadonlyMap<Id, Flowing>;
-  readonly still: boolean;
-}
-
-/** What judges a loop that draws on its own (the motion tier, ADR 21): held while dashes travel,
- * told each frame they move. */
+/** What judges a loop that draws on its own (the motion tier, ADR 21): held while dashes travel
+ * or a line eases, told each frame they move. */
 export interface Pacer {
   readonly loop: () => () => void;
   readonly frame: (now: number) => void;
 }
 
 const UNPACED: Pacer = { loop: () => () => {}, frame: () => {} };
-
-/** Pixels wide in the editor, and a resting cable's. */
-const WIDE = 3;
-const CABLE_WIDE = 2;
 
 /** Metres of a dash and of the gap after it. */
 const DASH = 0.35;
@@ -62,14 +31,21 @@ const GAP = 0.5;
 /** The longest a frame may move a dash, in seconds: a page that slept resumes, not leaps. */
 const LONGEST_STEP = 0.25;
 
+/** How long a line's width and brightness ease to a tick, in ms: a little longer than the
+ * stream's second between ticks, so they glide (ADR 21 *Live ticks*). */
+export const EASE_MS = 1200;
+
 interface Drawn {
-  /** The rail, and the charges over it, along the same points. */
+  /** The line, and the charges over it, along the same points. */
   readonly line: Line2;
   readonly charge: Line2;
-  readonly kind: FlowSource;
+  readonly current: FlowLine["current"];
   /** Metres from its start to its end. */
   length: number;
   state: Flowing | undefined;
+  /** Its weight as drawn, and where it eases from and since when, while it eases. */
+  shown: Weight;
+  ease?: { readonly from: Weight; since: number | undefined } | undefined;
 }
 
 export class FlowDraw {
@@ -120,7 +96,7 @@ export class FlowDraw {
     for (const [from, drawn] of this.#lines) {
       const state = states.get(from) ?? RESTING;
 
-      if (drawn.state !== undefined && same(drawn.state, state) && !changed) continue;
+      if (drawn.state !== undefined && sameState(drawn.state, state) && !changed) continue;
 
       drawn.state = state;
       this.#look(drawn);
@@ -132,27 +108,35 @@ export class FlowDraw {
     return changed;
   }
 
-  /** Moves the travelling dashes to `now`, in ms. True while any travels, so the host draws on. */
+  /** Moves the travelling dashes and the easing lines to `now`, in ms. True while any travels
+   * or eases, so the host draws on. */
   advance(now: number): boolean {
     const step = this.#last === undefined ? 0 : Math.min(LONGEST_STEP, (now - this.#last) / 1000);
-    let travels = false;
+    let moves = false;
 
     for (const drawn of this.#lines.values()) {
       const way = travel(drawn, this.#still);
 
-      if (way === 0) continue;
+      if (way !== 0) {
+        const speed = drawn.length / (drawn.state?.dur ?? 1);
 
-      const speed = drawn.length / (drawn.state?.dur ?? 1);
+        drawn.charge.material.dashOffset -= way * speed * step;
+        moves = true;
+      }
 
-      drawn.charge.material.dashOffset -= way * speed * step;
-      travels = true;
+      if (drawn.ease !== undefined) {
+        eased(drawn, now);
+        moves = true;
+      }
     }
 
-    this.#last = travels ? now : undefined;
+    this.#last = moves ? now : undefined;
 
-    if (travels) this.#pacer.frame(now);
+    if (moves) this.#pacer.frame(now);
 
-    return travels;
+    this.#moved();
+
+    return moves;
   }
 
   dispose(): void {
@@ -168,9 +152,10 @@ export class FlowDraw {
     const drawn: Drawn = {
       line: new Line2(geometry, new LineMaterial({ transparent: true })),
       charge: new Line2(geometry, new LineMaterial({ dashed: true, dashSize: DASH, gapSize: GAP })),
-      kind: line.kind,
+      current: line.current,
       length: 0,
       state: this.#live ? RESTING : undefined,
+      shown: [WIDE, 1],
     };
 
     drawn.line.name = `flow ${String(line.from)}`;
@@ -185,7 +170,7 @@ export class FlowDraw {
 
   #trace(drawn: Drawn, { points }: FlowLine): void {
     drawn.line.geometry.setPositions(points.flat());
-    // One geometry: the charges' distances are the rail's.
+    // One geometry: the charges' distances are the line's.
     drawn.charge.computeLineDistances();
     drawn.length = points
       .slice(1)
@@ -196,15 +181,23 @@ export class FlowDraw {
       );
   }
 
-  /** Dresses `drawn` as its state asks: none is the editor's look. */
+  /** Dresses `drawn` as its state asks: none is the editor's look. A lit line eases to its weight
+   * from the one it shows, unless nothing moves. */
   #look(drawn: Drawn): void {
-    const { line, charge, kind, state } = drawn;
+    const { line, charge, current, state } = drawn;
+    const target = weightOf(state);
 
     line.visible = state?.way !== "hidden";
     charge.visible = line.visible && isLit(state) && !this.#still;
-    line.material.color.copy(this.#colour(colourOf(kind, state)));
+    line.material.color.copy(this.#colour(lineColour(current, state)));
     charge.material.color.copy(line.material.color);
-    weigh(drawn);
+
+    if (isLit(state) && !this.#still && !same(drawn.shown, target))
+      drawn.ease = { from: drawn.shown, since: undefined };
+    else {
+      drawn.ease = undefined;
+      weigh(drawn, target);
+    }
   }
 
   #colour(css: string): Color {
@@ -215,9 +208,11 @@ export class FlowDraw {
     return kept;
   }
 
-  /** Holds the motion tier's loop while anything travels, and lets it go after. */
+  /** Holds the motion tier's loop while anything travels or eases, and lets it go after. */
   #moved(): void {
-    const travels = [...this.#lines.values()].some((drawn) => travel(drawn, this.#still) !== 0);
+    const travels = [...this.#lines.values()].some(
+      (drawn) => travel(drawn, this.#still) !== 0 || drawn.ease !== undefined,
+    );
 
     if (travels) this.#loop ??= this.#pacer.loop();
     else {
@@ -240,17 +235,6 @@ export class FlowDraw {
   }
 }
 
-const RESTING: Flowing = { colour: CABLE, way: "rest", share: 0, dur: 1 };
-
-function same(one: Flowing, other: Flowing): boolean {
-  return (
-    one.colour === other.colour &&
-    one.way === other.way &&
-    one.share === other.share &&
-    one.dur === other.dur
-  );
-}
-
 /** Which way `drawn`'s dashes travel: 1 forward, −1 back, 0 not at all. */
 function travel(drawn: Drawn, still: boolean): number {
   if (still || !drawn.line.visible) return 0;
@@ -260,29 +244,34 @@ function travel(drawn: Drawn, still: boolean): number {
   return drawn.state?.way === "back" ? -1 : 0;
 }
 
-const isLit = (state: Flowing | undefined): boolean =>
-  state?.way === "forward" || state?.way === "back";
+/** Draws `drawn` at `weight`, its charges a pixel wider. */
+function weigh(drawn: Drawn, weight: Weight): void {
+  const [width, opacity] = weight;
 
-const colourOf = (kind: Drawn["kind"], state: Flowing | undefined): string => {
-  if (state === undefined) return SOURCE_COLOURS[kind];
+  drawn.shown = weight;
+  drawn.line.material.linewidth = width;
+  drawn.line.material.opacity = opacity;
+  drawn.charge.material.linewidth = width + 1;
+}
 
-  return isLit(state) ? state.colour : CABLE;
-};
+/** `drawn` eased to `now`, out of its ease once there. */
+function eased(drawn: Drawn, now: number): void {
+  if (drawn.ease === undefined) return;
 
-/** The rail's width and opacity, and its charges': the 2D flow's lite rail is wider and brighter
- * as the plant works harder. */
-function weigh({ line, charge, state }: Drawn): void {
-  const material = line.material;
+  drawn.ease.since ??= now;
 
-  if (state === undefined) {
-    material.linewidth = WIDE;
-    material.opacity = 1;
-  } else if (isLit(state)) {
-    material.linewidth = 2 + state.share * 3;
-    material.opacity = 0.4 + state.share * 0.48;
-    charge.material.linewidth = material.linewidth + 1;
-  } else {
-    material.linewidth = CABLE_WIDE;
-    material.opacity = 0.15;
+  const done = (now - drawn.ease.since) / EASE_MS;
+  const [from, to] = [drawn.ease.from, weightOf(drawn.state)];
+
+  if (done >= 1) {
+    drawn.ease = undefined;
+    weigh(drawn, to);
+
+    return;
   }
+
+  // Out: quick at first, settling into the tick's value.
+  const out = 1 - (1 - done) ** 2;
+
+  weigh(drawn, [from[0] + (to[0] - from[0]) * out, from[1] + (to[1] - from[1]) * out]);
 }
