@@ -45,7 +45,7 @@ pub use engine::Engine;
 pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};
 pub use items::{EquipmentKind, Light, OpeningKind};
 pub use landing::{Landed, Landing};
-pub use lines::{Current, Line};
+pub use lines::{Current, Line, Source};
 pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;
 pub use pick::{Hit, Ray, Struck, WallSpot};

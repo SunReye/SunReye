@@ -84,8 +84,8 @@ test("direct current is drawn in the sun's colour and alternating in the grid's"
   ] as const;
 
   flows.show([
-    { from: 1, to: 3, current: "dc", points: run },
-    { from: 2, to: 0, current: "ac", points: run },
+    { from: 1, to: 3, kind: "string", current: "dc", points: run },
+    { from: 2, to: 0, kind: "inverter", current: "ac", points: run },
   ]);
 
   const colours = flows.group.children.map((drawn) =>
@@ -100,7 +100,7 @@ test("direct current is drawn in the sun's colour and alternating in the grid's"
   ]);
   expect(colours[0]).not.toBe(colours[1]);
 
-  flows.show([{ from: 1, to: 3, current: "dc", points: [] }]);
+  flows.show([{ from: 1, to: 3, kind: "string", current: "dc", points: [] }]);
 
   expect(flows.group.children).toHaveLength(1);
 

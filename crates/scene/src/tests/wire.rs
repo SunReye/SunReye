@@ -160,4 +160,8 @@ fn the_wrapper_declares_the_night_lights_the_engine_reads() {
 #[test]
 fn the_wrapper_declares_the_currents_a_flow_line_carries() {
     assert_eq!(union(ANSWERS, "Current"), read::<crate::Current>(r#""?""#));
+    assert_eq!(
+        union(ANSWERS, "FlowSource"),
+        read::<crate::Source>(r#""?""#)
+    );
 }
