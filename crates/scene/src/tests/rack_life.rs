@@ -147,3 +147,57 @@ fn a_rack_fields_type_changed_under_a_string_it_shares_with_a_field_is_mixed() {
     );
     assert_eq!(engine.save().unwrap(), saved);
 }
+
+#[test]
+fn a_rack_field_moves_on_its_face_and_turns_its_rectangle_and_azimuth_its_modules_kept() {
+    let mut engine = racked();
+
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [13], "offset": [0.5, 0.0]}),
+    )
+    .unwrap();
+    assert_eq!(read(&engine, 13)["centre"], json!([5.5, 4.0]));
+    assert_eq!(read(&engine, 14)["corner"][0], json!(3.2));
+
+    // A quarter clockwise seen from above: its front, south, faces west.
+    apply(
+        &mut engine,
+        &json!({"op": "rotate", "ids": [13], "centre": [5.5, 4.0], "angle": 90.0}),
+    )
+    .unwrap();
+    assert_eq!(read(&engine, 13)["turn"], json!(90.0));
+    assert_eq!(read(&engine, 13)["azimuth"], json!(90.0));
+    assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [18, 19, 20, 21]]));
+}
+
+#[test]
+fn a_rack_field_moved_across_its_setback_or_onto_a_roof_item_is_refused_and_a_drag_keeps_its_last_place()
+ {
+    let mut engine = racked();
+    let chimney = json!({
+        "op": "add", "object": {"kind": "roofChimney"},
+        "place": {"part": 2, "face": 11, "centre": [8.6, 4.0]},
+    });
+
+    apply(&mut engine, &chimney).unwrap();
+
+    let moved = |x: f64| json!({"op": "move", "ids": [13], "offset": [x, 0.0]});
+
+    assert_eq!(
+        refused(&mut engine, &moved(1.5)),
+        (Code::OverlappingRoofItem, vec![Id(13), Id(22)])
+    );
+    assert_eq!(
+        refused(&mut engine, &moved(-3.0)),
+        (Code::CrossedSetback, vec![Id(13), Id(11)])
+    );
+
+    let to = |x: f64| serde_json::from_value(moved(x)).unwrap();
+
+    engine.begin(&to(0.0)).unwrap();
+    engine.preview(&to(0.5)).unwrap();
+    assert!(engine.preview(&to(1.5)).is_err());
+    engine.commit().unwrap();
+    assert_eq!(read(&engine, 13)["centre"], json!([5.5, 4.0]));
+}

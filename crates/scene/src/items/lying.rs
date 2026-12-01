@@ -458,9 +458,9 @@ fn changed<'a>(frame: &Frame, lying: &Lying<'a>, change: Change) -> Option<Lying
     })
 }
 
-/// A rack field about `centre` changed as `change` says, on `frame`: sized by its width or its
-/// length, its anchor corner staying; its modules are made again after. Moving and turning it
-/// wait for #988.
+/// A rack field about `centre` changed as `change` says, on `frame`: moved, turned about its
+/// centre, or sized by its width or its length, its anchor corner staying; its modules are made
+/// again after a size.
 fn rack_changed(
     frame: &Frame,
     centre: Flat,
@@ -469,6 +469,14 @@ fn rack_changed(
 ) -> Option<(Flat, RoofKind)> {
     let grown = |own: Flat| shifted(centre, rack.pane().plan(frame, own));
     let (centre, rack) = match change {
+        Change::Moved(by) => (shifted(centre, by), rack.clone()),
+        Change::Turned(angle) => (
+            centre,
+            Rack {
+                turn: rack.turn + angle,
+                ..rack.clone()
+            },
+        ),
         Change::Width(width) => (
             grown([(width - rack.width) / 2.0, 0.0]),
             Rack {
@@ -483,9 +491,7 @@ fn rack_changed(
                 ..rack.clone()
             },
         ),
-        Change::Moved(_) | Change::Turned(_) | Change::Depth(_) | Change::Height(_) => {
-            return None;
-        }
+        Change::Depth(_) | Change::Height(_) => return None,
     };
 
     Some((centre, RoofKind::Rack(rack)))
@@ -595,7 +601,9 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
         code: Code::WrongKind,
         ids: vec![id],
     })?;
-    let moved = if keeping {
+    let rack = matches!(&*moved.object, RoofKind::Rack(_));
+    // A rack field is kept nowhere but where it stands: a drag keeps its last valid place.
+    let moved = if keeping && !rack {
         kept(building, &frame, &lying, change, moved)
     } else {
         moved
@@ -603,6 +611,14 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
 
     if let Some(item) = building.items.get_mut(at) {
         *item = moved.item();
+    }
+
+    // A rack field stands by its own rule; sized, once its modules are made again.
+    if rack {
+        return match change {
+            Change::Moved(_) | Change::Turned(_) => crate::modules::racked::stands(scene, id),
+            Change::Width(_) | Change::Length(_) | Change::Depth(_) | Change::Height(_) => Ok(()),
+        };
     }
 
     // Dragged from off its face, it goes where it is taken, so that it can be taken back on.
