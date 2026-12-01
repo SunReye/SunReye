@@ -203,27 +203,148 @@ fn a_rack_field_moved_across_its_setback_or_onto_a_roof_item_is_refused_and_a_dr
     assert_eq!(read(&engine, 13)["centre"], json!([5.5, 4.0]));
 }
 
+/// `set` of rack field 13 to back to back, its tilt 15° and its spacing 3.5 m sent with the
+/// switch, as a field that had them before it.
+fn to_pairs_at_15() -> Value {
+    let mut call = set("backToBack", &json!(true));
+
+    call["tilt"] = json!(15.0);
+    call["spacing"] = json!(3.5);
+
+    call
+}
+
 /// Rack field 13 back to back: spacing 3.5 m holds, across its 4.6 m width, one pair of rows
 /// running north along its length, three modules each: 14 to 16 facing west, 22 to 24 east.
 fn back_to_back() -> Engine {
     let mut engine = racked();
 
     apply(&mut engine, &set("spacing", &json!(3.5))).unwrap();
-    apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+    apply(&mut engine, &to_pairs_at_15()).unwrap();
 
     engine
+}
+
+#[test]
+fn a_rack_field_switched_to_back_to_back_takes_tilt_10_and_a_pair_and_a_maintenance_gap_of_spacing()
+{
+    let mut engine = racked();
+
+    apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+
+    // A module reaches 1.757 cos 10° = 1.730 m, a pair 3.461 m, and 30 cm more is 3.761 m:
+    // to the centimetre above.
+    let rack = read(&engine, 13);
+
+    assert_eq!(
+        (&rack["backToBack"], &rack["tilt"], &rack["spacing"]),
+        (&json!(true), &json!(10.0), &json!(3.77))
+    );
+
+    // One undo step takes all three back.
+    engine.undo().unwrap();
+
+    let rack = read(&engine, 13);
+
+    assert_eq!(
+        (&rack["backToBack"], &rack["tilt"], &rack["spacing"]),
+        (&json!(false), &json!(15.0), &json!(2.61))
+    );
+}
+
+#[test]
+fn a_rack_field_switched_back_to_single_rows_takes_tilt_15_and_the_usual_single_spacing() {
+    let mut engine = racked();
+
+    apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+    apply(&mut engine, &set("tilt", &json!(20.0))).unwrap();
+    apply(&mut engine, &set("backToBack", &json!(false))).unwrap();
+
+    let rack = read(&engine, 13);
+
+    assert_eq!(
+        (&rack["backToBack"], &rack["tilt"], &rack["spacing"]),
+        (&json!(false), &json!(15.0), &json!(2.61))
+    );
+}
+
+#[test]
+fn a_tilt_or_spacing_sent_with_the_switch_wins() {
+    let mut engine = racked();
+    let to_pairs = |extra: Value| {
+        let mut call = set("backToBack", &json!(true));
+
+        for (name, value) in extra.as_object().into_iter().flatten() {
+            call[name] = value.clone();
+        }
+
+        call
+    };
+
+    apply(
+        &mut engine,
+        &to_pairs(json!({"tilt": 15.0, "spacing": 3.5})),
+    )
+    .unwrap();
+
+    let rack = read(&engine, 13);
+
+    assert_eq!(
+        (&rack["tilt"], &rack["spacing"]),
+        (&json!(15.0), &json!(3.5))
+    );
+    engine.undo().unwrap();
+
+    // The spacing alone: the tilt is 10° still, its pair 3.46 m.
+    apply(&mut engine, &to_pairs(json!({"spacing": 3.6}))).unwrap();
+
+    let rack = read(&engine, 13);
+
+    assert_eq!(
+        (&rack["tilt"], &rack["spacing"]),
+        (&json!(10.0), &json!(3.6))
+    );
+    engine.undo().unwrap();
+
+    // The tilt alone: its spacing is made at that tilt, a pair 3.394 m and 30 cm.
+    apply(&mut engine, &to_pairs(json!({"tilt": 15.0}))).unwrap();
+
+    let rack = read(&engine, 13);
+
+    assert_eq!(
+        (&rack["tilt"], &rack["spacing"]),
+        (&json!(15.0), &json!(3.7))
+    );
+}
+
+#[test]
+fn a_switch_that_leaves_the_field_back_to_back_changes_neither_tilt_nor_spacing() {
+    let mut engine = racked();
+
+    apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+    apply(&mut engine, &set("spacing", &json!(4.0))).unwrap();
+    apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+
+    let rack = read(&engine, 13);
+
+    assert_eq!(
+        (&rack["tilt"], &rack["spacing"]),
+        (&json!(10.0), &json!(4.0))
+    );
 }
 
 #[test]
 fn a_rack_field_back_to_back_whose_pairs_would_touch_is_refused_nothing_changed() {
     let mut engine = racked();
 
-    // The usual spacing, 2.61 m, is less than a pair's depth, twice 1.697 m.
+    apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+
+    // Pairs of 3.461 m: 3.0 m stands the next pair on them.
     assert_eq!(
-        refused(&mut engine, &set("backToBack", &json!(true))),
+        refused(&mut engine, &set("spacing", &json!(3.0))),
         (Code::RowsTouch, vec![Id(13)])
     );
-    assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [18, 19, 20, 21]]));
+    assert_eq!(read(&engine, 13)["spacing"], json!(3.77));
 }
 
 #[test]
@@ -232,7 +353,7 @@ fn a_rack_field_back_to_back_stands_its_rows_in_pairs_each_module_at_its_own_pla
 
     apply(&mut engine, &set("spacing", &json!(3.5))).unwrap();
 
-    let answer = apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+    let answer = apply(&mut engine, &to_pairs_at_15()).unwrap();
 
     // Its rows now run along its length, 4.31 m: three modules each.
     assert_eq!(answer.created, [Id(22), Id(23), Id(24)]);
@@ -571,4 +692,21 @@ fn a_rack_field_moved_within_a_dormers_setback_is_refused_naming_it_and_the_dorm
         (Code::CrossedSetback, vec![Id(41), Id(30)])
     );
     assert_eq!(read(&engine, 41)["centre"], json!([4.8, 4.0]));
+}
+
+#[test]
+fn a_tilt_or_spacing_sent_with_the_switch_that_is_no_number_for_a_rack_is_refused() {
+    let mut engine = racked();
+
+    for (name, value) in [("spacing", -1.0), ("spacing", 0.0), ("tilt", 90.0)] {
+        let mut call = set("backToBack", &json!(true));
+
+        call[name] = json!(value);
+        assert_eq!(
+            refused(&mut engine, &call),
+            (Code::InvalidNumber, vec![Id(13)])
+        );
+    }
+
+    assert_eq!(read(&engine, 13)["backToBack"], json!(false));
 }

@@ -284,7 +284,11 @@ fn a_ground_racks_recipe_is_set_its_modules_made_again_and_back_to_back() {
     let answer = apply(&mut engine, &set("spacing", json!(3.5))).unwrap();
 
     assert_eq!(answer.deleted, [Id(18), Id(19), Id(20), Id(21)]);
-    apply(&mut engine, &set("backToBack", json!(true))).unwrap();
+    let mut pairs = set("backToBack", json!(true));
+
+    pairs["tilt"] = json!(15.0);
+    pairs["spacing"] = json!(3.5);
+    apply(&mut engine, &pairs).unwrap();
     assert_eq!(
         read(&engine, 13)["modules"],
         json!([[14, 15, 16], [22, 23, 24]])
