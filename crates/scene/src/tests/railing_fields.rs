@@ -12,10 +12,13 @@ use serde_json::{Value, json};
 
 use super::balconies::balcony;
 use super::module_types::datasheet;
-use super::openings::{apply, read};
+use super::openings::{apply, read, refused};
 use super::placed;
 use super::roof_chimneys::micro;
-use crate::{Engine, Id, ReadyRoof};
+use super::strings::{set, string};
+use super::wiring::{unwire, wire};
+use crate::modules::Side;
+use crate::{Code, Engine, Id, Landing, ReadyRoof};
 
 const BALCONY: u64 = 14;
 
@@ -124,4 +127,324 @@ fn a_module_on_a_railing_reads_back_a_vertical_plane_at_its_sides_outward_azimut
     assert!(planes[..7].iter().all(|&plane| plane == (90.0, 0.0)));
     assert!(planes[7..9].iter().all(|&plane| plane == (90.0, 90.0)));
     assert!(planes[9..].iter().all(|&plane| plane == (90.0, -90.0)));
+}
+
+fn row_on(side: &str, start: [f64; 2], end: [f64; 2]) -> Value {
+    json!({
+        "op": "layRow", "face": BALCONY, "side": side, "start": start, "end": end,
+        "orientation": "portrait"
+    })
+}
+
+fn across(engine: &Engine, id: u64) -> Value {
+    micro(&read(engine, id)["at"])
+}
+
+#[test]
+fn a_drag_lays_a_row_along_the_side_each_module_2_cm_past_the_last_from_its_floor() {
+    let mut engine = hung();
+
+    // Dragged along x at z 9.2, the front's across; the press centres the first module under it
+    // at 0.3 m, its corner on the whole centimetre at 0.1, and the 0.9 m drag holds 3 pitches.
+    let answer = apply(&mut engine, &row_on("front", [2.3, 9.2], [3.5, 9.5])).unwrap();
+
+    assert_eq!(answer.created, (15..=18).map(Id).collect::<Vec<_>>());
+    assert_eq!(
+        (16..=18).map(|id| across(&engine, id)).collect::<Vec<_>>(),
+        [0.1, 0.52, 0.94].map(|along| json!([along, 0.0]))
+    );
+
+    // The right side: across runs back from the front, so a press 0.3 m from it is across 0.3.
+    let tapped = apply(&mut engine, &row_on("right", [5.0, 8.9], [5.0, 8.9])).unwrap();
+
+    assert_eq!(tapped.created, [Id(19), Id(20)]);
+    assert_eq!(across(&engine, 20), json!([0.1, 0.0]));
+    super::reloads(&engine);
+}
+
+#[test]
+fn a_module_taller_than_the_railing_past_the_sides_end_or_over_another_is_refused_naming_them() {
+    let mut engine = hung();
+
+    // Type 13 is 0.8 m tall: a second balcony's railing 0.5 m high is too low for it.
+    apply(&mut engine, &balcony(8, 6.0, &json!({"railing": 0.5}))).unwrap();
+    assert_eq!(
+        apply(
+            &mut engine,
+            &json!({"op": "fillFace", "face": 15, "side": "front", "orientation": "portrait"})
+        ),
+        refused(Code::NoRoom, &[15])
+    );
+    assert_eq!(
+        apply(
+            &mut engine,
+            &json!({
+                "op": "layRow", "face": 15, "side": "front", "start": [7.0, 9.2], "end": [7.0, 9.2],
+                "orientation": "portrait"
+            })
+        ),
+        refused(Code::OffRailing, &[17, 15])
+    );
+
+    // Past the front's far end: 2.95 m along a side 3 m long.
+    assert_eq!(
+        apply(&mut engine, &row_on("front", [4.95, 9.2], [4.95, 9.2])),
+        refused(Code::OffRailing, &[17, 14])
+    );
+
+    // Over another: 2 cm between two modules, never less.
+    apply(&mut engine, &row_on("front", [2.3, 9.2], [2.3, 9.2])).unwrap();
+    assert_eq!(
+        apply(&mut engine, &row_on("front", [2.4, 9.2], [2.4, 9.2])),
+        refused(Code::OverlappingModule, &[18, 17])
+    );
+    // Not on a balcony at all: a wall item that is none, or an id the scene lacks.
+    assert_eq!(
+        apply(
+            &mut engine,
+            &json!({
+                "op": "layRow", "face": 2, "side": "front", "start": [0.0, 0.0], "end": [0.0, 0.0]
+            })
+        ),
+        refused(Code::WrongKind, &[2])
+    );
+    assert_eq!(
+        apply(
+            &mut engine,
+            &json!({
+                "op": "layRow", "face": 999, "side": "front", "start": [0.0, 0.0], "end": [0.0, 0.0]
+            })
+        ),
+        refused(Code::UnknownId, &[999])
+    );
+}
+
+#[test]
+fn a_landing_is_where_a_tap_on_the_side_would_lay_its_module_and_edits_nothing() {
+    let engine = hung();
+    let before = engine.save().unwrap();
+    let landed = |side, at: [f64; 2]| {
+        let asked = Landing {
+            face: Id(BALCONY),
+            side: Some(side),
+            at,
+            orientation: None,
+        };
+
+        micro(&serde_json::to_value(engine.landing(&asked).unwrap()).unwrap())
+    };
+
+    assert_eq!(
+        landed(Side::Front, [2.3, 9.2]),
+        micro(&json!({
+            "corner": [2.1, 2.8, 9.22], "across": [0.4, 0.0, 0.0], "up": [0.0, 0.8, 0.0]
+        }))
+    );
+    // Past the side's end: where it would land, and why it would not.
+    assert_eq!(
+        landed(Side::Front, [4.95, 9.2])["refused"],
+        json!({"code": "off_railing", "ids": [14]})
+    );
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
+fn modules_move_along_their_side_and_never_leave_it() {
+    let mut engine = hung();
+
+    apply(&mut engine, &row_on("front", [2.3, 9.2], [2.3, 9.2])).unwrap();
+
+    // 0.5 m along x and 0.7 m out: only the way along the side counts, and the module keeps its
+    // floor.
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [16], "offset": [0.5, 0.7]}),
+    )
+    .unwrap();
+    assert_eq!(across(&engine, 16), json!([0.6, 0.0]));
+
+    // Along a side that runs out from the wall, the way out counts instead.
+    apply(&mut engine, &row_on("left", [2.0, 8.3], [2.0, 8.3])).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [18], "offset": [-0.9, 0.3]}),
+    )
+    .unwrap();
+    assert_eq!(across(&engine, 18), json!([0.4, 0.0]));
+
+    // Past an end it is refused, and nothing moves.
+    let before = engine.save().unwrap();
+
+    assert_eq!(
+        apply(
+            &mut engine,
+            &json!({"op": "move", "ids": [16], "offset": [9.0, 0.0]})
+        ),
+        refused(Code::OffRailing, &[16, 14])
+    );
+    assert_eq!(engine.save().unwrap(), before);
+}
+
+#[test]
+fn modules_on_a_railing_are_wired_unwired_and_run_their_line_straight_down() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+    apply(&mut engine, &string("Brüstung")).unwrap();
+    apply(
+        &mut engine,
+        &json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": "inverter", "device": 7},
+            "place": {"part": 2, "edge": 8, "offset": 0.5}
+        }),
+    )
+    .unwrap();
+
+    // Wired by hand into string 23, its plane is the railing's: vertical, facing south.
+    apply(&mut engine, &set(23, "device", &json!(7))).unwrap();
+
+    let wired = apply(&mut engine, &wire(&[17, 16], &json!(23))).unwrap();
+
+    assert_eq!(read(&engine, 23)["modules"], json!([17, 16]));
+    let strings = json!(engine.strings());
+
+    assert_eq!(
+        (strings[0]["tilt"].as_f64(), strings[0]["azimuth"].as_f64()),
+        (Some(90.0), Some(0.0))
+    );
+
+    // Its line runs from its first module's middle straight down to the ground.
+    let [line] = wired
+        .lines
+        .iter()
+        .map(|line| json!(line))
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    let run: Vec<[f64; 3]> = line["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|at| [0, 1, 2].map(|axis| at[axis].as_f64().unwrap()))
+        .collect();
+
+    assert!(run.len() >= 2, "{run:?}");
+    assert!((run[0][0] - 2.62).abs() < 1e-9 && (run[0][1] - 3.2).abs() < 1e-9);
+    assert!((run[0][2] - 9.22).abs() < 1e-9);
+    assert_eq!((run[1][0], run[1][2]), (run[0][0], run[0][2]));
+    assert!((run[1][1] - 0.02).abs() < 1e-9);
+
+    apply(&mut engine, &unwire(&[17, 16])).unwrap();
+    assert_eq!(read(&engine, 23)["modules"], json!([]));
+}
+
+#[test]
+fn auto_stringing_takes_a_railing_side_as_it_takes_a_face() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+
+    let strung = apply(
+        &mut engine,
+        &json!({"op": "autoString", "face": BALCONY, "side": "front"}),
+    )
+    .unwrap();
+    let [made] = strung.created[..] else {
+        panic!("one string: {:?}", strung.created)
+    };
+
+    assert_eq!(
+        read(&engine, made.0)["modules"],
+        json!([16, 17, 18, 19, 20, 21, 22])
+    );
+}
+
+fn resized(handle: &str, value: f64) -> Value {
+    json!({"op": "resize", "id": BALCONY, "handle": handle, "value": value})
+}
+
+fn ids(of: &[u64]) -> Vec<Id> {
+    of.iter().copied().map(Id).collect()
+}
+
+#[test]
+fn a_balcony_moved_carries_its_field() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [BALCONY], "offset": [1.0, 0.0], "up": -0.5}),
+    )
+    .unwrap();
+
+    assert_eq!(micro(&read(&engine, 16)["corner"]), json!([3.0, 2.3, 9.22]));
+    assert_eq!(engine.unplaced().unwrap(), []);
+}
+
+#[test]
+fn a_balcony_made_narrower_shallower_or_lower_flags_the_modules_that_no_longer_fit() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+    apply(&mut engine, &fill("left")).unwrap();
+
+    // 2 m wide: the front's modules from 1.68 m on reach past its end.
+    apply(&mut engine, &resized("width", 2.0)).unwrap();
+    assert_eq!(engine.unplaced().unwrap(), ids(&[20, 21, 22]));
+    engine.undo().unwrap();
+    assert_eq!(engine.unplaced().unwrap(), []);
+
+    // 0.6 m out: the left's second module reaches to 0.82 m.
+    apply(&mut engine, &resized("depth", 0.6)).unwrap();
+    assert_eq!(engine.unplaced().unwrap(), ids(&[25]));
+    engine.undo().unwrap();
+
+    // A railing 0.7 m high is lower than every module, 0.8 m; a railing of 0 holds none.
+    apply(&mut engine, &resized("railing", 0.7)).unwrap();
+    assert_eq!(
+        engine.unplaced().unwrap(),
+        ids(&[16, 17, 18, 19, 20, 21, 22, 24, 25])
+    );
+    assert_eq!(read(&engine, 16)["needsNewPlace"], json!(true));
+    engine.undo().unwrap();
+    apply(&mut engine, &resized("railing", 0.0)).unwrap();
+    assert_eq!(
+        engine.unplaced().unwrap(),
+        ids(&[16, 17, 18, 19, 20, 21, 22, 24, 25])
+    );
+    assert_eq!(read(&engine, 15)["needsNewPlace"], json!(true));
+    super::reloads(&engine);
+}
+
+#[test]
+fn a_balcony_deleted_leaves_its_field_needing_a_new_place_and_a_copy_leaves_it_out() {
+    let mut engine = hung();
+
+    apply(&mut engine, &fill("front")).unwrap();
+
+    let copy = apply(&mut engine, &json!({"op": "duplicate", "ids": [BALCONY]})).unwrap();
+
+    assert_eq!(copy.created, [Id(23)]);
+    assert_eq!(
+        engine
+            .elements()
+            .iter()
+            .filter(|element| element.kind == crate::Kind::ModuleField)
+            .count(),
+        1
+    );
+
+    apply(&mut engine, &json!({"op": "delete", "ids": [BALCONY]})).unwrap();
+    assert_eq!(
+        engine.unplaced().unwrap(),
+        ids(&[16, 17, 18, 19, 20, 21, 22])
+    );
+    assert_eq!(read(&engine, 15)["needsNewPlace"], json!(true));
+    super::reloads(&engine);
+
+    // The field and its modules are deleted as any: by the field's id.
+    apply(&mut engine, &json!({"op": "delete", "ids": [15]})).unwrap();
+    assert_eq!(engine.unplaced().unwrap(), []);
 }
