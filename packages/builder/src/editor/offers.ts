@@ -130,9 +130,7 @@ export class Offers {
   offers(offered: Offered): boolean {
     const { shown } = this.#reach.picks;
 
-    // A rack field is added at a face spot only.
-    if (isAddingRoofItem(offered))
-      return shown.faceSpot !== undefined || (offered !== ADD_RACK && this.roofItems);
+    if (isAddingRoofItem(offered)) return this.#roofItemOffered(offered);
 
     if (isFaceModuling(offered)) return faceActedOn(shown.menu, this.#reach) !== undefined;
 
@@ -145,6 +143,14 @@ export class Offers {
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
       : shown.wallSpot !== undefined || this.openings;
+  }
+
+  /** A roof item is offered at a face spot, or from the add list where a face is selected; a rack
+   * field at a face spot only. */
+  #roofItemOffered(offered: AddingRoofItem): boolean {
+    return (
+      this.#reach.picks.shown.faceSpot !== undefined || (offered !== ADD_RACK && this.roofItems)
+    );
   }
 
   /** Adds what `offered` names, chosen from the `menu` or from an add list. */

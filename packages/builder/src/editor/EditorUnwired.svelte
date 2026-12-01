@@ -1,8 +1,8 @@
 <!--
   The foot of the Strings level (ADR 35 *The Strings group*, *Auto-stringing*, #960): a last row
-  that counts the unwired modules and selects them, and for each roof face that holds some,
-  by its number on the Modules level, "automatisch verdrahten", one undo step; then a row counting
-  the optimizers on such modules, with the limits they are over beneath (ADR 34).
+  that counts the unwired modules and selects them, and for each roof face or rack field that
+  holds some, by its number on the Modules level, "automatisch verdrahten", one undo step; then a
+  row counting the optimizers on such modules, with the limits they are over beneath (ADR 34).
 -->
 <script lang="ts">
   import Cable from "@lucide/svelte/icons/cable";
@@ -29,7 +29,7 @@
     {m.editor_wire_unwired({ count: wiring.unwired.length })}
   </Button>
 {/if}
-{#each wiring.unwiredFaces as { face, number, modules } (face)}
+{#each wiring.unwiredFaces as { face, number, modules, rack } (face)}
   <Button
     variant="outline"
     size="sm"
@@ -39,7 +39,7 @@
     }}
   >
     <Cable />
-    {m.editor_wire_auto_face({ number, count: modules })}
+    {(rack ? m.editor_wire_auto_rack : m.editor_wire_auto_face)({ number, count: modules })}
   </Button>
 {/each}
 {#if wiring.unstrungOptimizers.length > 0}

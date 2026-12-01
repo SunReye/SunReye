@@ -401,6 +401,7 @@
   "editor_strings_unstrung_optimizers": "{count} optimizers on modules in no string",
   "editor_wire_unwired_select": "Select the modules in no string",
   "editor_wire_auto_face": "Auto-string roof face {number} ({count} modules)",
+  "editor_wire_auto_rack": "Auto-string rack field {number} ({count} modules)",
   "editor_refusal_modules_left_over": "These modules are left over: the type serves another number per device.",
   "editor_refusal_module_has_device": "These modules already have an optimizer or a micro-inverter.",
   "editor_refusal_module_wired": "These modules are in a string: unwire them first.",

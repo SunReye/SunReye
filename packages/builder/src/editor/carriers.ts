@@ -28,3 +28,12 @@ export function carriersOf(
     return value?.kind === "moduleField" ? [value.carrier] : [];
   });
 }
+
+/** The rack fields among `fields`, as `engine` reads them. */
+export function rackFieldsOf(engine: Pick<Engine, "read">, fields: readonly Id[]): ReadonlySet<Id> {
+  const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
+
+  if (reading === undefined || "refused" in reading) return new Set();
+
+  return new Set(fields.filter((field) => reading.derived.get(field)?.kind === "rackField"));
+}

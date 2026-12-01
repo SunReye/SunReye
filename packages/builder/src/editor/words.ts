@@ -5,7 +5,7 @@ import type { RailingSide } from "@sunreye/scene";
 import type { Locale } from "../paraglide/runtime.js";
 import type { Why } from "./menu.ts";
 import type { Unkept } from "./session.ts";
-import type { FaceCount } from "./strings.ts";
+import type { FaceCount } from "./face-counts.ts";
 
 const WORDS = {
   above_wall_top: m.editor_refusal_above_wall_top,
