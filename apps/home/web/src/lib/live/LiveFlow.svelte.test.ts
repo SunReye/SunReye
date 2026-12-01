@@ -1,6 +1,8 @@
 // The dashboard's flow lines with the live power (#985): fed ticks keep the scene drawing while a
 // line carries power, a tick that leaves every line resting stops it, and a tick that changes no
-// line draws nothing. Frames are counted on the composer, on the test's fake clock.
+// line draws nothing. Frames are counted on the composer, on the test's fake clock. An equipment
+// object whose device the plant lacks is not drawn (#982).
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the engine's lines and the plant's devices, read in place. */
 import "../../app.css";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
@@ -88,4 +90,53 @@ test("a line carrying power keeps the scene drawing; resting, or an unchanged ti
   played();
 
   expect(frames().frames).toBe(0);
+});
+
+/** The inverter's line carrying 4.8 kW, whatever the plant hands over. */
+const flowing = (lines: readonly FlowLine[]): LiveLines => ({
+  states: lineFlows(lines, {
+    values: { 1: { "inverter.power": 4800 } },
+    devices: new Set([1]),
+    sceneStrings: {},
+    ceiling: 10_000,
+  }),
+  still: false,
+});
+
+/** The meshes each frame draws while the inverter's line flows, the plant handing over `plant`,
+ * or none. */
+async function meshesEachFrame(plant?: ReadonlySet<number>): Promise<number> {
+  const onready = vi.fn<() => void>();
+
+  const shown = await render(LiveScene, {
+    wasm,
+    document: equipped(),
+    plant,
+    flows: flowing,
+    onready,
+  });
+
+  await settle(() => onready.mock.calls.length > 0);
+
+  const frames = watched();
+
+  // The first frames after the scene shows may redraw its shadows: what follows is steady.
+  played();
+  frames();
+  played();
+
+  const { frames: drawn, meshes } = frames();
+
+  await shown.unmount();
+
+  return meshes / drawn;
+}
+
+test("an equipment object of a device the plant lacks is not drawn; with no plant, every one is", async () => {
+  const handed = await meshesEachFrame(new Set([1]));
+  const lacking = await meshesEachFrame(new Set([2]));
+
+  expect(lacking).toBeLessThan(handed);
+  // Devices that could not be read hide nothing.
+  expect(await meshesEachFrame()).toBe(handed);
 });

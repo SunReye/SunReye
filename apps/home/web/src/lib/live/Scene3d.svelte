@@ -7,6 +7,7 @@
 
   let {
     layout,
+    plant,
     locked,
     connected,
     body,
@@ -15,6 +16,9 @@
     onerror,
   }: {
     layout: SceneLayout;
+    /** The plant's devices by id, as they are read; none where they cannot be. The scene waits for
+     * them, so that an equipment object of a device the plant lacks never shows. */
+    plant: Promise<ReadonlySet<number> | undefined>;
     locked: boolean;
     /** The loadpoints reporting a connected vehicle. */
     connected: readonly number[];
@@ -31,12 +35,13 @@
    * told. */
   async function load() {
     try {
-      const [{ default: LiveScene }, wasm] = await Promise.all([
+      const [{ default: LiveScene }, wasm, devices] = await Promise.all([
         import("./LiveScene.svelte"),
         fetchWasm(),
+        plant,
       ]);
 
-      return { LiveScene, wasm };
+      return { LiveScene, wasm, devices };
     } catch {
       onerror("failed");
 
@@ -49,10 +54,11 @@
 <div class="size-full">
   {#await load() then scene}
     {#if scene !== null}
-      {@const { LiveScene, wasm } = scene}
+      {@const { LiveScene, wasm, devices } = scene}
       <LiveScene
         {wasm}
         document={layout.document}
+        plant={devices}
         {locked}
         {connected}
         {body}

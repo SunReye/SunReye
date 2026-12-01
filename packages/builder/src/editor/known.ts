@@ -27,8 +27,9 @@ export class Known {
   readonly #engine: Pick<Engine, "elements" | "read">;
   /** The list as last read, and by id; none once an answer may have changed it. */
   #listed: Listed | undefined;
-  /** The devices the host hands over: an equipment object of another is gone. */
-  plant: readonly PlantDevice[] = [];
+  /** The devices the host hands over: an equipment object of another is gone. None handed over
+   * knows every device, as a host that could not read its plant. */
+  plant: readonly PlantDevice[] | undefined;
   #unwell = NOBODY;
 
   constructor(engine: Pick<Engine, "elements" | "read">) {
@@ -95,7 +96,8 @@ export class Known {
       return values?.kind === "equipment" && values.needsNewPlace;
     };
 
-    const handed = ({ device }: Element): boolean => this.plant.some(({ id }) => id === device);
+    const handed = ({ device }: Element): boolean =>
+      this.plant?.some(({ id }) => id === device) ?? true;
 
     return {
       flagged: objects.filter((each) => placeless(each)).map(({ id }) => id),
