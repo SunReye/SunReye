@@ -11,13 +11,13 @@ import { frameOf, type Canvas } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
-import { FlowDraw } from "./flow-draw.ts";
+import { FlowDraw, type Flowing, type Pacer } from "./flow-draw.ts";
 import { Marks, type Look } from "./marks.ts";
 import { Model } from "./model.ts";
 import { Parking, type Garaged } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
 
-export type { Look };
+export type { Flowing, Look };
 
 const NONE: readonly never[] = [];
 
@@ -28,8 +28,8 @@ export class Renderer {
   readonly #handles = new Handles();
   readonly #drawings = new Drawings();
   /** The flow lines, drawn in the editor only: the dashboard moves its own (#985). */
-  readonly #flows = new FlowDraw();
-  readonly #edited: boolean;
+  /** The flow lines: as they stand in the editor, moving with the live power on a scene shown. */
+  readonly #flows: FlowDraw;
   readonly #marks = new Marks(this.#model.solids, this.#model.modules, [
     this.#drawings.group,
     this.#handles.group,
@@ -44,14 +44,21 @@ export class Renderer {
   /** While a drag runs: its next preview is due, and the picture it stands on is not refined. */
   #dragging = false;
 
-  /** A renderer on `canvas`: of a scene `edited`, or of one only `shown`, which is drawn under
-   * the camera effects the editor leaves off (ADR 32 *Editor look*). */
-  constructor(canvas: HTMLCanvasElement, use: "edited" | "shown" = "edited") {
-    this.#edited = use === "edited";
+  /** A renderer on `canvas`: of a scene `edited`, or of one only shown, which is drawn under
+   * the camera effects the editor leaves off (ADR 32 *Editor look*), its flow lines moving with
+   * the live power at the pace of `use`, what judges their loop. */
+  constructor(canvas: HTMLCanvasElement, use: "edited" | Pacer = "edited") {
+    const edited = use === "edited";
+
+    this.#flows = edited ? new FlowDraw() : new FlowDraw(undefined, use);
+
+    // Shown, a line rests until the first live tick says otherwise.
+    if (!edited) this.#flows.live(new Map(), false);
+
     this.#stage = new Stage(
       canvas,
       this.#lens.aim(),
-      use === "edited",
+      edited,
       () => {
         this.#ask();
       },
@@ -78,7 +85,7 @@ export class Renderer {
 
     this.#parking.learn(answer);
 
-    if (this.#edited) this.#flows.show(answer.lines);
+    this.#flows.show(answer.lines);
 
     this.#drawings.learn(answer);
     this.#drawings.draw(this.#model.solids.values(), this.#traced);
@@ -137,6 +144,12 @@ export class Renderer {
 
   /** Fits the picture to its canvas; the studio draws at the screen's pixel ratio and its 3D
    * quality's. */
+  /** Each flow line's live state by what it runs from; `still`: nothing travels. A tick that
+   * changes no line draws nothing. */
+  flow(states: ReadonlyMap<number, Flowing>, still: boolean): void {
+    if (this.#flows.live(states, still)) this.#ask();
+  }
+
   resize({ width, height }: Canvas): void {
     this.#stage.studio.setSize(width, height);
     this.#lens.resize(width / height);
@@ -167,7 +180,11 @@ export class Renderer {
         return;
       }
 
+      const moving = this.#flows.advance(now);
+
       this.#stage.draw();
+
+      if (moving) this.#ask();
     });
   }
 }

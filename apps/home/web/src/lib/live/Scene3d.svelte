@@ -1,6 +1,7 @@
 <script lang="ts">
   // The glue crate's release build, which the SPA build makes first (ADR 2).
-  import type { SceneFailure } from "@sunreye/builder";
+  import type { LiveLines, SceneFailure } from "@sunreye/builder";
+  import type { FlowLine } from "@sunreye/scene";
   import { fetchWasm } from "@sunreye/builder/canvas";
   import type { SceneLayout } from "./dashboard.ts";
 
@@ -9,6 +10,7 @@
     locked,
     connected,
     body,
+    flows,
     onready,
     onerror,
   }: {
@@ -18,6 +20,8 @@
     connected: readonly number[];
     /** Reads an uploaded car body. */
     body: (id: string) => Promise<ArrayBuffer | undefined>;
+    /** Each flow line's live state, by what it runs from. */
+    flows: (lines: readonly FlowLine[]) => LiveLines;
     /** The first frame is on screen and the scene has started to fade in. */
     onready: () => void;
     onerror: (reason: SceneFailure) => void;
@@ -52,6 +56,7 @@
         {locked}
         {connected}
         {body}
+        {flows}
         {onready}
         {onerror}
       />

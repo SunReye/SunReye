@@ -5,6 +5,7 @@
 export const SCENE = [
   "src/lib/dashboard/Hero.svelte.test.ts",
   "src/lib/editor/**/*.svelte.test.ts",
+  "src/lib/live/LiveFlow.svelte.test.ts",
   "src/lib/live/LiveScene.svelte.test.ts",
   "src/lib/scene/**/*.svelte.test.ts",
   // The layout step loads the editor.

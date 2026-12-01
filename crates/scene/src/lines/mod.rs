@@ -23,8 +23,24 @@ use route::Ground;
 pub struct Line {
     pub from: Id,
     pub to: Id,
+    /// What it runs from, and that one's device: what the host reads its live power by (#985).
+    pub kind: Source,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<u32>,
     pub current: Current,
     pub points: Vec<[f64; 3]>,
+}
+
+/// What a flow line runs from: a string, or an equipment object of a kind but the grid object.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(serde::Deserialize))]
+#[serde(rename_all = "camelCase")]
+pub enum Source {
+    String,
+    Inverter,
+    Battery,
+    Meter,
+    Wallbox,
 }
 
 /// Direct current, from modules and a hybrid's battery to their inverter, or alternating, from
@@ -64,7 +80,9 @@ pub fn of(scene: &Scene) -> Vec<Line> {
         let from = to.and_then(|_| ends::module(scene, &string.modules, &mut roofs));
 
         if let Some((to, from)) = to.zip(from) {
-            lines.push(line((string.id, &from), to, Current::Dc, ground()));
+            let source = (string.id, Source::String, string.device);
+
+            lines.push(line(source, &from, (to, Current::Dc), ground()));
         }
     }
 
@@ -72,17 +90,19 @@ pub fn of(scene: &Scene) -> Vec<Line> {
         let hybrid = (object.kind == EquipmentKind::Battery)
             .then(|| inverter(object.device))
             .flatten();
-        let (to, current) = match object.kind {
+        let (to, current, kind) = match object.kind {
             EquipmentKind::Grid => continue,
-            EquipmentKind::Battery if hybrid.is_some() => (hybrid, Current::Dc),
-            EquipmentKind::Inverter
-            | EquipmentKind::Battery
-            | EquipmentKind::Meter
-            | EquipmentKind::Wallbox => (grid, Current::Ac),
+            EquipmentKind::Battery if hybrid.is_some() => (hybrid, Current::Dc, Source::Battery),
+            EquipmentKind::Battery => (grid, Current::Ac, Source::Battery),
+            EquipmentKind::Inverter => (grid, Current::Ac, Source::Inverter),
+            EquipmentKind::Meter => (grid, Current::Ac, Source::Meter),
+            EquipmentKind::Wallbox => (grid, Current::Ac, Source::Wallbox),
         };
 
         if let Some(to) = to {
-            lines.push(line((object.id, &object.end), to, current, ground()));
+            let source = (object.id, kind, object.device);
+
+            lines.push(line(source, &object.end, (to, current), ground()));
         }
     }
 
@@ -121,8 +141,14 @@ pub fn between(before: &[Line], after: &[Line]) -> Vec<Line> {
     lines
 }
 
-/// The line from `end` of `from` to `to`: down from it, along the ground and up to the other.
-fn line((from, end): (Id, &End), to: &Object, current: Current, ground: &Ground) -> Line {
+/// The line from `end` of what `source` names, its id, kind and device, to `to`: down from it,
+/// along the ground and up to the other.
+fn line(
+    (from, kind, device): (Id, Source, Option<u32>),
+    end: &End,
+    (to, current): (&Object, Current),
+    ground: &Ground,
+) -> Line {
     let (start, finish) = (stepped(end, ground), stepped(&to.end, ground));
     let along = ground.route(start.ground, finish.ground);
     let mut points: Vec<[f64; 3]> = Vec::new();
@@ -141,6 +167,8 @@ fn line((from, end): (Id, &End), to: &Object, current: Current, ground: &Ground)
     Line {
         from,
         to: to.id,
+        kind,
+        device,
         current,
         points,
     }

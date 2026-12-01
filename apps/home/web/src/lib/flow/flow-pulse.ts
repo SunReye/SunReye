@@ -3,6 +3,9 @@
 import { CEILING_FLOOR_W } from "./ceiling.ts";
 import type { Direction } from "./schematic.ts";
 
+/** Watts either side of zero a reading counts as no flow: `power-graph.ts`'s dead band. */
+export const DEAD_BAND_W = 0.5;
+
 /** Total power the plant is moving right now: what the ceiling is fed. */
 export function throughputWatts(
   segments: readonly { readonly flow: Direction; readonly value?: number | undefined }[],

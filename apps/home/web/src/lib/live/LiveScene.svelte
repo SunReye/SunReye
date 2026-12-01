@@ -1,10 +1,12 @@
 <!--
   The dashboard's 3D scene (ADR 35 Live dashboard, #931): the saved house, shown and never edited.
-  A car parks on each car place whose loadpoint reports a connected vehicle (#951); the other live
-  values (string glow, chips, the sun and the weather) return with #910 and #911.
+  A car parks on each car place whose loadpoint reports a connected vehicle (#951), and the flow
+  lines move with the live power as `flows` reads it (#985); the other live values (string glow,
+  chips, the sun and the weather) return with #910 and #911.
 -->
 <script lang="ts">
-  import { SceneView, type SceneFailure } from "@sunreye/builder";
+  import { SceneView, type LiveLines, type SceneFailure } from "@sunreye/builder";
+  import type { FlowLine } from "@sunreye/scene";
   import { motion } from "@sunreye/builder/motion";
   import { m } from "../paraglide/messages.js";
 
@@ -14,6 +16,7 @@
     locked = false,
     connected = [],
     body,
+    flows,
     onready,
     onerror,
   }: {
@@ -27,6 +30,8 @@
     connected?: readonly number[];
     /** Reads an uploaded car body. */
     body?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
+    /** Each flow line's live state, by what it runs from. */
+    flows?: ((lines: readonly FlowLine[]) => LiveLines) | undefined;
     /** The first frame is on screen and the scene has started to fade in. */
     onready?: (() => void) | undefined;
     /** The scene could not be drawn. */
@@ -50,6 +55,7 @@
     {locked}
     {connected}
     {body}
+    {flows}
     onready={() => {
       ready = true;
       onready?.();

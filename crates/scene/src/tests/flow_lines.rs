@@ -279,3 +279,37 @@ fn a_line_runs_round_a_building_on_the_ground_never_through_its_outline() {
         "{line}"
     );
 }
+
+#[test]
+fn a_line_names_what_it_runs_from_and_its_device_for_the_host_to_map_live_power() {
+    let mut engine = strung();
+
+    apply(&mut engine, &super::strings::set(18, "device", &json!(7))).unwrap();
+    apply(&mut engine, &super::wiring::wire(&[15], &json!(18))).unwrap();
+    apply(&mut engine, &hung("battery", 7, 4.0)).unwrap();
+    apply(&mut engine, &hung("wallbox", 9, 6.0)).unwrap();
+
+    let sources: Vec<(Value, Value, Option<Value>)> = engine
+        .lines()
+        .iter()
+        .map(|line| {
+            let line = json!(line);
+
+            (
+                line["from"].clone(),
+                line["kind"].clone(),
+                line.get("device").cloned(),
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        sources,
+        [
+            (json!(18), json!("string"), Some(json!(7))),
+            (json!(19), json!("inverter"), Some(json!(7))),
+            (json!(20), json!("battery"), Some(json!(7))),
+            (json!(21), json!("wallbox"), Some(json!(9))),
+        ]
+    );
+}

@@ -60,6 +60,38 @@ pub(super) fn complete(
     Ok(strings.iter().all(|string| mapped.contains(&string.id)))
 }
 
+/// Each scene string of `document` mapped under its key to one of `strings`, by scene id: the
+/// core's string id a live view reads the string's power by (#985). None without a key.
+pub(super) fn scenes(
+    db: &Connection,
+    document: Option<&str>,
+    strings: &[PvString],
+) -> rusqlite::Result<BTreeMap<u64, u32>> {
+    let Some(key) = document
+        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
+        .and_then(|carried| carried.key)
+    else {
+        return Ok(BTreeMap::new());
+    };
+    let mut held = db.prepare("SELECT scene, string FROM layout_string_key WHERE key = ?1")?;
+    let pairs = held.query_map([key], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, u32>(1)?))
+    })?;
+    let mut scenes = BTreeMap::new();
+
+    for pair in pairs {
+        let (scene, string) = pair?;
+
+        if let Ok(scene) = u64::try_from(scene)
+            && strings.iter().any(|held| held.id == string)
+        {
+            scenes.insert(scene, string);
+        }
+    }
+
+    Ok(scenes)
+}
+
 /// `document` under a new key, each map entry of its old key copied to it: an editor still open
 /// on it holds the old key and its counter, so the scene ids a write-in issues go under a key it
 /// never names (ADR 34). A document without a key is as it was.
