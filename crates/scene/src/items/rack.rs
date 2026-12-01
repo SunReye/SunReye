@@ -47,13 +47,13 @@ pub struct Rack {
     pub spacing: f64,
     #[serde(default, skip_serializing_if = "portrait")]
     pub orientation: Orientation,
-    /// Rows in pairs back to back, east and west (#988): its rows run from its front back, each
-    /// pair's first row facing its azimuth's east, the second its west, their top edges meeting;
-    /// its spacing runs from one pair's east edge to the next's.
+    /// Rows in pairs back to back, west and east (#988): its rows run from its front back, each
+    /// pair's first row facing its azimuth's west, the second its east, their top edges meeting;
+    /// its spacing runs from one pair's west edge to the next's.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub back_to_back: bool,
     /// Its modules' ids, row by row from its front, each from its left (back to back, from its
-    /// right, each from its front); none at a place left
+    /// left, each from its front); none at a place left
     /// out.
     pub modules: Vec<Vec<Option<Id>>>,
 }
@@ -249,19 +249,19 @@ impl Rack {
         self.crowded(stance).then_some(Code::TooManyModules)
     }
 
-    /// Its rows about `centre` on `frame`: from its front left along its width, each row behind
-    /// the last; back to back, from its front right back along its length, each pair west of the
-    /// last.
+    /// Its rows about `centre` on `frame`, from its front left, the corner a resize keeps: along
+    /// its width, each row behind the last; back to back, back along its length, each pair east
+    /// of the last.
     pub fn rows(&self, frame: &Frame, centre: Flat) -> Rows {
         let pane = self.pane();
-        let [left, right, ..] = pane.footprint(frame, centre);
+        let [anchor, ..] = pane.footprint(frame, centre);
         let (sin, cos) = self.tilt.to_radians().sin_cos();
-        let (anchor, [across, up]) = if self.back_to_back {
-            (right, [[0.0, 1.0], [-1.0, 0.0]])
+        let axes = if self.back_to_back {
+            [[0.0, 1.0], [1.0, 0.0]]
         } else {
-            (left, [[1.0, 0.0], [0.0, 1.0]])
+            [[1.0, 0.0], [0.0, 1.0]]
         };
-        let [across, up] = [across, up].map(|own| pane.plan(frame, own));
+        let [across, up] = axes.map(|own| pane.plan(frame, own));
 
         Rows {
             anchor: [anchor[0], frame.height(anchor), anchor[1]],
@@ -269,6 +269,7 @@ impl Rack {
             up,
             slope: [up[0] * cos, sin, up[1] * cos],
             tilt: self.tilt,
+            pairs: self.back_to_back,
         }
     }
 }
@@ -286,9 +287,18 @@ pub struct Rows {
     /// A metre up a front row module's slope: x, y, z.
     slope: [f64; 3],
     tilt: f64,
+    /// Back to back: its rows run back from its front, so a pair's first row is drawn from its
+    /// far end to keep its face up.
+    pairs: bool,
 }
 
 impl Rows {
+    /// Whether a module of a pair's second row where `back`, else its first, runs against the
+    /// rows' way seen from its face: its lower left at its row's far end.
+    pub const fn mirrored(&self, back: bool) -> bool {
+        back != self.pairs
+    }
+
     /// A metre up the slope of a module facing its pair's second row where `back`, else its first.
     const fn slope(&self, back: bool) -> [f64; 3] {
         let [x, y, z] = self.slope;
@@ -339,7 +349,11 @@ impl Rows {
     /// The sides of a module of a pair's second row where `back`, from its lower left seen from
     /// its face, across its row and up its slope, `size` long each: x, y, z each.
     pub fn sides(&self, size: Flat, back: bool) -> [[f64; 3]; 2] {
-        let across = if back { -size[0] } else { size[0] };
+        let across = if self.mirrored(back) {
+            -size[0]
+        } else {
+            size[0]
+        };
 
         [
             [self.across[0] * across, 0.0, self.across[1] * across],

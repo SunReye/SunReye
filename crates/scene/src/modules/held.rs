@@ -413,7 +413,11 @@ impl Held<'_> {
             Lay::Sheet(sheet) => sheet.point(self.at, lift),
             Lay::Rack(rows) => {
                 let across = self.size().map_or(0.0, |[across, _]| across);
-                let right = if self.back { across } else { 0.0 };
+                let right = if rows.mirrored(self.back) {
+                    across
+                } else {
+                    0.0
+                };
 
                 rows.point([self.at[0] + right, self.at[1]], 0.0, lift, self.back)
             }

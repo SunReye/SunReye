@@ -204,7 +204,7 @@ fn a_rack_field_moved_across_its_setback_or_onto_a_roof_item_is_refused_and_a_dr
 }
 
 /// Rack field 13 back to back: spacing 3.5 m holds, across its 4.6 m width, one pair of rows
-/// running north along its length, three modules each: 14 to 16 facing east, 22 to 24 west.
+/// running north along its length, three modules each: 14 to 16 facing west, 22 to 24 east.
 fn back_to_back() -> Engine {
     let mut engine = racked();
 
@@ -240,9 +240,9 @@ fn a_rack_field_back_to_back_stands_its_rows_in_pairs_each_module_at_its_own_pla
     assert_eq!(read(&engine, 13)["backToBack"], json!(true));
     assert_eq!(grid(&engine), json!([[14, 15, 16], [22, 23, 24]]));
 
-    // The first row from the front right corner north, rising west; the second's low edge two
-    // depths west of it, its lower left seen from the west its northern end, rising east to
-    // meet the first's top.
+    // The first row from the front left corner north, rising east, its lower left seen from the
+    // west its northern end; the second's low edge two depths east of it, rising west to meet
+    // the first's top.
     let module = |id| {
         let read = micro(&read(&engine, id));
 
@@ -252,17 +252,17 @@ fn a_rack_field_back_to_back_stands_its_rows_in_pairs_each_module_at_its_own_pla
     assert_eq!(
         module(14),
         json!([
-            [7.3, 3.02, 6.155],
-            [0.0, 0.0, -1.134],
-            [-1.697_132, 0.454_745, 0.0]
+            [2.7, 3.02, 5.021],
+            [0.0, 0.0, 1.134],
+            [1.697_132, 0.454_745, 0.0]
         ])
     );
     assert_eq!(
         module(22),
         json!([
-            [3.905_737, 3.02, 5.021],
-            [0.0, 0.0, 1.134],
-            [1.697_132, 0.454_745, 0.0]
+            [6.094_263, 3.02, 6.155],
+            [0.0, 0.0, -1.134],
+            [-1.697_132, 0.454_745, 0.0]
         ])
     );
 
@@ -273,7 +273,7 @@ fn a_rack_field_back_to_back_stands_its_rows_in_pairs_each_module_at_its_own_pla
         .map(|module| (module.plane.tilt, module.plane.azimuth))
         .collect();
 
-    assert_eq!(planes, [[(15.0, -90.0); 3], [(15.0, 90.0); 3]].concat());
+    assert_eq!(planes, [[(15.0, 90.0); 3], [(15.0, -90.0); 3]].concat());
 }
 
 #[test]
@@ -294,11 +294,11 @@ fn a_rack_field_back_to_back_is_auto_strung_a_string_a_side_and_strung_by_hand_a
     apply(&mut engine, &string("Across")).unwrap();
     apply(&mut engine, &wire(&[16, 24], &json!(27))).unwrap();
 
-    // Allowed; its plane its first module's, east, each module reckoned at its own.
+    // Allowed; its plane its first module's, west, each module reckoned at its own.
     let listed = json!(engine.strings());
 
     assert_eq!(listed[0]["count"], json!(2));
-    assert_eq!(listed[0]["azimuth"].as_f64(), Some(-90.0));
+    assert_eq!(listed[0]["azimuth"].as_f64(), Some(90.0));
     super::reloads(&engine);
 }
 
@@ -458,4 +458,52 @@ fn a_rack_fields_recipe_changed_and_its_size_keep_the_micro_inverters_of_the_pla
     assert!(answer.deleted.contains(&Id(18)));
     assert_eq!(read(&engine, 14)["microInverter"], json!(23));
     super::reloads(&engine);
+}
+
+#[test]
+fn a_rack_field_back_to_back_sized_wider_gains_a_pair_its_modules_and_left_out_places_staying() {
+    let mut engine = back_to_back();
+
+    apply(&mut engine, &json!({"op": "delete", "ids": [15]})).unwrap();
+
+    let corner = |engine: &Engine| micro(&read(engine, 14))["corner"].clone();
+    let before = corner(&engine);
+
+    // 6.9 m holds a second pair 3.5 m east of the first.
+    let wider = json!({"op": "resize", "id": 13, "handle": "width", "value": 6.9});
+    let answer = apply(&mut engine, &wider).unwrap();
+
+    assert_eq!(answer.created.len(), 6);
+    assert_eq!(corner(&engine), before);
+    assert_eq!(
+        grid(&engine),
+        json!([[14, null, 16], [22, 23, 24], [25, 26, 27], [28, 29, 30]])
+    );
+}
+
+#[test]
+fn a_rack_field_turned_onto_a_roof_item_or_moved_onto_a_module_field_is_refused() {
+    let mut engine = racked();
+
+    // East of it, clear of x 7.3; an eighth of a turn either way swings a corner to x 8.15.
+    apply(&mut engine, &chimney([7.9, 4.0])).unwrap();
+
+    for angle in [45.0, -45.0] {
+        let turned = json!({"op": "rotate", "ids": [13], "centre": [5.0, 4.0], "angle": angle});
+
+        assert_eq!(
+            refused(&mut engine, &turned),
+            (Code::OverlappingRoofItem, vec![Id(13), Id(22)])
+        );
+    }
+
+    let mut engine = racked();
+    let tap = json!({"op": "layRow", "face": 11, "start": [9.0, 5.3], "end": [9.0, 5.3]});
+
+    apply(&mut engine, &tap).unwrap();
+
+    let moved = json!({"op": "move", "ids": [13], "offset": [1.5, 0.0]});
+
+    assert_eq!(refused(&mut engine, &moved).0, Code::OverlappingModule);
+    assert_eq!(read(&engine, 13)["centre"], json!([5.0, 4.0]));
 }

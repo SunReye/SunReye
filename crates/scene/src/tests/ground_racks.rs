@@ -273,7 +273,15 @@ fn a_ground_racks_recipe_is_set_its_modules_made_again_and_back_to_back() {
         .map(|module| module.plane.azimuth)
         .collect();
 
-    assert_eq!(planes, [-90.0, -90.0, -90.0, 90.0, 90.0, 90.0]);
+    assert_eq!(planes, [90.0, 90.0, 90.0, -90.0, -90.0, -90.0]);
+
+    // Sized wider to a second pair, the first stays where it stood.
+    let corner = |engine: &Engine| micro(&read(engine, 14))["corner"].clone();
+    let before = corner(&engine);
+    let wider = json!({"op": "resize", "id": 13, "handle": "width", "value": 6.9});
+
+    apply(&mut engine, &wider).unwrap();
+    assert_eq!(corner(&engine), before);
     assert_eq!(
         apply(&mut engine, &set("spacing", json!(2.0)))
             .unwrap_err()
