@@ -1,6 +1,7 @@
 // The dashboard's flow lines read live (#985, ADR 34, ADR 21): each line's power is its device's
-// live value, signed as ADR 4 signs it; its direction, colour, share and crossing time are the 2D
-// flow's for that power; no value is rest, a device the plant no longer has hides its line.
+// live value, signed as ADR 4 signs it; its direction, colour, width, brightness and crossing time
+// are the 2D flow's for that power; no value is rest. An inverter that reports the grid carries it
+// on its line to the grid, as a meter's does.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- fed values, read in place. */
 import { expect, test } from "bun:test";
 import type { FlowLine } from "@sunreye/scene";
@@ -31,16 +32,8 @@ const LINES = [
 /** A plant at 10 kW remembered peak. */
 const CEILING = 10_000;
 
-const read = (
-  values: Readonly<Record<string, Readonly<Record<string, number>>>>,
-  devices = [1, 2, 3, 4],
-) =>
-  lineFlows(LINES, {
-    values,
-    devices: new Set(devices),
-    sceneStrings: { "18": 7 },
-    ceiling: CEILING,
-  });
+const read = (values: Readonly<Record<string, Readonly<Record<string, number>>>>) =>
+  lineFlows(LINES, { values, sceneStrings: { "18": 7 }, ceiling: CEILING });
 
 test("each line runs with its device's power: towards the inverter, the grid, or what it charges", () => {
   const flows = read({
@@ -61,8 +54,8 @@ test("each line runs with its device's power: towards the inverter, the grid, or
     // Exporting runs to the grid, in the 2D flow's export colour.
     23: ["forward", "var(--e-export)"],
   });
-  // The 2D flow's pulse: half the remembered peak is half its share and crossing time.
-  expect([flows.get(18)?.share, flows.get(18)?.dur]).toEqual([0.5, 2.75]);
+  // The 2D flow's look: half the remembered peak is its width, brightness and crossing time.
+  expect(flows.get(18)).toMatchObject({ width: 3.5, opacity: 0.64, dur: 2.75 });
 });
 
 test("discharging and importing run the other way, importing in the grid's import colour", () => {
@@ -87,21 +80,22 @@ test("a line without a value, or within half a watt of none, rests", () => {
   ]);
 });
 
-test("a line of a device the plant no longer has is hidden", () => {
-  const flows = read({ 1: { "inverter.power": 4800 } }, [1]);
+test("an inverter that reports the grid carries it to the grid, coloured by import and export", () => {
+  const exporting = read({ 1: { "inverter.power": 4800, "grid.power": -2000 } });
+  const importing = read({ 1: { "inverter.power": 0, "grid.power": 1500 } });
 
-  expect([20, 21, 22, 23].map((from) => flows.get(from)?.way)).toEqual([
+  expect([exporting.get(20)?.way, exporting.get(20)?.colour]).toEqual([
     "forward",
-    "hidden",
-    "hidden",
-    "hidden",
+    "var(--e-export)",
   ]);
+  expect([importing.get(20)?.way, importing.get(20)?.colour]).toEqual(["back", "var(--e-import)"]);
+  // 2 kW of the peak's 10, as wide as the 2D flow draws it.
+  expect(exporting.get(20)?.width).toBe(2.6);
 });
 
 test("a string the core maps to no string of its own rests", () => {
   const flows = lineFlows([line(30, "string", 1)], {
     values: { 1: { "pv.string.power[7]": 5000 } },
-    devices: new Set([1]),
     sceneStrings: {},
     ceiling: CEILING,
   });

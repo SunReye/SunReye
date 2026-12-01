@@ -3,7 +3,7 @@
 // the editor's renderer draws it. A host that locks the camera keeps the pointers from it. The
 // connected cars park on their places once the host asks (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
-import { openEngine, type Engine, type FlowLine } from "@sunreye/scene";
+import { openEngine, type Engine, type FlowLine, type Id } from "@sunreye/scene";
 import { read, write } from "../kept.ts";
 import { motion } from "../motion/tier.svelte.ts";
 import { loadCar } from "./bodies.ts";
@@ -101,6 +101,7 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
   // No menu opens here, so a finger held is never a long press: a slow drag still turns the camera.
   const stops = [shown(editor, renderer, canvas, NO_ZONES), flown(editor, false)];
   let unwatch: (() => void) | undefined;
+  const hiding = hidingGone(engine.lines(), stored.plant);
 
   return {
     park: (connected, body) => {
@@ -112,7 +113,7 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
     },
     lines: () => engine.lines(),
     flow: (states, still) => {
-      renderer.flow(states, still);
+      renderer.flow(hiding(states), still);
     },
     lock: (locked) => {
       unwatch?.();
@@ -123,5 +124,27 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
 
       for (const stop of stops) stop();
     },
+  };
+}
+
+const HIDDEN: Flowing = { colour: "", way: "hidden", width: 0, opacity: 0, dur: 1 };
+
+/** What hides, in the states a host hands, the lines of `lines` whose device `plant` lacks,
+ * whatever it hands for them; none without a plant, which knows every device. The document is
+ * read once, so its lines stand. */
+function hidingGone(
+  lines: readonly FlowLine[],
+  plant: ReadonlySet<number> | undefined,
+): (states: ReadonlyMap<Id, Flowing>) => ReadonlyMap<Id, Flowing> {
+  const gone = lines.flatMap(({ from, device }) =>
+    plant !== undefined && device !== undefined && !plant.has(device) ? [from] : [],
+  );
+
+  return (states) => {
+    const handed = new Map(states);
+
+    for (const from of gone) handed.set(from, HIDDEN);
+
+    return handed;
   };
 }

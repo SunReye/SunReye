@@ -17,8 +17,9 @@ import LiveScene from "./LiveScene.svelte";
 
 const wasm = await fetchWasm();
 
-/** The harness's house with inverter 13 of device 1 on its south wall: one line, to the grid. */
-function equipped(): string {
+/** The harness's house with inverter 13 of device 1 on its south wall: one line, to the grid;
+ * with a `wallbox`, device 2's on the ground east of the house, a second. */
+function equipped(wallbox = false): string {
   const engine = openEngine(wasm);
 
   engine.load(HOUSE);
@@ -27,6 +28,16 @@ function equipped(): string {
     object: { kind: "equipment", equipment: "inverter", device: 1 },
     place: { part: 2, edge: 8, offset: 2 },
   });
+
+  const added = wallbox
+    ? engine.apply({
+        op: "add",
+        object: { kind: "equipment", equipment: "wallbox", device: 2 },
+        place: { ground: [8, 0] },
+      })
+    : undefined;
+
+  if (added !== undefined && "refused" in added) throw new TypeError(added.refused.code);
 
   const saved = engine.save();
 
@@ -55,7 +66,6 @@ test("a line carrying power keeps the scene drawing; resting, or an unchanged ti
     return {
       states: lineFlows(lines, {
         values: { 1: { "inverter.power": watts } },
-        devices: new Set([1]),
         sceneStrings: {},
         ceiling: 10_000,
       }),
@@ -92,25 +102,25 @@ test("a line carrying power keeps the scene drawing; resting, or an unchanged ti
   expect(frames().frames).toBe(0);
 });
 
-/** The inverter's line carrying 4.8 kW, whatever the plant hands over. */
+/** The inverter's line carrying 4.8 kW and the wallbox's charging at 3.7 kW, whatever the plant
+ * hands over. */
 const flowing = (lines: readonly FlowLine[]): LiveLines => ({
   states: lineFlows(lines, {
-    values: { 1: { "inverter.power": 4800 } },
-    devices: new Set([1]),
+    values: { 1: { "inverter.power": 4800 }, 2: { "ev.charge.power": 3700 } },
     sceneStrings: {},
     ceiling: 10_000,
   }),
   still: false,
 });
 
-/** The meshes each frame draws while the inverter's line flows, the plant handing over `plant`,
- * or none. */
-async function meshesEachFrame(plant?: ReadonlySet<number>): Promise<number> {
+/** What each frame draws while the wallbox's line flows, the plant handing over `plant`, or
+ * none: its meshes, and its lines' instanced draws. */
+async function eachFrame(plant?: ReadonlySet<number>): Promise<readonly [number, number]> {
   const onready = vi.fn<() => void>();
 
   const shown = await render(LiveScene, {
     wasm,
-    document: equipped(),
+    document: equipped(true),
     plant,
     flows: flowing,
     onready,
@@ -119,24 +129,29 @@ async function meshesEachFrame(plant?: ReadonlySet<number>): Promise<number> {
   await settle(() => onready.mock.calls.length > 0);
 
   const frames = watched();
+  const lines = vi.spyOn(WebGL2RenderingContext.prototype, "drawElementsInstanced");
 
   // The first frames after the scene shows may redraw its shadows: what follows is steady.
   played();
   frames();
+  lines.mockClear();
   played();
 
   const { frames: drawn, meshes } = frames();
+  const instanced = lines.mock.calls.length;
 
+  lines.mockRestore();
   await shown.unmount();
 
-  return meshes / drawn;
+  return [meshes / drawn, instanced / drawn];
 }
 
-test("an equipment object of a device the plant lacks is not drawn; with no plant, every one is", async () => {
-  const handed = await meshesEachFrame(new Set([1]));
-  const lacking = await meshesEachFrame(new Set([2]));
+test("an object of a device the plant lacks is not drawn, nor its line; with no plant, every one is", async () => {
+  const lacking = await eachFrame(new Set([2]));
+  const handed = await eachFrame(new Set([1, 2]));
 
-  expect(lacking).toBeLessThan(handed);
+  expect(lacking[0]).toBeLessThan(handed[0]);
+  expect(lacking[1]).toBeLessThan(handed[1]);
   // Devices that could not be read hide nothing.
-  expect(await meshesEachFrame()).toBe(handed);
+  expect(await eachFrame()).toEqual(handed);
 });
