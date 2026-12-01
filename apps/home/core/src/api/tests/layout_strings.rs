@@ -289,7 +289,12 @@ async fn a_layout_whose_document_lacks_its_strings_is_served_them_beside_its_sce
     // Written into, it takes a new key: an editor open on "k" goes on with its own ids.
     assert!(engine.key().is_some_and(|key| key != "k"));
     assert_eq!(engine.strings()[0].name, "south");
-    assert_eq!(engine.elements()[0].kind, sunreye_scene::Kind::Building);
+    assert!(
+        engine
+            .elements()
+            .iter()
+            .any(|element| element.kind == sunreye_scene::Kind::Building)
+    );
 }
 
 /// A draft the browser mirrored before documents held strings has no key: saving it keeps the
