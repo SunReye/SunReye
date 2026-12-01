@@ -441,7 +441,7 @@ Modules of one module type on one carrier grouped as one object, made by a fill 
 _Avoid_: Module grid, array, panel layout
 
 **Carrier**:
-What a module field lies on: a roof face, or one side of a balcony's railing.
+What a module field lies on: a roof face, or one side of a balcony's railing. A rack field has none: it stands on a level roof face or on level ground and holds its modules itself.
 _Avoid_: Surface, mount, host
 
 **Mode**:
@@ -525,7 +525,7 @@ What a roof face is covered with: tiles, slate, sheet metal, bitumen or glass; u
 _Avoid_: Roofing, material, Eindeckung
 
 **Rack field**:
-Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; its modules are wired like any other and never moved one by one. Its rows cast shade, on each other and on what stands behind them; its frame casts none.
+Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; it is moved, turned and sized as a whole, its modules are wired like any other and never moved one by one. German UI: Gestellfeld. Its rows cast shade, on each other and on what stands behind them; its frame casts none.
 _Avoid_: Ground mount, elevation, substructure, Aufständerung
 
 **Left-out place**:

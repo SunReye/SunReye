@@ -80,3 +80,18 @@ test("on a phone a rack field's inspector level opens in the pulled-up sheet wit
     .element(page.getByRole("textbox", { name: "Reihenabstand", exact: true }))
     .toBeVisible();
 });
+
+test('on a phone "+" offers a rack field on the ground; one chosen is added and the sheet closes', async () => {
+  await opened(stored(TYPED));
+  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
+
+  const surroundings = page.getByRole("region", { name: "Zur Umgebung hinzufügen" });
+
+  await userEvent.click(surroundings.getByRole("button", { name: "Gestellfeld" }));
+  await expect.element(surroundings).not.toBeInTheDocument();
+
+  await userEvent.click(grip());
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .toBeVisible();
+});
