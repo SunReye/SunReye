@@ -25,7 +25,11 @@ fn a_deleted_building_goes_with_all_it_is_made_of() {
     let answer = apply(&mut engine, &[1]).unwrap();
 
     assert_eq!(answer.deleted, (1..=11).map(Id).collect::<Vec<_>>());
-    assert_eq!(answer.changed, crate::Reading::default());
+    // Only the grid object, which stands by the first building that is left.
+    assert_eq!(
+        answer.changed.meshes.keys().copied().collect::<Vec<_>>(),
+        [Id(0)]
+    );
     // The other building is as it was.
     assert_eq!(engine.read(&[Id(12)]), {
         let mut both = drawn();
@@ -41,7 +45,7 @@ fn a_deleted_part_takes_its_wall_line_along_and_the_last_one_its_building() {
     let mut engine = drawn();
     let answer = apply(&mut engine, &[2]).unwrap();
 
-    assert_eq!(answer.deleted, (1..=11).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.deleted, (0..=11).map(Id).collect::<Vec<_>>());
     assert_eq!(engine.save().unwrap(), EMPTY);
 }
 
@@ -115,7 +119,8 @@ fn a_deleted_edge_opens_its_wall_line_and_the_part_goes_leaving_lines() {
     let mut engine = drawn();
     let answer = apply(&mut engine, &[9]).unwrap();
 
-    assert_eq!(answer.deleted, [2, 9, 11].map(Id));
+    // No part is left: the grid object goes too.
+    assert_eq!(answer.deleted, [0, 2, 9, 11].map(Id));
     // The walls under the edges that stay are no longer there to draw.
     assert_eq!(
         answer.changed.meshes,
@@ -151,7 +156,7 @@ fn elements_deleted_together_with_what_they_are_of_go_once() {
 
     assert_eq!(
         apply(&mut engine, &[5, 11, 1, 9]).unwrap().deleted,
-        (1..=11).map(Id).collect::<Vec<_>>()
+        (0..=11).map(Id).collect::<Vec<_>>()
     );
     assert_eq!(engine.save().unwrap(), EMPTY);
 }

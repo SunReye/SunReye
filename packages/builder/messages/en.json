@@ -448,6 +448,7 @@
   "editor_circuit_micro_inverters": "{count} micro-inverters",
   "editor_kind_ac_circuit": "AC circuit",
   "editor_label_ac_rating": "AC {watts} W",
+  "editor_refusal_grid_stays": "The grid connection stays: it goes only with the last building.",
   "editor_refusal_inside_building": "It would stand inside a building.",
   "editor_refusal_device_placed": "This device already has one in the scene.",
   "editor_row_inverter": "Inverter {number}",

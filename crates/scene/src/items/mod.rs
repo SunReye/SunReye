@@ -93,7 +93,7 @@ pub const fn sound(object: &WallKind) -> bool {
     match object {
         WallKind::Opening(opening) => opening.sized(),
         WallKind::Balcony(balcony) => balcony.sized(),
-        WallKind::Equipment(_) => true,
+        WallKind::Equipment(equipment) => equipment.kind.hangs(),
     }
 }
 

@@ -259,7 +259,8 @@ export type ElementKind =
   | "inverter"
   | "battery"
   | "meter"
-  | "wallbox";
+  | "wallbox"
+  | "grid";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {

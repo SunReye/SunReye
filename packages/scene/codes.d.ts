@@ -16,6 +16,7 @@ export type Code =
   | "device_placed"
   | "duplicate_id"
   | "fixed_face"
+  | "grid_stays"
   | "id_beyond_counter"
   | "inside_building"
   | "invalid_body"

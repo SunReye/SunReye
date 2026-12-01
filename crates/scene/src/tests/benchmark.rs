@@ -34,7 +34,8 @@ fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_g
         element.kind == Kind::Part && matches!(element.standing, Some(Standing::Face(_)))
     };
 
-    assert_eq!(loaded.created.len(), 84 + 11);
+    // And the grid object.
+    assert_eq!(loaded.created.len(), 84 + 11 + 1);
     assert_eq!(count(Kind::Building), 2);
     // The house's part, the garage's, and the four dormers on the house's roof.
     assert_eq!(count(Kind::Part), 6);

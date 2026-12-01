@@ -10,8 +10,8 @@ use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
-    Refusal, Shading, Warning, ac_circuits, devices, document, elements, modules, nearby, pick,
-    plant, reading, shading,
+    Refusal, Shading, Warning, ac_circuits, devices, document, elements, ground, modules, nearby,
+    pick, plant, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -77,7 +77,10 @@ impl Engine {
     pub fn load(&mut self, document: &str) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id, key) = document::load(document)?;
+        let (mut scene, next_id, key) = document::load(document)?;
+
+        // A document stores no grid object until it is moved: the engine stands one.
+        ground::settled(None, &mut scene);
         let kept = Kept::of(&scene);
         let (mut created, mut deleted) = (scene.ids(), self.scene.ids());
 
@@ -516,6 +519,7 @@ fn ran(
     strings::forget_lost_modules(&mut scene);
     devices::forget_lost_modules(&mut scene);
     ac_circuits::forget_lost_micro_inverters(&mut scene);
+    ground::settled(Some(before), &mut scene);
 
     Ok((scene, next_id, warnings))
 }

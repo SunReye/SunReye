@@ -9,6 +9,7 @@ mod car_place;
 mod equipment;
 mod fence;
 mod free;
+mod grid;
 mod lot;
 mod obstacle;
 mod surface;
@@ -17,6 +18,7 @@ pub use car_place::{Car, CarPlace, Sized as CarPlaceSized, digest};
 pub use equipment::GroundEquipment;
 pub use fence::{Fence, FenceFinish, Sized as FenceSized};
 pub use free::nearest;
+pub use grid::{settled, stays};
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
 pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 
@@ -135,8 +137,12 @@ impl OnGround {
                 ..
             } => *corner = [corner[0] + by[0], corner[1] + by[1]],
             Self::Fence { fence, .. } => fence.moved(by, None),
-            Self::Equipment(GroundEquipment { middle, .. }) => {
+            Self::Equipment(GroundEquipment {
+                middle, unmoved, ..
+            }) => {
                 *middle = [middle[0] + by[0], middle[1] + by[1]];
+                // Moved, the grid object is stored from then on.
+                *unmoved = false;
             }
         }
     }
@@ -162,10 +168,14 @@ impl OnGround {
             }
             Self::Fence { fence, .. } => fence.turned(turned),
             Self::Equipment(GroundEquipment {
-                middle, rotation, ..
+                middle,
+                rotation,
+                unmoved,
+                ..
             }) => {
                 *middle = turned(*middle);
                 *rotation = lot::turned(*rotation, angle);
+                *unmoved = false;
             }
         }
     }

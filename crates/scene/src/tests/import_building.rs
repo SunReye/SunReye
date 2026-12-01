@@ -90,7 +90,7 @@ fn imported_faces_a_base_edge_and_a_pitch_give_are_stored_as_those() {
     let (engine, answer) = imported(&[&SATTELDACH[0], &SATTELDACH[1]]);
     let saved = engine.save().unwrap();
 
-    assert_eq!(answer.created, (1..=12).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=12).map(Id).collect::<Vec<_>>());
     assert!(!saved.contains("fixedFaces"), "{saved}");
     assert!(
         saved.contains(
@@ -169,7 +169,7 @@ fn a_face_over_a_millimetre_off_is_kept_fixed_as_it_came() {
         )),
         "{saved}"
     );
-    assert_eq!(answer.created, (1..=11).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=11).map(Id).collect::<Vec<_>>());
     assert_eq!(answer.changed.meshes[&Id(11)].positions[1], 3.0011);
 }
 

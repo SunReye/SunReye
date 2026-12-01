@@ -195,6 +195,12 @@ fn with_equipment() -> String {
         .apply(&serde_json::from_value(grounded).unwrap())
         .unwrap();
 
+    // The grid object, moved, is stored (#983).
+    let moved = json!({"op": "move", "ids": [0], "offset": [-30.0, 0.0]});
+    engine
+        .apply(&serde_json::from_value(moved).unwrap())
+        .unwrap();
+
     engine.save().unwrap()
 }
 
@@ -207,6 +213,7 @@ async fn a_document_with_one_equipment_object_of_each_kind_passes_the_core_and_l
 
     assert!(document.contains(r#""version":1,"#) && document.contains(r#""equipment":"wallbox""#));
     assert!(document.contains(r#""middle":[-20.0,-20.0]"#), "{document}");
+    assert!(document.contains(r#""equipment":"grid""#), "{document}");
 
     let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
 

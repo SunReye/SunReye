@@ -205,10 +205,11 @@ fn a_loop_without_an_eave_is_a_flachdach_its_walls_set_in_by_a_verges_overhang()
     let (engine, answer) = traced(&[&round(-0.3, -0.3, 10.3, 8.3)], &[], None);
     let answer = answer.unwrap();
 
-    // The drawing's building 9 takes a part and a face; its points and lines stay.
+    // The drawing's building 9 takes a part and a face, and so the scene its grid object; its
+    // points and lines stay.
     assert_eq!(
         (answer.created, answer.deleted),
-        (vec![Id(10), Id(11)], vec![])
+        (vec![Id(0), Id(10), Id(11)], vec![])
     );
     assert_eq!(face(&whole(&engine), 11).0, 0.0);
     as_placed(&engine, ReadyRoof::Flachdach);
@@ -255,7 +256,8 @@ fn a_traced_ridge_makes_a_satteldach_of_two_faces_at_the_pitch_it_solves() {
 
     // The ridge 14 goes: it is input only. Its ends stay, as points of the gable walls.
     assert_eq!(answer.deleted, [Id(14)]);
-    assert_eq!(answer.created.len(), 3);
+    // Its part, its two faces and the grid object.
+    assert_eq!(answer.created.len(), 4);
     as_placed(&engine, ReadyRoof::Satteldach);
 }
 
@@ -685,7 +687,8 @@ fn a_part_narrower_than_its_overhangs_takes_them_shrunk_to_fit_with_a_warning() 
         Some(4.0),
     );
     let answer = answer.unwrap();
-    let part = answer.created[0];
+    // After the grid object.
+    let part = answer.created[1];
     let reading = whole(&engine);
 
     assert_eq!(

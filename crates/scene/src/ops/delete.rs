@@ -3,6 +3,7 @@ use serde::Deserialize;
 use super::{fixed, shape};
 use crate::devices::{self, Kind};
 use crate::draft::Draft;
+use crate::ground;
 use crate::scene::{Building, Point, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -39,6 +40,8 @@ impl Delete {
                 ids: unknown,
             });
         }
+
+        ground::stays(draft.scene, &self.ids)?;
 
         self.modules(draft.scene)?;
 

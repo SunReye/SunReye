@@ -32,10 +32,17 @@ fn undo_and_redo_answer_as_the_operation_that_would_do_the_same() {
 
     assert_eq!(back.created, []);
     assert_eq!(back.deleted, []);
-    assert_eq!(back.changed.meshes, drawn().read(&[Id(1)]).unwrap().meshes);
+    // The grid object follows its building back.
+    assert_eq!(
+        back.changed.meshes,
+        drawn().read(&[Id(0), Id(1)]).unwrap().meshes
+    );
     assert_eq!(
         back.changed.derived,
-        drawn().read(&[Id(3), Id(4), Id(5), Id(6)]).unwrap().derived
+        drawn()
+            .read(&[Id(0), Id(3), Id(4), Id(5), Id(6)])
+            .unwrap()
+            .derived
     );
     assert_eq!(engine.redo().unwrap(), there);
 }
@@ -65,7 +72,10 @@ fn an_id_is_never_reused_after_undo() {
     );
     assert_eq!(
         engine.apply(&rectangle()).unwrap().created,
-        (12..=22).map(Id).collect::<Vec<_>>()
+        std::iter::once(0)
+            .chain(12..=22)
+            .map(Id)
+            .collect::<Vec<_>>()
     );
 }
 

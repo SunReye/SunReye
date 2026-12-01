@@ -1,6 +1,6 @@
 //! Equipment objects (ADR 34, 35): a device's inverter, battery, meter or wallbox in the scene,
-//! linked by the device's id,
-//! which the engine does not check. What one is holds no place, so the wall and the ground
+//! linked by the device's id, which the engine does not check; and the grid connection, which
+//! names none (#983). What one is holds no place, so the wall and the ground
 //! (#981) take it alike; on a wall it is a wall item, hung by ADR 35's rule at its kind's usual
 //! size, never resized.
 
@@ -22,6 +22,9 @@ pub enum EquipmentKind {
     /// What measures the grid connection.
     Meter,
     Wallbox,
+    /// The grid connection (#983): on the ground only, naming no device, one in every scene
+    /// with a building.
+    Grid,
 }
 
 /// What an equipment object is: its kind and its device.
@@ -53,6 +56,8 @@ impl EquipmentKind {
             // A smart meter in its box.
             Self::Meter => [0.3, 0.45, 0.15],
             Self::Wallbox => [0.3, 0.4, 0.15],
+            // A house connection pillar.
+            Self::Grid => [0.5, 1.1, 0.3],
         }
     }
 
@@ -64,6 +69,7 @@ impl EquipmentKind {
             Self::Battery => Kind::Battery,
             Self::Meter => Kind::Meter,
             Self::Wallbox => Kind::Wallbox,
+            Self::Grid => Kind::Grid,
         }
     }
 
@@ -75,18 +81,65 @@ impl EquipmentKind {
             Self::Battery => Struck::Battery,
             Self::Meter => Struck::Meter,
             Self::Wallbox => Struck::Wallbox,
+            Self::Grid => Struck::Grid,
         }
     }
 
-    /// What its housing is drawn as, and its front's glass where it has one, a display or a
-    /// lit panel: metres across and up from its housing's lower corner, and its size.
-    const fn look(self) -> (Finish, Option<[f64; 4]>) {
+    /// What its housing is drawn as, and the panel on its front where it has one, a display, a
+    /// lit panel or a door: metres across and up from its housing's lower corner, its size, and
+    /// what it is drawn as.
+    const fn look(self) -> (Finish, Option<([f64; 4], Finish)>) {
         match self {
             Self::Inverter => (Finish::Leaf, None),
             Self::Battery => (Finish::Frame, None),
-            Self::Meter => (Finish::Leaf, Some([0.05, 0.25, 0.2, 0.12])),
-            Self::Wallbox => (Finish::Frame, Some([0.05, 0.1, 0.2, 0.25])),
+            Self::Meter => (Finish::Leaf, Some(([0.05, 0.25, 0.2, 0.12], Finish::Glass))),
+            Self::Wallbox => (Finish::Frame, Some(([0.05, 0.1, 0.2, 0.25], Finish::Glass))),
+            // A clay pillar with a metal door over most of its front.
+            Self::Grid => (Finish::Frame, Some(([0.06, 0.3, 0.38, 0.7], Finish::Leaf))),
         }
+    }
+
+    /// Its housing and any panel on its front, `place` turning `[right, up, out]` into x, y, z:
+    /// its foot at `low`, its back `back` out. A wall's and the ground's (#981) alike.
+    pub fn housing(self, place: impl Fn([f64; 3]) -> [f64; 3], low: f64, back: f64) -> Mesh {
+        let [width, height, depth] = self.size();
+        let (housing, panel) = self.look();
+        let mut drawing = Drawing::default();
+        let high = low + height;
+
+        for sheet in draw::block_sheets(&place, [0.0, low, back], [width, high, back + depth]) {
+            drawing.quad(sheet);
+        }
+
+        drawing.finish(housing);
+
+        if let Some(([right, up, across, tall], finish)) = panel {
+            // A hair before its front, so it never flickers into it.
+            let front = back + depth + 0.002;
+            let [from, to] = [low + up, low + up + tall];
+
+            drawing.quad([
+                place([right, from, front]),
+                place([right + across, from, front]),
+                place([right + across, to, front]),
+                place([right, to, front]),
+            ]);
+            drawing.finish(finish);
+        }
+
+        drawing.done()
+    }
+
+    /// Whether one of it hangs on a wall: the grid connection stands on the ground only.
+    #[must_use]
+    pub const fn hangs(self) -> bool {
+        !matches!(self, Self::Grid)
+    }
+
+    /// Whether one of it names a device: the grid connection names none.
+    #[must_use]
+    pub const fn named(self) -> bool {
+        !matches!(self, Self::Grid)
     }
 }
 
@@ -184,42 +237,11 @@ impl Equipment {
     pub fn drawn(self, wall: &Wall, span: [f64; 2]) -> Mesh {
         let [low, _] = self.heights(wall, span);
 
-        self.housing(
+        self.kind.housing(
             |[right, up, out]| wall.place(span[0] + right, up, out),
             low,
             OFF,
         )
-    }
-
-    /// Its housing and any glass on its front, `place` turning `[right, up, out]` into x, y, z:
-    /// its foot at `low`, its back `back` out. A wall's and the ground's (#981) alike.
-    pub fn housing(self, place: impl Fn([f64; 3]) -> [f64; 3], low: f64, back: f64) -> Mesh {
-        let [width, height, depth] = self.kind.size();
-        let (housing, glass) = self.kind.look();
-        let mut drawing = Drawing::default();
-        let high = low + height;
-
-        for sheet in draw::block_sheets(&place, [0.0, low, back], [width, high, back + depth]) {
-            drawing.quad(sheet);
-        }
-
-        drawing.finish(housing);
-
-        if let Some([right, up, across, tall]) = glass {
-            // A hair before its front, so it never flickers into it.
-            let front = back + depth + 0.002;
-            let [from, to] = [low + up, low + up + tall];
-
-            drawing.quad([
-                place([right, from, front]),
-                place([right + across, from, front]),
-                place([right + across, to, front]),
-                place([right, to, front]),
-            ]);
-            drawing.finish(Finish::Glass);
-        }
-
-        drawing.done()
     }
 }
 
@@ -228,7 +250,9 @@ impl Equipment {
 pub fn placed(scene: &Scene, equipment: Equipment, id: Id) -> Option<Id> {
     let items = scene.buildings.iter().flat_map(|building| &building.items);
     let grounded = scene.ground.iter().filter_map(|on| match on {
-        OnGround::Equipment(standing) if standing.id != id && standing.equipment() == equipment => {
+        OnGround::Equipment(standing)
+            if standing.id != id && standing.equipment() == Some(equipment) =>
+        {
             Some(standing.id)
         }
         OnGround::Obstacle { .. }
