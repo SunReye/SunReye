@@ -118,9 +118,23 @@ pub fn module(scene: &Scene, modules: &[Id], roofs: &mut Roofs) -> Option<End> {
                 carrier: Carrier::RoofFace { .. },
                 ..
             }
-            | Holder::Rack { .. } => Some(fallen(laid.frame(), middle)),
+            | Holder::Rack { .. } => Some(fallen(laid.frame()?, middle)),
+            Holder::Field {
+                carrier: Carrier::BalconyRailing { .. },
+                ..
+            } => Some(dropped(middle)),
         }
     })
+}
+
+/// The end from `middle` on a railing: straight down to the ground, as a cable hangs.
+fn dropped(middle: [f64; 3]) -> End {
+    let ground = [middle[0], middle[2]];
+
+    End {
+        drop: vec![middle, [ground[0], route::LIFT, ground[1]]],
+        ground,
+    }
 }
 
 /// The end from `middle` on `frame`'s face: down its fall line to the face's edge, `PAST` on,

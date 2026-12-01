@@ -1,18 +1,13 @@
 <!--
   A module's, a field's and a roof face's modules in the inspector (ADR 31, ADR 35, #958): a
-  module's orientation, its string (#960), its optimizer or micro-inverter (#969, #971) and its
-  removal; a field's module type, the orientation a new module takes, and its removal; a face's
-  laying (EditorFill), Fill face and Clear face. Each is one undo step.
+  module (EditorModule), a field (EditorField), or a face's or railing side's laying and fill
+  (EditorFilling). Each is one undo step.
 -->
 <script lang="ts">
-  import type { Orientation } from "@sunreye/scene";
-  import { Button } from "@sunreye/ui/button";
-  import { m } from "../paraglide/messages.js";
-  import type { Action, Entry, View } from "./editor.ts";
-  import EditorChoice from "./EditorChoice.svelte";
-  import EditorFill from "./EditorFill.svelte";
-  import EditorDevice from "./EditorDevice.svelte";
-  import { orientationChoices } from "./words.ts";
+  import type { Entry, Action, View } from "./editor.ts";
+  import EditorField from "./EditorField.svelte";
+  import EditorFilling from "./EditorFilling.svelte";
+  import EditorModule from "./EditorModule.svelte";
   import type { Inspected } from "./picking.ts";
   import type { Restring } from "./shelled.ts";
 
@@ -22,6 +17,7 @@
     fill,
     laying,
     restring,
+    lies,
     devices,
     onenter,
     onact,
@@ -35,88 +31,21 @@
     laying: View["laying"];
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
+    /** The field selected: what it lies on. */
+    lies?: View["lies"];
     /** The module, optimizer or micro-inverter selected: its device and the types it may take. */
     devices?: View["devices"]["one"];
     onenter: (entry: Entry) => void;
     onact: (action: Action) => void;
   } = $props();
 
-  const values = $derived(one.values);
-
-  const ORIENTATIONS = $derived(orientationChoices());
-
-  const NONE = "none";
-  const NEW = "new";
-
-  const isOrientation = (value: string): value is Orientation =>
-    value === "portrait" || value === "landscape";
-
-  /** The module's string chosen: none unwires it, a string or a new one wires it in. */
-  function strung(chosen: string): void {
-    if (chosen === NONE) onenter({ unwire: [one.id] });
-    else if (chosen !== "")
-      onenter({ wire: [one.id], into: chosen === NEW ? NEW : Number(chosen) });
-  }
-
-  function oriented(chosen: string): void {
-    if (isOrientation(chosen)) onenter({ ids: [one.id], property: "orientation", value: chosen });
-  }
+  const kind = $derived(one.values?.kind);
 </script>
 
-{#snippet button(label: string, action: Action)}
-  <Button
-    variant="outline"
-    size="sm"
-    class="justify-start"
-    onclick={() => {
-      onact(action);
-    }}
-  >
-    {label}
-  </Button>
-{/snippet}
-
-{#if values?.kind === "module"}
-  <EditorChoice
-    title={m.editor_orientation()}
-    choices={ORIENTATIONS}
-    current={values.orientation}
-    onchoose={oriented}
-  />
-  {#if restring !== undefined}
-    <EditorChoice
-      title={m.editor_module_string()}
-      choices={[
-        { value: NONE, label: m.editor_module_string_none() },
-        ...restring.strings.map(({ id, name }) => ({ value: String(id), label: name })),
-        { value: NEW, label: m.editor_module_string_new() },
-      ]}
-      current={restring.string === undefined ? NONE : String(restring.string)}
-      onchoose={strung}
-    />
-  {/if}
-  <EditorDevice {one} {devices} {onenter} {onact} />
-  {@render button(m.editor_module_remove(), "delete")}
-{:else if values?.kind === "moduleField"}
-  <EditorChoice
-    title={m.editor_field_module_type()}
-    choices={types.map(({ id, name }) => ({ value: String(id), label: name }))}
-    current={String(values.moduleType)}
-    onchoose={(chosen) => {
-      if (chosen !== "") onenter({ ids: [one.id], property: "moduleType", value: Number(chosen) });
-    }}
-  />
-  <EditorChoice
-    title={m.editor_orientation_new()}
-    choices={ORIENTATIONS}
-    current={values.orientation}
-    onchoose={oriented}
-  />
-  {@render button(m.editor_field_clear(), "delete")}
+{#if kind === "module"}
+  <EditorModule {one} {restring} {devices} {onenter} {onact} />
+{:else if kind === "moduleField"}
+  <EditorField {one} {types} {lies} {onenter} {onact} />
 {:else if fill !== undefined}
-  <EditorFill {laying} {fill} {onenter} />
-  {@render button(m.editor_menu_fill_face(), "fillFace")}
-  {#if fill.clear}
-    {@render button(m.editor_menu_clear_face(), "clearFace")}
-  {/if}
+  <EditorFilling {fill} {laying} {onenter} {onact} />
 {/if}

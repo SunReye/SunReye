@@ -14,6 +14,7 @@ use crate::{Code, Engine, Id, Landing, Operation, ReadyRoof, Refusal};
 fn landing(engine: &Engine, face: u64, at: [f64; 2]) -> Result<Value, Refusal> {
     let asked = Landing {
         face: Id(face),
+        side: None,
         at,
         orientation: None,
     };

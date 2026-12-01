@@ -87,6 +87,15 @@ fn planned(scene: &Scene, id: Id, side: Side, value: f64) -> Result<Pulled, Refu
         });
     let (at, building, field) =
         found.ok_or_else(|| Refusal::missing(scene.ids().contains(&id), id))?;
+
+    // A railing's field is one row along its side: it takes no pull.
+    if field.face().is_none() {
+        return Err(Refusal {
+            code: Code::WrongKind,
+            ids: vec![id],
+        });
+    }
+
     let typed = datasheet(&scene.module_types, field.module_type).ok_or_else(|| Refusal {
         code: Code::NoModuleType,
         ids: vec![id],
@@ -103,7 +112,7 @@ fn planned(scene: &Scene, id: Id, side: Side, value: f64) -> Result<Pulled, Refu
         .filter(|(_, area)| !within(*area, new))
         .map(|(id, _)| *id)
         .collect();
-    let bed = Bed::of(building, field.face(), &scene.module_types, |id| {
+    let bed = Bed::on(building, field.carrier, &scene.module_types, |id| {
         !gone.contains(&id)
     });
     let new_size = laid(typed, field.orientation);

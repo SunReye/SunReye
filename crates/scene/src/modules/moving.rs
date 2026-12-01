@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use super::Carrier;
 use super::fit::{self, Bed};
 use super::{datasheet, laid, laying, rounded};
 use crate::flat::Flat;
@@ -26,7 +27,7 @@ pub fn moved(scene: &mut Scene, ids: &[Id], offset: Flat) -> Result<(), Refusal>
             let fields = building
                 .fields
                 .iter_mut()
-                .filter(|field| field.face() == face);
+                .filter(|field| field.carrier == face);
             let modules = fields.flat_map(|field| &mut field.modules);
 
             for module in modules.filter(|module| ids.contains(&module.id)) {
@@ -40,14 +41,14 @@ pub fn moved(scene: &mut Scene, ids: &[Id], offset: Flat) -> Result<(), Refusal>
     Ok(())
 }
 
-/// How far each face's group of `ids` in `building` moves on its sheet.
+/// How far each carrier's group of `ids` in `building` moves on its sheet.
 fn shifts(
     building: &Building,
     types: &[super::ModuleType],
     ids: &[Id],
     [x, z]: Flat,
-) -> BTreeMap<(Id, Id), Flat> {
-    let mut first: BTreeMap<(Id, Id), (Id, Flat, Flat)> = BTreeMap::new();
+) -> BTreeMap<Carrier, Flat> {
+    let mut first: BTreeMap<Carrier, (Id, Flat, Flat)> = BTreeMap::new();
 
     for field in &building.fields {
         let Some(datasheet) = datasheet(types, field.module_type) else {
@@ -61,7 +62,7 @@ fn shifts(
         for module in named {
             let size = laid(datasheet, module.orientation);
             let earliest = first
-                .entry(field.face())
+                .entry(field.carrier)
                 .or_insert((module.id, module.at, size));
 
             if module.id < earliest.0 {
@@ -73,9 +74,8 @@ fn shifts(
     first
         .into_iter()
         .filter_map(|(face, (_, at, size))| {
-            let bed = Bed::of(building, face, types, |id| !ids.contains(&id))?;
-            let [plan_x, plan_z] = bed.sheet.plan(at);
-            let wanted = bed.sheet.at([plan_x + x, plan_z + z]);
+            let bed = Bed::on(building, face, types, |id| !ids.contains(&id))?;
+            let wanted = bed.sheet.moved(at, [x, z]);
             let others: Vec<_> = bed.modules.iter().map(|&(_, area)| area).collect();
             let snapped = laying::snapped(wanted, size, &others);
             Some((face, [snapped[0] - at[0], snapped[1] - at[1]]))

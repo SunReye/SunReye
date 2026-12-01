@@ -112,7 +112,7 @@ pub use add_type::NewType;
     clippy::redundant_pub_crate,
     reason = "the read `landing` lays as Lay row does; `pub` would publish it through the crate's glob"
 )]
-pub(crate) use lay_row::{roofed, typed};
+pub(crate) use lay_row::{Target, typed};
 pub use place_dormer::ReadyDormer;
 pub use place_roof::ReadyRoof;
 pub use place_template::{LHouse, Template};

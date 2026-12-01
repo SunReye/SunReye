@@ -53,6 +53,7 @@
     fill={view.fill}
     laying={view.laying}
     restring={view.restring}
+    lies={view.lies}
     devices={view.devices.one}
     {onenter}
     {onact}

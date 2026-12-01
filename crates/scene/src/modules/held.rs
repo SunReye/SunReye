@@ -88,11 +88,11 @@ impl Laid {
         }
     }
 
-    /// The frame of the roof face under its modules.
-    pub const fn frame(&self) -> &Frame {
+    /// The frame of the roof face under its modules; none on a railing side.
+    pub const fn frame(&self) -> Option<&Frame> {
         match self {
-            Self::Sheet(sheet) => &sheet.frame,
-            Self::Rack(_, frame) => frame,
+            Self::Sheet(sheet) => sheet.frame(),
+            Self::Rack(_, frame) => Some(frame),
         }
     }
 }
@@ -190,14 +190,14 @@ impl<'a> Holding<'a> {
     pub const fn part(&self) -> Id {
         match self.holder {
             Holder::Field {
-                carrier: Carrier::RoofFace { part, .. },
+                carrier: Carrier::RoofFace { part, .. } | Carrier::BalconyRailing { part, .. },
                 ..
             }
             | Holder::Rack { part, .. } => part,
         }
     }
 
-    /// The element that carries it, as a refusal names it: its roof face.
+    /// The element that carries it, as a refusal names it: its roof face, or its balcony.
     pub const fn carrier(&self) -> Id {
         match self.holder {
             Holder::Field {
@@ -205,10 +205,14 @@ impl<'a> Holding<'a> {
                 ..
             }
             | Holder::Rack { face, .. } => face,
+            Holder::Field {
+                carrier: Carrier::BalconyRailing { balcony, .. },
+                ..
+            } => balcony,
         }
     }
 
-    /// The ids its carrier names.
+    /// The ids its carrier names: a railing's three sides name one balcony.
     pub const fn carried_by(&self) -> [Id; 2] {
         [self.part(), self.carrier()]
     }
@@ -265,16 +269,29 @@ impl<'a> Holding<'a> {
         }
     }
 
-    /// Where its modules lie, its carrier's roof read from `roofs`; none where its carrier is
-    /// gone or stands upright, or a rack's module type is gone.
+    /// Where its modules lie, its carrier's roof read from `roofs`: a roof face's or a railing
+    /// side's sheet, or a rack's rows. None where its carrier is gone or a roof face stands
+    /// upright, or a rack's module type is gone.
     pub fn laid(&self, roofs: &mut Roofs) -> Option<Laid> {
         let (part, face) = (self.part(), self.carrier());
         let own = self.of.parts.iter().find(|own| own.id == part)?;
         let roof = roofs.of(self.of, own);
 
-        match self.source {
-            Source::Field(_) => Sheet::on(own, roof, face).map(Laid::Sheet),
-            Source::Rack(rack, centre) => {
+        match (self.source, self.holder) {
+            (
+                Source::Field(_),
+                Holder::Field {
+                    carrier:
+                        Carrier::BalconyRailing {
+                            part,
+                            balcony,
+                            side,
+                        },
+                    ..
+                },
+            ) => super::railing::sheet(self.of, roof, (part, balcony, side)).map(Laid::Sheet),
+            (Source::Field(_), _) => Sheet::on(own, roof, face).map(Laid::Sheet),
+            (Source::Rack(rack, centre), _) => {
                 let frame = Frame::on(own, roof, face)?;
                 let stance = Stance::of(self.datasheet?, rack.orientation, rack.tilt);
 
@@ -288,10 +305,7 @@ impl<'a> Holding<'a> {
     /// field, whose modules stand by its rule.
     pub fn bed(&self, types: &[ModuleType], counted: impl Fn(Id) -> bool) -> Option<Bed> {
         match self.holder {
-            Holder::Field {
-                carrier: Carrier::RoofFace { part, face },
-                ..
-            } => Bed::of(self.of, (part, face), types, counted),
+            Holder::Field { carrier, .. } => Bed::on(self.of, carrier, types, counted),
             Holder::Rack { .. } => None,
         }
     }
@@ -316,7 +330,7 @@ impl Held<'_> {
     )]
     pub fn plane(&self, lay: Lay<'_>) -> (f64, f64) {
         match lay {
-            Lay::Sheet(sheet) => sheet.frame.plane(),
+            Lay::Sheet(sheet) => sheet.plane(),
             Lay::Rack(rows) => rows.plane(),
         }
     }

@@ -61,10 +61,17 @@ pub enum Alignment {
 /// The lower left corners `rules` fill `bed` with, of modules `size` across and up, row by row.
 pub fn filled(bed: &Bed, size: Flat, rules: FillRules) -> Vec<Flat> {
     let gap = rules.gap.max(GAP);
+    // A railing side holds one row, from its floor.
+    let upright = bed.sheet.upright_of().is_some();
     let lines = |start: f64, axis: Axis| {
         let (extent, (_, high)) = (axis.of(size), span(bed, axis));
+        let most = if upright && matches!(axis, Axis::Up) {
+            1
+        } else {
+            LIMIT
+        };
 
-        (0..LIMIT)
+        (0..most)
             .map(move |line| (extent + gap).mul_add(f64::from(line), start))
             .take_while(move |near| near + extent <= high)
     };
@@ -78,7 +85,12 @@ pub fn filled(bed: &Bed, size: Flat, rules: FillRules) -> Vec<Flat> {
     let square = [Axis::Across, Axis::Up].map(|axis| {
         let extent = axis.of(size);
 
-        first(rules.alignment, bed.setback, [extent, gap], span(bed, axis))
+        match axis {
+            Axis::Up if upright => span(bed, axis).0,
+            Axis::Across | Axis::Up => {
+                first(rules.alignment, bed.setback, [extent, gap], span(bed, axis))
+            }
+        }
     });
     let laid = lay(square);
     let column = |[across, up]: Flat| lines(up, Axis::Up).any(|up| fits(rounded([across, up])));

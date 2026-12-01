@@ -3,7 +3,16 @@
 // "ohne Eingang"; beside them the AC circuits (#972). It is the layout form too: a string without
 // placed modules takes a typed count, tilt and azimuth. Read from the engine alone: the document is
 // the one writer of strings.
-import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
+import type {
+  Check,
+  Element,
+  Engine,
+  Id,
+  ProfileLimits,
+  RailingSide,
+  StringValues,
+} from "@sunreye/scene";
+import { carriersOf, placeOf } from "./carriers.ts";
 import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";
 import { readKinds } from "./read-kinds.ts";
@@ -227,23 +236,27 @@ function unstrungOf(
   };
 }
 
-/** Face `face`'s place among its building's faces in `elements`, from 1. */
-function numberOf(elements: readonly Element[], face: Id): number {
-  const building = elements.find(({ id }) => id === face)?.building;
-  const faces = elements.filter((each) => each.kind === "face" && each.building === building);
+/** The place of `element` among its building's elements of its kind, from 1. */
+function numberOf(elements: readonly Element[], element: Id): number {
+  const one = elements.find(({ id }) => id === element);
 
-  return faces.findIndex(({ id }) => id === face) + 1;
+  const like = elements.filter(
+    ({ kind, building }) => kind === one?.kind && building === one.building,
+  );
+
+  return like.findIndex(({ id }) => id === element) + 1;
 }
 
-/** A roof face with its number among its building's faces, as the Modules level lists it, and
- * how many of some modules it holds. */
+/** A roof face with its number among its building's faces, or a balcony with `side` of its
+ * railing, and how many of some modules it holds. */
 export interface FaceCount {
   readonly face: Id;
+  readonly side?: RailingSide;
   readonly number: number;
   readonly modules: number;
 }
 
-/** The roof faces the fields of `modules` lie on, each with how many of them. */
+/** The roof faces and railing sides the fields of `modules` lie on, each with how many of them. */
 export function facesOf(
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
@@ -253,25 +266,21 @@ export function facesOf(
     field !== undefined && modules.includes(id) ? [field] : [],
   );
 
-  const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
+  const counts = new Map<string, FaceCount>();
 
-  if (reading === undefined || "refused" in reading) return [];
+  for (const { face, side } of carriersOf(engine, fields).map((carrier) => placeOf(carrier))) {
+    const key = `${face}${side ?? ""}`;
+    const counted = counts.get(key)?.modules ?? 0;
 
-  const counts = new Map<Id, number>();
-
-  for (const field of fields) {
-    const value = reading.derived.get(field);
-
-    const face = value?.kind === "moduleField" ? value.carrier.face : undefined;
-    // A racked module's field is its rack field, on its face.
-    const on = value?.kind === "rackField" ? value.face : face;
-
-    if (on !== undefined) counts.set(on, (counts.get(on) ?? 0) + 1);
+    counts.set(key, {
+      face,
+      ...(side !== undefined && { side }),
+      number: numberOf(elements, face),
+      modules: counted + 1,
+    });
   }
 
-  return [...counts.keys()]
-    .toSorted((a, b) => a - b)
-    .map((face) => ({ face, number: numberOf(elements, face), modules: counts.get(face) ?? 0 }));
+  return [...counts.values()].toSorted((a, b) => a.face - b.face);
 }
 
 /** The document's module types among `elements`, by name. */

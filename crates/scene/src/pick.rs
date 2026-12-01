@@ -11,7 +11,7 @@ use parry3d_f64::query::Ray as Cast;
 use crate::devices::{self, Kind};
 use crate::flat::{self, NEAR};
 use crate::kept::{Kept, Surfaces};
-use crate::modules::held;
+use crate::modules::{Side, held, railing};
 use crate::scene::{Building, Part, Scene};
 use crate::{Code, Id, Refusal, ac_circuits, roof};
 
@@ -41,6 +41,10 @@ pub struct Hit {
     /// On a module: its field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<Id>,
+    /// On a balcony: the side of its railing struck, where it struck one: what a click on a
+    /// railing picks in the Module filter (ADR 35).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub side: Option<Side>,
     /// On a module: its optimizer, where it has one (ADR 34), drawn as a marker on it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub optimizer: Option<Id>,
@@ -132,21 +136,7 @@ pub fn struck(
 
         // Of hits equally near, the first building's.
         if let Some((distance, owner)) = first(surfaces, (ray, &cast), best, left_out) {
-            let mut hit = hit(building, ray, distance, owner);
-
-            hit.field = (hit.kind == Struck::Module)
-                .then(|| held::find(scene, hit.id))
-                .flatten()
-                .map(|module| module.holding.holder.id());
-            hit.optimizer = devices::of(scene, Kind::Optimizer, hit.id)
-                .filter(|_| hit.kind == Struck::Module)
-                .map(|optimizer| optimizer.id);
-            hit.micro_inverter = devices::of(scene, Kind::MicroInverter, hit.id)
-                .filter(|_| hit.kind == Struck::Module)
-                .map(|micro| micro.id);
-            hit.ac_circuit = hit
-                .micro_inverter
-                .and_then(|micro| ac_circuits::of(scene, micro));
+            let hit = described(scene, building, hit(building, ray, distance, owner));
             nearest = Some((distance, hit));
         }
     }
@@ -170,6 +160,29 @@ pub fn struck(
     Ok(nearest.map(|(_, hit)| hit))
 }
 
+/// `hit` with what it names beside its element: a module's field and devices, a balcony's
+/// railing side.
+fn described(scene: &Scene, building: &Building, mut hit: Hit) -> Hit {
+    hit.side = (hit.kind == Struck::Balcony)
+        .then(|| railing::struck(building, (hit.part, hit.id), hit.at))
+        .flatten();
+    hit.field = (hit.kind == Struck::Module)
+        .then(|| held::find(scene, hit.id))
+        .flatten()
+        .map(|module| module.holding.holder.id());
+    hit.optimizer = devices::of(scene, Kind::Optimizer, hit.id)
+        .filter(|_| hit.kind == Struck::Module)
+        .map(|optimizer| optimizer.id);
+    hit.micro_inverter = devices::of(scene, Kind::MicroInverter, hit.id)
+        .filter(|_| hit.kind == Struck::Module)
+        .map(|micro| micro.id);
+    hit.ac_circuit = hit
+        .micro_inverter
+        .and_then(|micro| ac_circuits::of(scene, micro));
+
+    hit
+}
+
 /// The hit on `id` on the ground, `distance` along `ray`: its building and part are its own.
 fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
     let ([x, y, z], [along_x, along_y, along_z]) = (ray.origin, ray.direction);
@@ -186,6 +199,7 @@ fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
         ],
         wall_spot: None,
         field: None,
+        side: None,
         optimizer: None,
         micro_inverter: None,
         ac_circuit: None,
@@ -281,6 +295,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         at,
         wall_spot,
         field: None,
+        side: None,
         optimizer: None,
         micro_inverter: None,
         ac_circuit: None,

@@ -1,7 +1,7 @@
 // Filters (ADR 31 *Filters*, #908): what a host lets a person pick, and which modes it offers, at
 // one stage of work. The host names its own; the editor resolves what a pointer strikes through
 // the filter in force.
-import type { DeviceEquipmentKind, EquipmentKind, Hit, Id } from "@sunreye/scene";
+import type { DeviceEquipmentKind, EquipmentKind, Hit, Id, RailingSide } from "@sunreye/scene";
 
 /** The modes (ADR 31), each registered by the ticket that builds it. */
 export type Mode =
@@ -30,6 +30,7 @@ export type Kind =
   | "point"
   | "opening"
   | "balcony"
+  | "railing"
   | "obstacle"
   | "groundSurface"
   | "fence"
@@ -55,10 +56,12 @@ export interface Filter {
   readonly modes: readonly Mode[];
 }
 
-/** One selected element and what kind it is: a building has no value of its own to tell it. */
+/** One selected element and what kind it is: a building has no value of its own to tell it. A
+ * railing is a side of a balcony's (ADR 35): its id is the balcony's, with the side. */
 export interface Picked {
   readonly id: Id;
   readonly kind: Kind;
+  readonly side?: RailingSide;
 }
 
 /** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
@@ -109,15 +112,14 @@ const picksItself = (
  * module or what stands on the ground itself, then a part before its building, a face last, so a
  * click in Dach picks the part, in Module the roof face. A wall picks no face, and an item the
  * filter does not let pick picks nothing behind it. A module's optimizer or micro-inverter, a
- * marker on it, picks before it where the filter lets pick them (ADR 34). */
+ * marker on it, picks before it where the filter lets pick them (ADR 34). A balcony's railing
+ * side picks where the filter lets pick one, as the side struck (ADR 35). */
 export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Picked | undefined {
+  const marked = markedBy(pickable, hit);
+
+  if (marked !== undefined) return marked;
+
   const struck = hit.kind;
-
-  if (hit.optimizer !== undefined && pickable.includes("optimizer"))
-    return { id: hit.optimizer, kind: "optimizer" };
-
-  if (hit.microInverter !== undefined && pickable.includes("microInverter"))
-    return { id: hit.microInverter, kind: "microInverter" };
 
   if (picksItself(struck))
     return pickable.includes(struck) ? { id: hit.id, kind: struck } : undefined;
@@ -129,6 +131,20 @@ export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Pi
   ];
 
   return candidates.find(({ kind }) => pickable.includes(kind));
+}
+
+/** What a hit picks before the element it struck: a balcony's railing side, or a module's
+ * optimizer or micro-inverter, where the filter lets pick it. */
+function markedBy(pickable: Filter["pickable"], hit: Readonly<Hit>): Picked | undefined {
+  if (hit.kind === "balcony" && hit.side !== undefined && pickable.includes("railing"))
+    return { id: hit.id, kind: "railing", side: hit.side };
+
+  if (hit.optimizer !== undefined && pickable.includes("optimizer"))
+    return { id: hit.optimizer, kind: "optimizer" };
+
+  return hit.microInverter !== undefined && pickable.includes("microInverter")
+    ? { id: hit.microInverter, kind: "microInverter" }
+    : undefined;
 }
 
 /** The kind a box selects: what a click on a roof face would pick. Buildings are never boxed:

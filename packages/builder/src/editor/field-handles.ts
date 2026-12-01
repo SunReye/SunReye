@@ -100,7 +100,8 @@ function extentOf(
 }
 
 /** Resize's handles on the one field `ids` name, from its modules as `reading` reads them; none
- * in another mode, for anything else, or for a field whose face is gone. */
+ * in another mode, for anything else, a field whose face is gone or a field on a railing: it is
+ * one row along its side and takes no pull (ADR 35). */
 export function fieldHandles(
   mode: Mode,
   ids: readonly Id[],
@@ -110,7 +111,9 @@ export function fieldHandles(
 
   if (mode !== "resize" || id === undefined || ids.length > 1) return undefined;
 
-  if (reading.derived.get(id)?.kind !== "moduleField") return undefined;
+  const field = reading.derived.get(id);
+
+  if (field?.kind !== "moduleField" || field.carrier.kind !== "roofFace") return undefined;
 
   const modules = placed(reading, id);
   const [first] = modules;

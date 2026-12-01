@@ -13,6 +13,10 @@ const LIFT: f64 = 0.01;
 /// The kept roof of `bed` as triangles, each corner x, y, z on the roof.
 pub fn kept(bed: &Bed) -> Vec<[[f64; 3]; 3]> {
     let sheet = &bed.sheet;
+    // A railing side keeps nothing free.
+    let Some(frame) = sheet.frame() else {
+        return Vec::new();
+    };
     let sides = bed
         .sheet
         .outline
@@ -39,7 +43,7 @@ pub fn kept(bed: &Bed) -> Vec<[[f64; 3]; 3]> {
     });
     let items = bed.footprints().map(<[Flat]>::to_vec);
     let shapes: Vec<Vec<Flat>> = bands.chain(items).collect();
-    let pieces = sheet.frame.pieces();
+    let pieces = frame.pieces();
 
     shapes
         .iter()
@@ -48,7 +52,7 @@ pub fn kept(bed: &Bed) -> Vec<[[f64; 3]; 3]> {
         .flat_map(|kept| {
             let lifted: Vec<[f64; 3]> = kept
                 .iter()
-                .map(|&[x, z]| [x, sheet.frame.height([x, z]) + LIFT, z])
+                .map(|&[x, z]| [x, frame.height([x, z]) + LIFT, z])
                 .collect();
             let first = lifted.first().copied().unwrap_or_default();
 

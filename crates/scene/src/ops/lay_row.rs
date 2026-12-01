@@ -4,8 +4,8 @@ use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::modules::fit::{Bed, area};
 use crate::modules::held::{self, Holding};
-use crate::modules::{self, Carrier, Module, ModuleField, Orientation, laying};
-use crate::scene::{Building, Scene};
+use crate::modules::{self, Carrier, Module, ModuleField, Orientation, Side, laying};
+use crate::scene::{Building, Item, Scene, WallKind};
 use crate::{Code, Id, Refusal};
 
 /// Lays a row of modules on a roof face (ADR 31), joining its field or making it.
@@ -15,8 +15,11 @@ use crate::{Code, Id, Refusal};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LayRow {
-    /// A roof face, or a fixed one.
+    /// A roof face, or a fixed one; with `side`, a balcony.
     pub face: Id,
+    /// The side of the balcony's railing the row hangs on.
+    #[serde(default)]
+    pub side: Option<Side>,
     /// Where the drag began and where it is, x and z, seen from above.
     pub start: Flat,
     pub end: Flat,
@@ -31,7 +34,9 @@ impl LayRow {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
-        joined(draft, self.face, self.orientation, |bed, laid, id| {
+        let target = Target::of(self.face, self.side);
+
+        joined(draft, target, self.orientation, |bed, laid, id| {
             self.laid(bed, laid, id)
         })
     }
@@ -45,7 +50,7 @@ impl LayRow {
         id: &mut dyn FnMut() -> Id,
     ) -> Result<Vec<Module>, Refusal> {
         let others: Vec<_> = bed.modules.iter().map(|&(_, area)| area).collect();
-        let (start, end) = (bed.sheet.at(self.start), bed.sheet.at(self.end));
+        let [start, end] = [self.start, self.end].map(|at| bed.sheet.pressed(at, size));
         let mut laid = Vec::new();
 
         for corner in laying::row(start, end, size, &others) {
@@ -68,29 +73,108 @@ impl LayRow {
     }
 }
 
-/// Lays the modules `lay` makes on `bed`, the face `face`'s, each of the size and orientation it
-/// is handed and its id from the draft, into the face's field, made where it has none. A new
+/// What Fill face and Lay row lay on (ADR 35): a roof face, or one side of a balcony's railing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Face(Id),
+    Railing { balcony: Id, side: Side },
+}
+
+impl Target {
+    /// The target a call names: the face `face`, or, with `side`, the balcony `face`'s railing
+    /// side.
+    pub const fn of(face: Id, side: Option<Side>) -> Self {
+        match side {
+            Some(side) => Self::Railing {
+                balcony: face,
+                side,
+            },
+            None => Self::Face(face),
+        }
+    }
+
+    /// The element a refusal names for it: its face, or its balcony.
+    pub(crate) const fn element(self) -> Id {
+        match self {
+            Self::Face(face) => face,
+            Self::Railing { balcony, .. } => balcony,
+        }
+    }
+
+    /// Why its bed is gone.
+    pub(crate) fn gone(self) -> Refusal {
+        let code = match self {
+            Self::Face(_) => Code::OffFace,
+            Self::Railing { .. } => Code::OffRailing,
+        };
+
+        Refusal {
+            code,
+            ids: vec![self.element()],
+        }
+    }
+
+    /// The building holding it, by its place in the scene, and its carrier.
+    pub(crate) fn located(self, scene: &Scene) -> Result<(usize, Carrier), Refusal> {
+        match self {
+            Self::Face(face) => {
+                let (at, part) = roofed(scene, face)?;
+
+                Ok((at, Carrier::RoofFace { part, face }))
+            }
+            Self::Railing { balcony, side } => scene
+                .buildings
+                .iter()
+                .enumerate()
+                .find_map(|(at, building)| {
+                    let part = balcony_part(building, balcony)?;
+
+                    Some((
+                        at,
+                        Carrier::BalconyRailing {
+                            part,
+                            balcony,
+                            side,
+                        },
+                    ))
+                })
+                .ok_or_else(|| Refusal::missing(scene.ids().contains(&balcony), balcony)),
+        }
+    }
+}
+
+/// The part of `building` the balcony `balcony` stands on.
+fn balcony_part(building: &Building, balcony: Id) -> Option<Id> {
+    building.items.iter().find_map(|item| match item {
+        Item::Wall {
+            id,
+            part,
+            object: Some(WallKind::Balcony(_)),
+            ..
+        } if *id == balcony => Some(*part),
+        Item::Wall { .. } | Item::Roof { .. } => None,
+    })
+}
+
+/// Lays the modules `lay` makes on `bed`, `target`'s, each of the size and orientation it is
+/// handed and its id from the draft, into the target's field, made where it has none. A new
 /// field's id comes first, so that a drag's previews keep it whatever they lay.
 pub(super) fn joined(
     draft: &mut Draft<'_>,
-    face: Id,
+    target: Target,
     orientation: Option<Orientation>,
     lay: impl FnOnce(Bed, (Flat, Orientation), &mut dyn FnMut() -> Id) -> Result<Vec<Module>, Refusal>,
 ) -> Result<(), Refusal> {
-    let (at, part) = roofed(draft.scene, face)?;
+    let (at, carrier) = target.located(draft.scene)?;
     let scene = &*draft.scene;
     let building = scene
         .buildings
         .get(at)
         .ok_or(Refusal::of(Code::UnknownId))?;
-    let field = held::of(building, &scene.module_types)
-        .find(|holding| holding.lies_on(Carrier::RoofFace { part, face }));
+    let field = held::of(building, &scene.module_types).find(|holding| holding.lies_on(carrier));
     let (module_type, size, orientation) = typed(scene, field, orientation)?;
-    let bed = Bed::of(building, (part, face), &scene.module_types, |_| true);
-    let bed = bed.ok_or_else(|| Refusal {
-        code: Code::OffFace,
-        ids: vec![face],
-    })?;
+    let bed = Bed::on(building, carrier, &scene.module_types, |_| true);
+    let bed = bed.ok_or_else(|| target.gone())?;
     let joined = field.map(|holding| holding.holder.id());
     let field = joined.unwrap_or_else(|| draft.id());
     let laid = lay(bed, (size, orientation), &mut || draft.id())?;
@@ -105,7 +189,7 @@ pub(super) fn joined(
     } else {
         building.fields.push(ModuleField {
             id: field,
-            carrier: Carrier::RoofFace { part, face },
+            carrier,
             module_type,
             orientation,
             modules: laid,
