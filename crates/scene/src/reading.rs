@@ -5,8 +5,9 @@ use crate::flat::{self, Flat, NEAR};
 use crate::items::lying::{self, Lying};
 use crate::items::pane::FIELD;
 use crate::items::{self, Against, Stood, Wall};
-use crate::modules::fit::{Bed, area};
-use crate::modules::{self, ModuleField};
+use crate::modules;
+use crate::modules::fit::area;
+use crate::modules::held::{self, Holder, Holding};
 use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
@@ -171,13 +172,11 @@ impl Reading {
             self.item(building, item, roof.as_ref());
         } else if let Some(point) = building.points.iter().find(|point| point.id == id) {
             self.point(point);
-        } else if let Some(field) = building
-            .fields
-            .iter()
-            .find(|field| field.ids().any(|held| held == id))
+        } else if let Some(holding) =
+            held::of(building, &scene.module_types).find(|holding| holding.holds(id))
         {
             // A field reads whole: a module's place is judged against its neighbours.
-            self.field(building, field, scene);
+            self.holding(holding, scene);
         } else {
             return false;
         }
@@ -206,51 +205,44 @@ impl Reading {
             self.item(building, item, roof.map(|roof| &roof.1));
         }
 
-        for field in &building.fields {
-            self.field(building, field, scene);
+        for holding in held::of(building, &scene.module_types) {
+            self.holding(holding, scene);
         }
     }
 
-    /// A module field and its modules (ADR 34): each module where it lies on its face's sheet,
-    /// and whether it fits there against the modules of lower ids.
-    fn field(&mut self, building: &Building, field: &ModuleField, scene: &Scene) {
-        let types = &scene.module_types;
-        let face = field.face();
-        let bed = Bed::of(building, face, types, |_| true);
-        let datasheet = modules::datasheet(types, field.module_type);
+    /// A module field and its modules (ADR 34): each module where it lies on its sheet, and
+    /// whether it fits there against the modules of lower ids.
+    fn holding(&mut self, holding: Holding, scene: &Scene) {
+        let bed = holding.bed(&scene.module_types, |_| true);
+        let read = match holding.holder {
+            Holder::Field { id, carrier } => (
+                id,
+                Derived::ModuleField {
+                    carrier,
+                    module_type: holding.module_type,
+                    orientation: holding.orientation,
+                    needs_new_place: bed.is_none(),
+                },
+            ),
+        };
 
-        self.derived.insert(
-            field.id,
-            Derived::ModuleField {
-                carrier: field.carrier,
-                module_type: field.module_type,
-                orientation: field.orientation,
-                needs_new_place: bed.is_none(),
-            },
-        );
+        self.derived.insert(read.0, read.1);
 
-        for module in &field.modules {
-            let size = datasheet.map(|datasheet| modules::laid(datasheet, module.orientation));
-            let placed = bed.as_ref().zip(size).map(|(bed, size)| {
+        for module in holding.modules() {
+            let placed = bed.as_ref().zip(module.size()).and_then(|(bed, size)| {
                 let earlier = |other: Id| other < module.id;
                 let fits = bed
                     .judged(module.id, area(module.at, size), earlier)
                     .is_none();
-                let [across, up] = bed.sheet.axes();
-                let corner = bed.sheet.point(module.at, FIELD);
+                let [across, up] = module.sides(&bed.sheet)?;
 
-                (
-                    corner,
-                    across.map(|at| at * size[0]),
-                    up.map(|at| at * size[1]),
-                    fits,
-                )
+                Some((module.corner(&bed.sheet, FIELD), across, up, fits))
             });
 
             self.derived.insert(
                 module.id,
                 Derived::Module {
-                    field: field.id,
+                    field: holding.holder.id(),
                     at: module.at,
                     orientation: module.orientation,
                     string: strings::of(scene, module.id),

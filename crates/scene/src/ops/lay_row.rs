@@ -3,7 +3,7 @@ use serde::Deserialize;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::modules::fit::{Bed, area};
-use crate::modules::{self, Carrier, Module, ModuleField, Orientation, laying};
+use crate::modules::{self, Carrier, Module, ModuleField, Orientation, held, laying};
 use crate::scene::{Building, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -85,7 +85,7 @@ pub(super) fn joined(
     let field = building
         .fields
         .iter()
-        .find(|field| field.face() == (part, face));
+        .find(|field| field.carrier == Carrier::RoofFace { part, face });
     let (module_type, size, orientation) = typed(scene, field, orientation)?;
     let bed = Bed::of(building, (part, face), &scene.module_types, |_| true);
     let bed = bed.ok_or_else(|| Refusal {
@@ -157,16 +157,8 @@ pub fn roofed(scene: &Scene, face: Id) -> Result<(usize, Id), Refusal> {
 /// The module type a face without a field lays: the type of the module laid last, else the
 /// document's first.
 fn laid_last(scene: &Scene) -> Option<Id> {
-    let fields = scene.buildings.iter().flat_map(|building| &building.fields);
-    let last = fields
-        .flat_map(|field| {
-            field
-                .modules
-                .iter()
-                .map(|module| (module.id, field.module_type))
-        })
-        .max_by_key(|&(id, _)| id);
+    let last = held::every(scene).max_by_key(|module| module.id);
 
-    last.map(|(_, module_type)| module_type)
+    last.map(|module| module.holding.module_type)
         .or_else(|| scene.module_types.first().map(|module_type| module_type.id))
 }

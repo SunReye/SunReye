@@ -10,9 +10,22 @@ pub use frame::{Frame, overlaps};
 use plane::line;
 use surface::Surface;
 
+use std::collections::BTreeMap;
+
 use crate::Id;
 use crate::flat::{Flat, NEAR, cells, cross, length, outward};
 use crate::scene::{Building, Face, Part, Standing};
+
+/// The roofs of the parts a reader looks at, each worked out once.
+#[derive(Default)]
+pub struct Roofs(BTreeMap<Id, Roof>);
+
+impl Roofs {
+    /// The roof of `part` of `building`.
+    pub fn of(&mut self, building: &Building, part: &Part) -> &Roof {
+        self.0.entry(part.id).or_insert_with(|| of(building, part))
+    }
+}
 
 pub struct Roof {
     /// Each face's convex pieces: corners x, y, z, counter-clockwise seen from above.

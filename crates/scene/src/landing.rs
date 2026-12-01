@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::items::pane::FIELD;
-use crate::modules::Orientation;
 use crate::modules::fit::{Bed, area};
 use crate::modules::laying;
+use crate::modules::{Carrier, Orientation};
 use crate::ops::{roofed, typed};
 use crate::scene::Scene;
 use crate::{Code, Id, Refusal};
@@ -57,7 +57,7 @@ pub fn landed(scene: &Scene, landing: &Landing) -> Result<Landed, Refusal> {
     let field = building
         .fields
         .iter()
-        .find(|field| field.face() == (part, face));
+        .find(|field| field.carrier == Carrier::RoofFace { part, face });
     let (_, size, _) = typed(scene, field, landing.orientation)?;
     let bed =
         Bed::of(building, (part, face), &scene.module_types, |_| true).ok_or_else(|| Refusal {

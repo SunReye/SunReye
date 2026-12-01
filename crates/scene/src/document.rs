@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::devices::{Datasheet, Kind};
 use crate::ground::{self, OnGround};
 use crate::items::{self, lying};
+use crate::modules::held;
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
 use crate::strings;
 use crate::{Code, Id, Refusal};
@@ -157,13 +158,7 @@ fn strung(document: &Document) -> Result<(), Refusal> {
         return Err(Refusal::of(Code::InvalidNumber));
     }
 
-    let modules: Vec<Id> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id)
-        .collect();
+    let modules: Vec<Id> = held::every(scene).map(|module| module.id).collect();
     let wired: Vec<Id> = strings()
         .flat_map(|string| string.modules.clone())
         .collect();
@@ -202,13 +197,7 @@ fn strung(document: &Document) -> Result<(), Refusal> {
 /// cannot serve where they are wired.
 fn devised(document: &Document) -> Result<(), Refusal> {
     let scene = &document.scene;
-    let modules: Vec<Id> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id)
-        .collect();
+    let modules: Vec<Id> = held::every(scene).map(|module| module.id).collect();
 
     for (at, kind) in Kind::ALL.into_iter().enumerate() {
         let devices = || kind.devices(scene).iter();
@@ -370,13 +359,7 @@ fn noted(document: &Document) -> Result<(), Refusal> {
 /// is read: it needs a new place (ADR 30).
 fn fielded(document: &Document) -> Result<(), Refusal> {
     let scene = &document.scene;
-    let fields = || scene.buildings.iter().flat_map(|building| &building.fields);
-    let typed = |id: Id| {
-        scene
-            .module_types
-            .iter()
-            .any(|module_type| module_type.id == id)
-    };
+    let holdings = || held::holdings(scene);
 
     refuse(
         Code::InvalidNumber,
@@ -388,32 +371,31 @@ fn fielded(document: &Document) -> Result<(), Refusal> {
     )?;
     refuse(
         Code::IdBeyondCounter,
-        fields()
-            .filter(|field| {
-                let named: [Id; 2] = field.face().into();
+        holdings()
+            .filter(|holding| {
+                let named = holding.carried_by();
 
                 named.iter().any(|id| id.0 >= document.next_id)
             })
-            .map(|field| field.id),
+            .map(|holding| holding.holder.id()),
     )?;
     refuse(
         Code::UnknownId,
-        fields()
-            .filter(|field| !typed(field.module_type))
-            .map(|field| field.id),
+        holdings()
+            .filter(|holding| holding.datasheet.is_none())
+            .map(|holding| holding.holder.id()),
     )?;
     refuse(
         Code::InvalidNumber,
-        fields()
-            .flat_map(|field| &field.modules)
+        held::every(scene)
             .filter(|module| !module.at.iter().all(|at| at.is_finite()))
             .map(|module| module.id),
     )?;
     refuse(
         Code::MalformedDocument,
-        fields()
-            .filter(|field| field.modules.is_empty())
-            .map(|field| field.id),
+        holdings()
+            .filter(|holding| holding.modules().next().is_none())
+            .map(|holding| holding.holder.id()),
     )
 }
 
