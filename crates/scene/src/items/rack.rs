@@ -47,11 +47,13 @@ pub struct Rack {
     pub spacing: f64,
     #[serde(default, skip_serializing_if = "portrait")]
     pub orientation: Orientation,
-    /// Rows in pairs back to back (#988): each pair's front row faces its front, its back row
-    /// its back, their top edges meeting; its spacing runs from one pair's front to the next's.
+    /// Rows in pairs back to back, east and west (#988): its rows run from its front back, each
+    /// pair's first row facing its azimuth's east, the second its west, their top edges meeting;
+    /// its spacing runs from one pair's east edge to the next's.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub back_to_back: bool,
-    /// Its modules' ids, row by row from its front, each from its left; none at a place left
+    /// Its modules' ids, row by row from its front, each from its left (back to back, from its
+    /// right, each from its front); none at a place left
     /// out.
     pub modules: Vec<Vec<Option<Id>>>,
 }
@@ -129,7 +131,7 @@ impl Rack {
         }
     }
 
-    /// The azimuth its modules face on `frame`, in degrees (ADR 17): the way its front faces.
+    /// The azimuth its front faces on `frame`, in degrees (ADR 17): its single rows' modules'.
     pub fn azimuth(&self, frame: &Frame) -> f64 {
         facing(self.pane().plan(frame, [0.0, 1.0]))
     }
@@ -155,8 +157,8 @@ impl Rack {
     }
 
     /// Where the module in row `row` and column `column` of modules standing `stance` stands:
-    /// its column's offset along its rows and its low edge's back from its front, and whether it
-    /// faces its back.
+    /// its column's offset along its row and its low edge's from its first row's, and whether it
+    /// is a pair's second row.
     pub fn place(&self, stance: Stance, [row, column]: [usize; 2]) -> (Flat, bool) {
         let count = |index: usize| f64::from(u32::try_from(index).unwrap_or(u32::MAX));
         let (each, reach) = self.step(stance);
@@ -181,11 +183,16 @@ impl Rack {
             count
         };
         let (each, reach) = self.step(stance);
-        let columns = fit(self.width + GAP, stance.across + GAP);
-        let rows = if self.length + TOLERANCE < reach {
+        let [along, over] = if self.back_to_back {
+            [self.length, self.width]
+        } else {
+            [self.width, self.length]
+        };
+        let columns = fit(along + GAP, stance.across + GAP);
+        let rows = if over + TOLERANCE < reach {
             0
         } else {
-            each * (fit(self.length - reach, self.spacing) + 1)
+            each * (fit(over - reach, self.spacing) + 1)
         };
 
         [columns, rows]
@@ -230,12 +237,19 @@ impl Rack {
         self.pane().broken(frame, centre)
     }
 
-    /// Its rows about `centre` on `frame`.
+    /// Its rows about `centre` on `frame`: from its front left along its width, each row behind
+    /// the last; back to back, from its front right back along its length, each pair west of the
+    /// last.
     pub fn rows(&self, frame: &Frame, centre: Flat) -> Rows {
         let pane = self.pane();
-        let [anchor, ..] = pane.footprint(frame, centre);
+        let [left, right, ..] = pane.footprint(frame, centre);
         let (sin, cos) = self.tilt.to_radians().sin_cos();
-        let [across, up] = [[1.0, 0.0], [0.0, 1.0]].map(|own| pane.plan(frame, own));
+        let (anchor, [across, up]) = if self.back_to_back {
+            (right, [[0.0, 1.0], [-1.0, 0.0]])
+        } else {
+            (left, [[1.0, 0.0], [0.0, 1.0]])
+        };
+        let [across, up] = [across, up].map(|own| pane.plan(frame, own));
 
         Rows {
             anchor: [anchor[0], frame.height(anchor), anchor[1]],
@@ -249,7 +263,7 @@ impl Rack {
 
 /// Where a rack's modules stand: each module's place on the rack, its column's offset from the
 /// anchor corner along the rack's rows and its low edge's back, stands on its face level there
-/// and rises along its slope: toward the rack's back, or on a back row toward its front.
+/// and rises along its slope: away from where its row faces, which a pair's second row turns.
 #[derive(Clone, Copy, Debug)]
 pub struct Rows {
     /// The anchor corner on the face: x, y, z.
@@ -263,7 +277,7 @@ pub struct Rows {
 }
 
 impl Rows {
-    /// A metre up the slope of a module facing the rack's back where `back`, else its front.
+    /// A metre up the slope of a module facing its pair's second row where `back`, else its first.
     const fn slope(&self, back: bool) -> [f64; 3] {
         let [x, y, z] = self.slope;
 
@@ -271,7 +285,7 @@ impl Rows {
     }
 
     /// The footprint seen from above of a module `size` long across its row and up its slope at
-    /// the place `at`, facing the rack's back where `back`: its corners round.
+    /// the place `at`, of a pair's second row where `back`: its corners round.
     pub fn footprint(&self, at: Flat, size: Flat, back: bool) -> [Flat; 4] {
         let depth = size[1] * self.tilt.to_radians().cos();
         let [across, low] = at;
@@ -310,7 +324,7 @@ impl Rows {
         ]
     }
 
-    /// The sides of a module facing the rack's back where `back`, from its lower left seen from
+    /// The sides of a module of a pair's second row where `back`, from its lower left seen from
     /// its face, across its row and up its slope, `size` long each: x, y, z each.
     pub fn sides(&self, size: Flat, back: bool) -> [[f64; 3]; 2] {
         let across = if back { -size[0] } else { size[0] };
@@ -321,7 +335,7 @@ impl Rows {
         ]
     }
 
-    /// The tilt and azimuth in degrees (ADR 17) of a module facing the rack's back where `back`,
+    /// The tilt and azimuth in degrees (ADR 17) of a module of a pair's second row where `back`,
     /// else its front.
     pub fn plane(&self, back: bool) -> (f64, f64) {
         let front = facing(self.up);

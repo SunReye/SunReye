@@ -203,8 +203,8 @@ fn a_rack_field_moved_across_its_setback_or_onto_a_roof_item_is_refused_and_a_dr
     assert_eq!(read(&engine, 13)["centre"], json!([5.5, 4.0]));
 }
 
-/// Rack field 13 back to back: spacing 3.5 m holds one pair of rows, the front row 14 to 17
-/// facing south, the back row 22 to 25 facing north.
+/// Rack field 13 back to back: spacing 3.5 m holds, across its 4.6 m width, one pair of rows
+/// running north along its length, three modules each: 14 to 16 facing east, 22 to 24 west.
 fn back_to_back() -> Engine {
     let mut engine = racked();
 
@@ -228,13 +228,21 @@ fn a_rack_field_back_to_back_whose_pairs_would_touch_is_refused_nothing_changed(
 
 #[test]
 fn a_rack_field_back_to_back_stands_its_rows_in_pairs_each_module_at_its_own_plane() {
-    let engine = back_to_back();
+    let mut engine = racked();
 
+    apply(&mut engine, &set("spacing", &json!(3.5))).unwrap();
+
+    let answer = apply(&mut engine, &set("backToBack", &json!(true))).unwrap();
+
+    // Its rows now run along its length, 4.31 m: three modules each.
+    assert_eq!(answer.created, [Id(22), Id(23), Id(24)]);
+    assert_eq!(answer.deleted, [Id(17)]);
     assert_eq!(read(&engine, 13)["backToBack"], json!(true));
-    assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [22, 23, 24, 25]]));
+    assert_eq!(grid(&engine), json!([[14, 15, 16], [22, 23, 24]]));
 
-    // The back row's low edge two depths behind the front's, its lower left the east end seen
-    // from the north, rising south to meet the front row's top.
+    // The first row from the front right corner north, rising west; the second's low edge two
+    // depths west of it, its lower left seen from the west its northern end, rising east to
+    // meet the first's top.
     let module = |id| {
         let read = micro(&read(&engine, id));
 
@@ -244,17 +252,17 @@ fn a_rack_field_back_to_back_stands_its_rows_in_pairs_each_module_at_its_own_pla
     assert_eq!(
         module(14),
         json!([
-            [2.7, 3.02, 6.155],
-            [1.134, 0.0, 0.0],
-            [0.0, 0.454_745, -1.697_132]
+            [7.3, 3.02, 6.155],
+            [0.0, 0.0, -1.134],
+            [-1.697_132, 0.454_745, 0.0]
         ])
     );
     assert_eq!(
         module(22),
         json!([
-            [3.834, 3.02, 2.760_737],
-            [-1.134, 0.0, 0.0],
-            [0.0, 0.454_745, 1.697_132]
+            [3.905_737, 3.02, 5.021],
+            [0.0, 0.0, 1.134],
+            [1.697_132, 0.454_745, 0.0]
         ])
     );
 
@@ -265,8 +273,7 @@ fn a_rack_field_back_to_back_stands_its_rows_in_pairs_each_module_at_its_own_pla
         .map(|module| (module.plane.tilt, module.plane.azimuth))
         .collect();
 
-    assert_eq!(planes[..4], [(15.0, 0.0); 4]);
-    assert_eq!(planes[4..], [(15.0, 180.0); 4]);
+    assert_eq!(planes, [[(15.0, -90.0); 3], [(15.0, 90.0); 3]].concat());
 }
 
 #[test]
@@ -274,24 +281,24 @@ fn a_rack_field_back_to_back_is_auto_strung_a_string_a_side_and_strung_by_hand_a
     let mut engine = back_to_back();
     let answer = apply(&mut engine, &auto(13)).unwrap();
 
-    assert_eq!(answer.created, [Id(26), Id(27)]);
+    assert_eq!(answer.created, [Id(25), Id(26)]);
     assert_eq!(
         strings(&engine),
         [
-            json!(["String 1", null, null, [14, 15, 16, 17]]),
-            json!(["String 2", null, null, [25, 24, 23, 22]]),
+            json!(["String 1", null, null, [14, 15, 16]]),
+            json!(["String 2", null, null, [24, 23, 22]]),
         ]
     );
 
     engine.undo().unwrap();
     apply(&mut engine, &string("Across")).unwrap();
-    apply(&mut engine, &wire(&[17, 25], &json!(28))).unwrap();
+    apply(&mut engine, &wire(&[16, 24], &json!(27))).unwrap();
 
-    // Allowed; its plane its first module's, each module reckoned at its own.
+    // Allowed; its plane its first module's, east, each module reckoned at its own.
     let listed = json!(engine.strings());
 
     assert_eq!(listed[0]["count"], json!(2));
-    assert_eq!(listed[0]["azimuth"].as_f64(), Some(0.0));
+    assert_eq!(listed[0]["azimuth"].as_f64(), Some(-90.0));
     super::reloads(&engine);
 }
 

@@ -63,7 +63,8 @@ pub struct Held<'a> {
     /// rows and its row's back from its front.
     pub at: Flat,
     pub orientation: Orientation,
-    /// On a back-to-back rack's back row: it faces the rack's back, and `at` is its low edge.
+    /// On a back-to-back rack's second row of a pair: it faces the other way, and `at` is its low
+    /// edge.
     pub back: bool,
     pub holding: Holding<'a>,
 }
@@ -227,7 +228,7 @@ impl<'a> Holding<'a> {
         }
     }
 
-    /// Its modules, in order: a rack's row by row from its front, each from its left.
+    /// Its modules, in order: a rack's row by row, as it stores them.
     pub fn modules(self) -> impl Iterator<Item = Held<'a>> {
         let (field, rack) = match self.source {
             Source::Field(field) => (Some(field), None),
