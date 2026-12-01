@@ -4,6 +4,7 @@
 use super::fit::Bed;
 use super::{ModuleType, datasheet};
 use crate::flat::Flat;
+use crate::ground::OnGround;
 use crate::items::Lying;
 use crate::items::rack::{Rack, Stance};
 use crate::roof::Frame;
@@ -109,6 +110,27 @@ pub fn grid(
         .collect()
 }
 
+/// The rack field `id` of `scene`, on a roof face or on the ground; none where `id` is none.
+pub fn rack_of(scene: &Scene, id: Id) -> Option<&Rack> {
+    let roofed = scene
+        .buildings
+        .iter()
+        .flat_map(|building| &building.items)
+        .filter(|item| item.id() == id)
+        .find_map(Item::rack);
+    let grounded = scene.ground.iter().find_map(|on| match on {
+        OnGround::RackField { id: own, rack, .. } if *own == id => Some(rack),
+        OnGround::Obstacle { .. }
+        | OnGround::GroundSurface { .. }
+        | OnGround::CarPlace { .. }
+        | OnGround::Fence { .. }
+        | OnGround::Equipment(_)
+        | OnGround::RackField { .. } => None,
+    });
+
+    roofed.or(grounded)
+}
+
 /// Makes the module grid of the rack field `id` in `scene` again from its recipe, after its
 /// rectangle was sized: each place it held keeps its id, each new one takes one of `fresh`, and
 /// the modules that go leave their strings and devices. Refused where it then does not stand.
@@ -116,6 +138,10 @@ pub fn grid(
 /// # Errors
 /// As [`judged`]: the rack field, then what is in its way.
 pub fn regrown(scene: &mut Scene, id: Id, fresh: &mut dyn FnMut() -> Id) -> Result<(), Refusal> {
+    if let Some(grounded) = regrown_on_ground(scene, id, fresh) {
+        return grounded;
+    }
+
     let Scene {
         buildings,
         module_types,
@@ -156,6 +182,44 @@ pub fn regrown(scene: &mut Scene, id: Id, fresh: &mut dyn FnMut() -> Id) -> Resu
             ids: [vec![id], refusal.ids].concat(),
         })
     })
+}
+
+/// [`regrown`] for the rack field `id` where it stands on the ground, judged by [`judged_on_ground`];
+/// none where it does not.
+fn regrown_on_ground(
+    scene: &mut Scene,
+    id: Id,
+    fresh: &mut dyn FnMut() -> Id,
+) -> Option<Result<(), Refusal>> {
+    let Scene {
+        ground,
+        module_types,
+        ..
+    } = scene;
+    let on = ground.iter_mut().find(|on| on.id() == id)?;
+    let OnGround::RackField { rack, centre, .. } = on else {
+        return None;
+    };
+    let Some(stance) = stance(rack, module_types) else {
+        return Some(Ok(()));
+    };
+    let kept = std::mem::take(&mut rack.modules);
+
+    rack.modules = grid(rack, stance, &kept, fresh);
+
+    let (rack, centre) = (rack.clone(), *centre);
+
+    strings::forget_lost_modules(scene);
+    devices::forget_lost_modules(scene);
+
+    Some(
+        judged_on_ground(scene, &rack, centre).map_or(Ok(()), |refusal| {
+            Err(Refusal {
+                code: refusal.code,
+                ids: [vec![id], refusal.ids].concat(),
+            })
+        }),
+    )
 }
 
 /// How many places `rack`'s recipe makes beyond those its grid holds, of modules standing
