@@ -37,7 +37,7 @@
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
     /** The field selected: what it lies on. */
-    lies: View["lies"];
+    lies?: View["lies"];
     /** The module, optimizer or micro-inverter selected: its device and the types it may take. */
     devices?: View["devices"]["one"];
     onenter: (entry: Entry) => void;
