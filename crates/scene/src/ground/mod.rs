@@ -15,7 +15,7 @@ mod obstacle;
 mod surface;
 
 pub use car_place::{Car, CarPlace, Sized as CarPlaceSized, digest};
-pub use equipment::GroundEquipment;
+pub use equipment::{GroundEquipment, placed};
 pub use fence::{Fence, FenceFinish, Sized as FenceSized};
 pub use free::nearest;
 pub use grid::{others, settled, stays, taken};

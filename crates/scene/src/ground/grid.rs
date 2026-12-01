@@ -43,11 +43,20 @@ pub fn taken(scene: &Scene) -> Option<Id> {
     (holders > grids.count()).then_some(GRID)
 }
 
-/// `ids` without the grid object's: what a copy of them takes (ADR 34).
+/// `ids` without those of the equipment objects on the ground, the grid object's too: what a copy
+/// of them takes (ADR 34, #981).
 pub fn others(scene: &Scene, ids: &[Id]) -> Vec<Id> {
-    let grid = scene.ground.iter().find(|on| is_grid(on)).map(OnGround::id);
+    let equipment: Vec<Id> = scene
+        .ground
+        .iter()
+        .filter(|on| matches!(on, OnGround::Equipment(_)))
+        .map(OnGround::id)
+        .collect();
 
-    ids.iter().copied().filter(|id| Some(*id) != grid).collect()
+    ids.iter()
+        .copied()
+        .filter(|id| !equipment.contains(id))
+        .collect()
 }
 
 /// Gives `scene` its one grid object, after a step from `before`, or on load without one: none

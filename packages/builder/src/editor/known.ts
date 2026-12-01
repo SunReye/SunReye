@@ -5,7 +5,7 @@
 import type { Element, Engine, Hit, Id } from "@sunreye/scene";
 import type { Picking } from "./picking.ts";
 import type { PlantDevice } from "./equipment-adding.ts";
-import { EQUIPMENT_KINDS } from "./filter.ts";
+import { EQUIPPED_KINDS } from "./filter.ts";
 import { ROOF_KIND_LIST } from "./roof-kinds.ts";
 
 interface Listed {
@@ -82,8 +82,9 @@ export class Known {
   }
 
   #judged(): Unwell {
+    // The grid object too: it may need a new place, though it names no device.
     const objects = this.#read().elements.filter(({ kind }) =>
-      EQUIPMENT_KINDS.some((equipment) => equipment === kind),
+      EQUIPPED_KINDS.some((equipment) => equipment === kind),
     );
 
     if (objects.length === 0) return NOBODY;
@@ -93,11 +94,13 @@ export class Known {
     const placeless = ({ id }: Element): boolean => {
       const values = "refused" in reading ? undefined : reading.derived.get(id);
 
-      return values?.kind === "equipment" && values.needsNewPlace;
+      return (
+        (values?.kind === "equipment" || values?.kind === "groundEquipment") && values.needsNewPlace
+      );
     };
 
     const handed = ({ device }: Element): boolean =>
-      this.plant?.some(({ id }) => id === device) ?? true;
+      device === undefined || (this.plant?.some(({ id }) => id === device) ?? true);
 
     return {
       flagged: objects.filter((each) => placeless(each)).map(({ id }) => id),

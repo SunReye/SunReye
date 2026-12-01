@@ -263,8 +263,9 @@ pub enum Derived {
     /// A fence (ADR 35): as it is stored. Its points and lines read as a drawing's do.
     Fence { fence: Fence },
     /// An equipment object on the ground (ADR 34, 35): its kind and device, its middle and turn,
-    /// its kind's usual size, the level direction its width runs and its label's anchor, 1 m
-    /// above its top.
+    /// its kind's usual size, the level direction its width runs, its label's anchor, 1 m above
+    /// its top, and whether it stands inside a building's outline, derived on read (#982).
+    #[serde(rename_all = "camelCase")]
     GroundEquipment {
         equipment: EquipmentKind,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -276,6 +277,7 @@ pub enum Derived {
         depth: f64,
         along: Flat,
         label: [f64; 3],
+        needs_new_place: bool,
     },
     /// A module type, as the document carries it.
     ModuleType { datasheet: Datasheet },

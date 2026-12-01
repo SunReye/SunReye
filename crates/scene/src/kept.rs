@@ -107,13 +107,14 @@ impl Kept {
 
         for drawn in self.buildings.values().chain(self.ground.values()) {
             all.meshes.extend(drawn.reading.meshes.clone());
-            all.derived.extend(
-                drawn
-                    .reading
-                    .derived
-                    .iter()
-                    .map(|(&id, value)| (id, strung_into(value.clone(), id, &strung))),
-            );
+            all.derived
+                .extend(drawn.reading.derived.iter().map(|(&id, value)| {
+                    let mut value = strung_into(value.clone(), id, &strung);
+
+                    crate::ground::placed(scene, id, &mut value);
+
+                    (id, value)
+                }));
         }
 
         all

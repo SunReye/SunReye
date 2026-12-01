@@ -72,4 +72,7 @@ export interface GroundEquipmentValues {
   readonly along: readonly [x: number, z: number];
   /** Its label's anchor: over its middle, 1 m above its top. */
   readonly label: readonly [x: number, y: number, z: number];
+  /** It stands inside a building's outline, as a building moved onto it leaves it: derived on
+   * read, and Save goes on (#982). */
+  readonly needsNewPlace: boolean;
 }
