@@ -350,3 +350,36 @@ fn the_benchmarks_equipped_house_has_a_flow_line_of_every_kind_none_through_a_bu
         assert!(!super::flow_lines::through(line, &garage), "{line}");
     }
 }
+
+#[test]
+fn a_line_from_a_dormers_wall_steps_out_of_the_house_before_it_runs_on_the_ground() {
+    let mut engine = house();
+    let add = serde_json::json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 1},
+        "place": {"on": 33},
+    });
+
+    engine.apply(&serde_json::from_value(add).unwrap()).unwrap();
+
+    let house = [
+        [0.0, 0.0],
+        [0.0, 12.0],
+        [12.0, 12.0],
+        [12.0, 7.0],
+        [6.0, 7.0],
+        [6.0, 0.0],
+    ];
+    let lines: Vec<serde_json::Value> = engine
+        .lines()
+        .iter()
+        .map(|line| serde_json::json!(line))
+        .collect();
+
+    assert_eq!(lines.len(), 1);
+    assert!(
+        !super::flow_lines::through(&lines[0], &house),
+        "{}",
+        lines[0]
+    );
+}

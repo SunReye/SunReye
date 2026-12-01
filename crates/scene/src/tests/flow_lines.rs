@@ -88,6 +88,8 @@ fn lines_are_never_stored() {
     assert!(!saved.contains("lines"), "{saved}");
     assert_eq!(lines(&answer).len(), 1, "load carries every line");
     assert_eq!(loaded.save().unwrap(), saved);
+    // Loaded again over itself, it carries every line still.
+    assert_eq!(lines(&loaded.load(&saved).unwrap()).len(), 1);
 }
 
 /// The middle of module `id`'s panel.

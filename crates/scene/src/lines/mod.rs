@@ -91,6 +91,18 @@ pub fn of(scene: &Scene) -> Vec<Line> {
     lines
 }
 
+/// Every line of `after`, and each line of `before` gone since without points: what a load's
+/// answer carries, as it draws everything anew.
+pub fn anew(before: &[Line], after: &[Line]) -> Vec<Line> {
+    let gone: Vec<Line> = before
+        .iter()
+        .filter(|line| after.iter().all(|other| other.from != line.from))
+        .cloned()
+        .collect();
+
+    between(&gone, after)
+}
+
 /// The lines of `after` new or changed since `before`, and each line of `before` gone since
 /// without points: what an answer carries.
 pub fn between(before: &[Line], after: &[Line]) -> Vec<Line> {
@@ -111,14 +123,14 @@ pub fn between(before: &[Line], after: &[Line]) -> Vec<Line> {
 
 /// The line from `end` of `from` to `to`: down from it, along the ground and up to the other.
 fn line((from, end): (Id, &End), to: &Object, current: Current, ground: &Ground) -> Line {
-    let along = ground.route(end.ground, to.end.ground);
+    let (start, finish) = (stepped(end, ground), stepped(&to.end, ground));
+    let along = ground.route(start.ground, finish.ground);
     let mut points: Vec<[f64; 3]> = Vec::new();
-    let path = end
+    let path = start
         .drop
-        .iter()
-        .copied()
+        .into_iter()
         .chain(along.into_iter().map(|[x, z]| [x, route::LIFT, z]))
-        .chain(to.end.drop.iter().rev().copied());
+        .chain(finish.drop.into_iter().rev());
 
     for at in path {
         if points.last().is_none_or(|&last| apart(last, at)) {
@@ -131,6 +143,37 @@ fn line((from, end): (Id, &End), to: &Object, current: Current, ground: &Ground)
         to: to.id,
         current,
         points,
+    }
+}
+
+/// `end` where its ground lies outside every outline; else one that runs level from where it
+/// leaves its object to just outside the nearest outline's side, then down: as from a dormer's
+/// wall, or where a fall line stops short of the eave.
+fn stepped(end: &End, ground: &Ground) -> End {
+    let Some(out) = ground.outside(end.ground) else {
+        return End {
+            drop: end.drop.clone(),
+            ground: end.ground,
+        };
+    };
+    // All but its last point, on the ground; one on the ground keeps its place there.
+    let mut left: Vec<[f64; 3]> = end.drop.clone();
+
+    left.pop();
+
+    if left.is_empty() {
+        left.push([end.ground[0], route::LIFT, end.ground[1]]);
+    }
+
+    let high = left.last().map_or(route::LIFT, |at| at[1]);
+
+    End {
+        drop: [
+            left,
+            vec![[out[0], high, out[1]], [out[0], route::LIFT, out[1]]],
+        ]
+        .concat(),
+        ground: out,
     }
 }
 

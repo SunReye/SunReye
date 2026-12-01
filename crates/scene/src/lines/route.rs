@@ -158,6 +158,30 @@ impl Ground {
                 .any(|&side| flat::crosses([from, to], side))
     }
 
+    /// The nearest place to `at` just outside every outline, `AROUND` off the nearest side;
+    /// none where `at` lies within none.
+    pub fn outside(&self, at: Flat) -> Option<Flat> {
+        if !self.inside(at) {
+            return None;
+        }
+
+        let off = self.sides.iter().flat_map(|&[from, to]| {
+            let share = flat::share([from, to], at).clamp(0.0, 1.0);
+            let foot = flat::between(from, to, share);
+            let out = flat::outward(from, to);
+
+            [1.0, -1.0].map(|way| {
+                [
+                    foot[0] + way * AROUND * out[0],
+                    foot[1] + way * AROUND * out[1],
+                ]
+            })
+        });
+
+        off.filter(|&place| !self.inside(place))
+            .min_by(|&one, &other| length(at, one).total_cmp(&length(at, other)))
+    }
+
     /// Whether `at` lies within an outline.
     pub fn inside(&self, at: Flat) -> bool {
         self.outlines.iter().any(|outline| within(outline, at))

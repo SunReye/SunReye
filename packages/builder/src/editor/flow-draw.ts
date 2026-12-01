@@ -8,7 +8,7 @@ import { BufferGeometry, type Color, Group, Line, LineBasicMaterial, Vector3 } f
 import { cssColour } from "../scene/backdrop.ts";
 
 /** Each current's colour: the energy flow's token, and what stands for it on a page without. */
-export const CURRENT_COLOURS: Readonly<Record<Current, string>> = {
+const CURRENT_COLOURS: Readonly<Record<Current, string>> = {
   dc: "var(--e-solar, oklch(0.665 0.148 67))",
   ac: "var(--e-import, oklch(0.56 0.217 22))",
 };

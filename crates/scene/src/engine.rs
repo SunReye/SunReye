@@ -93,7 +93,7 @@ impl Engine {
             deleted,
             changed: kept.all(&scene),
             warnings: Vec::new(),
-            lines: lines::between(&lines::of(&self.scene), &lines::of(&scene)),
+            lines: lines::anew(&lines::of(&self.scene), &lines::of(&scene)),
         };
 
         self.scene = scene;
