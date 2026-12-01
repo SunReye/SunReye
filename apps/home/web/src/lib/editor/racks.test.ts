@@ -102,7 +102,7 @@ test("in Select the Modules level lists a rack field under its building with its
   ]);
 });
 
-test("in Select a rack field is sized and deleted, and neither moved nor turned", () => {
+test("in Select a rack field is sized, and neither moved nor turned", () => {
   const { editor } = bench(racked());
 
   editor.filter("module");
