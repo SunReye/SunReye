@@ -120,7 +120,7 @@ test("the last row counts the modules in no string and selects them, and a face 
     .click();
 
   await page
-    .getByRole("button", { name: "Gestellfeld 2 automatisch verdrahten (2 Module)" })
+    .getByRole("button", { name: "Aufständerung 2 automatisch verdrahten (2 Module)" })
     .click();
 
   expect(acted).toEqual(["wire.unwired", "wire.auto.11", "wire.auto.13"]);

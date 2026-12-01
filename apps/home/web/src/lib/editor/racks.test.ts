@@ -87,11 +87,11 @@ test("in Select the Modules level lists a rack field under its building with its
   const row = editor.view.listed.find(({ id }) => id === RACKED.rack);
 
   expect(row).toMatchObject({ kind: "rackField", depth: 1, pickable: true });
-  expect(row === undefined ? "" : rowWords(row)).toBe("Gestellfeld 1");
+  expect(row === undefined ? "" : rowWords(row)).toBe("Aufständerung 1");
 
   editor.select(RACKED.rack);
 
-  expect(titlesOf(editor.view).title).toBe("Gestellfeld 1");
+  expect(titlesOf(editor.view).title).toBe("Aufständerung 1");
 
   const [one] = editor.view.inspected;
   const rows = one === undefined ? [] : groupsOf(one).flatMap((group) => group.rows);

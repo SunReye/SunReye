@@ -295,6 +295,30 @@ impl Bed {
             .collect()
     }
 
+    /// As [`Self::under`], and the parts whose wall line the convex outline `plan`, seen from
+    /// above, comes nearer than the setback: a dormer's wall line is an edge of the face
+    /// (ADR 35), so what lies on the face keeps its setback off it.
+    pub fn crowding(&self, plan: &[Flat]) -> Vec<Id> {
+        let on: Vec<Flat> = plan.iter().map(|&at| self.sheet.at(at)).collect();
+        let margin = self.setback - TOLERANCE;
+        let items = self
+            .items
+            .iter()
+            .filter(|(_, footprint)| roof::overlaps(plan, footprint))
+            .map(|(id, _)| *id);
+        let holes = self.holes.iter().filter(|(_, hole)| {
+            let sides = hole.iter().zip(hole.iter().cycle().skip(1));
+            let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
+
+            roof::overlaps(plan, &seen)
+                || sides
+                    .into_iter()
+                    .any(|(&from, &to)| apart(&on, [from, to]) < margin)
+        });
+
+        items.chain(holes.map(|(id, _)| *id)).collect()
+    }
+
     /// Why a convex outline `plan`, seen from above, comes nearer the face's edge than the
     /// setback, naming the face; none where it keeps off.
     pub fn edged(&self, plan: &[Flat]) -> Option<Refusal> {
