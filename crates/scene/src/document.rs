@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::devices::{Datasheet, Kind};
 use crate::ground::{self, OnGround};
-use crate::items::{self, lying};
+use crate::items::{self, Rack, lying};
 use crate::modules::{ModuleType, held, racked};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
 use crate::strings;
@@ -499,7 +499,8 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         OnGround::Obstacle { .. }
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }
-        | OnGround::Fence { .. } => None,
+        | OnGround::Fence { .. }
+        | OnGround::RackField { .. } => None,
     });
     let equipped = hung.chain(grounded).filter(|&(id, equipment)| {
         items::equipment::placed(&document.scene, equipment, id).is_some_and(|other| other < id)
@@ -523,22 +524,26 @@ fn placed(document: &Document) -> Result<(), Refusal> {
 fn racked(document: &Document) -> Result<(), Refusal> {
     let scene = &document.scene;
     let items = scene.buildings.iter().flat_map(|building| &building.items);
+    let roofed = items
+        .filter(|item| {
+            item.rack()
+                .is_some_and(|rack| !racked_as_made(rack, &scene.module_types))
+        })
+        .map(Item::id);
+    let grounded = scene.ground.iter().filter_map(|on| {
+        let OnGround::RackField { id, rack, .. } = on else {
+            return None;
+        };
 
-    refuse(
-        Code::MalformedDocument,
-        items
-            .filter(|item| !racked_as_made(item, &scene.module_types))
-            .map(Item::id),
-    )
+        (!racked_as_made(rack, &scene.module_types)).then_some(*id)
+    });
+
+    refuse(Code::MalformedDocument, roofed.chain(grounded))
 }
 
-/// Whether `item`, where it is a rack field, is as its recipe makes it (ADR 35 *Racks*): rows
-/// that do not touch, and a module for each place of its grid. Its type is judged with the
-/// fields'.
-fn racked_as_made(item: &Item, types: &[ModuleType]) -> bool {
-    let Some(rack) = item.rack() else {
-        return true;
-    };
+/// Whether the rack field `rack` is as its recipe makes it (ADR 35 *Racks*): rows that do not
+/// touch, and a module for each place of its grid. Its type is judged with the fields'.
+fn racked_as_made(rack: &Rack, types: &[ModuleType]) -> bool {
     let Some(stance) = racked::stance(rack, types) else {
         return true;
     };

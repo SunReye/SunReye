@@ -148,7 +148,7 @@ impl GroundEquipment {
 /// `value`, of `id` in `scene`, with whether it needs a new place where it is an equipment
 /// object on the ground: inside a building's outline, as a building moved onto it or a document
 /// leaves it (#982). Nothing refuses that, and Save goes on.
-pub fn placed(scene: &Scene, id: Id, value: &mut Derived) {
+pub(super) fn placed(scene: &Scene, id: Id, value: &mut Derived) {
     let Derived::GroundEquipment {
         needs_new_place, ..
     } = value

@@ -736,6 +736,7 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
             OnGround::CarPlace { .. } => Target::CarPlace,
             OnGround::Fence { .. } => Target::Fence,
             // `set` takes no device for one: it is deleted and added again (ADR 34).
+            OnGround::RackField { .. } => Target::Rack,
             OnGround::Obstacle { .. } | OnGround::Equipment(_) => Target::Other,
         });
     }

@@ -66,9 +66,11 @@ function autoTargetUnder(
   engine: Pick<Engine, "read">,
   { kind, id }: Readonly<Hit>,
 ): Id | undefined {
-  if (kind !== "roofItem" && kind !== "face" && kind !== "module") return undefined;
+  if (kind === "roofItem" || kind === "groundRackField") return rackOf(engine, id);
 
-  return rackOf(engine, id) ?? (kind === "roofItem" ? undefined : faceUnder(engine, id));
+  if (kind !== "face" && kind !== "module") return undefined;
+
+  return rackOf(engine, id) ?? faceUnder(engine, id);
 }
 
 /** What a right click that struck `hit` offers where the `filter` offers Wire: auto-stringing,

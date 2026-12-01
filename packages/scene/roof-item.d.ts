@@ -112,13 +112,15 @@ export interface ExistingPvValues {
   readonly needsNewPlace: boolean;
 }
 
-/** A rack field: rows of modules tilted off a level roof face, made from its recipe. It draws
- * nothing of its own; its modules are read and drawn as every module is, each naming it as its
- * `field`. */
+/** A rack field: rows of modules tilted off a level roof face, or off level ground inside an
+ * outline of its own, made from its recipe. Its modules are read and drawn as every module is,
+ * each naming it as its `field`; on a roof it draws nothing of its own, on the ground a flat
+ * footprint, struck as a `groundRackField`. */
 export interface RackFieldValues {
   readonly kind: "rackField";
-  readonly part: Id;
-  readonly face: Id;
+  /** The part and the roof face it lies on; none on the ground. */
+  readonly part?: Id;
+  readonly face?: Id;
   readonly centre: readonly [number, number];
   /** Metres along its rows, and back from its front row's front edge, seen from above. */
   readonly width: number;
@@ -140,7 +142,8 @@ export interface RackFieldValues {
   /** Its rectangle's corners on the roof, from its front left, counter-clockwise seen from above.
    * None where its face is gone. */
   readonly footing?: readonly [Position, Position, Position, Position];
-  /** Its face is gone, pitched, or no longer holds it clear of its setback and what lies there. */
+  /** Its face is gone, pitched, or no longer holds it clear of its setback and what lies there; on
+   * the ground, it stands inside a building's wall line. */
   readonly needsNewPlace: boolean;
 }
 
@@ -165,6 +168,7 @@ export type Struck =
   | "groundSurface"
   | "carPlace"
   | "fence"
+  | "groundRackField"
   | "module"
   | "inverter"
   | "battery"

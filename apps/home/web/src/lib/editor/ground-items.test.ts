@@ -81,21 +81,27 @@ test("in Select a ground item's menu moves, turns, sizes, copies and deletes it,
   expect(editor.view.menu?.items).toEqual(verbs(true));
 });
 
-test("in Select the ground's menu offers a ground surface, a fence and a car place after the obstacles, on a lawn too", () => {
+test("in Select the ground's menu offers a ground surface, a fence, a car place and a rack field after the obstacles, on a lawn too", () => {
   const { editor } = bench(documentOf(LAWN));
-  const added: Grounding[] = ["add.groundSurface", "add.fence", "add.carPlace"];
+
+  const added: Grounding[] = [
+    "add.groundSurface",
+    "add.fence",
+    "add.carPlace",
+    "add.groundRackField",
+  ];
 
   // Beside the lawn, which the camera frames.
   clickAt(editor, [-4.5, 0, 8], RIGHT);
 
-  expect(menuOf(editor).slice(-3)).toEqual(added);
-  expect(GROUND_ACTIONS.slice(-3)).toEqual(added);
+  expect(menuOf(editor).slice(-4)).toEqual(added);
+  expect(GROUND_ACTIONS.slice(-4)).toEqual(added);
 
   // A right click on the lawn offers its verbs, and the ground under it.
   key(editor, "escape");
   clickAt(editor, [-8, 0.01, 8], RIGHT);
 
-  expect(menuOf(editor).slice(-3)).toEqual(added);
+  expect(menuOf(editor).slice(-4)).toEqual(added);
 });
 
 test("in Select a car place chosen from the ground's menu stands with its middle at the ground spot, picked", () => {

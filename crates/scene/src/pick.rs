@@ -78,6 +78,9 @@ pub enum Struck {
     GroundSurface,
     CarPlace,
     Fence,
+    /// A rack field on the ground (#990): its footprint, as a ground surface's; its modules are
+    /// struck as modules.
+    GroundRackField,
     /// A module, drawn on its face; its part its face's.
     Module,
     /// An equipment object of a kind, out from its wall (ADR 34).
@@ -152,8 +155,11 @@ pub fn struck(
             .as_ref()
             .map_or(f64::MAX, |(distance, _)| distance.next_up());
 
-        if let Some((distance, (_, _, kind))) = first(surfaces, (ray, &cast), best, left_out) {
-            nearest = Some((distance, grounded((id, kind), ray, distance)));
+        // A rack field's modules are struck as modules, by their own ids.
+        if let Some((distance, (owner, _, kind))) = first(surfaces, (ray, &cast), best, left_out) {
+            let hit = grounded((id, owner, kind), ray, distance);
+
+            nearest = Some((distance, marked(scene, hit)));
         }
     }
 
@@ -166,6 +172,11 @@ fn described(scene: &Scene, building: &Building, mut hit: Hit) -> Hit {
     hit.side = (hit.kind == Struck::Balcony)
         .then(|| railing::struck(building, (hit.part, hit.id), hit.at))
         .flatten();
+    marked(scene, hit)
+}
+
+/// `hit`, where it is on a module, with its field and its devices.
+fn marked(scene: &Scene, mut hit: Hit) -> Hit {
     hit.field = (hit.kind == Struck::Module)
         .then(|| held::find(scene, hit.id))
         .flatten()
@@ -183,12 +194,13 @@ fn described(scene: &Scene, building: &Building, mut hit: Hit) -> Hit {
     hit
 }
 
-/// The hit on `id` on the ground, `distance` along `ray`: its building and part are its own.
-fn grounded((id, kind): (Id, Struck), ray: &Ray, distance: f64) -> Hit {
+/// The hit on `owner`, of what stands on the ground as `id`, `distance` along `ray`: its building
+/// and part are the ground item's own.
+fn grounded((id, owner, kind): (Id, Id, Struck), ray: &Ray, distance: f64) -> Hit {
     let ([x, y, z], [along_x, along_y, along_z]) = (ray.origin, ray.direction);
 
     Hit {
-        id,
+        id: owner,
         kind,
         building: id,
         part: id,
@@ -285,6 +297,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::GroundSurface
         | Struck::CarPlace
         | Struck::Fence
+        | Struck::GroundRackField
         | Struck::Module => None,
     };
     Hit {

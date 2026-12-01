@@ -478,7 +478,9 @@ pub fn placed(building: &Building, types: &[super::ModuleType], ids: &[Id]) -> R
             let (Some(bed), Some(size)) = (&bed, module.size()) else {
                 return Err(Refusal {
                     code: Code::OffFace,
-                    ids: vec![module.id, holding.carrier()],
+                    ids: std::iter::once(module.id)
+                        .chain(holding.carrier())
+                        .collect(),
                 });
             };
 

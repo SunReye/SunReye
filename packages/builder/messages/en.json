@@ -54,6 +54,7 @@
   "editor_save_misplaced_places": "{count} modules need a new place: {places}. Move them onto free roof inside the setback or onto their railing, or delete them.",
   "editor_place_face": "roof face {number}",
   "editor_place_railing": "{side} railing of balcony {number}",
+  "editor_place_rack": "rack field {number}",
   "editor_railing_front": "front",
   "editor_railing_left": "left",
   "editor_railing_right": "right",

@@ -12,20 +12,23 @@ mod free;
 mod grid;
 mod lot;
 mod obstacle;
+mod rack;
 mod surface;
 
 pub use car_place::{Car, CarPlace, Sized as CarPlaceSized, digest};
-pub use equipment::{GroundEquipment, placed};
+pub use equipment::GroundEquipment;
 pub use fence::{Fence, FenceFinish, Sized as FenceSized};
 pub use free::nearest;
 pub use grid::{others, settled, stays, taken};
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
+pub use rack::{inside as rack_inside, needs_new_place as rack_needs_new_place};
 pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 
 use serde::{Deserialize, Serialize};
 
 use crate::elements::Kind;
 use crate::flat::Flat;
+use crate::items::rack::Rack;
 use crate::pick::Struck;
 use crate::scene::Scene;
 use crate::{Code, Derived, Id, Mesh, Refusal, Solid};
@@ -52,6 +55,13 @@ pub enum OnGround {
     },
     /// An equipment object (ADR 34): its values beside the tag, as on a wall.
     Equipment(GroundEquipment),
+    /// A rack field (ADR 35 *Racks*, #990): its recipe and its modules' ids, its rectangle's
+    /// middle beside it.
+    RackField {
+        id: Id,
+        centre: Flat,
+        rack: Rack,
+    },
 }
 
 impl OnGround {
@@ -60,17 +70,23 @@ impl OnGround {
             Self::Obstacle { id, .. }
             | Self::GroundSurface { id, .. }
             | Self::CarPlace { id, .. }
-            | Self::Fence { id, .. } => id,
+            | Self::Fence { id, .. }
+            | Self::RackField { id, .. } => id,
             Self::Equipment(equipment) => equipment.id,
         }
     }
 
-    /// Its own id, and a fence's points' and lines'.
+    /// Its own id, a fence's points' and lines', and a rack field's modules'.
     pub fn ids(&self) -> Vec<Id> {
         let mut ids = vec![self.id()];
 
-        if let Self::Fence { fence, .. } = self {
-            ids.extend(fence.ids());
+        match self {
+            Self::Fence { fence, .. } => ids.extend(fence.ids()),
+            Self::RackField { rack, .. } => ids.extend(rack.modules.iter().flatten().flatten()),
+            Self::Obstacle { .. }
+            | Self::GroundSurface { .. }
+            | Self::CarPlace { .. }
+            | Self::Equipment(_) => {}
         }
 
         ids
@@ -83,6 +99,13 @@ impl OnGround {
             | Self::GroundSurface { id, .. }
             | Self::CarPlace { id, .. } => *id = to(*id),
             Self::Equipment(equipment) => equipment.id = to(equipment.id),
+            Self::RackField { id, rack, .. } => {
+                *id = to(*id);
+
+                for module in rack.modules.iter_mut().flatten().flatten() {
+                    *module = to(*module);
+                }
+            }
             Self::Fence { id, fence } => {
                 *id = to(*id);
 
@@ -108,6 +131,7 @@ impl OnGround {
             Self::GroundSurface { surface, .. } => surface.sized(size),
             Self::CarPlace { place, .. } => place.sized(size),
             Self::Fence { fence, .. } => fence.sized(size),
+            Self::RackField { rack, centre, .. } => rack::sized(rack, centre, size),
             // Never resized: its kind's usual size.
             Self::Equipment(_) => false,
         }
@@ -121,6 +145,10 @@ impl OnGround {
             Self::CarPlace { place, .. } => place.broken(),
             Self::Fence { fence, .. } => fence.broken(),
             Self::Equipment(equipment) => (!equipment.sound()).then_some(Code::InvalidNumber),
+            // Its recipe against its module type is the scene's to judge.
+            Self::RackField { rack, centre, .. } => (!(rack.sized()
+                && centre.iter().all(|at| at.is_finite())))
+            .then_some(Code::InvalidNumber),
         }
     }
 
@@ -137,6 +165,7 @@ impl OnGround {
                 ..
             } => *corner = [corner[0] + by[0], corner[1] + by[1]],
             Self::Fence { fence, .. } => fence.moved(by, None),
+            Self::RackField { centre, .. } => *centre = [centre[0] + by[0], centre[1] + by[1]],
             Self::Equipment(GroundEquipment {
                 middle, unmoved, ..
             }) => {
@@ -167,6 +196,10 @@ impl OnGround {
                 *rotation = lot::turned(*rotation, angle);
             }
             Self::Fence { fence, .. } => fence.turned(turned),
+            Self::RackField { centre, rack, .. } => {
+                *centre = turned(*centre);
+                rack.turn = lot::turned(rack.turn, angle);
+            }
             Self::Equipment(GroundEquipment {
                 middle,
                 rotation,
@@ -188,6 +221,7 @@ impl OnGround {
             Self::CarPlace { place, .. } => lot::reach(&place.corners()),
             Self::Fence { fence, .. } => fence.reach(),
             Self::Equipment(equipment) => lot::reach(&equipment.corners()),
+            Self::RackField { centre, rack, .. } => lot::reach(&rack::footprint(rack, *centre)),
         }
     }
 
@@ -211,6 +245,7 @@ impl OnGround {
                 fence: fence.clone(),
             },
             Self::Equipment(equipment) => equipment.derived(),
+            Self::RackField { centre, rack, .. } => rack::derived(rack, *centre),
         }
     }
 
@@ -232,19 +267,21 @@ impl OnGround {
             Self::CarPlace { place, .. } => place.drawn(),
             Self::Fence { fence, .. } => fence.drawn(),
             Self::Equipment(equipment) => equipment.drawn(),
+            Self::RackField { centre, rack, .. } => rack::drawn(rack, *centre),
         }
     }
 
     /// Its shading faces and solids (ADR 35 *Physics*): an explicit allow-list by kind. A ground
     /// surface, a car place and a fence lie on the ground and shade nothing (#951); nor does an
-    /// equipment object (ADR 34).
+    /// equipment object (ADR 34). A rack field's modules shade as roof racks' do, from `held`.
     pub fn shading(&self) -> (Vec<Vec<[f64; 3]>>, Vec<Solid>) {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.shading(),
             Self::GroundSurface { .. }
             | Self::CarPlace { .. }
             | Self::Fence { .. }
-            | Self::Equipment(_) => (Vec::new(), Vec::new()),
+            | Self::Equipment(_)
+            | Self::RackField { .. } => (Vec::new(), Vec::new()),
         }
     }
 
@@ -258,7 +295,24 @@ impl OnGround {
             Self::CarPlace { .. } => (Kind::CarPlace, Struck::CarPlace, None),
             Self::Fence { .. } => (Kind::Fence, Struck::Fence, None),
             Self::Equipment(equipment) => (equipment.kind.listed(), equipment.kind.struck(), None),
+            Self::RackField { .. } => (Kind::RackField, Struck::GroundRackField, None),
         }
+    }
+}
+
+/// `value`, of `id` in `scene`, with whether it needs a new place where it is on the ground: an
+/// equipment object or a rack field inside a building's outline, as a building moved onto it or
+/// a document leaves it (#982, #990). Nothing refuses that, and Save goes on for the equipment.
+pub fn placed(scene: &Scene, id: Id, value: &mut Derived) {
+    equipment::placed(scene, id, value);
+
+    if let Derived::RackField {
+        part: None,
+        needs_new_place,
+        ..
+    } = value
+    {
+        *needs_new_place = rack::needs_new_place(scene, id);
     }
 }
 
@@ -268,7 +322,8 @@ pub fn holds(scene: &Scene, id: Id) -> bool {
 }
 
 /// Ends a move or a turn of what stands on the ground among `ids`: refused where it left an
-/// equipment object inside a building's wall line, naming those that are (ADR 34).
+/// equipment object or a rack field inside a building's wall line, naming those that are (ADR 34,
+/// 35).
 pub fn outside(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
     let inside: Vec<Id> = scene
         .ground
@@ -279,11 +334,17 @@ pub fn outside(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
             {
                 Some(equipment.id)
             }
+            OnGround::RackField { id, centre, rack }
+                if ids.contains(id) && rack::inside(scene, rack, *centre) =>
+            {
+                Some(*id)
+            }
             OnGround::Obstacle { .. }
             | OnGround::GroundSurface { .. }
             | OnGround::CarPlace { .. }
             | OnGround::Fence { .. }
-            | OnGround::Equipment(_) => None,
+            | OnGround::Equipment(_)
+            | OnGround::RackField { .. } => None,
         })
         .collect();
 
@@ -336,7 +397,8 @@ pub fn holding(scene: &mut Scene, id: Id) -> Option<(Id, &mut Fence)> {
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }
         | OnGround::Fence { .. }
-        | OnGround::Equipment(_) => None,
+        | OnGround::Equipment(_)
+        | OnGround::RackField { .. } => None,
     })
 }
 

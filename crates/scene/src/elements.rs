@@ -105,7 +105,8 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
             OnGround::Obstacle { .. }
             | OnGround::GroundSurface { .. }
             | OnGround::CarPlace { .. }
-            | OnGround::Fence { .. } => None,
+            | OnGround::Fence { .. }
+            | OnGround::RackField { .. } => None,
         };
         let element = move |id, kind, obstacle| Element {
             id,
@@ -278,7 +279,7 @@ fn fields(holding: Holding<'_>) -> impl Iterator<Item = Element> + '_ {
         id,
         kind,
         building: holding.building,
-        part: Some(holding.part()),
+        part: holding.part(),
         standing: None,
         opening: None,
         obstacle: None,

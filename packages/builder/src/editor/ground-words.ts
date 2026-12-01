@@ -12,6 +12,7 @@ export const GROUND_MENU_WORDS = {
   "add.groundSurface": m.editor_menu_add_ground_surface,
   "add.fence": m.editor_menu_add_fence,
   "add.carPlace": m.editor_menu_add_car_place,
+  "add.groundRackField": m.editor_menu_add_rack_field,
 } satisfies Record<Grounding, () => string>;
 
 /** Each obstacle as the add list names it. */
@@ -24,4 +25,5 @@ export const GROUND_WORDS = {
   "add.groundSurface": m.editor_ground_surface,
   "add.fence": m.editor_fence,
   "add.carPlace": m.editor_car_place,
+  "add.groundRackField": m.editor_rack_field,
 } satisfies Record<Grounding, () => string>;
