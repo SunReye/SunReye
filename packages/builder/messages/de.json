@@ -484,5 +484,11 @@
   "editor_field_spacing": "Reihenabstand",
   "editor_refusal_pitched_face": "Gestellfelder stehen nur auf ebenen Dachflächen.",
   "editor_refusal_rows_touch": "Die Reihen berühren sich.",
-  "editor_refusal_too_many_modules": "Ein Gestellfeld trägt höchstens 512 Module."
+  "editor_refusal_too_many_modules": "Ein Gestellfeld trägt höchstens 512 Module.",
+  "editor_rack_rows": "Reihen",
+  "editor_rack_single": "Einzeln",
+  "editor_rack_back_to_back": "Rücken an Rücken",
+  "editor_rack_left_out": "Ausgelassene Plätze",
+  "editor_rack_place": "Reihe {row}, Platz {column}",
+  "editor_rack_bring_back": "Zurückholen"
 }
