@@ -23,8 +23,8 @@ test("Save serialises the scene once and asks for one layout version from today"
 
   editor.act("save");
 
-  // Serialised once; its modules, none here, are looked over for one that needs a new place.
-  expect(named(calls)).toEqual(["save", "elements"]);
+  // Serialised once; the engine's own `unplaced` looks the modules over, and is no call told.
+  expect(named(calls)).toEqual(["save"]);
   expect(asked).toHaveLength(1);
   expect(asked[0]?.document).toBe(saved(engine));
   // The day the layout applies from: today's midnight where the person is.
@@ -37,7 +37,7 @@ test("Save serialises the scene once and asks for one layout version from today"
 
   expect(editor.view).toMatchObject({ unsaved: false, saving: false });
   expect(editor.view.unkept).toBeUndefined();
-  expect(named(calls)).toEqual(["save", "elements"]);
+  expect(named(calls)).toEqual(["save"]);
 });
 
 test("Ctrl+S and Cmd+S save as Save does", () => {
@@ -48,7 +48,7 @@ test("Ctrl+S and Cmd+S save as Save does", () => {
   expect(key(editor, "S", { meta: true })).toBe(true);
 
   // One Save at a time: the second waits for no answer and asks for nothing.
-  expect(named(calls)).toEqual(["save", "elements"]);
+  expect(named(calls)).toEqual(["save"]);
   expect(asked).toHaveLength(1);
 });
 

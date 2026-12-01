@@ -29,6 +29,11 @@ export interface Engine {
   load(document: string): Answer | Refused;
   /** The scene as one document. */
   save(): string | Refused;
+  /** The modules and rack fields that need a new place (ADR 31, 35): off their face, across its
+   * setback, or over a roof item or a module of a lower id; a rack field is named, not its
+   * modules. A Save is refused while any does, in the core as in the editor. Refused during a
+   * drag. It edits nothing and is no undo step. */
+  unplaced(): readonly Id[] | Refused;
   /** One operation as one undo step. */
   apply(operation: Operation): Answer | Refused;
   /** Begins a drag of an operation and shows it. Refused, no drag begins. */

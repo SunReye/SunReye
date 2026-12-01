@@ -236,3 +236,9 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - **The meter as the grid's end.** Rejected: a plant without a meter device would have no end for its lines.
 - **Equipment markers for inverters and batteries only** (ADR 20). Replaced by equipment objects.
 - **A module grid per face** (ADR 20). Replaced by modules and module fields.
+
+**(amended 2026-12-01, #993)** *Milestone D as built* (ADR 35 has the shapes).
+- *Carriers.* Every reader of a module, the plant handed to `pv`, wiring, auto-stringing, the flow lines and drawing, reads it through one seam (`modules::held`): a module is held by a module field on a roof face or a balcony's railing side, or by a rack field on a roof face or on level ground. A string's plane is its first module's; `pv` reckons each module at its own plane, a rack's, a back-to-back rack's second row's or a railing's, so a string may span planes and an auto-made one never does.
+- *Before saving.* `Engine::unplaced` is a call of the engine's WASM artifact and of `@sunreye/scene`; the editor's Save refuses what it names and the core's save refuses the same, a flagged module, a rack field that needs a new place or a railing field's flagged modules. An equipment object that needs a new place still refuses neither.
+- *Benchmark and smoke tests.* The benchmark house's annex and the tests that run through the WASM engine are ADR 31's and ADR 35's (*Milestone D as built*).
+

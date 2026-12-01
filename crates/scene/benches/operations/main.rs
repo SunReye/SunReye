@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use scenarios::{
     AIM, AROUND, Drag, HOUSE, MISS, SHADED, STEPS, checked, compiled, drags, planted, racks,
-    scenarios, shaded,
+    railing, scenarios, shaded,
 };
 use sunreye_scene::{Engine, Id, Operation, Ray};
 
@@ -182,6 +182,20 @@ fn rack_rows() -> Result<(), String> {
     Ok(())
 }
 
+/// Filling a railing side with a row (#993): the annex's empty balcony's front.
+fn railing_rows() -> Result<(), String> {
+    let fill = railing().map_err(|error| format!("the railing: {error}"))?;
+
+    row(
+        "railing: fill",
+        sampled("railing: fill", &[], |engine| {
+            black_box(engine.apply(black_box(&fill))).is_ok()
+        })?,
+    );
+
+    Ok(())
+}
+
 /// The shading table (ADR 17) traced for the rack field of the most modules (#991), wired whole:
 /// its rows shade each other, and every module is traced at every node of the sky.
 #[expect(
@@ -274,6 +288,7 @@ fn main() -> Result<(), String> {
         row(&format!("{}: {STEPS} previews", drag.name), whole);
     }
 
+    railing_rows()?;
     rack_rows()?;
     shading_rows()
 }

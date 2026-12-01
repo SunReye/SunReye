@@ -20,10 +20,18 @@ use serde_json::{Error, Value, json};
 /// wall, edge 7, and both strings are on that inverter; device 2's meter 110 stands on the ground
 /// north of the west wing and device 3's wallbox 111 in the L's inner corner. With the grid
 /// object, it has a flow line of every kind (#984).
+///
+/// West of it stands a flat annex (#993): building 112, part 113, its level face 122, 12 m by 8 m.
+/// Rack field 123 stands on it, its modules 124 to 131 in string 132 on device 1. Its south wall,
+/// edge 119, carries balcony 133 with its railing 1.8 m high, its front filled: field 134, modules
+/// 135 and 136; and balcony 137, its railing unfilled, which the benchmark fills.
 pub const HOUSE: &str = include_str!("house.json");
 
+/// The annex's second balcony: its front railing is the one the benchmark fills.
+const BALCONY: u64 = 137;
+
 /// The first id the house leaves free: what its first new element is called.
-pub const NEXT: u64 = 112;
+pub const NEXT: u64 = 138;
 
 /// The house's battery on its west wall, which the benchmark slides along it.
 const BATTERY: u64 = 109;
@@ -307,10 +315,12 @@ pub fn drags() -> Result<Vec<Drag>, Error> {
 /// (ADR 35 *Racks*).
 pub const RACKS: [[u32; 2]; 5] = [[4, 2], [8, 4], [16, 8], [24, 16], [31, 16]];
 
-/// The Flachdach 100 m square the rack fields stand on, east of the house: building 112, part
-/// 113, its level face 122. A rack field added on it is 123.
-const RACK_FACE: u64 = 122;
-pub const RACK: u64 = 123;
+/// The Flachdach 100 m square the rack fields stand on, east of the house: the first building
+/// the house leaves free, then its part, and its level face ten ids on. A rack field added on it
+/// is the next.
+const RACK_PART: u64 = NEXT + 1;
+const RACK_FACE: u64 = NEXT + 10;
+pub const RACK: u64 = NEXT + 11;
 
 /// A rack field of the benchmark: its size, what it needs first, its add, and a drag sizing it
 /// a column wider over 60 previews, which makes a module more in each row.
@@ -339,7 +349,7 @@ fn rack_added([columns, rows]: [f64; 2]) -> Value {
             "kind": "rackField", "width": rack_width(columns),
             "length": (rows - 1.0).mul_add(2.61, 1.697_132) + 0.001,
         },
-        "place": {"part": 113, "face": RACK_FACE, "centre": [80, 50]},
+        "place": {"part": RACK_PART, "face": RACK_FACE, "centre": [80, 50]},
     })
 }
 
@@ -378,6 +388,14 @@ pub fn racks() -> Result<Vec<Racked>, Error> {
             })
         })
         .collect()
+}
+
+/// Filling the front railing of the annex's empty balcony with one row (#993, ADR 35).
+///
+/// # Errors
+/// Where the operation does not read: never.
+pub fn railing() -> Result<Operation, Error> {
+    operation(json!({"op": "fillFace", "face": BALCONY, "side": "front"}))
 }
 
 /// The rack field the shading table's trace is measured on (#991): the most a rack field holds

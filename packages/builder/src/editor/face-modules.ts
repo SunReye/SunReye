@@ -14,7 +14,6 @@ import type {
 } from "@sunreye/scene";
 import type { Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
-import { readKinds } from "./read-kinds.ts";
 
 const ACTIONS = ["fillFace", "clearFace"] as const;
 
@@ -191,16 +190,5 @@ export function faceModuled(
             ...(fields.length === 0 && { orientation }),
           },
     ),
-  );
-}
-
-/** The modules and rack fields that need a new place, by id, as `Engine::unplaced` names them: a
- * Save of them is refused (ADR 34, ADR 35 *Racks*). A rack field is named, not its modules. */
-export function unplacedOf(engine: Pick<Engine, "elements" | "read">): readonly Id[] {
-  const read = readKinds(engine, engine.elements(), ["module", "rackField"]);
-  const racks = new Set(read.flatMap(([id, { kind }]) => (kind === "rackField" ? [id] : [])));
-
-  return read.flatMap(([id, value]) =>
-    value.needsNewPlace && !(value.kind === "module" && racks.has(value.field)) ? [id] : [],
   );
 }

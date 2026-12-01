@@ -68,6 +68,9 @@ export const isChecked = (value) => isReply(value);
 /** @type {(value: unknown) => value is { readonly ok: Powered } | Failure} */
 export const isPowered = (value) => isReply(value);
 
+/** @type {(value: unknown) => value is Replied<readonly Id[]> | Failure} */
+export const isPlaced = (value) => isReply(value);
+
 /** @type {(value: unknown) => value is Replied<string> | Failure} */
 export const isSaved = (value) => isReply(value);
 

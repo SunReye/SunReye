@@ -28,7 +28,8 @@ const RACKS = [
   [31, 16],
 ] as const;
 
-/** The Flachdach 100 m square east of the house: part 113, its level face 122; the rack 123. */
+/** The Flachdach 100 m square east of the house, after its annex's ids: part 139, its level face
+ * 148; the rack 149. */
 const ROOF: Operation = {
   op: "placeRoof",
   roof: "flachdach",
@@ -40,7 +41,7 @@ const ROOF: Operation = {
 };
 
 const CENTRE = [80, 50] as const;
-const RACK = 123;
+const RACK = 149;
 
 /** Metres for `columns` modules 1.134 m wide 2 cm apart, and `rows` 2.61 m apart, the front's
  * depth 1.697 m: a millimetre over each, as the engine's benchmark has them. */
@@ -137,7 +138,7 @@ function measured(
   const add: Operation = {
     op: "add",
     object: { kind: "rackField", width: width(columns), length: length(rows) },
-    place: { part: 113, face: 122, centre: CENTRE },
+    place: { part: 139, face: 148, centre: CENTRE },
   };
 
   const added = timed(renderer, () => engine.apply(add));
