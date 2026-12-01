@@ -7,7 +7,7 @@ import { expect, test } from "bun:test";
 import type { Operation } from "@sunreye/scene";
 import { bench, clickAt, documentOf, key, pointer, saved } from "./editor.harness.ts";
 import { bare, GABLE } from "./openings.harness.ts";
-import { dragArrow } from "./transform.harness.ts";
+import { dragArrow, dragRing } from "./transform.harness.ts";
 
 /** The plant's devices: an inverter. */
 const PLANT = [{ id: 7, name: "Deye SUN-10K", kinds: ["inverter"] }] as const;
@@ -79,6 +79,26 @@ test("in Move the grid object is carried as a ground item in one undo step, and 
   pointer(editor, "up", dragArrow(editor, "x", [1, 2]));
 
   expect(middleOf(engine)[0]).toBeCloseTo(x + 2, 6);
+  expect(saved(engine)).toContain('"equipment":"grid"');
+
+  key(editor, "z", { ctrl: true });
+
+  expect(saved(engine)).toBe(before);
+});
+
+test("in Rotate the grid object is turned in one undo step, and then stored", () => {
+  const { editor, engine } = opened();
+  const before = saved(engine);
+
+  editor.act("level.equipment");
+  editor.select(GRID);
+  key(editor, "r");
+  pointer(editor, "up", dragRing(editor, [90]));
+
+  const reading = engine.read([GRID]);
+  const value = "refused" in reading ? undefined : reading.derived.get(GRID);
+
+  expect(value).toMatchObject({ kind: "groundEquipment", rotation: 90 });
   expect(saved(engine)).toContain('"equipment":"grid"');
 
   key(editor, "z", { ctrl: true });
