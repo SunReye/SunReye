@@ -4,7 +4,7 @@
 
 use crate::Id;
 use crate::flat::{Flat, INSIDE, cross, length};
-use crate::roof::{self, Frame};
+use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Part};
 
 pub struct Sheet {
@@ -20,7 +20,12 @@ impl Sheet {
     /// The sheet of the roof face or fixed face `face` of `part`; none where it is gone or
     /// stands upright.
     pub fn of(building: &Building, part: &Part, face: Id) -> Option<Self> {
-        let frame = Frame::on(part, &roof::of(building, part), face)?;
+        Self::on(part, &roof::of(building, part), face)
+    }
+
+    /// The sheet of `face` of `part`, whose roof is `roof`.
+    pub fn on(part: &Part, roof: &Roof, face: Id) -> Option<Self> {
+        let frame = Frame::on(part, roof, face)?;
         let corner = *frame.pieces().first()?.first()?;
         let local = |at: Flat| {
             let [across, up] = frame.local(corner, at);

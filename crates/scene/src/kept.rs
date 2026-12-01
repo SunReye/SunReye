@@ -13,7 +13,7 @@ use crate::ground::OnGround;
 use crate::items::{self, Lying, Stood};
 use crate::pick::Struck;
 use crate::scene::{Building, RoofKind, Scene};
-use crate::{Answer, Derived, Id, Mesh, Reading, reading};
+use crate::{Answer, Derived, Id, Mesh, Reading, lines, reading};
 
 /// What each building of a scene, and each thing on its ground, is drawn with.
 #[derive(Clone, Debug, Default)]
@@ -273,6 +273,7 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
         deleted: old.difference(&new).copied().collect(),
         changed,
         warnings: Vec::new(),
+        lines: lines::between(&lines::of(before), &lines::of(after)),
     }
 }
 

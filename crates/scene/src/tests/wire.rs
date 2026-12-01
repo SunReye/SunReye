@@ -23,6 +23,7 @@ const OPERATIONS: &str = concat!(
 const ANSWERS: &str = concat!(
     include_str!("../../../../packages/scene/engine.d.ts"),
     include_str!("../../../../packages/scene/codes.d.ts"),
+    include_str!("../../../../packages/scene/lines.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
     include_str!("../../../../packages/scene/equipment.d.ts"),
     include_str!("../../../../packages/scene/opening.d.ts"),
@@ -154,4 +155,9 @@ fn the_wrapper_declares_the_coverings_the_engine_reads() {
 #[test]
 fn the_wrapper_declares_the_night_lights_the_engine_reads() {
     assert_eq!(union(PROPERTIES, "Light"), read::<crate::Light>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_currents_a_flow_line_carries() {
+    assert_eq!(union(ANSWERS, "Current"), read::<crate::Current>(r#""?""#));
 }

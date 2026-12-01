@@ -194,6 +194,17 @@ impl Equipment {
         wall.place(span[0], self.heights(wall, span)[0], OFF)
     }
 
+    /// Where a flow line leaves it (#984): its underside's middle, x, y, z.
+    pub fn bottom(self, wall: &Wall, span: [f64; 2]) -> [f64; 3] {
+        let [width, _, depth] = self.kind.size();
+
+        wall.place(
+            span[0] + width / 2.0,
+            self.heights(wall, span)[0],
+            OFF + depth / 2.0,
+        )
+    }
+
     /// Its label's anchor: over its middle, 1 m above `building`'s highest point.
     pub fn label(self, building: &Building, wall: &Wall, span: [f64; 2]) -> [f64; 3] {
         let [width, _, depth] = self.kind.size();

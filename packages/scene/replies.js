@@ -1,7 +1,7 @@
 // What the glue crate's replies are, in the engine wrapper's terms: the guards that trust its own
 // shape past the top level (ADRs 2, 30).
 
-/** @import { Check, Powered, Derived, Element, Hit, Id, Landed, Nearby, Notice, Rectangle, Refused, Triangle } from "./engine.d.ts" */
+/** @import { Check, Powered, Derived, Element, FlowLine, Hit, Id, Landed, Nearby, Notice, Rectangle, Refused, Triangle } from "./engine.d.ts" */
 
 /** @typedef {NonNullable<import("./engine.d.ts").Mesh["finishes"]>} Finishes An item's mesh's runs. */
 
@@ -20,6 +20,7 @@
  *   readonly created: readonly Id[],
  *   readonly deleted: readonly Id[],
  *   readonly warnings: readonly Notice[],
+ *   readonly lines: readonly FlowLine[],
  * }} SentAnswer
  */
 
@@ -57,6 +58,9 @@ export const isNearby = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is { readonly ok: readonly Element[] } | Failure} */
 export const isListed = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is { readonly ok: readonly FlowLine[] } | Failure} */
+export const isLined = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is { readonly ok: readonly Check[] } | Failure} */
 export const isChecked = (value) => isReply(value);

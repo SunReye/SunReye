@@ -382,6 +382,9 @@ pub struct Answer {
     /// The changed meshes and the touched elements' values.
     pub changed: Reading,
     pub warnings: Vec<Warning>,
+    /// The flow lines new or changed, and those gone without points (#984), by what each runs
+    /// from.
+    pub lines: Vec<crate::Line>,
 }
 
 /// Why the engine refused, worded by the host. Stable: a code is never renamed.

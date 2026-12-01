@@ -8,7 +8,7 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use scenarios::{
-    AIM, AROUND, Drag, HOUSE, MISS, STEPS, checked, compiled, drags, planted, scenarios,
+    AIM, AROUND, Drag, HOUSE, MISS, STEPS, checked, compiled, drags, equipped, planted, scenarios,
 };
 use sunreye_scene::{Engine, Id, Operation, Ray};
 
@@ -183,6 +183,15 @@ fn main() -> Result<(), String> {
     );
 
     plant_rows()?;
+
+    let equipped = equipped().map_err(|error| format!("the equipment: {error}"))?;
+
+    row(
+        "lines",
+        sampled("lines", &equipped, |engine| {
+            black_box(engine.lines()).len() == 6
+        })?,
+    );
 
     for drag in drags().map_err(|error| format!("the drags: {error}"))? {
         let (previews, whole) = dragged(&drag)?;

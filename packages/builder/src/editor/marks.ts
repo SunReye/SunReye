@@ -25,6 +25,8 @@ import type { ModuleDraw } from "./module-draw.ts";
 import { DeviceDraw, MICRO_INVERTER_LOOK, OPTIMIZER_LOOK } from "./device-draw.ts";
 import { runsOf, WireDraw, type Wired } from "./wire-draw.ts";
 
+export type { Look };
+
 type Outline = NonNullable<Look["outline"]>;
 
 const NO_OUTLINE: Outline = { selected: [], hovered: [] };

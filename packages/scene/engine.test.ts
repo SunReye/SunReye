@@ -26,6 +26,15 @@ const ROOF = {
   indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
 };
 
+/** An answer that changed nothing; 0 in an answer is the grid object (#983). */
+const NOTHING = {
+  created: [],
+  deleted: [],
+  changed: { meshes: new Map(), derived: new Map() },
+  warnings: [],
+  lines: [],
+};
+
 /** The engine's scene as a document. */
 const saved = (engine: Readonly<Engine>): string => {
   const document = engine.save();
@@ -42,21 +51,16 @@ const area = (face: Derived | undefined): number =>
 test("an engine loads a document, draws a rectangle and saves", () => {
   const engine = openEngine(instance.exports);
 
-  expect(engine.load(EMPTY)).toEqual({
-    created: [],
-    deleted: [],
-    changed: { meshes: new Map(), derived: new Map() },
-    warnings: [],
-  });
+  expect(engine.load(EMPTY)).toEqual(NOTHING);
 
   const answer = engine.apply(RECTANGLE);
 
   if ("refused" in answer) throw new Error(answer.refused.code);
 
-  expect(answer.created).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  expect(answer.created).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   expect(answer.deleted).toEqual([]);
   expect(answer.warnings).toEqual([]);
-  expect([...answer.changed.meshes.keys()]).toEqual([7, 8, 9, 10, 11]);
+  expect([...answer.changed.meshes.keys()]).toEqual([0, 7, 8, 9, 10, 11]);
   expect(answer.changed.meshes.get(11)).toEqual(ROOF);
   expect(answer.changed.derived.get(2)).toEqual({
     kind: "part",
@@ -114,12 +118,7 @@ test("an engine drags a rotation, commits it and takes it back", () => {
   expect(engine.save()).toEqual({ refused: { code: "drag_running", ids: [] } });
   expect(east(engine.preview(turned(180)))).toBe(-4);
   expect(east(engine.preview({ op: "move", ids: [1], offset: [1, 0] }))).toBe("other_operation");
-  expect(engine.commit()).toEqual({
-    created: [],
-    deleted: [],
-    changed: { meshes: new Map(), derived: new Map() },
-    warnings: [],
-  });
+  expect(engine.commit()).toEqual(NOTHING);
   expect(saved(engine)).toContain('{"id":3,"x":-4.0,"z":3.0}');
 
   expect(east(engine.undo())).toBe(4);
@@ -242,6 +241,7 @@ test("an engine lists its elements, their owners and each part's standing, durin
   const listed = engine.elements();
 
   expect(listed).toEqual([
+    { id: 0, kind: "grid", building: 0 },
     { id: 1, kind: "building", building: 1 },
     { id: 2, kind: "part", building: 1, standing: "ground" },
     ...[3, 4, 5, 6].map((id) => of(id, "point")),

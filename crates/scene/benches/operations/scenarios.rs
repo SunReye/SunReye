@@ -356,3 +356,33 @@ pub fn planted(engine: &crate::Engine) -> sunreye_pv::Plant {
 pub fn compiled(plant: &sunreye_pv::Plant) -> usize {
     sunreye_pv::Plan::compile(plant).warnings().len()
 }
+
+/// What gives the house a flow line of every kind (#984): an inverter for device 1 and its
+/// hybrid's battery on the house's walls, 108 and 109, a meter on the ground north of the west
+/// wing, 110, a wallbox in the L's inner corner, 111, and both strings on the inverter.
+///
+/// # Errors
+/// Where an operation's arguments are no longer the ones it takes.
+pub fn equipped() -> Result<Vec<Operation>, Error> {
+    let add = |kind: &str, device: u32, place: Value| {
+        json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": kind, "device": device},
+            "place": place,
+        })
+    };
+    let device =
+        |string: u64| json!({"op": "set", "ids": [string], "property": "device", "value": 1});
+
+    [
+        add("inverter", 1, json!({"on": AROUND})),
+        add("battery", 1, json!({"on": AROUND})),
+        add("meter", 2, json!({"ground": [3.0, -2.0]})),
+        add("wallbox", 3, json!({"ground": [10.0, 3.0]})),
+        device(95),
+        device(96),
+    ]
+    .into_iter()
+    .map(operation)
+    .collect()
+}

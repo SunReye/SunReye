@@ -21,6 +21,7 @@ import type { Orientation } from "./names.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
 import type { OpeningValues } from "./opening.d.ts";
+import type { FlowLine } from "./lines.d.ts";
 
 export type * from "./operation.d.ts";
 
@@ -35,6 +36,8 @@ export type * from "./module.d.ts";
 export type * from "./codes.d.ts";
 
 export type * from "./plant.d.ts";
+
+export type * from "./lines.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -131,6 +134,8 @@ export interface Answer {
   readonly deleted: readonly Id[];
   readonly changed: Reading;
   readonly warnings: readonly Notice[];
+  /** The flow lines new or changed, and those gone, without points (#984). */
+  readonly lines: readonly FlowLine[];
 }
 
 /** A refused call: the scene is as before it; the ids are drawn red. */

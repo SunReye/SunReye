@@ -4,6 +4,7 @@ use std::mem::{self, Discriminant};
 use crate::checks;
 use crate::draft::Draft;
 use crate::kept::{self, Kept};
+use crate::lines;
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
@@ -92,6 +93,7 @@ impl Engine {
             deleted,
             changed: kept.all(&scene),
             warnings: Vec::new(),
+            lines: lines::anew(&lines::of(&self.scene), &lines::of(&scene)),
         };
 
         self.scene = scene;
@@ -102,6 +104,13 @@ impl Engine {
         self.undone.clear();
 
         Ok(answer)
+    }
+
+    /// Every flow line of the scene as it is shown (#984), by what each runs from: answered
+    /// during a drag too.
+    #[must_use]
+    pub fn lines(&self) -> Vec<crate::Line> {
+        lines::of(&self.scene)
     }
 
     /// The scene as one document.
