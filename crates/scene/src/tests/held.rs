@@ -13,10 +13,9 @@ fn scene() -> crate::scene::Scene {
     document::load(&saved).unwrap().0
 }
 
-#[test]
-fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
-    let scene = scene();
-    let read: Vec<(Id, Holder, Id, Option<Id>, Id)> = held::every(&scene)
+/// Every module of the house: its id, holder, building, part and type.
+fn modules() -> Vec<(Id, Holder, Id, Option<Id>, Id)> {
+    held::every(&scene())
         .map(|module| {
             let holding = module.holding;
 
@@ -28,6 +27,14 @@ fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
                 holding.module_type,
             )
         })
+        .collect()
+}
+
+#[test]
+fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
+    let read: Vec<_> = modules()
+        .into_iter()
+        .filter(|(_, _, building, _, _)| *building == Id(13))
         .collect();
     let south = Holder::Field {
         id: Id(89),
@@ -44,7 +51,27 @@ fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
         },
     };
     let on = |id, holder| (Id(id), holder, Id(13), Some(Id(26)), Id(88));
-    // The annex (#993): a railing row's field, then the rack field, which the fields precede.
+
+    assert_eq!(
+        read,
+        [
+            on(90, south),
+            on(91, south),
+            on(92, south),
+            on(93, south),
+            on(94, south),
+            on(103, west),
+            on(104, west),
+        ]
+    );
+}
+
+#[test]
+fn every_module_of_the_annex_is_held_by_its_railing_row_or_its_rack_field() {
+    let read: Vec<_> = modules()
+        .into_iter()
+        .filter(|(_, _, building, _, _)| *building == Id(112))
+        .collect();
     let railing = Holder::Field {
         id: Id(134),
         carrier: Carrier::BalconyRailing {
@@ -61,29 +88,14 @@ fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
         },
     };
     let annexed = |id, holder| (Id(id), holder, Id(112), Some(Id(113)), Id(88));
+    // The fields come before the racks.
+    let held = [(135, railing), (136, railing)]
+        .into_iter()
+        .chain((124..=131).map(|id| (id, rack)))
+        .map(|(id, holder)| annexed(id, holder))
+        .collect::<Vec<_>>();
 
-    assert_eq!(
-        read,
-        [
-            on(90, south),
-            on(91, south),
-            on(92, south),
-            on(93, south),
-            on(94, south),
-            on(103, west),
-            on(104, west),
-            annexed(135, railing),
-            annexed(136, railing),
-            annexed(124, rack),
-            annexed(125, rack),
-            annexed(126, rack),
-            annexed(127, rack),
-            annexed(128, rack),
-            annexed(129, rack),
-            annexed(130, rack),
-            annexed(131, rack),
-        ]
-    );
+    assert_eq!(read, held);
 }
 
 #[test]
