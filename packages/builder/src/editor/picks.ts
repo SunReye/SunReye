@@ -78,13 +78,13 @@ export class Picks {
     return picked;
   }
 
-  /** A right click along `ray` at `at`: selects what it is on unless selected, keeps a wall's
-   * spot, and opens the menu of the verbs `modes` offer, then `more`, where any are. */
+  /** A right click along `ray` at `at`: selects what it is on unless it or its field is
+   * selected, keeps a wall's spot, and opens the menu of the verbs `modes` offer, then `more`. */
   menu(ray: Ray, at: Pixel, modes: readonly Mode[], more: readonly Item[] = []): void {
     const hit = this.#struck(ray);
     const picked = hit && pickedBy(this.#filter, hit);
 
-    if (picked === undefined || !this.#selection.some(({ id }) => id === picked.id))
+    if (!this.#selection.some(({ id }) => id === picked?.id || id === hit?.field))
       this.#select(picked === undefined ? [] : [picked]);
 
     const { pickable } = this.#filter;
