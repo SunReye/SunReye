@@ -65,6 +65,7 @@ mod pick;
 mod place_dormer;
 mod place_roof;
 mod plant;
+mod racks;
 mod railing_fields;
 mod read;
 mod ready_roofs;
@@ -172,6 +173,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
+        | Derived::RackField { .. }
         | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
@@ -207,6 +209,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
+        | Derived::RackField { .. }
         | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }

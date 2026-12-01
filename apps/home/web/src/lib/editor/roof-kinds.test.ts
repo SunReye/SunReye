@@ -10,6 +10,7 @@ import {
 } from "../../../../../../packages/builder/src/editor/roof-kinds.ts";
 import { chimneyed, ROOF } from "./chimneys.harness.ts";
 import { bench } from "./editor.harness.ts";
+import { racked } from "./racks.harness.ts";
 import { fielded, windowed } from "./roof-windows.harness.ts";
 
 /** A house with one roof item of each kind, item 13. */
@@ -17,6 +18,7 @@ const DOCUMENTS: Record<RoofKind, () => string> = {
   roofChimney: chimneyed,
   roofWindow: windowed,
   existingPv: fielded,
+  rackField: racked,
 };
 
 const id = ROOF.first;

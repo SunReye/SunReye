@@ -8,6 +8,7 @@ pub mod free;
 pub mod held;
 pub mod laying;
 pub mod moving;
+pub mod racked;
 pub mod railing;
 pub mod serpentine;
 pub mod settle;
@@ -181,9 +182,18 @@ pub fn spread(scene: &crate::scene::Scene, ids: &[Id]) -> (Vec<Id>, Vec<Id>) {
     let mut others = Vec::new();
 
     for &id in ids {
-        if let Some(holding) = holdings.iter().find(|holding| holding.holder.id() == id) {
+        let field = holdings.iter().find(|holding| match holding.holder {
+            held::Holder::Field { id: field, .. } => field == id,
+            // A rack field is a roof item: it is never its modules.
+            held::Holder::Rack { .. } => false,
+        });
+
+        if let Some(holding) = field {
             modules.extend(holding.modules().map(|module| module.id));
-        } else if holdings.iter().any(|holding| holding.holds(id)) {
+        } else if holdings
+            .iter()
+            .any(|holding| holding.holder.id() != id && holding.holds(id))
+        {
             modules.push(id);
         } else {
             others.push(id);

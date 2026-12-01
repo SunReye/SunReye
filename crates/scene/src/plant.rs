@@ -101,13 +101,14 @@ fn add_modules(scene: &Scene, found: &mut Vec<PlantModule>, places: &mut BTreeMa
     let mut roofs = Roofs::default();
 
     for holding in held::holdings(scene) {
-        let (Some(sheet), Some(datasheet)) = (holding.sheet(&mut roofs), holding.datasheet) else {
+        let (Some(laid), Some(datasheet)) = (holding.laid(&mut roofs), holding.datasheet) else {
             continue;
         };
+        let lay = laid.lay();
 
         for module in holding.modules() {
-            let (tilt, azimuth) = module.plane(&sheet);
-            let Some(middle) = module.middle(&sheet, 0.0) else {
+            let (tilt, azimuth) = module.plane(lay);
+            let Some(middle) = module.middle(lay, 0.0) else {
                 continue;
             };
 

@@ -56,6 +56,7 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
+            | Derived::RackField { .. }
             | Derived::Module { .. }
             | Derived::Point { .. } => None,
         })

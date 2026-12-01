@@ -19,7 +19,7 @@ type Report = ReadonlyMap<string, string>;
 
 /** One browser's run of the benchmark: the report it printed. */
 async function run(rate: number, level: string): Promise<Report> {
-  const child = Bun.spawn(["bun", "run", "bench:drag", "--silent=false"], {
+  const child = Bun.spawn(["bun", "run", "bench:drag", "drag.bench", "--silent=false"], {
     cwd: web,
     env: {
       ...process.env,

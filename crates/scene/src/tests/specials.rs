@@ -87,6 +87,7 @@ fn level(reading: &Reading) -> Vec<(u64, f64)> {
             | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
+            | Derived::RackField { .. }
             | Derived::Module { .. }
             | Derived::Point { .. } => None,
         });

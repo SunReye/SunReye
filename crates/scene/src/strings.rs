@@ -224,9 +224,9 @@ pub fn wired_string(scene: &Scene, string: &PvString) -> Wired {
 fn placed(scene: &Scene, id: Id) -> Option<(Datasheet, (f64, f64))> {
     let module = held::find(scene, id)?;
     let datasheet = module.holding.datasheet?;
-    let sheet = module.holding.sheet(&mut Roofs::default())?;
+    let laid = module.holding.laid(&mut Roofs::default())?;
 
-    Some((datasheet.clone(), module.plane(&sheet)))
+    Some((datasheet.clone(), module.plane(laid.lay())))
 }
 
 /// The string module `id` is wired into in `scene`, where it is.

@@ -239,7 +239,7 @@ pub fn roofed(scene: &Scene, face: Id) -> Result<(usize, Id), Refusal> {
 
 /// The module type a face without a field lays: the type of the module laid last, else the
 /// document's first.
-fn laid_last(scene: &Scene) -> Option<Id> {
+pub fn laid_last(scene: &Scene) -> Option<Id> {
     let last = held::every(scene).max_by_key(|module| module.id);
 
     last.map(|module| module.holding.module_type)

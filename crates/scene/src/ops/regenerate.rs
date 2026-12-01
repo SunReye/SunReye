@@ -147,6 +147,15 @@ pub fn rename(building: &mut Building, to: impl Fn(Id) -> Id) {
         };
 
         (*id, *part, *on) = (to(*id), to(*part), to(*on));
+
+        let racked = item
+            .rack_mut()
+            .into_iter()
+            .flat_map(|rack| &mut rack.modules);
+
+        for module in racked.flatten() {
+            *module = to(*module);
+        }
     }
 
     for field in &mut building.fields {

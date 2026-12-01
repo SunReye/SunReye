@@ -118,6 +118,49 @@ async fn a_document_with_modules_and_their_type_is_stored_and_returned_byte_for_
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// A Flachdach with a rack field of the usual recipe on its level face (ADR 35 *Racks*, #987):
+/// two rows of four modules tilted 15°.
+fn with_a_rack_field() -> String {
+    let mut engine = keyed();
+    let calls = [
+        json!({"op": "placeRoof", "roof": "flachdach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
+        json!({"op": "addType", "type": {
+            "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
+            "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
+            "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
+        }}),
+        json!({"op": "add", "object": {"kind": "rackField"}, "place": {"part": 2, "face": 11, "centre": [5, 4]}}),
+    ];
+
+    for call in calls {
+        engine
+            .apply(&serde_json::from_value(call).unwrap())
+            .unwrap();
+    }
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_a_rack_field_passes_the_core_and_loads_back_still_version_1() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_a_rack_field();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""kind":"rackField""#));
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
 /// `with_modules`, its two modules under one optimizer serving two (ADR 34).
 fn with_an_optimizer() -> String {
     let mut engine = Engine::default();

@@ -111,7 +111,9 @@ export function restringOf(
   if ("refused" in reading) return undefined;
 
   const field = reading.derived.get(module.field);
-  const type = field?.kind === "moduleField" ? field.moduleType : undefined;
+
+  const type =
+    field?.kind === "moduleField" || field?.kind === "rackField" ? field.moduleType : undefined;
 
   const joined = strings.flatMap((id) => {
     const string = reading.derived.get(id);

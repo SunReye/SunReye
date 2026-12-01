@@ -95,6 +95,18 @@ const fieldOf = (values: Extract<Inspected["values"], { kind: "existingPv" }>): 
   ],
 });
 
+/** A rack field's width and length, each typed as Resize sizes it, and its modules' tilt and its
+ * rows' spacing, read only: their edit is #988's. */
+const rackOf = (values: Extract<Inspected["values"], { kind: "rackField" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "rackWidth"),
+    metres(m.editor_field_length(), values.length, "rackLength"),
+    { label: m.editor_field_tilt(), value: values.tilt, digits: 1, unit: "°" },
+    metres(m.editor_field_spacing(), values.spacing),
+  ],
+});
+
 /** The kinds of item that need a new place where their place is gone or breaks their rule. */
 const PLACED = new Set<string>(["opening", "balcony", "equipment", ...ROOF_KIND_LIST]);
 
@@ -160,11 +172,14 @@ function ownOf(values: Inspected["values"]): Group | undefined {
   return values.kind === "face" ? faceOf(values) : roofItemOf(values);
 }
 
-/** The one group of a roof item's numbers: a chimney's, a window's or existing PV's. */
+/** The one group of a roof item's numbers: a chimney's, a window's, existing PV's or a rack
+ * field's. */
 function roofItemOf(values: NonNullable<Inspected["values"]>): Group | undefined {
   if (values.kind === "roofChimney") return chimneyOf(values);
 
   if (values.kind === "roofWindow") return windowOf(values);
+
+  if (values.kind === "rackField") return rackOf(values);
 
   return values.kind === "existingPv" ? fieldOf(values) : undefined;
 }

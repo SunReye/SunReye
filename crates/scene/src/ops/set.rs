@@ -660,6 +660,8 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
             return Some(match holding.holder {
                 Holder::Field { id: field, .. } if field == id => Target::Field,
                 Holder::Field { .. } => Target::Module,
+                // A rack field's recipe and its modules are set with #988.
+                Holder::Rack { .. } => Target::Other,
             });
         }
 

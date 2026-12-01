@@ -5,7 +5,12 @@ import type { AddedBalcony } from "./balcony.d.ts";
 import type { AddedEquipment } from "./equipment.d.ts";
 import type { AddedCarPlace, AddedFence, AddedGroundSurface } from "./ground.d.ts";
 import type { AddedObstacle } from "./obstacle.d.ts";
-import type { AddedChimney, AddedExistingPv, AddedRoofWindow } from "./roof-item.d.ts";
+import type {
+  AddedChimney,
+  AddedExistingPv,
+  AddedRackField,
+  AddedRoofWindow,
+} from "./roof-item.d.ts";
 
 export type * from "./balcony.d.ts";
 
@@ -88,6 +93,7 @@ export type AddedObject =
   | AddedChimney
   | AddedRoofWindow
   | AddedExistingPv
+  | AddedRackField
   | { readonly kind: "obstacle"; readonly obstacle: AddedObstacle }
   | AddedGroundSurface
   | AddedCarPlace

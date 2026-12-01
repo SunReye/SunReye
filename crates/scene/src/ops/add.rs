@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use serde::Deserialize;
 
 use super::shape;
@@ -7,9 +9,11 @@ use crate::ground::{
     self, CarPlaceSized, FenceSized, GroundEquipment, OnGround, Sized, SurfaceSized,
 };
 use crate::items::lying::{self, Lying};
+use crate::items::rack::{self, Rack, Stance};
 use crate::items::{
     self, Against, Balcony, Equipment, Floor, Light, Opening, OpeningKind, Stood, Wall,
 };
+use crate::modules::{self, Orientation, racked};
 use crate::roof;
 use crate::scene::{Building, RoofKind, Scene, WallKind};
 use crate::{Code, Id, Refusal, WallSpot};
@@ -55,6 +59,9 @@ pub enum Object {
     },
     /// An equipment object for a device (ADR 34): its kind's usual size, never another.
     Equipment(Equipment),
+    /// A rack field (ADR 35 *Racks*): its recipe, each value left out its usual one, and its
+    /// module type the one laid last, else the document's first.
+    RackField(RackSized),
     /// A box, a cylinder, a tree or a hedge.
     Obstacle { obstacle: Sized },
     /// A rectangle on the plot with a finish.
@@ -63,6 +70,42 @@ pub enum Object {
     CarPlace(CarPlaceSized),
     /// A line on the ground through points, its points round the place.
     Fence(FenceSized),
+}
+
+/// A rack field's recipe as it is added: each value left out its usual one (ADR 35 *Racks*).
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RackSized {
+    width: Option<f64>,
+    length: Option<f64>,
+    tilt: Option<f64>,
+    spacing: Option<f64>,
+    orientation: Option<Orientation>,
+    module_type: Option<Id>,
+}
+
+impl RackSized {
+    /// Its recipe in `scene` and how its modules stand: of its module type, else the one laid
+    /// last, else the document's first.
+    fn recipe(self, scene: &Scene) -> Result<(Rack, Stance), Refusal> {
+        let module_type = self
+            .module_type
+            .or_else(|| super::lay_row::laid_last(scene))
+            .ok_or(Refusal::of(Code::NoModuleType))?;
+        let datasheet = modules::datasheet(&scene.module_types, module_type)
+            .ok_or_else(|| Refusal::missing(scene.ids().contains(&module_type), module_type))?;
+        let orientation = self.orientation.unwrap_or_default();
+        let tilt = self.tilt.unwrap_or(rack::TILT);
+        let usual = rack::usual(module_type, datasheet, orientation, tilt);
+        let rack = Rack {
+            width: self.width.unwrap_or(usual.width),
+            length: self.length.unwrap_or(usual.length),
+            spacing: self.spacing.unwrap_or(usual.spacing),
+            ..usual
+        };
+
+        Ok((rack, Stance::of(datasheet, orientation, tilt)))
+    }
 }
 
 /// Where it is added.
@@ -137,6 +180,8 @@ impl Object {
             } => Made::Roof(lying::chimney([width, depth, height])),
             Self::RoofWindow { width, length } => Made::Roof(lying::window([width, length])),
             Self::ExistingPv { width, length } => Made::Roof(lying::existing_pv(width, length)),
+            // Made with its modules, from the scene's types (`racked`).
+            Self::RackField(_) => Made::Rack,
             Self::Obstacle { obstacle } => Made::Ground(Grounded::Obstacle(obstacle)),
             Self::GroundSurface(surface) => Made::Ground(Grounded::Surface(surface)),
             Self::CarPlace(place) => Made::Ground(Grounded::CarPlace(place)),
@@ -165,6 +210,8 @@ enum Made {
     /// Its width along its wall, and whether its floor was sent or is fitted where it stands.
     Wall(f64, WallKind, Floor),
     Roof(RoofKind),
+    /// A rack field, made apart.
+    Rack,
     Ground(Grounded),
 }
 
@@ -191,6 +238,7 @@ impl Add {
         let (width, object, floor) = match self.object.clone().made(self.place) {
             Made::Wall(width, object, floor) => (width, object, floor),
             Made::Roof(object) => return lie(draft.scene, id, object, self.place),
+            Made::Rack => return racked(draft, id, &self.object, self.place),
             Made::Ground(grounded) => {
                 return match self.place {
                     Place::Ground { ground } => lay(draft, id, grounded, ground, false),
@@ -369,17 +417,17 @@ fn lie(scene: &mut Scene, id: Id, object: RoofKind, place: Place) -> Result<(), 
     })?;
     let frame = lying::frame_of(building, part, face)
         .ok_or_else(|| Refusal::missing(known.contains(&face), face))?;
+    if !lying::sound(&object) {
+        return Err(Refusal::of(Code::InvalidNumber));
+    }
+
     let mut lying = Lying {
         id,
         part,
         face,
         centre: centre.unwrap_or_else(|| frame.middle()),
-        object,
+        object: Cow::Owned(object),
     };
-
-    if !lying::sound(&object) {
-        return Err(Refusal::of(Code::InvalidNumber));
-    }
 
     if centre.is_none() {
         lying.centre =
@@ -424,4 +472,60 @@ fn faced(scene: &Scene, place: Place) -> Result<(Id, Id, Option<Flat>), Refusal>
         Place::Spot { spot } => return Err(Refusal::missing(true, spot.wall)),
         Place::Ground { .. } | Place::Near { .. } => return Err(Refusal::of(Code::WrongKind)),
     })
+}
+
+/// Adds the rack field `object` as `id` at `place`, a face spot alone, its modules made from its
+/// recipe and given ids row by row; refused where it does not stand there by its rule.
+fn racked(draft: &mut Draft<'_>, id: Id, object: &Object, place: Place) -> Result<(), Refusal> {
+    let (&Object::RackField(sized), Place::Face { part, face, centre }) = (object, place) else {
+        return Err(Refusal::of(Code::WrongKind));
+    };
+    let (mut rack, stance) = sized.recipe(draft.scene)?;
+    let known = draft.scene.ids().contains(&face);
+    let building = draft
+        .scene
+        .buildings
+        .iter()
+        .find(|building| building.parts.iter().any(|own| own.id == part))
+        .ok_or_else(|| Refusal::missing(draft.scene.ids().contains(&part), part))?;
+    let frame =
+        lying::frame_of(building, part, face).ok_or_else(|| Refusal::missing(known, face))?;
+
+    rack.turn = rack::southward(&frame);
+
+    if rack.crowded(stance) {
+        return Err(Refusal {
+            code: Code::TooManyModules,
+            ids: Vec::new(),
+        });
+    }
+
+    rack.modules = racked::grid(&rack, stance, &[], &mut || draft.id());
+
+    let lying = Lying {
+        id,
+        part,
+        face,
+        centre,
+        object: Cow::Owned(RoofKind::Rack(rack)),
+    };
+    let scene = &*draft.scene;
+    let standing = scene
+        .buildings
+        .iter()
+        .find(|building| building.parts.iter().any(|own| own.id == part));
+
+    if let Some(refusal) =
+        standing.and_then(|building| racked::judged(building, &scene.module_types, &lying, &frame))
+    {
+        return Err(refusal);
+    }
+
+    let building = shape::owner(draft.scene, part, |building| {
+        building.parts.iter().any(|own| own.id == part)
+    })?;
+
+    building.items.push(lying.item());
+
+    Ok(())
 }

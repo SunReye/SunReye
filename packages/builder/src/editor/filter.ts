@@ -39,6 +39,7 @@ export type Kind =
   | "neighbour"
   | "module"
   | "moduleField"
+  | "rackField"
   | "roofItem"
   | "existingPv"
   | "optimizer"

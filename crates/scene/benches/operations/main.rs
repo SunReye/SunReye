@@ -8,12 +8,15 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use scenarios::{
-    AIM, AROUND, Drag, HOUSE, MISS, STEPS, checked, compiled, drags, planted, scenarios,
+    AIM, AROUND, Drag, HOUSE, MISS, STEPS, checked, compiled, drags, planted, racks, scenarios,
 };
 use sunreye_scene::{Engine, Id, Operation, Ray};
 
 /// How often each row is measured, each time on the house loaded afresh.
 const SAMPLES: usize = 200;
+
+/// How often a rack field's rows are measured: the largest takes seconds a sample.
+const RACK_SAMPLES: usize = 20;
 
 /// The middle and the longest of `times`, in microseconds.
 fn spread(mut times: Vec<Duration>) -> (f64, f64) {
@@ -50,9 +53,19 @@ fn sampled(
     before: &[Operation],
     run: impl Fn(&mut Engine) -> bool,
 ) -> Result<Vec<Duration>, String> {
-    let mut times = Vec::with_capacity(SAMPLES);
+    sampled_times(SAMPLES, label, before, run)
+}
 
-    for _ in 0..SAMPLES {
+/// As [`sampled`], `samples` times.
+fn sampled_times(
+    samples: usize,
+    label: &str,
+    before: &[Operation],
+    run: impl Fn(&mut Engine) -> bool,
+) -> Result<Vec<Duration>, String> {
+    let mut times = Vec::with_capacity(samples);
+
+    for _ in 0..samples {
         let (mut engine, _) = house()?;
 
         for operation in before {
@@ -75,14 +88,14 @@ fn sampled(
 }
 
 /// Each preview's time over every sampled `drag`, and each whole drag's previews together.
-fn dragged(drag: &Drag) -> Result<(Vec<Duration>, Vec<Duration>), String> {
+fn dragged(drag: &Drag, samples: usize) -> Result<(Vec<Duration>, Vec<Duration>), String> {
     let label = drag.name;
     let Some((begin, steps)) = drag.steps.split_first() else {
         return Err(format!("{label}: no steps"));
     };
-    let (mut previews, mut drags) = (Vec::new(), Vec::with_capacity(SAMPLES));
+    let (mut previews, mut drags) = (Vec::new(), Vec::with_capacity(samples));
 
-    for _ in 0..SAMPLES {
+    for _ in 0..samples {
         let (mut engine, _) = house()?;
         let mut whole = Duration::ZERO;
 
@@ -141,6 +154,30 @@ fn plant_rows() -> Result<(), String> {
     Ok(())
 }
 
+/// The rack fields at rising sizes (#987): each added, and sized a column wider over a drag.
+#[expect(
+    clippy::print_stdout,
+    reason = "the report is the benchmark's whole output"
+)]
+fn rack_rows() -> Result<(), String> {
+    println!("Rack fields, columns × rows: {RACK_SAMPLES} samples a row.");
+
+    for racked in racks().map_err(|error| format!("the racks: {error}"))? {
+        let [columns, rows] = racked.size;
+        let label = format!("rack {columns}×{rows}");
+        let add = sampled_times(RACK_SAMPLES, &label, &racked.before, |engine| {
+            black_box(engine.apply(black_box(&racked.add))).is_ok()
+        })?;
+        let (previews, whole) = dragged(&racked.drag, RACK_SAMPLES)?;
+
+        row(&format!("{label}: add"), add);
+        row(&format!("{label}: one preview"), previews);
+        row(&format!("{label}: {STEPS} previews"), whole);
+    }
+
+    Ok(())
+}
+
 #[expect(
     clippy::print_stdout,
     reason = "the report is the benchmark's whole output"
@@ -190,11 +227,11 @@ fn main() -> Result<(), String> {
     );
 
     for drag in drags().map_err(|error| format!("the drags: {error}"))? {
-        let (previews, whole) = dragged(&drag)?;
+        let (previews, whole) = dragged(&drag, SAMPLES)?;
 
         row(&format!("{}: one preview", drag.name), previews);
         row(&format!("{}: {STEPS} previews", drag.name), whole);
     }
 
-    Ok(())
+    rack_rows()
 }

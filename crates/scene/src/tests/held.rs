@@ -65,9 +65,9 @@ fn a_module_lies_at_its_faces_tilt_and_azimuth() {
     let mut roofs = Roofs::default();
     let mut plane = |id| {
         let module = held::find(&scene, Id(id)).unwrap();
-        let sheet = module.holding.sheet(&mut roofs).unwrap();
+        let laid = module.holding.laid(&mut roofs).unwrap();
 
-        module.plane(&sheet)
+        module.plane(laid.lay())
     };
     let (tilt, azimuth) = plane(90);
 

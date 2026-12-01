@@ -46,6 +46,7 @@ const PICKED = {
   roofChimney: "roofItem",
   roofWindow: "roofItem",
   existingPv: "existingPv",
+  rackField: "rackField",
   moduleField: "moduleField",
 } as const satisfies Record<Under, Kind>;
 

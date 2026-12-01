@@ -301,6 +301,72 @@ pub fn drags() -> Result<Vec<Drag>, Error> {
     ])
 }
 
+/// The rack fields the benchmark measures (#987), columns by rows of the house's module type at
+/// the usual 15° and 2.61 m: from a small one to more than any house carries.
+/// Each drag makes a column more: the largest ends at the most a rack field holds, 32 by 16
+/// (ADR 35 *Racks*).
+pub const RACKS: [[u32; 2]; 5] = [[4, 2], [8, 4], [16, 8], [24, 16], [31, 16]];
+
+/// The Flachdach 100 m square the rack fields stand on, east of the house: building 112, part
+/// 113, its level face 122. A rack field added on it is 123.
+const RACK_FACE: u64 = 122;
+pub const RACK: u64 = 123;
+
+/// A rack field of the benchmark: its size, what it needs first, its add, and a drag sizing it
+/// a column wider over 60 previews, which makes a module more in each row.
+pub struct Racked {
+    pub size: [u32; 2],
+    pub before: Vec<Operation>,
+    pub add: Operation,
+    pub drag: Drag,
+}
+
+/// The benchmark's rack fields, one for each of [`RACKS`].
+///
+/// # Errors
+/// Where an operation does not read: never.
+pub fn racks() -> Result<Vec<Racked>, Error> {
+    let roof = json!({
+        "op": "placeRoof", "roof": "flachdach", "corner": [30, 0], "width": 100, "depth": 100,
+        "eaveHeight": 3, "top": 7
+    });
+    // A column is a module and its 2 cm gap; a row the front's depth, 1.757 cos 15°, and the
+    // spacing to each next. A millimetre over each, so that rounding leaves none out.
+    let width = |columns: f64| columns.mul_add(1.154, -0.02) + 0.001;
+    let length = |rows: f64| (rows - 1.0).mul_add(2.61, 1.697_132) + 0.001;
+
+    RACKS
+        .iter()
+        .map(|&size| {
+            let [columns, rows] = size.map(f64::from);
+            let add = json!({
+                "op": "add",
+                "object": {"kind": "rackField", "width": width(columns), "length": length(rows)},
+                "place": {"part": 113, "face": RACK_FACE, "centre": [80, 50]},
+            });
+            let wider = |step: f64| {
+                let value = step.mul_add(1.2 / f64::from(STEPS), width(columns));
+
+                json!({"op": "resize", "handle": "width", "id": RACK, "value": value})
+            };
+            let steps = (0..=STEPS)
+                .map(|step| operation(wider(f64::from(step))))
+                .collect::<Result<Vec<_>, _>>()?;
+
+            Ok(Racked {
+                size,
+                before: vec![operation(roof.clone())?],
+                add: operation(add.clone())?,
+                drag: Drag {
+                    name: "resize a rack field",
+                    before: vec![operation(roof.clone())?, operation(add)?],
+                    steps,
+                },
+            })
+        })
+        .collect()
+}
+
 /// An operation's name on the wire. A new operation needs a scenario above with it.
 #[must_use]
 pub const fn name(operation: &Operation) -> &'static str {

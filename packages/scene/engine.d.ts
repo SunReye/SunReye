@@ -236,8 +236,7 @@ export interface Nearby {
   }[];
 }
 
-/** What kind an element is: a building, or what `Derived` names. A `wallItem` is one that is only
- * a place. */
+/** What kind an element is: a building, or what `Derived` names; a `wallItem` is only a place. */
 export type ElementKind =
   | "building"
   | "part"
@@ -261,6 +260,7 @@ export type ElementKind =
   | "microInverterType"
   | "microInverter"
   | "moduleField"
+  | "rackField"
   | "module"
   | "string"
   | "acCircuit"

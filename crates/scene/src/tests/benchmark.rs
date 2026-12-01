@@ -417,3 +417,38 @@ fn within(outline: &[[f64; 2]], at: [f64; 2]) -> bool {
         % 2
         == 1
 }
+
+#[test]
+fn the_benchmarks_rack_fields_stand_at_their_sizes_and_each_drag_makes_a_column_more() {
+    for racked in scenarios::racks().unwrap() {
+        let [columns, rows] = racked.size.map(|count| usize::try_from(count).unwrap());
+        let mut engine = house();
+
+        for before in &racked.before {
+            engine.apply(before).unwrap();
+        }
+
+        let added = engine.apply(&racked.add).unwrap();
+
+        assert_eq!(added.created.len(), 1 + columns * rows, "{columns}×{rows}");
+
+        let mut engine = house();
+
+        for before in &racked.drag.before {
+            engine.apply(before).unwrap();
+        }
+
+        let (begin, steps) = racked.drag.steps.split_first().unwrap();
+        let mut created = engine.begin(begin).unwrap().created.len();
+
+        assert_eq!(steps.len(), 60);
+
+        for preview in steps {
+            created += engine.preview(preview).unwrap().created.len();
+        }
+
+        engine.commit().unwrap();
+
+        assert_eq!(created, rows, "{columns}×{rows}");
+    }
+}

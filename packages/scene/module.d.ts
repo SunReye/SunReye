@@ -229,8 +229,8 @@ export interface ModuleFieldValues {
 export interface ModuleValues {
   readonly kind: "module";
   readonly field: Id;
-  /** Its lower left corner across and up its face's outline, in metres on the roof, seen from
-   * the front. */
+  /** Its lower left corner across and up its face's outline, metres on the roof, seen from the
+   * front; in a rack field, its column's and its row's offset from the anchor, seen from above. */
   readonly at: readonly [number, number];
   readonly orientation: Orientation;
   /** The string it is wired into, where it is. */

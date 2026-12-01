@@ -3,7 +3,7 @@
 //! module. One rule, read by laying and by every read alike.
 
 use super::{Carrier, GAP, SETBACK, Sheet};
-use crate::flat::Flat;
+use crate::flat::{Flat, cross};
 use crate::items::Lying;
 use crate::roof;
 use crate::scene::{Building, Standing};
@@ -285,6 +285,63 @@ impl Bed {
             .collect()
     }
 
+    /// Why a convex outline `plan`, seen from above, does not keep off what this face keeps
+    /// free: it comes nearer the face's edge than the setback (naming the face), reaches into or
+    /// nearer the setback to a dormer's wall line (naming the dormers), or overlaps modules
+    /// (naming them). None where it keeps off all. Roof items are their own kind's to judge.
+    pub fn keeps_off(&self, plan: &[Flat]) -> Option<Refusal> {
+        let on: Vec<Flat> = plan.iter().map(|&at| self.sheet.at(at)).collect();
+        let margin = self.setback - TOLERANCE;
+
+        if self
+            .sheet
+            .outline
+            .iter()
+            .any(|&side| apart(&on, side) < margin)
+        {
+            return Some(Refusal {
+                code: Code::CrossedSetback,
+                ids: vec![self.face],
+            });
+        }
+
+        let dormers: Vec<Id> = self
+            .holes
+            .iter()
+            .filter(|(_, hole)| {
+                let sides = hole.iter().zip(hole.iter().cycle().skip(1));
+                let mut sides = sides.map(|(&from, &to)| [from, to]);
+                let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
+
+                roof::overlaps(plan, &seen) || sides.any(|side| apart(&on, side) < margin)
+            })
+            .map(|(id, _)| *id)
+            .collect();
+
+        if !dormers.is_empty() {
+            return Some(Refusal {
+                code: Code::CrossedSetback,
+                ids: dormers,
+            });
+        }
+
+        let modules: Vec<Id> = self
+            .modules
+            .iter()
+            .filter(|(_, area)| {
+                let seen = corners(*area).map(|at| self.sheet.plan(at));
+
+                roof::overlaps(plan, &seen)
+            })
+            .map(|(id, _)| *id)
+            .collect();
+
+        (!modules.is_empty()).then_some(Refusal {
+            code: Code::OverlappingModule,
+            ids: modules,
+        })
+    }
+
     /// The dormers whose wall line `area`, seen from above as `plan`, reaches into or comes
     /// nearer than the setback.
     fn dormers(&self, area: Area, plan: &[Flat]) -> Vec<Id> {
@@ -348,6 +405,46 @@ fn distance(area: Area, [from, to]: [Flat; 2]) -> f64 {
         .map(to_side)
         .chain([to_area(from), to_area(to)])
         .fold(f64::INFINITY, f64::min)
+}
+
+/// How far the side `from`–`to` stays from the convex `polygon`: none where it reaches into it.
+fn apart(polygon: &[Flat], [from, to]: [Flat; 2]) -> f64 {
+    let edges: Vec<[Flat; 2]> = polygon
+        .iter()
+        .zip(polygon.iter().cycle().skip(1))
+        .map(|(&a, &b)| [a, b])
+        .collect();
+    let turns = edges.iter().map(|&[a, b]| cross(a, b, from));
+    let (left, right) = turns.fold((true, true), |(left, right), turn| {
+        (left && turn >= 0.0, right && turn <= 0.0)
+    });
+
+    if left
+        || right
+        || edges
+            .iter()
+            .any(|&edge| crate::flat::crosses(edge, [from, to]))
+    {
+        return 0.0;
+    }
+
+    let to_side = |at: Flat, [a, b]: [Flat; 2]| {
+        let (x, y) = (b[0] - a[0], b[1] - a[1]);
+        let long = x.mul_add(x, y * y);
+        let share = if long > 0.0 {
+            ((at[0] - a[0]).mul_add(x, (at[1] - a[1]) * y) / long).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+
+        (at[0] - a[0] - share * x).hypot(at[1] - a[1] - share * y)
+    };
+    let ends = edges
+        .iter()
+        .flat_map(|&edge| [to_side(from, edge), to_side(to, edge)]);
+    let corners = polygon.iter().map(|&at| to_side(at, [from, to]));
+
+    ends.chain(corners).fold(f64::INFINITY, f64::min)
 }
 
 /// Whether the side `from`–`to` runs into `area`'s inside, clipped to it as Liang and Barsky

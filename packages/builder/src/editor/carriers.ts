@@ -8,7 +8,8 @@ export const placeOf = (carrier: Carrier): { readonly face: Id; readonly side?: 
     ? { face: carrier.face }
     : { face: carrier.balcony, side: carrier.side };
 
-/** The carrier of each of `fields`, in order, as `engine` reads them; none where it is refused. */
+/** The carrier of each of `fields`, in order, as `engine` reads them: a rack field's is its roof
+ * face. None where it is refused. */
 export function carriersOf(
   engine: Pick<Engine, "read">,
   fields: readonly Id[],
@@ -19,6 +20,10 @@ export function carriersOf(
 
   return fields.flatMap((field) => {
     const value = reading.derived.get(field);
+
+    // A racked module's field is its rack field, on its roof face.
+    if (value?.kind === "rackField")
+      return [{ kind: "roofFace" as const, part: value.part, face: value.face }];
 
     return value?.kind === "moduleField" ? [value.carrier] : [];
   });

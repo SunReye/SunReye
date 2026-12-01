@@ -40,6 +40,7 @@ fn known(engine: &Engine, id: u64) -> (Option<String>, bool) {
         | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
+        | Derived::RackField { .. }
         | Derived::Module { .. }
         | Derived::Fence { .. } => panic!("{id} is no face"),
     }

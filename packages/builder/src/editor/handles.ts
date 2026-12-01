@@ -34,6 +34,8 @@ const COLOURS = {
   chimneyHeight: 0x9333ea,
   windowWidth: 0xea580c,
   windowLength: 0x2563eb,
+  rackWidth: 0xea580c,
+  rackLength: 0x2563eb,
   depth: 0x2563eb,
   railing: 0x16a34a,
   groundWidth: 0xea580c,

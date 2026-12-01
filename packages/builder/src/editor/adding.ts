@@ -52,6 +52,8 @@ const SIZES = {
   chimneyHeight: "height",
   windowWidth: "width",
   windowLength: "length",
+  rackWidth: "width",
+  rackLength: "length",
   balconyWidth: "width",
   depth: "depth",
   floor: "floor",

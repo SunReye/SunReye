@@ -9,7 +9,7 @@ import type { EquipmentOffer, Equipments } from "./equipment-adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
 import type { Equipping, Menu, Why } from "./menu.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
-import { addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
+import { ADD_RACK, addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import {
   faceActedOn,
@@ -130,7 +130,9 @@ export class Offers {
   offers(offered: Offered): boolean {
     const { shown } = this.#reach.picks;
 
-    if (isAddingRoofItem(offered)) return shown.faceSpot !== undefined || this.roofItems;
+    // A rack field is added at a face spot only.
+    if (isAddingRoofItem(offered))
+      return shown.faceSpot !== undefined || (offered !== ADD_RACK && this.roofItems);
 
     if (isFaceModuling(offered)) return faceActedOn(shown.menu, this.#reach) !== undefined;
 

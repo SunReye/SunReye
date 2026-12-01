@@ -425,6 +425,7 @@ fn a_join_that_crosses_a_wall_line_names_its_faces_as_before() {
         | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
+        | Derived::RackField { .. }
         | Derived::Module { .. }
         | Derived::Point { .. } => None,
     });
