@@ -15,10 +15,18 @@ use serde_json::{Error, Value, json};
 /// and two, the rows in strings 95 and 96. The first row's modules each have an optimizer, 98 to
 /// 100 of type 97. Its west face 27 is filled too: field 102, modules 103 and 104, each under a
 /// micro-inverter of type 101, 105 and 106, the first on AC circuit 107.
+///
+/// It is equipped (#982): device 1's inverter 108 and its hybrid's battery 109 hang on the west
+/// wall, edge 7, and both strings are on that inverter; device 2's meter 110 stands on the ground
+/// north of the west wing and device 3's wallbox 111 in the L's inner corner. With the grid
+/// object, it has a flow line of every kind (#984).
 pub const HOUSE: &str = include_str!("house.json");
 
 /// The first id the house leaves free: what its first new element is called.
-pub const NEXT: u64 = 108;
+pub const NEXT: u64 = 112;
+
+/// The house's battery on its west wall, which the benchmark slides along it.
+const BATTERY: u64 = 109;
 
 /// The house's optimizer type, serving one module.
 const OPTIMIZER_TYPE: u64 = 97;
@@ -126,6 +134,16 @@ pub fn scenarios() -> Result<Vec<Scenario>, Error> {
         before: Vec::new(),
         operation: operation(json!({"op": "wire", "ids": [MICRO], "into": CIRCUIT}))?,
     });
+    // Another device's inverter in the first free place on the house's walls, as "+" hangs one.
+    scenarios.push(Scenario {
+        label: "add: an inverter",
+        before: Vec::new(),
+        operation: operation(json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": "inverter", "device": 4},
+            "place": {"on": AROUND},
+        }))?,
+    });
 
     Ok(scenarios)
 }
@@ -224,7 +242,8 @@ pub struct Drag {
 }
 
 /// The benchmark's drags: the whole house moved, a row laid along the free face, a lone module
-/// moved across it, and the filled face's field pulled in (ADR 31).
+/// moved across it, the filled face's field pulled in (ADR 31), and the battery slid 3 m along
+/// its wall (#982).
 ///
 /// # Errors
 /// Where an operation's arguments are no longer the ones it takes.
@@ -271,6 +290,13 @@ pub fn drags() -> Result<Vec<Drag>, Error> {
             name: "resize a field",
             before: Vec::new(),
             steps: steps(&pull)?,
+        },
+        Drag {
+            name: "move a battery",
+            before: Vec::new(),
+            steps: steps(
+                &|step| json!({"op": "move", "ids": [BATTERY], "offset": [0, step * 0.05]}),
+            )?,
         },
     ])
 }

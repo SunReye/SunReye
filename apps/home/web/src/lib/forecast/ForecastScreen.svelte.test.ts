@@ -119,7 +119,11 @@ function thisMonth(): Plant {
 const THIS_MONTH = { params: new URLSearchParams("range=month"), go: () => {} };
 
 test("every state of the month is named on screen", async () => {
-  const today = Math.floor(Date.now() / DAY) * DAY;
+  // Mid-month, so yesterday is in the month and the days before it are unmeasured.
+  vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
 
   await render(ForecastScreen, { core: connect(testCore(thisMonth())), ...THIS_MONTH });
 
@@ -132,9 +136,8 @@ test("every state of the month is named on screen", async () => {
     ),
   );
 
-  // Unmeasured past days are hatched, and named, unless the month starts yesterday.
-  if (new Date(today - DAY).getUTCDate() > 1)
-    await expect.element(terms.filter({ hasText: "keine Daten" })).toBeVisible();
+  // Unmeasured past days are hatched, and named.
+  await expect.element(terms.filter({ hasText: "keine Daten" })).toBeVisible();
 
   await expect.element(card(2).getByText(/Die Prognose reicht zwei Tage voraus/u)).toBeVisible();
 });

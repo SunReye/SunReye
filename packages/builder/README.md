@@ -71,6 +71,7 @@ A stored scene, shown and never edited. Loads three.js: import it where a scene 
   - `locked?`: the camera stays put and a finger on the canvas scrolls the page; otherwise a drag turns it and the wheel zooms, as in the editor's Select.
   - `label?`: the canvas's accessible name; the package's own words without one.
   - `connected?`: the loadpoint devices reporting a connected vehicle: once the house is on screen a car parks on each car place naming one, fading in, its upload read by `body?(id)` where it names one.
+  - `flows?`: given the scene's flow lines, each live tick's `LiveLines`: every line's `Flowing` state (colour, way, share, seconds to cross) by what it runs from, and whether nothing travels; none leaves the lines resting.
   - `onready`, `onerror`: the first frame is drawn, or why none will be, a `SceneFailure`: `"webgl2"` where the browser has none, `"failed"` where the engine does not read the document.
 - `speak`, `Locale`: the language the package's words are in; `null` gives back the one Paraglide's local-storage key holds.
 
@@ -86,11 +87,13 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `document?`: the stored document the scene opens on; none for an empty scene.
   - `refusal(code)`: a refusal's code in the consumer's words.
   - `devices?: Inverter[]`: the plant's inverters the Strings level wires strings to, pending ones included: each its device `id`, `name` and, where it has a profile, its `limits` (`ProfileLimits`), handed to the engine at load and never stored.
+  - `plant?: PlantDevice[]`: the plant's devices, pending ones included: each its device `id`, `name` and the `kinds` of equipment object it may stand in the scene as (`inverter`, `battery`, `meter`, `wallbox`). The Equipment level's "+" hangs one for each kind without an object, and lists each object by its device's name; never stored.
   - `garage?: Garage`: what a car place's inspector offers: the plant's EVCC loadpoints (`Loadpoint`: the core's device id and its name), and `upload(glb)`, which stores a car body through the host and answers `{ body }`, its SHA-256, or `{ why }` in the consumer's words. Without one no loadpoint is offered and no body uploaded.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
 - `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
 - `keyed`: `(document?)`, the document with a key: a new empty one of a random key where none is given, the given one keyed where it has none (ADR 34). The host keys a document it first makes.
-- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`.
+- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`, `PlantDevice`.
+- `EQUIPMENT_KINDS`: the kinds of equipment object a device may stand as, in the order the editor offers them; a host names a `PlantDevice`'s `kinds` from it.
 
 ## `@sunreye/builder/canvas`
 

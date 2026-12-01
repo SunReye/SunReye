@@ -3,7 +3,8 @@
   the layout in force, its Save written through the core's layout route, its car places offered the
   plant's loadpoints and the core's car-body upload (#951), its Modules level the core's module
   types and its catalogue's (#957) and the catalogue's optimizer and micro-inverter types (#969,
-  #971), its Strings level the plant's inverters (#959). A plant without a layout opens on a new
+  #971), its Strings level the plant's inverters (#959), its Equipment level the plant's devices
+  with their kinds (#977). A plant without a layout opens on a new
   document, given its key here (ADR 34). The builder route and setup's layout step show it.
 -->
 <script lang="ts">
@@ -13,7 +14,7 @@
   import { problemText } from "../i18n/problems.ts";
   import { m } from "../paraglide/messages.js";
   import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
-  import { invertersOf } from "./inverters.ts";
+  import { invertersOf, plantOf } from "./inverters.ts";
   import { libraryOf, microInvertersOf, optimizersOf } from "./library.ts";
   import { homeGarage } from "./garage.ts";
   import { homeStore } from "./store.ts";
@@ -33,6 +34,8 @@
     ]);
 
     const sheets = "problem" in catalogue ? { sheets: [] } : catalogue;
+    const listed = "problem" in devices ? [] : devices;
+    const supports = "problem" in capabilities ? {} : capabilities.devices;
 
     return {
       wasm,
@@ -42,17 +45,15 @@
       microInverters: microInvertersOf(sheets),
       store: homeStore(from),
       stored: keyed("problem" in layout ? undefined : (layout.document ?? undefined)),
-      inverters: invertersOf(
-        "problem" in devices ? [] : devices,
-        "problem" in capabilities ? {} : capabilities.devices,
-      ),
+      inverters: invertersOf(listed, supports),
+      plant: plantOf(listed, supports),
     };
   }
 </script>
 
 {#await load(core)}
   <Skeleton class={["rounded-none", BUILDER_SIZE]} role="status" aria-label={m.builder_loading()} />
-{:then { wasm, garage, library, optimizers, microInverters, store, stored, inverters }}
+{:then { wasm, garage, library, optimizers, microInverters, store, stored, inverters, plant }}
   <Editor
     {wasm}
     {store}
@@ -61,6 +62,7 @@
     {optimizers}
     {microInverters}
     devices={inverters}
+    {plant}
     filters={HOME_FILTERS}
     levels={HOME_LEVELS}
     document={stored}

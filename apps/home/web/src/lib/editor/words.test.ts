@@ -12,6 +12,7 @@ const WHYS: readonly Why[] = [
   "crossing_face",
   "door_off_ground",
   "drag_running",
+  "device_placed",
   "duplicate_id",
   "fixed_face",
   "id_beyond_counter",
@@ -40,6 +41,7 @@ const WHYS: readonly Why[] = [
   "wrong_kind",
   "one_object",
   "roof_not_here",
+  "no_device",
 ];
 
 test("a refusal is worded in German, and in English when the app speaks it", () => {

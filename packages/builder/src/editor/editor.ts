@@ -228,6 +228,7 @@ export class Editor {
       filter: picks.filter,
       picked: picks.picked,
       copied: steps.copied,
+      grounded: picks.known.partless,
     });
   }
 

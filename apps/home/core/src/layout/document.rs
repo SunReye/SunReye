@@ -31,10 +31,19 @@ struct CarriedScene {
     battery_types: BTreeMap<u32, sunreye_pv::BatteryType>,
 }
 
+/// What `document` carries; none where it does not read.
+fn carried(document: Option<&str>) -> Option<Carried> {
+    document.and_then(|document| serde_json::from_str::<Carried>(document).ok())
+}
+
+/// The key `document` names; none where it names none or does not read.
+fn key(document: Option<&str>) -> Option<String> {
+    carried(document).and_then(|carried| carried.key)
+}
+
 /// The devices' types `document` carries; none where it does not read.
 pub(super) fn types(document: Option<&str>) -> Types {
-    document
-        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
+    carried(document)
         .map(|carried| Types {
             inverter_types: carried.scene.inverter_types,
             battery_types: carried.scene.battery_types,
@@ -49,15 +58,41 @@ pub(super) fn complete(
     document: Option<&str>,
     strings: &[PvString],
 ) -> rusqlite::Result<bool> {
-    let Some(key) = document
-        .and_then(|document| serde_json::from_str::<Carried>(document).ok())
-        .and_then(|carried| carried.key)
-    else {
+    let Some(key) = key(document) else {
         return Ok(false);
     };
     let mapped = mapped(db, &key)?;
 
     Ok(strings.iter().all(|string| mapped.contains(&string.id)))
+}
+
+/// Each scene string of `document` mapped under its key to one of `strings`, by scene id: the
+/// core's string id a live view reads the string's power by (#985). None without a key.
+pub(super) fn scenes(
+    db: &Connection,
+    document: Option<&str>,
+    strings: &[PvString],
+) -> rusqlite::Result<BTreeMap<u64, u32>> {
+    let Some(key) = key(document) else {
+        return Ok(BTreeMap::new());
+    };
+    let mut held = db.prepare("SELECT scene, string FROM layout_string_key WHERE key = ?1")?;
+    let pairs = held.query_map([key], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, u32>(1)?))
+    })?;
+    let mut scenes = BTreeMap::new();
+
+    for pair in pairs {
+        let (scene, string) = pair?;
+
+        if let Ok(scene) = u64::try_from(scene)
+            && strings.iter().any(|held| held.id == string)
+        {
+            scenes.insert(scene, string);
+        }
+    }
+
+    Ok(scenes)
 }
 
 /// `document` under a new key, each map entry of its old key copied to it: an editor still open

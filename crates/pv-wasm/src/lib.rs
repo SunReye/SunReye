@@ -119,6 +119,12 @@ mod exports {
         leak_bytes(crate::engine::elements(engine))
     }
 
+    /// Every flow line of the scene of engine `engine`, during a drag too.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_lines(engine: u32) -> u64 {
+        leak_bytes(crate::engine::lines(engine))
+    }
+
     /// Where the plant's strings of engine `engine` are over a limit, during a drag too.
     #[unsafe(no_mangle)]
     pub extern "C" fn engine_check(engine: u32) -> u64 {

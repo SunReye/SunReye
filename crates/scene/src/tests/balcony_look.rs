@@ -77,7 +77,7 @@ fn a_ray_strikes_a_balcony_before_its_wall_and_it_is_listed_with_its_part() {
     );
     assert!((railing.at[2] - 9.2).abs() < 1e-6);
     assert_eq!(
-        engine.elements()[12],
+        engine.elements()[13],
         Element {
             id: Id(13),
             kind: Kind::Balcony,
@@ -88,6 +88,7 @@ fn a_ray_strikes_a_balcony_before_its_wall_and_it_is_listed_with_its_part() {
             obstacle: None,
             name: None,
             field: None,
+            device: None,
         }
     );
 }

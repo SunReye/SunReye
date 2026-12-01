@@ -25,7 +25,13 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
 
             if let Some(on) = on {
                 reading.meshes.insert(on.id(), on.drawn());
-                reading.derived.extend(on.values());
+                reading
+                    .derived
+                    .extend(on.values().into_iter().map(|(id, mut value)| {
+                        crate::ground::placed(scene, id, &mut value);
+
+                        (id, value)
+                    }));
             }
 
             on.is_none()
@@ -340,7 +346,7 @@ impl Reading {
         let built = wall.as_ref().filter(|wall| !wall.open);
 
         self.derived
-            .insert(stood.id, items::derived(built, stood, !held));
+            .insert(stood.id, items::derived(building, built, stood, !held));
 
         if let Some(wall) = built {
             self.meshes.insert(stood.id, items::drawn(wall, stood));

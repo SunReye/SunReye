@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use crate::flat::Flat;
 use crate::ground::{Car, CarPlace, Fence, Obstacle, Surface};
-use crate::items::{Light, OpeningKind};
+use crate::items::{EquipmentKind, Light, OpeningKind};
 use crate::modules::{Carrier, Orientation};
 use crate::scene::Covering;
 use crate::{Id, LevelLine};
@@ -222,6 +222,33 @@ pub enum Derived {
         out: Option<Flat>,
         needs_new_place: bool,
     },
+    /// An equipment object on a wall (ADR 34, 35): its kind and device, where it hangs as a wall
+    /// item at its kind's usual size, and its label's anchor.
+    #[serde(rename_all = "camelCase")]
+    Equipment {
+        equipment: EquipmentKind,
+        device: u32,
+        part: Id,
+        edge: Id,
+        offset: f64,
+        width: f64,
+        height: f64,
+        /// Metres out of the wall, behind which it stands off it by 10 cm.
+        depth: f64,
+        /// Its back's lower corner at the edge's start side: x, y, z. None where its wall is
+        /// gone.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at: Option<[f64; 3]>,
+        /// The level directions its wall runs and out of it, one long: x and z.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        along: Option<Flat>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        out: Option<Flat>,
+        /// Its label's anchor: over its middle, 1 m above its building's highest point.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        label: Option<[f64; 3]>,
+        needs_new_place: bool,
+    },
     /// A box, a cylinder, a tree or a hedge on the ground (ADR 35): as it is stored, and the
     /// level direction its width or length runs, one long.
     Obstacle { obstacle: Obstacle, along: Flat },
@@ -235,6 +262,23 @@ pub enum Derived {
     },
     /// A fence (ADR 35): as it is stored. Its points and lines read as a drawing's do.
     Fence { fence: Fence },
+    /// An equipment object on the ground (ADR 34, 35): its kind and device, its middle and turn,
+    /// its kind's usual size, the level direction its width runs, its label's anchor, 1 m above
+    /// its top, and whether it stands inside a building's outline, derived on read (#982).
+    #[serde(rename_all = "camelCase")]
+    GroundEquipment {
+        equipment: EquipmentKind,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        device: Option<u32>,
+        middle: Flat,
+        rotation: f64,
+        width: f64,
+        height: f64,
+        depth: f64,
+        along: Flat,
+        label: [f64; 3],
+        needs_new_place: bool,
+    },
     /// A module type, as the document carries it.
     ModuleType { datasheet: Datasheet },
     /// An optimizer type, as the document carries it (ADR 34).
@@ -340,6 +384,9 @@ pub struct Answer {
     /// The changed meshes and the touched elements' values.
     pub changed: Reading,
     pub warnings: Vec<Warning>,
+    /// The flow lines new or changed, and those gone without points (#984), by what each runs
+    /// from.
+    pub lines: Vec<crate::Line>,
 }
 
 /// Why the engine refused, worded by the host. Stable: a code is never renamed.
@@ -408,12 +455,18 @@ pub enum Code {
     DragRunning,
     /// Attach's modules would be in two strings, or in a string and in none, under one optimizer.
     AcrossStrings,
+    /// A second equipment object of one kind for one device (ADR 34): the one that stands.
+    DevicePlaced,
     /// A document names one id twice.
     DuplicateId,
     /// A fixed face is not edited: changing it means tracing it again.
     FixedFace,
+    /// The grid object is never deleted (ADR 34): it goes with the last building.
+    GridStays,
     /// A document holds an id its counter has not reached.
     IdBeyondCounter,
+    /// An equipment object on the ground would stand inside a part's wall line (ADR 34).
+    InsideBuilding,
     /// A building's name blank or past 80 characters.
     InvalidName,
     /// A car place's body would be no SHA-256 digest in lowercase hex.

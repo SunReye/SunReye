@@ -1,7 +1,7 @@
 // Filters (ADR 31 *Filters*, #908): what a host lets a person pick, and which modes it offers, at
 // one stage of work. The host names its own; the editor resolves what a pointer strikes through
 // the filter in force.
-import type { Hit, Id } from "@sunreye/scene";
+import type { DeviceEquipmentKind, EquipmentKind, Hit, Id } from "@sunreye/scene";
 
 /** The modes (ADR 31), each registered by the ticket that builds it. */
 export type Mode =
@@ -44,10 +44,7 @@ export type Kind =
   | "microInverter"
   | "string"
   | "acCircuit"
-  | "inverter"
-  | "battery"
-  | "meter"
-  | "wallbox";
+  | EquipmentKind;
 
 export interface Filter {
   /** The host's name for it. */
@@ -66,6 +63,21 @@ export interface Picked {
 /** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
 export const GROUND = ["obstacle", "groundSurface", "carPlace", "fence"] as const satisfies Kind[];
 
+/** Every kind of equipment object, in the lists' order, the grid object last, as it names no
+ * device (#983): the one list of them, as `EquipmentKind` is the one type. */
+export const EQUIPMENT_KINDS = [
+  "inverter",
+  "battery",
+  "meter",
+  "wallbox",
+  "grid",
+] as const satisfies readonly EquipmentKind[];
+
+/** The kinds of equipment object a device is: all but the grid object. */
+export const DEVICE_KINDS: readonly DeviceEquipmentKind[] = EQUIPMENT_KINDS.filter(
+  (kind) => kind !== "grid",
+);
+
 const GROUNDED = new Set<string>(GROUND);
 
 /** Whether a hit of `kind` is on the ground. */
@@ -77,13 +89,20 @@ const ITSELF: ReadonlySet<string> = new Set([
   "roofItem",
   "existingPv",
   "module",
+  ...EQUIPMENT_KINDS,
 ]);
 
 /** Whether a hit of `kind` picks what it struck itself, not a part, a building or a face. */
 const picksItself = (
   kind: Hit["kind"],
-): kind is "opening" | "balcony" | "roofItem" | "existingPv" | "module" | (typeof GROUND)[number] =>
-  ITSELF.has(kind) || isOnGround(kind);
+): kind is
+  | "opening"
+  | "balcony"
+  | "roofItem"
+  | "existingPv"
+  | "module"
+  | EquipmentKind
+  | (typeof GROUND)[number] => ITSELF.has(kind) || isOnGround(kind);
 
 /** What a hit picks, nearest the object first: an opening, a balcony, a roof item, existing PV, a
  * module or what stands on the ground itself, then a part before its building, a face last, so a

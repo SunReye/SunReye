@@ -6,7 +6,7 @@ import type { Call } from "../../../../../../packages/builder/src/editor/observe
 import { documentOf } from "./editor.harness.ts";
 import { micro } from "./resize.harness.ts";
 
-const GABLE: Operation = {
+export const GABLE: Operation = {
   op: "placeRoof",
   roof: "satteldach",
   corner: [-5, -4],
@@ -50,3 +50,13 @@ export const movesOf = (calls: readonly Call[]): (number | undefined)[][] =>
 
     return [[micro(x), micro(z), operation.up === undefined ? undefined : micro(operation.up)]];
   });
+
+/** The Equipment level's row of the grid object, which a scene with a building always has (#983). */
+export const GRID_ROW = {
+  id: 0,
+  kind: "grid",
+  name: "grid",
+  number: 1,
+  depth: 0,
+  pickable: true,
+} as const;

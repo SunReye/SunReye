@@ -7,7 +7,6 @@
 <script lang="ts">
   import { fade, MOTION_MS } from "@sunreye/builder/motion";
   import type { MotionTier } from "@sunreye/builder/motion";
-  import type { RailPulse } from "./flow-pulse.ts";
   import type { Direction, RailLine } from "./schematic.ts";
   import FlowCharge from "./FlowCharge.svelte";
 
@@ -36,9 +35,6 @@
 
     return flow === "out" ? "lite-flow lite-flow-out" : "lite-flow";
   };
-
-  /** A lit rail states its magnitude even when it is standing still. */
-  const overlayOpacity = (pulse: RailPulse): number => 0.4 + pulse.share * 0.48;
 
   // Scoped per instance so two diagrams on one page cannot capture each other's cables.
   const uid = $props.id();
@@ -85,7 +81,7 @@
           stroke="currentColor"
           stroke-linecap="round"
           stroke-width={l.pulse.width}
-          stroke-opacity={overlayOpacity(l.pulse)}
+          stroke-opacity={l.pulse.opacity}
           style={still ? "" : `--flow-dur:${l.pulse.dur}s`}
         />
       {/if}

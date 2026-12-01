@@ -30,6 +30,7 @@
     optimizers,
     microInverters,
     devices,
+    plant,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -54,6 +55,8 @@
     microInverters?: Opening["microInverters"];
     /** The plant's inverters, pending ones included, the Strings level wires strings to. */
     devices?: Opening["devices"];
+    /** The plant's devices with the kinds of equipment each is, which the Equipment level hangs. */
+    plant?: Opening["plant"];
   } = $props();
 
   // A car place's inspector reads it where it shows.
@@ -84,33 +87,31 @@
   /** The rail and the lower zones show unless a pulled-up sheet takes their place. */
   const lower = $derived(!(layout.sheeted && open));
 
+  /** What the host lends beside the document, each where it gives it; read once, as the document
+   * is. */
+  function lent() {
+    return untrack(() => ({
+      ...(levels !== undefined && { levels }),
+      ...(library !== undefined && { library }),
+      ...(optimizers !== undefined && { optimizers }),
+      ...(microInverters !== undefined && { microInverters }),
+      ...(devices !== undefined && { devices }),
+      ...(plant !== undefined && { plant }),
+    }));
+  }
+
   /**
    * The editor on the canvases in `frame`. What it opens on is read once: a host that renders
    * again must not open the scene anew over unsaved edits.
    */
   function mount(frame: HTMLElement) {
-    const opening = untrack(() => ({
-      wasm,
-      store,
-      filters,
-      levels,
-      stored,
-      cameras,
-      library,
-      optimizers,
-      microInverters,
-      devices,
-    }));
+    const opening = untrack(() => ({ wasm, store, filters, stored, cameras }));
 
     const { editor: made, stop } = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
       store: opening.store,
       filters: opening.filters,
-      ...(opening.levels !== undefined && { levels: opening.levels }),
-      ...(opening.library !== undefined && { library: opening.library }),
-      ...(opening.optimizers !== undefined && { optimizers: opening.optimizers }),
-      ...(opening.microInverters !== undefined && { microInverters: opening.microInverters }),
-      ...(opening.devices !== undefined && { devices: opening.devices }),
+      ...lent(),
       canvases: LAYOUTS[opening.cameras],
       kept: `sunreye.editor.views.${opening.cameras}`,
       draft: "sunreye.editor.draft",

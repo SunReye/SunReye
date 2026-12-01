@@ -1,11 +1,20 @@
 // The in-scene context menu (ADR 31 *Every action in the menu*, #923): the verbs for the
 // selection whose modes are offered, each with why it cannot be done where it cannot. Specs that
 // bring objects add their kinds to the verbs that take them (#909, #910).
-import type { CheckCode, Code } from "@sunreye/scene";
+import type { CheckCode, Code, DeviceEquipmentKind, Id } from "@sunreye/scene";
 import type { Adding } from "./adding.ts";
 import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
-import { EDIT_POINTS, GROUND, type Kind, type Mode, type Picked } from "./filter.ts";
+import {
+  EDIT_POINTS,
+  DEVICE_KINDS,
+  EQUIPMENT_KINDS,
+  GROUND,
+  type Filter,
+  type Kind,
+  type Mode,
+  type Picked,
+} from "./filter.ts";
 import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
@@ -23,12 +32,15 @@ export type Verb =
   | "properties";
 
 /** Why a verb cannot be done: an engine's code, or one of the editor's own. */
-export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here";
+export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here" | "no_device";
+
+/** An equipment object asked for: of a kind, for a device (#977). */
+export type Equipping = `add.${DeviceEquipmentKind}.${number}`;
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
  * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
- * sloped roof face, a ready roof or an obstacle on empty ground, an opening on a wall, or, in Roof
- * from lines, a step marked or the roof made. */
+ * sloped roof face, a ready roof or an obstacle on empty ground, an opening or an equipment object
+ * on a wall or the ground, or, in Roof from lines, a step marked or the roof made. */
 export type Choice =
   | Verb
   | "alignView"
@@ -37,6 +49,8 @@ export type Choice =
   | Adding
   | AddingRoofItem
   | Grounding
+  | Equipping
+  | "add.equipment"
   | FaceModuling
   | WireAction
   | DeviceAction
@@ -83,6 +97,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "roofItem",
     "module",
     "moduleField",
+    ...EQUIPMENT_KINDS,
     ...GROUND,
   ],
   rotate: ["building", "part", "point", "roofItem", "module", ...GROUND],
@@ -103,6 +118,7 @@ const TAKES: Record<Verb, readonly Kind[]> = {
     "moduleField",
     "optimizer",
     "microInverter",
+    ...DEVICE_KINDS,
     ...GROUND,
   ],
   properties: [],
@@ -153,16 +169,31 @@ function whyNot(
   verb: Verb,
   selection: readonly Picked[],
   pickable: readonly Kind[],
+  grounded: Grounded,
 ): Why | undefined {
   const takes = TAKES[verb];
 
-  if (verb !== "properties" && selection.some(({ kind }) => !takes.includes(kind)))
-    return "wrong_kind";
+  const taken = ({ id, kind }: Picked): boolean =>
+    takes.includes(kind) || (verb === "rotate" && isEquipment(kind) && grounded(id));
+
+  // The grid object goes only with the last building (#983).
+  if (verb === "delete" && selection.some(({ kind }) => kind === "grid")) return "grid_stays";
+
+  if (verb !== "properties" && !selection.every((picked) => taken(picked))) return "wrong_kind";
 
   if (verb === "delete" && roofKept(selection, pickable)) return "roof_not_here";
 
   return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
+
+/** Whether a picked element stands on the ground: Rotate turns an equipment object there, not one
+ * on a wall (#980, #981). */
+export type Grounded = (id: Id) => boolean;
+
+const NOWHERE: Grounded = () => false;
+
+const isEquipment = (kind: Kind): boolean =>
+  EQUIPMENT_KINDS.some((equipment) => equipment === kind);
 
 /** The items for `selection` where `modes` are offered and `pickable` is let pick; none for
  * nothing selected. */
@@ -170,27 +201,28 @@ export function itemsFor(
   selection: readonly Picked[],
   modes: readonly Mode[],
   pickable: readonly Kind[],
+  grounded: Grounded = NOWHERE,
 ): readonly Item[] {
   if (selection.length === 0) return [];
 
   return VERBS.flatMap((action): Item[] => {
     if (!offered(action, modes, pickable)) return [];
 
-    const why = whyNot(action, selection, pickable);
+    const why = whyNot(action, selection, pickable, grounded);
 
     return [why === undefined ? { action } : { action, why }];
   });
 }
 
-/** The modes `modes` offers that cannot be done on `selection`, each with why, as the menu says it:
- * the rail greys them and their keys choose nothing (#966). */
+/** The modes `filter` offers that cannot be done on `selection`, each with why, as the menu says
+ * it: the rail greys them and their keys choose nothing (#966). */
 export function unavailableOf(
   selection: readonly Picked[],
-  modes: readonly Mode[],
-  pickable: readonly Kind[],
+  { modes, pickable }: Pick<Filter, "modes" | "pickable">,
+  grounded: Grounded = NOWHERE,
 ): Readonly<Partial<Record<Mode, Why>>> {
   return Object.fromEntries(
-    itemsFor(selection, modes, pickable).flatMap(({ action, why }) =>
+    itemsFor(selection, modes, pickable, grounded).flatMap(({ action, why }) =>
       why !== undefined && modes.some((mode) => mode === action) ? [[action, why]] : [],
     ),
   );

@@ -6,7 +6,7 @@ import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
+import { Editor, fetchWasm, type PlantDevice, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { keepOpening } from "./canvas.harness.ts";
@@ -24,7 +24,7 @@ const keeping: Store = {
 };
 
 /** The editor as Home opens it, on `document` where one is stored. */
-async function mount(document?: string): Promise<void> {
+async function mount(document?: string, plant?: readonly PlantDevice[]): Promise<void> {
   await render(Editor, {
     wasm,
     store: keeping,
@@ -32,6 +32,7 @@ async function mount(document?: string): Promise<void> {
     levels: HOME_LEVELS,
     refusal,
     ...(document !== undefined && { document }),
+    ...(plant !== undefined && { plant }),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
 }
@@ -258,4 +259,28 @@ test("the modes are a vertical rail along the canvas's left edge, centred", asyn
   expect(rail.top + rail.height / 2).toBeCloseTo(canvas.top + canvas.height / 2, -1);
   // No touch device: Snap and Mehrfach stay out of it.
   await expect.element(page.getByRole("button", { name: "Mehrfach" })).not.toBeInTheDocument();
+});
+
+test('"+" on the Equipment level offers the plant\'s inverters; one chosen hangs, and then none is left', async () => {
+  await mount(house(), [{ id: 7, name: "Deye SUN-10K", kinds: ["inverter"] }]);
+  await userEvent.click(grip());
+  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await userEvent.click(grip());
+  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
+
+  const devices = page.getByRole("dialog").getByRole("region", { name: "Gerät hinzufügen" });
+
+  await userEvent.click(devices.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }));
+  await expect.element(devices).not.toBeInTheDocument();
+
+  // As the level's own list says, not that the level holds nothing.
+  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
+  await expect.element(devices.getByText("Kein Gerät ohne Platz.")).toBeVisible();
+  await expect.element(page.getByText("Hier ist noch nichts.")).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+
+  await userEvent.click(grip());
+  await expect
+    .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
+    .toBeVisible();
 });

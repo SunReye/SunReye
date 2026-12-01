@@ -11,13 +11,13 @@ import { frameOf, type Canvas } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
-import type { Look } from "./looks.ts";
-import { Marks } from "./marks.ts";
+import { FlowDraw, type Flowing, type Pacer } from "./flow-draw.ts";
+import { Marks, type Look } from "./marks.ts";
 import { Model } from "./model.ts";
 import { Parking, type Garaged } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
 
-export type { Look };
+export type { Flowing, Look };
 
 const NONE: readonly never[] = [];
 
@@ -27,6 +27,8 @@ export class Renderer {
   readonly #model = new Model();
   readonly #handles = new Handles();
   readonly #drawings = new Drawings();
+  /** The flow lines: as they stand in the editor, moving with the live power on a scene shown. */
+  readonly #flows: FlowDraw;
   readonly #marks = new Marks(this.#model.solids, this.#model.modules, [
     this.#drawings.group,
     this.#handles.group,
@@ -41,13 +43,21 @@ export class Renderer {
   /** While a drag runs: its next preview is due, and the picture it stands on is not refined. */
   #dragging = false;
 
-  /** A renderer on `canvas`: of a scene `edited`, or of one only `shown`, which is drawn under
-   * the camera effects the editor leaves off (ADR 32 *Editor look*). */
-  constructor(canvas: HTMLCanvasElement, use: "edited" | "shown" = "edited") {
+  /** A renderer on `canvas`: of a scene `edited`, or of one only shown, which is drawn under
+   * the camera effects the editor leaves off (ADR 32 *Editor look*), its flow lines moving with
+   * the live power at the pace of `use`, what judges their loop. */
+  constructor(canvas: HTMLCanvasElement, use: "edited" | Pacer = "edited") {
+    const edited = use === "edited";
+
+    this.#flows = edited ? new FlowDraw() : new FlowDraw(undefined, use);
+
+    // Shown, a line rests until the first live tick says otherwise.
+    if (!edited) this.#flows.live(new Map(), false);
+
     this.#stage = new Stage(
       canvas,
       this.#lens.aim(),
-      use === "edited",
+      edited,
       () => {
         this.#ask();
       },
@@ -57,6 +67,7 @@ export class Renderer {
     this.#stage.studio.scene.add(
       this.#model.group,
       this.#model.glow.spill,
+      this.#flows.group,
       ...this.#marks.overlays,
     );
     this.#parking = new Parking(this.#stage.studio.scene, () => {
@@ -72,6 +83,8 @@ export class Renderer {
     if (this.#model.show(answer)) this.#stage.fit(this.#model.group);
 
     this.#parking.learn(answer);
+
+    this.#flows.show(answer.lines);
 
     this.#drawings.learn(answer);
     this.#drawings.draw(this.#model.solids.values(), this.#traced);
@@ -100,7 +113,7 @@ export class Renderer {
     const lens = this.#lens.aim(camera);
 
     this.#stage.aim(lens);
-    this.#model.paint(look.red ?? NONE, look.face);
+    this.#model.paint(look.red ?? NONE, look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#model.modules.select(look.outline?.selected ?? NONE);
     this.#mark(look);
@@ -128,6 +141,12 @@ export class Renderer {
     this.#parking.park(connected, garaged);
   }
 
+  /** Each flow line's live state by what it runs from; `still`: nothing travels. A tick that
+   * changes no line draws nothing. */
+  flow(states: ReadonlyMap<number, Flowing>, still: boolean): void {
+    if (this.#flows.live(states, still)) this.#ask();
+  }
+
   /** Fits the picture to its canvas; the studio draws at the screen's pixel ratio and its 3D
    * quality's. */
   resize({ width, height }: Canvas): void {
@@ -144,6 +163,7 @@ export class Renderer {
     this.#model.dispose();
     this.#handles.dispose();
     this.#drawings.dispose();
+    this.#flows.dispose();
     this.#stage.dispose();
   }
 
@@ -159,7 +179,11 @@ export class Renderer {
         return;
       }
 
+      const moving = this.#flows.advance(now);
+
       this.#stage.draw();
+
+      if (moving) this.#ask();
     });
   }
 }

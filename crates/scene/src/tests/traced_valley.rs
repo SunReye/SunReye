@@ -57,6 +57,8 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::WallItem { .. }
             | Derived::Opening { .. }
             | Derived::Balcony { .. }
+            | Derived::Equipment { .. }
+            | Derived::GroundEquipment { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
             | Derived::RoofWindow { .. }

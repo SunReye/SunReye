@@ -25,8 +25,10 @@ const RECTANGLE = JSON.stringify({
   eaveHeight: 2.5,
 });
 
-/** The values a drawn rectangle answers with: its part, points, edges and face. */
+/** The values a drawn rectangle answers with: the grid object (ADR 34), its part, points, edges
+ * and face. */
 const VALUES = [
+  { id: 0, kind: "groundEquipment", equipment: "grid", middle: [2, -3.7] },
   { id: 2, kind: "part", eaveHeight: 2.5, ridgeHeight: 2.5 },
   { id: 3, kind: "point", x: 4, z: -3 },
   { id: 4, kind: "point", x: 0, z: -3 },
@@ -43,7 +45,9 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
   const engine = wasm.engine_open();
 
   expect(send(wasm.engine_load, engine, EMPTY)).toEqual({
-    header: { ok: { created: [], deleted: [], meshes: [], derived: [], warnings: [] } },
+    header: {
+      ok: { created: [], deleted: [], meshes: [], derived: [], lines: [], warnings: [] },
+    },
     payload: new Uint8Array(),
   });
 
@@ -51,26 +55,27 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
 
   expect(header).toMatchObject({
     ok: {
-      created: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      created: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
       deleted: [],
       warnings: [],
       derived: VALUES,
       meshes: [
-        { id: 7, positions: [0, 12], indices: [48, 6] },
-        { id: 8, positions: [72, 12], indices: [120, 6] },
-        { id: 9, positions: [144, 12], indices: [192, 6] },
-        { id: 10, positions: [216, 12], indices: [264, 6] },
-        { id: 11, positions: [288, 12], indices: [336, 6] },
+        { id: 0, positions: [0, 84], indices: [336, 42] },
+        { id: 7, positions: [504, 12], indices: [552, 6] },
+        { id: 8, positions: [576, 12], indices: [624, 6] },
+        { id: 9, positions: [648, 12], indices: [696, 6] },
+        { id: 10, positions: [720, 12], indices: [768, 6] },
+        { id: 11, positions: [792, 12], indices: [840, 6] },
       ],
     },
   });
   // The meshes cross as bytes: the roof face's corners, 0.3 m past the walls, and its two
   // triangles.
-  expect([...new Float32Array(payload.slice(288, 336).buffer)]).toEqual(
+  expect([...new Float32Array(payload.slice(792, 840).buffer)]).toEqual(
     [4.3, 2.5, -3.3, -0.3, 2.5, -3.3, -0.3, 2.5, 0.3, 4.3, 2.5, 0.3].map((at) => Math.fround(at)),
   );
-  expect([...new Uint32Array(payload.slice(336, 360).buffer)]).toEqual([0, 1, 2, 0, 2, 3]);
-  expect(payload).toHaveLength(360);
+  expect([...new Uint32Array(payload.slice(840, 864).buffer)]).toEqual([0, 1, 2, 0, 2, 3]);
+  expect(payload).toHaveLength(864);
 
   expect(frame(wasm.engine_save(engine)).header).toEqual({ ok: DRAWN });
   // A call that edits nothing: the smallest rectangle around the building, for a ready roof.
@@ -84,8 +89,31 @@ test("an engine handle loads a document, draws a rectangle and saves", () => {
 
 const moved = (east: number) => JSON.stringify({ op: "move", ids: [1], offset: [east, 0] });
 
-/** Where a reply's first mesh, the north wall, starts: its first corner's x. */
-const shown = ({ payload }: Reply) => new Float32Array(payload.slice(0, 4).buffer)[0];
+interface Mesh {
+  readonly id: number;
+  readonly positions: readonly number[];
+}
+
+const isMesh = (value: unknown): value is Mesh =>
+  value instanceof Object && "id" in value && "positions" in value;
+
+/** The meshes a reply answers with. */
+function meshesOf({ header }: Reply): Mesh[] {
+  const ok: unknown = header instanceof Object && "ok" in header ? header.ok : undefined;
+
+  const meshes: unknown[] =
+    ok instanceof Object && "meshes" in ok && Array.isArray(ok.meshes) ? ok.meshes : [];
+
+  return meshes.filter((mesh) => isMesh(mesh));
+}
+
+/** Where a reply's north wall (edge 7) starts: its first corner's x. The grid object's mesh, which
+ * comes first, is no guide. */
+const shown = (reply: Reply) => {
+  const [at = 0] = meshesOf(reply).find(({ id }) => id === 7)?.positions ?? [];
+
+  return new Float32Array(reply.payload.slice(at, at + 4).buffer)[0];
+};
 
 test("an engine handle drags a move, commits it and takes it back", () => {
   const engine = wasm.engine_open();
@@ -105,7 +133,7 @@ test("an engine handle drags a move, commits it and takes it back", () => {
     refused: { code: "unknown_id", ids: [40] },
   });
   expect(frame(wasm.engine_commit(engine)).header).toEqual({
-    ok: { created: [], deleted: [], meshes: [], derived: [], warnings: [] },
+    ok: { created: [], deleted: [], meshes: [], derived: [], lines: [], warnings: [] },
   });
   expect(frame(wasm.engine_save(engine)).header).toEqual({
     ok: DRAWN.replace('"x":4.0,"z":-3.0', '"x":6.0,"z":-3.0')
@@ -157,4 +185,54 @@ test("a refusal is a reply of its code and ids, a broken call an error", () => {
   expect(kind(send(wasm.engine_read, engine, "[1.5]"))).toEqual(["error"]);
   expect(frame(wasm.engine_save(0)).header).toEqual({ error: "no such engine" });
   expect(send(wasm.engine_apply, 99, RECTANGLE).header).toEqual({ error: "no such engine" });
+});
+
+/** Device 7's inverter on the rectangle's north wall, 1 m along from its east end. */
+const INVERTER = JSON.stringify({
+  op: "add",
+  object: { kind: "equipment", equipment: "inverter", device: 7 },
+  place: { part: 2, edge: 7, offset: 1 },
+});
+
+test("an engine handle hangs an inverter, slides it along its wall and saves it there", () => {
+  const engine = wasm.engine_open();
+
+  send(wasm.engine_apply, engine, RECTANGLE);
+
+  expect(send(wasm.engine_apply, engine, INVERTER).header).toMatchObject({
+    ok: { created: [12], meshes: [{ id: 12 }] },
+  });
+
+  // The wall runs west: a metre west is a metre further along it.
+  send(wasm.engine_apply, engine, JSON.stringify({ op: "move", ids: [12], offset: [-1, 0] }));
+
+  const { header } = frame(wasm.engine_save(engine));
+  const saved = header instanceof Object && "ok" in header ? String(header.ok) : "";
+
+  expect(JSON.parse(saved)).toMatchObject({
+    nextId: 13,
+    scene: {
+      buildings: [
+        {
+          items: [
+            {
+              kind: "wall",
+              id: 12,
+              part: 2,
+              edge: 7,
+              offset: 2,
+              object: { kind: "equipment", equipment: "inverter", device: 7 },
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  // What it saved loads in another handle and saves the same.
+  const other = wasm.engine_open();
+
+  send(wasm.engine_load, other, saved);
+
+  expect(frame(wasm.engine_save(other)).header).toEqual({ ok: saved });
 });

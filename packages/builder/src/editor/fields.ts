@@ -96,7 +96,7 @@ const fieldOf = (values: Extract<Inspected["values"], { kind: "existingPv" }>): 
 });
 
 /** The kinds of item that need a new place where their place is gone or breaks their rule. */
-const PLACED = new Set<string>(["opening", "balcony", ...ROOF_KIND_LIST]);
+const PLACED = new Set<string>(["opening", "balcony", "equipment", ...ROOF_KIND_LIST]);
 
 /** Whether `values` are an item's that needs a new place. */
 const placeless = ({ values }: Inspected): boolean =>

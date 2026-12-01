@@ -13,5 +13,6 @@ export type Benched = Partial<
     | "optimizers"
     | "microInverters"
     | "devices"
+    | "plant"
   >
 >;

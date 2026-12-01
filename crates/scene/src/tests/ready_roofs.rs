@@ -38,6 +38,8 @@ fn parts(reading: &Reading) -> Vec<(i64, i64)> {
             | Derived::WallItem { .. }
             | Derived::Opening { .. }
             | Derived::Balcony { .. }
+            | Derived::Equipment { .. }
+            | Derived::GroundEquipment { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
             | Derived::RoofWindow { .. }
@@ -120,7 +122,7 @@ fn a_mansarddach_breaks_a_sixth_of_its_depth_in_two_thirds_of_the_way_up() {
     let reading = &answer.changed;
 
     // The lower faces 11 and 12 from the south and north eaves, the upper 13 and 14 on them.
-    assert_eq!(answer.created, (1..=14).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=14).map(Id).collect::<Vec<_>>());
     close(face(reading, 11).0, 2.0_f64.atan().to_degrees());
     close(face(reading, 12).0, 2.0_f64.atan().to_degrees());
     close(face(reading, 13).0, 0.5_f64.atan().to_degrees());
@@ -265,7 +267,7 @@ fn a_mansardwalmdach_is_a_walmdach_on_a_break_all_round() {
     let reading = &answer.changed;
 
     // Lower faces 11 to 14 from the west, south, east and north eaves, the upper 15 to 18.
-    assert_eq!(answer.created, (1..=18).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=18).map(Id).collect::<Vec<_>>());
 
     for lower in 11..=14 {
         close(face(reading, lower).0, 2.0_f64.atan().to_degrees());
@@ -294,7 +296,7 @@ fn a_tonnendach_is_six_flat_faces_on_the_arc_through_its_eaves_and_its_top() {
     let (_, answer) = placed(ReadyRoof::Tonnendach);
     let reading = &answer.changed;
 
-    assert_eq!(answer.created, (1..=16).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=16).map(Id).collect::<Vec<_>>());
     close(heights(reading, 2).1, 7.0);
 
     // 4 m up over half of 8 m is half a circle of 4 m: 1.333 m in it is √(16 − 2.667²) up.
@@ -545,7 +547,7 @@ fn a_versetztes_pultdach_is_two_parts_that_step_where_their_high_sides_meet() {
     let reading = &answer.changed;
 
     // The south part 2 with its points, edges and face 11, then the north part 12 with face 21.
-    assert_eq!(answer.created, (1..=21).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=21).map(Id).collect::<Vec<_>>());
     assert_eq!(held(&engine), [1, 8, 8, 2]);
     // The south part rises from its eave to the top over the middle, the north part two thirds
     // as high: the step between them is the south part's north wall.
@@ -647,7 +649,7 @@ fn a_sheddach_is_three_pultdach_teeth_each_stepping_down_to_the_next() {
     let reading = &answer.changed;
 
     // From the north: the parts 2, 12 and 22 with the faces 11, 21 and 31.
-    assert_eq!(answer.created, (1..=31).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=31).map(Id).collect::<Vec<_>>());
     assert_eq!(held(&engine), [1, 12, 12, 3]);
 
     for face in [11, 21, 31] {
@@ -682,7 +684,7 @@ fn a_schmetterlingsdach_is_two_parts_whose_eaves_meet_in_the_middle() {
     let (engine, answer) = placed(ReadyRoof::Schmetterlingsdach);
     let reading = &answer.changed;
 
-    assert_eq!(answer.created, (1..=21).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=21).map(Id).collect::<Vec<_>>());
     assert_eq!(held(&engine), [1, 8, 8, 2]);
     close(face(reading, 11).0, 45.0);
     close(face(reading, 21).0, 45.0);
@@ -716,7 +718,7 @@ fn a_schleppdach_drags_a_satteldachs_south_face_on_at_half_its_pitch() {
 
     // The Satteldach over the north two thirds, part 2 with its south face 11 and north face
     // 12, its eaves a third of the way up; the dragged part 13 with face 22 from the eaves.
-    assert_eq!(answer.created, (1..=22).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=22).map(Id).collect::<Vec<_>>());
     assert_eq!(held(&engine), [1, 8, 8, 2]);
     close(face(reading, 11).0, 45.0);
     close(face(reading, 12).0, 45.0);
@@ -755,7 +757,7 @@ fn a_flachdach_mit_attika_is_a_level_roof_inside_a_parapet_of_four_parts() {
     let reading = &answer.changed;
 
     // The parapet's west, south, east and north parts 2, 12, 22 and 32, then the roof 42.
-    assert_eq!(answer.created, (1..=51).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=51).map(Id).collect::<Vec<_>>());
     assert_eq!(held(&engine), [1, 20, 20, 5]);
     assert_eq!(
         tops(reading),
@@ -813,7 +815,7 @@ fn a_krueppelwalmdach_is_a_satteldach_whose_gables_end_in_hips_from_halfway_up()
 
     // The Satteldach, part 2 with ten corners and the faces 23 and 24, then the west hip 25
     // with face 32 and the east hip 33 with face 40.
-    assert_eq!(answer.created, (1..=40).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=40).map(Id).collect::<Vec<_>>());
     assert_eq!(held(&engine), [1, 16, 16, 3]);
     close(face(reading, 23).0, 45.0);
     close(face(reading, 24).0, 45.0);

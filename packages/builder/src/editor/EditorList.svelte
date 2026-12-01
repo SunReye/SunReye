@@ -6,13 +6,21 @@
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
   import * as Item from "@sunreye/ui/item";
-  import DrillRow from "../components/drill-in/drill-row.svelte";
   import { m } from "../paraglide/messages.js";
-  import { ROW_ICONS } from "./icons.ts";
+  import EditorListRow from "./EditorListRow.svelte";
   import type { Row } from "./listing.ts";
   import { rowWords } from "./row-words.ts";
 
-  let { rows, onselect }: { rows: readonly Row[]; onselect: (id: Id) => void } = $props();
+  let {
+    rows,
+    onselect,
+    onremove,
+  }: {
+    rows: readonly Row[];
+    onselect: (id: Id) => void;
+    /** An object whose device is gone is removed from its row. */
+    onremove: (id: Id) => void;
+  } = $props();
 </script>
 
 {#if rows.length === 0}
@@ -25,14 +33,7 @@
     <Item.Group class="gap-0 divide-y divide-border/60">
       {#each rows as row (row.id)}
         {#if row.pickable}
-          <div class={[row.depth === 1 && "pl-6"]}>
-            <DrillRow
-              group={{ id: String(row.id), label: rowWords(row), icon: ROW_ICONS[row.name] }}
-              onclick={() => {
-                onselect(row.id);
-              }}
-            />
-          </div>
+          <EditorListRow {row} {onselect} {onremove} />
         {:else}
           <h3 class="px-4 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">
             {rowWords(row)}

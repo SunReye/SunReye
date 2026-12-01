@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "nextId": 108,
+  "nextId": 112,
   "scene": {
     "buildings": [
       {
@@ -133,6 +133,26 @@
             ]
           }
         ],
+        "items": [
+          {
+            "kind": "wall",
+            "id": 108,
+            "part": 26,
+            "edge": 7,
+            "offset": 0.5,
+            "width": 0.5,
+            "object": { "kind": "equipment", "equipment": "inverter", "device": 1 }
+          },
+          {
+            "kind": "wall",
+            "id": 109,
+            "part": 26,
+            "edge": 7,
+            "offset": 1.2,
+            "width": 0.6,
+            "object": { "kind": "equipment", "equipment": "battery", "device": 1 }
+          }
+        ],
         "fields": [
           {
             "id": 89,
@@ -196,6 +216,24 @@
           "top": 2.5,
           "turn": 0.0
         }
+      }
+    ],
+    "ground": [
+      {
+        "kind": "equipment",
+        "id": 110,
+        "equipment": "meter",
+        "device": 2,
+        "middle": [3.0, -2.0],
+        "rotation": 0.0
+      },
+      {
+        "kind": "equipment",
+        "id": 111,
+        "equipment": "wallbox",
+        "device": 3,
+        "middle": [10.0, 3.0],
+        "rotation": 0.0
       }
     ],
     "moduleTypes": [
@@ -268,8 +306,22 @@
       { "id": 106, "type": 101, "modules": [104] }
     ],
     "strings": [
-      { "id": 95, "name": "String 1", "loss": 0.0, "moduleType": 88, "modules": [90, 91, 92] },
-      { "id": 96, "name": "String 2", "loss": 0.0, "moduleType": 88, "modules": [93, 94] }
+      {
+        "id": 95,
+        "name": "String 1",
+        "device": 1,
+        "loss": 0.0,
+        "moduleType": 88,
+        "modules": [90, 91, 92]
+      },
+      {
+        "id": 96,
+        "name": "String 2",
+        "device": 1,
+        "loss": 0.0,
+        "moduleType": 88,
+        "modules": [93, 94]
+      }
     ],
     "acCircuits": [{ "id": 107, "name": "Dach West", "microInverters": [105] }]
   }

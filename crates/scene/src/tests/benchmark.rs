@@ -34,7 +34,8 @@ fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_g
         element.kind == Kind::Part && matches!(element.standing, Some(Standing::Face(_)))
     };
 
-    assert_eq!(loaded.created.len(), 84 + 11);
+    // Its devices, its equipment objects and the grid object.
+    assert_eq!(loaded.created.len(), 84 + 11 + 4 + 1);
     assert_eq!(count(Kind::Building), 2);
     // The house's part, the garage's, and the four dormers on the house's roof.
     assert_eq!(count(Kind::Part), 6);
@@ -71,7 +72,7 @@ fn the_benchmarks_south_face_is_filled_and_wired_into_two_strings() {
     assert_eq!(read(95)["modules"], serde_json::json!([90, 91, 92]));
     assert_eq!(read(96)["modules"], serde_json::json!([93, 94]));
     // The first id the house leaves free is what the scenarios name their first new element.
-    assert_eq!(NEXT, 108);
+    assert_eq!(NEXT, 112);
     assert!(engine.elements().iter().all(|element| element.id.0 < NEXT));
 }
 
@@ -106,7 +107,7 @@ fn the_benchmarks_check_plant_and_plan_each_answer_for_the_house() {
     let engine = house();
     let plant = planted(&engine);
 
-    // The strings are on no inverter and the second micro-inverter on no circuit.
+    // The strings are on an inverter but on no input, and the second micro-inverter on no circuit.
     assert_eq!(checked(&engine), 3);
     assert_eq!(plant.modules.len(), 7);
     assert_eq!(plant.optimizers.len(), 3);
@@ -115,8 +116,9 @@ fn the_benchmarks_check_plant_and_plan_each_answer_for_the_house() {
     assert_eq!(compiled(&plant), 3);
 }
 
-/// Every operation's row, in order: each operation's name, then wiring a circuit.
-const NAMES: [&str; 32] = [
+/// Every operation's row, in order: each operation's name, then wiring a circuit and hanging an
+/// inverter.
+const NAMES: [&str; 33] = [
     "add",
     "addAcCircuit",
     "addRoofItem",
@@ -149,6 +151,7 @@ const NAMES: [&str; 32] = [
     "unwire",
     "wire",
     "wire: a circuit",
+    "add: an inverter",
 ];
 
 #[test]
@@ -205,7 +208,8 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
             "move the house",
             "lay a row",
             "move a module",
-            "resize a field"
+            "resize a field",
+            "move a battery"
         ]
     );
 
@@ -232,9 +236,9 @@ fn the_benchmarks_drags_are_sixty_previews_each_that_the_house_takes() {
             created += answer.created.len();
             deleted += answer.deleted.len();
 
-            // The house and the module move at every step; a row and a field change when they
-            // reach a place.
-            if ["move the house", "move a module"].contains(&drag.name) {
+            // The house, the module and the battery move at every step; a row and a field change
+            // when they reach a place.
+            if ["move the house", "move a module", "move a battery"].contains(&drag.name) {
                 assert_ne!(
                     answer.changed,
                     Reading::default(),
@@ -297,4 +301,119 @@ fn the_benchmarks_pick_strikes_the_houses_south_face() {
 
     assert_eq!((hit.id, hit.part), (Id(28), Id(26)));
     assert_eq!(house().pick(&MISS).unwrap(), None);
+}
+
+#[test]
+fn the_benchmarks_house_has_a_flow_line_of_every_kind_none_through_a_building() {
+    let engine = house();
+    let lines: Vec<serde_json::Value> = engine
+        .lines()
+        .iter()
+        .map(|line| serde_json::json!(line))
+        .collect();
+    let ends: Vec<_> = lines
+        .iter()
+        .map(|line| {
+            (
+                line["from"].as_u64().unwrap(),
+                line["to"].as_u64().unwrap(),
+                line["current"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let house = [
+        [0.0, 0.0],
+        [0.0, 12.0],
+        [12.0, 12.0],
+        [12.0, 7.0],
+        [6.0, 7.0],
+        [6.0, 0.0],
+    ];
+    let garage = [[0.0, 16.0], [0.0, 19.2], [6.0, 19.2], [6.0, 16.0]];
+
+    assert_eq!(
+        ends,
+        [
+            (95, 108, "dc"),
+            (96, 108, "dc"),
+            (108, 0, "ac"),
+            (109, 108, "dc"),
+            (110, 0, "ac"),
+            (111, 0, "ac"),
+        ]
+    );
+
+    for line in &lines {
+        assert!(!super::flow_lines::through(line, &house), "{line}");
+        assert!(!super::flow_lines::through(line, &garage), "{line}");
+    }
+}
+
+#[test]
+fn a_line_from_a_dormers_wall_steps_out_of_the_house_before_it_runs_on_the_ground() {
+    let mut engine = house();
+    let add = serde_json::json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 5},
+        "place": {"on": 33},
+    });
+    let made = engine
+        .apply(&serde_json::from_value(add).unwrap())
+        .unwrap()
+        .created[0];
+
+    let house = [
+        [0.0, 0.0],
+        [0.0, 12.0],
+        [12.0, 12.0],
+        [12.0, 7.0],
+        [6.0, 7.0],
+        [6.0, 0.0],
+    ];
+    let lines: Vec<serde_json::Value> = engine
+        .lines()
+        .iter()
+        .filter(|line| line.from == made)
+        .map(|line| serde_json::json!(line))
+        .collect();
+
+    assert_eq!(lines.len(), 1);
+    assert!(
+        !super::flow_lines::through(&lines[0], &house),
+        "{}",
+        lines[0]
+    );
+
+    // As a cable would, it comes down to the house's roof, runs down it and drops to the ground
+    // past its eave, 0.5 m over the walls: never down through the roof.
+    let points: Vec<[f64; 3]> = serde_json::from_value(lines[0]["points"].clone()).unwrap();
+    let eaves = [
+        [-0.5, -0.5],
+        [-0.5, 12.5],
+        [12.5, 12.5],
+        [12.5, 6.5],
+        [6.5, 6.5],
+        [6.5, -0.5],
+    ];
+    let drops = points
+        .windows(2)
+        .filter(|pair| pair[0][1] > 0.03 && pair[1][1] < 0.03);
+
+    for pair in drops {
+        assert!(!within(&eaves, [pair[1][0], pair[1][2]]), "{points:?}");
+    }
+}
+
+/// Whether `at` lies within `outline`, by the crossings of a ray east from it.
+fn within(outline: &[[f64; 2]], at: [f64; 2]) -> bool {
+    let sides = outline.iter().zip(outline.iter().cycle().skip(1));
+
+    sides
+        .filter(|&(&a, &b)| {
+            (a[1] > at[1]) != (b[1] > at[1])
+                && at[0] < a[0] + (at[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+        })
+        .count()
+        % 2
+        == 1
 }

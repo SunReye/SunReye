@@ -9,7 +9,7 @@ fn a_flachdach_is_one_level_face_at_its_eave_height_reaching_past_every_wall() {
     let (_, answer) = placed(ReadyRoof::Flachdach);
     let reading = &answer.changed;
 
-    assert_eq!(answer.created, (1..=11).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=11).map(Id).collect::<Vec<_>>());
     assert_eq!(
         corners(&reading.meshes[&Id(11)]),
         [
@@ -29,7 +29,7 @@ fn a_pultdach_is_one_face_rising_from_its_south_eave_to_its_top_over_the_north_w
     let (_, answer) = placed(ReadyRoof::Pultdach);
     let reading = &answer.changed;
 
-    assert_eq!(answer.created, (1..=11).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=11).map(Id).collect::<Vec<_>>());
     // 0.5 m past the eave and 0.3 m past each verge, on the face's plane.
     assert_eq!(
         corners(&reading.meshes[&Id(11)]),
@@ -60,7 +60,7 @@ fn a_satteldach_is_two_faces_meeting_in_a_ridge_along_x() {
     let (_, answer) = placed(ReadyRoof::Satteldach);
     let reading = &answer.changed;
 
-    assert_eq!(answer.created, (1..=12).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=12).map(Id).collect::<Vec<_>>());
     assert_eq!(
         corners(&reading.meshes[&Id(11)]),
         [
@@ -144,7 +144,7 @@ fn a_walmdach_has_a_hip_from_each_corner_to_a_ridge_along_its_longer_side() {
     let (_, answer) = placed(ReadyRoof::Walmdach);
     let reading = &answer.changed;
 
-    assert_eq!(answer.created, (1..=14).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=14).map(Id).collect::<Vec<_>>());
     assert_eq!(
         sorted(&reading.meshes[&Id(11)]),
         [[-500, 2500, -500], [-500, 2500, 8500], [4000, 7000, 4000]]
@@ -190,7 +190,7 @@ fn a_zeltdach_meets_in_one_apex_over_its_middle() {
     let (_, answer) = placed(ReadyRoof::Zeltdach);
     let reading = &answer.changed;
 
-    assert_eq!(answer.created, (1..=14).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=14).map(Id).collect::<Vec<_>>());
     // The west face is shallower than the north one, so their hip leaves the roof outline's
     // corner on the west side.
     assert_eq!(
@@ -456,7 +456,13 @@ fn regenerated(engine: &Engine) -> crate::Reading {
 
     let placing: Operation = serde_json::from_value(recipe).unwrap();
 
-    Engine::default().apply(&placing).unwrap().changed
+    let mut changed = Engine::default().apply(&placing).unwrap().changed;
+
+    // The grid object is no part of the building.
+    changed.meshes.remove(&Id(0));
+    changed.derived.remove(&Id(0));
+
+    changed
 }
 
 #[test]

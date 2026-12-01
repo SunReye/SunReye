@@ -43,7 +43,7 @@ fn a_fixed_face_keeps_its_own_polygon_through_save_and_load() {
     let mut engine = Engine::default();
     let answer = engine.load(&saved).unwrap();
 
-    assert_eq!(answer.created, (1..=12).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=12).map(Id).collect::<Vec<_>>());
     assert_eq!(engine.save().unwrap(), saved);
 }
 

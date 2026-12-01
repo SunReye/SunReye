@@ -57,12 +57,13 @@ fn a_preview_answers_with_what_changed_since_the_one_shown_before() {
     engine.apply(&beside(10.0)).unwrap();
     engine.begin(&moved(&[1], [1.0, 0.0])).unwrap();
 
-    // The first building goes back, the second moves: both are to draw again.
+    // The first building goes back, the second moves: both are to draw again, and the grid
+    // object by the first.
     let answer = engine.preview(&moved(&[12], [1.0, 0.0])).unwrap();
 
     assert_eq!(
         answer.changed.meshes.keys().copied().collect::<Vec<_>>(),
-        [7, 8, 9, 10, 11, 18, 19, 20, 21, 22].map(Id)
+        [0, 7, 8, 9, 10, 11, 18, 19, 20, 21, 22].map(Id)
     );
     assert_eq!(
         answer.changed.meshes[&Id(11)].positions,
@@ -176,7 +177,13 @@ fn no_id_an_earlier_preview_showed_is_given_out_again_after_a_smaller_one() {
     let created = engine.apply(&rectangle()).unwrap().created;
 
     assert_eq!(shown.len(), 4);
-    assert!(created.iter().all(|id| !shown.contains(id) && id.0 > 4));
+    // The grid object keeps its own id.
+    assert!(
+        created
+            .iter()
+            .filter(|id| id.0 != 0)
+            .all(|id| !shown.contains(id) && id.0 > 4)
+    );
 }
 
 #[test]
@@ -211,7 +218,7 @@ fn a_cancelled_move_answers_with_the_meshes_back_in_place_and_is_no_step() {
 
     assert_eq!(
         answer.changed.meshes,
-        drawn().read(&[Id(1)]).unwrap().meshes
+        drawn().read(&[Id(0), Id(1)]).unwrap().meshes
     );
     assert_eq!(engine.save().unwrap(), before);
 

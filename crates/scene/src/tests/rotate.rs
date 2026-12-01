@@ -65,7 +65,8 @@ fn a_turn_between_quarters_keeps_every_length() {
     // The south-east corner, 4 m east of the centre, swings south: 4 cos 30 and 4 sin 30.
     assert!((x - 12.0_f64.sqrt()).abs() < 1e-12, "{x}");
     assert!((z - 2.0).abs() < 1e-12, "{z}");
-    assert_eq!(answer.changed.meshes.len(), 5);
+    // Its four walls, its face and the grid object by it.
+    assert_eq!(answer.changed.meshes.len(), 6);
 }
 
 #[test]

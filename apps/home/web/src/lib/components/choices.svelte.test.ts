@@ -34,7 +34,11 @@ async function pick([kind, role, chosen]: (typeof KINDS)[number]): Promise<void>
   expect(selection, `${kind}: another option`).toHaveBeenCalledOnce();
 
   await screen.rerender({ value: "c" });
-  await expect.element(page.getByRole(role, { name: "c" })).toHaveAttribute(chosen, "true");
+
+  // A select's list closes once chosen, sooner or later as the machine is loaded: its trigger names the value.
+  if (kind === "select")
+    await expect.element(page.getByRole("combobox", { name: "Probe" })).toHaveTextContent("c");
+  else await expect.element(page.getByRole(role, { name: "c" })).toHaveAttribute(chosen, "true");
   expect(selection, `${kind}: set from outside`).toHaveBeenCalledOnce();
 
   await screen.unmount();

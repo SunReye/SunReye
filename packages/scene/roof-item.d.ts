@@ -116,4 +116,9 @@ export type Struck =
   | "groundSurface"
   | "carPlace"
   | "fence"
-  | "module";
+  | "module"
+  | "inverter"
+  | "battery"
+  | "meter"
+  | "wallbox"
+  | "grid";

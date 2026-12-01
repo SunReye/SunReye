@@ -4,14 +4,15 @@ use std::mem::{self, Discriminant};
 use crate::checks;
 use crate::draft::Draft;
 use crate::kept::{self, Kept};
+use crate::lines;
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
-    Refusal, Shading, Warning, ac_circuits, devices, document, elements, modules, nearby, pick,
-    plant, reading, shading,
+    Refusal, Shading, Warning, ac_circuits, devices, document, elements, ground, modules, nearby,
+    pick, plant, reading, shading,
 };
 
 /// The steps undo keeps (ADR 31).
@@ -77,7 +78,10 @@ impl Engine {
     pub fn load(&mut self, document: &str) -> Result<Answer, Refusal> {
         self.idle()?;
 
-        let (scene, next_id, key) = document::load(document)?;
+        let (mut scene, next_id, key) = document::load(document)?;
+
+        // A document stores no grid object until it is moved: the engine stands one.
+        ground::settled(None, &mut scene);
         let kept = Kept::of(&scene);
         let (mut created, mut deleted) = (scene.ids(), self.scene.ids());
 
@@ -89,6 +93,7 @@ impl Engine {
             deleted,
             changed: kept.all(&scene),
             warnings: Vec::new(),
+            lines: lines::anew(&lines::of(&self.scene), &lines::of(&scene)),
         };
 
         self.scene = scene;
@@ -99,6 +104,13 @@ impl Engine {
         self.undone.clear();
 
         Ok(answer)
+    }
+
+    /// Every flow line of the scene as it is shown (#984), by what each runs from: answered
+    /// during a drag too.
+    #[must_use]
+    pub fn lines(&self) -> Vec<crate::Line> {
+        lines::of(&self.scene)
     }
 
     /// The scene as one document.
@@ -516,6 +528,7 @@ fn ran(
     strings::forget_lost_modules(&mut scene);
     devices::forget_lost_modules(&mut scene);
     ac_circuits::forget_lost_micro_inverters(&mut scene);
+    ground::settled(Some(before), &mut scene);
 
     Ok((scene, next_id, warnings))
 }

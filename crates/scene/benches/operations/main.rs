@@ -1,4 +1,4 @@
-//! The engine's benchmark (ADR 31): every operation, the smallest rectangle, a pick and three drags
+//! The engine's benchmark (ADR 31): every operation, the smallest rectangle, a pick and the drags
 //! of 60 previews on the large house, natively. It reports how long each took and judges nothing:
 //! `bun run bench:scene`.
 
@@ -183,6 +183,11 @@ fn main() -> Result<(), String> {
     );
 
     plant_rows()?;
+
+    row(
+        "lines",
+        sampled("lines", &[], |engine| black_box(engine.lines()).len() == 6)?,
+    );
 
     for drag in drags().map_err(|error| format!("the drags: {error}"))? {
         let (previews, whole) = dragged(&drag)?;

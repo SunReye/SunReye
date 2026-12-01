@@ -150,17 +150,18 @@ fn an_opening_is_listed_with_its_kind_and_its_part() {
         obstacle: None,
         name: None,
         field: None,
+        device: None,
     };
 
     assert_eq!(
-        listed[12..],
+        listed[13..],
         [
             element(13, Kind::Opening, Some(OpeningKind::GarageDoor)),
             element(14, Kind::WallItem, None),
         ]
     );
     assert_eq!(
-        json!(listed[12]),
+        json!(listed[13]),
         json!({"id": 13, "kind": "opening", "building": 1, "part": 2, "opening": "garageDoor"})
     );
 }

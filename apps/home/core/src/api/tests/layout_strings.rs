@@ -289,7 +289,12 @@ async fn a_layout_whose_document_lacks_its_strings_is_served_them_beside_its_sce
     // Written into, it takes a new key: an editor open on "k" goes on with its own ids.
     assert!(engine.key().is_some_and(|key| key != "k"));
     assert_eq!(engine.strings()[0].name, "south");
-    assert_eq!(engine.elements()[0].kind, sunreye_scene::Kind::Building);
+    assert!(
+        engine
+            .elements()
+            .iter()
+            .any(|element| element.kind == sunreye_scene::Kind::Building)
+    );
 }
 
 /// A draft the browser mirrored before documents held strings has no key: saving it keeps the
@@ -630,4 +635,22 @@ async fn a_scene_wired_strings_optimizers_are_derived_from_its_document() {
     assert_eq!(plain["strings"][0]["optimized"], json!(0), "{plain}");
     assert_eq!(saved["strings"][0]["optimized"], json!(2), "{saved}");
     assert_eq!(saved["strings"][0]["optimizerType"], datasheet, "{saved}");
+}
+
+#[tokio::test]
+async fn the_answer_maps_each_scene_string_of_its_document_to_the_cores_string_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let mut engine = keyed("k");
+    let module_type = typed(&mut engine);
+    let south = typed_string(&mut engine, "Süd", module_type, 1, 16);
+    let east = typed_string(&mut engine, "Ost", module_type, 2, 8);
+
+    let saved = core.save(&set_cookie, FIRST, &engine.save().unwrap()).await;
+    let ids: Vec<Value> = [0, 1].map(|at| saved["strings"][at]["id"].clone()).into();
+    let map = json!({ south.to_string(): ids[0], east.to_string(): ids[1] });
+
+    // What a live view reads `pv.string.power[id]` of the flow line from a scene string by (#985).
+    assert_eq!(saved["sceneStrings"], map);
+    assert_eq!(core.served(&set_cookie, FIRST).await["sceneStrings"], map);
 }

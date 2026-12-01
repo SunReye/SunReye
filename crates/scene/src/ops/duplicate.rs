@@ -40,6 +40,14 @@ struct Piece {
 
 impl Duplicate {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        // An equipment object on the ground, the grid object too, is left out of a copy with
+        // more; alone, it is refused as no copy.
+        let others = ground::others(draft.scene, &self.ids);
+
+        if !others.is_empty() && others.len() < self.ids.len() {
+            return Self { ids: others }.run(draft);
+        }
+
         let lain = lying::among(draft.scene, &self.ids);
 
         if !lain.is_empty() {
@@ -150,11 +158,11 @@ impl Duplicate {
         })
     }
 
-    /// Refuses ids that are no building, no part and nothing on the ground.
+    /// Refuses ids that are no building, no part and nothing on the ground it copies.
     fn kinds(&self, scene: &Scene) -> Result<(), Refusal> {
         let all = scene.ids();
         let copied = |id: &Id| {
-            ground::holds(scene, *id)
+            ground::copied(scene, *id)
                 || scene.buildings.iter().any(|building| {
                     building.id == *id || building.parts.iter().any(|part| part.id == *id)
                 })
@@ -186,10 +194,11 @@ impl Duplicate {
     /// their wall lines, the parts standing on their faces and the items on them.
     fn piece(&self, building: &Building) -> Option<Piece> {
         if self.ids.contains(&building.id) {
-            return Some(Piece {
-                host: None,
-                copy: building.clone(),
-            });
+            let mut copy = building.clone();
+
+            copy.items.retain(items::copied);
+
+            return Some(Piece { host: None, copy });
         }
 
         let named = selection::parts(building, &self.ids);
@@ -214,7 +223,12 @@ impl Duplicate {
 
         let points = building.points.iter().filter(|point| ends(point.id));
         let points = points.cloned().collect();
-        let items = building.items.iter().filter(on).cloned().collect();
+        let items = building
+            .items
+            .iter()
+            .filter(on)
+            .filter(|item| items::copied(item));
+        let items = items.cloned().collect();
 
         (!parts.is_empty()).then_some(Piece {
             host: Some(building.id),

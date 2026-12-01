@@ -4,6 +4,7 @@ import type {
   Answer,
   Check,
   Element,
+  FlowLine,
   Hit,
   Id,
   Instant,
@@ -22,7 +23,7 @@ import type {
 } from "./engine.d.ts";
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
- * call but `preview`, `commit`, `cancel`, `pick`, `nearby` and `elements` is refused. */
+ * call but `preview`, `commit`, `cancel`, `pick`, `nearby`, `elements` and `lines` is refused. */
 export interface Engine {
   /** Replaces the scene with a saved document's and forgets the undo history. */
   load(document: string): Answer | Refused;
@@ -72,6 +73,9 @@ export interface Engine {
    * It edits nothing and is no undo step. During a drag it
    * lists the scene as last previewed and leaves nothing out. */
   elements(): readonly Element[];
+  /** Every flow line of the scene (#984), by what each runs from. It edits nothing and is no
+   * undo step, and answers during a drag too. */
+  lines(): readonly FlowLine[];
   /** Where the plant's strings are over a limit its inverter types or the profiles handed give
    * (ADR 34): each string's own, then each input's, at −10 °C and a 70 °C cell. It warns and
    * never refuses, edits nothing and is no undo step, and answers during a drag too. */

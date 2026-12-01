@@ -13,6 +13,8 @@ pub struct Wall {
     /// The level direction out of the building, one long.
     pub out: Flat,
     pub length: f64,
+    /// Its part's eave height above what the part stands on.
+    pub eave: f64,
     /// Its foot's height at the edge's start and at its end: level, or along the face it is on.
     foot: [f64; 2],
     /// Where a wall stands: a part on a face has none where the face rises through its roof.
@@ -58,6 +60,7 @@ impl Wall {
             along,
             out: flat::outward(from, to),
             length: flat::length(from, to),
+            eave: part.eave_height,
             foot: [from, to].map(|at| roof::foot(building, part, at)),
             stretches: stretches.collect(),
             grounded: part.standing == Standing::Ground,

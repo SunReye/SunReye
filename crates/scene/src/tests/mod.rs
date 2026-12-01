@@ -21,13 +21,18 @@ mod duplicate;
 mod eave_height;
 mod edit_shape;
 mod elements;
+mod equipment;
+mod equipment_kinds;
 mod existing_pv;
 mod face_notes;
 mod fences;
 mod field_resize;
 mod fill_face;
 mod fixed_face;
+mod flow_lines;
 mod free_lines;
+mod grid;
+mod ground_equipment;
 mod ground_free;
 mod ground_surfaces;
 mod import_building;
@@ -147,6 +152,8 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
+        | Derived::Equipment { .. }
+        | Derived::GroundEquipment { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
         | Derived::RoofWindow { .. }
@@ -180,6 +187,8 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::WallItem { .. }
         | Derived::Opening { .. }
         | Derived::Balcony { .. }
+        | Derived::Equipment { .. }
+        | Derived::GroundEquipment { .. }
         | Derived::RoofItem { .. }
         | Derived::RoofChimney { .. }
         | Derived::RoofWindow { .. }

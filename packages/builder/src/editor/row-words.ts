@@ -1,8 +1,8 @@
 // The inspector's rows and drilled objects by their names (ADR 31 *Lists*, #941).
-import type { ObstacleKind, OpeningKind } from "@sunreye/scene";
+import type { EquipmentKind, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { View } from "./editor.ts";
-import type { Kind } from "./filter.ts";
+import { EQUIPMENT_KINDS, type Kind } from "./filter.ts";
 import { titleOf } from "./level-words.ts";
 import type { Row, RowName } from "./listing.ts";
 import type { Inspected } from "./picking.ts";
@@ -30,6 +30,11 @@ const ROWS = {
   groundSurface: m.editor_row_ground_surface,
   fence: m.editor_row_fence,
   carPlace: m.editor_row_car_place,
+  inverter: m.editor_row_inverter,
+  battery: m.editor_row_battery,
+  meter: m.editor_row_meter,
+  wallbox: m.editor_row_wallbox,
+  grid: m.editor_row_grid,
 } satisfies Record<RowName, (inputs: Readonly<{ number: number }>) => string>;
 
 /** What a roof item is called where no row names it. */
@@ -64,26 +69,31 @@ export const OPENING_WORDS = {
   garageDoor: m.editor_opening_garage_door,
 } satisfies Record<OpeningKind, () => string>;
 
+/** What each kind of equipment object is called. */
+const EQUIPMENT_WORDS = {
+  inverter: m.editor_kind_inverter,
+  battery: m.editor_kind_battery,
+  meter: m.editor_kind_meter,
+  wallbox: m.editor_kind_wallbox,
+  grid: m.editor_kind_grid,
+} satisfies Record<EquipmentKind, () => string>;
+
+/** What the inspector calls an element of each kind; the others are "other". */
+const KIND_WORDS = new Map<Kind, () => string>([
+  ["building", m.editor_kind_building],
+  ["opening", m.editor_kind_opening],
+  ["balcony", m.editor_balcony],
+  ["obstacle", m.editor_kind_obstacle],
+  ["groundSurface", m.editor_kind_ground_surface],
+  ["fence", m.editor_kind_fence],
+  ["carPlace", m.editor_kind_car_place],
+  ["part", m.editor_kind_part],
+  ["face", m.editor_kind_face],
+  ...EQUIPMENT_KINDS.map((kind) => [kind, EQUIPMENT_WORDS[kind]] as const),
+]);
+
 /** What the inspector calls an element of `kind`. */
-export function kindWords(kind: Kind): string {
-  if (kind === "building") return m.editor_kind_building();
-
-  if (kind === "opening") return m.editor_kind_opening();
-
-  if (kind === "balcony") return m.editor_balcony();
-
-  if (kind === "obstacle") return m.editor_kind_obstacle();
-
-  if (kind === "groundSurface") return m.editor_kind_ground_surface();
-
-  if (kind === "fence") return m.editor_kind_fence();
-
-  if (kind === "carPlace") return m.editor_kind_car_place();
-
-  if (kind === "part") return m.editor_kind_part();
-
-  return kind === "face" ? m.editor_kind_face() : m.editor_kind_other();
-}
+export const kindWords = (kind: Kind): string => (KIND_WORDS.get(kind) ?? m.editor_kind_other)();
 
 export interface Titles {
   readonly title: string;

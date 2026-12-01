@@ -1,20 +1,24 @@
-//! What stands on the ground beside the buildings (ADR 35): obstacles, ground surfaces, fences
-//! and car places. Each names no building: it has a place of its own on
+//! What stands on the ground beside the buildings (ADR 35): obstacles, ground surfaces, fences,
+//! car places and equipment objects (ADR 34). Each names no building: it has a place of its own on
 //! the ground, kept in the scene's `ground` list.
 //!
 //! A new kind is a variant of [`OnGround`], a module here, and an arm in each function below:
 //! the matches are exhaustive, so the compiler names every one.
 
 mod car_place;
+mod equipment;
 mod fence;
 mod free;
+mod grid;
 mod lot;
 mod obstacle;
 mod surface;
 
 pub use car_place::{Car, CarPlace, Sized as CarPlaceSized, digest};
+pub use equipment::{GroundEquipment, placed};
 pub use fence::{Fence, FenceFinish, Sized as FenceSized};
 pub use free::nearest;
+pub use grid::{others, settled, stays, taken};
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
 pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 
@@ -30,10 +34,24 @@ use crate::{Code, Derived, Id, Mesh, Refusal, Solid};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum OnGround {
-    Obstacle { id: Id, obstacle: Obstacle },
-    GroundSurface { id: Id, surface: Surface },
-    CarPlace { id: Id, place: CarPlace },
-    Fence { id: Id, fence: Fence },
+    Obstacle {
+        id: Id,
+        obstacle: Obstacle,
+    },
+    GroundSurface {
+        id: Id,
+        surface: Surface,
+    },
+    CarPlace {
+        id: Id,
+        place: CarPlace,
+    },
+    Fence {
+        id: Id,
+        fence: Fence,
+    },
+    /// An equipment object (ADR 34): its values beside the tag, as on a wall.
+    Equipment(GroundEquipment),
 }
 
 impl OnGround {
@@ -43,6 +61,7 @@ impl OnGround {
             | Self::GroundSurface { id, .. }
             | Self::CarPlace { id, .. }
             | Self::Fence { id, .. } => id,
+            Self::Equipment(equipment) => equipment.id,
         }
     }
 
@@ -63,6 +82,7 @@ impl OnGround {
             Self::Obstacle { id, .. }
             | Self::GroundSurface { id, .. }
             | Self::CarPlace { id, .. } => *id = to(*id),
+            Self::Equipment(equipment) => equipment.id = to(equipment.id),
             Self::Fence { id, fence } => {
                 *id = to(*id);
 
@@ -88,6 +108,8 @@ impl OnGround {
             Self::GroundSurface { surface, .. } => surface.sized(size),
             Self::CarPlace { place, .. } => place.sized(size),
             Self::Fence { fence, .. } => fence.sized(size),
+            // Never resized: its kind's usual size.
+            Self::Equipment(_) => false,
         }
     }
 
@@ -98,6 +120,7 @@ impl OnGround {
             Self::GroundSurface { surface, .. } => surface.broken(),
             Self::CarPlace { place, .. } => place.broken(),
             Self::Fence { fence, .. } => fence.broken(),
+            Self::Equipment(equipment) => (!equipment.sound()).then_some(Code::InvalidNumber),
         }
     }
 
@@ -114,6 +137,13 @@ impl OnGround {
                 ..
             } => *corner = [corner[0] + by[0], corner[1] + by[1]],
             Self::Fence { fence, .. } => fence.moved(by, None),
+            Self::Equipment(GroundEquipment {
+                middle, unmoved, ..
+            }) => {
+                *middle = [middle[0] + by[0], middle[1] + by[1]];
+                // Moved, the grid object is stored from then on.
+                *unmoved = false;
+            }
         }
     }
 
@@ -137,6 +167,16 @@ impl OnGround {
                 *rotation = lot::turned(*rotation, angle);
             }
             Self::Fence { fence, .. } => fence.turned(turned),
+            Self::Equipment(GroundEquipment {
+                middle,
+                rotation,
+                unmoved,
+                ..
+            }) => {
+                *middle = turned(*middle);
+                *rotation = lot::turned(*rotation, angle);
+                *unmoved = false;
+            }
         }
     }
 
@@ -147,6 +187,7 @@ impl OnGround {
             Self::GroundSurface { surface, .. } => lot::reach(&surface.corners()),
             Self::CarPlace { place, .. } => lot::reach(&place.corners()),
             Self::Fence { fence, .. } => fence.reach(),
+            Self::Equipment(equipment) => lot::reach(&equipment.corners()),
         }
     }
 
@@ -169,6 +210,7 @@ impl OnGround {
             Self::Fence { fence, .. } => Derived::Fence {
                 fence: fence.clone(),
             },
+            Self::Equipment(equipment) => equipment.derived(),
         }
     }
 
@@ -189,17 +231,20 @@ impl OnGround {
             Self::GroundSurface { surface, .. } => surface.drawn(),
             Self::CarPlace { place, .. } => place.drawn(),
             Self::Fence { fence, .. } => fence.drawn(),
+            Self::Equipment(equipment) => equipment.drawn(),
         }
     }
 
     /// Its shading faces and solids (ADR 35 *Physics*): an explicit allow-list by kind. A ground
-    /// surface, a car place and a fence lie on the ground and shade nothing (#951).
+    /// surface, a car place and a fence lie on the ground and shade nothing (#951); nor does an
+    /// equipment object (ADR 34).
     pub fn shading(&self) -> (Vec<Vec<[f64; 3]>>, Vec<Solid>) {
         match self {
             Self::Obstacle { obstacle, .. } => obstacle.shading(),
-            Self::GroundSurface { .. } | Self::CarPlace { .. } | Self::Fence { .. } => {
-                (Vec::new(), Vec::new())
-            }
+            Self::GroundSurface { .. }
+            | Self::CarPlace { .. }
+            | Self::Fence { .. }
+            | Self::Equipment(_) => (Vec::new(), Vec::new()),
         }
     }
 
@@ -212,6 +257,7 @@ impl OnGround {
             Self::GroundSurface { .. } => (Kind::GroundSurface, Struck::GroundSurface, None),
             Self::CarPlace { .. } => (Kind::CarPlace, Struck::CarPlace, None),
             Self::Fence { .. } => (Kind::Fence, Struck::Fence, None),
+            Self::Equipment(equipment) => (equipment.kind.listed(), equipment.kind.struck(), None),
         }
     }
 }
@@ -219,6 +265,45 @@ impl OnGround {
 /// Whether `id` is on the ground in `scene`.
 pub fn holds(scene: &Scene, id: Id) -> bool {
     scene.ground.iter().any(|on| on.id() == id)
+}
+
+/// Ends a move or a turn of what stands on the ground among `ids`: refused where it left an
+/// equipment object inside a building's wall line, naming those that are (ADR 34).
+pub fn outside(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
+    let inside: Vec<Id> = scene
+        .ground
+        .iter()
+        .filter_map(|on| match on {
+            OnGround::Equipment(equipment)
+                if ids.contains(&equipment.id) && equipment.inside(scene) =>
+            {
+                Some(equipment.id)
+            }
+            OnGround::Obstacle { .. }
+            | OnGround::GroundSurface { .. }
+            | OnGround::CarPlace { .. }
+            | OnGround::Fence { .. }
+            | OnGround::Equipment(_) => None,
+        })
+        .collect();
+
+    if inside.is_empty() {
+        Ok(())
+    } else {
+        Err(Refusal {
+            code: Code::InsideBuilding,
+            ids: inside,
+        })
+    }
+}
+
+/// Whether `id` is on the ground in `scene` and copied by Duplicate: an equipment object is not,
+/// as it would name its device twice (ADR 34).
+pub fn copied(scene: &Scene, id: Id) -> bool {
+    scene
+        .ground
+        .iter()
+        .any(|on| on.id() == id && !matches!(on, OnGround::Equipment(_)))
 }
 
 /// Resizes `id` on the ground to `size`.
@@ -250,7 +335,8 @@ pub fn holding(scene: &mut Scene, id: Id) -> Option<(Id, &mut Fence)> {
         OnGround::Obstacle { .. }
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }
-        | OnGround::Fence { .. } => None,
+        | OnGround::Fence { .. }
+        | OnGround::Equipment(_) => None,
     })
 }
 

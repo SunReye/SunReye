@@ -26,6 +26,7 @@ fn of(id: u64, kind: Kind, field: Option<u64>) -> Element {
         obstacle: None,
         name: None,
         field: field.map(Id),
+        device: None,
     }
 }
 
@@ -34,7 +35,7 @@ fn elements_list_a_field_and_its_modules_each_of_its_faces_part_and_a_module_its
     let elements = laid().elements();
 
     assert_eq!(
-        elements[13..],
+        elements[14..],
         [
             of(14, Kind::ModuleField, None),
             of(15, Kind::Module, Some(14)),

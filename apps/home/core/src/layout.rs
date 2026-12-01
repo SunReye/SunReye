@@ -443,6 +443,18 @@ impl Layouts {
         self.database.run(move |db| serve(db, at)).await
     }
 
+    /// Each scene string of `version`'s document by scene id, to its string's id (#985).
+    ///
+    /// # Errors
+    /// The file cannot be read.
+    pub async fn scenes(&self, version: &Version) -> Result<BTreeMap<u64, u32>, Error> {
+        let (document, strings) = (version.document.clone(), version.strings.clone());
+
+        self.database
+            .run(move |db| document::scenes(db, document.as_deref(), &strings))
+            .await
+    }
+
     /// The version a change answers with; a stored one marks the layout changed.
     fn stored(&self, (version, stored): (Version, bool)) -> Version {
         if stored {
@@ -929,11 +941,16 @@ struct Layout {
     /// None in a layout stored before it.
     #[serde(skip_serializing_if = "Option::is_none")]
     document: Option<String>,
+    /// Each scene string of the document by its scene id, to the id of the string it is: what
+    /// `pv.string.power` hangs on (ADR 34 *Two ids*, #985). None without a scene string.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[schema(required = false)]
+    scene_strings: BTreeMap<u64, u32>,
     warnings: Vec<Warning>,
 }
 
 impl Layout {
-    fn new(version: &Version, warnings: Vec<Warning>) -> Self {
+    fn new(version: &Version, warnings: Vec<Warning>, scene_strings: BTreeMap<u64, u32>) -> Self {
         Self {
             applies_from: jiff::Timestamp::try_from(version.applies_from)
                 .map(|t| t.to_string())
@@ -941,6 +958,7 @@ impl Layout {
             strings: version.strings.clone(),
             types: version.types.clone(),
             document: version.document.clone(),
+            scene_strings,
             warnings,
         }
     }
@@ -967,7 +985,8 @@ async fn layout(
     let at = at.as_deref().map_or_else(|| Ok(clock()), instant)?;
     let version = layouts.served(at).await.map_err(internal)?.ok_or(NONE)?;
     let warnings = layouts.warnings(&version);
-    Ok(Json(Layout::new(&version, warnings)))
+    let scenes = layouts.scenes(&version).await.map_err(internal)?;
+    Ok(Json(Layout::new(&version, warnings, scenes)))
 }
 
 /// A layout change: the document from an instant on, the one writer of the strings and the
@@ -997,7 +1016,8 @@ async fn change_layout(
         .draw(applies_from, &change.document, clock())
         .await?;
     let warnings = layouts.warnings(&version);
-    Ok(Json(Layout::new(&version, warnings)))
+    let scenes = layouts.scenes(&version).await.map_err(internal)?;
+    Ok(Json(Layout::new(&version, warnings, scenes)))
 }
 
 fn instant(text: &str) -> Result<SystemTime, Problem> {

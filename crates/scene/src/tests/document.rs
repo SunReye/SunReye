@@ -48,14 +48,14 @@ fn loading_answers_with_the_whole_scene_in_place_of_the_one_before() {
 
     let answer = engine.load(&saved).unwrap();
 
-    assert_eq!(answer.deleted, (1..=22).map(Id).collect::<Vec<_>>());
-    assert_eq!(answer.created, (1..=11).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.deleted, (0..=22).map(Id).collect::<Vec<_>>());
+    assert_eq!(answer.created, (0..=11).map(Id).collect::<Vec<_>>());
     assert_eq!(
         answer.changed.meshes.keys().copied().collect::<Vec<_>>(),
-        [7, 8, 9, 10, 11].map(Id)
+        [0, 7, 8, 9, 10, 11].map(Id)
     );
-    // The part, its face, its four points and its four edges.
-    assert_eq!(answer.changed.derived.len(), 10);
+    // The grid object, the part, its face, its four points and its four edges.
+    assert_eq!(answer.changed.derived.len(), 11);
 }
 
 #[test]

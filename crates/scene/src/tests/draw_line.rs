@@ -23,6 +23,8 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
             | Derived::WallItem { .. }
             | Derived::Opening { .. }
             | Derived::Balcony { .. }
+            | Derived::Equipment { .. }
+            | Derived::GroundEquipment { .. }
             | Derived::RoofItem { .. }
             | Derived::RoofChimney { .. }
             | Derived::RoofWindow { .. }

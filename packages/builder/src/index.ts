@@ -6,4 +6,6 @@ export { default as SceneView } from "./editor/SceneView.svelte";
 
 export type { SceneFailure } from "./editor/viewing.ts";
 
+export type { Flowing, LiveLines } from "./editor/flow-draw.ts";
+
 export { speak, type Locale } from "./locale.svelte.ts";

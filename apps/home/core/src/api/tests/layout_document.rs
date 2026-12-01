@@ -165,6 +165,70 @@ async fn a_document_with_an_optimizer_passes_the_core_and_loads_back_still_versi
     assert_eq!(engine.save().unwrap(), document);
 }
 
+/// `with_modules` with an equipment object of each kind in the first free place on a wall (ADR
+/// 34): device 7 a hybrid's, an inverter and a battery; and device 10's inverter on the ground
+/// (#981).
+fn with_equipment() -> String {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+
+    for (kind, device) in [
+        ("inverter", 7),
+        ("battery", 7),
+        ("meter", 8),
+        ("wallbox", 9),
+    ] {
+        let add = json!({
+            "op": "add",
+            "object": {"kind": "equipment", "equipment": kind, "device": device},
+            "place": {"on": 1},
+        });
+        engine.apply(&serde_json::from_value(add).unwrap()).unwrap();
+    }
+
+    let grounded = json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 10},
+        "place": {"ground": [-20.0, -20.0]},
+    });
+    engine
+        .apply(&serde_json::from_value(grounded).unwrap())
+        .unwrap();
+
+    // The grid object, moved, is stored (#983).
+    let moved = json!({"op": "move", "ids": [0], "offset": [-30.0, 0.0]});
+    engine
+        .apply(&serde_json::from_value(moved).unwrap())
+        .unwrap();
+
+    engine.save().unwrap()
+}
+
+#[tokio::test]
+async fn a_document_with_one_equipment_object_of_each_kind_passes_the_core_and_loads_back_still_version_1()
+ {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let document = with_equipment();
+
+    assert!(document.contains(r#""version":1,"#) && document.contains(r#""equipment":"wallbox""#));
+    assert!(document.contains(r#""middle":[-20.0,-20.0]"#), "{document}");
+    assert!(document.contains(r#""equipment":"grid""#), "{document}");
+
+    let (status, saved) = core.put_document(&set_cookie, FIRST, &document).await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    // The core stores nothing else for it: the layout's rows are the modules' alone.
+    assert_eq!(saved["strings"], json!([]));
+
+    let (_, read) = core.layout(&set_cookie).await;
+    let mut engine = Engine::default();
+
+    assert_eq!(read["document"], json!(document));
+    engine.load(read["document"].as_str().unwrap()).unwrap();
+    assert_eq!(engine.save().unwrap(), document);
+}
+
 /// `with_modules`, its modules under micro-inverters serving one each, but the last, which is
 /// wired into a string where `mixed` (ADR 34).
 fn with_micro_inverters(mixed: bool) -> String {
@@ -449,6 +513,77 @@ async fn a_document_with_a_module_that_needs_a_new_place_is_refused() {
     assert_eq!(problem["pointer"], "/document");
     // The modules by scene id, so the editor names and selects them.
     assert_eq!(problem["ids"], json!([15, 16]));
+}
+
+/// `with_modules` with device 7's inverter on a wall split under it, so that it needs a new place,
+/// and device 99's wallbox on the ground, a device the core does not have (ADR 34).
+fn with_unwell_equipment() -> Engine {
+    let mut engine = Engine::default();
+    engine.load(&with_modules()).unwrap();
+    let mut apply = |call: Value| {
+        engine
+            .apply(&serde_json::from_value(call).unwrap())
+            .unwrap()
+            .created
+    };
+    let add = json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "inverter", "device": 7},
+        "place": {"on": 1},
+    });
+    let inverter = apply(add)[0];
+    apply(json!({
+        "op": "add",
+        "object": {"kind": "equipment", "equipment": "wallbox", "device": 99},
+        "place": {"ground": [-20.0, -20.0]},
+    }));
+    let read = |engine: &Engine| {
+        serde_json::to_value(&engine.read(&[inverter]).unwrap().derived[&inverter]).unwrap()
+    };
+    let hung = read(&engine);
+    let split = json!({
+        "op": "insertPoint",
+        "edge": hung["edge"],
+        "offset": hung["offset"].as_f64().unwrap() + 0.2,
+    });
+    engine
+        .apply(&serde_json::from_value(split).unwrap())
+        .unwrap();
+    assert_eq!(read(&engine)["needsNewPlace"], json!(true));
+
+    engine
+}
+
+/// The browser refuses a Save only for what `Engine::unplaced` names, and the core runs the same
+/// engine on save: an equipment object that needs a new place, or whose device the core does not
+/// have, refuses neither; a flagged module beside them is named alone by both (ADR 34, #982).
+#[tokio::test]
+async fn the_engines_unplaced_and_the_cores_save_agree_on_equipment_objects() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, set_cookie) = Core::signed_in(&dir.path().join("core.sqlite")).await;
+    let mut engine = with_unwell_equipment();
+
+    assert_eq!(engine.unplaced().unwrap(), []);
+
+    let (status, saved) = core
+        .put_document(&set_cookie, FIRST, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(status, StatusCode::OK, "{saved}");
+
+    // The face's setback made wider than the modules leave free below them.
+    let set = json!({"op": "set", "ids": [11], "property": "setback", "value": 2.5});
+
+    engine.apply(&serde_json::from_value(set).unwrap()).unwrap();
+
+    let unplaced: Vec<_> = engine.unplaced().unwrap().iter().map(|id| id.0).collect();
+    let (status, problem) = core
+        .put_document(&set_cookie, FIRST, &engine.save().unwrap())
+        .await;
+
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{problem}");
+    assert_eq!(unplaced, [15, 16]);
+    assert_eq!(problem["ids"], json!(unplaced));
 }
 
 #[tokio::test]

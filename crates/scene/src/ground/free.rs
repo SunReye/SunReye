@@ -59,7 +59,7 @@ pub fn nearest(scene: &Scene, on: &OnGround, near: Flat) -> Flat {
 const fn flat(on: &OnGround) -> bool {
     match on {
         OnGround::GroundSurface { .. } | OnGround::CarPlace { .. } => true,
-        OnGround::Obstacle { .. } | OnGround::Fence { .. } => false,
+        OnGround::Obstacle { .. } | OnGround::Fence { .. } | OnGround::Equipment(_) => false,
     }
 }
 

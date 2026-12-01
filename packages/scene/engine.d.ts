@@ -13,6 +13,7 @@ import type {
   WallSpot,
 } from "./operation.d.ts";
 import type { Engine } from "./calls.d.ts";
+import type { EquipmentValues, GroundEquipmentValues } from "./equipment.d.ts";
 import type { Notice } from "./codes.d.ts";
 import type { GroundValues } from "./ground.d.ts";
 import type { ModuleDerived } from "./module.d.ts";
@@ -20,6 +21,7 @@ import type { Orientation } from "./names.d.ts";
 import type { RoofItemDerived, RoofItemValues, Struck } from "./roof-item.d.ts";
 
 import type { OpeningValues } from "./opening.d.ts";
+import type { FlowLine } from "./lines.d.ts";
 
 export type * from "./operation.d.ts";
 
@@ -34,6 +36,8 @@ export type * from "./module.d.ts";
 export type * from "./codes.d.ts";
 
 export type * from "./plant.d.ts";
+
+export type * from "./lines.d.ts";
 
 /** Triangles: x, y, z per corner and three corners per triangle, counter-clockwise seen from
  * outside. The arrays are the host's own. */
@@ -111,6 +115,8 @@ export type Derived =
   | RoofItemValues
   | RoofItemDerived
   | BalconyValues
+  | EquipmentValues
+  | GroundEquipmentValues
   | GroundValues
   | ModuleDerived;
 
@@ -128,6 +134,8 @@ export interface Answer {
   readonly deleted: readonly Id[];
   readonly changed: Reading;
   readonly warnings: readonly Notice[];
+  /** The flow lines new or changed, and those gone, without points (#984). */
+  readonly lines: readonly FlowLine[];
 }
 
 /** A refused call: the scene is as before it; the ids are drawn red. */
@@ -252,7 +260,12 @@ export type ElementKind =
   | "moduleField"
   | "module"
   | "string"
-  | "acCircuit";
+  | "acCircuit"
+  | "inverter"
+  | "battery"
+  | "meter"
+  | "wallbox"
+  | "grid";
 
 /** One element of the scene: ids and owners, no geometry. */
 export interface Element {
@@ -275,6 +288,8 @@ export interface Element {
   readonly name?: string;
   /** A module's: the field it is in. */
   readonly field?: Id;
+  /** An equipment object's: the plant's device it stands for. */
+  readonly device?: number;
 }
 
 /** A new engine with an empty scene, in an instance of the `pv` WASM artifact

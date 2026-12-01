@@ -8,6 +8,7 @@ import {
   isCounted,
   isHit,
   isLanded,
+  isLined,
   isListed,
   isNearby,
   isPowered,
@@ -49,6 +50,7 @@ import {
  * @property {Ended} engine_undo
  * @property {Ended} engine_redo
  * @property {Ended} engine_elements
+ * @property {Ended} engine_lines
  * @property {Call} engine_results
  * @property {Ended} engine_check
  */
@@ -82,6 +84,7 @@ const CALLS = [
   "engine_undo",
   "engine_redo",
   "engine_elements",
+  "engine_lines",
   "engine_check",
   "engine_results",
 ];
@@ -143,9 +146,9 @@ function answer(sent) {
 
   if ("refused" in changed || "refused" in sent.header) return sent.header;
 
-  const { created, deleted, warnings } = sent.header.ok;
+  const { created, deleted, warnings, lines } = sent.header.ok;
 
-  return { created, deleted, changed, warnings };
+  return { created, deleted, changed, warnings, lines };
 }
 
 /**
@@ -260,6 +263,7 @@ export function openEngine(exports) {
     read: (ids) => reading(send(exports.engine_read, JSON.stringify(ids), isReading)),
     ...toldBy(exports, send),
     elements: () => receive(exports.engine_elements(engine), isListed).header.ok,
+    lines: () => receive(exports.engine_lines(engine), isLined).header.ok,
     check: () => receive(exports.engine_check(engine), isChecked).header.ok,
   };
 }

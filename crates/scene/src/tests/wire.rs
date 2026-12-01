@@ -15,6 +15,7 @@ const OPERATIONS: &str = concat!(
     include_str!("../../../../packages/scene/names.d.ts"),
     include_str!("../../../../packages/scene/points.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
+    include_str!("../../../../packages/scene/equipment.d.ts"),
     include_str!("../../../../packages/scene/roof-item.d.ts"),
     include_str!("../../../../packages/scene/ground.d.ts"),
     include_str!("../../../../packages/scene/module.d.ts")
@@ -22,7 +23,9 @@ const OPERATIONS: &str = concat!(
 const ANSWERS: &str = concat!(
     include_str!("../../../../packages/scene/engine.d.ts"),
     include_str!("../../../../packages/scene/codes.d.ts"),
+    include_str!("../../../../packages/scene/lines.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
+    include_str!("../../../../packages/scene/equipment.d.ts"),
     include_str!("../../../../packages/scene/opening.d.ts"),
     include_str!("../../../../packages/scene/roof-item.d.ts"),
     include_str!("../../../../packages/scene/ground.d.ts"),
@@ -129,6 +132,14 @@ fn the_wrapper_declares_the_openings_and_the_finishes_the_engine_names() {
 }
 
 #[test]
+fn the_wrapper_declares_the_kinds_of_equipment_the_engine_reads() {
+    assert_eq!(
+        union(OPERATIONS, "EquipmentKind"),
+        read::<crate::EquipmentKind>(r#""?""#)
+    );
+}
+
+#[test]
 fn the_wrapper_declares_the_properties_set_takes() {
     assert_eq!(
         tagged(PROPERTIES, "property"),
@@ -144,4 +155,17 @@ fn the_wrapper_declares_the_coverings_the_engine_reads() {
 #[test]
 fn the_wrapper_declares_the_night_lights_the_engine_reads() {
     assert_eq!(union(PROPERTIES, "Light"), read::<crate::Light>(r#""?""#));
+}
+
+#[test]
+fn the_wrapper_declares_the_currents_a_flow_line_carries() {
+    assert_eq!(union(ANSWERS, "Current"), read::<crate::Current>(r#""?""#));
+
+    // A string, or an equipment object of a kind a device is: every kind but the grid object.
+    let mut sources = union(ANSWERS, "FlowSource");
+
+    sources.extend(union(ANSWERS, "EquipmentKind"));
+    sources.remove("grid");
+
+    assert_eq!(sources, read::<crate::Source>(r#""?""#));
 }

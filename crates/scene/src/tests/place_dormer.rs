@@ -377,7 +377,11 @@ fn every_ready_dormer_loads_back_to_the_same_document_and_reading() {
         answer.unwrap();
         assert_eq!(listed(ready), at);
         assert_eq!(again.save().unwrap(), engine.save().unwrap(), "{ready:?}");
-        assert_eq!(loaded.changed, engine.read(&[Id(1)]).unwrap(), "{ready:?}");
+        assert_eq!(
+            loaded.changed,
+            engine.read(&[Id(0), Id(1)]).unwrap(),
+            "{ready:?}"
+        );
     }
 }
 

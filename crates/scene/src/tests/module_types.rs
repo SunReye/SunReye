@@ -45,6 +45,7 @@ fn a_module_type_added_is_kept_by_value_listed_read_and_saved() {
             obstacle: None,
             name: Some("AIKO 440".into()),
             field: None,
+            device: None,
         }]
     );
     assert!(

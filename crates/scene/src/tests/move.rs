@@ -57,7 +57,8 @@ fn a_move_answers_with_the_moved_meshes_and_no_value_it_left_alone() {
     assert_eq!(answer.deleted, []);
     assert_eq!(
         answer.changed.meshes.keys().copied().collect::<Vec<_>>(),
-        [7, 8, 9, 10, 11].map(Id)
+        // And the grid object, which follows its building until it is moved.
+        [0, 7, 8, 9, 10, 11].map(Id)
     );
     assert_eq!(
         answer.changed.meshes[&Id(11)].positions,
@@ -65,10 +66,11 @@ fn a_move_answers_with_the_moved_meshes_and_no_value_it_left_alone() {
             6.3, 2.5, -4.8, 1.7, 2.5, -4.8, 1.7, 2.5, -1.2, 6.3, 2.5, -1.2
         ]
     );
-    // Lengths, areas and heights are as they were: only the four points read anew.
+    // Lengths, areas and heights are as they were: only the four points read anew, and where
+    // the grid object stands.
     assert_eq!(
         answer.changed.derived.keys().copied().collect::<Vec<_>>(),
-        [3, 4, 5, 6].map(Id)
+        [0, 3, 4, 5, 6].map(Id)
     );
     assert_eq!(
         answer.changed.derived[&Id(3)],

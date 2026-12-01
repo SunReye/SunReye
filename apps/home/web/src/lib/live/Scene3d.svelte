@@ -1,23 +1,31 @@
 <script lang="ts">
   // The glue crate's release build, which the SPA build makes first (ADR 2).
-  import type { SceneFailure } from "@sunreye/builder";
+  import type { LiveLines, SceneFailure } from "@sunreye/builder";
+  import type { FlowLine } from "@sunreye/scene";
   import { fetchWasm } from "@sunreye/builder/canvas";
   import type { SceneLayout } from "./dashboard.ts";
 
   let {
     layout,
+    plant,
     locked,
     connected,
     body,
+    flows,
     onready,
     onerror,
   }: {
     layout: SceneLayout;
+    /** The plant's devices by id, as they are read; none where they cannot be. The scene waits for
+     * them, so that an equipment object of a device the plant lacks never shows. */
+    plant: Promise<ReadonlySet<number> | undefined>;
     locked: boolean;
     /** The loadpoints reporting a connected vehicle. */
     connected: readonly number[];
     /** Reads an uploaded car body. */
     body: (id: string) => Promise<ArrayBuffer | undefined>;
+    /** Each flow line's live state, by what it runs from. */
+    flows: (lines: readonly FlowLine[]) => LiveLines;
     /** The first frame is on screen and the scene has started to fade in. */
     onready: () => void;
     onerror: (reason: SceneFailure) => void;
@@ -27,12 +35,13 @@
    * told. */
   async function load() {
     try {
-      const [{ default: LiveScene }, wasm] = await Promise.all([
+      const [{ default: LiveScene }, wasm, devices] = await Promise.all([
         import("./LiveScene.svelte"),
         fetchWasm(),
+        plant,
       ]);
 
-      return { LiveScene, wasm };
+      return { LiveScene, wasm, devices };
     } catch {
       onerror("failed");
 
@@ -45,13 +54,15 @@
 <div class="size-full">
   {#await load() then scene}
     {#if scene !== null}
-      {@const { LiveScene, wasm } = scene}
+      {@const { LiveScene, wasm, devices } = scene}
       <LiveScene
         {wasm}
         document={layout.document}
+        plant={devices}
         {locked}
         {connected}
         {body}
+        {flows}
         {onready}
         {onerror}
       />
