@@ -8,7 +8,8 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use scenarios::{
-    AIM, AROUND, Drag, HOUSE, MISS, STEPS, checked, compiled, drags, planted, racks, scenarios,
+    AIM, AROUND, Drag, HOUSE, MISS, SHADED, STEPS, checked, compiled, drags, planted, racks,
+    scenarios, shaded,
 };
 use sunreye_scene::{Engine, Id, Operation, Ray};
 
@@ -17,6 +18,9 @@ const SAMPLES: usize = 200;
 
 /// How often a rack field's rows are measured: the largest takes seconds a sample.
 const RACK_SAMPLES: usize = 20;
+
+/// How often the shading table's trace is measured: it takes minutes a sample.
+const TRACE_SAMPLES: usize = 2;
 
 /// The middle and the longest of `times`, in microseconds.
 fn spread(mut times: Vec<Duration>) -> (f64, f64) {
@@ -178,6 +182,43 @@ fn rack_rows() -> Result<(), String> {
     Ok(())
 }
 
+/// The shading table (ADR 17) traced for the rack field of the most modules (#991), wired whole:
+/// its rows shade each other, and every module is traced at every node of the sky.
+#[expect(
+    clippy::print_stdout,
+    reason = "the report is the benchmark's whole output"
+)]
+fn shading_rows() -> Result<(), String> {
+    let (mut engine, _) = house()?;
+
+    for operation in shaded().map_err(|error| format!("the shaded rack: {error}"))? {
+        engine
+            .apply(&operation)
+            .map_err(|refusal| format!("the shaded rack: {refusal:?}"))?;
+    }
+
+    let plan = sunreye_pv::Plan::compile(&planted(&engine));
+    let mut times = Vec::with_capacity(TRACE_SAMPLES);
+
+    for _ in 0..TRACE_SAMPLES {
+        let start = Instant::now();
+        let taken = black_box(&plan).trace(black_box(&mut sunreye_pv::ShadingTable::default()));
+
+        times.push(start.elapsed());
+
+        if !taken {
+            return Err("the shading table was not traced".to_owned());
+        }
+    }
+
+    let [columns, rows] = SHADED;
+
+    println!("The shading table, a rack field {columns}×{rows}: {TRACE_SAMPLES} samples.");
+    row("shading table: trace", times);
+
+    Ok(())
+}
+
 #[expect(
     clippy::print_stdout,
     reason = "the report is the benchmark's whole output"
@@ -233,5 +274,6 @@ fn main() -> Result<(), String> {
         row(&format!("{}: {STEPS} previews", drag.name), whole);
     }
 
-    rack_rows()
+    rack_rows()?;
+    shading_rows()
 }

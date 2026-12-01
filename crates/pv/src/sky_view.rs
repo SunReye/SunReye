@@ -98,6 +98,11 @@ impl<'a> SkyViews<'a> {
         }
     }
 
+    /// Every substring's view, in plan order.
+    pub(crate) fn all(&self) -> &[f64] {
+        &self.views
+    }
+
     /// The `string`th string's substrings' views, module by module.
     #[cfg(test)]
     pub(crate) fn of(&self, string: usize) -> &[f64] {

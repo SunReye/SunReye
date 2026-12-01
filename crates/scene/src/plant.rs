@@ -108,7 +108,7 @@ fn add_modules(scene: &Scene, found: &mut Vec<PlantModule>, places: &mut BTreeMa
 
         for module in holding.modules() {
             let (tilt, azimuth) = module.plane(lay);
-            let Some(middle) = module.middle(lay, 0.0) else {
+            let Some(middle) = module.middle(lay, lay.lift()) else {
                 continue;
             };
 
