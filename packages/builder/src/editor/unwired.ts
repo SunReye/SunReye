@@ -4,7 +4,7 @@ import type { Element, Engine, Id, ModuleValues } from "@sunreye/scene";
 import { readKinds } from "./read-kinds.ts";
 
 /** The modules among `elements` that `engine` reads as `kept`, in id order. */
-export const modulesWhere = (
+const modulesWhere = (
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
   kept: (module: ModuleValues) => boolean,

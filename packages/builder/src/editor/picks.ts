@@ -4,7 +4,7 @@
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
-import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
+import { boxedKind, keptBy, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, unavailableOf, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
 import { Made } from "./made.ts";
@@ -78,14 +78,13 @@ export class Picks {
     return picked;
   }
 
-  /** A right click along `ray` at `at`: selects what it is on unless it or its field is
+  /** A right click along `ray` at `at`: selects what it is on unless it or its rack field is
    * selected, keeps a wall's spot, and opens the menu of the verbs `modes` offer, then `more`. */
   menu(ray: Ray, at: Pixel, modes: readonly Mode[], more: readonly Item[] = []): void {
     const hit = this.#struck(ray);
     const picked = hit && pickedBy(this.#filter, hit);
 
-    if (!this.#selection.some(({ id }) => id === picked?.id || id === hit?.field))
-      this.#select(picked === undefined ? [] : [picked]);
+    if (!keptBy(this.#selection, picked, hit)) this.#select(picked === undefined ? [] : [picked]);
 
     const { pickable } = this.#filter;
     const items = [...itemsFor(this.#selection, modes, pickable, this.#known.partless), ...more];

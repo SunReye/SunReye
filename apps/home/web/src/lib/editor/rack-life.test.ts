@@ -124,3 +124,19 @@ test("in Select the Modules level lists a rack field beside the module fields", 
     "moduleType",
   ]);
 });
+
+test("in Select Save with a rack field its face no longer holds asks the store nothing and names it", () => {
+  // A 3 m setback reaches past its front.
+  const { editor, asked } = bench(
+    racked({ op: "set", ids: [RACKED.face], property: "setback", value: 3 }),
+  );
+
+  editor.act("save");
+
+  expect(asked).toHaveLength(0);
+  expect(editor.view).toMatchObject({
+    saving: false,
+    unkept: { problem: "layout.module-place", modules: [RACKED.rack] },
+    selection: [RACKED.rack],
+  });
+});
