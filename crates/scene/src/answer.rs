@@ -567,6 +567,8 @@ pub enum Code {
     SceneWired,
     /// A fence would have fewer than two points.
     TooFewPoints,
+    /// A rack field would hold more modules than the most one holds (ADR 35 *Racks*).
+    TooManyModules,
     /// A type would be deleted that a module field or a string is of.
     TypeInUse,
     /// A building made, moved, turned or sized would have its walls touch or cross another

@@ -492,6 +492,14 @@ fn racked(draft: &mut Draft<'_>, id: Id, object: &Object, place: Place) -> Resul
         lying::frame_of(building, part, face).ok_or_else(|| Refusal::missing(known, face))?;
 
     rack.turn = rack::southward(&frame);
+
+    if rack.crowded(stance) {
+        return Err(Refusal {
+            code: Code::TooManyModules,
+            ids: Vec::new(),
+        });
+    }
+
     rack.modules = racked::grid(&rack, stance, &[], &mut || draft.id());
 
     let lying = Lying {

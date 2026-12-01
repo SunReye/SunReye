@@ -70,6 +70,7 @@ export type Code =
   | "rows_touch"
   | "scene_wired"
   | "too_few_points"
+  | "too_many_modules"
   | "type_in_use"
   | "touching_building"
   | "under_start_voltage"

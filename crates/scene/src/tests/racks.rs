@@ -436,3 +436,57 @@ fn a_rack_field_resized_over_sixty_previews_stands_where_the_last_left_it() {
         2
     );
 }
+
+/// A Flachdach 60 m by 100 m, its face 11, with module type 12.
+fn wide() -> Engine {
+    let mut engine = Engine::default();
+
+    apply(
+        &mut engine,
+        &json!({
+            "op": "placeRoof", "roof": "flachdach", "corner": [0, 0], "width": 60, "depth": 100,
+            "eaveHeight": 3, "top": 7
+        }),
+    )
+    .unwrap();
+    apply(&mut engine, &module_type("AIKO 440")).unwrap();
+
+    engine
+}
+
+/// Metres a rack of `columns` by `rows` portrait modules at 15° takes, a millimetre over.
+fn sized(columns: f64, rows: f64) -> Value {
+    json!({
+        "width": columns.mul_add(1.154, -0.02) + 0.001,
+        "length": (rows - 1.0).mul_add(2.61, 1.697_132) + 0.001,
+    })
+}
+
+#[test]
+fn a_rack_field_holds_at_most_512_modules_and_one_over_is_refused_before_any_id_is_drawn() {
+    let mut engine = wide();
+    let saved = engine.save().unwrap();
+
+    for over in [sized(33.0, 16.0), json!({"width": 1e6, "length": 1e6})] {
+        assert_eq!(
+            refused(&mut engine, &rack([30.0, 50.0], &over)),
+            (Code::TooManyModules, vec![]),
+            "{over}"
+        );
+    }
+
+    assert_eq!(engine.save().unwrap(), saved);
+
+    let added = apply(&mut engine, &rack([30.0, 50.0], &sized(32.0, 16.0))).unwrap();
+
+    assert_eq!(added.created.len(), 1 + 512);
+
+    let saved = engine.save().unwrap();
+    let wider = json!({"op": "resize", "id": 13, "handle": "width", "value": 33.0f64.mul_add(1.154, -0.02) + 0.001});
+
+    assert_eq!(
+        refused(&mut engine, &wider),
+        (Code::TooManyModules, vec![Id(13)])
+    );
+    assert_eq!(engine.save().unwrap(), saved);
+}

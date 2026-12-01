@@ -19,6 +19,10 @@ pub const TILT: f64 = 15.0;
 /// The usual rectangle, in modules: columns along a row, and rows.
 const USUAL: [usize; 2] = [4, 2];
 
+/// The most modules a rack field holds (ADR 35 *Racks*): the largest the benchmark drew within a
+/// frame, 32 by 16.
+pub const MOST: usize = 512;
+
 /// Degrees a face may rise and still be flat enough to rack on: level, to the rounding.
 const FLAT: f64 = 1e-6;
 
@@ -163,6 +167,14 @@ impl Rack {
         [columns, rows]
     }
 
+    /// Whether its recipe makes more modules standing `stance` than a rack field holds: read
+    /// before its grid is made, so that no ids are drawn for one.
+    pub fn crowded(&self, stance: Stance) -> bool {
+        let [columns, rows] = self.counts(stance);
+
+        columns.saturating_mul(rows) > MOST
+    }
+
     /// Why it does not stand about `centre` on `frame` with modules standing `stance`; none where
     /// it does. Nothing else on the face is looked at.
     pub fn broken(&self, frame: &Frame, centre: Flat, stance: Stance) -> Option<Code> {
@@ -180,6 +192,10 @@ impl Rack {
 
         if self.counts(stance).contains(&0) {
             return Some(Code::NoRoom);
+        }
+
+        if self.crowded(stance) {
+            return Some(Code::TooManyModules);
         }
 
         self.pane().broken(frame, centre)

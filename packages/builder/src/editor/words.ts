@@ -58,6 +58,7 @@ const WORDS = {
   rows_touch: m.editor_refusal_rows_touch,
   scene_wired: m.editor_refusal_scene_wired,
   too_few_points: m.editor_refusal_too_few_points,
+  too_many_modules: m.editor_refusal_too_many_modules,
   type_in_use: m.editor_refusal_type_in_use,
   touching_building: m.editor_refusal_touching_building,
   unknown_field: m.editor_refusal_unknown_field,

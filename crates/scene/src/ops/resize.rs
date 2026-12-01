@@ -145,12 +145,18 @@ fn regrown(draft: &mut Draft<'_>, id: Id) -> Result<(), Refusal> {
         .flat_map(|building| &building.items);
     let wanted = racked.filter(|item| item.id() == id).find_map(|item| {
         let rack = item.rack()?;
+        let stance = racked::stance(rack, types)?;
 
-        Some(racked::new_places(rack, racked::stance(rack, types)?))
+        Some((!rack.crowded(stance)).then(|| racked::new_places(rack, stance)))
     });
     let Some(wanted) = wanted else {
         return Ok(());
     };
+    // Refused before an id is drawn for its places.
+    let wanted = wanted.ok_or_else(|| Refusal {
+        code: Code::TooManyModules,
+        ids: vec![id],
+    })?;
     let fresh: Vec<Id> = (0..wanted).map(|_| draft.id()).collect();
     let mut fresh = fresh.into_iter();
 

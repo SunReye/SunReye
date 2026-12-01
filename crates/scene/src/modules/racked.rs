@@ -38,7 +38,10 @@ pub fn judged(
 
     if let Some(code) = rack.broken(frame, lying.centre, stance) {
         // A number names nothing; a face that does not hold it, the face.
-        let ids = if matches!(code, Code::InvalidNumber | Code::RowsTouch) {
+        let ids = if matches!(
+            code,
+            Code::InvalidNumber | Code::RowsTouch | Code::TooManyModules
+        ) {
             Vec::new()
         } else {
             vec![lying.face]

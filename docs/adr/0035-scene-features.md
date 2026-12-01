@@ -272,6 +272,23 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - *Railing.* A balcony's side is picked by a click on it in the Module filter. A module taller than the railing or past its side's ends is refused; a railing set to 0 leaves its field needing a new place.
 - *Shade.* Racked modules shade, each other and what stands behind them, from milestone D on; their frame shades nothing. Modules lying on a roof face or hanging on a railing still shade nothing.
 
+**(amended 2026-12-01, #987)** What the rack tracer settled.
+- *Stored shape.* A rack field on a roof face is a roof item: `{"kind":"roof","id","part","face","centre":[x,z],"object":{"kind":"rackField","width","length","turn","moduleType","tilt","spacing","orientation","backToBack","modules":[[…],…]}}`. Its width runs along its rows and its length from its front row's front edge back, both seen from above; its spacing is one row's front edge to the next's, seen from above. `turn` is left out at 0, `orientation` at portrait, `backToBack` at false. `modules` holds the ids row by row from its front, each from its left: the anchor corner is its front left. Its recipe makes ⌊(width + 2 cm) / (module + 2 cm)⌋ columns and 1 + ⌊(length − a row's depth) / spacing⌋ rows; a document whose grid is not its recipe's is refused (`malformed_document`). The document stays version 1; a build before #987 refuses a document holding one.
+- *Added* at a face spot on a level face, facing south, by the usual recipe: the type laid last, else the document's first, portrait, 15°, rows apart by their depth and twice their rise, four columns and two rows, each length to the centimetre above.
+- *Sized* by its width or its length, its anchor corner staying: a place it kept keeps its id, a new place takes a new one, and a module that goes leaves its string and device. Moving, turning and copying it, and moving, turning or deleting one of its modules, wait for #988 (`wrong_kind`).
+- *Refused* (`pitched_face`, `rows_touch`, `no_room`, `too_many_modules`, `crossed_setback`, `off_face`, `overlapping_roof_item`, `overlapping_module`), each before any id is drawn for its places.
+- *Cap: 512 modules.* ADR 31's target, 16 ms of main thread at 4×, is missed by the benchmark house's own drag (45 ms median on this host), so it cannot set the cap. The cap is the largest field whose add and every frame of a 60-step drag stay within 16 ms at 1× on this host, and whose drag frame at 4× is no slower than the house's own. The engine holds a frame far past it (`bench:scene`, native, median add / preview: 48×32 4.3 / 5.3 ms, 96×64 12.7 / 15.7 ms); the browser's draw binds (`VITE_BENCH_RACK=CxR bun run bench:drag rack`: Hoch, main thread, one size per fresh browser; at 1× the median of three browsers' add and drag median and the longest frame of any, at 4× one browser):
+
+  | Field, dragged a column wider | Modules | Add at 1× | Drag median / longest at 1× | Drag median at 4× |
+  |---|---|---|---|---|
+  | 24×16 | 384 | 9.8 ms | 8.0 / 13.0 ms | 36.5 ms |
+  | 31×16 | 496 → 512 | 13.2 ms | 8.0 / 15.3 ms | 31.9 ms |
+  | 32×24 | 768 | 17.5 ms | 9.7 / 14.6 ms | 54.1 ms |
+  | 32×32 | 1024 | 20.7 ms | 10.9 / 22.3 ms | 53.8 ms |
+  | 48×32 | 1536 | 26.5 ms | 14.3 / 22.8 ms | 49.4 ms |
+
+  A field over 512 modules is refused, added or sized, before an id is drawn for it; the benchmarks' largest, 31×16, is dragged a column wider to it.
+
 **(amended 2026-12-01, spec #911)** What the results' grilling settled.
 - *Drawn and shading.* Everything that shades is drawn as it shades; not everything drawn shades. Parked cars, modules lying on a roof face and drawn detail cast a drawn shadow and cost no yield (the allow-list above). *Physics*' "but for the scene's diffuse shade" is past: the forecast lays no shade until `pv` reads the plant, and all of it after (ADR 17).
 - *Time slider.* It sits in the Ertrag filter (ADR 31) and plays: *Tag* the picked day from sunrise to sunset, *Jahr* the picked time through the 21st of each month. That is the shadow animation (ADR 37). Lamps come on across dusk (`model.light`, #946). Its clear sky and the year's results are computed in the browser (ADR 37).
@@ -282,7 +299,7 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 
 ## Open
 
-- **Largest rack field** (step 3, spec #910's last milestone). No number is named before it is measured: the first rack ticket measures a fill, a 60-step drag and the browser's draw on the benchmark (ADR 31) and writes the cap here; a field over it is refused.
+- ~~**Largest rack field**~~ Closed by #987: 512 modules (*Cap* above).
 
 ## Considered options
 
