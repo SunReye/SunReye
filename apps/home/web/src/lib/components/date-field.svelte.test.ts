@@ -1,5 +1,5 @@
 import type { ComponentProps } from "svelte";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { page, type Locator } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import "../../app.css";
@@ -7,6 +7,10 @@ import DateField from "../../../../../../packages/builder/src/components/date-fi
 import { closed } from "../motion/animations.harness.ts";
 
 const YEAR = new Date().getFullYear();
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** What `button` reads, its white space collapsed. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- vitest's own.
@@ -73,6 +77,9 @@ test("a shortcut picks its day, and rests while that day is picked", async () =>
 });
 
 test("a row shows its label, reads its empty shortcut while no day is picked and clears with it", async () => {
+  // No day picked: the calendar opens on today's month, which the day picked below is in.
+  vi.setSystemTime(new Date("2026-11-15T12:00:00Z"));
+
   const shortcut = { text: "Ab sofort", value: "" };
   const { screen, picked } = await shown({ variant: "row", label: "Gilt ab", value: "", shortcut });
   const row = screen.getByRole("button", { name: /^Gilt ab/u });
