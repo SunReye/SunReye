@@ -59,7 +59,7 @@ test("on a phone a rack field's inspector level opens in the pulled-up sheet wit
   await opened(racked());
   await userEvent.click(grip());
   await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
-  await userEvent.click(page.getByRole("button", { name: "Gestellfeld 1" }));
+  await userEvent.click(page.getByRole("button", { name: "Aufständerung 1" }));
 
   await expect
     .element(page.getByRole("group", { name: "Reihen" }).getByRole("radio", { name: "Einzeln" }))
@@ -75,7 +75,7 @@ test('on a phone "+" offers a rack field on the ground; one chosen is added and 
 
   const surroundings = page.getByRole("region", { name: "Zur Umgebung hinzufügen" });
 
-  await userEvent.click(surroundings.getByRole("button", { name: "Gestellfeld" }));
+  await userEvent.click(surroundings.getByRole("button", { name: "Aufständerung" }));
   await expect.element(surroundings).not.toBeInTheDocument();
 
   await userEvent.click(grip());

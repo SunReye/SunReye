@@ -525,16 +525,16 @@ What a roof face is covered with: tiles, slate, sheet metal, bitumen or glass; u
 _Avoid_: Roofing, material, Eindeckung
 
 **Rack field**:
-Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; it is moved, turned and sized as a whole, its modules are wired like any other and never moved one by one. German UI: Gestellfeld. Its rows cast shade, on each other and on what stands behind them; its frame casts none.
-_Avoid_: Ground mount, elevation, substructure, Aufständerung
+Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; it is moved, turned and sized as a whole, its modules are wired like any other and never moved one by one. German UI: Aufständerung. Its rows cast shade, on each other and on what stands behind them; its frame casts none.
+_Avoid_: Ground mount, elevation, substructure, Gestellfeld
 
 **Left-out place**:
 A place in a rack field's rows that holds no module: one deleted, or covered by what was put onto the field. It stays empty while the field is sized or its recipe changed, until brought back.
 _Avoid_: Gap, hole, missing module
 
 **Back to back**:
-A rack field's rows in pairs whose modules face away from each other, east and west of the field's azimuth, their top edges meeting.
-_Avoid_: East–west tent, ridge rows, Ost-West-Aufständerung
+A rack field's rows in pairs whose modules face away from each other, east and west of the field's azimuth, their top edges meeting. Switching a rack field to it sets its tilt to 10° and its row spacing to a pair's depth and a 30 cm maintenance gap; switching back restores 15° and the usual single spacing. German UI: Ost-West-Aufständerung (the option reads Ost-West).
+_Avoid_: East–west tent, ridge rows, Rücken an Rücken
 
 **Roof chimney**:
 An upright box standing on one roof face of a part; no module may stand on its footprint.
