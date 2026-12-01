@@ -2,8 +2,8 @@
 //! and where it lies, read in one place.
 
 use super::benchmark::house;
-use crate::modules::Carrier;
-use crate::modules::held::{self, Holder};
+use crate::modules::held::{self, Holder, Stands};
+use crate::modules::{Carrier, Side};
 use crate::roof::Roofs;
 use crate::{Id, document};
 
@@ -44,6 +44,23 @@ fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
         },
     };
     let on = |id, holder| (Id(id), holder, Id(13), Some(Id(26)), Id(88));
+    // The annex (#993): a railing row's field, then the rack field, which the fields precede.
+    let railing = Holder::Field {
+        id: Id(134),
+        carrier: Carrier::BalconyRailing {
+            part: Id(113),
+            balcony: Id(133),
+            side: Side::Front,
+        },
+    };
+    let rack = Holder::Rack {
+        id: Id(123),
+        stands: Stands::Face {
+            part: Id(113),
+            face: Id(122),
+        },
+    };
+    let annexed = |id, holder| (Id(id), holder, Id(112), Some(Id(113)), Id(88));
 
     assert_eq!(
         read,
@@ -55,6 +72,16 @@ fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
             on(94, south),
             on(103, west),
             on(104, west),
+            annexed(135, railing),
+            annexed(136, railing),
+            annexed(124, rack),
+            annexed(125, rack),
+            annexed(126, rack),
+            annexed(127, rack),
+            annexed(128, rack),
+            annexed(129, rack),
+            annexed(130, rack),
+            annexed(131, rack),
         ]
     );
 }

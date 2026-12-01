@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "nextId": 112,
+  "nextId": 138,
   "scene": {
     "buildings": [
       {
@@ -216,6 +216,95 @@
           "top": 2.5,
           "turn": 0.0
         }
+      },
+      {
+        "id": 112,
+        "points": [
+          { "id": 114, "x": -30.0, "z": 0.0 },
+          { "id": 115, "x": -30.0, "z": 8.0 },
+          { "id": 116, "x": -18.0, "z": 8.0 },
+          { "id": 117, "x": -18.0, "z": 0.0 }
+        ],
+        "edges": [
+          { "id": 118, "from": 114, "to": 115 },
+          { "id": 119, "from": 115, "to": 116 },
+          { "id": 120, "from": 116, "to": 117 },
+          { "id": 121, "from": 117, "to": 114 }
+        ],
+        "parts": [
+          {
+            "id": 113,
+            "wallLine": [
+              { "edge": 118, "overhang": 0.3 },
+              { "edge": 119, "overhang": 0.3 },
+              { "edge": 120, "overhang": 0.3 },
+              { "edge": 121, "overhang": 0.3 }
+            ],
+            "eaveHeight": 3.0,
+            "faces": [{ "id": 122, "pitch": 0.0, "height": 3.0 }]
+          }
+        ],
+        "recipe": {
+          "generator": "readyRoof",
+          "roof": "flachdach",
+          "corner": [-30.0, 0.0],
+          "width": 12.0,
+          "depth": 8.0,
+          "eaveHeight": 3.0,
+          "top": 7.0,
+          "turn": 0.0
+        },
+        "items": [
+          {
+            "kind": "roof",
+            "id": 123,
+            "part": 113,
+            "face": 122,
+            "centre": [-24.0, 4.0],
+            "object": {
+              "kind": "rackField",
+              "width": 4.6,
+              "length": 4.31,
+              "moduleType": 88,
+              "tilt": 15.0,
+              "spacing": 2.61,
+              "modules": [
+                [124, 125, 126, 127],
+                [128, 129, 130, 131]
+              ]
+            }
+          },
+          {
+            "kind": "wall",
+            "id": 133,
+            "part": 113,
+            "edge": 119,
+            "offset": 1.0,
+            "width": 3.0,
+            "object": { "kind": "balcony", "floor": 2.8, "depth": 1.2, "railing": 1.8 }
+          },
+          {
+            "kind": "wall",
+            "id": 137,
+            "part": 113,
+            "edge": 119,
+            "offset": 6.0,
+            "width": 3.0,
+            "object": { "kind": "balcony", "floor": 2.8, "depth": 1.2, "railing": 1.8 }
+          }
+        ],
+        "fields": [
+          {
+            "id": 134,
+            "carrier": { "kind": "balconyRailing", "part": 113, "balcony": 133, "side": "front" },
+            "moduleType": 88,
+            "orientation": "portrait",
+            "modules": [
+              { "id": 135, "at": [0.0, 0.0], "orientation": "portrait" },
+              { "id": 136, "at": [1.154, 0.0], "orientation": "portrait" }
+            ]
+          }
+        ]
       }
     ],
     "ground": [
@@ -321,6 +410,14 @@
         "loss": 0.0,
         "moduleType": 88,
         "modules": [93, 94]
+      },
+      {
+        "id": 132,
+        "name": "Gestell",
+        "device": 1,
+        "loss": 0.0,
+        "moduleType": 88,
+        "modules": [124, 125, 126, 127, 128, 129, 130, 131]
       }
     ],
     "acCircuits": [{ "id": 107, "name": "Dach West", "microInverters": [105] }]
