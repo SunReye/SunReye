@@ -78,30 +78,22 @@ const EQUIPMENT_WORDS = {
   grid: m.editor_kind_grid,
 } satisfies Record<EquipmentKind, () => string>;
 
-const isEquipment = (kind: string): kind is EquipmentKind => kind in EQUIPMENT_WORDS;
+/** What the inspector calls an element of each kind; the others are "other". */
+const KIND_WORDS = new Map<string, () => string>([
+  ["building", m.editor_kind_building],
+  ["opening", m.editor_kind_opening],
+  ["balcony", m.editor_balcony],
+  ["obstacle", m.editor_kind_obstacle],
+  ["groundSurface", m.editor_kind_ground_surface],
+  ["fence", m.editor_kind_fence],
+  ["carPlace", m.editor_kind_car_place],
+  ["part", m.editor_kind_part],
+  ["face", m.editor_kind_face],
+  ...Object.entries(EQUIPMENT_WORDS),
+]);
 
 /** What the inspector calls an element of `kind`. */
-export function kindWords(kind: Kind): string {
-  if (kind === "building") return m.editor_kind_building();
-
-  if (kind === "opening") return m.editor_kind_opening();
-
-  if (kind === "balcony") return m.editor_balcony();
-
-  if (kind === "obstacle") return m.editor_kind_obstacle();
-
-  if (kind === "groundSurface") return m.editor_kind_ground_surface();
-
-  if (kind === "fence") return m.editor_kind_fence();
-
-  if (kind === "carPlace") return m.editor_kind_car_place();
-
-  if (isEquipment(kind)) return EQUIPMENT_WORDS[kind]();
-
-  if (kind === "part") return m.editor_kind_part();
-
-  return kind === "face" ? m.editor_kind_face() : m.editor_kind_other();
-}
+export const kindWords = (kind: Kind): string => (KIND_WORDS.get(kind) ?? m.editor_kind_other)();
 
 export interface Titles {
   readonly title: string;
