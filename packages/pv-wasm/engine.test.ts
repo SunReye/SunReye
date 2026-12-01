@@ -186,3 +186,53 @@ test("a refusal is a reply of its code and ids, a broken call an error", () => {
   expect(frame(wasm.engine_save(0)).header).toEqual({ error: "no such engine" });
   expect(send(wasm.engine_apply, 99, RECTANGLE).header).toEqual({ error: "no such engine" });
 });
+
+/** Device 7's inverter on the rectangle's north wall, 1 m along from its east end. */
+const INVERTER = JSON.stringify({
+  op: "add",
+  object: { kind: "equipment", equipment: "inverter", device: 7 },
+  place: { part: 2, edge: 7, offset: 1 },
+});
+
+test("an engine handle hangs an inverter, slides it along its wall and saves it there", () => {
+  const engine = wasm.engine_open();
+
+  send(wasm.engine_apply, engine, RECTANGLE);
+
+  expect(send(wasm.engine_apply, engine, INVERTER).header).toMatchObject({
+    ok: { created: [12], meshes: [{ id: 12 }] },
+  });
+
+  // The wall runs west: a metre west is a metre further along it.
+  send(wasm.engine_apply, engine, JSON.stringify({ op: "move", ids: [12], offset: [-1, 0] }));
+
+  const { header } = frame(wasm.engine_save(engine));
+  const saved = header instanceof Object && "ok" in header ? String(header.ok) : "";
+
+  expect(JSON.parse(saved)).toMatchObject({
+    nextId: 13,
+    scene: {
+      buildings: [
+        {
+          items: [
+            {
+              kind: "wall",
+              id: 12,
+              part: 2,
+              edge: 7,
+              offset: 2,
+              object: { kind: "equipment", equipment: "inverter", device: 7 },
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  // What it saved loads in another handle and saves the same.
+  const other = wasm.engine_open();
+
+  send(wasm.engine_load, other, saved);
+
+  expect(frame(wasm.engine_save(other)).header).toEqual({ ok: saved });
+});
