@@ -56,6 +56,8 @@ export interface Offering {
   readonly middle: () => Flat | undefined;
   /** The plant's devices, each with the kinds of equipment it is. */
   readonly plant?: readonly PlantDevice[] | undefined;
+  /** Puts the Equipment level in force; none where the editor has no levels. */
+  readonly equipping?: (() => void) | undefined;
 }
 
 export class Offers {

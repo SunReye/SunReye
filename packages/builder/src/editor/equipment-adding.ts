@@ -3,7 +3,8 @@
 // kind that has no object yet in the first free place on a wall: the buildings' walls in their
 // order, and where none has room the free ground nearest the screen's middle; or a wall's menu, at
 // its wall spot (`equipment-spot.ts`), or in a filter that picks equipment the ground's menu, at
-// its ground spot. The new one is picked where the filter picks it. A kind joins by
+// its ground spot. The new one is picked, on the Equipment level where the filter in force picks
+// no equipment. A kind joins by
 // `EQUIPMENT_KINDS`, in `filter.ts`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { AddedPlace, Answer, Engine, Flat, Hit, Ray } from "@sunreye/scene";
@@ -49,6 +50,9 @@ export interface Equipments {
   readonly plant?: readonly PlantDevice[] | undefined;
   /** The ground under the screen's middle; none where the camera sees no ground there. */
   readonly middle: () => Flat | undefined;
+  /** Puts the Equipment level in force, whose filter picks every kind; none where the editor has
+   * no levels. */
+  readonly equipping?: (() => void) | undefined;
 }
 
 /** What lies flat on the ground: a right click on it strikes the ground spot too. */
@@ -188,7 +192,17 @@ export class EquipmentAdds {
 
     if ("refused" in answer) {
       if (menu !== undefined) picks.open(menu.at, refusedIn(menu, chosen, answer.refused.code));
-    } else if (taken && picks.filter.pickable.includes(offer.kind))
+
+      return;
+    }
+
+    if (!taken) return;
+
+    // Added where the filter picks no equipment, as from Dach's wall menu: the Equipment level
+    // takes over, so that the new one is picked.
+    if (!picks.filter.pickable.includes(offer.kind)) this.#reach.equipping?.();
+
+    if (picks.filter.pickable.includes(offer.kind))
       picks.take(answer.created.map((id) => ({ id, kind: offer.kind })));
   }
 

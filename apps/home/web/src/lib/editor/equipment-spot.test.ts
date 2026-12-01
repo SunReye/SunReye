@@ -126,7 +126,7 @@ test("in Select with no device left the menu says so and does not open empty; Da
   expect(menuOf(editor).map(({ action }) => action)).not.toContain("add.equipment");
 });
 
-test("in Select Dach's wall menu offers an equipment object after the openings while a device is left", () => {
+test("in Select Dach's wall menu offers an equipment object after the openings while a device is left, picked on the Equipment level", () => {
   const { editor, engine } = bench(bare(), { plant: ONE });
 
   clickAt(editor, ON_WALL, RIGHT);
@@ -137,6 +137,9 @@ test("in Select Dach's wall menu offers an equipment object after the openings w
 
   expect(saved(engine)).toContain('"equipment":"meter","device":9');
   expect(editor.view.wallSpot).toBeUndefined();
+  // Dach picks no equipment: the Equipment level opens with the new one picked (#979).
+  expect([editor.view.level, editor.view.filter]).toEqual(["equipment", "equipment"]);
+  expect(editor.view.selection).toEqual([HOUSE.first]);
 });
 
 test("in Select an undo or a click elsewhere forgets the spot", () => {
