@@ -1788,6 +1788,13 @@ export interface components {
              *     None in a layout stored before it.
              */
             document?: string | null;
+            /**
+             * @description Each scene string of the document by its scene id, to the id of the string it is: what
+             *     `pv.string.power` hangs on (ADR 34 *Two ids*, #985). None without a scene string.
+             */
+            sceneStrings?: {
+                [key: string]: number;
+            };
             strings: components["schemas"]["PvString"][];
             warnings: components["schemas"]["Warning"][];
         };

@@ -1868,6 +1868,20 @@
                   "null"
                 ]
               },
+              "sceneStrings": {
+                "additionalProperties": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "description": "Each scene string of the document by its scene id, to the id of the string it is: what\n`pv.string.power` hangs on (ADR 34 *Two ids*, #985). None without a scene string.",
+                "propertyNames": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "object"
+              },
               "strings": {
                 "items": {
                   "$ref": "#/components/schemas/PvString"

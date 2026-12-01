@@ -109,6 +109,13 @@ export interface components {
              *     None in a layout stored before it.
              */
             readonly document?: string | null;
+            /**
+             * @description Each scene string of the document by its scene id, to the id of the string it is: what
+             *     `pv.string.power` hangs on (ADR 34 *Two ids*, #985). None without a scene string.
+             */
+            readonly sceneStrings?: {
+                readonly [key: string]: number;
+            };
             readonly strings: readonly components["schemas"]["PvString"][];
             readonly warnings: readonly components["schemas"]["Warning"][];
         };
