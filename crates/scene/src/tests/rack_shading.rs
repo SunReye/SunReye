@@ -213,7 +213,7 @@ fn a_rack_field_on_the_ground_shades_as_one_on_a_roof_face_does() {
             [18.854, 0.474_745, 4.457_868],
         ]]
     );
-    assert!(faces(&shading, 13).is_empty());
+    assert_eq!(faces(&shading, 13), Vec::<Vec<[f64; 3]>>::new());
 
     // Its rows shade each other as the roof's do, and not once they stand apart.
     let near = strung_by_row(grounded(&recipe(2.0)));
