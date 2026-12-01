@@ -438,7 +438,7 @@ fn a_rack_field_resized_over_sixty_previews_stands_where_the_last_left_it() {
 }
 
 /// A Flachdach 60 m by 100 m, its face 11, with module type 12.
-fn wide() -> Engine {
+pub(super) fn wide() -> Engine {
     let mut engine = Engine::default();
 
     apply(

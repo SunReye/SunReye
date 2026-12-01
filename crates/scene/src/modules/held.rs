@@ -12,6 +12,7 @@ use super::{Carrier, GAP, ModuleField, ModuleType, Orientation, Sheet};
 use crate::Id;
 use crate::flat::Flat;
 use crate::items::Lying;
+use crate::items::pane::FIELD;
 use crate::items::rack::{Rack, Rows, Stance};
 use crate::roof::{Frame, Roofs};
 use crate::scene::{Building, RoofKind, Scene};
@@ -77,6 +78,19 @@ pub enum Lay<'s> {
 pub enum Laid {
     Sheet(Sheet),
     Rack(Rows, Frame),
+}
+
+impl Lay<'_> {
+    /// Metres over where it lies that a module is read for the plant. A racked module is read
+    /// where it is drawn (ADR 17), which is where it shades (ADR 35 *Racks*): a module read
+    /// under its own face would shade itself. One lying on a sheet is read on the sheet, until
+    /// the run reads it as drawn too (#994).
+    pub const fn lift(self) -> f64 {
+        match self {
+            Self::Sheet(_) => 0.0,
+            Self::Rack(_) => FIELD,
+        }
+    }
 }
 
 impl Laid {
@@ -300,6 +314,26 @@ impl<'a> Holding<'a> {
         }
     }
 
+    /// The faces its modules shade with (ADR 35 *Racks*), each under its module's id: an
+    /// allow-list by what holds them. A rack's modules shade as the tilted faces they are drawn
+    /// as; modules lying on a roof face or hanging on a railing cast no shade of their own.
+    pub fn shading(&self, roofs: &mut Roofs) -> Vec<(Id, Vec<[f64; 3]>)> {
+        match self.holder {
+            Holder::Field { .. } => Vec::new(),
+            Holder::Rack { .. } => {
+                let Some(laid) = self.laid(roofs) else {
+                    return Vec::new();
+                };
+                let lay = laid.lay();
+                let faces = self.modules().filter_map(|module| {
+                    Some((module.id, module.outline(lay, lay.lift())?.to_vec()))
+                });
+
+                faces.collect()
+            }
+        }
+    }
+
     /// What a module field's modules must fit on, with the modules there that `counted` takes,
     /// as [`Bed::of`] has it; none where its carrier is gone or stands upright, and for a rack
     /// field, whose modules stand by its rule.
@@ -353,6 +387,21 @@ impl Held<'_> {
             }
             Lay::Rack(rows) => rows.point([self.at[0] + across / 2.0, self.at[1]], up / 2.0, lift),
         })
+    }
+
+    /// Its four corners where `lay` has it, `lift` metres above: from its lower left,
+    /// counter-clockwise seen from its front. None where its type is gone.
+    pub fn outline(&self, lay: Lay<'_>, lift: f64) -> Option<[[f64; 3]; 4]> {
+        let corner = self.corner(lay, lift);
+        let [across, up] = self.sides(lay)?;
+        let by = |[x, y, z]: [f64; 3], [dx, dy, dz]: [f64; 3]| [x + dx, y + dy, z + dz];
+
+        Some([
+            corner,
+            by(corner, across),
+            by(by(corner, across), up),
+            by(corner, up),
+        ])
     }
 
     /// Its sides where `lay` has it, from its lower left corner, across and up: x, y, z each.
