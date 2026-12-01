@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use sunreye_catalogue::modules::Datasheet;
 
 use super::fit::Bed;
-use super::{Carrier, GAP, ModuleField, ModuleType, Orientation, Sheet};
+use super::{Carrier, ModuleField, ModuleType, Orientation, Sheet};
 use crate::Id;
 use crate::flat::Flat;
 use crate::items::Lying;
@@ -63,6 +63,8 @@ pub struct Held<'a> {
     /// rows and its row's back from its front.
     pub at: Flat,
     pub orientation: Orientation,
+    /// On a back-to-back rack's back row: it faces the rack's back, and `at` is its low edge.
+    pub back: bool,
     pub holding: Holding<'a>,
 }
 
@@ -236,14 +238,8 @@ impl<'a> Holding<'a> {
             id: module.id,
             at: module.at,
             orientation: module.orientation,
+            back: false,
             holding: self,
-        });
-        let pitch = rack.map_or([0.0; 2], |rack| {
-            let across = self
-                .datasheet
-                .map_or(0.0, |datasheet| super::laid(datasheet, rack.orientation)[0]);
-
-            [across + GAP, rack.spacing]
         });
         let racked = rack.into_iter().flat_map(move |rack| {
             let places = rack.modules.iter().enumerate().flat_map(|(row, ids)| {
@@ -252,11 +248,20 @@ impl<'a> Holding<'a> {
                     .filter_map(move |(column, &id)| Some((id?, [row, column])))
             });
 
-            places.map(move |(id, [row, column])| Held {
-                id,
-                at: [index(column) * pitch[0], index(row) * pitch[1]],
-                orientation: rack.orientation,
-                holding: self,
+            let stance = self.datasheet.map_or_else(Stance::default, |datasheet| {
+                Stance::of(datasheet, rack.orientation, rack.tilt)
+            });
+
+            places.map(move |(id, place)| {
+                let (at, back) = rack.place(stance, place);
+
+                Held {
+                    id,
+                    at,
+                    orientation: rack.orientation,
+                    back,
+                    holding: self,
+                }
             })
         });
 
@@ -303,9 +308,9 @@ impl<'a> Holding<'a> {
             (Source::Field(_), _) => Sheet::on(own, roof, face).map(Laid::Sheet),
             (Source::Rack(rack, centre), _) => {
                 let frame = Frame::on(own, roof, face)?;
-                let stance = Stance::of(self.datasheet?, rack.orientation, rack.tilt);
+                self.datasheet?;
 
-                Some(Laid::Rack(rack.rows(&frame, centre, stance), frame))
+                Some(Laid::Rack(rack.rows(&frame, centre), frame))
             }
         }
     }
@@ -321,11 +326,6 @@ impl<'a> Holding<'a> {
     }
 }
 
-/// `index` as a count of metres' steps.
-fn index(index: usize) -> f64 {
-    f64::from(u32::try_from(index).unwrap_or(u32::MAX))
-}
-
 impl Held<'_> {
     /// Metres it reaches across and up its sheet, or along its row and up its slope; none where
     /// its type is gone.
@@ -334,22 +334,24 @@ impl Held<'_> {
     }
 
     /// Its tilt and azimuth in degrees (ADR 17), where `lay`, its holding's, has it.
-    #[expect(
-        clippy::unused_self,
-        reason = "a module's plane is read here alone, whatever holds it (ADR 35)"
-    )]
     pub fn plane(&self, lay: Lay<'_>) -> (f64, f64) {
         match lay {
             Lay::Sheet(sheet) => sheet.plane(),
-            Lay::Rack(rows) => rows.plane(),
+            Lay::Rack(rows) => rows.plane(self.back),
         }
     }
 
-    /// Its lower left corner where `lay` has it, `lift` metres above: x, y, z.
+    /// Its lower left corner seen from its face where `lay` has it, `lift` metres above: x, y,
+    /// z. A back row's is its rack's right end.
     pub fn corner(&self, lay: Lay<'_>, lift: f64) -> [f64; 3] {
         match lay {
             Lay::Sheet(sheet) => sheet.point(self.at, lift),
-            Lay::Rack(rows) => rows.point(self.at, 0.0, lift),
+            Lay::Rack(rows) => {
+                let across = self.size().map_or(0.0, |[across, _]| across);
+                let right = if self.back { across } else { 0.0 };
+
+                rows.point([self.at[0] + right, self.at[1]], 0.0, lift, self.back)
+            }
         }
     }
 
@@ -361,7 +363,12 @@ impl Held<'_> {
             Lay::Sheet(sheet) => {
                 sheet.point([self.at[0] + across / 2.0, self.at[1] + up / 2.0], lift)
             }
-            Lay::Rack(rows) => rows.point([self.at[0] + across / 2.0, self.at[1]], up / 2.0, lift),
+            Lay::Rack(rows) => rows.point(
+                [self.at[0] + across / 2.0, self.at[1]],
+                up / 2.0,
+                lift,
+                self.back,
+            ),
         })
     }
 
@@ -375,7 +382,7 @@ impl Held<'_> {
 
                 [across.map(|at| at * size[0]), up.map(|at| at * size[1])]
             }
-            Lay::Rack(rows) => rows.sides(size),
+            Lay::Rack(rows) => rows.sides(size, self.back),
         })
     }
 }

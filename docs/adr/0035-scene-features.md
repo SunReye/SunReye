@@ -337,3 +337,6 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 ## Consequences
 
 The builder ships after 5.0.0 (ADR 1). The `pv` crate models every module, which also improves the forecast of plants entered by form. The default car keeps a real car's shape, without badge or name; its CC BY credit must stay on the About page. Inverter profiles gain their maximum DC input voltage. The dashboard loads three.js when a scene exists.
+
+**(amended 2026-12-01, #988)** What a rack field's recipe and life settled.
+- *Back to back.* Rows stand in pairs that make a tent along the rows: a pair's front row faces the field's azimuth, its back row the opposite way, its low edge two depths behind the front row's so their top edges meet. An east–west system is a field turned to face east. The spacing runs from one pair's front to the next's; the recipe makes 2 × (1 + ⌊(length − 2 depths) / spacing⌋) rows, stored row by row from the front as single rows are, a pair's back row after its front. Pairs closer than two depths are `rows_touch`. A back row module's lower left, seen from its face, is its east end seen from the field's front.

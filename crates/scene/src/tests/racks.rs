@@ -296,10 +296,10 @@ fn a_document_whose_rack_field_is_not_its_recipes_is_refused_on_load() {
         load("[[14,15,16,17],", "[[14,15,16],"),
         (Code::MalformedDocument, vec![Id(13)])
     );
-    // Back to back is not built yet.
+    // Back to back, pairs closer than their depth could not have been added.
     assert_eq!(
         load(r#""spacing":2.61,"#, r#""spacing":2.61,"backToBack":true,"#),
-        (Code::InvalidNumber, vec![Id(13)])
+        (Code::MalformedDocument, vec![Id(13)])
     );
     // Rows that touch could not have been added.
     assert_eq!(

@@ -544,7 +544,7 @@ fn racked_as_made(item: &Item, types: &[ModuleType]) -> bool {
     };
     let [columns, rows] = rack.counts(stance);
 
-    rack.spacing >= stance.depth
+    !rack.touches(stance)
         && !rack.crowded(stance)
         && rack.modules.len() == rows
         && rack.modules.iter().all(|row| row.len() == columns)
