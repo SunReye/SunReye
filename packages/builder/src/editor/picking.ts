@@ -75,6 +75,13 @@ export function outlinedIn(reading: Reading | undefined, ids: readonly Id[]): re
   return [...reading.meshes.keys(), ...modules].toSorted((a, b) => a - b);
 }
 
+/** The building `id` is, or its part's, where it is a building or a part. */
+const buildingOf = (
+  kind: Kind,
+  id: Id,
+  elementOf: (id: Id) => Element | undefined,
+): Id | undefined => (kind === "building" || kind === "part" ? elementOf(id)?.building : undefined);
+
 /** `selection` with the values `reading` holds for it, and a building's or part's building and
  * its name, from the elements `elementOf` gives. */
 export const inspectedOf = (
@@ -84,7 +91,7 @@ export const inspectedOf = (
 ): readonly Inspected[] =>
   selection.map(({ id, kind, side }) => {
     const values = reading?.derived.get(id);
-    const building = kind === "building" || kind === "part" ? elementOf(id)?.building : undefined;
+    const building = buildingOf(kind, id, elementOf);
     const name = building === undefined ? undefined : elementOf(building)?.name;
 
     return {

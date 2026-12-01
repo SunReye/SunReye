@@ -136,27 +136,28 @@ export function faceModulable(
     : [{ action: "fillFace" }];
 }
 
+/** The one face or railing side selected where the filter picks modules; none otherwise. */
+function selectedTarget({ picks }: Pick<Fills, "picks">): Target | undefined {
+  const [one, ...more] = picks.shown.inspected;
+
+  if (!picks.filter.pickable.includes("module") || more.length > 0) return undefined;
+
+  if (one?.kind === "face") return { face: one.id };
+
+  return one?.kind === "railing" && one.side !== undefined
+    ? { face: one.id, side: one.side }
+    : undefined;
+}
+
 /** What is acted on: where a `menu`'s right click struck, a roof face, else the one face or
  * railing side selected where the filter picks modules. */
 export function faceActedOn(
   menu: Menu | undefined,
-  { picks }: Pick<Fills, "picks">,
+  fills: Pick<Fills, "picks">,
 ): Target | undefined {
-  const [one, ...more] = picks.shown.inspected;
+  const spot = fills.picks.shown.faceSpot;
 
-  const selected =
-    picks.filter.pickable.includes("module") && more.length === 0 && one !== undefined
-      ? one
-      : undefined;
-
-  if (menu !== undefined && picks.shown.faceSpot !== undefined)
-    return { face: picks.shown.faceSpot.face };
-
-  if (selected?.kind === "face") return { face: selected.id };
-
-  return selected?.kind === "railing" && selected.side !== undefined
-    ? { face: selected.id, side: selected.side }
-    : undefined;
+  return menu !== undefined && spot !== undefined ? { face: spot.face } : selectedTarget(fills);
 }
 
 /** Fills the face or railing side acted on by `laying`, or clears it, as one undo step. */
