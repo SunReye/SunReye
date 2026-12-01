@@ -3,8 +3,10 @@ use std::iter::Peekable;
 use serde::Deserialize;
 use sunreye_pv::{Unwired, cut_strings};
 
+use super::lay_row::Target;
 use crate::devices::{self, Kind};
 use crate::draft::Draft;
+use crate::modules::Side;
 use crate::modules::held;
 use crate::modules::serpentine::serpentine;
 use crate::scene::Scene;
@@ -21,7 +23,11 @@ use crate::{Code, Id, Refusal, modules};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AutoString {
+    /// A roof face; with `side`, a balcony.
     pub face: Id,
+    /// The side of the balcony's railing wired.
+    #[serde(default)]
+    pub side: Option<Side>,
 }
 
 /// One field's unwired modules in wiring order, and the type they are of.
@@ -32,10 +38,11 @@ struct Run {
 
 impl AutoString {
     pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
-        let runs = self.runs(draft.scene)?;
+        let target = Target::of(self.face, self.side);
+        let runs = Self::runs(draft.scene, target)?;
         let refuse = |code| Refusal {
             code,
-            ids: vec![self.face],
+            ids: vec![target.element()],
         };
 
         if runs.is_empty() {
@@ -81,17 +88,15 @@ impl AutoString {
         Ok(())
     }
 
-    /// Each field on the face that holds unwired modules, as a run.
-    fn runs(&self, scene: &Scene) -> Result<Vec<Run>, Refusal> {
-        let found = scene.buildings.iter().find_map(|building| {
-            let part = building.parts.iter().find(|part| part.roofed(self.face))?;
-
-            Some((building, part.id))
-        });
-        let (building, part) =
-            found.ok_or_else(|| Refusal::missing(scene.ids().contains(&self.face), self.face))?;
-        let fields = held::of(building, &scene.module_types)
-            .filter(|holding| holding.carried_by() == [part, self.face]);
+    /// Each field on the target that holds unwired modules, as a run.
+    fn runs(scene: &Scene, target: Target) -> Result<Vec<Run>, Refusal> {
+        let (at, carrier) = target.located(scene)?;
+        let building = scene
+            .buildings
+            .get(at)
+            .ok_or(Refusal::of(Code::UnknownId))?;
+        let fields =
+            held::of(building, &scene.module_types).filter(|holding| holding.lies_on(carrier));
         let runs = fields.map(|holding| {
             let unwired = serpentine(holding, |module| {
                 strings::of(scene, module).is_none()

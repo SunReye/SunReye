@@ -49,6 +49,8 @@ export interface Shell extends Saving {
   readonly fill?: NonNullable<Offers["fill"]>;
   /** The one module selected: its string and those it may join. */
   readonly restring?: Restring;
+  /** The one module field selected: what it lies on, a roof face or a railing side. */
+  readonly lies?: FaceCount;
   /** What new modules are laid by: a face's without a field, and Fill face's rules. */
   readonly laying: Offers["laying"];
   /** The roof faces of the modules a refused Save named, each with how many. */
@@ -124,11 +126,28 @@ export function restringOf(
   return { strings: joined, ...(module.string !== undefined && { string: module.string }) };
 }
 
-/** The roof faces of the modules a refused Save named, each with how many, as `misplaced`;
- * nothing where it named none. */
-export const misplacedOf = (
+/** Where modules lie, as the view names it. */
+export interface Places {
+  readonly misplaced?: readonly FaceCount[];
+  readonly lies?: FaceCount;
+}
+
+/** Where modules lie that the view names: the roof faces and railing sides of the modules a
+ * refused Save named, each with how many, as `misplaced`, and what the one module field
+ * `inspected` lies on, as `lies`; each only where there is any. */
+export function placesOf(
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
   unkept: Unkept | undefined,
-): { readonly misplaced?: readonly FaceCount[] } =>
-  unkept?.modules === undefined ? {} : { misplaced: facesOf(engine, elements, unkept.modules) };
+  inspected: readonly Inspected[],
+): Places {
+  const [one, ...more] = inspected;
+  const field = one?.values?.kind === "moduleField" && more.length === 0 ? one.id : undefined;
+  const modules = elements.flatMap(({ id, field: of }) => (of === field ? [id] : []));
+  const [lies] = field === undefined ? [] : facesOf(engine, elements, modules);
+
+  return {
+    ...(unkept?.modules !== undefined && { misplaced: facesOf(engine, elements, unkept.modules) }),
+    ...(lies !== undefined && { lies }),
+  };
+}

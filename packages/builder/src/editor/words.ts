@@ -1,6 +1,7 @@
 // The editor's words for why something is refused or warned of (#908 *Refusal codes*): every
 // code of the engine, and the editor's own, in German and English.
 import { m } from "../paraglide/messages.js";
+import type { RailingSide } from "@sunreye/scene";
 import type { Locale } from "../paraglide/runtime.js";
 import type { Why } from "./menu.ts";
 import type { Unkept } from "./session.ts";
@@ -45,6 +46,7 @@ const WORDS = {
   nothing_to_redo: m.editor_refusal_nothing_to_redo,
   nothing_to_undo: m.editor_refusal_nothing_to_undo,
   off_face: m.editor_refusal_off_face,
+  off_railing: m.editor_refusal_off_railing,
   open_part: m.editor_refusal_open_part,
   other_operation: m.editor_refusal_other_operation,
   overhang_shrunk: m.editor_refusal_overhang_shrunk,
@@ -83,12 +85,38 @@ export function unkeptWords(
 
   if (misplaced !== undefined && misplaced.length > 0) {
     const count = misplaced.reduce((sum, { modules }) => sum + modules, 0);
+
+    if (misplaced.some(({ side }) => side !== undefined)) {
+      const places = misplaced.map((place) => placeWords(place, locale)).join(", ");
+
+      return m.editor_save_misplaced_places({ count, places }, options);
+    }
+
     const faces = misplaced.map(({ number }) => number).join(", ");
 
     return m.editor_save_misplaced({ count, faces }, options);
   }
 
   return problem === undefined ? m.editor_save_lost({}, options) : refusal(problem);
+}
+
+const SIDES = {
+  front: m.editor_railing_front,
+  left: m.editor_railing_left,
+  right: m.editor_railing_right,
+} satisfies Record<RailingSide, typeof m.editor_railing_front>;
+
+/** Where a field lies, by its number among its building's roof faces or balconies, as the Save's
+ * refusal and the inspector say it: a roof face, or a side of a balcony's railing. */
+export function placeWords(
+  { number, side }: Pick<FaceCount, "number" | "side">,
+  locale?: Locale,
+): string {
+  const options = locale === undefined ? {} : { locale };
+
+  return side === undefined
+    ? m.editor_place_face({ number }, options)
+    : m.editor_place_railing({ number, side: SIDES[side]({}, options) }, options);
 }
 
 /** A module's orientations as the inspector offers them, in the language spoken now. */

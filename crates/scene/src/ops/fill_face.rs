@@ -1,9 +1,9 @@
 use serde::Deserialize;
 
-use super::lay_row::joined;
+use super::lay_row::{Target, joined};
 use crate::draft::Draft;
 use crate::modules::filling::{FillRules, filled};
-use crate::modules::{Module, Orientation};
+use crate::modules::{Module, Orientation, Side};
 use crate::{Code, Id, Refusal};
 
 /// Fills a roof face's free roof (ADR 35), row by row from the lower left by default, joining its
@@ -11,8 +11,11 @@ use crate::{Code, Id, Refusal};
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FillFace {
-    /// A roof face, or a fixed one.
+    /// A roof face, or a fixed one; with `side`, a balcony.
     pub face: Id,
+    /// The side of the balcony's railing filled with one row.
+    #[serde(default)]
+    pub side: Option<Side>,
     #[serde(default)]
     pub rules: FillRules,
     /// None: the field's, else portrait.
@@ -26,9 +29,11 @@ impl FillFace {
             return Err(Refusal::of(Code::InvalidNumber));
         }
 
+        let target = Target::of(self.face, self.side);
+
         joined(
             draft,
-            self.face,
+            target,
             self.orientation,
             |bed, (size, orientation), id| {
                 let laid: Vec<Module> = filled(&bed, size, self.rules)
@@ -43,7 +48,7 @@ impl FillFace {
                 if laid.is_empty() {
                     return Err(Refusal {
                         code: Code::NoRoom,
-                        ids: vec![self.face],
+                        ids: vec![target.element()],
                     });
                 }
 

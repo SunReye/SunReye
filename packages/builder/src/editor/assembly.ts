@@ -3,7 +3,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's parts change in place. */
 import { Drag } from "./drag.ts";
 import { Labels } from "./labels.ts";
-import type { Desk } from "./mode.ts";
+import { railingOf, type Desk } from "./mode.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
 import { Steps } from "./steps.ts";
@@ -84,7 +84,7 @@ export function deskOf(
     reads: engine,
     known: picks.known,
     string: surfaces.listing.stringing.picked,
-    orientationOn: (face) => surfaces.adding.orientationOn(face),
+    orientationOn: (face, side) => surfaces.adding.orientationOn(face, side),
     drag,
     now,
     filter: picks.filter,
@@ -108,6 +108,7 @@ export function deskOf(
       picks.hover(ray);
     },
     selection: picks.selected,
+    railing: railingOf(picks.shown.inspected),
     grip: published.parts.grip,
     handles: published.view.handles,
   };

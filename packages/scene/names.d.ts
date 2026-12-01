@@ -167,9 +167,22 @@ export type GroundHandle =
 /** Which way a module lies: portrait with its long side up the slope, landscape across it. */
 export type Orientation = "portrait" | "landscape";
 
-/** What a module field lies on: a roof face of a part. */
-export interface Carrier {
-  readonly kind: "roofFace";
-  readonly part: Id;
-  readonly face: Id;
-}
+/** A side of a balcony's railing, seen from outside: its front out from the wall, its left and
+ * its right where the wall runs to the left and to the right. */
+export type RailingSide = "front" | "left" | "right";
+
+/** What a module field lies on: a roof face of a part, or one side of a balcony's railing
+ * (`balcony`, a wall item of `part`). A build before railing fields refuses a document with one
+ * (`malformed_document`); one with roof-face fields only loads unchanged. */
+export type Carrier =
+  | {
+      readonly kind: "roofFace";
+      readonly part: Id;
+      readonly face: Id;
+    }
+  | {
+      readonly kind: "balconyRailing";
+      readonly part: Id;
+      readonly balcony: Id;
+      readonly side: RailingSide;
+    };

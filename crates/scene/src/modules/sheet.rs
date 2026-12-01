@@ -8,12 +8,34 @@ use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Part};
 
 pub struct Sheet {
-    pub frame: Frame,
-    /// The plan position of the outline's lower left, across and up.
-    origin: Flat,
+    surface: Surface,
     /// The outline's edges, each from and to, on the sheet: the pieces' sides no other piece
     /// shares.
     pub outline: Vec<[Flat; 2]>,
+}
+
+enum Surface {
+    Roof {
+        frame: Frame,
+        /// The plan position of the outline's lower left, across and up.
+        origin: Flat,
+    },
+    Upright(Upright),
+}
+
+/// A railing side as modules hang on it (ADR 35): a vertical rectangle, across running along it
+/// seen from outside, to the right, and up running straight up from the balcony's floor.
+pub struct Upright {
+    /// The plan position across 0 lies at, x and z.
+    pub from: Flat,
+    /// The level direction across runs, one long.
+    pub across: Flat,
+    /// The level direction out of the railing, one long: across × up.
+    pub out: Flat,
+    /// The height of the balcony's floor, where up is 0.
+    pub base: f64,
+    /// Metres the side runs across, and up from its floor.
+    pub size: Flat,
 }
 
 impl Sheet {
@@ -38,12 +60,11 @@ impl Sheet {
         });
         let origin = frame.place(corner, [low_across, low_up * frame.flattening()]);
         let mut sheet = Self {
-            frame,
-            origin,
+            surface: Surface::Roof { frame, origin },
             outline: Vec::new(),
         };
 
-        sheet.outline = outline(sheet.frame.pieces())
+        sheet.outline = outline(sheet.frame()?.pieces())
             .into_iter()
             .map(|ends| ends.map(|at| sheet.at(at)))
             .collect();
@@ -51,24 +72,108 @@ impl Sheet {
         Some(sheet)
     }
 
-    /// Where the plan position `at` lies on the sheet.
-    pub fn at(&self, at: Flat) -> Flat {
-        let [across, up] = self.frame.local(self.origin, at);
+    /// The sheet of a railing side, `size` across and up its outline's lower left.
+    pub fn upright(upright: Upright) -> Self {
+        let [across, up] = upright.size;
 
-        [across, up / self.frame.flattening()]
+        Self {
+            outline: vec![
+                [[0.0, 0.0], [across, 0.0]],
+                [[across, 0.0], [across, up]],
+                [[across, up], [0.0, up]],
+                [[0.0, up], [0.0, 0.0]],
+            ],
+            surface: Surface::Upright(upright),
+        }
+    }
+
+    /// The roof face's frame; none for a railing side.
+    pub const fn frame(&self) -> Option<&Frame> {
+        match &self.surface {
+            Surface::Roof { frame, .. } => Some(frame),
+            Surface::Upright(_) => None,
+        }
+    }
+
+    /// The railing side's own; none for a roof face.
+    pub const fn upright_of(&self) -> Option<&Upright> {
+        match &self.surface {
+            Surface::Roof { .. } => None,
+            Surface::Upright(upright) => Some(upright),
+        }
+    }
+
+    /// Where the plan position `at` lies on the sheet; on a railing side, along it, at its
+    /// floor.
+    pub fn at(&self, at: Flat) -> Flat {
+        match &self.surface {
+            Surface::Roof { frame, origin } => {
+                let [across, up] = frame.local(*origin, at);
+
+                [across, up / frame.flattening()]
+            }
+            Surface::Upright(upright) => [along(upright, at), 0.0],
+        }
     }
 
     /// The plan position of the sheet's `at`.
     pub fn plan(&self, [across, up]: Flat) -> Flat {
-        self.frame
-            .place(self.origin, [across, up * self.frame.flattening()])
+        match &self.surface {
+            Surface::Roof { frame, origin } => {
+                frame.place(*origin, [across, up * frame.flattening()])
+            }
+            Surface::Upright(upright) => [
+                upright.from[0] + across * upright.across[0],
+                upright.from[1] + across * upright.across[1],
+            ],
+        }
     }
 
-    /// The point on the roof of the sheet's `at`, `lift` metres above it: x, y, z.
-    pub fn point(&self, at: Flat, lift: f64) -> [f64; 3] {
-        let [x, z] = self.plan(at);
+    /// Where a press at the plan position `at` puts the middle of a module `size` across and up:
+    /// on a roof face where it is pressed; on a railing side along it, its lower edge at the
+    /// floor.
+    pub fn pressed(&self, at: Flat, size: Flat) -> Flat {
+        match &self.surface {
+            Surface::Roof { .. } => self.at(at),
+            Surface::Upright(upright) => [along(upright, at), size[1] / 2.0],
+        }
+    }
 
-        [x, self.frame.height([x, z]) + lift, z]
+    /// Where the place `at` lies on the sheet after a move by the plan offset `by`: on a
+    /// railing side along it alone, never off it.
+    pub fn moved(&self, at: Flat, by: Flat) -> Flat {
+        match &self.surface {
+            Surface::Roof { .. } => {
+                let [plan_x, plan_z] = self.plan(at);
+
+                self.at([plan_x + by[0], plan_z + by[1]])
+            }
+            Surface::Upright(upright) => [
+                at[0] + by[0] * upright.across[0] + by[1] * upright.across[1],
+                at[1],
+            ],
+        }
+    }
+
+    /// The point on the sheet's `at`, `lift` metres off it: above a roof face, out from a
+    /// railing side. x, y, z.
+    pub fn point(&self, at: Flat, lift: f64) -> [f64; 3] {
+        match &self.surface {
+            Surface::Roof { frame, .. } => {
+                let [x, z] = self.plan(at);
+
+                [x, frame.height([x, z]) + lift, z]
+            }
+            Surface::Upright(upright) => {
+                let [x, z] = self.plan(at);
+
+                [
+                    lift.mul_add(upright.out[0], x),
+                    upright.base + at[1],
+                    lift.mul_add(upright.out[1], z),
+                ]
+            }
+        }
     }
 
     /// A metre across and a metre up the sheet, on the roof: x, y, z.
@@ -81,6 +186,24 @@ impl Sheet {
 
         [way([1.0, 0.0]), way([0.0, 1.0])]
     }
+
+    /// The sheet's tilt and azimuth in degrees (ADR 17): a roof face's; a railing side's 90 and
+    /// the way it faces, 0 south, −90 east, 90 west.
+    pub fn plane(&self) -> (f64, f64) {
+        match &self.surface {
+            Surface::Roof { frame, .. } => frame.plane(),
+            Surface::Upright(upright) => {
+                let [x, z] = upright.out;
+
+                (90.0, (-x).atan2(z).to_degrees() + 0.0)
+            }
+        }
+    }
+}
+
+/// How far along `upright` the plan position `at` lies.
+fn along(upright: &Upright, at: Flat) -> f64 {
+    (at[0] - upright.from[0]) * upright.across[0] + (at[1] - upright.from[1]) * upright.across[1]
 }
 
 /// The sides of the convex `pieces` that no other piece runs back along: the outline of what

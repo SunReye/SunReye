@@ -519,6 +519,9 @@ pub enum Code {
     OtherOperation,
     /// A dormer or a roof item would not lie wholly on its face, or its face is gone.
     OffFace,
+    /// A module would reach past the ends or over the top of the railing side it hangs on, or
+    /// its balcony or railing is gone.
+    OffRailing,
     /// A warning: a part narrower than its overhangs took them shrunk to fit.
     OverhangShrunk,
     /// An opening would share wall with another, or a balcony's slab cross one.

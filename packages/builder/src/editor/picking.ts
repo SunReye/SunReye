@@ -8,6 +8,7 @@ import type {
   Hit,
   Id,
   Notice,
+  RailingSide,
   Reading,
   WallSpot,
 } from "@sunreye/scene";
@@ -25,6 +26,8 @@ export interface Outline {
 export interface Inspected {
   readonly id: Id;
   readonly kind: Kind;
+  /** A railing: the side of its balcony's, whose values it shows. */
+  readonly side?: RailingSide;
   /** The engine's values; a building has none of its own. */
   readonly values?: Derived;
   /** The building it is, or a part's building: the one whose name it shows. */
@@ -79,7 +82,7 @@ export const inspectedOf = (
   reading: Reading | undefined,
   elementOf: (id: Id) => Element | undefined,
 ): readonly Inspected[] =>
-  selection.map(({ id, kind }) => {
+  selection.map(({ id, kind, side }) => {
     const values = reading?.derived.get(id);
     const building = kind === "building" || kind === "part" ? elementOf(id)?.building : undefined;
     const name = building === undefined ? undefined : elementOf(building)?.name;
@@ -87,6 +90,7 @@ export const inspectedOf = (
     return {
       id,
       kind,
+      ...(side !== undefined && { side }),
       ...(values !== undefined && { values }),
       ...(building !== undefined && { building }),
       ...(name !== undefined && { name }),

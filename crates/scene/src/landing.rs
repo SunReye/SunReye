@@ -5,20 +5,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::items::pane::FIELD;
-use crate::modules::Orientation;
 use crate::modules::fit::{Bed, area};
 use crate::modules::held;
 use crate::modules::laying;
-use crate::ops::{roofed, typed};
+use crate::modules::{Orientation, Side};
+use crate::ops::{Target, typed};
 use crate::scene::Scene;
 use crate::{Code, Id, Refusal};
 
-/// A place on a roof face to land a module at.
+/// A place on a roof face or a railing side to land a module at.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Landing {
-    /// A roof face, or a fixed one.
+    /// A roof face, or a fixed one; with `side`, a balcony.
     pub face: Id,
+    /// The side of the balcony's railing the module would hang on.
+    #[serde(default)]
+    pub side: Option<Side>,
     /// Where the pointer is, x and z, seen from above.
     pub at: Flat,
     /// None: the field's, else portrait.
@@ -49,22 +52,18 @@ pub fn landed(scene: &Scene, landing: &Landing) -> Result<Landed, Refusal> {
         return Err(Refusal::of(Code::InvalidNumber));
     }
 
-    let face = landing.face;
-    let (at, part) = roofed(scene, face)?;
+    let target = Target::of(landing.face, landing.side);
+    let (at, carrier) = target.located(scene)?;
     let building = scene
         .buildings
         .get(at)
         .ok_or(Refusal::of(Code::UnknownId))?;
-    let field = held::of(building, &scene.module_types)
-        .find(|holding| holding.carried_by() == [part, face]);
+    let field = held::of(building, &scene.module_types).find(|holding| holding.lies_on(carrier));
     let (_, size, _) = typed(scene, field, landing.orientation)?;
     let bed =
-        Bed::of(building, (part, face), &scene.module_types, |_| true).ok_or_else(|| Refusal {
-            code: Code::OffFace,
-            ids: vec![face],
-        })?;
+        Bed::on(building, carrier, &scene.module_types, |_| true).ok_or_else(|| target.gone())?;
     let others: Vec<_> = bed.modules.iter().map(|&(_, area)| area).collect();
-    let pressed = bed.sheet.at(landing.at);
+    let pressed = bed.sheet.pressed(landing.at, size);
     let corner = laying::row(pressed, pressed, size, &others)
         .first()
         .copied()

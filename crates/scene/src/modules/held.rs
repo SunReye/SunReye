@@ -96,29 +96,35 @@ impl<'a> Holding<'a> {
     pub const fn part(&self) -> Id {
         match self.holder {
             Holder::Field {
-                carrier: Carrier::RoofFace { part, .. },
+                carrier: Carrier::RoofFace { part, .. } | Carrier::BalconyRailing { part, .. },
                 ..
             } => part,
         }
     }
 
-    /// The element that carries it, as a refusal names it: its roof face.
+    /// The element that carries it, as a refusal names it: its roof face, or its balcony.
     pub const fn carrier(&self) -> Id {
         match self.holder {
             Holder::Field {
                 carrier: Carrier::RoofFace { face, .. },
                 ..
             } => face,
+            Holder::Field {
+                carrier: Carrier::BalconyRailing { balcony, .. },
+                ..
+            } => balcony,
         }
     }
 
-    /// The ids its carrier names.
+    /// The ids its carrier names: a railing's three sides name one balcony.
     pub const fn carried_by(&self) -> [Id; 2] {
+        [self.part(), self.carrier()]
+    }
+
+    /// Whether `carrier` is what carries it.
+    pub fn lies_on(&self, carrier: Carrier) -> bool {
         match self.holder {
-            Holder::Field {
-                carrier: Carrier::RoofFace { part, face },
-                ..
-            } => [part, face],
+            Holder::Field { carrier: own, .. } => own == carrier,
         }
     }
 
@@ -149,6 +155,19 @@ impl<'a> Holding<'a> {
 
                 Sheet::on(part, roofs.of(self.of, part), face)
             }
+            Holder::Field {
+                carrier:
+                    Carrier::BalconyRailing {
+                        part,
+                        balcony,
+                        side,
+                    },
+                ..
+            } => {
+                let own = self.of.parts.iter().find(|own| own.id == part)?;
+
+                super::railing::sheet(self.of, roofs.of(self.of, own), (part, balcony, side))
+            }
         }
     }
 
@@ -156,10 +175,7 @@ impl<'a> Holding<'a> {
     /// [`Bed::of`] has it; none where its carrier is gone or stands upright.
     pub fn bed(&self, types: &[ModuleType], counted: impl Fn(Id) -> bool) -> Option<Bed> {
         match self.holder {
-            Holder::Field {
-                carrier: Carrier::RoofFace { part, face },
-                ..
-            } => Bed::of(self.of, (part, face), types, counted),
+            Holder::Field { carrier, .. } => Bed::on(self.of, carrier, types, counted),
         }
     }
 }
@@ -176,7 +192,7 @@ impl Held<'_> {
         reason = "a module's plane is read here alone, whatever holds it (ADR 35)"
     )]
     pub fn plane(&self, sheet: &Sheet) -> (f64, f64) {
-        sheet.frame.plane()
+        sheet.plane()
     }
 
     /// Its lower left corner on `sheet`, `lift` metres above it: x, y, z.

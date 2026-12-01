@@ -83,6 +83,7 @@ const KIND_WORDS = new Map<Kind, () => string>([
   ["building", m.editor_kind_building],
   ["opening", m.editor_kind_opening],
   ["balcony", m.editor_balcony],
+  ["railing", m.editor_kind_railing],
   ["obstacle", m.editor_kind_obstacle],
   ["groundSurface", m.editor_kind_ground_surface],
   ["fence", m.editor_kind_fence],

@@ -4,7 +4,7 @@
 
 import type { Datasheet, MicroInverterType, OptimizerType } from "./schema.d.ts";
 import type { Position } from "./engine.d.ts";
-import type { Carrier, Id, Orientation } from "./names.d.ts";
+import type { Carrier, Id, Orientation, RailingSide } from "./names.d.ts";
 
 /** A type copied by value into the document: a module, optimizer or micro-inverter type, from the
  * core's library or the catalogue, or typed by hand. One a datasheet would not print is refused
@@ -44,8 +44,11 @@ export interface Attach {
  * a refused preview keeps the last valid row. */
 export interface LayRow {
   readonly op: "layRow";
-  /** A roof face, or a fixed one. */
+  /** A roof face, or a fixed one; with `side`, a balcony. */
   readonly face: Id;
+  /** The side of the balcony's railing the row hangs on, one row from its floor. A module too
+   * tall or past the side's ends, or no railing, is `off_railing`; no balcony, `wrong_kind`. */
+  readonly side?: RailingSide;
   /** Where the drag began and where it is, x and z, seen from above. */
   readonly start: readonly [number, number];
   readonly end: readonly [number, number];
@@ -86,8 +89,10 @@ export interface FillRules {
  * setback is never crossed. Refused where no module fits (`no_room`, the face). */
 export interface FillFace {
   readonly op: "fillFace";
-  /** A roof face, or a fixed one. */
+  /** A roof face, or a fixed one; with `side`, a balcony. */
   readonly face: Id;
+  /** The side of the balcony's railing filled with one row; `no_room` names the balcony. */
+  readonly side?: RailingSide;
   readonly rules?: FillRules;
   /** None: the face's field's, else portrait. */
   readonly orientation?: Orientation;
@@ -139,8 +144,10 @@ export interface Unwire {
  * `no_free_input` for a field the inputs did not reach. */
 export interface AutoString {
   readonly op: "autoString";
-  /** A roof face, or a fixed one. */
+  /** A roof face, or a fixed one; with `side`, a balcony. */
   readonly face: Id;
+  /** The side of the balcony's railing whose field is wired, as a roof face's is. */
+  readonly side?: RailingSide;
 }
 
 export type ModuleOperation =
@@ -213,7 +220,7 @@ export interface ModuleFieldValues {
   readonly moduleType: Id;
   /** The orientation a new module takes. */
   readonly orientation: Orientation;
-  /** Its carrier is gone. */
+  /** Its carrier is gone: its roof face, or its balcony, its wall or its railing. */
   readonly needsNewPlace: boolean;
 }
 
