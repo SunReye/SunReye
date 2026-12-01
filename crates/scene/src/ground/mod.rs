@@ -18,7 +18,7 @@ pub use car_place::{Car, CarPlace, Sized as CarPlaceSized, digest};
 pub use equipment::GroundEquipment;
 pub use fence::{Fence, FenceFinish, Sized as FenceSized};
 pub use free::nearest;
-pub use grid::{others, settled, stays};
+pub use grid::{others, settled, stays, taken};
 pub use obstacle::{Crown, Obstacle, ObstacleKind, Size, Sized};
 pub use surface::{Sized as SurfaceSized, Surface, SurfaceFinish};
 

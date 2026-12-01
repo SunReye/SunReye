@@ -88,6 +88,19 @@ fn a_document_saved_before_loads_unchanged_and_shows_one() {
 }
 
 #[test]
+fn a_document_giving_another_object_its_id_is_refused() {
+    let (engine, _) = placed(ReadyRoof::Satteldach);
+    let document = engine.save().unwrap();
+    let taken = document.replacen(r#""id":1,"#, r#""id":0,"#, 1);
+
+    assert_ne!(taken, document);
+    assert_eq!(
+        Engine::default().load(&taken).unwrap_err().code,
+        Code::DuplicateId
+    );
+}
+
+#[test]
 fn until_moved_it_follows_its_building_and_once_moved_or_turned_its_place_is_stored() {
     let (mut engine, _) = placed(ReadyRoof::Satteldach);
     let before = middle(&engine);

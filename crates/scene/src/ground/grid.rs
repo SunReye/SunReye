@@ -3,6 +3,7 @@
 //! nearest its first building and nothing stores it; after every step it is stood again where
 //! what it stands by changed.
 
+use super::equipment::GRID;
 use super::{GroundEquipment, OnGround, lot, nearest};
 use crate::scene::Scene;
 use crate::{Code, Id, Refusal};
@@ -28,6 +29,18 @@ pub fn stays(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
             ids: named,
         })
     }
+}
+
+/// The grid object's id where something else holds it in a stored `scene`: the engine stands the
+/// grid object there.
+pub fn taken(scene: &Scene) -> Option<Id> {
+    let holders = scene.ids().into_iter().filter(|id| *id == GRID).count();
+    let grids = scene
+        .ground
+        .iter()
+        .filter(|on| is_grid(on) && on.id() == GRID);
+
+    (holders > grids.count()).then_some(GRID)
 }
 
 /// `ids` without the grid object's: what a copy of them takes (ADR 34).

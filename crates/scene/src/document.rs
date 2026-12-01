@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::devices::{Datasheet, Kind};
-use crate::ground::OnGround;
+use crate::ground::{self, OnGround};
 use crate::items::{self, lying};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
 use crate::strings;
@@ -90,6 +90,7 @@ pub fn load(text: &str) -> Result<(Scene, u64, Option<String>), Refusal> {
 /// Refuses a document that does not hold together.
 fn sound(document: &Document) -> Result<(), Refusal> {
     refuse(Code::DuplicateId, twice(&document.scene.ids()))?;
+    refuse(Code::DuplicateId, ground::taken(&document.scene))?;
     refuse(
         Code::IdBeyondCounter,
         document
