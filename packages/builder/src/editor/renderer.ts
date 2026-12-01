@@ -11,8 +11,8 @@ import { frameOf, type Canvas } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
-import type { Look } from "./looks.ts";
-import { Marks } from "./marks.ts";
+import { FlowDraw } from "./flow-draw.ts";
+import { Marks, type Look } from "./marks.ts";
 import { Model } from "./model.ts";
 import { Parking, type Garaged } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
@@ -27,6 +27,9 @@ export class Renderer {
   readonly #model = new Model();
   readonly #handles = new Handles();
   readonly #drawings = new Drawings();
+  /** The flow lines, drawn in the editor only: the dashboard moves its own (#985). */
+  readonly #flows = new FlowDraw();
+  readonly #edited: boolean;
   readonly #marks = new Marks(this.#model.solids, this.#model.modules, [
     this.#drawings.group,
     this.#handles.group,
@@ -44,6 +47,7 @@ export class Renderer {
   /** A renderer on `canvas`: of a scene `edited`, or of one only `shown`, which is drawn under
    * the camera effects the editor leaves off (ADR 32 *Editor look*). */
   constructor(canvas: HTMLCanvasElement, use: "edited" | "shown" = "edited") {
+    this.#edited = use === "edited";
     this.#stage = new Stage(
       canvas,
       this.#lens.aim(),
@@ -57,6 +61,7 @@ export class Renderer {
     this.#stage.studio.scene.add(
       this.#model.group,
       this.#model.glow.spill,
+      this.#flows.group,
       ...this.#marks.overlays,
     );
     this.#parking = new Parking(this.#stage.studio.scene, () => {
@@ -72,6 +77,8 @@ export class Renderer {
     if (this.#model.show(answer)) this.#stage.fit(this.#model.group);
 
     this.#parking.learn(answer);
+
+    if (this.#edited) this.#flows.show(answer.lines);
 
     this.#drawings.learn(answer);
     this.#drawings.draw(this.#model.solids.values(), this.#traced);
@@ -144,6 +151,7 @@ export class Renderer {
     this.#model.dispose();
     this.#handles.dispose();
     this.#drawings.dispose();
+    this.#flows.dispose();
     this.#stage.dispose();
   }
 
