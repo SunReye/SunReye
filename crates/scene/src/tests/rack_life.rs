@@ -326,6 +326,12 @@ fn a_roof_item_put_onto_a_rack_field_leaves_out_the_modules_it_covers_in_one_und
     assert_eq!(read(&engine, 13)["needsNewPlace"], json!(false));
     assert_eq!(engine.unplaced().unwrap(), []);
 
+    // Brought back under the chimney, it would stand on it.
+    assert_eq!(
+        refused(&mut engine, &set("leftOut", &Value::Null)),
+        (Code::OverlappingRoofItem, vec![Id(13), Id(23)])
+    );
+
     engine.undo().unwrap();
 
     assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [18, 19, 20, 21]]));
@@ -402,5 +408,54 @@ fn a_rack_fields_recipe_changed_keeps_the_strings_of_the_places_that_stay() {
     assert_eq!(answer.deleted, [Id(18), Id(19), Id(20), Id(21)]);
     assert_eq!(read(&engine, 22)["modules"], json!([14, 15]));
     assert_eq!(read(&engine, 14)["string"], json!(22));
+    super::reloads(&engine);
+}
+
+#[test]
+fn a_rack_field_turned_across_its_setback_is_refused_where_it_stood() {
+    let mut engine = racked();
+    let west = json!({"op": "move", "ids": [13], "offset": [-2.0, 0.0]});
+
+    // About x 3: 4.6 m wide from x 0.7. An eighth of a turn swings its corners 3.15 m out,
+    // past the setback at x 0.
+    apply(&mut engine, &west).unwrap();
+
+    let turned = json!({"op": "rotate", "ids": [13], "centre": [3.0, 4.0], "angle": 45.0});
+
+    assert_eq!(
+        refused(&mut engine, &turned),
+        (Code::CrossedSetback, vec![Id(13), Id(11)])
+    );
+    assert_eq!(read(&engine, 13)["turn"], json!(0.0));
+}
+
+#[test]
+fn a_rack_fields_recipe_changed_and_its_size_keep_the_micro_inverters_of_the_places_that_stay() {
+    let mut engine = racked();
+
+    // Type 22; the micro-inverter on 14, 23, and one on 18, 24.
+    apply(
+        &mut engine,
+        &super::micro_inverters::micro_inverter_type("M1", 1),
+    )
+    .unwrap();
+    for module in [14, 18] {
+        apply(
+            &mut engine,
+            &json!({"op": "attach", "ids": [module], "type": 22}),
+        )
+        .unwrap();
+    }
+
+    let wider = json!({"op": "resize", "id": 13, "handle": "width", "value": 5.8});
+
+    apply(&mut engine, &wider).unwrap();
+    assert_eq!(read(&engine, 14)["microInverter"], json!(23));
+
+    // Spacing 3.5 m holds one row: 18 goes, and its micro-inverter with it.
+    let answer = apply(&mut engine, &set("spacing", &json!(3.5))).unwrap();
+
+    assert!(answer.deleted.contains(&Id(18)));
+    assert_eq!(read(&engine, 14)["microInverter"], json!(23));
     super::reloads(&engine);
 }
