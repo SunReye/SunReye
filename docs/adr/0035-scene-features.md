@@ -296,6 +296,11 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 
   A field over 512 modules is refused, added or sized, before an id is drawn for it; the benchmarks' largest, 31×16, is dragged a column wider to it.
 
+**(amended 2026-12-01, #989)** What wiring racked modules settled.
+- *Wiring.* `wire`, `unwire` and `attach` take racked modules as any module's, in any mix with modules on a roof face; the one-type rule is unchanged. A string's derived plane is its first module's, a racked one's its rack's; `pv` reckons each module at its own plane.
+- *Auto-stringing* takes a rack field's id as `face` where a roof face's goes (no `side`): its unwired modules in a serpentine, row by row from its front, cut as a face's are. A roof face's run holds no racked module, and a rack's none of the face's. A run is split by plane first, so no auto-made string spans two planes (a back to back field's sides); an optimizer reaching across the split stays unwired, as one reaching past a field's unwired modules already does. A hand-drawn string may span both.
+- *Strings group.* "Modules in no string" counts racked modules, and its auto-string rows list a rack field by its number among its building's rack fields, "Gestellfeld N", beside the roof faces.
+
 **(amended 2026-12-01, spec #911)** What the results' grilling settled.
 - *Drawn and shading.* Everything that shades is drawn as it shades; not everything drawn shades. Parked cars, modules lying on a roof face and drawn detail cast a drawn shadow and cost no yield (the allow-list above). *Physics*' "but for the scene's diffuse shade" is past: the forecast lays no shade until `pv` reads the plant, and all of it after (ADR 17).
 - *Time slider.* It sits in the Ertrag filter (ADR 31) and plays: *Tag* the picked day from sunrise to sunset, *Jahr* the picked time through the 21st of each month. That is the shadow animation (ADR 37). Lamps come on across dusk (`model.light`, #946). Its clear sky and the year's results are computed in the browser (ADR 37).

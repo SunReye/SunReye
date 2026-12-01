@@ -401,6 +401,7 @@
   "editor_strings_unstrung_optimizers": "{count} Optimierer an Modulen ohne String",
   "editor_wire_unwired_select": "Module ohne String auswählen",
   "editor_wire_auto_face": "Dachfläche {number} automatisch verdrahten ({count} Module)",
+  "editor_wire_auto_rack": "Gestellfeld {number} automatisch verdrahten ({count} Module)",
   "editor_refusal_modules_left_over": "Diese Module bleiben übrig: Der Typ versorgt je Gerät eine andere Anzahl.",
   "editor_refusal_module_has_device": "Diese Module haben schon einen Optimierer oder Mikrowechselrichter.",
   "editor_refusal_module_wired": "Diese Module liegen in einem String: erst aus dem String nehmen.",

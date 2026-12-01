@@ -1,9 +1,8 @@
-// The Strings level (#959, #960): each inverter's inputs, an input without a string saying so, a
-// string on no input under "Ohne Eingang"; a string added, picked and deleted from its buttons;
-// the modules in no string counted and selected, and a face holding some auto-strung; the AC
-// circuits beside them, added, picked, renamed and deleted, the micro-inverters on none counted
-// and selected (#972), and the limits they are over beside them (#973). The
-// controller's own cases are `strings.test.ts` and `wire-steps.test.ts`.
+// The Strings level (#959, #960, #989): each inverter's inputs, an input without a string saying so,
+// a string on no input under "Ohne Eingang"; a string added, picked and deleted from its buttons;
+// the modules in no string counted and selected, a face or rack field holding some auto-strung; the
+// AC circuits beside them (#972), and the limits they are over (#973). The controller's own cases
+// are `strings.test.ts` and `wire-steps.test.ts`.
 import "../../app.css";
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -104,22 +103,27 @@ test("a string is added, its row clicked picks it, and picked it shows its value
   expect(entered).toEqual([{ addString: "String 3" }, { deleteString: 4 }]);
 });
 
-test("the last row counts the modules in no string and selects them, and a face holding some is auto-strung", async () => {
+test("the last row counts the modules in no string and selects them, and a face or rack field holding some is auto-strung", async () => {
   const { acted, shown } = rendered({
     ...WIRING,
     unwired: [15, 16, 17],
-    unwiredFaces: [{ face: 11, number: 1, modules: 3 }],
+    unwiredFaces: [
+      { face: 11, number: 1, modules: 3 },
+      { face: 13, rack: true, number: 2, modules: 2 },
+    ],
   });
 
   await shown;
   await page.getByRole("button", { name: "3 Module ohne String" }).click();
   await page
-    .getByRole("button", {
-      name: "Dachfläche 1 automatisch verdrahten (3 Module)",
-    })
+    .getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" })
     .click();
 
-  expect(acted).toEqual(["wire.unwired", "wire.auto.11"]);
+  await page
+    .getByRole("button", { name: "Gestellfeld 2 automatisch verdrahten (2 Module)" })
+    .click();
+
+  expect(acted).toEqual(["wire.unwired", "wire.auto.11", "wire.auto.13"]);
 });
 
 const OVER = {

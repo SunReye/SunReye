@@ -66,6 +66,7 @@ mod place_dormer;
 mod place_roof;
 mod plant;
 mod rack_life;
+mod racked_wiring;
 mod racks;
 mod railing_fields;
 mod read;
