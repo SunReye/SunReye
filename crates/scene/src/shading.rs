@@ -6,13 +6,16 @@
 //!
 //! Only the kinds explicitly listed shade: buildings here (roof faces with overhangs, fixed faces
 //! and walls of closed parts); roof chimneys in [`lying::shading`], balconies in
-//! [`items::shading`], obstacles in [`OnGround::shading`](crate::ground::OnGround::shading).
-//! Any other kind shades nothing unless added to its list.
+//! [`items::shading`], obstacles in [`OnGround::shading`](crate::ground::OnGround::shading), and
+//! racked modules, each the tilted face it is drawn as, in
+//! [`Holding::shading`](crate::modules::held::Holding::shading). Any other kind shades nothing
+//! unless added to its list.
 
 use crate::Id;
 use crate::items::lying::{self, Lying};
 use crate::items::{self, Stood, Wall};
-use crate::roof::{self, Frame, Roof};
+use crate::modules::held;
+use crate::roof::{self, Frame, Roof, Roofs};
 use crate::scene::{Building, Item, Part, Scene};
 
 /// What the scene shades with: flat polygons and analytical round solids, each under its element's
@@ -74,6 +77,15 @@ pub fn of(scene: &Scene) -> Shading {
         shading
             .solids
             .extend(solids.into_iter().map(|solid| ShadeSolid { id, solid }));
+    }
+
+    // After every other kind, so a scene without a rack field hands over what it did before.
+    let mut roofs = Roofs::default();
+
+    for holding in held::holdings(scene) {
+        for (id, face) in holding.shading(&mut roofs) {
+            push_faces(&mut shading, id, [face]);
+        }
     }
 
     shading

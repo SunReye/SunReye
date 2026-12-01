@@ -452,3 +452,35 @@ fn the_benchmarks_rack_fields_stand_at_their_sizes_and_each_drag_makes_a_column_
         assert_eq!(created, rows, "{columns}×{rows}");
     }
 }
+
+#[test]
+fn the_benchmarks_shaded_rack_field_holds_the_most_modules_each_in_a_string_that_carries_power() {
+    let mut engine = house();
+    let lying = planted(&engine).modules.len();
+
+    for operation in scenarios::shaded().unwrap() {
+        engine.apply(&operation).unwrap();
+    }
+
+    let plant = planted(&engine);
+    let plan = sunreye_pv::Plan::compile(&plant);
+    // The sun due south, 5° up: every row behind the front one stands in its shade. The
+    // benchmark traces the whole sky; one sun of it shows here that its modules are traced.
+    let shade = plan.beam_shade(sunreye_pv::Sun {
+        zenith: 85.0,
+        azimuth: 0.0,
+    });
+    let rows: Vec<&Vec<f64>> = shade.iter().filter(|row| !row.is_empty()).collect();
+
+    assert_eq!(scenarios::SHADED, [32, 16]);
+    assert_eq!(plant.modules.len(), lying + 512);
+    // Sixteen rows of 32 modules of three substrings.
+    assert_eq!(rows.len(), 16);
+    assert!(rows.iter().all(|row| row.len() == 96), "{rows:?}");
+    assert!(rows[0].iter().all(|&shaded| shaded == 0.0), "{:?}", rows[0]);
+    assert!(
+        rows[1..]
+            .iter()
+            .all(|row| row.iter().all(|&shaded| shaded > 0.0))
+    );
+}

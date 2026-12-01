@@ -11,11 +11,12 @@ use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
 use crate::plan::{Builder, Nodes};
-use crate::shade::Casters;
+use crate::shade::{Casters, WHOLE};
+use crate::shading;
 use crate::string::Str;
 use crate::{
-    AcSide, InverterLimits, Location, MicroInverterType, ModuleType, MpptLimits, Occluder,
-    OptimizerType, Place, Plane, Weather,
+    AcSide, Horizon, InverterLimits, Location, MicroInverterType, ModuleType, MpptLimits, Occluder,
+    OptimizerType, Place, Plane, ShadingTable, SkyViews, Sun, Weather,
 };
 
 /// A plant as its primitives. Nothing in it is refused: a string that lacks what it needs to
@@ -358,6 +359,46 @@ impl Plan {
                 .collect(),
             ac_circuits: step.ac_circuits,
         }
+    }
+
+    /// Traces `table` again where what shading reads of the plant changed since it was traced
+    /// (ADR 17), and says whether it did.
+    pub fn trace(&self, table: &mut ShadingTable) -> bool {
+        table.refresh_for(&self.nodes, &self.occluders)
+    }
+
+    /// How much of each substring lies in beam shade under `sun`, of 1, traced at the sun: by the
+    /// plant's strings in its order, a string's modules as the plan holds them (as wired, an
+    /// optimizer's together where its first stands), a module's substrings in theirs. Nothing
+    /// for a string that carries no power.
+    #[must_use]
+    pub fn beam_shade(&self, sun: Sun) -> Vec<Vec<f64>> {
+        let covered = shading::traced(&self.nodes, &self.occluders, sun);
+        let shares: Vec<f64> = covered
+            .into_iter()
+            .map(|covered| f64::from(covered) / f64::from(WHOLE))
+            .collect();
+        self.by_string(&shares)
+    }
+
+    /// Each substring's view of the sky (ADR 17) under the horizon profile, `table` traced for
+    /// the plant first: by the plant's strings, as [`Self::beam_shade`] has them.
+    pub fn sky_views(&self, table: &mut ShadingTable, horizon: Option<&Horizon>) -> Vec<Vec<f64>> {
+        let views = SkyViews::over(&self.nodes, &self.occluders, table, horizon);
+        self.by_string(views.all())
+    }
+
+    /// `substrings`, the plan's in its order, by the plant's strings in its order.
+    fn by_string(&self, substrings: &[f64]) -> Vec<Vec<f64>> {
+        let starts = self.nodes.string_starts();
+        let of = |slot: usize| {
+            let (from, to) = (*starts.get(slot)?, *starts.get(slot + 1)?);
+            substrings.get(from..to)
+        };
+        self.strings
+            .iter()
+            .map(|slot| slot.and_then(of).map_or_else(Vec::new, <[f64]>::to_vec))
+            .collect()
     }
 }
 

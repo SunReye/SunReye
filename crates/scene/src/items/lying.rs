@@ -271,18 +271,19 @@ pub fn drawn(frame: &Frame, lying: &Lying) -> Mesh {
     }
 }
 
-/// The shading faces of `lying` on `frame` (ADR 35 *Physics*): an explicit allow-list by kind so
-/// any kind added later shades nothing unless listed here.
+/// The shading faces of `lying` on `frame` (ADR 35 *Physics*): an explicit allow-list by kind,
+/// which the compiler demands an arm of for any kind added later. A rack field's frame shades
+/// nothing: its modules shade, each under its own id, where the scene's holdings are read
+/// (`Holding::shading`).
 pub fn shading(frame: &Frame, lying: &Lying) -> Vec<Vec<[f64; 3]>> {
-    let RoofKind::Chimney(chimney) = &*lying.object else {
-        return Vec::new();
-    };
-
-    chimney
-        .faces(frame, lying.centre)
-        .into_iter()
-        .map(Vec::from)
-        .collect()
+    match &*lying.object {
+        RoofKind::Chimney(chimney) => chimney
+            .faces(frame, lying.centre)
+            .into_iter()
+            .map(Vec::from)
+            .collect(),
+        RoofKind::Window(_) | RoofKind::ExistingPv(_) | RoofKind::Rack(_) => Vec::new(),
+    }
 }
 
 /// What kind of element `object` is listed as.
