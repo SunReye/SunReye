@@ -148,6 +148,35 @@ fn a_racked_string_runs_through_pv_at_its_racks_tilt_and_azimuth() {
 }
 
 #[test]
+fn a_racked_string_is_checked_against_its_inputs_voltage_window_as_any_string() {
+    let mut engine = racked();
+
+    engine.hand(handed(1, 16.0));
+    apply(&mut engine, &wire(&[14, 15, 16, 17], &json!(22))).unwrap();
+    on(&mut engine, 22);
+
+    // Four racked modules at their cold peak, 4 × 37.02726 V, sit in the window of 50 to 150 V.
+    assert!(engine.check().is_empty(), "{:?}", engine.check());
+
+    apply(&mut engine, &wire(&[18], &json!(22))).unwrap();
+
+    // A fifth, 5 × 37.02726 V = 185.1363 V, is over it.
+    let found = engine.check();
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        (found[0].code, found[0].ids.clone()),
+        (Code::OverWindow, vec![Id(22)])
+    );
+    assert!(
+        found[0]
+            .figure
+            .is_some_and(|volts| (volts - 185.1363).abs() < 1e-3)
+    );
+    assert_eq!(found[0].limit, Some(150.0));
+}
+
+#[test]
 fn optimizers_and_micro_inverters_attach_to_racked_modules() {
     let mut engine = racked();
 
