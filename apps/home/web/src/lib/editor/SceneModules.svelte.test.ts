@@ -6,9 +6,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { SceneView } from "@sunreye/builder";
 import { fetchWasm } from "@sunreye/builder/editor";
-import { openEngine, type Operation } from "@sunreye/scene";
+import type { Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
 import { watched } from "./canvas.harness.ts";
+import { documentFrom } from "./document.harness.ts";
 import { DATASHEET, TYPED } from "./modules.harness.ts";
 
 const wasm = await fetchWasm();
@@ -17,19 +18,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
 });
-
-/** The document `operations` make, as the core stores it. */
-function stored(operations: readonly Operation[]): string {
-  const engine = openEngine(wasm);
-
-  for (const operation of operations) engine.apply(operation);
-
-  const document = engine.save();
-
-  if (document instanceof Object) throw new TypeError(document.refused.code);
-
-  return document;
-}
 
 /** The module instances a frame draws of `document`, once its view is on screen. */
 async function instancesOf(document: string): Promise<number> {
@@ -88,23 +76,24 @@ const GABLED: readonly Operation[] = [
 ];
 
 test("the dashboard's scene draws a rack field's modules", async () => {
-  const bare = await instancesOf(stored(FLAT));
+  const bare = await instancesOf(documentFrom(wasm, ...FLAT));
 
   const racked = await instancesOf(
-    stored([
-      ...FLAT,
-      { op: "add", object: { kind: "rackField" }, place: { part: 2, face: 11, centre: [5, 4] } },
-    ]),
+    documentFrom(wasm, ...FLAT, {
+      op: "add",
+      object: { kind: "rackField" },
+      place: { part: 2, face: 11, centre: [5, 4] },
+    }),
   );
 
   expect(racked).toBeGreaterThan(bare);
 });
 
 test("the dashboard's scene draws a railing row's modules", async () => {
-  const bare = await instancesOf(stored(GABLED));
+  const bare = await instancesOf(documentFrom(wasm, ...GABLED));
 
   const railed = await instancesOf(
-    stored([...GABLED, { op: "fillFace", face: 13, side: "front" }]),
+    documentFrom(wasm, ...GABLED, { op: "fillFace", face: 13, side: "front" }),
   );
 
   expect(railed).toBeGreaterThan(bare);
