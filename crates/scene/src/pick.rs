@@ -78,6 +78,9 @@ pub enum Struck {
     GroundSurface,
     CarPlace,
     Fence,
+    /// A rack field on the ground (#990): its footprint, as a ground surface's; its modules are
+    /// struck as modules.
+    GroundRackField,
     /// A module, drawn on its face; its part its face's.
     Module,
     /// An equipment object of a kind, out from its wall (ADR 34).
@@ -285,6 +288,7 @@ fn hit(building: &Building, ray: &Ray, distance: f64, (id, part, kind): (Id, Id,
         | Struck::GroundSurface
         | Struck::CarPlace
         | Struck::Fence
+        | Struck::GroundRackField
         | Struck::Module => None,
     };
     Hit {

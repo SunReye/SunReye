@@ -265,7 +265,8 @@ pub fn placed(scene: &Scene, equipment: Equipment, id: Id) -> Option<Id> {
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }
         | OnGround::Fence { .. }
-        | OnGround::Equipment(_) => None,
+        | OnGround::Equipment(_)
+        | OnGround::RackField { .. } => None,
     });
     let hung = items.filter_map(|item| match *item {
         Item::Wall {

@@ -3,6 +3,7 @@
 
 use super::fit::Bed;
 use super::{ModuleType, datasheet};
+use crate::flat::Flat;
 use crate::items::Lying;
 use crate::items::rack::{Rack, Stance};
 use crate::roof::Frame;
@@ -62,6 +63,27 @@ pub fn judged(
     };
 
     bed.keeps_off(&lying.footprint(frame))
+}
+
+/// Why the rack field `rack` does not stand on the ground about `centre` in `scene`; none where
+/// it does: its recipe on level ground, then a building's wall line (ADR 35 *Racks*). It has no
+/// setback and keeps off nothing else.
+pub fn judged_on_ground(scene: &Scene, rack: &Rack, centre: Flat) -> Option<Refusal> {
+    let Some(stance) = stance(rack, &scene.module_types) else {
+        return Some(Refusal {
+            code: Code::UnknownId,
+            ids: vec![rack.module_type],
+        });
+    };
+
+    if let Some(code) = rack.broken_on_ground(centre, stance) {
+        return Some(Refusal {
+            code,
+            ids: Vec::new(),
+        });
+    }
+
+    crate::ground::rack_inside(scene, rack, centre).then(|| Refusal::of(Code::InsideBuilding))
 }
 
 /// `rack`'s module grid for its recipe with modules standing `stance`: each place that `kept`

@@ -204,8 +204,11 @@ pub enum Derived {
     /// both none where its face is gone, and whether it has lost its place or breaks its rule.
     #[serde(rename_all = "camelCase")]
     RackField {
-        part: Id,
-        face: Id,
+        /// The part and roof face it lies on; none on the ground.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        part: Option<Id>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        face: Option<Id>,
         centre: Flat,
         width: f64,
         length: f64,

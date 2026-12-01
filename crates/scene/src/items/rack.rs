@@ -186,6 +186,22 @@ impl Rack {
             return Some(Code::PitchedFace);
         }
 
+        self.crowding(stance)
+            .or_else(|| self.pane().broken(frame, centre))
+    }
+
+    /// Why its recipe does not stand on level ground about `centre` with modules standing
+    /// `stance`: a ground rack has no face to keep inside and no setback.
+    pub fn broken_on_ground(&self, centre: Flat, stance: Stance) -> Option<Code> {
+        if !(self.sized() && centre.iter().all(|at| at.is_finite())) {
+            return Some(Code::InvalidNumber);
+        }
+
+        self.crowding(stance)
+    }
+
+    /// Why its rows touch, its rectangle holds no module, or it holds too many.
+    fn crowding(&self, stance: Stance) -> Option<Code> {
         if self.spacing < stance.depth + TOLERANCE {
             return Some(Code::RowsTouch);
         }
@@ -194,11 +210,7 @@ impl Rack {
             return Some(Code::NoRoom);
         }
 
-        if self.crowded(stance) {
-            return Some(Code::TooManyModules);
-        }
-
-        self.pane().broken(frame, centre)
+        self.crowded(stance).then_some(Code::TooManyModules)
     }
 
     /// Its rows about `centre` on `frame`, of modules standing `stance`.

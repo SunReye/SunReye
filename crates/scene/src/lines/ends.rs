@@ -9,7 +9,7 @@ use crate::ground::OnGround;
 use crate::items::pane::FIELD;
 use crate::items::{EquipmentKind, Stood, Wall};
 use crate::modules::Carrier;
-use crate::modules::held::{self, Holder};
+use crate::modules::held::{self, Holder, Stands};
 use crate::roof::{Frame, Roofs};
 use crate::scene::{Building, Item, Scene, Standing, WallKind};
 
@@ -56,7 +56,8 @@ pub fn objects(scene: &Scene, roofs: &mut Roofs) -> Vec<Object> {
         OnGround::Obstacle { .. }
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }
-        | OnGround::Fence { .. } => None,
+        | OnGround::Fence { .. }
+        | OnGround::RackField { .. } => None,
     }));
     objects.sort_by_key(|object| object.id);
 
@@ -112,15 +113,23 @@ pub fn module(scene: &Scene, modules: &[Id], roofs: &mut Roofs) -> Option<End> {
         let laid = module.holding.laid(roofs)?;
         let middle = module.middle(laid.lay(), FIELD)?;
 
-        // A racked module's line runs down its rack's face as a laid one's does.
+        // A racked module's line runs down its rack's face as a laid one's does; on the ground
+        // there is no face to run down, and it drops as a railing's does.
         match module.holding.holder {
             Holder::Field {
                 carrier: Carrier::RoofFace { .. },
                 ..
             }
-            | Holder::Rack { .. } => Some(fallen(laid.frame()?, middle)),
+            | Holder::Rack {
+                stands: Stands::Face { .. },
+                ..
+            } => Some(fallen(laid.frame()?, middle)),
             Holder::Field {
                 carrier: Carrier::BalconyRailing { .. },
+                ..
+            }
+            | Holder::Rack {
+                stands: Stands::Ground,
                 ..
             } => Some(dropped(middle)),
         }
