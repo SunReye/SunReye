@@ -18,7 +18,7 @@ test("a racked module lies on its rack field's face and takes a string of its ra
   const reading = engine.read([RACKED.module]);
   const values = "refused" in reading ? undefined : reading.derived.get(RACKED.module);
 
-  const one = { id: RACKED.module, kind: "module" as const, values };
+  const one = { id: RACKED.module, kind: "module" as const, ...(values && { values }) };
 
   expect(faceUnder(engine, RACKED.module)).toBe(RACKED.face);
   expect(facesOf(engine, elements, [RACKED.module, RACKED.module + 1])).toEqual([

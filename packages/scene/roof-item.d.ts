@@ -2,8 +2,7 @@
 // in `engine.d.ts`.
 
 import type { Position } from "./engine.d.ts";
-import type { Orientation } from "./module.d.ts";
-import type { Id } from "./names.d.ts";
+import type { Id, Orientation } from "./names.d.ts";
 
 /** A roof chimney `add` adds, 0.6 m by 0.6 m and 1 m high where a size is left out: an upright
  * box on a roof face, level, its width across the slope and its depth along the fall line, its
