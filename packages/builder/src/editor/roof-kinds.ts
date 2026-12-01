@@ -8,6 +8,9 @@ export const ROOF_KINDS = {
   roofWindow: { moves: true, turns: true, sizes: true, copies: true, added: true },
   /** Neither moved, turned, sized nor copied, and added by the engine only. */
   existingPv: { moves: false, turns: false, sizes: false, copies: false, added: false },
+  /** Moved, turned and sized, never copied, and added on a level face's menu in Module (ADR 35
+   * *Racks*). */
+  rackField: { moves: true, turns: true, sizes: true, copies: false, added: false },
 } as const;
 
 export type RoofKind = keyof typeof ROOF_KINDS;

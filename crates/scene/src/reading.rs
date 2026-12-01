@@ -2,11 +2,15 @@
 
 use crate::devices::{self, Kind};
 use crate::flat::{self, Flat, NEAR};
+use crate::ground;
 use crate::items::lying::{self, Lying};
 use crate::items::pane::FIELD;
 use crate::items::{self, Against, Stood, Wall};
-use crate::modules::fit::{Bed, area};
-use crate::modules::{self, ModuleField};
+use crate::modules;
+use crate::modules::fit::area;
+use crate::modules::held::{self, Held, Holder, Holding, Lay, Stands};
+use crate::modules::{Carrier, ModuleType, racked};
+use crate::roof::Roofs;
 use crate::roof::{self, Frame, Roof};
 use crate::scene::{Building, Edge, FixedFace, Item, Part, Point, Scene};
 use crate::{Code, Derived, Id, Mesh, Reading, Refusal};
@@ -23,15 +27,9 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
             // What it holds reads it whole: a fence's point or line its fence.
             let on = scene.ground.iter().find(|on| on.ids().contains(&id));
 
-            if let Some(on) = on {
-                reading.meshes.insert(on.id(), on.drawn());
-                reading
-                    .derived
-                    .extend(on.values().into_iter().map(|(id, mut value)| {
-                        crate::ground::placed(scene, id, &mut value);
-
-                        (id, value)
-                    }));
+            // A rack field's modules each name it: read it once.
+            if let Some(on) = on.filter(|_| !reading.derived.contains_key(&id)) {
+                ground_into(scene, on, &mut reading);
             }
 
             on.is_none()
@@ -75,6 +73,34 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
             code: Code::UnknownId,
             ids: unknown,
         })
+    }
+}
+
+/// `on`, on the ground, as it is drawn and read, its rack field's modules included.
+fn ground_into(scene: &Scene, on: &crate::ground::OnGround, reading: &mut Reading) {
+    ground_modules(scene, on.id(), reading);
+    reading.meshes.insert(on.id(), on.drawn());
+    reading
+        .derived
+        .extend(on.values().into_iter().map(|(id, mut value)| {
+            crate::ground::placed(scene, id, &mut value);
+
+            (id, value)
+        }));
+}
+
+/// The modules of the rack field `id` of `scene`, where it stands on the ground, each where it
+/// lies and whether it fits there, added to `reading`; nothing for any other id.
+pub fn ground_modules(scene: &Scene, id: Id, reading: &mut Reading) {
+    let holding = held::holdings(scene).find(|holding| {
+        matches!(
+            holding.holder,
+            Holder::Rack { id: own, stands: Stands::Ground } if own == id
+        )
+    });
+
+    if let Some(holding) = holding {
+        reading.holding(holding, scene);
     }
 }
 
@@ -151,6 +177,9 @@ pub fn whole(building: &Building, scene: &Scene) -> Reading {
     reading
 }
 
+/// Where a module lies, its lower left corner and its sides across and up, and whether it fits.
+type Placed = ([f64; 3], [f64; 3], [f64; 3], bool);
+
 impl Reading {
     /// Reads element `id` of `building`; false where it has none.
     fn element(&mut self, building: &Building, id: Id, scene: &Scene) -> bool {
@@ -168,16 +197,14 @@ impl Reading {
             let part = building.parts.iter().find(|part| part.id == item.part());
             let roof = part.map(|part| roof::of(building, part));
 
-            self.item(building, item, roof.as_ref());
+            self.item((building, &scene.module_types), item, roof.as_ref());
         } else if let Some(point) = building.points.iter().find(|point| point.id == id) {
             self.point(point);
-        } else if let Some(field) = building
-            .fields
-            .iter()
-            .find(|field| field.ids().any(|held| held == id))
+        } else if let Some(holding) =
+            held::of(building, &scene.module_types).find(|holding| holding.holds(id))
         {
             // A field reads whole: a module's place is judged against its neighbours.
-            self.field(building, field, scene);
+            self.holding(holding, scene);
         } else {
             return false;
         }
@@ -203,76 +230,137 @@ impl Reading {
         for item in &building.items {
             let roof = roofs.iter().find(|roof| roof.0 == item.part());
 
-            self.item(building, item, roof.map(|roof| &roof.1));
+            self.item(
+                (building, &scene.module_types),
+                item,
+                roof.map(|roof| &roof.1),
+            );
         }
 
-        for field in &building.fields {
-            self.field(building, field, scene);
+        for holding in held::of(building, &scene.module_types) {
+            self.holding(holding, scene);
         }
     }
 
-    /// A module field and its modules (ADR 34): each module where it lies on its face's sheet,
-    /// and whether it fits there against the modules of lower ids.
-    fn field(&mut self, building: &Building, field: &ModuleField, scene: &Scene) {
-        let types = &scene.module_types;
-        let face = field.face();
-        let bed = Bed::of(building, face, types, |_| true);
-        let datasheet = modules::datasheet(types, field.module_type);
+    /// A module field and its modules (ADR 34), or a rack field's modules: each where it lies,
+    /// and whether it fits there.
+    fn holding(&mut self, holding: Holding, scene: &Scene) {
+        match holding.holder {
+            Holder::Field { id, carrier } => self.field(holding, (id, carrier), scene),
+            Holder::Rack { id, .. } => self.racked(holding, id, scene),
+        }
+    }
+
+    /// A module field and its modules: each module where it lies on its sheet, and whether it
+    /// fits there against the modules of lower ids.
+    fn field(&mut self, holding: Holding, (id, carrier): (Id, Carrier), scene: &Scene) {
+        let bed = holding.bed(&scene.module_types, |_| true);
 
         self.derived.insert(
-            field.id,
+            id,
             Derived::ModuleField {
-                carrier: field.carrier,
-                module_type: field.module_type,
-                orientation: field.orientation,
+                carrier,
+                module_type: holding.module_type,
+                orientation: holding.orientation,
                 needs_new_place: bed.is_none(),
             },
         );
 
-        for module in &field.modules {
-            let size = datasheet.map(|datasheet| modules::laid(datasheet, module.orientation));
-            let placed = bed.as_ref().zip(size).map(|(bed, size)| {
+        for module in holding.modules() {
+            let placed = bed.as_ref().zip(module.size()).and_then(|(bed, size)| {
                 let earlier = |other: Id| other < module.id;
                 let fits = bed
                     .judged(module.id, area(module.at, size), earlier)
                     .is_none();
-                let [across, up] = bed.sheet.axes();
-                let corner = bed.sheet.point(module.at, FIELD);
+                let lay = Lay::Sheet(&bed.sheet);
+                let [across, up] = module.sides(lay)?;
 
-                (
-                    corner,
-                    across.map(|at| at * size[0]),
-                    up.map(|at| at * size[1]),
-                    fits,
-                )
+                Some((module.corner(lay, FIELD), across, up, fits))
             });
 
-            self.derived.insert(
-                module.id,
-                Derived::Module {
-                    field: field.id,
-                    at: module.at,
-                    orientation: module.orientation,
-                    string: strings::of(scene, module.id),
-                    micro_inverter: devices::of(scene, Kind::MicroInverter, module.id)
-                        .map(|micro| micro.id),
-                    corner: placed.map(|placed| placed.0),
-                    across: placed.map(|placed| placed.1),
-                    up: placed.map(|placed| placed.2),
-                    needs_new_place: !placed.is_some_and(|placed| placed.3),
-                },
-            );
+            self.module(module, placed, scene);
         }
+    }
+
+    /// A rack field's modules: each where its rack stands it, needing a new place as its rack
+    /// does. The rack field itself reads as the roof item or the ground item it is.
+    fn racked(&mut self, holding: Holding, rack: Id, scene: &Scene) {
+        let fits = Self::standing(holding, rack, scene);
+        let laid = holding.laid(&mut Roofs::default());
+
+        for module in holding.modules() {
+            let placed = laid.as_ref().and_then(|laid| {
+                let [across, up] = module.sides(laid.lay())?;
+
+                Some((module.corner(laid.lay(), FIELD), across, up, fits))
+            });
+
+            self.module(module, placed, scene);
+        }
+    }
+
+    /// Whether the rack field `rack`, held as `holding`, stands where it lies: on its face by
+    /// its rule, or on the ground clear of every building.
+    fn standing(holding: Holding, rack: Id, scene: &Scene) -> bool {
+        if let Holder::Rack {
+            stands: Stands::Ground,
+            ..
+        } = holding.holder
+        {
+            return !ground::rack_needs_new_place(scene, rack);
+        }
+
+        let building = scene
+            .buildings
+            .iter()
+            .find(|own| own.id == holding.building);
+        let lying = building.and_then(|building| {
+            let item = building.items.iter().find(|item| item.id() == rack)?;
+
+            Some((building, Lying::of(item)?))
+        });
+
+        lying.is_some_and(|(building, lying)| {
+            let frame = lying::frame_of(building, lying.part, lying.face);
+
+            frame.is_some_and(|frame| {
+                racked::judged(building, &scene.module_types, &lying, &frame).is_none()
+            })
+        })
+    }
+
+    /// A module, `placed` at its corner with its sides and whether it fits, where it lies.
+    fn module(&mut self, module: Held, placed: Option<Placed>, scene: &Scene) {
+        self.derived.insert(
+            module.id,
+            Derived::Module {
+                field: module.holding.holder.id(),
+                at: module.at,
+                orientation: module.orientation,
+                string: strings::of(scene, module.id),
+                micro_inverter: devices::of(scene, Kind::MicroInverter, module.id)
+                    .map(|micro| micro.id),
+                corner: placed.map(|placed| placed.0),
+                across: placed.map(|placed| placed.1),
+                up: placed.map(|placed| placed.2),
+                needs_new_place: !placed.is_some_and(|placed| placed.3),
+            },
+        );
     }
 
     /// An item needs a new place where its part, edge or face is gone, or it reaches past its
     /// edge's end (ADR 30), or it breaks its kind's rule there (ADR 35): judged here alone, so
     /// no edit can leave it wrong. `roof` is its part's, where it has one.
-    fn item(&mut self, building: &Building, item: &Item, roof: Option<&Roof>) {
+    fn item(
+        &mut self,
+        (building, types): (&Building, &[ModuleType]),
+        item: &Item,
+        roof: Option<&Roof>,
+    ) {
         if let Some(stood) = Stood::of(item) {
             self.stood(building, &stood, roof);
         } else if let Some(lying) = Lying::of(item) {
-            self.lying(building, &lying, roof);
+            self.lying((building, types), &lying, roof);
         } else {
             self.place(building, item);
         }
@@ -354,14 +442,19 @@ impl Reading {
     }
 
     /// A roof item of a kind: its values, and its mesh where its face still lies.
-    fn lying(&mut self, building: &Building, lying: &Lying, roof: Option<&Roof>) {
+    fn lying(
+        &mut self,
+        (building, types): (&Building, &[ModuleType]),
+        lying: &Lying,
+        roof: Option<&Roof>,
+    ) {
         let part = building.parts.iter().find(|part| part.id == lying.part);
         let frame = part
             .zip(roof)
             .and_then(|(part, roof)| Frame::on(part, roof, lying.face));
         let held = frame
             .as_ref()
-            .is_some_and(|frame| lying.broken(building, frame).is_none());
+            .is_some_and(|frame| racked::judged(building, types, lying, frame).is_none());
 
         self.derived
             .insert(lying.id, lying::derived(frame.as_ref(), lying, !held));

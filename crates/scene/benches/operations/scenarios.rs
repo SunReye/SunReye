@@ -20,10 +20,18 @@ use serde_json::{Error, Value, json};
 /// wall, edge 7, and both strings are on that inverter; device 2's meter 110 stands on the ground
 /// north of the west wing and device 3's wallbox 111 in the L's inner corner. With the grid
 /// object, it has a flow line of every kind (#984).
+///
+/// West of it stands a flat annex (#993): building 112, part 113, its level face 122, 12 m by 8 m.
+/// Rack field 123 stands on it, its modules 124 to 131 in string 132 on device 1. Its south wall,
+/// edge 119, carries balcony 133 with its railing 1.8 m high, its front filled: field 134, modules
+/// 135 and 136; and balcony 137, its railing unfilled, which the benchmark fills.
 pub const HOUSE: &str = include_str!("house.json");
 
+/// The annex's second balcony: its front railing is the one the benchmark fills.
+const BALCONY: u64 = 137;
+
 /// The first id the house leaves free: what its first new element is called.
-pub const NEXT: u64 = 112;
+pub const NEXT: u64 = 138;
 
 /// The house's battery on its west wall, which the benchmark slides along it.
 const BATTERY: u64 = 109;
@@ -299,6 +307,131 @@ pub fn drags() -> Result<Vec<Drag>, Error> {
             )?,
         },
     ])
+}
+
+/// The rack fields the benchmark measures (#987), columns by rows of the house's module type at
+/// the usual 15° and 2.61 m: from a small one to more than any house carries.
+/// Each drag makes a column more: the largest ends at the most a rack field holds, 32 by 16
+/// (ADR 35 *Racks*).
+pub const RACKS: [[u32; 2]; 5] = [[4, 2], [8, 4], [16, 8], [24, 16], [31, 16]];
+
+/// The Flachdach 100 m square the rack fields stand on, east of the house: the first building
+/// the house leaves free, then its part, and its level face ten ids on. A rack field added on it
+/// is the next.
+const RACK_PART: u64 = NEXT + 1;
+const RACK_FACE: u64 = NEXT + 10;
+pub const RACK: u64 = NEXT + 11;
+
+/// A rack field of the benchmark: its size, what it needs first, its add, and a drag sizing it
+/// a column wider over 60 previews, which makes a module more in each row.
+pub struct Racked {
+    pub size: [u32; 2],
+    pub before: Vec<Operation>,
+    pub add: Operation,
+    pub drag: Drag,
+}
+
+/// The Flachdach the rack fields stand on.
+fn rack_roof() -> Value {
+    json!({
+        "op": "placeRoof", "roof": "flachdach", "corner": [30, 0], "width": 100, "depth": 100,
+        "eaveHeight": 3, "top": 7
+    })
+}
+
+/// A rack field of `columns` by `rows` added on the rack fields' roof. A column is a module and
+/// its 2 cm gap; a row the front's depth, 1.757 cos 15°, and the spacing to each next. A
+/// millimetre over each, so that rounding leaves none out.
+fn rack_added([columns, rows]: [f64; 2]) -> Value {
+    json!({
+        "op": "add",
+        "object": {
+            "kind": "rackField", "width": rack_width(columns),
+            "length": (rows - 1.0).mul_add(2.61, 1.697_132) + 0.001,
+        },
+        "place": {"part": RACK_PART, "face": RACK_FACE, "centre": [80, 50]},
+    })
+}
+
+fn rack_width(columns: f64) -> f64 {
+    columns.mul_add(1.154, -0.02) + 0.001
+}
+
+/// The benchmark's rack fields, one for each of [`RACKS`].
+///
+/// # Errors
+/// Where an operation does not read: never.
+pub fn racks() -> Result<Vec<Racked>, Error> {
+    RACKS
+        .iter()
+        .map(|&size| {
+            let [columns, _] = size.map(f64::from);
+            let add = rack_added(size.map(f64::from));
+            let wider = |step: f64| {
+                let value = step.mul_add(1.2 / f64::from(STEPS), rack_width(columns));
+
+                json!({"op": "resize", "handle": "width", "id": RACK, "value": value})
+            };
+            let steps = (0..=STEPS)
+                .map(|step| operation(wider(f64::from(step))))
+                .collect::<Result<Vec<_>, _>>()?;
+
+            Ok(Racked {
+                size,
+                before: vec![operation(rack_roof())?],
+                add: operation(add.clone())?,
+                drag: Drag {
+                    name: "resize a rack field",
+                    before: vec![operation(rack_roof())?, operation(add)?],
+                    steps,
+                },
+            })
+        })
+        .collect()
+}
+
+/// Filling the front railing of the annex's empty balcony with one row (#993, ADR 35).
+///
+/// # Errors
+/// Where the operation does not read: never.
+pub fn railing() -> Result<Operation, Error> {
+    operation(json!({"op": "fillFace", "face": BALCONY, "side": "front"}))
+}
+
+/// The rack field the shading table's trace is measured on (#991): the most a rack field holds
+/// (ADR 35 *Racks*), columns by rows.
+pub const SHADED: [u32; 2] = [32, 16];
+
+/// What stands the rack field of [`SHADED`] on the rack fields' roof and wires it whole: its
+/// modules are 124 on, row by row, and each row is a string, 636 on, on an input of its own of
+/// an inverter the house lacks, device 9, which takes any input. Only a module in a string that
+/// carries power is traced.
+///
+/// # Errors
+/// Where an operation does not read: never.
+pub fn shaded() -> Result<Vec<Operation>, Error> {
+    let [columns, rows] = SHADED.map(u64::from);
+    let first = RACK + 1;
+    let string = |row: u64| first + columns * rows + row;
+    let wired = (0..rows).flat_map(|row| {
+        let modules: Vec<u64> = (0..columns).map(|at| first + row * columns + at).collect();
+        let set = |property: &str, value: u64| {
+            json!({"op": "set", "ids": [string(row)], "property": property, "value": value})
+        };
+
+        [
+            json!({"op": "addString", "name": format!("Reihe {}", row + 1)}),
+            json!({"op": "wire", "ids": modules, "into": string(row)}),
+            set("device", 9),
+            set("input", row + 1),
+        ]
+    });
+
+    [rack_roof(), rack_added(SHADED.map(f64::from))]
+        .into_iter()
+        .chain(wired)
+        .map(operation)
+        .collect()
 }
 
 /// An operation's name on the wire. A new operation needs a scenario above with it.

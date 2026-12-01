@@ -11,8 +11,9 @@ use serde::Serialize;
 
 use crate::Id;
 use crate::items::EquipmentKind;
+use crate::roof::Roofs;
 use crate::scene::Scene;
-use ends::{End, Object, Roofs};
+use ends::{End, Object};
 use route::Ground;
 
 /// One flow line: what it runs from and to, its current, and its points, x, y, z, from its

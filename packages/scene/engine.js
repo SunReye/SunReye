@@ -11,6 +11,7 @@ import {
   isLined,
   isListed,
   isNearby,
+  isPlaced,
   isPowered,
   isReading,
   isRectangle,
@@ -33,6 +34,7 @@ import {
  * @property {(ptr: number, len: number) => void} release
  * @property {() => number} engine_open
  * @property {Ended} engine_save
+ * @property {Ended} engine_unplaced
  * @property {Call} engine_load
  * @property {Call} engine_apply
  * @property {Call} engine_read
@@ -67,6 +69,7 @@ const CALLS = [
   "release",
   "engine_open",
   "engine_save",
+  "engine_unplaced",
   "engine_load",
   "engine_apply",
   "engine_read",
@@ -253,6 +256,7 @@ export function openEngine(exports) {
   return {
     load: (document) => answer(send(exports.engine_load, document, isAnswer)),
     save: () => told(receive(exports.engine_save(engine), isSaved)),
+    unplaced: () => told(receive(exports.engine_unplaced(engine), isPlaced)),
     apply: edit(exports.engine_apply),
     begin: edit(exports.engine_begin),
     preview: edit(exports.engine_preview),

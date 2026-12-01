@@ -13,9 +13,9 @@ use sunreye_pv::{
 };
 
 use crate::devices::{self, Device};
-use crate::modules::sheet::Sheet;
-use crate::modules::{self, Orientation};
-use crate::scene::{Building, Scene};
+use crate::modules::{self, Orientation, held};
+use crate::roof::Roofs;
+use crate::scene::Scene;
 use crate::shading::{self, Solid};
 use crate::strings::{self, Limits, PvString};
 use crate::{Id, flat, polygon};
@@ -37,9 +37,7 @@ pub fn wired(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Plant {
     let mut places = BTreeMap::new();
     let mut plant_modules = Vec::new();
 
-    for building in &scene.buildings {
-        add_modules(scene, building, &mut plant_modules, &mut places);
-    }
+    add_modules(scene, &mut plant_modules, &mut places);
 
     Plant {
         occluders: Vec::new(),
@@ -97,34 +95,29 @@ fn ac_circuits(scene: &Scene) -> Vec<PlantAcCircuit> {
         .collect()
 }
 
-/// Adds the modules of `building`'s fields, each on its face's plane at its own place, and
-/// where each stands among them by id. A field whose face is gone adds none.
-fn add_modules(
-    scene: &Scene,
-    building: &Building,
-    found: &mut Vec<PlantModule>,
-    places: &mut BTreeMap<Id, usize>,
-) {
-    for field in &building.fields {
-        let (part, face) = field.face();
-        let part = building.parts.iter().find(|held| held.id == part);
-        let sheet = part.and_then(|part| Sheet::of(building, part, face));
-        let datasheet = modules::datasheet(&scene.module_types, field.module_type);
-        let (Some(sheet), Some(datasheet)) = (sheet, datasheet) else {
+/// Adds the modules of `scene`, each on its plane at its own place, and where each stands among
+/// them by id. A holding whose carrier is gone or whose type is missing adds none.
+fn add_modules(scene: &Scene, found: &mut Vec<PlantModule>, places: &mut BTreeMap<Id, usize>) {
+    let mut roofs = Roofs::default();
+
+    for holding in held::holdings(scene) {
+        let (Some(laid), Some(datasheet)) = (holding.laid(&mut roofs), holding.datasheet) else {
             continue;
         };
-        let (tilt, azimuth) = sheet.frame.plane();
+        let lay = laid.lay();
 
-        for module in &field.modules {
-            let [across, up] = modules::laid(datasheet, module.orientation);
-            let middle = [module.at[0] + across / 2.0, module.at[1] + up / 2.0];
+        for module in holding.modules() {
+            let (tilt, azimuth) = module.plane(lay);
+            let Some(middle) = module.middle(lay, lay.lift()) else {
+                continue;
+            };
 
             places.insert(module.id, found.len());
             found.push(PlantModule {
                 kind: datasheet.model(),
                 plane: Plane { tilt, azimuth },
                 place: Some(Place {
-                    centre: east_north_up(sheet.point(middle, 0.0)),
+                    centre: east_north_up(middle),
                     landscape: module.orientation == Orientation::Landscape,
                 }),
             });

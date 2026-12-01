@@ -58,8 +58,8 @@ test.each(["de", "en"] as const)("every code has a word of its own in %s", (loca
 
 test("a Save refused for its modules' place says how many and their roof faces", () => {
   const misplaced = [
-    { face: 11, number: 1, modules: 2 },
-    { face: 12, number: 2, modules: 1 },
+    { on: 11, number: 1, modules: 2 },
+    { on: 12, number: 2, modules: 1 },
   ];
 
   expect(unkeptWords({ problem: "layout.module-place" }, misplaced, () => "", "en")).toBe(

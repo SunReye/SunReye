@@ -5,6 +5,7 @@ use crate::draft::Draft;
 use crate::flat::{self, Flat};
 use crate::ground;
 use crate::items::lying;
+use crate::modules::held;
 use crate::modules::{self, Orientation, fit};
 use crate::{Code, Id, Refusal};
 
@@ -29,6 +30,8 @@ impl Rotate {
         if !x.is_finite() || !z.is_finite() || !self.angle.is_finite() {
             return Err(Refusal::of(Code::InvalidNumber));
         }
+
+        held::alone(draft.scene, &self.ids)?;
 
         let modules = modules::among(draft.scene, &self.ids);
 

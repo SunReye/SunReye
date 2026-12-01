@@ -75,11 +75,14 @@ function asksOf(mode: Mode, picking: Picking, typed: boolean): View["asks"] {
   return GRIPPED.includes(mode) && (selection.length === 0 || several) ? "object" : undefined;
 }
 
-/** What Lay row waits for: a module type where the document has none, else one roof face. */
+/** What Lay row waits for: a module type where the document has none, else one roof face or
+ * railing side. */
 function layRowAsks({ inspected }: Picking, typed: boolean): View["asks"] {
   if (!typed) return "type";
 
-  return inspected.length === 1 && inspected[0]?.kind === "face" ? undefined : "face";
+  const kind = inspected[0]?.kind;
+
+  return inspected.length === 1 && (kind === "face" || kind === "railing") ? undefined : "face";
 }
 
 function viewOf({

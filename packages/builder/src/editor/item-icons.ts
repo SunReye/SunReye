@@ -13,7 +13,12 @@ import { GROUND_ICONS } from "./ground-icons.ts";
 
 export const ITEM_ICONS: Readonly<
   Record<
-    ObstacleKind | "roofChimney" | "roofWindow" | "existingPv" | keyof typeof GROUND_ICONS,
+    | ObstacleKind
+    | "roofChimney"
+    | "roofWindow"
+    | "existingPv"
+    | "rackField"
+    | keyof typeof GROUND_ICONS,
     Component<{ class?: string }>
   >
 > = {
@@ -24,5 +29,6 @@ export const ITEM_ICONS: Readonly<
   roofChimney: BrickWall,
   roofWindow: PanelTop,
   existingPv: SolarPanel,
+  rackField: SolarPanel,
   ...GROUND_ICONS,
 };

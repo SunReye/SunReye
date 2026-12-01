@@ -2,7 +2,7 @@
 // in `engine.d.ts`.
 
 import type { Position } from "./engine.d.ts";
-import type { Id } from "./names.d.ts";
+import type { Id, Orientation } from "./names.d.ts";
 
 /** A roof chimney `add` adds, 0.6 m by 0.6 m and 1 m high where a size is left out: an upright
  * box on a roof face, level, its width across the slope and its depth along the fall line, its
@@ -28,6 +28,19 @@ export interface AddedExistingPv {
   readonly kind: "existingPv";
   readonly width: number;
   readonly length: number;
+}
+
+/** A rack field `add` adds at a face spot on a level roof face (ADR 35 *Racks*): rows of modules
+ * tilted off the face, facing south. Left out: the type laid last, else the document's first;
+ * portrait; 15°; rows apart by their depth and twice their rise; four columns and two rows. */
+export interface AddedRackField {
+  readonly kind: "rackField";
+  readonly width?: number;
+  readonly length?: number;
+  readonly tilt?: number;
+  readonly spacing?: number;
+  readonly orientation?: Orientation;
+  readonly moduleType?: Id;
 }
 
 /** A roof item only a place: its face's part and its plan position on it. */
@@ -99,8 +112,47 @@ export interface ExistingPvValues {
   readonly needsNewPlace: boolean;
 }
 
+/** A rack field: rows of modules tilted off a level roof face, or off level ground inside an
+ * outline of its own, made from its recipe. Its modules are read and drawn as every module is,
+ * each naming it as its `field`; on a roof it draws nothing of its own, on the ground a flat
+ * footprint, struck as a `groundRackField`. */
+export interface RackFieldValues {
+  readonly kind: "rackField";
+  /** The part and the roof face it lies on; none on the ground. */
+  readonly part?: Id;
+  readonly face?: Id;
+  readonly centre: readonly [number, number];
+  /** Metres along its rows, and back from its front row's front edge, seen from above. */
+  readonly width: number;
+  readonly length: number;
+  /** Degrees turned in its face, clockwise seen from above. */
+  readonly turn: number;
+  readonly moduleType: Id;
+  /** Degrees its modules rise off the face. */
+  readonly tilt: number;
+  /** Metres from one row's front edge to the next's, seen from above. */
+  readonly spacing: number;
+  readonly orientation: Orientation;
+  readonly backToBack: boolean;
+  /** Its modules' ids, row by row from its front, each from its left; null at a place left out. */
+  readonly modules: readonly (readonly (Id | null)[])[];
+  /** The azimuth its modules face, in degrees: 0 south, −90 east, 90 west. None where its face is
+   * gone. */
+  readonly azimuth?: number;
+  /** Its rectangle's corners on the roof, from its front left, counter-clockwise seen from above.
+   * None where its face is gone. */
+  readonly footing?: readonly [Position, Position, Position, Position];
+  /** Its face is gone, pitched, or no longer holds it clear of its setback and what lies there; on
+   * the ground, it stands inside a building's wall line. */
+  readonly needsNewPlace: boolean;
+}
+
 /** What the engine derives of a roof item of a kind. */
-export type RoofItemDerived = RoofChimneyValues | RoofWindowValues | ExistingPvValues;
+export type RoofItemDerived =
+  | RoofChimneyValues
+  | RoofWindowValues
+  | ExistingPvValues
+  | RackFieldValues;
 
 /** What kind of element a ray strikes: only these have a surface, an item before its wall. A roof
  * chimney and a roof window are a `roofItem`; existing PV, which is picked, read and deleted only,
@@ -116,6 +168,7 @@ export type Struck =
   | "groundSurface"
   | "carPlace"
   | "fence"
+  | "groundRackField"
   | "module"
   | "inverter"
   | "battery"

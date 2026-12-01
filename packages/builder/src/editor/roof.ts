@@ -78,7 +78,7 @@ export function roofCamera(
 }
 
 /** The roof face `id` lies on: a face itself, a roof item's, a module's or a field's face; none
- * for anything else, or a field whose face is gone. */
+ * for anything else, a field whose face is gone, or one on a railing: it has no roof view. */
 export function faceUnder(engine: Pick<Engine, "read">, id: Id): Id | undefined {
   const value = (of: Id) => {
     const reading = engine.read([of]);
@@ -90,9 +90,12 @@ export function faceUnder(engine: Pick<Engine, "read">, id: Id): Id | undefined 
 
   if (struck?.kind === "face") return id;
 
-  if (isRoofItem(struck)) return struck.face;
-
+  // A racked module's field is its rack field, a roof item.
   const field = struck?.kind === "module" ? value(struck.field) : struck;
 
-  return field?.kind === "moduleField" ? field.carrier.face : undefined;
+  if (isRoofItem(field)) return field.face;
+
+  return field?.kind === "moduleField" && field.carrier.kind === "roofFace"
+    ? field.carrier.face
+    : undefined;
 }

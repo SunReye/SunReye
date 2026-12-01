@@ -74,8 +74,8 @@ test("in Select a right click on empty ground in Dach offers the obstacles after
 
   clickAt(editor, EMPTY, RIGHT);
 
-  // The surroundings and car places follow them (#951).
-  expect(menuOf(editor).slice(-8, -3)).toEqual([...OBSTACLES]);
+  // The surroundings, car places and rack fields follow them (#951, #990).
+  expect(menuOf(editor).slice(-9, -4)).toEqual([...OBSTACLES]);
   // The add list lists the same five, in this order.
   expect(OBSTACLE_ACTIONS).toEqual([...OBSTACLES]);
 

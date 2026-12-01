@@ -30,7 +30,7 @@ export type RowName =
   | OpeningKind
   | RoofKind
   | ObstacleKind
-  | Exclude<(typeof GROUND)[number], "obstacle">
+  | Exclude<(typeof GROUND)[number], "obstacle" | "groundRackField">
   | "balcony"
   | EquipmentKind;
 
@@ -46,6 +46,7 @@ const PICKED = {
   roofChimney: "roofItem",
   roofWindow: "roofItem",
   existingPv: "existingPv",
+  rackField: "rackField",
   moduleField: "moduleField",
 } as const satisfies Record<Under, Kind>;
 
@@ -190,8 +191,13 @@ const LISTED = new Set<string>([
 
 const isListed = (kind: string): kind is Kind => LISTED.has(kind);
 
-/** What a row of an element of `kind` selects it as; none for a kind no row lists. */
-function pickedAs(kind: Element["kind"] | undefined): Kind | undefined {
+/** What a row of `element` selects it as; none for a kind no row lists. A rack field of no part
+ * stands on the ground (#990). */
+function pickedAs(element: Element | undefined): Kind | undefined {
+  const kind = element?.kind;
+
+  if (kind === "rackField" && element?.part === undefined) return "groundRackField";
+
   if (isRoofKind(kind)) return PICKED[kind];
 
   return kind !== undefined && isListed(kind) ? kind : undefined;
@@ -246,7 +252,7 @@ export class Listing {
 
   /** Selects the object of a row clicked, where the filter picks it; answers what it selected. */
   select(id: Id): Picked | undefined {
-    const kind = pickedAs(this.#picks.known.elementOf(id)?.kind);
+    const kind = pickedAs(this.#picks.known.elementOf(id));
 
     if (kind === undefined || !this.#picks.filter.pickable.includes(kind)) return undefined;
 

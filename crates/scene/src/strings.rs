@@ -9,9 +9,9 @@ use sunreye_catalogue::modules::Datasheet;
 use sunreye_pv::{BatteryType, InverterLimits, InverterType, MpptInput, OptimizerType};
 
 use crate::devices::{self, Device, Kind};
-use crate::modules;
-use crate::roof::{self, Frame};
-use crate::scene::{Building, Scene};
+use crate::modules::{self, held};
+use crate::roof::Roofs;
+use crate::scene::Scene;
 use crate::{Code, Id, Refusal};
 
 /// Modules in series, wired to an MPPT input of an inverter (ADR 17, 34).
@@ -220,25 +220,13 @@ pub fn wired_string(scene: &Scene, string: &PvString) -> Wired {
     }
 }
 
-/// The datasheet of placed module `id` and its face's plane: tilt and azimuth in degrees.
+/// The datasheet of placed module `id` and its plane: tilt and azimuth in degrees.
 fn placed(scene: &Scene, id: Id) -> Option<(Datasheet, (f64, f64))> {
-    scene.buildings.iter().find_map(|building| {
-        let field = building
-            .fields
-            .iter()
-            .find(|field| field.modules.iter().any(|module| module.id == id))?;
-        let datasheet = modules::datasheet(&scene.module_types, field.module_type)?;
-        let (part, face) = field.face();
+    let module = held::find(scene, id)?;
+    let datasheet = module.holding.datasheet?;
+    let laid = module.holding.laid(&mut Roofs::default())?;
 
-        Some((datasheet.clone(), plane(building, part, face)?))
-    })
-}
-
-/// The tilt and azimuth of the roof face `face` of `part`.
-fn plane(building: &Building, part: Id, face: Id) -> Option<(f64, f64)> {
-    let part = building.parts.iter().find(|held| held.id == part)?;
-
-    Frame::on(part, &roof::of(building, part), face).map(|frame| frame.plane())
+    Some((datasheet.clone(), module.plane(laid.lay())))
 }
 
 /// The string module `id` is wired into in `scene`, where it is.
@@ -252,12 +240,7 @@ pub fn of(scene: &Scene, id: Id) -> Option<Id> {
 
 /// The module type of the field module `id` lies in, in `scene`.
 pub fn type_of(scene: &Scene, id: Id) -> Option<Id> {
-    let fields = scene.buildings.iter().flat_map(|building| &building.fields);
-
-    fields
-        .filter(|field| field.modules.iter().any(|module| module.id == id))
-        .map(|field| field.module_type)
-        .next()
+    held::find(scene, id).map(|module| module.holding.module_type)
 }
 
 /// Gives each scene-wired string of `scene` its modules' type, after a field's type was set.
@@ -309,13 +292,7 @@ pub fn unused_name(scene: &Scene) -> String {
 
 /// Takes out of the strings the modules `scene` no longer holds: wiring goes with its module.
 pub fn forget_lost_modules(scene: &mut Scene) {
-    let held: Vec<Id> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id)
-        .collect();
+    let held: Vec<Id> = held::every(scene).map(|module| module.id).collect();
 
     for string in &mut scene.strings {
         string.modules.retain(|module| held.contains(module));

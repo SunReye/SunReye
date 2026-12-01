@@ -8,6 +8,7 @@ use crate::devices::Kind as DeviceKind;
 use crate::ground::{ObstacleKind, OnGround};
 use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
+use crate::modules::held::{self, Holder, Holding};
 use crate::scene::{Building, Item, Part, Scene, WallKind};
 use crate::{Derived, Id, Standing};
 
@@ -77,6 +78,8 @@ pub enum Kind {
     MicroInverterType,
     MicroInverter,
     ModuleField,
+    /// A rack field (ADR 35 *Racks*): a roof item of that kind, holding modules.
+    RackField,
     Module,
     /// A string (ADR 34).
     #[serde(rename = "string")]
@@ -102,7 +105,8 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
             OnGround::Obstacle { .. }
             | OnGround::GroundSurface { .. }
             | OnGround::CarPlace { .. }
-            | OnGround::Fence { .. } => None,
+            | OnGround::Fence { .. }
+            | OnGround::RackField { .. } => None,
         };
         let element = move |id, kind, obstacle| Element {
             id,
@@ -130,7 +134,7 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         std::iter::once(element(on.id(), kind, obstacle)).chain(held)
     }));
 
-    elements.extend(scene.buildings.iter().flat_map(fields));
+    elements.extend(held::holdings(scene).flat_map(fields));
     elements.extend(scene.module_types.iter().map(|module_type| Element {
         id: module_type.id,
         kind: Kind::ModuleType,
@@ -269,29 +273,30 @@ fn over(building: &Building, edge: Id) -> Option<&Part> {
     parts.find(|part| part.wall_line.iter().any(|side| side.edge == edge))
 }
 
-/// The module fields of `building` and their modules, each of its face's part.
-fn fields(building: &Building) -> impl Iterator<Item = Element> + '_ {
-    building.fields.iter().flat_map(move |field| {
-        let (part, _) = field.face();
-        let element = move |id, kind, field| Element {
-            id,
-            kind,
-            building: building.id,
-            part: Some(part),
-            standing: None,
-            opening: None,
-            obstacle: None,
-            name: None,
-            field,
-            device: None,
-        };
-        let modules = field
-            .modules
-            .iter()
-            .map(move |module| element(module.id, Kind::Module, Some(field.id)));
+/// A holding and its modules, each of the part that carries it.
+fn fields(holding: Holding<'_>) -> impl Iterator<Item = Element> + '_ {
+    let element = move |id, kind, field| Element {
+        id,
+        kind,
+        building: holding.building,
+        part: holding.part(),
+        standing: None,
+        opening: None,
+        obstacle: None,
+        name: None,
+        field,
+        device: None,
+    };
+    // A rack field is listed as the roof item it is.
+    let own = match holding.holder {
+        Holder::Field { id, .. } => Some(element(id, Kind::ModuleField, None)),
+        Holder::Rack { .. } => None,
+    };
+    let modules = holding
+        .modules()
+        .map(move |module| element(module.id, Kind::Module, Some(holding.holder.id())));
 
-        std::iter::once(element(field.id, Kind::ModuleField, None)).chain(modules)
-    })
+    own.into_iter().chain(modules)
 }
 
 /// The last part whose wall line has a corner at the point `point`.

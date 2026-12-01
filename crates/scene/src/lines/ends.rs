@@ -2,17 +2,16 @@
 //! the ground, or a string's first module, down its roof face to the eave. One on a dormer's wall
 //! comes down to the roof the dormer stands on and runs down it as a module's line does.
 
-use std::collections::BTreeMap;
-
 use super::route;
 use crate::Id;
 use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::pane::FIELD;
 use crate::items::{EquipmentKind, Stood, Wall};
-use crate::modules::{self, sheet::Sheet};
-use crate::roof::{self, Frame, Roof};
-use crate::scene::{Building, Item, Part, Scene, Standing, WallKind};
+use crate::modules::Carrier;
+use crate::modules::held::{self, Holder, Stands};
+use crate::roof::{Frame, Roofs};
+use crate::scene::{Building, Item, Scene, Standing, WallKind};
 
 /// Metres a line from a module runs on past its roof face's edge before it drops: off the eave.
 const PAST: f64 = 0.1;
@@ -30,18 +29,6 @@ pub struct Object {
     pub kind: EquipmentKind,
     pub device: Option<u32>,
     pub end: End,
-}
-
-/// The roofs of the parts a derive looks at, each worked out once.
-#[derive(Default)]
-pub struct Roofs(BTreeMap<Id, Roof>);
-
-impl Roofs {
-    fn of(&mut self, building: &Building, part: &Part) -> &Roof {
-        self.0
-            .entry(part.id)
-            .or_insert_with(|| roof::of(building, part))
-    }
 }
 
 /// The equipment objects of `scene` that stand, by id: none whose wall is gone.
@@ -69,7 +56,8 @@ pub fn objects(scene: &Scene, roofs: &mut Roofs) -> Vec<Object> {
         OnGround::Obstacle { .. }
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }
-        | OnGround::Fence { .. } => None,
+        | OnGround::Fence { .. }
+        | OnGround::RackField { .. } => None,
     }));
     objects.sort_by_key(|object| object.id);
 
@@ -121,25 +109,41 @@ fn roofed(building: &Building, face: Id, bottom: [f64; 3], roofs: &mut Roofs) ->
 /// its roof face's fall line to the face's edge and on past it, then down to the ground.
 pub fn module(scene: &Scene, modules: &[Id], roofs: &mut Roofs) -> Option<End> {
     modules.iter().find_map(|&id| {
-        scene.buildings.iter().find_map(|building| {
-            let field = building
-                .fields
-                .iter()
-                .find(|field| field.modules.iter().any(|module| module.id == id))?;
-            let module = field.modules.iter().find(|module| module.id == id)?;
-            let (part, face) = field.face();
-            let part = building.parts.iter().find(|own| own.id == part)?;
-            let sheet = Sheet::on(part, roofs.of(building, part), face)?;
-            let datasheet = modules::datasheet(&scene.module_types, field.module_type)?;
-            let [across, up] = modules::laid(datasheet, module.orientation);
-            let middle = sheet.point(
-                [module.at[0] + across / 2.0, module.at[1] + up / 2.0],
-                FIELD,
-            );
+        let module = held::find(scene, id)?;
+        let laid = module.holding.laid(roofs)?;
+        let middle = module.middle(laid.lay(), FIELD)?;
 
-            Some(fallen(&sheet.frame, middle))
-        })
+        // A racked module's line runs down its rack's face as a laid one's does; on the ground
+        // there is no face to run down, and it drops as a railing's does.
+        match module.holding.holder {
+            Holder::Field {
+                carrier: Carrier::RoofFace { .. },
+                ..
+            }
+            | Holder::Rack {
+                stands: Stands::Face { .. },
+                ..
+            } => Some(fallen(laid.frame()?, middle)),
+            Holder::Field {
+                carrier: Carrier::BalconyRailing { .. },
+                ..
+            }
+            | Holder::Rack {
+                stands: Stands::Ground,
+                ..
+            } => Some(dropped(middle)),
+        }
     })
+}
+
+/// The end from `middle` on a railing: straight down to the ground, as a cable hangs.
+fn dropped(middle: [f64; 3]) -> End {
+    let ground = [middle[0], middle[2]];
+
+    End {
+        drop: vec![middle, [ground[0], route::LIFT, ground[1]]],
+        ground,
+    }
 }
 
 /// The end from `middle` on `frame`'s face: down its fall line to the face's edge, `PAST` on,

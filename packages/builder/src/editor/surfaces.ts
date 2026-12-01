@@ -17,7 +17,7 @@ import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listin
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
-import { keptOf, Measuring, misplacedOf, offered, restringOf, type Shell } from "./shelled.ts";
+import { keptOf, Measuring, offered, placesOf, restringOf, type Shell } from "./shelled.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Store, Unkept } from "./session.ts";
@@ -290,7 +290,7 @@ export class Surfaces {
     return {
       ...(fill !== undefined && { fill }),
       ...(restring !== undefined && { restring }),
-      ...misplacedOf(engine, this.#elements, this.#saving.unkept),
+      ...placesOf(engine, this.#elements, this.#saving.unkept, this.#inspected),
       ...(measured !== undefined && { measured }),
       ...(kept !== undefined && { keptFree: kept }),
       ...(level !== undefined && { level }),

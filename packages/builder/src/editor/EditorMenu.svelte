@@ -48,6 +48,7 @@
     "add.garageDoor": m.editor_menu_add_garage_door,
     "add.roofChimney": m.editor_menu_add_roof_chimney,
     "add.roofWindow": m.editor_menu_add_roof_window,
+    "add.rackField": m.editor_menu_add_rack_field,
     "add.balcony": m.editor_menu_add_balcony,
     fillFace: m.editor_menu_fill_face,
     clearFace: m.editor_menu_clear_face,

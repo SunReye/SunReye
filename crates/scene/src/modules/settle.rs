@@ -25,6 +25,7 @@ pub fn settled(before: &Scene, scene: &mut Scene) {
         if let Some(was) = was.filter(|was| *was != building) {
             anchored(was, building);
             uncovered((was, &before.module_types), building, module_types);
+            super::racked::uncovered(building, module_types);
         }
     }
 }
@@ -36,12 +37,12 @@ fn uncovered(was: (&Building, &[ModuleType]), building: &mut Building, types: &[
         .fields
         .iter()
         .filter_map(|field| {
-            let bed = Bed::of(building, field.face(), types, |_| false)?;
+            let bed = Bed::on(building, field.carrier, types, |_| false)?;
             let size = |types: &[ModuleType], id, orientation| {
                 Some(super::laid(super::datasheet(types, id)?, orientation))
             };
             let old = was.0.fields.iter().find(|old| old.id == field.id);
-            let old_bed = old.and_then(|old| Bed::of(was.0, old.face(), was.1, |_| false));
+            let old_bed = old.and_then(|old| Bed::on(was.0, old.carrier, was.1, |_| false));
             let covering = move |id: Id| {
                 let old = old?;
                 let module = old.modules.iter().find(|module| module.id == id)?;
@@ -85,8 +86,8 @@ fn anchored(was: &Building, building: &mut Building) {
         .iter()
         .map(|field| {
             let old = was.fields.iter().find(|old| old.id == field.id);
-            let sheets =
-                old.and_then(|old| Some((sheet(was, old.face())?, sheet(building, field.face())?)));
+            let sheets = old
+                .and_then(|old| Some((sheet(was, old.face()?)?, sheet(building, field.face()?)?)));
 
             (field.id, sheets)
         })

@@ -6,27 +6,31 @@
 //! match below: they are exhaustive, so the compiler names every one.
 
 use super::chimney::{self, Chimney};
+use std::borrow::Cow;
+
 use super::existing_pv::ExistingPv;
+use super::rack::Rack;
 use super::roof_window::{self, Window};
 use crate::flat::{Flat, NEAR, SLIVER};
 use crate::roof::{self, Frame};
 use crate::scene::{Building, Item, RoofKind, Scene};
 use crate::{Code, Derived, Id, Kind, Mesh, Refusal};
 
-/// A roof item that is something: its place, and what it is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Lying {
+/// A roof item that is something: its place, and what it is, borrowed from the scene where it
+/// is read there so that a rack's ids are not copied.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lying<'a> {
     pub id: Id,
     pub part: Id,
     pub face: Id,
     pub centre: Flat,
-    pub object: RoofKind,
+    pub object: Cow<'a, RoofKind>,
 }
 
-impl Lying {
+impl<'a> Lying<'a> {
     /// `item` where it is a roof item of a kind; none for one that is only a place.
-    pub const fn of(item: &Item) -> Option<Self> {
-        match *item {
+    pub const fn of(item: &'a Item) -> Option<Self> {
+        match item {
             Item::Roof {
                 id,
                 part,
@@ -34,24 +38,32 @@ impl Lying {
                 centre,
                 object: Some(object),
             } => Some(Self {
-                id,
-                part,
-                face,
-                centre,
-                object,
+                id: *id,
+                part: *part,
+                face: *face,
+                centre: *centre,
+                object: Cow::Borrowed(object),
             }),
             Item::Roof { object: None, .. } | Item::Wall { .. } => None,
         }
     }
 
+    /// It owning its kind, so that the scene it was read from can be changed.
+    pub fn owned(self) -> Lying<'static> {
+        Lying {
+            object: Cow::Owned(self.object.into_owned()),
+            ..self
+        }
+    }
+
     /// As the scene stores it.
-    pub const fn item(&self) -> Item {
+    pub fn item(&self) -> Item {
         Item::Roof {
             id: self.id,
             part: self.part,
             face: self.face,
             centre: self.centre,
-            object: Some(self.object),
+            object: Some(self.object.clone().into_owned()),
         }
     }
 
@@ -59,10 +71,11 @@ impl Lying {
     /// others of its face; none where it does. A refusal names what is in the way: its face
     /// where it is off it, the roof items it overlaps, and nothing for a size.
     pub fn broken(&self, building: &Building, frame: &Frame) -> Option<Refusal> {
-        let own = match self.object {
+        let own = match &*self.object {
             RoofKind::Chimney(chimney) => chimney.broken(frame, self.centre),
             RoofKind::Window(window) => window.broken(frame, self.centre),
             RoofKind::ExistingPv(field) => field.broken(frame, self.centre),
+            RoofKind::Rack(rack) => rack.pane().broken(frame, self.centre),
         };
 
         if let Some(code) = own {
@@ -84,16 +97,19 @@ impl Lying {
     }
 
     /// The other roof items of its face that it overlaps where they may not overlap: any two but
-    /// two roof chimneys. Boxes that only touch do not overlap.
+    /// two roof chimneys, and but a rack field and a roof item of another kind, whose modules
+    /// are judged one by one (ADR 35 *Racks*). Boxes that only touch do not overlap.
     fn overlapped(&self, building: &Building, frame: &Frame) -> Vec<Id> {
         let mine = bounds(frame, &self.footprint(frame));
-        let others = building.items.iter().filter_map(Self::of);
+        let others = building.items.iter().filter_map(Lying::of);
+        let rack = |object: &RoofKind| matches!(object, RoofKind::Rack(_));
 
         others
             .filter(|other| other.id != self.id && other.face == self.face)
+            .filter(|other| rack(&self.object) == rack(&other.object))
             .filter(|other| {
                 let chimneys = matches!(
-                    (self.object, other.object),
+                    (&*self.object, &*other.object),
                     (RoofKind::Chimney(_), RoofKind::Chimney(_))
                 );
                 let theirs = bounds(frame, &other.footprint(frame));
@@ -111,10 +127,11 @@ impl Lying {
 
     /// Its footprint's corners, from its own lower left, counter-clockwise seen from above.
     pub fn footprint(&self, frame: &Frame) -> [Flat; 4] {
-        match self.object {
+        match &*self.object {
             RoofKind::Chimney(chimney) => chimney.footprint(frame, self.centre),
             RoofKind::Window(window) => window.pane().footprint(frame, self.centre),
             RoofKind::ExistingPv(field) => field.pane().footprint(frame, self.centre),
+            RoofKind::Rack(rack) => rack.pane().footprint(frame, self.centre),
         }
     }
 }
@@ -126,6 +143,7 @@ pub fn sound(object: &RoofKind) -> bool {
         RoofKind::Chimney(chimney) => chimney.sized(),
         RoofKind::Window(window) => window.sized(),
         RoofKind::ExistingPv(field) => field.sized(),
+        RoofKind::Rack(rack) => rack.sized(),
     }
 }
 
@@ -167,8 +185,8 @@ pub fn frame_of(building: &Building, part: Id, face: Id) -> Option<Frame> {
 
 /// What the engine reads of `lying`, on `frame` where its face still lies.
 pub fn derived(frame: Option<&Frame>, lying: &Lying, needs_new_place: bool) -> Derived {
-    match lying.object {
-        RoofKind::Chimney(Chimney {
+    match &*lying.object {
+        &RoofKind::Chimney(Chimney {
             width,
             depth,
             height,
@@ -217,30 +235,55 @@ pub fn derived(frame: Option<&Frame>, lying: &Lying, needs_new_place: bool) -> D
             footing: frame.map(|frame| field.pane().footing(frame, lying.centre, 0.0)),
             needs_new_place,
         },
+        RoofKind::Rack(rack) => racked(frame, lying, rack, needs_new_place),
+    }
+}
+
+/// What the engine reads of the rack field `lying`, on `frame` where its face still lies.
+fn racked(frame: Option<&Frame>, lying: &Lying, rack: &Rack, needs_new_place: bool) -> Derived {
+    Derived::RackField {
+        part: Some(lying.part),
+        face: Some(lying.face),
+        centre: lying.centre,
+        width: rack.width,
+        length: rack.length,
+        turn: rack.turn,
+        module_type: rack.module_type,
+        tilt: rack.tilt,
+        spacing: rack.spacing,
+        orientation: rack.orientation,
+        back_to_back: rack.back_to_back,
+        modules: rack.modules.clone(),
+        azimuth: frame.map(|frame| rack.azimuth(frame)),
+        footing: frame.map(|frame| rack.pane().footing(frame, lying.centre, 0.0)),
+        needs_new_place,
     }
 }
 
 /// `lying` as it is drawn on `frame`.
 pub fn drawn(frame: &Frame, lying: &Lying) -> Mesh {
-    match lying.object {
+    match &*lying.object {
         RoofKind::Chimney(chimney) => chimney.drawn(frame, lying.centre),
         RoofKind::Window(window) => window.drawn(frame, lying.centre),
         RoofKind::ExistingPv(field) => field.drawn(frame, lying.centre),
+        // Its modules are drawn as every module is; its frame is not drawn yet.
+        RoofKind::Rack(_) => Mesh::default(),
     }
 }
 
-/// The shading faces of `lying` on `frame` (ADR 35 *Physics*): an explicit allow-list by kind so
-/// any kind added later shades nothing unless listed here.
+/// The shading faces of `lying` on `frame` (ADR 35 *Physics*): an explicit allow-list by kind,
+/// which the compiler demands an arm of for any kind added later. A rack field's frame shades
+/// nothing: its modules shade, each under its own id, where the scene's holdings are read
+/// (`Holding::shading`).
 pub fn shading(frame: &Frame, lying: &Lying) -> Vec<Vec<[f64; 3]>> {
-    let RoofKind::Chimney(chimney) = lying.object else {
-        return Vec::new();
-    };
-
-    chimney
-        .faces(frame, lying.centre)
-        .into_iter()
-        .map(Vec::from)
-        .collect()
+    match &*lying.object {
+        RoofKind::Chimney(chimney) => chimney
+            .faces(frame, lying.centre)
+            .into_iter()
+            .map(Vec::from)
+            .collect(),
+        RoofKind::Window(_) | RoofKind::ExistingPv(_) | RoofKind::Rack(_) => Vec::new(),
+    }
 }
 
 /// What kind of element `object` is listed as.
@@ -249,6 +292,7 @@ pub const fn listed(object: &RoofKind) -> Kind {
         RoofKind::Chimney(_) => Kind::RoofChimney,
         RoofKind::Window(_) => Kind::RoofWindow,
         RoofKind::ExistingPv(_) => Kind::ExistingPv,
+        RoofKind::Rack(_) => Kind::RackField,
     }
 }
 
@@ -311,7 +355,7 @@ fn steps(frame: &Frame, at: Flat) -> i32 {
 fn clear_at(building: &Building, frame: &Frame, lying: &Lying, at: Flat) -> Option<Flat> {
     let moved = Lying {
         centre: at,
-        ..*lying
+        ..lying.clone()
     };
 
     clear(building, frame, &moved).then_some(at)
@@ -381,10 +425,11 @@ impl Change {
     /// The same change, a `share` of the way from none to it.
     fn part(self, share: f64, lying: &Lying) -> Self {
         // Its width, its depth or length, and its height, as far as its kind has them.
-        let now = match lying.object {
+        let now = match &*lying.object {
             RoofKind::Chimney(chimney) => [chimney.width, chimney.depth, chimney.height],
-            RoofKind::Window(Window { width, length, .. })
-            | RoofKind::ExistingPv(ExistingPv { width, length }) => [width, length, 0.0],
+            &RoofKind::Window(Window { width, length, .. })
+            | &RoofKind::ExistingPv(ExistingPv { width, length }) => [width, length, 0.0],
+            RoofKind::Rack(rack) => [rack.width, rack.length, 0.0],
         };
         let toward = |from: f64, to: f64| from + share * (to - from);
 
@@ -402,18 +447,58 @@ impl Change {
 /// `lying` changed as `change` says, on `frame`; none where its kind takes no such change: a
 /// chimney is moved, turned and sized by its width, depth and height, a window moved, turned and
 /// sized by its width and length, and existing PV stays as it was added.
-fn changed(frame: &Frame, lying: &Lying, change: Change) -> Option<Lying> {
-    let (centre, object) = match lying.object {
-        RoofKind::Chimney(chimney) => chimney_changed(frame, lying.centre, chimney, change)?,
-        RoofKind::Window(window) => window_changed(frame, lying.centre, window, change)?,
+fn changed<'a>(frame: &Frame, lying: &Lying<'a>, change: Change) -> Option<Lying<'a>> {
+    let (centre, object) = match &*lying.object {
+        &RoofKind::Chimney(chimney) => chimney_changed(frame, lying.centre, chimney, change)?,
+        &RoofKind::Window(window) => window_changed(frame, lying.centre, window, change)?,
         RoofKind::ExistingPv(_) => return None,
+        RoofKind::Rack(rack) => rack_changed(frame, lying.centre, rack, change)?,
     };
 
     Some(Lying {
         centre,
-        object,
-        ..*lying
+        object: Cow::Owned(object),
+        ..lying.clone()
     })
+}
+
+/// A rack field about `centre` changed as `change` says, on `frame`: moved, turned about its
+/// centre, or sized by its width or its length, its anchor corner staying; its modules are made
+/// again after a size.
+fn rack_changed(
+    frame: &Frame,
+    centre: Flat,
+    rack: &Rack,
+    change: Change,
+) -> Option<(Flat, RoofKind)> {
+    let grown = |own: Flat| shifted(centre, rack.pane().plan(frame, own));
+    let (centre, rack) = match change {
+        Change::Moved(by) => (shifted(centre, by), rack.clone()),
+        Change::Turned(angle) => (
+            centre,
+            Rack {
+                turn: rack.turn + angle,
+                ..rack.clone()
+            },
+        ),
+        Change::Width(width) => (
+            grown([(width - rack.width) / 2.0, 0.0]),
+            Rack {
+                width,
+                ..rack.clone()
+            },
+        ),
+        Change::Length(length) => (
+            grown([0.0, (length - rack.length) / 2.0]),
+            Rack {
+                length,
+                ..rack.clone()
+            },
+        ),
+        Change::Depth(_) | Change::Height(_) => return None,
+    };
+
+    Some((centre, RoofKind::Rack(rack)))
 }
 
 /// `centre` moved by a plan offset.
@@ -498,7 +583,7 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
     let known = scene.ids().contains(&id);
     let found = scene.buildings.iter_mut().find_map(|building| {
         let at = building.items.iter().position(|item| item.id() == id)?;
-        let lying = Lying::of(building.items.get(at)?)?;
+        let lying = Lying::of(building.items.get(at)?)?.owned();
 
         Some((building, at, lying))
     });
@@ -520,7 +605,9 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
         code: Code::WrongKind,
         ids: vec![id],
     })?;
-    let moved = if keeping {
+    let rack = matches!(&*moved.object, RoofKind::Rack(_));
+    // A rack field is kept nowhere but where it stands: a drag keeps its last valid place.
+    let moved = if keeping && !rack {
         kept(building, &frame, &lying, change, moved)
     } else {
         moved
@@ -528,6 +615,14 @@ pub fn change(scene: &mut Scene, id: Id, change: Change, keeping: bool) -> Resul
 
     if let Some(item) = building.items.get_mut(at) {
         *item = moved.item();
+    }
+
+    // A rack field stands by its own rule; sized, once its modules are made again.
+    if rack {
+        return match change {
+            Change::Moved(_) | Change::Turned(_) => crate::modules::racked::stands(scene, id),
+            Change::Width(_) | Change::Length(_) | Change::Depth(_) | Change::Height(_) => Ok(()),
+        };
     }
 
     // Dragged from off its face, it goes where it is taken, so that it can be taken back on.
@@ -557,7 +652,13 @@ const HALVINGS: u32 = 60;
 /// `moved`, or where `lying` changed by `change` stops before leaving its face: a move then
 /// slides the rest of the way along the face's across and up. One already off its face goes as
 /// it is changed.
-fn kept(building: &Building, frame: &Frame, lying: &Lying, change: Change, moved: Lying) -> Lying {
+fn kept<'a>(
+    building: &Building,
+    frame: &Frame,
+    lying: &Lying<'a>,
+    change: Change,
+    moved: Lying<'a>,
+) -> Lying<'a> {
     if moved.broken(building, frame).is_none() || lying.broken(building, frame).is_some() {
         return moved;
     }
@@ -565,13 +666,15 @@ fn kept(building: &Building, frame: &Frame, lying: &Lying, change: Change, moved
     // Each search lets the footprint off the face by no more than it already is, and a
     // sliver: what it reaches lies on the face, not on its edge's nanometre, so that it slides
     // along the edge from there.
-    let farthest = |from: &Lying, change: Change| {
+    let farthest = |from: &Lying<'a>, change: Change| {
         let limit = frame.off(&from.footprint(frame)) + SLIVER;
         let holds = |lying: &Lying| {
             lying.broken(building, frame).is_none() && frame.off(&lying.footprint(frame)) <= limit
         };
         // Its kind took the change once, so it takes each part of it.
-        let done = |share: f64| changed(frame, from, change.part(share, from)).unwrap_or(*from);
+        let done = |share: f64| {
+            changed(frame, from, change.part(share, from)).unwrap_or_else(|| from.clone())
+        };
         let (mut low, mut high) = (0.0, 1.0);
 
         for _ in 0..HALVINGS {
@@ -604,20 +707,23 @@ fn kept(building: &Building, frame: &Frame, lying: &Lying, change: Change, moved
 ///
 /// # Errors
 /// Where it has no face, or its face no room.
-pub fn copied(building: &Building, lying: &Lying, id: Id) -> Result<Lying, Refusal> {
+pub fn copied<'a>(building: &Building, lying: &Lying<'a>, id: Id) -> Result<Lying<'a>, Refusal> {
     let frame = frame_of(building, lying.part, lying.face).ok_or_else(|| Refusal {
         code: Code::OffFace,
         ids: vec![lying.id, lying.face],
     })?;
     // Existing PV is not copied.
-    if let RoofKind::ExistingPv(_) = lying.object {
+    if let RoofKind::ExistingPv(_) | RoofKind::Rack(_) = &*lying.object {
         return Err(Refusal {
             code: Code::WrongKind,
             ids: vec![lying.id],
         });
     }
 
-    let copy = Lying { id, ..*lying };
+    let copy = Lying {
+        id,
+        ..lying.clone()
+    };
     let place =
         right(building, &frame, &copy).or_else(|| free(building, &frame, &copy, frame.middle()));
     let centre = place.ok_or_else(|| Refusal {

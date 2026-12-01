@@ -34,7 +34,9 @@ mod free_lines;
 mod grid;
 mod ground_equipment;
 mod ground_free;
+mod ground_racks;
 mod ground_surfaces;
+mod held;
 mod import_building;
 mod insert_point;
 mod items;
@@ -64,6 +66,11 @@ mod pick;
 mod place_dormer;
 mod place_roof;
 mod plant;
+mod rack_life;
+mod rack_shading;
+mod racked_wiring;
+mod racks;
+mod railing_fields;
 mod read;
 mod ready_roofs;
 mod rectangle;
@@ -170,6 +177,7 @@ fn face(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
+        | Derived::RackField { .. }
         | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no face"),
     }
@@ -205,6 +213,7 @@ fn heights(reading: &Reading, id: u64) -> (f64, f64) {
         | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
+        | Derived::RackField { .. }
         | Derived::Module { .. }
         | Derived::Point { .. } => panic!("{id} is no part"),
     }

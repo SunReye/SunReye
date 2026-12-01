@@ -137,7 +137,6 @@ test("in Select in Module a right click on a roof selects its face and offers it
   clickAt(editor, ON_A, RIGHT);
 
   expect(editor.view.selection).toEqual([A.face]);
-  // Not moved, turned, sized or copied; Delete clears its modules; chimney, window, fill (#958).
   expect(editor.view.menu?.items).toEqual([
     { action: "move", why: "wrong_kind" },
     { action: "rotate", why: "wrong_kind" },
@@ -147,6 +146,7 @@ test("in Select in Module a right click on a roof selects its face and offers it
     { action: "properties" },
     { action: "add.roofChimney" },
     { action: "add.roofWindow" },
+    { action: "add.rackField" },
     { action: "fillFace" },
   ]);
 });

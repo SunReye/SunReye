@@ -1,7 +1,7 @@
 // The shell the surfaces show (#908 *Shell*), and parts of it read for the selection (#957, #960,
 // #969): the roof a selected face keeps free, the library's module types the document lacks, and
 // the strings one selected module may join.
-import type { Datasheet, Element, Engine, Id, Triangle } from "@sunreye/scene";
+import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
 import type { Level } from "./levels.ts";
 import type { DevicesShown, Row, Wiring } from "./listing.ts";
@@ -9,7 +9,7 @@ import type { Measured } from "./measures.ts";
 import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
 import type { Saving, Unkept } from "./session.ts";
-import { facesOf, type FaceCount } from "./strings.ts";
+import { facesOf, type FaceCount } from "./face-counts.ts";
 
 export type { FaceCount };
 
@@ -49,6 +49,8 @@ export interface Shell extends Saving {
   readonly fill?: NonNullable<Offers["fill"]>;
   /** The one module selected: its string and those it may join. */
   readonly restring?: Restring;
+  /** The one module field selected: what it lies on, a roof face or a railing side. */
+  readonly lies?: FaceCount;
   /** What new modules are laid by: a face's without a field, and Fill face's rules. */
   readonly laying: Offers["laying"];
   /** The roof faces of the modules a refused Save named, each with how many. */
@@ -108,27 +110,59 @@ export function restringOf(
 
   if ("refused" in reading) return undefined;
 
-  const field = reading.derived.get(module.field);
-  const type = field?.kind === "moduleField" ? field.moduleType : undefined;
+  const type = typeOf(reading.derived.get(module.field));
 
   const joined = strings.flatMap((id) => {
     const string = reading.derived.get(id);
 
-    // A string of no type takes any; one typed or wired takes its own type alone (ADR 35).
-    const joins =
-      string?.kind === "string" && (string.moduleType === undefined || string.moduleType === type);
-
-    return joins ? [{ id, name: string.name }] : [];
+    return string?.kind === "string" && takes(string.moduleType, type)
+      ? [{ id, name: string.name }]
+      : [];
   });
 
   return { strings: joined, ...(module.string !== undefined && { string: module.string }) };
 }
 
-/** The roof faces of the modules a refused Save named, each with how many, as `misplaced`;
- * nothing where it named none. */
-export const misplacedOf = (
+/** The module type of a module field or a rack field. */
+const typeOf = (field: Derived | undefined): Id | undefined =>
+  field?.kind === "moduleField" || field?.kind === "rackField" ? field.moduleType : undefined;
+
+/** Whether a string of `own` type takes a module of `type`: a string of no type takes any; one
+ * typed or wired takes its own type alone (ADR 35). */
+const takes = (own: Id | undefined, type: Id | undefined): boolean =>
+  own === undefined || own === type;
+
+/** Where modules lie, as the view names it. */
+export interface Places {
+  readonly misplaced?: readonly FaceCount[];
+  readonly lies?: FaceCount;
+}
+
+/** Where modules lie that the view names: the roof faces and railing sides of the modules a
+ * refused Save named, each with how many, as `misplaced`, and what the one module field
+ * `inspected` lies on, as `lies`; each only where there is any. */
+export function placesOf(
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
   unkept: Unkept | undefined,
-): { readonly misplaced?: readonly FaceCount[] } =>
-  unkept?.modules === undefined ? {} : { misplaced: facesOf(engine, elements, unkept.modules) };
+  inspected: readonly Inspected[],
+): Places {
+  const [one, ...more] = inspected;
+  const field = one?.values?.kind === "moduleField" && more.length === 0 ? one.id : undefined;
+  const modules = elements.flatMap(({ id, field: of }) => (of === field ? [id] : []));
+  const [lies] = field === undefined ? [] : facesOf(engine, elements, modules);
+
+  return {
+    ...(unkept?.modules !== undefined && {
+      misplaced: facesOf(engine, elements, heldIn(elements, unkept.modules)),
+    }),
+    ...(lies !== undefined && { lies }),
+  };
+}
+
+/** `ids` with the modules of the rack fields among them: a Save names a rack field, not its
+ * modules, and they are counted where it stands (ADR 35 *Racks*). */
+const heldIn = (elements: readonly Element[], ids: readonly Id[]): readonly Id[] => [
+  ...ids,
+  ...elements.flatMap(({ id, field }) => (field !== undefined && ids.includes(field) ? [id] : [])),
+];

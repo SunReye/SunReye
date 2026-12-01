@@ -8,6 +8,7 @@ use crate::flat::{ALIGNED, Flat};
 use crate::ground::{self, Size};
 use crate::items::lying::{self, Change as Lying};
 use crate::items::{self, Change};
+use crate::modules::racked;
 use crate::modules::sizing::{self, Side};
 use crate::scene::{Building, Edge, Point, Recipe, Standing};
 use crate::{Code, Id, Refusal, SetPitch};
@@ -116,19 +117,46 @@ fn item(draft: &mut Draft<'_>, id: Id, (lain, change, size): Takes) -> Result<()
     if let Some(lain) = lain
         && lying::holds(draft.scene, id)
     {
-        return lying::change(draft.scene, id, lain, keeping);
+        lying::change(draft.scene, id, lain, keeping)?;
+
+        return regrown(draft, id);
     }
 
     if let Some(size) = size
         && ground::holds(draft.scene, id)
     {
-        return ground::sized(draft.scene, id, size);
+        ground::sized(draft.scene, id, size)?;
+
+        return regrown(draft, id);
     }
 
     match change {
         Some(change) => items::sized(draft.scene, id, change, keeping),
         None => Err(Refusal::missing(draft.scene.ids().contains(&id), id)),
     }
+}
+
+/// Makes the module grid of the roof or ground item `id` again where it is a rack field, its new
+/// places given new ids.
+fn regrown(draft: &mut Draft<'_>, id: Id) -> Result<(), Refusal> {
+    let types = &draft.scene.module_types;
+    let wanted = racked::rack_of(draft.scene, id).and_then(|rack| {
+        let stance = racked::stance(rack, types)?;
+
+        Some((!rack.crowded(stance)).then(|| racked::new_places(rack, stance)))
+    });
+    let Some(wanted) = wanted else {
+        return Ok(());
+    };
+    // Refused before an id is drawn for its places.
+    let wanted = wanted.ok_or_else(|| Refusal {
+        code: Code::TooManyModules,
+        ids: vec![id],
+    })?;
+    let fresh: Vec<Id> = (0..wanted).map(|_| draft.id()).collect();
+    let mut fresh = fresh.into_iter();
+
+    racked::regrown(draft.scene, id, &mut || fresh.next().unwrap_or(id))
 }
 
 /// A wall-line edge that moves square to itself.

@@ -6,6 +6,7 @@
 import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
 import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";
+import { autoTargetsOf, type FaceCount } from "./face-counts.ts";
 import { readKinds } from "./read-kinds.ts";
 import { tintOf } from "./tints.ts";
 import { unwiredOf } from "./unwired.ts";
@@ -202,7 +203,7 @@ export function wiringOf(
     types: typesOf(elements),
     unwired,
     ...unstrungOf(engine, elements, unwired, checks),
-    unwiredFaces: facesOf(engine, elements, unwired),
+    unwiredFaces: autoTargetsOf(engine, elements, unwired),
     ...circuitsOf(engine, elements, checks),
   };
 }
@@ -225,50 +226,6 @@ function unstrungOf(
     unstrungOptimizers: unstrung,
     ...(lines.length > 0 && { unstrungOptimizerChecks: lines }),
   };
-}
-
-/** Face `face`'s place among its building's faces in `elements`, from 1. */
-function numberOf(elements: readonly Element[], face: Id): number {
-  const building = elements.find(({ id }) => id === face)?.building;
-  const faces = elements.filter((each) => each.kind === "face" && each.building === building);
-
-  return faces.findIndex(({ id }) => id === face) + 1;
-}
-
-/** A roof face with its number among its building's faces, as the Modules level lists it, and
- * how many of some modules it holds. */
-export interface FaceCount {
-  readonly face: Id;
-  readonly number: number;
-  readonly modules: number;
-}
-
-/** The roof faces the fields of `modules` lie on, each with how many of them. */
-export function facesOf(
-  engine: Pick<Engine, "read">,
-  elements: readonly Element[],
-  modules: readonly Id[],
-): readonly FaceCount[] {
-  const fields = elements.flatMap(({ id, field }) =>
-    field !== undefined && modules.includes(id) ? [field] : [],
-  );
-
-  const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
-
-  if (reading === undefined || "refused" in reading) return [];
-
-  const counts = new Map<Id, number>();
-
-  for (const field of fields) {
-    const value = reading.derived.get(field);
-
-    if (value?.kind === "moduleField")
-      counts.set(value.carrier.face, (counts.get(value.carrier.face) ?? 0) + 1);
-  }
-
-  return [...counts.keys()]
-    .toSorted((a, b) => a - b)
-    .map((face) => ({ face, number: numberOf(elements, face), modules: counts.get(face) ?? 0 }));
 }
 
 /** The document's module types among `elements`, by name. */

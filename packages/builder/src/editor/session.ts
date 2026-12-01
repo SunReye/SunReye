@@ -5,7 +5,6 @@
 import { keyed } from "./key.ts";
 import type { Engine, Id } from "@sunreye/scene";
 import { Mirror, type Drafts } from "./draft.ts";
-import { unplacedOf } from "./face-modules.ts";
 import type { Picks } from "./picks.ts";
 
 /** Why a Save was not kept: the core's code (ADR 9), or none where the core was not reached. */
@@ -137,7 +136,10 @@ export class Session {
     // Refused during a drag: what it shows is no step yet.
     if (document instanceof Object) return;
 
-    const unplaced = unplacedOf(this.#engine);
+    const unplaced = this.#engine.unplaced();
+
+    // Refused during a drag, as the save above would have been.
+    if ("refused" in unplaced) return;
 
     if (unplaced.length > 0) {
       const { unsaved, day, restore } = this.#shown;

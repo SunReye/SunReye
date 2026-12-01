@@ -140,7 +140,7 @@ test("in Wire auto-stringing is offered for a face holding modules in no string,
 
   editor.act("wire.into.21");
 
-  expect(editor.view.wiring?.unwiredFaces).toEqual([{ face: SOUTH, number: 1, modules: 4 }]);
+  expect(editor.view.wiring?.unwiredFaces).toEqual([{ on: SOUTH, number: 1, modules: 4 }]);
 
   calls.length = 0;
   editor.act(`wire.auto.${SOUTH}`);

@@ -72,6 +72,7 @@ fn openings(engine: &Engine) -> Vec<(String, u64, u64, i64, bool)> {
             | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
+            | Derived::RackField { .. }
             | Derived::Module { .. }
             | Derived::Fence { .. } => None,
         })

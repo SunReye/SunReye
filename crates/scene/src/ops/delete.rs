@@ -4,6 +4,7 @@ use super::{fixed, shape};
 use crate::devices::{self, Kind};
 use crate::draft::Draft;
 use crate::ground;
+use crate::modules::{held, racked};
 use crate::scene::{Building, Point, Scene};
 use crate::{Code, Id, Refusal};
 
@@ -25,8 +26,9 @@ pub struct Delete {
 }
 
 impl Delete {
-    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
-        let all = draft.scene.ids();
+    /// Refuses the ids `scene` does not hold, naming them.
+    fn known(&self, scene: &Scene) -> Result<(), Refusal> {
+        let all = scene.ids();
         let unknown: Vec<Id> = self
             .ids
             .iter()
@@ -34,11 +36,41 @@ impl Delete {
             .copied()
             .collect();
 
-        if !unknown.is_empty() {
-            return Err(Refusal {
+        if unknown.is_empty() {
+            Ok(())
+        } else {
+            Err(Refusal {
                 code: Code::UnknownId,
                 ids: unknown,
-            });
+            })
+        }
+    }
+
+    /// Leaves out the places of the racked modules among the ids, answering the delete of the
+    /// others; none where none is racked.
+    fn left_out(&self, scene: &mut Scene) -> Option<Self> {
+        let left_out = racked::leave_out(scene, &self.ids);
+
+        (!left_out.is_empty()).then(|| Self {
+            ids: self
+                .ids
+                .iter()
+                .copied()
+                .filter(|id| !left_out.contains(id))
+                .collect(),
+        })
+    }
+
+    pub(super) fn run(&self, draft: &mut Draft<'_>) -> Result<(), Refusal> {
+        self.known(draft.scene)?;
+
+        // A racked module deleted leaves its place out; its rack field stays (ADR 35 *Racks*).
+        if let Some(rest) = self.left_out(draft.scene) {
+            return if rest.ids.is_empty() {
+                Ok(())
+            } else {
+                rest.run(draft)
+            };
         }
 
         ground::stays(draft.scene, &self.ids)?;
@@ -111,7 +143,6 @@ impl Delete {
         }
         devices::forget_lost_modules(scene);
 
-        let fields = scene.buildings.iter().flat_map(|building| &building.fields);
         let optimized = Kind::ALL
             .into_iter()
             .flat_map(|kind| kind.devices(scene))
@@ -122,9 +153,9 @@ impl Delete {
             .iter()
             .filter(|string| string.module_type.as_ref().is_some_and(named))
             .map(|string| string.id);
-        let in_use: Vec<Id> = fields
-            .filter(|field| named(&field.module_type))
-            .map(|field| field.id)
+        let in_use: Vec<Id> = held::holdings(scene)
+            .filter(|holding| named(&holding.module_type))
+            .map(|holding| holding.holder.id())
             .chain(optimized)
             .chain(strings)
             .collect();

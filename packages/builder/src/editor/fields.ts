@@ -8,7 +8,11 @@ import type { GroundSizing } from "./obstacle-handles.ts";
 import type { Inspected } from "./picking.ts";
 import { ROOF_KIND_LIST } from "./roof-kinds.ts";
 
-export type Field = "eaveHeight" | "pitch" | "setback" | Measure | Sizing | GroundSizing;
+export type Field = Typed | Measure | Sizing | GroundSizing;
+
+/** The numbers typed that no handle sizes: a part's eave height, a face's pitch and setback, a
+ * rack field's tilt and spacing. */
+export type Typed = "eaveHeight" | "pitch" | "setback" | "tilt" | "spacing";
 
 /** One row: a number shown with `digits` decimals, typed into where it has a field. */
 export interface Shown {
@@ -95,6 +99,18 @@ const fieldOf = (values: Extract<Inspected["values"], { kind: "existingPv" }>): 
   ],
 });
 
+/** A rack field's width and length, each typed as Resize sizes it, and its modules' tilt and its
+ * rows' spacing, each set as its recipe. */
+const rackOf = (values: Extract<Inspected["values"], { kind: "rackField" }>): Group => ({
+  title: m.editor_size(),
+  rows: [
+    metres(m.editor_field_width(), values.width, "rackWidth"),
+    metres(m.editor_field_length(), values.length, "rackLength"),
+    { label: m.editor_field_tilt(), field: "tilt", value: values.tilt, digits: 1, unit: "°" },
+    metres(m.editor_field_spacing(), values.spacing, "spacing"),
+  ],
+});
+
 /** The kinds of item that need a new place where their place is gone or breaks their rule. */
 const PLACED = new Set<string>(["opening", "balcony", "equipment", ...ROOF_KIND_LIST]);
 
@@ -160,11 +176,14 @@ function ownOf(values: Inspected["values"]): Group | undefined {
   return values.kind === "face" ? faceOf(values) : roofItemOf(values);
 }
 
-/** The one group of a roof item's numbers: a chimney's, a window's or existing PV's. */
+/** The one group of a roof item's numbers: a chimney's, a window's, existing PV's or a rack
+ * field's. */
 function roofItemOf(values: NonNullable<Inspected["values"]>): Group | undefined {
   if (values.kind === "roofChimney") return chimneyOf(values);
 
   if (values.kind === "roofWindow") return windowOf(values);
+
+  if (values.kind === "rackField") return rackOf(values);
 
   return values.kind === "existingPv" ? fieldOf(values) : undefined;
 }

@@ -40,6 +40,7 @@ fn lengths(answer: &Answer) -> Vec<(u64, f64)> {
             | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
+            | Derived::RackField { .. }
             | Derived::Module { .. }
             | Derived::Fence { .. } => panic!("{id:?} is no edge"),
         });

@@ -11,6 +11,8 @@ use parry3d_f64::shape::TriMesh;
 
 use crate::ground::OnGround;
 use crate::items::{self, Lying, Stood};
+use crate::modules::ModuleType;
+use crate::modules::held::{self, Holding};
 use crate::pick::Struck;
 use crate::scene::{Building, RoofKind, Scene};
 use crate::{Answer, Derived, Id, Mesh, Reading, lines, reading};
@@ -73,16 +75,18 @@ impl Kept {
         });
 
         let ground = scene.ground.iter().map(|on| {
+            // A rack field's modules fit by what stands beside it and what they are of: drawn
+            // again each time.
             let kept = sources.iter().find_map(|(source, kept)| {
                 let was = source.ground.iter().find(|was| was.id() == on.id());
 
-                was.filter(|was| *was == on)
+                was.filter(|was| *was == on && !matches!(on, OnGround::RackField { .. }))
                     .and_then(|_| kept.ground.get(&on.id()))
             });
 
             (
                 on.id(),
-                kept.map_or_else(|| Arc::new(grounded(on)), Arc::clone),
+                kept.map_or_else(|| Arc::new(grounded(on, scene)), Arc::clone),
             )
         });
 
@@ -242,7 +246,9 @@ pub fn between((before, then): (&Scene, &Kept), (after, now): (&Scene, &Kept)) -
     let ground = after.ground.iter().map(|on| {
         let was = before.ground.iter().find(|was| was.id() == on.id());
 
-        (on.id(), was.is_some(), was == Some(on))
+        let same = was == Some(on) && !matches!(on, OnGround::RackField { .. });
+
+        (on.id(), was.is_some(), same)
     });
 
     for (id, was, same) in buildings.chain(ground) {
@@ -285,6 +291,45 @@ fn drawn(building: &Building, scene: &Scene) -> Drawn {
 
     let mut reading = reading::whole(building, scene);
 
+    unstrung(&mut reading);
+
+    let surfaces = surfaces(building, &reading, &scene.module_types);
+
+    Drawn { reading, surfaces }
+}
+
+/// `on`, on the ground, meshed: one surface, struck as its own; a rack field's modules besides,
+/// each struck as a module, in no string.
+fn grounded(on: &OnGround, scene: &Scene) -> Drawn {
+    let mut reading = Reading::default();
+    let id = on.id();
+    let mesh = on.drawn();
+    let (_, struck, _) = on.listed();
+
+    reading.derived.extend(on.values());
+    reading::ground_modules(scene, id, &mut reading);
+    unstrung(&mut reading);
+
+    let modules = module_meshes(
+        held::holdings(scene).filter(|holding| holding.holder.id() == id),
+        &reading,
+    );
+    let mut meshes = vec![&mesh];
+    let mut owners = vec![(id, id, struck); mesh.indices.len() / 3];
+
+    meshes.extend(modules.iter().map(|(_, mesh)| mesh));
+    owners.extend(modules.iter().flat_map(|&(owner, _)| [owner; 2]));
+
+    let surfaces = mesh_of(&meshes).map(|mesh| Surfaces { mesh, owners });
+
+    reading.meshes.insert(id, mesh);
+
+    Drawn { reading, surfaces }
+}
+
+/// The modules of `reading` in no string and under no micro-inverter: the scene lays its wiring
+/// over what is kept.
+fn unstrung(reading: &mut Reading) {
     for value in reading.derived.values_mut() {
         if let Derived::Module {
             string,
@@ -295,28 +340,6 @@ fn drawn(building: &Building, scene: &Scene) -> Drawn {
             (*string, *micro_inverter) = (None, None);
         }
     }
-
-    let surfaces = surfaces(building, &reading);
-
-    Drawn { reading, surfaces }
-}
-
-/// `on`, on the ground, meshed: one surface, struck as its own.
-fn grounded(on: &OnGround) -> Drawn {
-    let mut reading = Reading::default();
-    let id = on.id();
-    let mesh = on.drawn();
-    let (_, struck, _) = on.listed();
-    let owners = |count: usize| vec![(id, id, struck); count];
-    let surfaces = mesh_of(&[&mesh]).map(|mesh| Surfaces {
-        owners: owners(mesh.num_triangles()),
-        mesh,
-    });
-
-    reading.meshes.insert(id, mesh);
-    reading.derived.extend(on.values());
-
-    Drawn { reading, surfaces }
 }
 
 /// `meshes` as one triangle mesh for rays; none where they hold no triangle.
@@ -346,7 +369,7 @@ fn mesh_of(meshes: &[&Mesh]) -> Option<TriMesh> {
 }
 
 /// The roof faces and walls of `building` in `reading`, in one mesh; none where it has none.
-fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
+fn surfaces(building: &Building, reading: &Reading, types: &[ModuleType]) -> Option<Surfaces> {
     let (mut meshes, mut owners) = (Vec::new(), Vec::new());
 
     for (&id, mesh) in &reading.meshes {
@@ -361,7 +384,7 @@ fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
         ));
     }
 
-    let laid = modules(building, reading);
+    let laid = modules(building, reading, types);
 
     meshes.extend(laid.iter().map(|(_, mesh)| mesh));
     owners.extend(laid.iter().flat_map(|&(owner, _)| [owner; 2]));
@@ -374,11 +397,28 @@ fn surfaces(building: &Building, reading: &Reading) -> Option<Surfaces> {
 
 /// The modules of `building` as `reading` places them, each two triangles for rays: a host
 /// draws them from their places alone.
-fn modules(building: &Building, reading: &Reading) -> Vec<((Id, Id, Struck), Mesh)> {
-    let fields = building.fields.iter();
-    let laid = fields.flat_map(|field| field.modules.iter().map(move |module| (field, module.id)));
+fn modules(
+    building: &Building,
+    reading: &Reading,
+    types: &[ModuleType],
+) -> Vec<((Id, Id, Struck), Mesh)> {
+    module_meshes(held::of(building, types), reading)
+}
 
-    laid.filter_map(|(field, id)| {
+/// The modules of `holdings` as `reading` places them, each two triangles for rays, owned by
+/// its part: the rack field's own id for one on the ground.
+fn module_meshes<'a>(
+    holdings: impl Iterator<Item = Holding<'a>>,
+    reading: &Reading,
+) -> Vec<((Id, Id, Struck), Mesh)> {
+    let laid = holdings.flat_map(Holding::modules);
+
+    laid.filter_map(|module| {
+        let id = module.id;
+        let part = module
+            .holding
+            .part()
+            .unwrap_or_else(|| module.holding.holder.id());
         let Some(&Derived::Module {
             corner: Some(corner),
             across: Some(across),
@@ -409,7 +449,7 @@ fn modules(building: &Building, reading: &Reading) -> Vec<((Id, Id, Struck), Mes
             ..Mesh::default()
         };
 
-        Some(((id, field.face().0, Struck::Module), mesh))
+        Some(((id, part, Struck::Module), mesh))
     })
     .collect()
 }
@@ -425,7 +465,7 @@ fn owner(building: &Building, id: Id) -> Option<(Id, Struck)> {
     let mut lain = building.items.iter().filter_map(Lying::of);
 
     if let Some(lying) = lain.find(|lying| lying.id == id) {
-        let existing = matches!(lying.object, RoofKind::ExistingPv(_));
+        let existing = matches!(&*lying.object, RoofKind::ExistingPv(_));
 
         return Some((
             lying.part,

@@ -223,11 +223,12 @@ impl Duplicate {
 
         let points = building.points.iter().filter(|point| ends(point.id));
         let points = points.cloned().collect();
+        // A copied part's roof is bare: a rack field stays where it stood, as modules do.
         let items = building
             .items
             .iter()
             .filter(on)
-            .filter(|item| items::copied(item));
+            .filter(|item| items::copied(item) && item.rack().is_none());
         let items = items.cloned().collect();
 
         (!parts.is_empty()).then_some(Piece {
@@ -417,7 +418,8 @@ fn lain_copied(scene: &mut Scene, id: Id, copy: Id) -> Result<(), Refusal> {
         let lying = building
             .items
             .iter()
-            .find_map(|item| Lying::of(item).filter(|lying| lying.id == id))?;
+            .find_map(|item| Lying::of(item).filter(|lying| lying.id == id))?
+            .owned();
 
         Some((building, lying))
     });

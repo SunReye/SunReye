@@ -5,7 +5,9 @@ use crate::devices::{self, Device, Kind};
 use crate::draft::Draft;
 use crate::ground::{self, FenceFinish, OnGround, SurfaceFinish};
 use crate::items::Light;
-use crate::modules::{ModuleField, Orientation, fit};
+use crate::modules::held::{self, Holder, Holding};
+use crate::modules::racked::{self, Recipe};
+use crate::modules::{Orientation, fit};
 use crate::scene::{self, Building, Covering, FaceNote, Item, Part, Scene, WallKind};
 use crate::strings::{self, PvString};
 use crate::{Code, Id, Refusal, modules};
@@ -50,17 +52,23 @@ pub enum Property {
     Input(Option<u32>),
     /// A string's loss in %; cleared, none.
     Loss(Option<f64>),
-    /// A field's, for all its modules at once; a typed string's, one the document carries,
+    /// A field's or a rack field's, for all its modules at once; a typed string's, one the document carries,
     /// which only a string clears (ADR 34).
     ModuleType(Option<Id>),
     /// A typed string's module count (ADR 34).
     Count(Option<u32>),
-    /// A typed string's tilt in degrees.
+    /// A typed string's tilt in degrees; a rack field's, which it keeps.
     Tilt(Option<f64>),
+    /// A rack field's row spacing, metres front to front seen from above.
+    Spacing(f64),
+    /// A rack field's rows, single or back to back.
+    BackToBack(bool),
+    /// A rack field's places left out, each its row and column; cleared, none.
+    LeftOut(Option<Vec<[usize; 2]>>),
     /// A typed string's azimuth in degrees: 0 south, −90 east, 90 west.
     Azimuth(Option<f64>),
     /// A module's, turning it a quarter about its own centre; a field's, the one a new module
-    /// takes (ADR 34).
+    /// takes (ADR 34); a rack field's, all its modules'.
     Orientation(Orientation),
     /// An optimizer's: a type the document carries serving as many modules (ADR 34).
     OptimizerType(Id),
@@ -82,6 +90,8 @@ enum Target {
     String,
     Module,
     Field,
+    /// A rack field (ADR 35 *Racks*).
+    Rack,
     Optimizer,
     MicroInverter,
     AcCircuit,
@@ -126,6 +136,9 @@ enum Named {
     ModuleType,
     Count,
     Tilt,
+    Spacing,
+    BackToBack,
+    LeftOut,
     Azimuth,
     Orientation,
     OptimizerType,
@@ -161,6 +174,9 @@ impl TryFrom<Sent> for Set {
             Named::ModuleType => Property::ModuleType(serde_json::from_value(value)?),
             Named::Count => Property::Count(serde_json::from_value(value)?),
             Named::Tilt => Property::Tilt(serde_json::from_value(value)?),
+            Named::Spacing => Property::Spacing(serde_json::from_value(value)?),
+            Named::BackToBack => Property::BackToBack(flag(value)?),
+            Named::LeftOut => Property::LeftOut(serde_json::from_value(value)?),
             Named::Azimuth => Property::Azimuth(serde_json::from_value(value)?),
             Named::Orientation => Property::Orientation(serde_json::from_value(value)?),
             Named::OptimizerType => Property::OptimizerType(serde_json::from_value(value)?),
@@ -193,11 +209,15 @@ impl Property {
             Self::Device(_) => matches!(target, Target::CarPlace | Target::String),
             Self::Colour(_) | Self::Body(_) => target == Target::CarPlace,
             Self::Light(_) => target == Target::Glazed,
-            Self::Input(_) | Self::Loss(_) | Self::Count(_) | Self::Tilt(_) | Self::Azimuth(_) => {
+            Self::Input(_) | Self::Loss(_) | Self::Count(_) | Self::Azimuth(_) => {
                 target == Target::String
             }
-            Self::ModuleType(_) => matches!(target, Target::String | Target::Field),
-            Self::Orientation(_) => matches!(target, Target::Module | Target::Field),
+            Self::Tilt(_) => matches!(target, Target::String | Target::Rack),
+            Self::Spacing(_) | Self::BackToBack(_) | Self::LeftOut(_) => target == Target::Rack,
+            Self::ModuleType(_) => matches!(target, Target::String | Target::Field | Target::Rack),
+            Self::Orientation(_) => {
+                matches!(target, Target::Module | Target::Field | Target::Rack)
+            }
             Self::OptimizerType(_) => target == Target::Optimizer,
             Self::MicroInverterType(_) => target == Target::MicroInverter,
         }
@@ -227,6 +247,9 @@ impl Property {
             Self::Azimuth(Some(azimuth)) if !strings::ranges::azimuth(*azimuth) => {
                 Some(Code::InvalidNumber)
             }
+            Self::Spacing(spacing) if !(spacing.is_finite() && *spacing > 0.0) => {
+                Some(Code::InvalidNumber)
+            }
             Self::Name(_)
             | Self::RoofColour(_)
             | Self::WallColour(_)
@@ -244,6 +267,9 @@ impl Property {
             | Self::ModuleType(_)
             | Self::Count(_)
             | Self::Tilt(_)
+            | Self::Spacing(_)
+            | Self::BackToBack(_)
+            | Self::LeftOut(_)
             | Self::Azimuth(_)
             | Self::Orientation(_)
             | Self::OptimizerType(_)
@@ -293,7 +319,7 @@ impl Set {
         if self.property == Property::ModuleType(None) {
             refuse(
                 Code::NoModuleType,
-                offending(&|target| target == Some(Target::Field)),
+                offending(&|target| matches!(target, Some(Target::Field | Target::Rack))),
             )?;
         }
 
@@ -311,6 +337,8 @@ impl Set {
             modules::turned(draft.scene, &self.ids, |_| orientation);
         }
 
+        self.racks(draft, &targets)?;
+
         self.settled(draft.scene)?;
 
         for on in &mut draft.scene.ground {
@@ -320,6 +348,66 @@ impl Set {
         }
 
         Ok(())
+    }
+
+    /// Changes the recipe of the rack fields named and makes their modules again (ADR 35
+    /// *Racks*).
+    fn racks(
+        &self,
+        draft: &mut Draft<'_>,
+        targets: &[(Id, Option<Target>)],
+    ) -> Result<(), Refusal> {
+        let racks = targets
+            .iter()
+            .filter(|(_, target)| *target == Some(Target::Rack));
+        let Some(recipe) = self.recipe() else {
+            // A rack field keeps a tilt.
+            let tilted = self.property == Property::Tilt(None);
+
+            return refuse(
+                Code::InvalidNumber,
+                racks.filter(|_| tilted).map(|(id, _)| *id).collect(),
+            );
+        };
+        let (scene, mut next) = draft.split();
+
+        for &(id, _) in racks {
+            racked::reset(scene, id, &recipe, &mut next)?;
+        }
+
+        Ok(())
+    }
+
+    /// The change of a rack field's recipe it is; none for another property.
+    fn recipe(&self) -> Option<Recipe> {
+        Some(match &self.property {
+            Property::ModuleType(Some(module_type)) => Recipe::ModuleType(*module_type),
+            Property::Tilt(Some(tilt)) => Recipe::Tilt(*tilt),
+            Property::Spacing(spacing) => Recipe::Spacing(*spacing),
+            Property::Orientation(orientation) => Recipe::Orientation(*orientation),
+            Property::BackToBack(back_to_back) => Recipe::BackToBack(*back_to_back),
+            Property::LeftOut(places) => Recipe::LeftOut(places.clone().unwrap_or_default()),
+            Property::Name(_)
+            | Property::RoofColour(_)
+            | Property::WallColour(_)
+            | Property::Open(_)
+            | Property::Covering(_)
+            | Property::PitchConfirmed(_)
+            | Property::Finish(_)
+            | Property::Device(_)
+            | Property::Colour(_)
+            | Property::Body(_)
+            | Property::Light(_)
+            | Property::Setback(_)
+            | Property::Input(_)
+            | Property::Loss(_)
+            | Property::ModuleType(None)
+            | Property::Count(_)
+            | Property::Tilt(None)
+            | Property::Azimuth(_)
+            | Property::OptimizerType(_)
+            | Property::MicroInverterType(_) => return None,
+        })
     }
 
     /// Refuses a module type the document does not carry (`wrong_kind` naming an id of another
@@ -428,6 +516,9 @@ impl Set {
             Property::Tilt(tilt) => string.tilt = *tilt,
             Property::Azimuth(azimuth) => string.azimuth = *azimuth,
             Property::Name(None)
+            | Property::Spacing(_)
+            | Property::BackToBack(_)
+            | Property::LeftOut(_)
             | Property::Orientation(_)
             | Property::OptimizerType(_)
             | Property::MicroInverterType(_)
@@ -509,10 +600,12 @@ impl Set {
 
     /// Refuses the first module the set leaves where it does not fit.
     fn fitted(&self, scene: &Scene) -> Result<(), Refusal> {
-        let named = |field: &ModuleField| {
-            let ids = field.modules.iter().map(|module| module.id);
+        let types = &scene.module_types;
+        let named = |holding: Holding| {
+            let whole = self.ids.contains(&holding.holder.id());
+            let ids = holding.modules().map(|module| module.id);
 
-            ids.filter(|id| self.ids.contains(id) || self.ids.contains(&field.id))
+            ids.filter(|id| whole || self.ids.contains(id))
                 .collect::<Vec<Id>>()
         };
 
@@ -524,9 +617,12 @@ impl Set {
         }
 
         scene.buildings.iter().try_for_each(|building| {
-            let ids: Vec<Id> = building.fields.iter().flat_map(named).collect();
+            // A rack field's modules stand by its rule, judged where its recipe is set.
+            let laid = held::of(building, types)
+                .filter(|holding| matches!(holding.holder, Holder::Field { .. }));
+            let ids: Vec<Id> = laid.flat_map(named).collect();
 
-            fit::placed(building, &scene.module_types, &ids)
+            fit::placed(building, types, &ids)
         })
     }
 
@@ -562,6 +658,9 @@ impl Set {
             | Property::ModuleType(_)
             | Property::Count(_)
             | Property::Tilt(_)
+            | Property::Spacing(_)
+            | Property::BackToBack(_)
+            | Property::LeftOut(_)
             | Property::Azimuth(_)
             | Property::Orientation(_)
             | Property::OptimizerType(_)
@@ -596,6 +695,9 @@ impl Set {
             | Property::ModuleType(_)
             | Property::Count(_)
             | Property::Tilt(_)
+            | Property::Spacing(_)
+            | Property::BackToBack(_)
+            | Property::LeftOut(_)
             | Property::Azimuth(_)
             | Property::Orientation(_)
             | Property::OptimizerType(_)
@@ -634,6 +736,7 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
             OnGround::CarPlace { .. } => Target::CarPlace,
             OnGround::Fence { .. } => Target::Fence,
             // `set` takes no device for one: it is deleted and added again (ADR 34).
+            OnGround::RackField { .. } => Target::Rack,
             OnGround::Obstacle { .. } | OnGround::Equipment(_) => Target::Other,
         });
     }
@@ -651,17 +754,16 @@ fn target(scene: &Scene, id: Id) -> Option<Target> {
             return Some(Target::Face);
         }
 
-        if building.fields.iter().any(|field| field.id == id) {
-            return Some(Target::Field);
-        }
-
-        if building
-            .fields
-            .iter()
-            .flat_map(|field| &field.modules)
-            .any(|module| module.id == id)
+        if let Some(holding) =
+            held::of(building, &scene.module_types).find(|holding| holding.holds(id))
         {
-            return Some(Target::Module);
+            return Some(match holding.holder {
+                Holder::Field { id: field, .. } if field == id => Target::Field,
+                Holder::Field { .. } => Target::Module,
+                Holder::Rack { id: rack, .. } if rack == id => Target::Rack,
+                // A racked module's place is its rack's.
+                Holder::Rack { .. } => Target::Other,
+            });
         }
 
         if building.items.iter().any(|item| glazed(item, id)) {

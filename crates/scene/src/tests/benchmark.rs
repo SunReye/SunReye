@@ -34,11 +34,12 @@ fn the_benchmarks_house_is_an_l_house_under_a_hip_roof_with_four_dormers_and_a_g
         element.kind == Kind::Part && matches!(element.standing, Some(Standing::Face(_)))
     };
 
-    // Its devices, its equipment objects and the grid object.
-    assert_eq!(loaded.created.len(), 84 + 11 + 4 + 1);
-    assert_eq!(count(Kind::Building), 2);
-    // The house's part, the garage's, and the four dormers on the house's roof.
-    assert_eq!(count(Kind::Part), 6);
+    // Its devices, its equipment objects and the grid object, and the flat annex's 26 (#993).
+    assert_eq!(loaded.created.len(), 84 + 11 + 4 + 1 + 26);
+    // The house, the garage and the annex.
+    assert_eq!(count(Kind::Building), 3);
+    // The house's part, the garage's, the annex's, and the four dormers on the house's roof.
+    assert_eq!(count(Kind::Part), 7);
     assert_eq!(elements.iter().filter(on_a_face).count(), 4);
 
     // The L's six walls under six roof faces: a hip at each outer corner, a valley at the inner.
@@ -65,15 +66,71 @@ fn the_benchmarks_south_face_is_filled_and_wired_into_two_strings() {
     };
 
     assert_eq!(count(Kind::ModuleType), 1);
-    assert_eq!(count(Kind::ModuleField), 2);
-    assert_eq!(count(Kind::Module), 7);
-    assert_eq!(count(Kind::PvString), 2);
+    // Beside the annex's: its railing's field, its rack field's modules and its string.
+    assert_eq!(count(Kind::ModuleField), 3);
+    assert_eq!(count(Kind::Module), 7 + 2 + 8);
+    assert_eq!(count(Kind::PvString), 3);
     assert_eq!(read(89)["carrier"]["face"], 28);
     assert_eq!(read(95)["modules"], serde_json::json!([90, 91, 92]));
     assert_eq!(read(96)["modules"], serde_json::json!([93, 94]));
     // The first id the house leaves free is what the scenarios name their first new element.
-    assert_eq!(NEXT, 112);
+    assert_eq!(NEXT, 138);
     assert!(engine.elements().iter().all(|element| element.id.0 < NEXT));
+}
+
+#[test]
+fn the_benchmarks_annex_carries_a_rack_field_wired_into_a_string_and_a_railing_row() {
+    let engine = house();
+    let read =
+        |id| serde_json::to_value(&engine.read(&[Id(id)]).unwrap().derived[&Id(id)]).unwrap();
+    let rack = read(123);
+
+    // A rack field of the usual recipe on the annex's level face, wired whole into one string.
+    assert_eq!(rack["kind"], "rackField");
+    assert_eq!(rack["face"], 122);
+    assert_eq!(rack["needsNewPlace"], false);
+    assert_eq!(
+        rack["modules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row.as_array().unwrap())
+            .count(),
+        8
+    );
+    assert_eq!(
+        read(132)["modules"],
+        serde_json::json!([124, 125, 126, 127, 128, 129, 130, 131])
+    );
+    assert_eq!(read(132)["device"], 1);
+    // One balcony's front railing filled with a row, the other's left for the benchmark to fill.
+    assert_eq!(read(134)["carrier"]["balcony"], 133);
+    assert_eq!(read(134)["carrier"]["side"], "front");
+    let laid: Vec<u64> = engine
+        .elements()
+        .iter()
+        .filter(|element| element.field == Some(Id(134)))
+        .map(|element| element.id.0)
+        .collect();
+
+    assert_eq!(laid, [135, 136]);
+    assert!(
+        engine
+            .elements()
+            .iter()
+            .all(|element| element.field != Some(Id(137)))
+    );
+}
+
+#[test]
+fn the_benchmarks_railing_fill_lays_a_row_along_the_empty_balconys_front() {
+    let mut engine = house();
+    let before = engine.save().unwrap();
+    let answer = engine.apply(&scenarios::railing().unwrap()).unwrap();
+
+    // A field and the modules along 3 m of railing.
+    assert_eq!(answer.created.len(), 3);
+    assert_ne!(engine.save().unwrap(), before);
 }
 
 #[test]
@@ -108,12 +165,12 @@ fn the_benchmarks_check_plant_and_plan_each_answer_for_the_house() {
     let plant = planted(&engine);
 
     // The strings are on an inverter but on no input, and the second micro-inverter on no circuit.
-    assert_eq!(checked(&engine), 3);
-    assert_eq!(plant.modules.len(), 7);
+    assert_eq!(checked(&engine), 4);
+    assert_eq!(plant.modules.len(), 7 + 2 + 8);
     assert_eq!(plant.optimizers.len(), 3);
     assert_eq!(plant.micro_inverters.len(), 2);
     assert_eq!(plant.ac_circuits.len(), 1);
-    assert_eq!(compiled(&plant), 3);
+    assert_eq!(compiled(&plant), 4);
 }
 
 /// Every operation's row, in order: each operation's name, then wiring a circuit and hanging an
@@ -340,6 +397,7 @@ fn the_benchmarks_house_has_a_flow_line_of_every_kind_none_through_a_building() 
             (109, 108, "dc"),
             (110, 0, "ac"),
             (111, 0, "ac"),
+            (132, 108, "dc"),
         ]
     );
 
@@ -416,4 +474,71 @@ fn within(outline: &[[f64; 2]], at: [f64; 2]) -> bool {
         .count()
         % 2
         == 1
+}
+
+#[test]
+fn the_benchmarks_rack_fields_stand_at_their_sizes_and_each_drag_makes_a_column_more() {
+    for racked in scenarios::racks().unwrap() {
+        let [columns, rows] = racked.size.map(|count| usize::try_from(count).unwrap());
+        let mut engine = house();
+
+        for before in &racked.before {
+            engine.apply(before).unwrap();
+        }
+
+        let added = engine.apply(&racked.add).unwrap();
+
+        assert_eq!(added.created.len(), 1 + columns * rows, "{columns}×{rows}");
+
+        let mut engine = house();
+
+        for before in &racked.drag.before {
+            engine.apply(before).unwrap();
+        }
+
+        let (begin, steps) = racked.drag.steps.split_first().unwrap();
+        let mut created = engine.begin(begin).unwrap().created.len();
+
+        assert_eq!(steps.len(), 60);
+
+        for preview in steps {
+            created += engine.preview(preview).unwrap().created.len();
+        }
+
+        engine.commit().unwrap();
+
+        assert_eq!(created, rows, "{columns}×{rows}");
+    }
+}
+
+#[test]
+fn the_benchmarks_shaded_rack_field_holds_the_most_modules_each_in_a_string_that_carries_power() {
+    let mut engine = house();
+    let lying = planted(&engine).modules.len();
+
+    for operation in scenarios::shaded().unwrap() {
+        engine.apply(&operation).unwrap();
+    }
+
+    let plant = planted(&engine);
+    let plan = sunreye_pv::Plan::compile(&plant);
+    // The sun due south, 5° up: every row behind the front one stands in its shade. The
+    // benchmark traces the whole sky; one sun of it shows here that its modules are traced.
+    let shade = plan.beam_shade(sunreye_pv::Sun {
+        zenith: 85.0,
+        azimuth: 0.0,
+    });
+    let rows: Vec<&Vec<f64>> = shade.iter().filter(|row| !row.is_empty()).collect();
+
+    assert_eq!(scenarios::SHADED, [32, 16]);
+    assert_eq!(plant.modules.len(), lying + 512);
+    // Sixteen rows of 32 modules of three substrings.
+    assert_eq!(rows.len(), 16);
+    assert!(rows.iter().all(|row| row.len() == 96), "{rows:?}");
+    assert!(rows[0].iter().all(|&shaded| shaded == 0.0), "{:?}", rows[0]);
+    assert!(
+        rows[1..]
+            .iter()
+            .all(|row| row.iter().all(|&shaded| shaded > 0.0))
+    );
 }

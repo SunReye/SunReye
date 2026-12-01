@@ -2,14 +2,14 @@
 // #948, #950, #977): ready roofs and dormers, openings, roof chimneys and windows, obstacles and
 // equipment objects. Each is one undo step, and what it made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Engine, Id, Operation, Ray } from "@sunreye/scene";
+import type { Engine, Id, Operation, Ray, RailingSide } from "@sunreye/scene";
 import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
 import { EquipmentAdds, isEquipping } from "./equipment-adding.ts";
 import type { EquipmentOffer, Equipments } from "./equipment-adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
 import type { Equipping, Menu, Why } from "./menu.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
-import { addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
+import { ADD_RACK, addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import {
   faceActedOn,
@@ -61,14 +61,17 @@ export class Offers {
   /** What new modules are laid by: the editor's, never stored. */
   #laying: Laying = LAYING;
 
-  /** The one roof face selected where the filter picks modules: Fill face, and Clear face where
-   * it holds modules. */
-  get fill(): { readonly clear: boolean } | undefined {
-    const face = faceActedOn(undefined, this.#reach);
+  /** The one roof face or railing side selected where the filter picks modules: Fill face, and
+   * Clear face where it holds modules. */
+  get fill(): { readonly clear: boolean; readonly railing: boolean } | undefined {
+    const target = faceActedOn(undefined, this.#reach);
 
-    return face === undefined
+    return target === undefined
       ? undefined
-      : { clear: fieldsOn(this.#reach.engine, face).length > 0 };
+      : {
+          clear: fieldsOn(this.#reach.engine, target.face, target.side).length > 0,
+          railing: target.side !== undefined,
+        };
   }
 
   /** What new modules are laid by. */
@@ -81,9 +84,10 @@ export class Offers {
     this.#laying = laidBy(this.#laying, entered);
   }
 
-  /** The orientation a row on roof face `face` names: the one chosen where it has no field. */
-  orientationOn(face: Id): Laying["orientation"] | undefined {
-    return orientationOn(this.#reach.engine, face, this.#laying);
+  /** The orientation a row on roof face `face`, or on the railing `side` of the balcony `face`,
+   * names: the one chosen where it has no field. */
+  orientationOn(face: Id, side?: RailingSide): Laying["orientation"] | undefined {
+    return orientationOn(this.#reach.engine, face, this.#laying, side);
   }
 
   constructor(reach: Offering) {
@@ -126,7 +130,7 @@ export class Offers {
   offers(offered: Offered): boolean {
     const { shown } = this.#reach.picks;
 
-    if (isAddingRoofItem(offered)) return shown.faceSpot !== undefined || this.roofItems;
+    if (isAddingRoofItem(offered)) return this.#roofItemOffered(offered);
 
     if (isFaceModuling(offered)) return faceActedOn(shown.menu, this.#reach) !== undefined;
 
@@ -139,6 +143,14 @@ export class Offers {
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
       : shown.wallSpot !== undefined || this.openings;
+  }
+
+  /** A roof item is offered at a face spot, or from the add list where a face is selected; a rack
+   * field at a face spot only. */
+  #roofItemOffered(offered: AddingRoofItem): boolean {
+    return (
+      this.#reach.picks.shown.faceSpot !== undefined || (offered !== ADD_RACK && this.roofItems)
+    );
   }
 
   /** Adds what `offered` names, chosen from the `menu` or from an add list. */

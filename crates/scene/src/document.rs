@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::devices::{Datasheet, Kind};
 use crate::ground::{self, OnGround};
-use crate::items::{self, lying};
+use crate::items::{self, Rack, lying};
+use crate::modules::{ModuleType, held, racked};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
 use crate::strings;
 use crate::{Code, Id, Refusal};
@@ -135,6 +136,7 @@ fn sound(document: &Document) -> Result<(), Refusal> {
 
     set(document)?;
     placed(document)?;
+    racked(document)?;
     fielded(document)?;
     strung(document)?;
     devised(document)?;
@@ -157,13 +159,7 @@ fn strung(document: &Document) -> Result<(), Refusal> {
         return Err(Refusal::of(Code::InvalidNumber));
     }
 
-    let modules: Vec<Id> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id)
-        .collect();
+    let modules: Vec<Id> = held::every(scene).map(|module| module.id).collect();
     let wired: Vec<Id> = strings()
         .flat_map(|string| string.modules.clone())
         .collect();
@@ -202,13 +198,7 @@ fn strung(document: &Document) -> Result<(), Refusal> {
 /// cannot serve where they are wired.
 fn devised(document: &Document) -> Result<(), Refusal> {
     let scene = &document.scene;
-    let modules: Vec<Id> = scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.fields)
-        .flat_map(|field| &field.modules)
-        .map(|module| module.id)
-        .collect();
+    let modules: Vec<Id> = held::every(scene).map(|module| module.id).collect();
 
     for (at, kind) in Kind::ALL.into_iter().enumerate() {
         let devices = || kind.devices(scene).iter();
@@ -370,13 +360,7 @@ fn noted(document: &Document) -> Result<(), Refusal> {
 /// is read: it needs a new place (ADR 30).
 fn fielded(document: &Document) -> Result<(), Refusal> {
     let scene = &document.scene;
-    let fields = || scene.buildings.iter().flat_map(|building| &building.fields);
-    let typed = |id: Id| {
-        scene
-            .module_types
-            .iter()
-            .any(|module_type| module_type.id == id)
-    };
+    let holdings = || held::holdings(scene);
 
     refuse(
         Code::InvalidNumber,
@@ -388,32 +372,31 @@ fn fielded(document: &Document) -> Result<(), Refusal> {
     )?;
     refuse(
         Code::IdBeyondCounter,
-        fields()
-            .filter(|field| {
-                let named: [Id; 2] = field.face().into();
+        holdings()
+            .filter(|holding| {
+                let named = holding.carried_by();
 
                 named.iter().any(|id| id.0 >= document.next_id)
             })
-            .map(|field| field.id),
+            .map(|holding| holding.holder.id()),
     )?;
     refuse(
         Code::UnknownId,
-        fields()
-            .filter(|field| !typed(field.module_type))
-            .map(|field| field.id),
+        holdings()
+            .filter(|holding| holding.datasheet.is_none())
+            .map(|holding| holding.holder.id()),
     )?;
     refuse(
         Code::InvalidNumber,
-        fields()
-            .flat_map(|field| &field.modules)
+        held::every(scene)
             .filter(|module| !module.at.iter().all(|at| at.is_finite()))
             .map(|module| module.id),
     )?;
     refuse(
         Code::MalformedDocument,
-        fields()
-            .filter(|field| field.modules.is_empty())
-            .map(|field| field.id),
+        holdings()
+            .filter(|holding| holding.modules().next().is_none())
+            .map(|holding| holding.holder.id()),
     )
 }
 
@@ -491,8 +474,8 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Item::Wall { part, edge, .. } => [part, edge],
         Item::Roof { part, face, .. } => [part, face],
     };
-    let sized = |item: &&Item| match **item {
-        Item::Wall {
+    let sized = |item: &&Item| match item {
+        &&Item::Wall {
             offset,
             width,
             object,
@@ -516,7 +499,8 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         OnGround::Obstacle { .. }
         | OnGround::GroundSurface { .. }
         | OnGround::CarPlace { .. }
-        | OnGround::Fence { .. } => None,
+        | OnGround::Fence { .. }
+        | OnGround::RackField { .. } => None,
     });
     let equipped = hung.chain(grounded).filter(|&(id, equipment)| {
         items::equipment::placed(&document.scene, equipment, id).is_some_and(|other| other < id)
@@ -534,6 +518,41 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Code::InvalidNumber,
         items().filter(|item| !sized(item)).map(Item::id),
     )
+}
+
+/// Refuses a rack field that is not as its recipe makes it.
+fn racked(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let items = scene.buildings.iter().flat_map(|building| &building.items);
+    let roofed = items
+        .filter(|item| {
+            item.rack()
+                .is_some_and(|rack| !racked_as_made(rack, &scene.module_types))
+        })
+        .map(Item::id);
+    let grounded = scene.ground.iter().filter_map(|on| {
+        let OnGround::RackField { id, rack, .. } = on else {
+            return None;
+        };
+
+        (!racked_as_made(rack, &scene.module_types)).then_some(*id)
+    });
+
+    refuse(Code::MalformedDocument, roofed.chain(grounded))
+}
+
+/// Whether the rack field `rack` is as its recipe makes it (ADR 35 *Racks*): rows that do not
+/// touch, and a module for each place of its grid. Its type is judged with the fields'.
+fn racked_as_made(rack: &Rack, types: &[ModuleType]) -> bool {
+    let Some(stance) = racked::stance(rack, types) else {
+        return true;
+    };
+    let [columns, rows] = rack.counts(stance);
+
+    !rack.touches(stance)
+        && !rack.crowded(stance)
+        && rack.modules.len() == rows
+        && rack.modules.iter().all(|row| row.len() == columns)
 }
 
 fn refuse(code: Code, ids: impl IntoIterator<Item = Id>) -> Result<(), Refusal> {

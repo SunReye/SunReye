@@ -14,6 +14,7 @@ mod existing_pv;
 pub mod lying;
 mod opening;
 pub mod pane;
+pub mod rack;
 mod roof_window;
 mod wall;
 
@@ -23,6 +24,7 @@ pub use equipment::{Equipment, EquipmentKind};
 pub use existing_pv::ExistingPv;
 pub use lying::Lying;
 pub use opening::{Light, Opening, OpeningKind};
+pub use rack::Rack;
 pub use roof_window::Window;
 pub use wall::Wall;
 

@@ -6,6 +6,7 @@ use crate::flat::Flat;
 use crate::ground::OnGround;
 use crate::items::lying;
 use crate::modules;
+use crate::modules::held;
 use crate::scene::Scene;
 use crate::{Code, Id, Refusal};
 use crate::{ground, items};
@@ -33,6 +34,8 @@ impl Move {
         if !(x.is_finite() && z.is_finite() && self.up.is_finite()) {
             return Err(Refusal::of(Code::InvalidNumber));
         }
+
+        held::alone(draft.scene, &self.ids)?;
 
         let (modules, others) = modules::spread(draft.scene, &self.ids);
 

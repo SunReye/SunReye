@@ -2,8 +2,8 @@
 //! setback off each dormer's wall line, off the roof items of its face and 2 cm off every other
 //! module. One rule, read by laying and by every read alike.
 
-use super::{GAP, SETBACK, Sheet};
-use crate::flat::Flat;
+use super::{Carrier, GAP, SETBACK, Sheet};
+use crate::flat::{Flat, cross};
 use crate::items::Lying;
 use crate::roof;
 use crate::scene::{Building, Standing};
@@ -33,6 +33,33 @@ pub struct Bed {
     pub modules: Vec<(Id, Area)>,
 }
 
+/// The modules lying on `carrier` in `building`, each with its area on its sheet, that `counted`
+/// takes.
+fn on(
+    building: &Building,
+    carrier: Carrier,
+    types: &[super::ModuleType],
+    counted: impl Fn(Id) -> bool,
+) -> Vec<(Id, Area)> {
+    let fields = building
+        .fields
+        .iter()
+        .filter(|field| field.carrier == carrier);
+
+    fields
+        .flat_map(|field| {
+            let datasheet = super::datasheet(types, field.module_type);
+
+            field.modules.iter().filter_map(move |module| {
+                let size = super::laid(datasheet?, module.orientation);
+
+                Some((module.id, area(module.at, size)))
+            })
+        })
+        .filter(|&(id, _)| counted(id))
+        .collect()
+}
+
 impl Bed {
     /// The face `face` of `part` in `building`, with the modules on it that `counted` takes;
     /// none where the face is gone or stands upright.
@@ -44,6 +71,7 @@ impl Bed {
     ) -> Option<Self> {
         let own = building.parts.iter().find(|own| own.id == part)?;
         let sheet = Sheet::of(building, own, face)?;
+        let frame = sheet.frame()?;
         let setback = own
             .note(face)
             .and_then(|note| note.setback)
@@ -63,24 +91,9 @@ impl Bed {
             .iter()
             .filter_map(Lying::of)
             .filter(|lying| lying.face == face)
-            .map(|lying| (lying.id, lying.footprint(&sheet.frame)))
+            .map(|lying| (lying.id, lying.footprint(frame)))
             .collect();
-        let fields = building
-            .fields
-            .iter()
-            .filter(|field| field.face() == (part, face));
-        let modules = fields
-            .flat_map(|field| {
-                let datasheet = super::datasheet(types, field.module_type);
-
-                field.modules.iter().filter_map(move |module| {
-                    let size = super::laid(datasheet?, module.orientation);
-
-                    Some((module.id, area(module.at, size)))
-                })
-            })
-            .filter(|&(id, _)| counted(id))
-            .collect();
+        let modules = on(building, Carrier::RoofFace { part, face }, types, counted);
 
         Some(Self {
             sheet,
@@ -90,6 +103,52 @@ impl Bed {
             items,
             modules,
         })
+    }
+
+    /// The side `side` of the railing of the balcony `balcony` of `part` in `building`, with
+    /// the modules on it that `counted` takes; none where the balcony is gone or has no
+    /// railing. It has no setback, and nothing lies on it.
+    pub fn railing(
+        building: &Building,
+        (part, balcony, side): (Id, Id, super::Side),
+        types: &[super::ModuleType],
+        counted: impl Fn(Id) -> bool,
+    ) -> Option<Self> {
+        let own = building.parts.iter().find(|own| own.id == part)?;
+        let sheet =
+            super::railing::sheet(building, &roof::of(building, own), (part, balcony, side))?;
+        let carrier = Carrier::BalconyRailing {
+            part,
+            balcony,
+            side,
+        };
+
+        Some(Self {
+            sheet,
+            face: balcony,
+            setback: 0.0,
+            holes: Vec::new(),
+            items: Vec::new(),
+            modules: on(building, carrier, types, counted),
+        })
+    }
+
+    /// What `carrier` carries in `building`, with the modules on it that `counted` takes; none
+    /// where it is gone or stands upright as a roof face.
+    pub fn on(
+        building: &Building,
+        carrier: Carrier,
+        types: &[super::ModuleType],
+        counted: impl Fn(Id) -> bool,
+    ) -> Option<Self> {
+        match carrier {
+            Carrier::RoofFace { part, face } => Self::of(building, (part, face), types, counted),
+            Carrier::BalconyRailing {
+                part,
+                balcony,
+                side,
+            } => Self::railing(building, (part, balcony, side), types, counted),
+        }
     }
 
     /// The wall lines of the parts standing on the face, each on the sheet.
@@ -119,8 +178,14 @@ impl Bed {
         };
         let plan = corners(area).map(|at| self.sheet.plan(at));
 
-        if !self.sheet.frame.holds(&plan) {
-            return refused(Code::OffFace, vec![self.face]);
+        if self.off(area, &plan) {
+            let code = if self.sheet.frame().is_some() {
+                Code::OffFace
+            } else {
+                Code::OffRailing
+            };
+
+            return refused(code, vec![self.face]);
         }
 
         let margin = self.setback - TOLERANCE;
@@ -165,6 +230,23 @@ impl Bed {
 }
 
 impl Bed {
+    /// Whether `area`, seen from above as `plan`, lies off the face, or past a railing side's
+    /// ends or over its top.
+    fn off(&self, [[left, low], [right, high]]: Area, plan: &[Flat]) -> bool {
+        match (self.sheet.frame(), self.sheet.upright_of()) {
+            (Some(frame), _) => !frame.holds(plan),
+            (None, Some(upright)) => {
+                let [across, up] = upright.size;
+
+                left < -TOLERANCE
+                    || low < -TOLERANCE
+                    || right > across + TOLERANCE
+                    || high > up + TOLERANCE
+            }
+            (None, None) => true,
+        }
+    }
+
     /// Whether a new module fits over `area`, `gap` metres off every module on the face and
     /// `margin` metres off its roof items and the wall lines of the parts on it.
     pub fn clear(&self, area: Area, gap: f64, margin: f64) -> bool {
@@ -186,21 +268,67 @@ impl Bed {
     /// The roof items whose footprint `area` overlaps and the parts whose wall line it reaches
     /// into: what lies on it, with no setback and no gap.
     pub fn covering(&self, area: Area) -> Vec<Id> {
-        let plan = corners(area).map(|at| self.sheet.plan(at));
+        self.under(&corners(area).map(|at| self.sheet.plan(at)))
+    }
+
+    /// Whether a roof item or a part's wall line that `counted` takes lies on the face.
+    pub fn holds_any(&self, counted: impl Fn(Id) -> bool) -> bool {
+        self.items.iter().any(|&(id, _)| counted(id))
+            || self.holes.iter().any(|(id, _)| counted(*id))
+    }
+
+    /// As [`Self::covering`], over a convex outline `plan` seen from above.
+    pub fn under(&self, plan: &[Flat]) -> Vec<Id> {
         let items = self
             .items
             .iter()
-            .filter(|(_, footprint)| roof::overlaps(&plan, footprint));
+            .filter(|(_, footprint)| roof::overlaps(plan, footprint));
         let holes = self.holes.iter().filter(|(_, hole)| {
             let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
 
-            roof::overlaps(&plan, &seen)
+            roof::overlaps(plan, &seen)
         });
 
         items
             .map(|(id, _)| *id)
             .chain(holes.map(|(id, _)| *id))
             .collect()
+    }
+
+    /// Why a convex outline `plan`, seen from above, comes nearer the face's edge than the
+    /// setback, naming the face; none where it keeps off.
+    pub fn edged(&self, plan: &[Flat]) -> Option<Refusal> {
+        let on: Vec<Flat> = plan.iter().map(|&at| self.sheet.at(at)).collect();
+        let margin = self.setback - TOLERANCE;
+
+        self.sheet
+            .outline
+            .iter()
+            .any(|&side| apart(&on, side) < margin)
+            .then(|| Refusal {
+                code: Code::CrossedSetback,
+                ids: vec![self.face],
+            })
+    }
+
+    /// Why a convex outline `plan`, seen from above, overlaps modules, naming them; none where
+    /// it overlaps none.
+    pub fn overlapping(&self, plan: &[Flat]) -> Option<Refusal> {
+        let modules: Vec<Id> = self
+            .modules
+            .iter()
+            .filter(|(_, area)| {
+                let seen = corners(*area).map(|at| self.sheet.plan(at));
+
+                roof::overlaps(plan, &seen)
+            })
+            .map(|(id, _)| *id)
+            .collect();
+
+        (!modules.is_empty()).then_some(Refusal {
+            code: Code::OverlappingModule,
+            ids: modules,
+        })
     }
 
     /// The dormers whose wall line `area`, seen from above as `plan`, reaches into or comes
@@ -268,6 +396,46 @@ fn distance(area: Area, [from, to]: [Flat; 2]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
+/// How far the side `from`–`to` stays from the convex `polygon`: none where it reaches into it.
+fn apart(polygon: &[Flat], [from, to]: [Flat; 2]) -> f64 {
+    let edges: Vec<[Flat; 2]> = polygon
+        .iter()
+        .zip(polygon.iter().cycle().skip(1))
+        .map(|(&a, &b)| [a, b])
+        .collect();
+    let turns = edges.iter().map(|&[a, b]| cross(a, b, from));
+    let (left, right) = turns.fold((true, true), |(left, right), turn| {
+        (left && turn >= 0.0, right && turn <= 0.0)
+    });
+
+    if left
+        || right
+        || edges
+            .iter()
+            .any(|&edge| crate::flat::crosses(edge, [from, to]))
+    {
+        return 0.0;
+    }
+
+    let to_side = |at: Flat, [a, b]: [Flat; 2]| {
+        let (x, y) = (b[0] - a[0], b[1] - a[1]);
+        let long = x.mul_add(x, y * y);
+        let share = if long > 0.0 {
+            ((at[0] - a[0]).mul_add(x, (at[1] - a[1]) * y) / long).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+
+        (at[0] - a[0] - share * x).hypot(at[1] - a[1] - share * y)
+    };
+    let ends = edges
+        .iter()
+        .flat_map(|&edge| [to_side(from, edge), to_side(to, edge)]);
+    let corners = polygon.iter().map(|&at| to_side(at, [from, to]));
+
+    ends.chain(corners).fold(f64::INFINITY, f64::min)
+}
+
 /// Whether the side `from`–`to` runs into `area`'s inside, clipped to it as Liang and Barsky
 /// clip a line.
 fn crosses([[left, low], [right, high]]: Area, [from, to]: [Flat; 2]) -> bool {
@@ -308,22 +476,19 @@ fn crosses([[left, low], [right, high]]: Area, [from, to]: [Flat; 2]) -> bool {
 /// # Errors
 /// The first module's refusal, as [`Bed::refusal`] has it.
 pub fn placed(building: &Building, types: &[super::ModuleType], ids: &[Id]) -> Result<(), Refusal> {
-    for field in &building.fields {
-        let named = field
-            .modules
-            .iter()
-            .filter(|module| ids.contains(&module.id));
-        let bed = Bed::of(building, field.face(), types, |_| true);
-        let datasheet = super::datasheet(types, field.module_type);
+    for holding in super::held::of(building, types) {
+        let named = holding.modules().filter(|module| ids.contains(&module.id));
+        let bed = holding.bed(types, |_| true);
 
         for module in named {
-            let (Some(bed), Some(datasheet)) = (&bed, datasheet) else {
+            let (Some(bed), Some(size)) = (&bed, module.size()) else {
                 return Err(Refusal {
                     code: Code::OffFace,
-                    ids: vec![module.id, field.face().1],
+                    ids: std::iter::once(module.id)
+                        .chain(holding.carrier())
+                        .collect(),
                 });
             };
-            let size = super::laid(datasheet, module.orientation);
 
             if let Some(refusal) = bed.refusal(module.id, area(module.at, size)) {
                 return Err(refusal);
