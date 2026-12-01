@@ -122,9 +122,11 @@ test("in Select Save with a railing row its balcony no longer holds asks the sto
 
   const unplaced = engine.unplaced();
 
+  if (!Array.isArray(unplaced)) throw new TypeError("unplaced refused");
+
   editor.act("save");
 
-  expect(Array.isArray(unplaced) && unplaced.length > 0).toBe(true);
+  expect(unplaced.length).toBeGreaterThan(0);
   expect(asked).toHaveLength(0);
   expect(editor.view.unkept).toEqual({ problem: "layout.module-place", modules: unplaced });
 });
