@@ -27,7 +27,6 @@ export class Renderer {
   readonly #model = new Model();
   readonly #handles = new Handles();
   readonly #drawings = new Drawings();
-  /** The flow lines, drawn in the editor only: the dashboard moves its own (#985). */
   /** The flow lines: as they stand in the editor, moving with the live power on a scene shown. */
   readonly #flows: FlowDraw;
   readonly #marks = new Marks(this.#model.solids, this.#model.modules, [
@@ -142,14 +141,14 @@ export class Renderer {
     this.#parking.park(connected, garaged);
   }
 
-  /** Fits the picture to its canvas; the studio draws at the screen's pixel ratio and its 3D
-   * quality's. */
   /** Each flow line's live state by what it runs from; `still`: nothing travels. A tick that
    * changes no line draws nothing. */
   flow(states: ReadonlyMap<number, Flowing>, still: boolean): void {
     if (this.#flows.live(states, still)) this.#ask();
   }
 
+  /** Fits the picture to its canvas; the studio draws at the screen's pixel ratio and its 3D
+   * quality's. */
   resize({ width, height }: Canvas): void {
     this.#stage.studio.setSize(width, height);
     this.#lens.resize(width / height);

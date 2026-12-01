@@ -1,5 +1,5 @@
-// What the controller holds of picking (ADR 31, #923): the filter, the selection, the hovered object,
-// the wall spot, the menu and the last refusal; every answer passes here, so only live ids are kept.
+// What the controller holds of picking, ids only, no geometry (ADR 31, #923): filter, selection,
+// hover, wall spot, menu and last refusal; every answer passes here, so only live ids are kept.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";

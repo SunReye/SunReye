@@ -170,7 +170,7 @@ export class FlowDraw {
 
   #trace(drawn: Drawn, { points }: FlowLine): void {
     drawn.line.geometry.setPositions(points.flat());
-    // One geometry: the charges' distances are the rail's.
+    // One geometry: the charges' distances are the line's.
     drawn.charge.computeLineDistances();
     drawn.length = points
       .slice(1)
