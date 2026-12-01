@@ -99,9 +99,28 @@ export type Property =
       readonly value?: number;
     }
   | {
-      /** A typed string's tilt in degrees, 0 to 90 (`invalid_number`). */
+      /** A typed string's tilt in degrees, 0 to 90 (`invalid_number`); a rack field's, below 90,
+       * its modules made again. */
       readonly property: "tilt";
       readonly value?: number;
+    }
+  | {
+      /** A rack field's row spacing, metres from one row's front to the next's seen from above;
+       * refused `rows_touch` where its rows would touch. Its modules are made again. */
+      readonly property: "spacing";
+      readonly value: number;
+    }
+  | {
+      /** A rack field's rows, single or in pairs back to back (ADR 35 *Racks*). */
+      readonly property: "backToBack";
+      readonly value?: boolean;
+    }
+  | {
+      /** A rack field's places left out, each `[row, column]`; every other place holds a module,
+       * one brought back taking a new id. Cleared, none is left out. A place past its grid is
+       * `invalid_number`. */
+      readonly property: "leftOut";
+      readonly value?: readonly (readonly [number, number])[];
     }
   | {
       /** A typed string's azimuth in degrees, −180 to 180: 0 south, −90 east, 90 west. */
@@ -110,14 +129,14 @@ export type Property =
     }
   | {
       /** A module's, turning it a quarter about its own centre; a field's, the one a new module
-       * takes, its modules left as they lie. Refused where a module would not fit, as Lay row's
-       * row is. */
+       * takes, its modules left as they lie; a rack field's, its modules made again. Refused where
+       * a module would not fit, as Lay row's row is. */
       readonly property: "orientation";
       readonly value: Orientation;
     }
   | {
-      /** A field's module type, for all its modules at once, each keeping its place, refused where
-       * a module would not fit; a typed string's, cleared on a string only (`no_module_type` on a
+      /** A field's or a rack field's module type, for all its modules at once, each keeping its
+       * place, refused where a module would not fit; a typed string's, cleared on a string only (`no_module_type` on a
        * field). An id of another kind is `wrong_kind`, an unknown one `unknown_id`, naming it. */
       readonly property: "moduleType";
       readonly value?: Id;

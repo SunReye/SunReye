@@ -215,7 +215,7 @@ pub enum Derived {
         spacing: f64,
         orientation: Orientation,
         back_to_back: bool,
-        modules: Vec<Vec<Id>>,
+        modules: Vec<Vec<Option<Id>>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         azimuth: Option<f64>,
         #[serde(skip_serializing_if = "Option::is_none")]

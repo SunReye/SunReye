@@ -16,7 +16,7 @@ use super::roof_chimneys::micro;
 use crate::{Code, Engine, Id, Kind, ReadyRoof};
 
 /// Why `call` is refused on `engine`.
-fn refused(engine: &mut Engine, call: &Value) -> (Code, Vec<Id>) {
+pub(super) fn refused(engine: &mut Engine, call: &Value) -> (Code, Vec<Id>) {
     let refusal = apply(engine, call).unwrap_err();
 
     (refusal.code, refusal.ids)
@@ -249,7 +249,7 @@ fn deleting_a_rack_field_takes_its_modules_in_one_undo_step() {
 }
 
 #[test]
-fn racked_modules_and_their_field_are_refused_what_waits_for_988() {
+fn a_racked_module_is_refused_a_move_and_a_turn_of_its_own_and_its_field_a_copy() {
     let mut engine = flat();
 
     apply(&mut engine, &rack([5.0, 4.0], &json!({}))).unwrap();
@@ -262,14 +262,7 @@ fn racked_modules_and_their_field_are_refused_what_waits_for_988() {
             json!({"op": "rotate", "ids": [15], "centre": [3.0, 6.0], "angle": 90.0}),
             15,
         ),
-        (json!({"op": "delete", "ids": [15]}), 15),
         (json!({"op": "duplicate", "ids": [13]}), 13),
-        // Moving and turning the rack field itself wait for #988.
-        (json!({"op": "move", "ids": [13], "offset": [0.5, 0.0]}), 13),
-        (
-            json!({"op": "rotate", "ids": [13], "centre": [5.0, 4.0], "angle": 10.0}),
-            13,
-        ),
     ] {
         assert_eq!(
             refused(&mut engine, &call),

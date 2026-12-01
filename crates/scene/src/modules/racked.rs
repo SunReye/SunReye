@@ -2,7 +2,7 @@
 //! its module grid made from its recipe.
 
 use super::fit::Bed;
-use super::{ModuleType, datasheet};
+use super::{ModuleType, Orientation, datasheet};
 use crate::items::Lying;
 use crate::items::rack::{Rack, Stance};
 use crate::roof::Frame;
@@ -65,13 +65,13 @@ pub fn judged(
 }
 
 /// `rack`'s module grid for its recipe with modules standing `stance`: each place that `kept`
-/// held keeps its id, row and column alike, and each new one takes `next`'s.
+/// held keeps its id, or stays left out, row and column alike, and each new one takes `next`'s.
 pub fn grid(
     rack: &Rack,
     stance: Stance,
-    kept: &[Vec<Id>],
+    kept: &[Vec<Option<Id>>],
     next: &mut dyn FnMut() -> Id,
-) -> Vec<Vec<Id>> {
+) -> Vec<Vec<Option<Id>>> {
     let [columns, rows] = rack.counts(stance);
 
     (0..rows)
@@ -80,7 +80,7 @@ pub fn grid(
                 .map(|column| {
                     let held = kept.get(row).and_then(|ids| ids.get(column));
 
-                    held.copied().unwrap_or_else(&mut *next)
+                    held.copied().unwrap_or_else(|| Some(next()))
                 })
                 .collect()
         })
@@ -134,6 +134,154 @@ pub fn regrown(scene: &mut Scene, id: Id, fresh: &mut dyn FnMut() -> Id) -> Resu
             ids: [vec![id], refusal.ids].concat(),
         })
     })
+}
+
+/// A change of a rack field's recipe (ADR 35 *Racks*, #988), as `set` takes it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Recipe {
+    ModuleType(Id),
+    Tilt(f64),
+    Spacing(f64),
+    Orientation(Orientation),
+    BackToBack(bool),
+    /// The places left out, each its row and column: every other place holds a module.
+    LeftOut(Vec<[usize; 2]>),
+}
+
+/// Changes the recipe of the rack field `id` in `scene` as `recipe` says and makes its grid
+/// again: each place whose row and column stay keeps its id or stays left out, and each new one
+/// takes one from `next`. Not a rack field: nothing.
+///
+/// # Errors
+/// `invalid_number` naming it for a left-out place past its grid, `unknown_id` for a module
+/// type the document lacks, `too_many_modules`, and what [`judged`] finds, naming it first.
+pub fn reset(
+    scene: &mut Scene,
+    id: Id,
+    recipe: &Recipe,
+    next: &mut dyn FnMut() -> Id,
+) -> Result<(), Refusal> {
+    let Some(rack) = scene
+        .buildings
+        .iter()
+        .flat_map(|building| &building.items)
+        .find(|item| item.id() == id)
+        .and_then(Item::rack)
+    else {
+        return Ok(());
+    };
+    let mut rack = rack.clone();
+    let refused = |code| Refusal {
+        code,
+        ids: vec![id],
+    };
+
+    if let Recipe::LeftOut(places) = recipe {
+        let fits = |&[row, column]: &[usize; 2]| {
+            rack.modules.get(row).is_some_and(|ids| column < ids.len())
+        };
+
+        if !places.iter().all(fits) {
+            return Err(refused(Code::InvalidNumber));
+        }
+
+        for (row, ids) in rack.modules.iter_mut().enumerate() {
+            for (column, place) in ids.iter_mut().enumerate() {
+                *place =
+                    (!places.contains(&[row, column])).then(|| place.unwrap_or_else(&mut *next));
+            }
+        }
+    } else {
+        recipe.applied(&mut rack);
+
+        let stance = stance(&rack, &scene.module_types).ok_or_else(|| {
+            Refusal::missing(scene.ids().contains(&rack.module_type), rack.module_type)
+        })?;
+
+        if rack.crowded(stance) {
+            return Err(refused(Code::TooManyModules));
+        }
+
+        let kept = std::mem::take(&mut rack.modules);
+
+        rack.modules = grid(&rack, stance, &kept, next);
+    }
+
+    if let Some(item) = scene
+        .buildings
+        .iter_mut()
+        .flat_map(|building| &mut building.items)
+        .find(|item| item.id() == id)
+        .and_then(Item::rack_mut)
+    {
+        *item = rack;
+    }
+
+    stands(scene, id)
+}
+
+impl Recipe {
+    /// `rack` with this change of its recipe, its grid as it was.
+    const fn applied(&self, rack: &mut Rack) {
+        match *self {
+            Self::ModuleType(module_type) => rack.module_type = module_type,
+            Self::Tilt(tilt) => rack.tilt = tilt,
+            Self::Spacing(spacing) => rack.spacing = spacing,
+            Self::Orientation(orientation) => rack.orientation = orientation,
+            Self::BackToBack(back_to_back) => rack.back_to_back = back_to_back,
+            Self::LeftOut(_) => {}
+        }
+    }
+}
+
+/// Refuses the rack field `id` of `scene` where it does not stand, naming it first; nothing for
+/// anything else.
+///
+/// # Errors
+/// What [`judged`] finds.
+pub fn stands(scene: &Scene, id: Id) -> Result<(), Refusal> {
+    let found = scene.buildings.iter().find_map(|building| {
+        let item = building.items.iter().find(|item| item.id() == id)?;
+
+        item.rack().map(|_| (building, Lying::of(item)))
+    });
+    let Some((building, Some(lying))) = found else {
+        return Ok(());
+    };
+    let Some(frame) = crate::items::lying::frame_of(building, lying.part, lying.face) else {
+        return Err(Refusal {
+            code: Code::OffFace,
+            ids: vec![id, lying.face],
+        });
+    };
+
+    judged(building, &scene.module_types, &lying, &frame).map_or(Ok(()), |refusal| {
+        Err(Refusal {
+            code: refusal.code,
+            ids: [vec![id], refusal.ids].concat(),
+        })
+    })
+}
+
+/// Leaves out the places of the racked modules among `ids` in `scene` (ADR 35 *Racks*): each
+/// rack field keeps the place, empty. Answers the ids left out.
+pub fn leave_out(scene: &mut Scene, ids: &[Id]) -> Vec<Id> {
+    let racks = scene
+        .buildings
+        .iter_mut()
+        .flat_map(|building| &mut building.items)
+        .filter_map(Item::rack_mut);
+    let places = racks.flat_map(|rack| rack.modules.iter_mut().flatten());
+    let mut left = Vec::new();
+
+    for place in places {
+        if let Some(id) = place.filter(|id| ids.contains(id)) {
+            *place = None;
+            left.push(id);
+        }
+    }
+
+    left
 }
 
 /// How many places `rack`'s recipe makes beyond those its grid holds, of modules standing

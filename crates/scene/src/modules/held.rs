@@ -246,13 +246,17 @@ impl<'a> Holding<'a> {
             [across + GAP, rack.spacing]
         });
         let racked = rack.into_iter().flat_map(move |rack| {
-            rack.modules.iter().enumerate().flat_map(move |(row, ids)| {
-                ids.iter().enumerate().map(move |(column, &id)| Held {
-                    id,
-                    at: [index(column) * pitch[0], index(row) * pitch[1]],
-                    orientation: rack.orientation,
-                    holding: self,
-                })
+            let places = rack.modules.iter().enumerate().flat_map(|(row, ids)| {
+                ids.iter()
+                    .enumerate()
+                    .filter_map(move |(column, &id)| Some((id?, [row, column])))
+            });
+
+            places.map(move |(id, [row, column])| Held {
+                id,
+                at: [index(column) * pitch[0], index(row) * pitch[1]],
+                orientation: rack.orientation,
+                holding: self,
             })
         });
 
@@ -264,7 +268,13 @@ impl<'a> Holding<'a> {
         match self.source {
             Source::Field(field) => field.ids().any(|own| own == id),
             Source::Rack(rack, _) => {
-                self.holder.id() == id || rack.modules.iter().flatten().any(|&own| own == id)
+                self.holder.id() == id
+                    || rack
+                        .modules
+                        .iter()
+                        .flatten()
+                        .flatten()
+                        .any(|&own| own == id)
             }
         }
     }

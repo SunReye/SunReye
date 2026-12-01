@@ -50,8 +50,9 @@ pub struct Rack {
     /// Rows in pairs back to back, east and west (#988): not built yet, so never stored true.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub back_to_back: bool,
-    /// Its modules' ids, row by row from its front, each from its left.
-    pub modules: Vec<Vec<Id>>,
+    /// Its modules' ids, row by row from its front, each from its left; none at a place left
+    /// out.
+    pub modules: Vec<Vec<Option<Id>>>,
 }
 
 #[expect(
