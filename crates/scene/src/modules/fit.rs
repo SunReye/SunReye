@@ -271,6 +271,12 @@ impl Bed {
         self.under(&corners(area).map(|at| self.sheet.plan(at)))
     }
 
+    /// Whether a roof item or a part's wall line that `counted` takes lies on the face.
+    pub fn holds_any(&self, counted: impl Fn(Id) -> bool) -> bool {
+        self.items.iter().any(|&(id, _)| counted(id))
+            || self.holes.iter().any(|(id, _)| counted(*id))
+    }
+
     /// As [`Self::covering`], over a convex outline `plan` seen from above.
     pub fn under(&self, plan: &[Flat]) -> Vec<Id> {
         let items = self

@@ -104,6 +104,13 @@ fn covered(
             .iter()
             .any(|item| item.id() == id && item.rack().is_some())
     };
+
+    // Nothing but rack fields on the face: no module is covered, and a drag frame is spared
+    // judging each (the cap, ADR 35).
+    if !bed.holds_any(|id| !racked(id)) {
+        return Vec::new();
+    }
+
     let places = rack.modules.iter().enumerate().flat_map(|(row, ids)| {
         ids.iter()
             .enumerate()
