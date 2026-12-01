@@ -2,12 +2,16 @@
   A stored scene, shown and never edited (#931): the engine's document drawn by the editor's
   renderer in the studio, under the camera effects the editor leaves off. A drag turns the camera
   unless the host locks it; the view is kept per browser. Once the building is on screen, a car
-  parks on each car place whose loadpoint is connected (#951).
+  parks on each car place whose loadpoint is connected (#951), and the flow lines move as the
+  host's `flows` reads them from the live power (#985).
 -->
 <script lang="ts">
+  import type { FlowLine } from "@sunreye/scene";
   import { untrack } from "svelte";
+  import { motion } from "../motion/tier.svelte.ts";
   import { m } from "../paraglide/messages.js";
   import PerfOverlay from "../scene/PerfOverlay.svelte";
+  import type { LiveLines } from "./flow-draw.ts";
   import { viewed, type BodyReader, type SceneFailure, type Viewing } from "./viewing.ts";
 
   let {
@@ -18,6 +22,7 @@
     locked = false,
     connected = [],
     body,
+    flows,
     onready,
     onerror,
   }: {
@@ -35,12 +40,17 @@
     connected?: readonly number[];
     /** Reads an uploaded car body. */
     body?: BodyReader | undefined;
+    /** Each flow line's live state, by what it runs from; none leaves them resting. */
+    flows?: ((lines: readonly FlowLine[]) => LiveLines) | undefined;
     /** The first frame is drawn. */
     onready?: (() => void) | undefined;
     onerror?: ((reason: SceneFailure) => void) | undefined;
   } = $props();
 
   let viewing = $state.raw<Viewing>();
+
+  /** The scene's flow lines: the document is read once, so they stand. */
+  let lines = $state.raw<readonly FlowLine[]>([]);
 
   /** The first frame is drawn: the cars may park. */
   let drawn = $state(false);
@@ -55,6 +65,7 @@
     }
 
     viewing = made;
+    lines = made.lines();
 
     // The renderer draws on the frame after it is told its size: the one after that follows it.
     let asked = requestAnimationFrame(() => {
@@ -73,6 +84,14 @@
 
   $effect(() => {
     viewing?.lock(locked);
+  });
+
+  $effect(() => {
+    if (flows === undefined || viewing === undefined) return;
+
+    const { states, still } = flows(lines);
+
+    viewing.flow(states, still || motion.still);
   });
 
   // After the building, so that the car loads on its own and fades in over it (ADR 35 Loading).

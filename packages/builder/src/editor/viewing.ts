@@ -3,7 +3,7 @@
 // the editor's renderer draws it. A host that locks the camera keeps the pointers from it. The
 // connected cars park on their places once the host asks (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
-import { openEngine } from "@sunreye/scene";
+import { openEngine, type Engine, type FlowLine } from "@sunreye/scene";
 import { read, write } from "../kept.ts";
 import { motion } from "../motion/tier.svelte.ts";
 import { loadCar } from "./bodies.ts";
@@ -12,7 +12,7 @@ import { flown, shown } from "./canvases.ts";
 import { Editor } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
-import { Renderer } from "./renderer.ts";
+import { Renderer, type Flowing } from "./renderer.ts";
 
 /** Why a scene is not drawn: "webgl2" when this browser has none. */
 export type SceneFailure = "webgl2" | "failed";
@@ -35,6 +35,10 @@ export interface Viewing {
   /** Parks a car on each car place whose loadpoint device is `connected`, in its uploaded body
    * where `body` reads it. */
   readonly park: (connected: ReadonlySet<number>, body: BodyReader | undefined) => void;
+  /** The scene's flow lines (ADR 34), which the host maps to its devices' live power. */
+  readonly lines: () => readonly FlowLine[];
+  /** Each flow line's live state by what it runs from (#985); `still`: nothing travels. */
+  readonly flow: (states: ReadonlyMap<number, Flowing>, still: boolean) => void;
   readonly stop: () => void;
 }
 
@@ -42,14 +46,14 @@ const NO_ZONES = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 /** A controller that only looks: on an engine of its own holding `document`, which `renderer`
  * draws. One the engine does not read throws. */
-function looking(renderer: Renderer, { wasm, document, kept }: Viewed): Editor {
+function looking(renderer: Renderer, { wasm, document, kept }: Viewed): [Editor, Engine] {
   const engine = observed(openEngine(wasm), (call) => {
     const change = changeOf(call);
 
     if (change !== undefined) renderer.show(change);
   });
 
-  return new Editor({
+  const editor = new Editor({
     engine,
     document,
     clock: { now: () => Date.now(), idle: () => {} },
@@ -63,6 +67,8 @@ function looking(renderer: Renderer, { wasm, document, kept }: Viewed): Editor {
       },
     },
   });
+
+  return [editor, engine];
 }
 
 /** The scene of `stored`'s document on `canvas`, its camera locked until `lock(false)`; why not,
@@ -71,15 +77,16 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
   let renderer: Renderer;
 
   try {
-    renderer = new Renderer(canvas, "shown");
+    renderer = new Renderer(canvas, motion);
   } catch {
     return "webgl2";
   }
 
   let editor: Editor;
+  let engine: Engine;
 
   try {
-    editor = looking(renderer, stored);
+    [editor, engine] = looking(renderer, stored);
   } catch {
     renderer.dispose();
 
@@ -97,6 +104,10 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
         body,
         still: () => motion.still,
       });
+    },
+    lines: () => engine.lines(),
+    flow: (states, still) => {
+      renderer.flow(states, still);
     },
     lock: (locked) => {
       unwatch?.();
