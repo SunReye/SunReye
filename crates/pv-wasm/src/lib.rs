@@ -41,6 +41,12 @@ mod exports {
         leak_bytes(crate::engine::save(engine))
     }
 
+    /// The modules and rack fields of engine `engine` that need a new place.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn engine_unplaced(engine: u32) -> u64 {
+        leak_bytes(crate::engine::unplaced(engine))
+    }
+
     /// Declares the engine calls that take an input: each hands engine `engine` the bytes the
     /// host wrote and leaks the reply.
     macro_rules! engine_calls {

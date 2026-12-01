@@ -110,3 +110,21 @@ test("in Resize a field on a railing shows no handles: it is one row along its s
   expect(editor.view.mode).toBe("resize");
   expect(editor.view.handles).toEqual([]);
 });
+
+test("in Select Save with a railing row its balcony no longer holds asks the store nothing", () => {
+  const { editor, engine, asked } = railed();
+
+  clickAt(editor, FRONT(-1.5));
+  editor.act("fillFace");
+
+  // The railing lowered to 0.5 m leaves the row's modules, 0.8 m tall, past its top.
+  editor.enter({ id: 13, field: "railing", value: 0.5 });
+
+  const unplaced = engine.unplaced();
+
+  editor.act("save");
+
+  expect(Array.isArray(unplaced) && unplaced.length > 0).toBe(true);
+  expect(asked).toHaveLength(0);
+  expect(editor.view.unkept).toEqual({ problem: "layout.module-place", modules: unplaced });
+});

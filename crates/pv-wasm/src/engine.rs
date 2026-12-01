@@ -43,6 +43,11 @@ pub fn save(handle: u32) -> Vec<u8> {
     })
 }
 
+/// The modules and rack fields that need a new place, which a Save is refused while any does.
+pub fn unplaced(handle: u32) -> Vec<u8> {
+    with(handle, |engine| told(engine.unplaced()))
+}
+
 pub fn apply(handle: u32, operation: &[u8]) -> Vec<u8> {
     with(handle, |engine| match parsed::<Operation>(operation) {
         Ok(operation) => changed(engine.apply(&operation)),

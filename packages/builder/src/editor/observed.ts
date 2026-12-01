@@ -196,6 +196,7 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     },
     inputs: (device) => engine.inputs(device),
     check: () => engine.check(),
+    unplaced: () => engine.unplaced(),
     lines: () => engine.lines(),
     results: (instant) => engine.results(instant),
   };
