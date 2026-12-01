@@ -262,8 +262,11 @@ export function facesOf(
   for (const field of fields) {
     const value = reading.derived.get(field);
 
-    if (value?.kind === "moduleField")
-      counts.set(value.carrier.face, (counts.get(value.carrier.face) ?? 0) + 1);
+    const face = value?.kind === "moduleField" ? value.carrier.face : undefined;
+    // A racked module's field is its rack field, on its face.
+    const on = value?.kind === "rackField" ? value.face : face;
+
+    if (on !== undefined) counts.set(on, (counts.get(on) ?? 0) + 1);
   }
 
   return [...counts.keys()]

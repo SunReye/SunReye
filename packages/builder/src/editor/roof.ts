@@ -90,9 +90,10 @@ export function faceUnder(engine: Pick<Engine, "read">, id: Id): Id | undefined 
 
   if (struck?.kind === "face") return id;
 
-  if (isRoofItem(struck)) return struck.face;
-
+  // A racked module's field is its rack field, a roof item.
   const field = struck?.kind === "module" ? value(struck.field) : struck;
+
+  if (isRoofItem(field)) return field.face;
 
   return field?.kind === "moduleField" ? field.carrier.face : undefined;
 }

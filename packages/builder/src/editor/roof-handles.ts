@@ -3,7 +3,8 @@
 // takes the selection's offset and angle so. In Resize one on a chimney's lid's right edge sizes
 // its width, one on its upper edge its depth, both level along its own sides, and one in its
 // lid's middle its height; one on a window's right edge sizes its width and one on its upper edge
-// its length, along the roof. Each stands on the footing the engine reads, and the engine keeps a
+// its length, along the roof; a rack field's, level, its width on its east and its length on its
+// back (#987). Each stands on the footing the engine reads, and the engine keeps a
 // drag on the face. Existing PV has none. Loads no three.js.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { Derived, Id } from "@sunreye/scene";
@@ -16,6 +17,8 @@ export type Chimney = Extract<Derived, { readonly kind: "roofChimney" }>;
 
 export type Window = Extract<Derived, { readonly kind: "roofWindow" }>;
 
+export type Rack = Extract<Derived, { readonly kind: "rackField" }>;
+
 /** A handle on the roof item `id`, at `at`, sizing it along `axis` from `size`. */
 export interface RoofHandle {
   readonly handle:
@@ -23,7 +26,9 @@ export interface RoofHandle {
     | "chimneyDepth"
     | "chimneyHeight"
     | "windowWidth"
-    | "windowLength";
+    | "windowLength"
+    | "rackWidth"
+    | "rackLength";
   readonly id: Id;
   readonly at: Vec3;
   readonly axis: Vec3;
@@ -36,6 +41,8 @@ const NAMES = new Set([
   "chimneyHeight",
   "windowWidth",
   "windowLength",
+  "rackWidth",
+  "rackLength",
 ]);
 
 /** What each handle sizes, by Resize's handle and the value box's field. */
@@ -45,6 +52,8 @@ const SIZED = {
   chimneyHeight: ["height", "tall"],
   windowWidth: ["width", "width"],
   windowLength: ["length", "length"],
+  rackWidth: ["width", "width"],
+  rackLength: ["length", "length"],
 } as const;
 
 /** Whether `handle` is one of a roof item's. */
@@ -102,9 +111,46 @@ function windowHandles(mode: Mode, id: Id, window: Window): readonly RoofHandle[
   ];
 }
 
+/** Resize's handles on the rack field `id` as the engine reads it, standing on its face: its
+ * width on its right side and its length on its back, both level. None in another mode, and none
+ * on one whose face is gone. */
+function rackHandles(mode: Mode, id: Id, rack: Rack): readonly RoofHandle[] {
+  const { footing, width, length } = rack;
+
+  if (mode !== "resize" || footing === undefined) return [];
+
+  const [low, right, high, left] = footing;
+
+  return [
+    {
+      handle: "rackWidth",
+      id,
+      at: between(right, high, right[1]),
+      axis: level(low, right),
+      size: width,
+    },
+    {
+      handle: "rackLength",
+      id,
+      at: between(high, left, high[1]),
+      axis: level(right, high),
+      size: length,
+    },
+  ];
+}
+
 /** Resize's handles on the roof item `id` as the engine reads it. */
-export const roofHandles = (mode: Mode, id: Id, value: Chimney | Window): readonly RoofHandle[] =>
-  value.kind === "roofWindow" ? windowHandles(mode, id, value) : chimneyHandles(mode, id, value);
+export function roofHandles(
+  mode: Mode,
+  id: Id,
+  value: Chimney | Window | Rack,
+): readonly RoofHandle[] {
+  if (value.kind === "rackField") return rackHandles(mode, id, value);
+
+  return value.kind === "roofWindow"
+    ? windowHandles(mode, id, value)
+    : chimneyHandles(mode, id, value);
+}
 
 /** Resize's handles on the chimney `id` as the engine reads it; none in another mode, and none on
  * one whose face is gone. */

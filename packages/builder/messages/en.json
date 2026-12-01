@@ -465,5 +465,12 @@
   "editor_kind_wallbox": "Wallbox",
   "editor_equipment_device": "Device",
   "editor_equipment_device_gone": "Device gone.",
-  "editor_equipment_remove": "Remove"
+  "editor_equipment_remove": "Remove",
+  "editor_menu_add_rack_field": "Add rack field",
+  "editor_rack_field": "Rack field",
+  "editor_row_rack_field": "Rack field {number}",
+  "editor_field_tilt": "Module tilt",
+  "editor_field_spacing": "Row spacing",
+  "editor_refusal_pitched_face": "Rack fields stand on level roof faces only.",
+  "editor_refusal_rows_touch": "The rows touch."
 }

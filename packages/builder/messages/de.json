@@ -465,5 +465,12 @@
   "editor_kind_wallbox": "Wallbox",
   "editor_equipment_device": "Gerät",
   "editor_equipment_device_gone": "Gerät nicht mehr vorhanden.",
-  "editor_equipment_remove": "Entfernen"
+  "editor_equipment_remove": "Entfernen",
+  "editor_menu_add_rack_field": "Gestellfeld hinzufügen",
+  "editor_rack_field": "Gestellfeld",
+  "editor_row_rack_field": "Gestellfeld {number}",
+  "editor_field_tilt": "Neigung der Module",
+  "editor_field_spacing": "Reihenabstand",
+  "editor_refusal_pitched_face": "Gestellfelder stehen nur auf ebenen Dachflächen.",
+  "editor_refusal_rows_touch": "Die Reihen berühren sich."
 }
