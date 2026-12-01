@@ -21,7 +21,7 @@ export interface Unwell {
   readonly gone: readonly Id[];
 }
 
-export const NOBODY: Unwell = { flagged: [], gone: [] };
+const NOBODY: Unwell = { flagged: [], gone: [] };
 
 export class Known {
   readonly #engine: Pick<Engine, "elements" | "read">;

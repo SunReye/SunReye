@@ -2,6 +2,7 @@
 // where a pointer lands on it.
 import { afterEach, beforeEach, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
+import type { Engine, Id } from "@sunreye/scene";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { playFrame } from "../motion/clock.harness.ts";
@@ -68,3 +69,12 @@ export function keepOpening(): void {
     localStorage.removeItem("sunreye.editor.views.one");
   });
 }
+
+/** The ids of the engine's elements of `kind`: the grid object is the first an answer creates, so
+ * a house's ids are not found by their place in it. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the engine is a handle.
+export const idsOf = (engine: Engine, kind: string): Id[] =>
+  engine
+    .elements()
+    .filter((element) => element.kind === kind)
+    .map(({ id }) => id);

@@ -13,7 +13,7 @@ import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { onCanvas, onDesktop, played, watched } from "./canvas.harness.ts";
+import { idsOf, onCanvas, onDesktop, played, watched } from "./canvas.harness.ts";
 
 const wasm = await fetchWasm();
 
@@ -88,27 +88,29 @@ test("the renderer draws each answered mesh in place of the one of its id, a fra
   renderer.show(house);
   played();
 
-  // Four walls and a roof: each is drawn once in each pass of the frame.
-  const five = drawn();
-  const each = (five.meshes - empty.meshes) / 5;
+  // The grid object is drawn in two runs (a frame and a leaf, ADR 34), each a draw of its own,
+  // so a house of four walls and a roof is seven draws in each pass of the frame.
+  const seven = drawn();
+  const each = (seven.meshes - empty.meshes) / 7;
 
-  expect(five.frames).toBe(1);
+  expect(seven.frames).toBe(1);
   expect(each).toBeGreaterThanOrEqual(1);
   expect(Number.isInteger(each)).toBe(true);
 
   // Moved, still in view, every mesh is answered again: drawn in place of itself, not beside.
-  renderer.show(done(engine.apply({ op: "move", ids: [house.created[0] ?? 0], offset: [7, 0] })));
+  renderer.show(done(engine.apply({ op: "move", ids: idsOf(engine, "building"), offset: [7, 0] })));
   renderer.show(done(engine.apply({ ...HOUSE, eaveHeight: 2.5 })));
   played();
 
-  // Two answers before a frame are one frame: the moved house and the new one.
-  expect(drawn()).toEqual({ frames: 1, meshes: empty.meshes + 10 * each });
+  // Two answers before a frame are one frame: the grid's two draws, the moved house and the new
+  // one, five each.
+  expect(drawn()).toEqual({ frames: 1, meshes: empty.meshes + 12 * each });
 
   renderer.show(done(engine.undo()));
   played();
 
   // The undone house's meshes went with its ids.
-  expect(drawn()).toEqual({ frames: 1, meshes: five.meshes });
+  expect(drawn()).toEqual({ frames: 1, meshes: seven.meshes });
 
   played();
 
@@ -124,8 +126,8 @@ test("the renderer outlines the selection over the model and what is hovered, a 
   const drawn = watched();
   const lines = vi.spyOn(WebGL2RenderingContext.prototype, "drawArrays");
   const house = done(engine.apply(HOUSE));
-  const walls = house.created.slice(6, 10);
-  const roof = house.created.slice(10);
+  const walls = idsOf(engine, "edge");
+  const roof = idsOf(engine, "face");
 
   renderer.resize({ width: 400, height: 300 });
   renderer.show(house);
