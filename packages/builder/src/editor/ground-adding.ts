@@ -27,8 +27,12 @@ const LYING = {
   "add.carPlace": "carPlace",
 } as const satisfies Record<string, (typeof GROUND)[number]>;
 
+/** A rack field on the ground (ADR 35 *Racks*, #990): it stands, a roof rack's recipe on level
+ * ground, picked as the ground item it is. */
+const GROUND_RACK = "add.groundRackField";
+
 /** What stands on the ground, asked for from the menu or the add list. */
-export type Grounding = keyof typeof OBSTACLES | keyof typeof LYING;
+export type Grounding = keyof typeof OBSTACLES | keyof typeof LYING | typeof GROUND_RACK;
 
 /** The obstacles by what each asks for, in the lists' and the menu's order. */
 export const OBSTACLE_ACTIONS = [
@@ -39,22 +43,31 @@ export const OBSTACLE_ACTIONS = [
   "add.hedge",
 ] as const satisfies Grounding[];
 
-/** The surroundings and car places, after them. */
+/** The surroundings, car places and rack fields, after them. */
 export const SURROUNDING_ACTIONS = [
   "add.groundSurface",
   "add.fence",
   "add.carPlace",
+  GROUND_RACK,
 ] as const satisfies Grounding[];
 
 export const GROUND_ACTIONS: readonly Grounding[] = [...OBSTACLE_ACTIONS, ...SURROUNDING_ACTIONS];
 
 export const isGrounding = (action: string): action is Grounding =>
-  action in OBSTACLES || action in LYING;
+  action in OBSTACLES || action in LYING || action === GROUND_RACK;
 
 const isLying = (grounding: Grounding): grounding is keyof typeof LYING => grounding in LYING;
 
+/** A rack field stands, not lies, and is picked as a ground rack field. */
+const RACK: readonly [AddedObject, (typeof GROUND)[number]] = [
+  { kind: "rackField" },
+  "groundRackField",
+];
+
 /** What `grounding` adds, and the kind it is picked as. */
 function objectOf(grounding: Grounding): readonly [AddedObject, (typeof GROUND)[number]] {
+  if (grounding === GROUND_RACK) return RACK;
+
   if (isLying(grounding)) {
     const kind = LYING[grounding];
 

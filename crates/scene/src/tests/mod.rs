@@ -34,6 +34,7 @@ mod free_lines;
 mod grid;
 mod ground_equipment;
 mod ground_free;
+mod ground_racks;
 mod ground_surfaces;
 mod held;
 mod import_building;

@@ -16,7 +16,7 @@ fn scene() -> crate::scene::Scene {
 #[test]
 fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
     let scene = scene();
-    let read: Vec<(Id, Holder, Id, Id, Id)> = held::every(&scene)
+    let read: Vec<(Id, Holder, Id, Option<Id>, Id)> = held::every(&scene)
         .map(|module| {
             let holding = module.holding;
 
@@ -43,7 +43,7 @@ fn every_module_of_the_house_is_read_with_its_field_its_carrier_and_its_type() {
             face: Id(27),
         },
     };
-    let on = |id, holder| (Id(id), holder, Id(13), Id(26), Id(88));
+    let on = |id, holder| (Id(id), holder, Id(13), Some(Id(26)), Id(88));
 
     assert_eq!(
         read,

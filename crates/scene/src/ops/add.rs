@@ -474,12 +474,73 @@ fn faced(scene: &Scene, place: Place) -> Result<(Id, Id, Option<Flat>), Refusal>
     })
 }
 
-/// Adds the rack field `object` as `id` at `place`, a face spot alone, its modules made from its
-/// recipe and given ids row by row; refused where it does not stand there by its rule.
+/// Adds the rack field `object` as `id` at `place`, a face spot or a place on the ground, its
+/// modules made from its recipe and given ids row by row; refused where it does not stand there
+/// by its rule.
 fn racked(draft: &mut Draft<'_>, id: Id, object: &Object, place: Place) -> Result<(), Refusal> {
-    let (&Object::RackField(sized), Place::Face { part, face, centre }) = (object, place) else {
+    let &Object::RackField(sized) = object else {
         return Err(Refusal::of(Code::WrongKind));
     };
+
+    match place {
+        Place::Face { part, face, centre } => roofed(draft, id, sized, (part, face, centre)),
+        Place::Ground { ground } => grounded(draft, id, sized, (ground, false)),
+        Place::Near { near } => grounded(draft, id, sized, (near, true)),
+        Place::On { .. } | Place::Wall { .. } | Place::Spot { .. } => {
+            Err(Refusal::of(Code::WrongKind))
+        }
+    }
+}
+
+/// Adds the rack field `sized` as `id` on the ground, its middle at `at`, or where `free` at the
+/// free ground nearest it (ADR 35): its rectangle its own outline, with no setback, refused
+/// inside a building's wall line.
+fn grounded(
+    draft: &mut Draft<'_>,
+    id: Id,
+    sized: RackSized,
+    (at, free): (Flat, bool),
+) -> Result<(), Refusal> {
+    let (mut rack, stance) = sized.recipe(draft.scene)?;
+
+    // Refused before an id is drawn for its places.
+    if let Some(code) = rack.broken_on_ground(at, stance) {
+        return Err(Refusal {
+            code,
+            ids: Vec::new(),
+        });
+    }
+
+    rack.modules = racked::grid(&rack, stance, &[], &mut || draft.id());
+
+    let mut on = OnGround::RackField {
+        id,
+        centre: at,
+        rack,
+    };
+
+    if free {
+        let [x, z] = ground::nearest(draft.scene, &on, at);
+
+        on.moved([x - at[0], z - at[1]]);
+    } else if let OnGround::RackField { rack, centre, .. } = &on
+        && ground::rack_inside(draft.scene, rack, *centre)
+    {
+        return Err(Refusal::of(Code::InsideBuilding));
+    }
+
+    draft.scene.ground.push(on);
+
+    Ok(())
+}
+
+/// Adds the rack field `sized` as `id` on the roof face `face` of `part`, about `centre`.
+fn roofed(
+    draft: &mut Draft<'_>,
+    id: Id,
+    sized: RackSized,
+    (part, face, centre): (Id, Id, Flat),
+) -> Result<(), Refusal> {
     let (mut rack, stance) = sized.recipe(draft.scene)?;
     let known = draft.scene.ids().contains(&face);
     let building = draft

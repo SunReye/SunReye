@@ -63,6 +63,18 @@ impl Frame {
         })
     }
 
+    /// The frame of level ground (ADR 35 *Racks*): nothing to hold a footprint, height 0, laid
+    /// across east and up north as a level face is, so a rack on it faces south unturned.
+    pub const fn ground() -> Self {
+        Self {
+            pieces: Vec::new(),
+            corner: [0.0; 3],
+            rise: [0.0; 2],
+            up: [0.0, -1.0],
+            across: [1.0, 0.0],
+        }
+    }
+
     /// The frame of the face `face` of `part`, whose roof is `roof`: a roof face or a fixed one.
     pub fn on(part: &Part, roof: &Roof, face: Id) -> Option<Self> {
         if let Some(fixed) = part.fixed_faces.iter().find(|fixed| fixed.id == face) {

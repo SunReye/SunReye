@@ -239,8 +239,8 @@ pub fn derived(frame: Option<&Frame>, lying: &Lying, needs_new_place: bool) -> D
 /// What the engine reads of the rack field `lying`, on `frame` where its face still lies.
 fn racked(frame: Option<&Frame>, lying: &Lying, rack: &Rack, needs_new_place: bool) -> Derived {
     Derived::RackField {
-        part: lying.part,
-        face: lying.face,
+        part: Some(lying.part),
+        face: Some(lying.face),
         centre: lying.centre,
         width: rack.width,
         length: rack.length,

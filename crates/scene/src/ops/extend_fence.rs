@@ -24,7 +24,8 @@ impl ExtendFence {
             | OnGround::GroundSurface { .. }
             | OnGround::CarPlace { .. }
             | OnGround::Fence { .. }
-            | OnGround::Equipment(_) => None,
+            | OnGround::Equipment(_)
+            | OnGround::RackField { .. } => None,
         });
         let Some(fence) = fence else {
             return Err(Refusal::missing(known, self.fence));

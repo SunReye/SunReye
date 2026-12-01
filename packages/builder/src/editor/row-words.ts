@@ -90,6 +90,7 @@ const KIND_WORDS = new Map<Kind, () => string>([
   ["groundSurface", m.editor_kind_ground_surface],
   ["fence", m.editor_kind_fence],
   ["carPlace", m.editor_kind_car_place],
+  ["groundRackField", m.editor_rack_field],
   ["part", m.editor_kind_part],
   ["face", m.editor_kind_face],
   ...EQUIPMENT_KINDS.map((kind) => [kind, EQUIPMENT_WORDS[kind]] as const),

@@ -125,7 +125,9 @@ fn item(draft: &mut Draft<'_>, id: Id, (lain, change, size): Takes) -> Result<()
     if let Some(size) = size
         && ground::holds(draft.scene, id)
     {
-        return ground::sized(draft.scene, id, size);
+        ground::sized(draft.scene, id, size)?;
+
+        return regrown(draft, id);
     }
 
     match change {
@@ -134,17 +136,11 @@ fn item(draft: &mut Draft<'_>, id: Id, (lain, change, size): Takes) -> Result<()
     }
 }
 
-/// Makes the module grid of the roof item `id` again where it is a rack field, its new places
-/// given new ids.
+/// Makes the module grid of the roof or ground item `id` again where it is a rack field, its new
+/// places given new ids.
 fn regrown(draft: &mut Draft<'_>, id: Id) -> Result<(), Refusal> {
     let types = &draft.scene.module_types;
-    let racked = draft
-        .scene
-        .buildings
-        .iter()
-        .flat_map(|building| &building.items);
-    let wanted = racked.filter(|item| item.id() == id).find_map(|item| {
-        let rack = item.rack()?;
+    let wanted = racked::rack_of(draft.scene, id).and_then(|rack| {
         let stance = racked::stance(rack, types)?;
 
         Some((!rack.crowded(stance)).then(|| racked::new_places(rack, stance)))

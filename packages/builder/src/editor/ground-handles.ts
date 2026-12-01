@@ -4,7 +4,7 @@
 // the item. Move and Rotate have the gizmo, Edit shape a fence's points. Loads no three.js.
 import type { Derived, Flat, Id } from "@sunreye/scene";
 import type { Vec3 } from "./camera.ts";
-import { isOnGround, type Mode } from "./filter.ts";
+import { isOnGround, type GROUND, type Mode } from "./filter.ts";
 import {
   obstacleHandles,
   obstacleMiddle,
@@ -14,14 +14,24 @@ import {
   type ObstacleValue,
 } from "./obstacle-handles.ts";
 
-/** What the engine reads of something on the ground. */
+/** What the engine reads of something on the ground: a rack field is one where it lies on no roof
+ * face (#990), sized by the roof rack's handles. */
 export type GroundValue =
   | ObstacleValue
-  | Extract<Derived, { readonly kind: "groundSurface" | "carPlace" | "fence" }>;
+  | Extract<Derived, { readonly kind: "groundSurface" | "carPlace" | "fence" | "rackField" }>;
 
 /** Whether `value` is of something on the ground. */
 export const isGround = (value: Derived | undefined): value is GroundValue =>
-  value !== undefined && isOnGround(value.kind);
+  value !== undefined &&
+  (value.kind === "rackField" ? value.face === undefined : isOnGround(value.kind));
+
+/** The kind a filter picks what `value` reads as on the ground: a rack field on no roof face is a
+ * ground rack field, the others what they are; none for what stands elsewhere. */
+export function groundKindOf(value: Derived | undefined): (typeof GROUND)[number] | undefined {
+  if (value?.kind === "rackField") return value.face === undefined ? "groundRackField" : undefined;
+
+  return value !== undefined && isOnGround(value.kind) ? value.kind : undefined;
+}
 
 /** A rectangle's corner, its sizes along x and z before its turn, the handles that size each,
  * and the way x runs. */
@@ -68,6 +78,8 @@ function at({ corner: [x, z], along }: Lot, run: number, deep: number): Flat {
  * typed place moves. A fence's is the middle of its points' extent. */
 export function groundMiddle(value: GroundValue): Flat {
   if (value.kind === "obstacle") return obstacleMiddle(value);
+
+  if (value.kind === "rackField") return value.centre;
 
   const lot = lotOf(value);
 

@@ -11,16 +11,25 @@ use super::fit::Bed;
 use super::{Carrier, GAP, ModuleField, ModuleType, Orientation, Sheet};
 use crate::Id;
 use crate::flat::Flat;
+use crate::ground::OnGround;
 use crate::items::Lying;
 use crate::items::rack::{Rack, Rows, Stance};
 use crate::roof::{Frame, Roofs};
 use crate::scene::{Building, RoofKind, Scene};
 
-/// What holds a module: a module field on its carrier, or a rack field on its roof face.
+/// What holds a module: a module field on its carrier, or a rack field on its roof face or on
+/// the ground.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Holder {
     Field { id: Id, carrier: Carrier },
-    Rack { id: Id, part: Id, face: Id },
+    Rack { id: Id, stands: Stands },
+}
+
+/// What a rack field stands on (ADR 35 *Racks*): a roof face, of a part, or the ground.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stands {
+    Face { part: Id, face: Id },
+    Ground,
 }
 
 impl Holder {
@@ -36,14 +45,16 @@ impl Holder {
 #[derive(Clone, Copy)]
 pub struct Holding<'a> {
     pub holder: Holder,
-    /// The building it belongs to.
+    /// The building it belongs to; a rack field on the ground names itself, as what stands on
+    /// the ground does.
     pub building: Id,
     pub module_type: Id,
     /// Its type's datasheet; none where the document lacks the type.
     pub datasheet: Option<&'a Datasheet>,
     /// The orientation a new module takes.
     pub orientation: Orientation,
-    of: &'a Building,
+    /// Its building; none for a rack field on the ground.
+    of: Option<&'a Building>,
     source: Source<'a>,
 }
 
@@ -97,14 +108,34 @@ impl Laid {
     }
 }
 
-/// Every holding of `scene`: buildings in order, each's fields in order, then its rack fields.
+/// Every holding of `scene`: buildings in order, each's fields in order, then its rack fields,
+/// then the rack fields on the ground.
 pub fn holdings(scene: &Scene) -> impl Iterator<Item = Holding<'_>> {
     let types = &scene.module_types;
+    let grounded = scene.ground.iter().filter_map(move |on| {
+        let OnGround::RackField { id, centre, rack } = on else {
+            return None;
+        };
+
+        Some(Holding {
+            holder: Holder::Rack {
+                id: *id,
+                stands: Stands::Ground,
+            },
+            building: *id,
+            module_type: rack.module_type,
+            datasheet: super::datasheet(types, rack.module_type),
+            orientation: rack.orientation,
+            of: None,
+            source: Source::Rack(rack, *centre),
+        })
+    });
 
     scene
         .buildings
         .iter()
         .flat_map(move |building| of(building, types))
+        .chain(grounded)
 }
 
 /// The holdings of `building`, in order, their types among `types`.
@@ -121,7 +152,7 @@ pub fn of<'a>(
         module_type: field.module_type,
         datasheet: super::datasheet(types, field.module_type),
         orientation: field.orientation,
-        of: building,
+        of: Some(building),
         source: Source::Field(field),
     });
     let racks = building.items.iter().filter_map(move |item| {
@@ -133,14 +164,16 @@ pub fn of<'a>(
         Some(Holding {
             holder: Holder::Rack {
                 id: lying.id,
-                part: lying.part,
-                face: lying.face,
+                stands: Stands::Face {
+                    part: lying.part,
+                    face: lying.face,
+                },
             },
             building: building.id,
             module_type: rack.module_type,
             datasheet: super::datasheet(types, rack.module_type),
             orientation: rack.orientation,
-            of: building,
+            of: Some(building),
             source: Source::Rack(rack, lying.centre),
         })
     });
@@ -186,35 +219,50 @@ pub fn alone(scene: &Scene, ids: &[Id]) -> Result<(), crate::Refusal> {
 }
 
 impl<'a> Holding<'a> {
-    /// The part of its building that carries it.
-    pub const fn part(&self) -> Id {
+    /// The part of its building that carries it; none for a rack field on the ground.
+    pub const fn part(&self) -> Option<Id> {
         match self.holder {
             Holder::Field {
                 carrier: Carrier::RoofFace { part, .. } | Carrier::BalconyRailing { part, .. },
                 ..
             }
-            | Holder::Rack { part, .. } => part,
+            | Holder::Rack {
+                stands: Stands::Face { part, .. },
+                ..
+            } => Some(part),
+            Holder::Rack {
+                stands: Stands::Ground,
+                ..
+            } => None,
         }
     }
 
-    /// The element that carries it, as a refusal names it: its roof face, or its balcony.
-    pub const fn carrier(&self) -> Id {
+    /// The element that carries it, as a refusal names it: its roof face, or its balcony; none
+    /// for a rack field on the ground.
+    pub const fn carrier(&self) -> Option<Id> {
         match self.holder {
             Holder::Field {
                 carrier: Carrier::RoofFace { face, .. },
                 ..
             }
-            | Holder::Rack { face, .. } => face,
+            | Holder::Rack {
+                stands: Stands::Face { face, .. },
+                ..
+            } => Some(face),
             Holder::Field {
                 carrier: Carrier::BalconyRailing { balcony, .. },
                 ..
-            } => balcony,
+            } => Some(balcony),
+            Holder::Rack {
+                stands: Stands::Ground,
+                ..
+            } => None,
         }
     }
 
-    /// The ids its carrier names: a railing's three sides name one balcony.
-    pub const fn carried_by(&self) -> [Id; 2] {
-        [self.part(), self.carrier()]
+    /// The ids its carrier names: a railing's three sides name one balcony; none on the ground.
+    pub fn carried_by(&self) -> Vec<Id> {
+        self.part().into_iter().chain(self.carrier()).collect()
     }
 
     /// Whether it is a module field on `carrier`.
@@ -273,9 +321,24 @@ impl<'a> Holding<'a> {
     /// side's sheet, or a rack's rows. None where its carrier is gone or a roof face stands
     /// upright, or a rack's module type is gone.
     pub fn laid(&self, roofs: &mut Roofs) -> Option<Laid> {
-        let (part, face) = (self.part(), self.carrier());
-        let own = self.of.parts.iter().find(|own| own.id == part)?;
-        let roof = roofs.of(self.of, own);
+        if let (
+            Source::Rack(rack, centre),
+            Holder::Rack {
+                stands: Stands::Ground,
+                ..
+            },
+        ) = (self.source, self.holder)
+        {
+            let frame = Frame::ground();
+            let stance = Stance::of(self.datasheet?, rack.orientation, rack.tilt);
+
+            return Some(Laid::Rack(rack.rows(&frame, centre, stance), frame));
+        }
+
+        let (part, face) = (self.part()?, self.carrier()?);
+        let building = self.of?;
+        let own = building.parts.iter().find(|own| own.id == part)?;
+        let roof = roofs.of(building, own);
 
         match (self.source, self.holder) {
             (
@@ -289,7 +352,7 @@ impl<'a> Holding<'a> {
                         },
                     ..
                 },
-            ) => super::railing::sheet(self.of, roof, (part, balcony, side)).map(Laid::Sheet),
+            ) => super::railing::sheet(building, roof, (part, balcony, side)).map(Laid::Sheet),
             (Source::Field(_), _) => Sheet::on(own, roof, face).map(Laid::Sheet),
             (Source::Rack(rack, centre), _) => {
                 let frame = Frame::on(own, roof, face)?;
@@ -305,7 +368,7 @@ impl<'a> Holding<'a> {
     /// field, whose modules stand by its rule.
     pub fn bed(&self, types: &[ModuleType], counted: impl Fn(Id) -> bool) -> Option<Bed> {
         match self.holder {
-            Holder::Field { carrier, .. } => Bed::on(self.of, carrier, types, counted),
+            Holder::Field { carrier, .. } => Bed::on(self.of?, carrier, types, counted),
             Holder::Rack { .. } => None,
         }
     }
