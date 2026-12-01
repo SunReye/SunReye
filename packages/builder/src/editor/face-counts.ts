@@ -4,12 +4,16 @@
 import type { Element, Engine, Id, RailingSide } from "@sunreye/scene";
 import { carriersOf, placeOf, rackFieldsOf } from "./carriers.ts";
 
-/** The place of `element` among its building's elements of its kind, from 1. */
+/** The place of `element` among its building's elements of its kind, from 1; a rack field on the
+ * ground, which is of no building, among those on the ground. */
 function numberOf(elements: readonly Element[], element: Id): number {
   const one = elements.find(({ id }) => id === element);
+  const grounded = one?.kind === "rackField" && one.part === undefined;
 
-  const like = elements.filter(
-    ({ kind, building }) => kind === one?.kind && building === one.building,
+  const like = elements.filter(({ kind, building, part }) =>
+    grounded
+      ? kind === "rackField" && part === undefined
+      : kind === one?.kind && building === one?.building,
   );
 
   return like.findIndex(({ id }) => id === element) + 1;
@@ -26,16 +30,20 @@ export interface FaceCount {
   readonly modules: number;
 }
 
-/** The roof faces and railing sides the fields of `modules` lie on, each with how many of them. */
+/** The roof faces and railing sides the fields of `modules` lie on, and the rack fields on the
+ * ground that hold some, each with how many of them. */
 export function facesOf(
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
   modules: readonly Id[],
 ): readonly FaceCount[] {
-  const fields = elements.flatMap(({ id, field }) =>
+  const all = elements.flatMap(({ id, field }) =>
     field !== undefined && modules.includes(id) ? [field] : [],
   );
 
+  // A rack field on the ground lies on no face: its modules count under it.
+  const racks = rackFieldsOf(engine, all);
+  const fields = all.filter((field) => racks.get(field) !== true);
   const counts = new Map<string, FaceCount>();
 
   for (const { face, side } of carriersOf(engine, fields).map((carrier) => placeOf(carrier))) {
@@ -50,7 +58,13 @@ export function facesOf(
     });
   }
 
-  return [...counts.values()].toSorted((a, b) => a.face - b.face);
+  const grounded: FaceCount[] = [];
+
+  for (const [rack, ground] of racks) if (ground) grounded.push(rackCount(elements, all, rack));
+
+  grounded.sort((a, b) => a.face - b.face);
+
+  return [...[...counts.values()].toSorted((a, b) => a.face - b.face), ...grounded];
 }
 
 /** A module and the field that holds it. */
@@ -68,28 +82,22 @@ export function autoTargetsOf(
     field !== undefined && modules.includes(id) ? [{ id, field }] : [],
   );
 
-  const racks = rackFieldsOf(
-    engine,
-    fields.map((each: Placed) => each.field),
-  );
+  const owners = fields.map((each: Placed) => each.field);
+  const racks = rackFieldsOf(engine, owners);
 
   const plain = fields.flatMap((each: Placed) => (racks.has(each.field) ? [] : [each.id]));
 
-  const racked = [...racks]
+  const racked = [...racks.keys()]
     .toSorted((a, b) => a - b)
-    .map((rack) => rackCount(elements, fields, rack));
+    .map((rack) => rackCount(elements, owners, rack));
 
   return [...facesOf(engine, elements, plain), ...racked];
 }
 
 /** Rack field `rack` with how many of the `fields` of some modules are its own. */
-const rackCount = (
-  elements: readonly Element[],
-  fields: readonly Placed[],
-  rack: Id,
-): FaceCount => ({
+const rackCount = (elements: readonly Element[], fields: readonly Id[], rack: Id): FaceCount => ({
   face: rack,
   rack: true,
   number: numberOf(elements, rack),
-  modules: fields.filter(({ field }) => field === rack).length,
+  modules: fields.filter((field) => field === rack).length,
 });

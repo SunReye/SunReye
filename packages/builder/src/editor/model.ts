@@ -71,7 +71,7 @@ export class Model {
     let moved = changed.meshes.size > 0;
 
     for (const [id, value] of changed.derived)
-      if (isRoofItem(value)) this.#onFace.set(id, value.face);
+      if (isRoofItem(value) && value.face !== undefined) this.#onFace.set(id, value.face);
 
     for (const id of deleted) moved = this.#drop(id) || moved;
 

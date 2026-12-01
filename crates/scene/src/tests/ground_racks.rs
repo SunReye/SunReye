@@ -411,12 +411,18 @@ fn a_building_moved_onto_a_ground_rack_is_not_refused_and_the_rack_needs_a_new_p
 
     assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
     assert_eq!(read(&engine, 14)["needsNewPlace"], json!(true));
+    // Save is refused for the modules, as for any that need a new place.
+    assert_eq!(
+        engine.unplaced().unwrap(),
+        (14..=21).map(Id).collect::<Vec<_>>()
+    );
     assert_eq!(engine.kept(), engine.fresh());
 
     engine.undo().unwrap();
 
     assert_eq!(read(&engine, 13)["needsNewPlace"], json!(false));
     assert_eq!(read(&engine, 14)["needsNewPlace"], json!(false));
+    assert_eq!(engine.unplaced().unwrap(), []);
 }
 
 #[test]

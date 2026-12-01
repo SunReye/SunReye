@@ -54,6 +54,7 @@
   "editor_save_misplaced_places": "{count} Module brauchen einen neuen Platz: {places}. Verschiebe sie auf freie Dachfläche innerhalb des Randabstands oder an ihr Geländer, oder lösche sie.",
   "editor_place_face": "Dachfläche {number}",
   "editor_place_railing": "Geländer {side} von Balkon {number}",
+  "editor_place_rack": "Gestellfeld {number}",
   "editor_railing_front": "vorn",
   "editor_railing_left": "links",
   "editor_railing_right": "rechts",

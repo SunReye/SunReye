@@ -27,7 +27,8 @@ pub fn of(scene: &Scene, ids: &[Id]) -> Result<Reading, Refusal> {
             // What it holds reads it whole: a fence's point or line its fence.
             let on = scene.ground.iter().find(|on| on.ids().contains(&id));
 
-            if let Some(on) = on {
+            // A rack field's modules each name it: read it once.
+            if let Some(on) = on.filter(|_| !reading.derived.contains_key(&id)) {
                 ground_into(scene, on, &mut reading);
             }
 

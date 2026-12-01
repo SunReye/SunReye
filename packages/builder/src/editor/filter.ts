@@ -65,7 +65,13 @@ export interface Picked {
 }
 
 /** What stands on the ground, each its own building and part (ADR 35): it picks itself. */
-export const GROUND = ["obstacle", "groundSurface", "carPlace", "fence"] as const satisfies Kind[];
+export const GROUND = [
+  "obstacle",
+  "groundSurface",
+  "carPlace",
+  "fence",
+  "groundRackField",
+] as const satisfies Kind[];
 
 /** Every kind of equipment object, in the lists' order, the grid object last, as it names no
  * device (#983): the one list of them, as `EquipmentKind` is the one type. */
@@ -120,6 +126,9 @@ export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Pi
   if (marked !== undefined) return marked;
 
   const struck = hit.kind;
+  const racked = rackedBy(pickable, hit);
+
+  if (racked !== undefined) return racked;
 
   if (picksItself(struck))
     return pickable.includes(struck) ? { id: hit.id, kind: struck } : undefined;
@@ -131,6 +140,17 @@ export function pickedBy({ pickable }: Readonly<Filter>, hit: Readonly<Hit>): Pi
   ];
 
   return candidates.find(({ kind }) => pickable.includes(kind));
+}
+
+/** What a hit on a ground rack field's module picks where the filter lets pick the rack field
+ * (ADR 35 *Racks*): the rack field itself, as its footprint does. A ground item names itself as
+ * its building, which no module of a roof field does. */
+function rackedBy(pickable: Filter["pickable"], hit: Readonly<Hit>): Picked | undefined {
+  const on = hit.kind === "module" && hit.field !== undefined && hit.field === hit.building;
+
+  return on && pickable.includes("groundRackField")
+    ? { id: hit.field ?? hit.id, kind: "groundRackField" }
+    : undefined;
 }
 
 /** What a hit picks before the element it struck: a balcony's railing side, or a module's
