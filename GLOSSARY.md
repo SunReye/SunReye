@@ -528,6 +528,14 @@ _Avoid_: Roofing, material, Eindeckung
 Rows of modules tilted off a flat roof face or level ground, made from its rectangle, tilt and row spacing; its modules are wired like any other and never moved one by one.
 _Avoid_: Ground mount, elevation, substructure, Aufständerung
 
+**Left-out place**:
+A place in a rack field's rows that holds no module: one deleted, or covered by what was put onto the field. It stays empty while the field is sized or its recipe changed, until brought back.
+_Avoid_: Gap, hole, missing module
+
+**Back to back**:
+A rack field's rows in pairs whose modules face away from each other, east and west of the field's azimuth, their top edges meeting.
+_Avoid_: East–west tent, ridge rows, Ost-West-Aufständerung
+
 **Roof chimney**:
 An upright box standing on one roof face of a part; no module may stand on its footprint.
 _Avoid_: Chimney obstacle, stack
