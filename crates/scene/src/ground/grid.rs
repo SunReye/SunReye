@@ -30,6 +30,13 @@ pub fn stays(scene: &Scene, ids: &[Id]) -> Result<(), Refusal> {
     }
 }
 
+/// `ids` without the grid object's: what a copy of them takes (ADR 34).
+pub fn others(scene: &Scene, ids: &[Id]) -> Vec<Id> {
+    let grid = scene.ground.iter().find(|on| is_grid(on)).map(OnGround::id);
+
+    ids.iter().copied().filter(|id| Some(*id) != grid).collect()
+}
+
 /// Gives `scene` its one grid object, after a step from `before`, or on load without one: none
 /// without a building, the stored one where it was moved, else one the engine stands, stood
 /// again only where the buildings or the ground changed.

@@ -196,3 +196,21 @@ fn it_is_never_copied_added_or_resized_and_a_ray_strikes_it() {
 
     assert_eq!((json!(hit.kind), hit.id), (json!("grid"), Id(GRID)));
 }
+
+#[test]
+fn duplicate_leaves_it_out_of_a_selection_with_more() {
+    let (mut engine, _) = placed(ReadyRoof::Satteldach);
+
+    let answer = apply(&mut engine, &json!({"op": "duplicate", "ids": [1, GRID]})).unwrap();
+
+    assert!(!answer.created.contains(&Id(GRID)));
+    assert_eq!(grids(&engine).len(), 1);
+    assert_eq!(
+        engine
+            .elements()
+            .iter()
+            .filter(|element| element.kind == Kind::Building)
+            .count(),
+        2
+    );
+}
