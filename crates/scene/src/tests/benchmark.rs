@@ -383,4 +383,37 @@ fn a_line_from_a_dormers_wall_steps_out_of_the_house_before_it_runs_on_the_groun
         "{}",
         lines[0]
     );
+
+    // As a cable would, it comes down to the house's roof, runs down it and drops to the ground
+    // past its eave, 0.5 m over the walls: never down through the roof.
+    let points: Vec<[f64; 3]> = serde_json::from_value(lines[0]["points"].clone()).unwrap();
+    let eaves = [
+        [-0.5, -0.5],
+        [-0.5, 12.5],
+        [12.5, 12.5],
+        [12.5, 6.5],
+        [6.5, 6.5],
+        [6.5, -0.5],
+    ];
+    let drops = points
+        .windows(2)
+        .filter(|pair| pair[0][1] > 0.03 && pair[1][1] < 0.03);
+
+    for pair in drops {
+        assert!(!within(&eaves, [pair[1][0], pair[1][2]]), "{points:?}");
+    }
+}
+
+/// Whether `at` lies within `outline`, by the crossings of a ray east from it.
+fn within(outline: &[[f64; 2]], at: [f64; 2]) -> bool {
+    let sides = outline.iter().zip(outline.iter().cycle().skip(1));
+
+    sides
+        .filter(|&(&a, &b)| {
+            (a[1] > at[1]) != (b[1] > at[1])
+                && at[0] < a[0] + (at[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0])
+        })
+        .count()
+        % 2
+        == 1
 }
