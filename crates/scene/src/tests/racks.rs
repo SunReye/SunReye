@@ -195,9 +195,10 @@ fn a_rack_field_over_a_roof_item_or_a_module_field_is_refused_naming_it() {
     let mut engine = flat();
     let chimney = json!({
         "op": "add", "object": {"kind": "roofChimney"},
-        "place": {"part": 2, "face": 11, "centre": [5.0, 4.0]},
+        "place": {"part": 2, "face": 11, "centre": [5.0, 5.3]},
     });
 
+    // Over its front row: between its rows it would stand on none of its modules.
     apply(&mut engine, &chimney).unwrap();
     assert_eq!(
         refused(&mut engine, &rack([5.0, 4.0], &json!({}))),
@@ -493,7 +494,7 @@ fn a_rack_field_over_a_roof_window_or_existing_pv_is_refused_naming_it() {
         let mut engine = flat();
         let item = json!({
             "op": "add", "object": object,
-            "place": {"part": 2, "face": 11, "centre": [5.0, 4.0]},
+            "place": {"part": 2, "face": 11, "centre": [5.0, 5.3]},
         });
 
         apply(&mut engine, &item).unwrap();

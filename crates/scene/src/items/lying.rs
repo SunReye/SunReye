@@ -97,13 +97,16 @@ impl<'a> Lying<'a> {
     }
 
     /// The other roof items of its face that it overlaps where they may not overlap: any two but
-    /// two roof chimneys. Boxes that only touch do not overlap.
+    /// two roof chimneys, and but a rack field and a roof item of another kind, whose modules
+    /// are judged one by one (ADR 35 *Racks*). Boxes that only touch do not overlap.
     fn overlapped(&self, building: &Building, frame: &Frame) -> Vec<Id> {
         let mine = bounds(frame, &self.footprint(frame));
         let others = building.items.iter().filter_map(Lying::of);
+        let rack = |object: &RoofKind| matches!(object, RoofKind::Rack(_));
 
         others
             .filter(|other| other.id != self.id && other.face == self.face)
+            .filter(|other| rack(&self.object) == rack(&other.object))
             .filter(|other| {
                 let chimneys = matches!(
                     (&*self.object, &*other.object),

@@ -179,12 +179,9 @@ fn a_rack_field_moves_on_its_face_and_turns_its_rectangle_and_azimuth_its_module
 fn a_rack_field_moved_across_its_setback_or_onto_a_roof_item_is_refused_and_a_drag_keeps_its_last_place()
  {
     let mut engine = racked();
-    let chimney = json!({
-        "op": "add", "object": {"kind": "roofChimney"},
-        "place": {"part": 2, "face": 11, "centre": [8.6, 4.0]},
-    });
 
-    apply(&mut engine, &chimney).unwrap();
+    // East of its front row, 1.004 m off its east end.
+    apply(&mut engine, &chimney([8.6, 5.3])).unwrap();
 
     let moved = |x: f64| json!({"op": "move", "ids": [13], "offset": [x, 0.0]});
 
@@ -296,4 +293,75 @@ fn a_rack_field_back_to_back_is_auto_strung_a_string_a_side_and_strung_by_hand_a
     assert_eq!(listed[0]["count"], json!(2));
     assert_eq!(listed[0]["azimuth"].as_f64(), Some(0.0));
     super::reloads(&engine);
+}
+
+/// A 0.6 m chimney about `centre` on the Flachdach's face.
+fn chimney(centre: [f64; 2]) -> Value {
+    super::roof_chimneys::chimney(11, centre, &json!({}))
+}
+
+#[test]
+fn a_roof_item_put_onto_a_rack_field_leaves_out_the_modules_it_covers_in_one_undo_step() {
+    let mut engine = racked();
+
+    // Between the rows, 3.545 m to 4.458 m north of the front: it covers none.
+    apply(&mut engine, &chimney([4.4, 4.0])).unwrap();
+    assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [18, 19, 20, 21]]));
+    engine.undo().unwrap();
+
+    // Over module 15, x 3.854 m to 4.988 m.
+    let answer = apply(&mut engine, &chimney([4.4, 5.3])).unwrap();
+
+    // 22 was taken by the chimney undone.
+    assert_eq!(answer.created, [Id(23)]);
+    assert_eq!(answer.deleted, [Id(15)]);
+    assert_eq!(grid(&engine), json!([[14, null, 16, 17], [18, 19, 20, 21]]));
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(false));
+    assert_eq!(engine.unplaced().unwrap(), []);
+
+    engine.undo().unwrap();
+
+    assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [18, 19, 20, 21]]));
+}
+
+#[test]
+fn a_rack_field_its_face_no_longer_holds_needs_a_new_place_and_is_named_for_a_save_to_refuse() {
+    let mut engine = racked();
+
+    assert_eq!(engine.unplaced().unwrap(), []);
+
+    // A setback of 3 m reaches past its front at z 6.155.
+    let setback = json!({"op": "set", "ids": [11], "property": "setback", "value": 3.0});
+
+    apply(&mut engine, &setback).unwrap();
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
+    assert_eq!(engine.unplaced().unwrap(), [Id(13)]);
+    engine.undo().unwrap();
+
+    // The face cut back past its east end at x 7.3.
+    let smaller = json!({"op": "movePoint", "point": 5, "to": [6.0, 8.0]});
+
+    apply(&mut engine, &smaller).unwrap();
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
+    assert_eq!(grid(&engine), json!([[14, 15, 16, 17], [18, 19, 20, 21]]));
+    engine.undo().unwrap();
+
+    // Its part deleted, its face with it.
+    apply(&mut engine, &json!({"op": "delete", "ids": [2]})).unwrap();
+    assert_eq!(read(&engine, 13)["needsNewPlace"], json!(true));
+    engine.undo().unwrap();
+
+    // Its face pitched, as a document may have it.
+    let saved = engine.save().unwrap();
+    let level = r#"{"id":11,"pitch":0.0,"height":3.0}"#;
+
+    assert!(saved.contains(level), "{saved}");
+
+    let mut pitched = Engine::default();
+
+    pitched
+        .load(&saved.replace(level, r#"{"id":11,"pitch":20.0,"baseEdge":8}"#))
+        .unwrap();
+    assert_eq!(read(&pitched, 13)["needsNewPlace"], json!(true));
+    assert_eq!(pitched.unplaced().unwrap(), [Id(13)]);
 }

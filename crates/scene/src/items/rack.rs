@@ -270,6 +270,32 @@ impl Rows {
         if back { [-x, y, -z] } else { [x, y, z] }
     }
 
+    /// The footprint seen from above of a module `size` long across its row and up its slope at
+    /// the place `at`, facing the rack's back where `back`: its corners round.
+    pub fn footprint(&self, at: Flat, size: Flat, back: bool) -> [Flat; 4] {
+        let depth = size[1] * self.tilt.to_radians().cos();
+        let [across, low] = at;
+        let [front, rear] = if back {
+            [low - depth, low]
+        } else {
+            [low, low + depth]
+        };
+        let plan = |[along, from]: Flat| {
+            [
+                self.anchor[0] + along * self.across[0] + from * self.up[0],
+                self.anchor[2] + along * self.across[1] + from * self.up[1],
+            ]
+        };
+
+        [
+            [across, front],
+            [across + size[0], front],
+            [across + size[0], rear],
+            [across, rear],
+        ]
+        .map(plan)
+    }
+
     /// The point of the place `at` on the rack, `up` metres up the slope of a module facing its
     /// back where `back`, and `lift` above: x, y, z.
     pub fn point(&self, at: Flat, up: f64, lift: f64, back: bool) -> [f64; 3] {

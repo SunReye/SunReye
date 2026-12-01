@@ -3,6 +3,7 @@
 
 use super::fit::Bed;
 use super::{ModuleType, Orientation, datasheet};
+use crate::flat::Flat;
 use crate::items::Lying;
 use crate::items::rack::{Rack, Stance};
 use crate::roof::Frame;
@@ -18,8 +19,9 @@ pub fn stance(rack: &Rack, types: &[ModuleType]) -> Option<Stance> {
 }
 
 /// Why the rack field `lying` does not stand on its face's `frame` in `building`; none where it
-/// does. By its recipe first, then what lies on the face: its face where it is pitched, off it or
-/// across its setback, the dormers or roof items it reaches, the modules it overlaps.
+/// does. By its recipe first, then what lies on the face: its face where it is pitched, or its
+/// rectangle off it or across its setback, the rack fields or modules it overlaps; then each of
+/// its modules, the roof items and the parts it stands on.
 pub fn judged(
     building: &Building,
     types: &[ModuleType],
@@ -60,8 +62,105 @@ pub fn judged(
             ids: vec![lying.face],
         });
     };
+    let footprint = lying.footprint(frame);
 
-    bed.keeps_off(&lying.footprint(frame))
+    if let Some(refusal) = bed
+        .edged(&footprint)
+        .or_else(|| bed.overlapping(&footprint))
+    {
+        return Some(refusal);
+    }
+
+    let mut under: Vec<Id> = covered(building, &bed, (rack, lying.centre), frame, stance)
+        .into_iter()
+        .flat_map(|(_, under)| under)
+        .collect();
+
+    under.sort_unstable();
+    under.dedup();
+
+    let (parts, items): (Vec<Id>, Vec<Id>) = under
+        .into_iter()
+        .partition(|&id| building.parts.iter().any(|part| part.id == id));
+    let refused = |code, ids: Vec<Id>| (!ids.is_empty()).then_some(Refusal { code, ids });
+
+    refused(Code::OverlappingRoofItem, items).or_else(|| refused(Code::CrossedSetback, parts))
+}
+
+/// Each present module of `rack` about `centre` on `frame`, of modules standing `stance`, that
+/// roof items or parts on `bed` cover, with their ids; rack fields are judged as a whole.
+fn covered(
+    building: &Building,
+    bed: &Bed,
+    (rack, centre): (&Rack, Flat),
+    frame: &Frame,
+    stance: Stance,
+) -> Vec<(Id, Vec<Id>)> {
+    let rows = rack.rows(frame, centre);
+    let racked = |id: Id| {
+        building
+            .items
+            .iter()
+            .any(|item| item.id() == id && item.rack().is_some())
+    };
+    let places = rack.modules.iter().enumerate().flat_map(|(row, ids)| {
+        ids.iter()
+            .enumerate()
+            .filter_map(move |(column, &id)| Some((id?, [row, column])))
+    });
+
+    places
+        .filter_map(|(id, place)| {
+            let (at, back) = rack.place(stance, place);
+            let footprint = rows.footprint(at, [stance.across, stance.long], back);
+            let under: Vec<Id> = bed
+                .under(&footprint)
+                .into_iter()
+                .filter(|&other| !racked(other))
+                .collect();
+
+            (!under.is_empty()).then_some((id, under))
+        })
+        .collect()
+}
+
+/// Leaves out the places of the modules of `building`'s rack fields that a roof item or a part
+/// covers (ADR 35 *Racks*): what is put onto a rack field takes the modules it stands on.
+pub fn uncovered(building: &mut Building, types: &[ModuleType]) {
+    let covered: Vec<Id> = building
+        .items
+        .iter()
+        .filter_map(Lying::of)
+        .filter_map(|lying| {
+            let RoofKind::Rack(rack) = &*lying.object else {
+                return None;
+            };
+            let frame = crate::items::lying::frame_of(building, lying.part, lying.face)?;
+            let bed = Bed::of(building, (lying.part, lying.face), types, |_| true)?;
+
+            Some(covered(
+                building,
+                &bed,
+                (rack, lying.centre),
+                &frame,
+                stance(rack, types)?,
+            ))
+        })
+        .flatten()
+        .map(|(id, _)| id)
+        .collect();
+
+    if covered.is_empty() {
+        return;
+    }
+
+    let racks = building.items.iter_mut().filter_map(Item::rack_mut);
+
+    for place in racks.flat_map(|rack| rack.modules.iter_mut().flatten()) {
+        if place.is_some_and(|id| covered.contains(&id)) {
+            *place = None;
+        }
+    }
 }
 
 /// `rack`'s module grid for its recipe with modules standing `stance`: each place that `kept`

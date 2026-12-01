@@ -25,6 +25,7 @@ pub fn settled(before: &Scene, scene: &mut Scene) {
         if let Some(was) = was.filter(|was| *was != building) {
             anchored(was, building);
             uncovered((was, &before.module_types), building, module_types);
+            super::racked::uncovered(building, module_types);
         }
     }
 }

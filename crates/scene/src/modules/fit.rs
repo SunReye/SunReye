@@ -268,15 +268,19 @@ impl Bed {
     /// The roof items whose footprint `area` overlaps and the parts whose wall line it reaches
     /// into: what lies on it, with no setback and no gap.
     pub fn covering(&self, area: Area) -> Vec<Id> {
-        let plan = corners(area).map(|at| self.sheet.plan(at));
+        self.under(&corners(area).map(|at| self.sheet.plan(at)))
+    }
+
+    /// As [`Self::covering`], over a convex outline `plan` seen from above.
+    pub fn under(&self, plan: &[Flat]) -> Vec<Id> {
         let items = self
             .items
             .iter()
-            .filter(|(_, footprint)| roof::overlaps(&plan, footprint));
+            .filter(|(_, footprint)| roof::overlaps(plan, footprint));
         let holes = self.holes.iter().filter(|(_, hole)| {
             let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
 
-            roof::overlaps(&plan, &seen)
+            roof::overlaps(plan, &seen)
         });
 
         items
@@ -285,46 +289,25 @@ impl Bed {
             .collect()
     }
 
-    /// Why a convex outline `plan`, seen from above, does not keep off what this face keeps
-    /// free: it comes nearer the face's edge than the setback (naming the face), reaches into or
-    /// nearer the setback to a dormer's wall line (naming the dormers), or overlaps modules
-    /// (naming them). None where it keeps off all. Roof items are their own kind's to judge.
-    pub fn keeps_off(&self, plan: &[Flat]) -> Option<Refusal> {
+    /// Why a convex outline `plan`, seen from above, comes nearer the face's edge than the
+    /// setback, naming the face; none where it keeps off.
+    pub fn edged(&self, plan: &[Flat]) -> Option<Refusal> {
         let on: Vec<Flat> = plan.iter().map(|&at| self.sheet.at(at)).collect();
         let margin = self.setback - TOLERANCE;
 
-        if self
-            .sheet
+        self.sheet
             .outline
             .iter()
             .any(|&side| apart(&on, side) < margin)
-        {
-            return Some(Refusal {
+            .then(|| Refusal {
                 code: Code::CrossedSetback,
                 ids: vec![self.face],
-            });
-        }
-
-        let dormers: Vec<Id> = self
-            .holes
-            .iter()
-            .filter(|(_, hole)| {
-                let sides = hole.iter().zip(hole.iter().cycle().skip(1));
-                let mut sides = sides.map(|(&from, &to)| [from, to]);
-                let seen: Vec<Flat> = hole.iter().map(|&at| self.sheet.plan(at)).collect();
-
-                roof::overlaps(plan, &seen) || sides.any(|side| apart(&on, side) < margin)
             })
-            .map(|(id, _)| *id)
-            .collect();
+    }
 
-        if !dormers.is_empty() {
-            return Some(Refusal {
-                code: Code::CrossedSetback,
-                ids: dormers,
-            });
-        }
-
+    /// Why a convex outline `plan`, seen from above, overlaps modules, naming them; none where
+    /// it overlaps none.
+    pub fn overlapping(&self, plan: &[Flat]) -> Option<Refusal> {
         let modules: Vec<Id> = self
             .modules
             .iter()
