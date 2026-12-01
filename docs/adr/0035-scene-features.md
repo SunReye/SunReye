@@ -263,6 +263,15 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - **A railing field** (the carrier above) is one row hanging vertical along a balcony's side, each module's place an offset along it, laid by Fill and Lay row as on a roof. It is built with the rack fields; a field names its carrier from the first stored module field on (ADR 34).
 - **Equipment** is ADR 34's: one object per device, its kind's usual size, never resized.
 
+**(amended 2026-12-01, spec #910 milestone D)** What ticketing milestone D settled.
+- *Ids across Resize.* A rack field stores its modules' ids by row and column from its anchor corner, so a module that stays keeps its id and string. The tracer fixes the stored shape and writes it here.
+- *Back to back.* Two planes per field. A string across both is allowed and reckoned per module, as a string across two roof faces is.
+- *Auto-stringing* takes a rack field's id where it takes a face's. A rack field on the ground has no setback, only its outline.
+- *Filters.* Dach picks a rack field on the ground (ADR 31), Module one on a roof face, Verdrahtung racked modules.
+- *Save.* A rack field or a railing field that needs a new place refuses Save, as a flagged module does.
+- *Railing.* A balcony's side is picked by a click on it in the Module filter. A module taller than the railing or past its side's ends is refused; a railing set to 0 leaves its field needing a new place.
+- *Shade.* Racked modules shade, each other and what stands behind them, from milestone D on; their frame shades nothing. Modules lying on a roof face or hanging on a railing still shade nothing.
+
 **Package** (2026-11-19). The builder's components live in `packages/builder` and the app consumes them (ADR 25), so an embedding app edits the same scene with the same editor.
 
 ## Open
