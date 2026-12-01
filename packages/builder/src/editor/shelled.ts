@@ -1,7 +1,7 @@
 // The shell the surfaces show (#908 *Shell*), and parts of it read for the selection (#957, #960,
 // #969): the roof a selected face keeps free, the library's module types the document lacks, and
 // the strings one selected module may join.
-import type { Datasheet, Element, Engine, Id, Triangle } from "@sunreye/scene";
+import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
 import type { Level } from "./levels.ts";
 import type { DevicesShown, Row, Wiring } from "./listing.ts";
@@ -9,7 +9,7 @@ import type { Measured } from "./measures.ts";
 import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
 import type { Saving, Unkept } from "./session.ts";
-import { facesOf, type FaceCount } from "./strings.ts";
+import { facesOf, type FaceCount } from "./face-counts.ts";
 
 export type { FaceCount };
 
@@ -110,23 +110,27 @@ export function restringOf(
 
   if ("refused" in reading) return undefined;
 
-  const field = reading.derived.get(module.field);
-
-  const type =
-    field?.kind === "moduleField" || field?.kind === "rackField" ? field.moduleType : undefined;
+  const type = typeOf(reading.derived.get(module.field));
 
   const joined = strings.flatMap((id) => {
     const string = reading.derived.get(id);
 
-    // A string of no type takes any; one typed or wired takes its own type alone (ADR 35).
-    const joins =
-      string?.kind === "string" && (string.moduleType === undefined || string.moduleType === type);
-
-    return joins ? [{ id, name: string.name }] : [];
+    return string?.kind === "string" && takes(string.moduleType, type)
+      ? [{ id, name: string.name }]
+      : [];
   });
 
   return { strings: joined, ...(module.string !== undefined && { string: module.string }) };
 }
+
+/** The module type of a module field or a rack field. */
+const typeOf = (field: Derived | undefined): Id | undefined =>
+  field?.kind === "moduleField" || field?.kind === "rackField" ? field.moduleType : undefined;
+
+/** Whether a string of `own` type takes a module of `type`: a string of no type takes any; one
+ * typed or wired takes its own type alone (ADR 35). */
+const takes = (own: Id | undefined, type: Id | undefined): boolean =>
+  own === undefined || own === type;
 
 /** Where modules lie, as the view names it. */
 export interface Places {

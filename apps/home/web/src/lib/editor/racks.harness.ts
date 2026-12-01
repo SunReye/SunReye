@@ -19,7 +19,7 @@ const FLAT: Operation = {
 export const RACKED = { building: 1, part: 2, face: 11, type: 12, rack: 13, module: 14 } as const;
 
 /** The usual rack field about x 5, z 4. */
-export const RACK: Operation = {
+const RACK: Operation = {
   op: "add",
   object: { kind: "rackField" },
   place: { part: 2, face: 11, centre: [5, 4] },

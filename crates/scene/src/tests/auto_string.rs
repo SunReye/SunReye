@@ -26,13 +26,13 @@ fn two_rows() -> Engine {
     engine
 }
 
-fn auto(face: u64) -> Value {
+pub(super) fn auto(face: u64) -> Value {
     json!({"op": "autoString", "face": face})
 }
 
 /// The limits of inverter 8: `inputs` inputs whose window takes four modules and whose current
 /// carries `amperes`; inverter 7 lists none.
-fn handed(inputs: usize, amperes: f64) -> BTreeMap<u32, Limits> {
+pub(super) fn handed(inputs: usize, amperes: f64) -> BTreeMap<u32, Limits> {
     let input = json!({"maxCurrent": amperes, "minVoltage": 50.0, "maxVoltage": 150.0, "startVoltage": 60.0});
 
     serde_json::from_value(json!({
@@ -43,7 +43,7 @@ fn handed(inputs: usize, amperes: f64) -> BTreeMap<u32, Limits> {
 }
 
 /// The strings in id order: name, device, input and modules.
-fn strings(engine: &Engine) -> Vec<Value> {
+pub(super) fn strings(engine: &Engine) -> Vec<Value> {
     let listed = engine.elements();
     let strings = listed
         .iter()

@@ -7,8 +7,9 @@ use super::lay_row::Target;
 use crate::devices::{self, Kind};
 use crate::draft::Draft;
 use crate::modules::Side;
-use crate::modules::held;
+use crate::modules::held::{self, Holder, Holding};
 use crate::modules::serpentine::serpentine;
+use crate::roof::Roofs;
 use crate::scene::Scene;
 use crate::strings::{self, PvString};
 use crate::{Code, Id, Refusal, modules};
@@ -88,36 +89,103 @@ impl AutoString {
         Ok(())
     }
 
-    /// Each field on the target that holds unwired modules, as a run.
+    /// Each field on the target that holds unwired modules, as a run for each plane its modules
+    /// stand on.
     fn runs(scene: &Scene, target: Target) -> Result<Vec<Run>, Refusal> {
+        let runs = Self::holdings(scene, target)?
+            .into_iter()
+            .flat_map(|holding| {
+                let unwired = unwired(scene, holding);
+
+                by_plane(holding, unwired)
+                    .into_iter()
+                    .map(move |group| run(scene, holding, &group))
+            });
+
+        Ok(runs.filter(|run| !run.modules.is_empty()).collect())
+    }
+
+    /// What the target names holds: a rack field itself, else the fields on a roof face or a
+    /// railing side.
+    fn holdings(scene: &Scene, target: Target) -> Result<Vec<Holding<'_>>, Refusal> {
+        if let Target::Face(id) = target {
+            let rack = held::holdings(scene).find(
+                |holding| matches!(holding.holder, Holder::Rack { id: own, .. } if own == id),
+            );
+
+            if let Some(rack) = rack {
+                return Ok(vec![rack]);
+            }
+        }
+
         let (at, carrier) = target.located(scene)?;
         let building = scene
             .buildings
             .get(at)
             .ok_or(Refusal::of(Code::UnknownId))?;
-        let fields =
-            held::of(building, &scene.module_types).filter(|holding| holding.lies_on(carrier));
-        let runs = fields.map(|holding| {
-            let unwired = serpentine(holding, |module| {
-                strings::of(scene, module).is_none()
-                    && devices::of(scene, Kind::MicroInverter, module).is_none()
-            });
-            // An optimizer reaching past this field's unwired modules is not this run's to wire.
-            let whole = |module: &Id| {
-                devices::of(scene, Kind::Optimizer, *module)
-                    .is_none_or(|held| held.modules.iter().all(|one| unwired.contains(one)))
-            };
 
-            Run {
-                module_type: holding.module_type,
-                modules: devices::together(scene, &unwired)
-                    .into_iter()
-                    .filter(whole)
-                    .collect(),
-            }
-        });
+        Ok(held::of(building, &scene.module_types)
+            .filter(|holding| holding.lies_on(carrier))
+            .collect())
+    }
+}
 
-        Ok(runs.filter(|run| !run.modules.is_empty()).collect())
+/// The modules of `holding` in no string or micro-inverter, in serpentine order.
+fn unwired(scene: &Scene, holding: Holding<'_>) -> Vec<Id> {
+    serpentine(holding, |module| {
+        strings::of(scene, module).is_none()
+            && devices::of(scene, Kind::MicroInverter, module).is_none()
+    })
+}
+
+/// `unwired` split by the plane each lies on, in the order the planes first appear: no string
+/// spans two planes (ADR 35), as a back to back rack field's two sides do.
+fn by_plane(holding: Holding<'_>, unwired: Vec<Id>) -> Vec<Vec<Id>> {
+    let Some(laid) = holding.laid(&mut Roofs::default()) else {
+        return vec![unwired];
+    };
+    let planes: Vec<_> = holding
+        .modules()
+        .map(|module| (module.id, module.plane(laid.lay())))
+        .collect();
+
+    grouped(unwired, &planes)
+}
+
+/// `ids` in groups of one plane among `planes`, the first plane's first.
+fn grouped(ids: Vec<Id>, planes: &[(Id, (f64, f64))]) -> Vec<Vec<Id>> {
+    let mut groups: Vec<((f64, f64), Vec<Id>)> = Vec::new();
+
+    for id in ids {
+        let plane = planes
+            .iter()
+            .find(|(own, _)| *own == id)
+            .map(|&(_, plane)| plane)
+            .unwrap_or_default();
+
+        match groups.iter_mut().find(|(own, _)| *own == plane) {
+            Some((_, group)) => group.push(id),
+            None => groups.push((plane, vec![id])),
+        }
+    }
+
+    groups.into_iter().map(|(_, group)| group).collect()
+}
+
+/// The run of `holding`'s `group` of unwired modules, its optimizers' modules whole.
+fn run(scene: &Scene, holding: Holding<'_>, group: &[Id]) -> Run {
+    // An optimizer reaching past this group's modules is not this run's to wire.
+    let whole = |module: &Id| {
+        devices::of(scene, Kind::Optimizer, *module)
+            .is_none_or(|held| held.modules.iter().all(|one| group.contains(one)))
+    };
+
+    Run {
+        module_type: holding.module_type,
+        modules: devices::together(scene, group)
+            .into_iter()
+            .filter(whole)
+            .collect(),
     }
 }
 
@@ -158,4 +226,28 @@ fn strung(draft: &mut Draft<'_>, run: &Run, input: Option<(u32, u32)>, modules: 
         modules,
         ..PvString::new(id, name)
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn modules_are_grouped_by_plane_each_keeping_its_order() {
+        let planes = [
+            (Id(1), (15.0, 0.0)),
+            (Id(2), (15.0, 0.0)),
+            (Id(3), (15.0, 180.0)),
+            (Id(4), (15.0, 180.0)),
+        ];
+
+        assert_eq!(
+            grouped(vec![Id(2), Id(1), Id(4), Id(3)], &planes),
+            [vec![Id(2), Id(1)], vec![Id(4), Id(3)]]
+        );
+        assert_eq!(
+            grouped(vec![Id(3), Id(1), Id(4)], &planes),
+            [vec![Id(3), Id(4)], vec![Id(1)]]
+        );
+    }
 }
