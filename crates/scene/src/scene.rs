@@ -9,7 +9,7 @@ use crate::ac_circuits::AcCircuit;
 use crate::devices::{Device, Type};
 use crate::flat::Flat;
 use crate::ground::OnGround;
-use crate::items::{Balcony, Chimney, Equipment, ExistingPv, Opening, Window};
+use crate::items::{Balcony, Chimney, Equipment, ExistingPv, Opening, Rack, Window};
 use crate::modules::{ModuleField, ModuleType};
 use crate::strings::PvString;
 use crate::{LHouse, PlaceRoof};
@@ -117,7 +117,7 @@ pub enum WallKind {
 
 /// What lies on a roof face (ADR 35), beside its place as a roof item. A kind that lies on a
 /// roof face joins here, and in `items::lying`.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum RoofKind {
     #[serde(rename = "roofChimney")]
@@ -126,6 +126,9 @@ pub enum RoofKind {
     Window(Window),
     #[serde(rename = "existingPv")]
     ExistingPv(ExistingPv),
+    /// A rack field (ADR 35 *Racks*): its recipe and its modules' ids.
+    #[serde(rename = "rackField")]
+    Rack(Rack),
 }
 
 impl Item {
@@ -133,6 +136,35 @@ impl Item {
         match *self {
             Self::Wall { id, .. } | Self::Roof { id, .. } => id,
         }
+    }
+
+    /// The rack field it is, where it is one.
+    pub const fn rack(&self) -> Option<&Rack> {
+        match self {
+            Self::Roof {
+                object: Some(RoofKind::Rack(rack)),
+                ..
+            } => Some(rack),
+            Self::Roof { .. } | Self::Wall { .. } => None,
+        }
+    }
+
+    /// The rack field it is, where it is one, to change.
+    pub const fn rack_mut(&mut self) -> Option<&mut Rack> {
+        match self {
+            Self::Roof {
+                object: Some(RoofKind::Rack(rack)),
+                ..
+            } => Some(rack),
+            Self::Roof { .. } | Self::Wall { .. } => None,
+        }
+    }
+
+    /// Its own id and its modules', where it holds some.
+    pub fn ids(&self) -> impl Iterator<Item = Id> + '_ {
+        let racked = self.rack().map_or(&[][..], |rack| rack.modules.as_slice());
+
+        std::iter::once(self.id()).chain(racked.iter().flatten().copied())
     }
 
     /// The part it stands or lies on.
@@ -461,7 +493,7 @@ impl Building {
             .chain(self.points.iter().map(|point| point.id))
             .chain(self.edges.iter().map(|edge| edge.id))
             .chain(parts)
-            .chain(self.items.iter().map(Item::id))
+            .chain(self.items.iter().flat_map(Item::ids))
             .chain(self.fields.iter().flat_map(ModuleField::ids))
     }
 

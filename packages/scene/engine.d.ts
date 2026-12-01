@@ -258,6 +258,7 @@ export type ElementKind =
   | "microInverterType"
   | "microInverter"
   | "moduleField"
+  | "rackField"
   | "module"
   | "string"
   | "acCircuit"

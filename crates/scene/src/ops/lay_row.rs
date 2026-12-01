@@ -84,7 +84,7 @@ pub(super) fn joined(
         .get(at)
         .ok_or(Refusal::of(Code::UnknownId))?;
     let field = held::of(building, &scene.module_types)
-        .find(|holding| holding.carried_by() == [part, face]);
+        .find(|holding| holding.lies_on(Carrier::RoofFace { part, face }));
     let (module_type, size, orientation) = typed(scene, field, orientation)?;
     let bed = Bed::of(building, (part, face), &scene.module_types, |_| true);
     let bed = bed.ok_or_else(|| Refusal {
@@ -155,7 +155,7 @@ pub fn roofed(scene: &Scene, face: Id) -> Result<(usize, Id), Refusal> {
 
 /// The module type a face without a field lays: the type of the module laid last, else the
 /// document's first.
-fn laid_last(scene: &Scene) -> Option<Id> {
+pub fn laid_last(scene: &Scene) -> Option<Id> {
     let last = held::every(scene).max_by_key(|module| module.id);
 
     last.map(|module| module.holding.module_type)

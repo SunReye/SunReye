@@ -5,6 +5,7 @@ use sunreye_pv::{Unwired, cut_strings};
 
 use crate::devices::{self, Kind};
 use crate::draft::Draft;
+use crate::modules::Carrier;
 use crate::modules::held;
 use crate::modules::serpentine::serpentine;
 use crate::scene::Scene;
@@ -90,8 +91,12 @@ impl AutoString {
         });
         let (building, part) =
             found.ok_or_else(|| Refusal::missing(scene.ids().contains(&self.face), self.face))?;
-        let fields = held::of(building, &scene.module_types)
-            .filter(|holding| holding.carried_by() == [part, self.face]);
+        let fields = held::of(building, &scene.module_types).filter(|holding| {
+            holding.lies_on(Carrier::RoofFace {
+                part,
+                face: self.face,
+            })
+        });
         let runs = fields.map(|holding| {
             let unwired = serpentine(holding, |module| {
                 strings::of(scene, module).is_none()

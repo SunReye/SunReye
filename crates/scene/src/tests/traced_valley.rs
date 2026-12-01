@@ -75,6 +75,7 @@ fn faces(reading: &Reading) -> [Id; 4] {
             | Derived::AcCircuit { .. }
             | Derived::PvString { .. }
             | Derived::ModuleField { .. }
+            | Derived::RackField { .. }
             | Derived::Module { .. }
             | Derived::Point { .. } => None,
         });

@@ -109,14 +109,16 @@ fn roofed(building: &Building, face: Id, bottom: [f64; 3], roofs: &mut Roofs) ->
 pub fn module(scene: &Scene, modules: &[Id], roofs: &mut Roofs) -> Option<End> {
     modules.iter().find_map(|&id| {
         let module = held::find(scene, id)?;
-        let sheet = module.holding.sheet(roofs)?;
-        let middle = module.middle(&sheet, FIELD)?;
+        let laid = module.holding.laid(roofs)?;
+        let middle = module.middle(laid.lay(), FIELD)?;
 
+        // A racked module's line runs down its rack's face as a laid one's does.
         match module.holding.holder {
             Holder::Field {
                 carrier: Carrier::RoofFace { .. },
                 ..
-            } => Some(fallen(&sheet.frame, middle)),
+            }
+            | Holder::Rack { .. } => Some(fallen(laid.frame(), middle)),
         }
     })
 }

@@ -66,6 +66,8 @@ export type Code =
   | "overlapping_part"
   | "overlapping_roof_item"
   | "past_wall_end"
+  | "pitched_face"
+  | "rows_touch"
   | "scene_wired"
   | "too_few_points"
   | "type_in_use"

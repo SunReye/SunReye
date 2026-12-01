@@ -213,6 +213,7 @@ fn an_open_part_s_wall_items_need_a_new_place_until_the_mark_is_cleared() {
         | Derived::AcCircuit { .. }
         | Derived::PvString { .. }
         | Derived::ModuleField { .. }
+        | Derived::RackField { .. }
         | Derived::Module { .. }
         | Derived::Fence { .. } => panic!("no wall item"),
     };

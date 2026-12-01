@@ -431,7 +431,7 @@ fn owner(building: &Building, id: Id) -> Option<(Id, Struck)> {
     let mut lain = building.items.iter().filter_map(Lying::of);
 
     if let Some(lying) = lain.find(|lying| lying.id == id) {
-        let existing = matches!(lying.object, RoofKind::ExistingPv(_));
+        let existing = matches!(&*lying.object, RoofKind::ExistingPv(_));
 
         return Some((
             lying.part,

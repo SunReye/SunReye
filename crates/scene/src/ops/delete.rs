@@ -42,6 +42,8 @@ impl Delete {
             });
         }
 
+        held::alone(draft.scene, &self.ids)?;
+
         ground::stays(draft.scene, &self.ids)?;
 
         self.modules(draft.scene)?;

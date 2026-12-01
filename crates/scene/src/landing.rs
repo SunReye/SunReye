@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::flat::Flat;
 use crate::items::pane::FIELD;
+use crate::modules::Carrier;
 use crate::modules::Orientation;
 use crate::modules::fit::{Bed, area};
 use crate::modules::held;
@@ -56,7 +57,7 @@ pub fn landed(scene: &Scene, landing: &Landing) -> Result<Landed, Refusal> {
         .get(at)
         .ok_or(Refusal::of(Code::UnknownId))?;
     let field = held::of(building, &scene.module_types)
-        .find(|holding| holding.carried_by() == [part, face]);
+        .find(|holding| holding.lies_on(Carrier::RoofFace { part, face }));
     let (_, size, _) = typed(scene, field, landing.orientation)?;
     let bed =
         Bed::of(building, (part, face), &scene.module_types, |_| true).ok_or_else(|| Refusal {

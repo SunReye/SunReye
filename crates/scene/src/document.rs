@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::devices::{Datasheet, Kind};
 use crate::ground::{self, OnGround};
 use crate::items::{self, lying};
-use crate::modules::held;
+use crate::modules::{ModuleType, held, racked};
 use crate::scene::{self, Building, Face, Item, Part, Scene, Standing, WallKind};
 use crate::strings;
 use crate::{Code, Id, Refusal};
@@ -136,6 +136,7 @@ fn sound(document: &Document) -> Result<(), Refusal> {
 
     set(document)?;
     placed(document)?;
+    racked(document)?;
     fielded(document)?;
     strung(document)?;
     devised(document)?;
@@ -473,8 +474,8 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Item::Wall { part, edge, .. } => [part, edge],
         Item::Roof { part, face, .. } => [part, face],
     };
-    let sized = |item: &&Item| match **item {
-        Item::Wall {
+    let sized = |item: &&Item| match item {
+        &&Item::Wall {
             offset,
             width,
             object,
@@ -516,6 +517,36 @@ fn placed(document: &Document) -> Result<(), Refusal> {
         Code::InvalidNumber,
         items().filter(|item| !sized(item)).map(Item::id),
     )
+}
+
+/// Refuses a rack field that is not as its recipe makes it.
+fn racked(document: &Document) -> Result<(), Refusal> {
+    let scene = &document.scene;
+    let items = scene.buildings.iter().flat_map(|building| &building.items);
+
+    refuse(
+        Code::MalformedDocument,
+        items
+            .filter(|item| !racked_as_made(item, &scene.module_types))
+            .map(Item::id),
+    )
+}
+
+/// Whether `item`, where it is a rack field, is as its recipe makes it (ADR 35 *Racks*): rows
+/// that do not touch, and a module for each place of its grid. Its type is judged with the
+/// fields'.
+fn racked_as_made(item: &Item, types: &[ModuleType]) -> bool {
+    let Some(rack) = item.rack() else {
+        return true;
+    };
+    let Some(stance) = racked::stance(rack, types) else {
+        return true;
+    };
+    let [columns, rows] = rack.counts(stance);
+
+    rack.spacing >= stance.depth
+        && rack.modules.len() == rows
+        && rack.modules.iter().all(|row| row.len() == columns)
 }
 
 fn refuse(code: Code, ids: impl IntoIterator<Item = Id>) -> Result<(), Refusal> {

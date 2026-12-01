@@ -199,6 +199,29 @@ pub enum Derived {
         footing: Option<[[f64; 3]; 4]>,
         needs_new_place: bool,
     },
+    /// A rack field (ADR 35 *Racks*): where it lies as a roof item, its recipe, its modules' ids
+    /// by row from its front, the azimuth they face and its rectangle's corners on the roof,
+    /// both none where its face is gone, and whether it has lost its place or breaks its rule.
+    #[serde(rename_all = "camelCase")]
+    RackField {
+        part: Id,
+        face: Id,
+        centre: Flat,
+        width: f64,
+        length: f64,
+        turn: f64,
+        module_type: Id,
+        tilt: f64,
+        spacing: f64,
+        orientation: Orientation,
+        back_to_back: bool,
+        modules: Vec<Vec<Id>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        azimuth: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        footing: Option<[[f64; 3]; 4]>,
+        needs_new_place: bool,
+    },
     /// A balcony (ADR 35): where it stands as a wall item, its size, and whether it has lost
     /// its place or breaks its rule there.
     #[serde(rename_all = "camelCase")]
@@ -536,6 +559,10 @@ pub enum Code {
     OverlappingModule,
     /// A wall item would reach past an end of its wall.
     PastWallEnd,
+    /// A rack field would stand on a face that is not level (ADR 35 *Racks*).
+    PitchedFace,
+    /// A rack field's rows would touch: its row spacing is not past a row's depth.
+    RowsTouch,
     /// A scene-wired string's count, plane and module type are its placed modules' (ADR 34).
     SceneWired,
     /// A fence would have fewer than two points.

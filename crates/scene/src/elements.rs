@@ -78,6 +78,8 @@ pub enum Kind {
     MicroInverterType,
     MicroInverter,
     ModuleField,
+    /// A rack field (ADR 35 *Racks*): a roof item of that kind, holding modules.
+    RackField,
     Module,
     /// A string (ADR 34).
     #[serde(rename = "string")]
@@ -284,14 +286,16 @@ fn fields(holding: Holding<'_>) -> impl Iterator<Item = Element> + '_ {
         field,
         device: None,
     };
+    // A rack field is listed as the roof item it is.
     let own = match holding.holder {
-        Holder::Field { id, .. } => element(id, Kind::ModuleField, None),
+        Holder::Field { id, .. } => Some(element(id, Kind::ModuleField, None)),
+        Holder::Rack { .. } => None,
     };
     let modules = holding
         .modules()
         .map(move |module| element(module.id, Kind::Module, Some(holding.holder.id())));
 
-    std::iter::once(own).chain(modules)
+    own.into_iter().chain(modules)
 }
 
 /// The last part whose wall line has a corner at the point `point`.
