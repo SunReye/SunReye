@@ -490,3 +490,69 @@ fn a_rack_field_holds_at_most_512_modules_and_one_over_is_refused_before_any_id_
     );
     assert_eq!(engine.save().unwrap(), saved);
 }
+
+#[test]
+fn a_rack_field_over_a_roof_window_or_existing_pv_is_refused_naming_it() {
+    for object in [
+        json!({"kind": "roofWindow"}),
+        json!({"kind": "existingPv", "width": 2.0, "length": 2.0}),
+    ] {
+        let mut engine = flat();
+        let item = json!({
+            "op": "add", "object": object,
+            "place": {"part": 2, "face": 11, "centre": [5.0, 4.0]},
+        });
+
+        apply(&mut engine, &item).unwrap();
+        assert_eq!(
+            refused(&mut engine, &rack([5.0, 4.0], &json!({}))),
+            (Code::OverlappingRoofItem, vec![Id(13)]),
+            "{object}"
+        );
+    }
+}
+
+#[test]
+fn a_rack_fields_type_is_in_use_and_a_wired_rack_deleted_leaves_no_string_or_device_its_modules() {
+    let mut engine = flat();
+
+    apply(&mut engine, &rack([5.0, 4.0], &json!({}))).unwrap();
+    assert_eq!(
+        refused(&mut engine, &json!({"op": "delete", "ids": [12]})),
+        (Code::TypeInUse, vec![Id(13)])
+    );
+
+    // String 22 holds modules 14 and 15; an optimizer type, 23, serves 16 alone.
+    apply(&mut engine, &json!({"op": "addString", "name": "S1"})).unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "wire", "ids": [14, 15], "into": 22}),
+    )
+    .unwrap();
+    apply(&mut engine, &super::optimizers::optimizer_type("P1", 1)).unwrap();
+    apply(&mut engine, &super::optimizers::attach(&[16], 23)).unwrap();
+
+    let wired = engine.save().unwrap();
+
+    assert!(
+        wired.contains(r#""optimizers":[{"#) && wired.contains("[14,15]"),
+        "{wired}"
+    );
+
+    apply(&mut engine, &json!({"op": "delete", "ids": [13]})).unwrap();
+
+    let saved = engine.save().unwrap();
+
+    assert!(
+        !["14", "15", "16"]
+            .iter()
+            .any(|id| saved.contains(&format!("[{id}"))),
+        "{saved}"
+    );
+    assert!(!saved.contains(r#""optimizers":[{"#), "{saved}");
+
+    let mut loaded = Engine::default();
+
+    loaded.load(&saved).unwrap();
+    assert_eq!(loaded.save().unwrap(), saved);
+}
