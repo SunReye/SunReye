@@ -299,3 +299,54 @@ fn the_benchmarks_pick_strikes_the_houses_south_face() {
     assert_eq!((hit.id, hit.part), (Id(28), Id(26)));
     assert_eq!(house().pick(&MISS).unwrap(), None);
 }
+
+#[test]
+fn the_benchmarks_equipped_house_has_a_flow_line_of_every_kind_none_through_a_building() {
+    let mut engine = house();
+
+    for operation in scenarios::equipped().unwrap() {
+        engine.apply(&operation).unwrap();
+    }
+
+    let lines: Vec<serde_json::Value> = engine
+        .lines()
+        .iter()
+        .map(|line| serde_json::json!(line))
+        .collect();
+    let ends: Vec<_> = lines
+        .iter()
+        .map(|line| {
+            (
+                line["from"].as_u64().unwrap(),
+                line["to"].as_u64().unwrap(),
+                line["current"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let house = [
+        [0.0, 0.0],
+        [0.0, 12.0],
+        [12.0, 12.0],
+        [12.0, 7.0],
+        [6.0, 7.0],
+        [6.0, 0.0],
+    ];
+    let garage = [[0.0, 16.0], [0.0, 19.2], [6.0, 19.2], [6.0, 16.0]];
+
+    assert_eq!(
+        ends,
+        [
+            (95, 108, "dc"),
+            (96, 108, "dc"),
+            (108, 0, "ac"),
+            (109, 108, "dc"),
+            (110, 0, "ac"),
+            (111, 0, "ac"),
+        ]
+    );
+
+    for line in &lines {
+        assert!(!super::flow_lines::through(line, &house), "{line}");
+        assert!(!super::flow_lines::through(line, &garage), "{line}");
+    }
+}
