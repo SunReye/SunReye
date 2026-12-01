@@ -12,6 +12,7 @@ import type {
   RailingSide,
   StringValues,
 } from "@sunreye/scene";
+import { carriersOf, placeOf } from "./carriers.ts";
 import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";
 import { readKinds } from "./read-kinds.ts";
@@ -265,28 +266,17 @@ export function facesOf(
     field !== undefined && modules.includes(id) ? [field] : [],
   );
 
-  const reading = fields.length === 0 ? undefined : engine.read([...new Set(fields)]);
-
-  if (reading === undefined || "refused" in reading) return [];
-
   const counts = new Map<string, FaceCount>();
 
-  for (const field of fields) {
-    const value = reading.derived.get(field);
-
-    if (value?.kind !== "moduleField") continue;
-
-    const { carrier } = value;
-    const face = carrier.kind === "roofFace" ? carrier.face : carrier.balcony;
-    const side = carrier.kind === "roofFace" ? undefined : carrier.side;
+  for (const { face, side } of carriersOf(engine, fields).map((carrier) => placeOf(carrier))) {
     const key = `${face}${side ?? ""}`;
-    const count = counts.get(key);
+    const counted = counts.get(key)?.modules ?? 0;
 
     counts.set(key, {
       face,
       ...(side !== undefined && { side }),
       number: numberOf(elements, face),
-      modules: (count?.modules ?? 0) + 1,
+      modules: counted + 1,
     });
   }
 

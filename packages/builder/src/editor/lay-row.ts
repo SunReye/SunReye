@@ -129,25 +129,24 @@ function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
  * finger. */
 function ghostOf({ phase, kind, ray }: Pointed, desk: Desk): Shown {
   const target = phase !== "move" || kind === "touch" ? undefined : targetOf(desk);
+  const hit = target && hitOf(ray, desk);
 
-  if (target === undefined) return NOTHING;
+  return target && hit && lies(hit, target, desk) ? landedOn(hit, target, desk) : NOTHING;
+}
 
-  const hit = hitOf(ray, desk);
+/** Whether `hit` is on `target`, a roof face or a railing side. */
+const lies = (hit: Hit, target: Target, desk: Desk): boolean =>
+  target.side === undefined
+    ? faceUnder(desk.reads, hit.id) === target.face
+    : onRailing(hit, target, desk);
 
-  if (hit === undefined) return NOTHING;
-
-  const lies =
-    target.side === undefined
-      ? faceUnder(desk.reads, hit.id) === target.face
-      : onRailing(hit, target, desk);
-
-  if (!lies) return NOTHING;
-
-  const orientation = desk.orientationOn(target.face, target.side);
+/** The ghost where a tap at `hit` on `target` would lay its module; none where it reads none. */
+function landedOn(hit: Hit, { face, side }: Target, desk: Desk): Shown {
+  const orientation = desk.orientationOn(face, side);
 
   const landed = desk.reads.landing({
-    face: target.face,
-    ...(target.side !== undefined && { side: target.side }),
+    face,
+    ...(side !== undefined && { side }),
     at: [hit.at[0], hit.at[2]],
     ...(orientation !== undefined && { orientation }),
   });
