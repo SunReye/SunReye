@@ -153,6 +153,8 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 Everything else stays visible and is not pickable.
 
+**(amended 2026-12-01, spec #911)** A fifth filter, Ertrag, chosen by a builder level of that name: modules and roof faces are pickable, Select is its one mode. It shows the results (ADR 37): modules tinted by loss, the irradiance map, the loss chain diagram, a picked module's numbers and sun path in the inspector, and the time slider (ADR 35). It edits nothing.
+
 **(amended 2026-11-27, spec #908)** Home's builder levels (ADR 35, *Layout*) choose the filter: Buildings and Surroundings choose Dach, Modules Module, Strings Verdrahtung, Equipment Equipment; drilling into an object keeps its filter, and there is no other filter control. Neighbours (ADR 33) are pickable in Dach. At the inspector's root, and when an empty scene first opens, the filter is Dach.
 
 **(amended 2026-11-27, spec #908)** What the editor's step settled:

@@ -272,6 +272,12 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - *Railing.* A balcony's side is picked by a click on it in the Module filter. A module taller than the railing or past its side's ends is refused; a railing set to 0 leaves its field needing a new place.
 - *Shade.* Racked modules shade, each other and what stands behind them, from milestone D on; their frame shades nothing. Modules lying on a roof face or hanging on a railing still shade nothing.
 
+**(amended 2026-12-01, spec #911)** What the results' grilling settled.
+- *Drawn and shading.* Everything that shades is drawn as it shades; not everything drawn shades. Parked cars, modules lying on a roof face and drawn detail cast a drawn shadow and cost no yield (the allow-list above). *Physics*' "but for the scene's diffuse shade" is past: the forecast lays no shade until `pv` reads the plant, and all of it after (ADR 17).
+- *Time slider.* It sits in the Ertrag filter (ADR 31) and plays: *Tag* the picked day from sunrise to sunset, *Jahr* the picked time through the 21st of each month. That is the shadow animation (ADR 37). Lamps come on across dusk (`model.light`, #946). Its clear sky and the year's results are computed in the browser (ADR 37).
+- *Labels.* The label layer carries the dashboard's chips and, in the editor, the time slider's production per string. A module's loss is a tint and the inspector's numbers, never a label.
+- *Gables under fixed faces* stay open (ADR 30) and let light through until walls can follow a polygon (#912).
+
 **Package** (2026-11-19). The builder's components live in `packages/builder` and the app consumes them (ADR 25), so an embedding app edits the same scene with the same editor.
 
 ## Open

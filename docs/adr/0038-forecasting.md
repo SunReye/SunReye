@@ -1,6 +1,6 @@
 # 38. Forecasting
 
-Status: accepted (2026-11-26), amended (2026-11-26)
+Status: accepted (2026-11-26), amended (2026-11-26, 2026-12-01)
 
 ## Context
 
@@ -51,6 +51,8 @@ Where the measured energy is near zero, as an idle wallbox's, both read "—". T
 **During the rebuild.** Until `crates/pv` reads `crates/scene` (ADR 30, build order step 3), the solar forecast, the correction and the per-string estimates run unshaded, on each string's plane from the layout form, with no shading table. No old scene path is kept.
 
 **Build order.** The crate is built now, beside the core's rebuild: the load forecasts need no scene.
+
+**(amended 2026-12-01, spec #911)** Home's core runs no year's run: a year's results are computed in the browser (ADR 37). The compute pool's jobs are the forecasts, the learning and the clear-sky index, and the year's run's 60 s budget waits for a reader in Home. The solar forecast's move into the crate waits for #911's first milestone, which puts `pv` on the engine's plant and removes the `Layout` (ADR 17), so the model run is moved once; the load forecasts start now.
 
 ## Considered options
 

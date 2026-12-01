@@ -421,7 +421,7 @@ What an item is when the wall or roof face it was on is gone, or it no longer st
 _Avoid_: Orphaned, detached, invalid
 
 **Filter**:
-What the editor lets a person pick, and which modes it offers, at one stage of work: in Home Dach, Module, Verdrahtung and Equipment.
+What the editor lets a person pick, and which modes it offers, at one stage of work: in Home Dach, Module, Verdrahtung, Equipment and Ertrag.
 _Avoid_: Stage, workspace, layer
 
 **Part**:
@@ -703,6 +703,10 @@ _Avoid_: Sample (a reading), preset (a camera view), demo weather
 **Typical year**:
 One year of weather for a rounded location, each calendar month taken whole from the past year closest to twenty or more of them, at quarter hours; the year an offer's expected yield (P50) is simulated on.
 _Avoid_: TMY, average year, reference year
+
+**Results**:
+What a run of the PV model answers. A year's results: energy per string, MPPT input and inverter, the loss chain, each module's energy and losses, each roof face's irradiance map. An instant's results: their power at one instant. German UI: Ertrag.
+_Avoid_: Output, report, simulation results
 
 **Irradiance map**:
 A roof face's yearly irradiation per square metre, sampled over the face and drawn on it, shaded as the year's run shades.
