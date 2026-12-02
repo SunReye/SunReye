@@ -201,9 +201,13 @@ function whyNot(
   return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
 
-/** `items` as `filter` offers them: one that only shows offers no edit, Properties alone. */
+/** `items` as `filter` offers them: one that only shows offers no edit, Properties alone. A verb
+ * the object's kind never takes is left out (ADR 31 *The menu*); one blocked only now stays, with
+ * its reason. */
 export const shownIn = (filter: Pick<Filter, "edits">, items: readonly Item[]): readonly Item[] =>
-  edits(filter) ? items : items.filter(({ action }) => action === "properties");
+  (edits(filter) ? items : items.filter(({ action }) => action === "properties")).filter(
+    ({ why }) => why !== "wrong_kind",
+  );
 
 /** Whether a picked element stands on the ground: Rotate turns an equipment object there, not one
  * on a wall (#980, #981). */

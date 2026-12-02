@@ -137,11 +137,8 @@ test("in Select in Module a right click on a roof selects its face and offers it
   clickAt(editor, ON_A, RIGHT);
 
   expect(editor.view.selection).toEqual([A.face]);
+  // What a face never takes is left out, not greyed (#1017).
   expect(editor.view.menu?.items).toEqual([
-    { action: "move", why: "wrong_kind" },
-    { action: "rotate", why: "wrong_kind" },
-    { action: "resize", why: "wrong_kind" },
-    { action: "duplicate", why: "wrong_kind" },
     { action: "delete" },
     { action: "properties" },
     { action: "add.roofChimney" },

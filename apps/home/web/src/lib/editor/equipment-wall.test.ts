@@ -111,7 +111,6 @@ test("in Select an inverter picked offers Move and Delete, and neither Rotate no
 
   expect(editor.view.menu?.items).toEqual([
     { action: "move" },
-    { action: "rotate", why: "wrong_kind" },
     { action: "delete" },
     { action: "properties" },
   ]);
