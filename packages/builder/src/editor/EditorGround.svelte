@@ -8,7 +8,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
   import { OBSTACLE_ACTIONS, SURROUNDING_ACTIONS, type Grounding } from "./ground-adding.ts";
-  import { surroundingsOf } from "./garage.ts";
+  import { surroundingsOf } from "./surroundings.ts";
   import { GROUND_WORDS } from "./ground-words.ts";
 
   let {

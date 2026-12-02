@@ -21,7 +21,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::{Clock, Code, Problem, ProblemDetails, Refused, internal};
-use crate::location::{Location, PlantLocation};
+use crate::location::{Location, PlantLocation, Saved};
 use crate::profiles::Fetch;
 
 #[cfg(test)]
@@ -57,14 +57,45 @@ fn locked(slot: &Slot) -> std::sync::MutexGuard<'_, Option<watch::Sender<bool>>>
     slot.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Why a load failed, as the API says it: it changed nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reason {
+    /// No region's service covers the position.
+    NoRegion,
+    /// The service could not be reached.
+    Network,
+    /// The service answered an error.
+    Service,
+    /// The bytes are no image that decodes.
+    Malformed,
+    /// The image is not the size asked for.
+    Size,
+    /// All white: the position is outside the service's extent.
+    Blank,
+    /// The image could not be written.
+    Storage,
+}
+
+impl From<sunreye_site::AerialError> for Reason {
+    fn from(error: sunreye_site::AerialError) -> Self {
+        match error {
+            sunreye_site::AerialError::Service => Self::Service,
+            sunreye_site::AerialError::Malformed => Self::Malformed,
+            sunreye_site::AerialError::Size => Self::Size,
+            sunreye_site::AerialError::Blank => Self::Blank,
+        }
+    }
+}
+
 /// Where the load stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Progress {
     Idle,
     /// Fetching the aerial image.
     Running,
-    /// The last load failed, for a reason code, and changed nothing.
-    Failed(&'static str),
+    /// The last load failed, and changed nothing.
+    Failed(Reason),
 }
 
 /// The site context; clones share one opt-in, one load slot and one folder.
@@ -79,14 +110,6 @@ pub struct SiteContext {
     jobs: Arc<watch::Sender<usize>>,
     /// The side of the square asked for, in metres.
     square: f64,
-}
-
-/// Why no load may begin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LoadRefused {
-    NotOptedIn,
-    /// One load at a time.
-    Running,
 }
 
 /// The one running load: it frees the load slot when dropped, and learns when the admin opts out.
@@ -158,22 +181,13 @@ impl SiteContext {
         self.jobs.subscribe().wait_for(|jobs| *jobs == 0).await.ok();
     }
 
-    /// Begins the one load.
-    ///
-    /// # Errors
-    /// The admin has not opted in, or a load runs.
-    pub fn begin_load(&self) -> Result<Load, LoadRefused> {
-        self.request_position().ok_or(LoadRefused::NotOptedIn)?;
-        self.claim()
-    }
-
     /// Takes the load slot.
-    fn claim(&self) -> Result<Load, LoadRefused> {
+    fn claim(&self) -> Result<Load, Problem> {
         let (cancel, cancelled) = watch::channel(false);
         {
             let mut slot = locked(&self.load);
             if slot.is_some() {
-                return Err(LoadRefused::Running);
+                return Err(BUSY);
             }
             *slot = Some(cancel);
         }
@@ -189,10 +203,10 @@ impl SiteContext {
     /// # Errors
     /// A load runs, the position is off the globe or in no region, or the file cannot be written.
     pub async fn opt_in(&self, position: Location, changed: SystemTime) -> Result<(), Refused> {
-        let load = self.claim().map_err(|_| BUSY)?;
-        let previous = self.location.exact();
+        let load = self.claim()?;
+        let before = self.location.saved();
         self.location.opt_in(position, changed).await?;
-        self.start(load, position, previous, changed);
+        self.start(load, position, Some(before), changed);
         Ok(())
     }
 
@@ -203,18 +217,18 @@ impl SiteContext {
     /// The admin has not opted in, or a load runs.
     pub fn reload(&self, changed: SystemTime) -> Result<(), Refused> {
         let here = self.request_position().ok_or(NOT_OPTED_IN)?;
-        let load = self.claim().map_err(|_| BUSY)?;
-        self.start(load, here, Some(here), changed);
+        let load = self.claim()?;
+        self.start(load, here, None, changed);
         Ok(())
     }
 
     /// Runs `load` for `position` as a background job that outlives the request.
-    fn start(&self, load: Load, position: Location, previous: Option<Location>, at: SystemTime) {
+    fn start(&self, load: Load, position: Location, undo: Option<Saved>, at: SystemTime) {
         self.progress.send_replace(Progress::Running);
         self.jobs.send_modify(|jobs| *jobs += 1);
         let site = self.clone();
         tokio::spawn(async move {
-            site.run(load, position, previous, at).await;
+            site.run(load, position, undo, at).await;
             site.jobs.send_modify(|jobs| *jobs -= 1);
         });
     }
@@ -264,28 +278,22 @@ impl SiteContext {
 
     /// The load job: fetches, reads and stores the image. A load that fails, and was not cancelled,
     /// puts the site back as it was.
-    async fn run(
-        &self,
-        load: Load,
-        position: Location,
-        previous: Option<Location>,
-        at: SystemTime,
-    ) {
+    async fn run(&self, load: Load, position: Location, undo: Option<Saved>, at: SystemTime) {
         let outcome = self.aerial(&load, position, at).await;
         if load.cancelled() {
             return;
         }
         match outcome {
             Ok(()) => {
+                self.location.announce();
                 self.progress.send_replace(Progress::Idle);
             }
             Err(reason) => {
-                tracing::warn!(reason, "the site did not load");
-                let restored = match previous {
-                    // A reload moved nothing: there is nothing to put back.
-                    Some(before) if before == position => Ok(()),
-                    Some(before) => self.location.opt_in(before, at).await.map_err(|_| ()),
-                    None => self.location.opt_out(at).await.map_err(|_| ()),
+                tracing::warn!(?reason, "the site did not load");
+                // A reload moved nothing: there is nothing to put back.
+                let restored = match undo {
+                    Some(saved) => self.location.restore(saved, at).await.map_err(|_| ()),
+                    None => Ok(()),
                 };
                 if restored.is_err() {
                     tracing::error!("the site's previous position could not be restored");
@@ -296,21 +304,16 @@ impl SiteContext {
     }
 
     /// The aerial image of the square round `position`, stored; or the reason it was not.
-    async fn aerial(
-        &self,
-        load: &Load,
-        position: Location,
-        at: SystemTime,
-    ) -> Result<(), &'static str> {
-        let region =
-            sunreye_site::region_at(position.latitude, position.longitude).ok_or("no-region")?;
+    async fn aerial(&self, load: &Load, position: Location, at: SystemTime) -> Result<(), Reason> {
+        let region = sunreye_site::region_at(position.latitude, position.longitude)
+            .ok_or(Reason::NoRegion)?;
         let request = region.aerial_request(position.latitude, position.longitude, self.square);
         let fetch = Arc::clone(&self.fetch);
         let url = request.url.clone();
         let body = tokio::task::spawn_blocking(move || fetch.get(&url))
             .await
-            .map_err(|_| "network")?
-            .map_err(|_| "network")?;
+            .map_err(|_| Reason::Network)?
+            .map_err(|_| Reason::Network)?;
         if load.cancelled() {
             return Ok(());
         }
@@ -318,16 +321,14 @@ impl SiteContext {
         let cancel = load.cancel.clone();
         let source = region.aerial;
         tokio::task::spawn_blocking(move || {
-            let image = request
-                .read(&body)
-                .map_err(sunreye_site::AerialError::code)?;
+            let image = request.read(&body).map_err(Reason::from)?;
             files
                 .store(&image, &source, at, || *cancel.borrow())
                 .map(drop)
-                .map_err(|_| "storage")
+                .map_err(|_| Reason::Storage)
         })
         .await
-        .map_err(|_| "storage")?
+        .map_err(|_| Reason::Storage)?
     }
 
     /// The site routes: the admin's opt-in, and the image every role sees.
@@ -338,6 +339,7 @@ impl SiteContext {
             .routes(routes!(reload_route))
             .routes(routes!(aerial_image))
             .routes(routes!(aerial_frame))
+            .routes(routes!(outlines))
     }
 }
 
@@ -349,10 +351,9 @@ pub struct LoadState {
     /// What a running load is on: `aerial`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stage: Option<&'static str>,
-    /// Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or
-    /// `storage`; it changed nothing.
+    /// Why the last load failed; it changed nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<&'static str>,
+    pub reason: Option<Reason>,
 }
 
 /// Where the site context stands.
@@ -395,10 +396,7 @@ impl SiteContext {
         };
         Ok(Site {
             opted_in: self.request_position().is_some(),
-            regions: sunreye_site::REGIONS
-                .iter()
-                .map(|region| region.name.to_owned())
-                .collect(),
+            regions: sunreye_site::region_names(),
             load,
             loaded_at: meta.map(|meta| {
                 crate::api::rfc3339(
@@ -483,14 +481,12 @@ async fn reload_route(State((site, clock)): Routed) -> Result<Json<Site>, Refuse
     Ok(Json(site.status().await?))
 }
 
-type Imaged = State<(SiteContext, Clock)>;
-
 /// The stored aerial image, a JPEG as the state's service made it; every role reads it.
 #[utoipa::path(get, path = "/api/v1/site/aerial", responses(
     (status = 200, body = Vec<u8>, content_type = "image/jpeg"),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
 ))]
-async fn aerial_image(State((site, _)): Imaged) -> Response {
+async fn aerial_image(State((site, _)): Routed) -> Response {
     let files = site.files.clone();
     match tokio::task::spawn_blocking(move || files.image()).await {
         Ok(Some((_, bytes))) => {
@@ -506,10 +502,71 @@ async fn aerial_image(State((site, _)): Imaged) -> Response {
     (status = 200, body = AerialFrame),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
 ))]
-async fn aerial_frame(State((site, _)): Imaged) -> Result<Json<AerialFrame>, Problem> {
+async fn aerial_frame(State((site, _)): Routed) -> Result<Json<AerialFrame>, Problem> {
     let files = site.files.clone();
     let meta = tokio::task::spawn_blocking(move || files.meta())
         .await
         .map_err(internal)?;
     meta.map(AerialFrame::from).map(Json).ok_or(NONE)
+}
+
+/// Whose data each region's outline is, which Home ships: credited whether a site is loaded or
+/// not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlineCredit {
+    pub region: String,
+    pub credit: String,
+    pub licence: String,
+    pub licence_url: String,
+}
+
+/// Whose data the region outlines are; every role reads it.
+#[utoipa::path(get, path = "/api/v1/site/outlines", responses(
+    (status = 200, body = Vec<OutlineCredit>),
+))]
+async fn outlines() -> Json<Vec<OutlineCredit>> {
+    Json(
+        sunreye_site::REGIONS
+            .iter()
+            .map(|region| OutlineCredit {
+                region: region.name.to_owned(),
+                credit: region.outline_source.credit.to_owned(),
+                licence: region.outline_source.licence.to_owned(),
+                licence_url: region.outline_source.licence_url.to_owned(),
+            })
+            .collect(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Reason;
+
+    #[test]
+    fn each_reason_goes_to_the_wire_as_its_kebab_case_name() {
+        let wire = [
+            Reason::NoRegion,
+            Reason::Network,
+            Reason::Service,
+            Reason::Malformed,
+            Reason::Size,
+            Reason::Blank,
+            Reason::Storage,
+        ]
+        .map(|reason| serde_json::to_value(reason).unwrap());
+
+        assert_eq!(
+            wire,
+            [
+                "no-region",
+                "network",
+                "service",
+                "malformed",
+                "size",
+                "blank",
+                "storage"
+            ]
+        );
+    }
 }

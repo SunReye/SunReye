@@ -38,6 +38,10 @@ const VALUE: Problem = Problem {
     status: StatusCode::UNPROCESSABLE_ENTITY,
     code: Code::LocationValue,
 };
+const OPTED_IN: Problem = Problem {
+    status: StatusCode::CONFLICT,
+    code: Code::SiteOptedIn,
+};
 const NO_REGION: Problem = Problem {
     status: StatusCode::UNPROCESSABLE_ENTITY,
     code: Code::SiteNoRegion,
@@ -78,6 +82,10 @@ struct Stored {
     /// The admin opted in to the site context (ADR 33), so the position is not rounded.
     exact: bool,
 }
+
+/// What the `location` table held, to be put back where a load that began from it fails.
+#[derive(Debug, Clone, Copy)]
+pub struct Saved(Option<Stored>);
 
 /// The location feature module; clones share one location.
 ///
@@ -126,27 +134,31 @@ impl PlantLocation {
             .and_then(|stored| stored.exact.then_some(stored.position))
     }
 
-    /// Sets the location at `changed`: rounded to 0.01°, or as typed, in a region, while opted in.
+    /// Sets the location at `changed`, rounded to 0.01°. While the admin is opted in it is the
+    /// site context's: the same position (as typed or rounded) changes nothing and answers the
+    /// exact one, another is refused.
     ///
     /// # Errors
-    /// A coordinate off the globe, a position no region covers while opted in, or the file
+    /// A coordinate off the globe, a position other than the one held while opted in, or the file
     /// cannot be written.
     pub async fn set(&self, location: Location, changed: SystemTime) -> Result<Location, Refused> {
         on_globe(location)?;
-        let exact = self.exact().is_some();
-        if exact {
-            in_a_region(location)?;
+        if let Some(held) = self.exact() {
+            if location.rounded() != held.rounded() {
+                return Err(OPTED_IN.into());
+            }
+            return Ok(held);
         }
-        let kept = if exact { location } else { location.rounded() };
+        let kept = location.rounded();
         self.store(
             Stored {
                 position: kept,
-                exact,
+                exact: false,
             },
             changed,
         )
         .await?;
-        self.current.send_replace(Some(kept.rounded()));
+        self.current.send_replace(Some(kept));
         Ok(kept)
     }
 
@@ -162,8 +174,40 @@ impl PlantLocation {
             exact: true,
         };
         self.store(stored, changed).await?;
-        self.follow(location);
         Ok(())
+    }
+
+    /// What the table holds now.
+    #[must_use]
+    pub fn saved(&self) -> Saved {
+        Saved(*self.stored.borrow())
+    }
+
+    /// Lets the followers of the rounded location know the stored one, once what it is for has
+    /// worked: an exact position is stored before its load, and nothing follows it until then.
+    pub fn announce(&self) {
+        let stored = *self.stored.borrow();
+        if let Some(stored) = stored {
+            self.follow(stored.position);
+        }
+    }
+
+    /// Puts back what the table held, at `changed`: a position stored and rounded as it was, or
+    /// none. The exact positions the attempt left in the change log are dropped with it.
+    ///
+    /// # Errors
+    /// The file cannot be written.
+    pub async fn restore(&self, saved: Saved, changed: SystemTime) -> Result<(), Problem> {
+        let Saved(held) = saved;
+        let Some(held) = held else {
+            self.database
+                .run(move |db| forget(db, changed))
+                .await
+                .map_err(internal)?;
+            self.stored.send_replace(None);
+            return Ok(());
+        };
+        self.store(held, changed).await
     }
 
     /// Rounds the stored location again at `changed`, if it is exact.
@@ -227,12 +271,27 @@ fn in_a_region(location: Location) -> Result<(), Refused> {
         return Ok(());
     }
     Err(Refused {
-        regions: sunreye_site::REGIONS
-            .iter()
-            .map(|region| region.name.to_owned())
-            .collect(),
+        regions: sunreye_site::region_names(),
         ..Refused::from(NO_REGION)
     })
+}
+
+/// Removes the row, with its entry in the log, and the exact positions the log holds.
+fn forget(db: &Connection, changed: SystemTime) -> rusqlite::Result<()> {
+    let tx = db.unchecked_transaction()?;
+    drop_exact_positions(&tx)?;
+    tx.execute("DELETE FROM location", [])?;
+    let entry = Entry {
+        subject: Subject::Location,
+        id: 0,
+        action: Action::Remove,
+        state: None,
+        actor: ACTOR,
+        changed,
+        applies_from: changed,
+    };
+    changes::append(&tx, &entry)?;
+    tx.commit()
 }
 
 fn read(db: &Connection) -> rusqlite::Result<Option<Stored>> {
@@ -283,23 +342,9 @@ fn write(db: &Connection, stored: Stored, changed: SystemTime) -> rusqlite::Resu
 /// Opting out takes the exact position out of Home (ADR 33): every log entry whose position is
 /// not its own rounding keeps that a change happened and loses the coordinates.
 fn drop_exact_positions(db: &Connection) -> rusqlite::Result<()> {
-    let mut states = db
-        .prepare("SELECT id, state FROM change WHERE subject = 'location' AND state IS NOT NULL")?;
-    let exact: Vec<i64> = states
-        .query_map([], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?
-        .into_iter()
-        .filter(|(_, state)| {
-            serde_json::from_str::<Location>(state).is_ok_and(|at| at != at.rounded())
-        })
-        .map(|(id, _)| id)
-        .collect();
-    for id in exact {
-        db.execute("UPDATE change SET state = NULL WHERE id = ?1", [id])?;
-    }
-    Ok(())
+    changes::drop_states(db, Subject::Location, |state| {
+        serde_json::from_value::<Location>(state.clone()).is_ok_and(|at| at != at.rounded())
+    })
 }
 
 type LocationState = State<(PlantLocation, Clock)>;
@@ -313,8 +358,9 @@ async fn location(State((location, _)): LocationState) -> Result<Json<Location>,
     location.position().map(Json).ok_or(NONE)
 }
 
-/// Sets the plant's location, stored to 0.01° unless the admin opted in to the site context; the
-/// weather and solar forecasts follow at once, at the rounded one.
+/// Sets the plant's location, stored to 0.01°; the weather and solar forecasts follow at once. While
+/// the admin is opted in to the site context the position is its own: the same one changes nothing
+/// and is answered exact, another is refused `site.opted-in`.
 #[utoipa::path(put, path = "/api/v1/location", request_body = Location, responses(
     (status = 200, body = Location),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),

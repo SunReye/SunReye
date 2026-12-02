@@ -87,15 +87,20 @@ pub fn from_utm(zone: u8, easting: f64, northing: f64) -> (f64, f64) {
     (phi.to_degrees(), lambda.to_degrees())
 }
 
+/// `(latitude in radians, prime vertical radius, meridian radius)` at `latitude` degrees.
+fn radii(latitude: f64) -> (f64, f64, f64) {
+    let e2 = FLATTENING * (2.0 - FLATTENING);
+    let phi = latitude.to_radians();
+    let w = (1.0 - e2 * phi.sin().powi(2)).sqrt();
+
+    (phi, A / w, A * (1.0 - e2) / w.powi(3))
+}
+
 /// Metres east and north of `origin` to `point`, both `(latitude, longitude)` in degrees, by the
 /// ellipsoid's radii of curvature at the origin: within a few millimetres over a kilometre.
 #[must_use]
 pub fn offset(origin: (f64, f64), point: (f64, f64)) -> (f64, f64) {
-    let e2 = FLATTENING * (2.0 - FLATTENING);
-    let phi = origin.0.to_radians();
-    let w = (1.0 - e2 * phi.sin().powi(2)).sqrt();
-    let prime = A / w;
-    let meridian = A * (1.0 - e2) / w.powi(3);
+    let (phi, prime, meridian) = radii(origin.0);
     (
         (point.1 - origin.1).to_radians() * phi.cos() * prime,
         (point.0 - origin.0).to_radians() * meridian,
@@ -106,11 +111,7 @@ pub fn offset(origin: (f64, f64), point: (f64, f64)) -> (f64, f64) {
 /// inverse of [`offset`].
 #[must_use]
 pub fn displaced(origin: (f64, f64), east: f64, north: f64) -> (f64, f64) {
-    let e2 = FLATTENING * (2.0 - FLATTENING);
-    let phi = origin.0.to_radians();
-    let w = (1.0 - e2 * phi.sin().powi(2)).sqrt();
-    let prime = A / w;
-    let meridian = A * (1.0 - e2) / w.powi(3);
+    let (phi, prime, meridian) = radii(origin.0);
     (
         origin.0 + (north / meridian).to_degrees(),
         origin.1 + (east / (prime * phi.cos())).to_degrees(),
