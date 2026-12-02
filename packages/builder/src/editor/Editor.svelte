@@ -153,6 +153,9 @@
   /** The inspector sheet is pulled up. */
   let open = $state(false);
 
+  /** The next click on a canvas is "My house is here" (ADR 33). */
+  let placing = $state(false);
+
   /** The rail and the lower zones show unless a pulled-up sheet takes their place. */
   const lower = $derived(!(layout.sheeted && open));
 
@@ -292,6 +295,11 @@
     if (taken === true) event.preventDefault();
   }
 
+  /** What the view bar in the zones asks of the first canvas. */
+  function lookFirst(asked: Parameters<Editor["look"]>[0]) {
+    editor?.look(asked);
+  }
+
   /** A key let go; leaving the window lets go of Space too. */
   function released(key: string) {
     editor?.keyUp({ key, modifiers: { shift: false, ctrl: false, alt: false, meta: false } });
@@ -324,22 +332,24 @@
         ontype={type}
         onescape={escape}
         aerial={under.underlay}
+        bind:placing
         onlook={(asked) => {
           editor?.look(asked, name);
         }}
       />
     {/each}
-    {#if view !== undefined}
-      {#if lower}
-        <EditorRail {view} touch={layout.touch} onact={act} />
-      {/if}
+    {#if view !== undefined && lower}
+      <EditorRail {view} touch={layout.touch} onact={act} />
       <EditorZones
         {view}
-        {lower}
         sighted={legended}
         note={mapNote}
         both={cameras === "both"}
+        canvas={canvases[0]}
+        aerial={under.underlay}
+        bind:placing
         onact={act}
+        onlook={lookFirst}
         ontime={(asked) => {
           editor?.time(asked);
         }}

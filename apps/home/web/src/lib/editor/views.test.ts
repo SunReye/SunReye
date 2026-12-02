@@ -74,6 +74,20 @@ test("in Select the presets are the 3D camera's: north, east, south, west, top a
   ]);
 });
 
+test("in Select the compass flies the 3D camera north up, keeping how steeply it looks down", () => {
+  const { editor, later } = bench();
+
+  editor.look("east");
+  later(600);
+  editor.look("northUp");
+  later(600);
+
+  // Stood south of the house, looking north: north is up the screen.
+  expect(editor.view.camera.azimuth).toBe(0);
+  expect(editor.view.camera.elevation).toBe(0);
+  expect(editor.view.camera.target).toEqual(OPENING.target);
+});
+
 /** A detached house (10 × 8 m) turned 30° clockwise about its north-west corner at -5, -4. */
 function turnedHouse(): string {
   const { engine } = bench();
