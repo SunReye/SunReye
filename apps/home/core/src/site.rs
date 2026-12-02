@@ -460,14 +460,12 @@ async fn reload_route(State((site, clock)): Routed) -> Result<Json<Site>, Refuse
     Ok(Json(site.status().await?))
 }
 
-type Imaged = State<(SiteContext, Clock)>;
-
 /// The stored aerial image, a JPEG as the state's service made it; every role reads it.
 #[utoipa::path(get, path = "/api/v1/site/aerial", responses(
     (status = 200, body = Vec<u8>, content_type = "image/jpeg"),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
 ))]
-async fn aerial_image(State((site, _)): Imaged) -> Response {
+async fn aerial_image(State((site, _)): Routed) -> Response {
     let files = site.files.clone();
     match tokio::task::spawn_blocking(move || files.image()).await {
         Ok(Some((_, bytes))) => {
@@ -483,7 +481,7 @@ async fn aerial_image(State((site, _)): Imaged) -> Response {
     (status = 200, body = AerialFrame),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
 ))]
-async fn aerial_frame(State((site, _)): Imaged) -> Result<Json<AerialFrame>, Problem> {
+async fn aerial_frame(State((site, _)): Routed) -> Result<Json<AerialFrame>, Problem> {
     let files = site.files.clone();
     let meta = tokio::task::spawn_blocking(move || files.meta())
         .await
