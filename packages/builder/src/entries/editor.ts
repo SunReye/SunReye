@@ -4,7 +4,7 @@
 
 export { default as Editor } from "../editor/Editor.svelte";
 
-export { fetchWasm } from "../editor/wasm.ts";
+export { fetchModule, fetchWasm } from "../editor/wasm.ts";
 
 export { BUILDER_SIZE } from "../editor/size.ts";
 

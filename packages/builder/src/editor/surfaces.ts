@@ -107,6 +107,7 @@ export class Surfaces {
     this.adding = new Offers({
       ...reach,
       equipping: reach.levels?.equipment === undefined ? undefined : () => this.#drill("equipment"),
+      editing: () => edits(picks.filter),
     });
     this.listing = new Listing(picks, reach.running, {
       engine,
@@ -144,9 +145,9 @@ export class Surfaces {
   offers(surfaced: Surfaced): boolean {
     if (surfaced === "restore" || surfaced === "decline") return this.session.shown.restore;
 
-    if (isStart(surfaced)) return this.#shown.templates && edits(this.#reach.picks.filter);
+    if (isStart(surfaced)) return this.#shown.templates;
 
-    if (isOffered(surfaced)) return edits(this.#reach.picks.filter) && this.adding.offers(surfaced);
+    if (isOffered(surfaced)) return this.adding.offers(surfaced);
 
     if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
 
@@ -198,12 +199,10 @@ export class Surfaces {
 
   /** A value entered: the day, the laying, or an element's number as one undo step. */
   enter(entry: Entry): void {
-    // The day a Save applies from is no edit; a filter that only shows takes no other value.
-    if ("day" in entry || !edits(this.#reach.picks.filter)) {
-      if ("day" in entry) this.session.day(entry.day);
+    // A filter that edits nothing takes no value but the day a Save applies from, no edit itself.
+    if ("day" in entry) this.session.day(entry.day);
 
-      return;
-    }
+    if ("day" in entry || !edits(this.#reach.picks.filter)) return;
 
     if ("laying" in entry) {
       this.adding.lay(entry.laying);
@@ -263,7 +262,7 @@ export class Surfaces {
 
     return {
       ...this.#saving,
-      templates: this.#templates && this.session.untouched,
+      templates: this.#templates && this.session.untouched && edits(this.#reach.picks.filter),
       dormers: this.adding.dormers,
       openings: this.adding.openings,
       roofItems: this.adding.roofItems,

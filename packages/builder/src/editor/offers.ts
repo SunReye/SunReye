@@ -51,6 +51,8 @@ export const isOffered = (action: string): action is Offered =>
  * the screen's middle is where an obstacle from the add list goes too. */
 export interface Offering extends Equipments {
   readonly engine: Readonly<Engine>;
+  /** The filter in force edits: where it does not, nothing is offered (ADR 31). */
+  readonly editing: () => boolean;
 }
 
 export class Offers {
@@ -129,6 +131,8 @@ export class Offers {
 
   offers(offered: Offered): boolean {
     const { shown } = this.#reach.picks;
+
+    if (!this.#reach.editing()) return false;
 
     if (isAddingRoofItem(offered)) return this.#roofItemOffered(offered);
 

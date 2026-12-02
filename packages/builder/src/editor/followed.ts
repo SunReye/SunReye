@@ -12,7 +12,7 @@ import { observed, type Call } from "./observed.ts";
 export type Handle = Pick<Results, "run" | "at" | "end" | "listen">;
 
 /** What of the service the editor's steps tell. */
-export type Follower = Pick<Results, "scene" | "editing">;
+type Follower = Pick<Results, "scene" | "editing">;
 
 /** The calls that take a step, or end a drag, which shows the scene as it stands again. */
 const STEPS: ReadonlySet<Call["name"]> = new Set([
@@ -71,7 +71,7 @@ class Sender {
 }
 
 /** `engine`, telling `results` each step's scene once `idle` runs and each drag. */
-export function followed(
+function followed(
   engine: Readonly<Engine>,
   results: Follower,
   idle: (then: () => void) => void,

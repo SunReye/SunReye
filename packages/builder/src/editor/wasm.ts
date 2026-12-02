@@ -9,3 +9,17 @@ export async function fetchWasm(): Promise<WebAssembly.Exports> {
 
   return instance.exports;
 }
+
+/** The artifact compiled once, instantiated for the page's engines, with its bytes: the page's
+ * results Workers take the compiled module, and their kept layers are keyed by the bytes. */
+export async function fetchModule(): Promise<{
+  readonly exports: WebAssembly.Exports;
+  readonly module: WebAssembly.Module;
+  readonly bytes: Uint8Array<ArrayBuffer>;
+}> {
+  const bytes = new Uint8Array(await (await fetch(wasm)).arrayBuffer());
+  const module = await WebAssembly.compile(bytes);
+  const { exports } = await WebAssembly.instantiate(module);
+
+  return { exports, module, bytes };
+}

@@ -6,7 +6,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the engine and the WASM are driven. */
 import type { Engine, Instant, YearRun } from "../../../../../packages/scene/index.js";
 import type { Channel } from "../../../../../packages/builder/src/results/pool.ts";
-import { Results, type Clock } from "../../../../../packages/builder/src/entries/results.ts";
+import { Results, type Timers } from "../../../../../packages/builder/src/entries/results.ts";
 import type { Row } from "./page.ts";
 
 export interface ColdSession {
@@ -41,7 +41,7 @@ const noon = ({ latitude, longitude }: YearRun): Instant => ({
 });
 
 /** No pause before a year's run. */
-const clock: Clock = {
+const clock: Timers = {
   after: (_, then) => {
     const timer = setTimeout(then, 0);
 

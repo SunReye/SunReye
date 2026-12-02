@@ -22,21 +22,21 @@ import type { Layers } from "./store.ts";
 import { ALONE, Table } from "./table.ts";
 
 /** Time as the service reads it. */
-export interface Clock {
+export interface Timers {
   /** Runs `then` once `ms` have passed; what it answers stops it first. */
   readonly after: (ms: number, then: () => void) => () => void;
 }
 
 /** An answer as last given, and whether an edit has come since. */
-export interface Shown<Value> {
+export interface Answered<Value> {
   readonly answer: Value | Refused;
   readonly stale: boolean;
 }
 
 export interface State {
-  readonly instant?: Shown<Powered>;
-  readonly year?: Shown<YearResults>;
-  readonly maps?: Shown<Maps>;
+  readonly instant?: Answered<Powered>;
+  readonly year?: Answered<YearResults>;
+  readonly maps?: Answered<Maps>;
   /** A year's run or the maps under way. */
   readonly running: boolean;
   /** What a Worker threw, until the next run. */
@@ -54,7 +54,7 @@ export interface Options {
     parts: readonly YearPart[],
     warranty?: YearRun["warranty"],
   ) => YearResults | Refused;
-  readonly clock: Clock;
+  readonly clock: Timers;
   /** How long edits pause before a year's run, in ms. */
   readonly pause: number;
   /** Where the Workers' layers are kept between sessions; none keeps nothing (IndexedDB absent). */

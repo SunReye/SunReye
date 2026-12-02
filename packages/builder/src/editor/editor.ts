@@ -1,7 +1,7 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
-import { assembled, deskOf } from "./assembly.ts";
+import { assembled, deskOf, type Workings } from "./assembly.ts";
 import { following, type Following, type Handle } from "./followed.ts";
 import {
   chordOf,
@@ -29,7 +29,7 @@ export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Unke
 export type Run = Parameters<Handle["run"]>[0];
 
 export class Editor {
-  readonly #parts: ReturnType<typeof assembled>;
+  readonly #parts: Workings;
   readonly #published: Published;
   readonly #pointing: Pointing;
   readonly #results: Following["results"];
