@@ -31,6 +31,7 @@ export interface Workings {
   readonly modes: () => readonly Mode[];
   /** Chooses `mode`, made anew. */
   readonly choose: (mode: Mode) => void;
-  /** A double click on an object: enters Edit shape. */
-  readonly enter: () => void;
+  /** A double click on an object on canvas `name`: the roof view of a roof face, or of the face a module lies on, opens, else Edit shape
+   * is entered. */
+  readonly enter: (name: string) => void;
 }

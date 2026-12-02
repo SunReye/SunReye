@@ -162,6 +162,36 @@ export function placesOf(
   };
 }
 
+/** What the shell carries only where it applies: the selection's, the Fill face the add list
+ * offers, the numbers measured and the level. */
+export function presentOf(
+  engine: Pick<Engine, "keptFree" | "read">,
+  { inspected, elements, unkept }: Pick<Held, "inspected" | "elements" | "unkept">,
+  { fill, measured, level }: Pick<Held, "fill" | "measured" | "level">,
+): Partial<Shell> {
+  const kept = keptOf(engine, inspected);
+  const restring = restringOf(engine, inspected, elements);
+
+  return {
+    ...(fill !== undefined && { fill }),
+    ...(restring !== undefined && { restring }),
+    ...placesOf(engine, elements, unkept, inspected),
+    ...(measured !== undefined && { measured }),
+    ...(kept !== undefined && { keptFree: kept }),
+    ...(level !== undefined && { level }),
+  };
+}
+
+/** What the shell is made of: the selection, the scene's elements and the day's Save. */
+interface Held {
+  readonly inspected: readonly Inspected[];
+  readonly elements: readonly Element[];
+  readonly unkept: Unkept | undefined;
+  readonly fill: Shell["fill"] | undefined;
+  readonly measured: Measured | undefined;
+  readonly level: Level | undefined;
+}
+
 /** `ids` with the modules of the rack fields among them: a Save names a rack field, not its
  * modules, and they are counted where it stands (ADR 35 *Racks*). */
 const heldIn = (elements: readonly Element[], ids: readonly Id[]): readonly Id[] => [

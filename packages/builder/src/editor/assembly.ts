@@ -53,6 +53,7 @@ export function assembled(
     },
     inForce,
     running: () => drag.running,
+    mode: own.mode,
     middle: () => views.middle(),
   });
 

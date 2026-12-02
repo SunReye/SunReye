@@ -2,6 +2,7 @@
 // first; what they leave goes to the mode, the right button and a long press open the menu, a
 // double click enters Edit shape. The press's meanings are `presses.ts`'.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's parts, driven in place. */
+import type { Item } from "./menu.ts";
 import { ENTERING } from "./modes.ts";
 import type { Desk, Pointed, PointerInput } from "./mode.ts";
 import type { Toggle } from "./keys.ts";
@@ -99,7 +100,7 @@ export class Pointing {
     if (menu) this.#open({ ...pointed, button: 2 }, canvas);
     this.#presses.watch(pointed, drag.running);
 
-    if (this.#presses.doubled(pointed, drag.running) && ENTERING.includes(mode())) enter();
+    if (this.#presses.doubled(pointed, drag.running) && ENTERING.includes(mode())) enter(canvas);
   }
 
   /** The right button let go where it was pressed opens the menu. */
@@ -120,9 +121,14 @@ export class Pointing {
       return;
     }
 
-    const more = [...surfaces.menu(pointed.ray), ...views.menu(canvas, pointed.ray)];
+    // Read once the click has picked and the level followed: the modes and what is added are the
+    // landed level's.
+    const more = (): readonly Item[] => [
+      ...surfaces.adding.menu(pointed.ray),
+      ...views.menu(canvas, pointed.ray),
+    ];
 
-    picks.menu(pointed.ray, pointed.pixel, modes(), more);
+    picks.menu(pointed.ray, pointed.pixel, modes, more);
     chosen().forget?.();
   }
 }

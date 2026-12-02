@@ -151,14 +151,14 @@ test("in Select in Module a right click on a roof selects its face and offers it
   ]);
 });
 
-test("in Select in Verdrahtung a right click on a wall offers nothing and keeps the wall spot", () => {
+test("in Select in Verdrahtung a right click on a wall picks its part, lands on Buildings and keeps the wall spot", () => {
   const { editor } = bench(twoHouses());
 
   editor.filter("verdrahtung");
   clickAt(editor, A_WALL, RIGHT);
 
-  expect(editor.view.selection).toEqual([]);
-  expect(editor.view.menu).toBeUndefined();
+  expect(editor.view).toMatchObject({ level: "buildings", filter: "dach", selection: [A.part] });
+  expect(editor.view.menu).toBeDefined();
   expect(editor.view.wallSpot).toMatchObject({ part: A.part, wall: 7 });
 });
 

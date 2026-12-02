@@ -157,14 +157,15 @@ export interface Desk {
   readonly take: (picked: readonly Picked[]) => void;
   /** Chooses `mode`, made anew: this mode is left. */
   readonly choose: (mode: Mode) => void;
-  /** Selects what `ray` strikes, as the filter lets pick it; `adding` adds it or takes it out. */
+  /** Selects what `ray` strikes: the frontmost object where the mode's click crosses levels
+   * (ADR 31), else what the filter lets pick; `adding` adds it or takes it out. */
   readonly click: (ray: Ray, adding: boolean) => void;
   /** Selects roof face `face` and shows its roof view (ADR 32). */
   readonly face: (face: Id) => void;
   /** Adds what shows wholly inside `box` to the selection. */
   readonly box: (box: Box) => void;
   /** Outlines faintly what `ray` would pick, a mouse's or a pen's; nothing without one. */
-  readonly hover: (ray: Ray | undefined) => void;
+  readonly hover: (ray: Ray | undefined, at: Pixel) => void;
   readonly selection: readonly Id[];
   /** The railing side selected alone: a balcony and its side; none otherwise. */
   readonly railing: Railing | undefined;
