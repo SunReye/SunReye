@@ -8,7 +8,17 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { BUILDER_SIZE } from "./size.ts";
-  import type { Action, Editor, Entry, Look, Opening, View } from "./editor.ts";
+  import type {
+    Action,
+    Editor,
+    Entry,
+    Look,
+    MapFeed,
+    MapNote,
+    Opening,
+    Sighted,
+    View,
+  } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
   import EditorRail from "./EditorRail.svelte";
@@ -31,6 +41,8 @@
     microInverters,
     devices,
     plant,
+    maps,
+    mapNote,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -57,6 +69,11 @@
     devices?: Opening["devices"];
     /** The plant's devices with the kinds of equipment each is, which the Equipment level hangs. */
     plant?: Opening["plant"];
+    /** The page's results, whose irradiance maps a filter with `map` set draws on the roof and
+     * shows a legend for (ADR 37). None draws none, as for a viewer, who asks for no map. */
+    maps?: MapFeed;
+    /** Why there is no map yet, where the host knows it: it shows beside the legend's place. */
+    mapNote?: MapNote | undefined;
   } = $props();
 
   // A car place's inspector reads it where it shows.
@@ -80,6 +97,10 @@
 
   /** The canvas last pressed: the menu and the box show over it. */
   let pressed = $state<string>();
+
+  /** The irradiance maps as shown, and whether the filter in force draws them. */
+  let sighted = $state.raw<Sighted>();
+  const mapped = $derived(filters.some(({ name, map }) => name === view?.filter && map === true));
 
   /** The inspector sheet is pulled up. */
   let open = $state(false);
@@ -105,9 +126,13 @@
    * again must not open the scene anew over unsaved edits.
    */
   function mount(frame: HTMLElement) {
-    const opening = untrack(() => ({ wasm, store, filters, stored, cameras }));
+    const opening = untrack(() => ({ wasm, store, filters, stored, cameras, maps }));
 
-    const { editor: made, stop } = mounted([...frame.querySelectorAll("canvas")], {
+    const {
+      editor: made,
+      sight,
+      stop,
+    } = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
       store: opening.store,
       filters: opening.filters,
@@ -116,10 +141,17 @@
       kept: `sunreye.editor.views.${opening.cameras}`,
       draft: "sunreye.editor.draft",
       zones: zones(),
+      ...(opening.maps !== undefined && { maps: opening.maps }),
       pressed: (name) => {
         pressed = name;
       },
       ...(opening.stored !== undefined && { document: opening.stored }),
+    });
+
+    sighted = sight.state;
+
+    const unsight = sight.listen((next) => {
+      sighted = next;
     });
 
     const unsubscribe = made.subscribe((next) => {
@@ -136,6 +168,7 @@
 
     return () => {
       unsubscribe();
+      unsight();
       stop();
     };
   }
@@ -244,7 +277,13 @@
       {#if lower}
         <EditorRail {view} touch={layout.touch} onact={act} />
       {/if}
-      <EditorZones {view} {lower} onact={act} />
+      <EditorZones
+        {view}
+        {lower}
+        sighted={mapped && (maps !== undefined || mapNote !== undefined) ? sighted : undefined}
+        note={mapNote}
+        onact={act}
+      />
     {/if}
   </div>
   {#if view !== undefined}

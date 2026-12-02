@@ -25,6 +25,8 @@ import type { Workings } from "./workings.ts";
 
 export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Unkept, View };
 
+export type { MapFeed, MapNote, Sighted } from "../maps/sight.ts";
+
 export class Editor {
   readonly #parts: Workings;
   readonly #published: Published;

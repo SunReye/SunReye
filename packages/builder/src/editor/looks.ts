@@ -21,6 +21,8 @@ export type Look = {
   readonly face?: Id;
   readonly keptFree?: readonly Triangle[];
   readonly mode?: Mode;
+  /** The filter in force shows the irradiance maps (ADR 37, #1001). */
+  readonly mapped?: boolean;
   /** The Strings level: in Wire each string's and AC circuit's modules are tinted and its wiring
    * order drawn. */
   readonly wiring?: Wired | undefined;

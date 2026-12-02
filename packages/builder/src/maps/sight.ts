@@ -30,6 +30,12 @@ export interface Sighted {
   readonly reading: Reading | undefined;
 }
 
+/** Why a roof has no map, as the host knows it: no location, with where it is set, or the typical
+ * year still being made or not to be had (ADR 37). */
+export type MapNote =
+  | { readonly kind: "location"; readonly href: string }
+  | { readonly kind: "pending" | "archive" };
+
 export type Listener = (state: Sighted) => void;
 
 type Ray = Parameters<typeof readingAt>[2];

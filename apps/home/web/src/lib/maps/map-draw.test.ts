@@ -114,7 +114,7 @@ test("a face's map is drawn on its own triangles, a hair over the roof", () => {
       const own = [roof.getX(at), roof.getY(at), roof.getZ(at)];
 
       for (const [axis, offset] of normal.entries())
-        expect(lifted[axis]).toBeCloseTo((own[axis] ?? 0) + offset * 0.01, 5);
+        expect(lifted[axis] ?? 0).toBeCloseTo((own[axis] ?? 0) + offset * 0.01, 5);
 
       // The texture's corners are the grid's: the whole face lies inside it.
       expect(uv.getX(at)).toBeGreaterThanOrEqual(-1e-6);
@@ -133,10 +133,9 @@ test("the texture holds the face's samples in the ramp, read honestly, one texel
 
   const face = maps.faces[0];
   const texture = textureOf(draw, face?.id ?? 0);
-  const { data } = texture.image;
+  const data = texture.image.data ?? new Uint8Array();
 
-  expect(texture.image.width).toBe(face?.columns);
-  expect(texture.image.height).toBe(face?.rows);
+  expect(data.length).toBe((face?.columns ?? 0) * (face?.rows ?? 0) * 4);
   expect(texture.magFilter).toBe(NearestFilter);
   expect(texture.colorSpace).toBe(SRGBColorSpace);
 
@@ -158,7 +157,7 @@ test("a map is drawn again only where it, or the scale, changed", () => {
 
   draw.show({ maps, scale, stale: true }, model.solids);
 
-  for (const [at, mesh] of [...draw.faces.values()].entries()) expect(mesh).toBe(before[at]);
+  expect([...draw.faces.values()].every((mesh, at) => mesh === before[at])).toBe(true);
 
   // One face gone: the other keeps its mesh, the gone one's texture is freed.
   const [south, north] = [11, 12];

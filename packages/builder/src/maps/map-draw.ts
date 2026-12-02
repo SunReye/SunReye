@@ -191,7 +191,9 @@ export class MapDraw {
 
     if (drawn !== undefined) this.#free(map.id);
 
-    const built = roof && meshOf(map, scale, stale, roof.geometry);
+    if (roof === undefined) return;
+
+    const built = meshOf(map, scale, stale, roof.geometry);
 
     if (built === undefined) return;
 

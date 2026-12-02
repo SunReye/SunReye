@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
+import { Sight, type MapFeed } from "../maps/sight.ts";
 import type { Zones } from "./camera.ts";
 import { Editor, type Look, type Opening } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
@@ -34,6 +35,8 @@ export type Hosted = Pick<
   readonly zones: Zones;
   /** Told the canvas each press is on: its menu and box show over it. */
   readonly pressed: (name: string) => void;
+  /** The page's results, whose irradiance maps the filters that show them draw (ADR 37). */
+  readonly maps?: MapFeed;
 };
 
 /** Draws `canvas`, the host's `name`, as `editor` shows it and tells `editor` its size; the answer
@@ -43,6 +46,7 @@ export function shown(
   renderer: Renderer,
   canvas: HTMLCanvasElement,
   zones: Zones,
+  mapped: (filter: string) => boolean = () => false,
 ): () => void {
   const name = canvas.dataset["camera"] ?? "main";
 
@@ -54,11 +58,15 @@ export function shown(
   });
 
   const unsubscribe = editor.subscribe((next) => {
-    renderer.look({ ...next, ...next.cameras[name] });
+    renderer.look({ ...next, ...next.cameras[name], mapped: mapped(next.filter) });
   });
 
   sized.observe(canvas);
-  renderer.look({ ...editor.view, ...editor.view.cameras[name] });
+  renderer.look({
+    ...editor.view,
+    ...editor.view.cameras[name],
+    mapped: mapped(editor.view.filter),
+  });
 
   return () => {
     sized.disconnect();
@@ -67,18 +75,31 @@ export function shown(
   };
 }
 
-/** What a canvas is drawn with beside its renderer. */
-type Drawing = Pick<Hosted, "zones" | "pressed">;
+/** What a canvas is drawn with beside its renderer: the zones and what a press tells, whether the
+ * filter in force shows the irradiance maps, and where the pointer over it is told. */
+interface Drawing extends Pick<Hosted, "zones" | "pressed"> {
+  readonly mapped: (filter: string) => boolean;
+  readonly sight: Sight;
+}
 
 /** Draws `canvas`, the host's `name`, and tells `editor` its pointers and size. */
 function drawn(
   editor: Editor,
   renderer: Renderer,
   canvas: HTMLCanvasElement,
-  { zones, pressed }: Drawing,
+  { zones, pressed, mapped, sight }: Drawing,
 ) {
-  const unwatch = watchPointers(canvas, editor, canvas.dataset["camera"] ?? "main", pressed);
-  const unshow = shown(editor, renderer, canvas, zones);
+  const unwatch = watchPointers(
+    canvas,
+    editor,
+    canvas.dataset["camera"] ?? "main",
+    pressed,
+    (ray) => {
+      sight.read(ray);
+    },
+  );
+
+  const unshow = shown(editor, renderer, canvas, zones, mapped);
 
   return () => {
     unwatch();
@@ -134,38 +155,42 @@ function idler(live: () => boolean): (then: () => void) => void {
   };
 }
 
-/** Tells each of the `renderers` what an engine call changed. A drag's answers (begin, preview)
+/** Tells each of the `renderers` what an engine call changed, and `sight` first, so a roof face
+ * it changed has lost its map before the face is drawn again. A drag's answers (begin, preview)
  * are told as such until it is committed or cancelled: no refining burst between them. */
-function shownOn(renderers: readonly Renderer[]): Observe {
+function shownOn(renderers: readonly Renderer[], sight: Sight): Observe {
   return (call) => {
     const change = changeOf(call);
     const dragging = call.name === "begin" || call.name === "preview";
 
-    if (change !== undefined) for (const renderer of renderers) renderer.show(change, dragging);
+    if (change === undefined) return;
+
+    sight.changed(change);
+
+    for (const renderer of renderers) renderer.show(change, dragging);
   };
 }
 
-/** An editor on its canvases, and how to take it off them. */
-export interface Mounted {
-  readonly editor: Editor;
-  readonly stop: () => void;
+/** Whether a filter, by its name, shows the irradiance maps: the host's say. */
+function showsMaps(filters: Opening["filters"]): (name: string) => boolean {
+  return (name) => filters.some((filter) => filter.name === name && filter.map === true);
 }
 
-/** The editor on the `canvases`, each marked with its name in `data-camera`. */
-export function mounted(
-  canvases: readonly HTMLCanvasElement[],
-  { wasm, canvases: layout, kept, draft, zones, pressed, ...opening }: Hosted,
-): Mounted {
-  const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
-  /** Taken off its canvases: nothing waits on the page for it. */
-  let stopped = false;
+/** Has each of the `renderers` draw the maps `sight` holds now, and each as it changes; the answer
+ * stops it. */
+function mapsDrawn(renderers: readonly Renderer[], sight: Sight): () => void {
+  const draw = () => {
+    for (const renderer of renderers) renderer.maps(sight.state);
+  };
 
-  const engine = observed(openEngine(wasm), shownOn(drawing.map(({ renderer }) => renderer)));
+  draw();
 
-  const editor = new Editor({
-    ...opening,
-    engine,
-    clock: { now: () => Date.now(), idle: idler(() => !stopped) },
+  return sight.listen(draw);
+}
+
+/** What the editor keeps in the browser: its draft, and the views. */
+function kepts(draft: string, kept: string): Pick<Opening, "drafts" | "views"> {
+  return {
     drafts: {
       read: () => read(draft),
       write: (text) => {
@@ -175,24 +200,69 @@ export function mounted(
         forget(draft);
       },
     },
-    canvases: layout,
     views: {
       read: () => read(kept),
       write: (text) => {
         write(kept, text);
       },
     },
+  };
+}
+
+/** An editor on its canvases, and how to take it off them. */
+export interface Mounted {
+  readonly editor: Editor;
+  /** The irradiance maps as the canvases draw them, and the sample under the pointer. */
+  readonly sight: Sight;
+  readonly stop: () => void;
+}
+
+/** The editor on the `canvases`, each marked with its name in `data-camera`. */
+export function mounted(
+  canvases: readonly HTMLCanvasElement[],
+  { wasm, canvases: layout, kept, draft, zones, pressed, maps, ...opening }: Hosted,
+): Mounted {
+  const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
+  const sight = new Sight(maps);
+
+  const mapped = showsMaps(opening.filters);
+
+  /** Taken off its canvases: nothing waits on the page for it. */
+  let stopped = false;
+
+  const engine = observed(
+    openEngine(wasm),
+    shownOn(
+      drawing.map(({ renderer }) => renderer),
+      sight,
+    ),
+  );
+
+  const editor = new Editor({
+    ...opening,
+    engine,
+    clock: { now: () => Date.now(), idle: idler(() => !stopped) },
+    ...kepts(draft, kept),
+    canvases: layout,
   });
 
   const stops = [
-    ...drawing.map(({ canvas, renderer }) => drawn(editor, renderer, canvas, { zones, pressed })),
+    ...drawing.map(({ canvas, renderer }) =>
+      drawn(editor, renderer, canvas, { zones, pressed, mapped, sight }),
+    ),
     flown(editor),
+    mapsDrawn(
+      drawing.map(({ renderer }) => renderer),
+      sight,
+    ),
   ];
 
   return {
     editor,
+    sight,
     stop: () => {
       stopped = true;
+      sight.dispose();
 
       for (const stop of stops) stop();
     },

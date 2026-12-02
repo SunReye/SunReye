@@ -54,6 +54,9 @@ export interface Filter {
   readonly pickable: readonly Kind[];
   /** Select among them: Esc returns there. */
   readonly modes: readonly Mode[];
+  /** Shows the irradiance map on the roof (ADR 37, #1001): the host's Module filter and, with
+   * its Ertrag level, that one. */
+  readonly map?: true;
 }
 
 /** One selected element and what kind it is: a building has no value of its own to tell it. A
