@@ -169,6 +169,30 @@ fn a_years_run_answers_each_string_input_and_inverter_by_month_under_the_scenes_
 }
 
 #[test]
+fn an_instants_results_answer_each_string_input_and_inverter_under_the_scenes_ids() {
+    let mut engine = house();
+    let noon = clear_weather(DECEMBER + 11 * HOUR, BERLIN);
+
+    let found = engine.results(BERLIN, &noon, None);
+
+    let [string] = &found.strings[..] else {
+        panic!("{found:?}");
+    };
+    let [input] = &found.inputs[..] else {
+        panic!("{found:?}");
+    };
+    let [inverter] = &found.inverters[..] else {
+        panic!("{found:?}");
+    };
+    assert_eq!(string.id, Id(18));
+    assert!(string.power > 0.0);
+    assert_eq!((input.device, input.input), (8, 1));
+    assert_eq!(input.power, string.power);
+    assert_eq!(inverter.device, 8);
+    assert_eq!(inverter.dc, input.power);
+}
+
+#[test]
 fn a_years_energy_is_each_instants_watts_held_for_its_step() {
     let mut engine = house();
     let winter = winter();
@@ -179,7 +203,7 @@ fn a_years_energy_is_each_instants_watts_held_for_its_step() {
     for sample in winter.samples().unwrap() {
         let at = engine.results(BERLIN, &sample, None);
         // Watts held for an hour: watt-hours.
-        held += at.strings[0];
+        held += at.strings[0].power;
     }
     let energy = found.strings[0].energy.total;
     assert!(energy > 0.0);
@@ -444,7 +468,7 @@ fn a_horizon_takes_the_beam_of_a_sun_below_it_in_a_run_and_at_an_instant() {
     assert!(under.strings[0].energy.total < 0.5 * open.strings[0].energy.total);
     let noon = clear_weather(DECEMBER + 11 * HOUR, BERLIN);
     let profile = sunreye_pv::Horizon::new(&hills).unwrap();
-    let lit = engine.results(BERLIN, &noon, None).strings[0];
-    let hidden = engine.results(BERLIN, &noon, Some(&profile)).strings[0];
+    let lit = engine.results(BERLIN, &noon, None).strings[0].power;
+    let hidden = engine.results(BERLIN, &noon, Some(&profile)).strings[0].power;
     assert!(hidden < 0.5 * lit, "{hidden} W of {lit} W");
 }

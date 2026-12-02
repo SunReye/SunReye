@@ -107,6 +107,10 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 - *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, natively 0.7 s to 0.5 s; see `docs/pv-model.md`).
 - *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, are #999's.
 
+**(amended 2026-12-02, #998)** *Results kept between runs, as built.*
+
+- *An instant's answer* is under the scene's ids too, as a year's is: `strings` `{id, power}` in the scene's order, `inputs` `{device, input, current, voltage, power}`, `inverters` `{device, dc, ac}` with `ac` absent without an inverter type, `microInverters` `{id, dc, ac}`, `acCircuits` `{id, power}`, in watts (`Engine::results`, `engine_results`, typed `Powered` in `@sunreye/scene`).
+
 ## Open
 
 - **Run time** (spec #911). Measured (2026-12-02, #996, above); the savings it points to are to be built.

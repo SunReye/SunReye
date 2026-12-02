@@ -114,7 +114,10 @@ test("micro-inverters attached and wired into a circuit are checked, run under a
   expect(strings).toEqual([]);
   expect(microInverters).toHaveLength(2);
   expect(microInverters.every(({ dc, ac }) => ac > 0 && ac < dc)).toBe(true);
-  expect(acCircuits).toEqual([microInverters.reduce((sum, { ac }) => sum + ac, 0)]);
+  expect(microInverters.map(({ id }) => id)).toEqual([19, 20]);
+  expect(acCircuits).toEqual([
+    { id: 21, power: microInverters.reduce((sum, { ac }) => sum + ac, 0) },
+  ]);
 
   const document = engine.save();
   const loaded = openEngine(instance.exports);

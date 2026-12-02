@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
-use sunreye_pv::{Horizon, Location, Plan, Results, Weather};
+use sunreye_pv::{Horizon, Location, Plan, Weather};
 
 use crate::checks;
 use crate::draft::Draft;
+use crate::instant::InstantResults;
 use crate::kept::{self, Kept};
 use crate::lines;
 use crate::maps::{self, MapRun, Maps};
@@ -200,15 +201,19 @@ impl Engine {
     }
 
     /// The plant's electrical results at `location` under `weather` and the horizon profile, if
-    /// any (ADR 37): an instant's results, its shade read off the shading table the engine keeps.
+    /// any (ADR 37): an instant's results under the scene's ids, its shade read off the shading
+    /// table the engine keeps.
     /// It edits nothing, and answers during a drag too, the scene as last previewed.
     pub fn results(
         &mut self,
         location: Location,
         weather: &Weather,
         horizon: Option<&Horizon>,
-    ) -> Results {
-        self.compiled().at(location, weather, horizon)
+    ) -> InstantResults {
+        let plant = self.plant();
+        let results = self.compiled_from(&plant).at(location, weather, horizon);
+
+        InstantResults::of(&self.scene, &plant, &results)
     }
 
     /// The plant's year's run (ADR 37): a year's results under the scene's ids. It edits nothing,
@@ -236,13 +241,7 @@ impl Engine {
         maps::of(&self.scene, &self.plant().occluders, run)
     }
 
-    /// The plan of the plant as it stands, keeping the last one's shading table and sky views.
-    fn compiled(&mut self) -> &mut Plan {
-        let plant = self.plant();
-
-        self.compiled_from(&plant)
-    }
-
+    /// The plan of `plant`, keeping the last one's shading table and sky views.
     fn compiled_from(&mut self, plant: &sunreye_pv::Plant) -> &mut Plan {
         let plan = self
             .plan
