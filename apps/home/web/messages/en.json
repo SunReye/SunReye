@@ -296,6 +296,7 @@
   "password_hint": "You sign in as the administrator with this password. Only the administrator changes settings.",
   "plant_hint": "SunReye cuts days in this timezone; from the location it works out the sun and the forecast.",
   "plant_here": "Use my current location",
+  "plant_location_site": "The position belongs to the public site data while it is on. Change it in the site dialog below.",
   "plant_here_refused": "The browser does not share the location. Enter it by hand.",
   "topology_hint": "This is how your plant measures, with its readings right now. If the tree is right, confirm it.",
   "import_title": "Import from SunReye 3",

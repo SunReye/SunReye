@@ -296,6 +296,7 @@
   "password_hint": "Mit diesem Passwort meldest du dich als Administrator an. Nur der Administrator ändert Einstellungen.",
   "plant_hint": "In dieser Zeitzone schneidet SunReye die Tage; aus dem Standort rechnet es Sonnenstand und Prognose.",
   "plant_here": "Aktuellen Standort verwenden",
+  "plant_location_site": "Die Position gehört zu den Umgebungsdaten, solange diese an sind. Ändere sie im Dialog darunter.",
   "plant_here_refused": "Der Browser gibt den Standort nicht frei. Trage ihn von Hand ein.",
   "topology_hint": "So misst deine Anlage, mit den Werten von jetzt. Stimmt der Baum, bestätige ihn.",
   "import_title": "Import aus SunReye 3",
