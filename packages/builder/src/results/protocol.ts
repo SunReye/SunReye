@@ -1,0 +1,46 @@
+// What the page and a results Worker say to each other (ADR 37, #999). A Worker holds one engine
+// for its life, on the scene the page last sent it, and runs the months the page names one by one,
+// so a newer run stops it between months and it keeps each month's years.
+import type {
+  Instant,
+  MapRun,
+  Maps,
+  Neighbour,
+  Powered,
+  ProfileLimits,
+  Refused,
+  YearPart,
+} from "@sunreye/scene";
+
+export type ToWorker =
+  /** The engine's WASM, compiled once by the page. */
+  | { readonly kind: "open"; readonly module: WebAssembly.Module }
+  /** The scene as it stands, unsaved included, the buildings around it and the profile limits
+   * the host hands (ADR 34): all a plant reads. */
+  | {
+      readonly kind: "scene";
+      readonly document: string;
+      readonly neighbours: readonly Neighbour[];
+      readonly limits: Readonly<Record<number, ProfileLimits>>;
+    }
+  /** A year's run over `months`, the run's text sent only when it changed. */
+  | {
+      readonly kind: "run";
+      readonly generation: number;
+      readonly run?: string;
+      readonly months: readonly number[];
+    }
+  /** Stops the runs before `generation` between months. */
+  | { readonly kind: "cancel"; readonly generation: number }
+  | { readonly kind: "instant"; readonly generation: number; readonly instant: Instant }
+  | { readonly kind: "maps"; readonly generation: number; readonly run: MapRun };
+
+export type FromWorker =
+  | { readonly kind: "part"; readonly generation: number; readonly part: YearPart }
+  | { readonly kind: "refused"; readonly generation: number; readonly refused: Refused }
+  /** A run finished or stopped, with the bytes the Worker's WASM memory holds. */
+  | { readonly kind: "done"; readonly generation: number; readonly memory: number }
+  | { readonly kind: "powered"; readonly generation: number; readonly powered: Powered }
+  | { readonly kind: "mapped"; readonly generation: number; readonly maps: Maps | Refused }
+  /** What was asked at `generation` threw: the Worker's engine may be gone. */
+  | { readonly kind: "failed"; readonly generation: number; readonly message: string };
