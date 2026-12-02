@@ -33,6 +33,7 @@
     plant,
     results,
     run,
+    note,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -63,6 +64,8 @@
     results?: Opening["results"];
     /** The year's run the results take, once the host has its typical year. */
     run?: Run | undefined;
+    /** Why there is no run yet, in the host's words: the Ertrag level shows it. */
+    note?: string | undefined;
   } = $props();
 
   // A car place's inspector reads it where it shows.
@@ -264,6 +267,7 @@
       {view}
       {refusal}
       drillable={levels !== undefined}
+      {note}
       sheeted={layout.sheeted}
       {open}
       onopen={(next) => {

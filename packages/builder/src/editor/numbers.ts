@@ -9,3 +9,14 @@ export const shownNumber = (value: number, digits: number): string =>
     maximumFractionDigits: digits,
     useGrouping: false,
   }).format(value);
+
+/** Energy in Wh as kWh in the language spoken: whole above 100 kWh, else to a tenth. */
+export function energyText(wh: number): string {
+  const kwh = wh / 1000;
+
+  return `${new Intl.NumberFormat(getLocale(), { maximumFractionDigits: Math.abs(kwh) >= 100 ? 0 : 1 }).format(kwh)} kWh`;
+}
+
+/** A share, 0 to 1, as a percentage to a tenth in the language spoken. */
+export const shareText = (share: number): string =>
+  new Intl.NumberFormat(getLocale(), { style: "percent", maximumFractionDigits: 1 }).format(share);
