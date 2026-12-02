@@ -97,15 +97,7 @@ impl InstantResults {
                     ac: inverter.ac,
                 })
                 .collect(),
-            micro_inverters: plant::micro_inverter_ids(scene)
-                .into_iter()
-                .zip(&results.micro_inverters)
-                .map(|(id, micro)| MicroInverterPower {
-                    id,
-                    dc: micro.dc,
-                    ac: micro.ac,
-                })
-                .collect(),
+            micro_inverters: MicroInverterPower::all(scene, results),
             ac_circuits: scene
                 .ac_circuits
                 .iter()
@@ -116,5 +108,20 @@ impl InstantResults {
                 })
                 .collect(),
         }
+    }
+}
+
+impl MicroInverterPower {
+    /// Each micro-inverter `scene` attaches, its watts from `results`.
+    fn all(scene: &Scene, results: &Results) -> Vec<Self> {
+        plant::micro_inverter_ids(scene)
+            .into_iter()
+            .zip(&results.micro_inverters)
+            .map(|(id, micro)| Self {
+                id,
+                dc: micro.dc,
+                ac: micro.ac,
+            })
+            .collect()
     }
 }
