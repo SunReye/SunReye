@@ -69,6 +69,7 @@ mod secrets;
 mod series;
 mod settings;
 mod site;
+mod site_load;
 mod spot;
 mod statistics;
 mod tariff;
@@ -133,6 +134,8 @@ struct Core {
     /// The location the API serves and the site context over it.
     location: PlantLocation,
     site: SiteContext,
+    /// The state's service the site context fetches from.
+    fetched: Arc<crate::site::fake::Fake>,
     router: Router,
 }
 
@@ -177,7 +180,14 @@ impl Core {
         let layouts = Layouts::new(storage.database(), deye());
         let (logs, typical) = (Logs::default(), TypicalYears::open(storage.database()));
         let location = PlantLocation::open(storage.database()).await.unwrap();
-        let site = SiteContext::new(location.clone());
+        let fetched = Arc::new(crate::site::fake::Fake::new());
+        let site = SiteContext::new(
+            location.clone(),
+            Arc::<crate::site::fake::Fake>::clone(&fetched),
+            path.with_file_name("site"),
+        )
+        // The recorded sample is 100 m square.
+        .square(100.0);
         let api = Api {
             auth: Auth::open(storage.database(), ingress).await.unwrap(),
             live: Live::spawn(&bus),
@@ -214,6 +224,7 @@ impl Core {
             typical,
             location,
             site,
+            fetched,
             storage,
         }
     }
@@ -319,7 +330,11 @@ async fn a_route_missing_from_the_openapi_document_fails_the_contract_test() {
         devices: devices(&storage, &profiles, &Bus::default()).await,
         changes: Changes::new(storage.database()),
         location: PlantLocation::open(storage.database()).await.unwrap(),
-        site: SiteContext::new(PlantLocation::open(storage.database()).await.unwrap()),
+        site: SiteContext::new(
+            PlantLocation::open(storage.database()).await.unwrap(),
+            Arc::new(crate::site::fake::Fake::new()),
+            dir.path().join("site"),
+        ),
         typical: TypicalYears::open(storage.database()),
         spot: SpotZone::open(storage.database()).await.unwrap(),
         imports: imports(dir.path(), &storage, &Bus::default(), &profiles),

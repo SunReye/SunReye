@@ -207,6 +207,8 @@ pub struct Boot<P, A, S> {
     pub spot: S,
     /// Where profile indexes are fetched from.
     pub fetch: std::sync::Arc<dyn profiles::Fetch>,
+    /// Where the site context fetches from, after the admin opts in (ADR 33).
+    pub site: std::sync::Arc<dyn profiles::Fetch>,
     /// The compiled-in profile keys.
     pub keys: Option<profiles::Keys>,
     /// Where the core's log lines are kept for the API (ADR 2).
@@ -310,7 +312,7 @@ pub async fn serve(
         layouts,
         devices,
         changes: Changes::new(storage.database()),
-        site: SiteContext::new(location.clone()),
+        site: SiteContext::new(location.clone(), boot.site, boot.data_dir.join("site")),
         location,
         typical,
         spot,

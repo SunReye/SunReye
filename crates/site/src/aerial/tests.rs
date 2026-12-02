@@ -118,3 +118,25 @@ fn each_refusal_has_a_stable_code() {
 
     assert_eq!(codes, ["service", "malformed", "size", "blank"]);
 }
+
+#[test]
+fn a_place_displaced_by_metres_is_that_many_metres_away() {
+    let origin = (50.0826, 8.2416);
+
+    let moved = crate::displaced(origin, 50.0, -30.0);
+
+    let (east, north) = crate::geodesy::offset(origin, moved);
+    assert!(
+        (east - 50.0).abs() < 1e-6 && (north + 30.0).abs() < 1e-6,
+        "{east} {north}"
+    );
+    // Independently: a degree of latitude is about 111.2 km here, of longitude 71.4 km.
+    assert!(
+        (moved.0 - (origin.0 - 30.0 / 111_237.0)).abs() < 2e-6,
+        "{moved:?}"
+    );
+    assert!(
+        (moved.1 - (origin.1 + 50.0 / 71_460.0)).abs() < 3e-6,
+        "{moved:?}"
+    );
+}

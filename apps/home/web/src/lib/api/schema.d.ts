@@ -849,16 +849,77 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the admin opted in to the site context, and the regions there are. */
+        /**
+         * Whether the admin opted in to the site context, how the load stands, and the regions there
+         *     are.
+         */
         get: operations["site"];
         /**
-         * Opts in to loading the site from public data with the exact position, which is then stored
-         *     as typed. A position no region covers is refused.
+         * Opts in to loading the site from public data with the exact position, which is stored as
+         *     typed, and starts the load: a background job that outlives this request. A position no region
+         *     covers is refused; a load that fails does not take the opt-in. Asked again, it moves the site.
          */
-        put: operations["opt_in"];
+        put: operations["opt_in_route"];
         post?: never;
-        /** Opts out: the stored location is rounded to 0.01° again and a running load is cancelled. */
-        delete: operations["opt_out"];
+        /**
+         * Opts out: the stored location is rounded to 0.01° again, a running load is cancelled and what
+         *     was fetched is deleted.
+         */
+        delete: operations["opt_out_route"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/site/aerial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored aerial image, a JPEG as the state's service made it; every role reads it. */
+        get: operations["aerial_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/site/aerial/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the stored aerial image lies in the scene, and its credit line; every role reads it. */
+        get: operations["aerial_frame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/site/recentre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "My house is here": makes the place the plant's exact location and loads the site again. The
+         *     scene is not translated, so the place becomes the origin.
+         */
+        post: operations["recentre_route"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1124,6 +1185,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Where an aerial image lies in the scene and where it came from, as the API serves it. */
+        AerialFrame: {
+            /**
+             * @description The top left, top right, bottom right and bottom left corners in scene metres `[x, z]`:
+             *     +x east, −z true north. The image is laid out by them and never resampled.
+             */
+            corners: number[][];
+            /** @description The credit line of the image's source, from the region list. */
+            credit: string;
+            /** Format: int32 */
+            height: number;
+            /** Format: int32 */
+            width: number;
+        };
         /** @description A v3 device an archive holds. */
         ArchiveDevice: {
             /** @description Its v3 profile's id. */
@@ -1326,7 +1401,7 @@ export interface components {
          * @description Every stable machine code the core answers with; the SPA maps each to text (ADR 11).
          * @enum {string}
          */
-        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.document" | "layout.module-place" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "site.no-region" | "typical-year.pending" | "typical-year.archive" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
+        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.document" | "layout.module-place" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "site.no-region" | "site.busy" | "site.not-opted-in" | "site.none" | "typical-year.pending" | "typical-year.archive" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
         Condition: {
             /** @description A stable machine code, such as `clock.unsynced`. */
             code: components["schemas"]["Code"];
@@ -1930,6 +2005,18 @@ export interface components {
             variants: components["schemas"]["ListedVariant"][];
             version: string;
         };
+        /** @description How a load stands, as the API says it. */
+        LoadState: {
+            /**
+             * @description Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or
+             *     `storage`; it changed nothing.
+             */
+            reason?: string | null;
+            /** @description What a running load is on: `aerial`. */
+            stage?: string | null;
+            /** @description `idle`, `running` or `failed`. */
+            state: string;
+        };
         /** @description The plant's location in degrees, north and east positive. */
         Location: {
             /** Format: double */
@@ -2197,6 +2284,19 @@ export interface components {
          * @enum {string}
          */
         Period: "hour" | "day" | "week" | "month";
+        /** @description A place in the scene. */
+        Place: {
+            /**
+             * Format: double
+             * @description Metres east of the plant's location.
+             */
+            x: number;
+            /**
+             * Format: double
+             * @description Metres south of the plant's location: −z is north.
+             */
+            z: number;
+        };
         Point: {
             /** @description RFC 3339, UTC. */
             end: string;
@@ -2507,6 +2607,9 @@ export interface components {
         };
         /** @description Where the site context stands. */
         Site: {
+            load: components["schemas"]["LoadState"];
+            /** @description When the stored image was fetched, where there is one. */
+            loadedAt?: string | null;
             /** @description The admin opted in to "Load site from public data"; the exact position is stored. */
             optedIn: boolean;
             /** @description The regions Home has public site services for. */
@@ -4579,7 +4682,7 @@ export interface operations {
             };
         };
     };
-    opt_in: {
+    opt_in_route: {
         parameters: {
             query?: never;
             header?: never;
@@ -4610,7 +4713,7 @@ export interface operations {
             };
         };
     };
-    opt_out: {
+    opt_out_route: {
         parameters: {
             query?: never;
             header?: never;
@@ -4618,6 +4721,91 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Site"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    aerial_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": number[];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    aerial_frame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AerialFrame"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    recentre_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Place"];
+            };
+        };
         responses: {
             200: {
                 headers: {

@@ -72,6 +72,7 @@ async fn opting_out_rounds_the_location_again_and_cancels_a_running_load() {
     let (core, admin) = plant(dir.path()).await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+    core.site.finished().await;
     let load = core.site.begin_load().unwrap();
     assert_eq!(core.site.begin_load().err(), Some(LoadRefused::Running));
     assert!(!load.cancelled());

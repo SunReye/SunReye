@@ -196,6 +196,7 @@ async fn run(options: Options, logs: Logs) -> Result<(), startup::Error> {
         archive: OpenMeteoArchive,
         spot: EnergyCharts,
         fetch: std::sync::Arc::new(Https),
+        site: std::sync::Arc::new(Https),
         keys: profiles::KEYS,
         logs,
     };

@@ -11,4 +11,5 @@ mod geodesy;
 mod region;
 
 pub use aerial::{AerialError, AerialImage, AerialRequest, Service};
+pub use geodesy::displaced;
 pub use region::{REGIONS, Region, region_at};

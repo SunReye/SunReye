@@ -101,3 +101,18 @@ pub fn offset(origin: (f64, f64), point: (f64, f64)) -> (f64, f64) {
         (point.0 - origin.0).to_radians() * meridian,
     )
 }
+
+/// The `(latitude, longitude)` in degrees that lies `east` and `north` metres from `origin`: the
+/// inverse of [`offset`].
+#[must_use]
+pub fn displaced(origin: (f64, f64), east: f64, north: f64) -> (f64, f64) {
+    let e2 = FLATTENING * (2.0 - FLATTENING);
+    let phi = origin.0.to_radians();
+    let w = (1.0 - e2 * phi.sin().powi(2)).sqrt();
+    let prime = A / w;
+    let meridian = A * (1.0 - e2) / w.powi(3);
+    (
+        origin.0 + (north / meridian).to_degrees(),
+        origin.1 + (east / (prime * phi.cos())).to_degrees(),
+    )
+}

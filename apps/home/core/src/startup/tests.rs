@@ -121,6 +121,7 @@ fn boot(
         archive: FakeArchive::new(Vec::new()).0,
         spot: spot::fake::Fake::new(Vec::new(), &[]).0,
         fetch: crate::profiles::fake::Host::new(),
+        site: std::sync::Arc::new(crate::site::fake::Fake::new()),
         keys: None,
         logs: crate::logs::Logs::default(),
     }
