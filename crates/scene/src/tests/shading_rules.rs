@@ -1,7 +1,7 @@
 //! Each shading rule through the year's run (ADR 35 *Physics*, ADR 37, #994): what shades raises
 //! the run's beam shading loss (a dormer, a fixed face, a balcony and a carport roof among them),
 //! what never shades leaves every result as it was, neighbours shade hidden or shown, and a
-//! horizon closes the sky above a flat module by cos²h.
+//! horizon closes the sky above a flat module by cos²h, each read from the run's answer alone.
 //!
 //! The house is `year_run::house`: modules 15 to 17 lie about x 3, z 6.5 on the south face 11 of
 //! a Satteldach whose south wall, edge 8, stands at z 8; south is +z.
@@ -9,7 +9,6 @@
 use std::f64::consts::SQRT_2;
 
 use serde_json::{Value, json};
-use sunreye_pv::{Horizon, Plan};
 
 use super::balconies::balcony;
 use super::car_places::car_place;
@@ -24,7 +23,7 @@ use super::roof_windows::{metre, window};
 use super::set::set as set_open;
 use super::strings::{set, string};
 use super::wiring::wire;
-use super::year_run::{bytes, house, lost, winter, year};
+use super::year_run::{bytes, house, lost, run, winter, year};
 use crate::{Engine, Kind, Neighbour, Shown, YearResults};
 
 /// The winter run of `engine`.
@@ -259,6 +258,18 @@ fn a_neighbour_is_never_saved() {
     assert_eq!(engine.save().unwrap(), saved);
 }
 
+/// Two December days at the hour under a dim overcast: no beam, and a sky so faint that Perez's
+/// circumsolar share is nil, so all the light on a level module is the isotropic sky's.
+fn overcast() -> Value {
+    let (start, hours) = (1_797_724_800_i64, 48);
+    let dim = vec![10.0; hours];
+
+    json!({
+        "start": start, "step": 3600, "ghi": dim, "dni": vec![0.0; hours], "dhi": dim,
+        "temperature": vec![5.0; hours],
+    })
+}
+
 #[test]
 fn a_uniform_horizon_at_h_leaves_a_flat_module_cos_squared_h_of_the_sky() {
     let mut engine = flat();
@@ -270,19 +281,17 @@ fn a_uniform_horizon_at_h_leaves_a_flat_module_cos_squared_h_of_the_sky() {
     for (property, value) in [("device", json!(8)), ("input", json!(1))] {
         apply(&mut engine, &set(id, property, &value)).unwrap();
     }
-    let mut plan = Plan::compile(&engine.plant());
 
     for h in [10.0_f64, 20.0, 40.0] {
         let profile: Vec<[f64; 2]> = (-180..180).map(|degree| [f64::from(degree), h]).collect();
-        let views = plan.sky_views(Some(&Horizon::new(&profile).unwrap()));
-        let expected = h.to_radians().cos().powi(2);
+        let results = year(&mut engine, &run(overcast(), &json!({"horizon": profile})));
+        // What the horizon takes of the light on the planes: the sky it hides.
+        let hidden = lost(&results, "horizon").unwrap() / results.chain.planes.total;
+        let expected = 1.0 - h.to_radians().cos().powi(2);
 
-        assert_eq!(views[0].len(), 3, "{views:?}");
-        for view in &views[0] {
-            assert!(
-                (view - expected).abs() <= 0.002,
-                "{h}°: {view} against {expected}"
-            );
-        }
+        assert!(
+            (hidden - expected).abs() <= 0.002,
+            "{h}°: {hidden} hidden against {expected}"
+        );
     }
 }
