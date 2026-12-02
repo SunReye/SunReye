@@ -117,7 +117,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 - *Inexact savings taken everywhere at once* (ADR 17, amended): no fused multiply-add, and an input's peak voltage sought to 1e-8. The pvlib proofs keep their bounds.
 - *The operating point's inside,* by diode solves over the clear year (111.7 M): sampling the curves 10 %, each circuit's own peak 6 %, the window 0.4 %, the candidate scan 38 %, the golden refinement 38 %, the peak free of limits 4.5 %, splitting and handing down 2.4 %. Alike strings on one input now take their currents once, and a refined peak's power is read once, both exact.
 - *Overcast* costs 16 % more solves than clear (129.1 M), in sampling (+46 %) and own peaks (+48 %): diffuse light sets substrings' irradiance apart by more than the 2 % merge, so more distinct circuits are solved. That is the model, not a fault.
-- *The profile* (`bun run bench:year`; each "after" row follows an answer to the clear year and one edit; the table kept rows follow an answer to another weather; this host's i5-14500, median of 3 native and 5 WASM samples), in seconds:
+- *The profile* (`bun run bench:year`, or `bun run bench:year <word>…` for the rows whose names hold a word; this host's i5-14500, median of 3 native and 5 WASM samples; the bench as it now stands, 3 samples in each half, reads the same within 1 %), in seconds. Module 49 is on input 2, alone in its string of 14 modules; module 35 and the north face, which the shed shades, are on input 1, with two strings of 16 in parallel. The table kept rows follow an answer to another weather. Each "after" row follows an answer to the clear year, with one edit to the plant or to what the run is given. All the edit rows share one warmed engine: an edit, its undo and its redo are each a timed minimal edit, so the bench runs no cold year per sample, and a full run takes 33 minutes rather than an hour:
 
   | Run | Native, #996 | Native | WASM, #996 | WASM | Ceiling |
   | --- | --- | --- | --- | --- | --- |
@@ -127,19 +127,28 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   | The same, overcast | 24.1 | 20.3 | 43.1 | 31.8 | |
   | The same, no MPPT limits | 19.8 | 16.3 | 35.0 | 26.0 | |
   | After nothing changed | | 0.05 | | 0.07 | |
-  | After a module moved | | 3.1 | | 4.8 | 5 |
-  | After a module unwired | | 2.9 | | 4.4 | 5 |
-  | After the pole moved | | 17.4 | | 27.4 | 5 |
+  | After a module moved, input 2 | | 3.1 | | 4.8 | 5 |
+  | After a module unwired, input 2 | | 2.9 | | 4.4 | 5 |
+  | After a module unwired, input 1 | | 13.3 | | 21.1 | 5 |
+  | After the shed moved, input 1 | | 21.5 | | 33.9 | 5 |
+  | After the pole moved, both inputs | | 17.3 | | 27.4 | 5 |
   | After a DC cable changed | | 0.05 | | 0.07 | 0.5 |
+  | After soiling changed | | 17.3 | | 27.2 | 0.5 |
+  | After the inputs' current limit changed | | 18.8 | | 29.8 | 0.5 |
   | The roof faces' maps | 0.13 | 0.09 | 0.32 | 0.10 | 2 |
 
-  A module moved or unwired reruns its input alone. A changed cable reruns nothing.
-- *Missed:* a moved occluder near the modules (the pole) changes the sky views of the modules around it, and a view is read at every step, so both inputs rerun whole: 27.4 s in WASM against 5 s. Rerunning only the steps whose shade changed cannot help, as the ADR foresaw. The table of curves has its issue (#1006), and Workers (#999) divide what is left by the cores. A year with nothing kept is 2.8× its 10 s ceiling, also #999's.
+  An edit to one input's modules or shade reruns that input alone. A changed cable reruns nothing. The shed's row costs more than input 1's share of a plain year: its shade on the north face sets that string's substrings apart, so they share fewer circuits.
+- *Missed.*
+  - *5 s on input 1.* Each of its years scans and refines two strings in parallel, so a minimal edit there takes 21.1 s in WASM, and 33.9 s with the shed's shade on it. A minimal edit meets 5 s only on input 2 (4.4–4.8 s), and only with the peak sought to 1e-8: at 1e-13 a moved module there would take about 6.3 s.
+  - *5 s for an occluder both inputs see.* The pole changes the sky views of the modules around it, and a view is read at every step, so both inputs rerun whole: 27.4 s. Rerunning only the steps whose shade changed cannot help, as the ADR foresaw.
+  - *0.5 s for soiling and the MPPT limits.* Both rerun the units they reach (above): 27.2 s and 29.8 s. A cable, the AC rating and efficiency, and the warranty meet it (0.07 s).
+  - *10 s for a year with nothing kept:* 2.8× it.
+  - Next: Workers divide what remains by the cores a browser lends (#999), and the table of curves has its issue (#1006).
 - *The trace at #991's cap,* a rack field of 512 modules (`cargo bench -p sunreye-scene --bench operations -- trace`): 33 s natively, from 143 s at #991, mostly the unfused tracer. An edit retraces only the modules and cells it changes (above); a first trace at the cap is not cut further.
 
 ## Open
 
-- **Run time** (spec #911). Measured (2026-12-02, #996 and #998, above). A year after a moved occluder misses its 5 s ceiling (#1006), and a year with nothing kept its 10 s (#999).
+- **Run time** (spec #911). Measured (2026-12-02, #996 and #998, above). A minimal edit misses its 5 s ceiling on the profile's two-string input and for an occluder both inputs see; soiling and the MPPT limits miss 0.5 s; a year with nothing kept misses 10 s (#999, #1006).
 
 ## Considered options
 
