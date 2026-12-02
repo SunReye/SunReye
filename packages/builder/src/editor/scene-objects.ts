@@ -42,29 +42,30 @@ function halved({
 const centreOf = (module: Derived | undefined): Vec3 | null =>
   module?.kind === "module" ? halved(module) : null;
 
-/** The middle of the modules of `ids` as `engine` reads them; none where none is placed. */
-function middleOf(engine: Pick<Engine, "read">, ids: readonly Id[]): Vec3 | undefined {
+/** The middle of each placed module of `ids`, as `engine` reads them. */
+function centresOf(engine: Pick<Engine, "read">, ids: readonly Id[]): readonly Vec3[] {
   const reading = ids.length === 0 ? undefined : engine.read(ids);
 
-  if (reading === undefined || "refused" in reading) return undefined;
+  if (reading === undefined || "refused" in reading) return [];
 
-  const sum = [0, 0, 0];
-  let placed = 0;
-
-  for (const id of ids) {
+  return ids.flatMap((id) => {
     const at = centreOf(reading.derived.get(id));
 
-    if (at === null) continue;
-
-    placed += 1;
-
-    for (const axis of [0, 1, 2] as const) sum[axis] = (sum[axis] ?? 0) + at[axis];
-  }
-
-  return placed === 0
-    ? undefined
-    : [(sum[0] ?? 0) / placed, (sum[1] ?? 0) / placed, (sum[2] ?? 0) / placed];
+    return at === null ? [] : [at];
+  });
 }
+
+/** The mean of `centres`; none where there are none. */
+function meanOf(centres: readonly Vec3[]): Vec3 | undefined {
+  const mean = (axis: 0 | 1 | 2): number =>
+    centres.reduce((sum, centre) => sum + centre[axis], 0) / centres.length;
+
+  return centres.length === 0 ? undefined : [mean(0), mean(1), mean(2)];
+}
+
+/** The middle of the modules of `ids` as `engine` reads them; none where none is placed. */
+const middleOf = (engine: Pick<Engine, "read">, ids: readonly Id[]): Vec3 | undefined =>
+  meanOf(centresOf(engine, ids));
 
 /** `engine`'s strings at their modules' middle. */
 function stringsOf(engine: Pick<Engine, "read">, elements: readonly Element[]): SceneObject[] {
