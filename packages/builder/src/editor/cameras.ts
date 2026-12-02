@@ -171,22 +171,19 @@ export class Cameras {
             held.size,
           ),
         );
-    } else if (asked === "northUp") {
-      // The camera shown, 3D or Plan, north up as it looks down; the roof view faces its face.
-      if (roof === undefined)
-        this.#fly(name, { ...(flight?.to ?? this.cameraOf(name)), azimuth: 0 });
-    } else this.#held.set(name, refitted({ ...still, look: asked }, this.#engine));
+    } else if (asked === "northUp") this.turn(name, () => 0);
+    else this.#held.set(name, refitted({ ...still, look: asked }, this.#engine));
 
     this.#changed();
   }
 
-  /** Flies canvas `name`'s Plan camera, where it shows it, to the turn `to` gives for its own. */
+  /** Flies the camera canvas `name` shows, 3D or Plan, to the turn `to` gives for its own, as
+   * steeply as it looks down; the roof view faces its face and stays. */
   turn(name: string, to: (azimuth: number) => number): void {
-    const { look, plan, flight, roof } = this.#of(name);
-    const from = flight === undefined ? plan : flight.to;
+    const { flight, roof } = this.#of(name);
+    const from = flight?.to ?? this.cameraOf(name);
 
-    if (look === "plan" && roof === undefined)
-      this.#fly(name, { ...from, azimuth: to(from.azimuth) });
+    if (roof === undefined) this.#fly(name, { ...from, azimuth: to(from.azimuth) });
 
     this.#changed();
   }
