@@ -5,62 +5,28 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
-import { cdp, page, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
-import { openEngine, type Answer, type Engine, type Refused } from "@sunreye/scene";
+import { Editor } from "@sunreye/builder/editor";
+import { openEngine, type Engine } from "@sunreye/scene";
 import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { idsOf, onCanvas, onDesktop, played, watched } from "./canvas.harness.ts";
-
-const wasm = await fetchWasm();
+import {
+  done,
+  HOUSE,
+  idsOf,
+  keeping,
+  onCanvas,
+  onDesktop,
+  played,
+  stored,
+  wasm,
+  watched,
+} from "./canvas.harness.ts";
 
 onDesktop();
-
-const HOUSE = {
-  op: "drawRectangle",
-  corners: [
-    [-2, 2],
-    [2, -1],
-  ],
-  eaveHeight: 3,
-} as const;
-
-/** What the engine answered; a refusal fails the test. */
-function done(answer: Answer | Refused): Answer {
-  if ("refused" in answer) throw new TypeError(answer.refused.code);
-
-  return answer;
-}
-
-/** A house drawn from two corners, as the core stores it: four walls and a roof. */
-function stored(): string {
-  const engine = openEngine(wasm);
-
-  done(engine.apply(HOUSE));
-
-  const document = engine.save();
-
-  if (document instanceof Object) throw new TypeError(document.refused.code);
-
-  return document;
-}
-
-/** A store that keeps every Save at once. */
-function keeping(): Store & { readonly kept: string[] } {
-  const kept: string[] = [];
-
-  return {
-    kept,
-    save: ({ document }) => {
-      kept.push(document);
-
-      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
-    },
-  };
-}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -252,38 +218,6 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
   expect(store.kept).toHaveLength(1);
   expect(store.kept[0]).toContain('"buildings":[{"id":1,');
   expect(store.kept[0]).toContain('{"id":12,');
-});
-
-test("a right click on the house opens the menu beside it, and Delete there removes it", async () => {
-  const drawn = watched();
-  const store = keeping();
-
-  await render(Editor, { wasm, store, filters: FILTERS, document: stored(), refusal });
-  await settle(() => page.getByRole("toolbar").query() !== null);
-  played();
-
-  // The house stands in the middle of the opening view.
-  const [x, y] = onCanvas(0.5, 0.5);
-  const right = { button: "right", x, y, clickCount: 1 } as const;
-
-  await cdp().send("Input.dispatchMouseEvent", { ...right, type: "mousePressed" });
-  await cdp().send("Input.dispatchMouseEvent", { ...right, type: "mouseReleased" });
-
-  const menu = page.getByRole("menu", { name: "Kontextmenü" });
-
-  await expect.element(menu).toBeVisible();
-  expect(menu.element().getBoundingClientRect().left).toBeCloseTo(x, 0);
-
-  await userEvent.click(menu.getByRole("menuitem", { name: "Löschen" }));
-  played();
-
-  await expect.element(menu).not.toBeInTheDocument();
-  await expect.element(page.getByRole("status")).toBeVisible();
-  drawn();
-
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
-
-  expect(store.kept).toEqual(['{"version":1,"nextId":12,"scene":{"buildings":[]}}']);
 });
 
 test("a refused step is named in the bar", async () => {

@@ -90,7 +90,7 @@ export class Picks {
     const all = [...itemsFor(this.#selection, modes, pickable, this.#known.partless), ...more];
     const items = shownIn(this.#filter, all);
     this.#spot = hit;
-    this.#menu = items.length > 0 ? { at, items } : undefined;
+    this.#menu = items.length > 0 ? { at, items, about: true } : undefined;
     this.#changed();
   }
 

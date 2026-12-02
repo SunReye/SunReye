@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { Action, View } from "./editor.ts";
   import EditorMenu from "./EditorMenu.svelte";
+  import { headingOf } from "./menu-shape.ts";
   import EditorNamed from "./EditorNamed.svelte";
   import EditorValues from "./EditorValues.svelte";
 
@@ -46,6 +47,8 @@
 {#if view.menu !== undefined}
   <EditorMenu
     menu={view.menu}
+    title={headingOf(view)}
+    mode={view.mode}
     toWire={view.toWire?.length ?? 0}
     microInverters={view.toWireKind === "microInverter"}
     {onact}

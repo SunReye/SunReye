@@ -1,28 +1,36 @@
 <!--
-  The in-scene context menu (ADR 31, #923): beside the pointer, the verbs for the selection the
+  The in-scene context menu (ADR 31, #923, #1016): the kit's context menu, opened at the editor's
+  own point and kept wholly inside the canvas. A title over one line of facts for an object, rows
+  of icon, word and key in groups, the mode in force ticked. The verbs for the selection the
   filter offers and, on a sloped roof face, the ready dormers, on empty ground where the filter
   draws, the ready roofs (#928), where it picks obstacles, the obstacles (#950); one that cannot be
   done here says why instead of being chosen.
 -->
 <script lang="ts">
-  import { Button } from "@sunreye/ui/button";
+  import Check from "@lucide/svelte/icons/check";
+  import * as ContextMenu from "@sunreye/ui/context-menu";
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
-  import { EDIT_POINTS } from "./filter.ts";
-  import { GROUND_MENU_WORDS } from "./ground-words.ts";
-  import type { Choice, Equipping, Item, Menu } from "./menu.ts";
-  import { READY_WORDS } from "./ready-words.ts";
-  import { isDeviceAttach, type DeviceAttach } from "./device-actions.ts";
-  import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wire-actions.ts";
+  import type { Menu } from "./menu.ts";
+  import { iconOf } from "./menu-icons.ts";
+  import { labelOf } from "./menu-words.ts";
+  import { grouped, keyOf, type Heading } from "./menu-shape.ts";
+  import type { Mode } from "./filter.ts";
   import { worded } from "./words.ts";
 
   let {
     menu,
+    title,
+    mode,
     toWire = 0,
     microInverters = false,
     onact,
   }: {
     menu: Menu;
+    /** What the menu is about: its object's list name and its facts; none on empty ground. */
+    title?: Heading | undefined;
+    /** The mode in force: its row is ticked in place of its key. */
+    mode?: Mode | undefined;
     /** How many modules Wire has to wire: the menu says so over its items. */
     toWire?: number;
     /** What Wire has to wire are micro-inverters, wired into AC circuits (#972). */
@@ -30,99 +38,103 @@
     onact: (action: Action, chosen: "menu") => void;
   } = $props();
 
-  const LABELS = {
-    move: m.editor_menu_move,
-    rotate: m.editor_menu_rotate,
-    resize: m.editor_menu_resize,
-    [EDIT_POINTS]: m.editor_menu_edit_shape,
-    duplicate: m.editor_menu_duplicate,
-    delete: m.editor_menu_delete,
-    properties: m.editor_menu_properties,
-    alignView: m.editor_menu_align_view,
-    insertPoint: m.editor_menu_insert_point,
-    step: m.editor_menu_step,
-    makeRoof: m.editor_menu_make_roof,
-    "add.window": m.editor_menu_add_window,
-    "add.frenchWindow": m.editor_menu_add_french_window,
-    "add.frontDoor": m.editor_menu_add_front_door,
-    "add.garageDoor": m.editor_menu_add_garage_door,
-    "add.roofChimney": m.editor_menu_add_roof_chimney,
-    "add.roofWindow": m.editor_menu_add_roof_window,
-    "add.rackField": m.editor_menu_add_rack_field,
-    "add.balcony": m.editor_menu_add_balcony,
-    fillFace: m.editor_menu_fill_face,
-    clearFace: m.editor_menu_clear_face,
-    "optimizer.detach": m.editor_optimizer_detach,
-    "microInverter.detach": m.editor_micro_inverter_detach,
-    "wire.new": m.editor_wire_new,
-    "wire.unwire": m.editor_wire_unwire,
-    "wire.drop": m.editor_wire_drop,
-    "wire.unwired": m.editor_wire_unwired_select,
-    "wire.unwiredMicroInverters": m.editor_wire_unwired_micro_inverters_select,
-    "add.equipment": m.editor_add_equipment,
-    ...READY_WORDS,
-    ...GROUND_MENU_WORDS,
-  } satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping>, () => string>;
+  /** Where the menu opens, in the canvas: the kit places it from here and inside the canvas. */
+  let anchor = $state<HTMLElement>();
 
-  const isLabelled = (action: Choice): action is keyof typeof LABELS => action in LABELS;
-
-  /** An item in words: a string, a device type or a plant's device by its name. */
-  function labelOf({ action, name = "" }: Item): string {
-    if (isWireInto(action)) return m.editor_wire_into({ name });
-
-    if (isDeviceAttach(action))
-      return action.startsWith("microInverter.")
-        ? m.editor_micro_inverter_attach({ name })
-        : m.editor_optimizer_attach({ name });
-
-    if (action === "wire.new" && microInverters) return m.editor_wire_new_circuit();
-
-    if (isWireAuto(action)) return m.editor_wire_auto();
-
-    // An equipment object is offered by its device's name.
-    return isLabelled(action) ? LABELS[action]() : name;
-  }
+  const groups = $derived(grouped(menu.items));
 </script>
 
-<div
-  role="menu"
-  tabindex="-1"
-  aria-label={m.editor_menu()}
-  class="canvas-chip absolute flex max-h-[calc(100%-6rem)] min-w-40 flex-col overflow-y-auto rounded-md p-1 text-sm ring-1 ring-border/60 elevation-1"
-  style:left="min({menu.at[0]}px, calc(100% - 11rem))"
-  style:top="min({menu.at[1]}px, calc(100% - 16rem))"
-  oncontextmenu={(event) => {
-    // Opened on the right button's press: where the browser's menu follows the release, it lands here.
-    event.preventDefault();
-  }}
->
-  {#if toWire > 0}
-    <p class="px-2.5 py-1.5 text-xs text-muted-foreground">
-      {microInverters
-        ? m.editor_wire_selected_micro_inverters({ count: toWire })
-        : m.editor_wire_selected({ count: toWire })}
-    </p>
-  {/if}
-  {#each menu.items as item (item.action)}
-    {@const { action, why } = item}
-    {#if why === undefined}
-      <Button
-        variant="ghost"
-        size="sm"
-        role="menuitem"
-        class="justify-start"
-        onclick={() => {
-          onact(action, "menu");
+<span
+  bind:this={anchor}
+  class="pointer-events-none absolute size-0"
+  style:left="{menu.at[0]}px"
+  style:top="{menu.at[1]}px"
+></span>
+{#if anchor !== undefined}
+  <!-- Open while it is mounted: the controller closes it (Esc, a click, a step), so the kit's own dismissal and its scroll lock, which would swallow the canvas's click, stay off. -->
+  <!-- A second right click is a new point: the kit does not follow a moved anchor, so the menu opens anew. -->
+  {#key menu.at}
+    <ContextMenu.Root open>
+      <ContextMenu.Content
+        variant="canvas-chip"
+        customAnchor={anchor}
+        collisionBoundary={anchor.parentElement}
+        side="bottom"
+        align="start"
+        sideOffset={0}
+        collisionPadding={4}
+        preventScroll={false}
+        aria-label={m.editor_menu()}
+        class="w-[214px] touch:w-[236px]"
+        onEscapeKeydown={(event) => {
+          event.preventDefault();
+        }}
+        onInteractOutside={(event) => {
+          event.preventDefault();
+        }}
+        oncontextmenu={(event) => {
+          // Opened on the right button's press: where the browser's menu follows the release, it lands here.
+          event.preventDefault();
         }}
       >
-        {labelOf(item)}
-      </Button>
-    {:else}
-      <!-- Cannot be done here: it says why instead of being chosen. -->
-      <div role="menuitem" aria-disabled="true" class="flex flex-col px-2.5 py-1.5">
-        <span class="text-muted-foreground">{labelOf(item)}</span>
-        <span class="text-xs text-muted-foreground">{worded(why)}</span>
-      </div>
-    {/if}
-  {/each}
-</div>
+        {#if title !== undefined}
+          <div class="grid gap-px px-2 pt-1.5 pb-1.5">
+            <span class="text-[12.5px] font-semibold">{title.name}</span>
+            {#if title.facts !== undefined}
+              <span class="text-[11px] text-muted-foreground">{title.facts}</span>
+            {/if}
+          </div>
+          <ContextMenu.Separator />
+        {/if}
+        {#if toWire > 0}
+          <p class="px-2 py-1.5 text-xs text-muted-foreground">
+            {microInverters
+              ? m.editor_wire_selected_micro_inverters({ count: toWire })
+              : m.editor_wire_selected({ count: toWire })}
+          </p>
+        {/if}
+        {#each groups as group, at (group[0]?.action)}
+          {#if at > 0}
+            <ContextMenu.Separator />
+          {/if}
+          {#each group as item (item.action)}
+            {@const { action, why } = item}
+            {@const Icon = iconOf(action)}
+            {@const key = keyOf(action)}
+            <ContextMenu.Item
+              variant={action === "delete" ? "destructive" : "default"}
+              disabled={why !== undefined}
+              aria-current={action === mode ? "true" : undefined}
+              class="min-h-7 flex-wrap gap-x-2 gap-y-0 px-2 py-0.5 text-[12.5px] touch:min-h-10.5"
+              onSelect={(event) => {
+                // The controller closes the menu where the step is taken; a refused one leaves it open.
+                event.preventDefault();
+                onact(action, "menu");
+              }}
+            >
+              <span class="flex size-4 shrink-0 items-center justify-center">
+                {#if Icon !== undefined}
+                  <Icon class="size-[15px] opacity-75" />
+                {/if}
+              </span>
+              <span class="flex-1">{labelOf(item, microInverters)}</span>
+              {#if action === mode}
+                <Check data-slot="tick" class="size-3.5" aria-label={m.editor_menu_current()} />
+              {:else if key !== undefined}
+                <ContextMenu.Shortcut class="font-mono text-[10.5px] tracking-normal">
+                  {key}
+                </ContextMenu.Shortcut>
+              {/if}
+              {#if why !== undefined}
+                <!-- Cannot be done here: it says why instead of being chosen. -->
+                <span class="basis-full pl-6 text-[10.5px] leading-tight text-muted-foreground">
+                  {worded(why)}
+                </span>
+              {/if}
+            </ContextMenu.Item>
+          {/each}
+        {/each}
+      </ContextMenu.Content>
+    </ContextMenu.Root>
+  {/key}
+{/if}

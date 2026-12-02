@@ -568,5 +568,12 @@
   "editor_aerial": "Luftbild",
   "editor_aerial_here": "Hier steht mein Haus",
   "editor_aerial_placing": "Klicke dein Haus im Luftbild an",
-  "editor_aerial_cancel": "Abbrechen"
+  "editor_aerial_cancel": "Abbrechen",
+  "editor_key_mod": "Strg",
+  "editor_key_delete": "Entf",
+  "editor_menu_facts_part": "Traufe {eave} m · First {ridge} m",
+  "editor_menu_facts_face": "{pitch}° · {area} m²",
+  "editor_menu_facts_size": "{width} × {height} m",
+  "editor_menu_facts_height": "Höhe {height} m",
+  "editor_menu_current": "Aktiv"
 }
