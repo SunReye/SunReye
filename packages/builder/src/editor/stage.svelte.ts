@@ -10,6 +10,7 @@ import {
   type OrthographicCamera,
   type PerspectiveCamera,
 } from "three";
+import type { Vec3 } from "./camera.ts";
 import { cssColour } from "../scene/backdrop.ts";
 import { Burst } from "../scene/burst.ts";
 import { frameLimit } from "../scene/frame-limit.svelte.ts";
@@ -102,6 +103,20 @@ export class Stage {
 
     if (bounds.isEmpty()) this.studio.frame(new Vector3(), EMPTY);
     else this.studio.frame(bounds.center, bounds.radius);
+  }
+
+  /** The corners of the box round `model`; none while it draws nothing. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js measures it.
+  extent(model: Group): readonly Vec3[] | undefined {
+    const box = new Box3().setFromObject(model);
+
+    if (box.isEmpty()) return undefined;
+
+    const { min, max } = box;
+
+    return [min.x, max.x].flatMap((x) =>
+      [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Vec3 => [x, y, z])),
+    );
   }
 
   dispose(): void {

@@ -7,12 +7,14 @@
   host's `plant` lacks is not drawn (#982).
 -->
 <script lang="ts">
-  import type { FlowLine } from "@sunreye/scene";
+  import type { FlowLine, Id } from "@sunreye/scene";
   import { untrack } from "svelte";
   import { motion } from "../motion/tier.svelte.ts";
   import { m } from "../paraglide/messages.js";
   import PerfOverlay from "../scene/PerfOverlay.svelte";
+  import type { Pixel, Vec3 } from "./camera.ts";
   import type { LiveLines } from "./flow-draw.ts";
+  import type { SceneObjects } from "./scene-objects.ts";
   import { viewed, type BodyReader, type SceneFailure, type Viewing } from "./viewing.ts";
 
   let {
@@ -25,6 +27,9 @@
     connected = [],
     body,
     flows,
+    shares,
+    onobjects,
+    onproject,
     onready,
     onerror,
   }: {
@@ -47,6 +52,15 @@
     body?: BodyReader | undefined;
     /** Each flow line's live state, by what it runs from; none leaves them resting. */
     flows?: ((lines: readonly FlowLine[]) => LiveLines) | undefined;
+    /** Each string's share of its peak, 0 to 1, lighting its modules; none, or a string left
+     * out, leaves them dark. */
+    shares?: ReadonlyMap<Id, number | null> | undefined;
+    /** The scene's strings, equipment objects and car places, once it is made: where their
+     * labels hang. */
+    onobjects?: ((found: SceneObjects) => void) | undefined;
+    /** Where a point of the scene lands on the canvas: told once the scene is made and again
+     * each time the camera moves. */
+    onproject?: ((project: (at: Vec3) => Pixel | undefined) => void) | undefined;
     /** The first frame is drawn. */
     onready?: (() => void) | undefined;
     onerror?: ((reason: SceneFailure) => void) | undefined;
@@ -71,6 +85,15 @@
 
     viewing = made;
     lines = made.lines();
+    untrack(() => onobjects?.(made.objects()));
+
+    const project = () => {
+      untrack(() => onproject?.((at) => made.pixel(at)));
+    };
+
+    const unfollow = made.follow(project);
+
+    project();
 
     // The renderer draws on the frame after it is told its size: the one after that follows it.
     let asked = requestAnimationFrame(() => {
@@ -82,6 +105,7 @@
 
     return () => {
       cancelAnimationFrame(asked);
+      unfollow();
       made.stop();
       viewing = undefined;
     };
@@ -97,6 +121,10 @@
     const { states, still } = flows(lines);
 
     viewing.flow(states, still || motion.still);
+  });
+
+  $effect(() => {
+    viewing?.glow(shares ?? new Map());
   });
 
   // After the building, so that the car loads on its own and fades in over it (ADR 35 Loading).

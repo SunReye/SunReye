@@ -4,9 +4,9 @@ import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
 import { cdp, page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { SceneView } from "@sunreye/builder";
+import { SceneView, type Pixel, type SceneObjects, type Vec3 } from "@sunreye/builder";
 import { fetchWasm } from "@sunreye/builder/editor";
-import { HOUSE } from "../live/live-scene.harness.ts";
+import { HOUSE, wiredHouse } from "../live/live-scene.harness.ts";
 import { playFrame, settle } from "../motion/clock.harness.ts";
 import { watched } from "./canvas.harness.ts";
 import { press } from "./pointer.harness.ts";
@@ -137,4 +137,101 @@ test("a document the engine does not read is a failure told to the host", async 
   await settle(() => onerror.mock.calls.length > 0);
 
   expect(onerror).toHaveBeenCalledWith("failed");
+});
+
+test("the scene tells the host its strings and equipment, each where its label hangs", async () => {
+  const wired = wiredHouse(wasm);
+  const onobjects = vi.fn<(found: SceneObjects) => void>();
+
+  await render(SceneView, {
+    wasm,
+    document: wired.document,
+    label: "Das Haus",
+    kept: KEPT,
+    onobjects,
+  });
+  await settle(() => onobjects.mock.calls.length > 0);
+
+  const [found] = onobjects.mock.calls[0] ?? [];
+  const by = (kind: string) => found?.objects.filter((object) => object.kind === kind);
+
+  // A string at its modules' middle: over the south face, whose modules lie between x 2 and 4.4
+  // and z 5.8 and 7.2.
+  const [string] = by("string") ?? [];
+
+  expect(string?.id).toBe(wired.string);
+  expect(string?.at[0]).toBeGreaterThan(2);
+  expect(string?.at[0]).toBeLessThan(4.4);
+  expect(string?.at[1]).toBeGreaterThan(3);
+  expect(string?.at[2]).toBeGreaterThan(5.8);
+  expect(string?.at[2]).toBeLessThan(7.2);
+
+  // An equipment object at the engine's anchor, 1 m above its building's highest point (7 m); one
+  // on the ground at its own, 1 m above its top.
+  const equipment = by("equipment") ?? [];
+  const inverter = equipment.find((object) => object.device === wired.inverter.device);
+  const battery = equipment.find((object) => object.device === wired.battery.device);
+
+  expect(inverter).toMatchObject({ id: wired.inverter.id, equipment: "inverter" });
+  expect(inverter?.at[1]).toBeCloseTo(8, 3);
+  expect(battery).toMatchObject({ id: wired.battery.id, equipment: "battery" });
+  expect(battery?.at[1]).toBeLessThan(3);
+
+  // The grid object has no device; a car place its loadpoint's.
+  expect(
+    equipment.some((object) => object.equipment === "grid" && object.device === undefined),
+  ).toBe(true);
+  expect(by("car")).toMatchObject([{ id: wired.place.id, device: wired.place.device }]);
+});
+
+test("an equipment object of a device the plant lacks is not reported", async () => {
+  const wired = wiredHouse(wasm);
+  const onobjects = vi.fn<(found: SceneObjects) => void>();
+
+  await render(SceneView, {
+    wasm,
+    document: wired.document,
+    label: "Das Haus",
+    kept: KEPT,
+    plant: new Set([wired.inverter.device]),
+    onobjects,
+  });
+  await settle(() => onobjects.mock.calls.length > 0);
+
+  const devices = (onobjects.mock.calls[0]?.[0].objects ?? []).flatMap(({ kind, device }) =>
+    kind === "string" || device === undefined ? [] : [device],
+  );
+
+  expect(devices).toEqual([wired.inverter.device]);
+});
+
+test("the scene says where a point lands on its canvas, again each time the camera moves", async () => {
+  const onproject = vi.fn<(project: (at: Vec3) => Pixel | undefined) => void>();
+  const onready = vi.fn<() => void>();
+
+  await render(SceneView, {
+    wasm,
+    document: HOUSE,
+    label: "Das Haus",
+    kept: KEPT,
+    onproject,
+    onready,
+  });
+  await settle(() => onready.mock.calls.length > 0);
+
+  const { width, height } = page.getByLabelText("Das Haus").element().getBoundingClientRect();
+  const first = onproject.mock.calls.at(-1)?.[0]([0, 3, 0]);
+
+  // The house's middle shows on the canvas.
+  expect(first?.[0]).toBeGreaterThan(0);
+  expect(first?.[0]).toBeLessThan(width);
+  expect(first?.[1]).toBeGreaterThan(0);
+  expect(first?.[1]).toBeLessThan(height);
+
+  const told = onproject.mock.calls.length;
+
+  await drag();
+  await settle(() => onproject.mock.calls.length > told);
+
+  expect(onproject.mock.calls.at(-1)?.[0]([0, 3, 0])).not.toEqual(first);
 });
