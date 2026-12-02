@@ -1,7 +1,7 @@
 // fallow-ignore-file coverage-gaps -- the browser benchmark's page; run by hand with `bun run bench:workers`.
 // The benchmark's fixtures read on the page: a run's weather as far as which samples are lit, and
 // an operation the engine checks again.
-import type { Operation } from "../../../../../packages/scene/index.js";
+import type { Operation, YearRun } from "../../../../../packages/scene/index.js";
 import type { Lit } from "../../../../../packages/builder/src/results/months.ts";
 
 const isNumbers = (value: unknown): value is readonly number[] =>
@@ -43,4 +43,23 @@ export function operationOf(json: string): Operation {
   if (!isOperation(parsed)) throw new TypeError("not an operation");
 
   return parsed;
+}
+
+function isYearRun(run: unknown): run is YearRun {
+  return (
+    isRun(run) &&
+    "latitude" in run &&
+    Number.isFinite(run.latitude) &&
+    "longitude" in run &&
+    Number.isFinite(run.longitude)
+  );
+}
+
+/** A run of the profile's fixtures; the engine checks every field again. */
+export function runOf(json: string): YearRun {
+  const run: unknown = JSON.parse(json);
+
+  if (!isYearRun(run)) throw new TypeError("not a year's run");
+
+  return run;
 }

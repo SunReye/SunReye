@@ -12,10 +12,11 @@ import {
   type Operation,
   type ProfileLimits,
 } from "../../../../../packages/scene/index.js";
-import { Pool, type Channel } from "../../../../../packages/builder/src/results/pool.ts";
-import type { FromWorker } from "../../../../../packages/builder/src/results/protocol.ts";
+import { Pool } from "../../../../../packages/builder/src/results/pool.ts";
 import { withCap } from "./cap.ts";
-import { litOf, operationOf } from "./parse.ts";
+import { opened } from "./opened.ts";
+import { spawn } from "./spawn.ts";
+import { litOf, operationOf, runOf } from "./parse.ts";
 
 export interface Row {
   readonly workers: number;
@@ -49,31 +50,13 @@ const cabled = await text("year-cabled.json");
 const soiled = await text("year-soiled.json");
 const shed = await text("shed.json");
 const limited = await text("plant-limited.json");
-const module = await WebAssembly.compileStreaming(fetch("pv.wasm"));
+const wasm = new Uint8Array(await (await fetch("pv.wasm")).arrayBuffer());
+const module = await WebAssembly.compile(wasm);
 const instance = await WebAssembly.instantiate(module);
 const main = openEngine(instance.exports);
 const mainMemory = instance.exports["memory"];
 
 const lit = litOf(clear);
-
-const spawn = (): Channel => {
-  const worker = new Worker("worker.js", { type: "module" });
-
-  return {
-    send: (message) => {
-      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a Worker, no window.
-      worker.postMessage(message);
-    },
-    heard: (listener) => {
-      worker.addEventListener("message", ({ data }: MessageEvent<FromWorker>) => {
-        listener(data);
-      });
-    },
-    end: () => {
-      worker.terminate();
-    },
-  };
-};
 
 /** The page's engine's document after `step`. */
 function edited(step: (engine: Engine) => void): string {
@@ -267,6 +250,16 @@ async function measure(workers: number): Promise<void> {
   for (const [, run] of WARMED.filter(([asked]) => wanted(asked))) await run(pool, row);
 
   pool.end();
+
+  if (wanted("opened")) await openedRow(workers);
+}
+
+/** Sessions opened on what IndexedDB kept; the row's memory is what IndexedDB holds. */
+async function openedRow(workers: number): Promise<void> {
+  const opening = { module, wasm, spawn, main, plant, run: runOf(clear) };
+  const { times, bytes } = await opened(workers, SAMPLES, opening);
+
+  rows.push({ workers, name: "year: opened on what was kept (MiB stored)", times, memory: bytes });
 }
 
 /** One year with nothing kept beside #991's cap, asked by name alone: it takes minutes. */
