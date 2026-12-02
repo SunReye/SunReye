@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- views carry the editor and its answers. */
 import { expect, test } from "bun:test";
 import { labelNumbers } from "../../../../../../packages/builder/src/editor/label-numbers.ts";
-import { stored, strungBench, until } from "./time.harness.ts";
+import { stored, strungBench, viewed } from "./time.harness.ts";
 
 test("in Select each string's production at the instant hangs as a label at its first module", async () => {
   const { production } = stored();
@@ -14,7 +14,7 @@ test("in Select each string's production at the instant hangs as a label at its 
   editor.act("level.ertrag");
   editor.time({ day: "2026-06-20", minutes: 600 });
 
-  const { labels } = await until(editor, (view) => view.time?.strings !== undefined);
+  const { labels } = await viewed(editor, (view) => view.time?.strings !== undefined);
   const [label, ...more] = labels.main?.labels ?? [];
 
   expect(more).toEqual([]);
@@ -35,7 +35,7 @@ test("in Select a measured kilowatt reads to a tenth, and no string has a label 
 
   editor.act("level.ertrag");
   editor.time({ day: "2026-06-20", minutes: 600 });
-  await until(editor, (view) => view.time?.strings !== undefined);
+  await viewed(editor, (view) => view.time?.strings !== undefined);
   editor.act("level.strings");
 
   expect(editor.view.labels.main?.labels).toEqual([]);

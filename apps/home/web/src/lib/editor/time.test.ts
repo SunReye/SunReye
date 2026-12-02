@@ -13,7 +13,7 @@ import {
   stored,
   strungBench,
   ten,
-  until,
+  viewed,
   ZONE,
 } from "./time.harness.ts";
 
@@ -81,7 +81,7 @@ test("in Select a past day shows what each string measured at the instant, an es
 
   expect(editor.view.time).toMatchObject({ source: "measured", computing: true });
 
-  const { time } = await until(editor, (view) => view.time?.computing === undefined);
+  const { time } = await viewed(editor, (view) => view.time?.computing === undefined);
 
   expect(time?.strings).toEqual([{ id: 18, watts: 900, estimated: true }]);
   expect(read).toEqual(["2026-06-21 forecast", "2026-06-20 measured"]);
@@ -94,7 +94,7 @@ test("in Select today and two more days show the forecast, a later day the clear
   editor.act("level.ertrag");
   editor.time({ day: "2026-06-22", minutes: 600 });
 
-  const { time } = await until(editor, (view) => view.time?.computing === undefined);
+  const { time } = await viewed(editor, (view) => view.time?.computing === undefined);
 
   expect(time).toMatchObject({
     source: "forecast",
@@ -115,7 +115,7 @@ test("in Select another date, and a day with nothing stored, run the clear sky i
   editor.act("level.ertrag");
   editor.time({ day: "2026-06-19", minutes: 600 });
 
-  const { time } = await until(editor, (view) => view.time?.computing === undefined);
+  const { time } = await viewed(editor, (view) => view.time?.computing === undefined);
   const clear = strung().results({ ...BERLIN, unix, clear: true });
 
   expect(time?.source).toBe("clear");
@@ -136,7 +136,7 @@ test("in Select a viewer runs no clear sky, and nothing on the slider changes th
   editor.act("level.ertrag");
   calls.length = 0;
   editor.time({ day: "2026-03-21", minutes: 480 });
-  await until(editor, (view) => view.time?.computing === undefined);
+  await viewed(editor, (view) => view.time?.computing === undefined);
   idle();
 
   expect(

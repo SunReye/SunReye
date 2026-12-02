@@ -5,14 +5,25 @@
 import type { Mode } from "./filter.ts";
 import { isToggle, isWireAction, offers, type Action } from "./keys.ts";
 import { railingOf, type Desk } from "./mode.ts";
-import { isSurfaced } from "./surfaces.ts";
+import type { Picks } from "./picks.ts";
+import type { Steps } from "./steps.ts";
+import { isSurfaced, type Surfaces } from "./surfaces.ts";
 import type { Published } from "./view.ts";
+import type { Views } from "./views.ts";
 import type { Workings } from "./workings.ts";
+
+/** The parts a desk reaches into. */
+export interface Reached {
+  readonly picks: Picks;
+  readonly steps: Steps;
+  readonly views: Views;
+  readonly surfaces: Surfaces;
+}
 
 /** The desk of a mode pressed on canvas `name`. */
 export function deskOf(
   name: string,
-  { engine, views, picks, steps, drag, surfaces, choose, now }: Workings,
+  { engine, views, picks, steps, drag, surfaces, choose, now }: Workings & Reached,
   published: Published,
 ): Desk {
   const camera = views.cameraOf(name);
@@ -62,12 +73,7 @@ export function deskOf(
 export function offered(
   action: Action,
   modes: readonly Mode[],
-  {
-    picks,
-    steps,
-    views,
-    surfaces,
-  }: Readonly<Pick<Workings, "picks" | "steps" | "views" | "surfaces">>,
+  { picks, steps, views, surfaces }: Reached,
 ): boolean {
   if (isToggle(action)) return true;
 

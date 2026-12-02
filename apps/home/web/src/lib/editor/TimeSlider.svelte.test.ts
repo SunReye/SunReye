@@ -73,3 +73,14 @@ test("a clear sky being computed says so, and the forecast is named", async () =
   await (await shown).rerender({ time: { ...NOON, source: "forecast" } });
   await expect.element(page.getByText("Prognose")).toBeVisible();
 });
+
+test("a play's minutes off the quarter hour move the thumb and ask nothing, so the play runs on", async () => {
+  const { asked, shown } = rendered({ ...NOON, minutes: 437, playing: "day" });
+
+  await (await shown).rerender({ time: { ...NOON, minutes: 441, playing: "day" } });
+  await expect
+    .element(page.getByRole("slider", { name: "Uhrzeit" }))
+    .toHaveAttribute("aria-valuetext", "07:21");
+
+  expect(asked).toEqual([]);
+});

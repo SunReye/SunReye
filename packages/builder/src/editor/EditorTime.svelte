@@ -21,8 +21,13 @@
     ontime: (asked: TimeAsked) => void;
   } = $props();
 
-  /** The last quarter hour of a day, in minutes. */
+  /** The slider's step and the last quarter hour of a day, in minutes. */
+  const STEP = 15;
   const LAST = 1425;
+
+  // On the slider's step: a play's minutes between steps would have it snap them and answer
+  // with a pick, which stops the play.
+  const stepped = $derived(Math.min(Math.round(time.minutes / STEP) * STEP, LAST));
 
   const clock = $derived(
     `${String(Math.floor(time.minutes / 60)).padStart(2, "0")}:${String(time.minutes % 60).padStart(2, "0")}`,
@@ -60,8 +65,8 @@
       class="min-w-20 flex-1"
       min={0}
       max={LAST}
-      step={15}
-      value={time.minutes}
+      step={STEP}
+      value={stepped}
       aria-label={m.editor_time_slider()}
       aria-valuetext={clock}
       onValueChange={(minutes: number) => {

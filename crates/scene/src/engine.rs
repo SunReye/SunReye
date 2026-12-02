@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
 use sunreye_pv::{
-    Horizon, InverterLimits, Location, Plan, Share, TablePart, Weather, clear_weather,
+    Horizon, InverterLimits, Location, MicroInverterInput, Plan, Share, TablePart, Weather,
+    clear_weather,
 };
 
 use crate::checks;
@@ -220,6 +221,38 @@ impl Engine {
         InstantResults::of(&self.scene, &plant, &results)
     }
 
+    /// The time slider's clear sky at `unix` over `location` (ADR 35): Ineichen and Perez's at sea
+    /// level, still air at 20 °C, with no MPPT input capped, a profile's or a type's, since the
+    /// browser reads no inverter profile; an AC rating still clips. It edits nothing.
+    pub fn clear_results(
+        &mut self,
+        location: Location,
+        unix: i64,
+        horizon: Option<&Horizon>,
+    ) -> InstantResults {
+        let mut plant = self.plant();
+        for inverter in &mut plant.inverters {
+            inverter.limits = InverterLimits {
+                max_input_voltage: None,
+                inputs: None,
+            };
+        }
+        // A window from nothing to anything and no current limit: tracked as an input with none.
+        for micro in &mut plant.micro_inverters {
+            micro.kind.inputs.fill(MicroInverterInput {
+                mppt_min_voltage: 0.0,
+                mppt_max_voltage: f64::INFINITY,
+                start_voltage: 0.0,
+                max_voltage: f64::INFINITY,
+                max_current: f64::INFINITY,
+            });
+        }
+        let weather = clear_weather(unix, location);
+        let results = self.compiled_from(&plant).at(location, &weather, horizon);
+
+        InstantResults::of(&self.scene, &plant, &results)
+    }
+
     /// One of `shares` shares of the scene's shading table (ADR 37, #1009), from 0: what a Web
     /// Worker traces of it, every `shares`th node of the sky. The share is read off the table
     /// the engine keeps where that is the scene's, and traced otherwise, keeping what the kept
@@ -239,28 +272,6 @@ impl Engine {
         let plant = self.plant();
 
         Ok(self.compiled_from(&plant).trace_part(share, at_most))
-    }
-
-    /// The time slider's clear sky at `unix` over `location` (ADR 35): Ineichen and Perez's at sea
-    /// level, still air at 20 °C, with no MPPT input capped, a profile's or a type's, since the
-    /// browser reads no inverter profile; an AC rating still clips. It edits nothing.
-    pub fn clear_results(
-        &mut self,
-        location: Location,
-        unix: i64,
-        horizon: Option<&Horizon>,
-    ) -> InstantResults {
-        let mut plant = self.plant();
-        for inverter in &mut plant.inverters {
-            inverter.limits = InverterLimits {
-                max_input_voltage: None,
-                inputs: None,
-            };
-        }
-        let weather = clear_weather(unix, location);
-        let results = self.compiled_from(&plant).at(location, &weather, horizon);
-
-        InstantResults::of(&self.scene, &plant, &results)
     }
 
     /// The shading table the engine keeps, as the browser stores it between sessions (ADR 37,

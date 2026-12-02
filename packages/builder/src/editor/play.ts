@@ -17,7 +17,7 @@ export const STILL_STEP = 1000;
 
 const HOUR = 60;
 const DAY = 1440;
-const MONTHS = 11;
+const MONTHS = 12;
 
 export type Tier = "full" | "lite" | "still";
 
@@ -61,12 +61,12 @@ export function daylightOf(
   return [rise ?? first, set ?? last];
 }
 
-/** The 21st of each month after `day`'s, eleven of them: with the month played, every month's. */
+/** The 21st of each month from `day`'s on, twelve of them: every month's once. */
 export function yearDays(day: string): readonly string[] {
   const [year = 0, month = 1] = day.split("-").map(Number);
 
   return Array.from({ length: MONTHS }, (_, i) => {
-    const at = new Date(Date.UTC(year, month + i, 21));
+    const at = new Date(Date.UTC(year, month - 1 + i, 21));
 
     return at.toISOString().slice(0, 10);
   });

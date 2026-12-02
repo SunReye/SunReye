@@ -1,8 +1,9 @@
 /// <reference types="bun" />
 // Home's production per string for the time slider (ADR 35 *Time slider*, #1003): a past day's
-// stored history of each scene string's `pv.string.power`, its estimates marked, and the latest
-// forecast for today and two more days, each over the plant-local day; a string the scene lacks,
-// one with no value and a refused series show none, so a day with nothing runs the clear sky.
+// stored history of each scene string's `pv.string.power`, its estimates marked ("≈"), and the
+// latest forecast for today and two more days, never marked, each over the plant-local day; a
+// string the scene lacks, one with no value and a refused series show none, so a day with nothing
+// runs the clear sky.
 import { expect, test } from "bun:test";
 import type { Core } from "../api/core.ts";
 import { productionOf } from "./string-production.ts";
@@ -87,7 +88,7 @@ test("a past day reads each scene string's history over the plant-local day, est
   expect(asked).toEqual([["history", 2, ["pv.string.power[4]", "pv.string.power[5]"], FROM, TO]]);
 });
 
-test("today and two more days read the latest forecast, each target held to the next", async () => {
+test("today and two more days read the latest forecast, each target held to the next, no forecast marked an estimate", async () => {
   const { reading } = core();
   const production = productionOf(reading, LAYOUT, ESTIMATED, "Europe/Berlin");
 
@@ -102,7 +103,7 @@ test("today and two more days read the latest forecast, each target held to the 
     },
     {
       id: 19,
-      estimated: true,
+      estimated: false,
       points: [
         { from: ms("2026-06-20T08:00:00Z"), to: ms("2026-06-20T08:15:00Z"), watts: 300 },
         { from: ms("2026-06-20T08:15:00Z"), to: ms("2026-06-20T08:30:00Z"), watts: 310 },

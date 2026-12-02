@@ -39,28 +39,30 @@ test("in Select Tag plays the picked day from sunrise to sunset, then stops ther
 test("in Select Jahr holds the time and steps through the 21st of each month, the sun tweened", () => {
   const { editor, later } = located();
   editor.act("level.ertrag");
+  editor.time({ day: "2026-06-03", minutes: 720 });
   editor.time({ play: "year" });
 
-  expect(editor.view.time).toMatchObject({ playing: "year", day: "2026-07-21", minutes: 720 });
+  // The picked month's own 21st first.
+  expect(editor.view.time).toMatchObject({ playing: "year", day: "2026-06-21", minutes: 720 });
 
   later(YEAR_TWEEN / 2);
 
   const midway = editor.view.time?.sun;
 
+  expect(midway).not.toEqual(sunOn("2026-06-03", 10));
   expect(midway).not.toEqual(sunOn("2026-06-21", 10));
-  expect(midway).not.toEqual(sunOn("2026-07-21", 10));
 
   later(YEAR_STEP - YEAR_TWEEN / 2);
 
-  expect(editor.view.time).toMatchObject({ day: "2026-08-21", minutes: 720 });
+  expect(editor.view.time).toMatchObject({ day: "2026-07-21", minutes: 720 });
 
   later(YEAR_TWEEN);
 
-  expect(editor.view.time?.sun).toEqual(sunOn("2026-08-21", 10));
+  expect(editor.view.time?.sun).toEqual(sunOn("2026-07-21", 10));
 
   later(YEAR_STEP * 12);
 
-  // Through May: every month's 21st once, and the play stops there.
+  // Through May: twelve 21sts, every month's once, and the play stops there.
   expect(editor.view.time).toMatchObject({ day: "2027-05-21", minutes: 720 });
   expect(editor.view.time?.playing).toBeUndefined();
 });
@@ -130,12 +132,12 @@ test("in Select on the still tier Tag steps by the hour and Jahr jumps without a
 
   expect(editor.view.time?.minutes).toBe(first + 60);
 
-  editor.time({ day: "2026-06-21", minutes: 720 });
+  editor.time({ day: "2026-06-03", minutes: 720 });
   editor.time({ play: "year" });
   later(1);
 
   expect(editor.view.time?.sun).toEqual(
-    house().sun({ ...BERLIN, unix: Date.UTC(2026, 6, 21, 10) / 1000 }),
+    house().sun({ ...BERLIN, unix: Date.UTC(2026, 5, 21, 10) / 1000 }),
   );
 });
 

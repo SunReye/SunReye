@@ -76,9 +76,7 @@
       {#each inverter.inputs as { input, strings, checks, correction } (input)}
         <div class="flex flex-col pl-3" role="group" aria-label={m.editor_strings_input({ input })}>
           <h4 class="px-1 text-xs text-muted-foreground">{m.editor_strings_input({ input })}</h4>
-          {#if correction !== undefined}
-            <EditorCorrection {correction} />
-          {/if}
+          <EditorCorrection {correction} />
           <EditorChecks {checks} {wiring} />
           {#each strings as string (string.id)}
             {@render row(string)}
