@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { BUILDER_SIZE } from "./size.ts";
-  import type { Action, Editor, Entry, Look, Opening, View } from "./editor.ts";
+  import type { Action, Editor, Entry, Look, Opening, Run, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
   import EditorRail from "./EditorRail.svelte";
@@ -31,6 +31,8 @@
     microInverters,
     devices,
     plant,
+    results,
+    run,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -57,6 +59,10 @@
     devices?: Opening["devices"];
     /** The plant's devices with the kinds of equipment each is, which the Equipment level hangs. */
     plant?: Opening["plant"];
+    /** How the page runs its results (ADR 37, `@sunreye/builder/results`); none runs none. */
+    results?: Opening["results"];
+    /** The year's run the results take, once the host has its typical year. */
+    run?: Run | undefined;
   } = $props();
 
   // A car place's inspector reads it where it shows.
@@ -75,8 +81,13 @@
   const canvases = $derived(Object.keys(LAYOUTS[cameras]));
 
   /** The controller, once its canvases are there, and the view state it last published. */
-  let editor: Editor | undefined;
+  let editor = $state.raw<Editor>();
   let view = $state.raw<View>();
+
+  // The results take the host's run once both are there, and each new one after.
+  $effect(() => {
+    if (run !== undefined) editor?.results?.run(run);
+  });
 
   /** The canvas last pressed: the menu and the box show over it. */
   let pressed = $state<string>();
@@ -97,6 +108,7 @@
       ...(microInverters !== undefined && { microInverters }),
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
+      ...(results !== undefined && { results }),
     }));
   }
 

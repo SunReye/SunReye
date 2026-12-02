@@ -46,6 +46,7 @@ export const HOME_FILTERS = [
     pickable: EQUIPMENT_KINDS,
     modes: ["select", "move", "rotate"],
   },
+  { name: "ertrag", pickable: ["module", "face"], modes: ["select"], edits: false },
 ] as const satisfies readonly [Filter, ...Filter[]];
 
 /** The filter each of the builder's levels puts in force (ADR 31): Dach at the root. */
@@ -55,4 +56,5 @@ export const HOME_LEVELS: Levels = {
   equipment: "equipment",
   modules: "module",
   strings: "verdrahtung",
+  ertrag: "ertrag",
 };

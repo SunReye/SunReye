@@ -1,15 +1,15 @@
 // The editor's view state (#908): what every surface draws from, made of parts that are each
 // another object whenever they changed, so a view is published only when one did.
+import type { State } from "../results/service.ts";
 import type { Camera } from "./camera.ts";
 import type { Seen } from "./cameras.ts";
-import type { Mode } from "./filter.ts";
 import { handlesOf, movedBy, type Grip, type Handle } from "./gizmo.ts";
 import type { Labelled } from "./labels.ts";
 import type { Picking } from "./picking.ts";
 import type { Toggles } from "./presses.ts";
 import type { Shell } from "./surfaces.ts";
 import type { Shown } from "./mode.ts";
-import { GRIPPED, SINGLE } from "./modes.ts";
+import { GRIPPED, SINGLE, type Mode } from "./modes.ts";
 
 /** Everything a surface of the editor draws from. */
 export interface View extends Shown, Shell, Picking, Toggles {
@@ -29,6 +29,8 @@ export interface View extends Shown, Shell, Picking, Toggles {
   readonly asks?: "object" | "face" | "type";
   /** Each canvas's labels, by the host's name for it. */
   readonly labels: Readonly<Record<string, Labelled>>;
+  /** The page's results (ADR 37); none where the host runs none. */
+  readonly results?: Omit<State, "maps">;
 }
 
 export interface Parts {
@@ -44,6 +46,7 @@ export interface Parts {
   /** Where the gizmo stands; none outside Move and Rotate and without a selection. */
   readonly grip: Grip | undefined;
   readonly labels: Readonly<Record<string, Labelled>>;
+  readonly results: Omit<State, "maps"> | undefined;
 }
 
 const PARTS: readonly (keyof Parts)[] = [
@@ -58,6 +61,7 @@ const PARTS: readonly (keyof Parts)[] = [
   "picking",
   "grip",
   "labels",
+  "results",
 ];
 
 /** Whether no part of `after` is another object than in `before`. */
@@ -97,6 +101,7 @@ function viewOf({
   picking,
   grip,
   labels,
+  results,
 }: Parts): View {
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
   const asks = asksOf(mode, picking, saving.types.length > 0);
@@ -116,6 +121,7 @@ function viewOf({
     handles: handlesOf(mode, moved, camera),
     labels,
     ...(asks !== undefined && { asks }),
+    ...(results !== undefined && { results }),
   };
 }
 

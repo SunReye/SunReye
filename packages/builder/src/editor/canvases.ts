@@ -22,6 +22,7 @@ export type Hosted = Pick<
   | "microInverters"
   | "devices"
   | "plant"
+  | "results"
 > & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;
@@ -195,6 +196,8 @@ export function mounted(
       stopped = true;
 
       for (const stop of stops) stop();
+
+      editor.results?.end();
     },
   };
 }

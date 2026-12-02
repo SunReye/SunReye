@@ -1,6 +1,6 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
-import type { Kind, Mode, Picked } from "./filter.ts";
+import { edits, type Filter, type Kind, type Mode, type Picked } from "./filter.ts";
 import { duplicates, offered, roofKept, unavailableOf, type Choice } from "./menu.ts";
 import type { Grounded } from "./menu.ts";
 import type { Surfaced } from "./surfaces.ts";
@@ -81,7 +81,7 @@ export function chordOf({
 
 /** What an action is asked of: the filter in force, what is selected and what is copied. */
 export interface Asked {
-  readonly filter: { readonly pickable: readonly Kind[] };
+  readonly filter: Pick<Filter, "pickable" | "edits">;
   readonly picked: readonly Picked[];
   readonly copied: readonly Picked[];
   /** Whether a picked element stands on the ground. */
@@ -112,6 +112,8 @@ export function offers(
   const as = action === "copy" || action === "paste" ? "duplicate" : action;
 
   if (!offered(as, modes, filter.pickable)) return false;
+
+  if (action === "delete" && !edits(filter)) return false;
 
   if (action === "paste") return copied.length > 0;
 

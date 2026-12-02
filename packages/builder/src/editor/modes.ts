@@ -11,6 +11,8 @@ import { select } from "./select.ts";
 import type { ChosenMode } from "./mode.ts";
 import { transform } from "./transform.ts";
 
+export type { Mode };
+
 export const MODES: Partial<Record<Mode, () => ChosenMode>> & { select: () => ChosenMode } = {
   select,
   move: transform,
