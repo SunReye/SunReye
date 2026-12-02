@@ -12,6 +12,7 @@ import { Editor, type Look, type Opening } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer } from "./renderer.ts";
+import { SunPaths } from "./sun-path.ts";
 
 export type Hosted = Pick<
   Opening,
@@ -236,6 +237,8 @@ export interface Mounted {
   readonly editor: Editor;
   /** The irradiance maps as the canvases draw them, and the sample under the pointer. */
   readonly sight: Sight;
+  /** The sun's paths over the plant and the silhouette from a picked place (ADR 37). */
+  readonly sun: SunPaths;
   readonly stop: () => void;
 }
 
@@ -276,6 +279,7 @@ export function mounted(
   return {
     editor,
     sight,
+    sun: new SunPaths(engine, { place: opening.place, zone: opening.zone, now: () => Date.now() }),
     stop: () => {
       stopped = true;
       sight.dispose();

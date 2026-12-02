@@ -110,6 +110,9 @@
   /** The controller's results, once it is there: they take the host's run. */
   let following = $state.raw<Editor["results"]>();
 
+  /** The sun's paths over the plant, once the controller is there. */
+  let sun = $state.raw<ComponentProps<typeof EditorInspector>["sun"]>();
+
   // The results take the host's run once both are there, and each new one after.
   $effect(() => {
     const [current, asked] = [following, run];
@@ -164,6 +167,7 @@
     const {
       editor: made,
       sight,
+      sun: paths,
       stop,
     } = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
@@ -194,6 +198,7 @@
     });
 
     editor = made;
+    sun = paths;
     following = made.results;
     view = made.view;
     // Templates and a draft to restore are the inspector's body: a sheet starts pulled up for them.
@@ -329,6 +334,8 @@
       {refusal}
       drillable={levels !== undefined}
       {note}
+      {sun}
+      horizon={run?.horizon}
       sheeted={layout.sheeted}
       {open}
       onopen={(next) => {

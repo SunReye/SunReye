@@ -99,7 +99,11 @@ test("the silhouette is the engine's, none for an id it refuses", () => {
   const engine = house();
   const sun = paths(engine);
 
-  expect(sun.silhouette(15)).toEqual(engine.silhouette(15));
+  const found = engine.silhouette(15);
+
+  if ("refused" in found) throw new Error(found.refused.code);
+
+  expect(sun.silhouette(15)).toEqual(found);
   expect(sun.silhouette(15)).toMatchObject({ id: 15, columns: 180, rows: 46 });
   expect(sun.silhouette(999)).toBeUndefined();
 });
