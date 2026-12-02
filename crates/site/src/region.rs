@@ -30,6 +30,8 @@ pub const REGIONS: &[Region] = &[Region {
         layer: "he_dop20_rgb",
         metres_per_pixel: 0.2,
         credit: "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert",
+        licence: "Datenlizenz Deutschland – Zero – Version 2.0",
+        licence_url: "https://www.govdata.de/dl-de/zero-2-0",
     },
     outline: hessen::OUTLINE,
 }];
@@ -71,6 +73,32 @@ fn inside(ring: &[(f64, f64)], latitude: f64, longitude: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_region_names_its_aerial_images_credit_line_and_licence() {
+        let hessen = region_at(50.0826, 8.2416).unwrap().aerial;
+
+        assert_eq!(
+            hessen.credit,
+            "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert"
+        );
+        assert_eq!(
+            hessen.licence,
+            "Datenlizenz Deutschland – Zero – Version 2.0"
+        );
+        assert_eq!(hessen.licence_url, "https://www.govdata.de/dl-de/zero-2-0");
+        for region in REGIONS {
+            let Service {
+                credit,
+                licence,
+                licence_url,
+                ..
+            } = region.aerial;
+            assert!(credit.contains('©'), "{}: {credit}", region.name);
+            assert!(!licence.is_empty(), "{}", region.name);
+            assert!(licence_url.starts_with("https://"), "{}", region.name);
+        }
+    }
 
     #[test]
     fn hessen_covers_its_towns_and_not_the_neighbours_across_its_borders() {
