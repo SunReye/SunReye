@@ -15,6 +15,9 @@ const MERGE: f64 = 0.02;
 const SAMPLES: u32 = 128;
 /// Powers this close are equal: an optimized string delivers the same at any current.
 const TIE: f64 = 1e-12;
+/// How near a module's own peak current is sought, relative: its curve may bend sharply there,
+/// where an optimizer's bounds meet.
+const OWN: f64 = 1e-13;
 
 #[cfg(test)]
 thread_local! {
@@ -529,7 +532,7 @@ impl Curve {
     /// A module's own maximum power point: its current and power.
     fn peak_of_own(&self) -> (f64, f64) {
         let power = |i: f64| i * self.voltage(i);
-        let current = peak(&samples(self.top), &power, |_| true);
+        let current = peak(&samples(self.top), &power, |_| true, OWN);
         (current, power(current).max(0.0))
     }
 
@@ -651,6 +654,9 @@ fn shares_behind(held: &mut [Held], first: usize, modules: &[ModuleTally]) {
     }
 }
 
+/// The steps after which the Illinois search halves its bracket.
+const HALVE_AFTER: usize = 50;
+
 /// Where the falling `f` crosses zero between two `ends`, each a point and `f` there, by the
 /// Illinois method: false position that halves the weight of an end that keeps its place.
 fn illinois(f: &impl Fn(f64) -> f64, ends: [(f64, f64); 2], tolerance: f64) -> f64 {
@@ -664,9 +670,11 @@ fn illinois(f: &impl Fn(f64) -> f64, ends: [(f64, f64); 2], tolerance: f64) -> f
     let top = high;
     let mut moved_low = None;
     let mut x = high;
-    for _ in 0..100 {
+    for step in 0..100 {
         let secant = (high * at_low - low * at_high) / (at_low - at_high);
-        x = if secant > low && secant < high {
+        // A smooth curve is found in a few steps; where it jumps, as at an optimizer's current
+        // limit, halving closes in on the jump, which the secant only creeps up on.
+        x = if secant > low && secant < high && step < HALVE_AFTER {
             secant
         } else {
             f64::midpoint(low, high)
@@ -786,8 +794,14 @@ fn samples(top: f64) -> Vec<f64> {
 }
 
 /// Where `f` peaks among ascending `points` admitted by `admit`, each local peak refined by
-/// golden section between its neighbours. Ties go to the first point.
-pub fn peak(points: &[f64], f: &impl Fn(f64) -> f64, admit: impl Fn(f64) -> bool) -> f64 {
+/// golden section between its neighbours to `tolerance` of where it lies, relative. Ties go to
+/// the first point.
+pub fn peak(
+    points: &[f64],
+    f: &impl Fn(f64) -> f64,
+    admit: impl Fn(f64) -> bool,
+    tolerance: f64,
+) -> f64 {
     let mut points: Vec<f64> = points.iter().copied().filter(|p| admit(*p)).collect();
     // Equal strings in parallel offer each point twice, and each pair would pass for a peak.
     points.dedup();
@@ -809,7 +823,7 @@ pub fn peak(points: &[f64], f: &impl Fn(f64) -> f64, admit: impl Fn(f64) -> bool
             .copied()
             .unwrap_or(x);
         let high = points.get(k + 1).copied().unwrap_or(x);
-        let refined = golden(f, low, high);
+        let refined = golden(f, (low, high), tolerance);
         let at_refined = f(refined);
         let (x, y) = if at_refined > y * (1.0 + TIE) {
             (refined, at_refined)
@@ -823,9 +837,9 @@ pub fn peak(points: &[f64], f: &impl Fn(f64) -> f64, admit: impl Fn(f64) -> bool
     best.0
 }
 
-/// The maximum of a unimodal `f` on `[low, high]`.
-fn golden(f: &impl Fn(f64) -> f64, low: f64, high: f64) -> f64 {
-    golden_within(f, low, high, 1e-13)
+/// The maximum of a unimodal `f` on `[low, high]`, to `tolerance` of where it lies.
+fn golden(f: &impl Fn(f64) -> f64, (low, high): (f64, f64), tolerance: f64) -> f64 {
+    golden_within(f, low, high, tolerance)
 }
 
 /// The same to within `tolerance` of the current, relative.
