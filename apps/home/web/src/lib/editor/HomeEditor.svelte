@@ -10,52 +10,37 @@
 <script lang="ts">
   import type { Core } from "../api/core.ts";
   import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-  import { BUILDER_SIZE, Editor, fetchWasm, keyed } from "@sunreye/builder/editor";
+  import { BUILDER_SIZE, Editor } from "@sunreye/builder/editor";
   import { problemText } from "../i18n/problems.ts";
   import { m } from "../paraglide/messages.js";
   import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
-  import { invertersOf, plantOf } from "./inverters.ts";
-  import { libraryOf, microInvertersOf, optimizersOf } from "./library.ts";
-  import { homeGarage } from "./garage.ts";
-  import { homeStore } from "./store.ts";
+  import { CLOCK, loaded } from "./loaded.ts";
+  import { asking, type Ertrag } from "./typical-year.ts";
 
   let { core }: { core: Core } = $props();
 
-  /** The engine's artifact and the stored document of the layout in force; none without one. */
-  async function load(from: Core) {
-    const [wasm, layout, garage, types, catalogue, devices, capabilities] = await Promise.all([
-      fetchWasm(),
-      from.layout(),
-      homeGarage(from),
-      from.moduleTypes(),
-      from.moduleCatalogue(),
-      from.devices(),
-      from.capabilities(),
-    ]);
+  /** The year's run the Ertrag level takes, or why there is none, asked again while it is made. */
+  let ertrag = $state.raw<Ertrag>();
 
-    const sheets = "problem" in catalogue ? { sheets: [] } : catalogue;
-    const listed = "problem" in devices ? [] : devices;
-    const supports = "problem" in capabilities ? {} : capabilities.devices;
-
-    return {
-      wasm,
-      garage,
-      library: libraryOf("problem" in types ? [] : types, sheets),
-      optimizers: optimizersOf(sheets),
-      microInverters: microInvertersOf(sheets),
-      store: homeStore(from),
-      stored: keyed("problem" in layout ? undefined : (layout.document ?? undefined)),
-      inverters: invertersOf(listed, supports),
-      plant: plantOf(listed, supports),
-    };
-  }
+  $effect(() =>
+    asking(
+      () => core.typicalYear(),
+      (told) => {
+        ertrag = told;
+      },
+      CLOCK.after,
+    ),
+  );
 </script>
 
-{#await load(core)}
+{#await loaded(core)}
   <Skeleton class={["rounded-none", BUILDER_SIZE]} role="status" aria-label={m.builder_loading()} />
-{:then { wasm, garage, library, optimizers, microInverters, store, stored, inverters, plant }}
+{:then { wasm, results, garage, library, optimizers, microInverters, store, stored, inverters, plant }}
   <Editor
     {wasm}
+    {results}
+    run={ertrag !== undefined && "run" in ertrag ? ertrag.run : undefined}
+    note={ertrag !== undefined && "note" in ertrag ? ertrag.note : undefined}
     {store}
     {garage}
     {library}
