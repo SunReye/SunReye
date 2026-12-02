@@ -53,6 +53,11 @@ It replaces ADR 20's flight in front of a face on a phone.
 - The 16 px rule is judged per canvas by the controller: each object's place across the canvas, and each side of the box round the labelled objects, are held until the camera or an edit has moved them more than 16 px, then pulled along to 16 px behind. A new selection or canvas size lays the rows afresh. The leader's object end always follows its object.
 - While a drag runs no label shows: the value box speaks for the drag, and the engine reads nothing until it ends.
 
+**(amended 2026-12-02, spec #967's grilling)**
+- *A compass* stands at the head of the view bar (ADR 35) on both cameras and in the roof view: its needle shows north as the camera is turned, and a click flies the view to north up. It replaces "Norden oben" in the views' menu. A north arrow on the ground was rejected: buildings and a shallow view hide it.
+- *The views' button and the 3D/2D control* stand in the view bar; in the roof view Back takes the views' place there.
+- *The roof view opens on purpose:* a double click on a roof face, Lay row, or "Dachansicht" (ADR 31). Selecting a face no longer opens it, as a click may now change the level and must not move the camera with it.
+
 ## Considered options
 
 - **Separate navigations per canvas** (ADR 20, `orbit`, `plan`, `model`), and a studio per canvas (ADR 25, *Two views on one scene*). Replaced by one editor with two cameras.

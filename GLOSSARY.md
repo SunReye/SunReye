@@ -421,11 +421,31 @@ What an item is when the wall or roof face it was on is gone, or it no longer st
 _Avoid_: Orphaned, detached, invalid
 
 **Filter**:
-What the editor lets a person pick, and which modes it offers, at one stage of work: in Home Dach, Module, Verdrahtung, Equipment and Ertrag.
+Which modes the editor offers on a level, what its selection box adds and how bare roof is read there: in Home Dach, Module, Verdrahtung, Equipment and Ertrag. It keeps no click from another level's objects.
 _Avoid_: Stage, workspace, layer
 
+**Level**:
+The editor's objects grouped by the work done on them, each with its filter and its list: in Home Gebäude, Umgebung, Module, Strings, Geräte and Ertrag. A click on an object changes to its level.
+_Avoid_: Tab, stage, submenu
+
+**Level switcher**:
+The control over the canvas that names the levels and changes between them.
+_Avoid_: Tabs, workspace switcher
+
+**View bar**:
+The bar at the foot of the canvas that holds how the scene is looked at: compass, camera, views, sun and weather.
+_Avoid_: View toolbar, camera bar
+
+**Compass**:
+The needle in the view bar that shows north as the camera turns; a click turns the view north up.
+_Avoid_: North arrow
+
+**Action bar**:
+The bar a mode shows over the status line for its own run of actions; only Wire has one.
+_Avoid_: Context toolbar, floating toolbar
+
 **Part**:
-A piece of a building with its own wall line and roof faces, standing on the ground, at a height or on a roof face; parts touch or stack and move with their building. A separate garage is its own building, not a part.
+A piece of a building with its own wall line and roof faces, standing on the ground, at a height or on a roof face; parts touch or stack and move with their building. A separate garage is its own building, not a part. German UI: Baukörper, named only where a building has several.
 _Avoid_: Block, section, wing
 
 **Arm**:
@@ -717,7 +737,7 @@ The WMO code the weather provider gives an instant: clear, cloudy, fog, drizzle,
 _Avoid_: Condition, weather type
 
 **Trial weather**:
-A whole instant's weather the builder's weather button shows the plant in, in place of the stored weather; held by the page, never saved. German UI: the button's words (Klar, Regen, …).
+A whole instant's weather the builder's weather button shows the plant in, in place of the stored weather, put together from layers: a sky, a precipitation, fog and lying snow. Held by the page, never saved. German UI: the layers' words (Klar, Regen, …).
 _Avoid_: Sample (a reading), preset (a camera view), demo weather
 
 **Typical year**:

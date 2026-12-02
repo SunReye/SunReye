@@ -1,6 +1,6 @@
 # 23. Weather detail and scene weather
 
-Status: accepted (2026-11-17), amended (2026-11-18, 2026-11-19, 2026-11-22)
+Status: accepted (2026-11-17), amended (2026-11-18, 2026-11-19, 2026-11-22, 2026-12-02)
 
 ## Context
 
@@ -47,6 +47,12 @@ One Open-Meteo request asks for `minutely_15` and `hourly` together. Sunshine is
 **Motion.** Amending ADR 20's "no continuous loop": while moving particles or glass are shown, on the full tier, the scene renders in a loop at the display's rate, held to the browser's frame limit (ADR 21: *Bildrate*, unlimited by default). The loop pauses while the tab is hidden or the canvas is off screen, and stops when the weather turns dry. The frame watch (ADR 21) judges its frames against 30 a second, so a device that struggles drops to lite, where nothing loops.
 
 **Builder.** While the admin edits, the builder leaves out glass, particles, fog and wet ground, so faces and edges stay exact. The light and lying snow follow the instant shown. Outside editing, its time slider shows the weather as the dashboard does. A *Wetter* button under the views' button sets a trial weather in place of the stored one, to see how the plant looks in it: *Gespeichert* (the default), *Klar*, *Bewölkt*, *Regen*, *Gewitter*, *Schnee* or *Nebel*. A trial weather is a whole instant's weather, light included; the page holds it, nothing saves it, and the editing rule above still applies, so it shows in full only while nothing is picked.
+
+**(amended 2026-12-02, spec #967's grilling)** The trial weather is layers, not one of seven: the owner wants rain or snow under the sun. The button, gone with the old builder (#931), returns in the view bar (ADR 35).
+- *Layers.* The sky: Klar, Bewölkt, Bedeckt or Gewitter. Precipitation: none, Regen or Schnee. Nebel, on or off. Lying snow, on or off, and on by itself with Schnee. Every combination is drawn; only Gewitter closes the sky, as thunder does above.
+- *Gespeichert* is a switch above them, on by default. While on, the layers show the stored weather of the instant and take no change; changing one turns it off.
+- *No strengths.* Each layer has one fixed strength: no slider (ADR 21).
+- *The button* shows an icon of the combination, and a dot while a trial weather stands in for the stored one.
 
 **Off switch.** A per-browser *Wettereffekte* switch under Settings › Display, on by default, removes particles, glass, fog, wet ground and lying snow. The weather light stays: it is how the scene is lit. Reduced motion and the low-power switch still force the still tier. The 2D flow draws no weather.
 
