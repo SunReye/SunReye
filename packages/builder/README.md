@@ -97,6 +97,7 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `zone?`: the plant's IANA zone; the slider's day and time and the sun path's hour lines are its wall clock, UTC where none.
   - `production?: Production`: `(day, kind)`, each string's stored production on plant-local `day` (`YYYY-MM-DD`), `kind` `"measured"` for a past day and `"forecast"` for today and two more: `StringDay`s, each a scene string's `id`, whether it is `estimated` ("≈") and its `points` `{ from, to, watts }` in ms; none or none at all runs the clear sky in the page's results.
   - `corrections?: StoredCorrection[]`: each MPPT input's learned correction as `GET /api/v1/corrections` serves it, `{ device, input, factors, recent }`; the Strings level shows the factor at the plant's present month and hour and the last 30 days beside the input's strings.
+  - `Timed`: `place`, `zone`, `production` and `corrections` together, as the time slider and the Strings group read them.
   - `mapNote?: MapNote`: why a filter with `map` has no irradiance map yet, where the host knows it: `{ kind: "location", href }` (no location, the legend links to where it is set), `{ kind: "pending" }` (the typical year is being made) or `{ kind: "archive" }` (the archive has too few years). The legend's place reads it. With results and no map yet it reads "wird berechnet"; a host that runs no results and gives no note, as for a viewer, asks for no map and has no legend. The maps come from the editor's own results; `MapFeed` is the seam, which `Results` satisfies.
   - `garage?: Garage`: what a car place's inspector offers: the plant's EVCC loadpoints (`Loadpoint`: the core's device id and its name), and `upload(glb)`, which stores a car body through the host and answers `{ body }`, its SHA-256, or `{ why }` in the consumer's words. Without one no loadpoint is offered and no body uploaded.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
@@ -160,5 +161,6 @@ Plain values and helpers. Loads neither three.js nor Svelte, so a unit test reac
 The page's results over Web Workers (ADR 37). Loads neither three.js nor Svelte.
 
 - `Results`, `Options`, `Timers`, `State`, `Answered`: the service a view asks for an instant's results, a year's and the maps, each marked stale while edits run. After each step it has the scene's shading table traced once and handed to every Worker (#1009): `Options.alone` is the most cells the instant's Worker traces by itself, and more are shared out over the year's Workers. A year's `traced` tells whether the table was traced again since the year before.
+- `browserTimers`: the browser's own `Timers` for `Options.clock`; a test hands fake ones.
 - `spawn`, `workersFor`: the browser's module Workers, and how many to take of its cores.
 - `Layers`, `buildOf`, `Store`, `indexedStore`: what the Workers keep between sessions, in IndexedDB under the WASM build.
