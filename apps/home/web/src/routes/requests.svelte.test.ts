@@ -150,6 +150,8 @@ test("the dashboard opens on one read of each thing it shows", async () => {
     "sun-tint": 1,
     live: 1,
     costs: 1,
+    // What each string is estimated from, for the "≈" on its chip (ADR 35).
+    capabilities: 1,
     // The plant's day: its two powers in one read, its six energies in another (ADR 9).
     [`devices/${PLANT}/history`]: 1,
     [`devices/${PLANT}/statistics`]: 1,
@@ -180,7 +182,7 @@ test("History opened from the dashboard reads nothing the dashboard already read
   await expect.element(dashboard.getByRole("group", { name: "Heute" })).toBeVisible();
   await sceneMayMount();
   await settled(() => urls.length);
-  expect(tally(urls)).toMatchObject({ layout: 1 });
+  expect(tally(urls)).toMatchObject({ layout: 1, capabilities: 1 });
   await dashboard.unmount();
   urls.length = 0;
 
@@ -189,9 +191,8 @@ test("History opened from the dashboard reads nothing the dashboard already read
   await expect.element(screen.getByRole("heading", { name: "Verlauf" })).toBeVisible();
   await settled(() => urls.length);
 
-  // The range's figures, and what its strings are read with: the layout is known already.
+  // The range's figures: the layout and the capabilities are known already.
   expect(tally(urls)).toEqual({
-    capabilities: 1,
     records: 1,
     payback: 1,
     corrections: 1,
