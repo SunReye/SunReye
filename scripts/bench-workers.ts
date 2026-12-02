@@ -5,29 +5,25 @@
 // builds the release WASM and the native half's runs, serves the page and reports each row's
 // median and longest time and the Workers' WASM memory with the page's engine's. It judges
 // none. `bun run bench:workers 4,12 "input 1"` takes counts, then words a row's name holds.
+import { readFileSync, readdirSync } from "node:fs";
 import { chromium } from "playwright";
+// The page's `window.measured`, read below.
+import type { Row } from "../apps/home/web/bench/workers/page.ts";
+import { prepared, spread } from "./bench-runs.ts";
 
 const root = new URL("../", import.meta.url).pathname;
 const out = `${root}target/bench/browser/`;
 const [counts = "1,2,4,8,12", ...words] = process.argv.slice(2);
 
-function sh(command: readonly string[]): void {
-  const { exitCode } = Bun.spawnSync([...command], {
-    cwd: root,
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-
-  if (exitCode !== 0) throw new Error(`${command.join(" ")} failed`);
-}
-
 // The native half writes the runs; its cheapest row is enough.
-sh(["cargo", "bench", "--locked", "-p", "sunreye-scene", "--bench", "year", "--", "plan: compile"]);
-
-sh(["bun", "run", "--cwd", "packages/pv-wasm", "wasm"]);
+// The native half writes the runs; its cheapest row is enough.
+prepared(["plan: compile"]);
 
 const built = await Bun.build({
-  entrypoints: [`${root}scripts/bench-workers/page.ts`, `${root}scripts/bench-workers/worker.ts`],
+  entrypoints: [
+    `${root}apps/home/web/bench/workers/page.ts`,
+    `${root}apps/home/web/bench/workers/worker.ts`,
+  ],
   outdir: out,
   target: "browser",
   format: "esm",
@@ -63,6 +59,42 @@ const server = Bun.serve({
   },
 });
 
+const read = (at: string, file: string) => {
+  try {
+    return readFileSync(`/proc/${at}/${file}`, "utf8");
+  } catch {
+    return "";
+  }
+};
+
+const field = (text: string, name: string) =>
+  Number(new RegExp(`^${name}:\\s+(\\d+)`, "mu").exec(text)?.[1] ?? 0);
+
+/** The largest peak resident set among this process's renderers, in MiB: the page and its
+ * Workers run in one renderer, a descendant of the browser this process launched. */
+function peak(): number {
+  const parents = new Map(
+    readdirSync("/proc")
+      .filter((at) => /^\d+$/u.test(at))
+      .map((at) => [Number(at), field(read(at, "status"), "PPid")] as const),
+  );
+
+  const descends = (pid: number): boolean => {
+    const parent = parents.get(pid) ?? 0;
+
+    return parent === process.pid || (parent > 1 && descends(parent));
+  };
+
+  const renderers = [...parents.keys()].filter(
+    (pid) => descends(pid) && read(String(pid), "cmdline").includes("--type=renderer"),
+  );
+
+  return Math.max(
+    0,
+    ...renderers.map((pid) => Math.round(field(read(String(pid), "status"), "VmHWM") / 1024)),
+  );
+}
+
 const browser = await chromium.launch();
 
 try {
@@ -80,7 +112,7 @@ try {
 
   if (failed !== undefined) throw new Error(failed);
 
-  const measured = (await page.evaluate(() => window.measured)) ?? [];
+  const measured: readonly Row[] = (await page.evaluate(() => window.measured)) ?? [];
   const cores = await page.evaluate(() => navigator.hardwareConcurrency);
 
   console.log(`\nThe year's run over Web Workers in Chromium, ${String(cores)} cores: in ms.`);
@@ -89,13 +121,14 @@ try {
   );
 
   for (const { workers, name, times, memory } of measured) {
-    const sorted = times.toSorted((a, b) => a - b);
-    const [median, worst] = [sorted[Math.floor(sorted.length / 2)] ?? 0, sorted.at(-1) ?? 0];
+    const [median, worst] = spread(times);
 
     console.log(
       `${name.padEnd(44)}${String(workers).padStart(8)}${median.toFixed(0).padStart(10)}${worst.toFixed(0).padStart(10)}${(memory / 2 ** 20).toFixed(0).padStart(8)}`,
     );
   }
+
+  console.log(`\nThe renderer's peak resident memory: ${String(peak())} MiB.`);
 } finally {
   await browser.close();
   await server.stop();

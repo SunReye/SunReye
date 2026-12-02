@@ -7,6 +7,7 @@
 // both halves: `bun run bench:year maps`, `bun run bench:year "input 1"`.
 
 import type { Reply } from "../packages/pv-wasm/harness.ts";
+import { prepared, spread } from "./bench-runs.ts";
 
 const root = new URL("../", import.meta.url).pathname;
 const SAMPLES = 3;
@@ -15,19 +16,7 @@ const words = process.argv.slice(2);
 /** Whether the row `name` was asked for: every row without a word. */
 const wanted = (name: string) => words.length === 0 || words.some((word) => name.includes(word));
 
-function sh(command: readonly string[]): void {
-  const { exitCode } = Bun.spawnSync([...command], {
-    cwd: root,
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-
-  if (exitCode !== 0) throw new Error(`${command.join(" ")} failed`);
-}
-
-sh(["cargo", "bench", "--locked", "-p", "sunreye-scene", "--bench", "year", "--", ...words]);
-
-sh(["bun", "run", "--cwd", "packages/pv-wasm", "wasm"]);
+prepared(words);
 
 // Loaded once built: the harness instantiates the WASM as it loads.
 const { frame, send, wasm } = await import("../packages/pv-wasm/harness.ts");
@@ -91,8 +80,7 @@ function made({ header }: Reply): number {
 }
 
 function row(name: string, times: readonly number[]): void {
-  const sorted = times.toSorted((a, b) => a - b);
-  const [median, worst] = [sorted[Math.floor(sorted.length / 2)] ?? 0, sorted.at(-1) ?? 0];
+  const [median, worst] = spread(times);
 
   console.log(
     `${name.padEnd(40)}${median.toFixed(1).padStart(12)}${worst.toFixed(1).padStart(12)}`,

@@ -1,3 +1,4 @@
+// fallow-ignore-file coverage-gaps -- the browser benchmark's page; run by hand with `bun run bench:workers`.
 // The year's run over Web Workers in a real browser (ADR 37, #999): the page's pool on the
 // profile's plant, at each count of Workers asked, the rows of `bun run bench:year` that the
 // Workers can cut. Each row's time runs from the call to the merged answer. Driven by
@@ -10,12 +11,13 @@ import {
   type Neighbour,
   type Operation,
   type ProfileLimits,
-} from "../../packages/scene/index.js";
-import { Pool, type Channel } from "../../packages/builder/src/results/pool.ts";
-import type { FromWorker } from "../../packages/builder/src/results/protocol.ts";
+} from "../../../../../packages/scene/index.js";
+import { Pool, type Channel } from "../../../../../packages/builder/src/results/pool.ts";
+import type { FromWorker } from "../../../../../packages/builder/src/results/protocol.ts";
+import { withCap } from "./cap.ts";
 import { litOf, operationOf } from "./parse.ts";
 
-interface Row {
+export interface Row {
   readonly workers: number;
   readonly name: string;
   readonly times: readonly number[];
@@ -222,6 +224,33 @@ const EDITS: readonly (readonly [string, Operation])[] = [
   ["year: after the pole moved, both", { op: "move", ids: [18], offset: [0.4, 0] }],
 ];
 
+/** The rows on one warmed pool, each by the word that asks for it. */
+const WARMED: readonly (readonly [string, (pool: Pool, row: Recorded) => Promise<void>])[] = [
+  ...EDITS.map(
+    ([name, operation]) =>
+      [
+        name,
+        async (pool: Pool, row: Recorded) => {
+          row(name, await editRow(pool, operation), pool);
+        },
+      ] as const,
+  ),
+  ["shed", shedRow],
+  [
+    "cable",
+    async (pool, row) => {
+      row("year: after a DC cable changed", await changedRow(pool, cabled), pool);
+    },
+  ],
+  [
+    "soiling",
+    async (pool, row) => {
+      row("year: after soiling changed", await changedRow(pool, soiled), pool);
+    },
+  ],
+  ["limit", limitRow],
+];
+
 async function measure(workers: number): Promise<void> {
   const row: Recorded = (name, times, pool) => {
     rows.push({ workers, name, times, memory: memory(pool) });
@@ -235,22 +264,33 @@ async function measure(workers: number): Promise<void> {
   pool.scene(plant, AROUND, LIMITS);
   await timed(pool, clear);
 
-  for (const [name, operation] of EDITS.filter(([asked]) => wanted(asked)))
-    row(name, await editRow(pool, operation), pool);
-
-  if (wanted("shed")) await shedRow(pool, row);
-
-  if (wanted("cable")) row("year: after a DC cable changed", await changedRow(pool, cabled), pool);
-
-  if (wanted("soiling")) row("year: after soiling changed", await changedRow(pool, soiled), pool);
-
-  if (wanted("limit")) await limitRow(pool, row);
+  for (const [, run] of WARMED.filter(([asked]) => wanted(asked))) await run(pool, row);
 
   pool.end();
 }
 
+/** One year with nothing kept beside #991's cap, asked by name alone: it takes minutes. */
+async function cap(workers: number): Promise<void> {
+  main.load(plant);
+
+  const document = withCap(main);
+  const pool = new Pool(module, workers, spawn);
+
+  pool.scene(document, AROUND, LIMITS);
+  rows.push({
+    workers,
+    name: "year: 512 more modules, nothing kept",
+    times: [await timed(pool, clear)],
+    memory: memory(pool),
+  });
+  pool.end();
+}
+
 try {
-  for (const workers of counts) await measure(workers);
+  for (const workers of counts) {
+    if (words.includes("512")) await cap(workers);
+    else await measure(workers);
+  }
 
   window.measured = rows;
 } catch (error) {

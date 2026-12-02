@@ -1,25 +1,22 @@
+// fallow-ignore-file coverage-gaps -- the browser benchmark's page; run by hand with `bun run bench:workers`.
 // The benchmark's fixtures read on the page: a run's weather as far as which samples are lit, and
 // an operation the engine checks again.
-import type { Operation } from "../../packages/scene/index.js";
-import type { Lit } from "../../packages/builder/src/results/months.ts";
+import type { Operation } from "../../../../../packages/scene/index.js";
+import type { Lit } from "../../../../../packages/builder/src/results/months.ts";
 
 const isNumbers = (value: unknown): value is readonly number[] =>
   Array.isArray(value) && value.every((item) => Number.isFinite(item));
 
 /** The weather's columns, as far as which samples are lit. */
 function isLit(weather: unknown): weather is Lit {
+  if (!(weather instanceof Object)) return false;
+
+  const fields = new Map(Object.entries(weather));
+
   return (
-    weather instanceof Object &&
-    "start" in weather &&
-    Number.isFinite(weather.start) &&
-    "step" in weather &&
-    Number.isFinite(weather.step) &&
-    "ghi" in weather &&
-    isNumbers(weather.ghi) &&
-    "dni" in weather &&
-    isNumbers(weather.dni) &&
-    "dhi" in weather &&
-    isNumbers(weather.dhi)
+    Number.isFinite(fields.get("start")) &&
+    Number.isFinite(fields.get("step")) &&
+    ["ghi", "dni", "dhi"].every((column) => isNumbers(fields.get(column)))
   );
 }
 
