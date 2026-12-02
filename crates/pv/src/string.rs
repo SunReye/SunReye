@@ -47,8 +47,9 @@ impl Str {
     /// current.
     pub fn down(curve: &Curve, point: Option<Point>) -> f64 {
         match point {
+            // Its share first: a string alone on its input carries all of it, to the bit.
             Some(point) if point.total > 0.0 => {
-                point.voltage * point.flowing * curve.current(point.voltage) / point.total
+                point.voltage * point.flowing * (curve.current(point.voltage) / point.total)
             }
             _ => 0.0,
         }
