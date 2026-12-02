@@ -104,6 +104,14 @@ const PLANT_NODES = new Map([
   ["generator", { prefixes: ["generator."], lead: "generator.power", groups: generator }],
 ]);
 
+/** The inverter's sheet, led by the power its profile publishes (`inverterPower`). */
+function inverterNode(source: Source): Node {
+  const device = deviceFor(source, ["pv.", "inverter."]);
+  const lead = inverterPower(device === null ? undefined : source.published?.[device]);
+
+  return { device, lead: [device, lead], groups: inverter };
+}
+
 function node(id: string, source: Source): Node | null {
   const ref = parseFigure(id);
   const flow = PLANT_NODES.get(id);
@@ -125,13 +133,7 @@ function node(id: string, source: Source): Node | null {
     return { device, lead: [device, "ev.charge.power"], groups: ev };
   }
 
-  if (id === "inverter") {
-    const device = deviceFor(source, ["pv.", "inverter."]);
-
-    const lead = inverterPower(device === null ? undefined : source.published?.[device]);
-
-    return { device, lead: [device, lead], groups: inverter };
-  }
+  if (id === "inverter") return inverterNode(source);
 
   if (flow === undefined) return null;
 
