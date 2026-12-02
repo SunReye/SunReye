@@ -8,19 +8,19 @@ use std::collections::BTreeMap;
 use crate::chain::Chain;
 use crate::estimate::sky;
 use crate::micro_inverter::MicroInverter;
-use crate::module::Rays;
+use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
 use crate::plan::{Builder, Nodes};
-use crate::shade::WHOLE;
+use crate::shade::{Casters, WHOLE};
 use crate::shading;
 use crate::sky_view::Views;
 use crate::string::Str;
 use crate::year::{self, Run, Shaded};
 use crate::{
     AcCable, AcSide, AcYear, Cable, Energy, Horizon, InverterLimits, Location, MicroInverterType,
-    ModuleType, MpptLimits, Occluder, OptimizerType, Place, Plane, RunInputs, ShadingTable, Sun,
-    Weather,
+    ModuleType, MpptLimits, Occluder, OptimizerType, Place, Plane, RunInputs, ShadingTable, Sky,
+    Sun, Weather,
 };
 
 /// A plant as its primitives. Nothing in it is refused: a string that lacks what it needs to
@@ -452,14 +452,31 @@ impl Plan {
             .shading
             .table
             .shade(&self.nodes, &self.occluders, sky.sun);
+        self.under(&sky, looked.shade(), horizon)
+    }
+
+    /// The same with the beam's shade traced at the sun itself, as the solar forecast reads each
+    /// target (ADR 17): only its sky views come off the kept table.
+    pub fn traced_at(
+        &mut self,
+        location: Location,
+        weather: &Weather,
+        horizon: Option<&Horizon>,
+    ) -> Results {
+        self.shading.lay(&self.nodes, &self.occluders, horizon);
+        let sky = sky(location, weather);
+        let casters = Casters::under(sky.sun, &self.occluders);
+        self.under(&sky, Shade::Traced(&casters), horizon)
+    }
+
+    /// Its results under `sky`, its beam shaded as `shade` says and its sky views as laid.
+    fn under(&self, sky: &Sky, shade: Shade, horizon: Option<&Horizon>) -> Results {
         let views = self.shading.views();
         let rays = Rays {
-            shade: looked.shade(),
-            open: views.map_or(crate::module::Open::SKY, |views| {
-                views.open(horizon, sky.sun)
-            }),
+            shade,
+            open: views.map_or(Open::SKY, |views| views.open(horizon, sky.sun)),
         };
-        let step = self.nodes.step(&sky, rays, None);
+        let step = self.nodes.step(sky, rays, None);
         self.in_plant_order_at(step)
     }
 
