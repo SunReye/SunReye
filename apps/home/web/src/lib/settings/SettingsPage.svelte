@@ -43,7 +43,7 @@
 {#snippet tariff()}<TariffSettings {core} />{/snippet}
 {#snippet forecast()}<ForecastSettings />{/snippet}
 {#snippet display()}<DisplaySettings />{/snippet}
-{#snippet about()}<AboutSettings />{/snippet}
+{#snippet about()}<AboutSettings {core} />{/snippet}
 
 {#if pages.has(id)}
   {@render pages.get(id)?.()}

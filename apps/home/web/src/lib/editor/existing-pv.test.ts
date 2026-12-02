@@ -23,7 +23,7 @@ function picked(): ReturnType<typeof bench> {
   return benched;
 }
 
-test("in Select a click on existing PV in Module picks it, and in Dach nothing behind it", () => {
+test("in Select a click on existing PV in Module picks it, and from Buildings too, the level following", () => {
   const { editor } = picked();
 
   expect(editor.view.selection).toEqual([ROOF.first]);
@@ -32,10 +32,10 @@ test("in Select a click on existing PV in Module picks it, and in Dach nothing b
   ]);
   expect(editor.view.outline.selected).toEqual([ROOF.first]);
 
-  editor.filter("dach");
+  editor.act("level.buildings");
   clickAt(editor, ON_FIELD);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "modules", selection: [ROOF.first] });
 });
 
 test("in Select existing PV's menu takes only Delete, and the verbs it refuses say why", () => {

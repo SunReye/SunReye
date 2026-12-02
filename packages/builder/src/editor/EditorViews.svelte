@@ -96,7 +96,7 @@
           </Button>
         {/snippet}
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end" class="w-44">
+      <DropdownMenu.Content align="end" class="w-44" variant="canvas-chip">
         {#each offered as [asked, label] (asked)}
           <DropdownMenu.Item
             class="min-h-10"

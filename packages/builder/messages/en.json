@@ -574,5 +574,12 @@
   "editor_wire_no_input": "No input",
   "editor_wire_named": "Already in {name}",
   "editor_wire_asks_roof": "Open a roof face to wire.",
-  "editor_wire_micro_inverters": "{count} micro-inverters"
+  "editor_wire_micro_inverters": "{count} micro-inverters",
+  "editor_key_mod": "Ctrl",
+  "editor_key_delete": "Del",
+  "editor_menu_facts_part": "Eave {eave} m · Ridge {ridge} m",
+  "editor_menu_facts_face": "{pitch}° · {area} m²",
+  "editor_menu_facts_size": "{width} × {height} m",
+  "editor_menu_facts_height": "Height {height} m",
+  "editor_menu_current": "Active"
 }

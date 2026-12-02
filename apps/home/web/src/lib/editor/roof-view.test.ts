@@ -6,7 +6,7 @@
 import { expect, test } from "bun:test";
 import type { Editor } from "../../../../../../packages/builder/src/editor/editor.ts";
 import type { Filter } from "../../../../../../packages/builder/src/editor/filter.ts";
-import { bench, CANVAS, clickAt, key, pointer, shownAt } from "./editor.harness.ts";
+import { bench, CANVAS, clickAt, doubleClickAt, key, pointer, shownAt } from "./editor.harness.ts";
 import {
   EAST,
   EAVE,
@@ -22,10 +22,10 @@ import {
 /** The mesh crosses as 32-bit floats: a pixel is judged to a thousandth. */
 const PX = 3;
 
-test("in Select in Module a click on a roof face shows it square on, eave level at the bottom, between the zones", () => {
+test("in Select in Module a double click on a roof face shows it square on, eave level at the bottom, between the zones", () => {
   const { editor } = onModule();
 
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
 
   expect(editor.view.selection).toEqual([HIP_SOUTH]);
   expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: HIP_SOUTH });
@@ -52,7 +52,7 @@ test("in Select in Module a click on a roof face shows it square on, eave level 
 test("in Select the roof view's orbit is locked: a drag pans it", () => {
   const { editor } = onModule();
 
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
 
   const { azimuth, elevation } = editor.view.camera;
   const eave = shownAt(editor, EAVE[0]);
@@ -69,7 +69,7 @@ test("in Select the roof view's orbit is locked: a drag pans it", () => {
 test("in Select a click on the roof view's own face keeps the camera where it was panned", () => {
   const { editor } = onModule();
 
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
   pointer(editor, "down", [400, 300]);
   pointer(editor, "move", [440, 320]);
   pointer(editor, "up", [440, 320]);
@@ -82,12 +82,12 @@ test("in Select a click on the roof view's own face keeps the camera where it wa
   expect(editor.view.camera).toEqual(panned);
 });
 
-test("in Select a click on a neighbouring face jumps to it; Back restores the camera", () => {
+test("in Select a double click on a neighbouring face jumps to it; Back restores the camera", () => {
   const { editor, later } = onModule();
   const before = editor.view.camera;
 
-  clickAt(editor, ON_SOUTH);
-  clickAt(editor, ON_EAST);
+  doubleClickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_EAST);
   // The jump's flight played out (roof-jumps.test.ts).
   later(600);
 
@@ -115,7 +115,7 @@ test("in Select a small face's roof view comes no closer than 4 m across", () =>
   });
   editor.filter("dach");
   editor.filter("module");
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
 
   // The dormer's roof, not the face it stands on.
   expect(editor.view.selection).not.toEqual([HIP_SOUTH]);
@@ -135,7 +135,7 @@ test("in Select Esc closes the menu, then leaves the mode, then the roof view", 
   const { editor } = onModule({ filters: [roofs] });
   const before = editor.view.camera;
 
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
   clickAt(editor, ON_SOUTH, { button: 2 });
   editor.act("rectangle");
   clickAt(editor, ON_SOUTH, { button: 2 });
@@ -180,14 +180,13 @@ test("in Select Dach, Verdrahtung and Equipment open no roof view", () => {
   }
 });
 
-test("in Select leaving the Module filter for one that picks no face nor wires, or the face going, leaves the roof view", () => {
+test("in Select a filter put in force keeps the roof view, and the face going leaves it", () => {
   const { editor } = onModule();
-  const before = editor.view.camera;
 
-  clickAt(editor, ON_SOUTH);
-  editor.filter("equipment");
+  doubleClickAt(editor, ON_SOUTH);
+  editor.filter("verdrahtung");
 
-  expect(editor.view.cameras["main"]).toEqual({ kind: "3d", camera: before });
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: HIP_SOUTH });
 
   // Module never deletes a face: Dach takes it out, and Module's redo does it again.
   editor.filter("module");
@@ -196,7 +195,7 @@ test("in Select leaving the Module filter for one that picks no face nor wires, 
   key(editor, "Delete");
   key(editor, "z", { ctrl: true });
   editor.filter("module");
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
 
   expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: HIP_SOUTH });
 
@@ -211,7 +210,7 @@ test("in Select the roof view is never the view a browser keeps", () => {
   const { editor } = onModule({ views });
   const before = editor.view.camera;
 
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
   pointer(editor, "down", [400, 300]);
   pointer(editor, "move", [440, 320]);
   pointer(editor, "up", [440, 320]);

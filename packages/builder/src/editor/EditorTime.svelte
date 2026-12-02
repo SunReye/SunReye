@@ -53,6 +53,7 @@
   <div class="flex min-w-0 items-center gap-2">
     <DateField
       variant="compact"
+      canvas
       label={m.editor_time_day()}
       value={time.day}
       shortcut={{ text: m.editor_today(), value: time.today }}

@@ -113,7 +113,7 @@ export function titlesOf({ inspected, level, listed }: View): Titles {
 }
 
 /** The title of the inspector drilled to `inspected`: its row's name where the level lists it. */
-function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): string {
+export function objectTitle(inspected: readonly Inspected[], listed: readonly Row[]): string {
   const [one, ...more] = inspected;
 
   if (one === undefined || more.length > 0)

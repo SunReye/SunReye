@@ -128,14 +128,14 @@ test("in Select a building's row selects the building, and its part's row the pa
   expect(editor.view).toMatchObject({ level: "buildings", filter: "dach" });
 });
 
-test("in Select a roof face's row in Modules selects it and opens its roof view, as a click would", () => {
+test("in Select a roof face's row in Modules selects it and opens no roof view, as a click opens none", () => {
   const { editor } = bench(twoHouses());
 
   editor.act("level.modules");
   editor.select(B.face);
 
   expect(editor.view.selection).toEqual([B.face]);
-  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: B.face });
+  expect(editor.view.cameras["main"]?.kind).toBe("3d");
 });
 
 test("in Select a row the filter does not pick selects nothing", () => {

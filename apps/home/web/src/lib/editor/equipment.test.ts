@@ -113,7 +113,7 @@ test("in Select the Equipment level lists each object by its device's name; a ro
   expect(editor.view.selection).toEqual([14]);
 });
 
-test("in Select the Equipment filter picks an inverter with a click, and Dach does not", () => {
+test("in Select the Equipment filter picks an inverter with a click, and so does Dach, the level following", () => {
   const { editor } = bench(hung(), { plant: PLANT });
 
   editor.act("level.equipment");
@@ -122,11 +122,10 @@ test("in Select the Equipment filter picks an inverter with a click, and Dach do
   expect(editor.view.selection).toEqual([HOUSE.first]);
   expect(editor.view.cameras["main"]?.kind).toBe("3d");
 
-  editor.act("root");
-  key(editor, "Escape");
+  editor.act("level.buildings");
   clickAt(editor, ON_INVERTER);
 
-  expect(editor.view.selection).not.toContain(HOUSE.first);
+  expect(editor.view).toMatchObject({ level: "equipment", selection: [HOUSE.first] });
 });
 
 test("in Select a Dach list offers no equipment: its filter does not pick it", () => {

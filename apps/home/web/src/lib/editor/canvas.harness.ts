@@ -2,7 +2,8 @@
 // where a pointer lands on it.
 import { afterEach, beforeEach, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
-import type { Engine, Id } from "@sunreye/scene";
+import { fetchWasm, type Store } from "@sunreye/builder/editor";
+import { openEngine, type Answer, type Engine, type Id, type Refused } from "@sunreye/scene";
 import {
   OPENING,
   pixelOf,
@@ -94,3 +95,49 @@ export const idsOf = (engine: Engine, kind: string): Id[] =>
     .elements()
     .filter((element) => element.kind === kind)
     .map(({ id }) => id);
+
+export const wasm = await fetchWasm();
+
+export const HOUSE = {
+  op: "drawRectangle",
+  corners: [
+    [-2, 2],
+    [2, -1],
+  ],
+  eaveHeight: 3,
+} as const;
+
+/** What the engine answered; a refusal fails the test. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer is the engine's.
+export function done(answer: Answer | Refused): Answer {
+  if ("refused" in answer) throw new TypeError(answer.refused.code);
+
+  return answer;
+}
+
+/** A house drawn from two corners, as the core stores it: four walls and a roof. */
+export function stored(): string {
+  const engine = openEngine(wasm);
+
+  done(engine.apply(HOUSE));
+
+  const document = engine.save();
+
+  if (document instanceof Object) throw new TypeError(document.refused.code);
+
+  return document;
+}
+
+/** A store that keeps every Save at once. */
+export function keeping(): Store & { readonly kept: string[] } {
+  const kept: string[] = [];
+
+  return {
+    kept,
+    save: ({ document }) => {
+      kept.push(document);
+
+      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
+    },
+  };
+}

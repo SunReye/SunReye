@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
+  import * as Tooltip from "@sunreye/ui/tooltip";
   import { cn, type WithElementRef } from "@sunreye/ui/utils";
   import {
     SIDEBAR_COOKIE_MAX_AGE,

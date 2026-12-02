@@ -37,14 +37,14 @@ function equipped(plant: readonly PlantDevice[]) {
   return opened;
 }
 
-test("in Select the Equipment filter's right click on a wall picks nothing, keeps the spot and offers only an equipment object", () => {
+test("in Select a right click on a wall from Equipment picks its part, lands on Buildings, keeps the spot and offers an equipment object", () => {
   const { editor } = equipped(MIXED);
 
   clickAt(editor, ON_WALL, RIGHT);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "buildings", selection: [HOUSE.part] });
   expect(editor.view.wallSpot).toMatchObject({ part: HOUSE.part, wall: HOUSE.south });
-  expect(menuOf(editor)).toEqual([{ action: "add.equipment" }]);
+  expect(menuOf(editor).at(-1)).toEqual({ action: "add.equipment" });
 });
 
 test("in Select a second menu chooses the device; the object stands with its middle at the spot, picked, in one undo step", () => {
@@ -107,20 +107,15 @@ test("in Select one past its wall's end is not added and the menu says why", () 
   editor.act("add.equipment", "menu");
 
   expect(saved(engine)).toBe(before);
-  expect(menuOf(editor)).toEqual([{ action: "add.equipment", why: "past_wall_end" }]);
+  expect(menuOf(editor).at(-1)).toEqual({ action: "add.equipment", why: "past_wall_end" });
   expect(editor.view.wallSpot).toMatchObject({ wall: HOUSE.south });
 });
 
-test("in Select with no device left the menu says so and does not open empty; Dach then offers none", () => {
+test("in Select with no device left the wall's menu offers none", () => {
   const { editor } = equipped(ONE);
 
   editor.act("add.meter.9");
   key(editor, "Escape");
-  clickAt(editor, ON_WALL, RIGHT);
-
-  expect(menuOf(editor)).toEqual([{ action: "add.equipment", why: "no_device" }]);
-
-  editor.act("root");
   clickAt(editor, ON_WALL, RIGHT);
 
   expect(menuOf(editor).map(({ action }) => action)).not.toContain("add.equipment");
@@ -151,6 +146,7 @@ test("in Select an undo or a click elsewhere forgets the spot", () => {
 
   expect(editor.view.wallSpot).toBeUndefined();
 
+  editor.act("level.equipment");
   editor.act("add.meter.9");
   clickAt(editor, ON_WALL, RIGHT);
   key(editor, "z", { ctrl: true });

@@ -2,22 +2,15 @@
 // inspector's drill-in levels, which choose the filter (ADR 31 *Filters*), its foot's Save and
 // day, and "Restore unsaved changes".
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type {
-  Answer,
-  Datasheet,
-  MicroInverterType,
-  OptimizerType,
-  Ray,
-  Refused,
-} from "@sunreye/scene";
-import { settingOf, type Entry } from "./entries.ts";
+import type { Answer, Datasheet, MicroInverterType, OptimizerType, Refused } from "@sunreye/scene";
+import type { Entry } from "./entries.ts";
 import { edits, type Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Strings, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
-import { keptOf, Measuring, offered, placesOf, restringOf, type Shell } from "./shelled.ts";
+import { Measuring, offered, presentOf, type Shell } from "./shelled.ts";
 import { isStart, placing, type Start } from "./starts.ts";
 
 export type { Store, Unkept } from "./session.ts";
@@ -72,6 +65,7 @@ export interface Surfacing extends Opened {
   readonly inForce: (name: string) => void;
   /** A drag runs. */
   readonly running: () => boolean;
+  readonly mode: () => Mode;
   /** The ground under the screen's middle; none where the camera sees no ground there. */
   readonly middle: () => readonly [number, number] | undefined;
 }
@@ -108,6 +102,16 @@ export class Surfaces {
     if (loaded !== undefined) picks.answered(loaded);
 
     this.#reach = reach;
+
+    // A click on another level's object: the inspector goes there, the selection kept.
+    if (reach.levels !== undefined)
+      picks.across.within({
+        levels: reach.levels,
+        kept: () => this.#level,
+        mode: reach.mode,
+        go: (level) => void this.#drill(level),
+      });
+
     this.adding = new Offers({
       ...reach,
       equipping: reach.levels?.equipment === undefined ? undefined : () => this.#drill("equipment"),
@@ -166,14 +170,14 @@ export class Surfaces {
     else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
     else if (surfaced === "restore") this.#restore();
-    else return this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
+    else {
+      // A level chosen by hand: nothing stays selected, and the camera stays (ADR 31).
+      this.#reach.picks.take([]);
+
+      return this.#drill(surfaced === "root" ? undefined : LEVELS[surfaced]);
+    }
 
     return undefined;
-  }
-
-  /** What a right click along `ray` offers to add. */
-  menu(ray: Ray): ReturnType<Offers["menu"]> {
-    return this.adding.menu(ray);
   }
 
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */
@@ -209,16 +213,9 @@ export class Surfaces {
       return;
     }
 
-    const { engine, picks, stepped } = this.#reach;
-    const measuring = this.#measuring;
+    const operation = this.#measuring.setting(entry);
 
-    const operation = settingOf(
-      entry,
-      (id, field, value) => measuring.operationOf(id, field, value),
-      picks.known,
-    );
-
-    if (operation !== undefined) stepped(engine.apply(operation));
+    if (operation !== undefined) this.#reach.stepped(this.#reach.engine.apply(operation));
   }
 
   /** Back in the inspector: from the selection to its level, from a level to the root. */
@@ -274,25 +271,11 @@ export class Surfaces {
       laying: this.adding.laying,
       devices: this.listing.devices(level),
       wiring,
-      ...this.#present(level),
-    };
-  }
-
-  /** What the shell carries only where it applies. */
-  #present(level: Level | undefined): Partial<Shell> {
-    const { engine } = this.#reach;
-    const { measured } = this.#measuring;
-    const { fill } = this.adding;
-    const kept = keptOf(engine, this.#inspected);
-    const restring = restringOf(engine, this.#inspected, this.#elements);
-
-    return {
-      ...(fill !== undefined && { fill }),
-      ...(restring !== undefined && { restring }),
-      ...placesOf(engine, this.#elements, this.#saving.unkept, this.#inspected),
-      ...(measured !== undefined && { measured }),
-      ...(kept !== undefined && { keptFree: kept }),
-      ...(level !== undefined && { level }),
+      ...presentOf(
+        this.#reach.engine,
+        { inspected: this.#inspected, elements: this.#elements, unkept: this.#saving.unkept },
+        { fill: this.adding.fill, measured: this.#measuring.measured, level },
+      ),
     };
   }
 }
