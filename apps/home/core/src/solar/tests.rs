@@ -9,6 +9,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sunreye_profile::{RoleKind, Unit};
 use tokio::sync::watch;
 
+mod shaded;
+
 use super::SolarForecast;
 use crate::bus::{Bus, DeviceId};
 use crate::correction::{Cell as Learned, Grid};
