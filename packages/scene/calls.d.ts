@@ -21,6 +21,7 @@ import type {
   Ray,
   Reach,
   Reading,
+  Silhouette,
   Rectangle,
   Refused,
   Sun,
@@ -134,6 +135,10 @@ export interface Engine {
    * handed, keyed by face id; it needs no modules. Weather or a horizon of another shape is
    * refused `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */
   maps(run: MapRun): Maps | Refused;
+  /** What the scene closes of the sky seen from the module or roof face `id` (ADR 37, #1002), on
+   * the shading table's grid. A id that is no module or face is refused `unknown_id` or
+   * `wrong_kind`. It edits nothing, is no undo step, and answers during a drag too. */
+  silhouette(id: Id): Silhouette | Refused;
   /** Hands the engine the buildings around the plant (ADR 33), in place of those handed before.
    * They are never saved. */
   surround(neighbours: readonly Neighbour[]): void;

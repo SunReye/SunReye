@@ -32,6 +32,7 @@ mod plan;
 mod plant;
 mod shade;
 mod shading;
+mod silhouette;
 mod sizing;
 mod sky_view;
 mod string;
@@ -59,6 +60,7 @@ pub use plant::{
     PlantOptimizer, PlantRun, PlantString, PlantYear, Ran, Results, Warning, Wiring,
 };
 pub use shading::{ShadingTable, Share, TablePart};
+pub use silhouette::{BEHIND, Seat, silhouette};
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
 pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;

@@ -93,8 +93,8 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `plant?: PlantDevice[]`: the plant's devices, pending ones included: each its device `id`, `name` and the `kinds` of equipment object it may stand in the scene as (`inverter`, `battery`, `meter`, `wallbox`). The Equipment level's "+" hangs one for each kind without an object, and lists each object by its device's name; never stored.
   - `results?`: how the page runs its results (ADR 37, `@sunreye/builder/results`'s `Options` without `merge`: the compiled `module`, the `workers`, `spawn`, the `clock`, the `pause` and, where kept, the `layers`); none runs none. The editor merges the years on its own engine and sends each step's scene once the page is idle.
   - `run?: YearRun`: the year's run the results take, the host's typical year at the plant's location; `note?`: why there is none yet, in the consumer's words, which the Ertrag level shows.
-  - `place?: Place`: where the plant stands, `{ latitude, longitude }`, the admin's: the time slider moves the sun over it. None for a viewer, who has no slider, no play and no clear sky.
-  - `zone?`: the plant's IANA zone; the slider's day and time are its wall clock, UTC where none.
+  - `place?: Place`: where the plant stands, `{ latitude, longitude }`, the admin's: the time slider moves the sun over it, and Ertrag's sun path is drawn over it. None for a viewer, who has no slider, no play, no clear sky and no sun path.
+  - `zone?`: the plant's IANA zone; the slider's day and time and the sun path's hour lines are its wall clock, UTC where none.
   - `production?: Production`: `(day, kind)`, each string's stored production on plant-local `day` (`YYYY-MM-DD`), `kind` `"measured"` for a past day and `"forecast"` for today and two more: `StringDay`s, each a scene string's `id`, whether it is `estimated` ("≈") and its `points` `{ from, to, watts }` in ms; none or none at all runs the clear sky in the page's results.
   - `corrections?: StoredCorrection[]`: each MPPT input's learned correction as `GET /api/v1/corrections` serves it, `{ device, input, factors, recent }`; the Strings level shows the factor at the plant's present month and hour and the last 30 days beside the input's strings.
   - `mapNote?: MapNote`: why a filter with `map` has no irradiance map yet, where the host knows it: `{ kind: "location", href }` (no location, the legend links to where it is set), `{ kind: "pending" }` (the typical year is being made) or `{ kind: "archive" }` (the archive has too few years). The legend's place reads it. With results and no map yet it reads "wird berechnet"; a host that runs no results and gives no note, as for a viewer, asks for no map and has no legend. The maps come from the editor's own results; `MapFeed` is the seam, which `Results` satisfies.
@@ -129,6 +129,13 @@ The scene's settings a settings screen offers. Loads no three.js.
 - `quality`, `QUALITIES`, `Quality`.
 - `frameLimit`, `FRAME_LIMITS`, `FrameLimit`.
 - `focusEffects`, `weatherEffects`.
+
+## `@sunreye/builder/reading`
+
+The one pointer reading of a chart (ADR 21 *Chart reading*), shared by Home's charts and the builder's own. Loads no three.js.
+
+- `ChartReader`, `Readable`, `Move`: the reader a chart runs on: the point under a finger, the pointer or the arrow keys, held after a press inside a sheet.
+- `markSheet`, `sheetContext`: a sheet marks itself so the charts inside it read a held finger; `sheetContext` gives a part rendered without one that context.
 
 ## `@sunreye/builder/controls`
 

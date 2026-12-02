@@ -29,7 +29,8 @@ class Served {
   latest = 0;
   /** The newest trace heard: an older one is not begun. */
   tracing = 0;
-  #run = "";
+  /** Each of its months' runs, as last sent: the run's text with that month's weather alone. */
+  readonly #runs = new Map<number, string>();
   /** A scene the engine refused: every ask answers that until a scene it takes. */
   #unloaded: Refused | undefined;
   /** What a scene's load threw: every ask fails with it until a scene loads. */
@@ -123,8 +124,9 @@ class Served {
     this.#port.post({ kind: "mapped", generation, maps: this.#unloaded ?? engine.maps(run) });
   }
 
-  async #year({ generation, run, months }: Of<"run">): Promise<void> {
-    this.#run = run ?? this.#run;
+  async #year({ generation, runs, months }: Of<"run">): Promise<void> {
+    // Kept whether or not this run is still the newest: the page sends a text once.
+    for (const [month, text] of Object.entries(runs ?? {})) this.#runs.set(Number(month), text);
 
     try {
       await this.#months(generation, months, await this.#engine());
@@ -154,7 +156,12 @@ class Served {
 
   /** Runs `month` and tells its part, or the refusal; false where refused. */
   #part(generation: number, engine: Engine, month: number): boolean {
-    const part = engine.yearPart(this.#run, [month]);
+    const run = this.#runs.get(month);
+
+    if (run === undefined)
+      throw new Error(`a results Worker was never sent month ${String(month)}`);
+
+    const part = engine.yearPart(run, [month]);
 
     if ("refused" in part) {
       this.#port.post({ kind: "refused", generation, refused: part });

@@ -98,6 +98,7 @@ mod set_pitch;
 mod setback;
 mod shading;
 mod shading_rules;
+mod silhouette;
 mod specials;
 mod standing;
 mod strings;
