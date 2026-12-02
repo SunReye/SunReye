@@ -43,7 +43,6 @@ test("in Select a balcony's menu moves, sizes, duplicates and deletes it", () =>
     { action: "resize" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 
   editor.act("delete", "menu");

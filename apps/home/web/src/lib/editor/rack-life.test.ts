@@ -46,7 +46,6 @@ test("in Select a picked rack field's menu on one of its modules moves, turns, s
     { action: "rotate" },
     { action: "resize" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 });
 

@@ -64,7 +64,6 @@ test("in Select the Equipment filter picks the grid object; its menu moves and t
     { action: "move" },
     { action: "rotate" },
     { action: "delete", why: "grid_stays" },
-    { action: "properties" },
   ]);
 });
 

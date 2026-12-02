@@ -209,13 +209,18 @@ function whyNot(
   return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
 
-/** `items` as `filter` offers them: one that only shows offers no edit, Properties alone. A verb
- * the object's kind never takes is left out (ADR 31 *The menu*); one blocked only now stays, with
- * its reason. */
-export function shownIn(filter: Pick<Filter, "edits">, items: readonly Item[]): readonly Item[] {
-  const shown = (
-    edits(filter) ? items : items.filter(({ action }) => action === "properties")
-  ).filter(({ why }) => why !== "wrong_kind");
+/** `items` as `filter` offers them: one that only shows offers no edit. Properties is offered
+ * where the inspector is a `sheeted` sheet, and there alone. A verb the object's kind never takes
+ * is left out (ADR 31 *The menu*); one blocked only now stays, with its reason. */
+export function shownIn(
+  filter: Pick<Filter, "edits">,
+  items: readonly Item[],
+  sheeted: boolean,
+): readonly Item[] {
+  const shown = items.filter(
+    ({ action, why }) =>
+      why !== "wrong_kind" && (action === "properties" ? sheeted : edits(filter)),
+  );
 
   // A roof face's Delete is its Alle Module löschen, which it offers where it holds any.
   return shown.some(({ action }) => action === "fillFace")

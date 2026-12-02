@@ -118,7 +118,7 @@ const storeAsking = (asked: Asked[]): Store => ({
 /** An editor on a fresh engine, opened on `document` where one is stored. */
 export function bench(
   document?: string,
-  opening: Benched & Pick<Partial<Opening>, "results"> = {},
+  opening: Benched & Pick<Partial<Opening>, "results" | "sheeted"> = {},
 ): Bench {
   const engine = openEngine(instance.exports);
   const calls: Call[] = [];

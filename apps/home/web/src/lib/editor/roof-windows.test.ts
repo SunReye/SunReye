@@ -46,7 +46,6 @@ test("in Select a window's menu moves, turns, sizes, copies and deletes it", () 
     { action: "resize" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 
   editor.act("delete", "menu");

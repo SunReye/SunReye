@@ -16,7 +16,6 @@ const VERBS = [
   { action: "editShape" },
   { action: "duplicate" },
   { action: "delete" },
-  { action: "properties" },
 ] as const;
 
 /** Every verb's mode offered. */
@@ -58,7 +57,6 @@ test("in Select a right click on a selected part keeps the selection it is in", 
     { action: "editShape", why: "one_object" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 });
 
@@ -140,7 +138,6 @@ test("in Select in Module a right click on a roof selects its face and offers it
   // What a face never takes is left out, not greyed (#1017).
   // Its Delete is Alle Module löschen, offered where it holds any (#1017).
   expect(editor.view.menu?.items).toEqual([
-    { action: "properties" },
     { action: "add.roofChimney" },
     { action: "add.roofWindow" },
     { action: "add.rackField" },

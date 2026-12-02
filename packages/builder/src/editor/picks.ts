@@ -5,7 +5,7 @@ import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/sc
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { Across } from "./across.ts";
-import { keptBy, type Filter, type Mode, type Picked } from "./filter.ts";
+import { edits, keptBy, toggled, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, shownIn, unavailableOf, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
 import { Hover } from "./hover.ts";
@@ -26,6 +26,8 @@ export class Picks {
   #selected: Outline["selected"] = [];
   #inspected: readonly Inspected[] = [];
   #reading: Reading | undefined;
+  /** The inspector is a bottom sheet: the menu offers Properties. */
+  sheeted = () => false;
   #menu: Menu | undefined;
   #spot: Hit | undefined;
   #properties: readonly Id[] | undefined;
@@ -80,7 +82,7 @@ export class Picks {
     if (!adding) {
       this.#select(picked === undefined ? [] : [picked]);
       this.across.land(this.#filter, picked);
-    } else if (picked !== undefined) this.#select(this.#toggled(picked));
+    } else if (picked !== undefined) this.#select(toggled(this.#selection, picked));
 
     return picked;
   }
@@ -98,10 +100,13 @@ export class Picks {
 
     const { pickable } = this.#filter;
     const all = [...itemsFor(this.#selection, modes(), pickable, this.#known.partless), ...more()];
-    const items = shownIn(this.#filter, all);
+    const items = shownIn(this.#filter, all, this.sheeted());
     this.#spot = hit;
     this.#menu = items.length > 0 ? { at, items, about: true } : undefined;
-    this.#changed();
+
+    // Where Ertrag has no menu, a sheet is pulled up in its place.
+    if (items.length > 0 && !edits(this.#filter)) this.inspect();
+    else this.#changed();
   }
 
   /** Opens the menu of a mode's own `items` at `at`: the selection stays. */
@@ -258,12 +263,6 @@ export class Picks {
     this.#menu = undefined;
 
     return hit && this.across.pick(this.#filter, hit, adding);
-  }
-
-  #toggled(picked: Picked): readonly Picked[] {
-    const without = this.#selection.filter(({ id }) => id !== picked.id);
-
-    return without.length < this.#selection.length ? without : [...this.#selection, picked];
   }
 
   /** Selects `selection`: one read outlines it and gives the inspector its values. */

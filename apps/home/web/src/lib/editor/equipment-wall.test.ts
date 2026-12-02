@@ -109,11 +109,7 @@ test("in Select an inverter picked offers Move and Delete, and neither Rotate no
 
   clickAt(editor, ON_INVERTER, { button: 2 });
 
-  expect(editor.view.menu?.items).toEqual([
-    { action: "move" },
-    { action: "delete" },
-    { action: "properties" },
-  ]);
+  expect(editor.view.menu?.items).toEqual([{ action: "move" }, { action: "delete" }]);
 });
 
 test("in Select an inverter whose wall split under it needs a new place: listed flagged, red, and Save goes on", () => {

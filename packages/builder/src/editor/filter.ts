@@ -195,3 +195,10 @@ export const keptBy = (
   selection.some(
     ({ id, kind }) => id === picked?.id || (kind === "rackField" && id === hit?.field),
   );
+
+/** `selection` with `picked` taken out where it is in it, else added. */
+export function toggled(selection: readonly Picked[], picked: Picked): readonly Picked[] {
+  const without = selection.filter(({ id }) => id !== picked.id);
+
+  return without.length < selection.length ? without : [...selection, picked];
+}

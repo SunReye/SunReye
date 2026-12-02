@@ -44,7 +44,7 @@ test("in Select existing PV's menu takes only Delete, and the verbs it refuses s
   editor.filter("module");
   clickAt(editor, ON_FIELD, RIGHT);
 
-  expect(editor.view.menu?.items).toEqual([{ action: "delete" }, { action: "properties" }]);
+  expect(editor.view.menu?.items).toEqual([{ action: "delete" }]);
 
   editor.act("delete", "menu");
 

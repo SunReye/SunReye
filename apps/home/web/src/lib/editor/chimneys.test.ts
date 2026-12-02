@@ -47,7 +47,6 @@ test("in Select a chimney's menu moves, turns, sizes, copies and deletes it", ()
     { action: "resize" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
   expect(editor.view.faceSpot).toBeUndefined();
 

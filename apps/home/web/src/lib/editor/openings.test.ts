@@ -54,7 +54,6 @@ test("in Select an opening's menu moves, sizes, duplicates and deletes it, and D
     { action: "resize" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
   // On an opening nothing is added: the spot is a wall's.
   expect(editor.view.wallSpot).toBeUndefined();

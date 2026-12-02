@@ -38,7 +38,6 @@ const verbs = (pointed: boolean): Item[] => [
   ...(pointed ? [{ action: "editShape" } as const] : []),
   { action: "duplicate" },
   { action: "delete" },
-  { action: "properties" },
 ];
 
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>

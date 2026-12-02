@@ -76,7 +76,6 @@ test("in Select a ground rack's menu moves, turns, sizes, copies and deletes it"
     { action: "resize" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 });
 
