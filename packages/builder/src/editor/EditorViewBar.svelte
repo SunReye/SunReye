@@ -3,16 +3,17 @@
   needle shows where north lies as the camera turns and whose click flies the camera north up; the
   3D/2D switch; the aerial image's toggle where the host lends one; and the views' button, whose
   menu, closed until asked for, holds the 3D camera's presets. In the roof view Back takes the
-  views' place. The switch is left out where the host shows both cameras.
+  views' place; the sun stands last (#1021). The switch is left out where the host shows both
+  cameras.
 -->
 <script lang="ts">
-  import Navigation2 from "@lucide/svelte/icons/navigation-2";
+  import type { Snippet } from "svelte";
   import ImageIcon from "@lucide/svelte/icons/image";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { Button } from "@sunreye/ui/button";
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
-  import { needleOf } from "./compass.ts";
+  import EditorCompass from "./EditorCompass.svelte";
   import EditorPresets from "./EditorPresets.svelte";
   import type { Underlay } from "./underlay.svelte.ts";
   import type { Asked, Seen } from "./views.ts";
@@ -22,6 +23,7 @@
     switchable,
     aerial,
     onlook,
+    sun,
   }: {
     /** What the canvas shows. */
     seen: Seen;
@@ -30,25 +32,13 @@
     /** The aerial image, where the host lends one: its toggle sits beside the views. */
     aerial?: Underlay | undefined;
     onlook: (asked: Asked) => void;
+    /** The sun, where the host's view has one: last in the bar. */
+    sun?: Snippet | undefined;
   } = $props();
-
-  /** Where north lies on the screen, in whole degrees clockwise from up. */
-  const needle = $derived(Math.round(needleOf(seen.camera)));
 </script>
 
 <div role="group" aria-label={m.editor_view_bar()} class="flex items-center gap-1.5">
-  <Button
-    variant="ghost"
-    aria-label={m.editor_compass()}
-    title={m.editor_compass()}
-    class="canvas-chip size-11 rounded-full ring-1 ring-border/60 elevation-1"
-    disabled={seen.kind === "roof"}
-    onclick={() => {
-      onlook("northUp");
-    }}
-  >
-    <Navigation2 style="rotate: {needle}deg" />
-  </Button>
+  <EditorCompass {seen} {onlook} />
   {#if seen.kind === "roof"}
     <Button
       variant="ghost"
@@ -87,4 +77,5 @@
   {#if seen.kind === "3d"}
     <EditorPresets {onlook} />
   {/if}
+  {@render sun?.()}
 </div>

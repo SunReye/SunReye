@@ -11,16 +11,18 @@
 <script lang="ts">
   import type { ComponentProps } from "svelte";
   import type { View } from "./editor.ts";
-  import type { MapNote, Sighted } from "../maps/sight.ts";
   import type { Underlay } from "./underlay.svelte.ts";
   import EditorPhone from "./EditorPhone.svelte";
   import EditorStatus from "./EditorStatus.svelte";
+  import EditorSun from "./EditorSun.svelte";
   import EditorViewBar from "./EditorViewBar.svelte";
   import EditorZoneAbove from "./EditorZoneAbove.svelte";
   import EditorZoneRight from "./EditorZoneRight.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
 
   type Above = ComponentProps<typeof EditorZoneAbove>;
+
+  type Right = ComponentProps<typeof EditorZoneRight>;
 
   let {
     view,
@@ -37,8 +39,8 @@
     view: View;
     /** The irradiance maps, shown by a legend where the filter in force draws them; none where it
      * does not. */
-    sighted?: Sighted | undefined;
-    note?: MapNote | undefined;
+    sighted?: Right["sighted"];
+    note?: Right["note"];
     /** The Plan and the 3D camera side by side: each canvas holds its own view bar. */
     both?: boolean;
     /** The canvas whose view bar stands here. */
@@ -81,7 +83,11 @@
     </div>
     {#if seen !== undefined}
       <div class="bar pointer-events-auto">
-        <EditorViewBar {seen} switchable {aerial} {onlook} />
+        <EditorViewBar {seen} switchable {aerial} {onlook}>
+          {#snippet sun()}
+            <EditorSun time={view.time} {ontime} />
+          {/snippet}
+        </EditorViewBar>
       </div>
     {/if}
     <div class="right"><EditorZoneRight {here} bind:placing {sighted} {note} /></div>

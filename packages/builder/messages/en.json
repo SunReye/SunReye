@@ -201,6 +201,8 @@
   "editor_applies_from": "Applies from",
   "editor_today": "Today",
   "editor_time": "Time",
+  "editor_sun": "Sun",
+  "editor_sun_missing": "Location missing",
   "editor_time_day": "Date",
   "editor_time_slider": "Time of day",
   "editor_time_play_day": "Play day",
