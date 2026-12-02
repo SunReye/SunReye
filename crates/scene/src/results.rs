@@ -122,18 +122,19 @@ pub struct YearResults {
     pub ran: Ran,
 }
 
-/// The units a year's run computed afresh: each input by its inverter's device and its number,
-/// and each micro-inverter by its id.
+/// What a year's run computed afresh: each input by its inverter's device and its number, each
+/// micro-inverter by its id, and each module whose shading it traced again by its id.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ran {
     pub inputs: Vec<(u32, u32)>,
     pub micro_inverters: Vec<Id>,
+    pub traced: Vec<Id>,
 }
 
 impl Ran {
     /// What `year` computed afresh, under `scene`'s ids, each inverter by its `device`.
     fn of(scene: &Scene, year: &PlantYear, device: &dyn Fn(usize) -> u32) -> Self {
-        let ids = plant::micro_inverter_ids(scene);
+        let (ids, modules) = (plant::micro_inverter_ids(scene), plant::module_ids(scene));
         Self {
             inputs: year
                 .ran
@@ -147,6 +148,12 @@ impl Ran {
                 .micro_inverters
                 .iter()
                 .filter_map(|&k| ids.get(k).copied())
+                .collect(),
+            traced: year
+                .ran
+                .traced
+                .iter()
+                .filter_map(|&k| modules.get(k).copied())
                 .collect(),
         }
     }

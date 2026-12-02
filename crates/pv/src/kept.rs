@@ -7,6 +7,8 @@ use std::hash::{DefaultHasher, Hasher};
 use std::sync::Arc;
 
 use crate::plan::{Nodes, Unit};
+use crate::shade::may_shade_near;
+use crate::shading::sun_at;
 use crate::sky_view::Views;
 use crate::unit_year::UnitYear;
 use crate::{Horizon, Location, Occluder, ShadingTable, Weather};
@@ -110,6 +112,41 @@ pub fn unit_key(plan: &Nodes, unit: &Unit, shading: &Shading) -> u64 {
     let substrings = plan.substrings_of(unit.modules.clone());
     shading.table.describe(substrings.clone(), &mut digest);
     shading.views.describe(substrings, &mut digest);
-    digest.of(&shading.occluders);
+    let mut casters: Vec<u64> = traced_against(plan, unit, shading)
+        .into_iter()
+        .map(|occluder| Digest::new().of(occluder).finish())
+        .collect();
+    casters.sort_unstable();
+    digest.of(&casters);
     digest.finish()
+}
+
+/// A chord of the unit sphere at least as long as the farthest a sun in a cell of the shading
+/// table's grid stands from its corners: the cell's diagonal, 2° by 2°, is 0.049.
+const CELL: f64 = 0.05;
+
+/// The occluders a step may trace `unit`'s modules against at the sun itself: those that may
+/// shade one of them under a sun in a cell of the grid whose corners disagree on it.
+fn traced_against<'a>(plan: &Nodes, unit: &Unit, shading: &Shading<'a>) -> Vec<&'a Occluder> {
+    let modules: Vec<_> = plan
+        .modules()
+        .skip(unit.modules.start)
+        .take(unit.modules.len())
+        .filter_map(|(module_type, module)| {
+            let place = module.place?;
+            let edges = shading.table.edges((module_type, module));
+            Some((module_type, (module.plane, place), edges))
+        })
+        .collect();
+    shading
+        .occluders
+        .iter()
+        .filter(|occluder| {
+            modules.iter().any(|(module_type, on, edges)| {
+                edges
+                    .iter()
+                    .any(|&node| may_shade_near(occluder, module_type, *on, sun_at(node), CELL))
+            })
+        })
+        .collect()
 }

@@ -145,18 +145,8 @@ impl<'a> Sampler<'a> {
         at: Place,
         rule_out: bool,
     ) -> Self {
-        let (tilt, azimuth) = (plane.tilt.to_radians(), plane.azimuth.to_radians());
-        let up_slope = [
-            azimuth.sin() * tilt.cos(),
-            azimuth.cos() * tilt.cos(),
-            tilt.sin(),
-        ];
-        let across_slope = [azimuth.cos(), -azimuth.sin(), 0.0];
-        let face = Face {
-            centre: at.centre,
-            normal: cross(across_slope, up_slope),
-            reach: module.width.hypot(module.height) / 2.0,
-        };
+        let (up_slope, across_slope) = slopes(plane);
+        let face = Face::of(module, plane, at);
         // Most casters cannot shade this module under this sun: each sample tests the rest.
         let near: Vec<&Caster> = casters
             .casters
@@ -201,6 +191,114 @@ struct Face {
     /// Out of its front.
     normal: Point,
     reach: f64,
+}
+
+impl Face {
+    fn of(module: &ModuleType, plane: Plane, at: Place) -> Self {
+        let (up_slope, across_slope) = slopes(plane);
+        Self {
+            centre: at.centre,
+            normal: cross(across_slope, up_slope),
+            reach: module.width.hypot(module.height) / 2.0,
+        }
+    }
+}
+
+/// One long up `plane`'s slope, and across it, level.
+fn slopes(plane: Plane) -> (Point, Point) {
+    let (tilt, azimuth) = (plane.tilt.to_radians(), plane.azimuth.to_radians());
+    let up_slope = [
+        azimuth.sin() * tilt.cos(),
+        azimuth.cos() * tilt.cos(),
+        tilt.sin(),
+    ];
+    (up_slope, [azimuth.cos(), -azimuth.sin(), 0.0])
+}
+
+/// Whether `occluder` may shade a sample of the module at `at` on `plane` under any sun within
+/// `angle` of `sun`, a chord of the unit sphere: the bound on balls that `may_shade` starts with,
+/// widened by twice how far a ray turned by `angle` moves at the caster, which bounds how far
+/// both its distance along the ray and its distance from it move.
+pub fn may_shade_near(
+    occluder: &Occluder,
+    module: &ModuleType,
+    (plane, at): (Plane, Place),
+    sun: Sun,
+    angle: f64,
+) -> bool {
+    let (centre, radius) = ball(occluder);
+    let face = Face::of(module, plane, at);
+    // A sample's ray toward a sun before the module's plane rises from it, so it meets nothing
+    // wholly behind the plane.
+    if top(occluder, &face) < -BEHIND {
+        return false;
+    }
+    let ray = direction(sun);
+    let to = sub(centre, face.centre);
+    let along = dot(to, ray);
+    let distance = dot(to, to).sqrt();
+    let apart = (radius + face.reach) * (1.0 + SLACK) + SLACK + 2.0 * distance * angle;
+    along >= -apart && dot(to, to) - along * along <= apart * apart
+}
+
+/// Metres behind a module's plane from which an occluder lies wholly behind it: rounding is far
+/// below.
+const BEHIND: f64 = 1e-6;
+
+/// How far `occluder` reaches out of the front of `face`'s plane at most, in metres; below zero
+/// where it lies wholly behind it.
+fn top(occluder: &Occluder, face: &Face) -> f64 {
+    let height = |p: Point| dot(sub(p, face.centre), face.normal);
+    match *occluder {
+        Occluder::Triangle(corners) => corners.map(height).into_iter().fold(f64::MIN, f64::max),
+        Occluder::Sphere { .. } | Occluder::Cylinder { .. } | Occluder::Cone { .. } => {
+            let (centre, radius) = ball(occluder);
+            height(centre) + radius
+        }
+    }
+}
+
+/// A ball that holds `occluder`.
+fn ball(occluder: &Occluder) -> (Point, f64) {
+    match *occluder {
+        Occluder::Triangle(corners) => {
+            let [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = corners;
+            let centre = [
+                (ax + bx + cx) / 3.0,
+                (ay + by + cy) / 3.0,
+                (az + bz + cz) / 3.0,
+            ];
+            let far = corners.map(|p| dot(sub(p, centre), sub(p, centre)));
+            (centre, far.into_iter().fold(0.0, f64::max).sqrt())
+        }
+        Occluder::Sphere { centre, radius } => (centre, radius.abs()),
+        Occluder::Cylinder {
+            base,
+            radius,
+            height,
+        }
+        | Occluder::Cone {
+            base,
+            radius,
+            height,
+        } => (
+            offset(base, [0.0, 0.0, 1.0], height / 2.0),
+            radius.hypot(height / 2.0),
+        ),
+    }
+}
+
+/// Whether `occluder` may shade a sample of the module at `at` on `plane` under `sun`: what a
+/// module's cover tests before any sample, so one it rules out changes no cover (ADR 37).
+pub fn may_shade(
+    occluder: &Occluder,
+    module: &ModuleType,
+    (plane, at): (Plane, Place),
+    sun: Sun,
+) -> bool {
+    let ray = direction(sun);
+    Caster::new(ray, occluder)
+        .is_some_and(|caster| caster.reaches(&Face::of(module, plane, at), ray))
 }
 
 /// Out of the front of `plane`, one long.

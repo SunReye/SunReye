@@ -6,6 +6,7 @@ mod estimate;
 mod fixtures;
 mod horizon;
 mod input;
+mod kept;
 mod loss_chain;
 mod map;
 mod micro_inverter;

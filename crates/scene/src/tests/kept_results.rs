@@ -3,10 +3,11 @@
 
 use serde_json::{Value, json};
 
+use super::obstacles::obstacle;
 use super::openings::apply;
 use super::profile_plant::profile_plant;
 use super::year_run::{bytes, clear, run, year};
-use crate::{Engine, YearResults, YearRun};
+use crate::{Engine, Id, YearResults, YearRun};
 
 /// 00:00 UTC on 2026-06-20.
 const JUNE: i64 = 1_781_913_600;
@@ -176,4 +177,48 @@ fn an_undone_edit_answers_as_before_it() {
 
     assert_eq!(bytes(&undone), bytes(&before));
     assert_eq!(bytes(&undone), bytes(&fresh(&engine, &unchanged())));
+}
+
+#[test]
+fn a_moved_module_retraces_itself_alone() {
+    let mut engine = profile_plant();
+    year(&mut engine, &unchanged());
+    let moved = json!({"op": "move", "ids": [49], "offset": [1.5, 0.0]});
+    apply(&mut engine, &moved).unwrap();
+
+    let results = year(&mut engine, &unchanged());
+
+    assert_eq!(results.ran.traced, [Id(49)]);
+}
+
+/// The profile's plant with a shed north of the house, which the north face's modules alone see.
+fn shed_to_the_north() -> (Engine, u64) {
+    let mut engine = profile_plant();
+    let shed = obstacle(
+        "box",
+        [9.0, -3.0],
+        &json!({"width": 3.0, "depth": 2.0, "height": 6.0}),
+    );
+    let id = apply(&mut engine, &shed).unwrap().created[0].0;
+    (engine, id)
+}
+
+#[test]
+fn a_moved_occluder_retraces_only_the_modules_its_outlines_can_cover_and_reruns_their_input() {
+    let (mut engine, shed) = shed_to_the_north();
+    year(&mut engine, &unchanged());
+    let moved = json!({"op": "move", "ids": [shed], "offset": [1.0, 0.0]});
+    apply(&mut engine, &moved).unwrap();
+
+    let results = year(&mut engine, &unchanged());
+
+    let north = 51..=66;
+    assert_ne!(results.ran.traced, []);
+    assert!(
+        results.ran.traced.iter().all(|id| north.contains(&id.0)),
+        "{:?}",
+        results.ran.traced
+    );
+    assert_eq!(results.ran.inputs, [(DEVICE, 1)]);
+    assert_eq!(bytes(&results), bytes(&fresh(&engine, &unchanged())));
 }

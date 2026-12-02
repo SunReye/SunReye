@@ -7,7 +7,7 @@ use crate::kept::Digest;
 use crate::module::{Module, Shade};
 use crate::perez::cos_incidence;
 use crate::plan::Nodes;
-use crate::shade::Casters;
+use crate::shade::{Casters, may_shade};
 use crate::{ModuleType, Occluder, Place, Plane, Sun};
 
 /// Degrees between nodes, in elevation and in azimuth.
@@ -49,7 +49,109 @@ struct Row {
     like: u32,
 }
 
+/// Notes module `k` as wanted at each of `nodes`.
+fn want(wanted: &mut [Vec<usize>], nodes: &[usize], k: usize) {
+    for &node in nodes {
+        if let Some(at) = wanted.get_mut(node) {
+            at.push(k);
+        }
+    }
+}
+
+/// Traces `wanted` of `modules` under `sun` into `row`, against `occluders`.
+fn retrace(
+    row: &mut [u8],
+    (modules, wanted): (&[(&ModuleType, &Module)], &[usize]),
+    sun: Sun,
+    occluders: &[Occluder],
+) {
+    let casters = Casters::under(sun, occluders);
+    for &(module_type, module) in wanted.iter().filter_map(|&k| modules.get(k)) {
+        if let Some(shaded) = row.get_mut(span(module_type, module)) {
+            cover(&casters, (module_type, module), sun, shaded);
+        }
+    }
+}
+
+/// The nodes at which one of `changed` may shade the module: none where it is not placed.
+fn shaded_nodes(
+    changed: &[&Occluder],
+    (module_type, module): (&ModuleType, &Module),
+) -> Vec<usize> {
+    let Some(place) = module.place else {
+        return Vec::new();
+    };
+    (0..ELEVATIONS * AZIMUTHS)
+        .filter(|&node| {
+            let sun = sun_at(node);
+            cos_incidence(module.plane, sun) > 0.0
+                && changed
+                    .iter()
+                    .any(|occluder| may_shade(occluder, module_type, (module.plane, place), sun))
+        })
+        .collect()
+}
+
+/// Each cell of the grid as its four corners, as `around` finds them.
+fn cells() -> impl Iterator<Item = [usize; 4]> {
+    let top = ELEVATIONS - 1;
+    (0..ELEVATIONS).flat_map(move |below| {
+        let above = (below + 1).min(top);
+        (0..AZIMUTHS).map(move |before| {
+            let after = (before + 1) % AZIMUTHS;
+            [
+                below * AZIMUTHS + before,
+                below * AZIMUTHS + after,
+                above * AZIMUTHS + before,
+                above * AZIMUTHS + after,
+            ]
+        })
+    })
+}
+
+/// What a refresh traced again: which of the plan's modules, and how many of their cells (a
+/// module at a node).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Retraced {
+    pub modules: Vec<usize>,
+    pub cells: usize,
+}
+
+/// The occluders one list holds and the other does not, counting those alike.
+fn changed<'a>(before: &'a [Occluder], after: &'a [Occluder]) -> Vec<&'a Occluder> {
+    let mut changed = Vec::new();
+    for (one, other) in [(before, after), (after, before)] {
+        let mut matched = vec![false; other.len()];
+        for occluder in one {
+            let found = other
+                .iter()
+                .enumerate()
+                .position(|(i, o)| o == occluder && matched.get(i) == Some(&false));
+            match found.and_then(|i| matched.get_mut(i)) {
+                Some(seen) => *seen = true,
+                None => changed.push(occluder),
+            }
+        }
+    }
+    changed
+}
+
 impl Scene {
+    /// Where each module's substrings lie in a row.
+    fn spans(&self) -> Vec<std::ops::Range<usize>> {
+        let mut first = 0;
+        self.modules
+            .iter()
+            .map(|row| {
+                let parts = usize::from(row.bypass_diodes.max(1));
+                let like = usize::try_from(row.like).unwrap_or(usize::MAX);
+                let span = first..first + parts * like;
+                first = span.end;
+                span
+            })
+            .collect()
+    }
+
     fn of(plan: &Nodes, occluders: &[Occluder]) -> Self {
         let modules = plan.modules().map(|(module_type, module)| Row {
             width: module_type.width,
@@ -67,36 +169,108 @@ impl Scene {
 }
 
 impl ShadingTable {
-    /// Traces the table again when what shading reads of `plan` under `occluders` changed since
-    /// it was traced, and says whether it did.
-    pub(crate) fn refresh_for(&mut self, plan: &Nodes, occluders: &[Occluder]) -> bool {
+    /// Traces the table again where what shading reads of `plan` under `occluders` changed since
+    /// it was traced, and says what it traced: nothing where nothing changed.
+    pub(crate) fn refresh_for(&mut self, plan: &Nodes, occluders: &[Occluder]) -> Option<Retraced> {
         let scene = Scene::of(plan, occluders);
         if scene == self.scene {
-            return false;
+            return None;
         }
-        *self = Self::trace(plan, scene);
-        true
+        let kept = std::mem::take(self);
+        let (table, retraced) = Self::trace(plan, scene, &kept);
+        *self = table;
+        Some(retraced)
     }
 
-    fn trace(plan: &Nodes, scene: Scene) -> Self {
+    /// The table of `plan` under `scene`, each module `kept`'s table holds alike keeping its
+    /// cells there but at the nodes where an occluder added or taken away may shade it (ADR 37).
+    fn trace(plan: &Nodes, scene: Scene, kept: &Self) -> (Self, Retraced) {
         let width = plan.substrings();
         let placed = scene.modules.iter().any(|module| module.place.is_some());
         if scene.occluders.is_empty() || !placed {
-            return Self {
+            let table = Self {
                 scene,
                 width,
                 nodes: Vec::new(),
             };
+            return (table, Retraced::default());
         }
         let modules: Vec<_> = plan.modules().collect();
         let mut nodes = vec![0; ELEVATIONS * AZIMUTHS * width];
-        for (node, row) in nodes.chunks_exact_mut(width).enumerate() {
-            mark(&modules, sun_at(node), &scene.occluders, row);
+        let wanted = kept.carry(&scene, &modules, (&mut nodes, width));
+        let mut retraced = Retraced::default();
+        for (node, (row, wanted)) in nodes.chunks_exact_mut(width).zip(&wanted).enumerate() {
+            if !wanted.is_empty() {
+                retrace(row, (&modules, wanted), sun_at(node), &scene.occluders);
+                retraced.modules.extend(wanted);
+                retraced.cells += wanted.len();
+            }
         }
-        Self {
+        retraced.modules.sort_unstable();
+        retraced.modules.dedup();
+        let table = Self {
             scene,
             width,
             nodes,
+        };
+        (table, retraced)
+    }
+
+    /// Copies into `nodes`, rows `width` wide, the cells of each of `modules` this table holds
+    /// alike under `scene`, and answers per node which of them to trace there: each one it lacks
+    /// everywhere, each one it holds where an occluder added or taken away may shade it.
+    fn carry(
+        &self,
+        scene: &Scene,
+        modules: &[(&ModuleType, &Module)],
+        (nodes, width): (&mut [u8], usize),
+    ) -> Vec<Vec<usize>> {
+        let mut wanted = vec![Vec::new(); ELEVATIONS * AZIMUTHS];
+        let changed = changed(&self.scene.occluders, &scene.occluders);
+        let spans = self.scene.spans();
+        let mut taken = vec![false; self.scene.modules.len()];
+        for (k, (row, &(module_type, module))) in scene.modules.iter().zip(modules).enumerate() {
+            let traced = self.take_alike(row, &mut taken).map_or_else(
+                || (0..wanted.len()).collect(),
+                |i| {
+                    let (from, to) = (spans.get(i).cloned(), span(module_type, module));
+                    self.copy(from.unwrap_or_default(), (nodes, width), to);
+                    shaded_nodes(&changed, (module_type, module))
+                },
+            );
+            want(&mut wanted, &traced, k);
+        }
+        wanted
+    }
+
+    /// The first module this table holds alike `row` and not yet `taken`, which it takes; none
+    /// where it holds no cells.
+    fn take_alike(&self, row: &Row, taken: &mut [bool]) -> Option<usize> {
+        if self.nodes.is_empty() {
+            return None;
+        }
+        let free = |i: &usize| taken.get(*i) == Some(&false);
+        let i = (0..self.scene.modules.len())
+            .filter(free)
+            .find(|&i| self.scene.modules.get(i) == Some(row))?;
+        if let Some(taken) = taken.get_mut(i) {
+            *taken = true;
+        }
+        Some(i)
+    }
+
+    /// Copies every node's cells `from` this table's rows `to` those of `nodes`, `width` wide.
+    fn copy(
+        &self,
+        from: std::ops::Range<usize>,
+        (nodes, width): (&mut [u8], usize),
+        to: std::ops::Range<usize>,
+    ) {
+        let rows = self.nodes.chunks_exact(self.width.max(1));
+        for (row, into) in rows.zip(nodes.chunks_exact_mut(width.max(1))) {
+            if let (Some(cells), Some(into)) = (row.get(from.clone()), into.get_mut(to.clone())) {
+                into.copy_from_slice(cells);
+            }
         }
     }
 
@@ -169,6 +343,57 @@ impl ShadingTable {
         for row in self.rows() {
             digest.bytes(row.get(substrings.clone()).unwrap_or_default());
         }
+    }
+
+    /// The nodes at the corners of each cell of the grid whose four corners disagree on whether
+    /// a substring of `module` is lit: a sun in such a cell has the module traced at itself
+    /// (#890). None where nothing shades.
+    pub(crate) fn edges(&self, (module_type, module): (&ModuleType, &Module)) -> Vec<usize> {
+        let mut marked = vec![false; ELEVATIONS * AZIMUTHS];
+        if self.nodes.is_empty() {
+            return Vec::new();
+        }
+        let width = self.width;
+        let lit = |node: usize, k: usize| self.nodes.get(node * width + k).is_some_and(|&c| c == 0);
+        let disagree = |corners: &[usize; 4]| {
+            span(module_type, module).any(|k| {
+                let lit = corners.map(|node| lit(node, k));
+                lit.contains(&true) && lit.contains(&false)
+            })
+        };
+        for node in cells().filter(disagree).flatten() {
+            if let Some(mark) = marked.get_mut(node) {
+                *mark = true;
+            }
+        }
+        (0..marked.len())
+            .filter(|&node| marked.get(node) == Some(&true))
+            .collect()
+    }
+
+    /// Whether a step under `sun` traces the plan's `k`th module at the sun itself: the four
+    /// nodes around it disagree on one of its substrings.
+    #[cfg(test)]
+    pub(crate) fn traces(&self, plan: &Nodes, k: usize, sun: Sun) -> bool {
+        let Some((module_type, module)) = plan.modules().nth(k) else {
+            return false;
+        };
+        let around = around(90.0 - sun.zenith, sun.azimuth);
+        let lit = |node: usize, at: usize| {
+            self.nodes
+                .get(node * self.width + at)
+                .is_some_and(|&covered| covered == 0)
+        };
+        span(module_type, module).any(|at| {
+            let lit = around.map(|node| lit(node, at));
+            lit.contains(&true) && lit.contains(&false)
+        })
+    }
+
+    /// Every node's row, in node order.
+    #[cfg(test)]
+    pub(crate) fn cells(&self) -> &[u8] {
+        &self.nodes
     }
 
     /// Whether the scene shades anything: without, no shading loss is computed.

@@ -15,7 +15,7 @@ use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
 use crate::plan::{Builder, Nodes, Unit, UnitKind};
 use crate::shade::{Casters, WHOLE};
-use crate::shading;
+use crate::shading::{self, Retraced};
 use crate::sky_view::Views;
 use crate::string::Str;
 use crate::unit_year::{Given, Lit, UnitYear};
@@ -244,18 +244,23 @@ struct Kept {
 
 impl Kept {
     /// Traces the table again where what shading reads of `nodes` under `occluders` changed,
-    /// dropping the views laid over it, and says whether it did.
-    fn trace(&mut self, nodes: &Nodes, occluders: &[Occluder]) -> bool {
+    /// dropping the views laid over it, and says what it traced: nothing where nothing changed.
+    fn trace(&mut self, nodes: &Nodes, occluders: &[Occluder]) -> Option<Retraced> {
         let traced = self.table.refresh_for(nodes, occluders);
-        if traced {
+        if traced.is_some() {
             self.laid = None;
         }
         traced
     }
 
     /// The table refreshed and the views laid under `horizon`, each only where what it reads
-    /// changed; whether the table was traced again.
-    fn lay(&mut self, nodes: &Nodes, occluders: &[Occluder], horizon: Option<&Horizon>) -> bool {
+    /// changed; what the table traced again.
+    fn lay(
+        &mut self,
+        nodes: &Nodes,
+        occluders: &[Occluder],
+        horizon: Option<&Horizon>,
+    ) -> Option<Retraced> {
         let traced = self.trace(nodes, occluders);
         let laid = self
             .laid
@@ -319,12 +324,13 @@ pub struct PlantYear {
     pub ran: Ran,
 }
 
-/// The units a year's run computed afresh: each input by its place among [`PlantYear`]'s, and
-/// each micro-inverter by the plant's.
+/// What a year's run computed afresh: each input by its place among [`PlantYear`]'s, each
+/// micro-inverter by the plant's, and each module whose shading it traced again by the plant's.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ran {
     pub inputs: Vec<usize>,
     pub micro_inverters: Vec<usize>,
+    pub traced: Vec<usize>,
 }
 
 /// An MPPT input's energy, past its strings' DC cables.
@@ -496,6 +502,12 @@ impl Plan {
         &self.shading.table
     }
 
+    /// Its compiled nodes.
+    #[cfg(test)]
+    pub(crate) const fn nodes(&self) -> &Nodes {
+        &self.nodes
+    }
+
     /// The results under `sky` with the beam traced at its sun and the whole sky open: no sky
     /// view, no horizon. What a test proves the physics against pvlib's instant by.
     #[cfg(test)]
@@ -616,11 +628,22 @@ impl Plan {
         };
         let ran = year::run(&shaded, (location, weather, step), &inputs, &mut year_of);
         years.keep(alike, kept);
-        let computed = self.ran(&computed);
+        let mut computed = self.ran(&computed);
+        computed.traced = self.in_plant_modules(traced.as_ref());
         PlantYear {
             ran: computed,
-            ..self.in_plant_order(ran, traced)
+            ..self.in_plant_order(ran, traced.is_some())
         }
+    }
+
+    /// The modules `retraced`, as the plant places them.
+    fn in_plant_modules(&self, retraced: Option<&Retraced>) -> Vec<usize> {
+        let placed = self.nodes.placed();
+        let modules = retraced.map_or(&[][..], |retraced| &retraced.modules);
+        modules
+            .iter()
+            .filter_map(|&k| placed.get(k).copied().flatten())
+            .collect()
     }
 
     /// The units computed afresh, `kinds`, as the plant places them.
@@ -713,7 +736,7 @@ impl Plan {
     /// Traces its shading table again where what shading reads of the plant changed since it
     /// was traced (ADR 17), and says whether it did.
     pub fn trace(&mut self) -> bool {
-        self.shading.trace(&self.nodes, &self.occluders)
+        self.shading.trace(&self.nodes, &self.occluders).is_some()
     }
 
     /// How much of each substring lies in beam shade under `sun`, of 1, traced at the sun: by the
