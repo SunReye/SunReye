@@ -30,6 +30,19 @@ test("in Select the Ertrag level's slider stands at the plant's now, the sun whe
   expect(editor.view.time?.sun).toEqual(house().sun({ ...BERLIN, unix: MIDSUMMER / 1000 }));
 });
 
+test("in Select the slider's today is the plant's, which its Heute picks, past UTC's midnight", () => {
+  // 00:30 in Berlin on 22 June, still 21 June in UTC.
+  const { editor } = located(Date.UTC(2026, 5, 21, 22, 30));
+
+  editor.act("level.ertrag");
+
+  expect(editor.view.time).toMatchObject({ today: "2026-06-22", day: "2026-06-22", minutes: 30 });
+
+  editor.time({ day: "2026-03-01", minutes: 600 });
+
+  expect(editor.view.time?.today).toBe("2026-06-22");
+});
+
 test("in Select the slider shows only where the filter keeps time, and not for a viewer", () => {
   const { editor } = located();
 

@@ -85,6 +85,9 @@ test("in Select any input stops the play where it stands", () => {
     ({ editor }) => {
       pointer(editor, "down", [400, 300]);
     },
+    ({ editor }) => {
+      editor.time({ day: "2026-06-21", minutes: editor.view.time?.minutes ?? 0 });
+    },
   ];
 
   for (const input of inputs) {

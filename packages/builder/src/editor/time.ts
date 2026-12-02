@@ -45,7 +45,12 @@ interface Moment extends Wall {
 }
 
 /** The slider as the view shows it: while Jahr tweens, its sun between two days'. */
-export type TimeShown = Moment & Told & { readonly playing?: Play["kind"] };
+export type TimeShown = Moment &
+  Told & {
+    /** The plant's day now, which *Heute* picks. */
+    readonly today: string;
+    readonly playing?: Play["kind"];
+  };
 
 /** What the time slider is given of the editor. */
 export interface Timing {
@@ -110,12 +115,20 @@ export class Time {
     const sun =
       tween === undefined ? this.#moment.sun : tweenSun(tween.from, this.#moment.sun, tween.t);
 
+    const today = wallOf(this.#zone, this.#reach.now()).day;
     const moment = { ...this.#moment, sun };
-    const told = this.#tell(place, moment);
+    const told = this.#tell(place, moment, today);
     const playing = this.#play?.kind;
 
-    if (this.#shown === undefined || !this.#same(moment, told) || this.#shown.playing !== playing)
-      this.#shown = { ...moment, ...told, ...(playing !== undefined && { playing }) };
+    const shown = this.#shown;
+
+    if (
+      shown === undefined ||
+      !this.#same(moment, told) ||
+      shown.playing !== playing ||
+      shown.today !== today
+    )
+      this.#shown = { ...moment, ...told, today, ...(playing !== undefined && { playing }) };
 
     return this.#shown;
   }
@@ -123,8 +136,11 @@ export class Time {
   ask(asked: TimeAsked): void {
     const { place } = this.#reach;
 
-    if ("stop" in asked || place === undefined) this.stop();
-    else if ("day" in asked) this.#wall = { day: asked.day, minutes: asked.minutes };
+    this.stop();
+
+    if (place === undefined || "stop" in asked) return;
+
+    if ("day" in asked) this.#wall = { day: asked.day, minutes: asked.minutes };
     else this.#start(place, asked.play);
   }
 
@@ -185,8 +201,8 @@ export class Time {
   }
 
   /** The strings' production at `moment`: the host's for a day it stores, else the clear sky. */
-  #tell(place: Place, { day, unix }: Moment): Told {
-    const source = sourceOf(day, wallOf(this.#zone, this.#reach.now()).day);
+  #tell(place: Place, { day, unix }: Moment, today: string): Told {
+    const source = sourceOf(day, today);
 
     if (source !== "clear") {
       const read = this.#days.of(day, source);
