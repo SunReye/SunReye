@@ -1,7 +1,8 @@
-// Wire (ADR 31, ADR 35 *Strings: Wire mode*, #960, #972, #1023): Verdrahtung's mode. A tap on a
+// Wire (ADR 31, ADR 35 *Strings: Wire mode*, #960, #972, #1023, #1024): Verdrahtung's mode. A tap on a
 // module adds it to the modules to wire or takes it out. A drag that starts on a module in no
 // string draws a string through the modules in no string it crosses, in that order, on any face,
-// and letting go wires them into a new one, one undo step; begun on a string's last module it
+// a chip at the pointer saying whether they fit its input, and letting go wires those that fit
+// into a new one, one undo step; begun on a string's last module it
 // extends that string; begun on another wired module it wires nothing and names its string. No
 // drag unwires. A press anywhere else navigates, and a tap there changes nothing. A module under
 // a micro-inverter stands for its micro-inverter, which is wired into AC circuits; a selection
@@ -22,7 +23,7 @@ import {
   type WireAction,
   type WireInput,
 } from "./wire-actions.ts";
-import { crossing, gathered, releaseOf, startOf } from "./wire-drag.ts";
+import { crossing, gathered, gaugeOf, intoOf, releaseOf, startOf } from "./wire-drag.ts";
 import {
   drawingFrom,
   itemsOf,
@@ -35,6 +36,7 @@ import {
   type ToWire,
   type Wirable,
 } from "./wire-picks.ts";
+import { shownOf, type Gauge, type Settled } from "./wire-shown.ts";
 
 interface Held {
   /** The pointer that pressed. */
@@ -55,10 +57,12 @@ interface Held {
 class Wire implements ChosenMode {
   #held: Held | undefined;
   #selected: ToWire = NONE;
-  /** What the last drag made or extended: the bar names it. */
-  #made: Id | undefined;
-  /** What the wired module the drag began on is in. */
-  #named: Id | undefined;
+  /** The modules under the micro-inverters to wire. */
+  #modules: readonly Id[] = [];
+  /** What the last drag made or extended, named, or left past the limit. */
+  #settled: Settled = {};
+  /** What the chip says while a drag draws. */
+  #gauge: Gauge | undefined;
   #shown: Shown = NOTHING;
 
   get shown(): Shown {
@@ -74,15 +78,13 @@ class Wire implements ChosenMode {
     } else if (held?.id === input.id) this.#held = this.#pressing(held, input, desk);
   }
 
-  /** Esc drops what is to wire, and what the last drag made or named. */
+  /** Esc drops what is to wire, and what the last drag made, named or left. */
   escape(): boolean {
     const held = this.#selected.ids.length > 0 || this.#held !== undefined;
 
-    if (!held && this.#made === undefined && this.#named === undefined) return false;
+    if (!held && Object.keys(this.#settled).length === 0) return false;
 
-    this.#held = undefined;
-    this.#settle({});
-    this.#select(NONE);
+    this.forget();
 
     return true;
   }
@@ -126,7 +128,9 @@ class Wire implements ChosenMode {
 
   /** The string the last drag made or extended put on another input. */
   #input(action: WireInput, desk: Desk): void {
-    if (this.#made !== undefined) putOn(this.#made, inputOf(action), desk);
+    const { made } = this.#settled;
+
+    if (made !== undefined) putOn(made, inputOf(action), desk);
   }
 
   /** What auto-stringing answered: the modules its warnings name stay to wire. */
@@ -139,6 +143,7 @@ class Wire implements ChosenMode {
    * last drag made. */
   forget(): void {
     this.#held = undefined;
+    this.#gauge = undefined;
     this.#settle({});
     this.#select(NONE);
   }
@@ -161,41 +166,56 @@ class Wire implements ChosenMode {
   #pressing(held: Held, input: Pointed, desk: Desk): Held | undefined {
     if (input.phase === "move") return this.#moved(held, input, desk);
 
+    const gauge = this.#gauge;
+
+    this.#gauge = undefined;
+
     if (input.phase === "cancel") this.#select(held.before, desk);
-    else if (held.dragged) this.#drawn(held, desk);
+    else if (held.dragged) this.#drawn(held, gauge?.fits, desk);
     else if (held.on !== undefined) {
       this.#settle({});
       this.#select(toggled(held.before, held.on), desk);
     }
 
+    this.#show();
+
     return undefined;
   }
 
   /** A drag from a module let go: what it crossed wired into a new string or circuit, or into the
-   * one it extends; its one module gathered, as a tap that slipped. */
-  #drawn({ drawing, on, before }: Held, desk: Desk): void {
+   * one it extends, as many as `fits`; its one module gathered, as a tap that slipped. */
+  #drawn({ drawing, on, before }: Held, fits: number | undefined, desk: Desk): void {
     const ids = this.#selected.ids;
     const release = releaseOf(drawing, ids);
 
     if (release === "tap" && on !== undefined) this.#select(toggled(before, on), desk);
-    else if (release !== undefined && release !== "tap") this.#wired(ids, release, desk);
+    else if (release !== undefined && release !== "tap")
+      this.#wired(ids, Math.min(fits ?? ids.length, ids.length), release, desk);
   }
 
-  /** `ids` wired `into` a string or circuit, or a new one, which the bar names; refused, they
-   * stay to wire and the status line says why. */
-  #wired(ids: readonly Id[], into: "new" | Id, desk: Desk): void {
-    const answer = desk.steps.answer({ op: "wire", ids, into });
-    const made = into === "new" ? answer?.created[0] : into;
+  /** The first `fits` of `ids` wired `into` a string or circuit, or a new one, which the bar
+   * names, and how many were left past the limit; refused, they stay to wire and the status line
+   * says why. */
+  #wired(ids: readonly Id[], fits: number, into: "new" | Id, desk: Desk): void {
+    const left = ids.length - fits;
 
-    if (answer === undefined) return;
+    const unfit =
+      left > 0 ? { count: left, microInverter: this.#selected.microInverter } : undefined;
 
-    this.#settle(made === undefined ? {} : { made });
+    const answer =
+      fits > 0 ? desk.steps.answer({ op: "wire", ids: ids.slice(0, fits), into }) : undefined;
+
+    if (fits > 0 && answer === undefined) return;
+
+    this.#settle({ made: into === "new" ? answer?.created[0] : into, unfit });
     this.#select(NONE);
   }
 
   /** A move of the press, once it left where it was: from a module it draws or names the string
    * its module is in; from anywhere else it navigates. */
-  #moved(held: Held, { pixel, ray }: Pointed, desk: Desk): Held {
+  #moved(held: Held, input: Pointed, desk: Desk): Held {
+    const { pixel, ray } = input;
+
     if (!held.dragged && still(held.from, pixel)) return held;
 
     const { on, drawing } = held;
@@ -205,32 +225,32 @@ class Wire implements ChosenMode {
     else if (drawing.does === "name") {
       this.#settle({ named: drawing.into });
       this.#select(held.before, desk);
-    } else this.#drawing(held, on, drawing, wirableAt(ray, desk), desk);
+    } else this.#drawing(held, { on, drawing, over: wirableAt(ray, desk), input }, desk);
 
     return { ...held, at: pixel, dragged: true };
   }
 
-  /** A drag drawing from `on`: through those in no string it crosses, of the kind it started on.
-   * Its first move leaves the string the last drag made to the list. */
-  #drawing(held: Held, on: Wirable, drawing: Drawing, over: Wirable | undefined, desk: Desk): void {
+  /** A drag drawing from `on`: through those in no string it crosses, of the kind it started on,
+   * the chip at the pointer. Its first move leaves the string the last drag made to the list. */
+  #drawing(held: Held, { on, drawing, over, input }: Drawn, desk: Desk): void {
     if (!held.dragged) this.#settle({});
 
     const crossed = held.dragged ? this.#selected.ids : startOf(drawing, on);
+    const ids = crossing(crossed, over, on, desk);
 
-    this.#select({ ids: crossing(crossed, over, on, desk), microInverter: on.microInverter }, desk);
+    this.#gauge = gaugeOf(ids, intoOf(drawing), on, input, desk);
+    this.#select({ ids, microInverter: on.microInverter }, desk);
+    this.#show();
   }
 
-  /** What the last drag made or extended, and what one named. */
-  #settle({ made, named }: Readonly<Pick<Shown, "made" | "named">>): void {
-    if (made === this.#made && named === this.#named) return;
-
-    this.#made = made;
-    this.#named = named;
-    this.#shown = this.#showing(this.#selected, this.#shown.toWireModules);
+  /** What the last drag made or extended, named, or left past the limit. */
+  #settle(settled: Settled): void {
+    this.#settled = settled;
+    this.#show();
   }
 
-  /** What is to wire: another object shown only once it changed. Micro-inverters show their
-   * modules, as `desk` reads them. */
+  /** What is to wire: another object only once it changed. Micro-inverters show their modules,
+   * as `desk` reads them. */
   #select(chosen: ToWire, desk?: Desk): void {
     const before = this.#selected;
 
@@ -242,26 +262,27 @@ class Wire implements ChosenMode {
     if (same) return;
 
     this.#selected = chosen;
-    this.#shown = this.#showing(
-      chosen,
-      chosen.microInverter && desk !== undefined ? modulesUnder(chosen.ids, desk) : [],
-    );
+    this.#modules =
+      chosen.microInverter && desk !== undefined ? modulesUnder(chosen.ids, desk) : [];
+    this.#show();
   }
 
-  /** What is shown of `chosen`, micro-inverters with their `modules`, and what the last drag made
-   * or named. */
-  #showing({ ids, microInverter }: ToWire, modules: readonly Id[] = []): Shown {
-    const settled = {
-      ...(this.#made !== undefined && { made: this.#made }),
-      ...(this.#named !== undefined && { named: this.#named }),
-    };
-
-    if (ids.length === 0) return settled;
-
-    if (!microInverter) return { ...settled, toWire: ids };
-
-    return { ...settled, toWire: ids, toWireKind: "microInverter", toWireModules: modules };
+  #show(): void {
+    this.#shown = shownOf({
+      toWire: this.#selected,
+      modules: this.#modules,
+      settled: this.#settled,
+      gauge: this.#gauge,
+    });
   }
+}
+
+/** A drag drawing: from what, how, over what now, at which pointer. */
+interface Drawn {
+  readonly on: Wirable;
+  readonly drawing: Exclude<Drawing, { does: "name" }>;
+  readonly over: Wirable | undefined;
+  readonly input: Pointed;
 }
 
 export const wire = (): ChosenMode => new Wire();

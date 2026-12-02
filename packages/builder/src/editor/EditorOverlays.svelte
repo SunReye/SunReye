@@ -1,7 +1,8 @@
 <!--
   What the editor shows over its canvas beside the pointer (#908): Select's box while it is drawn,
   the snap that caught or what a tap made a line (#926), the value box (#924), the context menu
-  (#923) and the chip naming what a click would pick on another level (#1018).
+  (#923) the chip naming what a click would pick on another level (#1018), and a Wire drag's chip
+  (#1024).
 -->
 <script lang="ts">
   import type { Action, View } from "./editor.ts";
@@ -10,6 +11,7 @@
   import { headingOf } from "./menu-shape.ts";
   import EditorNamed from "./EditorNamed.svelte";
   import EditorValues from "./EditorValues.svelte";
+  import EditorWireChip from "./EditorWireChip.svelte";
 
   let {
     view,
@@ -45,6 +47,7 @@
 {#if view.hover !== undefined && view.snap === undefined && view.label === undefined}
   <EditorHover hover={view.hover} />
 {/if}
+<EditorWireChip chip={view.chip} />
 {#if view.values !== undefined}
   <EditorValues values={view.values} {ontype} {onescape} />
 {/if}

@@ -49,6 +49,17 @@ export async function press(
     return;
   }
 
+  await holdDown(kind, [first, ...rest]);
+  await releaseAt(kind, rest.at(-1) ?? first);
+}
+
+/** A mouse or pen pressed at the first of `path` and moved along the rest, still held. */
+export async function holdDown(
+  kind: Exclude<Pointer, "touch">,
+  [first, ...rest]: readonly (readonly [number, number])[],
+): Promise<void> {
+  if (first === undefined) return;
+
   const mouse = { button: "left", pointerType: kind, clickCount: 1 } as const;
 
   await cdp().send("Input.dispatchMouseEvent", {
@@ -69,10 +80,21 @@ export async function press(
     });
     playFrame();
   }
+}
 
-  const [x, y] = rest.at(-1) ?? first;
-
-  await cdp().send("Input.dispatchMouseEvent", { ...mouse, type: "mouseReleased", x, y });
+/** A mouse or pen held let go at `at`. */
+export async function releaseAt(
+  kind: Exclude<Pointer, "touch">,
+  [x, y]: readonly [number, number],
+): Promise<void> {
+  await cdp().send("Input.dispatchMouseEvent", {
+    button: "left",
+    pointerType: kind,
+    clickCount: 1,
+    type: "mouseReleased",
+    x,
+    y,
+  });
 }
 
 /** One finger taps the middle of what `locator` finds, through the browser's touch input. */

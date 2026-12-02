@@ -14,7 +14,7 @@ import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, realTimers, settle } from "../motion/clock.harness.ts";
 import { keepOpening, onDesktop, onPage } from "./canvas.harness.ts";
-import { press } from "./pointer.harness.ts";
+import { holdDown, press, releaseAt } from "./pointer.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET, microInverterTyped } from "./modules.harness.ts";
 
@@ -30,6 +30,11 @@ const INPUT = { maxCurrent: 16, minVoltage: 150, maxVoltage: 850, startVoltage: 
 
 /** An inverter whose profile lists two inputs. */
 const DEYE = [{ id: 1, name: "Deye", limits: { maxInputVoltage: 800, inputs: [INPUT, INPUT] } }];
+
+/** An inverter of 100 V at most: two modules of 43.96 V cold. */
+const SMALL = [{ id: 1, name: "Klein", limits: { maxInputVoltage: 100, inputs: [INPUT] } }];
+
+const INVERTERS = { deye: DEYE, small: SMALL } as const;
 
 /** A gabled house round the origin with a row of three modules on its south face, 15 to 17, and
  * `more`. */
@@ -59,9 +64,11 @@ function laid(more: readonly Operation[] = []): string {
   return document;
 }
 
-/** The editor on the row of three, and `more`, its Strings level opened; with `deye`, over
- * `DEYE`. */
-async function wiring(more: readonly Operation[] = [], deye = false): Promise<void> {
+/** The editor on the row of three, and `more`, its Strings level opened, over `inverter`. */
+async function wiring(
+  more: readonly Operation[] = [],
+  inverter?: keyof typeof INVERTERS,
+): Promise<void> {
   keepOpening();
   fakeFrames();
   await render(Editor, {
@@ -71,7 +78,7 @@ async function wiring(more: readonly Operation[] = [], deye = false): Promise<vo
     levels: HOME_LEVELS,
     refusal: (code: string) => code,
     document: laid(more),
-    devices: deye ? DEYE : [],
+    devices: inverter === undefined ? [] : INVERTERS[inverter],
   });
   await settle(() => page.getByRole("complementary").query() !== null);
   await userEvent.click(page.getByRole("button", { name: "Strings", exact: true }));
@@ -109,8 +116,32 @@ test("a drag across the row makes a string, which the bar names with its count a
   await expect.element(page.getByRole("button", { name: "3 Module ohne String" })).toBeVisible();
 });
 
+test("a drag's chip counts the modules against the inverter's maximum, red past it; let go, the status line says what did not fit", async () => {
+  await wiring([], "small");
+  await holdDown("mouse", [
+    middleOf(-3),
+    middleOf(-2.4),
+    middleOf(-1.85),
+    middleOf(-1.2),
+    middleOf(-0.7),
+  ]);
+
+  const chip = page.getByRole("status", { name: "Passt der String" });
+
+  await expect.element(chip).toHaveTextContent("3 Module · 132 V von 100 V");
+  await expect.element(chip).toHaveClass(/text-destructive/u);
+
+  await releaseAt("mouse", middleOf(-0.7));
+
+  await expect.element(chip).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "String 1 2 Module" })).toBeVisible();
+  await expect
+    .element(page.getByRole("group", { name: "Status" }))
+    .toHaveTextContent("Passten nicht mehr, bleiben ohne String: 1");
+});
+
 test("a string drawn takes the inverter's first input, and the bar puts it on another", async () => {
-  await wiring([], true);
+  await wiring([], "deye");
   await press("mouse", [middleOf(-3), middleOf(-2.4), middleOf(-1.85)]);
 
   const bar = page.getByRole("toolbar", { name: "Verdrahten" });

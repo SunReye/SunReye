@@ -110,6 +110,7 @@ mod traced_valley;
 mod undo;
 mod valley;
 mod wire;
+mod wire_fit;
 mod wiring;
 mod year_parts;
 mod year_run;
