@@ -195,6 +195,17 @@ Other features wait.
 - *Crates.* `crates/scene` depends on `crates/pv` for the electrics and compiles its scene into `pv`'s plant input; `pv` never imports the scene. Build order step 3's "`crates/pv` reads `crates/scene`" means this.
 - *A module that no longer fits* its face or setback needs a new place, told on read as any item's; Save refuses it (ADR 31).
 
+**(amended 2026-12-02, spec #912's grilling)** What the site and the building-model import settled (ADR 33).
+- *Generator arguments* is the term for what a generated building keeps; "recipe" in ADRs 30, 31 and 35 before this date reads so. The glossary's *Recipe* is a setting's steps. Code is renamed only where it is touched anyway.
+- *The import* stays `importBuilding` and takes one building's roof, wall and ground surfaces as polygons in scene coordinates. The model's own building parts become parts; inside one, roof surfaces whose eaves differ in height become further parts. Every imported edge has no overhang, which an edge may be given afterwards. The building keeps no generator arguments.
+- *Resize* of an imported building works where every face fitted, and stays refused while a fixed face remains.
+- *Import refuses* `touching_building` as every operation that makes a building does.
+- *Walls follow a polygon.* A gable under a fixed face closes up to the face's own edge, so an imported building is closed to light.
+- *Heights on import.* A part's eave height is the model's eave less the lowest ground under its wall line, so an imported building stands on the terrain as a traced one.
+- *The ground* is a grid of heights the host hands the engine, never saved. A part standing on the ground stands at the lowest ground under its wall line, and its walls reach the ground at every corner. *Heights from the standing* holds unchanged.
+- *A neighbour's mark* makes a building one of the plant's own neighbours: it shades, takes every edit and holds no modules. A marked building may carry the source id it replaces. Marking a building that holds module fields, and adding a module field to a marked one, are refused naming the fields. Removing the mark makes it a building of the plant.
+- *Stored.* The mark, a building's source id and the scene's lists of hidden and deleted source ids are in the document, under a new format version.
+
 ## Considered options
 
 - **Blocks beside free-form roofs** (ADR 20). Replaced by one geometry.

@@ -350,6 +350,12 @@ Everything else stays visible and is not pickable.
 - **Reference laptop** (owner). The machine the browser's drag frame is judged on.
 - **Undo and redo in a filter that edits nothing** (#1000). Ertrag keeps them, so a step made on another level can be taken back while its results show; whether they should do nothing there is the owner's.
 
+**(amended 2026-12-02, spec #912's grilling)** Neighbours' operations (ADR 33).
+- *Hide, delete and restore* of a neighbour by its source id, and setting and removing a neighbour's mark, are engine operations, one undo step each.
+- *Import* is one operation and one undo step, for the plant's own building and for an edited copy alike.
+- *New codes:* `no_region` (the site context's) and `neighbour_holds_modules`, naming the module fields.
+- *The Surroundings level* lists the neighbours, offers "Load site from public data" to an admin, and adds a neighbour by hand as any building with the mark set.
+
 ## Considered options
 
 - **Handles shown on selection** (the session's first round). Replaced by the owner: handles show only in the chosen mode.

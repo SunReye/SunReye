@@ -329,7 +329,7 @@ Which substrings a scene shades at each sun position of a grid over the sky, tra
 _Avoid_: Shade map, shadow cache
 
 **Horizon profile**:
-The far horizon's elevation at each degree of azimuth, which the caller supplies to a run: a sun below it gives no beam, and it trims each substring's sky view. Never stored in the layout.
+The horizon's elevation at each degree of azimuth, which the caller supplies to a run, in Home the site context from the terrain around the plant: a sun below it gives no beam, and it trims each substring's sky view. Never stored in the layout.
 _Avoid_: Skyline, horizon mask
 
 **Sky view**:
@@ -477,7 +477,7 @@ The editor's orthographic camera from above, turned so a chosen edge lies level 
 _Avoid_: 2D (alone; the dashboard's is the 2D flow), plan view, north-up plan
 
 **Site context**:
-The aerial image, terrain and, later, neighbouring buildings around the plant, loaded from a state's public data on request.
+The aerial image, terrain, far horizon and neighbours around the plant, loaded from a state's public data on the admin's request and deleted again when the admin opts out.
 _Avoid_: Surroundings (ground surfaces and fences), map, environment
 
 **Setback**:
@@ -529,7 +529,7 @@ Rows of modules tilted off a flat roof face or level ground, made from its recta
 _Avoid_: Ground mount, elevation, substructure, Gestellfeld
 
 **Left-out place**:
-A place in a rack field's rows that holds no module: one deleted, or covered by what was put onto the field. It stays empty while the field is sized or its recipe changed, until brought back.
+A place in a rack field's rows that holds no module: one deleted, or covered by what was put onto the field. It stays empty while the field is sized or its generator arguments changed, until brought back.
 _Avoid_: Gap, hole, missing module
 
 **Back to back**:
@@ -557,11 +557,23 @@ An opaque box, cylinder, tree or hedge standing on the ground in the scene that 
 _Avoid_: Shader, object
 
 **Neighbour**:
-A building around the plant from the state's building model, with its real roof, on its own ground; read-only and never saved. A plant keeps only which neighbours it hides or deletes and its own edited copies. A hidden one still shades.
+A building around the plant that shades and holds no modules. An official neighbour comes from the state's building model, with its real roof, on its own ground, read-only and never saved. A plant keeps which official neighbours it hides or deletes, and its own neighbours: edited copies and buildings marked by hand. A hidden one still shades.
 _Avoid_: Surrounding shape, context building
 
 **Aerial image**:
 A picture of the ground from above, north up over its extent, from a state's service, for tracing; draped on the terrain, and shown or hidden by a toggle.
+
+**Source id**:
+A building's id in the state's building model, by which a plant remembers a neighbour across loads.
+_Avoid_: External id, building key
+
+**Site square**:
+The square of 500 m a side around the plant that the aerial image, the terrain and the official neighbours cover.
+_Avoid_: Extent, bounding box, tile
+
+**Generator arguments**:
+What a generated building or rack field keeps so it can be made again at a new size; an edit of its shape drops them.
+_Avoid_: Recipe (a setting's steps), parameters, template
 _Avoid_: Satellite tiles, map, orthophoto
 
 **Equipment object**:

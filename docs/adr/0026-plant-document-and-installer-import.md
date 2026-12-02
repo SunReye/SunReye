@@ -34,6 +34,8 @@ A plant planned in SunReye Plan (ADR 25) should arrive in Home configured: the h
 - The tariff's shape in the document once ADR 28 moves the arithmetic.
 - (2026-11-29, spec #910) Whether the types listed above stay members of their own now that the embedded document carries them by value (ADR 34).
 
+**(amended 2026-12-02, spec #912's grilling)** *A Home with a site* (ADR 33). Importing a plant document keeps the Home's exact position and its site. A document written by such a Home carries the rounded location and leaves out the hidden and deleted lists and the plant's own neighbours: a building's source id gives the address away. The About page's credits also list the site data loaded, from the region list.
+
 ## Considered options
 
 - **A signed document.** Rejected: it needs a key per installer organisation and a way for Home to trust it, to protect input the admin could enter by hand.

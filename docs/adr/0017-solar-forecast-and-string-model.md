@@ -118,6 +118,8 @@ Status: accepted (2026-11-08), amended (2026-11-09, 2026-11-12, 2026-11-13, 2026
 - How long the shading table and the one year's run take in a browser: ADR 37 sets the ceilings and its first profile measures them (2026-12-01).
 - Calibrating cell temperature from measured `pv.mppt.voltage`, once a season of voltage history exists.
 
+**(amended 2026-12-02, spec #912's grilling)** *Who supplies the horizon profile.* The seam stays: a run takes a horizon profile from its caller. In Home the site context is that caller once a site is loaded (ADR 33): one profile from the terrain near the plant and elevation data to 20 km, seen from the modules' centre. Without a site a run has an open sky; Home has no screen for typing a horizon.
+
 ## Considered options
 
 - **kWp arrays (3.x).** Rejected: they cannot express parallel strings or MPPT limits.

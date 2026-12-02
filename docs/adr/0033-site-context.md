@@ -30,13 +30,51 @@ They replace ADR 20's prisms supplied by the consumer.
 
 **(amended 2026-12-02, #994)** *The engine's seam for neighbours.* The host hands the engine its neighbours with `Engine::surround` (`engine_surround` in WASM): each a source id, its faces as flat polygons in the scene's frame, and whether it is shown, hidden or deleted. The engine shades with every one not deleted, at an instant and over a year, and never saves them, so where the list and its edits are stored stays open. A hand-built neighbour is one more entry.
 
-## Open
+**(amended 2026-12-02, spec #912's grilling)** What the grilling settled; nothing of step 4 stays open.
 
-- **Building models.** (step 4) Hessen serves LoD2 only as zips per town, too heavy for a home's core; how it gets the buildings near one house.
-- **Horizon.** (step 4) The elevation source and range Home reads beyond 250 m, and whether it replaces the caller-supplied horizon profile (ADR 17).
-- **Stored where.** (step 4) Where the tiles, terrain and the plant's neighbour edits are kept, whether a backup carries them, and whether the plant document (ADR 26) carries the neighbour edits.
-- **Credits.** (step 4) The About page's credits for site data a homeowner loaded (ADR 26 *Credits*).
-- **Refresh.** (step 4) When loaded site data is fetched again.
+*Opting in and out.*
+- *The action* sits in the builder's Surroundings level, first while no site is loaded, and in the location settings. Both open one dialog: what is fetched and from whom, latitude and longitude, then the load's progress. Only an admin sees it, opt-out and "Reload site"; every role sees a loaded site.
+- *The exact position* is typed as latitude and longitude. There is no geocoding and no browser geolocation, which may ask a third party. While the plant has no building, a click on the aerial image, "my house is here", makes that place the plant's location and loads the site again.
+- *The origin* is the plant's location, and the scene is never translated: a building at the origin lands on the exact position, and the admin moves it to the image. Opting out moves nothing.
+- *No region.* A position no region covers is refused with `no_region`, naming the regions there are, and is not stored. The region's outline is told offline, from the region list.
+- *Opting out* cancels a running load and deletes all that was fetched: aerial image, terrain, far horizon and the official neighbours. It keeps the plant's own: its hidden and deleted lists and its neighbour buildings. Buildings stand on the studio floor again.
+
+*Loading.*
+- *One job* in the core, in stages with progress: aerial image and terrain, then the far horizon, then the neighbours. It outlives a closed browser; a second load while one runs is refused.
+- *Aerial image and terrain load together or not at all:* where either fails, the opt-in does not take and the scene stays as it was. A failed horizon or neighbours stage leaves the site loaded, with a warning and a retry.
+- *Fetched again* only by the admin's "Reload site", never by Home itself. The dialog shows the last load's date. A reload replaces what was fetched under the same rule.
+- *Stored* as files in one `site` folder of the core's data, written by the site context alone, outside the database. A backup leaves them out and carries the opt-in and the exact position: a restored Home shows its site as not loaded and fetches nothing by itself.
+- *The same site in both places.* The core hands neighbours, ground and horizon to its own engine before a forecast and serves the same to the browser for its engine; one scene shades alike both ways, by test.
+
+*Sources.*
+- *`crates/site`* holds the region list as data and the readers, which turn a service's bytes into neutral data in scene coordinates and do no I/O. Home's core fetches, stores and keeps the opt-in.
+- *An entry* names a region's aerial image, terrain, building models and far horizon, each with its credit line and licence, and the region's towns with simplified outlines.
+- *North.* The scene's −z is true north. The readers turn every terrain point and building corner out of the service's projection into scene coordinates at the plant. The aerial image is kept as fetched and laid out by the true places of its four corners, so it lies slightly turned and is never resampled.
+- *Aerial image:* the whole site square, 500 m a side, at the service's own resolution (Hessen: 0.2 m, one JPEG of about 1 MB).
+- *Terrain:* the site square at 1 m from the region's coverage service (Hessen: about 1 MB). The engine takes the whole grid; for drawing, the core thins the mesh to within 0.1 m of it.
+- *Building models.* Hessen serves LoD2 only as one zip per town, up to 272 MB. The core downloads the zip of each town the site square touches and reads it as a stream, keeping the buildings with a corner inside the square as polygons in scene coordinates; neither the zip nor its contents are written to disk. No service but the state's learns the position. Tiles cut and hosted by SunReye were rejected: a SunReye server would learn where the home is.
+- *Far horizon:* the region's own terrain service, scaled down, to 20 km around the plant (Hessen: about 0.4 MB). Ground outside the region's data counts as open sky.
+- *Credits.* The About page lists the credit lines of what is loaded (ADR 26), and none without a site. The editor shows the aerial image's credit line while the image is shown.
+- *Sample files* are small cut-outs at one public place, Wiesbaden Schlossplatz, each beside its licence and credit line, with one malformed response per reader.
+
+*Ground.*
+- *Height 0* is the terrain's height at the origin.
+- *The ground grid* reaches the engine as the neighbours do: the host hands it over, and the engine never saves it. Without one the ground is level at 0. A part stands at the lowest ground under its wall line, its heights count from there (ADR 30), and its walls are drawn down to the ground at every corner. Stored values are the same with and without a site.
+- *The terrain's edge* fades into the studio floor's colour over its last 30 m (ADR 35, *Look*).
+
+*Neighbours.*
+- *Official neighbours* are every building with a corner in the site square, drawn at their surveyed heights with their walls down to the terrain. A benchmark with 700 guards ADR 37's ceilings; none is thinned out unless it fails.
+- *The source id* is the building's id in the source (Hessen: its ALKIS object id). Lists and copies are matched by it alone. An id the source no longer has does nothing; Home compares no copy with its source.
+- *The plant's own neighbours* are ordinary buildings in the saved scene with a neighbour's mark (ADR 30): an edited copy, which also carries the source id it replaces, and any building the admin marks. A hand-made one needs no opt-in.
+- *The lists* of hidden and deleted source ids are in the saved scene, so backup, undo and the scene's versions carry them.
+- *Deleting* an edited copy removes it and puts its source id on the deleted list; restoring that id brings the official neighbour back. Hiding works on every neighbour alike.
+- *"This is my house"* on a neighbour makes it a building of the plant by the building-model import (ADR 30) and puts its source id on the deleted list.
+- *The aerial image* is hidden by default once the plant has a building of its own; a neighbour does not count.
+
+*Shading.*
+- *The terrain shades through the horizon profile* (ADR 17): one profile from the near terrain and the far elevation data together. The terrain mesh is no occluder, which would break ADR 37's ceilings; a steep bank a few metres from a module therefore shades every module alike.
+- *Seen from* the centre of all modules at their mean height, or 5 m above the origin without modules, and worked out again when that point moves more than 5 m. One profile per plant.
+- *What shading reads* includes neighbours, the ground grid and the horizon profile: a change of any retraces the table and drops kept results (ADR 37), in the browser and in the core. Hiding and showing change nothing.
 
 ## Considered options
 
@@ -44,6 +82,8 @@ They replace ADR 20's prisms supplied by the consumer.
 - **Surroundings from OpenStreetMap and Terrain Tiles** (ADR 20, removed 2026-11-16). Stays removed: neither looked good nor helped.
 - **Neighbours as prisms** (ADR 20). Replaced by LoD2 buildings with real roofs.
 - **Only the editor shades with neighbours** (ADR 20). Rejected: the forecast would disagree with the scene.
+- **The terrain mesh as an occluder** (2026-12-02). Rejected for speed; the horizon profile carries the near terrain.
+- **Translating the scene when the location becomes exact** (2026-12-02). Rejected: the origin is the plant's location either way.
 
 ## Consequences
 
