@@ -345,6 +345,39 @@ fn the_table_is_traced_again_only_when_what_shading_reads_changes() {
     assert!(!traced(&mut engine, &winter()));
     // Onto an inverter without a type, which takes it on any input uncapped.
     apply(&mut engine, &set(18, "device", &json!(9))).unwrap();
+    assert!(!traced(&mut engine, &winter()));
+    // An occluder added, moved or deleted, or a module moved, traces it again.
+    let tower = apply(
+        &mut engine,
+        &json!({"op": "add", "object": {"kind": "obstacle", "obstacle": {"kind": "box"}},
+            "place": {"ground": [3.0, 12.0]}}),
+    )
+    .unwrap()
+    .created;
+    assert!(traced(&mut engine, &winter()));
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": tower, "offset": [1.0, 0.0]}),
+    )
+    .unwrap();
+    assert!(traced(&mut engine, &winter()));
+    apply(&mut engine, &json!({"op": "delete", "ids": tower})).unwrap();
+    assert!(traced(&mut engine, &winter()));
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [15], "offset": [-0.3, 0.0]}),
+    )
+    .unwrap();
+    assert!(traced(&mut engine, &winter()));
+    assert!(!traced(&mut engine, &winter()));
+}
+
+#[test]
+fn handed_limits_and_module_electrics_change_the_run_but_leave_the_table() {
+    let mut engine = house();
+
+    apply(&mut engine, &set(18, "device", &json!(9))).unwrap();
+    year(&mut engine, &winter());
     let uncapped = year(&mut engine, &winter());
     assert!(!uncapped.traced);
     // Its profile's limits handed: a current limit under the string's at a winter noon.
@@ -373,30 +406,6 @@ fn the_table_is_traced_again_only_when_what_shading_reads_changes() {
     let after = year(&mut engine, &winter());
     assert!(!after.traced);
     assert!(after.strings[0].energy.total < before, "{after:?}");
-    // An occluder added, moved or deleted, or a module moved, traces it again.
-    let tower = apply(
-        &mut engine,
-        &json!({"op": "add", "object": {"kind": "obstacle", "obstacle": {"kind": "box"}},
-            "place": {"ground": [3.0, 12.0]}}),
-    )
-    .unwrap()
-    .created;
-    assert!(traced(&mut engine, &winter()));
-    apply(
-        &mut engine,
-        &json!({"op": "move", "ids": tower, "offset": [1.0, 0.0]}),
-    )
-    .unwrap();
-    assert!(traced(&mut engine, &winter()));
-    apply(&mut engine, &json!({"op": "delete", "ids": tower})).unwrap();
-    assert!(traced(&mut engine, &winter()));
-    apply(
-        &mut engine,
-        &json!({"op": "move", "ids": [15], "offset": [-0.3, 0.0]}),
-    )
-    .unwrap();
-    assert!(traced(&mut engine, &winter()));
-    assert!(!traced(&mut engine, &winter()));
 }
 
 #[test]
