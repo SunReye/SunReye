@@ -7,7 +7,8 @@ import type { Derived, Id, Reading } from "@sunreye/scene";
 import { pixelOf, type Camera, type Canvas, type Pixel } from "./camera.ts";
 import type { Seen } from "./cameras.ts";
 import type { Kind, Picked } from "./filter.ts";
-import { fittedOf, hungOf, type Fitted } from "./label-fitted.ts";
+import { fittedOf, hungAll, type Fitted } from "./label-fitted.ts";
+import { wiredOf } from "./label-wired.ts";
 import { placesOf, type Places } from "./label-places.ts";
 import type { Picks } from "./picks.ts";
 import { objectWords } from "./row-words.ts";
@@ -36,6 +37,8 @@ export interface Said {
   readonly wired?: Wired;
   /** An optimizer, micro-inverter or AC circuit: its type and modules, or its micro-inverters. */
   readonly fitted?: Fitted;
+  /** A string's watts at the time slider's instant, and whether they are an estimate (ADR 35). */
+  readonly power?: { readonly watts: number; readonly estimated: boolean };
 }
 
 export interface Label {
@@ -52,40 +55,6 @@ export interface Label {
 interface Strung {
   readonly label: Label;
   readonly corners: Places["corners"];
-}
-
-/** Where `one` stands among `all`, by name, from 1. */
-const placed = (name: string, all: readonly Id[], one: Id): Wired => ({
-  name,
-  place: all.indexOf(one) + 1,
-  of: all.length,
-});
-
-/** Micro-inverter `micro`'s AC circuit and its place there, as `reading` reads them. */
-function circuitedOf(micro: Id, reading: Reading | undefined): Wired | undefined {
-  const under = reading?.derived.get(micro);
-  const id = under?.kind === "microInverter" ? under.acCircuit : undefined;
-  const circuit = id === undefined ? undefined : reading?.derived.get(id);
-
-  return circuit?.kind === "acCircuit"
-    ? placed(circuit.name, circuit.microInverters, micro)
-    : undefined;
-}
-
-/** A module's string and its place in it, or, under a micro-inverter, the AC circuit that is
- * on and its place there (#972), as `reading` reads them; none where it is in none. */
-function wiredOf(
-  id: Id,
-  values: Derived | undefined,
-  reading: Reading | undefined,
-): Wired | undefined {
-  if (values?.kind !== "module") return undefined;
-
-  if (values.microInverter !== undefined) return circuitedOf(values.microInverter, reading);
-
-  const string = values.string === undefined ? undefined : reading?.derived.get(values.string);
-
-  return string?.kind === "string" ? placed(string.name, string.modules, id) : undefined;
 }
 
 /** A box on a canvas, in pixels. */
@@ -114,6 +83,10 @@ export interface Labelling {
   readonly running: () => boolean;
   /** The string the Strings level picked, which has a label at its first module. */
   readonly string: () => Id | undefined;
+  /** Each string's watts at the time slider's instant, each with a label at its first module. */
+  readonly powered: () =>
+    | readonly { readonly id: Id; readonly watts: number; readonly estimated: boolean }[]
+    | undefined;
   /** What the engine reads of `ids`; none where it refuses. */
   readonly reading: (ids: readonly Id[]) => Reading | undefined;
 }
@@ -123,6 +96,7 @@ interface Made {
   readonly reading: Reading | undefined;
   readonly answers: number;
   readonly string: Id | undefined;
+  readonly powered: ReturnType<Labelling["powered"]>;
   readonly running: boolean;
   readonly seen: Readonly<Record<string, Seen>>;
   readonly sizes: readonly Canvas[];
@@ -144,7 +118,7 @@ export class Labels {
 
   /** Each canvas's labels, by the host's name for it: another object whenever they change. */
   get shown(): Readonly<Record<string, Labelled>> {
-    const { picks, views, running, string } = this.#from;
+    const { picks, views, running, string, powered } = this.#from;
     const names = Object.keys(views.shown);
     const sizes = names.map((name) => views.sizeOf(name));
 
@@ -152,6 +126,7 @@ export class Labels {
       reading: picks.reading,
       answers: picks.answers,
       string: string(),
+      powered: powered(),
       running: running(),
       seen: views.shown,
       sizes,
@@ -209,35 +184,35 @@ export class Labels {
       return at === undefined ? [] : [{ id, says, at, x: steady.follow(String(id), at[0]) }];
     });
 
-    const string = this.#string(camera, canvas, steady);
+    const strung = this.#strung(camera, canvas, steady);
 
     return {
       canvas,
-      around: aroundOf(camera, canvas, [...corners, ...(string?.corners ?? [])], steady),
-      labels: string === undefined ? labels : [...labels, string.label],
+      around: aroundOf(camera, canvas, [...corners, ...strung.flatMap((s) => s.corners)], steady),
+      labels: [...labels, ...strung.map((s) => s.label)],
     };
   }
 
-  /** The string or AC circuit the Strings level picked: its label at its first module, and the
-   * corners round the module, where it has one placed. */
-  #string(camera: Camera, canvas: Canvas, steady: Steady): Strung | undefined {
-    const { picks, string, reading } = this.#from;
-    const id = string();
-    const hung = id === undefined ? undefined : hungOf(id, reading);
+  /** The string or AC circuit the Strings level picked, and each string with watts at the time
+   * slider's instant: each label at its first module, with the corners round the module, where
+   * it has one placed. */
+  #strung(camera: Camera, canvas: Canvas, steady: Steady): readonly Strung[] {
+    const { picks, string, powered, reading } = this.#from;
 
-    if (id === undefined || hung === undefined) return undefined;
+    return hungAll(string(), powered(), reading).flatMap(({ id, first, says }): Strung[] => {
+      const places = placesOf([first], reading([first]), (at) => picks.known.elementOf(at));
+      const top = places.tops.get(first);
+      const at = top && pixelOf(camera, canvas, top);
 
-    const { first, says } = hung;
-    const places = placesOf([first], reading([first]), (at) => picks.known.elementOf(at));
-    const top = places.tops.get(first);
-    const at = top && pixelOf(camera, canvas, top);
-
-    if (at === undefined) return undefined;
-
-    return {
-      corners: places.corners,
-      label: { id, says, at, x: steady.follow(String(id), at[0]) },
-    };
+      return at === undefined
+        ? []
+        : [
+            {
+              corners: places.corners,
+              label: { id, says, at, x: steady.follow(String(id), at[0]) },
+            },
+          ];
+    });
   }
 
   /** Where the selection's objects stand, worked out again for each new read of it. */
@@ -260,6 +235,7 @@ const same = (a: Made, b: Made): boolean =>
   a.reading === b.reading &&
   a.answers === b.answers &&
   a.string === b.string &&
+  a.powered === b.powered &&
   a.running === b.running &&
   a.seen === b.seen &&
   a.sizes.length === b.sizes.length &&

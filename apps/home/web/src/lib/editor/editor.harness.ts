@@ -124,7 +124,7 @@ export function bench(
   const calls: Call[] = [];
   const asked: Asked[] = [];
   const waiting: (() => void)[] = [];
-  let now = NOW;
+  let now = opening.at ?? NOW;
 
   const editor = new Editor({
     engine: observed(engine, (call) => {

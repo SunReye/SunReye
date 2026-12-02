@@ -13,7 +13,7 @@ import type {
 import { settingOf, type Entry } from "./entries.ts";
 import { edits, type Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
-import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listing.ts";
+import { Listing, typesOf, type Inverter, type Row, type Strings, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
@@ -59,6 +59,10 @@ export interface Surfacing extends Opened {
   readonly optimizers?: readonly OptimizerType[] | undefined;
   readonly microInverters?: readonly MicroInverterType[] | undefined;
   readonly devices?: readonly Inverter[] | undefined;
+  /** Each MPPT input's correction, as the host stores it. */
+  readonly corrections?: Strings["corrections"];
+  /** The plant's IANA zone. */
+  readonly zone?: string | undefined;
   readonly plant?: Offering["plant"];
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
@@ -109,13 +113,7 @@ export class Surfaces {
       equipping: reach.levels?.equipment === undefined ? undefined : () => this.#drill("equipment"),
       editing: () => edits(picks.filter),
     });
-    this.listing = new Listing(picks, reach.running, {
-      engine,
-      devices: reach.devices ?? [],
-      optimizers: reach.optimizers,
-      microInverters: reach.microInverters,
-      plant: reach.plant,
-    });
+    this.listing = new Listing(picks, reach.running, { ...reach, devices: reach.devices ?? [] });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);

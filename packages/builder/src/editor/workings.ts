@@ -6,20 +6,21 @@ import type { Labels } from "./labels.ts";
 import type { Mode } from "./filter.ts";
 import type { ChosenMode } from "./mode.ts";
 import type { Picks } from "./picks.ts";
-import type { Session } from "./session.ts";
 import type { Steps } from "./steps.ts";
 import type { Surfaces } from "./surfaces.ts";
+import type { Time } from "./time.ts";
 import type { Views } from "./views.ts";
 
 export interface Workings {
   readonly engine: Readonly<Engine>;
   readonly picks: Picks;
-  readonly session: Pick<Session, "edited">;
+  readonly session: Pick<Surfaces["session"], "edited">;
   readonly views: Views;
   readonly drag: Drag;
   readonly steps: Steps;
   readonly surfaces: Surfaces;
   readonly labels: Labels;
+  readonly time: Time;
   /** Milliseconds since 1970. */
   readonly now: () => number;
   /** The mode chosen now, by name and as it runs, and the modes the filter offers. */

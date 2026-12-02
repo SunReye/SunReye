@@ -1,6 +1,7 @@
-// What Home's editor opens on (#908, #931, #1000): the engine's artifact, compiled once for the
-// page's engines and its results' Workers, the stored document of the layout in force, the core's
-// module types and the catalogue's, the plant's devices, and how the page runs its results.
+// What Home's editor opens on (#908, #931, #1000, #1003): the engine's artifact, compiled once for
+// the page's engines and its results' Workers, the stored document of the layout in force, the
+// core's module types and the catalogue's, the plant's devices, how the page runs its results, and
+// the time slider's place, zone, production per string and each MPPT input's correction.
 import { fetchModule, keyed } from "@sunreye/builder/editor";
 import { buildOf, indexedStore, Layers, spawn, workersFor } from "@sunreye/builder/results";
 import type { Core } from "../api/core.ts";
@@ -8,6 +9,7 @@ import { homeGarage } from "./garage.ts";
 import { invertersOf, plantOf } from "./inverters.ts";
 import { libraryOf, microInvertersOf, optimizersOf } from "./library.ts";
 import { homeStore } from "./store.ts";
+import { lentOf, timeOf } from "./timed.ts";
 import { ertragOf } from "./typical-year.ts";
 
 /** How long edits pause before a year's run and the maps (ADR 37). */
@@ -43,7 +45,7 @@ async function resultsOf(module: WebAssembly.Module, bytes: Uint8Array<ArrayBuff
 /** The engine's artifact and the stored document of the layout in force; none without one. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the core's client, asked.
 export async function loaded(from: Core) {
-  const [artifact, layout, garage, types, catalogue, devices, capabilities, year] =
+  const [artifact, layout, garage, types, catalogue, devices, capabilities, year, time] =
     await Promise.all([
       fetchModule(),
       from.layout(),
@@ -53,6 +55,7 @@ export async function loaded(from: Core) {
       from.devices(),
       from.capabilities(),
       from.typicalYear(),
+      timeOf(from),
     ]);
 
   const sheets = "problem" in catalogue ? { sheets: [] } : catalogue;
@@ -73,5 +76,6 @@ export async function loaded(from: Core) {
     stored: keyed("problem" in layout ? undefined : (layout.document ?? undefined)),
     inverters: invertersOf(listed, supports),
     plant: plantOf(listed, supports),
+    ...lentOf(from, time, layout, supports),
   };
 }

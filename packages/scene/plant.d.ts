@@ -1,12 +1,15 @@
 // The plant's electrical results (ADR 34): what `Engine.results` asks and answers.
 
-/** Where the plant stands and the weather at one instant, as `pv` reads them: irradiance in W/m²,
- * temperature in °C, wind in m/s where the source has it. */
-export interface Instant {
+/** Where the plant stands and when, in seconds since 1970, UTC. */
+export interface Moment {
   readonly latitude: number;
   readonly longitude: number;
-  /** Seconds since 1970, UTC. */
   readonly unix: number;
+}
+
+/** Where the plant stands and the weather at one instant, as `pv` reads them: irradiance in W/m²,
+ * temperature in °C, wind in m/s where the source has it. */
+export interface WeatherInstant extends Moment {
   readonly ghi: number;
   readonly dni: number;
   readonly dhi: number;
@@ -14,6 +17,22 @@ export interface Instant {
   readonly wind?: number;
   /** The far horizon, where one is supplied. */
   readonly horizon?: HorizonProfile;
+}
+
+/** The time slider's clear sky in place of weather (ADR 35, #1003): Ineichen and Perez's at sea
+ * level, Linke turbidity 3, still air at 20 °C, capping no MPPT input of an inverter. */
+export interface ClearInstant extends Moment {
+  readonly clear: true;
+  readonly horizon?: HorizonProfile;
+}
+
+export type Instant = WeatherInstant | ClearInstant;
+
+/** Where the sun stands, in degrees: from the zenith, and its azimuth from south, west positive,
+ * as `pv` reckons it for the shading table. */
+export interface Sun {
+  readonly zenith: number;
+  readonly azimuth: number;
 }
 
 /** An MPPT input's operating point: its inverter's device and its number from 1. */

@@ -12,6 +12,7 @@ import type {
   TablePart,
   Landed,
   Landing,
+  Moment,
   Nearby,
   Neighbour,
   Operation,
@@ -22,6 +23,7 @@ import type {
   Reading,
   Rectangle,
   Refused,
+  Sun,
   Triangle,
   YearPart,
   YearResults,
@@ -99,6 +101,9 @@ export interface Engine {
    * stands, so the instant says. It edits nothing, is no undo step, and answers during a drag
    * too. */
   results(instant: Instant): Powered;
+  /** Where the sun stands at `moment` (#1003), as the plant is run under it. It reads no scene,
+   * edits nothing, and answers during a drag too. */
+  sun(moment: Moment): Sun;
   /** The plant's year's run (ADR 37): the scene's plant over the weather given, its shade read off
    * the shading table the engine keeps, traced again only when what shading reads changed. A
    * cable for what the scene lacks is refused `unknown_id`, a value that is no number

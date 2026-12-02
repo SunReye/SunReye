@@ -13,6 +13,7 @@ import {
   isNearby,
   isPlaced,
   isPowered,
+  isSun,
   isReading,
   isRectangle,
   isSaved,
@@ -54,6 +55,7 @@ const CALLS = [
   "engine_lines",
   "engine_check",
   "engine_results",
+  "engine_sun",
   "engine_year",
   "engine_year_part",
   "engine_year_merge",
@@ -154,7 +156,7 @@ const told = ({ header }) => ("refused" in header ? header : header.ok);
  * The calls that edit nothing: each answers what it tells or its refusal.
  * @param {Readonly<Handle>} exports
  * @param {Send} send
- * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "maps" | "surround">}
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "sun" | "maps" | "surround">}
  */
 const toldBy = (exports, send) => ({
   rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
@@ -167,6 +169,7 @@ const toldBy = (exports, send) => ({
   pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
   nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
   results: (instant) => send(exports.engine_results, JSON.stringify(instant), isPowered).header.ok,
+  sun: (moment) => send(exports.engine_sun, JSON.stringify(moment), isSun).header.ok,
   maps: (run) => maps(send(exports.engine_maps, JSON.stringify(run), isMaps)),
   surround: (neighbours) => {
     send(exports.engine_surround, JSON.stringify(neighbours), isCounted);

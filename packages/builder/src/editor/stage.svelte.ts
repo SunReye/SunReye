@@ -14,7 +14,7 @@ import type { Vec3 } from "./camera.ts";
 import { cssColour } from "../scene/backdrop.ts";
 import { Burst } from "../scene/burst.ts";
 import { frameLimit } from "../scene/frame-limit.svelte.ts";
-import { daylight, theme } from "../scene/light.ts";
+import { daylight, sunward, theme, type Daylight } from "../scene/light.ts";
 import { EMPTY } from "../scene/plot.ts";
 import { openStudio, type Opened } from "../scene/studio-look.svelte.ts";
 import type { Studio } from "../scene/studio.ts";
@@ -34,6 +34,8 @@ export class Stage {
   readonly #burst: Burst;
   /** Holds every frame drawn to this browser's frame limit (ADR 21). */
   readonly #pace = frameLimit.pace();
+  /** Toward the time slider's sun; none lights the fixed afternoon (ADR 35). */
+  #sun: ReturnType<typeof sunward> | null = null;
 
   /** A studio on `canvas` through `camera`, with tilt-shift and depth of field off while
    * `editing`; `changed` asks for a redraw when its look does; no picture is refined while
@@ -127,7 +129,19 @@ export class Stage {
     this.studio.dispose();
   }
 
-  #light(): void {
-    this.studio.light(daylight(null), theme(dark()), cssColour(PAGE));
+  /** Lights the studio from `sun` as pv reckons it, the time slider's, or the fixed afternoon
+   * where none; answers the light, whose lamps the model takes. */
+  sun(sun: Parameters<typeof sunward>[0] | undefined): Daylight {
+    this.#sun = sun === undefined ? null : sunward(sun);
+
+    return this.#light();
+  }
+
+  #light(): Daylight {
+    const day = daylight(this.#sun);
+
+    this.studio.light(day, theme(dark()), cssColour(PAGE));
+
+    return day;
   }
 }
