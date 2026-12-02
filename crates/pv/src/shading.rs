@@ -102,13 +102,31 @@ impl ShadingTable {
     /// The shade of `plan`'s substrings under `sun`, as `exact_row` has it. The table must have
     /// been refreshed for `plan` under `occluders`.
     pub(crate) fn shade(&self, plan: &Nodes, occluders: &[Occluder], sun: Sun) -> Looked<'_> {
-        Looked(self.exact_row(plan, occluders, sun))
+        Looked(self.exact_row(plan, occluders, sun, 0..usize::MAX))
     }
 
-    /// The substrings at the node nearest `sun`, how much of each lies in shade, except each
-    /// module with a substring on whose beam the four nodes around the sun disagree: a shadow's
-    /// edge crosses it between them, so it is traced at the sun itself (#890). `None` as `row`.
-    fn exact_row(&self, plan: &Nodes, occluders: &[Occluder], sun: Sun) -> Option<Cow<'_, [u8]>> {
+    /// The same for `modules` of the plan's alone: the rest of the row is the nearest node's.
+    pub(crate) fn shade_of(
+        &self,
+        plan: &Nodes,
+        occluders: &[Occluder],
+        sun: Sun,
+        modules: std::ops::Range<usize>,
+    ) -> Looked<'_> {
+        Looked(self.exact_row(plan, occluders, sun, modules))
+    }
+
+    /// The substrings at the node nearest `sun`, how much of each lies in shade, except each of
+    /// `modules` with a substring on whose beam the four nodes around the sun disagree: a
+    /// shadow's edge crosses it between them, so it is traced at the sun itself (#890). `None` as
+    /// `row`.
+    fn exact_row(
+        &self,
+        plan: &Nodes,
+        occluders: &[Occluder],
+        sun: Sun,
+        modules: std::ops::Range<usize>,
+    ) -> Option<Cow<'_, [u8]>> {
         let nearest = self.row(sun)?;
         let width = nearest.len();
         let around = around(90.0 - sun.zenith, sun.azimuth).map(|node| {
@@ -120,16 +138,20 @@ impl ShadingTable {
             let lit = around.map(|row| row.get(k).is_some_and(|&covered| covered == 0));
             lit.contains(&true) && lit.contains(&false)
         };
-        if !(0..width).any(disagree) {
+        let traced: Vec<_> = plan
+            .modules()
+            .enumerate()
+            .filter(|(k, _)| modules.contains(k))
+            .filter(|(_, (module_type, module))| span(module_type, module).any(disagree))
+            .map(|(_, module)| module)
+            .collect();
+        if traced.is_empty() {
             return Some(Cow::Borrowed(nearest));
         }
         let casters = Casters::under(sun, occluders);
         let mut row = nearest.to_vec();
-        for (module_type, module) in plan.modules() {
-            let span = span(module_type, module);
-            if span.clone().any(disagree)
-                && let Some(shaded) = row.get_mut(span)
-            {
+        for (module_type, module) in traced {
+            if let Some(shaded) = row.get_mut(span(module_type, module)) {
                 cover(&casters, (module_type, module), sun, shaded);
             }
         }

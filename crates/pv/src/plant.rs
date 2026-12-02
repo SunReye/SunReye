@@ -4,6 +4,7 @@
 //! the plant's warnings and answers its electrical results under any weather.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use crate::chain::Chain;
 use crate::estimate::sky;
@@ -11,11 +12,12 @@ use crate::micro_inverter::MicroInverter;
 use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
-use crate::plan::{Builder, Nodes};
+use crate::plan::{Builder, Nodes, Unit};
 use crate::shade::{Casters, WHOLE};
 use crate::shading;
 use crate::sky_view::Views;
 use crate::string::Str;
+use crate::unit_year::{Given, Lit, UnitYear};
 use crate::year::{self, Run, RunInputs, Shaded};
 use crate::{
     AcCable, AcSide, AcYear, Cable, Energy, Horizon, InverterLimits, Location, MicroInverterType,
@@ -582,7 +584,10 @@ impl Plan {
             table: &self.shading.table,
             views: self.shading.views().unwrap_or(&open),
         };
-        let ran = year::run(&shaded, location, &inputs, weather, step);
+        let mut year_of = |unit: &Unit, lit: &[Lit], given: Given| {
+            Rc::new(UnitYear::of(&shaded, unit, lit, given))
+        };
+        let ran = year::run(&shaded, (location, weather, step), &inputs, &mut year_of);
         self.in_plant_order(ran, traced)
     }
 

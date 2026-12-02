@@ -35,6 +35,7 @@ mod stringing;
 mod sun;
 mod temperature;
 mod typical;
+mod unit_year;
 mod warranty;
 mod year;
 

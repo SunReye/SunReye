@@ -358,10 +358,42 @@ fn last<T>(handed: &[T], count: usize) -> (usize, &[T]) {
     (from, handed.get(from..).unwrap_or_default())
 }
 
+/// A part of a plan a step walks alone (ADR 37, #998): an MPPT input with its strings and their
+/// modules, or a micro-inverter with its modules. It reads nothing of another unit, so a year's
+/// run keeps each one's watts apart.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unit {
+    /// Its nodes, in the order a step walks them.
+    pub nodes: std::ops::Range<usize>,
+    /// Its modules among the plan's.
+    pub modules: std::ops::Range<usize>,
+    /// Its strings among the plan's; none for a micro-inverter.
+    pub strings: std::ops::Range<usize>,
+    pub kind: UnitKind,
+}
+
+/// Which input or micro-inverter of the plan a unit is, in plan order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnitKind {
+    Input(usize),
+    MicroInverter(usize),
+}
+
 impl Nodes {
     /// The plan under `sky` and what `rays` let reach its modules, tallying into `tallies`, if
     /// any, which it clears first.
-    pub fn step(&self, sky: &Sky, rays: Rays, mut tallies: Option<&mut Tallies>) -> Step {
+    pub fn step(&self, sky: &Sky, rays: Rays, tallies: Option<&mut Tallies>) -> Step {
+        self.walk(0..self.order.len(), sky, rays, tallies)
+    }
+
+    /// The same over `nodes` alone, which must hold whole units and what takes them.
+    pub fn walk(
+        &self,
+        nodes: std::ops::Range<usize>,
+        sky: &Sky,
+        rays: Rays,
+        mut tallies: Option<&mut Tallies>,
+    ) -> Step {
         if let Some(tallies) = tallies.as_deref_mut() {
             tallies.strings.clear();
             tallies.free.clear();
@@ -369,7 +401,7 @@ impl Nodes {
             tallies.modules.clear();
         }
         let mut walk = Walk::over(self, sky, rays, tallies);
-        for node in &self.order {
+        for node in self.order.get(nodes).unwrap_or_default() {
             match node {
                 Node::Module(module) => walk.module(module),
                 Node::Optimizer(optimizer) => walk.optimizer(optimizer),
@@ -381,6 +413,46 @@ impl Nodes {
             }
         }
         walk.step
+    }
+
+    /// Its units, in plan order: each input, then each micro-inverter.
+    pub fn units(&self) -> Vec<Unit> {
+        let mut units = Vec::new();
+        let (mut from, mut modules, mut strings) = (0, 0..0, 0..0);
+        let (mut inputs, mut micro_inverters) = (0, 0);
+        for (at, node) in self.order.iter().enumerate() {
+            let kind = match node {
+                Node::Module(_) => {
+                    modules.end += 1;
+                    continue;
+                }
+                Node::String(_) => {
+                    strings.end += 1;
+                    continue;
+                }
+                Node::Optimizer(_) => continue,
+                Node::Input(_) => UnitKind::Input(inputs),
+                Node::MicroInverter(_) => UnitKind::MicroInverter(micro_inverters),
+                Node::Inverter(_) | Node::AcCircuit(_) => {
+                    from = at + 1;
+                    continue;
+                }
+            };
+            match kind {
+                UnitKind::Input(_) => inputs += 1,
+                UnitKind::MicroInverter(_) => micro_inverters += 1,
+            }
+            units.push(Unit {
+                nodes: from..at + 1,
+                modules: modules.clone(),
+                strings: strings.clone(),
+                kind,
+            });
+            from = at + 1;
+            modules = modules.end..modules.end;
+            strings = strings.end..strings.end;
+        }
+        units
     }
 
     /// Its modules with their types, in plan order: a row of the shading table.
