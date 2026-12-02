@@ -3,10 +3,15 @@
 // unwired or dropped, the modules in no string selected, and a roof face auto-strung; the
 // micro-inverters to wire into an AC circuit or a new one, and those on no circuit selected
 // (#972).
-import type { Element, Engine, Hit, Id, Operation } from "@sunreye/scene";
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
+import type { Answer, Element, Engine, Hit, Id, Operation, Refused } from "@sunreye/scene";
 import { readFields, rackFieldsOf } from "./carriers.ts";
 import { autoTargetsOf } from "./face-counts.ts";
 import type { Filter } from "./filter.ts";
+import type { Item } from "./menu.ts";
+import { allDevices, modulesIn } from "./device-actions.ts";
+import type { Picks } from "./picks.ts";
+import { readKinds } from "./read-kinds.ts";
 import { faceUnder } from "./roof.ts";
 import { unwiredOf } from "./unwired.ts";
 
@@ -118,4 +123,86 @@ export function autoStringable(
   const targets = autoTargetsOf(engine, elements, unwiredOf(engine, elements));
 
   return targets.some((each) => each.on === struck) ? [{ action: wireAuto(struck) }] : [];
+}
+
+/** Wires the modules acted on into string `id`: from a module's menu, not Wire mode's own
+ * selection (ADR 31 *The menu*, #1017). */
+export type StringInto = `string.into.${number}`;
+
+export type StringAction = StringInto | "string.new" | "string.none";
+
+export const isStringInto = (action: string): action is StringInto =>
+  action.startsWith("string.into.");
+
+export const isStringAction = (action: string): action is StringAction =>
+  action.startsWith("string.");
+
+export interface Stringing {
+  readonly engine: Pick<Engine, "apply" | "elements" | "read">;
+  readonly picks: Picks;
+  /** A step's answer, told to the controller; answers whether it was taken. */
+  readonly stepped: (result: Answer | Refused) => boolean;
+}
+
+/** The string each module of `modules` is wired into, none for a module in none, and whether any is
+ * under a micro-inverter, which no string takes. */
+interface Held {
+  readonly of: readonly (Id | undefined)[];
+  readonly micro: boolean;
+}
+
+function heldBy(engine: Stringing["engine"], modules: readonly Id[]): Held {
+  const held = readKinds(engine, engine.elements(), ["module"]).filter(([id]) =>
+    modules.includes(id),
+  );
+
+  return {
+    of: held.map(([, { string }]) => string),
+    micro: held.some(([, { microInverter }]) => microInverter !== undefined),
+  };
+}
+
+/** What a right click that struck `hit` offers on modules: no string, each string, a new one, the
+ * string the modules are all in ticked; none where a module is under a micro-inverter. */
+export function stringable(
+  hit: Hit | undefined,
+  { engine, picks }: Pick<Stringing, "engine" | "picks">,
+): readonly Item[] {
+  if (hit?.kind !== "module" || !picks.filter.pickable.includes("module")) return [];
+
+  // The right click selected what it struck: the modules are the selection's, as the step takes.
+  const { of, micro } = heldBy(engine, modulesIn(picks.picked, allDevices(engine)));
+
+  if (of.length === 0 || micro) return [];
+
+  const none = of.every((string) => string === undefined);
+
+  return [
+    none ? { action: "string.none", ticked: true } : { action: "string.none" },
+    ...picks.known.elements.flatMap(({ id, kind, name = "" }): Item[] => {
+      if (kind !== "string") return [];
+
+      const action: StringInto = `string.into.${id}`;
+
+      return [
+        of.every((string) => string === id) ? { action, name, ticked: true } : { action, name },
+      ];
+    }),
+    { action: "string.new" },
+  ];
+}
+
+/** Does `action` on the modules selected, as one undo step. */
+export function strung(action: StringAction, { engine, picks, stepped }: Stringing): void {
+  const ids = modulesIn(picks.picked, allDevices(engine));
+
+  if (ids.length === 0) return;
+
+  if (action === "string.none") stepped(engine.apply({ op: "unwire", ids }));
+  else {
+    const into =
+      action === "string.new" ? "new" : Number(action.slice(action.lastIndexOf(".") + 1));
+
+    stepped(engine.apply({ op: "wire", ids, into }));
+  }
 }

@@ -32,7 +32,7 @@
 
   const { action, why } = $derived(item);
   const Icon = $derived(iconOf(action));
-  const key = $derived(keyOf(action));
+  const key = $derived(item.enter === true ? m.editor_key_enter() : keyOf(action));
   const ticked = $derived(current || item.ticked === true);
   const lit = $derived(item.enter === true);
   const destructive = $derived(action === "delete" || action === "clearFace");

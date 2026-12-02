@@ -20,7 +20,7 @@ import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
 import type { DeviceAction } from "./device-actions.ts";
-import type { WireAction } from "./wire-actions.ts";
+import type { StringAction, WireAction } from "./wire-actions.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -60,10 +60,12 @@ export type Choice =
   | FaceModuling
   | WireAction
   | DeviceAction
+  | StringAction
   | "eave"
   | "gable"
   | "step"
   | "makeRoof"
+  | "confirm"
   | DrawingMode;
 
 export interface Item {
@@ -151,6 +153,10 @@ const TAKES: Record<Verb, readonly Kind[]> = {
   properties: [],
 };
 
+/** What Enter asks, where a mode has an action it takes: Roof from lines makes the roof, Wire wires
+ * what is to wire into the string it lights. */
+const CONFIRMING: readonly Mode[] = ["roofFromLines", "wire"];
+
 /** What Roof from lines asks: an outer line made an eave, a gable end or a step, and the roof. */
 const LINE_ACTIONS: ReadonlySet<string> = new Set(["eave", "gable", "step", "makeRoof"]);
 
@@ -161,7 +167,7 @@ const isLine = (action: string): action is "eave" | "gable" | "step" | "makeRoof
  * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
  * moved, which of Home's filters only Dach does (ADR 31). */
 export function offered(
-  action: Mode | Verb | "insertPoint" | "eave" | "gable" | "step" | "makeRoof",
+  action: Mode | Verb | "insertPoint" | "eave" | "gable" | "step" | "makeRoof" | "confirm",
   modes: readonly Mode[],
   pickable: readonly Kind[],
 ): boolean {
@@ -171,6 +177,8 @@ export function offered(
   if (action === "insertPoint") return modes.includes("editShape");
 
   // Roof from lines marks a step and makes the roof of the lines it picked.
+  if (action === "confirm") return CONFIRMING.some((mode) => modes.includes(mode));
+
   if (isLine(action)) return modes.includes("roofFromLines");
 
   if (action !== "duplicate") return modes.includes(action);

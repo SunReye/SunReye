@@ -57,7 +57,7 @@ export const KEYS = new Map<string, Action | "back">([
   ["f", "roofFromLines"],
   ["p", "layRow"],
   ["w", "wire"],
-  ["enter", "makeRoof"],
+  ["enter", "confirm"],
   ["delete", "delete"],
   ["backspace", "delete"],
   ["mod+d", "duplicate"],

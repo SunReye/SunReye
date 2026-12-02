@@ -97,8 +97,11 @@ class Wire implements ChosenMode {
 
   /** A wiring action: a step taken wires or unwires what is to wire, and it is dropped; refused,
    * it stays. A face auto-strung leaves to wire the modules it left in no string. */
-  act(action: string, desk: Desk): boolean {
-    if (!isWireAction(action)) return false;
+  act(asked: string, desk: Desk): boolean {
+    // Enter takes the action the menu lights.
+    const action = asked === "confirm" ? this.#enterOf(desk) : asked;
+
+    if (action === undefined || !isWireAction(action)) return false;
 
     if (isWireInput(action)) {
       this.#input(action, desk);
@@ -115,6 +118,13 @@ class Wire implements ChosenMode {
     else this.#select(chosen, desk);
 
     return true;
+  }
+
+  /** What Enter wires the modules to wire into: the string the menu lights; none with none. */
+  #enterOf(desk: Desk): string | undefined {
+    const { ids, microInverter } = this.#selected;
+
+    return ids.length === 0 ? undefined : itemsOf(desk, microInverter)[0]?.action;
   }
 
   /** A step taken wires or unwires what is to wire, and it is dropped; refused, it stays. */

@@ -31,7 +31,10 @@ const devicesOf = (engine: Attaching["engine"], kind: DeviceKind): ReadonlyMap<I
   new Map(readKinds(engine, engine.elements(), [kind]).map(([id, value]) => [id, value.modules]));
 
 /** The modules `picked` names: a module itself, a device its own. */
-function modulesIn(picked: readonly Picked[], devices: ReadonlyMap<Id, readonly Id[]>): Id[] {
+export function modulesIn(
+  picked: readonly Picked[],
+  devices: ReadonlyMap<Id, readonly Id[]>,
+): Id[] {
   return picked.flatMap(({ id, kind }) => {
     if (kind === "module") return [id];
 
@@ -40,7 +43,7 @@ function modulesIn(picked: readonly Picked[], devices: ReadonlyMap<Id, readonly 
 }
 
 /** Both kinds' devices in one map. */
-const allDevices = (engine: Attaching["engine"]): ReadonlyMap<Id, readonly Id[]> =>
+export const allDevices = (engine: Attaching["engine"]): ReadonlyMap<Id, readonly Id[]> =>
   new Map([...devicesOf(engine, "optimizer"), ...devicesOf(engine, "microInverter")]);
 
 /** The devices of `devices` one of whose modules is among `modules`. */

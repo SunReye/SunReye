@@ -7,7 +7,14 @@ import { GROUND_WORDS } from "./ground-words.ts";
 import type { Choice, Equipping, Item } from "./menu.ts";
 import { READY_WORDS } from "./ready-words.ts";
 import { OPENING_WORDS } from "./row-words.ts";
-import { isWireAuto, isWireInto, type WireAuto, type WireInto } from "./wire-actions.ts";
+import {
+  isStringInto,
+  isWireAuto,
+  isWireInto,
+  type StringInto,
+  type WireAuto,
+  type WireInto,
+} from "./wire-actions.ts";
 
 const LABELS = {
   move: m.editor_menu_move,
@@ -42,6 +49,8 @@ const LABELS = {
   "wire.unwired": m.editor_wire_unwired_select,
   "wire.unwiredMicroInverters": m.editor_wire_unwired_micro_inverters_select,
   "add.equipment": m.editor_add_equipment,
+  "string.none": m.editor_strings_input_empty,
+  "string.new": m.editor_menu_string_new,
   line: m.editor_mode_line,
   rectangle: m.editor_mode_rectangle,
   roofFromLines: m.editor_mode_roof_from_lines,
@@ -55,7 +64,10 @@ const LABELS = {
   "dormer.flachdachgaube": m.editor_dormer_flachdachgaube,
   "dormer.zwerchhaus": m.editor_dormer_zwerchhaus,
   ...GROUND_WORDS,
-} satisfies Record<Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping>, () => string>;
+} satisfies Record<
+  Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping | StringInto | "confirm">,
+  () => string
+>;
 
 const isLabelled = (action: Choice): action is keyof typeof LABELS => action in LABELS;
 
@@ -63,8 +75,8 @@ const isLabelled = (action: Choice): action is keyof typeof LABELS => action in 
 function wiredWords({ action, name = "" }: Item, microInverters: boolean): string | undefined {
   if (isWireInto(action)) return m.editor_wire_into({ name });
 
-  // A type is a row of its device's submenu: it names itself alone.
-  if (isDeviceAttach(action)) return name;
+  // A type or a string is a row of its submenu: it names itself alone.
+  if (isDeviceAttach(action) || isStringInto(action)) return name;
 
   if (action === "wire.new" && microInverters) return m.editor_wire_new_circuit();
 

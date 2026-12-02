@@ -170,7 +170,7 @@ class RoofFromLines implements ChosenMode {
 
     if (picked === undefined) return false;
 
-    if (action === "makeRoof") this.#made(picked, desk);
+    if (action === "makeRoof" || action === "confirm") this.#made(picked, desk);
     else if (isLineKind(action) && this.#pointed !== undefined) {
       this.#picked = marked(picked, this.#pointed, action);
       this.#show();
