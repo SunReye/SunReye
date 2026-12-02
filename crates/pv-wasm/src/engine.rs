@@ -7,14 +7,16 @@
 //! where it has one, and an item's its finishes, each with how many indices it takes.
 
 use std::cell::RefCell;
+use std::hash::{DefaultHasher, Hasher};
+use std::rc::Rc;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sunreye_pv::{Horizon, Location, Weather};
 use sunreye_scene::{
-    Answer, Engine, Id, Landing, Limits, MapRun, Maps, Neighbour, Operation, Ray, Reach, Reading,
-    Refusal, YearRun,
+    Answer, Engine, Id, Landing, Lifetime, Limits, MapRun, Maps, Neighbour, Operation, Ray, Reach,
+    Reading, Refusal, YearPart, YearRun,
 };
 
 thread_local! {
@@ -237,6 +239,101 @@ pub fn results(handle: u32, instant: &[u8]) -> Vec<u8> {
 pub fn year(handle: u32, run: &[u8]) -> Vec<u8> {
     with(handle, |engine| match parsed::<YearRun>(run) {
         Ok(run) => told(engine.year(&run)),
+        Err(reply) => reply,
+    })
+}
+
+thread_local! {
+    /// The last year's run parsed, under the hash of its text: a Worker sends the same run with
+    /// each of its months (#999), and its weather is most of a megabyte.
+    static RUN: RefCell<Option<(u64, Rc<YearRun>)>> = const { RefCell::new(None) };
+}
+
+/// `text` parsed as a year's run, or the one parsed last from the same text.
+fn cached(text: &[u8]) -> Result<Rc<YearRun>, Vec<u8>> {
+    let mut hasher = DefaultHasher::new();
+    hasher.write(text);
+    let hash = hasher.finish();
+    let kept = RUN.with(|run| {
+        run.borrow()
+            .as_ref()
+            .filter(|(kept, _)| *kept == hash)
+            .map(|(_, run)| Rc::clone(run))
+    });
+    if let Some(run) = kept {
+        return Ok(run);
+    }
+    let run = Rc::new(parsed::<YearRun>(text)?);
+    RUN.with(|kept| *kept.borrow_mut() = Some((hash, Rc::clone(&run))));
+    Ok(run)
+}
+
+/// The plant's year's run over some of its UTC months (ADR 37, #999): the input is how many
+/// months, each month (0 for January), then the run's text. The header names the months; the
+/// part follows it as text, which the host hands to `year_merge` unread.
+pub fn year_part(handle: u32, input: &[u8]) -> Vec<u8> {
+    let Some((&count, rest)) = input.split_first() else {
+        return failed(&"a year's part names no months");
+    };
+    let Some((months, run)) = rest.split_at_checked(usize::from(count)) else {
+        return failed(&"a year's part lacks its months");
+    };
+    let run = match cached(run) {
+        Ok(run) => run,
+        Err(reply) => return reply,
+    };
+    with(handle, |engine| match engine.year_part(&run, months) {
+        Ok(part) => match serde_json::to_vec(&part) {
+            Ok(text) => frame(&json!({ "ok": { "months": months } }), &text),
+            Err(error) => failed(&error),
+        },
+        Err(refusal) => refused(&refusal),
+    })
+}
+
+/// The shading table and each unit's year the engine keeps (ADR 37, #999), as the browser stores
+/// them between sessions: the table's bytes, then the years', the header naming the table's
+/// length. Empty before a run.
+pub fn kept(handle: u32, _input: &[u8]) -> Vec<u8> {
+    with(handle, |engine| {
+        let (table, years) = (engine.kept_table(), engine.kept_years());
+        frame(
+            &json!({ "ok": { "table": table.len() } }),
+            &[table, years].concat(),
+        )
+    })
+}
+
+/// Hands the engine a table and years `kept` gave on the same scene: the table's length as a
+/// little-endian `u32`, its bytes, then the years'. Answers whether it took both.
+pub fn keep(handle: u32, input: &[u8]) -> Vec<u8> {
+    let Some((length, rest)) = input.split_first_chunk::<4>() else {
+        return failed(&"kept layers lack the table's length");
+    };
+    let Some((table, years)) = usize::try_from(u32::from_le_bytes(*length))
+        .ok()
+        .and_then(|length| rest.split_at_checked(length))
+    else {
+        return failed(&"kept layers are shorter than their table");
+    };
+    with(handle, |engine| {
+        frame(&json!({ "ok": engine.keep(table, years) }), &[])
+    })
+}
+
+/// What `year_merge` reads: the parts' texts as the engines wrote them, and the warranty.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Merging {
+    parts: Vec<YearPart>,
+    warranty: Option<Lifetime>,
+}
+
+/// The year the parts make together (ADR 37, #999): the same to the bit as a year's run over all
+/// their months, under the scene's ids, or `invalid_number` without a part.
+pub fn year_merge(handle: u32, merging: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Merging>(merging) {
+        Ok(Merging { parts, warranty }) => told(engine.merge_years(&parts, warranty)),
         Err(reply) => reply,
     })
 }
@@ -498,6 +595,81 @@ mod tests {
                 .iter()
                 .any(|map| map.values.iter().any(|v| v.is_finite()))
         );
+    }
+
+    /// A year through the handle in two parts, each run by an engine of its own as a Worker's,
+    /// their texts merged unread: the same bytes as the year in one call (#999).
+    #[test]
+    fn the_kept_layers_through_the_handle_spare_a_fresh_engine_the_run() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../packages/pv-wasm/fixtures/year.json"))
+                .unwrap();
+        let opened = || {
+            let engine = super::open();
+            for step in fixture["steps"].as_array().unwrap() {
+                super::apply(engine, step.to_string().as_bytes());
+            }
+            engine
+        };
+        let run = fixture["run"].to_string();
+        let first = opened();
+        let whole = super::year(first, run.as_bytes());
+        let kept = super::kept(first, &[]);
+        let length = u32::try_from(header(&kept)["ok"]["table"].as_u64().unwrap()).unwrap();
+        let second = opened();
+
+        let taken = super::keep(
+            second,
+            &[&length.to_le_bytes()[..], payload(&kept)].concat(),
+        );
+
+        assert_eq!(header(&taken)["ok"], Value::Bool(true));
+        let again = super::year(second, run.as_bytes());
+        assert_eq!(header(&again)["ok"]["traced"], Value::Bool(false));
+        let answer = |reply: &[u8]| {
+            let mut answer = header(reply);
+            answer["ok"]["traced"] = Value::Null;
+            answer
+        };
+        assert_eq!(answer(&again), answer(&whole));
+        assert!(header(&super::keep(second, &[9]))["error"].is_string());
+    }
+
+    #[test]
+    fn a_years_parts_through_the_handle_merge_to_the_bytes_of_the_year() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../packages/pv-wasm/fixtures/year.json"))
+                .unwrap();
+        let opened = || {
+            let engine = super::open();
+            for step in fixture["steps"].as_array().unwrap() {
+                super::apply(engine, step.to_string().as_bytes());
+            }
+            engine
+        };
+        let run = fixture["run"].to_string();
+        let whole = super::year(opened(), run.as_bytes());
+        let part = |months: &[u8]| {
+            let input = [
+                &[u8::try_from(months.len()).unwrap()],
+                months,
+                run.as_bytes(),
+            ]
+            .concat();
+            let reply = super::year_part(opened(), &input);
+            String::from_utf8(payload(&reply).to_vec()).unwrap()
+        };
+        let parts = [part(&[0, 1, 2, 3, 4, 5]), part(&[6, 7, 8, 9, 10, 11])];
+        let merging = format!(
+            r#"{{"parts":[{}],"warranty":{}}}"#,
+            parts.join(","),
+            fixture["run"]["warranty"]
+        );
+
+        let merged = super::year_merge(opened(), merging.as_bytes());
+
+        assert!(header(&whole)["ok"].is_object(), "{}", header(&whole));
+        assert_eq!(merged, whole);
     }
 
     /// How far a number of a build's answer may stand from the fixture's, of it: an optimised

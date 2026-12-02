@@ -604,6 +604,7 @@ async fn archive_weather_drops_its_stored_hours_on_upgrade_and_still_reads_hourl
              DROP TABLE correction_recent;
              DROP TABLE layout_string_key;
              DROP TABLE layout_document;
+             DROP TABLE typical_year;
              CREATE TABLE layout_scene (layout INTEGER PRIMARY KEY, scene TEXT NOT NULL) STRICT;
              INSERT INTO rollup_hour (device, series, hour, duration, sum, min, max)
              SELECT 4294967295, id, 496596, 36000, 360000, 1, 1 FROM series

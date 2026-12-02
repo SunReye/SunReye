@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use crate::bytes::{Reader, Writer};
 use crate::kept::Digest;
 use crate::module::{Module, Shade};
 use crate::perez::cos_incidence;
@@ -169,6 +170,30 @@ impl Scene {
 }
 
 impl ShadingTable {
+    /// The table as the browser keeps it between sessions (#999): the hash of what it was traced
+    /// from, then its rows.
+    pub(crate) fn export(&self) -> Vec<u8> {
+        let mut out = Writer::default();
+        out.u64(Digest::new().of(&self.scene).finish())
+            .count(self.width)
+            .bytes(&self.nodes);
+        out.done()
+    }
+
+    /// The table [`Self::export`] wrote, where it was traced from what shading reads of `plan`
+    /// under `occluders`; none otherwise, or where the bytes are not one.
+    pub(crate) fn import(plan: &Nodes, occluders: &[Occluder], bytes: &[u8]) -> Option<Self> {
+        let mut read = Reader::new(bytes);
+        let (traced, width, nodes) = (read.u64()?, read.count()?, read.bytes()?);
+        let scene = Scene::of(plan, occluders);
+        let whole = nodes.is_empty() || nodes.len() == ELEVATIONS * AZIMUTHS * width;
+        (read.ended() && whole && Digest::new().of(&scene).finish() == traced).then(|| Self {
+            scene,
+            width,
+            nodes: nodes.to_vec(),
+        })
+    }
+
     /// Traces the table again where what shading reads of `plan` under `occluders` changed since
     /// it was traced, and says what it traced: nothing where nothing changed.
     pub(crate) fn refresh_for(&mut self, plan: &Nodes, occluders: &[Occluder]) -> Option<Retraced> {

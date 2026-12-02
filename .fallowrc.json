@@ -1,6 +1,10 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "entry": ["profiles/*.ts"],
+  "entry": [
+    "profiles/*.ts",
+    "apps/home/web/bench/workers/page.ts",
+    "apps/home/web/bench/workers/worker.ts"
+  ],
   "ignorePatterns": [
     ".agents/**",
     ".claude/**",

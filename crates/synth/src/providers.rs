@@ -81,6 +81,35 @@ impl weather::Archive for Archive {
             .collect();
         std::future::ready(Ok(slots))
     }
+
+    fn year(
+        &self,
+        _: Location,
+        year: i16,
+    ) -> impl Future<Output = Result<Vec<sunreye_pv::Weather>, weather::Error>> + Send {
+        let second = |y: i16| {
+            jiff::civil::date(y, 1, 1)
+                .to_zoned(TimeZone::UTC)
+                .map_or(0, |z| z.timestamp().as_second())
+        };
+        // Hours not yet passed are not settled.
+        let end = second(year + 1).min(self.clock.now().div_euclid(HOUR) * HOUR);
+        let hours = (second(year)..end)
+            .step_by(3600)
+            .map(|hour| {
+                let slot = self.sky.slot(self.sky.at(hour));
+                sunreye_pv::Weather {
+                    unix: hour + HOUR / 2,
+                    ghi: slot.ghi,
+                    dni: slot.dni,
+                    dhi: slot.dhi,
+                    temperature: slot.temperature,
+                    wind: slot.wind,
+                }
+            })
+            .collect();
+        std::future::ready(Ok(hours))
+    }
 }
 
 /// Day-ahead prices: a season, a daily shape with a solar dip, and noise per slot.

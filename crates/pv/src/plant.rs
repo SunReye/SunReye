@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+
 use crate::chain::Chain;
 use crate::estimate::sky;
 use crate::kept::{KeptYears, Shading, run_key, unit_key};
@@ -296,7 +298,7 @@ pub struct PlantRun {
 
 /// A plant's energy over a year's run, in Wh by UTC month, each list in the plant's order as
 /// [`Results`] has it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlantYear {
     /// Each string's energy at its inverter, past its DC cable; nothing for one that carries no
     /// power.
@@ -326,7 +328,7 @@ pub struct PlantYear {
 
 /// What a year's run computed afresh: each input by its place among [`PlantYear`]'s, each
 /// micro-inverter by the plant's, and each module whose shading it traced again by the plant's.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ran {
     pub inputs: Vec<usize>,
     pub micro_inverters: Vec<usize>,
@@ -334,7 +336,7 @@ pub struct Ran {
 }
 
 /// An MPPT input's energy, past its strings' DC cables.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PlantInputYear {
     /// Its inverter's place in the plant, and its number from 1.
     pub inverter: usize,
@@ -343,7 +345,7 @@ pub struct PlantInputYear {
 }
 
 /// An inverter's energy.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlantInverterYear {
     /// The sum of its inputs.
     pub dc: Energy,
@@ -355,7 +357,7 @@ pub struct PlantInverterYear {
 }
 
 /// A micro-inverter's energy.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct MicroInverterYear {
     /// The sum of its inputs.
     pub dc: Energy,
@@ -454,6 +456,35 @@ impl Plan {
             shading: self.shading,
             ..Self::compile(plant)
         }
+    }
+
+    /// The shading table as the browser keeps it between sessions (ADR 37, #999).
+    #[must_use]
+    pub fn kept_table(&self) -> Vec<u8> {
+        self.shading.table.export()
+    }
+
+    /// Each unit's year of the last runs, as the browser keeps them between sessions.
+    #[must_use]
+    pub fn kept_years(&self) -> Vec<u8> {
+        self.shading.years.export()
+    }
+
+    /// Takes a table and years another plan of the same build kept, in place of its own: the
+    /// table only where it was traced from what shading reads of this plan, so a run then traces
+    /// nothing, and the years only where they read back. Whether it took both.
+    pub fn keep(&mut self, table: &[u8], years: &[u8]) -> bool {
+        let years = KeptYears::import(years);
+        let table = ShadingTable::import(&self.nodes, &self.occluders, table);
+        let both = table.is_some() && years.is_some();
+        if let Some(table) = table {
+            self.shading.table = table;
+            self.shading.laid = None;
+        }
+        if let Some(years) = years {
+            self.shading.years = years;
+        }
+        both
     }
 
     /// Where the plant leaves a limit: each string's own in the plant's order, then each

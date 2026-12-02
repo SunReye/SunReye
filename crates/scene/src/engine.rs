@@ -10,8 +10,9 @@ use crate::kept::{self, Kept};
 use crate::lines;
 use crate::maps::{self, MapRun, Maps};
 use crate::ops::selection;
+use crate::parts::{self, YearPart};
 use crate::rectangle::{self, Rectangle};
-use crate::results::{Neighbour, YearResults, YearRun};
+use crate::results::{Lifetime, Neighbour, YearResults, YearRun};
 use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
@@ -216,6 +217,28 @@ impl Engine {
         InstantResults::of(&self.scene, &plant, &results)
     }
 
+    /// The shading table the engine keeps, as the browser stores it between sessions (ADR 37,
+    /// #999); empty before a run.
+    #[must_use]
+    pub fn kept_table(&self) -> Vec<u8> {
+        self.plan.as_ref().map(Plan::kept_table).unwrap_or_default()
+    }
+
+    /// Each unit's year of the engine's last runs, as the browser stores them; empty before a
+    /// run.
+    #[must_use]
+    pub fn kept_years(&self) -> Vec<u8> {
+        self.plan.as_ref().map(Plan::kept_years).unwrap_or_default()
+    }
+
+    /// Takes the table and years an engine of the same build kept on this scene, so a run with
+    /// nothing changed computes nothing afresh: the table only where it was traced from what
+    /// shading reads of this scene. Whether it took both.
+    pub fn keep(&mut self, table: &[u8], years: &[u8]) -> bool {
+        let plant = self.plant();
+        self.compiled_from(&plant).keep(table, years)
+    }
+
     /// The plant's year's run (ADR 37): a year's results under the scene's ids. It edits nothing,
     /// and answers during a drag too, the scene as last previewed.
     ///
@@ -229,6 +252,35 @@ impl Engine {
         let year = plan.year(run.location(), &given, &samples, run.weather.step);
 
         Ok(YearResults::of(&self.scene, &plant, &year, run.warranty))
+    }
+
+    /// The plant's year's run over the UTC `months` of `run` alone (ADR 37, #999): what a Web
+    /// Worker answers, to be merged with the others' by [`Self::merge_years`]. It keeps what it
+    /// computed as a whole run does, each month's run under its own hash.
+    ///
+    /// # Errors
+    /// As [`Self::year`], and `invalid_number` for a month past December.
+    pub fn year_part(&mut self, run: &YearRun, months: &[u8]) -> Result<YearPart, Refusal> {
+        let samples = parts::samples_in(run, months)?;
+        let plant = self.plant();
+        let given = run.given(&self.scene, &plant)?;
+        let plan = self.compiled_from(&plant);
+        let year = plan.year(run.location(), &given, &samples, run.weather.step);
+
+        Ok(YearPart::new(months.to_vec(), year))
+    }
+
+    /// The year `parts` make together under the scene's ids, with each year's yield by
+    /// `warranty`: the same to the bit as [`Self::year`] over all their months (ADR 37, #999).
+    ///
+    /// # Errors
+    /// `invalid_number` without a part.
+    pub fn merge_years(
+        &self,
+        parts: &[YearPart],
+        warranty: Option<Lifetime>,
+    ) -> Result<YearResults, Refusal> {
+        parts::merged(&self.scene, &self.plant(), parts, warranty)
     }
 
     /// Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours
