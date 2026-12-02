@@ -2,7 +2,6 @@
 //! owner's layout (`crates/pv/fixtures/estimate.csv`, the 2026-06-21 11:00 UTC row).
 
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -1014,12 +1013,37 @@ pv.mppt.power Some(2) [4662227269421367296, 4661670916537712640]
 pv.power None [4666173416653455360, 4666173416653455360]
 ";
 
+/// The bits of the debug profile, the one the pins were taken in: a release build fuses
+/// multiplies and adds, which moves the solver's last digits, a part in a hundred million.
+fn assert_pinned_bits(series: &str, found: u64, pinned: u64) {
+    if cfg!(debug_assertions) {
+        assert_eq!(found, pinned, "{series}");
+    } else {
+        let (found, pinned) = (f64::from_bits(found), f64::from_bits(pinned));
+        assert!(
+            (found - pinned).abs() <= 1e-8 * pinned.abs().max(1.0),
+            "{series}: {found} against {pinned}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_plant_stored_by_form_forecasts_as_it_did_before_the_forecast_read_the_plant() {
-    let mut found = String::new();
-    for (series, bits) in pinned().await {
-        writeln!(found, "{series} {bits:?}").unwrap();
-    }
+    let found = pinned().await;
+    let pinned: Vec<(&str, Vec<u64>)> = PINNED
+        .lines()
+        .map(|line| {
+            let (series, bits) = line.split_once(" [").unwrap();
+            let bits = bits.trim_end_matches(']').split(", ");
+            (series, bits.map(|bit| bit.parse().unwrap()).collect())
+        })
+        .collect();
 
-    assert_eq!(found, PINNED);
+    assert_eq!(found.len(), pinned.len());
+    for ((series, found), (name, pinned)) in found.iter().zip(&pinned) {
+        assert_eq!(series, name);
+        for (found, pinned) in found.iter().zip(pinned) {
+            assert_pinned_bits(series, *found, *pinned);
+        }
+    }
 }
