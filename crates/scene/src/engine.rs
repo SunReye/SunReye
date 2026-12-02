@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
-use sunreye_pv::{Horizon, Location, Plan, Weather};
+use sunreye_pv::{Horizon, InverterLimits, Location, Plan, Weather, clear_weather};
 
 use crate::checks;
 use crate::draft::Draft;
@@ -213,6 +213,28 @@ impl Engine {
     ) -> InstantResults {
         let plant = self.plant();
         let results = self.compiled_from(&plant).at(location, weather, horizon);
+
+        InstantResults::of(&self.scene, &plant, &results)
+    }
+
+    /// The time slider's clear sky at `unix` over `location` (ADR 35): Ineichen and Perez's at sea
+    /// level, still air at 20 °C, with no MPPT input capped, a profile's or a type's, since the
+    /// browser reads no inverter profile; an AC rating still clips. It edits nothing.
+    pub fn clear_results(
+        &mut self,
+        location: Location,
+        unix: i64,
+        horizon: Option<&Horizon>,
+    ) -> InstantResults {
+        let mut plant = self.plant();
+        for inverter in &mut plant.inverters {
+            inverter.limits = InverterLimits {
+                max_input_voltage: None,
+                inputs: None,
+            };
+        }
+        let weather = clear_weather(unix, location);
+        let results = self.compiled_from(&plant).at(location, &weather, horizon);
 
         InstantResults::of(&self.scene, &plant, &results)
     }

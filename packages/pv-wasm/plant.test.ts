@@ -97,3 +97,33 @@ test("an engine handle attaches micro-inverters, wires a circuit, checks, answer
   expect(frame(wasm.engine_save(engine)).header).toMatchObject({ ok: circuits });
   expect(kind(send(wasm.engine_results, engine, '{"latitude":"north"}'))).toEqual(["error"]);
 });
+
+test("a clear instant runs the browser's clear sky in place of weather, dark at night", () => {
+  const engine = wasm.engine_open();
+
+  for (const step of STEPS) send(wasm.engine_apply, engine, JSON.stringify(step));
+
+  const { latitude, longitude, unix } = NOON;
+
+  const clear = (at: number) =>
+    send(
+      wasm.engine_results,
+      engine,
+      JSON.stringify({ latitude, longitude, unix: at, clear: true }),
+    ).header;
+
+  const number: unknown = expect.any(Number);
+  const lit = { dc: number, ac: number, id: number };
+  const dark = { dc: 0, ac: 0, id: number };
+
+  expect(clear(unix)).toMatchObject({ ok: { microInverters: [lit, lit] } });
+  expect(clear(unix)).not.toMatchObject({ ok: { microInverters: [dark, dark] } });
+  expect(clear(unix + 12 * 3600)).toMatchObject({ ok: { microInverters: [dark, dark] } });
+  // Weather and the clear sky together, or neither, is the host's error.
+  expect(kind(send(wasm.engine_results, engine, JSON.stringify({ ...NOON, clear: true })))).toEqual(
+    ["error"],
+  );
+  expect(
+    kind(send(wasm.engine_results, engine, JSON.stringify({ latitude, longitude, unix }))),
+  ).toEqual(["error"]);
+});

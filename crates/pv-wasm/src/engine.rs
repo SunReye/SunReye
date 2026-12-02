@@ -13,7 +13,7 @@ use std::rc::Rc;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sunreye_pv::{Horizon, Location, Weather};
+use sunreye_pv::{Horizon, Location, Weather, sun_position};
 use sunreye_scene::{
     Answer, Engine, Id, Landing, Lifetime, Limits, MapRun, Maps, Neighbour, Operation, Ray, Reach,
     Reading, Refusal, YearPart, YearRun,
@@ -183,17 +183,20 @@ pub fn check(handle: u32) -> Vec<u8> {
 }
 
 /// Where and when the plant's electrical results are asked for: the weather at one instant, in
-/// `pv`'s own units, and the place the plant stands, which a scene does not know (ADR 34).
+/// `pv`'s own units, or `clear` for the time slider's clear sky in its place (ADR 35), and the
+/// place the plant stands, which a scene does not know (ADR 34).
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Instant {
     latitude: f64,
     longitude: f64,
     unix: i64,
-    ghi: f64,
-    dni: f64,
-    dhi: f64,
-    temperature: f64,
+    #[serde(default)]
+    clear: bool,
+    ghi: Option<f64>,
+    dni: Option<f64>,
+    dhi: Option<f64>,
+    temperature: Option<f64>,
     #[serde(default)]
     wind: Option<f64>,
     /// The far horizon as `[azimuth, elevation]` pairs, one per degree from −180 (ADR 17).
@@ -216,18 +219,56 @@ pub fn results(handle: u32, instant: &[u8]) -> Vec<u8> {
                 latitude: at.latitude,
                 longitude: at.longitude,
             };
-            let weather = Weather {
-                unix: at.unix,
-                ghi: at.ghi,
-                dni: at.dni,
-                dhi: at.dhi,
-                temperature: at.temperature,
-                wind: at.wind,
+            let results = match (at.clear, at.ghi, at.dni, at.dhi, at.temperature) {
+                (true, None, None, None, None) if at.wind.is_none() => {
+                    engine.clear_results(place, at.unix, horizon.as_ref())
+                }
+                (false, Some(ghi), Some(dni), Some(dhi), Some(temperature)) => {
+                    let weather = Weather {
+                        unix: at.unix,
+                        ghi,
+                        dni,
+                        dhi,
+                        temperature,
+                        wind: at.wind,
+                    };
+                    engine.results(place, &weather, horizon.as_ref())
+                }
+                _ => return failed(&"an instant takes ghi, dni, dhi and temperature, or clear"),
             };
 
-            let results = engine.results(place, &weather, horizon.as_ref());
-
             frame(&json!({ "ok": results }), &[])
+        }
+        Err(reply) => reply,
+    })
+}
+
+/// When and where the sun is asked for (ADR 35, #1003).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SunAsked {
+    latitude: f64,
+    longitude: f64,
+    unix: i64,
+}
+
+/// Where the sun stands at an instant over a place, as `pv` reckons it for the shading table: its
+/// zenith, and its azimuth from south, west positive, in degrees. The time slider moves the
+/// studio's sun by it, so the drawn shadows are the ones the plant is run under. It reads no
+/// scene; engine `handle` must be open.
+pub fn sun(handle: u32, asked: &[u8]) -> Vec<u8> {
+    with(handle, |_| match parsed::<SunAsked>(asked) {
+        Ok(at) => {
+            let place = Location {
+                latitude: at.latitude,
+                longitude: at.longitude,
+            };
+            let sun = sun_position(at.unix, place);
+
+            frame(
+                &json!({ "ok": { "zenith": sun.zenith, "azimuth": sun.azimuth } }),
+                &[],
+            )
         }
         Err(reply) => reply,
     })

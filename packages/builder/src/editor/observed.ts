@@ -199,6 +199,7 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     unplaced: () => engine.unplaced(),
     lines: () => engine.lines(),
     results: (instant) => engine.results(instant),
+    sun: (moment) => engine.sun(moment),
     year: (run) => engine.year(run),
     yearPart: (run, months) => engine.yearPart(run, months),
     mergeYears: (parts, warranty) => engine.mergeYears(parts, warranty),
