@@ -2,7 +2,7 @@
 // modules, each equipment object and car place at the anchor the engine gives its label. The
 // document is read once; a host places its chips by these, and a camera's projection of them.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the engine, called in place. */
-import type { Derived, Element, EquipmentKind, Engine, Id } from "@sunreye/scene";
+import type { Derived, Element, EquipmentKind, Engine, Id, ModuleValues } from "@sunreye/scene";
 import type { Vec3 } from "./camera.ts";
 
 export interface SceneObject {
@@ -25,29 +25,45 @@ export interface SceneObjects {
 
 const EQUIPMENT: ReadonlySet<string> = new Set(["inverter", "battery", "meter", "wallbox", "grid"]);
 
-/** The middle of the modules of `ids` as `engine` reads them: of each, its corner and half its
- * across and up; none where none is placed. */
+/** The middle of a panel: its corner and half its across and up; none where it has no place. */
+function halved({
+  corner,
+  across,
+  up,
+}: Pick<ModuleValues, "corner" | "across" | "up">): Vec3 | null {
+  if (!corner || !across || !up) return null;
+
+  const [x, y, z] = corner;
+
+  return [x + (across[0] + up[0]) / 2, y + (across[1] + up[1]) / 2, z + (across[2] + up[2]) / 2];
+}
+
+/** The middle of the panel of `module`, as its element reads. */
+const centreOf = (module: Derived | undefined): Vec3 | null =>
+  module?.kind === "module" ? halved(module) : null;
+
+/** The middle of the modules of `ids` as `engine` reads them; none where none is placed. */
 function middleOf(engine: Pick<Engine, "read">, ids: readonly Id[]): Vec3 | undefined {
   const reading = ids.length === 0 ? undefined : engine.read(ids);
 
   if (reading === undefined || "refused" in reading) return undefined;
 
-  const sum: [number, number, number] = [0, 0, 0];
+  const sum = [0, 0, 0];
   let placed = 0;
 
   for (const id of ids) {
-    const module = reading.derived.get(id);
+    const at = centreOf(reading.derived.get(id));
 
-    if (module?.kind !== "module" || !module.corner || !module.across || !module.up) continue;
+    if (at === null) continue;
 
     placed += 1;
 
-    for (const axis of [0, 1, 2] as const)
-      sum[axis] +=
-        (module.corner[axis] ?? 0) + ((module.across[axis] ?? 0) + (module.up[axis] ?? 0)) / 2;
+    for (const axis of [0, 1, 2] as const) sum[axis] = (sum[axis] ?? 0) + at[axis];
   }
 
-  return placed === 0 ? undefined : [sum[0] / placed, sum[1] / placed, sum[2] / placed];
+  return placed === 0
+    ? undefined
+    : [(sum[0] ?? 0) / placed, (sum[1] ?? 0) / placed, (sum[2] ?? 0) / placed];
 }
 
 /** `engine`'s strings at their modules' middle. */
@@ -67,19 +83,17 @@ function stringsOf(engine: Pick<Engine, "read">, elements: readonly Element[]): 
   });
 }
 
+/** A wall's equipment object at its label's anchor; none where its wall is gone. */
+function onWall(id: Id, value: Extract<Derived, { kind: "equipment" }>): SceneObject | undefined {
+  return value.label === undefined
+    ? undefined
+    : { id, kind: "equipment", equipment: value.equipment, device: value.device, at: value.label };
+}
+
 /** The object `value` makes of element `id`: an equipment object or a car place at its label's
- * anchor; none for another kind, or where its wall is gone. */
+ * anchor; none for another kind. */
 function labelled(id: Id, value: Derived | undefined): SceneObject | undefined {
-  if (value?.kind === "equipment")
-    return value.label === undefined
-      ? undefined
-      : {
-          id,
-          kind: "equipment",
-          equipment: value.equipment,
-          device: value.device,
-          at: value.label,
-        };
+  if (value?.kind === "equipment") return onWall(id, value);
 
   if (value?.kind === "groundEquipment")
     return {

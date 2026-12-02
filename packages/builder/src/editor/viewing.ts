@@ -100,7 +100,7 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
   const hiding = hidingGone(engine.lines(), stored.plant);
 
   return {
-    ...hosting({ editor, engine, renderer, canvas }, stored.plant),
+    ...hosting(renderer, { editor, engine, canvas }, stored.plant),
     lines: () => engine.lines(),
     flow: (states, still) => {
       renderer.flow(hiding(states), still);

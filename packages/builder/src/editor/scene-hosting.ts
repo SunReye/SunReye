@@ -33,17 +33,12 @@ export interface Hosting {
 }
 
 export function hosting(
+  renderer: Renderer,
   {
     editor,
     engine,
-    renderer,
     canvas,
-  }: Readonly<{
-    editor: Editor;
-    engine: Engine;
-    renderer: Renderer;
-    canvas: HTMLCanvasElement;
-  }>,
+  }: Readonly<{ editor: Editor; engine: Engine; canvas: HTMLCanvasElement }>,
   plant: ReadonlySet<number> | undefined,
 ): Hosting {
   const modules = new Map(
