@@ -123,8 +123,9 @@ export function flown(editor: Editor, holds = true): () => void {
     if (editor.view.holding) waiting = setTimeout(held, HOLD_POLL);
   };
 
-  const unsubscribe = editor.subscribe(({ flying, holding }) => {
-    if (flying)
+  const unsubscribe = editor.subscribe(({ flying, holding, time }) => {
+    // A flight, and the time slider played, move on a frame at a time.
+    if (flying || time?.playing !== undefined)
       asked ??= requestAnimationFrame(() => {
         asked = undefined;
         editor.tick();

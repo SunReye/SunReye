@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
 import { ambientOf, lightOf, luma, skyOf, south } from "./light.harness.ts";
-import { daylight, theme } from "../../../../../../packages/builder/src/scene/light.ts";
+import { daylight, sunward, theme } from "../../../../../../packages/builder/src/scene/light.ts";
 
 test("the light shines from the given sun and lights the day", () => {
   const noon = daylight(south(60));
@@ -200,4 +200,17 @@ test("the house's lamps are out by day, on at night, and come on across dusk", (
   expect(dusk).toEqual(dusk.toSorted((a, b) => a - b));
   expect(dusk[1]).toBeGreaterThan(0);
   expect(dusk[1]).toBeLessThan(1);
+});
+
+test("pv's sun, azimuth from south and west positive, points the studio's light the same way (#1003)", () => {
+  const [southward, east, west] = [
+    sunward({ zenith: 30, azimuth: 0 }),
+    sunward({ zenith: 60, azimuth: -90 }),
+    sunward({ zenith: 60, azimuth: 90 }),
+  ];
+
+  // East, north, up.
+  expect(southward.map((x) => Number(x.toFixed(3)) + 0)).toEqual([0, -0.5, 0.866]);
+  expect(east.map((x) => Number(x.toFixed(3)) + 0)).toEqual([0.866, 0, 0.5]);
+  expect(west.map((x) => Number(x.toFixed(3)) + 0)).toEqual([-0.866, 0, 0.5]);
 });
