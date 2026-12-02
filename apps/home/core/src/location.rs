@@ -38,6 +38,10 @@ const VALUE: Problem = Problem {
     status: StatusCode::UNPROCESSABLE_ENTITY,
     code: Code::LocationValue,
 };
+const OPTED_IN: Problem = Problem {
+    status: StatusCode::CONFLICT,
+    code: Code::SiteOptedIn,
+};
 const NO_REGION: Problem = Problem {
     status: StatusCode::UNPROCESSABLE_ENTITY,
     code: Code::SiteNoRegion,
@@ -130,27 +134,31 @@ impl PlantLocation {
             .and_then(|stored| stored.exact.then_some(stored.position))
     }
 
-    /// Sets the location at `changed`: rounded to 0.01°, or as typed, in a region, while opted in.
+    /// Sets the location at `changed`, rounded to 0.01°. While the admin is opted in it is the
+    /// site context's: the same position (as typed or rounded) changes nothing and answers the
+    /// exact one, another is refused.
     ///
     /// # Errors
-    /// A coordinate off the globe, a position no region covers while opted in, or the file
+    /// A coordinate off the globe, a position other than the one held while opted in, or the file
     /// cannot be written.
     pub async fn set(&self, location: Location, changed: SystemTime) -> Result<Location, Refused> {
         on_globe(location)?;
-        let exact = self.exact().is_some();
-        if exact {
-            in_a_region(location)?;
+        if let Some(held) = self.exact() {
+            if location.rounded() != held.rounded() {
+                return Err(OPTED_IN.into());
+            }
+            return Ok(held);
         }
-        let kept = if exact { location } else { location.rounded() };
+        let kept = location.rounded();
         self.store(
             Stored {
                 position: kept,
-                exact,
+                exact: false,
             },
             changed,
         )
         .await?;
-        self.current.send_replace(Some(kept.rounded()));
+        self.current.send_replace(Some(kept));
         Ok(kept)
     }
 
@@ -367,8 +375,9 @@ async fn location(State((location, _)): LocationState) -> Result<Json<Location>,
     location.position().map(Json).ok_or(NONE)
 }
 
-/// Sets the plant's location, stored to 0.01° unless the admin opted in to the site context; the
-/// weather and solar forecasts follow at once, at the rounded one.
+/// Sets the plant's location, stored to 0.01°; the weather and solar forecasts follow at once. While
+/// the admin is opted in to the site context the position is its own: the same one changes nothing
+/// and is answered exact, another is refused `site.opted-in`.
 #[utoipa::path(put, path = "/api/v1/location", request_body = Location, responses(
     (status = 200, body = Location),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),

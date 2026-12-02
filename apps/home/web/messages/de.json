@@ -1165,5 +1165,6 @@
   "about_site": "Öffentliche Umgebungsdaten",
   "about_outline": "Umriss der Region",
   "about_outline_credit": "© GeoBasis-DE / BKG (2025), vereinfacht",
-  "about_licence_changed": "verändert"
+  "about_licence_changed": "verändert",
+  "problem_site_opted_in": "Die Position gehört zu den Umgebungsdaten, solange diese an sind."
 }

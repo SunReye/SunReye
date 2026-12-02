@@ -583,6 +583,7 @@
           "location.none",
           "location.value",
           "site.no-region",
+          "site.opted-in",
           "site.busy",
           "site.not-opted-in",
           "site.none",
@@ -5786,7 +5787,7 @@
             }
           }
         },
-        "summary": "Sets the plant's location, stored to 0.01° unless the admin opted in to the site context; the\nweather and solar forecasts follow at once, at the rounded one."
+        "summary": "Sets the plant's location, stored to 0.01°; the weather and solar forecasts follow at once. While\nthe admin is opted in to the site context the position is its own: the same one changes nothing\nand is answered exact, another is refused `site.opted-in`."
       }
     },
     "/api/v1/login": {

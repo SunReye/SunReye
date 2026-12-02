@@ -1165,5 +1165,6 @@
   "about_site": "Public site data",
   "about_outline": "Region outline",
   "about_outline_credit": "© GeoBasis-DE / BKG (2025), simplified",
-  "about_licence_changed": "changed"
+  "about_licence_changed": "changed",
+  "problem_site_opted_in": "The location's position is the site context's while public site data is on."
 }

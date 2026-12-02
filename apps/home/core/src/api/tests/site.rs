@@ -99,6 +99,7 @@ async fn each_change_of_the_stored_location_is_logged_exact_while_opted_in() {
         .await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+    core.site.finished().await;
 
     let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
     assert_eq!(states(&log), [rounded(), exact()]);
@@ -112,9 +113,18 @@ async fn opting_out_keeps_that_the_location_changed_and_drops_every_exact_positi
         .await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
-    let moved = json!({ "latitude": 50.123_45, "longitude": 8.654_32 });
-    core.ask(&admin, send("PUT", "/api/v1/location", &moved))
-        .await;
+    core.site.finished().await;
+    // "My house is here", 5 m east and south of it: a second exact entry.
+    core.ask(
+        &admin,
+        send(
+            "POST",
+            "/api/v1/site/recentre",
+            &json!({ "x": 5.0, "z": 5.0 }),
+        ),
+    )
+    .await;
+    core.site.finished().await;
 
     core.ask(&admin, delete("/api/v1/site")).await;
 
@@ -123,12 +133,7 @@ async fn opting_out_keeps_that_the_location_changed_and_drops_every_exact_positi
     // The rounded entry stays; the two exact ones keep their place and lose the position.
     assert_eq!(
         states(&log),
-        [
-            rounded(),
-            Value::Null,
-            Value::Null,
-            json!({ "latitude": 50.12, "longitude": 8.65 })
-        ]
+        [rounded(), Value::Null, Value::Null, rounded()]
     );
     assert!(
         entries
@@ -189,28 +194,37 @@ async fn a_position_off_the_globe_is_refused_as_any_location_is() {
 }
 
 #[tokio::test]
-async fn while_opted_in_a_saved_location_keeps_its_exact_position_and_a_place_outside_is_refused() {
+async fn while_opted_in_a_saved_location_keeps_its_exact_position_and_a_change_of_position_is_refused()
+ {
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = plant(dir.path()).await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+    core.site.finished().await;
 
-    // The plant settings save the location with every timezone change.
+    // The plant settings save the location with every timezone change, as it was read.
     let (status, kept) = core
         .ask(&admin, send("PUT", "/api/v1/location", &exact()))
         .await;
-    let berlin = json!({ "latitude": 52.52, "longitude": 13.38 });
-    let (outside, body) = core
-        .ask(&admin, send("PUT", "/api/v1/location", &berlin))
+    let (rounded_status, rounded_kept) = core
+        .ask(&admin, send("PUT", "/api/v1/location", &rounded()))
+        .await;
+    let frankfurt = json!({ "latitude": 50.1106, "longitude": 8.6821 });
+    let (moved, body) = core
+        .ask(&admin, send("PUT", "/api/v1/location", &frankfurt))
         .await;
 
     assert_eq!((status, kept), (StatusCode::OK, exact()));
+    assert_eq!((rounded_status, rounded_kept), (StatusCode::OK, exact()));
+    // The exact position changes by opting in, "my house is here" and opting out alone.
     assert_eq!(
-        (outside, &body["code"]),
-        (StatusCode::UNPROCESSABLE_ENTITY, &json!("site.no-region"))
+        (moved, &body["code"]),
+        (StatusCode::CONFLICT, &json!("site.opted-in"))
     );
     let (_, read) = core.ask(&admin, get("/api/v1/location")).await;
     assert_eq!(read, exact());
+    let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
+    assert_eq!(states(&log), [exact()]);
 }
 
 #[tokio::test]
