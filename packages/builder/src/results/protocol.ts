@@ -26,11 +26,12 @@ export type ToWorker =
       readonly neighbours: readonly Neighbour[];
       readonly limits: Readonly<Record<number, ProfileLimits>>;
     }
-  /** A year's run over `months`, the run's text sent only when it changed. */
+  /** A year's run over `months`. `runs` holds, by month, the run's text with that month's
+   * weather alone (#1010), for each of the months whose text changed since it was last sent. */
   | {
       readonly kind: "run";
       readonly generation: number;
-      readonly run?: string;
+      readonly runs?: Readonly<Record<number, string>>;
       readonly months: readonly number[];
     }
   /** One of `shares` shares of the scene's shading table (#1009), tracing `atMost` cells at

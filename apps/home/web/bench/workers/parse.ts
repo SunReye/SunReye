@@ -29,14 +29,6 @@ function isOperation(parsed: unknown): parsed is Operation {
   return parsed instanceof Object && "op" in parsed;
 }
 
-export function litOf(json: string): Lit {
-  const run: unknown = JSON.parse(json);
-
-  if (!isRun(run)) throw new TypeError("a run without its weather");
-
-  return run.weather;
-}
-
 export function operationOf(json: string): Operation {
   const parsed: unknown = JSON.parse(json);
 
