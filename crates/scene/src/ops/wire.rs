@@ -21,7 +21,9 @@ pub struct Wire {
 }
 
 /// What `wire` wires into: a string or an AC circuit, or a new one, which the answer names as
-/// created: a string of the modules' field's type on no input.
+/// created: a string of the modules' field's type on the first free input of the first inverter
+/// that lists its inputs (ADR 31); with none free, on no input, and the answer warns
+/// `no_free_input` naming it.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(untagged)]
 pub enum WireInto {
@@ -71,8 +73,17 @@ impl Wire {
             WireInto::New(New::New) => {
                 let id = draft.id();
                 let name = strings::unused_name(draft.scene);
+                let free = strings::first_free_input(draft.scene, draft.limits());
 
-                draft.scene.strings.push(PvString::new(id, name));
+                draft.scene.strings.push(PvString {
+                    device: free.and_then(|(device, input)| input.map(|_| device)),
+                    input: free.and_then(|(_, input)| input),
+                    ..PvString::new(id, name)
+                });
+
+                if matches!(free, Some((_, None))) {
+                    draft.warn(Code::NoFreeInput, vec![id]);
+                }
 
                 id
             }
