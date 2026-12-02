@@ -278,6 +278,6 @@ fn triangles(corners: &[[f64; 3]]) -> Vec<Occluder> {
 }
 
 /// A point of the scene in `pv`'s frame.
-const fn east_north_up([x, y, z]: [f64; 3]) -> [f64; 3] {
+pub const fn east_north_up([x, y, z]: [f64; 3]) -> [f64; 3] {
     [x, -z, y]
 }

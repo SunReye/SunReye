@@ -7,6 +7,7 @@ use crate::checks;
 use crate::draft::Draft;
 use crate::kept::{self, Kept};
 use crate::lines;
+use crate::maps::{self, MapRun, Maps};
 use crate::ops::selection;
 use crate::rectangle::{self, Rectangle};
 use crate::results::{Neighbour, YearResults, YearRun};
@@ -223,6 +224,16 @@ impl Engine {
         let year = plan.year(run.location(), &given, &samples, run.weather.step);
 
         Ok(YearResults::of(&self.scene, &plant, &year, run.warranty))
+    }
+
+    /// Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours
+    /// handed. It edits nothing, needs no modules, and answers during a drag too, the scene as
+    /// last previewed.
+    ///
+    /// # Errors
+    /// `invalid_number` for weather or a horizon of another shape.
+    pub fn maps(&self, run: &MapRun) -> Result<Maps, Refusal> {
+        maps::of(&self.scene, &self.plant().occluders, run)
     }
 
     /// The plan of the plant as it stands, keeping the last one's shading table and sky views.

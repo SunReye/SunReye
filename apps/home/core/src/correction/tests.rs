@@ -126,6 +126,26 @@ async fn plant_of(rating: Option<f64>) -> Plant {
     }
 }
 
+/// [`plant`] with the scene of a saved document in place of the string by form: two strings in
+/// parallel on input 1, one of them under a tower where `shaded`.
+async fn plant_drawn(shaded: bool) -> Plant {
+    let dir = tempfile::tempdir().unwrap();
+    let bus = Bus::default();
+    let storage = Storage::open(&dir.path().join("core.sqlite"), UNIX_EPOCH, "UTC", &bus).unwrap();
+    let inverters: Inverters = std::iter::once((INVERTER, Arc::new(deye(None)))).collect();
+    let layouts = Layouts::new(storage.database(), inverters);
+    layouts
+        .draw(at(0), &crate::solar::scenes::document(shaded), at(0))
+        .await
+        .unwrap();
+    Plant {
+        _dir: dir,
+        bus,
+        storage,
+        layouts,
+    }
+}
+
 impl Plant {
     /// The solar forecast of `role` on the archive's weather, by hour, in watts.
     async fn modelled(&self, role: &str, index: Option<u32>) -> BTreeMap<u64, f64> {
@@ -276,6 +296,30 @@ async fn an_input_learns_its_measured_share_of_the_model_by_plant_local_hour() {
             "{hour}: {weight}"
         );
     }
+}
+
+#[tokio::test]
+async fn an_occluder_in_the_saved_document_makes_the_input_read_stronger_than_the_model() {
+    // What the plant made unshaded, measured; the saved document's tower is what the model knows.
+    let modelled = plant_drawn(false)
+        .await
+        .modelled("pv.mppt.power", Some(1))
+        .await;
+    let plant = plant_drawn(true).await;
+    plant
+        .measure("pv.mppt.power", Some(1), &modelled, |w| w)
+        .await;
+    let (archive, _calls) = FakeArchive::new(archive());
+    let learner = plant.learner(archive);
+
+    learner
+        .learn(&plant.storage, BERLIN, &berlin(), at(NOW))
+        .await
+        .unwrap();
+
+    let ratios: Vec<f64> = learned(&learner).await.iter().map(|c| c.2).collect();
+    let most = ratios.iter().copied().fold(0.0, f64::max);
+    assert!(most > 1.2, "{ratios:?}");
 }
 
 #[tokio::test]

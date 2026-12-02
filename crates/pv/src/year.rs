@@ -1,4 +1,4 @@
-//! A layout's run over a year of weather (ADR 17): each step's estimate, held for the step, summed
+//! A plant's run over a year of weather (ADR 17): each step's estimate, held for the step, summed
 //! by UTC month and over the run.
 
 use std::ops::Range;
@@ -10,7 +10,7 @@ use crate::module_year::{Cabled, Modules, Past};
 use crate::plan::{Nodes, Tallies};
 use crate::sky_view::Views;
 use crate::string::Tally;
-use crate::{AcSide, Horizon, Layout, Location, Occluder, ShadingTable, Weather};
+use crate::{AcSide, Horizon, Location, Occluder, ShadingTable, Weather};
 
 /// Watt-hours by UTC month, January first, and over the whole run: its months' sum, added in
 /// calendar order once the run ends, so a run split by months adds up to the same bits.
@@ -68,31 +68,6 @@ impl AcYear {
     }
 }
 
-/// A layout's energy over a run, in the layout's order.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Year {
-    pub inverters: Vec<InverterYear>,
-}
-
-impl Year {
-    /// The plant's loss chain: its inverters' added, over the losses all of them have.
-    #[must_use]
-    pub fn chain(&self) -> Chain {
-        Chain::sum(self.inverters.iter().map(|inverter| &inverter.chain))
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct InverterYear {
-    /// The sum of its inputs, on the DC side.
-    pub dc: Energy,
-    /// Only for an inverter with an inverter type.
-    pub ac: Option<AcYear>,
-    pub inputs: Vec<InputYear>,
-    /// From the planes to its DC sum, or with an AC side to what it delivers past its AC cable.
-    pub chain: Chain,
-}
-
 /// An inverter's output after its efficiency curve, and what its AC rating cut off it.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct AcYear {
@@ -100,47 +75,17 @@ pub struct AcYear {
     pub clipped: Energy,
 }
 
-/// An MPPT input's energy and each of its strings' share of it, at the inverter: past each
-/// string's DC cable, if any.
-#[derive(Debug, Clone, PartialEq)]
-pub struct InputYear {
-    pub energy: Energy,
-    pub strings: Vec<Energy>,
-}
-
-/// The energy of every string, MPPT input and inverter over `weather`, each sample's power held
-/// for `step` seconds and counted in the UTC month of its instant.
-#[must_use]
-pub fn year(layout: &Layout, weather: &[Weather], step: i64) -> Year {
-    year_with(layout, &mut ShadingTable::default(), None, weather, step)
-}
-
-/// The same, its shade looked up in `table`, which is traced again first when the layout's
-/// scene changed since, under the horizon profile the caller supplies, if any.
-pub fn year_with(
-    layout: &Layout,
-    table: &mut ShadingTable,
-    horizon: Option<&Horizon>,
-    weather: &[Weather],
-    step: i64,
-) -> Year {
-    let inputs = RunInputs {
-        horizon,
-        ..RunInputs::default()
-    };
-    year_run(layout, table, &inputs, weather, step)
-}
-
-/// What a run is given beside its layout and weather, never part of the layout (ADR 17).
+/// What a run is given beside its plan and weather, never part of the plant (ADR 17): the
+/// plan's own order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RunInputs<'a> {
     /// The far horizon.
     pub horizon: Option<&'a Horizon>,
     /// Of the light reaching the cells, in %.
     pub soiling: Option<f64>,
-    /// Each string's cable to its inverter, in layout order; none where missing.
+    /// Each string's cable to its inverter, in plan order; none where missing.
     pub dc_cables: Vec<Option<Cable>>,
-    /// Each inverter's cable to the grid connection, in layout order; none where missing.
+    /// Each inverter's cable to the grid connection, in plan order; none where missing.
     pub ac_cables: Vec<Option<AcCable>>,
 }
 
@@ -195,27 +140,6 @@ impl AcCable {
         };
         lost.min(watts).max(0.0)
     }
-}
-
-/// The same with everything the caller supplies the run: its horizon, soiling and cables.
-pub fn year_run(
-    layout: &Layout,
-    table: &mut ShadingTable,
-    inputs: &RunInputs,
-    weather: &[Weather],
-    step: i64,
-) -> Year {
-    // Compiled once: no step walks the layout.
-    let plan = Nodes::of(layout);
-    table.refresh_for(&plan, &layout.occluders);
-    let views = Views::laid(&plan, table, inputs.horizon);
-    let shaded = Shaded {
-        plan: &plan,
-        occluders: &layout.occluders,
-        table,
-        views: &views,
-    };
-    run(&shaded, layout.location, inputs, weather, step).nested()
 }
 
 /// A compiled plan and what shades it: its shading table, refreshed for it, and its sky views
@@ -678,32 +602,6 @@ impl Run {
         for (energy, watts) in self.ac_circuits.iter_mut().zip(&at.ac_circuits) {
             energy.add(month, watts * hours);
         }
-    }
-
-    /// The run as the layout its plan was compiled from nests it.
-    fn nested(self) -> Year {
-        let Self {
-            inverters,
-            inputs,
-            strings,
-            ..
-        } = self;
-        let inverters = inverters
-            .into_iter()
-            .map(|inverter| InverterYear {
-                dc: inverter.dc,
-                ac: inverter.ac,
-                inputs: part(&inputs, &inverter.inputs)
-                    .iter()
-                    .map(|(energy, of)| InputYear {
-                        energy: *energy,
-                        strings: part(&strings, of).to_vec(),
-                    })
-                    .collect(),
-                chain: inverter.chain,
-            })
-            .collect();
-        Year { inverters }
     }
 }
 

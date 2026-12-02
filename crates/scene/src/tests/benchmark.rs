@@ -542,3 +542,57 @@ fn the_benchmarks_shaded_rack_field_holds_the_most_modules_each_in_a_string_that
             .all(|row| row.iter().all(|&shaded| shaded > 0.0))
     );
 }
+
+#[test]
+fn the_benchmarks_map_roofs_rise_in_samples_and_each_chimney_darkens_its_map() {
+    // A June day of the benchmark's year: its maps are measured over the whole.
+    let mut run = scenarios::map_run(8760);
+    let june = 171 * 24..172 * 24;
+    for column in [
+        &mut run.weather.ghi,
+        &mut run.weather.dni,
+        &mut run.weather.dhi,
+    ] {
+        *column = column[june.clone()].to_vec();
+    }
+    run.weather.temperature = run.weather.temperature[june].to_vec();
+    run.weather.start += 171 * 24 * 3600;
+    let mut samples = Vec::new();
+
+    assert_eq!(scenarios::map_run(8760).weather.ghi.len(), 8760);
+    for width in scenarios::MAP_WIDTHS.into_iter().take(2) {
+        let mut engine = Engine::default();
+
+        for operation in scenarios::map_roof(width).unwrap() {
+            engine.apply(&operation).unwrap();
+        }
+
+        let maps = engine.maps(&run).unwrap();
+        // Its two faces, the south one with a chimney every 5 m.
+        assert_eq!(maps.faces.len(), 2);
+        let south = &maps.faces[0];
+        let lit: Vec<f64> = south
+            .values
+            .iter()
+            .copied()
+            .filter(|v| !v.is_nan())
+            .collect();
+        let brightest = lit.iter().copied().fold(0.0, f64::max);
+        let dark = lit.iter().filter(|&&value| value < 0.5 * brightest).count();
+
+        assert_eq!(south.id, Id(11));
+        assert!(
+            dark >= usize::try_from(width / 5).unwrap(),
+            "{width}: {dark}"
+        );
+        samples.push(
+            maps.faces
+                .iter()
+                .map(|map| map.values.iter().filter(|v| !v.is_nan()).count())
+                .sum::<usize>(),
+        );
+    }
+
+    // Twice as wide, about twice the samples.
+    assert!(samples[1] > samples[0] * 3 / 2, "{samples:?}");
+}

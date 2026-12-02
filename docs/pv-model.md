@@ -1,6 +1,6 @@
 # PV model
 
-How `sunreye_pv::estimate(layout, weather)` turns one weather instant into watts per string, MPPT input and inverter. Decisions: ADR 17 (model), ADR 20 (scene and shade), ADR 34 (the plan and the plant of primitives). Code: `crates/pv/src`.
+How `Plan::at(location, weather, horizon)` turns one weather instant into watts per string, MPPT input and inverter. Decisions: ADR 17 (model), ADR 20 (scene and shade), ADR 34 (the plan and the plant of primitives). Code: `crates/pv/src`.
 
 The model is pure: no I/O, no clock, no state between calls. One call is one instant.
 
@@ -8,12 +8,12 @@ The model is pure: no I/O, no clock, no state between calls. One call is one ins
 
 | Input | Holds | From |
 | --- | --- | --- |
-| `Layout.location` | Latitude, longitude | The plant's location |
-| `Layout.inverters[].inputs[]` | An MPPT input: its MPPT window (`limits`, optional) and its strings in parallel | The PV layout and the inverter profile (ADR 5) |
-| `PvString` | A module type, a loss in %, and its modules in series | The PV layout |
-| `Module` | A plane (tilt, azimuth) and a place (centre, orientation) when a scene places it | `Scene::modules`, else the string's form values |
+| `Location` | Latitude, longitude, given to each call: no part of a plant | The plant's location |
+| `PlantInverter` | Its device and its MPPT inputs' windows (`limits`, optional), its AC side if typed; a string names its inverter and input | The inverter type or profile (ADR 5, 27) |
+| `PlantString` | Placed modules in series, or a count of like modules on a plane, and a loss in % | The saved document, else the string by form |
+| `PlantModule` | A module type, a plane (tilt, azimuth) and a place (centre, orientation) when a scene places it | The scene's modules |
 | `ModuleType` | Vmp, Imp, Voc, Isc, voltage and current coefficients, width, height, bypass diodes | The module type |
-| `Layout.occluders` | Triangles, spheres, upright cylinders, upright cones, in the frame of the modules' places | `Scene::occluders` |
+| `Plant::occluders` | Triangles, spheres, upright cylinders, upright cones, in the frame of the modules' places | The scene's shading, and the neighbours (ADR 33) |
 | `Weather` | Unix time, GHI, DNI, DHI in W/m², air temperature, wind if known | A weather forecast, archive weather, or `clear_weather` |
 
 Azimuths: 0 = south, −90 = east, 90 = west. Points: metres east, north, up.
@@ -54,17 +54,15 @@ flowchart LR
 
 ## The plan
 
-The stages run over a flat plan (ADR 34, `plan.rs`): the layout compiled once into nodes of seven kinds, module, optimizer, string, MPPT input, inverter, micro-inverter and AC circuit, each after those it reads. A step walks them once. A module hands up its substrings' light, an optimizer its modules' light and their peak behind it, a string its curve, an input finds its operating point and hands it back down to its strings, and an inverter sums its inputs; a micro-inverter tracks its modules' light and hands its AC watts to its AC circuit, which sums them. A layout is one entry onto the plan, compiled once by `LayoutPlan` for many instants, as the solar forecast runs a layout version's targets: a string names its optimizers, each its type and the modules of the string it serves; a form string's first optimized modules are grouped in order, as many to each as its type serves. The other is a plant of primitives (`plant.rs`): placed modules, optimizers that name them with their type, strings that name them or count like modules on a plane, inverters by device, micro-inverters that name their modules with their type, and AC circuits that name their micro-inverters. `Plan::compile(plant)` holds each kind's checks as warnings and answers the plant's power at any location and weather. It also reads what the scene takes of each string's light (#991): `Plan::beam_shade` each substring's share in beam shade under a sun, `Plan::sky_views` each substring's sky view, and `Plan::trace` the shading table they are laid over. The plan keeps that table and the views laid over it under the last horizon (#994): `Plan::recompile(plant)` compiles an edited plant and keeps both, so only a change to what shading reads traces again, and only a new horizon lays the views again. `Plan::at(location, weather, horizon)` looks the beam's shade up in the kept table and lays the views, as a year's step does; `Plan::traced_at` traces it at the sun. Every module is read where it is drawn, 2 cm over its sheet. The engine (ADR 30) compiles its scene, and the neighbours the host hands it (`Engine::surround`, never saved), into that plant (`Engine::plant`), keeps its plan between calls, and answers its power at an instant through `Engine::results` and a year's through `Engine::year`.
+The stages run over a flat plan (ADR 34, `plan.rs`): the plant compiled once into nodes of seven kinds, module, optimizer, string, MPPT input, inverter, micro-inverter and AC circuit, each after those it reads. A step walks them once. A module hands up its substrings' light, an optimizer its modules' light and their peak behind it, a string its curve, an input finds its operating point and hands it back down to its strings, and an inverter sums its inputs; a micro-inverter tracks its modules' light and hands its AC watts to its AC circuit, which sums them. A plant of primitives (`plant.rs`) is the one entry onto it: placed modules, optimizers that name them with their type, strings that name them or count like modules on a plane, inverters by device, micro-inverters that name their modules with their type, and AC circuits that name their micro-inverters. `Plan::compile(plant)` holds each kind's checks as warnings and answers the plant's power at any location and weather. It also reads what the scene takes of each string's light (#991): `Plan::beam_shade` each substring's share in beam shade under a sun, `Plan::sky_views` each substring's sky view, and `Plan::trace` the shading table they are laid over. The plan keeps that table and the views laid over it under the last horizon (#994): `Plan::recompile(plant)` compiles an edited plant and keeps both, so only a change to what shading reads traces again, and only a new horizon lays the views again. `Plan::at(location, weather, horizon)` looks the beam's shade up in the kept table and lays the views, as a year's step does; `Plan::traced_at` traces it at the sun. Every module is read where it is drawn, 2 cm over its sheet. The engine (ADR 30) compiles its scene, and the neighbours the host hands it (`Engine::surround`, never saved), into that plant (`Engine::plant`), keeps its plan between calls, and answers its power at an instant through `Engine::results` and a year's through `Engine::year`.
 
 ## A year's run
 
-`sunreye_pv::year(layout, weather, step)` runs the model at each weather sample, its shade looked up in a shading table, and holds its watts for `step` seconds: energy in Wh for every string, MPPT input and inverter, by UTC month and over the run. Months are UTC because the crate knows no time zone; at a quarter-hour step the plant-local boundary moves only night hours. A sample with no irradiance is skipped. Strings sum to their input and inputs to their inverter, as each instant's estimate does.
+`Plan::year` runs the model at each weather sample, its shade looked up in the plan's shading table, and holds its watts for `step` seconds: energy in Wh for every string, MPPT input and inverter, by UTC month and over the run. Months are UTC because the crate knows no time zone; at a quarter-hour step the plant-local boundary moves only night hours. A sample with no irradiance is skipped. Strings sum to their input and inputs to their inverter, as each instant's results do.
 
 An inverter with an AC side, its inverter type's AC rating and European weighted efficiency, also gets its AC energy and the energy its rating clipped. Each sample's DC watts pass pvlib's `inverter.pvwatts`: the type's efficiency is the nominal one and its rating over that efficiency the DC rating, so efficiency falls at part load; AC watts above the rating are clipped. AC and clipped energy sum to the curve's output. Without an AC side an inverter reports neither, and nothing on the DC side changes with one (ADR 17).
 
-Both stay the core's forecast's until it moves onto the plant (#995). `year_with(layout, table, horizon, weather, step)` does the same with a `ShadingTable` the caller keeps, which it traces again first only when what shading reads changed, under the horizon profile the caller supplies, if any, and the scene's sky views, laid once.
-
-On the plant (#994), `Plan::year(location, &PlantRun, weather, step) -> PlantYear` runs the same steps over the plan's kept table and views: energy per string, MPPT input and inverter, each typed inverter's AC and clipped energy, each micro-inverter's DC and AC energy, each AC circuit's, and the loss chain per inverter, per micro-inverter and for the plant, in the plant's order. `PlantRun` carries the horizon, soiling and the cables, by the plant's strings and inverters. A micro-inverter's chain ends at its AC rating; the plant's chain is the sum of every inverter's and micro-inverter's over the losses they all have. A year's totals are its months summed in calendar order, so runs over its months add up to the same total. `traced` says whether the run traced the table.
+`Plan::year(location, &PlantRun, weather, step) -> PlantYear` runs the same steps over the plan's kept table and views: energy per string, MPPT input and inverter, each typed inverter's AC and clipped energy, each micro-inverter's DC and AC energy, each AC circuit's, and the loss chain per inverter, per micro-inverter and for the plant, in the plant's order. `PlantRun` carries the horizon, soiling and the cables, by the plant's strings and inverters. A micro-inverter's chain ends at its AC rating; the plant's chain is the sum of every inverter's and micro-inverter's over the losses they all have. A year's totals are its months summed in calendar order, so runs over its months add up to the same total. `traced` says whether the run traced the table.
 
 `Engine::year(&YearRun)` (`crates/scene/src/results.rs`) is that run under scene ids: the location, the weather as columns at a fixed step from a start instant, an optional horizon, soiling, DC cables by string id and AC cables by device, and an optional module warranty for each year's yield. It answers `YearResults`, strings by id, inputs and inverters by device, micro-inverters and AC circuits by id, and the plant's chain with each loss's English and German name, or a refusal naming its code and ids (`unknown_id`, `invalid_number`).
 
@@ -86,8 +84,9 @@ Only the engine handle (ADR 30, `crates/pv-wasm`): `reserve` and `release` for t
 - `engine_results`: an instant (`latitude`, `longitude`, `unix`, `ghi`, `dni`, `dhi`, `temperature`, `wind`, optional `horizon`), answered by `Engine::results`.
 - `engine_year`: a `YearRun`, answered by `Engine::year`.
 - `engine_surround`: the neighbours, each an id, its faces and whether it is shown, hidden or deleted; a deleted one shades nothing.
+- `engine_maps`: a `MapRun` (`latitude`, `longitude`, `weather` as a year's run's, optional `horizon`), answered by `Engine::maps`: `{ok: {faces: [{id, origin, across, up, spacing, columns, rows, values: [byteOffset, count]}]}}`, each face's values `f32` after the header, NaN off the face.
 
-`@sunreye/scene` types them as `Engine.results`, `Engine.year` and `Engine.surround`. The WASM build answers within a relative 1e-8 of the native one: wasm32's `sin`, `exp` and `powf` are not glibc's to the last bit (`packages/pv-wasm/year.test.ts` against the native build's `fixtures/year.json`).
+`@sunreye/scene` types them as `Engine.results`, `Engine.year`, `Engine.maps` (each face's values a `Float32Array`) and `Engine.surround`. The WASM build answers within a relative 1e-8 of the native one: wasm32's `sin`, `exp` and `powf` are not glibc's to the last bit (`packages/pv-wasm/year.test.ts` against the native build's `fixtures/year.json`).
 
 ### Shading table
 
@@ -108,9 +107,9 @@ How much of the isotropic sky and its horizon band each substring sees (ADR 17, 
 
 - Over the shading table's grid, each node's band of elevation is weighted by its cosine onto the plane, and by the part of it above the horizon profile, if any. The view is the sum over the same sum under an open sky.
 - A node is closed by the share of the substring the table holds in shade there: what hides the sun from part of it hides that patch of sky from that part. The view is so the substring's mean over its samples, as pvlib's along its strip. With no occluders nothing is closed.
-- `SkyViews::new(layout, table, horizon)` refreshes the table and lays the views once; every instant of a run reads them.
-- Each substring takes its exact view. Exact views give almost every substring a circuit of its own, and each costs a diode solve wherever the curve is read: a clear March instant of the profile's plant took 12 ms, against 0.46 ms under the open sky (`profile::a_day_under_the_scenes_sky`). Merging substrings alike at their mean irradiance (Substring circuit) keeps a clear year within twice the open sky's cost (`profile::a_clear_year_under_the_scenes_sky_costs_at_most_twice_the_open_skys`) and each string's energy within 0.01 % of a circuit per substring (`profile::merging_substrings_alike_keeps_each_strings_energy_within_three_permille`). Rounding views to 0.02 instead, as first built, moved it 0.06 %.
-- `estimate` lays none: it shades diffuse light only by the circumsolar part. `estimate_with` lays them, and traces each instant's beam shade.
+- `Plan::sky_views(horizon)` refreshes the table and lays the views once; every instant of a run reads them.
+- Each substring takes its exact view. Exact views give almost every substring a circuit of its own, and each costs a diode solve wherever the curve is read: a clear March instant of the profile's plant took 12 ms, against 0.46 ms under the open sky . Merging substrings alike at their mean irradiance (Substring circuit) keeps a clear year within twice the open sky's cost and each string's energy within 0.01 % of a circuit per substring, as measured on the layout path before it went (#995). Rounding views to 0.02 instead, as first built, moved it 0.06 %.
+- An instant lays them: `Plan::at` looks the beam up in the table, `Plan::traced_at` traces it at the sun.
 
 ## A typical year and the cautious yield
 
@@ -140,6 +139,17 @@ The split stays inside each hour, so the months picked are the same.
 
 Per sun, `Casters` prepares each occluder once: a triangle's ray-dependent terms, and a bounding ball. Per module, it keeps only casters that could shade it: not behind it along the ray, not beside its rays, not on or behind its own plane. The bounds are conservative, so every sample meets the same casters as an exhaustive test.
 
+## Irradiance maps
+
+Each roof face's year of light in kWh/m² on a grid of samples (ADR 37, `map.rs`, `shade/sheet.rs`, `crates/scene/src/maps.rs`).
+
+- The grid lies in the face's plane, its columns along the eave and its rows up the slope, 0.5 m square, over the overhang; a fixed face is a face too. A sample whose middle lies off the face, seen from above, is empty. Each sample is read 2 cm off the face, as a module is.
+- The year is binned once per plane: each step's beam and circumsolar light by the node of the shading table's grid nearest its sun, where the horizon leaves the sun; the isotropic sky and the ground's light summed whole. A sample's irradiation is the beam of the nodes whose sun reaches it, the isotropic sky by its sky view, and the ground's light: what the year's run's light is on a substring there before the glass (the `diffuse_shading` stage). Where a step's horizon band takes more than the sky gives, the run floors its sky diffuse at nothing; the floor's share is added to every sample, so an unshaded sample reads the run's light exactly, horizon included (`irradiance_maps::an_unshaded_faces_map_reads_the_years_run_irradiation_on_its_plane`).
+- A sample's sky view is its plane's over the grid, each node it is shaded at closed whole. A node behind the plane closes nothing, as the shading table shades no module there.
+- Each node's shaded samples are found by the test a module's sample takes. Which samples are tested is found from the casters' shadows: a caster's part in front of the plane is cast along the ray onto it, and only the samples in the cells its shadow covers are tested; where the sun grazes the plane (cosine under 0.1) the samples are laid out square to the ray and the caster's outline finds them. Both are exact: the maps equal testing every sample against every caster, to the bit (`map::a_maps_points_found_by_shadow_read_as_tested_against_every_caster`).
+- These bounds use unfused arithmetic: wasm32 has no fused multiply-add, and `f64::mul_add` there is a call into software. That halved the maps' time in WASM. A module's test, shared with the year's run, still fuses.
+- A scene whose faces would take over 10,000 samples is coarsened alike: every face takes one wider spacing, the narrowest that keeps the scene within the cap.
+
 ## Validation
 
 `crates/pv/fixtures/generate.py` writes golden values from pvlib 0.16.1. Each stage has its own fixture, so a failure names the stage.
@@ -160,17 +170,11 @@ pvlib knows no scene. Geometry is checked by hand-worked cases (`tests/shade.rs`
 
 ## Callers
 
-`solar::estimates` in the core runs the model for each weather target under the layout version in force, on tokio's blocking pool (ADR 2): `estimate_with`, under the scene's sky views, laid once per version from the one shading table the core keeps. It serves the solar forecast (about 200 targets after each weather fetch), the corrections and their report, and the clear-sky index. The browser runs the same crate as WASM for the builder's clear-sky day (ADR 20).
+`solar::estimates` in the core compiles each layout version's saved document into a plant through `crates/scene` (a form string the document lacks as a typed string, its stored optimized count as optimizers over unplaced modules), keeps one `Plan` for all versions (`Layouts::plan`, recompiled on a new version, so the shading table is traced again only for a scene other than the last one run) and reads each weather target by `Plan::traced_at`, on tokio's blocking pool (ADR 2). It serves the solar forecast, the corrections and their report, the per-string estimates (through the forecast) and the clear-sky index. The browser runs the same crate as WASM for the builder's results (ADR 37).
 
 ## Cost
 
-Measured by `tests/profile.rs` on a plant like the owner's: 46 modules in three strings on two MPPT inputs, a saved scene with 39 occluders, a clear day at 15 minute instants, release profile (`opt-level = "s"`, fat LTO). Run it with:
-
-```sh
-cargo test -p sunreye-pv --release cost_by_stage -- --ignored --nocapture
-```
-
-Add `--target x86_64-unknown-linux-musl` for the amd64 image's libc. Milliseconds per instant on the June day, 66 of 96 instants lit, by the names the profile prints; a dark instant costs nothing.
+Measured on the layout path, before it went (#995), by a profile that went with it; #996 profiles the plant path afresh. A plant like the owner's: 46 modules in three strings on two MPPT inputs, a saved scene with 39 occluders, a clear day at 15 minute instants, release profile (`opt-level = "s"`, fat LTO). Milliseconds per instant on the June day, 66 of 96 instants lit, by the names the profile prints; a dark instant costs nothing.
 
 | Stage | Stages above | glibc | musl |
 | --- | --- | --- | --- |
@@ -194,4 +198,7 @@ Not done, each needing a decision:
 - **FMA in the amd64 image.** Closes the rest of the musl gap. The image would then die on a CPU without FMA: anything before Haswell, and the Atom-class Celerons. ADR 2.
 - **Plain arithmetic in the vector helpers.** `dot`, `cross` and `offset` also place the scene's geometry, where a changed last digit can reach tests that compare coordinates exactly.
 - **A coarser peak.** Golden section refines voltage to 1e-13, about 60 steps per peak and a third of the operating point, though the flat peak fixes voltage only to about 1e-8. So do the 128 samples per curve. Both trade accuracy against pvlib.
-- **One model per layout version in the core.** `solar::estimates` rebuilds the layout from the scene per target: 7 µs of 296 µs on the tests' walled house.
+
+## The core's forecast issue
+
+A solar forecast issue over today and two more days at quarter hours, 288 targets, on a saved document of 33 placed modules in three strings on two inputs under a tower (`cargo test -p sunreye-core --release solar::tests::bench -- --ignored --nocapture`), one thread of the development host: 2.1 s with the shading table traced, 0.46 s with it kept; the test process peaked at 15 MiB. Not under ADR 24's 0.5 CPU and 64 MB, which the host here cannot set for a test binary: at 0.5 CPU the first is about twice that, within ADR 38's 5 s, with little to spare.

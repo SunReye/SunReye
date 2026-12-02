@@ -234,3 +234,31 @@ test("a year's run answers each micro-inverter and circuit by id, and a neighbou
     refused: { code: "invalid_number", ids: [] },
   });
 });
+
+test("each roof face's irradiance map crosses under its id, its values a Float32Array", () => {
+  const engine = wired();
+  const { latitude, longitude, weather } = WINTER;
+
+  const found = engine.maps({ latitude, longitude, weather });
+
+  if ("refused" in found) throw new Error(found.refused.code);
+
+  expect(found.faces.map(({ id }) => id)).toEqual([11, 12]);
+
+  for (const { values, columns, rows } of found.faces) {
+    expect(values).toBeInstanceOf(Float32Array);
+    expect(values.length).toBe(columns * rows);
+  }
+
+  // The south face lies in the winter noon's sun. 10.6 m from verge to verge takes 22 samples,
+  // the last one's middle past the verge: empty, NaN.
+  const south = [...(found.faces[0]?.values ?? [])];
+  const on = south.filter((value) => !Number.isNaN(value));
+
+  expect(on.length).toBeGreaterThan(200);
+  expect(on.length).toBeLessThan(south.length);
+  expect(on.every((value) => value > 0)).toBe(true);
+  expect(engine.maps({ latitude, longitude, weather, horizon: [[-180, 3]] })).toEqual({
+    refused: { code: "invalid_number", ids: [] },
+  });
+});

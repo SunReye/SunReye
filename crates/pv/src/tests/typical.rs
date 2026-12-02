@@ -1,15 +1,11 @@
 //! A typical year and the cautious yield (ADR 17): a site's typical year from twenty or more past
-//! years, split into quarter hours, a layout's irradiation, and P50 and P90 from the simulated
+//! years, split into quarter hours, and P50 and P90 from the simulated
 //! year and the spread of past years' irradiation.
 
 use std::f64::consts::TAU;
 
-use super::fixtures::MODULE;
-use crate::estimate::day_of_year;
 use crate::{
-    Input, Inverter, Layout, Location, Occluder, Plane, PvString, Sky, TypicalRefused, Weather,
-    cautious, clear_weather, irradiation, plane_irradiance, quarter_hours, sun_position,
-    typical_year,
+    Location, TypicalRefused, Weather, cautious, clear_weather, quarter_hours, typical_year,
 };
 
 const BERLIN: Location = Location {
@@ -344,99 +340,11 @@ fn twilight_with_no_clear_sky_in_the_hour_is_spread_evenly() {
     );
 }
 
-fn layout(strings: Vec<PvString>, occluders: Vec<Occluder>) -> Layout {
-    Layout {
-        location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
-                limits: None,
-                strings,
-            }],
-            ac: None,
-        }],
-        occluders,
-    }
-}
-
 /// Every quarter hour of 21 June, stamped at its middle, under a clear sky.
 fn june_day() -> Vec<Weather> {
     (0..96)
         .map(|q| clear_weather(midnight(2026, 6, 21) + q * QUARTER + QUARTER / 2, BERLIN))
         .collect()
-}
-
-/// Perez on `plane` over `weather`, in Wh/m², each sample held a quarter hour.
-fn on(plane: Plane, weather: &[Weather]) -> f64 {
-    weather
-        .iter()
-        .map(|w| {
-            let sky = Sky {
-                sun: sun_position(w.unix, BERLIN),
-                day_of_year: day_of_year(w.unix.div_euclid(DAY)),
-                ghi: w.ghi,
-                dni: w.dni,
-                dhi: w.dhi,
-                temperature: w.temperature,
-                wind: w.wind,
-            };
-            let p = plane_irradiance(plane, &sky);
-            (p.beam + p.sky_diffuse + p.ground_diffuse) / 4.0
-        })
-        .sum()
-}
-
-const SOUTH: Plane = Plane {
-    tilt: 35.0,
-    azimuth: 0.0,
-};
-const EAST: Plane = Plane {
-    tilt: 20.0,
-    azimuth: -90.0,
-};
-
-#[test]
-fn irradiation_is_perez_on_the_planes_without_shade() {
-    let weather = june_day();
-    // A wall of triangles in front of the modules, which a year's run would see.
-    let wall = Occluder::Triangle([[-50.0, -1.0, 0.0], [50.0, -1.0, 0.0], [0.0, -1.0, 100.0]]);
-    let south = layout(
-        vec![PvString::on_one_plane(MODULE, SOUTH, 10, 2.0)],
-        vec![wall],
-    );
-
-    let wh = irradiation(&south, &weather, QUARTER);
-
-    let expected = on(SOUTH, &weather);
-    assert!(expected > 5000.0, "a clear June day: {expected} Wh/m²");
-    assert!(
-        (wh - expected).abs() < 1e-9 * expected,
-        "{wh} != {expected}"
-    );
-}
-
-#[test]
-fn each_module_weighs_by_its_datasheet_power() {
-    let weather = june_day();
-    let double = crate::ModuleType {
-        imp: MODULE.imp * 2.0,
-        ..MODULE
-    };
-    let mixed = layout(
-        vec![
-            PvString::on_one_plane(MODULE, SOUTH, 10, 2.0),
-            PvString::on_one_plane(double, EAST, 5, 2.0),
-        ],
-        Vec::new(),
-    );
-
-    let wh = irradiation(&mixed, &weather, QUARTER);
-
-    // Ten modules of power P south, five of 2P east: equal weights.
-    let expected = f64::midpoint(on(SOUTH, &weather), on(EAST, &weather));
-    assert!(
-        (wh - expected).abs() < 1e-9 * expected,
-        "{wh} != {expected}"
-    );
 }
 
 #[test]

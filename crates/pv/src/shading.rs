@@ -7,7 +7,7 @@ use crate::module::{Module, Shade};
 use crate::perez::cos_incidence;
 use crate::plan::Nodes;
 use crate::shade::Casters;
-use crate::{Layout, ModuleType, Occluder, Place, Plane, Sun};
+use crate::{ModuleType, Occluder, Place, Plane, Sun};
 
 /// Degrees between nodes, in elevation and in azimuth.
 pub const STEP: u16 = 2;
@@ -66,13 +66,8 @@ impl Scene {
 }
 
 impl ShadingTable {
-    /// Traces the table again when what shading reads of `layout` changed since it was traced,
-    /// and says whether it did.
-    pub fn refresh(&mut self, layout: &Layout) -> bool {
-        self.refresh_for(&Nodes::of(layout), &layout.occluders)
-    }
-
-    /// The same for a plan under `occluders`.
+    /// Traces the table again when what shading reads of `plan` under `occluders` changed since
+    /// it was traced, and says whether it did.
     pub(crate) fn refresh_for(&mut self, plan: &Nodes, occluders: &[Occluder]) -> bool {
         let scene = Scene::of(plan, occluders);
         if scene == self.scene {
@@ -222,7 +217,7 @@ fn cover(
     clippy::cast_sign_loss,
     reason = "rounded and kept within the grid first"
 )]
-fn nearest(elevation: f64, azimuth: f64) -> usize {
+pub fn nearest(elevation: f64, azimuth: f64) -> usize {
     let step = f64::from(STEP);
     let up = (elevation / step).round().clamp(0.0, 90.0 / step) as usize;
     let round = ((azimuth + 180.0) / step).round().rem_euclid(360.0 / step) as usize;

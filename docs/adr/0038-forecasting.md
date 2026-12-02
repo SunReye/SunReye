@@ -1,6 +1,6 @@
 # 38. Forecasting
 
-Status: accepted (2026-11-26), amended (2026-11-26, 2026-12-01)
+Status: accepted (2026-11-26), amended (2026-11-26, 2026-12-01, 2026-12-02)
 
 ## Context
 
@@ -53,6 +53,8 @@ Where the measured energy is near zero, as an idle wallbox's, both read "—". T
 **Build order.** The crate is built now, beside the core's rebuild: the load forecasts need no scene.
 
 **(amended 2026-12-01, spec #911)** Home's core runs no year's run: a year's results are computed in the browser (ADR 37). The compute pool's jobs are the forecasts, the learning and the clear-sky index, and the year's run's 60 s budget waits for a reader in Home. The solar forecast's move into the crate waits for #911's first milestone, which puts `pv` on the engine's plant and removes the `Layout` (ADR 17), so the model run is moved once; the load forecasts start now.
+
+**(amended 2026-12-02, #995)** *The solar forecast is on the plant.* The core reads the saved document through `crates/scene` and shades it, the forecast, the corrections, the per-string estimates and the clear-sky index alike, from one plan kept for the last scene run (ADR 17); the unshaded *During the rebuild* paragraph no longer holds, and `Layout` is gone from `pv`. The solar forecast's move into `crates/forecast` still waits. A solar issue of 288 targets on a plant of 33 placed modules under a tower took 2.1 s with the table traced and 0.46 s kept on one development thread, a process peak of 15 MiB; ADR 24's 0.5 CPU and 64 MB could not be set for the measurement here, and 0.5 CPU would about double it (budget 5 s).
 
 ## Considered options
 

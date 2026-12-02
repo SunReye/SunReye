@@ -4,36 +4,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use crate::module::{Open, Rays, Shade};
-use crate::plan::Builder;
-use crate::shade::Casters;
 use crate::sizing::{HOT, peak_voltage};
 use crate::string::{Curve, peak};
-use crate::{
-    COLD, Input, InputEstimate, ModuleType, MpptLimits, Occluder, Sky, Warning,
-    open_circuit_voltage,
-};
-
-/// The input's operating point: the peak of its strings' summed currents at a shared voltage,
-/// within its voltage window and current limit. Without limits (ADR 5) nothing is capped.
-#[must_use]
-pub fn input_output(input: &Input, sky: &Sky, occluders: &[Occluder]) -> InputEstimate {
-    let mut plan = Builder::default();
-    plan.input(input);
-    let casters = Casters::under(sky.sun, occluders);
-    let rays = Rays {
-        shade: Shade::Traced(&casters),
-        open: Open::SKY,
-    };
-    let step = plan.finish().step(sky, rays, None);
-    let point = step.inputs.first().copied().unwrap_or_default();
-    InputEstimate {
-        current: point.current,
-        voltage: point.voltage,
-        power: point.power,
-        strings: step.strings,
-    }
-}
+use crate::{COLD, ModuleType, MpptLimits, Warning, open_circuit_voltage};
 
 /// An MPPT input of a plan: its strings are the string nodes just before it.
 #[derive(Debug)]

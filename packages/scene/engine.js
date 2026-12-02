@@ -17,11 +17,12 @@ import {
   isRectangle,
   isSaved,
   isTriangles,
+  isMaps,
   isYear,
 } from "./replies.js";
 
-/** @import { Answer, Engine, Id, Mesh, Operation, Reading, Refused } from "./engine.d.ts" */
-/** @import { Failure, Replied, Sent, SentAnswer, Span } from "./replies.js" */
+/** @import { Answer, Engine, Id, Maps, Mesh, Operation, Reading, Refused } from "./engine.d.ts" */
+/** @import { Failure, Replied, Sent, SentAnswer, SentMaps, Span } from "./replies.js" */
 
 /** @typedef {(engine: number, input: number, inputLen: number) => bigint} Call */
 
@@ -56,6 +57,7 @@ import {
  * @property {Ended} engine_lines
  * @property {Call} engine_results
  * @property {Call} engine_year
+ * @property {Call} engine_maps
  * @property {Call} engine_surround
  * @property {Ended} engine_check
  */
@@ -94,6 +96,7 @@ const CALLS = [
   "engine_check",
   "engine_results",
   "engine_year",
+  "engine_maps",
   "engine_surround",
 ];
 
@@ -144,6 +147,17 @@ function reading({ header, bytes }) {
     derived: new Map(header.ok.derived.map(({ id, ...values }) => [id, values])),
   };
 }
+
+/** @type {(sent: Frame<Replied<SentMaps>>) => Maps | Refused} Each face's values copied, so aligned. */
+const maps = ({ header, bytes }) =>
+  "refused" in header
+    ? header
+    : {
+        faces: header.ok.faces.map(({ values: [offset, count], ...face }) => ({
+          ...face,
+          values: new Float32Array(bytes.slice(offset, offset + 4 * count).buffer),
+        })),
+      };
 
 /**
  * @param {Frame<Replied<SentAnswer>>} sent
@@ -207,7 +221,7 @@ const receiver =
  * The calls that edit nothing: each answers what it tells or its refusal.
  * @param {Readonly<Handle>} exports
  * @param {Send} send
- * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "year" | "surround">}
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "year" | "maps" | "surround">}
  */
 const toldBy = (exports, send) => ({
   rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
@@ -221,6 +235,7 @@ const toldBy = (exports, send) => ({
   nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
   results: (instant) => send(exports.engine_results, JSON.stringify(instant), isPowered).header.ok,
   year: (run) => told(send(exports.engine_year, JSON.stringify(run), isYear)),
+  maps: (run) => maps(send(exports.engine_maps, JSON.stringify(run), isMaps)),
   surround: (neighbours) => {
     send(exports.engine_surround, JSON.stringify(neighbours), isCounted);
   },

@@ -3,10 +3,12 @@
 //! follows the beam's shade.
 
 use super::fixtures::{MODULE, rows};
+use super::rig::{
+    Rig, RigInput, RigInverter, RigModule, RigString, RigViews, estimate, estimate_under_views,
+};
 use crate::string::EXACT;
 use crate::{
-    Horizon, Input, Inverter, Layout, Location, Module, ModuleType, Occluder, Place, Plane, Point,
-    PvString, ShadingTable, SkyViews, Weather, clear_weather, estimate, estimate_with,
+    Horizon, Location, ModuleType, Occluder, Place, Plane, Point, Weather, clear_weather,
     sun_position,
 };
 
@@ -51,11 +53,11 @@ fn wall(from: Point, to: Point, height: f64) -> [Occluder; 2] {
 }
 
 /// Each module its own string on one input, placed at `centres` on `plane`.
-fn layout(module: ModuleType, plane: Plane, centres: &[Point], occluders: Vec<Occluder>) -> Layout {
-    let string = |&centre| PvString {
+fn layout(module: ModuleType, plane: Plane, centres: &[Point], occluders: Vec<Occluder>) -> Rig {
+    let string = |&centre| RigString {
         module,
         optimizers: vec![],
-        modules: vec![Module {
+        modules: vec![RigModule {
             plane,
             place: Some(Place {
                 centre,
@@ -64,10 +66,10 @@ fn layout(module: ModuleType, plane: Plane, centres: &[Point], occluders: Vec<Oc
         }],
         loss: 0.0,
     };
-    Layout {
+    Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
                 strings: centres.iter().map(string).collect(),
             }],
@@ -77,12 +79,12 @@ fn layout(module: ModuleType, plane: Plane, centres: &[Point], occluders: Vec<Oc
     }
 }
 
-fn views(layout: &Layout) -> SkyViews<'static> {
-    SkyViews::new(layout, &mut ShadingTable::default(), None)
+fn views(layout: &Rig) -> RigViews {
+    RigViews::new(layout, None)
 }
 
-fn watts(layout: &Layout, weather: &Weather) -> f64 {
-    estimate_with(layout, &views(layout), weather).inverters[0].power
+fn watts(layout: &Rig, weather: &Weather) -> f64 {
+    estimate_under_views(layout, &views(layout), weather).inverters[0].power
 }
 
 #[test]
@@ -146,7 +148,7 @@ fn the_circumsolar_part_is_lost_where_the_beam_is_shaded() {
     let open = layout(WHOLE, FLAT, &[[0.0, 0.0, 0.0]], Vec::new());
     let shaded = layout(WHOLE, FLAT, &[[0.0, 0.0, 0.0]], vec![crown]);
     // `estimate` shades no diffuse light by the scene: only the circumsolar part can go.
-    let watts = |layout: &Layout, dhi| estimate(layout, &overcast(dhi)).inverters[0].power;
+    let watts = |layout: &Rig, dhi| estimate(layout, &overcast(dhi)).inverters[0].power;
 
     // Bright overcast has a circumsolar part, which the crown takes though there is no beam.
     assert!(watts(&shaded, 300.0) < 0.97 * watts(&open, 300.0));
@@ -156,7 +158,7 @@ fn the_circumsolar_part_is_lost_where_the_beam_is_shaded() {
 
 /// Three rows of five modules at 30° facing south, `pitch` apart, each row a string and a
 /// shade caster: the front row stands south, at y = 0.
-fn rack_field(pitch: f64) -> Layout {
+fn rack_field(pitch: f64) -> Rig {
     let tilt = 30.0_f64;
     let plane = Plane { tilt, azimuth: 0.0 };
     let (rise, run) = (tilt.to_radians().sin(), tilt.to_radians().cos());
@@ -164,7 +166,7 @@ fn rack_field(pitch: f64) -> Layout {
     let row = |r: u8| {
         let foot = pitch * f64::from(r);
         let modules = (0..5)
-            .map(|m| Module {
+            .map(|m| RigModule {
                 plane,
                 place: Some(Place {
                     centre: [
@@ -176,7 +178,7 @@ fn rack_field(pitch: f64) -> Layout {
                 }),
             })
             .collect();
-        PvString {
+        RigString {
             module: MODULE,
             optimizers: vec![],
             modules,
@@ -192,10 +194,10 @@ fn rack_field(pitch: f64) -> Layout {
             Occluder::Triangle([[west, foot, 0.0], top(east), top(west)]),
         ]
     };
-    Layout {
+    Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
                 strings: (0..3).map(row).collect(),
             }],
@@ -212,7 +214,7 @@ fn rows_of_a_rack_field_take_each_others_diffuse_light() {
     let least = |string| views.of(string).iter().copied().fold(1.0, f64::min);
     let most = |string| views.of(string).iter().copied().fold(0.0, f64::max);
 
-    let strings = estimate_with(&field, &views, &overcast(150.0)).inverters[0].inputs[0]
+    let strings = estimate_under_views(&field, &views, &overcast(150.0)).inverters[0].inputs[0]
         .strings
         .clone();
 
@@ -236,7 +238,7 @@ fn substrings_that_see_nearly_as_much_sky_share_a_circuit_and_keep_their_strings
     let field = rack_field(3.5);
     let views = views(&field);
     let strings = |weather: &Weather| {
-        estimate_with(&field, &views, weather).inverters[0].inputs[0]
+        estimate_under_views(&field, &views, weather).inverters[0].inputs[0]
             .strings
             .clone()
     };
@@ -270,7 +272,7 @@ const POINT: ModuleType = ModuleType {
 const ENDLESS: f64 = 300.0;
 
 /// The golden view's geometry around a point at the origin.
-fn golden(case: &str, tilt: f64, size: f64, distance: f64) -> Layout {
+fn golden(case: &str, tilt: f64, size: f64, distance: f64) -> Rig {
     let along = |x: f64| wall([x, -ENDLESS, 0.0], [x, ENDLESS, 0.0], size);
     let mut centre = [0.0, 0.0, 0.0];
     let (plane, occluders): (Plane, Vec<Occluder>) = match case {
@@ -320,10 +322,10 @@ fn a_horizon_alone_reaches_the_circuit_unrounded() {
     let profile: Vec<[f64; 2]> = (-180..180).map(|a| [f64::from(a), 13.0]).collect();
     let horizon = Horizon::new(&profile).unwrap();
     let open = layout(WHOLE, FLAT, &[[0.0, 0.0, 0.0]], Vec::new());
-    let views = SkyViews::new(&open, &mut ShadingTable::default(), Some(&horizon));
+    let views = RigViews::new(&open, Some(&horizon));
     let view = views.of(0)[0];
 
-    let under = estimate_with(&open, &views, &overcast(60.0)).inverters[0].power;
+    let under = estimate_under_views(&open, &views, &overcast(60.0)).inverters[0].power;
     let scaled = watts(&open, &overcast(60.0 * view));
 
     assert!(

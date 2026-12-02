@@ -2,10 +2,11 @@
 //! `fixtures/input.csv`, and a form-entered string against its per-module twin.
 
 use super::fixtures::{MODULE, Row, adr_17, assert_peak, rows};
-use crate::{
-    Estimate, Input, Inverter, Layout, Location, Module, ModuleOptimizer, Occluder, Place, Plane,
-    Point, PvString, Sky, Sun, Weather, estimate, input_output,
+use super::rig::{
+    Estimate, Rig, RigInput, RigInverter, RigModule, RigOptimizer, RigString, estimate,
+    input_output,
 };
+use crate::{Location, Occluder, Place, Plane, Point, Sky, Sun, Weather};
 
 const SOUTH: Plane = Plane {
     tilt: 35.0,
@@ -90,9 +91,9 @@ fn lifted(across: [f64; 2], up: [f64; 2], lift: f64) -> [Occluder; 2] {
 }
 
 /// 16 modules on the south face, 3 m apart; the first at `CENTRE`.
-fn string(landscape: bool) -> Input {
+fn string(landscape: bool) -> RigInput {
     let modules = (0..16u8)
-        .map(|m| Module {
+        .map(|m| RigModule {
             plane: SOUTH,
             place: Some(Place {
                 centre: [3.0 * f64::from(m), 0.0, 5.0],
@@ -100,9 +101,9 @@ fn string(landscape: bool) -> Input {
             }),
         })
         .collect();
-    Input {
+    RigInput {
         limits: None,
-        strings: vec![PvString {
+        strings: vec![RigString {
             module: MODULE,
             optimizers: vec![],
             modules,
@@ -111,7 +112,7 @@ fn string(landscape: bool) -> Input {
     }
 }
 
-fn power(input: &Input, occluders: &[Occluder]) -> f64 {
+fn power(input: &RigInput, occluders: &[Occluder]) -> f64 {
     input_output(input, &bright(), occluders).power
 }
 
@@ -205,14 +206,14 @@ fn nothing_behind_a_module_shades_it() {
     );
 }
 
-fn layout(strings: Vec<PvString>) -> Layout {
-    Layout {
+fn layout(strings: Vec<RigString>) -> Rig {
+    Rig {
         location: Location {
             latitude: 52.52,
             longitude: 13.38,
         },
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
                 strings,
             }],
@@ -235,17 +236,17 @@ fn noon() -> Weather {
 
 #[test]
 fn a_form_entered_string_matches_its_per_module_layout() {
-    let form = PvString {
+    let form = RigString {
         optimizers: (0..4)
-            .map(|m| ModuleOptimizer {
+            .map(|m| RigOptimizer {
                 kind: adr_17(),
                 modules: vec![m],
             })
             .collect(),
-        ..PvString::on_one_plane(MODULE, SOUTH, 16, 2.0)
+        ..RigString::on_one_plane(MODULE, SOUTH, 16, 2.0)
     };
     let modules = (0..16u8)
-        .map(|m| Module {
+        .map(|m| RigModule {
             plane: SOUTH,
             place: Some(Place {
                 centre: [1.2 * f64::from(m), 0.0, 5.0],
@@ -253,7 +254,7 @@ fn a_form_entered_string_matches_its_per_module_layout() {
             }),
         })
         .collect();
-    let placed = PvString {
+    let placed = RigString {
         optimizers: form.optimizers.clone(),
         module: MODULE,
         modules,
