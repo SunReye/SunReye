@@ -7,7 +7,7 @@
   import { Checkbox } from "@sunreye/ui/checkbox";
   import { Input } from "@sunreye/ui/input";
   import * as Item from "@sunreye/ui/item";
-  import { Kbd } from "./ui/kbd/index.js";
+  import { Kbd } from "@sunreye/ui/kbd";
   import { Progress } from "./ui/progress/index.js";
   import { Skeleton } from "./ui/skeleton/index.js";
   import { Toggle } from "@sunreye/ui/toggle";

@@ -2,7 +2,7 @@
   import LoadFailed from "../../components/load-failed.svelte";
   import { Badge } from "../../components/ui/badge/index.js";
   import { Button } from "@sunreye/ui/button";
-  import { Kbd } from "../../components/ui/kbd/index.js";
+  import { Kbd } from "@sunreye/ui/kbd";
   import { Progress } from "../../components/ui/progress/index.js";
   import { Separator } from "@sunreye/ui/separator";
   import { Skeleton } from "../../components/ui/skeleton/index.js";

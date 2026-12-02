@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button, buttonVariants } from "@sunreye/ui/button";
-  import * as Tooltip from "../../components/ui/tooltip/index.js";
+  import * as Tooltip from "@sunreye/ui/tooltip";
   import Demo from "../Demo.svelte";
 </script>
 

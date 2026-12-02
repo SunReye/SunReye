@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Toaster } from "#lib/components/ui/sonner/index.js";
-  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
+  import * as Tooltip from "@sunreye/ui/tooltip";
   import { stream } from "../live/stream.svelte.ts";
   import Connection from "./Connection.svelte";
   import type { ShellLayout } from "@sunreye/builder/controls";
