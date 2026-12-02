@@ -89,15 +89,21 @@ export interface Asked {
 }
 
 /** The actions that are done to the selection, and need one. */
-const ON_SELECTION: ReadonlySet<Exclude<Action, "alignView">> = new Set([
+const ON_SELECTION: ReadonlySet<Exclude<Action, Viewing>> = new Set([
   "delete",
   "properties",
   "duplicate",
   "copy",
 ]);
 
+/** What the menu asks of the cameras: Ansicht ausrichten, and a roof face's Dachansicht. */
+export type Viewing = "alignView" | "roofView";
+
+export const isViewing = (action: string): action is Viewing =>
+  action === "alignView" || action === "roofView";
+
 /** What the controller's modes and steps take: neither the cameras' nor the surfaces'. */
-export type Taken = Exclude<Action, "alignView" | Surfaced | Toggle | WireAction>;
+export type Taken = Exclude<Action, Viewing | Surfaced | Toggle | WireAction>;
 
 /** Whether `action` can be asked for where `modes` are built: a mode the filter offers, a verb
  * on a selection, the history always. The surfaces offer their own. */

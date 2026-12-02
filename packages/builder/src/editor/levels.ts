@@ -2,6 +2,7 @@
 // level that owns what a menu row does (ADR 31 *The menu*, #1017).
 import { DRAWING_ACTIONS, isGrounding } from "./ground-adding.ts";
 import { isReady } from "./ready.ts";
+import { isWireAuto } from "./wire-actions.ts";
 
 export const LEVELS = {
   "level.buildings": "buildings",
@@ -25,6 +26,8 @@ const DRAWING: ReadonlySet<string> = new Set(DRAWING_ACTIONS);
  * every level takes as it is. Equipment objects go to their level themselves, once added. */
 export function ownerOfAction(action: string): Level | undefined {
   if (DRAWING.has(action) || (isReady(action) && action.startsWith("roof."))) return "buildings";
+
+  if (isWireAuto(action)) return "strings";
 
   return isGrounding(action) ? "surroundings" : undefined;
 }

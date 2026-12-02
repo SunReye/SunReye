@@ -79,6 +79,8 @@ export function offered(
 
   if (action === "alignView") return views.aligning;
 
+  if (action === "roofView") return views.roofable(views.first, picks.picked).length > 0;
+
   if (isSurfaced(action)) return surfaces.offers(action);
 
   return offers(action, modes, {

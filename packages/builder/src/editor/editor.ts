@@ -7,6 +7,7 @@ import {
   chordOf,
   isStep,
   isToggle,
+  isViewing,
   isWireAction,
   KEYS,
   type Action,
@@ -185,7 +186,7 @@ export class Editor {
     this.#parts.picks.close();
 
     if (isToggle(action)) this.#pointing.toggle(action);
-    else if (action === "alignView") this.#parts.views.align();
+    else if (isViewing(action)) this.#parts.views.take(action, this.#parts.picks.picked);
     else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, menu));
     else if (isWireAction(action)) this.#wire(action);
     else this.#taken(action);
@@ -223,8 +224,7 @@ export class Editor {
     this.#publish();
   }
 
-  /** An action the mode takes itself; else a step, after which Duplicate's or paste's copy is
-   * selected in Move (ADR 31) and else the mode forgets; else a mode chosen. */
+  /** An action the mode takes itself; else a step, whose copy is selected in Move; else a mode. */
   #taken(action: Taken): void {
     if (this.#chosen.act?.(action, this.#desk(this.#parts.views.first)) === true) return;
 

@@ -138,13 +138,15 @@ test("in Select in Module a right click on a roof selects its face and offers it
 
   expect(editor.view.selection).toEqual([A.face]);
   // What a face never takes is left out, not greyed (#1017).
+  // Its Delete is Alle Module löschen, offered where it holds any (#1017).
   expect(editor.view.menu?.items).toEqual([
-    { action: "delete" },
     { action: "properties" },
     { action: "add.roofChimney" },
     { action: "add.roofWindow" },
     { action: "add.rackField" },
     { action: "fillFace" },
+    { action: "layRow" },
+    { action: "roofView" },
   ]);
 });
 

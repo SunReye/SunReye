@@ -73,6 +73,24 @@ test("the drawing tools stand in one submenu after what is added, and Ansicht au
   ).toEqual([[{ roof: ["roof.satteldach"] }], [{ draw: ["line", "rectangle"] }], ["alignView"]]);
 });
 
+test("a roof face's menu leads with its roof view, then its own actions, what is added on the roof, and Alle Module löschen", () => {
+  expect(
+    outline([
+      { action: "clearFace" },
+      { action: "fillFace" },
+      { action: "layRow" },
+      { action: "add.roofChimney" },
+      { action: "wire.auto.11" },
+      { action: "roofView" },
+    ]),
+  ).toEqual([
+    ["roofView"],
+    ["fillFace", "layRow", "wire.auto.11"],
+    [{ onRoof: ["add.roofChimney"] }],
+    ["clearFace"],
+  ]);
+});
+
 test("a menu with no rows has no groups", () => {
   expect(treeOf([])).toEqual([]);
 });

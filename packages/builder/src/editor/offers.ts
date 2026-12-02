@@ -192,7 +192,7 @@ export class Offers {
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
       ...deviceable(struck, this.#reach),
-      ...autoStringable(struck, engine, picks.known.elements, picks.filter),
+      ...autoStringable(struck, engine, picks.known.elements, picks.filter, crossing),
       ...this.#ground.menu(struck, ray, crossing),
       ...this.#ground.drawable(struck, ray, picks.filter, crossing),
     ];

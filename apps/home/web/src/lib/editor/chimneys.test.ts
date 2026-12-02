@@ -63,7 +63,7 @@ test("in Select a chimney chosen from a face's menu stands with its centre at th
   clickAt(editor, ON_FACE, RIGHT);
 
   expect(editor.view.selection).toEqual([ROOF.south]);
-  expect(menuOf(editor).at(-3)).toBe("add.roofChimney");
+  expect(menuOf(editor)).toContain("add.roofChimney");
 
   calls.length = 0;
   editor.act("add.roofChimney", "menu");
@@ -98,7 +98,7 @@ test("in Select a chimney that does not fit at the face spot is not added, and t
   editor.act("add.roofChimney", "menu");
 
   expect(saved(engine)).toBe(before);
-  expect(editor.view.menu?.items.at(-3)).toEqual({ action: "add.roofChimney", why: "off_face" });
+  expect(editor.view.menu?.items).toContainEqual({ action: "add.roofChimney", why: "off_face" });
 });
 
 test("in Select the add list adds a chimney nearest the selected face's middle, picked", () => {

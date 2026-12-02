@@ -25,7 +25,7 @@ export type Entry =
     };
 
 const TRANSFORMS: ReadonlySet<Choice> = new Set(["move", "rotate", "resize", "editShape"]);
-const ENDING: readonly Choice[] = ["duplicate", "delete"];
+const ENDING: readonly Choice[] = ["duplicate", "delete", "clearFace"];
 
 /** The submenu each row that stands in one by name stands in. */
 const SUB_OF = new Map<string, SubId>([
@@ -70,9 +70,9 @@ function subOf(action: Choice, wall: boolean): SubId | undefined {
   return undefined;
 }
 
-/** The order of the groups: transforms, own actions, submenus of what is added, the drawing tools,
+/** The order of the groups: a roof face's view, transforms, own actions, submenus of what is added, the drawing tools,
  * the view, and Duplicate and Delete. */
-const ORDER = ["transform", "own", "adds", "draw", "view", "ending"] as const;
+const ORDER = ["face", "transform", "own", "adds", "draw", "view", "ending"] as const;
 
 type Slot = (typeof ORDER)[number];
 
@@ -82,6 +82,8 @@ function slotOf(action: Choice, sub: SubId | undefined): Slot {
   if (ENDING.includes(action)) return "ending";
 
   if (sub === "draw") return "draw";
+
+  if (action === "roofView") return "face";
 
   if (action === "alignView") return "view";
 

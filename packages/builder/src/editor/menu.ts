@@ -49,6 +49,7 @@ export type DrawingMode = "line" | "rectangle" | "roofFromLines" | "fence" | "la
 export type Choice =
   | Verb
   | "alignView"
+  | "roofView"
   | "insertPoint"
   | Ready
   | Adding
@@ -211,10 +212,16 @@ function whyNot(
 /** `items` as `filter` offers them: one that only shows offers no edit, Properties alone. A verb
  * the object's kind never takes is left out (ADR 31 *The menu*); one blocked only now stays, with
  * its reason. */
-export const shownIn = (filter: Pick<Filter, "edits">, items: readonly Item[]): readonly Item[] =>
-  (edits(filter) ? items : items.filter(({ action }) => action === "properties")).filter(
-    ({ why }) => why !== "wrong_kind",
-  );
+export function shownIn(filter: Pick<Filter, "edits">, items: readonly Item[]): readonly Item[] {
+  const shown = (
+    edits(filter) ? items : items.filter(({ action }) => action === "properties")
+  ).filter(({ why }) => why !== "wrong_kind");
+
+  // A roof face's Delete is its Alle Module löschen, which it offers where it holds any.
+  return shown.some(({ action }) => action === "fillFace")
+    ? shown.filter(({ action }) => action !== "delete")
+    : shown;
+}
 
 /** Whether a picked element stands on the ground: Rotate turns an equipment object there, not one
  * on a wall (#980, #981). */
