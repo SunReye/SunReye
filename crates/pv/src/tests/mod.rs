@@ -19,6 +19,7 @@ mod proof;
 mod rig;
 mod shade;
 mod shading;
+mod silhouette;
 mod sizing;
 mod sky_view;
 mod string;

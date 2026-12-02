@@ -14,6 +14,7 @@ use crate::parts::{self, YearPart};
 use crate::rectangle::{self, Rectangle};
 use crate::results::{Lifetime, Neighbour, YearResults, YearRun};
 use crate::scene::Scene;
+use crate::silhouette::{self, Silhouette};
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
@@ -312,6 +313,16 @@ impl Engine {
     /// `invalid_number` for weather or a horizon of another shape.
     pub fn maps(&self, run: &MapRun) -> Result<Maps, Refusal> {
         maps::of(&self.scene, &self.plant().occluders, run)
+    }
+
+    /// What the scene closes of the sky seen from the module or roof face `id` (ADR 37, #1002):
+    /// the shading table's grid, node by node. It edits nothing, is no undo step, and answers
+    /// during a drag too, the scene as last previewed.
+    ///
+    /// # Errors
+    /// `unknown_id` for an id that is no element, `wrong_kind` for one that is no module or face.
+    pub fn silhouette(&self, id: Id) -> Result<Silhouette, Refusal> {
+        silhouette::of(&self.scene, &self.plant(), id)
     }
 
     /// The plan of `plant`, keeping the last one's shading table and sky views.
