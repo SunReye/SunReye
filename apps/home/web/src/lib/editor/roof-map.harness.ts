@@ -87,6 +87,9 @@ export async function opened(
     readonly withResults?: boolean;
     readonly run?: YearRun;
     readonly mapNote?: MapNote;
+    /** Where the plant stands and its zone: the time slider's (#1003). */
+    readonly place?: { readonly latitude: number; readonly longitude: number };
+    readonly zone?: string;
   } = {},
 ) {
   const { withResults = true, ...props } = extra;

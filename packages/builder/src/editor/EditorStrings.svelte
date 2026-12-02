@@ -1,13 +1,12 @@
 <!--
   The Strings level (ADR 34, ADR 35 *The Strings group*, #959, #960): each inverter, under it each
-  MPPT input, under each its strings with colour and module count, an input without a string
-  saying so; strings on no input under "Ohne Eingang". It is the layout form: the string picked
+  MPPT input with its learned correction (#1003), under each its strings with colour and module
+  count, an input without a string saying so; strings on no input under "Ohne Eingang". It is the layout form: the string picked
   shows its values, each set as one undo step, and Wire offers it first. A scene-wired string's
   count, plane and type are its modules'. Its last rows count the modules in no string and select
   them, and the rest of its foot is EditorUnwired's. The AC circuits follow (#972).
 -->
 <script lang="ts">
-  import type { Id } from "@sunreye/scene";
   import { Button } from "@sunreye/ui/button";
   import Plus from "@lucide/svelte/icons/plus";
   import { m } from "../paraglide/messages.js";
@@ -15,6 +14,7 @@
   import type { StringRow, Wiring } from "./strings.ts";
   import EditorChecks from "./EditorChecks.svelte";
   import EditorCircuits from "./EditorCircuits.svelte";
+  import EditorCorrection from "./EditorCorrection.svelte";
   import EditorStringForm from "./EditorStringForm.svelte";
   import EditorUnwired from "./EditorUnwired.svelte";
 
@@ -28,7 +28,7 @@
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A string's row clicked: it is picked, or let go. */
-    onselect: (id: Id) => void;
+    onselect: (id: StringRow["id"]) => void;
   } = $props();
 </script>
 
@@ -73,9 +73,10 @@
   {#each wiring.inverters as inverter (inverter.device)}
     <div class="flex flex-col gap-1">
       <h3 class="px-1 text-sm font-medium">{inverter.name}</h3>
-      {#each inverter.inputs as { input, strings, checks } (input)}
-        <div class="flex flex-col pl-3">
+      {#each inverter.inputs as { input, strings, checks, correction } (input)}
+        <div class="flex flex-col pl-3" role="group" aria-label={m.editor_strings_input({ input })}>
           <h4 class="px-1 text-xs text-muted-foreground">{m.editor_strings_input({ input })}</h4>
+          <EditorCorrection {correction} />
           <EditorChecks {checks} {wiring} />
           {#each strings as string (string.id)}
             {@render row(string)}

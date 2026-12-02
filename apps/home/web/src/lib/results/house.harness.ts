@@ -81,6 +81,33 @@ export function houseOn(exports: Readonly<WebAssembly.Exports>): Engine {
   return engine;
 }
 
+/** The same Satteldach with its three modules in one string, 18, on input 1 of inverter 8, which
+ * has no type: the time slider's production per string. */
+export function strungOn(exports: Readonly<WebAssembly.Exports>): Engine {
+  const engine = openEngine(exports);
+
+  const steps: readonly Operation[] = [
+    {
+      op: "placeRoof",
+      roof: "satteldach",
+      corner: [0, 0],
+      width: 10,
+      depth: 8,
+      eaveHeight: 3,
+      top: 7,
+    },
+    { op: "addType", type: MODULE },
+    { op: "layRow", face: 11, start: [2, 6.5], end: [4.4, 6.5] },
+    { op: "wire", ids: [15, 16, 17], into: "new" },
+    { op: "set", ids: [18], property: "device", value: 8 },
+    { op: "set", ids: [18], property: "input", value: 1 },
+  ];
+
+  for (const step of steps) applied(engine, step);
+
+  return engine;
+}
+
 /** One noon a month through 2026, thirty days apart: every month has a sample. */
 export const RUN: YearRun = {
   latitude: 52.52,

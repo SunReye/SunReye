@@ -11,7 +11,7 @@ import type { Channel } from "../../../../../../packages/builder/src/results/poo
 import type { Layers, Store } from "../../../../../../packages/builder/src/results/store.ts";
 import type { FromWorker } from "../../../../../../packages/builder/src/results/protocol.ts";
 import { Gate, local } from "./local.harness.ts";
-import { applied, houseOn, NOON, RUN } from "./house.harness.ts";
+import { applied, houseOn, NOON, RUN, strungOn } from "./house.harness.ts";
 
 export { applied, NOON, RUN };
 
@@ -27,6 +27,9 @@ const { exports } = await WebAssembly.instantiate(module);
 
 /** A Satteldach with three modules, the first two on micro-inverters wired into one circuit: the page's engine. */
 export const house = (): Engine => houseOn(exports);
+
+/** The same house with its modules in one string, 18, on inverter 8: the page's engine. */
+export const strung = (): Engine => strungOn(exports);
 
 /** Time that passes only when the test says. */
 export class FakeClock implements Timers {
