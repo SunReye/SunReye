@@ -1014,8 +1014,9 @@ pv.power None [4666173416653455360, 4666173416653455360]
 ";
 
 /// Within a part in a hundred million of the bits the pins were taken in, by the debug profile
-/// with fused multiplies and adds: `pv` has used none since (#998), which moves the solver's last
-/// digits, the same in every profile.
+/// with fused multiplies and adds: `pv` has used none since (#998), and an optimised build pairs a
+/// `sin` with its `cos` into one `sincos`, an ulp from the two apart; the solver magnifies either
+/// to its last digits.
 fn assert_pinned_bits(series: &str, found: u64, pinned: u64) {
     let (found, pinned) = (f64::from_bits(found), f64::from_bits(pinned));
     assert!(

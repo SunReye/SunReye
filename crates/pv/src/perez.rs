@@ -103,7 +103,8 @@ fn sky_diffuse(plane: Plane, sky: &Sky, cos_aoi: f64) -> (f64, f64) {
     }
 
     let z = sky.sun.zenith.to_radians();
-    let kz3 = KAPPA * z.powi(3);
+    // Not `powi`: see `diode::saturation_drift`.
+    let kz3 = KAPPA * (z * z * z);
     let clearness = ((sky.dhi + sky.dni) / sky.dhi + kz3) / (1.0 + kz3);
     let brightness = sky.dhi * relative_airmass(sky.sun.zenith) / extraterrestrial(sky.day_of_year);
 

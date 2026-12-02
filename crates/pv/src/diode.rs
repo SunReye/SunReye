@@ -180,10 +180,12 @@ fn determinant([[a, b, c], [d, e, f], [g, h, i]]: [[f64; 3]; 3]) -> f64 {
 }
 
 /// How the saturation current grows from standard test conditions to `kelvin`.
-fn saturation_drift(kelvin: f64) -> f64 {
+pub fn saturation_drift(kelvin: f64) -> f64 {
     let gap = BAND_GAP * (BAND_GAP_DRIFT * (kelvin - STC_KELVIN) + 1.0);
-    (kelvin / STC_KELVIN).powi(3)
-        * (BAND_GAP / (BOLTZMANN * STC_KELVIN) - gap / (BOLTZMANN * kelvin)).exp()
+    // Not `powi`: an optimised build folds a constant's through a correctly rounded `pow`, a
+    // run-time one multiplies, and the fit's Newton solve carries the ulp into the year.
+    let ratio = kelvin / STC_KELVIN;
+    ratio * ratio * ratio * (BAND_GAP / (BOLTZMANN * STC_KELVIN) - gap / (BOLTZMANN * kelvin)).exp()
 }
 
 impl Diode {
