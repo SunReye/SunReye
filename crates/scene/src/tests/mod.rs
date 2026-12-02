@@ -66,6 +66,7 @@ mod pick;
 mod place_dormer;
 mod place_roof;
 mod plant;
+mod pv_proof;
 mod rack_life;
 mod rack_shading;
 mod racked_wiring;
