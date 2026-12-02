@@ -145,15 +145,51 @@ async fn a_failed_first_load_does_not_take_the_opt_in_and_says_why() {
         let site = core.site_state(&admin).await;
         assert_eq!(site["optedIn"], json!(false), "{reason}");
         assert_eq!(site["load"], json!({ "state": "failed", "reason": reason }));
-        let (_, location) = core.ask(&admin, get("/api/v1/location")).await;
-        assert_eq!(
-            location,
-            json!({ "latitude": 50.08, "longitude": 8.24 }),
-            "{reason}"
-        );
+        // The plant had no location before: it has none after, not the typed place rounded.
+        let (status, _) = core.ask(&admin, get("/api/v1/location")).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{reason}");
         let (status, _) = core.ask(&admin, get("/api/v1/site/aerial")).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{reason}");
     }
+}
+
+#[tokio::test]
+async fn a_failed_first_opt_in_puts_back_the_location_stored_before_it_and_tells_the_weather_nothing()
+ {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    let frankfurt = json!({ "latitude": 50.1106, "longitude": 8.6821 });
+    core.ask(&admin, send("PUT", "/api/v1/location", &frankfurt))
+        .await;
+    let mut followers = core.location.watch();
+    followers.mark_unchanged();
+    core.fetched.answer(Err("offline".to_owned()));
+
+    core.opt_in(&admin, &place()).await;
+
+    let (_, location) = core.ask(&admin, get("/api/v1/location")).await;
+    assert_eq!(location, json!({ "latitude": 50.11, "longitude": 8.68 }));
+    // What the weather and the forecasts follow was never the place typed.
+    assert!(!followers.has_changed().unwrap());
+    let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
+    assert!(!log.to_string().contains("50.0826"), "{log}");
+}
+
+#[tokio::test]
+async fn the_weather_follows_the_new_place_once_its_load_succeeded() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    let mut followers = core.location.watch();
+    followers.mark_unchanged();
+
+    core.opt_in(&admin, &place()).await;
+
+    assert!(followers.has_changed().unwrap());
+    let followed = *followers.borrow();
+    assert_eq!(
+        followed.map(|at| (at.latitude, at.longitude)),
+        Some((50.08, 8.24))
+    );
 }
 
 #[tokio::test]

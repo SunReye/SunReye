@@ -21,7 +21,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::{Clock, Code, Problem, ProblemDetails, Refused, internal};
-use crate::location::{Location, PlantLocation};
+use crate::location::{Location, PlantLocation, Saved};
 use crate::profiles::Fetch;
 
 #[cfg(test)]
@@ -190,9 +190,9 @@ impl SiteContext {
     /// A load runs, the position is off the globe or in no region, or the file cannot be written.
     pub async fn opt_in(&self, position: Location, changed: SystemTime) -> Result<(), Refused> {
         let load = self.claim().map_err(|_| BUSY)?;
-        let previous = self.location.exact();
+        let before = self.location.saved();
         self.location.opt_in(position, changed).await?;
-        self.start(load, position, previous, changed);
+        self.start(load, position, Some(before), changed);
         Ok(())
     }
 
@@ -204,17 +204,17 @@ impl SiteContext {
     pub fn reload(&self, changed: SystemTime) -> Result<(), Refused> {
         let here = self.request_position().ok_or(NOT_OPTED_IN)?;
         let load = self.claim().map_err(|_| BUSY)?;
-        self.start(load, here, Some(here), changed);
+        self.start(load, here, None, changed);
         Ok(())
     }
 
     /// Runs `load` for `position` as a background job that outlives the request.
-    fn start(&self, load: Load, position: Location, previous: Option<Location>, at: SystemTime) {
+    fn start(&self, load: Load, position: Location, undo: Option<Saved>, at: SystemTime) {
         self.progress.send_replace(Progress::Running);
         self.jobs.send_modify(|jobs| *jobs += 1);
         let site = self.clone();
         tokio::spawn(async move {
-            site.run(load, position, previous, at).await;
+            site.run(load, position, undo, at).await;
             site.jobs.send_modify(|jobs| *jobs -= 1);
         });
     }
@@ -264,28 +264,22 @@ impl SiteContext {
 
     /// The load job: fetches, reads and stores the image. A load that fails, and was not cancelled,
     /// puts the site back as it was.
-    async fn run(
-        &self,
-        load: Load,
-        position: Location,
-        previous: Option<Location>,
-        at: SystemTime,
-    ) {
+    async fn run(&self, load: Load, position: Location, undo: Option<Saved>, at: SystemTime) {
         let outcome = self.aerial(&load, position, at).await;
         if load.cancelled() {
             return;
         }
         match outcome {
             Ok(()) => {
+                self.location.announce();
                 self.progress.send_replace(Progress::Idle);
             }
             Err(reason) => {
                 tracing::warn!(reason, "the site did not load");
-                let restored = match previous {
-                    // A reload moved nothing: there is nothing to put back.
-                    Some(before) if before == position => Ok(()),
-                    Some(before) => self.location.opt_in(before, at).await.map_err(|_| ()),
-                    None => self.location.opt_out(at).await.map_err(|_| ()),
+                // A reload moved nothing: there is nothing to put back.
+                let restored = match undo {
+                    Some(saved) => self.location.restore(saved, at).await.map_err(|_| ()),
+                    None => Ok(()),
                 };
                 if restored.is_err() {
                     tracing::error!("the site's previous position could not be restored");

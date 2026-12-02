@@ -79,6 +79,10 @@ struct Stored {
     exact: bool,
 }
 
+/// What the `location` table held, to be put back where a load that began from it fails.
+#[derive(Debug, Clone, Copy)]
+pub struct Saved(Option<Stored>);
+
 /// The location feature module; clones share one location.
 ///
 /// The position it stores is rounded to 0.01° until the admin opts in to the site context. What
@@ -162,8 +166,40 @@ impl PlantLocation {
             exact: true,
         };
         self.store(stored, changed).await?;
-        self.follow(location);
         Ok(())
+    }
+
+    /// What the table holds now.
+    #[must_use]
+    pub fn saved(&self) -> Saved {
+        Saved(*self.stored.borrow())
+    }
+
+    /// Lets the followers of the rounded location know the stored one, once what it is for has
+    /// worked: an exact position is stored before its load, and nothing follows it until then.
+    pub fn announce(&self) {
+        let stored = *self.stored.borrow();
+        if let Some(stored) = stored {
+            self.follow(stored.position);
+        }
+    }
+
+    /// Puts back what the table held, at `changed`: a position stored and rounded as it was, or
+    /// none. The exact positions the attempt left in the change log are dropped with it.
+    ///
+    /// # Errors
+    /// The file cannot be written.
+    pub async fn restore(&self, saved: Saved, changed: SystemTime) -> Result<(), Problem> {
+        let Saved(held) = saved;
+        let Some(held) = held else {
+            self.database
+                .run(move |db| forget(db, changed))
+                .await
+                .map_err(internal)?;
+            self.stored.send_replace(None);
+            return Ok(());
+        };
+        self.store(held, changed).await
     }
 
     /// Rounds the stored location again at `changed`, if it is exact.
@@ -233,6 +269,24 @@ fn in_a_region(location: Location) -> Result<(), Refused> {
             .collect(),
         ..Refused::from(NO_REGION)
     })
+}
+
+/// Removes the row, with its entry in the log, and the exact positions the log holds.
+fn forget(db: &Connection, changed: SystemTime) -> rusqlite::Result<()> {
+    let tx = db.unchecked_transaction()?;
+    drop_exact_positions(&tx)?;
+    tx.execute("DELETE FROM location", [])?;
+    let entry = Entry {
+        subject: Subject::Location,
+        id: 0,
+        action: Action::Remove,
+        state: None,
+        actor: ACTOR,
+        changed,
+        applies_from: changed,
+    };
+    changes::append(&tx, &entry)?;
+    tx.commit()
 }
 
 fn read(db: &Connection) -> rusqlite::Result<Option<Stored>> {

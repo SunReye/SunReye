@@ -54,6 +54,8 @@ async fn opting_in_stores_the_exact_position_while_the_weather_keeps_the_rounded
     let (status, site) = core
         .ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+    // The weather follows the place once its load has worked, and not before.
+    core.site.finished().await;
 
     assert_eq!(status, StatusCode::OK, "{site}");
     assert_eq!(site["optedIn"], json!(true));
