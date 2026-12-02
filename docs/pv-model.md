@@ -68,6 +68,17 @@ On the plant (#994), `Plan::year(location, &PlantRun, weather, step) -> PlantYea
 
 `Engine::year(&YearRun)` (`crates/scene/src/results.rs`) is that run under scene ids: the location, the weather as columns at a fixed step from a start instant, an optional horizon, soiling, DC cables by string id and AC cables by device, and an optional module warranty for each year's yield. It answers `YearResults`, strings by id, inputs and inverters by device, micro-inverters and AC circuits by id, and the plant's chain with each loss's English and German name, or a refusal naming its code and ids (`unknown_id`, `invalid_number`).
 
+### Each module's year
+
+A year's run also keeps a loss chain per module (ADR 37, #996, `module_year.rs`), with the steps of its inverter's or micro-inverter's chain, in `PlantYear.modules` by the plant's placed modules.
+
+- **Its own losses**, horizon to temperature, are read off its substrings: its light at each optical stage, and each substring at its circuit's own maximum power point at 25 °C and at its cells' temperature. Substrings merged into one circuit (stage 9) each take that circuit's figure, so the modules add up to the string's tally.
+- **String loss** is its own: what its string's loss leaves of its own peak.
+- **Mismatch** is exact: its own peak less what it delivers at its input's peak free of limits. That is its string's watts there, split by each module's share of the string's voltage at the string's current. A module behind an optimizer takes its optimizer's voltage by its own peak's share. A bypassed module's share is negative: it dissipates at its diodes.
+- **The losses after mismatch** are each split by what a module carries into them, in the string, input or inverter they arise in. MPPT limits: its share of its string's voltage at the operating point. DC cable: its string's cable's factor. Inverter, clipping and AC cable: its inverter's factor at each stage.
+
+So a module's losses sum to its whole loss, and the modules' sum to their chains', loss by loss (`crates/scene/src/tests/module_results.rs`). `Engine::year` answers them per module under its scene id, without months: its energy, and its loss by each id its chain has. An unwired module, or one on what carries no power, delivers 0 and has no loss. A typed string's counted modules have no id and are not listed.
+
 ### What `pv-wasm` exports
 
 Only the engine handle (ADR 30, `crates/pv-wasm`): `reserve` and `release` for the host's buffers, the editing and reading calls (`engine_open`, `engine_load`, `engine_save`, `engine_apply`, `engine_begin`, `engine_preview`, `engine_commit`, `engine_cancel`, `engine_undo`, `engine_redo`, `engine_read`, `engine_elements`, `engine_lines`, `engine_rectangle`, `engine_pick`, `engine_nearby`, `engine_kept_free`, `engine_landing`, `engine_unplaced`, `engine_hand`, `engine_inputs`, `engine_check`), and the results:
