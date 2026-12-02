@@ -2,11 +2,13 @@
 // and canvases, the stored document and where the browser keeps the last views.
 import type { Datasheet, Engine, MicroInverterType, OptimizerType } from "@sunreye/scene";
 import type { Options } from "../results/service.ts";
+import type { StoredCorrection } from "./corrected.ts";
 import type { Drafts } from "./draft.ts";
 import type { PlantDevice } from "./equipment-adding.ts";
 import type { Filter } from "./filter.ts";
 import type { Inverter } from "./strings.ts";
 import type { Levels, Store } from "./surfaces.ts";
+import type { Place, Production, Tier } from "./time.ts";
 import type { Keeping, Look } from "./views.ts";
 
 /** The time, held by the host so that a test holds it. */
@@ -49,4 +51,16 @@ export interface Opening {
   readonly plant?: readonly PlantDevice[] | undefined;
   /** How the page runs its results (ADR 37): none runs none. The editor's engine merges them. */
   readonly results?: Omit<Options, "merge">;
+  /** Where the plant stands, the admin's (ADR 9): the time slider moves the sun over it. None for
+   * a viewer, for whom the sun stays put and no clear sky runs (ADR 35). */
+  readonly place?: Place;
+  /** The plant's IANA zone: the time slider's day and time are its wall clock; UTC where none. */
+  readonly zone?: string;
+  /** Each string's stored production on a day, which the time slider shows (ADR 35). */
+  readonly production?: Production;
+  /** Each MPPT input's learned correction as the core stores it: the Strings group shows it
+   * beside the input's strings (ADR 17). None where the host reads none. */
+  readonly corrections?: readonly StoredCorrection[];
+  /** The motion tier the time slider plays at (ADR 21); full where none is given. */
+  readonly motion?: () => Tier;
 }

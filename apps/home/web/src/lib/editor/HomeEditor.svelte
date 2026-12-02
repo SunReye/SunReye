@@ -4,7 +4,8 @@
   plant's loadpoints and the core's car-body upload (#951), its Modules level the core's module
   types and its catalogue's (#957) and the catalogue's optimizer and micro-inverter types (#969,
   #971), its Strings level the plant's inverters (#959), its Equipment level the plant's devices
-  with their kinds (#977). A plant without a layout opens on a new
+  with their kinds (#977), its time slider the plant's place, zone and production per string and
+  its Strings level each MPPT input's correction (#1003). A plant without a layout opens on a new
   document, given its key here (ADR 34). The builder route and setup's layout step show it.
 -->
 <script lang="ts">
@@ -43,7 +44,8 @@
 
 {#await opening}
   <Skeleton class={["rounded-none", BUILDER_SIZE]} role="status" aria-label={m.builder_loading()} />
-{:then { wasm, results, garage, library, optimizers, microInverters, store, stored, inverters, plant }}
+{:then opened}
+  {@const { wasm, results, garage, library, optimizers, microInverters, store, stored } = opened}
   <Editor
     {wasm}
     {results}
@@ -55,8 +57,12 @@
     {library}
     {optimizers}
     {microInverters}
-    devices={inverters}
-    {plant}
+    devices={opened.inverters}
+    plant={opened.plant}
+    place={opened.place}
+    zone={opened.zone}
+    production={opened.production}
+    corrections={opened.corrections}
     filters={HOME_FILTERS}
     levels={HOME_LEVELS}
     document={stored}

@@ -4,13 +4,19 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Engine, Id } from "@sunreye/scene";
 import type { Level } from "./levels.ts";
+import { cellOf, corrected, type StoredCorrection } from "./corrected.ts";
 import type { Picks } from "./picks.ts";
 import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 
-/** What the Strings level reads its strings from, and the host's inverters. */
+/** What the Strings level reads its strings from, the host's inverters, and each MPPT input's
+ * correction with the plant's clock that picks its month and hour. */
 export interface Strings {
   readonly engine: Pick<Engine, "read" | "inputs" | "hand" | "check">;
   readonly devices: readonly Inverter[];
+  readonly corrections?: readonly StoredCorrection[] | undefined;
+  /** The plant's IANA zone; UTC where none. */
+  readonly zone?: string | undefined;
+  readonly now: () => number;
 }
 
 export class Stringing {
@@ -60,18 +66,29 @@ export class Stringing {
 
     if (this.#running() && this.#wiring !== undefined) return this.#wiring;
 
-    const of = [this.#picks.known.elements, this.picked] as const;
+    const { month, hour } = cellOf(this.#strings.zone ?? "UTC", this.#strings.now());
+    const of = [this.#picks.known.elements, this.picked, month, hour] as const;
 
     if (this.#wiring === undefined || of.some((each, at) => each !== this.#of[at])) {
-      const [elements, picked] = of;
-
       this.#of = of;
-      this.#wiring = {
-        ...wiringOf(this.#strings.engine, elements, this.#strings.devices),
-        ...(picked !== undefined && { picked }),
-      };
+      this.#wiring = this.#read(of[0], of[1], { month, hour });
     }
 
     return this.#wiring;
+  }
+
+  #read(
+    elements: Picks["known"]["elements"],
+    picked: Id | undefined,
+    cell: Parameters<typeof corrected>[2],
+  ): Wiring {
+    const { engine, devices, corrections = [] } = this.#strings;
+    const wiring = wiringOf(engine, elements, devices);
+
+    return {
+      ...wiring,
+      inverters: corrected(wiring.inverters, corrections, cell),
+      ...(picked !== undefined && { picked }),
+    };
   }
 }

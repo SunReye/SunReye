@@ -127,6 +127,16 @@ function compass(azimuth: number, elevation: number): Point {
   return [Math.sin(a) * Math.cos(e), Math.cos(a) * Math.cos(e), Math.sin(e)];
 }
 
+/** Toward the sun as `pv` reckons it (#1003): `zenith` and `azimuth` from south, west positive,
+ * in degrees, so the studio's shadows are the ones the plant is run under. */
+export const sunward = ({
+  zenith,
+  azimuth,
+}: {
+  readonly zenith: number;
+  readonly azimuth: number;
+}) => compass(180 + azimuth, 90 - zenith);
+
 /** Without the plant's location: the prototype's afternoon sun from the west-south-west. */
 const FIXED = compass(238, 42);
 

@@ -85,6 +85,8 @@ mod exports {
         engine_inputs => crate::engine::inputs;
         /// The plant's electrical results at an instant on engine `engine`, during a drag too.
         engine_results => crate::engine::results;
+        /// Where the sun stands at an instant over a place; reads no scene (#1003).
+        engine_sun => crate::engine::sun;
         /// The plant's year's run on engine `engine`, during a drag too.
         engine_year => crate::engine::year;
         /// The plant's year's run over some of its months on engine `engine` (#999).

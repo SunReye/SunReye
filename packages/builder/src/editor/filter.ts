@@ -59,6 +59,8 @@ export interface Filter {
   readonly map?: true;
   /** False where it shows and edits nothing (ADR 31, Ertrag): no Delete, no typed value. */
   readonly edits?: boolean;
+  /** Keeps time: the time slider moves the sun (ADR 35, #1003), the host's Ertrag filter. */
+  readonly time?: true;
 }
 
 /** Whether `filter` edits the scene: every filter but one that only shows (ADR 31, Ertrag). */

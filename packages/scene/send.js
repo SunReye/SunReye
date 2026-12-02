@@ -34,6 +34,7 @@
  * @property {Ended} engine_elements
  * @property {Ended} engine_lines
  * @property {Call} engine_results
+ * @property {Call} engine_sun
  * @property {Call} engine_year
  * @property {Call} engine_year_part
  * @property {Call} engine_year_merge

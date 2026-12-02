@@ -37,6 +37,8 @@ export class Renderer {
   ]);
   /** What the mode showed last: drawings are drawn again with it after an answer. */
   #traced: Look["traced"];
+  /** The time slider's sun the studio was last lit from. */
+  #sun: NonNullable<Look["time"]>["sun"] | undefined;
   #line: Look["line"];
   readonly #parking: Parking;
 
@@ -127,6 +129,7 @@ export class Renderer {
     const lens = this.#lens.aim(camera);
 
     this.#stage.aim(lens);
+    this.#daylit(look.time?.sun);
     this.#marks.mapped(look.mapped === true);
     this.#model.paint(look.red ?? NONE, look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
@@ -195,6 +198,18 @@ export class Renderer {
   }
 
   /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
+  /** Lights the studio from the time slider's sun, the lamps coming on across dusk; without one,
+   * the fixed afternoon and no lamps (ADR 35). */
+  #daylit(sun: NonNullable<Look["time"]>["sun"] | undefined): void {
+    if (sun === this.#sun) return;
+
+    this.#sun = sun;
+
+    const day = this.#stage.sun(sun);
+
+    this.#model.light(sun === undefined ? 0 : day.lamps);
+  }
+
   #ask(): void {
     this.#stage.rest();
     this.#asked ??= requestAnimationFrame((now) => {
