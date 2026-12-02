@@ -2,9 +2,9 @@
 // fallow-ignore-file coverage-gaps -- a profile, read by a person; run by hand with `bun run bench:year`.
 // The year's run's profile (ADR 37, #996), outside the gate: the native half
 // (`crates/scene/benches/year`), which writes the runs it timed, then the same runs through the
-// release WASM build's engine handle, as the browser calls them. It reports times and judges none.
-
-import { send, wasm } from "../packages/pv-wasm/harness.ts";
+// release WASM build's engine handle, as the browser calls them, and the roof faces' irradiance
+// maps over the same year (#997). It reports times and judges none. `bun run bench:year maps`
+// times the maps alone.
 
 const root = new URL("../", import.meta.url).pathname;
 const SAMPLES = 5;
@@ -64,9 +64,23 @@ function row(name: string, [median, worst]: readonly [number, number]): void {
   );
 }
 
-sh(["cargo", "bench", "--locked", "-p", "sunreye-scene", "--bench", "year"]);
+const mapsOnly = process.argv.includes("maps");
+
+sh([
+  "cargo",
+  "bench",
+  "--locked",
+  "-p",
+  "sunreye-scene",
+  "--bench",
+  "year",
+  ...(mapsOnly ? ["--", "maps"] : []),
+]);
 
 sh(["bun", "run", "--cwd", "packages/pv-wasm", "wasm"]);
+
+// Loaded once built: the harness instantiates the WASM as it loads.
+const { send, wasm } = await import("../packages/pv-wasm/harness.ts");
 
 const clear = await Bun.file(`${root}target/bench/year-clear.json`).text();
 const dull = await Bun.file(`${root}target/bench/year-overcast.json`).text();
@@ -83,11 +97,20 @@ const kept = (unlimited: boolean) => () => {
   return engine;
 };
 
-const rows: readonly (readonly [string, () => number, (engine: number) => void])[] = [
+const maps = (engine: number) => {
+  send(wasm.engine_maps, engine, clear);
+};
+
+const years: readonly (readonly [string, () => number, (engine: number) => void])[] = [
   ["year: nothing kept", () => opened(false), year(clear)],
   ["year: table kept", kept(false), year(clear)],
   ["year: table kept, overcast", kept(false), year(dull)],
   ["year: table kept, no limits", kept(true), year(clear)],
+];
+
+const rows = [
+  ...(mapsOnly ? [] : years),
+  ["maps: the roof faces", () => opened(false), maps] as const,
 ];
 
 console.log(`\nThe year's run on the profile's plant, in WASM: ${SAMPLES} samples, in ms.`);

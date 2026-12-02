@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use sunreye_pv::{Location, Plan, Weather, clear_weather};
-use sunreye_scene::{Engine, YearRun};
+use sunreye_scene::{Engine, MapRun, YearRun};
 
 /// The profile's plant as saved.
 const PLANT: &str = include_str!("plant.json");
@@ -221,9 +221,22 @@ fn instant_row(clear: &YearRun) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether the benchmark was asked for the instants alone: `-- instants`.
-fn only_instants() -> bool {
-    std::env::args().skip(1).any(|arg| arg == "instants")
+/// The irradiance maps of the plant's roof faces over the clear year (#997), which needs no
+/// modules: what ADR 37's 2 s ceiling reads.
+fn map_row(clear: &Value) -> Result<(), String> {
+    let run: MapRun = serde_json::from_value(clear.clone()).map_err(|error| error.to_string())?;
+
+    row(
+        "maps: the roof faces",
+        timed(plant, |engine| engine.maps(&run).is_ok())?,
+    );
+
+    Ok(())
+}
+
+/// Whether the benchmark was asked for `rows` alone: `-- instants` or `-- maps`.
+fn only(rows: &str) -> bool {
+    std::env::args().skip(1).any(|arg| arg == rows)
 }
 
 /// Each lit sample of `run` answered as an instant's results on one compiled plan, which tally
@@ -278,12 +291,16 @@ fn main() -> Result<(), String> {
 
     println!("The year's run on the profile's plant, natively: {SAMPLES} samples, in ms.");
     println!("{:<36}{:>12}{:>12}", "", "median", "worst");
-    if only_instants() {
+    if only("instants") {
         return instant_row(&parse(&clear)?);
+    }
+    if only("maps") {
+        return map_row(&clear);
     }
     plan_rows()?;
     year_rows(&parse(&clear)?, &parse(&dull)?)?;
     instant_row(&parse(&clear)?)?;
+    map_row(&clear)?;
 
     Ok(())
 }
