@@ -5,6 +5,7 @@
 // browser fetches no weather of its own.
 import type { MapNote } from "@sunreye/builder/editor";
 import type { YearRun } from "@sunreye/scene";
+import { createSubscriber } from "svelte/reactivity";
 import type { Problem, TypicalYear } from "../api/core.ts";
 import { problemText } from "../i18n/problems.ts";
 
@@ -86,29 +87,48 @@ export function asking(
   };
 }
 
-/** The first answer once the editor has loaded, told, then `asking`'s; the answer stops both. */
-export function following(
-  first: () => Promise<Ertrag>,
-  ask: () => Promise<Read | Problem>,
-  told: (ertrag: Ertrag) => void,
-  after: (ms: number, then: () => void) => () => void,
-): () => void {
-  let stop = NOTHING;
-  let gone = false;
+/** The first answer once the editor has loaded, then `asking`'s, followed while it is read.
+ * Made in a `$derived` of what it follows, an older one's answers never show. */
+export class Followed {
+  #told: Ertrag | undefined;
+  readonly #subscribe: () => void;
 
-  const follow = async (): Promise<void> => {
-    const ertrag = await first();
+  constructor(
+    first: () => Promise<Ertrag>,
+    ask: () => Promise<Read | Problem>,
+    after: (ms: number, then: () => void) => () => void,
+  ) {
+    this.#subscribe = createSubscriber((update) => {
+      let stop = NOTHING;
+      let gone = false;
 
-    if (gone) return;
+      const tell = (ertrag: Ertrag): void => {
+        this.#told = ertrag;
+        update();
+      };
 
-    told(ertrag);
-    stop = asking(ertrag, ask, told, after);
-  };
+      const follow = async (): Promise<void> => {
+        const ertrag = await first();
 
-  void follow();
+        if (gone) return;
 
-  return () => {
-    gone = true;
-    stop();
-  };
+        tell(ertrag);
+        stop = asking(ertrag, ask, tell, after);
+      };
+
+      void follow();
+
+      return () => {
+        gone = true;
+        stop();
+      };
+    });
+  }
+
+  /** None before the first answer. */
+  get current(): Ertrag | undefined {
+    this.#subscribe();
+
+    return this.#told;
+  }
 }
