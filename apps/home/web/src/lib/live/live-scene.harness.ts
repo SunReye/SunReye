@@ -1,6 +1,8 @@
 // What the live scene's component tests share: a layout whose stored document holds a house.
+import { openEngine, type Engine, type Operation } from "@sunreye/scene";
 import type { SceneLayout } from "./dashboard.ts";
-import { DATASHEET } from "../editor/modules.harness.ts";
+import { saved } from "../editor/document.harness.ts";
+import { DATASHEET, ROOF, row, TYPED } from "../editor/modules.harness.ts";
 
 /** A 10 m × 8 m gabled house round the origin, as the engine saves it. */
 export const HOUSE =
@@ -25,3 +27,76 @@ export const layout: SceneLayout = {
   ],
   warnings: [],
 };
+
+/** What `wiredHouse` made, by the ids the engine gave it. */
+export interface Wired {
+  readonly document: string;
+  /** The string, its inverter's device and its three modules. */
+  readonly string: number;
+  readonly modules: readonly number[];
+  /** Equipment objects by device: an inverter on the south wall, a battery and a wallbox's car
+   * place on the ground. */
+  readonly inverter: { readonly id: number; readonly device: number };
+  readonly battery: { readonly id: number; readonly device: number };
+  readonly place: { readonly id: number; readonly device: number };
+}
+
+/** The ids `engine`'s call created. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the engine, called in place.
+function made(engine: Engine, step: Operation): readonly number[] {
+  const answer = engine.apply(step);
+
+  if ("refused" in answer) throw new Error(answer.refused.code);
+
+  return answer.created;
+}
+
+/** A Satteldach with a row of three modules wired as one string on input 1 of device 1, an
+ * inverter (device 7) on its south wall, a battery (device 8) and a car place (device 9) on the
+ * ground: as the editor saves it. */
+export function wiredHouse(wasm: Parameters<typeof openEngine>[0]): Wired {
+  const engine = openEngine(wasm);
+
+  made(engine, ROOF);
+  made(engine, TYPED);
+
+  made(engine, row([2, 6.5], [4.4, 6.5]));
+
+  const modules = engine
+    .elements()
+    .filter(({ kind }) => kind === "module")
+    .map(({ id }) => id);
+
+  const [string = 0] = made(engine, { op: "addString", name: "Süd" });
+
+  made(engine, { op: "wire", ids: modules, into: string });
+  made(engine, { op: "set", ids: [string], property: "device", value: 1 });
+  made(engine, { op: "set", ids: [string], property: "input", value: 1 });
+
+  const [inverter = 0] = made(engine, {
+    op: "add",
+    object: { kind: "equipment", equipment: "inverter", device: 7 },
+    place: { part: 2, edge: 8, offset: 2 },
+  });
+
+  const [battery = 0] = made(engine, {
+    op: "add",
+    object: { kind: "equipment", equipment: "battery", device: 8 },
+    place: { ground: [-3, 10] },
+  });
+
+  const [place = 0] = made(engine, {
+    op: "add",
+    object: { kind: "carPlace", device: 9 },
+    place: { ground: [-8, 8] },
+  });
+
+  return {
+    document: saved(engine),
+    string,
+    modules,
+    inverter: { id: inverter, device: 7 },
+    battery: { id: battery, device: 8 },
+    place: { id: place, device: 9 },
+  };
+}

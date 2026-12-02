@@ -6,8 +6,8 @@
 // while a drag runs; it holds nothing the controller needs. A scene shown parks the connected
 // cars on their places (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws on the canvas, and an answer's meshes are typed arrays. */
-import type { Answer } from "@sunreye/scene";
-import { frameOf, type Canvas } from "./camera.ts";
+import type { Answer, Id } from "@sunreye/scene";
+import { frameOf, type Canvas, type Vec3 } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
@@ -145,6 +145,18 @@ export class Renderer {
    * changes no line draws nothing. */
   flow(states: ReadonlyMap<number, Flowing>, still: boolean): void {
     if (this.#flows.live(states, still)) this.#ask();
+  }
+
+  /** Lights each module of `lit` in the solar colour by its light, 0 to 1, over the body's own;
+   * a module it leaves out is the body's own. */
+  glow(lit: ReadonlyMap<Id, number>): void {
+    this.#model.modules.light(lit);
+    this.#ask();
+  }
+
+  /** The corners of the box round what the model draws; none while it draws nothing. */
+  extent(): readonly Vec3[] | undefined {
+    return this.#stage.extent(this.#model.group);
   }
 
   /** Fits the picture to its canvas; the studio draws at the screen's pixel ratio and its 3D
