@@ -296,6 +296,7 @@
   "password_hint": "You sign in as the administrator with this password. Only the administrator changes settings.",
   "plant_hint": "SunReye cuts days in this timezone; from the location it works out the sun and the forecast.",
   "plant_here": "Use my current location",
+  "plant_location_site": "The position belongs to the public site data while it is on. Change it in the site dialog below.",
   "plant_here_refused": "The browser does not share the location. Enter it by hand.",
   "topology_hint": "This is how your plant measures, with its readings right now. If the tree is right, confirm it.",
   "import_title": "Import from SunReye 3",
@@ -1158,12 +1159,10 @@
   "site_reason_size": "the image has the wrong size",
   "site_reason_blank": "the service has no image for this position",
   "site_reason_storage": "the image could not be stored",
-  "site_here_failed": "The site could not be moved: {reason}.",
   "site_loaded_at": "Last loaded on {date}.",
   "site_not_loaded": "Not loaded yet.",
   "site_reload": "Reload site",
   "about_site": "Public site data",
   "about_outline": "Region outline",
-  "about_outline_credit": "© GeoBasis-DE / BKG (2025), simplified",
-  "about_licence_changed": "changed"
+  "problem_site_opted_in": "The location's position is the site context's while public site data is on."
 }

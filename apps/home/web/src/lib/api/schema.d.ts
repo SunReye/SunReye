@@ -499,8 +499,9 @@ export interface paths {
         /** The plant's location. */
         get: operations["location"];
         /**
-         * Sets the plant's location, stored to 0.01° unless the admin opted in to the site context; the
-         *     weather and solar forecasts follow at once, at the rounded one.
+         * Sets the plant's location, stored to 0.01°; the weather and solar forecasts follow at once. While
+         *     the admin is opted in to the site context the position is its own: the same one changes nothing
+         *     and is answered exact, another is refused `site.opted-in`.
          */
         put: operations["set_location"];
         post?: never;
@@ -897,6 +898,23 @@ export interface paths {
         };
         /** Where the stored aerial image lies in the scene, and its credit line; every role reads it. */
         get: operations["aerial_frame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/site/outlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whose data the region outlines are; every role reads it. */
+        get: operations["outlines"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1424,7 +1442,7 @@ export interface components {
          * @description Every stable machine code the core answers with; the SPA maps each to text (ADR 11).
          * @enum {string}
          */
-        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.document" | "layout.module-place" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "site.no-region" | "site.busy" | "site.not-opted-in" | "site.none" | "typical-year.pending" | "typical-year.archive" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
+        Code: "request.route" | "request.method" | "request.path" | "request.query" | "request.body" | "auth.setup" | "auth.required" | "auth.credentials" | "auth.backoff" | "auth.configured" | "auth.password" | "auth.forbidden" | "viewer.none" | "viewer.name" | "viewer.value" | "token.none" | "token.value" | "views.none" | "views.name" | "views.full" | "views.value" | "history.range" | "history.counter" | "forecast.range" | "role.none" | "layout.none" | "layout.device" | "layout.input" | "layout.string" | "layout.module-type" | "layout.value" | "layout.document" | "layout.module-place" | "car.size" | "car.file" | "car.uri" | "car.none" | "topology.none" | "topology.tree" | "topology.point" | "topology.claim" | "topology.role" | "topology.device" | "tariff.none" | "tariff.band" | "tariff.charge" | "tariff.past" | "tariff.retention" | "investment.value" | "location.none" | "location.value" | "site.no-region" | "site.opted-in" | "site.busy" | "site.not-opted-in" | "site.none" | "typical-year.pending" | "typical-year.archive" | "retention.value" | "zone.value" | "connection.none" | "connection.value" | "connection.poll-seconds" | "connection.in-use" | "device.none" | "device.connection" | "device.transport" | "device.profile" | "device.profile-change" | "device.address" | "deadband.role" | "deadband.kind" | "deadband.step" | "scan.subnet" | "scan.busy" | "setting.none" | "setting.read-only" | "setting.value" | "setting.writes-off" | "setting.interval" | "setting.precondition" | "setting.community" | "setting.no-snapshot" | "setting.not-enabled" | "secret.missing" | "secret.value" | "index.value" | "update.none" | "import.busy" | "import.path" | "import.size" | "import.file" | "import.device" | "import.profile" | "backup.name" | "backup.exists" | "clock.unsynced" | "storage.full" | "internal";
         Condition: {
             /** @description A stable machine code, such as `clock.unsynced`. */
             code: components["schemas"]["Code"];
@@ -2030,11 +2048,7 @@ export interface components {
         };
         /** @description How a load stands, as the API says it. */
         LoadState: {
-            /**
-             * @description Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or
-             *     `storage`; it changed nothing.
-             */
-            reason?: string | null;
+            reason?: components["schemas"]["Reason"] | null;
             /** @description What a running load is on: `aerial`. */
             stage?: string | null;
             /** @description `idle`, `running` or `failed`. */
@@ -2255,6 +2269,16 @@ export interface components {
          * @enum {string}
          */
         Outcome: "verified" | "mismatch" | "unknown" | "partial" | "unchanged" | "refused";
+        /**
+         * @description Whose data each region's outline is, which Home ships: credited whether a site is loaded or
+         *     not.
+         */
+        OutlineCredit: {
+            credit: string;
+            licence: string;
+            licenceUrl: string;
+            region: string;
+        };
         /** @description A deadband override, in the role's unit. */
         Override: {
             /** Format: double */
@@ -2460,6 +2484,11 @@ export interface components {
             topicRoot?: string | null;
             transport: components["schemas"]["Transport"];
         };
+        /**
+         * @description Why a load failed, as the API says it: it changed nothing.
+         * @enum {string}
+         */
+        Reason: "no-region" | "network" | "service" | "malformed" | "size" | "blank" | "storage";
         /**
          * @description In kWh, over the whole hours of the last 30 days the input is modelled on archive weather and
          *     measured, short of the inverter's AC limit; the model uncorrected.
@@ -4813,6 +4842,25 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    outlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlineCredit"][];
                 };
             };
         };

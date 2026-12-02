@@ -12,4 +12,4 @@ mod region;
 
 pub use aerial::{AerialError, AerialImage, AerialRequest, Service};
 pub use geodesy::displaced;
-pub use region::{REGIONS, Region, region_at};
+pub use region::{REGIONS, Region, Source, region_at, region_names};

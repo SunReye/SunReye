@@ -3,8 +3,11 @@
   import TextField from "../components/text-field.svelte";
   import { m } from "../paraglide/messages.js";
 
-  let { latitude = $bindable(), longitude = $bindable() }: { latitude: string; longitude: string } =
-    $props();
+  let {
+    latitude = $bindable(),
+    longitude = $bindable(),
+    readonly = false,
+  }: { latitude: string; longitude: string; readonly?: boolean } = $props();
 </script>
 
 <div class="grid grid-cols-2 gap-3">
@@ -13,6 +16,7 @@
     inputmode="decimal"
     autocomplete="off"
     required
+    {readonly}
     bind:value={latitude}
   />
   <TextField
@@ -20,6 +24,7 @@
     inputmode="decimal"
     autocomplete="off"
     required
+    {readonly}
     bind:value={longitude}
   />
 </div>

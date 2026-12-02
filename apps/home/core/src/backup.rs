@@ -229,7 +229,7 @@ pub async fn write(
 /// A core runs on `data_dir`, the file is no backup or one of a newer schema, or a file cannot
 /// be read or written. The data directory is then left as it was.
 pub fn restore(file: &Path, data_dir: &Path) -> Result<(), Error> {
-    startup::private(data_dir)?;
+    crate::private::dir(data_dir)?;
     let _claim = startup::claim(data_dir)?.ok_or(Error::Running)?;
     let store = data_dir.join(STORE);
     let (staged, cars) = (suffixed(&store, ".restore"), data_dir.join("cars.restore"));

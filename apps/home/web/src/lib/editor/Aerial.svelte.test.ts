@@ -10,7 +10,8 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onCanvas, onDesktop } from "./canvas.harness.ts";
+import { keepOpening, onCanvas, onDesktop, played } from "./canvas.harness.ts";
+import { press } from "./pointer.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -101,6 +102,36 @@ test("over a scene with a building the image starts put away, and the toggle bri
   await userEvent.click(toggle());
 
   await expect.element(page.getByText(CREDIT)).toBeVisible();
+});
+
+/** A building drawn in Rectangle with real pointers over an empty scene. */
+async function drawn(): Promise<void> {
+  await userEvent.keyboard("b");
+  await press("mouse", [onCanvas(0.4, 0.4)]);
+  await press("mouse", [onCanvas(0.55, 0.55)]);
+  played();
+}
+
+test("the image puts itself away once, when the first building appears, and the person's toggle wins after", async () => {
+  await opened({ aerial: AERIAL });
+
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+
+  await drawn();
+
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+
+  await userEvent.click(toggle());
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+
+  // A second building does not put it away again.
+  await userEvent.keyboard("{Escape}");
+  await userEvent.keyboard("b");
+  await press("mouse", [onCanvas(0.2, 0.7)]);
+  await press("mouse", [onCanvas(0.3, 0.8)]);
+  played();
+
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
 });
 
 test("with no image lent there is no toggle and no credit", async () => {

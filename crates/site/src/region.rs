@@ -15,9 +15,20 @@ pub struct Region {
     pub utm_zone: u8,
     /// Where its aerial image comes from.
     pub aerial: Service,
+    /// Whose data the outline is, and on what licence.
+    pub outline_source: Source,
     /// Rings of `(latitude, longitude)` in degrees; a point is inside when it lies in an odd number
     /// of them, so a ring inside another is a hole.
     outline: &'static [&'static [(f64, f64)]],
+}
+
+/// Whose data something is: the credit line to show, and the licence's name and where it is
+/// published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Source {
+    pub credit: &'static str,
+    pub licence: &'static str,
+    pub licence_url: &'static str,
 }
 
 /// Every region, Hessen first.
@@ -29,9 +40,14 @@ pub const REGIONS: &[Region] = &[Region {
         endpoint: "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows?",
         layer: "he_dop20_rgb",
         metres_per_pixel: 0.2,
-        credit: "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert",
+        credit: "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20",
         licence: "Datenlizenz Deutschland – Zero – Version 2.0",
         licence_url: "https://www.govdata.de/dl-de/zero-2-0",
+    },
+    outline_source: Source {
+        credit: "© GeoBasis-DE / BKG (2025), vereinfacht",
+        licence: "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+        licence_url: "https://www.govdata.de/dl-de/by-2-0",
     },
     outline: hessen::OUTLINE,
 }];
@@ -47,6 +63,15 @@ impl Region {
             % 2
             == 1
     }
+}
+
+/// The names of the regions there are, for a refusal and for the site's status.
+#[must_use]
+pub fn region_names() -> Vec<String> {
+    REGIONS
+        .iter()
+        .map(|region| region.name.to_owned())
+        .collect()
 }
 
 /// The region that covers the position, if any.
@@ -75,12 +100,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_region_names_are_the_lists() {
+        assert_eq!(region_names(), ["Hessen"]);
+    }
+
+    #[test]
     fn each_region_names_its_aerial_images_credit_line_and_licence() {
         let hessen = region_at(50.0826, 8.2416).unwrap().aerial;
 
         assert_eq!(
             hessen.credit,
-            "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert"
+            "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20"
         );
         assert_eq!(
             hessen.licence,
