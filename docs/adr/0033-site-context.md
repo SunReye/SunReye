@@ -30,7 +30,7 @@ They replace ADR 20's prisms supplied by the consumer.
 
 **(amended 2026-12-02, #994)** *The engine's seam for neighbours.* The host hands the engine its neighbours with `Engine::surround` (`engine_surround` in WASM): each a source id, its faces as flat polygons in the scene's frame, and whether it is shown, hidden or deleted. The engine shades with every one not deleted, at an instant and over a year, and never saves them, so where the list and its edits are stored stays open. A hand-built neighbour is one more entry.
 
-**(amended 2026-12-02, spec #912's grilling)** What the grilling settled; nothing of step 4 stays open.
+**(amended 2026-12-02, spec #912's grilling)** What the grilling settled. Only *Building models* is open again, and only the aerial image is ticketed (#1012 to #1014).
 
 *Opting in and out.*
 - *The action* sits in the builder's Surroundings level, first while no site is loaded, and in the location settings. Both open one dialog: what is fetched and from whom, latitude and longitude, then the load's progress. Only an admin sees it, opt-out and "Reload site"; every role sees a loaded site.
@@ -52,7 +52,7 @@ They replace ADR 20's prisms supplied by the consumer.
 - *North.* The scene's −z is true north. The readers turn every terrain point and building corner out of the service's projection into scene coordinates at the plant. The aerial image is kept as fetched and laid out by the true places of its four corners, so it lies slightly turned and is never resampled.
 - *Aerial image:* the whole site square, 500 m a side, at the service's own resolution (Hessen: 0.2 m, one JPEG of about 1 MB).
 - *Terrain:* the site square at 1 m from the region's coverage service (Hessen: about 1 MB). The engine takes the whole grid; for drawing, the core thins the mesh to within 0.1 m of it.
-- *Building models.* Hessen serves LoD2 only as one zip per town, up to 272 MB. The core downloads the zip of each town the site square touches and reads it as a stream, keeping the buildings with a corner inside the square as polygons in scene coordinates; neither the zip nor its contents are written to disk. No service but the state's learns the position. Tiles cut and hosted by SunReye were rejected: a SunReye server would learn where the home is.
+- *Building models.* Open again (fact found 2026-12-02, after the grilling): Hessen also serves LoD2 per box by WFS, about 24 MB of GML for the site square, with the same source ids but no roof labels, so roofs would be told by face normal. The grilling chose the town's zip, up to 272 MB read as a stream, believing it the only way. Either way the core reads a stream, writes no download to disk, and no service but the state's learns the position. Tiles cut and hosted by SunReye were rejected: a SunReye server would learn where the home is. Not ticketed.
 - *Far horizon:* the region's own terrain service, scaled down, to 20 km around the plant (Hessen: about 0.4 MB). Ground outside the region's data counts as open sky.
 - *Credits.* The About page lists the credit lines of what is loaded (ADR 26), and none without a site. The editor shows the aerial image's credit line while the image is shown.
 - *Sample files* are small cut-outs at one public place, Wiesbaden Schlossplatz, each beside its licence and credit line, with one malformed response per reader.
