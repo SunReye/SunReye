@@ -4,7 +4,7 @@
 // the press taken away, puts the drag back.
 import type { Hit, Id, Operation } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
-import { pickedBy } from "./filter.ts";
+import { edits, pickedBy } from "./filter.ts";
 import { NOTHING, still, type Desk, type Pointed, type Shown } from "./mode.ts";
 
 /** Milliseconds a press is held on a module before it lifts. */
@@ -58,7 +58,8 @@ export class Lifting {
   /** A left press: one on a module the filter picks may lift it. */
   pressed({ id, ray }: Pointed, desk: Desk): void {
     // Where no module is picked, a press asks the engine nothing.
-    const hit = desk.filter.pickable.includes("module") ? hitOf(ray, desk) : undefined;
+    const lifts = desk.filter.pickable.includes("module") && edits(desk.filter);
+    const hit = lifts ? hitOf(ray, desk) : undefined;
     const picked = hit && pickedBy(desk.filter, hit);
 
     if (hit === undefined || picked?.kind !== "module") {

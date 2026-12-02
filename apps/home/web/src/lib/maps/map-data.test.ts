@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 import { openEngine, type FaceMap, type Maps } from "@sunreye/scene";
 import { readingAt } from "../../../../../../packages/builder/src/maps/reading.ts";
-import { rampAt } from "../../../../../../packages/builder/src/maps/ramp.ts";
+import { rampAt } from "../../../../../../packages/builder/src/editor/ramp.ts";
 import { scaleOf, shareOf } from "../../../../../../packages/builder/src/maps/scale.ts";
 import { colours } from "../../../../../../packages/builder/src/maps/colours.ts";
 
@@ -24,6 +24,9 @@ function level(id: number, values: readonly number[], at = 0): FaceMap {
 }
 
 const NO = Number.NaN;
+
+/** The shared ramp's colour at `share` in bytes. */
+const bytes = (share: number) => rampAt(share).map((channel) => Math.round(channel * 255));
 
 test("the scale runs from 0 to the best sample of every face, an empty sample left out", () => {
   const maps: Maps = {
@@ -53,7 +56,7 @@ test("a sample's colour is the ramp's at its share of the best spot", () => {
     [2, 0],
     [3, 0.25],
   ] as const) {
-    expect(rgba.slice(cell * 4, cell * 4 + 4)).toEqual(Uint8Array.of(...rampAt(share), 255));
+    expect(rgba.slice(cell * 4, cell * 4 + 4)).toEqual(Uint8Array.of(...bytes(share), 255));
   }
 });
 
@@ -62,8 +65,8 @@ test("an empty sample next to a drawn one takes a neighbour's colour, so the fac
   const map = level(1, [1000, 800, NO, 1000, 800, NO]);
   const rgba = colours(map, { max: 1000 });
 
-  expect(rgba.slice(8, 12)).toEqual(Uint8Array.of(...rampAt(0.8), 255));
-  expect(rgba.slice(20, 24)).toEqual(Uint8Array.of(...rampAt(0.8), 255));
+  expect(rgba.slice(8, 12)).toEqual(Uint8Array.of(...bytes(0.8), 255));
+  expect(rgba.slice(20, 24)).toEqual(Uint8Array.of(...bytes(0.8), 255));
 });
 
 test("a face with nothing drawn is clear", () => {

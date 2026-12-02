@@ -11,7 +11,7 @@ import type {
   Refused,
 } from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
-import type { Mode } from "./filter.ts";
+import { edits, type Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
@@ -144,9 +144,9 @@ export class Surfaces {
   offers(surfaced: Surfaced): boolean {
     if (surfaced === "restore" || surfaced === "decline") return this.session.shown.restore;
 
-    if (isStart(surfaced)) return this.#shown.templates;
+    if (isStart(surfaced)) return this.#shown.templates && edits(this.#reach.picks.filter);
 
-    if (isOffered(surfaced)) return this.adding.offers(surfaced);
+    if (isOffered(surfaced)) return edits(this.#reach.picks.filter) && this.adding.offers(surfaced);
 
     if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
 
@@ -198,8 +198,9 @@ export class Surfaces {
 
   /** A value entered: the day, the laying, or an element's number as one undo step. */
   enter(entry: Entry): void {
-    if ("day" in entry) {
-      this.session.day(entry.day);
+    // The day a Save applies from is no edit; a filter that only shows takes no other value.
+    if ("day" in entry || !edits(this.#reach.picks.filter)) {
+      if ("day" in entry) this.session.day(entry.day);
 
       return;
     }

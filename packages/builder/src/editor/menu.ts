@@ -7,6 +7,7 @@ import type { Grounding } from "./ground-adding.ts";
 import type { Pixel } from "./camera.ts";
 import {
   EDIT_POINTS,
+  edits,
   DEVICE_KINDS,
   EQUIPMENT_KINDS,
   GROUND,
@@ -196,6 +197,10 @@ function whyNot(
 
   return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
+
+/** `items` as `filter` offers them: one that only shows offers no edit, Properties alone. */
+export const shownIn = (filter: Pick<Filter, "edits">, items: readonly Item[]): readonly Item[] =>
+  edits(filter) ? items : items.filter(({ action }) => action === "properties");
 
 /** Whether a picked element stands on the ground: Rotate turns an equipment object there, not one
  * on a wall (#980, #981). */

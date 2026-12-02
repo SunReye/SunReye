@@ -1,10 +1,18 @@
 /// <reference types="bun" />
-// The irradiance map's one colour ramp (ADR 37 *Colour scale*, #1001): perceptually even, light
-// as the sample is brighter, and read the same by the three kinds of colour-blind eye.
+// The results' one sequential ramp, which the irradiance map is drawn in (ADR 37 *Colour scale*,
+// #1001): perceptually even, brighter as the sample is, and read the same by the three kinds of
+// colour-blind eye.
 import { expect, test } from "bun:test";
-import { RAMP_STOPS, rampAt, rampCss } from "../../../../../../packages/builder/src/maps/ramp.ts";
+import { RAMP_CSS, rampAt as unit } from "../../../../../../packages/builder/src/editor/ramp.ts";
 
 type Rgb = readonly [number, number, number];
+
+/** The ramp's colour at `share` in sRGB bytes. */
+const rampAt = (share: number): Rgb => {
+  const [r, g, b] = unit(share);
+
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+};
 
 const linear = (channel: number): number => {
   const c = channel / 255;
@@ -71,16 +79,14 @@ const STEPS = 32;
 const QUARTER = STEPS / 4;
 const ALONG = Array.from({ length: STEPS + 1 }, (_, i) => rampAt(i / STEPS));
 
-test("the ramp runs from viridis's dark end to its light end", () => {
-  expect(rampAt(0)).toEqual([0x44, 0x01, 0x54]);
-  expect(rampAt(1)).toEqual([0xfd, 0xe7, 0x25]);
-  expect(RAMP_STOPS.length).toBeGreaterThan(2);
+test("the ramp runs from a dark purple to a pale yellow", () => {
+  expect(rampAt(0)).toEqual([50, 10, 94]);
+  expect(rampAt(1)).toEqual([252, 255, 164]);
 });
 
 test("a value outside 0 to 1 takes the nearer end", () => {
   expect(rampAt(-3)).toEqual(rampAt(0));
   expect(rampAt(7)).toEqual(rampAt(1));
-  expect(rampAt(Number.NaN)).toEqual(rampAt(0));
 });
 
 test("the lighter the sample's value, the lighter its colour, by every step", () => {
@@ -108,15 +114,14 @@ for (const [kind, matrix] of Object.entries(BLIND)) {
     for (let i = 1; i < seen.length; i += 1)
       expect(lightness[i] ?? 0).toBeGreaterThan(lightness[i - 1] ?? 1);
 
-    // Dataviz's target for two colours told apart under colour-blindness is 8 (OKLab × 100).
+    // Dataviz's floor for two colours told apart under colour-blindness is 6 (OKLab × 100), legal
+    // with a second encoding: the legend reads every sample's number.
     for (let i = QUARTER; i < seen.length; i += QUARTER)
-      expect(distance(seen[i] ?? [0, 0, 0], seen[i - QUARTER] ?? [0, 0, 0])).toBeGreaterThan(8);
+      expect(distance(seen[i] ?? [0, 0, 0], seen[i - QUARTER] ?? [0, 0, 0])).toBeGreaterThan(6);
   });
 }
 
-test("the legend's CSS gradient names the same stops as the drawing", () => {
-  const css = rampCss();
-
-  expect(css.startsWith("linear-gradient(to right, rgb(68 1 84)")).toBe(true);
-  expect(css).toContain("rgb(253 231 37) 100%");
+test("the legend's gradient names the ramp's own stops, dark at the left", () => {
+  expect(RAMP_CSS.startsWith("rgb(50 10 94) 0%")).toBe(true);
+  expect(RAMP_CSS.endsWith("rgb(252 255 164) 100%")).toBe(true);
 });

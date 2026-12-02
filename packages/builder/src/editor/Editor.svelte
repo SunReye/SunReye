@@ -6,19 +6,9 @@
   to the controller, and everything shown is its view state.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { untrack, type ComponentProps } from "svelte";
   import { BUILDER_SIZE } from "./size.ts";
-  import type {
-    Action,
-    Editor,
-    Entry,
-    Look,
-    MapFeed,
-    MapNote,
-    Opening,
-    Sighted,
-    View,
-  } from "./editor.ts";
+  import type { Action, Editor, Entry, Look, Opening, Run, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
   import EditorRail from "./EditorRail.svelte";
@@ -26,6 +16,8 @@
   import { layout, PEEK } from "./layout.svelte.ts";
   import { mounted } from "./canvases.ts";
   import { lendGarage, type Garage } from "./garage.ts";
+
+  type ZonesProps = ComponentProps<typeof EditorZones>;
 
   let {
     wasm,
@@ -41,8 +33,9 @@
     microInverters,
     devices,
     plant,
-    maps,
     mapNote,
+    results,
+    run,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -69,11 +62,14 @@
     devices?: Opening["devices"];
     /** The plant's devices with the kinds of equipment each is, which the Equipment level hangs. */
     plant?: Opening["plant"];
-    /** The page's results, whose irradiance maps a filter with `map` set draws on the roof and
-     * shows a legend for (ADR 37). None draws none, as for a viewer, who asks for no map. */
-    maps?: MapFeed;
-    /** Why there is no map yet, where the host knows it: it shows beside the legend's place. */
-    mapNote?: MapNote | undefined;
+    /** Why there is no irradiance map yet, where the host knows it (no location, the typical year
+     * not made): the legend's place says so, where a filter with `map` set is in force. A host
+     * that runs no results, as for a viewer, asks for no map and has no legend. */
+    mapNote?: ZonesProps["note"];
+    /** How the page runs its results (ADR 37, `@sunreye/builder/results`); none runs none. */
+    results?: Opening["results"];
+    /** The year's run the results take, once the host has its typical year. */
+    run?: Run | undefined;
   } = $props();
 
   // A car place's inspector reads it where it shows.
@@ -92,14 +88,22 @@
   const canvases = $derived(Object.keys(LAYOUTS[cameras]));
 
   /** The controller, once its canvases are there, and the view state it last published. */
-  let editor: Editor | undefined;
+  let editor = $state.raw<Editor>();
   let view = $state.raw<View>();
+
+  // The results take the host's run once both are there, and each new one after.
+  $effect(() => {
+    const [current, asked] = [editor, run];
+
+    // Untracked: the run tells every listener, whose callbacks read and write the view state.
+    if (asked !== undefined) untrack(() => current?.results?.run(asked));
+  });
 
   /** The canvas last pressed: the menu and the box show over it. */
   let pressed = $state<string>();
 
   /** The irradiance maps as shown, and whether the filter in force draws them. */
-  let sighted = $state.raw<Sighted>();
+  let sighted = $state.raw<ZonesProps["sighted"]>();
   const mapped = $derived(filters.some(({ name, map }) => name === view?.filter && map === true));
 
   /** The inspector sheet is pulled up. */
@@ -118,6 +122,7 @@
       ...(microInverters !== undefined && { microInverters }),
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
+      ...(results !== undefined && { results }),
     }));
   }
 
@@ -126,7 +131,7 @@
    * again must not open the scene anew over unsaved edits.
    */
   function mount(frame: HTMLElement) {
-    const opening = untrack(() => ({ wasm, store, filters, stored, cameras, maps }));
+    const opening = untrack(() => ({ wasm, store, filters, stored, cameras }));
 
     const {
       editor: made,
@@ -141,7 +146,6 @@
       kept: `sunreye.editor.views.${opening.cameras}`,
       draft: "sunreye.editor.draft",
       zones: zones(),
-      ...(opening.maps !== undefined && { maps: opening.maps }),
       pressed: (name) => {
         pressed = name;
       },
@@ -280,7 +284,7 @@
       <EditorZones
         {view}
         {lower}
-        sighted={mapped && (maps !== undefined || mapNote !== undefined) ? sighted : undefined}
+        sighted={mapped && (results !== undefined || mapNote !== undefined) ? sighted : undefined}
         note={mapNote}
         onact={act}
       />

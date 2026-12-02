@@ -8,9 +8,12 @@ import { expect, test } from "bun:test";
 import { BufferAttribute, DataTexture, NearestFilter, SRGBColorSpace } from "three";
 import { openEngine, type Answer, type Operation, type Refused } from "@sunreye/scene";
 import { MapDraw } from "../../../../../../packages/builder/src/maps/map-draw.ts";
-import { rampAt } from "../../../../../../packages/builder/src/maps/ramp.ts";
+import { rampAt } from "../../../../../../packages/builder/src/editor/ramp.ts";
 import { scaleOf } from "../../../../../../packages/builder/src/maps/scale.ts";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
+
+/** The shared ramp's colour at `share` in bytes. */
+const bytes = (share: number) => rampAt(share).map((channel) => Math.round(channel * 255));
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(
@@ -143,7 +146,7 @@ test("the texture holds the face's samples in the ramp, read honestly, one texel
   const value = face?.values[first] ?? 0;
 
   expect(data.slice(first * 4, first * 4 + 4)).toEqual(
-    Uint8Array.of(...rampAt(value / scale.max), 255),
+    Uint8Array.of(...bytes(value / scale.max), 255),
   );
 });
 

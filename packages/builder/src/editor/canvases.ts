@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
-import { Sight, type MapFeed } from "../maps/sight.ts";
+import { Sight } from "../maps/sight.ts";
 import type { Zones } from "./camera.ts";
 import { Editor, type Look, type Opening } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
@@ -23,6 +23,7 @@ export type Hosted = Pick<
   | "microInverters"
   | "devices"
   | "plant"
+  | "results"
 > & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;
@@ -35,8 +36,6 @@ export type Hosted = Pick<
   readonly zones: Zones;
   /** Told the canvas each press is on: its menu and box show over it. */
   readonly pressed: (name: string) => void;
-  /** The page's results, whose irradiance maps the filters that show them draw (ADR 37). */
-  readonly maps?: MapFeed;
 };
 
 /** Draws `canvas`, the host's `name`, as `editor` shows it and tells `editor` its size; the answer
@@ -209,6 +208,23 @@ function kepts(draft: string, kept: string): Pick<Opening, "drafts" | "views"> {
   };
 }
 
+/** Draws every canvas of `drawing` as `editor` shows it, plays its flights, and has the maps drawn
+ * on each as `how.sight` has them; the answers stop each. */
+function drawnOn(
+  editor: Editor,
+  drawing: readonly { readonly canvas: HTMLCanvasElement; readonly renderer: Renderer }[],
+  how: Drawing,
+): (() => void)[] {
+  return [
+    ...drawing.map(({ canvas, renderer }) => drawn(editor, renderer, canvas, how)),
+    flown(editor),
+    mapsDrawn(
+      drawing.map(({ renderer }) => renderer),
+      how.sight,
+    ),
+  ];
+}
+
 /** An editor on its canvases, and how to take it off them. */
 export interface Mounted {
   readonly editor: Editor;
@@ -220,11 +236,10 @@ export interface Mounted {
 /** The editor on the `canvases`, each marked with its name in `data-camera`. */
 export function mounted(
   canvases: readonly HTMLCanvasElement[],
-  { wasm, canvases: layout, kept, draft, zones, pressed, maps, ...opening }: Hosted,
+  { wasm, canvases: layout, kept, draft, zones, pressed, ...opening }: Hosted,
 ): Mounted {
   const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
-  const sight = new Sight(maps);
-
+  const sight = new Sight();
   const mapped = showsMaps(opening.filters);
 
   /** Taken off its canvases: nothing waits on the page for it. */
@@ -246,16 +261,10 @@ export function mounted(
     canvases: layout,
   });
 
-  const stops = [
-    ...drawing.map(({ canvas, renderer }) =>
-      drawn(editor, renderer, canvas, { zones, pressed, mapped, sight }),
-    ),
-    flown(editor),
-    mapsDrawn(
-      drawing.map(({ renderer }) => renderer),
-      sight,
-    ),
-  ];
+  // The maps come from the results the editor runs, once it has them.
+  if (editor.results !== undefined) sight.follow(editor.results);
+
+  const stops = drawnOn(editor, drawing, { zones, pressed, mapped, sight });
 
   return {
     editor,
@@ -265,6 +274,8 @@ export function mounted(
       sight.dispose();
 
       for (const stop of stops) stop();
+
+      editor.results?.end();
     },
   };
 }

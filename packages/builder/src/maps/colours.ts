@@ -4,7 +4,7 @@
 // the mean of what it touches, a pass or two over, and the face's own outline clips the drawing.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a map's values are a typed array. */
 import type { FaceMap } from "@sunreye/scene";
-import { rampAt } from "./ramp.ts";
+import { rampAt } from "../editor/ramp.ts";
 import { shareOf, type Scale } from "./scale.ts";
 
 /** How many samples out from a drawn one an empty sample is filled: a face's last row or column is
@@ -12,6 +12,13 @@ import { shareOf, type Scale } from "./scale.ts";
 const REACH = 2;
 
 type Cell = readonly [number, number, number] | undefined;
+
+/** The shared ramp's colour at `share`, as bytes. */
+const byteRamp = (share: number): Cell => {
+  const [r, g, b] = rampAt(Number.isNaN(share) ? 0 : share);
+
+  return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+};
 
 /** The mean colour of the `cells` that have one. */
 function meanOf(cells: readonly Cell[]): Cell {
@@ -46,7 +53,7 @@ export function colours(map: FaceMap, scale: Scale): Uint8Array<ArrayBuffer> {
   const { columns, rows, values } = map;
 
   let cells: Cell[] = Array.from(values, (value) =>
-    Number.isNaN(value) ? undefined : rampAt(shareOf(value, scale)),
+    Number.isNaN(value) ? undefined : byteRamp(shareOf(value, scale)),
   );
 
   for (let pass = 0; pass < REACH; pass += 1) cells = filled(cells, columns, rows);

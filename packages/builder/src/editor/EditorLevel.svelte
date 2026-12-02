@@ -11,6 +11,7 @@
   import EditorStrings from "./EditorStrings.svelte";
   import EditorDeviceTypes from "./EditorDeviceTypes.svelte";
   import EditorEquipment from "./EditorEquipment.svelte";
+  import EditorErtrag from "./EditorErtrag.svelte";
   import EditorTypes from "./EditorTypes.svelte";
   import { m } from "../paraglide/messages.js";
   import { MICRO_INVERTER_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
@@ -32,14 +33,18 @@
   const types = $derived(view.listed.filter(({ kind }) => kind === "moduleType"));
 </script>
 
-<EditorList
-  {rows}
-  {onselect}
-  onremove={(id) => {
-    onselect(id);
-    onact("delete");
-  }}
-/>
+{#if view.level === "ertrag"}
+  <EditorErtrag results={view.results} />
+{:else}
+  <EditorList
+    {rows}
+    {onselect}
+    onremove={(id) => {
+      onselect(id);
+      onact("delete");
+    }}
+  />
+{/if}
 {#if view.level === "modules"}
   <EditorTypes {types} library={view.library} {onenter} />
   <EditorDeviceTypes

@@ -1,12 +1,13 @@
-// The irradiance map's component tests' setup (#1001): a stored Satteldach and the engine's maps of
-// it, the results service's side of the seam, and the editor opened on the roof.
+// The irradiance map's component tests' setup (#1001): a stored Satteldach, the editor opened on it
+// with the page's real results service on the app's own Workers, and a year's run to hand it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the maps' typed arrays. */
 import type { ComponentProps } from "svelte";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
+import wasmUrl from "@sunreye/pv-wasm/pv.wasm?url";
+import { spawn, type Options } from "@sunreye/builder/results";
 import { Editor, fetchWasm, type Filter, type Store } from "@sunreye/builder/editor";
-import { openEngine, type Maps } from "@sunreye/scene";
-import type { MapFeed } from "../../../../../../packages/builder/src/maps/sight.ts";
+import { openEngine, type Maps, type YearRun } from "@sunreye/scene";
 import { ROOF } from "./modules.harness.ts";
 import { keepOpening, played, watched } from "./canvas.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
@@ -14,7 +15,9 @@ import { settle } from "../motion/clock.harness.ts";
 export type { Filter, Maps };
 
 const wasm = await fetchWasm();
+const compiled = await WebAssembly.compile(await (await fetch(wasmUrl)).arrayBuffer());
 
+/** One noon a month through 2026: the results' typical year, in miniature. */
 const WEATHER = {
   start: Date.UTC(2026, 0, 15, 11) / 1000,
   step: 30 * 86_400,
@@ -24,7 +27,10 @@ const WEATHER = {
   temperature: [2, 4, 8, 12, 17, 20, 22, 21, 16, 11, 6, 3],
 } as const;
 
-/** The stored Satteldach and the engine's maps of it. */
+/** The year's run the results are handed. */
+export const RUN = { latitude: 52.52, longitude: 13.38, weather: WEATHER } satisfies YearRun;
+
+/** The stored Satteldach and the engine's maps of it, for what the test compares with. */
 export function roof() {
   const engine = openEngine(wasm);
   const placed = engine.apply(ROOF);
@@ -32,47 +38,41 @@ export function roof() {
   if ("refused" in placed) throw new TypeError(placed.refused.code);
 
   const document = engine.save();
-  const maps = engine.maps({ latitude: 52.52, longitude: 13.38, weather: WEATHER });
+  const maps = engine.maps(RUN);
 
   if (document instanceof Object || "refused" in maps) throw new TypeError("no roof");
 
   return { document, maps };
 }
 
-/** The results service's side of the seam: no answer until `give` gives one, as the service's
- * come after the scene has loaded. */
-export function fed() {
-  const listeners = new Set<(state: MapFeed["state"]) => void>();
-  let state: MapFeed["state"] = {};
+type EditorProps = ComponentProps<typeof Editor>;
 
-  const feed = {
-    get state() {
-      return state;
-    },
-    listen: (listener: (state: MapFeed["state"]) => void) => {
-      listeners.add(listener);
+/** Time the results' pause waits on: it runs at once, until `hold` stops it. */
+const pause = { held: false };
+
+/** Holds every pause from now on, so that no new answer lands; `release` lets the next run. */
+export const hold = (held: boolean): void => {
+  pause.held = held;
+};
+
+/** The results as the page runs them: the app's Workers, one, and a pause that is none. */
+const results: Omit<Options, "merge"> = {
+  module: compiled,
+  workers: 1,
+  spawn,
+  clock: {
+    after: (ms, then) => {
+      const timer = setTimeout(() => {
+        if (!pause.held) then();
+      }, ms);
 
       return () => {
-        listeners.delete(listener);
+        clearTimeout(timer);
       };
     },
-  } satisfies MapFeed;
-
-  return {
-    feed,
-    /** An answer the feed holds from the start, as one kept from before the scene loaded. */
-    hold: (maps: Maps) => {
-      state = { maps: { answer: maps, stale: false } };
-    },
-    give: (maps: Maps, stale = false) => {
-      state = { maps: { answer: maps, stale } };
-
-      for (const listener of listeners) listener(state);
-    },
-  };
-}
-
-type EditorProps = ComponentProps<typeof Editor>;
+  },
+  pause: 0,
+};
 
 const store: Store = {
   save: () => Promise.resolve({ appliesFrom: "2026-12-02T00:00:00Z", warnings: [] }),
@@ -83,16 +83,29 @@ const refusal = (code: string): string => code;
 export const SHOWS = { name: "module", pickable: ["face"], modes: ["select"], map: true } as const;
 export const NOT = { name: "dach", pickable: ["face"], modes: ["select"] } as const;
 
-/** The editor on the roof with `filters`, the first in force, its frames counted. */
+/** The editor on the roof with `filters`, the first in force, its frames counted; its results run
+ * on `run` where one is given (and so make the maps), else make none. */
 export async function opened(
   filters: readonly [Filter, ...Filter[]],
-  extra: Partial<EditorProps> = {},
+  extra: Partial<EditorProps> & { readonly withResults?: boolean } = {},
 ) {
+  const { withResults = true, ...props } = extra;
+
+  hold(false);
   keepOpening();
 
   const drawn = watched();
   const { document } = roof();
-  const shown = await render(Editor, { wasm, store, filters, document, refusal, ...extra });
+
+  const shown = await render(Editor, {
+    wasm,
+    store,
+    filters,
+    document,
+    refusal,
+    ...(withResults && { results }),
+    ...props,
+  });
 
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();

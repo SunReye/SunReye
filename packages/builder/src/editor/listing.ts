@@ -77,6 +77,7 @@ const UNDER: Partial<Record<Level, readonly Under[]>> = {
   modules: ["face", ...ROOF_KIND_LIST, "moduleField"],
   surroundings: [],
   equipment: [],
+  ertrag: [],
 };
 
 const nameOf = ({ kind, standing, opening }: Element): RowName => {

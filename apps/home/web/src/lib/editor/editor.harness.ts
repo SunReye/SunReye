@@ -15,6 +15,7 @@ import type { Kept } from "../../../../../../packages/builder/src/editor/session
 import {
   Editor,
   type Modifiers,
+  type Opening,
   type PointerInput,
   type Store,
   type Unkept,
@@ -115,7 +116,10 @@ const storeAsking = (asked: Asked[]): Store => ({
 });
 
 /** An editor on a fresh engine, opened on `document` where one is stored. */
-export function bench(document?: string, opening: Benched = {}): Bench {
+export function bench(
+  document?: string,
+  opening: Benched & Pick<Partial<Opening>, "results"> = {},
+): Bench {
   const engine = openEngine(instance.exports);
   const calls: Call[] = [];
   const asked: Asked[] = [];

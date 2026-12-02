@@ -1,6 +1,7 @@
 // The inspector's drill-in levels by their names and icons (ADR 35 *Layout*, #928, #941).
 import type { Component } from "svelte";
 import Cable from "@lucide/svelte/icons/cable";
+import ChartColumnDecreasing from "@lucide/svelte/icons/chart-column-decreasing";
 import House from "@lucide/svelte/icons/house";
 import PlugZap from "@lucide/svelte/icons/plug-zap";
 import SolarPanel from "@lucide/svelte/icons/solar-panel";
@@ -15,6 +16,7 @@ export const LEVELS = [
   ["equipment", m.editor_level_equipment],
   ["modules", m.editor_level_modules],
   ["strings", m.editor_level_strings],
+  ["ertrag", m.editor_level_ertrag],
 ] as const satisfies readonly (readonly [Level, () => string])[];
 
 const NAMES = new Map<Level, () => string>(LEVELS);
@@ -29,4 +31,5 @@ export const LEVEL_ICONS: Readonly<Record<Level, Component<{ class?: string }>>>
   equipment: PlugZap,
   modules: SolarPanel,
   strings: Cable,
+  ertrag: ChartColumnDecreasing,
 };

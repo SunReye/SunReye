@@ -7,12 +7,12 @@
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
   import { getLocale } from "../paraglide/runtime.js";
-  import { rampCss } from "../maps/ramp.ts";
+  import { RAMP_CSS } from "./ramp.ts";
   import type { MapNote, Sighted } from "../maps/sight.ts";
 
   let { sighted, note }: { sighted: Sighted; note?: MapNote | undefined } = $props();
 
-  const bar = rampCss();
+  const bar = `linear-gradient(to right, ${RAMP_CSS})`;
   const whole = $derived(new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }));
 
   /** There is a sample to read: a scene with no roof draws no legend. */

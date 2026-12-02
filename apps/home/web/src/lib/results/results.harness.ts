@@ -26,6 +26,9 @@ const bytes = await Bun.file(
 ).bytes();
 
 const module = new WebAssembly.Module(bytes);
+
+/** The engine's WASM, compiled once as the page compiles it. */
+export const COMPILED = module;
 const { exports } = await WebAssembly.instantiate(module);
 
 const MODULE = {
@@ -124,7 +127,7 @@ export const NOON: Instant = {
 };
 
 /** Time that passes only when the test says. */
-class FakeClock implements Clock {
+export class FakeClock implements Clock {
   #now = 0;
   #timers: { at: number; run: () => void }[] = [];
 

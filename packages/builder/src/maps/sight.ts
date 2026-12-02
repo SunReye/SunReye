@@ -10,7 +10,8 @@ import { scaleOf, type Scale } from "./scale.ts";
 
 /** What of the page's results service the maps need: `Results` is one. */
 export interface MapFeed {
-  readonly state: { readonly maps?: { readonly answer: Maps | Refused; readonly stale: boolean } };
+  /** What it holds already, where it does; the editor's handle tells only what comes. */
+  readonly state?: { readonly maps?: { readonly answer: Maps | Refused; readonly stale: boolean } };
   readonly listen: (
     listener: (state: {
       readonly maps?: { readonly answer: Maps | Refused; readonly stale: boolean };
@@ -44,7 +45,7 @@ const NONE: Sighted = { maps: undefined, scale: { max: 0 }, stale: false, readin
 
 export class Sight {
   readonly #listeners = new Set<Listener>();
-  readonly #stop: (() => void) | undefined;
+  #stop: (() => void) | undefined;
   /** The answer the faces below were taken from. */
   #answer: Maps | undefined;
   readonly #dropped = new Set<Id>();
@@ -53,9 +54,13 @@ export class Sight {
   #ray: Ray | undefined;
 
   constructor(feed?: MapFeed) {
-    if (feed === undefined) return;
+    if (feed !== undefined) this.follow(feed);
+  }
 
-    this.#take(feed.state.maps);
+  /** Takes the maps `feed` tells from now on, in place of any it followed before. */
+  follow(feed: MapFeed): void {
+    this.#stop?.();
+    this.#take(feed.state?.maps);
     this.#stop = feed.listen(({ maps }) => {
       this.#take(maps);
       this.#tell();
@@ -112,7 +117,7 @@ export class Sight {
   }
 
   /** The feed's state: a new answer brings every face's map back, the same one only its flag. */
-  #take(shown: MapFeed["state"]["maps"]): void {
+  #take(shown: NonNullable<MapFeed["state"]>["maps"]): void {
     const answer = shown && !("refused" in shown.answer) ? shown.answer : undefined;
 
     if (answer !== this.#answer) {
