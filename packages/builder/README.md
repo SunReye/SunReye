@@ -100,11 +100,14 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
   - `Timed`: `place`, `zone`, `production` and `corrections` together, as the time slider and the Strings group read them.
   - `mapNote?: MapNote`: why a filter with `map` has no irradiance map yet, where the host knows it: `{ kind: "location", href }` (no location, the legend links to where it is set), `{ kind: "pending" }` (the typical year is being made) or `{ kind: "archive" }` (the archive has too few years). The legend's place reads it. With results and no map yet it reads "wird berechnet"; a host that runs no results and gives no note, as for a viewer, asks for no map and has no legend. The maps come from the editor's own results; `MapFeed` is the seam, which `Results` satisfies.
   - `garage?: Garage`: what a car place's inspector offers: the plant's EVCC loadpoints (`Loadpoint`: the core's device id and its name), and `upload(glb)`, which stores a car body through the host and answers `{ body }`, its SHA-256, or `{ why }` in the consumer's words. Without one no loadpoint is offered and no body uploaded.
+  - `surroundings?`: a snippet the Surroundings level's page shows first, the host's site action (ADR 33).
+  - `aerial?`: the aerial image under the scene for tracing (ADR 33): its picture, `corners` (`Corners`, the true places of its four corners in scene metres, north-west first) and the credit line shown while it is. Shown while the scene has no building, put away once it has one, and toggled from the view controls.
+  - `onhere?(at)`: "My house is here", the place clicked on the image as `{ x, z }` in scene metres, while no building stands; left out, it is not offered.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
 - `fetchModule`: the same artifact compiled once, with its `exports`, `module` (the results' Workers take it) and `bytes` (`buildOf` keys the kept layers by them).
 - `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
 - `keyed`: `(document?)`, the document with a key: a new empty one of a random key where none is given, the given one keyed where it has none (ADR 34). The host keys a document it first makes.
-- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`, `PlantDevice`, `MapNote`, `MapFeed`, `Place`, `Production`, `StringDay`, `StoredCorrection`.
+- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`, `PlantDevice`, `MapNote`, `MapFeed`, `Place`, `Production`, `StringDay`, `StoredCorrection`, `Corners`.
 - `EQUIPMENT_KINDS`: the kinds of equipment object a device may stand as, in the order the editor offers them; a host names a `PlantDevice`'s `kinds` from it.
 
 ## `@sunreye/builder/canvas`

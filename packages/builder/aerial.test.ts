@@ -1,7 +1,7 @@
 // The aerial image's mesh (ADR 33): its corners lie where the reader put them, seen from above.
 import { expect, test } from "bun:test";
 import { Texture } from "three";
-import { Aerial, aerialGeometry, type Corners } from "./aerial.ts";
+import { Aerial, aerialGeometry, type Corners } from "./src/scene/aerial.ts";
 
 // A square turned by the grid's convergence, as Wiesbaden's sample lies.
 const CORNERS: Corners = [
