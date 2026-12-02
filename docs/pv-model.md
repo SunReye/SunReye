@@ -75,8 +75,9 @@ Only the engine handle (ADR 30, `crates/pv-wasm`): `reserve` and `release` for t
 - `engine_results`: an instant (`latitude`, `longitude`, `unix`, `ghi`, `dni`, `dhi`, `temperature`, `wind`, optional `horizon`), answered by `Engine::results`.
 - `engine_year`: a `YearRun`, answered by `Engine::year`.
 - `engine_surround`: the neighbours, each an id, its faces and whether it is shown, hidden or deleted; a deleted one shades nothing.
+- `engine_maps`: a `MapRun` (`latitude`, `longitude`, `weather` as a year's run's, optional `horizon`), answered by `Engine::maps`: `{ok: {faces: [{id, origin, across, up, spacing, columns, rows, values: [byteOffset, count]}]}}`, each face's values `f32` after the header, NaN off the face.
 
-`@sunreye/scene` types them as `Engine.results`, `Engine.year` and `Engine.surround`. The WASM build answers within a relative 1e-8 of the native one: wasm32's `sin`, `exp` and `powf` are not glibc's to the last bit (`packages/pv-wasm/year.test.ts` against the native build's `fixtures/year.json`).
+`@sunreye/scene` types them as `Engine.results`, `Engine.year`, `Engine.maps` (each face's values a `Float32Array`) and `Engine.surround`. The WASM build answers within a relative 1e-8 of the native one: wasm32's `sin`, `exp` and `powf` are not glibc's to the last bit (`packages/pv-wasm/year.test.ts` against the native build's `fixtures/year.json`).
 
 ### Shading table
 
@@ -128,6 +129,17 @@ The split stays inside each hour, so the months picked are the same.
 - An optimized module keeps its shade to itself: only its own peak drops.
 
 Per sun, `Casters` prepares each occluder once: a triangle's ray-dependent terms, and a bounding ball. Per module, it keeps only casters that could shade it: not behind it along the ray, not beside its rays, not on or behind its own plane. The bounds are conservative, so every sample meets the same casters as an exhaustive test.
+
+## Irradiance maps
+
+Each roof face's year of light in kWh/m² on a grid of samples (ADR 37, `map.rs`, `shade/sheet.rs`, `crates/scene/src/maps.rs`).
+
+- The grid lies in the face's plane, its columns along the eave and its rows up the slope, 0.5 m square, over the overhang; a fixed face is a face too. A sample whose middle lies off the face, seen from above, is empty. Each sample is read 2 cm off the face, as a module is.
+- The year is binned once per plane: each step's beam and circumsolar light by the node of the shading table's grid nearest its sun, where the horizon leaves the sun; the isotropic sky and the ground's light summed whole. A sample's irradiation is the beam of the nodes whose sun reaches it, the isotropic sky by its sky view, and the ground's light: what the year's run's light is on a substring there before the glass (the `diffuse_shading` stage). Where a step's horizon band takes more than the sky gives, the run floors its sky diffuse at nothing; the floor's share is added to every sample, so an unshaded sample reads the run's light exactly, horizon included (`irradiance_maps::an_unshaded_faces_map_reads_the_years_run_irradiation_on_its_plane`).
+- A sample's sky view is its plane's over the grid, each node it is shaded at closed whole. A node behind the plane closes nothing, as the shading table shades no module there.
+- Each node's shaded samples are found by the test a module's sample takes. Which samples are tested is found from the casters' shadows: a caster's part in front of the plane is cast along the ray onto it, and only the samples in the cells its shadow covers are tested; where the sun grazes the plane (cosine under 0.1) the samples are laid out square to the ray and the caster's outline finds them. Both are exact: the maps equal testing every sample against every caster, to the bit (`map::a_maps_points_found_by_shadow_read_as_tested_against_every_caster`).
+- These bounds use unfused arithmetic: wasm32 has no fused multiply-add, and `f64::mul_add` there is a call into software. That halved the maps' time in WASM. A module's test, shared with the year's run, still fuses.
+- A scene whose faces would take over 10,000 samples is coarsened alike: every face takes one wider spacing, the narrowest that keeps the scene within the cap.
 
 ## Validation
 

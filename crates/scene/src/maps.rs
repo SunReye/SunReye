@@ -18,7 +18,7 @@ use crate::{Code, Id, Refusal};
 /// Metres between a map's samples, where the scene stays within `CAP`.
 pub const SPACING: f64 = 0.5;
 /// The most samples on faces a scene's maps take: past it every map is coarsened alike.
-pub const CAP: usize = 20_000;
+pub const CAP: usize = 10_000;
 
 /// What the maps are run under: where the plant stands, the weather at a fixed step and the far
 /// horizon, as a year's run is given them.
