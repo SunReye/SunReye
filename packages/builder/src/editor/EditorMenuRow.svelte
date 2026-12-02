@@ -1,7 +1,7 @@
 <!--
   One row of the context menu (ADR 31 *The menu*, #1016): an icon, a word and its key, or a tick
-  where it is the mode in force or a ticked choice; the reason under it where it cannot be done
-  here. Chosen, it asks the editor, which closes the menu where the step is taken.
+  where it is the mode in force or a ticked choice, lit where Enter takes it; the reason under it
+  where it cannot be done here. Chosen, it asks the editor, which closes the menu where the step is taken.
 -->
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
@@ -40,7 +40,12 @@
   variant={action === "delete" || action === "clearFace" ? "destructive" : "default"}
   disabled={why !== undefined}
   aria-current={ticked ? "true" : undefined}
-  class="min-h-7 flex-wrap gap-x-2 gap-y-0 px-2 py-0.5 text-[12.5px] touch:min-h-10.5"
+  data-enter={item.enter === true ? "" : undefined}
+  class={[
+    "min-h-7 flex-wrap gap-x-2 gap-y-0 px-2 py-0.5 text-[12.5px] touch:min-h-10.5",
+    // The action Enter takes, in a mode's own menu.
+    item.enter === true && "bg-accent",
+  ]}
   onSelect={(event) => {
     // The controller closes the menu where the step is taken; a refused one leaves it open.
     event.preventDefault();

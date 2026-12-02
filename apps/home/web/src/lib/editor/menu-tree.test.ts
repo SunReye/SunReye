@@ -110,6 +110,12 @@ test("a module's optimizer and micro-inverter types each stand in a submenu, bet
   ]);
 });
 
+test("Roof from lines' menu groups what a line is before the roof", () => {
+  expect(
+    outline([{ action: "makeRoof", enter: true }, { action: "step" }, { action: "eave" }]),
+  ).toEqual([["step", "eave"], ["makeRoof"]]);
+});
+
 test("a menu with no rows has no groups", () => {
   expect(treeOf([])).toEqual([]);
 });

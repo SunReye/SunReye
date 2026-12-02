@@ -28,6 +28,10 @@ export type Entry =
     };
 
 const TRANSFORMS: ReadonlySet<Choice> = new Set(["move", "rotate", "resize", "editShape"]);
+
+/** What an outer line of Roof from lines is. */
+const MARKS: ReadonlySet<Choice> = new Set(["eave", "gable", "step"]);
+
 const ENDING: readonly Choice[] = ["duplicate", "delete", "clearFace"];
 
 /** The submenu each row that stands in one by name stands in. */
@@ -77,9 +81,9 @@ function subOf(action: Choice, wall: boolean): SubId | undefined {
   return undefined;
 }
 
-/** The order of the groups: a roof face's view, transforms, own actions, submenus of what is added, the drawing tools,
+/** The order of the groups: a roof face's view, transforms, the marks of a line, own actions, submenus of what is added, the drawing tools,
  * the view, and Duplicate and Delete. */
-const ORDER = ["face", "transform", "own", "adds", "draw", "view", "ending"] as const;
+const ORDER = ["face", "transform", "marks", "own", "adds", "draw", "view", "ending"] as const;
 
 type Slot = (typeof ORDER)[number];
 
@@ -87,6 +91,8 @@ function slotOf(action: Choice, sub: SubId | undefined): Slot {
   if (TRANSFORMS.has(action)) return "transform";
 
   if (ENDING.includes(action)) return "ending";
+
+  if (MARKS.has(action)) return "marks";
 
   if (sub === "draw") return "draw";
 

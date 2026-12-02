@@ -20,6 +20,8 @@ const LABELS = {
   alignView: m.editor_menu_align_view,
   roofView: m.editor_menu_roof_view,
   insertPoint: m.editor_menu_insert_point,
+  eave: m.editor_label_eave,
+  gable: m.editor_line_gable,
   step: m.editor_menu_step,
   makeRoof: m.editor_menu_make_roof,
   "add.window": OPENING_WORDS.window,

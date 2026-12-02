@@ -60,6 +60,8 @@ export type Choice =
   | FaceModuling
   | WireAction
   | DeviceAction
+  | "eave"
+  | "gable"
   | "step"
   | "makeRoof"
   | DrawingMode;
@@ -73,6 +75,8 @@ export interface Item {
   readonly name?: string;
   /** A choice that is the current one, in a submenu that ticks it (ADR 21). */
   readonly ticked?: true;
+  /** The action Enter takes, in a mode's own menu. */
+  readonly enter?: true;
 }
 
 /** Open beside the pointer. */
@@ -147,11 +151,14 @@ const TAKES: Record<Verb, readonly Kind[]> = {
   properties: [],
 };
 
+/** What Roof from lines asks: an outer line made an eave, a gable end or a step, and the roof. */
+const LINE_ACTIONS: ReadonlySet<string> = new Set(["eave", "gable", "step", "makeRoof"]);
+
 /** Whether `action` is offered where `modes` are and `pickable` is let pick: a mode the filter
  * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
  * moved, which of Home's filters only Dach does (ADR 31). */
 export function offered(
-  action: Mode | Verb | "insertPoint" | "step" | "makeRoof",
+  action: Mode | Verb | "insertPoint" | "eave" | "gable" | "step" | "makeRoof",
   modes: readonly Mode[],
   pickable: readonly Kind[],
 ): boolean {
@@ -161,7 +168,7 @@ export function offered(
   if (action === "insertPoint") return modes.includes("editShape");
 
   // Roof from lines marks a step and makes the roof of the lines it picked.
-  if (action === "step" || action === "makeRoof") return modes.includes("roofFromLines");
+  if (LINE_ACTIONS.has(action)) return modes.includes("roofFromLines");
 
   if (action !== "duplicate") return modes.includes(action);
 
