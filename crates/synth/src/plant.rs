@@ -284,7 +284,7 @@ pub async fn register(
         layouts: layouts.clone(),
         devices,
         changes: Changes::new(database.clone()),
-        site: SiteContext::new(location.clone()),
+        site: SiteContext::new(location.clone(), Arc::new(Offline), data_dir.join("site")),
         location,
         typical: TypicalYears::open(database.clone()),
         spot: SpotZone::open(database.clone())

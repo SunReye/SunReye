@@ -18,7 +18,7 @@
   <div class="flex flex-col gap-3 px-4 pb-1">
     <SiteLoad load={site.load} />
     {#if site.optedIn}
-      <SiteOn {core} {position} {onchange} />
+      <SiteOn {core} {site} {position} {onchange} />
     {:else}
       <SiteOff {core} {site} {position} {onchange} />
     {/if}

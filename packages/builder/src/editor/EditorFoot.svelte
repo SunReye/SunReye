@@ -67,6 +67,7 @@
     {/if}
     <DateField
       variant="compact"
+      canvas
       class="ml-auto"
       label={m.editor_applies_from()}
       value={view.day}

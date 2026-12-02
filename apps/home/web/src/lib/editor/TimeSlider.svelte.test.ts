@@ -48,6 +48,20 @@ test("the bar shows the day, the time and where the production comes from; the s
   expect(asked.at(-1)).toEqual({ day: "2026-06-21", minutes: 735 });
 });
 
+test("the time slider's calendar is a canvas chip: it does not blur the canvas", async () => {
+  const { shown } = rendered(NOON);
+
+  await shown;
+  await page.getByRole("button", { name: /^Datum:/u }).click();
+  await expect.element(page.getByRole("grid")).toBeVisible();
+
+  const calendar = document.querySelector('[data-slot="popover-content"]');
+
+  if (calendar === null) throw new Error("the overlay is not open");
+
+  expect(getComputedStyle(calendar).backdropFilter).toBe("none");
+});
+
 test("Tag and Jahr play, and the one playing stops", async () => {
   const { asked, shown } = rendered(NOON);
 

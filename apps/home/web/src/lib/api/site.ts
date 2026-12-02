@@ -16,6 +16,9 @@ export interface Sites {
   optInSite(position: Readonly<components["schemas"]["Location"]>): Promise<Site | Problem>;
   /** Opts out: the core rounds the location again, stops a running load and deletes the image. */
   optOutSite(): Promise<Site | Problem>;
+  /** Fetches the image again for the position held; the stored one is replaced only if that
+   * succeeds. Admin only. */
+  reloadSite(): Promise<Site | Problem>;
   /** "My house is here": a place of the scene, in metres, becomes the exact position and the site
    * is loaded again. */
   recentreSite(place: Readonly<components["schemas"]["Place"]>): Promise<Site | Problem>;
@@ -47,6 +50,11 @@ export function sites(client: Client): Sites {
       const { data, error, response } = await client.POST("/api/v1/site/recentre", {
         body: place,
       });
+
+      return data ?? refusal(error, response.status);
+    },
+    reloadSite: async () => {
+      const { data, error, response } = await client.POST("/api/v1/site/reload");
 
       return data ?? refusal(error, response.status);
     },

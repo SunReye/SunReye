@@ -97,6 +97,7 @@ const ROUTES: &[(Method, &str, Access)] = &[
     (Method::PUT, "/api/v1/site", Admin),
     (Method::DELETE, "/api/v1/site", Admin),
     (Method::POST, "/api/v1/site/recentre", Admin),
+    (Method::POST, "/api/v1/site/reload", Admin),
     // Every role sees a loaded site (ADR 33).
     (Method::GET, "/api/v1/site/aerial", Read),
     (Method::GET, "/api/v1/site/aerial/frame", Read),
