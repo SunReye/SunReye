@@ -164,7 +164,7 @@ impl Weights {
 /// tilted `tilt` and a direction whose azimuth is `across` (its cosine) from the plane's.
 fn cosine_weight(tilt: f64, across: f64, low: f64, high: f64) -> f64 {
     let (top, bottom) = (high.sin(), low.sin());
-    let up = top.mul_add(top, -bottom * bottom) / 2.0;
+    let up = (top * top - bottom * bottom) / 2.0;
     let level = (high - low) / 2.0 + ((2.0 * high).sin() - (2.0 * low).sin()) / 4.0;
-    tilt.cos().mul_add(up, tilt.sin() * across * level)
+    tilt.cos() * up + tilt.sin() * across * level
 }

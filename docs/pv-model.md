@@ -147,7 +147,7 @@ Each roof face's year of light in kWh/m² on a grid of samples (ADR 37, `map.rs`
 - The year is binned once per plane: each step's beam and circumsolar light by the node of the shading table's grid nearest its sun, where the horizon leaves the sun; the isotropic sky and the ground's light summed whole. A sample's irradiation is the beam of the nodes whose sun reaches it, the isotropic sky by its sky view, and the ground's light: what the year's run's light is on a substring there before the glass (the `diffuse_shading` stage). Where a step's horizon band takes more than the sky gives, the run floors its sky diffuse at nothing; the floor's share is added to every sample, so an unshaded sample reads the run's light exactly, horizon included (`irradiance_maps::an_unshaded_faces_map_reads_the_years_run_irradiation_on_its_plane`).
 - A sample's sky view is its plane's over the grid, each node it is shaded at closed whole. A node behind the plane closes nothing, as the shading table shades no module there.
 - Each node's shaded samples are found by the test a module's sample takes. Which samples are tested is found from the casters' shadows: a caster's part in front of the plane is cast along the ray onto it, and only the samples in the cells its shadow covers are tested; where the sun grazes the plane (cosine under 0.1) the samples are laid out square to the ray and the caster's outline finds them. Both are exact: the maps equal testing every sample against every caster, to the bit (`map::a_maps_points_found_by_shadow_read_as_tested_against_every_caster`).
-- These bounds use unfused arithmetic: wasm32 has no fused multiply-add, and `f64::mul_add` there is a call into software. That halved the maps' time in WASM. A module's test, shared with the year's run, still fuses.
+- These bounds, as all of `pv`, use unfused arithmetic: wasm32 has no fused multiply-add, and `f64::mul_add` there is a call into software (below, *Cost*).
 - A scene whose faces would take over 10,000 samples is coarsened alike: every face takes one wider spacing, the narrowest that keeps the scene within the cap.
 
 ## Validation
@@ -190,13 +190,11 @@ What the cost is made of:
 
 - **The operating point is diode solves.** Each power tried at a voltage inverts every string's curve, each inversion solves every group's diode a few times, and each solve is a few Newton steps with one exponential.
 - **Allocation is negligible:** under 100 per instant, on either libc.
-- **`mul_add` is a libm call where the target's baseline has no FMA:** x86-64 and WASM. glibc dispatches to the instruction at run time; musl computes it in software. arm64 has FMA in its baseline. A diode's voltage, the innermost loop, therefore uses plain arithmetic. The vector helpers shade uses still call `mul_add`, which is musl's remaining gap.
+- **`mul_add` is a libm call where the target's baseline has no FMA:** x86-64 and WASM. glibc dispatches to the instruction at run time; musl computes it in software. arm64 has FMA in its baseline. So `pv` uses none (#998): plain arithmetic everywhere, the same bits in the core and the browser. That took a clear quarter-hour year on the profile's plant in WASM from 38.2 s to 32.5 s, its maps from 0.32 s to 0.10 s, and its trace natively from 0.65 s to 0.22 s; the pvlib proofs keep their bounds.
 - **Shade is cheap only because of the bounds** above: without them it is 46 modules × 81 samples × 39 occluders.
 
 Not done, each needing a decision:
 
-- **FMA in the amd64 image.** Closes the rest of the musl gap. The image would then die on a CPU without FMA: anything before Haswell, and the Atom-class Celerons. ADR 2.
-- **Plain arithmetic in the vector helpers.** `dot`, `cross` and `offset` also place the scene's geometry, where a changed last digit can reach tests that compare coordinates exactly.
 - **A coarser peak.** Golden section refines voltage to 1e-13, about 60 steps per peak and a third of the operating point, though the flat peak fixes voltage only to about 1e-8. So do the 128 samples per curve. Both trade accuracy against pvlib.
 
 ## The core's forecast issue

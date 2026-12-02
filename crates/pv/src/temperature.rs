@@ -10,8 +10,8 @@ const NOCT: f64 = 45.0;
 #[must_use]
 pub fn cell_temperature(poa_global: f64, air: f64, wind: Option<f64>) -> f64 {
     let rise = wind.map_or((NOCT - 20.0) / 800.0, |wind| {
-        1.0 / FAIMAN_U1.mul_add(wind, FAIMAN_U0)
+        1.0 / (FAIMAN_U1 * wind + FAIMAN_U0)
     });
 
-    poa_global.mul_add(rise, air)
+    poa_global * rise + air
 }

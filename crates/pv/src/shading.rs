@@ -253,7 +253,7 @@ pub fn sun_at(node: usize) -> Sun {
     let (up, round) = (node / AZIMUTHS, node % AZIMUTHS);
     let step = f64::from(STEP);
     Sun {
-        zenith: step.mul_add(-(up as f64), 90.0),
-        azimuth: step.mul_add(round as f64, -180.0),
+        zenith: (step * (-(up as f64)) + 90.0),
+        azimuth: (step * (round as f64) - 180.0),
     }
 }

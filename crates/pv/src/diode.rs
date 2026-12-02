@@ -34,10 +34,8 @@ pub fn fit(module: &ModuleType) -> Option<Diode> {
     let datasheet = Datasheet::from(module);
     let seed = IDEALITY_SEED * BOLTZMANN * STC_KELVIN * module.voc / CELL_VOC;
     let saturation = module.isc * (-module.voc / seed).exp();
-    let series = seed.mul_add(
-        ((module.isc - module.imp) / saturation).ln_1p(),
-        -module.vmp,
-    ) / module.imp;
+    let series =
+        (seed * ((module.isc - module.imp) / saturation).ln_1p() - module.vmp) / module.imp;
     let mut x = [series, 100.0f64.ln(), seed];
     let mut error = norm(datasheet.residuals(x)?);
     for _ in 0..200 {
@@ -48,9 +46,9 @@ pub fn fit(module: &ModuleType) -> Option<Diode> {
         let mut scale = 1.0f64;
         loop {
             let next = [
-                scale.mul_add(-step[0], x[0]),
-                scale.mul_add(-step[1], x[1]),
-                scale.mul_add(-step[2], x[2]),
+                scale * -step[0] + x[0],
+                scale * -step[1] + x[1],
+                scale * -step[2] + x[2],
             ];
             match datasheet.residuals(next) {
                 Some(r) if norm(r) < error => {
@@ -94,10 +92,10 @@ impl Datasheet {
     /// circuit fix the photocurrent and the saturation current.
     fn diode(&self, [series, log_shunt, ideality]: [f64; 3]) -> Option<Diode> {
         let shunt = log_shunt.exp();
-        let saturation = self.isc.mul_add(1.0 + series / shunt, -self.voc / shunt)
+        let saturation = (self.isc * (1.0 + series / shunt) - self.voc / shunt)
             / ((self.voc / ideality).exp_m1() - (self.isc * series / ideality).exp_m1());
         let diode = Diode {
-            photocurrent: saturation.mul_add((self.voc / ideality).exp_m1(), self.voc / shunt),
+            photocurrent: (saturation * (self.voc / ideality).exp_m1() + self.voc / shunt),
             saturation_current: saturation,
             series_resistance: series,
             shunt_resistance: shunt,
@@ -117,18 +115,18 @@ impl Datasheet {
             d.shunt_resistance,
             d.ideality,
         );
-        let mp = self.imp.mul_add(rs, self.vmp);
-        let at_mp = io.mul_add(-(mp / a).exp_m1(), il) - mp / rsh - self.imp;
+        let mp = self.imp * rs + self.vmp;
+        let at_mp = (io * -(mp / a).exp_m1() + il) - mp / rsh - self.imp;
         let growth = (mp / a).exp();
         let slope = self.imp
-            - self.vmp * (io / a).mul_add(growth, 1.0 / rsh)
-                / (io * rs / a).mul_add(growth, 1.0 + rs / rsh);
+            - self.vmp * ((io / a) * growth + 1.0 / rsh)
+                / ((io * rs / a) * growth + (1.0 + rs / rsh));
         let warm = STC_KELVIN + 2.0;
-        let voc = 2.0f64.mul_add(self.beta_voc, self.voc);
+        let voc = 2.0f64 * self.beta_voc + self.voc;
         let a2 = a * warm / STC_KELVIN;
-        let il2 = 2.0f64.mul_add(self.alpha_sc, il);
+        let il2 = 2.0f64 * self.alpha_sc + il;
         let io2 = io * saturation_drift(warm);
-        let open = io2.mul_add((voc / a2).exp_m1(), voc / rsh) - il2;
+        let open = (io2 * (voc / a2).exp_m1() + voc / rsh) - il2;
         let r = [at_mp, slope, open];
         r.iter().all(|v| v.is_finite()).then_some(r)
     }
@@ -178,15 +176,12 @@ fn solve(matrix: [[f64; 3]; 3], rhs: [f64; 3]) -> Option<[f64; 3]> {
     reason = "a matrix's cells, as textbooks name them"
 )]
 fn determinant([[a, b, c], [d, e, f], [g, h, i]]: [[f64; 3]; 3]) -> f64 {
-    c.mul_add(
-        d.mul_add(h, -e * g),
-        a.mul_add(e.mul_add(i, -f * h), -b * d.mul_add(i, -f * g)),
-    )
+    c * (d * h - e * g) + (a * (e * i - f * h) - b * (d * i - f * g))
 }
 
 /// How the saturation current grows from standard test conditions to `kelvin`.
 fn saturation_drift(kelvin: f64) -> f64 {
-    let gap = BAND_GAP * BAND_GAP_DRIFT.mul_add(kelvin - STC_KELVIN, 1.0);
+    let gap = BAND_GAP * (BAND_GAP_DRIFT * (kelvin - STC_KELVIN) + 1.0);
     (kelvin / STC_KELVIN).powi(3)
         * (BAND_GAP / (BOLTZMANN * STC_KELVIN) - gap / (BOLTZMANN * kelvin)).exp()
 }
@@ -210,7 +205,7 @@ impl Diode {
         let parts = f64::from(substrings);
         Some(Self {
             photocurrent: effective / STC_IRRADIANCE
-                * alpha_sc.mul_add(kelvin - STC_KELVIN, self.photocurrent),
+                * (alpha_sc * (kelvin - STC_KELVIN) + self.photocurrent),
             saturation_current: self.saturation_current * saturation_drift(kelvin),
             series_resistance: self.series_resistance / parts,
             shunt_resistance: self.shunt_resistance * STC_IRRADIANCE / effective / parts,
@@ -220,11 +215,6 @@ impl Diode {
 
     /// The voltage at `current`, held at the bypass diode's drop below zero.
     #[must_use]
-    #[expect(
-        clippy::suboptimal_flops,
-        reason = "the model's innermost loop: where the target's baseline has no FMA (x86-64, \
-                  WASM) each mul_add is a call into libm"
-    )]
     pub fn voltage(&self, current: f64) -> f64 {
         let (il, io, a) = (self.photocurrent, self.saturation_current, self.ideality);
         let conductance = 1.0 / self.shunt_resistance;

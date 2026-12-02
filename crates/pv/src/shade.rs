@@ -272,8 +272,8 @@ impl Caster {
     fn reaches(&self, face: &Face, ray: Point) -> bool {
         let to = sub(self.centre, face.centre);
         let along = dot(to, ray);
-        let apart = (self.radius + face.reach).mul_add(1.0 + SLACK, SLACK);
-        if along < -apart || along.mul_add(-along, dot(to, to)) > apart * apart {
+        let apart = (self.radius + face.reach) * (1.0 + SLACK) + SLACK;
+        if along < -apart || along * -along + dot(to, to) > apart * apart {
             return false;
         }
         let facing = dot(face.normal, ray);
@@ -302,7 +302,7 @@ impl Caster {
             Shape::Sphere { radius } => {
                 let to = sub(origin, self.centre);
                 let b = dot(ray, to);
-                let discriminant = b.mul_add(b, radius.mul_add(radius, -dot(to, to)));
+                let discriminant = b * b + (radius * radius - dot(to, to));
                 discriminant >= 0.0 && discriminant.sqrt() - b > CLEARANCE
             }
             Shape::Cylinder {
@@ -323,7 +323,7 @@ impl Caster {
 /// each one's weight: edge to edge, so a shadow on a substring's edge takes its beam (#889).
 fn samples(module: &ModuleType, parts: u8, part: u8) -> impl Iterator<Item = (f64, f64, u8)> + '_ {
     let strip = module.width / f64::from(parts);
-    let start = strip.mul_add(f64::from(part), -module.width / 2.0);
+    let start = strip * f64::from(part) - module.width / 2.0;
     // The trapezoid rule's weights: the end points count half.
     let spread = |k: u32, n: u32, length: f64| {
         let at = length * f64::from(k) / f64::from(n - 1);
@@ -355,7 +355,7 @@ fn direction(sun: Sun) -> Point {
 pub const fn offset(p: Point, along: Point, by: f64) -> Point {
     let [x, y, z] = p;
     let [dx, dy, dz] = along;
-    [by.mul_add(dx, x), by.mul_add(dy, y), by.mul_add(dz, z)]
+    [by * dx + x, by * dy + y, by * dz + z]
 }
 
 pub fn sub(a: Point, b: Point) -> Point {
@@ -363,14 +363,14 @@ pub fn sub(a: Point, b: Point) -> Point {
 }
 
 pub fn dot(a: Point, b: Point) -> f64 {
-    a[0].mul_add(b[0], a[1].mul_add(b[1], a[2] * b[2]))
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 pub fn cross(a: Point, b: Point) -> Point {
     [
-        a[1].mul_add(b[2], -a[2] * b[1]),
-        a[2].mul_add(b[0], -a[0] * b[2]),
-        a[0].mul_add(b[1], -a[1] * b[0]),
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
     ]
 }
 
@@ -437,10 +437,10 @@ fn cone(origin: Point, ray: Point, radius: f64, height: f64) -> bool {
     // …where it lies inside the double cone x² + y² ≤ k²(h − z)², which below the apex is this
     // one: f(t) = at² + 2bt + c ≤ 0.
     let (kk, rest) = ((radius / height).powi(2), height - oz);
-    let a = (-kk * dz).mul_add(dz, dx.mul_add(dx, dy * dy));
-    let b = (kk * rest).mul_add(dz, ox.mul_add(dx, oy * dy));
-    let c = (-kk * rest).mul_add(rest, ox.mul_add(ox, oy * oy));
-    let inside = |t: f64| a.mul_add(t, 2.0 * b).mul_add(t, c) <= 0.0;
+    let a = (-kk * dz) * dz + (dx * dx + dy * dy);
+    let b = (kk * rest) * dz + (ox * dx + oy * dy);
+    let c = (-kk * rest) * rest + (ox * ox + oy * oy);
+    let inside = |t: f64| (a * t + 2.0 * b) * t + c <= 0.0;
     let vertex = -b / a;
     inside(enter)
         || inside(leave)
@@ -452,16 +452,20 @@ fn cylinder(origin: Point, ray: Point, radius: f64, height: f64) -> bool {
     let [ox, oy, oz] = origin;
     let [dx, dy, dz] = ray;
     // The stretch of the ray inside the infinite cylinder…
-    let a = dx.mul_add(dx, dy * dy);
-    let b = ox.mul_add(dx, oy * dy);
-    let c = ox.mul_add(ox, oy.mul_add(oy, -radius * radius));
+    let a = dx * dx + dy * dy;
+    let b = ox * dx + oy * dy;
+    let c = ox * ox + (oy * oy - radius * radius);
     let (mut enter, mut leave) = if a < 1e-12 {
         if c > 0.0 {
             return false;
         }
         (f64::NEG_INFINITY, f64::INFINITY)
     } else {
-        let discriminant = b.mul_add(b, -a * c);
+        #[expect(
+            clippy::suspicious_operation_groupings,
+            reason = "the quadratic's discriminant, b² − ac with b halved"
+        )]
+        let discriminant = b * b - a * c;
         if discriminant < 0.0 {
             return false;
         }

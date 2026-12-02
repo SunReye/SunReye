@@ -2,6 +2,12 @@
 //!
 //! Angles are in degrees. Azimuths follow ADR 17: 0 = south, −90 = east, 90 = west.
 
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply-add is a call into software on wasm32 and on x86-64's baseline, so \
+              the model is written without one, the same in the core and the browser"
+)]
+
 mod ac_circuit;
 mod cautious;
 mod chain;
@@ -66,7 +72,7 @@ pub const COLD: f64 = -10.0;
 #[must_use]
 pub fn open_circuit_voltage(module: &ModuleType, modules: u16, temperature: f64) -> f64 {
     let per_module =
-        module.voc * (module.voltage_coefficient / 100.0).mul_add(temperature - 25.0, 1.0);
+        module.voc * ((module.voltage_coefficient / 100.0) * (temperature - 25.0) + 1.0);
     per_module * f64::from(modules)
 }
 
