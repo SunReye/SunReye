@@ -712,7 +712,7 @@ pub struct Shared {
 /// leaves it within 1e-15.
 fn peak_power(circuit: &Diode) -> f64 {
     let power = |i: f64| i * circuit.voltage(i);
-    power(golden_within(&power, 0.0, circuit.photocurrent, 1e-8)).max(0.0)
+    brent(&power, (0.0, circuit.photocurrent), 1e-8).1.max(0.0)
 }
 
 /// The cell temperature of standard test conditions, in °C.
@@ -794,7 +794,7 @@ fn samples(top: f64) -> Vec<f64> {
 }
 
 /// Where `f` peaks among ascending `points` admitted by `admit`, each local peak refined by
-/// golden section between its neighbours to `tolerance` of where it lies, relative. Ties go to
+/// Brent's method between its neighbours to `tolerance` of where it lies, relative. Ties go to
 /// the first point.
 pub fn peak(
     points: &[f64],
@@ -823,8 +823,7 @@ pub fn peak(
             .copied()
             .unwrap_or(x);
         let high = points.get(k + 1).copied().unwrap_or(x);
-        let refined = golden(f, (low, high), tolerance);
-        let at_refined = f(refined);
+        let (refined, at_refined) = brent(f, (low, high), tolerance);
         let (x, y) = if at_refined > y * (1.0 + TIE) {
             (refined, at_refined)
         } else {
@@ -837,34 +836,132 @@ pub fn peak(
     best.0
 }
 
-/// The maximum of a unimodal `f` on `[low, high]`, to `tolerance` of where it lies.
-fn golden(f: &impl Fn(f64) -> f64, (low, high): (f64, f64), tolerance: f64) -> f64 {
-    golden_within(f, low, high, tolerance)
-}
-
-/// The same to within `tolerance` of the current, relative.
-fn golden_within(f: &impl Fn(f64) -> f64, mut low: f64, mut high: f64, tolerance: f64) -> f64 {
-    let ratio = (5.0f64.sqrt() - 1.0) / 2.0;
-    let mut a = high - ratio * (high - low);
-    let mut b = ratio * (high - low) + low;
-    let (mut fa, mut fb) = (f(a), f(b));
+/// The maximum of `f` on `[low, high]` and its value there, to `tolerance` of the larger end,
+/// relative, by Brent's method: a parabola through its best three points where it falls well
+/// inside, golden section where not. A smooth peak takes some ten evaluations where golden section
+/// alone takes thirty; at a kink it closes in as golden section does.
+fn brent(f: &impl Fn(f64) -> f64, (low, high): (f64, f64), tolerance: f64) -> (f64, f64) {
+    let first = low + GOLDEN * (high - low);
+    let mut search = Brent {
+        low,
+        high,
+        near: tolerance * high.abs().max(1.0) / 4.0,
+        best: (first, f(first)),
+        second: (first, f64::NAN),
+        third: (first, f64::NAN),
+        moved: 0.0,
+        before: 0.0,
+    };
+    search.second.1 = search.best.1;
+    search.third.1 = search.best.1;
     for _ in 0..100 {
-        if (high - low).abs() <= tolerance * high.abs().max(1.0) {
+        let middle = f64::midpoint(search.low, search.high);
+        let best = search.best.0;
+        if (best - middle).abs() <= 2.0 * search.near - (search.high - search.low) / 2.0 {
             break;
         }
-        if fa < fb {
-            low = a;
-            a = b;
-            fa = fb;
-            b = ratio * (high - low) + low;
-            fb = f(b);
+        let step = search.step(middle);
+        let next = best
+            + if step.abs() >= search.near {
+                step
+            } else {
+                search.near.copysign(step)
+            };
+        search.take((next, f(next)));
+    }
+    search.best
+}
+
+/// (3 − √5) / 2: golden section's step, of the larger part.
+const GOLDEN: f64 = 0.381_966_011_250_105_1;
+
+/// Brent's search for a maximum: its bracket, how near it seeks, its best three points with their
+/// values, and its last two steps.
+struct Brent {
+    low: f64,
+    high: f64,
+    near: f64,
+    best: (f64, f64),
+    second: (f64, f64),
+    third: (f64, f64),
+    moved: f64,
+    before: f64,
+}
+
+impl Brent {
+    /// Its next step from the best point: to the vertex of the parabola through its three best
+    /// points where that lies inside and the steps shrink, else golden section into the larger
+    /// part of the bracket about `middle`.
+    fn step(&mut self, middle: f64) -> f64 {
+        let step = self.vertex(middle).unwrap_or_else(|| {
+            self.moved = if self.best.0 >= middle {
+                self.low - self.best.0
+            } else {
+                self.high - self.best.0
+            };
+            GOLDEN * self.moved
+        });
+        self.before = self.moved;
+        self.moved = step;
+        step
+    }
+
+    #[expect(
+        clippy::many_single_char_names,
+        reason = "Brent's parabola, as the literature names it"
+    )]
+    fn vertex(&self, middle: f64) -> Option<f64> {
+        if self.before.abs() <= self.near {
+            return None;
+        }
+        let ((x, at_x), (w, at_w), (v, at_v)) = (self.best, self.second, self.third);
+        let r = (x - w) * (at_x - at_v);
+        let q = (x - v) * (at_x - at_w);
+        let p = (x - v) * q - (x - w) * r;
+        let q = 2.0 * (q - r);
+        // The vertex lies `p / q` from the best.
+        let (p, q) = if q > 0.0 { (-p, q) } else { (p, -q) };
+        let inside = p > q * (self.low - x) && p < q * (self.high - x);
+        if p.abs() >= (q * self.before / 2.0).abs() || !inside {
+            return None;
+        }
+        let to = x + p / q;
+        let at_an_end = to - self.low < 2.0 * self.near || self.high - to < 2.0 * self.near;
+        Some(if at_an_end {
+            self.near.copysign(middle - x)
         } else {
-            high = b;
-            b = a;
-            fb = fa;
-            a = high - ratio * (high - low);
-            fa = f(a);
+            p / q
+        })
+    }
+
+    /// Narrows its bracket by the point `next` and its value, and keeps its best three.
+    fn take(&mut self, (next, at_next): (f64, f64)) {
+        let (best, at_best) = self.best;
+        let same = |a: f64, b: f64| a.to_bits() == b.to_bits();
+        if at_next >= at_best {
+            if next >= best {
+                self.low = best;
+            } else {
+                self.high = best;
+            }
+            self.third = self.second;
+            self.second = self.best;
+            self.best = (next, at_next);
+            return;
+        }
+        if next < best {
+            self.low = next;
+        } else {
+            self.high = next;
+        }
+        if at_next >= self.second.1 || same(self.second.0, best) {
+            self.third = self.second;
+            self.second = (next, at_next);
+        } else if at_next >= self.third.1
+            || same(self.third.0, best)
+            || same(self.third.0, self.second.0)
+        {
+            self.third = (next, at_next);
         }
     }
-    f64::midpoint(low, high)
 }
