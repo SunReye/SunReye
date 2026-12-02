@@ -273,7 +273,26 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
   Before the unit's casters were found faster, the cap's cold year was 57.1, 31.4 and 14.9 s.
 - *What still grows with the Workers.* At the cap each further Worker adds 8.6 MiB of WASM memory, against 123 MiB before, and the renderer's peak 15 MiB, against 106. One engine read stage by stage at the cap: 1.1 MiB fresh, 3.7 MiB with the scene loaded, the same with the table handed, 9.1 MiB once the run is parsed and no month run (7.4 MiB on the profile's plant, from 1.7), 19.1 MiB after June. So a Worker's own 8 MiB are its engine's scene, 2.6 MiB, and the run, 5.4 MiB, whose year of weather each parses whole to run its months; the table is 0.27 MB of it. The units' kept years, some 100 MiB at the cap, are shared out by month and do not grow with the count. Page memory at the cap therefore still grows with the Worker count, by a fourteenth of what it did.
-- *Not built.* The run's weather handed to each Worker by its months alone, which would take most of that 5.4 MiB. The trace at the cap is still 32 s on one thread in WASM, divided by the Workers: 4.6 s at twelve.
+- *Not built here.* The run's weather handed to each Worker by its months alone, which takes most of that 5.4 MiB (#1010, below). The trace at the cap is still 32 s on one thread in WASM, divided by the Workers: 4.6 s at twelve.
+
+**(amended 2026-12-02, #1010)** *Each results Worker holds only its months' weather.*
+
+- *The cut.* The page cuts the run by UTC month into twelve texts (`results/months.ts`, `cut`): the run with that month's weather alone, each sample stamped as the whole run stamps it. A Worker is sent the texts of its own months, each again only where it changed, and its engine parses one month at a time. No engine call changed: a year's part already ran its month's samples alone and kept them under their own hash, so the parts, the merged year and what IndexedDB keeps are the same bytes. By test over 1, 2, 4 and 12 Workers on a year of many samples a month at a step no month is a whole number of (`apps/home/web/src/lib/results/cut.test.ts`), beside #1009's.
+- *Weather that is not cut.* Columns of unequal length, a step or start that is no whole second, or a field the cut does not know: every month is handed the run whole, so the engine reads or refuses it as before. A month whose samples other months part, in weather of more than a year, is handed all from its first to its last; the engine runs the month's alone. A month without a sample is a run of no weather.
+- *The instant's Worker* is sent no run: an instant is its own weather. The maps still take the year whole there: they bin it sample by sample in its order, so months binned apart would not add to the same bits, and it is one Worker whatever the count.
+- *Measured* as #1009's rows, on the tip with #1003, before → after:
+
+  | Plant, Workers | Cold year, s | WASM memory, MiB | Renderer peak, MiB |
+  | --- | --- | --- | --- |
+  | Profile, 2 | 1.82 → 1.63 | 32 → 23 | 227 → 208 |
+  | Profile, 4 | 1.32 → 0.89 | 45 → 27 | 248 → 216 |
+  | Profile, 12 | 0.87 → 0.48 | 101 → 43 | 333 → 252 |
+  | Cap, 2 | 30.3 → 28.1 | 140 → 135 | 340 → 350 |
+  | Cap, 4 | 17.3 → 16.0 | 157 → 146 | 405 → 378 |
+  | Cap, 12 | 10.6 → 8.0 | 217 → 192 | 507 → 446 |
+
+  A further Worker, from 2 to 12, adds 2.0 MiB of WASM memory on the profile's plant, from 6.9, and 5.7 MiB at the cap, from 7.7; of the renderer's peak 4.4 MiB, from 10.6, and 9.6 MiB, from 16.7. A changed DC cable over 2 Workers takes 0.11 s, from 0.26 s, though each month's text is now parsed for itself: every month's part used to build the whole year's samples to keep its own.
+- *What a Worker still holds,* one engine read stage by stage, handed the table and June's weather: on the profile's plant 3.0 MiB after its June, 0.9 MiB of it June's kept years (7.9 MiB before the cut); at the cap 16.7 MiB, 10.8 MiB of it June's kept years (19.1 MiB before). The cap's 5.9 MiB beside the years are the engine itself: 1.1 MiB fresh, 2.6 MiB its scene, 2.1 MiB its compiled plant with the table handed. So page memory at the cap still grows with the Worker count, by each Worker's engine; the run's weather no longer adds to it.
 
 ## Open
 
