@@ -76,7 +76,7 @@ export async function opened(
 
   opening.main.load(opening.plant);
 
-  const layers = new Layers(store, await buildOf(opening.wasm));
+  const layers = new Layers(store, buildOf(opening.wasm));
   const times: number[] = [];
 
   await session(workers, layers, opening);
