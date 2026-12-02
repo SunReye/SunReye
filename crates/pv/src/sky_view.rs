@@ -151,8 +151,7 @@ fn weights_of(
     if let Some(k) = planes.iter().position(|(known, _)| *known == plane) {
         return k;
     }
-    let open_above = |_, sun: Sun| horizon.map_or(0.0, |h| h.elevation(sun.azimuth));
-    planes.push((plane, Weights::of(plane, open_above)));
+    planes.push((plane, Weights::under(plane, horizon)));
     planes.len() - 1
 }
 
@@ -167,9 +166,9 @@ pub fn sky_view(plane: Plane, open_above: impl Fn(usize, Sun) -> f64) -> f64 {
 
 /// What each node adds to a plane's sky view.
 #[derive(Debug, Clone)]
-struct Weights {
+pub struct Weights {
     /// Each node's open part, by node.
-    open: Vec<f64>,
+    pub open: Vec<f64>,
     /// Their sum.
     sum: f64,
     /// The same under an open sky.
@@ -177,6 +176,13 @@ struct Weights {
 }
 
 impl Weights {
+    /// `plane`'s under `horizon`, as a plan's views lay them.
+    pub fn under(plane: Plane, horizon: Option<&Horizon>) -> Self {
+        Self::of(plane, |_, sun: Sun| {
+            horizon.map_or(0.0, |h| h.elevation(sun.azimuth))
+        })
+    }
+
     fn of(plane: Plane, open_above: impl Fn(usize, Sun) -> f64) -> Self {
         let (tilt, facing) = (plane.tilt.to_radians(), plane.azimuth);
         let half = f64::from(STEP) / 2.0;
@@ -207,7 +213,7 @@ impl Weights {
     }
 
     /// The view with `closed` of the open sum taken away.
-    fn view(&self, closed: f64) -> f64 {
+    pub fn view(&self, closed: f64) -> f64 {
         if self.whole > 0.0 {
             (self.sum - closed).max(0.0) / self.whole
         } else {
