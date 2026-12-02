@@ -345,7 +345,34 @@ fn the_table_is_traced_again_only_when_what_shading_reads_changes() {
     assert!(!traced(&mut engine, &winter()));
     // Onto an inverter without a type, which takes it on any input uncapped.
     apply(&mut engine, &set(18, "device", &json!(9))).unwrap();
-    assert!(!traced(&mut engine, &winter()));
+    let uncapped = year(&mut engine, &winter());
+    assert!(!uncapped.traced);
+    // Its profile's limits handed: a current limit under the string's at a winter noon.
+    let input = json!({
+        "maxCurrent": 2.0, "minVoltage": 80.0, "maxVoltage": 500.0, "startVoltage": 90.0
+    });
+    engine.hand(
+        serde_json::from_value(json!({"9": {"maxInputVoltage": 550.0, "inputs": [input]}}))
+            .unwrap(),
+    );
+    let capped = year(&mut engine, &winter());
+    assert!(!capped.traced);
+    let before = capped.strings[0].energy.total;
+    assert!(before < uncapped.strings[0].energy.total, "{capped:?}");
+    // The field's modules retyped to other electrics of the same size and bypass diodes.
+    let mut other = module_type("Other");
+    other["type"]["pmax"] = json!(420.0);
+    other["type"]["imp"] = json!(12.2);
+    other["type"]["isc"] = json!(13.3);
+    let retyped = apply(&mut engine, &other).unwrap().created[0].0;
+    apply(
+        &mut engine,
+        &json!({"op": "set", "ids": [14], "property": "moduleType", "value": retyped}),
+    )
+    .unwrap();
+    let after = year(&mut engine, &winter());
+    assert!(!after.traced);
+    assert!(after.strings[0].energy.total < before, "{after:?}");
     // An occluder added, moved or deleted, or a module moved, traces it again.
     let tower = apply(
         &mut engine,
