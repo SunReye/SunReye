@@ -154,6 +154,9 @@ const TAKES: Record<Verb, readonly Kind[]> = {
 /** What Roof from lines asks: an outer line made an eave, a gable end or a step, and the roof. */
 const LINE_ACTIONS: ReadonlySet<string> = new Set(["eave", "gable", "step", "makeRoof"]);
 
+const isLine = (action: string): action is "eave" | "gable" | "step" | "makeRoof" =>
+  LINE_ACTIONS.has(action);
+
 /** Whether `action` is offered where `modes` are and `pickable` is let pick: a mode the filter
  * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
  * moved, which of Home's filters only Dach does (ADR 31). */
@@ -168,7 +171,7 @@ export function offered(
   if (action === "insertPoint") return modes.includes("editShape");
 
   // Roof from lines marks a step and makes the roof of the lines it picked.
-  if (LINE_ACTIONS.has(action)) return modes.includes("roofFromLines");
+  if (isLine(action)) return modes.includes("roofFromLines");
 
   if (action !== "duplicate") return modes.includes(action);
 

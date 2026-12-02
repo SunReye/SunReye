@@ -62,7 +62,7 @@ test("in Select a finger held on empty ground offers the ready roofs, as a right
   later(HELD);
 
   expect(editor.view.selection).toEqual([]);
-  const offered = editor.view.menu?.items.map(({ action }) => action) ?? [];
+  const offered: string[] = editor.view.menu?.items.map(({ action }) => action) ?? [];
 
   expect(["roof.pultdach", "add.box", "line"].every((action) => offered.includes(action))).toBe(
     true,

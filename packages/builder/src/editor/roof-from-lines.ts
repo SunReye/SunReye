@@ -158,7 +158,9 @@ class RoofFromLines implements ChosenMode {
     return [
       ...(current === undefined
         ? []
-        : LINE_KINDS.map((action) => (action === current ? { action, ticked: true } : { action }))),
+        : LINE_KINDS.map((action): Item =>
+            action === current ? { action, ticked: true } : { action },
+          )),
       { action: "makeRoof", enter: true },
     ];
   }

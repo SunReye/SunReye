@@ -23,12 +23,10 @@ test("in Select a right click on empty ground offers the drawing tools on every 
 
     clickAt(editor, BARE, RIGHT);
 
-    const offered = editor.view.menu?.items.map(({ action }) => action) ?? [];
+    const offered: string[] = editor.view.menu?.items.map(({ action }) => action) ?? [];
+    const drawn = offered.filter((action) => DRAWINGS.includes(action));
 
-    expect([level, offered.filter((action) => DRAWINGS.includes(action))]).toEqual([
-      level,
-      DRAWINGS,
-    ]);
+    expect([level, drawn]).toEqual([level, [...DRAWINGS]]);
   }
 });
 
@@ -59,7 +57,7 @@ test("in Select a ready roof chosen from the empty ground's menu on Strings goes
 });
 
 test("in Select a host without levels keeps the ground's menu to what its filter offers", () => {
-  const { editor } = bench(twoHouses(), { levels: undefined });
+  const { editor } = bench(twoHouses(), { unlevelled: true });
 
   editor.filter("module");
   clickAt(editor, [-8, 0, 8], RIGHT);

@@ -138,7 +138,7 @@ export function bench(
     },
     store: storeAsking(asked),
     filters: HOME_FILTERS,
-    levels: HOME_LEVELS,
+    ...(opening.unlevelled !== true && { levels: HOME_LEVELS }),
     ...(document !== undefined && { document }),
     ...opening,
   });

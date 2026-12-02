@@ -13,7 +13,7 @@ test("in Select a right click on a roof face offers its roof view, fill, a row, 
 
   clickAt(editor, ON.roof, RIGHT);
 
-  const offered = editor.view.menu?.items.map(({ action }) => action) ?? [];
+  const offered: string[] = editor.view.menu?.items.map(({ action }) => action) ?? [];
 
   for (const action of [
     "roofView",
