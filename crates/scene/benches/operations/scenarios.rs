@@ -434,6 +434,73 @@ pub fn shaded() -> Result<Vec<Operation>, Error> {
         .collect()
 }
 
+/// The maps' roofs at rising sample counts (#997): a Satteldach this many metres wide.
+pub const MAP_WIDTHS: [u32; 6] = [10, 20, 40, 80, 160, 320];
+
+/// What stands a Satteldach `width` m wide and 10 m deep alone, its ridge 7 m up along x at
+/// z 5, with a chimney every 5 m along its south face, face 11: its samples rise with its width
+/// and so do its casters.
+///
+/// # Errors
+/// Where an operation does not read: never.
+pub fn map_roof(width: u32) -> Result<Vec<Operation>, Error> {
+    let roof = json!({
+        "op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": width, "depth": 10,
+        "eaveHeight": 3, "top": 7
+    });
+    let chimneys = (0..width / 5).map(|at| {
+        let x = f64::from(at).mul_add(5.0, 2.5);
+
+        json!({
+            "op": "add", "object": {"kind": "roofChimney"},
+            "place": {"part": 2, "face": 11, "centre": [x, 7.5]},
+        })
+    });
+
+    std::iter::once(roof)
+        .chain(chimneys)
+        .map(operation)
+        .collect()
+}
+
+/// The made-up hourly year of `pv`'s proof over Berlin, its first `hours`, as the maps' run: the
+/// WASM benchmark (`bun run bench:maps`) reads the same file.
+#[must_use]
+pub fn map_run(hours: usize) -> crate::MapRun {
+    let csv = include_str!("../../../pv/fixtures/proof-weather.csv");
+    let rows: Vec<Vec<f64>> = csv
+        .lines()
+        .skip(1)
+        .take(hours)
+        .map(|line| line.split(',').filter_map(|v| v.parse().ok()).collect())
+        .collect();
+    let column = |k: usize| -> Vec<f64> {
+        rows.iter()
+            .map(|row| row.get(k).copied().unwrap_or(0.0))
+            .collect()
+    };
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the file's first stamp, whole seconds"
+    )]
+    let start = column(0).first().copied().unwrap_or(0.0) as i64;
+
+    crate::MapRun {
+        latitude: 52.52,
+        longitude: 13.38,
+        weather: crate::Steps {
+            start,
+            step: 3600,
+            ghi: column(1),
+            dni: column(2),
+            dhi: column(3),
+            temperature: column(4),
+            wind: None,
+        },
+        horizon: None,
+    }
+}
+
 /// An operation's name on the wire. A new operation needs a scenario above with it.
 #[must_use]
 pub const fn name(operation: &Operation) -> &'static str {

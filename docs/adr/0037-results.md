@@ -46,10 +46,30 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 - *Speed.* Ceilings, on the profile's plant in WASM, measured by benchmark and never asserted in a test: a year's results within 5 s of a minimal edit (one occluder or module moved, one string rewired), within 0.5 s of a changed loss, cable or inverter type, a map within 2 s, a run with nothing kept within 10 s. They are ceilings, not targets: the owner wants results near real time, so any exact saving the profile shows is taken. The first ticket after the plant path profiles it and records where the time goes.
 - *Savings.* Exact ones first: like substrings share one solve (ADR 17), wherever the plant path's profile shows it does not yet; a run with nothing kept splits its months over Web Workers and adds them in calendar order, the same to the bit at any worker count. Then, only if solves still dominate the profile, a table of curves by irradiance and cell temperature may replace the diode solve: everywhere, core and browser alike, never beside the exact solve, and only while the pvlib proof keeps its bounds (ADR 17).
 
+**(amended 2026-12-02, #997)** The irradiance maps as built.
+
+- *The grid.* The rows rise from the face's eave; a sample's value is read at its middle, and one whose middle lies off the face is empty, so a face whose length is no whole number of samples leaves its last column or row partly empty. A fixed face takes a map as a roof face does. Samples are read 2 cm off the face, where a module is.
+- *Stage.* A sample's value is the year's run's light at the `diffuse_shading` stage: past the horizon and the scene, before the glass. An unshaded face's map equals the run's to 1e-9, horizon or none, by test.
+- *Answer.* `Engine::maps` and `engine_maps`: per face its id, origin (a corner of the grid on the face's plane), `across`, `up`, spacing, columns, rows, and `columns × rows` values, row by row from the eave, as `f32` after the JSON header, NaN where empty. A refusal of weather or a horizon of another shape is `invalid_number`, as a year's run's.
+- *Sample cap: 10,000 samples on faces.* Over it every face takes one wider spacing, the narrowest that keeps the scene within it, and nothing is refused. Measured (`bun run bench:maps` in WASM, `bun run bench:scene -- maps` natively; the proof's hourly year at Berlin, this host's i5-14500, median of five):
+
+  | Scene | Samples | WASM | Native |
+  |---|---:|---:|---:|
+  | The benchmark's large house, 16 faces | 1,372 | 0.90 s | 0.50 s |
+  | Satteldach 10 m, a chimney per 5 m | 588 | 0.13 s | 0.08 s |
+  | 20 m | 1,148 | 0.24 s | 0.14 s |
+  | 40 m | 2,268 | 0.44 s | 0.26 s |
+  | 80 m | 4,508 | 0.86 s | 0.49 s |
+  | 160 m | 8,988 | 1.67 s | 1.31 s |
+  | 320 m, coarsened | 9,480 | 2.75 s | 1.74 s |
+
+  The cap is where the roofs' samples cross the ceiling: about 0.19 ms a sample in WASM, so 10,000 samples take some 1.9 s. It bounds samples, not casters: every caster costs its share of every node, so the 320 m roof's 64 chimneys take it to 2.75 s at the cap. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant is built in `pv`'s own tests on face frames of its own, not as a scene the engine handle can load, so the large house stands in for it until the year's run's profile (#996) settles what the profile's plant is in WASM.
+- *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, natively 0.7 s to 0.5 s; see `docs/pv-model.md`).
+- *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, are #999's.
+
 ## Open
 
 - **Run time** (spec #911). The split of a year's run on the plant path, to be measured by its first profile.
-- **Sample cap** (spec #911). The map's sample cap, set by benchmark.
 
 ## Considered options
 

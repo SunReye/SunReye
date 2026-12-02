@@ -1,4 +1,9 @@
-//! Beam shade on a placed module's bypass-diode substrings (ADR 20).
+//! Beam shade on a placed module's bypass-diode substrings (ADR 20), and on a map's points
+//! (ADR 37).
+
+mod sheet;
+
+pub use sheet::{Outlines, Sheet};
 
 use crate::{ModuleType, Occluder, Place, Plane, Point, Sun};
 
@@ -196,6 +201,14 @@ struct Face {
     /// Out of its front.
     normal: Point,
     reach: f64,
+}
+
+/// Out of the front of `plane`, one long.
+pub fn normal(plane: Plane) -> Point {
+    direction(Sun {
+        zenith: plane.tilt,
+        azimuth: plane.azimuth,
+    })
 }
 
 impl Caster {

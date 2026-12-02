@@ -23,6 +23,8 @@ import type {
   Triangle,
   YearResults,
   YearRun,
+  MapRun,
+  Maps,
 } from "./engine.d.ts";
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
@@ -99,6 +101,10 @@ export interface Engine {
    * cable for what the scene lacks is refused `unknown_id`, a value that is no number
    * `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */
   year(run: YearRun): YearResults | Refused;
+  /** Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours
+   * handed, keyed by face id; it needs no modules. Weather or a horizon of another shape is
+   * refused `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */
+  maps(run: MapRun): Maps | Refused;
   /** Hands the engine the buildings around the plant (ADR 33), in place of those handed before.
    * They are never saved. */
   surround(neighbours: readonly Neighbour[]): void;

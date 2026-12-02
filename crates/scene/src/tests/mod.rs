@@ -39,6 +39,7 @@ mod ground_surfaces;
 mod held;
 mod import_building;
 mod insert_point;
+mod irradiance_maps;
 mod items;
 mod kept;
 mod landing;
