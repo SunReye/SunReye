@@ -6,6 +6,7 @@
 
 use serde_json::{Value, json};
 
+use super::auto_string::{handed, strings};
 use super::lay_row::{row, typed};
 use super::module_types::module_type;
 use super::openings::{apply, read, refused};
@@ -77,6 +78,60 @@ fn modules_wired_into_a_new_string_make_one_of_their_fields_type_on_no_input_whi
 
     assert_eq!(read(&engine, 16).get("string"), None);
     assert!(engine.read(&[Id(19)]).is_err());
+}
+
+#[test]
+fn a_new_string_takes_the_first_free_input_of_the_first_inverter_in_the_same_step() {
+    let mut engine = laid();
+
+    // Inverter 8 lists three inputs; "Süd" is on its input 1.
+    engine.hand(handed(3, 16.0));
+    apply(&mut engine, &set(18, "device", &json!(8))).unwrap();
+    apply(&mut engine, &set(18, "input", &json!(1))).unwrap();
+
+    let answer = apply(&mut engine, &wire(&[16, 15], &json!("new"))).unwrap();
+
+    assert_eq!(answer.created, [Id(19)]);
+    assert_eq!(answer.warnings, []);
+    assert_eq!(strings(&engine)[1], json!(["String 2", 8, 2, [16, 15]]));
+    super::reloads(&engine);
+
+    engine.undo().unwrap();
+
+    assert!(engine.read(&[Id(19)]).is_err());
+    assert_eq!(read(&engine, 16).get("string"), None);
+}
+
+#[test]
+fn a_new_string_with_no_free_input_is_on_none_and_the_answer_warns_naming_it() {
+    let mut engine = laid();
+
+    engine.hand(handed(1, 16.0));
+    apply(&mut engine, &set(18, "device", &json!(8))).unwrap();
+    apply(&mut engine, &set(18, "input", &json!(1))).unwrap();
+
+    let answer = apply(&mut engine, &wire(&[16, 15], &json!("new"))).unwrap();
+
+    assert_eq!(
+        strings(&engine)[1],
+        json!(["String 2", null, null, [16, 15]])
+    );
+    assert_eq!(
+        json!(answer.warnings),
+        json!([{"code": "no_free_input", "ids": [19]}])
+    );
+}
+
+#[test]
+fn modules_wired_into_a_string_keep_its_input() {
+    let mut engine = laid();
+
+    engine.hand(handed(3, 16.0));
+
+    let answer = apply(&mut engine, &wire(&[16], &json!(18))).unwrap();
+
+    assert_eq!(answer.warnings, []);
+    assert_eq!(strings(&engine), [json!(["Süd", null, null, [16]])]);
 }
 
 #[test]
