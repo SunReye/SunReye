@@ -57,14 +57,45 @@ fn locked(slot: &Slot) -> std::sync::MutexGuard<'_, Option<watch::Sender<bool>>>
     slot.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Why a load failed, as the API says it: it changed nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reason {
+    /// No region's service covers the position.
+    NoRegion,
+    /// The service could not be reached.
+    Network,
+    /// The service answered an error.
+    Service,
+    /// The bytes are no image that decodes.
+    Malformed,
+    /// The image is not the size asked for.
+    Size,
+    /// All white: the position is outside the service's extent.
+    Blank,
+    /// The image could not be written.
+    Storage,
+}
+
+impl From<sunreye_site::AerialError> for Reason {
+    fn from(error: sunreye_site::AerialError) -> Self {
+        match error {
+            sunreye_site::AerialError::Service => Self::Service,
+            sunreye_site::AerialError::Malformed => Self::Malformed,
+            sunreye_site::AerialError::Size => Self::Size,
+            sunreye_site::AerialError::Blank => Self::Blank,
+        }
+    }
+}
+
 /// Where the load stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Progress {
     Idle,
     /// Fetching the aerial image.
     Running,
-    /// The last load failed, for a reason code, and changed nothing.
-    Failed(&'static str),
+    /// The last load failed, and changed nothing.
+    Failed(Reason),
 }
 
 /// The site context; clones share one opt-in, one load slot and one folder.
@@ -258,7 +289,7 @@ impl SiteContext {
                 self.progress.send_replace(Progress::Idle);
             }
             Err(reason) => {
-                tracing::warn!(reason, "the site did not load");
+                tracing::warn!(?reason, "the site did not load");
                 // A reload moved nothing: there is nothing to put back.
                 let restored = match undo {
                     Some(saved) => self.location.restore(saved, at).await.map_err(|_| ()),
@@ -273,21 +304,16 @@ impl SiteContext {
     }
 
     /// The aerial image of the square round `position`, stored; or the reason it was not.
-    async fn aerial(
-        &self,
-        load: &Load,
-        position: Location,
-        at: SystemTime,
-    ) -> Result<(), &'static str> {
-        let region =
-            sunreye_site::region_at(position.latitude, position.longitude).ok_or("no-region")?;
+    async fn aerial(&self, load: &Load, position: Location, at: SystemTime) -> Result<(), Reason> {
+        let region = sunreye_site::region_at(position.latitude, position.longitude)
+            .ok_or(Reason::NoRegion)?;
         let request = region.aerial_request(position.latitude, position.longitude, self.square);
         let fetch = Arc::clone(&self.fetch);
         let url = request.url.clone();
         let body = tokio::task::spawn_blocking(move || fetch.get(&url))
             .await
-            .map_err(|_| "network")?
-            .map_err(|_| "network")?;
+            .map_err(|_| Reason::Network)?
+            .map_err(|_| Reason::Network)?;
         if load.cancelled() {
             return Ok(());
         }
@@ -295,16 +321,14 @@ impl SiteContext {
         let cancel = load.cancel.clone();
         let source = region.aerial;
         tokio::task::spawn_blocking(move || {
-            let image = request
-                .read(&body)
-                .map_err(sunreye_site::AerialError::code)?;
+            let image = request.read(&body).map_err(Reason::from)?;
             files
                 .store(&image, &source, at, || *cancel.borrow())
                 .map(drop)
-                .map_err(|_| "storage")
+                .map_err(|_| Reason::Storage)
         })
         .await
-        .map_err(|_| "storage")?
+        .map_err(|_| Reason::Storage)?
     }
 
     /// The site routes: the admin's opt-in, and the image every role sees.
@@ -326,10 +350,9 @@ pub struct LoadState {
     /// What a running load is on: `aerial`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stage: Option<&'static str>,
-    /// Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or
-    /// `storage`; it changed nothing.
+    /// Why the last load failed; it changed nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<&'static str>,
+    pub reason: Option<Reason>,
 }
 
 /// Where the site context stands.
@@ -484,4 +507,36 @@ async fn aerial_frame(State((site, _)): Routed) -> Result<Json<AerialFrame>, Pro
         .await
         .map_err(internal)?;
     meta.map(AerialFrame::from).map(Json).ok_or(NONE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Reason;
+
+    #[test]
+    fn each_reason_goes_to_the_wire_as_its_kebab_case_name() {
+        let wire = [
+            Reason::NoRegion,
+            Reason::Network,
+            Reason::Service,
+            Reason::Malformed,
+            Reason::Size,
+            Reason::Blank,
+            Reason::Storage,
+        ]
+        .map(|reason| serde_json::to_value(reason).unwrap());
+
+        assert_eq!(
+            wire,
+            [
+                "no-region",
+                "network",
+                "service",
+                "malformed",
+                "size",
+                "blank",
+                "storage"
+            ]
+        );
+    }
 }

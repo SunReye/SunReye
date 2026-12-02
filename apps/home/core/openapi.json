@@ -2159,10 +2159,14 @@
         "description": "How a load stands, as the API says it.",
         "properties": {
           "reason": {
-            "description": "Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or\n`storage`; it changed nothing.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reason",
+                "description": "Why the last load failed; it changed nothing."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "stage": {
@@ -3093,6 +3097,19 @@
           "port"
         ],
         "type": "object"
+      },
+      "Reason": {
+        "description": "Why a load failed, as the API says it: it changed nothing.",
+        "enum": [
+          "no-region",
+          "network",
+          "service",
+          "malformed",
+          "size",
+          "blank",
+          "storage"
+        ],
+        "type": "string"
       },
       "RecentEnergy": {
         "description": "In kWh, over the whole hours of the last 30 days the input is modelled on archive weather and\nmeasured, short of the inverter's AC limit; the model uncorrected.",

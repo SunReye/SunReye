@@ -2031,11 +2031,7 @@ export interface components {
         };
         /** @description How a load stands, as the API says it. */
         LoadState: {
-            /**
-             * @description Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or
-             *     `storage`; it changed nothing.
-             */
-            reason?: string | null;
+            reason?: components["schemas"]["Reason"] | null;
             /** @description What a running load is on: `aerial`. */
             stage?: string | null;
             /** @description `idle`, `running` or `failed`. */
@@ -2461,6 +2457,11 @@ export interface components {
             topicRoot?: string | null;
             transport: components["schemas"]["Transport"];
         };
+        /**
+         * @description Why a load failed, as the API says it: it changed nothing.
+         * @enum {string}
+         */
+        Reason: "no-region" | "network" | "service" | "malformed" | "size" | "blank" | "storage";
         /**
          * @description In kWh, over the whole hours of the last 30 days the input is modelled on archive weather and
          *     measured, short of the inverter's AC limit; the model uncorrected.
