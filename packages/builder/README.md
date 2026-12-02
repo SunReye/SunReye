@@ -73,6 +73,9 @@ A stored scene, shown and never edited. Loads three.js: import it where a scene 
   - `connected?`: the loadpoint devices reporting a connected vehicle: once the house is on screen a car parks on each car place naming one, fading in, its upload read by `body?(id)` where it names one.
   - `flows?`: given the scene's flow lines, each live tick's `LiveLines`: every line's `Flowing` state (colour, way, share, seconds to cross) by what it runs from, and whether nothing travels; none leaves the lines resting.
   - `onready`, `onerror`: the first frame is drawn, or why none will be, a `SceneFailure`: `"webgl2"` where the browser has none, `"failed"` where the engine does not read the document.
+  - `shares?`: each string's share of its peak, 0 to 1, lighting its modules; a string left out stays dark.
+  - `onobjects?`: once the scene is made, its `SceneObjects`: each `SceneObject` (a string, an equipment object or a car place, with its device) at the `Vec3` its label hangs from, and the corners of the box round the house.
+  - `onproject?`: where a `Vec3` of the scene lands on the canvas, a `Pixel` in CSS pixels from the top left, or none off screen; told once the scene is made and again each time the camera moves.
 - `speak`, `Locale`: the language the package's words are in; `null` gives back the one Paraglide's local-storage key holds.
 
 ## `@sunreye/builder/editor`

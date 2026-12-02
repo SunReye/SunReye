@@ -4,6 +4,7 @@
   import type { FlowLine } from "@sunreye/scene";
   import { fetchWasm } from "@sunreye/builder/canvas";
   import type { SceneLayout } from "./dashboard.ts";
+  import type { Live3d } from "./labels.ts";
 
   let {
     layout,
@@ -12,6 +13,9 @@
     connected,
     body,
     flows,
+    facts,
+    top,
+    onselect,
     onready,
     onerror,
   }: {
@@ -26,6 +30,12 @@
     body: (id: string) => Promise<ArrayBuffer | undefined>;
     /** Each flow line's live state, by what it runs from. */
     flows: (lines: readonly FlowLine[]) => LiveLines;
+    /** The live values the tints and the chips are made from. */
+    facts: Omit<Live3d, "objects">;
+    /** Pixels at the top the chips leave free: the hero's headline. */
+    top: number;
+    /** Opens a chip's detail sheet. */
+    onselect: (id: string) => void;
     /** The first frame is on screen and the scene has started to fade in. */
     onready: () => void;
     onerror: (reason: SceneFailure) => void;
@@ -63,6 +73,9 @@
         {connected}
         {body}
         {flows}
+        {facts}
+        {top}
+        {onselect}
         {onready}
         {onerror}
       />

@@ -5,6 +5,7 @@
 // the selection's colour, as its outline alone was too faint on a dark panel (#966).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Answer, Derived, Id, ModuleValues } from "@sunreye/scene";
+import { cssColour } from "../scene/backdrop.ts";
 import {
   BoxGeometry,
   Color,
@@ -61,6 +62,8 @@ export class ModuleDraw {
   #selected: readonly Id[] = [];
   /** Wire's tints by module; none outside Wire. */
   #strung: ReadonlyMap<Id, Color> | undefined;
+  /** What a module `#strung` leaves out is drawn in. */
+  #rest = GREY;
   #mesh = this.#made(16);
 
   /** The draw: none of its instances where no module is placed. */
@@ -121,11 +124,21 @@ export class ModuleDraw {
     return true;
   }
 
-  /** Wire's tints: each module `strung` names in its string's colour, the others grey; none,
-   * outside Wire, and each is the panel it was. */
-  tint(strung?: ReadonlyMap<Id, Color>): void {
+  /** Wire's tints: each module `strung` names in its string's colour, the others in `rest`, grey
+   * in Wire; none, outside Wire, and each is the panel it was. */
+  tint(strung?: ReadonlyMap<Id, Color>, rest: Color = GREY): void {
     this.#strung = strung;
+    this.#rest = rest;
     this.#colour();
+  }
+
+  /** Each module of `lit` drawn between its body's colour and `solar`, the solar flow's colour
+   * as the page has it by default, as far as its light, 0 to 1; the others in the body's. */
+  light(lit: ReadonlyMap<Id, number>, solar: Color = cssColour("var(--e-solar)")): void {
+    this.tint(
+      new Map([...lit].map(([id, light]) => [id, new Color().copy(PANEL).lerp(solar, light)])),
+      PANEL,
+    );
   }
 
   /** The corners of module `id`'s panel just over its glass, round from its lower left; none
@@ -186,7 +199,7 @@ export class ModuleDraw {
 
     if (this.#selected.includes(id)) return SELECTED;
 
-    return this.#strung === undefined ? PANEL : (this.#strung.get(id) ?? GREY);
+    return this.#strung === undefined ? PANEL : (this.#strung.get(id) ?? this.#rest);
   }
 
   #made(capacity: number): InstancedMesh {
