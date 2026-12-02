@@ -219,6 +219,8 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
   Every minimal edit and a year with nothing kept now meet their ceilings in WASM on one thread, without Workers. Soiling and the MPPT limits still miss 0.5 s: both rerun the units they reach. Within a step the curves' sampling is now about half of the diode solves, the operating point a quarter.
 
+**(amended 2026-12-02, #1008)** *The fastest solver within 1 % of the exact model* (owner, 2026-12-02): near-real-time planning beats the last fraction of a percent. The operating point is piecewise linear, everywhere at once, and the typical year is half-hourly (ADR 17, amended): one model and one number in the core and the browser. This supersedes the exact solve as the only one *Savings* allowed and the quarter-hour profile above. The profile is measured again before and after, natively and in WASM, and recorded here with each proof plant's error and each loss's error on the profile's plant, so the per-module loss display's error is known.
+
 ## Open
 
 - **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999 and #1007, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s (2.6 s and 3.3 s in WASM); #999's Workers divide those by the cores a browser lends, and their profile is to be measured again over #1007's solver. #991's cap took 91 s with nothing kept over 12 Workers before #1007 (#1006, #1008).
