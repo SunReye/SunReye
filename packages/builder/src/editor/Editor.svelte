@@ -6,7 +6,7 @@
   to the controller, and everything shown is its view state.
 -->
 <script lang="ts">
-  import { untrack, type ComponentProps } from "svelte";
+  import { untrack, type ComponentProps, type Snippet } from "svelte";
   import { BUILDER_SIZE } from "./size.ts";
   import type { Action, Editor, Entry, Look, Opening, Run, Timed, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
@@ -15,7 +15,7 @@
   import EditorZones from "./EditorZones.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
   import { mounted, showsMaps } from "./canvases.ts";
-  import { lendGarage, type Garage } from "./garage.ts";
+  import { lendGarage, lendSurroundings, Underlaid, type Garage, type Lent } from "./garage.ts";
 
   type ZonesProps = ComponentProps<typeof EditorZones>;
 
@@ -38,6 +38,9 @@
     results,
     run,
     note,
+    surroundings,
+    aerial,
+    onhere,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -78,10 +81,21 @@
     run?: Run | undefined;
     /** Why there is no run yet, in the host's words: the Ertrag level shows it. */
     note?: string | undefined;
+    /** What the host shows first on the Surroundings level's page: Home's site action (ADR 33). */
+    surroundings?: Snippet;
+    /** The aerial image under the scene, to trace a roof on (ADR 33): its picture, the true places
+     * of its four corners as scene metres, and the credit line shown while it is. It starts shown
+     * while the scene has no building, and put away once it has one. */
+    aerial?: Lent | undefined;
+    /** "My house is here": told the place clicked on the image, in scene metres, while no building
+     * stands. Left out, it is not offered. */
+    onhere?: ((at: { readonly x: number; readonly z: number }) => void) | undefined;
   } = $props();
 
   // A car place's inspector reads it where it shows.
   lendGarage(() => garage);
+
+  lendSurroundings(() => surroundings);
 
   /** The fixed zones along a canvas's sides (ADR 35 *Zones*): the bars across its top, the mode
    * rail down its left, and a sheet's peek along its foot. Taken once, as the canvases are. */
@@ -113,8 +127,19 @@
     if (asked !== undefined) untrack(() => current?.run(asked));
   });
 
+  /** The aerial image under the scene, drawn or put away. */
+  const under = new Underlaid(
+    () => aerial,
+    () => onhere,
+    () => view?.built,
+  );
+
   /** The canvas last pressed: the menu and the box show over it. */
   let pressed = $state<string>();
+
+  const press = (name: string) => {
+    pressed = name;
+  };
 
   /** The irradiance maps as shown, and whether the filter in force draws them. */
   let sighted = $state.raw<ZonesProps["sighted"]>();
@@ -157,6 +182,7 @@
       editor: made,
       sight,
       sun: paths,
+      aerial: laid,
       stop,
     } = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
@@ -167,9 +193,7 @@
       kept: `sunreye.editor.views.${opening.cameras}`,
       draft: "sunreye.editor.draft",
       zones: zones(),
-      pressed: (name) => {
-        pressed = name;
-      },
+      pressed: press,
       ...(opening.stored !== undefined && { document: opening.stored }),
     });
 
@@ -187,6 +211,8 @@
     });
 
     editor = made;
+    // Traced on while there is no building; put away where one stands.
+    under.attach(laid, made.view.built);
     sun = paths;
     following = made.results;
     view = made.view;
@@ -295,6 +321,7 @@
         onact={act}
         ontype={type}
         onescape={escape}
+        aerial={under.underlay}
         onlook={(asked) => {
           editor?.look(asked, name);
         }}

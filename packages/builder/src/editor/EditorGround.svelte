@@ -8,15 +8,31 @@
   import { m } from "../paraglide/messages.js";
   import type { Action } from "./editor.ts";
   import { OBSTACLE_ACTIONS, SURROUNDING_ACTIONS, type Grounding } from "./ground-adding.ts";
+  import { surroundingsOf } from "./garage.ts";
   import { GROUND_WORDS } from "./ground-words.ts";
 
-  let { onact }: { onact: (action: Action) => void } = $props();
+  let {
+    onact,
+    host = false,
+  }: {
+    onact: (action: Action) => void;
+    /** The inspector's page shows what the host put on the level, not the phone's add menu. */
+    host?: boolean;
+  } = $props();
+
+  /** What the host shows before the adds: Home's site action (ADR 33). */
+  const lent = surroundingsOf();
+  const hosted = $derived(lent());
 
   const SECTIONS = [
     { title: m.editor_add_obstacle, items: OBSTACLE_ACTIONS },
     { title: m.editor_add_surroundings, items: SURROUNDING_ACTIONS },
   ] satisfies { title: () => string; items: readonly Grounding[] }[];
 </script>
+
+{#if host && hosted}
+  {@render hosted()}
+{/if}
 
 {#each SECTIONS as { title, items } (title)}
   <section class="flex flex-col gap-1" aria-label={title()}>

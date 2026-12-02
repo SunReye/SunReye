@@ -28,6 +28,7 @@ pub mod records;
 pub mod retention;
 pub mod scan;
 pub mod settings;
+pub mod site;
 pub mod solar;
 mod spa;
 pub mod spot;

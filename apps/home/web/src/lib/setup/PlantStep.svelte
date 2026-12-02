@@ -6,8 +6,9 @@
   import { Button } from "@sunreye/ui/button";
   import ComboboxField from "../components/combobox-field.svelte";
   import FormField from "../components/form-field.svelte";
-  import TextField from "../components/text-field.svelte";
   import { m } from "../paraglide/messages.js";
+  import { coordinate } from "./coordinate.ts";
+  import CoordinateFields from "./CoordinateFields.svelte";
   import Refusal, { answered, refusedInline } from "./Refusal.svelte";
 
   let {
@@ -42,13 +43,6 @@
   // As the latitude.
   // svelte-ignore state_referenced_locally
   let longitudeText = $state(String(current?.location?.longitude ?? ""));
-
-  /** A typed coordinate, with a comma or a point; empty or not a number is none. */
-  function coordinate(text: string): number | undefined {
-    const value = Number(text.trim().replace(",", "."));
-
-    return text.trim() === "" || Number.isNaN(value) ? undefined : value;
-  }
 
   // The zone held or guessed is listed even where the browser's list leaves it out, such as UTC.
   // svelte-ignore state_referenced_locally
@@ -106,22 +100,7 @@
       />
     {/snippet}
   </FormField>
-  <div class="grid grid-cols-2 gap-3">
-    <TextField
-      label={m.plant_latitude()}
-      inputmode="decimal"
-      autocomplete="off"
-      required
-      bind:value={latitudeText}
-    />
-    <TextField
-      label={m.plant_longitude()}
-      inputmode="decimal"
-      autocomplete="off"
-      required
-      bind:value={longitudeText}
-    />
-  </div>
+  <CoordinateFields bind:latitude={latitudeText} bind:longitude={longitudeText} />
   {#if locatable}
     <Button variant="outline" class="self-start" onclick={locate}>
       <LocateFixed data-icon="inline-start" />

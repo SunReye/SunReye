@@ -4,6 +4,7 @@ import { access, type Access } from "./access";
 import { done, refusal, type Client, type Problem } from "./client";
 import type { Device } from "./core";
 import type { components } from "./schema";
+import { sites, type Sites } from "./site";
 
 export type Location = components["schemas"]["Location"];
 
@@ -52,7 +53,7 @@ export type Topology = components["schemas"]["Topology"];
 
 export type { CreatedToken, Scope, Token, Viewer } from "./access";
 
-export interface Setup extends Access {
+export interface Setup extends Access, Sites {
   /** Undefined while signed in, Home Assistant's ingress too; else `auth.setup` or `auth.required`. */
   session(): Promise<Problem | undefined>;
   /** Sets the admin password on the first run. */
@@ -242,6 +243,7 @@ function plant(
   | "changeTopology"
 > {
   return {
+    ...sites(client),
     setLocation: async (location) => {
       const { data, error, response } = await client.PUT("/api/v1/location", { body: location });
 

@@ -11,8 +11,12 @@ export function open(base: string, fetch: (request: Request) => Promise<Response
   return createClient<paths>({ baseUrl: base, fetch });
 }
 
-export type ProblemDetails = Readonly<Omit<components["schemas"]["ProblemDetails"], "ids">> & {
+export type ProblemDetails = Readonly<
+  Omit<components["schemas"]["ProblemDetails"], "ids" | "regions">
+> & {
   readonly ids?: readonly number[];
+  /** The regions there are, where a position lies in none (ADR 33). */
+  readonly regions?: readonly string[];
 };
 
 /** A refusal's stable code (ADR 9), such as `auth.required`, and the request body's member at

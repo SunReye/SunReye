@@ -49,6 +49,7 @@ sunreye-catalogue = { workspace = true, features = ["openapi"] }
 sunreye-profile.workspace = true
 sunreye-pv = { workspace = true, features = ["openapi"] }
 sunreye-scene.workspace = true
+sunreye-site.workspace = true
 tokio = { version = "1.54.1", default-features = false, features = [
   "io-util",
   "macros",

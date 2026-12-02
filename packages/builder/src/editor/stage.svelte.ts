@@ -12,6 +12,7 @@ import {
 } from "three";
 import type { Vec3 } from "./camera.ts";
 import { cssColour } from "../scene/backdrop.ts";
+import { Aerial, pictureOf, type Corners } from "../scene/aerial.ts";
 import { Burst } from "../scene/burst.ts";
 import { frameLimit } from "../scene/frame-limit.svelte.ts";
 import { daylight, sunward, theme, type Daylight } from "../scene/light.ts";
@@ -32,6 +33,8 @@ export class Stage {
   readonly #watch: MutationObserver;
   readonly #stop: () => void;
   readonly #burst: Burst;
+  /** The aerial image on the studio floor (ADR 33): the studio's own, no part of what is built. */
+  readonly #aerial = new Aerial();
   /** Holds every frame drawn to this browser's frame limit (ADR 21). */
   readonly #pace = frameLimit.pace();
   /** Toward the time slider's sun; none lights the fixed afternoon (ADR 35). */
@@ -52,6 +55,7 @@ export class Stage {
     this.#opened = openStudio(canvas, camera);
     this.studio = this.#opened.studio;
     this.#burst = new Burst(this.studio, held);
+    this.studio.scene.add(this.#aerial.mesh);
     this.#light();
     // Light and dark mode are the root element's class.
     this.#watch = new MutationObserver(() => {
@@ -126,7 +130,20 @@ export class Stage {
     this.#stop();
     this.#watch.disconnect();
     this.#opened.close();
+    this.#aerial.dispose();
     this.studio.dispose();
+  }
+
+  /** Lays the aerial image on the floor by its corners; none takes it up. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js uploads the image.
+  lay(laid?: { readonly image: TexImageSource; readonly corners: Corners }): void {
+    if (laid === undefined) this.#aerial.clear();
+    else this.#aerial.set(pictureOf(laid.image), laid.corners);
+  }
+
+  /** The aerial image drawn or put away. */
+  show(drawn: boolean): void {
+    this.#aerial.show(drawn);
   }
 
   /** Lights the studio from `sun` as pv reckons it, the time slider's, or the fixed afternoon
