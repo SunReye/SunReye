@@ -75,6 +75,6 @@ export async function loaded(from: Core) {
     stored: keyed("problem" in layout ? undefined : (layout.document ?? undefined)),
     inverters: invertersOf(listed, supports),
     plant: plantOf(listed, supports),
-    ...lentOf(from, time, layout, supports),
+    timed: lentOf(from, time, layout, supports),
   };
 }

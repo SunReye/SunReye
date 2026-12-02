@@ -19,7 +19,22 @@ export interface Clock {
   readonly idle: (then: () => void) => void;
 }
 
-export interface Opening {
+/** What the host lends the time slider and the Strings group's corrections, each where it gives
+ * it (ADR 35 *Time slider*). */
+export interface Timed {
+  /** Where the plant stands, the admin's (ADR 9): the time slider moves the sun over it. None for
+   * a viewer, for whom the sun stays put and no clear sky runs (ADR 35). */
+  readonly place?: Place;
+  /** The plant's IANA zone: the time slider's day and time are its wall clock; UTC where none. */
+  readonly zone?: string;
+  /** Each string's stored production on a day, which the time slider shows (ADR 35). */
+  readonly production?: Production;
+  /** Each MPPT input's learned correction as the core stores it: the Strings group shows it
+   * beside the input's strings (ADR 17). None where the host reads none. */
+  readonly corrections?: readonly StoredCorrection[];
+}
+
+export interface Opening extends Timed {
   /** An engine of its own: the editor edits the scene it holds. */
   readonly engine: Readonly<Engine>;
   readonly clock: Clock;
@@ -51,16 +66,6 @@ export interface Opening {
   readonly plant?: readonly PlantDevice[] | undefined;
   /** How the page runs its results (ADR 37): none runs none. The editor's engine merges them. */
   readonly results?: Omit<Options, "merge">;
-  /** Where the plant stands, the admin's (ADR 9): the time slider moves the sun over it. None for
-   * a viewer, for whom the sun stays put and no clear sky runs (ADR 35). */
-  readonly place?: Place;
-  /** The plant's IANA zone: the time slider's day and time are its wall clock; UTC where none. */
-  readonly zone?: string;
-  /** Each string's stored production on a day, which the time slider shows (ADR 35). */
-  readonly production?: Production;
-  /** Each MPPT input's learned correction as the core stores it: the Strings group shows it
-   * beside the input's strings (ADR 17). None where the host reads none. */
-  readonly corrections?: readonly StoredCorrection[];
   /** The motion tier the time slider plays at (ADR 21); full where none is given. */
   readonly motion?: () => Tier;
 }

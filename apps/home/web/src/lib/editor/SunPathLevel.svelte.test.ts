@@ -30,7 +30,9 @@ async function opened(level: "Ertrag" | "Module", located = true) {
     levels: HOME_LEVELS,
     document: house(),
     refusal: (code: string) => code,
-    ...(located && { place: { latitude: 52.52, longitude: 13.38 }, zone: "Europe/Berlin" }),
+    ...(located && {
+      timed: { place: { latitude: 52.52, longitude: 13.38 }, zone: "Europe/Berlin" },
+    }),
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
   await userEvent.click(page.getByRole("button", { name: level }));

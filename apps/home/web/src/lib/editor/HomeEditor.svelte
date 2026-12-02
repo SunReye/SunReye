@@ -58,10 +58,7 @@
     {microInverters}
     devices={opened.inverters}
     plant={opened.plant}
-    place={opened.place}
-    zone={opened.zone}
-    production={opened.production}
-    corrections={opened.corrections}
+    timed={opened.timed}
     filters={HOME_FILTERS}
     levels={HOME_LEVELS}
     document={stored}

@@ -5,7 +5,14 @@ import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import wasmUrl from "@sunreye/pv-wasm/pv.wasm?url";
 import { spawn, type Options } from "@sunreye/builder/results";
-import { Editor, fetchWasm, type Filter, type MapNote, type Store } from "@sunreye/builder/editor";
+import {
+  Editor,
+  fetchWasm,
+  type Filter,
+  type MapNote,
+  type Store,
+  type Timed,
+} from "@sunreye/builder/editor";
 import { openEngine, type YearRun } from "@sunreye/scene";
 import { MINIATURE_YEAR } from "../results/miniature-year.ts";
 import { ROOF } from "./modules.harness.ts";
@@ -88,8 +95,7 @@ export async function opened(
     readonly run?: YearRun;
     readonly mapNote?: MapNote;
     /** Where the plant stands and its zone: the time slider's (#1003). */
-    readonly place?: { readonly latitude: number; readonly longitude: number };
-    readonly zone?: string;
+    readonly timed?: Timed;
   } = {},
 ) {
   const { withResults = true, ...props } = extra;
