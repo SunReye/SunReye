@@ -163,3 +163,24 @@ test("after Save the core's answer shows: the day it applies from and its warnin
   expect(editor.view).toMatchObject({ unkept: { problem: "layout.document" } });
   expect(editor.view.kept).toBeUndefined();
 });
+
+/** The key a keyed document carries. */
+const keyOf = (document: string): string | undefined => /"key":"([^"]+)"/u.exec(document)?.[1];
+
+test("a new document on a plain-http address, where the browser gives no crypto.randomUUID, still gets a key", () => {
+  const real = globalThis.crypto;
+
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: { getRandomValues: real.getRandomValues.bind(real) },
+  });
+
+  try {
+    const first = keyOf(keyed("{}"));
+
+    expect(first).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u);
+    expect(keyOf(keyed("{}"))).not.toBe(first);
+  } finally {
+    Object.defineProperty(globalThis, "crypto", { configurable: true, value: real });
+  }
+});
