@@ -1201,6 +1201,7 @@ dependencies = [
  "sunreye-profile",
  "sunreye-pv",
  "sunreye-scene",
+ "sunreye-site",
  "tempfile",
  "tokio",
  "tower",
@@ -1259,6 +1260,10 @@ dependencies = [
  "sunreye-catalogue",
  "sunreye-pv",
 ]
+
+[[package]]
+name = "sunreye-site"
+version = "5.0.0"
 
 [[package]]
 name = "sunreye-synth"

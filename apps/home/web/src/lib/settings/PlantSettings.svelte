@@ -6,6 +6,7 @@
   import { confirmed } from "../feedback.ts";
   import { m } from "../paraglide/messages.js";
   import PlantStep from "../setup/PlantStep.svelte";
+  import SiteAction from "../site/SiteAction.svelte";
 
   let { core }: { core: Core } = $props();
 
@@ -33,5 +34,8 @@
         confirmed(m.settings_saved());
       }}
     />
+    <div class="flex flex-col px-4 pb-4">
+      <SiteAction {core} />
+    </div>
   {/await}
 </DrillCard>

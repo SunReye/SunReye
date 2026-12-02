@@ -153,6 +153,8 @@ export function remembering(
     addModuleType: changing(core.addModuleType, ["moduleTypes"]),
     setTimezone: changing(core.setTimezone, ["timezone"]),
     setLocation: changing(core.setLocation, ["location"]),
+    optInSite: changing(core.optInSite, ["location"]),
+    optOutSite: changing(core.optOutSite, ["location"]),
     changeTopology: changing(core.changeTopology, ["topology", "capabilities", "series"]),
     enable: changing(core.enable, ["capabilities"]),
     startImport: changing(core.startImport, ["series"]),

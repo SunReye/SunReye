@@ -28,6 +28,7 @@ use crate::location::{Location, PlantLocation};
 use crate::logs::Logs;
 use crate::plant::Plant;
 use crate::profiles::{self, Profiles};
+use crate::site::SiteContext;
 use crate::solar::SolarForecast;
 use crate::spot::{self, SpotPrices, SpotZone};
 use crate::storage::{self, Storage};
@@ -271,6 +272,7 @@ fn files(
 /// # Errors
 /// Another core runs on the data directory, the store cannot be opened or written, or serving
 /// fails.
+#[expect(clippy::too_many_lines, reason = "one boot, wired in one place")]
 pub async fn serve(
     listener: TcpListener,
     boot: Boot<impl Provider + Send, impl Archive + Send, impl spot::Provider + Send>,
@@ -308,6 +310,7 @@ pub async fn serve(
         layouts,
         devices,
         changes: Changes::new(storage.database()),
+        site: SiteContext::new(location.clone()),
         location,
         typical,
         spot,

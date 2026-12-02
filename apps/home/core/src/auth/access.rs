@@ -92,6 +92,10 @@ const ROUTES: &[(Method, &str, Access)] = &[
     (Method::POST, "/api/v1/scan", Admin),
     (Method::GET, "/api/v1/location", Admin),
     (Method::PUT, "/api/v1/location", Admin),
+    // The exact position is the site context's (ADR 33).
+    (Method::GET, "/api/v1/site", Admin),
+    (Method::PUT, "/api/v1/site", Admin),
+    (Method::DELETE, "/api/v1/site", Admin),
     (Method::GET, "/api/v1/typical-year", Admin),
     (Method::PUT, "/api/v1/timezone", Admin),
     (Method::GET, "/api/v1/retention", Admin),

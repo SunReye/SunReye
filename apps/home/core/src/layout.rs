@@ -96,6 +96,7 @@ impl From<Refusal> for Refused {
             pointer,
             series: None,
             ids,
+            regions: Vec::new(),
         }
     }
 }

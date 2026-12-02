@@ -39,6 +39,8 @@ They replace ADR 20's prisms supplied by the consumer.
 - *No region.* A position no region covers is refused with `no_region`, naming the regions there are, and is not stored. The region's outline is told offline, from the region list.
 - *Opting out* cancels a running load and deletes all that was fetched: aerial image, terrain, far horizon and the official neighbours. It keeps the plant's own: its hidden and deleted lists and its neighbour buildings. Buildings stand on the studio floor again.
 
+- *As built (#1012).* `PUT /api/v1/site` with a latitude and longitude opts in, `DELETE` opts out, `GET` says whether the admin opted in and which regions there are; all admin only. The `location` table holds the position and whether it is exact, so a backup carries both. What the weather, the forecasts and the typical year follow is always the rounded location, whatever is stored. While opted in, `PUT /api/v1/location` stores the position as typed and refuses one outside every region, so a save of the plant's settings keeps it exact. The refusal is `site.no-region` with the regions' names. Every site request asks the site context for the position it may carry, which is none before the opt-in; one load runs at a time and opting out cancels it. The change log keeps each exact position it was given, after opting out too.
+
 *Loading.*
 - *One job* in the core, in stages with progress: aerial image and terrain, then the far horizon, then the neighbours. It outlives a closed browser; a second load while one runs is refused.
 - *Aerial image and terrain load together or not at all:* where either fails, the opt-in does not take and the scene stays as it was. A failed horizon or neighbours stage leaves the site loaded, with a warning and a retry.

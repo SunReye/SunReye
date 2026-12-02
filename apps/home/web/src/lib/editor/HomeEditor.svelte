@@ -13,6 +13,7 @@
   import { Skeleton } from "#lib/components/ui/skeleton/index.js";
   import { BUILDER_SIZE, Editor } from "@sunreye/builder/editor";
   import { problemText } from "../i18n/problems.ts";
+  import SiteAction from "../site/SiteAction.svelte";
   import { m } from "../paraglide/messages.js";
   import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
   import { CLOCK, loaded } from "./loaded.ts";
@@ -63,5 +64,9 @@
     levels={HOME_LEVELS}
     document={stored}
     refusal={problemText}
-  />
+  >
+    {#snippet surroundings()}
+      <SiteAction {core} />
+    {/snippet}
+  </Editor>
 {/await}

@@ -69,6 +69,7 @@ const FIXED = new Map([
   ["/api/v1/connections", () => json("Connections", { connections: [] })],
   ["/api/v1/profiles", () => json("Catalogue", { profiles: [] })],
   ["/api/v1/profile-updates", () => json("Updates", { updates: [] })],
+  ["/api/v1/site", () => json("Site", { optedIn: false, regions: ["Hessen"] })],
   // No import has run, and none is offered.
   ["/api/v1/import", () => json("ImportStatus", { state: "idle", done: 0, total: 0 })],
   ["/api/v1/import/files", () => json("ArchiveFiles", { files: [] })],

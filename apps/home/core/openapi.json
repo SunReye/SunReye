@@ -536,6 +536,7 @@
           "investment.value",
           "location.none",
           "location.value",
+          "site.no-region",
           "typical-year.pending",
           "typical-year.archive",
           "retention.value",
@@ -2801,6 +2802,13 @@
               "null"
             ]
           },
+          "regions": {
+            "description": "The regions there are, where a position lies in none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "series": {
             "description": "The series a range read refuses, where it reads several.",
             "type": [
@@ -3490,6 +3498,27 @@
         },
         "required": [
           "source"
+        ],
+        "type": "object"
+      },
+      "Site": {
+        "description": "Where the site context stands.",
+        "properties": {
+          "optedIn": {
+            "description": "The admin opted in to \"Load site from public data\"; the exact position is stored.",
+            "type": "boolean"
+          },
+          "regions": {
+            "description": "The regions Home has public site services for.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "optedIn",
+          "regions"
         ],
         "type": "object"
       },
@@ -5650,7 +5679,7 @@
             }
           }
         },
-        "summary": "Sets the plant's location, stored to 0.01°; the weather and solar forecasts follow at once."
+        "summary": "Sets the plant's location, stored to 0.01° unless the admin opted in to the site context; the\nweather and solar forecasts follow at once, at the rounded one."
       }
     },
     "/api/v1/login": {
@@ -6281,6 +6310,90 @@
           }
         },
         "summary": "The first run sets the admin password; there is no registration."
+      }
+    },
+    "/api/v1/site": {
+      "delete": {
+        "operationId": "opt_out",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Opts out: the stored location is rounded to 0.01° again and a running load is cancelled."
+      },
+      "get": {
+        "operationId": "site",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the admin opted in to the site context, and the regions there are."
+      },
+      "put": {
+        "operationId": "opt_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Location"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Opts in to loading the site from public data with the exact position, which is then stored\nas typed. A position no region covers is refused."
       }
     },
     "/api/v1/spot-prices": {
