@@ -54,8 +54,6 @@ async function laying(
   if (current()) aerials.lay({ image, corners: laid.corners });
 }
 
-type Here = ((at: { readonly x: number; readonly z: number }) => void) | undefined;
-
 export class Underlaid {
   /** Drawn: a choice of the person's once the editor is up. */
   shown = $state(false);
@@ -66,7 +64,11 @@ export class Underlaid {
   /** What the canvases are given: none where the host lends no image. */
   readonly underlay: Underlay | undefined;
 
-  constructor(lent: () => Lent | undefined, here: () => Here, built: () => boolean | undefined) {
+  constructor(
+    lent: () => Lent | undefined,
+    here: () => Underlay["onhere"],
+    built: () => boolean | undefined,
+  ) {
     this.#lent = lent;
 
     this.underlay = $derived.by(() => {

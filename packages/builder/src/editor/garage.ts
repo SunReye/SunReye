@@ -4,7 +4,7 @@
 // host's site action; and the canvases, the aerial image (ADR 33).
 import { createContext, type Snippet } from "svelte";
 
-export { Underlaid, type Lent, type Underlay } from "./underlay.svelte.ts";
+export { Underlaid, type Lent } from "./underlay.svelte.ts";
 
 /** One of the plant's EVCC loadpoint devices: the core's device id and its name. */
 export interface Loadpoint {

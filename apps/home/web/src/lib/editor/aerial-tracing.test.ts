@@ -39,15 +39,13 @@ const SHORT = [
 
 const LONG_PX = 95;
 
-function rectangle(): readonly (readonly [number, number])[] {
-  const [a, b] = SHORT.map((pixel) => placeOf(pixel));
-  const [dx, dz] = [(b?.[0] ?? 0) - (a?.[0] ?? 0), (b?.[1] ?? 0) - (a?.[1] ?? 0)];
-  const length = Math.hypot(dx, dz);
-  const [nx, nz] = [(-dz / length) * LONG_PX * 0.2, (dx / length) * LONG_PX * 0.2];
+function rectangle() {
+  const [a, b] = [placeOf(SHORT[0]), placeOf(SHORT[1])] as const;
+  const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+  const along = (LONG_PX * 0.2) / Math.hypot(dx, dz);
+  const [nx, nz] = [-dz * along, dx * along];
 
-  if (a === undefined || b === undefined) throw new RangeError("no corners");
-
-  return [a, b, [b[0] + nx, b[1] + nz], [a[0] + nx, a[1] + nz]];
+  return [a, b, [b[0] + nx, b[1] + nz], [a[0] + nx, a[1] + nz]] as const;
 }
 
 const line = (engine: Engine, [x, z]: readonly [number, number]): Id => {
@@ -71,9 +69,6 @@ const cm = (metres: number): number => Math.round(metres * 100) / 100;
 function wallsOf() {
   const { engine } = bench();
   const [p0, p1, p2, p3] = rectangle();
-
-  if (p0 === undefined || p1 === undefined || p2 === undefined || p3 === undefined)
-    throw new RangeError("no rectangle");
 
   const drawn = engine.apply({ op: "drawLine", points: [p0, p1, p2, p3, p0] });
 

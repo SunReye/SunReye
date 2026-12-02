@@ -30,6 +30,13 @@ const problem = (status: number, code: string): Response =>
 const isPosition = (value: unknown): value is typeof ROUNDED =>
   value instanceof Object && "latitude" in value && "longitude" in value;
 
+/** The position a request body holds. */
+function positionIn(body: string): typeof ROUNDED | undefined {
+  const sent: unknown = JSON.parse(body);
+
+  return isPosition(sent) ? sent : undefined;
+}
+
 type LoadBody = Readonly<{ state: string; stage?: string; reason?: string }>;
 
 /** The load after an opt-in: it runs for `running` reads of the site, then ends as `ending` says,
@@ -62,8 +69,9 @@ function loadAfter(running: number, ending: string) {
   };
 }
 
-/** A core with a site context: `viewer` is refused it, a place off Hessen (the test's Berlin) is in no region. A load
- * that fails leaves the opt-in not taken (ADR 33). */
+/** A core with a site context: `viewer` is refused it, a place off Hessen (the test's Berlin) is in
+ * no region. A load that fails leaves the opt-in not taken (ADR 33). `running` reads of the site,
+ * the opt-in's own the first, find the load running. */
 function testCore(
   viewer = false,
   { running = 0, ending = "ok" }: Readonly<{ running?: number; ending?: string }> = {},
@@ -92,18 +100,14 @@ function testCore(
       if (route === "GET /api/v1/location") return json(200, location);
 
       if (route === "PUT /api/v1/site") {
-        if (body.includes('"latitude":52')) return problem(422, "site.no-region");
+        const sent = positionIn(body);
 
-        optedIn = true;
-        const sent: unknown = JSON.parse(body);
+        if (sent === undefined) return problem(400, "request.body");
 
-        if (!isPosition(sent)) return problem(400, "request.body");
+        if (sent.latitude >= 52) return problem(422, "site.no-region");
 
-        location = sent;
+        [optedIn, location] = [true, sent];
         loading.start();
-
-        if (running > 0)
-          return json(200, { optedIn, regions: ["Hessen"], load: { state: "running" } });
       }
 
       if (route === "DELETE /api/v1/site") rollback();
