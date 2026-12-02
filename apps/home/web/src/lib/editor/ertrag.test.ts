@@ -6,14 +6,23 @@
 import { expect, test } from "bun:test";
 import type { View } from "../../../../../../packages/builder/src/editor/view.ts";
 import { Gate, local } from "../results/local.harness.ts";
-import { COMPILED, FakeClock, PAUSE, RUN, house, scene } from "../results/results.harness.ts";
+import {
+  COMPILED,
+  FakeClock,
+  PAUSE,
+  RUN,
+  house,
+  scene,
+  strung,
+} from "../results/results.harness.ts";
 import { aimedAt, bench, clickAt, key, named, type Bench } from "./editor.harness.ts";
 
-/** The editor on the results harness's house, its results on Workers on the test's thread. */
-function benched(): Bench & { readonly clock: FakeClock } {
+/** The editor on the results harness's house, or `on`, its results on Workers on the test's
+ * thread. */
+function benched(on = house()): Bench & { readonly clock: FakeClock } {
   const clock = new FakeClock();
 
-  const benchd = bench(scene(house()), {
+  const benchd = bench(scene(on), {
     results: { module: COMPILED, workers: 2, spawn: local(new Gate()), clock, pause: PAUSE },
   });
 
@@ -110,4 +119,27 @@ test("in Select the results follow the scene: a year once edits pause, stale aft
   const after = await until(editor, (view) => view.results?.year?.stale === false);
 
   expect(after.results?.year?.answer).not.toEqual(fresh);
+});
+
+test("in Select a refused year draws its ids red in Ertrag, a string by its modules, and nowhere else", async () => {
+  // String 18 holds modules 15, 16 and 17; its cable has no cross-section.
+  const { editor, idle, clock } = benched(strung());
+
+  editor.act("level.ertrag");
+  editor.results?.run({ ...RUN, cables: { dc: { "18": { length: 12, crossSection: 0 } } } });
+  idle();
+  clock.pass(PAUSE);
+
+  const refused = await until(editor, (view) => view.results?.year !== undefined);
+
+  expect(refused.results?.year?.answer).toEqual({ refused: { code: "invalid_number", ids: [18] } });
+  expect(refused.red).toEqual([15, 16, 17]);
+
+  editor.act("level.modules");
+
+  expect(editor.view.red).toEqual([]);
+
+  editor.act("level.ertrag");
+
+  expect(editor.view.red).toEqual([15, 16, 17]);
 });

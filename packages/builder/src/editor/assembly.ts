@@ -10,6 +10,7 @@ import { Surfaces } from "./surfaces.ts";
 import { Time, type Timing } from "./time.ts";
 import { Views } from "./views.ts";
 import type { Workings } from "./workings.ts";
+import { YearRed } from "./year-red.ts";
 
 export type { Workings };
 
@@ -73,5 +74,7 @@ export function assembled(
 
   const time = new Time({ ...opening, engine, results, now, picks, changed });
 
-  return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, time, now };
+  const year = new YearRed(engine, picks, results);
+
+  return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, time, year, now };
 }

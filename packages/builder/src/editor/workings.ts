@@ -21,6 +21,8 @@ export interface Workings {
   readonly surfaces: Surfaces;
   readonly labels: Labels;
   readonly time: Time;
+  /** What picks show, with a refused year's ids red in Ertrag (`year-red.ts`). */
+  readonly year: { readonly picking: (given: Picks["shown"]) => Picks["shown"] };
   /** Milliseconds since 1970. */
   readonly now: () => number;
   /** The mode chosen now, by name and as it runs, and the modes the filter offers. */

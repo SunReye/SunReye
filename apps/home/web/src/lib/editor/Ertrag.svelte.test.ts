@@ -98,6 +98,8 @@ test("an answer stays while edits have come since, marked veraltet; a refusal an
   await expect
     .element(page.getByText("Für diese Szene lässt sich kein Ertrag berechnen."))
     .toBeVisible();
+  // The reason, by its code, in the person's words.
+  await expect.element(page.getByText("Dieser Wert geht nicht.")).toBeVisible();
 
   await refused.unmount();
   await render(EditorErtrag, { results: { running: false, failed: "out of memory" } });
