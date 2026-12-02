@@ -101,7 +101,7 @@ fn irradiation(layout: &Rig, weather: &[Weather]) -> f64 {
         }
     }
     let total: f64 = planes.iter().map(|(_, weight)| weight).sum();
-    let hours = QUARTER as f64 / 3600.0;
+    let hours = 0.25;
     let watts: f64 = weather
         .iter()
         .filter(|w| w.ghi > 0.0 || w.dni > 0.0 || w.dhi > 0.0)
@@ -404,7 +404,7 @@ fn a_horizon_and_the_scene_take_beam_and_diffuse_light_each_as_its_own_loss() {
     let layout = shaded();
     let hills = uniform(10.0);
     let inputs = Run {
-        horizon: Some(hills.clone()),
+        horizon: Some(hills),
         ..Run::default()
     };
 

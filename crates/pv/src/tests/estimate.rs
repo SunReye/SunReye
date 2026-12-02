@@ -13,7 +13,7 @@ fn string(azimuth: f64, modules: u16) -> RigString {
     RigString::on_one_plane(MODULE, plane, modules, 2.0)
 }
 
-/// RigInput 1: 16 south and 16 north in parallel; input 2: 14 south.
+/// Input 1: 16 south and 16 north in parallel; input 2: 14 south.
 fn owner(limits: [Option<MpptLimits>; 2]) -> Rig {
     Rig {
         location: Location {

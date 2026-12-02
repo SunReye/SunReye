@@ -230,6 +230,7 @@ async fn estimates_are_stored_as_string_power_history() {
 
 /// The saved document of two strings in parallel on input 1, A the lower row, under a tower where
 /// `shaded`, forecast over noon by the solar forecast on clear weather: their ids.
+#[expect(clippy::too_many_lines, reason = "one plant, set up in one place")]
 async fn forecast_of_a_saved_document(shaded: bool) -> (Plant, [u32; 2]) {
     const WEATHER: DeviceId = DeviceId(3);
     let dir = tempfile::tempdir().unwrap();

@@ -414,28 +414,7 @@ fn wiring(layouts: &Layouts) -> Result<Wiring, Error> {
             ac: None,
         });
         for input in (1_u32..).take(inputs.len()) {
-            for s in STRINGS
-                .iter()
-                .filter(|s| s.inverter == place && s.input == input)
-            {
-                let plane = pv::Plane {
-                    tilt: s.tilt,
-                    azimuth: s.azimuth,
-                };
-                let first = plant.modules.len();
-                let modules = (0..s.modules).map(|_| pv::PlantModule {
-                    kind: module,
-                    plane,
-                    place: None,
-                });
-                plant.modules.extend(modules);
-                plant.strings.push(pv::PlantString {
-                    wiring: pv::Wiring::Placed((first..plant.modules.len()).collect()),
-                    loss: LOSS,
-                    device: Some(device),
-                    input: Some(input),
-                });
-            }
+            add_strings(&mut plant, &module, (place, device, input));
         }
     }
     Ok(Wiring {
@@ -446,6 +425,37 @@ fn wiring(layouts: &Layouts) -> Result<Wiring, Error> {
         },
         ratings,
     })
+}
+
+/// The strings of [`STRINGS`] on `input` of the inverter at `place` of device `device`, their
+/// modules alike on the string's plane and unplaced.
+fn add_strings(
+    plant: &mut pv::Plant,
+    module: &pv::ModuleType,
+    (place, device, input): (usize, u32, u32),
+) {
+    let strings = STRINGS
+        .iter()
+        .filter(|s| s.inverter == place && s.input == input);
+    for s in strings {
+        let facing = pv::Plane {
+            tilt: s.tilt,
+            azimuth: s.azimuth,
+        };
+        let first = plant.modules.len();
+        let modules = (0..s.modules).map(|_| pv::PlantModule {
+            kind: *module,
+            plane: facing,
+            place: None,
+        });
+        plant.modules.extend(modules);
+        plant.strings.push(pv::PlantString {
+            wiring: pv::Wiring::Placed((first..plant.modules.len()).collect()),
+            loss: LOSS,
+            device: Some(device),
+            input: Some(input),
+        });
+    }
 }
 
 /// The admin's session on the router.

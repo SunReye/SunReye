@@ -82,56 +82,74 @@ impl Rig {
         };
         for (at, inverter) in self.inverters.iter().enumerate() {
             let device = u32::try_from(at + 1).unwrap();
-            let listed: Vec<Option<MpptLimits>> =
-                inverter.inputs.iter().map(|i| i.limits).collect();
-            // An input with none beside one with some is as the plant knows it: limited by nothing.
-            let unlimited = MpptLimits {
-                max_current: f64::INFINITY,
-                min_voltage: 0.0,
-                max_voltage: f64::INFINITY,
-                start_voltage: 0.0,
-            };
-            let inputs = listed.iter().any(Option::is_some).then(|| {
-                listed
-                    .iter()
-                    .map(|limits| limits.unwrap_or(unlimited))
-                    .collect()
-            });
             plant.inverters.push(PlantInverter {
                 device,
                 limits: InverterLimits {
                     max_input_voltage: None,
-                    inputs,
+                    inputs: listed(inverter),
                 },
                 ac: inverter.ac,
             });
-            for (number, input) in inverter.inputs.iter().enumerate() {
-                for string in &input.strings {
-                    let first = plant.modules.len();
-                    plant
-                        .modules
-                        .extend(string.modules.iter().map(|module| PlantModule {
-                            kind: string.module,
-                            plane: module.plane,
-                            place: module.place,
-                        }));
-                    plant
-                        .optimizers
-                        .extend(string.optimizers.iter().map(|optimizer| PlantOptimizer {
-                            kind: optimizer.kind.clone(),
-                            modules: optimizer.modules.iter().map(|m| first + m).collect(),
-                        }));
-                    plant.strings.push(PlantString {
-                        wiring: Wiring::Placed((first..plant.modules.len()).collect()),
-                        loss: string.loss,
-                        device: Some(device),
-                        input: Some(u32::try_from(number + 1).unwrap()),
-                    });
-                }
+            let wired = inverter
+                .inputs
+                .iter()
+                .enumerate()
+                .flat_map(|(number, input)| {
+                    let on = (device, u32::try_from(number + 1).unwrap());
+                    input.strings.iter().map(move |string| (string, on))
+                });
+            for (string, on) in wired {
+                add_string(&mut plant, string, on);
             }
         }
         plant
     }
+}
+
+/// An inverter's inputs' limits as the plant lists them: none where no input has any; an input
+/// with none beside one with some is limited by nothing.
+fn listed(inverter: &RigInverter) -> Option<Vec<MpptLimits>> {
+    let unlimited = MpptLimits {
+        max_current: f64::INFINITY,
+        min_voltage: 0.0,
+        max_voltage: f64::INFINITY,
+        start_voltage: 0.0,
+    };
+    inverter
+        .inputs
+        .iter()
+        .any(|input| input.limits.is_some())
+        .then(|| {
+            inverter
+                .inputs
+                .iter()
+                .map(|input| input.limits.unwrap_or(unlimited))
+                .collect()
+        })
+}
+
+/// `string` as the plant's modules, optimizers and string, on `(device, input)`.
+fn add_string(plant: &mut Plant, string: &RigString, (device, input): (u32, u32)) {
+    let first = plant.modules.len();
+    plant
+        .modules
+        .extend(string.modules.iter().map(|module| PlantModule {
+            kind: string.module,
+            plane: module.plane,
+            place: module.place,
+        }));
+    plant
+        .optimizers
+        .extend(string.optimizers.iter().map(|optimizer| PlantOptimizer {
+            kind: optimizer.kind.clone(),
+            modules: optimizer.modules.iter().map(|m| first + m).collect(),
+        }));
+    plant.strings.push(PlantString {
+        wiring: Wiring::Placed((first..plant.modules.len()).collect()),
+        loss: string.loss,
+        device: Some(device),
+        input: Some(input),
+    });
 }
 
 /// An MPPT input's operating point and each string's share of its power, in watts.

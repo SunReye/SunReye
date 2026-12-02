@@ -99,7 +99,7 @@ impl Model {
 }
 
 /// A string the document lacks, as the typed string it is: its modules alike on its plane.
-fn by_form(row: &PvString) -> pv::PlantString {
+const fn by_form(row: &PvString) -> pv::PlantString {
     let w = &row.wiring;
 
     pv::PlantString {
@@ -129,8 +129,8 @@ fn optimize(plant: &mut pv::Plant, at: usize, row: &PvString) {
     };
     let pv::Wiring::Typed {
         module: Some(module),
-        count: modules,
-        plane: Some(plane),
+        count: laid,
+        plane: Some(tilted),
     } = string.wiring
     else {
         return;
@@ -139,12 +139,12 @@ fn optimize(plant: &mut pv::Plant, at: usize, row: &PvString) {
         return;
     }
     let first = plant.modules.len();
-    let place = pv::PlantModule {
+    let unplaced = pv::PlantModule {
         kind: module,
-        plane,
+        plane: tilted,
         place: None,
     };
-    plant.modules.extend((0..modules).map(|_| place));
+    plant.modules.extend((0..laid).map(|_| unplaced));
     let kind = w.optimizer_type.clone().unwrap_or_else(assumed_optimizer);
     let served = usize::from(kind.modules_served.max(1));
     for from in (0..count).step_by(served) {
@@ -153,7 +153,7 @@ fn optimize(plant: &mut pv::Plant, at: usize, row: &PvString) {
             modules: (first + from..first + (from + served).min(count)).collect(),
         });
     }
-    let named = (first..first + usize::from(modules)).collect();
+    let named = (first..first + usize::from(laid)).collect();
     if let Some(string) = plant.strings.get_mut(at) {
         string.wiring = pv::Wiring::Placed(named);
     }

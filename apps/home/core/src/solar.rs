@@ -6,7 +6,7 @@
 //! `pv.mppt.power` and `pv.power`.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::sync::PoisonError;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sunreye_pv as pv;
@@ -233,35 +233,7 @@ pub(crate) async fn estimates(
     // Seconds of work on a slow device: on tokio's blocking pool, the I/O thread stays free
     // (ADR 2).
     tokio::task::spawn_blocking(move || {
-        // A run that panicked left the plan whole: its table is only ever replaced.
-        let mut kept = plan.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut laid: Option<(SystemTime, Model)> = None;
-        let mut modelled = Vec::with_capacity(weather.len());
-        for (target, sky) in weather {
-            let Some((version, scene)) = in_force_with(&versions, target) else {
-                modelled.push((target, HashMap::new()));
-                continue;
-            };
-            let model = match laid {
-                Some((from, ref model)) if from == version.applies_from => model,
-                _ => {
-                    let model = Model::new(version, scene, &inverters);
-                    *kept = Some(match kept.take() {
-                        Some(plan) => plan.recompile(model.plant()),
-                        None => pv::Plan::compile(model.plant()),
-                    });
-                    &laid.insert((version.applies_from, model)).1
-                }
-            };
-            let results = kept
-                .as_mut()
-                .map(|plan| plan.traced_at(location, &sky, None));
-            modelled.push((
-                target,
-                results.map_or_else(HashMap::new, |r| model.values(&r)),
-            ));
-        }
-        modelled
+        model_targets(&plan, &versions, &inverters, location, weather)
     })
     .await
     // A panic in the model stays one, as it would have been on the I/O thread; only a runtime
@@ -271,6 +243,48 @@ pub(crate) async fn estimates(
             std::panic::resume_unwind(panic)
         })
     })
+}
+
+/// What the model gives at each of `weather`'s targets, under the version of `versions` in
+/// force there. Each version's plan is compiled, and the scene's sky views, which close diffuse
+/// light as the builder's do (ADR 17), are laid, once: targets come in order (ADR 34).
+fn model_targets(
+    plan: &Mutex<Option<pv::Plan>>,
+    versions: &[(Version, BTreeMap<u64, u32>)],
+    inverters: &Inverters,
+    location: pv::Location,
+    weather: Vec<(SystemTime, pv::Weather)>,
+) -> Vec<(SystemTime, HashMap<Key, f64>)> {
+    // A run that panicked left the plan whole: its table is only ever replaced.
+    let mut kept = plan.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut laid: Option<(SystemTime, Model)> = None;
+    let mut modelled = Vec::with_capacity(weather.len());
+    for (target, sky) in weather {
+        let Some((version, scene)) = in_force_with(versions, target) else {
+            modelled.push((target, HashMap::new()));
+            continue;
+        };
+        let model = match laid {
+            Some((from, ref model)) if from == version.applies_from => model,
+            _ => {
+                let model = Model::new(version, scene, inverters);
+                *kept = Some(kept.take().map_or_else(
+                    || pv::Plan::compile(model.plant()),
+                    |plan| plan.recompile(model.plant()),
+                ));
+                &laid.insert((version.applies_from, model)).1
+            }
+        };
+        let results = kept
+            .as_mut()
+            .map(|plan| plan.traced_at(location, &sky, None));
+        modelled.push((
+            target,
+            results.map_or_else(HashMap::new, |r| model.values(&r)),
+        ));
+    }
+    drop(kept);
+    modelled
 }
 
 /// The version in force at `at`, with the scene ids of its strings.

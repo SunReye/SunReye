@@ -128,7 +128,10 @@ async fn micro_inverters_and_their_ac_circuit_are_reckoned_in_the_forecast() {
 
     let values = &modelled[0].1;
     // 440 W modules in a June noon sun, each cut at its 400 W AC rating.
-    let (micro, rating) = (values[&MICRO_INVERTERS], 400.0 * count as f64);
+    let (micro, rating) = (
+        values[&MICRO_INVERTERS],
+        400.0 * f64::from(u32::try_from(count).unwrap()),
+    );
     assert!(
         count > 1 && micro > 0.8 * rating && micro <= rating,
         "{micro} W of {rating}"

@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 use sunreye_scene::{Engine, Kind};
 
-pub(crate) fn apply(engine: &mut Engine, step: &Value) -> Vec<u64> {
+pub fn apply(engine: &mut Engine, step: &Value) -> Vec<u64> {
     let step = serde_json::from_value(step.clone()).unwrap();
 
     engine
@@ -18,7 +18,7 @@ pub(crate) fn apply(engine: &mut Engine, step: &Value) -> Vec<u64> {
         .collect()
 }
 
-pub(crate) fn modules(engine: &Engine) -> Vec<u64> {
+pub fn modules(engine: &Engine) -> Vec<u64> {
     engine
         .elements()
         .into_iter()
@@ -28,7 +28,7 @@ pub(crate) fn modules(engine: &Engine) -> Vec<u64> {
 }
 
 /// A keyed document of the house, its modules typed and laid, and `more`.
-pub(crate) fn house(more: &[Value]) -> Engine {
+pub fn house(more: &[Value]) -> Engine {
     let mut engine = Engine::default();
 
     engine
@@ -54,11 +54,10 @@ pub(crate) fn house(more: &[Value]) -> Engine {
 }
 
 /// The house's two rows wired as strings A and B on input 1 of device 1.
-pub(crate) fn wired(engine: &mut Engine) {
+pub fn wired(engine: &mut Engine) {
     let laid = modules(engine);
-    let (a, b) = laid.split_at(laid.len() / 2);
 
-    for row in [a, b] {
+    for row in laid.chunks(laid.len() / 2) {
         let string = apply(engine, &json!({"op": "addString", "name": "S"}))[0];
 
         apply(engine, &json!({"op": "wire", "ids": row, "into": string}));
@@ -71,7 +70,7 @@ pub(crate) fn wired(engine: &mut Engine) {
 }
 
 /// A box 7 m tall just south of the house's south wall, shading string A's modules at noon.
-pub(crate) fn tower() -> Value {
+pub fn tower() -> Value {
     json!({
         "op": "add",
         "object": {"kind": "obstacle", "obstacle": {
@@ -82,7 +81,7 @@ pub(crate) fn tower() -> Value {
 }
 
 /// The house with its two strings, and the tower besides where `shaded`: as the editor saves it.
-pub(crate) fn document(shaded: bool) -> String {
+pub fn document(shaded: bool) -> String {
     let tower = tower();
     let mut engine = house(if shaded {
         std::slice::from_ref(&tower)

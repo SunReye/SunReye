@@ -2,6 +2,7 @@
 //! owner's layout (`crates/pv/fixtures/estimate.csv`, the 2026-06-21 11:00 UTC row).
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -851,6 +852,10 @@ async fn the_inverter_forecast_is_capped_at_its_inverter_types_ac_rating() {
 /// The forecast of a plant stored by form, every kind of string at once: two parallel strings, an
 /// input with a part-optimized string and one with an optimizer type by value, under a typed
 /// inverter whose rating clips and a learned factor: its bits.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one plant, built and read in one place"
+)]
 async fn pinned() -> Vec<(String, Vec<u64>)> {
     let plant = plant(&[NOON, NOON + 3 * HOUR]).await;
     let optimizer = sunreye_pv::OptimizerType {
@@ -964,24 +969,11 @@ async fn pinned() -> Vec<(String, Vec<u64>)> {
     for (target, values) in modelled {
         let mut keys: Vec<_> = values.iter().collect();
         keys.sort_by_key(|((device, role, index), _)| (device.0, *role, *index));
-        let list = keys
-            .into_iter()
-            .map(|((device, role, index), value)| {
-                (
-                    format!("{} {role} {index:?}", device.0),
-                    vec![value.to_bits()],
-                )
-            })
-            .collect::<Vec<_>>();
-        bits.extend(list.into_iter().map(|(k, v)| {
-            (
-                format!(
-                    "{} {k}",
-                    target.duration_since(UNIX_EPOCH).unwrap().as_secs()
-                ),
-                v,
-            )
-        }));
+        let at = target.duration_since(UNIX_EPOCH).unwrap().as_secs();
+        for ((device, role, index), value) in keys {
+            let name = format!("{at} {} {role} {index:?}", device.0);
+            bits.push((name, vec![value.to_bits()]));
+        }
     }
     for (role, index) in series {
         let values = plant.forecast(role, index, &targets).await;
@@ -1023,11 +1015,10 @@ pv.power None [4666173416653455360, 4666173416653455360]
 
 #[tokio::test]
 async fn a_plant_stored_by_form_forecasts_as_it_did_before_the_forecast_read_the_plant() {
-    let found: String = pinned()
-        .await
-        .iter()
-        .map(|(series, bits)| format!("{series} {bits:?}\n"))
-        .collect();
+    let mut found = String::new();
+    for (series, bits) in pinned().await {
+        writeln!(found, "{series} {bits:?}").unwrap();
+    }
 
     assert_eq!(found, PINNED);
 }

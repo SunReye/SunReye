@@ -26,7 +26,7 @@ fn string(azimuth: f64, modules: u16) -> RigString {
     RigString::on_one_plane(MODULE, plane, modules, 2.0)
 }
 
-/// RigInput 1: 16 south and 16 north in parallel; input 2: 14 south. A second inverter: 10 west.
+/// Input 1: 16 south and 16 north in parallel; input 2: 14 south. A second inverter: 10 west.
 fn plant(location: Location) -> Rig {
     Rig {
         location,

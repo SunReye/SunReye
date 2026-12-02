@@ -343,32 +343,33 @@ fn under_a_sun_below_the_profile_the_scene_shades_nothing_more() {
 
     // The crown takes its share of the sky either way: only the beam's shade is the scene's own
     // loss, which a sun under the hill never has.
-    let beam_lost = |horizon: Option<Horizon>| {
-        let run = Run {
-            horizon,
-            ..Run::default()
-        };
-        let chain = year_by(&crowned, &mut plan(&crowned), &run, &[morning], QUARTER).inverters[0]
-            .chain
-            .clone();
-        let at = chain
-            .steps
-            .iter()
-            .position(|step| step.loss == Loss::BeamShading)
-            .unwrap();
-        let before = if at == 0 {
-            chain.planes
-        } else {
-            chain.steps[at - 1].after
-        };
-        before.total - chain.steps[at].after.total
-    };
     assert!(
-        beam_lost(None) > 0.0,
+        beam_lost(&crowned, None, &morning) > 0.0,
         "the crown shades the beam in the open"
     );
     assert!(
-        beam_lost(Some(hill)).abs() < 1e-9,
+        beam_lost(&crowned, Some(hill), &morning).abs() < 1e-9,
         "under the hill it does not"
     );
+}
+
+/// What the scene's beam shade takes of `layout`'s light at `morning`, under `horizon`.
+fn beam_lost(layout: &Rig, horizon: Option<Horizon>, morning: &Weather) -> f64 {
+    let run = Run {
+        horizon,
+        ..Run::default()
+    };
+    let year = year_by(layout, &mut plan(layout), &run, &[*morning], QUARTER);
+    let chain = &year.inverters[0].chain;
+    let at = chain
+        .steps
+        .iter()
+        .position(|step| step.loss == Loss::BeamShading)
+        .unwrap();
+    let before = if at == 0 {
+        chain.planes
+    } else {
+        chain.steps[at - 1].after
+    };
+    before.total - chain.steps[at].after.total
 }
