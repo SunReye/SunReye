@@ -7,6 +7,7 @@ mod fixtures;
 mod horizon;
 mod input;
 mod loss_chain;
+mod map;
 mod micro_inverter;
 mod optimizer;
 mod perez;

@@ -3,14 +3,12 @@
 //! the plane is binned once onto the shading table's sky grid; a point's irradiation is that sum
 //! over the nodes whose sun reaches it, and the isotropic sky by its sky view.
 
-use std::collections::BTreeMap;
-
 use crate::estimate::sky;
 use crate::perez::{Split, cos_incidence};
-use crate::shade::{Casters, Face, Near, dot, normal, sub};
+use crate::shade::{Casters, Outlines, Sheet, normal};
 use crate::shading::{AZIMUTHS, ELEVATIONS, nearest, sun_at};
 use crate::sky_view::Weights;
-use crate::{Horizon, Location, Occluder, Plane, Point, Weather};
+use crate::{Horizon, Location, Occluder, Plane, Point, Sun, Weather};
 
 /// A plane and points on it, each lifted a little off it toward its front, as a module is.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,10 +16,6 @@ pub struct MapPlane {
     pub plane: Plane,
     pub points: Vec<Point>,
 }
-
-/// Metres a patch of a plane's points spans at most along each axis: the casters that can reach
-/// a patch are found once per node, and each of its points is tested against those alone.
-const PATCH: f64 = 2.0;
 
 /// What a map is run under, as a year's run: where the plant stands, the weather, each sample
 /// held for `step` seconds, and the horizon profile the caller supplies, if any.
@@ -38,8 +32,41 @@ pub struct MapSky<'a> {
 /// It is the year's run's light on a substring there before the glass takes its share.
 #[must_use]
 pub fn irradiance_maps(sky: &MapSky, occluders: &[Occluder], planes: &[MapPlane]) -> Vec<Vec<f64>> {
+    mapped(sky, occluders, planes, |casters, sheet, points, shaded| {
+        casters.shade(sheet, points, shaded);
+    })
+}
+
+/// The same with every point tested against every caster: what finding the points a caster's
+/// shadow may fall on must never change.
+#[cfg(test)]
+pub fn irradiance_maps_exhaustively(
+    sky: &MapSky,
+    occluders: &[Occluder],
+    planes: &[MapPlane],
+) -> Vec<Vec<f64>> {
+    mapped(sky, occluders, planes, |casters, _, points, shaded| {
+        for (at, &point) in points.iter().enumerate() {
+            if casters.block(point) {
+                shaded(at);
+            }
+        }
+    })
+}
+
+/// The maps, each node's shaded points found by `shading`: it calls its last argument once with
+/// each point of a plane's the casters under one sun shade.
+fn mapped(
+    sky: &MapSky,
+    occluders: &[Occluder],
+    planes: &[MapPlane],
+    shading: impl Fn(&Casters, (&mut Sheet, &Outlines), &[Point], &mut dyn FnMut(usize)),
+) -> Vec<Vec<f64>> {
     let binned = bin(sky, planes);
-    let patched: Vec<Patched> = planes.iter().map(Patched::of).collect();
+    let mut sheets: Vec<Sheet> = planes
+        .iter()
+        .map(|plane| Sheet::of(normal(plane.plane), &plane.points))
+        .collect();
     let mut closed: Vec<Vec<Closed>> = planes
         .iter()
         .map(|plane| vec![Closed::default(); plane.points.len()])
@@ -47,21 +74,19 @@ pub fn irradiance_maps(sky: &MapSky, occluders: &[Occluder], planes: &[MapPlane]
     for node in 0..ELEVATIONS * AZIMUTHS {
         let sun = sun_at(node);
         let mut casters = None;
-        let each = planes.iter().zip(&binned).zip(&patched).zip(&mut closed);
-        for (((plane, bins), patched), closed) in each {
-            let beam = bins.beam.get(node).copied().unwrap_or(0.0);
-            // The table closes a node of the sky only where the plane faces it.
-            let facing = cos_incidence(plane.plane, sun) > 0.0;
-            let open = if facing {
-                bins.weights.open.get(node).copied().unwrap_or(0.0)
-            } else {
-                0.0
-            };
-            if beam <= 0.0 && open <= 0.0 {
+        let each = planes.iter().zip(&binned).zip(&mut sheets).zip(&mut closed);
+        for (((plane, bins), sheet), closed) in each {
+            let Some(lost) = bins.at(node, plane.plane, sun) else {
                 continue;
-            }
-            let casters = casters.get_or_insert_with(|| Casters::under(sun, occluders));
-            patched.close(casters, &plane.points, Closed { beam, open }, closed);
+            };
+            let (casters, outlines) = casters.get_or_insert_with(|| {
+                let casters = Casters::under(sun, occluders);
+                let outlines = casters.outlines();
+                (casters, outlines)
+            });
+            shading(casters, (sheet, outlines), &plane.points, &mut |at| {
+                close(closed, at, lost);
+            });
         }
     }
     binned
@@ -69,6 +94,14 @@ pub fn irradiance_maps(sky: &MapSky, occluders: &[Occluder], planes: &[MapPlane]
         .zip(&closed)
         .map(|(bins, closed)| closed.iter().map(|c| bins.irradiation(*c)).collect())
         .collect()
+}
+
+/// Adds `lost` to what the `at`th point lost.
+fn close(closed: &mut [Closed], at: usize, lost: Closed) {
+    if let Some(closed) = closed.get_mut(at) {
+        closed.beam += lost.beam;
+        closed.open += lost.open;
+    }
 }
 
 /// A plane's year of light, in Wh/m².
@@ -86,6 +119,18 @@ struct Binned {
 }
 
 impl Binned {
+    /// What a point loses where the casters under the sun at `node` shade it: none where the
+    /// node brings `plane` nothing, or where the plane faces away from it, as the shading table
+    /// shades no module at a node behind its plane.
+    fn at(&self, node: usize, plane: Plane, sun: Sun) -> Option<Closed> {
+        if cos_incidence(plane, sun) <= 0.0 {
+            return None;
+        }
+        let beam = self.beam.get(node).copied().unwrap_or(0.0);
+        let open = self.weights.open.get(node).copied().unwrap_or(0.0);
+        (beam > 0.0 || open > 0.0).then_some(Closed { beam, open })
+    }
+
     /// Of a point that lost the beam and the sky view `closed`, in kWh/m².
     fn irradiation(&self, closed: Closed) -> f64 {
         let beam: f64 = self.beam.iter().sum::<f64>() + self.low - closed.beam;
@@ -156,81 +201,4 @@ fn bin(
 struct Closed {
     beam: f64,
     open: f64,
-}
-
-/// A plane's points in patches near one another, and the face around them all.
-struct Patched {
-    whole: Face,
-    patches: Vec<(Face, Vec<usize>)>,
-}
-
-impl Patched {
-    fn of(plane: &MapPlane) -> Self {
-        let normal = normal(plane.plane);
-        let mut cells: BTreeMap<[i64; 3], Vec<usize>> = BTreeMap::new();
-        for (at, point) in plane.points.iter().enumerate() {
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "a scene's metres over a patch's are far within i64"
-            )]
-            let cell = point.map(|x| (x / PATCH).floor() as i64);
-            cells.entry(cell).or_default().push(at);
-        }
-        let around =
-            |points: &[usize]| face(normal, points.iter().filter_map(|&at| plane.points.get(at)));
-        let all: Vec<usize> = (0..plane.points.len()).collect();
-        Self {
-            whole: around(&all),
-            patches: cells
-                .into_values()
-                .map(|points| (around(&points), points))
-                .collect(),
-        }
-    }
-
-    /// Adds `lost` to each point the casters under one sun shade.
-    fn close(&self, casters: &Casters, points: &[Point], lost: Closed, closed: &mut [Closed]) {
-        let near = casters.near(&self.whole);
-        if near.is_empty() {
-            return;
-        }
-        for (patch, of_patch) in &self.patches {
-            let near = near.within(patch);
-            if near.is_empty() {
-                continue;
-            }
-            for &at in of_patch {
-                close_at(&near, (points, at), lost, closed);
-            }
-        }
-    }
-}
-
-/// Adds `lost` to the `at`th point where the casters `near` it shade it.
-fn close_at(near: &Near, (points, at): (&[Point], usize), lost: Closed, closed: &mut [Closed]) {
-    let shaded = points.get(at).is_some_and(|&point| near.blocks(point));
-    if let (true, Some(closed)) = (shaded, closed.get_mut(at)) {
-        closed.beam += lost.beam;
-        closed.open += lost.open;
-    }
-}
-
-/// The face around `points` on a plane facing `normal`: their middle and the farthest from it.
-fn face<'a>(normal: Point, points: impl Iterator<Item = &'a Point> + Clone) -> Face {
-    let (sum, count) = points.clone().fold(([0.0; 3], 0.0), |(sum, count), p| {
-        ([sum[0] + p[0], sum[1] + p[1], sum[2] + p[2]], count + 1.0)
-    });
-    let centre = if count > 0.0 {
-        sum.map(|x| x / count)
-    } else {
-        sum
-    };
-    let reach = points
-        .map(|&p| dot(sub(p, centre), sub(p, centre)).sqrt())
-        .fold(0.0, f64::max);
-    Face {
-        centre,
-        normal,
-        reach,
-    }
 }

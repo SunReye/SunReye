@@ -1,4 +1,9 @@
-//! Beam shade on a placed module's bypass-diode substrings (ADR 20).
+//! Beam shade on a placed module's bypass-diode substrings (ADR 20), and on a map's points
+//! (ADR 37).
+
+mod sheet;
+
+pub use sheet::{Outlines, Sheet};
 
 use crate::{ModuleType, Occluder, Place, Plane, Point, Sun};
 
@@ -191,58 +196,11 @@ impl<'a> Sampler<'a> {
 }
 
 /// A module as its casters see it: its samples lie in its plane, within `reach` of its centre.
-/// So does a patch of a map's points (ADR 37).
-pub struct Face {
-    pub centre: Point,
+struct Face {
+    centre: Point,
     /// Out of its front.
-    pub normal: Point,
-    pub reach: f64,
-}
-
-/// The casters under one sun that can reach a face, which its points are tested against.
-pub struct Near<'a> {
-    toward_sun: Point,
-    casters: Vec<&'a Caster>,
-}
-
-impl Casters {
-    /// Those that can reach `face`.
-    pub fn near(&self, face: &Face) -> Near<'_> {
-        Near {
-            toward_sun: self.toward_sun,
-            casters: self
-                .casters
-                .iter()
-                .filter(|c| c.reaches(face, self.toward_sun))
-                .collect(),
-        }
-    }
-}
-
-impl Near<'_> {
-    /// Those of them that can reach `face`, which must lie within the face they were found for.
-    pub fn within(&self, face: &Face) -> Self {
-        Near {
-            toward_sun: self.toward_sun,
-            casters: self
-                .casters
-                .iter()
-                .copied()
-                .filter(|c| c.reaches(face, self.toward_sun))
-                .collect(),
-        }
-    }
-
-    pub const fn is_empty(&self) -> bool {
-        self.casters.is_empty()
-    }
-
-    /// Whether the ray from `point` toward the sun meets any of them.
-    pub fn blocks(&self, point: Point) -> bool {
-        self.casters
-            .iter()
-            .any(|c| c.blocks(point, self.toward_sun))
-    }
+    normal: Point,
+    reach: f64,
 }
 
 /// Out of the front of `plane`, one long.
