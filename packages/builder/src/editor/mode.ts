@@ -79,6 +79,10 @@ export interface Shown {
   readonly toWireKind?: "microInverter";
   /** The modules under the micro-inverters to wire, in their order: drawn as modules to wire. */
   readonly toWireModules?: readonly Id[];
+  /** The string or AC circuit Wire's last drag made or extended: its action bar names it. */
+  readonly made?: Id;
+  /** The string or AC circuit of the wired module a Wire drag began on, which wires nothing. */
+  readonly named?: Id;
   /** What a tap made an outer line, named beside the pointer. */
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }

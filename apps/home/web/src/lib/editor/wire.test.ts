@@ -6,7 +6,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import { aimedAt, clickAt, key, named } from "./editor.harness.ts";
-import { MIDDLES, onSouth, wiring } from "./wire.harness.ts";
+import { applied } from "./line.harness.ts";
+import { microInverterTyped } from "./modules.harness.ts";
+import { MIDDLES, modulesOf, onSouth, wiring } from "./wire.harness.ts";
 
 const STEPS = new Set(["apply", "begin", "preview", "commit", "undo", "redo"]);
 
@@ -55,23 +57,113 @@ test("in Wire a tap on the roof keeps the mode and the modules to wire", () => {
   expect(editor.view.toWire).toEqual([15]);
 });
 
-test("in Wire a drag that starts on a module selects the modules it crosses, in that order", () => {
-  const { editor, calls } = wiring();
+test("in Wire a drag across modules in no string wires them, in the order crossed, into a new string as it is let go, one undo step", () => {
+  const { editor, engine, calls } = wiring();
 
   clickAt(editor, onSouth(MIDDLES[18]));
   aimedAt(editor, "down", onSouth(MIDDLES[17]));
   aimedAt(editor, "move", onSouth(MIDDLES[16]));
 
-  // The drag's own selection shows as it goes.
+  // What the drag crossed shows as it goes, and nothing is wired yet.
   expect(editor.view.toWire).toEqual([17, 16]);
+  expect(named(calls).filter((name) => STEPS.has(name))).toEqual([]);
 
   aimedAt(editor, "move", onSouth(MIDDLES[19]));
   aimedAt(editor, "move", onSouth(MIDDLES[16]));
   aimedAt(editor, "move", onSouth(MIDDLES[20]));
   aimedAt(editor, "up", onSouth(MIDDLES[20]));
 
-  expect(editor.view.toWire).toEqual([17, 16, 19, 20]);
+  expect(applied(calls)).toEqual([{ op: "wire", ids: [17, 16, 19, 20], into: "new" }]);
+  expect(modulesOf(engine, 21)).toEqual([17, 16, 19, 20]);
+  // The bar names the string made; nothing is left to wire.
+  expect(editor.view.made).toBe(21);
+  expect(editor.view.toWire).toBeUndefined();
+
+  key(editor, "z", { ctrl: true });
+
+  expect(modulesOf(engine, 21)).toBeUndefined();
+  expect(editor.view.made).toBeUndefined();
+});
+
+test("in Wire a drag begun on a string's last module extends that string, passing over a wired module", () => {
+  // String 21 holds 15 and 16; 19 is in string 22.
+  const { editor, engine, calls } = wiring([
+    { op: "wire", ids: [15, 16], into: "new" },
+    { op: "wire", ids: [19], into: "new" },
+  ]);
+
+  aimedAt(editor, "down", onSouth(MIDDLES[16]));
+  aimedAt(editor, "move", onSouth(MIDDLES[17]));
+  aimedAt(editor, "move", onSouth(MIDDLES[19]));
+  aimedAt(editor, "move", onSouth(MIDDLES[20]));
+  aimedAt(editor, "up", onSouth(MIDDLES[20]));
+
+  expect(applied(calls)).toEqual([{ op: "wire", ids: [17, 20], into: 21 }]);
+  expect(modulesOf(engine, 21)).toEqual([15, 16, 17, 20]);
+  expect(modulesOf(engine, 22)).toEqual([19]);
+  expect(editor.view.made).toBe(21);
+});
+
+test("in Wire a drag begun on a wired module not its string's last wires nothing and names its string", () => {
+  const { editor, calls } = wiring([{ op: "wire", ids: [15, 16], into: "new" }]);
+
+  aimedAt(editor, "down", onSouth(MIDDLES[15]));
+  aimedAt(editor, "move", onSouth(MIDDLES[17]));
+  aimedAt(editor, "up", onSouth(MIDDLES[17]));
+
   expect(named(calls).filter((name) => STEPS.has(name))).toEqual([]);
+  expect(editor.view.named).toBe(21);
+  expect(editor.view.toWire).toBeUndefined();
+});
+
+test("in Wire a drag across micro-inverters' modules wires them into a new AC circuit", () => {
+  // Micro-inverters 22 to 24 under modules 15 to 17.
+  const { editor, engine } = wiring([
+    microInverterTyped("M1"),
+    { op: "attach", ids: [15, 16, 17], type: 21 },
+  ]);
+
+  aimedAt(editor, "down", onSouth(MIDDLES[17]));
+  aimedAt(editor, "move", onSouth(MIDDLES[16]));
+  aimedAt(editor, "up", onSouth(MIDDLES[16]));
+
+  const made = editor.view.made ?? 0;
+  const reading = engine.read([made]);
+  const circuit = "refused" in reading ? undefined : reading.derived.get(made);
+
+  expect(circuit?.kind).toBe("acCircuit");
+  expect(circuit?.kind === "acCircuit" ? circuit.microInverters : []).toHaveLength(2);
+});
+
+test("in Wire a string drawn takes the first free input of the first inverter, and the bar puts it on another", () => {
+  const input = { maxCurrent: 16, minVoltage: 150, maxVoltage: 850, startVoltage: 180 };
+
+  const devices = [
+    { id: 1, name: "Deye", limits: { maxInputVoltage: 800, inputs: [input, input] } },
+  ];
+
+  const { editor, engine, calls } = wiring([], { devices });
+
+  aimedAt(editor, "down", onSouth(MIDDLES[15]));
+  aimedAt(editor, "move", onSouth(MIDDLES[16]));
+  aimedAt(editor, "up", onSouth(MIDDLES[16]));
+
+  const string = () => {
+    const reading = engine.read([21]);
+    const value = "refused" in reading ? undefined : reading.derived.get(21);
+
+    return value?.kind === "string" ? [value.device, value.input] : undefined;
+  };
+
+  expect(string()).toEqual([1, 1]);
+
+  calls.length = 0;
+  editor.act("wire.input.1.2");
+
+  expect(applied(calls)).toEqual([{ op: "set", ids: [21], property: "input", value: 2 }]);
+  expect(string()).toEqual([1, 2]);
+  // The bar still names it.
+  expect(editor.view.made).toBe(21);
 });
 
 test("in Wire a press that starts off a module navigates, and Esc drops the modules to wire", () => {

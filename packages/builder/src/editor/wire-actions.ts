@@ -17,9 +17,14 @@ export type WireInto = `wire.into.${number}`;
 /** Auto-strings roof face, balcony or rack field `id`. */
 export type WireAuto = `wire.auto.${number}`;
 
+/** Puts the string the last drag made or extended on input `input` of inverter `device` (ADR 31
+ * *The input*). */
+export type WireInput = `wire.input.${number}.${number}`;
+
 export type WireAction =
   | WireInto
   | WireAuto
+  | WireInput
   | "wire.new"
   | "wire.unwire"
   | "wire.drop"
@@ -32,7 +37,26 @@ export const isWireInto = (action: string): action is WireInto => action.startsW
 
 export const isWireAuto = (action: string): action is WireAuto => action.startsWith("wire.auto.");
 
+export const isWireInput = (action: string): action is WireInput =>
+  action.startsWith("wire.input.");
+
 export const wireInto = (string: Id): WireInto => `wire.into.${string}`;
+
+export const wireInput = (device: number, input: number): WireInput =>
+  `wire.input.${device}.${input}`;
+
+/** An inverter's MPPT input, from 1. */
+export interface Input {
+  readonly device: number;
+  readonly input: number;
+}
+
+/** The inverter and input a `wire.input` action names. */
+export function inputOf(action: WireInput): Input {
+  const [device = 0, input = 0] = action.slice("wire.input.".length).split(".").map(Number);
+
+  return { device, input };
+}
 
 export const wireAuto = (face: Id): WireAuto => `wire.auto.${face}`;
 
