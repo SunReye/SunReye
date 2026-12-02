@@ -56,6 +56,38 @@ export class FakeClock implements Timers {
 
 export const PAUSE = 800;
 
+/** How a test's service differs from the plain one. */
+export interface Opened {
+  readonly workers?: number;
+  readonly gate?: Gate;
+  readonly compiled?: WebAssembly.Module;
+  /** Sees each message a Worker posts. */
+  readonly tap?: (message: FromWorker) => void;
+  readonly spawn?: () => Channel;
+  readonly layers?: Layers;
+  /** The most cells the instant's Worker traces alone. */
+  readonly alone?: number;
+}
+
+/** The service on `engine`'s scene, its Workers on the test's thread unless `spawn` is given. */
+export function opened(engine: Engine, given: Opened = {}) {
+  const clock = new FakeClock();
+  const { layers, alone } = given;
+
+  const service = new Results({
+    module: given.compiled ?? module,
+    workers: given.workers ?? 2,
+    spawn: given.spawn ?? local(given.gate, given.tap),
+    ...(layers && { layers }),
+    ...(alone !== undefined && { alone }),
+    merge: (parts, warranty) => engine.mergeYears(parts, warranty),
+    clock,
+    pause: PAUSE,
+  });
+
+  return { service, clock };
+}
+
 /** The service on `engine`'s scene, its Workers on the test's thread. */
 export function results(
   engine: Engine,
@@ -66,19 +98,7 @@ export function results(
   spawn: () => Channel = local(gate, tap),
   layers?: Layers,
 ) {
-  const clock = new FakeClock();
-
-  const service = new Results({
-    module: compiled,
-    workers,
-    spawn,
-    ...(layers && { layers }),
-    merge: (parts, warranty) => engine.mergeYears(parts, warranty),
-    clock,
-    pause: PAUSE,
-  });
-
-  return { service, clock };
+  return opened(engine, { workers, gate, compiled, spawn, ...(layers && { layers }) });
 }
 
 /** The state `service` next tells that `holds`. */

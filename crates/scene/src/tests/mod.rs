@@ -101,6 +101,7 @@ mod standing;
 mod strings;
 mod template_openings;
 mod templates;
+mod trace_parts;
 mod traced_dormers;
 mod traced_valley;
 mod undo;

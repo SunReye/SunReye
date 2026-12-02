@@ -58,7 +58,7 @@ pub use plant::{
     PlantInputYear, PlantInverter, PlantInverterYear, PlantMicroInverter, PlantModule,
     PlantOptimizer, PlantRun, PlantString, PlantYear, Ran, Results, Warning, Wiring,
 };
-pub use shading::ShadingTable;
+pub use shading::{ShadingTable, Share, TablePart};
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
 pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;

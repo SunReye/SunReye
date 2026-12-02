@@ -83,6 +83,10 @@ export const isPart = (value) => isReply(value);
  * layers, the table's length before the years. */
 export const isKept = (value) => isReply(value);
 
+/** @type {(value: unknown) => value is Replied<{ readonly traced: boolean, readonly cells: number } | null> | Failure}
+ * A share of the shading table, or none past its limit of cells. */
+export const isTraced = (value) => isReply(value);
+
 /** @type {(value: unknown) => value is Replied<boolean> | Failure} */
 export const isTaken = (value) => isReply(value);
 

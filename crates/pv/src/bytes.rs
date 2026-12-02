@@ -11,6 +11,11 @@ impl Writer {
         self
     }
 
+    pub fn u32(&mut self, value: u32) -> &mut Self {
+        self.0.extend_from_slice(&value.to_le_bytes());
+        self
+    }
+
     pub fn count(&mut self, count: usize) -> &mut Self {
         self.u64(count as u64)
     }
@@ -50,6 +55,10 @@ impl<'a> Reader<'a> {
 
     pub fn u64(&mut self) -> Option<u64> {
         Some(u64::from_le_bytes(self.take(8)?.try_into().ok()?))
+    }
+
+    pub fn u32(&mut self) -> Option<u32> {
+        Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
     }
 
     pub fn count(&mut self) -> Option<usize> {

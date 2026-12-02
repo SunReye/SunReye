@@ -17,7 +17,7 @@ use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
 use crate::plan::{Builder, Nodes, Unit, UnitKind};
 use crate::shade::{Casters, WHOLE};
-use crate::shading::{self, Retraced};
+use crate::shading::{self, Retraced, Share, TablePart};
 use crate::sky_view::Views;
 use crate::string::Str;
 use crate::unit_year::{Given, Lit, UnitYear};
@@ -462,6 +462,18 @@ impl Plan {
     #[must_use]
     pub fn kept_table(&self) -> Vec<u8> {
         self.shading.table.export()
+    }
+
+    /// One share of the shading table of the plant as it stands (ADR 37, #1009): its rows at
+    /// the share's nodes, off the table this plan keeps where that was traced from the plant,
+    /// and traced otherwise, keeping what the kept table holds alike. The plan's own table stays
+    /// as it was: the shares together are handed back through [`Self::keep`]. None once the
+    /// share traced more than `at_most` cells.
+    #[must_use]
+    pub fn trace_part(&self, share: Share, at_most: usize) -> Option<TablePart> {
+        self.shading
+            .table
+            .part(&self.nodes, &self.occluders, share, at_most)
     }
 
     /// Each unit's year of the last runs, as the browser keeps them between sessions.

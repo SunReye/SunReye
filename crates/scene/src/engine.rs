@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
-use sunreye_pv::{Horizon, Location, Plan, Weather};
+use sunreye_pv::{Horizon, Location, Plan, Share, TablePart, Weather};
 
 use crate::checks;
 use crate::draft::Draft;
@@ -215,6 +215,27 @@ impl Engine {
         let results = self.compiled_from(&plant).at(location, weather, horizon);
 
         InstantResults::of(&self.scene, &plant, &results)
+    }
+
+    /// One of `shares` shares of the scene's shading table (ADR 37, #1009), from 0: what a Web
+    /// Worker traces of it, every `shares`th node of the sky. The share is read off the table
+    /// the engine keeps where that is the scene's, and traced otherwise, keeping what the kept
+    /// table holds of each module; the engine's own table stays as it was. The shares of one
+    /// count, one after the other, are the table [`Self::keep`] takes. None once the share
+    /// traced more than `at_most` cells.
+    ///
+    /// # Errors
+    /// `invalid_number` for a share that is none of `shares`.
+    pub fn trace_part(
+        &mut self,
+        share: usize,
+        shares: usize,
+        at_most: usize,
+    ) -> Result<Option<TablePart>, Refusal> {
+        let share = Share::new(share, shares).ok_or(Refusal::of(Code::InvalidNumber))?;
+        let plant = self.plant();
+
+        Ok(self.compiled_from(&plant).trace_part(share, at_most))
     }
 
     /// The shading table the engine keeps, as the browser stores it between sessions (ADR 37,

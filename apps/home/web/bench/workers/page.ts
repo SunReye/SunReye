@@ -14,6 +14,7 @@ import {
 } from "../../../../../packages/scene/index.js";
 import { Pool } from "../../../../../packages/builder/src/results/pool.ts";
 import { withCap } from "./cap.ts";
+import { coldRows } from "./cold.ts";
 import { opened } from "./opened.ts";
 import { spawn } from "./spawn.ts";
 import { litOf, operationOf, runOf } from "./parse.ts";
@@ -24,6 +25,8 @@ export interface Row {
   readonly times: readonly number[];
   /** The Workers' WASM memories after the row, and the page's engine's, in bytes. */
   readonly memory: number;
+  /** A cold row's parts that traced the shading table themselves. */
+  readonly traced?: number;
 }
 
 declare global {
@@ -58,6 +61,10 @@ const mainMemory = instance.exports["memory"];
 
 const lit = litOf(clear);
 
+/** The bytes the page's engine's WASM memory holds. */
+const pageMemory = () =>
+  mainMemory instanceof WebAssembly.Memory ? mainMemory.buffer.byteLength : 0;
+
 /** The page's engine's document after `step`. */
 function edited(step: (engine: Engine) => void): string {
   step(main);
@@ -82,9 +89,6 @@ async function timed(pool: Pool, run: string): Promise<number> {
 
   return performance.now() - start;
 }
-
-const memory = (pool: Pool) =>
-  pool.memory + (mainMemory instanceof WebAssembly.Memory ? mainMemory.buffer.byteLength : 0);
 
 const apply = (operation: Operation) =>
   edited((engine) => {
@@ -236,7 +240,7 @@ const WARMED: readonly (readonly [string, (pool: Pool, row: Recorded) => Promise
 
 async function measure(workers: number): Promise<void> {
   const row: Recorded = (name, times, pool) => {
-    rows.push({ workers, name, times, memory: memory(pool) });
+    rows.push({ workers, name, times, memory: pool.memory + pageMemory() });
   };
 
   if (wanted("nothing kept")) await nothingKept(workers, row);
@@ -251,6 +255,11 @@ async function measure(workers: number): Promise<void> {
 
   pool.end();
 
+  if (wanted("cold")) {
+    main.load(plant);
+    await cold(workers, plant, ["", SAMPLES]);
+  }
+
   if (wanted("opened")) await openedRow(workers);
 }
 
@@ -262,21 +271,17 @@ async function openedRow(workers: number): Promise<void> {
   rows.push({ workers, name: "year: opened on what was kept (MiB stored)", times, memory: bytes });
 }
 
-/** One year with nothing kept beside #991's cap, asked by name alone: it takes minutes. */
+/** Sessions with nothing kept on `document`, the page's engine on it. */
+async function cold(workers: number, document: string, sampled: readonly [string, number]) {
+  const opening = { module, spawn, main, document, run: runOf(clear) };
+
+  rows.push(...(await coldRows(workers, sampled, opening, pageMemory)));
+}
+
+/** One session with nothing kept beside #991's cap, asked by name alone: it takes minutes. */
 async function cap(workers: number): Promise<void> {
   main.load(plant);
-
-  const document = withCap(main);
-  const pool = new Pool(module, workers, spawn);
-
-  pool.scene(document, AROUND, LIMITS);
-  rows.push({
-    workers,
-    name: "year: 512 more modules, nothing kept",
-    times: [await timed(pool, clear)],
-    memory: memory(pool),
-  });
-  pool.end();
+  await cold(workers, withCap(main), [", 512 more modules", 1]);
 }
 
 try {

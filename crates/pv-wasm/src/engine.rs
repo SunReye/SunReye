@@ -291,6 +291,38 @@ pub fn year_part(handle: u32, input: &[u8]) -> Vec<u8> {
     })
 }
 
+/// Which share of the shading table to trace, of how many, and the most cells to trace for it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Tracing {
+    share: usize,
+    shares: usize,
+    #[serde(default)]
+    at_most: Option<usize>,
+}
+
+/// One share of the scene's shading table (ADR 37, #1009): the header says whether what shading
+/// reads changed since the table the engine keeps and how many cells the share traced, and the
+/// share's bytes follow it. `null` once it traced more than `atMost` cells; a share that is none
+/// of `shares` is refused.
+pub fn trace_part(handle: u32, tracing: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Tracing>(tracing) {
+        Ok(Tracing {
+            share,
+            shares,
+            at_most,
+        }) => match engine.trace_part(share, shares, at_most.unwrap_or(usize::MAX)) {
+            Ok(Some(part)) => frame(
+                &json!({ "ok": { "traced": part.traced, "cells": part.cells } }),
+                &part.table,
+            ),
+            Ok(None) => frame(&json!({ "ok": null }), &[]),
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
 /// The shading table and each unit's year the engine keeps (ADR 37, #999), as the browser stores
 /// them between sessions: the table's bytes, then the years', the header naming the table's
 /// length. Empty before a run.
