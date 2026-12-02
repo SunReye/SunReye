@@ -568,5 +568,12 @@
   "editor_aerial": "Aerial image",
   "editor_aerial_here": "My house is here",
   "editor_aerial_placing": "Click your house on the aerial image",
-  "editor_aerial_cancel": "Cancel"
+  "editor_aerial_cancel": "Cancel",
+  "editor_key_mod": "Ctrl",
+  "editor_key_delete": "Del",
+  "editor_menu_facts_part": "Eave {eave} m · Ridge {ridge} m",
+  "editor_menu_facts_face": "{pitch}° · {area} m²",
+  "editor_menu_facts_size": "{width} × {height} m",
+  "editor_menu_facts_height": "Height {height} m",
+  "editor_menu_current": "Active"
 }

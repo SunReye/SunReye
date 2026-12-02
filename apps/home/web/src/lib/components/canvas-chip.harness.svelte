@@ -7,10 +7,10 @@
 
   let {
     kind,
-    variant,
+    variant = "glass",
   }: {
-    kind: "context-menu" | "dropdown-menu" | "popover" | "tooltip";
-    variant?: "canvas-chip";
+    kind: "context-menu" | "context-menu-sub" | "dropdown-menu" | "popover" | "tooltip";
+    variant?: "glass" | "canvas-chip";
   } = $props();
 </script>
 
@@ -19,6 +19,18 @@
     <ContextMenu.Trigger>Trigger</ContextMenu.Trigger>
     <ContextMenu.Content {variant}>
       <ContextMenu.Item>Item</ContextMenu.Item>
+    </ContextMenu.Content>
+  </ContextMenu.Root>
+{:else if kind === "context-menu-sub"}
+  <ContextMenu.Root open>
+    <ContextMenu.Trigger>Trigger</ContextMenu.Trigger>
+    <ContextMenu.Content {variant}>
+      <ContextMenu.Sub open>
+        <ContextMenu.SubTrigger>Sub</ContextMenu.SubTrigger>
+        <ContextMenu.SubContent {variant}>
+          <ContextMenu.Item>Item</ContextMenu.Item>
+        </ContextMenu.SubContent>
+      </ContextMenu.Sub>
     </ContextMenu.Content>
   </ContextMenu.Root>
 {:else if kind === "dropdown-menu"}
@@ -37,7 +49,9 @@
   <Tooltip.Provider>
     <Tooltip.Root open>
       <Tooltip.Trigger>Trigger</Tooltip.Trigger>
-      <Tooltip.Content {variant}>Content</Tooltip.Content>
+      <Tooltip.Content variant={variant === "canvas-chip" ? "canvas-chip" : "inverse"}>
+        Content
+      </Tooltip.Content>
     </Tooltip.Root>
   </Tooltip.Provider>
 {/if}

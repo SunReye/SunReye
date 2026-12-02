@@ -70,6 +70,9 @@ export interface Item {
 /** Open beside the pointer. */
 export interface Menu {
   readonly at: Pixel;
+  /** Opened on the selection by a right click or a press: it is titled by it. A mode's own menu is
+   * about no object. */
+  readonly about?: true;
   readonly items: readonly Item[];
 }
 
