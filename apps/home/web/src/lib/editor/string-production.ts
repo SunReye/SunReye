@@ -90,7 +90,8 @@ export function productionOf(
         const on = wired.filter((each) => each.device === device);
         const series = on.map((each) => each.series);
         const points = await pointsOf(core, kind, device, series, span);
-        const split = estimated[String(device)] ?? [];
+        // A forecast is no estimate of a measured value: "≈" marks a past day's alone.
+        const split = kind === "measured" ? (estimated[String(device)] ?? []) : [];
 
         return on.flatMap((each, at) => {
           const kept = points[at] ?? [];
