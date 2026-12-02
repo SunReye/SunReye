@@ -325,6 +325,16 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 - *Kept across sessions* as before: a month's samples hash as they did, so its kept years are found again. A session opened on what IndexedDB kept reaches its year in 0.10 s over 12 Workers on the profile's plant, against 0.48 s with nothing kept, and traces no cell, by test.
 - *What a Worker still holds,* one engine read stage by stage, handed the table and June's weather: on the profile's plant 3.0 MiB after its June, 0.9 MiB of it June's kept years (7.9 MiB before the cut); at the cap 16.7 MiB, 10.8 MiB of it June's kept years (19.1 MiB before). The cap's 5.9 MiB beside the years are the engine's own: 1.1 MiB fresh, 2.6 MiB its scene, and 2.1 MiB that a part takes even with no weather to run (the table handed adds nothing before it). So page memory at the cap still grows with the Worker count, by each Worker's engine and what a part takes of it; the run's weather no longer adds to it.
 
+**(amended 2026-12-02, #911 review)** *A clear year under the scene's sky against the open sky's* (story 105), measured again on the plant path after #995 retired `pv`'s test: `bun run bench:year "plan: clear year"`, natively, the profile's plant on a fresh plan, nothing kept, median of 3.
+
+| Clear year | ms | Against the open sky |
+| --- | --- | --- |
+| The scene's sky, its table traced in the year | 610 | 2.2× |
+| The scene's sky, its table traced before it | 451 | 1.65× |
+| The open sky, no occluder | 274 | 1× |
+
+The year itself keeps within twice the open sky's. The trace a fresh plan needs takes it past that, which only the first year after opening pays: every later year runs on the kept table (#998), and an opened plant on the stored one (#999).
+
 ## Open
 
 - **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999, #1007, #1008 and #1009, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s in WASM: 0.56 s and 0.60 s since #1008 (2.6 s and 3.3 s before it), natively 0.44 s and 0.48 s. Over #999's Workers, measured over #1007's solver with #1000, 12 Workers bring soiling to 0.41 s and leave the MPPT limit at 0.52 s, and a year with nothing kept is faster at 8 Workers than at 12; their profile is to be measured again over #1008's solver. A session with nothing kept reaches its year in 0.53 s on the profile's plant and in 8.6 s at #991's cap over 12 Workers (#1009), where it took 70 s; the cap's trace is 4.6 s of it (#1006).
