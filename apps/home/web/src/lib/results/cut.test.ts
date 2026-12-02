@@ -8,6 +8,8 @@ import type { Steps, YearRun } from "../../../../../../packages/scene/index.d.ts
 import { cut, shares } from "../../../../../../packages/builder/src/results/months.ts";
 import { Pool, type Channel } from "../../../../../../packages/builder/src/results/pool.ts";
 import type { ToWorker } from "../../../../../../packages/builder/src/results/protocol.ts";
+import type { TypicalYear } from "../api/core.ts";
+import { ertragOf } from "../editor/typical-year.ts";
 import { COMPILED, house, opened, PAUSE, scene, until } from "./results.harness.ts";
 
 const DAY = 86_400;
@@ -71,9 +73,38 @@ test("each month's text holds that month's samples alone, as the whole run stamp
     expect(part.weather.step).toBe(SEVEN_HOURS.step);
   }
 
-  // A sample at a month's first midnight is that month's.
-  expect(read(texts[5] ?? "").weather.start % DAY).toBeLessThan(7 * 3600);
+  // The sample at 00:00 UTC on 1 October is October's first, not September's last.
+  expect(read(texts[9] ?? "").weather.start).toBe(Date.UTC(2026, 9, 1) / 1000);
   expect(texts.flatMap((text) => samples(read(text).weather))).toEqual(whole);
+});
+
+test("the core's typical year, as Home hands it to a run, is cut", () => {
+  const { start, step, ghi, dni, dhi, temperature } = SEVEN_HOURS;
+
+  // The API's own shape: wind always there, null where unknown.
+  const year: TypicalYear = {
+    latitude: 52.52,
+    longitude: 13.38,
+    sources: [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021],
+    weather: {
+      start,
+      step,
+      ghi: [...ghi],
+      dni: [...dni],
+      dhi: [...dhi],
+      temperature: [...temperature],
+      wind: ghi.map(() => null),
+    },
+  };
+
+  const ertrag = ertragOf(year);
+
+  if (!("run" in ertrag)) throw new Error("a typical year gave no run");
+
+  const months = cut(ertrag.run).map((text) => read(text).weather.ghi.length);
+
+  expect(months.every((count) => count > 0 && count < ghi.length)).toBe(true);
+  expect(months.reduce((sum, count) => sum + count, 0)).toBe(ghi.length);
 });
 
 test("a month without a sample is a run of no weather", () => {
