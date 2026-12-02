@@ -11,8 +11,11 @@ use std::cell::RefCell;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sunreye_pv::{Location, Plan, Results, Weather};
-use sunreye_scene::{Answer, Engine, Id, Landing, Limits, Operation, Ray, Reach, Reading, Refusal};
+use sunreye_pv::{Horizon, Location, Results, Weather};
+use sunreye_scene::{
+    Answer, Engine, Id, Landing, Limits, Neighbour, Operation, Ray, Reach, Reading, Refusal,
+    YearRun,
+};
 
 thread_local! {
     /// Handle `n` is engine `n - 1`: 0 names none, and no engine is closed before the session is.
@@ -191,14 +194,22 @@ struct Instant {
     temperature: f64,
     #[serde(default)]
     wind: Option<f64>,
+    /// The far horizon as `[azimuth, elevation]` pairs, one per degree from −180 (ADR 17).
+    #[serde(default)]
+    horizon: Option<Vec<[f64; 2]>>,
 }
 
-/// The plant's electrical results at one instant: the scene compiled into `pv`'s plant, its plan
-/// run under the weather given, as `pv` answers (ADR 34). It edits nothing; answered during a
-/// drag too.
+/// The plant's electrical results at one instant (ADR 37): the scene compiled into `pv`'s plant,
+/// its plan run under the weather and horizon given, its shade read off the table the engine
+/// keeps. It edits nothing; answered during a drag too. A horizon of another shape is the host's
+/// error.
 pub fn results(handle: u32, instant: &[u8]) -> Vec<u8> {
     with(handle, |engine| match parsed::<Instant>(instant) {
         Ok(at) => {
+            let horizon = match at.horizon.as_deref().map(Horizon::new).transpose() {
+                Ok(horizon) => horizon,
+                Err(refused) => return failed(&refused),
+            };
             let place = Location {
                 latitude: at.latitude,
                 longitude: at.longitude,
@@ -212,12 +223,34 @@ pub fn results(handle: u32, instant: &[u8]) -> Vec<u8> {
                 wind: at.wind,
             };
 
-            frame(
-                &json!({ "ok": powered(&Plan::compile(&engine.plant()).at(place, &weather, None)) }),
-                &[],
-            )
+            let results = engine.results(place, &weather, horizon.as_ref());
+
+            frame(&json!({ "ok": powered(&results) }), &[])
         }
         Err(reply) => reply,
+    })
+}
+
+/// The plant's year's run (ADR 37): a year's results under the scene's ids, or the refusal that
+/// names what the run is given that the scene lacks or that is no number. It edits nothing;
+/// answered during a drag too.
+pub fn year(handle: u32, run: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<YearRun>(run) {
+        Ok(run) => told(engine.year(&run)),
+        Err(reply) => reply,
+    })
+}
+
+/// Takes the buildings around the plant (ADR 33), in place of those handed before; never saved.
+pub fn surround(handle: u32, neighbours: &[u8]) -> Vec<u8> {
+    with(handle, |engine| {
+        match parsed::<Vec<Neighbour>>(neighbours) {
+            Ok(neighbours) => {
+                engine.surround(neighbours);
+                frame(&json!({ "ok": null }), &[])
+            }
+            Err(reply) => reply,
+        }
     })
 }
 
@@ -361,4 +394,38 @@ fn frame(header: &Value, bytes: &[u8]) -> Vec<u8> {
     let len = u32::try_from(header.len()).unwrap_or(u32::MAX);
 
     [&len.to_le_bytes(), header.as_slice(), bytes].concat()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    /// A reply's header.
+    fn header(reply: &[u8]) -> Value {
+        let len = reply
+            .get(..4)
+            .and_then(|len| <[u8; 4]>::try_from(len).ok())
+            .map_or(0, u32::from_le_bytes);
+        let end = 4 + usize::try_from(len).unwrap_or(0);
+
+        serde_json::from_slice(reply.get(4..end).unwrap_or_default()).unwrap_or(Value::Null)
+    }
+
+    /// The smoke test's native half (#994): the house built by the fixture's steps answers its
+    /// year's run as the fixture has it, which `year.test.ts` holds the WASM build to.
+    #[test]
+    fn a_years_run_through_the_handle_answers_natively_as_the_fixture_has_it() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../packages/pv-wasm/fixtures/year.json"))
+                .unwrap();
+        let engine = super::open();
+
+        for step in fixture["steps"].as_array().unwrap() {
+            let reply = header(&super::apply(engine, step.to_string().as_bytes()));
+            assert!(reply.get("ok").is_some(), "{step}: {reply}");
+        }
+        let reply = header(&super::year(engine, fixture["run"].to_string().as_bytes()));
+
+        assert_eq!(reply["ok"], fixture["results"]);
+    }
 }

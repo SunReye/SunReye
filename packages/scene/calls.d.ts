@@ -11,6 +11,7 @@ import type {
   Landed,
   Landing,
   Nearby,
+  Neighbour,
   Operation,
   Powered,
   ProfileLimits,
@@ -20,6 +21,8 @@ import type {
   Rectangle,
   Refused,
   Triangle,
+  YearResults,
+  YearRun,
 } from "./engine.d.ts";
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
@@ -91,4 +94,12 @@ export interface Engine {
    * stands, so the instant says. It edits nothing, is no undo step, and answers during a drag
    * too. */
   results(instant: Instant): Powered;
+  /** The plant's year's run (ADR 37): the scene's plant over the weather given, its shade read off
+   * the shading table the engine keeps, traced again only when what shading reads changed. A
+   * cable for what the scene lacks is refused `unknown_id`, a value that is no number
+   * `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */
+  year(run: YearRun): YearResults | Refused;
+  /** Hands the engine the buildings around the plant (ADR 33), in place of those handed before.
+   * They are never saved. */
+  surround(neighbours: readonly Neighbour[]): void;
 }
