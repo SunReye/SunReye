@@ -28,6 +28,8 @@ ADR 20 fetched no map data in Home: a tile service would learn the home's addres
 
 They replace ADR 20's prisms supplied by the consumer.
 
+**(amended 2026-12-02, #994)** *The engine's seam for neighbours.* The host hands the engine its neighbours with `Engine::surround` (`engine_surround` in WASM): each a source id, its faces as flat polygons in the scene's frame, and whether it is shown, hidden or deleted. The engine shades with every one not deleted, at an instant and over a year, and never saves them, so where the list and its edits are stored stays open. A hand-built neighbour is one more entry.
+
 ## Open
 
 - **Building models.** (step 4) Hessen serves LoD2 only as zips per town, too heavy for a home's core; how it gets the buildings near one house.

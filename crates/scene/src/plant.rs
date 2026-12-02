@@ -13,7 +13,9 @@ use sunreye_pv::{
 };
 
 use crate::devices::{self, Device};
+use crate::items::pane::FIELD;
 use crate::modules::{self, Orientation, held};
+use crate::results::{Neighbour, Shown};
 use crate::roof::Roofs;
 use crate::scene::Scene;
 use crate::shading::{self, Solid};
@@ -24,12 +26,29 @@ use crate::{Id, flat, polygon};
 const LOST: usize = usize::MAX;
 
 /// `scene` as a plant, with the limits `profiles` hand for the inverters without a type, and
-/// with what shades it.
-pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Plant {
+/// with what shades it: the scene's own shading and the `neighbours` handed, hidden ones too.
+pub fn of(scene: &Scene, profiles: &BTreeMap<u32, Limits>, neighbours: &[Neighbour]) -> Plant {
+    let around = neighbours
+        .iter()
+        .filter(|neighbour| neighbour.shown != Shown::Deleted)
+        .flat_map(|neighbour| &neighbour.faces)
+        .flat_map(|face| triangles(face));
     Plant {
-        occluders: occluders(scene),
+        occluders: occluders(scene).into_iter().chain(around).collect(),
         ..wired(scene, profiles)
     }
+}
+
+/// The ids of the plant's strings, in its order: the scene's.
+pub fn string_ids(scene: &Scene) -> Vec<Id> {
+    scene.strings.iter().map(|string| string.id).collect()
+}
+
+/// The ids of the plant's micro-inverters, in its order.
+pub fn micro_inverter_ids(scene: &Scene) -> Vec<Id> {
+    micro_inverters_attached(scene)
+        .map(|(micro, _)| micro.id)
+        .collect()
 }
 
 /// The same without what shades: what the check reads. Its strings stand in the scene's order.
@@ -108,7 +127,9 @@ fn add_modules(scene: &Scene, found: &mut Vec<PlantModule>, places: &mut BTreeMa
 
         for module in holding.modules() {
             let (tilt, azimuth) = module.plane(lay);
-            let Some(middle) = module.middle(lay, lay.lift()) else {
+            // Read where it is drawn (ADR 17), which is where a racked one shades (ADR 35): read
+            // under its own face it would shade itself.
+            let Some(middle) = module.middle(lay, FIELD) else {
                 continue;
             };
 
@@ -196,17 +217,10 @@ fn inverters(scene: &Scene, profiles: &BTreeMap<u32, Limits>) -> Vec<PlantInvert
 /// it is.
 fn occluders(scene: &Scene) -> Vec<Occluder> {
     let shading = shading::of(scene);
-    let faces = shading.faces.iter().flat_map(|face| {
-        let level = polygon::level(&face.corners);
-        let flat: Vec<_> = face.corners.iter().map(level).collect();
-        let corner = |at: usize| face.corners.get(at).copied().map(east_north_up);
-
-        flat::triangles(&flat)
-            .into_iter()
-            .filter_map(move |[a, b, c]| {
-                Some(Occluder::Triangle([corner(a)?, corner(b)?, corner(c)?]))
-            })
-    });
+    let faces = shading
+        .faces
+        .iter()
+        .flat_map(|face| triangles(&face.corners));
     let solids = shading.solids.iter().map(|solid| match solid.solid {
         Solid::Sphere { centre, radius } => Occluder::Sphere {
             centre: east_north_up(centre),
@@ -233,6 +247,18 @@ fn occluders(scene: &Scene) -> Vec<Occluder> {
     });
 
     faces.chain(solids).collect()
+}
+
+/// A flat polygon of the scene as `pv`'s triangles.
+fn triangles(corners: &[[f64; 3]]) -> Vec<Occluder> {
+    let level = polygon::level(corners);
+    let flat: Vec<_> = corners.iter().map(level).collect();
+    let corner = |at: usize| corners.get(at).copied().map(east_north_up);
+
+    flat::triangles(&flat)
+        .into_iter()
+        .filter_map(|[a, b, c]| Some(Occluder::Triangle([corner(a)?, corner(b)?, corner(c)?])))
+        .collect()
 }
 
 /// A point of the scene in `pv`'s frame.

@@ -17,6 +17,7 @@ import {
   isRectangle,
   isSaved,
   isTriangles,
+  isYear,
 } from "./replies.js";
 
 /** @import { Answer, Engine, Id, Mesh, Operation, Reading, Refused } from "./engine.d.ts" */
@@ -54,6 +55,8 @@ import {
  * @property {Ended} engine_elements
  * @property {Ended} engine_lines
  * @property {Call} engine_results
+ * @property {Call} engine_year
+ * @property {Call} engine_surround
  * @property {Ended} engine_check
  */
 
@@ -90,6 +93,8 @@ const CALLS = [
   "engine_lines",
   "engine_check",
   "engine_results",
+  "engine_year",
+  "engine_surround",
 ];
 
 /**
@@ -202,7 +207,7 @@ const receiver =
  * The calls that edit nothing: each answers what it tells or its refusal.
  * @param {Readonly<Handle>} exports
  * @param {Send} send
- * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results">}
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "year" | "surround">}
  */
 const toldBy = (exports, send) => ({
   rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
@@ -215,6 +220,10 @@ const toldBy = (exports, send) => ({
   pick: (ray) => told(send(exports.engine_pick, JSON.stringify(ray), isHit)),
   nearby: (reach) => told(send(exports.engine_nearby, JSON.stringify(reach), isNearby)),
   results: (instant) => send(exports.engine_results, JSON.stringify(instant), isPowered).header.ok,
+  year: (run) => told(send(exports.engine_year, JSON.stringify(run), isYear)),
+  surround: (neighbours) => {
+    send(exports.engine_surround, JSON.stringify(neighbours), isCounted);
+  },
 });
 
 /**

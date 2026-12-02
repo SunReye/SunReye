@@ -1,5 +1,5 @@
 //! WASM exports of the `scene` crate for the browser (ADRs 2, 30), and of the plant's results
-//! as the `pv` crate answers them (ADR 34, #974).
+//! as the `pv` crate answers them: an instant's and a year's (ADR 34, ADR 37).
 //!
 //! The host writes into a buffer from `reserve`, a call returns `ptr << 32 | len` of a reply,
 //! framed as `engine` frames it, and the host hands every buffer back to `release`.
@@ -85,6 +85,10 @@ mod exports {
         engine_inputs => crate::engine::inputs;
         /// The plant's electrical results at an instant on engine `engine`, during a drag too.
         engine_results => crate::engine::results;
+        /// The plant's year's run on engine `engine`, during a drag too.
+        engine_year => crate::engine::year;
+        /// Hands engine `engine` the buildings around the plant.
+        engine_surround => crate::engine::surround;
         /// Begins a drag of an operation on engine `engine`.
         engine_begin => crate::engine::begin;
         /// Shows the drag of engine `engine` with new arguments.

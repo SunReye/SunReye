@@ -23,6 +23,8 @@ interface Handle {
   readonly engine_redo: Ended;
   readonly engine_check: Ended;
   readonly engine_results: Call;
+  readonly engine_year: Call;
+  readonly engine_surround: Call;
 }
 
 export interface Reply {
@@ -47,6 +49,8 @@ const CALLS = [
   "engine_redo",
   "engine_check",
   "engine_results",
+  "engine_year",
+  "engine_surround",
 ];
 
 const isHandle = (

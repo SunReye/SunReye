@@ -66,6 +66,7 @@ mod pick;
 mod place_dormer;
 mod place_roof;
 mod plant;
+mod pv_proof;
 mod rack_life;
 mod rack_shading;
 mod racked_wiring;
@@ -88,6 +89,7 @@ mod set_overhang;
 mod set_pitch;
 mod setback;
 mod shading;
+mod shading_rules;
 mod specials;
 mod standing;
 mod strings;
@@ -99,6 +101,7 @@ mod undo;
 mod valley;
 mod wire;
 mod wiring;
+mod year_run;
 
 /// A plan position: x and z.
 type Flat = [f64; 2];

@@ -354,7 +354,7 @@ fn the_plant_holds_each_micro_inverter_and_circuit_and_answers_their_ac_power() 
     };
     // 11:00 UTC on 2026-12-21.
     let noon = sunreye_pv::clear_weather(1_797_850_800, berlin);
-    let found = sunreye_pv::Plan::compile(&plant).at(berlin, &noon);
+    let found = sunreye_pv::Plan::compile(&plant).at(berlin, &noon, None);
 
     let [first, unwired, last] = &found.micro_inverters[..] else {
         panic!("{found:?}");

@@ -211,12 +211,14 @@ fn shading_rows() -> Result<(), String> {
             .map_err(|refusal| format!("the shaded rack: {refusal:?}"))?;
     }
 
-    let plan = sunreye_pv::Plan::compile(&planted(&engine));
+    let plant = planted(&engine);
     let mut times = Vec::with_capacity(TRACE_SAMPLES);
 
     for _ in 0..TRACE_SAMPLES {
+        // A fresh plan each sample: a plan keeps its table, so a second trace would be skipped.
+        let mut plan = sunreye_pv::Plan::compile(&plant);
         let start = Instant::now();
-        let taken = black_box(&plan).trace(black_box(&mut sunreye_pv::ShadingTable::default()));
+        let taken = black_box(&mut plan).trace();
 
         times.push(start.elapsed());
 

@@ -94,19 +94,6 @@ pub enum Laid {
     Rack(Rows, Frame),
 }
 
-impl Lay<'_> {
-    /// Metres over where it lies that a module is read for the plant. A racked module is read
-    /// where it is drawn (ADR 17), which is where it shades (ADR 35 *Racks*): a module read
-    /// under its own face would shade itself. One lying on a sheet is read on the sheet, until
-    /// the run reads it as drawn too (#994).
-    pub const fn lift(self) -> f64 {
-        match self {
-            Self::Sheet(_) => 0.0,
-            Self::Rack(_) => FIELD,
-        }
-    }
-}
-
 impl Laid {
     /// Where its modules lie.
     pub const fn lay(&self) -> Lay<'_> {
@@ -405,9 +392,9 @@ impl<'a> Holding<'a> {
                     return Vec::new();
                 };
                 let lay = laid.lay();
-                let faces = self.modules().filter_map(|module| {
-                    Some((module.id, module.outline(lay, lay.lift())?.to_vec()))
-                });
+                let faces = self
+                    .modules()
+                    .filter_map(|module| Some((module.id, module.outline(lay, FIELD)?.to_vec())));
 
                 faces.collect()
             }

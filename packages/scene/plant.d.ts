@@ -12,6 +12,8 @@ export interface Instant {
   readonly dhi: number;
   readonly temperature: number;
   readonly wind?: number;
+  /** The far horizon, where one is supplied. */
+  readonly horizon?: HorizonProfile;
 }
 
 /** An MPPT input's operating point: its inverter's place in the plant's inverters and its number
@@ -49,4 +51,112 @@ export interface Powered {
   readonly microInverters: readonly MicroPower[];
   /** Each AC circuit's AC watts. */
   readonly acCircuits: readonly number[];
+}
+
+/** The far horizon (ADR 17): `[azimuth, elevation]` pairs in degrees, one per degree from −180
+ * going east, azimuth 0 south, each elevation 0 to 90. */
+export type HorizonProfile = readonly (readonly [number, number])[];
+
+/** Weather at a fixed step, as columns: sample `i` is stamped `start + i × step` seconds since
+ * 1970, UTC; irradiance in W/m², temperature in °C, wind in m/s, null where unknown. */
+export interface Steps {
+  readonly start: number;
+  readonly step: number;
+  readonly ghi: readonly number[];
+  readonly dni: readonly number[];
+  readonly dhi: readonly number[];
+  readonly temperature: readonly number[];
+  readonly wind?: readonly (number | null)[];
+}
+
+/** A copper cable: metres one way and mm² per conductor. */
+export interface Copper {
+  readonly length: number;
+  readonly crossSection: number;
+}
+
+/** A year's run (ADR 37): where the plant stands, the weather, and what ADR 17 says a run is
+ * given, never stored in the scene. */
+export interface YearRun {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly weather: Steps;
+  readonly horizon?: HorizonProfile;
+  /** Of the light reaching the cells, in %. */
+  readonly soiling?: number;
+  /** Each string's cable by the string's id, each inverter's by its device. */
+  readonly cables?: {
+    readonly dc?: Readonly<Record<string, Copper>>;
+    readonly ac?: Readonly<Record<string, Copper & { readonly threePhase: boolean }>>;
+  };
+  /** A linear performance warranty in %, and how many years' yield to give. */
+  readonly warranty?: {
+    readonly firstYear: number;
+    readonly yearly: number;
+    readonly years: number;
+  };
+}
+
+/** Wh by UTC month, January first, and their sum. */
+export interface Months {
+  readonly months: readonly number[];
+  readonly total: number;
+}
+
+/** What an AC side delivers, and what its rating cut off it. */
+export interface AcYear {
+  readonly energy: Months;
+  readonly clipped: Months;
+}
+
+/** A loss chain (ADR 17): the light on the planes, then each loss by its stable id. A loss the
+ * run did not compute is absent; one may be negative. */
+export interface Chain {
+  readonly planes: Months;
+  readonly steps: readonly {
+    readonly id: string;
+    readonly en: string;
+    readonly de: string;
+    readonly after: Months;
+    readonly lost: Months;
+  }[];
+}
+
+/** A year's results under the scene's ids (ADR 37). What carries no power answers nothing. */
+export interface YearResults {
+  readonly strings: readonly { readonly id: number; readonly energy: Months }[];
+  readonly inputs: readonly {
+    readonly device: number;
+    readonly input: number;
+    readonly energy: Months;
+  }[];
+  readonly inverters: readonly {
+    readonly device: number;
+    readonly dc: Months;
+    /** Absent without an inverter type. */
+    readonly ac?: AcYear;
+    readonly chain: Chain;
+  }[];
+  readonly microInverters: readonly {
+    readonly id: number;
+    readonly dc: Months;
+    readonly ac: AcYear;
+    /** Null for one on no circuit. */
+    readonly chain: Chain | null;
+  }[];
+  readonly acCircuits: readonly { readonly id: number; readonly energy: Months }[];
+  /** The plant's: its inverters' and micro-inverters' added, over the losses all of them have. */
+  readonly chain: Chain;
+  /** Each year's yield in Wh by the warranty, where the run is given one. */
+  readonly years?: readonly number[];
+  /** Whether the run traced the shading table again. */
+  readonly traced: boolean;
+}
+
+/** A building around the plant (ADR 33), handed to the engine and never saved: its faces, each a
+ * flat polygon in the scene's frame. A hidden one still shades; a deleted one does not. */
+export interface Neighbour {
+  readonly id: string;
+  readonly faces: readonly (readonly (readonly [number, number, number])[])[];
+  readonly shown: "shown" | "hidden" | "deleted";
 }

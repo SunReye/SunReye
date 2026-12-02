@@ -34,6 +34,7 @@ mod polygon;
 mod posts;
 mod reading;
 mod rectangle;
+mod results;
 mod roof;
 mod scene;
 mod shading;
@@ -50,6 +51,10 @@ pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;
 pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
+pub use results::{
+    AcCopper, AcSide, Cables, ChainYear, CircuitYear, Copper, InputYear, InverterYear, Lifetime,
+    LossYear, MicroInverterYear, Months, Neighbour, Shown, Steps, StringYear, YearResults, YearRun,
+};
 pub use scene::{Covering, Id, LevelLine, Standing};
 pub use shading::{ShadeFace, ShadeSolid, Shading, Solid};
 pub use strings::{DeviceTypes, Limits, PvString, Wired, ranges};

@@ -199,6 +199,10 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     unplaced: () => engine.unplaced(),
     lines: () => engine.lines(),
     results: (instant) => engine.results(instant),
+    year: (run) => engine.year(run),
+    surround: (neighbours) => {
+      engine.surround(neighbours);
+    },
   };
 }
 

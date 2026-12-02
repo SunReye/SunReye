@@ -42,8 +42,9 @@ pub use horizon::{Horizon, HorizonRefused};
 pub use mppt::input_output;
 pub use perez::plane_irradiance;
 pub use plant::{
-    InputPower, InverterPower, MicroInverterPower, Plan, Plant, PlantAcCircuit, PlantInverter,
-    PlantMicroInverter, PlantModule, PlantOptimizer, PlantString, Results, Warning, Wiring,
+    InputPower, InverterPower, MicroInverterPower, MicroInverterYear, Plan, Plant, PlantAcCircuit,
+    PlantInputYear, PlantInverter, PlantInverterYear, PlantMicroInverter, PlantModule,
+    PlantOptimizer, PlantRun, PlantString, PlantYear, Results, Warning, Wiring,
 };
 pub use shading::ShadingTable;
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};

@@ -3,7 +3,16 @@
 // another engine. The engine's own cases are the crates' tests.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import type { Answer, Engine, Instant, Operation, Refused } from "./index.d.ts";
+import type {
+  Answer,
+  Engine,
+  Instant,
+  Neighbour,
+  Operation,
+  Refused,
+  YearResults,
+  YearRun,
+} from "./index.d.ts";
 import { openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
@@ -158,4 +167,64 @@ test("a module on a balcony's railing is a vertical plane the pv crate runs unde
   expect(document).toContain(
     '"carrier":{"kind":"balconyRailing","part":2,"balcony":14,"side":"front"}',
   );
+});
+
+/** Four clear hours of a December noon in Berlin, an hour apart. */
+const WINTER: YearRun = {
+  latitude: 52.52,
+  longitude: 13.38,
+  weather: {
+    start: 1_797_843_600,
+    step: 3600,
+    ghi: [180, 260, 280, 250],
+    dni: [500, 620, 650, 600],
+    dhi: [50, 58, 60, 56],
+    temperature: [3, 4, 5, 5],
+  },
+};
+
+/** A wall 9 m tall and 10 m long 3 m south of the house, a neighbour's face. */
+const neighbour = (shown: Neighbour["shown"]): Neighbour => ({
+  id: "DEHE0001",
+  faces: [
+    [
+      [0, 0, 11],
+      [10, 0, 11],
+      [10, 9, 11],
+      [0, 9, 11],
+    ],
+  ],
+  shown,
+});
+
+test("a year's run answers each micro-inverter and circuit by id, and a neighbour shades it until deleted", () => {
+  const engine = wired();
+
+  const ran = (): YearResults => {
+    const results = engine.year(WINTER);
+
+    if ("refused" in results) throw new Error(results.refused.code);
+
+    return results;
+  };
+
+  const open = ran();
+
+  expect(open.microInverters.map(({ id }) => id)).toEqual([19, 20]);
+  expect(open.acCircuits.map(({ id }) => id)).toEqual([21]);
+  expect(open.acCircuits[0]?.energy.total).toBeGreaterThan(0);
+
+  engine.surround([neighbour("hidden")]);
+
+  const behind = ran();
+
+  expect(behind.traced).toBe(true);
+  expect(behind.acCircuits[0]?.energy.total).toBeLessThan(open.acCircuits[0]?.energy.total ?? 0);
+
+  engine.surround([neighbour("deleted")]);
+
+  expect(ran().acCircuits).toEqual(open.acCircuits);
+  expect(engine.year({ ...WINTER, soiling: 100 })).toEqual({
+    refused: { code: "invalid_number", ids: [] },
+  });
 });

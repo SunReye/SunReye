@@ -133,7 +133,7 @@ fn shaded_roof() -> Layout {
     };
     let modules = [
         row(plane, 8, false, 0.0),
-        row(plane, 8, false, MODULE.height),
+        row(plane, 8, false, MODULE.height + GAP),
     ]
     .concat();
     let string = PvString {
@@ -273,7 +273,7 @@ fn a_rack_fields_year_matches_pvlib() {
 #[expect(clippy::print_stdout, reason = "the views `docs/pv-proof.md` quotes")]
 fn a_substrings_sky_view_is_pvlibs_mean_over_its_strip() {
     let cases: [(&str, &[f64]); 2] = [
-        ("shaded_roof", &[0.84871, 0.90979]),
+        ("shaded_roof", &[0.84871, 0.91039]),
         ("rack_field", &[0.93321, 0.96947, 0.99180]),
     ];
     for (plant, expected) in cases {

@@ -12,9 +12,7 @@ use crate::{Horizon, Layout, Occluder, Plane, ShadingTable, Sun};
 #[derive(Debug, Clone)]
 pub struct SkyViews<'a> {
     horizon: Option<&'a Horizon>,
-    views: Vec<f64>,
-    /// Each substring's plane's view above the horizon alone, which its cells warm by.
-    warming: Vec<f64>,
+    laid: Views,
     /// Where each string's substrings start in `views`, and where the last ends.
     #[cfg(test)]
     starts: Vec<usize>,
@@ -35,6 +33,64 @@ impl<'a> SkyViews<'a> {
         horizon: Option<&'a Horizon>,
     ) -> Self {
         table.refresh_for(plan, occluders);
+        Self {
+            horizon,
+            laid: Views::laid(plan, table, horizon),
+            #[cfg(test)]
+            starts: plan.string_starts(),
+        }
+    }
+
+    /// No horizon and no diffuse shade: every substring sees the whole sky.
+    #[cfg(test)]
+    pub(crate) const fn open_sky() -> Self {
+        Self {
+            horizon: None,
+            laid: Views {
+                views: Vec::new(),
+                warming: Vec::new(),
+            },
+            starts: Vec::new(),
+        }
+    }
+
+    /// What the horizon and the scene leave the plan's substrings under `sun`.
+    pub(crate) fn open(&self, sun: Sun) -> Open<'_> {
+        self.laid.open(self.horizon, sun)
+    }
+
+    /// The `string`th string's substrings' views, module by module.
+    #[cfg(test)]
+    pub(crate) fn of(&self, string: usize) -> &[f64] {
+        match (self.starts.get(string), self.starts.get(string + 1)) {
+            (Some(&start), Some(&stop)) => self.laid.views.get(start..stop).unwrap_or_default(),
+            _ => &[],
+        }
+    }
+}
+
+/// Each substring's sky view and the view its cells warm by, in plan order, as laid over a
+/// shading table under one horizon: what a compiled plan keeps between runs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Views {
+    views: Vec<f64>,
+    /// Each substring's plane's view above the horizon alone, which its cells warm by.
+    warming: Vec<f64>,
+}
+
+impl Views {
+    /// Every substring sees the whole sky.
+    pub(crate) const fn open_sky() -> Self {
+        Self {
+            views: Vec::new(),
+            warming: Vec::new(),
+        }
+    }
+
+    /// Laid over `table`, which must have been refreshed for `plan`: a node a substring's beam
+    /// is shaded at is closed to its diffuse light too, by the share of the substring in shade
+    /// there.
+    pub(crate) fn laid(plan: &Nodes, table: &ShadingTable, horizon: Option<&Horizon>) -> Self {
         let mut planes: Vec<(Plane, Weights)> = Vec::new();
         // Each substring's plane's weights, as an index into `planes`.
         let mut of_plane = Vec::with_capacity(plan.substrings());
@@ -66,32 +122,13 @@ impl<'a> SkyViews<'a> {
             .map(|(w, &c)| w.view(c))
             .collect();
         let warming = weights.iter().map(|w| w.view(0.0)).collect();
-        Self {
-            horizon,
-            views,
-            warming,
-            #[cfg(test)]
-            starts: plan.string_starts(),
-        }
-    }
-
-    /// No horizon and no diffuse shade: every substring sees the whole sky.
-    #[cfg(test)]
-    pub(crate) const fn open_sky() -> Self {
-        Self {
-            horizon: None,
-            views: Vec::new(),
-            warming: Vec::new(),
-            starts: Vec::new(),
-        }
+        Self { views, warming }
     }
 
     /// What the horizon and the scene leave the plan's substrings under `sun`.
-    pub(crate) fn open(&self, sun: Sun) -> Open<'_> {
+    pub(crate) fn open(&self, horizon: Option<&Horizon>, sun: Sun) -> Open<'_> {
         Open {
-            sun: self
-                .horizon
-                .is_none_or(|h| 90.0 - sun.zenith >= h.elevation(sun.azimuth)),
+            sun: horizon.is_none_or(|h| 90.0 - sun.zenith >= h.elevation(sun.azimuth)),
             views: &self.views,
             warming: &self.warming,
             clean: 1.0,
@@ -101,15 +138,6 @@ impl<'a> SkyViews<'a> {
     /// Every substring's view, in plan order.
     pub(crate) fn all(&self) -> &[f64] {
         &self.views
-    }
-
-    /// The `string`th string's substrings' views, module by module.
-    #[cfg(test)]
-    pub(crate) fn of(&self, string: usize) -> &[f64] {
-        match (self.starts.get(string), self.starts.get(string + 1)) {
-            (Some(&start), Some(&stop)) => self.views.get(start..stop).unwrap_or_default(),
-            _ => &[],
-        }
     }
 }
 

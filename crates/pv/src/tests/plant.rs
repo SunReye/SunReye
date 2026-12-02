@@ -6,7 +6,7 @@ use super::fixtures::{MODULE, adr_17};
 use crate::{
     AcSide, Input, Inverter, InverterLimits, Layout, Location, Module, ModuleOptimizer, MpptLimits,
     Occluder, Place, Plan, Plane, Plant, PlantInverter, PlantModule, PlantOptimizer, PlantString,
-    PvString, Warning, Weather, Wiring, clear_weather, estimate,
+    PvString, ShadingTable, SkyViews, Warning, Weather, Wiring, clear_weather, estimate_with,
 };
 
 const BERLIN: Location = Location {
@@ -179,9 +179,15 @@ fn morning() -> Weather {
     clear_weather(MORNING, BERLIN)
 }
 
+/// `layout`'s estimate under its sky views, as a plant's instant lays them.
+fn estimate(layout: &Layout, weather: &Weather) -> crate::Estimate {
+    let views = SkyViews::new(layout, &mut ShadingTable::default(), None);
+    estimate_with(layout, &views, weather)
+}
+
 #[test]
 fn a_plant_answers_each_string_input_and_inverter_as_its_layout_does() {
-    let found = Plan::compile(&plant()).at(BERLIN, &morning());
+    let found = Plan::compile(&plant()).at(BERLIN, &morning(), None);
 
     let expected = estimate(&layout(), &morning());
     let inputs = &expected.inverters[0].inputs;
@@ -215,9 +221,9 @@ fn the_plants_occluders_shade_its_placed_modules() {
         ..plant()
     };
 
-    let shaded = Plan::compile(&plant()).at(BERLIN, &morning());
+    let shaded = Plan::compile(&plant()).at(BERLIN, &morning(), None);
 
-    let open = Plan::compile(&open).at(BERLIN, &morning());
+    let open = Plan::compile(&open).at(BERLIN, &morning(), None);
     assert!(
         shaded.strings[0] < 0.98 * open.strings[0],
         "{} W under the ball, {} W without",
@@ -233,7 +239,7 @@ fn strings_are_answered_in_the_plants_order_whatever_their_inputs() {
     // Input 2's string first, input 1's south string last.
     plant.strings.swap(0, 2);
 
-    let found = Plan::compile(&plant).at(BERLIN, &morning());
+    let found = Plan::compile(&plant).at(BERLIN, &morning(), None);
 
     let expected = estimate(&layout(), &morning());
     let [first, second] = &expected.inverters[0].inputs[..] else {
@@ -257,14 +263,14 @@ fn strings_are_answered_in_the_plants_order_whatever_their_inputs() {
 
 #[test]
 fn one_plan_answers_any_weather() {
-    let plan = Plan::compile(&plant());
+    let mut plan = Plan::compile(&plant());
 
-    let day = plan.at(BERLIN, &morning());
-    let night = plan.at(BERLIN, &clear_weather(NIGHT, BERLIN));
+    let day = plan.at(BERLIN, &morning(), None);
+    let night = plan.at(BERLIN, &clear_weather(NIGHT, BERLIN), None);
 
     assert!(day.inverters[0].dc > 3000.0, "{day:?}");
     assert_eq!(night.strings, vec![0.0; 3]);
-    assert_eq!(plan.at(BERLIN, &morning()), day);
+    assert_eq!(plan.at(BERLIN, &morning(), None), day);
 }
 
 #[test]
@@ -284,9 +290,9 @@ fn a_string_without_placed_modules_compiles_to_its_count_of_like_modules_on_its_
         ..counted.clone()
     };
 
-    let found = Plan::compile(&counted).at(BERLIN, &morning());
+    let found = Plan::compile(&counted).at(BERLIN, &morning(), None);
 
-    assert_eq!(found, Plan::compile(&listed).at(BERLIN, &morning()));
+    assert_eq!(found, Plan::compile(&listed).at(BERLIN, &morning(), None));
     // 16 × 400 W under a clear June morning's sun on a south roof.
     assert!(
         found.strings[0] > 4000.0 && found.strings[0] < 6800.0,
@@ -303,9 +309,9 @@ fn a_module_the_plant_lacks_gives_its_string_no_power() {
     };
     places.insert(3, usize::MAX);
 
-    let found = Plan::compile(&holed).at(BERLIN, &morning());
+    let found = Plan::compile(&holed).at(BERLIN, &morning(), None);
 
-    assert_eq!(found, Plan::compile(&whole).at(BERLIN, &morning()));
+    assert_eq!(found, Plan::compile(&whole).at(BERLIN, &morning(), None));
 }
 
 #[test]
@@ -329,9 +335,10 @@ fn a_string_that_lacks_its_type_its_plane_or_its_modules_gives_nothing_beside_on
         vec![inverter(7, None)],
     );
 
-    let found = Plan::compile(&plant).at(BERLIN, &morning());
+    let found = Plan::compile(&plant).at(BERLIN, &morning(), None);
 
-    let alone = Plan::compile(&of(vec![typed(16)], vec![inverter(7, None)])).at(BERLIN, &morning());
+    let alone =
+        Plan::compile(&of(vec![typed(16)], vec![inverter(7, None)])).at(BERLIN, &morning(), None);
     assert_eq!(found.strings, vec![0.0, 0.0, 0.0, alone.strings[0]]);
 }
 
@@ -352,9 +359,9 @@ fn a_string_on_no_input_or_on_no_inverter_of_the_plant_carries_no_power() {
         vec![inverter(7, None)],
     );
 
-    let plan = Plan::compile(&plant);
+    let mut plan = Plan::compile(&plant);
 
-    let found = plan.at(BERLIN, &morning());
+    let found = plan.at(BERLIN, &morning(), None);
     assert_eq!(found.strings, vec![0.0; 4]);
     assert!(found.inputs.is_empty(), "{found:?}");
     assert_eq!(
@@ -379,9 +386,9 @@ fn a_string_on_an_input_its_inverter_lacks_carries_no_power() {
         ..typed(16)
     };
 
-    let plan = Plan::compile(&of(vec![beyond], vec![listed]));
+    let mut plan = Plan::compile(&of(vec![beyond], vec![listed]));
 
-    assert_eq!(plan.at(BERLIN, &morning()).strings, vec![0.0]);
+    assert_eq!(plan.at(BERLIN, &morning(), None).strings, vec![0.0]);
     assert_eq!(plan.warnings(), [Warning::NoInput { string: 0 }]);
 }
 
@@ -410,7 +417,7 @@ fn an_inverter_with_an_ac_side_answers_its_ac_power_capped_at_its_rating() {
         ],
     );
 
-    let found = Plan::compile(&plant).at(BERLIN, &morning());
+    let found = Plan::compile(&plant).at(BERLIN, &morning(), None);
 
     let [roomy, small, untyped] = &found.inverters[..] else {
         panic!("{found:?}");
