@@ -7,7 +7,7 @@
 // cars on their places (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws on the canvas, and an answer's meshes are typed arrays. */
 import type { Answer, Id } from "@sunreye/scene";
-import { frameOf, type Canvas, type Vec3 } from "./camera.ts";
+import { frameOf, type Canvas, type Corners, type Vec3 } from "./camera.ts";
 import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
@@ -17,9 +17,17 @@ import { Model } from "./model.ts";
 import { Parking, type Garaged } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
 
-export type { Flowing, Look };
+export type { Corners, Flowing, Look };
 
 const NONE: readonly never[] = [];
+
+/** The aerial image on every canvas's floor (ADR 33). */
+export interface Aerials {
+  /** Lays `image` by its `corners`; none takes the one laid up. */
+  readonly lay: (laid?: { readonly image: TexImageSource; readonly corners: Corners }) => void;
+  /** Draws it or puts it away. */
+  readonly show: (drawn: boolean) => void;
+}
 
 export class Renderer {
   readonly #stage: Stage;
@@ -104,6 +112,19 @@ export class Renderer {
   maps(sighted: Mapped | undefined): void {
     this.#sighted = sighted;
     this.#marks.maps(sighted);
+    this.#ask();
+  }
+
+  /** Lays the aerial image on the floor by its corners (scene metres, `[x, z]`); none takes it up. */
+  aerial(laid?: { readonly image: TexImageSource; readonly corners: Corners }): void {
+    this.#stage.lay(laid);
+
+    this.#ask();
+  }
+
+  /** The aerial image drawn or put away. */
+  aerialShown(shown: boolean): void {
+    this.#stage.show(shown);
     this.#ask();
   }
 
@@ -228,4 +249,16 @@ export class Renderer {
       if (moving) this.#ask();
     });
   }
+}
+
+/** `renderers` told as one, for the aerial image. */
+export function fannedAerial(renderers: readonly Renderer[]): Aerials {
+  return {
+    lay: (laid) => {
+      for (const renderer of renderers) renderer.aerial(laid);
+    },
+    show: (drawn) => {
+      for (const renderer of renderers) renderer.aerialShown(drawn);
+    },
+  };
 }

@@ -601,6 +601,15 @@ pub enum Code {
     /// No region has public site services at the position (ADR 33).
     #[serde(rename = "site.no-region")]
     SiteNoRegion,
+    /// A site load runs; one at a time.
+    #[serde(rename = "site.busy")]
+    SiteBusy,
+    /// The admin has not opted in to the site context.
+    #[serde(rename = "site.not-opted-in")]
+    SiteNotOptedIn,
+    /// No aerial image is stored.
+    #[serde(rename = "site.none")]
+    SiteNone,
     /// The location's typical year is being made.
     #[serde(rename = "typical-year.pending")]
     TypicalYearPending,

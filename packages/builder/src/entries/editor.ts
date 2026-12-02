@@ -31,3 +31,5 @@ export type { StringDay } from "../editor/production.ts";
 export type { StoredCorrection } from "../editor/corrected.ts";
 
 export type { Timed } from "../editor/opening.ts";
+
+export type { Corners } from "../editor/renderer.ts";

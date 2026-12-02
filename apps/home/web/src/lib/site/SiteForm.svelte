@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Core } from "../api/core.ts";
   import type { Site } from "../api/site.ts";
+  import SiteLoad from "./SiteLoad.svelte";
   import SiteOff from "./SiteOff.svelte";
   import SiteOn from "./SiteOn.svelte";
 
@@ -15,6 +16,7 @@
 {#await core.location() then read}
   {@const position = "problem" in read ? undefined : read}
   <div class="flex flex-col gap-3 px-4 pb-1">
+    <SiteLoad load={site.load} />
     {#if site.optedIn}
       <SiteOn {core} {position} {onchange} />
     {:else}

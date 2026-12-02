@@ -1,6 +1,8 @@
 //! The region list: each region's name and the outline that tells, offline, whether a position
 //! lies in it.
 
+use crate::aerial::Service;
+
 mod hessen;
 
 /// A state or country Home has public site services for.
@@ -9,6 +11,10 @@ pub struct Region {
     /// A stable key: lowercase ASCII.
     pub id: &'static str,
     pub name: &'static str,
+    /// The UTM zone the region's services are in (ETRS89, EPSG:258xx).
+    pub utm_zone: u8,
+    /// Where its aerial image comes from.
+    pub aerial: Service,
     /// Rings of `(latitude, longitude)` in degrees; a point is inside when it lies in an odd number
     /// of them, so a ring inside another is a hole.
     outline: &'static [&'static [(f64, f64)]],
@@ -18,6 +24,13 @@ pub struct Region {
 pub const REGIONS: &[Region] = &[Region {
     id: "hessen",
     name: "Hessen",
+    utm_zone: 32,
+    aerial: Service {
+        endpoint: "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows?",
+        layer: "he_dop20_rgb",
+        metres_per_pixel: 0.2,
+        credit: "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert",
+    },
     outline: hessen::OUTLINE,
 }];
 

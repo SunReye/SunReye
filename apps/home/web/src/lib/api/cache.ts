@@ -155,6 +155,7 @@ export function remembering(
     setLocation: changing(core.setLocation, ["location"]),
     optInSite: changing(core.optInSite, ["location"]),
     optOutSite: changing(core.optOutSite, ["location"]),
+    recentreSite: changing(core.recentreSite, ["location"]),
     changeTopology: changing(core.changeTopology, ["topology", "capabilities", "series"]),
     enable: changing(core.enable, ["capabilities"]),
     startImport: changing(core.startImport, ["series"]),

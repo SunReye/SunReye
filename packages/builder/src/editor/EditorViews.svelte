@@ -5,22 +5,27 @@
 -->
 <script lang="ts">
   import Rotate3d from "@lucide/svelte/icons/rotate-3d";
+  import ImageIcon from "@lucide/svelte/icons/image";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { Button } from "@sunreye/ui/button";
   import * as DropdownMenu from "@sunreye/ui/dropdown-menu";
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
+  import type { Underlay } from "./underlay.svelte.ts";
   import type { Asked, Seen } from "./views.ts";
 
   let {
     seen,
     switchable,
+    aerial,
     onlook,
   }: {
     /** What the canvas shows. */
     seen: Seen;
     /** Whether the canvas switches between its cameras: not where the host shows both. */
     switchable: boolean;
+    /** The aerial image, where the host lends one: its toggle sits beside the views. */
+    aerial?: Underlay | undefined;
     onlook: (asked: Asked) => void;
   } = $props();
 
@@ -63,6 +68,20 @@
         onchange={onlook}
         label={m.editor_cameras()}
       />
+    {/if}
+    {#if aerial !== undefined}
+      <Button
+        variant="ghost"
+        aria-label={m.editor_aerial()}
+        aria-pressed={aerial.shown}
+        class={[
+          "canvas-chip size-11 ring-1 ring-border/60 elevation-1",
+          aerial.shown && "bg-accent",
+        ]}
+        onclick={aerial.ontoggle}
+      >
+        <ImageIcon />
+      </Button>
     {/if}
     <DropdownMenu.Root>
       <DropdownMenu.Trigger>

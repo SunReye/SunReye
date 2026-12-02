@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "AerialFrame": {
+        "description": "Where an aerial image lies in the scene and where it came from, as the API serves it.",
+        "properties": {
+          "corners": {
+            "description": "The top left, top right, bottom right and bottom left corners in scene metres `[x, z]`:\n+x east, −z true north. The image is laid out by them and never resampled.",
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "credit": {
+            "description": "The credit line of the image's source, from the region list.",
+            "type": "string"
+          },
+          "height": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "corners",
+          "credit"
+        ],
+        "type": "object"
+      },
       "ArchiveDevice": {
         "description": "A v3 device an archive holds.",
         "properties": {
@@ -537,6 +574,9 @@
           "location.none",
           "location.value",
           "site.no-region",
+          "site.busy",
+          "site.not-opted-in",
+          "site.none",
           "typical-year.pending",
           "typical-year.archive",
           "retention.value",
@@ -2105,6 +2145,33 @@
         ],
         "type": "object"
       },
+      "LoadState": {
+        "description": "How a load stands, as the API says it.",
+        "properties": {
+          "reason": {
+            "description": "Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or\n`storage`; it changed nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stage": {
+            "description": "What a running load is on: `aerial`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "`idle`, `running` or `failed`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
       "Location": {
         "description": "The plant's location in degrees, north and east positive.",
         "properties": {
@@ -2657,6 +2724,26 @@
           "month"
         ],
         "type": "string"
+      },
+      "Place": {
+        "description": "A place in the scene.",
+        "properties": {
+          "x": {
+            "description": "Metres east of the plant's location.",
+            "format": "double",
+            "type": "number"
+          },
+          "z": {
+            "description": "Metres south of the plant's location: −z is north.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "z"
+        ],
+        "type": "object"
       },
       "Point": {
         "properties": {
@@ -3504,6 +3591,16 @@
       "Site": {
         "description": "Where the site context stands.",
         "properties": {
+          "load": {
+            "$ref": "#/components/schemas/LoadState"
+          },
+          "loadedAt": {
+            "description": "When the stored image was fetched, where there is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "optedIn": {
             "description": "The admin opted in to \"Load site from public data\"; the exact position is stored.",
             "type": "boolean"
@@ -3518,7 +3615,8 @@
         },
         "required": [
           "optedIn",
-          "regions"
+          "regions",
+          "load"
         ],
         "type": "object"
       },
@@ -6314,7 +6412,7 @@
     },
     "/api/v1/site": {
       "delete": {
-        "operationId": "opt_out",
+        "operationId": "opt_out_route",
         "responses": {
           "200": {
             "content": {
@@ -6335,7 +6433,7 @@
             }
           }
         },
-        "summary": "Opts out: the stored location is rounded to 0.01° again and a running load is cancelled."
+        "summary": "Opts out: the stored location is rounded to 0.01° again, a running load is cancelled and what\nwas fetched is deleted."
       },
       "get": {
         "operationId": "site",
@@ -6359,10 +6457,10 @@
             }
           }
         },
-        "summary": "Whether the admin opted in to the site context, and the regions there are."
+        "summary": "Whether the admin opted in to the site context, how the load stands, and the regions there\nare."
       },
       "put": {
-        "operationId": "opt_in",
+        "operationId": "opt_in_route",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6393,7 +6491,100 @@
             }
           }
         },
-        "summary": "Opts in to loading the site from public data with the exact position, which is then stored\nas typed. A position no region covers is refused."
+        "summary": "Opts in to loading the site from public data with the exact position, which is stored as\ntyped, and starts the load: a background job that outlives this request. A position no region\ncovers is refused; a load that fails does not take the opt-in. Asked again, it moves the site."
+      }
+    },
+    "/api/v1/site/aerial": {
+      "get": {
+        "operationId": "aerial_image",
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The stored aerial image, a JPEG as the state's service made it; every role reads it."
+      }
+    },
+    "/api/v1/site/aerial/frame": {
+      "get": {
+        "operationId": "aerial_frame",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AerialFrame"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Where the stored aerial image lies in the scene, and its credit line; every role reads it."
+      }
+    },
+    "/api/v1/site/recentre": {
+      "post": {
+        "operationId": "recentre_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Place"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "\"My house is here\": makes the place the plant's exact location and loads the site again. The\nscene is not translated, so the place becomes the origin."
       }
     },
     "/api/v1/spot-prices": {

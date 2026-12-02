@@ -6,9 +6,12 @@
   import { m } from "../paraglide/messages.js";
   import PerfOverlay from "../scene/PerfOverlay.svelte";
   import type { Action, View } from "./editor.ts";
+  import EditorAerial from "./EditorAerial.svelte";
   import EditorLabels from "./EditorLabels.svelte";
   import EditorOverlays from "./EditorOverlays.svelte";
   import EditorViews from "./EditorViews.svelte";
+  import { groundAt } from "./here.ts";
+  import type { Underlay } from "./underlay.svelte.ts";
   import type { Asked } from "./views.ts";
 
   let {
@@ -19,6 +22,7 @@
     onact,
     ontype,
     onescape,
+    aerial,
     onlook,
   }: {
     /** The host's name for the canvas: the camera it shows is the view state's by it. */
@@ -33,14 +37,52 @@
     ontype: (values: readonly number[]) => void;
     /** Esc from a field of the value box. */
     onescape: () => void;
+    /** The aerial image, where the host lends one. */
+    aerial?: Underlay | undefined;
     onlook: (asked: Asked) => void;
   } = $props();
 
   const seen = $derived(view?.cameras[name]);
   const labelled = $derived(view?.labels[name]);
+
+  /** The next click is "My house is here": the ground it lands on. */
+  let placing = $state(false);
+
+  /** The place a click lands on the ground, told to the host; the press is not the editor's. */
+  function placer(frame: HTMLElement) {
+    const canvas = frame.querySelector("canvas");
+    const here = aerial?.onhere;
+
+    if (!placing || aerial?.shown !== true || canvas === null || here === undefined) return;
+
+    if (seen === undefined) return;
+
+    const place = (event: MouseEvent) => {
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+
+      const at = groundAt(seen.camera, { width, height }, [
+        event.clientX - left,
+        event.clientY - top,
+      ]);
+
+      if (at === undefined) return;
+
+      event.stopPropagation();
+
+      placing = false;
+
+      here({ x: at[0], z: at[1] });
+    };
+
+    frame.addEventListener("click", place, { capture: true });
+
+    return () => {
+      frame.removeEventListener("click", place, { capture: true });
+    };
+  }
 </script>
 
-<div class="relative min-h-0 min-w-0">
+<div class="relative min-h-0 min-w-0" {@attach placer}>
   <canvas class="block size-full touch-none" data-camera={name} aria-label={m.editor_canvas()}
   ></canvas>
   <PerfOverlay />
@@ -51,6 +93,13 @@
     <EditorOverlays {view} {onact} {ontype} {onescape} />
   {/if}
   {#if seen !== undefined}
-    <EditorViews {seen} {switchable} {onlook} />
+    <EditorViews {seen} {switchable} {aerial} {onlook} />
+  {/if}
+  {#if aerial?.shown === true}
+    <EditorAerial
+      credit={aerial.credit}
+      here={aerial.onhere !== undefined && seen?.kind !== "roof"}
+      bind:placing
+    />
   {/if}
 </div>
