@@ -108,6 +108,7 @@
 </script>
 
 <!-- Up and down stays the sheet's scroll. The legend under it reads the place. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
   role="application"
   aria-roledescription={m.editor_sunpath_title()}
