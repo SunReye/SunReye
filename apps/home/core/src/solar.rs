@@ -17,6 +17,7 @@ use crate::correction::{Grid, Grids, plant_hour};
 use crate::layout::{Inverters, Layouts, PvString, Version, in_force};
 use crate::location::Location;
 use crate::storage::{self, Issue, Keep, Storage};
+use model::Model;
 
 const HOUR: Duration = Duration::from_hours(1);
 /// Today and two more days, as the weather device fetches (ADR 17).
@@ -206,7 +207,8 @@ impl SolarForecast {
 }
 
 /// The model's value of each series at each weather target, under the layout of `versions` in
-/// force there; none for a target without one.
+/// force there; none for a target without one. Each version's document is compiled to a plant
+/// (ADR 34) and shaded, its beam traced at each target's sun, as the builder shades it.
 ///
 /// # Errors
 /// Storage failed.
@@ -216,35 +218,49 @@ pub(crate) async fn estimates(
     location: Location,
     weather: Vec<(SystemTime, pv::Weather)>,
 ) -> Result<Vec<(SystemTime, HashMap<Key, f64>)>, storage::Error> {
-    let versions = versions.to_vec();
     let inverters = layouts.inverters().clone();
-    let shading = layouts.shading();
+    let mut scenes = Vec::with_capacity(versions.len());
+    for version in versions {
+        scenes.push(layouts.scenes(version).await?);
+    }
+    let versions: Vec<(Version, BTreeMap<u64, u32>)> =
+        versions.iter().cloned().zip(scenes).collect();
+    let plan = layouts.plan();
+    let location = pv::Location {
+        latitude: location.latitude,
+        longitude: location.longitude,
+    };
     // Seconds of work on a slow device: on tokio's blocking pool, the I/O thread stays free
     // (ADR 2).
     tokio::task::spawn_blocking(move || {
-        // Each version's plan is compiled, and the scene's sky views, which close diffuse light as
-        // the builder's do (ADR 17), are laid, once: targets come in order (ADR 34). A run that
-        // panicked left the table whole.
-        let mut table = shading.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut laid: Option<(SystemTime, Model, pv::LayoutPlan, pv::SkyViews<'static>)> = None;
+        // A run that panicked left the plan whole: its table is only ever replaced.
+        let mut kept = plan.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut laid: Option<(SystemTime, Model)> = None;
         let mut modelled = Vec::with_capacity(weather.len());
         for (target, sky) in weather {
-            let Some(version) = in_force(&versions, target) else {
+            let Some((version, scene)) = in_force_with(&versions, target) else {
                 modelled.push((target, HashMap::new()));
                 continue;
             };
-            let (_, model, plan, views) = match laid {
-                Some(ref laid) if laid.0 == version.applies_from => laid,
+            let model = match laid {
+                Some((from, ref model)) if from == version.applies_from => model,
                 _ => {
-                    let model = Model::new(version, &inverters, location);
-                    let plan = pv::LayoutPlan::of(&model.layout);
-                    let views = plan.sky_views(&mut table, None);
-                    laid.insert((version.applies_from, model, plan, views))
+                    let model = Model::new(version, scene, &inverters);
+                    *kept = Some(match kept.take() {
+                        Some(plan) => plan.recompile(model.plant()),
+                        None => pv::Plan::compile(model.plant()),
+                    });
+                    &laid.insert((version.applies_from, model)).1
                 }
             };
-            modelled.push((target, model.values(&plan.estimate_with(views, &sky))));
+            let results = kept
+                .as_mut()
+                .map(|plan| plan.traced_at(location, &sky, None));
+            modelled.push((
+                target,
+                results.map_or_else(HashMap::new, |r| model.values(&r)),
+            ));
         }
-        drop(table);
         modelled
     })
     .await
@@ -255,6 +271,18 @@ pub(crate) async fn estimates(
             std::panic::resume_unwind(panic)
         })
     })
+}
+
+/// The version in force at `at`, with the scene ids of its strings.
+fn in_force_with(
+    versions: &[(Version, BTreeMap<u64, u32>)],
+    at: SystemTime,
+) -> Option<(&Version, &BTreeMap<u64, u32>)> {
+    versions
+        .iter()
+        .rev()
+        .find(|(v, _)| v.applies_from <= at)
+        .map(|(v, scene)| (v, scene))
 }
 
 /// The start of `time`'s hour, in whole seconds: a sub-second left on it would skip the hour's
@@ -344,166 +372,7 @@ fn keys(string: &PvString) -> impl Iterator<Item = Key> {
     .into_iter()
 }
 
-/// A layout version as the `pv` model takes it, with the series of each place in it.
-struct Model {
-    layout: pv::Layout,
-    places: Vec<InverterPlace>,
-}
-
-/// Where an estimated inverter's values are stored.
-struct InverterPlace {
-    device: DeviceId,
-    inputs: Vec<InputPlace>,
-}
-
-struct InputPlace {
-    /// The `pv.mppt.*` index.
-    index: u32,
-    /// The ids of its strings, in the model's order.
-    strings: Vec<u32>,
-}
-
-/// A version's strings by inverter device, then MPPT input.
-type Wired<'a> = BTreeMap<u32, BTreeMap<u32, Vec<&'a PvString>>>;
-
-impl Model {
-    fn new(version: &Version, inverters: &Inverters, location: Location) -> Self {
-        let mut wired: Wired<'_> = BTreeMap::new();
-        for string in &version.strings {
-            let w = &string.wiring;
-            let input = wired
-                .entry(w.device)
-                .or_default()
-                .entry(w.input)
-                .or_default();
-            input.push(string);
-        }
-        let (inverters, places) = wired
-            .into_iter()
-            .map(|(device, inputs)| {
-                let limits = inverters.limits(DeviceId(device), Some(&version.types));
-                let declared = limits
-                    .as_ref()
-                    .map(|l| l.inputs.as_slice())
-                    .unwrap_or_default();
-                let (inputs, places) = inputs
-                    .into_iter()
-                    .map(|(index, strings)| input(index, &strings, declared))
-                    .unzip();
-                let inverter = pv::Inverter { inputs, ac: None };
-                let place = InverterPlace {
-                    device: DeviceId(device),
-                    inputs: places,
-                };
-                (inverter, place)
-            })
-            .unzip();
-        let location = pv::Location {
-            latitude: location.latitude,
-            longitude: location.longitude,
-        };
-        Self {
-            layout: pv::Layout {
-                location,
-                inverters,
-                // Nothing shades until the engine's document gives the model its scene (#911).
-                occluders: Vec::new(),
-            },
-            places,
-        }
-    }
-
-    /// The estimate's value of each series.
-    fn values(&self, estimate: &pv::Estimate) -> HashMap<Key, f64> {
-        let mut values = HashMap::new();
-        for (place, inverter) in self.places.iter().zip(&estimate.inverters) {
-            values.insert((place.device, "pv.power", None), inverter.power);
-            for (input, modelled) in place.inputs.iter().zip(&inverter.inputs) {
-                let key = (place.device, "pv.mppt.power", Some(input.index));
-                values.insert(key, modelled.power);
-                let strings = input.strings.iter().zip(&modelled.strings);
-                values.extend(
-                    strings
-                        .map(|(id, power)| ((place.device, "pv.string.power", Some(*id)), *power)),
-                );
-            }
-        }
-        values
-    }
-}
-
-/// One MPPT input of the model, with its limits from the inverter type or else the profile
-/// (ADR 5, 27), and its place.
-fn input(
-    index: u32,
-    strings: &[&PvString],
-    declared: &[pv::MpptLimits],
-) -> (pv::Input, InputPlace) {
-    let limits = usize::try_from(index)
-        .ok()
-        .and_then(|n| declared.get(n.checked_sub(1)?))
-        .copied();
-    let modelled: Vec<(u32, pv::PvString)> = strings.iter().map(|s| (s.id, string(s))).collect();
-    let place = InputPlace {
-        index,
-        strings: modelled.iter().map(|(id, _)| *id).collect(),
-    };
-    let input = pv::Input {
-        limits,
-        strings: modelled.into_iter().map(|(_, s)| s).collect(),
-    };
-    (input, place)
-}
-
-/// ADR 17's optimizer, which a stored optimized count without a type is reckoned with (ADR 34):
-/// 99 %, each module tracked, nothing bounding it.
-const fn assumed_optimizer() -> pv::OptimizerType {
-    pv::OptimizerType {
-        maker: String::new(),
-        model: String::new(),
-        maker_country: None,
-        made_in: None,
-        modules_served: 1,
-        max_input_voltage: f64::INFINITY,
-        max_input_current: f64::INFINITY,
-        max_input_power: f64::INFINITY,
-        max_output_voltage: f64::INFINITY,
-        max_output_current: f64::INFINITY,
-        conversion: pv::Conversion::BuckAndBoost,
-        inputs: pv::Tracking::Tracked,
-        efficiency: 99.0,
-    }
-}
-
-/// A string on its one plane, with its count of optimized modules and their type (ADR 17, 34).
-fn string(string: &PvString) -> pv::PvString {
-    let w = &string.wiring;
-    let module = w.datasheet.model();
-    let plane = pv::Plane {
-        tilt: w.tilt,
-        azimuth: w.azimuth,
-    };
-    let kind = w.optimizer_type.clone().unwrap_or_else(assumed_optimizer);
-    pv::PvString {
-        optimizers: optimized(&kind, w.optimized.min(w.modules)),
-        ..pv::PvString::on_one_plane(module, plane, w.modules, w.loss)
-    }
-}
-
-/// The first `count` modules of a string under optimizers of `kind`, in order, as many to each
-/// as it serves, the last perhaps fewer.
-fn optimized(kind: &pv::OptimizerType, count: u16) -> Vec<pv::ModuleOptimizer> {
-    let count = usize::from(count);
-    let served = usize::from(kind.modules_served.max(1));
-
-    (0..count)
-        .step_by(served)
-        .map(|from| pv::ModuleOptimizer {
-            kind: kind.clone(),
-            modules: (from..(from + served).min(count)).collect(),
-        })
-        .collect()
-}
+mod model;
 
 #[cfg(test)]
 mod tests;

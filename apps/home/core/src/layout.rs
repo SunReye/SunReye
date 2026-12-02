@@ -152,6 +152,35 @@ impl Inverters {
         profile.inverter().map(Limits::of)
     }
 
+    /// Each device's profile limits as the scene's plant takes them (ADR 34), for the inverters
+    /// without a type of their own.
+    #[must_use]
+    pub fn scene_limits(&self) -> BTreeMap<u32, sunreye_scene::Limits> {
+        crate::read(&self.0)
+            .iter()
+            .filter_map(|(device, profile)| {
+                let inverter = profile.inverter()?;
+                Some((
+                    device.0,
+                    sunreye_scene::Limits {
+                        max_input_voltage: inverter.max_input_voltage,
+                        ac_rating: inverter.ac_rating,
+                        inputs: inverter
+                            .mppt
+                            .iter()
+                            .map(|m| pv::MpptInput {
+                                max_current: m.max_current,
+                                min_voltage: m.min_voltage,
+                                max_voltage: m.max_voltage,
+                                start_voltage: m.start_voltage,
+                            })
+                            .collect(),
+                    },
+                ))
+            })
+            .collect()
+    }
+
     /// Every device a string may name: each with a profile, in id order.
     #[must_use]
     pub fn devices(&self) -> Vec<DeviceId> {
@@ -318,7 +347,7 @@ pub struct Layouts {
     database: Database,
     inverters: Inverters,
     changed: Arc<watch::Sender<()>>,
-    shading: Arc<Mutex<pv::ShadingTable>>,
+    plan: Arc<Mutex<Option<pv::Plan>>>,
     /// The stored strings, by layout and string, whose optimizer type was found unreadable and
     /// warned of: each once.
     unreadable: Arc<Mutex<BTreeSet<StoredString>>>,
@@ -331,16 +360,17 @@ impl Layouts {
             database,
             inverters,
             changed: Arc::new(watch::channel(()).0),
-            shading: Arc::default(),
+            plan: Arc::default(),
             unreadable: Arc::default(),
         }
     }
 
-    /// The shading table every run of the model shares (ADR 17): traced again only for a scene
-    /// other than the last one run.
+    /// The plan every run of the model shares (ADR 17): the last one compiled, which keeps its
+    /// shading table and traces it again only for a scene other than the last one run. One plan,
+    /// never one per version: Home's memory is bounded (ADR 38).
     #[must_use]
-    pub fn shading(&self) -> Arc<Mutex<pv::ShadingTable>> {
-        Arc::clone(&self.shading)
+    pub fn plan(&self) -> Arc<Mutex<Option<pv::Plan>>> {
+        Arc::clone(&self.plan)
     }
 
     /// Marked changed by each layout change.
