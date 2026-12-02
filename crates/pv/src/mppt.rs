@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use crate::sizing::{HOT, peak_voltage};
-use crate::string::{Curve, peak};
+use crate::string::{Curve, peak_within};
 use crate::{COLD, ModuleType, MpptLimits, Warning, open_circuit_voltage};
 
 /// How near an input's peak voltage is sought, relative (ADR 17, amended for #998): a smooth
@@ -57,7 +57,7 @@ impl Mppt {
         // Each curve's own samples place the candidates where its knees are.
         let mut candidates: Vec<f64> = curves.iter().flat_map(Curve::voltages).collect();
         let Some((low, high, cap)) = window(self.limits, open_circuit, &current) else {
-            let free = tallying.then(|| free_peak(candidates, open_circuit, &current));
+            let free = tallying.then(|| free_peak(candidates, (curves, open_circuit), &current));
             return (None, free.unwrap_or_default());
         };
         let free = (tallying && self.limits.is_some()).then(|| candidates.clone());
@@ -65,7 +65,8 @@ impl Mppt {
         candidates.extend([low, high]);
         candidates.retain(|v| v.is_finite());
         candidates.sort_by(f64::total_cmp);
-        let voltage = peak(&candidates, &power, |v| v >= low && v <= high, NEAR);
+        let admit = |v: f64| v >= low && v <= high;
+        let voltage = peak_within(&candidates, &power, admit, NEAR, bound(curves, cap));
         let total = current(voltage);
         let flowing = total.min(cap);
         // Without limits the input runs at its free peak.
@@ -74,7 +75,7 @@ impl Mppt {
                 voltage,
                 power: voltage * flowing,
             },
-            |c| free_peak(c, open_circuit, &current),
+            |c| free_peak(c, (curves, open_circuit), &current),
         );
         let point = Point {
             voltage,
@@ -177,14 +178,28 @@ impl Summed<'_> {
     }
 }
 
-/// The peak of `current`'s curve at any voltage up to `open_circuit`, searched among
-/// `candidates`.
-fn free_peak(mut candidates: Vec<f64>, open_circuit: f64, current: &impl Fn(f64) -> f64) -> Free {
+/// What the strings' `curves` deliver at most between two voltages, at most `cap` amperes: their
+/// summed currents fall as the voltage rises.
+fn bound(curves: &[Curve], cap: f64) -> impl Fn(f64, f64) -> f64 {
+    move |low, high| {
+        let most: f64 = curves.iter().map(|curve| curve.current_from(low)).sum();
+        high.max(0.0) * most.min(cap)
+    }
+}
+
+/// The peak of `current`, the summed curve of `curves`, at any voltage up to `open_circuit`,
+/// searched among `candidates`.
+fn free_peak(
+    mut candidates: Vec<f64>,
+    (curves, open_circuit): (&[Curve], f64),
+    current: &impl Fn(f64) -> f64,
+) -> Free {
     candidates.push(open_circuit);
     candidates.retain(|v| v.is_finite());
     candidates.sort_by(f64::total_cmp);
     let power = |v: f64| v * current(v);
-    let voltage = peak(&candidates, &power, |v| v >= 0.0, NEAR);
+    let bound = bound(curves, f64::INFINITY);
+    let voltage = peak_within(&candidates, &power, |v| v >= 0.0, NEAR, bound);
     Free {
         voltage,
         power: power(voltage).max(0.0),

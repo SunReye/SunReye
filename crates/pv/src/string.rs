@@ -582,6 +582,24 @@ impl Curve {
         illinois(&excess, ends, tolerance) * self.keep
     }
 
+    /// The most amperes after the loss it carries at any voltage from `voltage` up, read off its
+    /// samples: what `current` finds there never exceeds it, as the current falls as the voltage
+    /// rises and `current` searches between the samples on either side.
+    #[must_use]
+    pub fn current_from(&self, voltage: f64) -> f64 {
+        let (Some(&open), Some(&short)) = (self.sampled.first(), self.sampled.last()) else {
+            return 0.0;
+        };
+        if voltage >= open.1 {
+            return 0.0;
+        }
+        if voltage <= short.1 {
+            return self.top * self.keep;
+        }
+        let after = self.sampled.partition_point(|(_, v)| *v > voltage);
+        self.sampled.get(after).copied().unwrap_or(short).0 * self.keep
+    }
+
     /// Whether it carries what `other` carries at every voltage, to the bit: alike strings in
     /// parallel, as under diffuse light alone.
     pub fn twin(&self, other: &Self) -> bool {
@@ -802,15 +820,31 @@ pub fn peak(
     admit: impl Fn(f64) -> bool,
     tolerance: f64,
 ) -> f64 {
+    peak_within(points, f, admit, tolerance, |_, _| f64::INFINITY)
+}
+
+/// The same, where `bound` holds `f` from above between two of the points: a point is valued
+/// only where `f` may reach, between its neighbours, the value of the point it may reach highest.
+/// Any other could only lose to the peak, so the peak is the same to the bit.
+pub fn peak_within(
+    points: &[f64],
+    f: &impl Fn(f64) -> f64,
+    admit: impl Fn(f64) -> bool,
+    tolerance: f64,
+    bound: impl Fn(f64, f64) -> f64,
+) -> f64 {
     let mut points: Vec<f64> = points.iter().copied().filter(|p| admit(*p)).collect();
     // Equal strings in parallel offer each point twice, and each pair would pass for a peak.
     points.dedup();
-    let values: Vec<f64> = points.iter().map(|p| f(*p)).collect();
+    let values = valued(&points, f, bound);
     let mut best = (f64::NAN, f64::NEG_INFINITY);
     for (k, (&x, &y)) in points.iter().zip(&values).enumerate() {
-        let before = k.checked_sub(1).and_then(|k| values.get(k)).copied();
-        let after = values.get(k + 1).copied();
-        if [before, after]
+        let Some(Valued::Wanted(y)) = y else {
+            continue;
+        };
+        let value = |k: usize| values.get(k).copied().flatten().map(Valued::value);
+        let before = k.checked_sub(1).and_then(value);
+        if [before, value(k + 1)]
             .into_iter()
             .flatten()
             .any(|n| n > y * (1.0 + TIE))
@@ -834,6 +868,78 @@ pub fn peak(
         }
     }
     best.0
+}
+
+/// A point's value: one that may be the peak, or the neighbour of one.
+#[derive(Clone, Copy)]
+enum Valued {
+    Wanted(f64),
+    Beside(f64),
+}
+
+impl Valued {
+    const fn value(self) -> f64 {
+        match self {
+            Self::Wanted(value) | Self::Beside(value) => value,
+        }
+    }
+}
+
+/// `f` at each of `points` that may be its peak by `bound`, and at their neighbours.
+fn valued(
+    points: &[f64],
+    f: &impl Fn(f64) -> f64,
+    bound: impl Fn(f64, f64) -> f64,
+) -> Vec<Option<Valued>> {
+    let spans: Vec<f64> = points
+        .windows(2)
+        .map(|pair| match pair {
+            [low, high] => bound(*low, *high),
+            _ => f64::INFINITY,
+        })
+        .collect();
+    // What `f` may reach between each point's neighbours.
+    let reaches: Vec<f64> = (0..points.len())
+        .map(|k| {
+            let before = k.checked_sub(1).and_then(|k| spans.get(k)).copied();
+            before
+                .into_iter()
+                .chain(spans.get(k).copied())
+                .reduce(f64::max)
+                .unwrap_or(f64::INFINITY)
+        })
+        .collect();
+    let mut values: Vec<Option<f64>> = vec![None; points.len()];
+    // The point that may reach highest, valued first: the floor every other must reach.
+    let first = reaches
+        .iter()
+        .enumerate()
+        .reduce(|best, next| if next.1 > best.1 { next } else { best })
+        .map(|(k, _)| k);
+    let floor = first.and_then(|k| {
+        let value = f(*points.get(k)?);
+        *values.get_mut(k)? = Some(value);
+        Some(value)
+    });
+    // Short of the floor by more than ties: it could only lose to the peak.
+    let wanted = |k: usize| {
+        let reach = reaches.get(k).copied().unwrap_or(f64::NEG_INFINITY);
+        floor.is_none_or(|floor| floor <= 0.0 || reach >= floor * (1.0 - 4.0 * TIE))
+    };
+    values
+        .into_iter()
+        .zip(points)
+        .enumerate()
+        .map(|(k, (value, &point))| {
+            let beside = k.checked_sub(1).is_some_and(wanted) || wanted(k + 1);
+            let value = || value.unwrap_or_else(|| f(point));
+            if wanted(k) {
+                Some(Valued::Wanted(value()))
+            } else {
+                beside.then(|| Valued::Beside(value()))
+            }
+        })
+        .collect()
 }
 
 /// The maximum of `f` on `[low, high]` and its value there, to `tolerance` of the larger end,
