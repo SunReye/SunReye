@@ -1,4 +1,6 @@
-// Wire in the editor (#960, ADR 35 *Strings: Wire mode*): opening the Strings level enters Wire;
+// Wire in the editor (#960, #1023, ADR 31, ADR 35 *Strings: Wire mode*): one drag across modules
+// makes a string, which the action bar names with its count and cold voltage, offering another
+// input and undo; opening the Strings level enters Wire;
 // its last row selects the modules in no string, the toolbar says how many are to wire and wires
 // them into a new string, which the level lists; a face holding modules in no string is
 // auto-strung from the level; micro-inverters on no AC circuit are wired into a new one from the
@@ -11,7 +13,8 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, realTimers, settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { keepOpening, onDesktop, onPage } from "./canvas.harness.ts";
+import { press } from "./pointer.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET, microInverterTyped } from "./modules.harness.ts";
 
@@ -67,9 +70,59 @@ async function wiring(more: readonly Operation[] = []): Promise<void> {
   await userEvent.click(page.getByRole("button", { name: "Strings", exact: true }));
 }
 
+/** The middle of module 15, 16 or 17 on the south face, which rises 0.75 m a metre north of its
+ * eave at z 4. */
+const middleOf = (x: number): [number, number] => onPage([x, 3 + (4 - 2.5) * 0.75, 2.5]);
+
 afterEach(() => {
   realTimers();
   localStorage.clear();
+});
+
+test("a drag across the row makes a string, which the bar names with its count and cold voltage; its undo takes it back", async () => {
+  await wiring();
+
+  await press("mouse", [
+    middleOf(-3),
+    middleOf(-2.4),
+    middleOf(-1.85),
+    middleOf(-1.2),
+    middleOf(-0.7),
+  ]);
+
+  await expect.element(page.getByRole("button", { name: "String 1 3 Module" })).toBeVisible();
+
+  const bar = page.getByRole("toolbar", { name: "Verdrahten" });
+
+  await expect.element(bar.getByRole("status")).toHaveTextContent("String 1 · 3 Module · 132 V");
+
+  await userEvent.click(bar.getByRole("button", { name: "Rückgängig" }));
+
+  await expect.element(bar).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "3 Module ohne String" })).toBeVisible();
+});
+
+test("on a phone Wire asks for a roof view first", async () => {
+  await page.viewport(414, 896);
+  keepOpening();
+  fakeFrames();
+  await render(Editor, {
+    wasm,
+    store,
+    filters: HOME_FILTERS,
+    levels: HOME_LEVELS,
+    refusal: (code: string) => code,
+    document: laid(),
+  });
+  await settle(() => page.getByRole("complementary").query() !== null);
+  await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
+  await userEvent.click(page.getByRole("button", { name: "Strings", exact: true }));
+  // Pulled down again: the lower zones show over the canvas.
+  await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
+
+  await expect
+    .element(page.getByRole("group", { name: "Status" }).getByRole("status"))
+    .toHaveTextContent("Öffne zum Verdrahten eine Dachfläche.");
 });
 
 test("the Strings level enters Wire, and the modules in no string are wired into a new string from the toolbar", async () => {

@@ -568,5 +568,11 @@
   "editor_aerial": "Aerial image",
   "editor_aerial_here": "My house is here",
   "editor_aerial_placing": "Click your house on the aerial image",
-  "editor_aerial_cancel": "Cancel"
+  "editor_aerial_cancel": "Cancel",
+  "editor_wire_volts": "{volts} V",
+  "editor_wire_input": "Input {input}",
+  "editor_wire_no_input": "No input",
+  "editor_wire_named": "Already in {name}",
+  "editor_wire_asks_roof": "Open a roof face to wire.",
+  "editor_wire_micro_inverters": "{count} micro-inverters"
 }
