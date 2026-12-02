@@ -8,6 +8,7 @@ import type {
   Hit,
   Id,
   Instant,
+  Kept,
   Landed,
   Landing,
   Nearby,
@@ -110,6 +111,12 @@ export interface Engine {
   /** The year `parts` make together, with each year's yield by `warranty`: the same bytes as
    * `year` over all their months (#999). Without a part it is refused `invalid_number`. */
   mergeYears(parts: readonly YearPart[], warranty?: YearRun["warranty"]): YearResults | Refused;
+  /** What the engine keeps of its runs (#999): empty before a run. */
+  kept(): Kept;
+  /** Takes what an engine of the same build kept on this scene, so a run with nothing changed
+   * computes nothing afresh; the table only where it was traced from this scene's shading.
+   * Whether it took both. */
+  keep(kept: Kept): boolean;
   /** Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours
    * handed, keyed by face id; it needs no modules. Weather or a horizon of another shape is
    * refused `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */

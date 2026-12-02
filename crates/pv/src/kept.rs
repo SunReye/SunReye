@@ -6,6 +6,7 @@ use std::fmt::Debug;
 use std::hash::{DefaultHasher, Hasher};
 use std::sync::Arc;
 
+use crate::bytes::{Reader, Writer};
 use crate::plan::{Nodes, Unit};
 use crate::shade::may_shade_near;
 use crate::shading::sun_at;
@@ -51,6 +52,10 @@ impl Digest {
 /// year has twelve.
 const RUNS: usize = 12;
 
+/// Which layout of bytes [`KeptYears::export`] writes: the WASM build that reads them is the
+/// browser's key, so this only guards against bytes of something else.
+const FORMAT: u64 = 0x5359_4b45_5054_0001;
+
 /// The years a plan keeps from its last runs, newest first: each unit's under its key, all under
 /// the hash of what every unit of that run read alike.
 #[derive(Debug, Default)]
@@ -69,6 +74,36 @@ impl KeptYears {
             .iter()
             .find(|(kept, _)| *kept == key)
             .map(|(_, year)| Arc::clone(year))
+    }
+
+    /// The years kept, as the browser keeps them between sessions (#999).
+    pub fn export(&self) -> Vec<u8> {
+        let mut out = Writer::default();
+        out.u64(FORMAT).count(self.runs.len());
+        for (run, units) in &self.runs {
+            out.u64(*run).count(units.len());
+            for (key, year) in units {
+                out.u64(*key);
+                year.write(&mut out);
+            }
+        }
+        out.done()
+    }
+
+    /// The years [`Self::export`] wrote; none where the bytes are not them.
+    pub fn import(bytes: &[u8]) -> Option<Self> {
+        let mut read = Reader::new(bytes);
+        (read.u64()? == FORMAT).then_some(())?;
+        let runs = (0..read.count()?)
+            .map(|_| {
+                let run = read.u64()?;
+                let units = (0..read.count()?)
+                    .map(|_| Some((read.u64()?, Arc::new(UnitYear::read(&mut read)?))))
+                    .collect::<Option<_>>()?;
+                Some((run, units))
+            })
+            .collect::<Option<Vec<_>>>()?;
+        read.ended().then_some(Self { runs })
     }
 
     /// Keeps the years of a run whose shared reads hash to `run`, in place of what that run kept

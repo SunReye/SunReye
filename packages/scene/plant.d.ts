@@ -75,6 +75,13 @@ export interface Copper {
   readonly crossSection: number;
 }
 
+/** The shading table and each unit's year an engine keeps (ADR 37, #999), as the browser stores
+ * them between sessions; only an engine of the same build reads them. */
+export interface Kept {
+  readonly table: Uint8Array;
+  readonly years: Uint8Array;
+}
+
 /** A year's run over some of its UTC months (ADR 37, #999), as an engine wrote it: text handed to
  * `mergeYears` unread, since a parse would lose a negative zero's sign. */
 export interface YearPart {

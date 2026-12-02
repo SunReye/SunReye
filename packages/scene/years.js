@@ -2,7 +2,7 @@
 // and merged (#999). A part crosses as the text the engine wrote, never parsed on the way: a
 // parse would lose a negative zero's sign.
 
-import { isPart, isYear } from "./replies.js";
+import { isKept, isPart, isTaken, isYear } from "./replies.js";
 
 /** @import { Engine } from "./engine.d.ts" */
 /** @import { Failure } from "./replies.js" */
@@ -14,6 +14,8 @@ import { isPart, isYear } from "./replies.js";
  * @property {Call} engine_year
  * @property {Call} engine_year_part
  * @property {Call} engine_year_merge
+ * @property {Call} engine_kept
+ * @property {Call} engine_keep
  */
 
 /**
@@ -26,7 +28,7 @@ import { isPart, isYear } from "./replies.js";
  * @param {Readonly<Calls>} exports
  * @param {Sending<string>} send
  * @param {Sending<Uint8Array>} sendBytes
- * @returns {Pick<Engine, "year" | "yearPart" | "mergeYears">}
+ * @returns {Pick<Engine, "year" | "yearPart" | "mergeYears" | "kept" | "keep">}
  */
 export const years = (exports, send, sendBytes) => ({
   year: (run) => {
@@ -54,5 +56,22 @@ export const years = (exports, send, sendBytes) => ({
     const { header } = send(exports.engine_year_merge, merging, isYear);
 
     return "refused" in header ? header : header.ok;
+  },
+  kept: () => {
+    const { header, bytes } = sendBytes(exports.engine_kept, new Uint8Array(), isKept);
+    const table = "refused" in header ? 0 : header.ok.table;
+
+    return { table: bytes.slice(0, table), years: bytes.slice(table) };
+  },
+  keep: ({ table, years: kept }) => {
+    const input = new Uint8Array(4 + table.length + kept.length);
+
+    new DataView(input.buffer).setUint32(0, table.length, true);
+    input.set(table, 4);
+    input.set(kept, 4 + table.length);
+
+    const { header } = sendBytes(exports.engine_keep, input, isTaken);
+
+    return !("refused" in header) && header.ok;
   },
 });

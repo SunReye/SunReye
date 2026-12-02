@@ -288,3 +288,13 @@ test("each roof face's irradiance map crosses under its id, its values a Float32
     refused: { code: "invalid_number", ids: [] },
   });
 });
+
+test("what an engine kept spares a fresh engine on the same scene its run and its trace (#999)", () => {
+  const [first, second] = [wired(), wired()];
+  const [year, kept] = [first.year(WINTER), first.kept()];
+
+  expect(kept.table.length + kept.years.length).toBeGreaterThan(0);
+  expect(second.keep(kept)).toBe(true);
+  expect(second.year(WINTER)).toEqual({ ...year, traced: false });
+  expect(wired().keep({ table: new Uint8Array([1]), years: new Uint8Array() })).toBe(false);
+});

@@ -458,6 +458,35 @@ impl Plan {
         }
     }
 
+    /// The shading table as the browser keeps it between sessions (ADR 37, #999).
+    #[must_use]
+    pub fn kept_table(&self) -> Vec<u8> {
+        self.shading.table.export()
+    }
+
+    /// Each unit's year of the last runs, as the browser keeps them between sessions.
+    #[must_use]
+    pub fn kept_years(&self) -> Vec<u8> {
+        self.shading.years.export()
+    }
+
+    /// Takes a table and years another plan of the same build kept, in place of its own: the
+    /// table only where it was traced from what shading reads of this plan, so a run then traces
+    /// nothing, and the years only where they read back. Whether it took both.
+    pub fn keep(&mut self, table: &[u8], years: &[u8]) -> bool {
+        let years = KeptYears::import(years);
+        let table = ShadingTable::import(&self.nodes, &self.occluders, table);
+        let both = table.is_some() && years.is_some();
+        if let Some(table) = table {
+            self.shading.table = table;
+            self.shading.laid = None;
+        }
+        if let Some(years) = years {
+            self.shading.years = years;
+        }
+        both
+    }
+
     /// Where the plant leaves a limit: each string's own in the plant's order, then each
     /// input's by device and input, then each optimizer's, each micro-inverter's and each AC
     /// circuit's in the plant's order.

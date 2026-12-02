@@ -79,6 +79,13 @@ export const isPart = (value) => isReply(value);
  * The maps as the header names them, each face's values by byte offset and count.
  */
 
+/** @type {(value: unknown) => value is Replied<{ readonly table: number }> | Failure} The kept
+ * layers, the table's length before the years. */
+export const isKept = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<boolean> | Failure} */
+export const isTaken = (value) => isReply(value);
+
 /** @type {(value: unknown) => value is Replied<SentMaps> | Failure} */
 export const isMaps = (value) => isReply(value);
 

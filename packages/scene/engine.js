@@ -57,6 +57,8 @@ const CALLS = [
   "engine_year",
   "engine_year_part",
   "engine_year_merge",
+  "engine_kept",
+  "engine_keep",
   "engine_maps",
   "engine_surround",
 ];

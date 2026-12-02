@@ -291,6 +291,36 @@ pub fn year_part(handle: u32, input: &[u8]) -> Vec<u8> {
     })
 }
 
+/// The shading table and each unit's year the engine keeps (ADR 37, #999), as the browser stores
+/// them between sessions: the table's bytes, then the years', the header naming the table's
+/// length. Empty before a run.
+pub fn kept(handle: u32, _input: &[u8]) -> Vec<u8> {
+    with(handle, |engine| {
+        let (table, years) = (engine.kept_table(), engine.kept_years());
+        frame(
+            &json!({ "ok": { "table": table.len() } }),
+            &[table, years].concat(),
+        )
+    })
+}
+
+/// Hands the engine a table and years `kept` gave on the same scene: the table's length as a
+/// little-endian `u32`, its bytes, then the years'. Answers whether it took both.
+pub fn keep(handle: u32, input: &[u8]) -> Vec<u8> {
+    let Some((length, rest)) = input.split_first_chunk::<4>() else {
+        return failed(&"kept layers lack the table's length");
+    };
+    let Some((table, years)) = usize::try_from(u32::from_le_bytes(*length))
+        .ok()
+        .and_then(|length| rest.split_at_checked(length))
+    else {
+        return failed(&"kept layers are shorter than their table");
+    };
+    with(handle, |engine| {
+        frame(&json!({ "ok": engine.keep(table, years) }), &[])
+    })
+}
+
 /// What `year_merge` reads: the parts' texts as the engines wrote them, and the warranty.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -569,6 +599,42 @@ mod tests {
 
     /// A year through the handle in two parts, each run by an engine of its own as a Worker's,
     /// their texts merged unread: the same bytes as the year in one call (#999).
+    #[test]
+    fn the_kept_layers_through_the_handle_spare_a_fresh_engine_the_run() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../packages/pv-wasm/fixtures/year.json"))
+                .unwrap();
+        let opened = || {
+            let engine = super::open();
+            for step in fixture["steps"].as_array().unwrap() {
+                super::apply(engine, step.to_string().as_bytes());
+            }
+            engine
+        };
+        let run = fixture["run"].to_string();
+        let first = opened();
+        let whole = super::year(first, run.as_bytes());
+        let kept = super::kept(first, &[]);
+        let length = u32::try_from(header(&kept)["ok"]["table"].as_u64().unwrap()).unwrap();
+        let second = opened();
+
+        let taken = super::keep(
+            second,
+            &[&length.to_le_bytes()[..], payload(&kept)].concat(),
+        );
+
+        assert_eq!(header(&taken)["ok"], Value::Bool(true));
+        let again = super::year(second, run.as_bytes());
+        assert_eq!(header(&again)["ok"]["traced"], Value::Bool(false));
+        let answer = |reply: &[u8]| {
+            let mut answer = header(reply);
+            answer["ok"]["traced"] = Value::Null;
+            answer
+        };
+        assert_eq!(answer(&again), answer(&whole));
+        assert!(header(&super::keep(second, &[9]))["error"].is_string());
+    }
+
     #[test]
     fn a_years_parts_through_the_handle_merge_to_the_bytes_of_the_year() {
         let fixture: Value =

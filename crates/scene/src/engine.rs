@@ -217,6 +217,28 @@ impl Engine {
         InstantResults::of(&self.scene, &plant, &results)
     }
 
+    /// The shading table the engine keeps, as the browser stores it between sessions (ADR 37,
+    /// #999); empty before a run.
+    #[must_use]
+    pub fn kept_table(&self) -> Vec<u8> {
+        self.plan.as_ref().map(Plan::kept_table).unwrap_or_default()
+    }
+
+    /// Each unit's year of the engine's last runs, as the browser stores them; empty before a
+    /// run.
+    #[must_use]
+    pub fn kept_years(&self) -> Vec<u8> {
+        self.plan.as_ref().map(Plan::kept_years).unwrap_or_default()
+    }
+
+    /// Takes the table and years an engine of the same build kept on this scene, so a run with
+    /// nothing changed computes nothing afresh: the table only where it was traced from what
+    /// shading reads of this scene. Whether it took both.
+    pub fn keep(&mut self, table: &[u8], years: &[u8]) -> bool {
+        let plant = self.plant();
+        self.compiled_from(&plant).keep(table, years)
+    }
+
     /// The plant's year's run (ADR 37): a year's results under the scene's ids. It edits nothing,
     /// and answers during a drag too, the scene as last previewed.
     ///
