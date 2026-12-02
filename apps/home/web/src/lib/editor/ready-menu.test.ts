@@ -7,7 +7,7 @@
 import { expect, test } from "bun:test";
 import { GROUND_ACTIONS } from "../../../../../../packages/builder/src/editor/ground-adding.ts";
 import { worded } from "../../../../../../packages/builder/src/editor/words.ts";
-import { bench, clickAt, key } from "./editor.harness.ts";
+import { bench, clickAt, doubleClickAt, key } from "./editor.harness.ts";
 import { applied, house, ON_SOUTH, ROOFS } from "./ready.harness.ts";
 import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 
@@ -171,7 +171,7 @@ test("in Select a ready dormer from the add list in Module stands on the face pi
   const { editor, calls } = bench(house());
 
   editor.filter("module");
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
 
   const [face] = editor.view.selection;
 

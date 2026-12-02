@@ -31,7 +31,7 @@ const ON_BOX = [-8, 2, 8] as const;
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a click on an obstacle in Dach picks it, and in Module nothing", () => {
+test("in Select a click on an obstacle in Dach picks it, and from Module too, the level following", () => {
   const { editor } = bench(documentOf(BOX));
 
   clickAt(editor, ON_BOX);
@@ -46,7 +46,7 @@ test("in Select a click on an obstacle in Dach picks it, and in Module nothing",
   editor.filter("module");
   clickAt(editor, ON_BOX);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "surroundings", selection: [1] });
 });
 
 test("in Select an obstacle's menu moves, turns, sizes, copies and deletes it", () => {

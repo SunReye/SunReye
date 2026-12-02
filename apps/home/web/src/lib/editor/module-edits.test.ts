@@ -10,6 +10,7 @@ import {
   CANVAS,
   clickAt,
   documentOf,
+  doubleClickAt,
   key,
   named,
   pointer,
@@ -91,8 +92,8 @@ test("in Move modules picked in the roof view show the gizmo on the canvas, size
   const { editor } = bench(documentOf(ROOF, TYPED, row([2, 6.5], [3.5, 6.5])));
 
   editor.filter("module");
-  // The face's click opens its roof view, orthographic.
-  clickAt(editor, onSouth([7, 6.5]));
+  // The face's double click opens its roof view, orthographic.
+  doubleClickAt(editor, onSouth([7, 6.5]));
   clickAt(editor, onSouth([2.5, 6.5]));
   clickAt(editor, onSouth([3.7, 6.5]), { held: { shift: true } });
   key(editor, "m");

@@ -17,8 +17,8 @@ import {
 import { Cameras, type Asked, type Look, type Seen } from "./cameras.ts";
 import { Hands, type Taken } from "./hands.ts";
 import { keptOf, type Keeping } from "./kept-views.ts";
-import { boxedKind, type Filter } from "./filter.ts";
 import type { Item } from "./menu.ts";
+import type { Picked } from "./filter.ts";
 import { faceUnder, roofCamera } from "./roof.ts";
 import type { Pointed } from "./mode.ts";
 
@@ -206,13 +206,19 @@ export class Views {
     if (camera !== undefined) this.#cameras.roof(name, face, camera);
   }
 
-  /** A plain click on canvas `name` picked `id`, `filter` in force: a roof face, or a module on
-   * one, opens its roof view, where the filter picks faces before their parts (ADR 32). */
-  clicked(name: string, id: Id | undefined, filter: Readonly<Filter>): void {
+  /** A double click on canvas `name` with `picked` selected: the one roof face, or module on a
+   * face, opens its roof view. Answers whether one opened. */
+  opens(name: string, picked: readonly Picked[]): boolean {
+    const [one] = picked;
+
     const face =
-      id === undefined || boxedKind(filter) !== "face" ? undefined : faceUnder(this.#engine, id);
+      picked.length === 1 && (one?.kind === "face" || one?.kind === "module")
+        ? faceUnder(this.#engine, one.id)
+        : undefined;
 
     if (face !== undefined) this.roof(name, face);
+
+    return face !== undefined;
   }
 
   /** Leaves the roof views whose face `leaving` names, every one where it names none; answers
@@ -223,11 +229,6 @@ export class Views {
     this.#keep();
 
     return left;
-  }
-
-  /** A filter put in force: one whose click picks no face has no roof view. */
-  filtered(filter: Readonly<Filter>): void {
-    if (boxedKind(filter) !== "face") this.leave();
   }
 
   /** What a right click along `ray` on canvas `name` adds to the menu: in the Plan camera, an

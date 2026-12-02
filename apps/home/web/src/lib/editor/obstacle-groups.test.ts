@@ -1,11 +1,11 @@
 /// <reference types="bun" />
-// Obstacles edited with buildings as one group (ADR 31, ADR 35 *Obstacles*, story 168): picked
-// together in Dach, moved in one drag and one undo step. Every test names its mode (ADR 31).
+// Obstacles edited as one group (ADR 31, ADR 35 *Obstacles*, story 168): picked together on the
+// Surroundings level, moved in one drag and one undo step. Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import type { Operation } from "@sunreye/scene";
 import { bench, clickAt, documentOf, key, pointer, saved } from "./editor.harness.ts";
-import { GABLE, ON_FACE, ROOF } from "./chimneys.harness.ts";
+import { GABLE, ROOF } from "./chimneys.harness.ts";
 import { micro } from "./resize.harness.ts";
 import { dragArrow } from "./transform.harness.ts";
 
@@ -20,36 +20,48 @@ const BOX: Operation = {
 /** A place on the box's top. */
 const ON_BOX = [-8, 2, 8] as const;
 
-/** The box's corner and the house's recipe corner, to the micrometre. */
+/** A second box west of the house, nearer the camera than the first: 14. */
+const BOX_NEAR: Operation = {
+  op: "add",
+  object: { kind: "obstacle", obstacle: { kind: "box" } },
+  place: { ground: [-8, 5.5] },
+};
+
+/** A place on the second box's top. */
+const ON_BOX_NEAR = [-8, 2, 5.5] as const;
+
+/** Each box's corner, to the micrometre. */
 function cornersOf(engine: ReturnType<typeof bench>["engine"]): number[][] {
-  const reading = engine.read([ROOF.building, ROOF.first]);
+  const reading = engine.read([ROOF.first, ROOF.first + 1]);
 
   if ("refused" in reading) return [];
 
-  const box = reading.derived.get(ROOF.first);
-  const point = reading.derived.get(3);
-  const boxed = box?.kind === "obstacle" && box.obstacle.kind === "box" ? box.obstacle.corner : [];
-  const pointed = point?.kind === "point" ? [point.x, point.z] : [];
+  return [ROOF.first, ROOF.first + 1].map((id) => {
+    const box = reading.derived.get(id);
 
-  return [boxed, pointed].map((corner) => corner.map((value) => micro(value)));
+    return box?.kind === "obstacle" && box.obstacle.kind === "box"
+      ? box.obstacle.corner.map((value) => micro(value))
+      : [];
+  });
 }
 
-test("in Move a house and an obstacle picked together move as one group in one undo step", () => {
-  const { editor, engine } = bench(documentOf(GABLE, BOX));
+test("in Move two obstacles picked together move as one group in one undo step", () => {
+  const { editor, engine } = bench(documentOf(GABLE, BOX, BOX_NEAR));
   const before = saved(engine);
 
-  clickAt(editor, ON_FACE);
-  clickAt(editor, ON_BOX, { held: { shift: true } });
+  editor.act("level.surroundings");
+  clickAt(editor, ON_BOX);
+  clickAt(editor, ON_BOX_NEAR, { held: { shift: true } });
 
-  expect(editor.view.selection).toEqual([ROOF.part, ROOF.first]);
+  expect(editor.view.selection).toEqual([ROOF.first, ROOF.first + 1]);
 
   key(editor, "m");
   pointer(editor, "up", dragArrow(editor, "x", [1, 2]));
 
-  // The box's corner from x = -10 to -8, the house's north-west corner from -5 to -3.
+  // Each box's corner from x = -10 to -8.
   expect(cornersOf(engine)).toEqual([
     [-8, 7.5],
-    [-3, -4],
+    [-8, 5],
   ]);
 
   key(editor, "z", { ctrl: true });
