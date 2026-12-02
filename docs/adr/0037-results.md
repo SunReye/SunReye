@@ -159,26 +159,26 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   - *Maps* run whole in the solo Worker: 0.10 s on the profile's plant, a twentieth of their ceiling, so neither keeping them per face nor splitting faces over Workers is built.
 - *How "an edit's inputs" is split.* An input's year cannot be divided by unit any further: its strings meet on one operating point at every step. So the split is by months of whatever reruns. A moved module reruns its input's year over all Workers at once, and the pole's both inputs do the same. Every row is divided by the Workers, not only a year with nothing kept.
 - *Kept across sessions.* The shading table crosses as bytes under a hash of the scene it was traced from, and takes only on that scene; each unit's kept years cross as their samples' bits (`Engine::kept_table`, `kept_years`, `keep`; `engine_kept`, `engine_keep`). The page stores the table once and each Worker's years under its slot, in IndexedDB, under a short SHA-256 of the pv.wasm bytes rather than the crate's version: every crate is 5.0.0, so a version would never change while the model did. A new build is a new key, so a new crate version still drops them, and opening drops every other build's. Before its first run and instant, each Worker takes them; after each fresh year the page stores them. An unchanged plant then opens with no trace and no unit run afresh: its first year is merges of kept samples. A browser without IndexedDB runs as with nothing kept, by test.
-- *The profile over Workers,* before #1007's exact solver savings, to be measured again once they land (`bun run bench:workers [counts] [words]`: the page's pool in headless Chromium on this host, 18 cores; median of 3, in seconds; WASM memory is every Worker's and the page's engine's). Each row is the bench's year row of the same name (#998):
+- *The profile over Workers,* after #1007's exact solver savings, measured once with #1000 (`bun run bench:workers [counts] [words]`: the page's pool in headless Chromium on this host, 18 cores; median of 3, in seconds; WASM memory is every Worker's and the page's engine's). Each row is the bench's year row of the same name (#998); the last column is #999's at 12 Workers, before #1007:
 
-  | Run | 1 | 2 | 4 | 8 | 12 | Ceiling |
-  | --- | --- | --- | --- | --- | --- | --- |
-  | A year, nothing kept | 29.0 | 14.9 | 8.3 | 6.1 | 3.5 | 10 |
-  | After a module moved, input 2 | 5.4 | 2.8 | 1.4 | 0.96 | 0.64 | 5 |
-  | After a module unwired, input 1 | 22.4 | 11.4 | 6.2 | 4.3 | 2.4 | 5 |
-  | After the pole moved, both inputs | 28.8 | 14.7 | 8.1 | 5.8 | 3.2 | 5 |
-  | After the shed moved, input 1 | 35.9 | 18.6 | 10.4 | 8.2 | 4.95 | 5 |
-  | After a DC cable changed | 0.56 | 0.28 | 0.24 | 0.13 | 0.09 | 0.5 |
-  | After soiling changed, first time | 28.7 | 14.6 | 8.1 | 5.7 | 3.1 | 0.5 |
-  | After the inputs' current limit changed | 31.3 | 15.8 | 8.7 | 6.1 | 3.4 | 0.5 |
-  | WASM memory, MiB | 26 | 43 | 66 | 129 | 192 | |
-  | A year, opened on what IndexedDB kept | | | | | 0.17 | |
+  | Run | 1 | 2 | 4 | 8 | 12 | 12, #999 | Ceiling |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | A year, nothing kept | 3.33 | 1.91 | 1.52 | 0.87 | 1.66 | 3.5 | 10 |
+  | After a module moved, input 2 | 1.20 | 0.75 | 0.55 | 0.31 | 0.36 | 0.64 | 5 |
+  | After a module unwired, input 1 | 2.20 | 1.14 | 0.85 | 0.46 | 0.37 | 2.4 | 5 |
+  | After the pole moved, both inputs | 3.12 | 1.78 | 1.31 | 0.60 | 0.56 | 3.2 | 5 |
+  | After the shed moved, input 1 | 3.33 | 2.91 | 1.92 | 1.34 | 1.18 | 4.95 | 5 |
+  | After a DC cable changed | 0.47 | 0.29 | 0.10 | 0.19 | 0.08 | 0.09 | 0.5 |
+  | After soiling changed, first time | 3.68 | 2.28 | 0.82 | 0.93 | 0.41 | 3.1 | 0.5 |
+  | After the inputs' current limit changed | 3.75 | 2.54 | 0.95 | 1.21 | 0.52 | 3.4 | 0.5 |
+  | WASM memory, MiB | 26 | 41 | 66 | 129 | 192 | 192 | |
+  | A year, opened on what IndexedDB kept | 0.45 | 0.36 | 0.16 | 0.42 | 0.15 | 0.17 | |
 
-  The opened row is a new session (13 Workers spawned and loaded) from the scene to the merged year, after a session that stored its layers: 9 MiB in IndexedDB for the profile's plant, the renderer peaking at 538 MiB.
+  The opened row is a new session (its Workers spawned and loaded) from the scene to the merged year, after a session that stored its layers: 9 MiB in IndexedDB for the profile's plant at 1 Worker (the bench's later counts find the earlier counts' slots still stored). The renderer peaked at 902 MiB over the whole bench, every count in one browser.
 
-  A Worker keeps the years of its last twelve runs, so soiling's second change back to an earlier value is a merge of kept samples (0.09 s): the row's median reads it, the first change is the cost.
-- *Where it stands at 12 Workers.* Met: a year with nothing kept (3.5 s against 10 s), every minimal edit (0.64–4.95 s against 5 s; the shed's is at the line), a changed cable (0.09 s against 0.5 s), a map (0.10 s against 2 s). Missed: a changed soiling (3.1 s) and MPPT limit (3.4 s) against 0.5 s, since both rerun every unit (#998). On fewer cores every row scales back towards the 1-Worker column; a 4-core browser gets 2 Workers.
-- *Memory.* Each Worker holds a whole engine and its own copy of the shading table, plus its months' kept years. On the profile's plant 12 Workers hold 192 MiB of WASM memory, and the renderer peaks at 560 MiB. With #991's cap of 512 racked modules added, a year with nothing kept takes 91 s at 12 Workers: each Worker traces the whole table itself, so the trace is not divided. They hold 1,493 MiB, and the renderer peaks at 1,467 MiB.
+  A Worker keeps the years of its last twelve runs, so soiling's second change back to an earlier value is a merge of kept samples: the row's median reads it, so the soiling row is the worst of three, the first change.
+- *Where it stands at 12 Workers.* Met: every row but one, a year with nothing kept (1.66 s against 10 s), every minimal edit (0.36–1.18 s against 5 s), a changed cable (0.08 s against 0.5 s), a changed soiling (0.41 s), a map (0.10 s against 2 s). Missed by a hair: a changed MPPT limit (0.52 s against 0.5 s), which reruns every unit (#998). A year with nothing kept is slower at 12 Workers than at 8 (0.87 s): with the solver some ten times faster, what each Worker does alone, its own trace of the shading table and its load, no longer divides; why, and whether the pool should be smaller, is measured with #1008, not here. On fewer cores every row scales back towards the 1-Worker column, which now meets every ceiling but soiling's and the MPPT limit's.
+- *Memory.* Each Worker holds a whole engine and its own copy of the shading table, plus its months' kept years. On the profile's plant 12 Workers hold 192 MiB of WASM memory, and the renderer peaks at 560 MiB (#999, 12 Workers alone). With #991's cap of 512 racked modules added, a year with nothing kept takes 91 s at 12 Workers: each Worker traces the whole table itself, so the trace is not divided. They hold 1,493 MiB, and the renderer peaks at 1,467 MiB.
 
 **(amended 2026-12-02, #1001)** The irradiance map on the roof.
 
@@ -197,6 +197,14 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   | Redraw alone, with and without | 1.6 / 1.2 ms | 8.1 / 6.1 ms |
 
   The maps add 0.6 ms at 1× and 1.8 ms at 4× to a drag's frame, about 6 %. The frame misses ADR 31's 16 ms at 4× without them already (29.1 ms: the engine's preview is 19.7 ms of it), so the 16 ms is not met; the maps are not what breaks it. A drag of the house itself drops its maps at its first preview and pays nothing.
+
+**(amended 2026-12-02, #1000)** *The Ertrag level.* ADR 31's Ertrag filter, chosen by the builder level "Ertrag", shows the year's results the editor's own service last gave (`editor.results`, `view.results`).
+
+- *Loss per module.* In the modules' one instanced draw each module takes the ramp's colour (`editor/ramp.ts`) by its whole loss as a share of the light on its plane (`energy` plus its losses, clamped to 0..1): the bright end at the scene's least share, the dark end at its most, so the scene's spread fills the ramp. A module that makes nothing, as an unwired one, is grey, as in Wire. The legend reads "Verlust je Modul" with the least and most share and the grey's "erzeugt nichts". Wire's tints and the loss tint take turns: whichever level shows draws its own.
+- *A picked module's page* reads its year's energy and each of its losses by its German name (ADR 17's ids), in the chain's order, beam shading, diffuse shading and the horizon apart, each in kWh and as a share of its light. A picked face has no page here: its numbers are the map's (#1001).
+- *Loss chain.* From the light on the planes through each step the run computed, by its German name, to AC: each a row of what it took (a negative one drawn as a gain, "+"), its share of the planes and a bar of what remains. A step the run did not compute is left out. A chain with no `inverter`, `clipping` or `ac_cable` step ends at DC. The plant's chain is offered first, each inverter's and each micro-inverter's beside it, by chips that wrap at phone width.
+- *States.* Before the first answer the level reads "wird berechnet", or the host's note where it has no run (no location, the typical year not yet made or lacking archive years; Home asks the core again each minute while it is made); a stale answer stays, fainter and marked "veraltet"; a refused scene and a failed run say so. A viewer runs no results (Home asks none for one).
+- *Home's run.* Home's editor asks the core's typical year (`GET /api/v1/typical-year`) and hands the editor the run; the results' Workers are spawned from `@sunreye/builder/results` in the app's build as a module Worker chunk addressed relative to its importer, so it loads under any ingress prefix (proved on the built SPA under a prefix in Chromium).
 
 **(amended 2026-12-02, #1007)** *Exact speed-ups to the year's solver.* Each is its own commit, timed on the profile's plant (`bun run bench:year "table kept"`, a year with the table kept, clear) against the commit before it, natively and in WASM, in seconds:
 
@@ -239,7 +247,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
 ## Open
 
-- **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999 and #1007, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s (2.6 s and 3.3 s in WASM); #999's Workers divide those by the cores a browser lends, and their profile is to be measured again over #1007's solver. #991's cap took 91 s with nothing kept over 12 Workers before #1007 (#1006, #1008).
+- **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999 and #1007, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s (2.6 s and 3.3 s in WASM); over #999's Workers, measured again over #1007's solver with #1000, 12 Workers bring soiling to 0.41 s and leave the MPPT limit at 0.52 s, and a year with nothing kept is faster at 8 Workers than at 12 (#1008). #991's cap took 91 s with nothing kept over 12 Workers before #1007 (#1006, #1008).
 
 ## Considered options
 
