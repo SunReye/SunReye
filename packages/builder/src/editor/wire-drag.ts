@@ -1,10 +1,12 @@
-// What a Wire drag decides (ADR 31 *Wire: a drag makes a string*, #1023): where it starts, what a
-// module it crosses adds, and what letting it go does; and what the Strings level's rows gather.
+// What a Wire drag decides (ADR 31 *Wire: a drag makes a string*, *The chip*, #1023, #1024): where
+// it starts, what a module it crosses adds, what its chip says, and what letting it go does; and
+// what the Strings level's rows gather.
 import type { Id } from "@sunreye/scene";
 import { circuitsOf } from "./circuits.ts";
-import type { Desk } from "./mode.ts";
+import type { Desk, Pointed } from "./mode.ts";
 import { unwiredOf } from "./unwired.ts";
-import { wiredOf, type Drawing, type ToWire, type Wirable } from "./wire-picks.ts";
+import { modulesUnder, wiredOf, type Drawing, type ToWire, type Wirable } from "./wire-picks.ts";
+import type { Gauge } from "./wire-shown.ts";
 
 /** What a drag that draws holds before it crosses anything: a new string its first module, an
  * extended one nothing, as it holds its last already. */
@@ -51,4 +53,31 @@ export function gathered(action: string, desk: Desk): ToWire | undefined {
   if (action !== "wire.unwiredMicroInverters") return undefined;
 
   return { ids: circuitsOf(reads, known.elements).unwiredMicroInverters, microInverter: true };
+}
+
+/** What a drag that draws wires into: a new string or circuit, or the one it extends. */
+export const intoOf = (drawing: Exclude<Drawing, { does: "name" }>): "new" | Id =>
+  drawing.does === "new" ? "new" : drawing.into;
+
+/** What the chip says of `crossed` drawn `into` by the pointer `pointed`, of micro-inverters
+ * where `microInverter`, as the engine fits them; none where it refuses. */
+export function gaugeOf(
+  crossed: readonly Id[],
+  into: "new" | Id,
+  { microInverter }: Pick<Wirable, "microInverter">,
+  { pixel, kind }: Pick<Pointed, "pixel" | "kind">,
+  desk: Desk,
+): Gauge | undefined {
+  const fit = desk.reads.fit({ ids: crossed, into });
+
+  if ("refused" in fit) return undefined;
+
+  const { fits, ...said } = fit;
+  const beyond = crossed.slice(fits);
+
+  return {
+    fits,
+    past: microInverter ? modulesUnder(beyond, desk) : beyond,
+    chip: { ...said, at: pixel, touch: kind === "touch", past: beyond.length > 0 },
+  };
 }

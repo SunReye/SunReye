@@ -581,5 +581,10 @@
   "editor_menu_facts_face": "{pitch}° · {area} m²",
   "editor_menu_facts_size": "{width} × {height} m",
   "editor_menu_facts_height": "Height {height} m",
-  "editor_menu_current": "Active"
+  "editor_menu_current": "Active",
+  "editor_wire_chip": "Does the string fit",
+  "editor_wire_chip_volts": "{volts} V of {max} V",
+  "editor_wire_chip_circuit": "{count} of {most} micro-inverters",
+  "editor_wire_unfit": "Did not fit, left in no string: {count}",
+  "editor_wire_unfit_micro_inverters": "Did not fit, left on no AC circuit: {count}"
 }

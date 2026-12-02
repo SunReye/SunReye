@@ -581,5 +581,10 @@
   "editor_menu_facts_face": "{pitch}° · {area} m²",
   "editor_menu_facts_size": "{width} × {height} m",
   "editor_menu_facts_height": "Höhe {height} m",
-  "editor_menu_current": "Aktiv"
+  "editor_menu_current": "Aktiv",
+  "editor_wire_chip": "Passt der String",
+  "editor_wire_chip_volts": "{volts} V von {max} V",
+  "editor_wire_chip_circuit": "{count} von {most} Mikrowechselrichtern",
+  "editor_wire_unfit": "Passten nicht mehr, bleiben ohne String: {count}",
+  "editor_wire_unfit_micro_inverters": "Passten nicht mehr, bleiben ohne AC-Kreis: {count}"
 }
