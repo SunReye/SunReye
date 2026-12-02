@@ -20,6 +20,8 @@ export interface Shell extends Saving {
   readonly level?: Level;
   /** An empty scene offers the templates, until one is chosen or a step taken. */
   readonly templates: boolean;
+  /** A building stands in the scene: the aerial image under it is for tracing, and is put away. */
+  readonly built: boolean;
   /** The add list offers the ready dormers: one sloped roof face is selected. */
   readonly dormers: boolean;
   /** The add list offers the openings: the filter picks them and a wall stands. */

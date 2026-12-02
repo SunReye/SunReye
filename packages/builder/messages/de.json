@@ -564,5 +564,9 @@
   "editor_sunpath_north": "N",
   "editor_sunpath_east": "O",
   "editor_sunpath_south": "S",
-  "editor_sunpath_west": "W"
+  "editor_sunpath_west": "W",
+  "editor_aerial": "Luftbild",
+  "editor_aerial_here": "Hier steht mein Haus",
+  "editor_aerial_placing": "Klicke dein Haus im Luftbild an",
+  "editor_aerial_cancel": "Abbrechen"
 }

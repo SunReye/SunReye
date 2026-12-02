@@ -1,7 +1,10 @@
-// What the host lends a car place's inspector (ADR 35 *Car places*, *Car body*): the plant's EVCC
-// loadpoints to link one to, and the core's upload that names a body by its SHA-256. The engine
-// checks neither: a place may name a device that is gone.
+// What the host lends the editor: a car place's inspector gets the plant's EVCC loadpoints to link
+// one to, and the core's upload that names a body by its SHA-256 (ADR 35 *Car places*, *Car body*;
+// the engine checks neither: a place may name a device that is gone); the Surroundings level, the
+// host's site action; and the canvases, the aerial image (ADR 33).
 import { createContext, type Snippet } from "svelte";
+
+export { Underlaid, type Lent, type Underlay } from "./underlay.svelte.ts";
 
 /** One of the plant's EVCC loadpoint devices: the core's device id and its name. */
 export interface Loadpoint {

@@ -261,6 +261,7 @@ export class Surfaces {
     return {
       ...this.#saving,
       templates: this.#templates && this.session.untouched && edits(this.#reach.picks.filter),
+      built: this.#reach.picks.known.buildings().length > 0,
       dormers: this.adding.dormers,
       openings: this.adding.openings,
       roofItems: this.adding.roofItems,

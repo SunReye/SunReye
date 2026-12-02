@@ -11,7 +11,7 @@ import type { Zones } from "./camera.ts";
 import { Editor, type Look, type Opening, type Timed } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
-import { Renderer } from "./renderer.ts";
+import { fannedAerial, Renderer, type Aerials } from "./renderer.ts";
 import { SunPaths } from "./sun-path.ts";
 
 export type Hosted = Pick<
@@ -231,6 +231,8 @@ function drawnOn(
 
 /** An editor on its canvases, and how to take it off them. */
 export interface Mounted {
+  /** The aerial image on every canvas's floor. */
+  readonly aerial: Aerials;
   readonly editor: Editor;
   /** The irradiance maps as the canvases draw them, and the sample under the pointer. */
   readonly sight: Sight;
@@ -275,6 +277,7 @@ export function mounted(
 
   return {
     editor,
+    aerial: fannedAerial(drawing.map(({ renderer }) => renderer)),
     sight,
     sun: new SunPaths(engine, { place: opening.place, zone: opening.zone, now: () => Date.now() }),
     stop: () => {
