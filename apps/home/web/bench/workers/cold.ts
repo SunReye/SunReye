@@ -9,7 +9,7 @@ import type { Channel } from "../../../../../packages/builder/src/results/pool.t
 import { Results, type Clock } from "../../../../../packages/builder/src/entries/results.ts";
 import type { Row } from "./page.ts";
 
-export interface Opening {
+export interface ColdSession {
   readonly module: WebAssembly.Module;
   readonly spawn: () => Channel;
   /** The page's engine, on the scene of `document`. */
@@ -18,7 +18,7 @@ export interface Opening {
   readonly run: YearRun;
 }
 
-export interface Cold {
+interface Cold {
   /** From the scene to the first instant's answer, in ms. */
   readonly instant: number;
   /** From the scene to the year's answer, in ms. */
@@ -82,7 +82,7 @@ function tapping(spawn: () => Channel) {
 }
 
 /** One session of `workers` Workers and the one beside them, from nothing kept to its year. */
-async function cold(workers: number, opening: Opening): Promise<Cold> {
+async function cold(workers: number, opening: ColdSession): Promise<Cold> {
   const { module, spawn, main, document, run } = opening;
   const tap = tapping(spawn);
 
@@ -127,7 +127,7 @@ async function cold(workers: number, opening: Opening): Promise<Cold> {
 export async function coldRows(
   workers: number,
   [where, samples]: readonly [string, number],
-  opening: Opening,
+  opening: ColdSession,
   page: () => number,
 ): Promise<readonly Row[]> {
   const instants: number[] = [];

@@ -1,6 +1,7 @@
 // What the page and a results Worker say to each other (ADR 37, #999). A Worker holds one engine
 // for its life, on the scene the page last sent it, and runs the months the page names one by one,
-// so a newer run stops it between months and it keeps each month's years.
+// so a newer run stops it between months and it keeps each month's years. It traces the shares of
+// the shading table it is asked for and is handed the whole table (#1009).
 import type {
   Instant,
   Kept,
@@ -10,6 +11,7 @@ import type {
   Powered,
   ProfileLimits,
   Refused,
+  TablePart,
   YearPart,
 } from "@sunreye/scene";
 
@@ -30,6 +32,15 @@ export type ToWorker =
       readonly generation: number;
       readonly run?: string;
       readonly months: readonly number[];
+    }
+  /** One of `shares` shares of the scene's shading table (#1009), tracing `atMost` cells at
+   * most. A Worker asked for the one share of one keeps the table it traced. */
+  | {
+      readonly kind: "trace";
+      readonly generation: number;
+      readonly share: number;
+      readonly shares: number;
+      readonly atMost?: number;
     }
   /** Stops the runs before `generation` between months. */
   | { readonly kind: "cancel"; readonly generation: number }
@@ -53,6 +64,14 @@ export type FromWorker =
       readonly memory: number;
     }
   | { readonly kind: "mapped"; readonly generation: number; readonly maps: Maps | Refused }
+  /** A share of the shading table, none where it had more to trace than it was let; with the
+   * bytes the Worker's WASM memory holds. */
+  | {
+      readonly kind: "traced";
+      readonly generation: number;
+      readonly part: TablePart | Refused | undefined;
+      readonly memory: number;
+    }
   | { readonly kind: "kept"; readonly kept: Kept }
   /** What was asked at `generation` threw: the Worker's engine may be gone. */
   | { readonly kind: "failed"; readonly generation: number; readonly message: string };
