@@ -1,6 +1,7 @@
 //! De Soto's single-diode model, as pvlib's `fit_desoto`, `calcparams_desoto` and `v_from_i`.
 
 use crate::ModuleType;
+use crate::omega::omega;
 
 /// Boltzmann's constant in eV/K, as scipy's.
 const BOLTZMANN: f64 = 8.617_333_262_145_179e-5;
@@ -26,6 +27,9 @@ pub struct Diode {
     pub series_resistance: f64,
     pub shunt_resistance: f64,
     pub ideality: f64,
+    /// Rsh / a, and ln(I0 · Rsh / a): what its voltage's closed form takes of it.
+    shunt_over_ideality: f64,
+    log_term: f64,
 }
 
 /// A module type's circuit at standard test conditions, or `None` when its datasheet has none.
@@ -94,13 +98,13 @@ impl Datasheet {
         let shunt = log_shunt.exp();
         let saturation = (self.isc * (1.0 + series / shunt) - self.voc / shunt)
             / ((self.voc / ideality).exp_m1() - (self.isc * series / ideality).exp_m1());
-        let diode = Diode {
-            photocurrent: (saturation * (self.voc / ideality).exp_m1() + self.voc / shunt),
-            saturation_current: saturation,
-            series_resistance: series,
-            shunt_resistance: shunt,
+        let diode = Diode::new(
+            saturation * (self.voc / ideality).exp_m1() + self.voc / shunt,
+            saturation,
+            series,
+            shunt,
             ideality,
-        };
+        );
         let physical = series >= 0.0 && ideality > 0.0 && saturation > 0.0;
         (physical && diode.photocurrent.is_finite()).then_some(diode)
     }
@@ -205,19 +209,51 @@ impl Diode {
         let kelvin = cell + KELVIN;
         let alpha_sc = module.current_coefficient / 100.0 * module.isc;
         let parts = f64::from(substrings);
-        Some(Self {
-            photocurrent: effective / STC_IRRADIANCE
-                * (alpha_sc * (kelvin - STC_KELVIN) + self.photocurrent),
-            saturation_current: self.saturation_current * saturation_drift(kelvin),
-            series_resistance: self.series_resistance / parts,
-            shunt_resistance: self.shunt_resistance * STC_IRRADIANCE / effective / parts,
-            ideality: self.ideality * kelvin / STC_KELVIN / parts,
-        })
+        Some(Self::new(
+            effective / STC_IRRADIANCE * (alpha_sc * (kelvin - STC_KELVIN) + self.photocurrent),
+            self.saturation_current * saturation_drift(kelvin),
+            self.series_resistance / parts,
+            self.shunt_resistance * STC_IRRADIANCE / effective / parts,
+            self.ideality * kelvin / STC_KELVIN / parts,
+        ))
+    }
+
+    /// The circuit of photocurrent `il`, saturation current `io`, series and shunt resistance
+    /// `rs` and `rsh`, and modified ideality factor `a`.
+    fn new(il: f64, io: f64, rs: f64, rsh: f64, a: f64) -> Self {
+        Self {
+            photocurrent: il,
+            saturation_current: io,
+            series_resistance: rs,
+            shunt_resistance: rsh,
+            ideality: a,
+            shunt_over_ideality: rsh / a,
+            log_term: (io * rsh / a).ln(),
+        }
     }
 
     /// The voltage at `current`, held at the bypass diode's drop below zero.
+    ///
+    /// Across the diode x = V + I·Rs solves I0·e^(x/a) + x/Rsh = IL + I0 − I in closed form:
+    /// x = a (c − ω(ln(I0·Rsh/a) + c)) with c = Rsh (IL + I0 − I) / a, which is a (ln ω − ln(I0·Rsh/a))
+    /// where ω is large and c − ω would cancel.
     #[must_use]
     pub fn voltage(&self, current: f64) -> f64 {
+        let c = self.shunt_over_ideality * (self.photocurrent + self.saturation_current - current);
+        let (w, log) = omega(self.log_term + c);
+        let across = if w > 1.0 {
+            self.ideality * (log - self.log_term)
+        } else {
+            self.ideality * (c - w)
+        };
+        let voltage = across - current * self.series_resistance;
+        voltage.max(-BYPASS_DROP)
+    }
+
+    /// The same by Newton's method on the current balance: what the closed form is held to.
+    #[cfg(test)]
+    #[must_use]
+    pub fn voltage_iterated(&self, current: f64) -> f64 {
         let (il, io, a) = (self.photocurrent, self.saturation_current, self.ideality);
         let conductance = 1.0 / self.shunt_resistance;
         // Across the diode: x = V + I·Rs, and the current balance falls as x rises. With it, the
