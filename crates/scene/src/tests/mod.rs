@@ -70,6 +70,7 @@ mod place_dormer;
 mod place_roof;
 mod plant;
 mod profile_plant;
+mod profile_year;
 mod pv_proof;
 mod rack_life;
 mod rack_shading;
