@@ -1,7 +1,8 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
-import { assembled, deskOf } from "./assembly.ts";
+import { assembled, deskOf, type Workings } from "./assembly.ts";
+import { following, type Following, type Handle } from "./followed.ts";
 import {
   chordOf,
   isStep,
@@ -21,21 +22,28 @@ import { Pointing } from "./pointing.ts";
 import { isSurfaced, type Entry, type Store, type Unkept } from "./surfaces.ts";
 import { Published, type Parts, type View } from "./view.ts";
 import type { Asked, Canvas, Look, WheelInput } from "./views.ts";
-import type { Workings } from "./workings.ts";
 
 export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Unkept, View };
+
+/** The year's run the page's results take (ADR 37). */
+export type Run = Parameters<Handle["run"]>[0];
 
 export class Editor {
   readonly #parts: Workings;
   readonly #published: Published;
   readonly #pointing: Pointing;
+  readonly #results: Following["results"];
   #mode: View["mode"] = "select";
   #modes: View["modes"];
   #chosen: ChosenMode = MODES.select();
 
   /** An editor on `engine` and `document`: one the engine does not read throws its refusal. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the results' compiled WASM and Workers.
   constructor(opening: Readonly<Opening>) {
-    this.#parts = assembled(opening, {
+    const followed = following(opening);
+
+    this.#results = followed.results;
+    this.#parts = assembled(followed.opening, {
       mode: () => this.#mode,
       chosen: () => this.#chosen,
       modes: () => this.#modes,
@@ -56,6 +64,9 @@ export class Editor {
     this.#modes = builtOf(this.#parts.picks.filter);
     this.#pointing = new Pointing(this.#parts, (name) => this.#desk(name));
     this.#published = new Published(this.#made());
+    this.#results?.listen(() => {
+      this.#publish();
+    });
   }
 
   get view(): View {
@@ -65,6 +76,11 @@ export class Editor {
   /** Tells `listener` each new view state; the answer stops it. */
   subscribe(listener: (view: View) => void): () => void {
     return this.#published.subscribe(listener);
+  }
+
+  /** The page's results, where the host runs them: it hands them their run and ends them. */
+  get results(): Handle | undefined {
+    return this.#results;
   }
 
   /** Canvas `name`'s size, the first's where none is named: screen distances are judged on it. */
@@ -272,6 +288,7 @@ export class Editor {
       picking: this.#parts.picks.shown,
       grip: this.#parts.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),
       labels: this.#parts.labels.shown,
+      results: this.#results?.state,
     };
   }
 

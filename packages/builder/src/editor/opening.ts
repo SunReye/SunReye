@@ -1,6 +1,7 @@
 // What an editor is opened on (#908): an engine of its own, the host's clock, store, filters
 // and canvases, the stored document and where the browser keeps the last views.
 import type { Datasheet, Engine, MicroInverterType, OptimizerType } from "@sunreye/scene";
+import type { Options } from "../results/service.ts";
 import type { Drafts } from "./draft.ts";
 import type { PlantDevice } from "./equipment-adding.ts";
 import type { Filter } from "./filter.ts";
@@ -46,4 +47,6 @@ export interface Opening {
   /** The plant's devices, pending ones included, each with the kinds of equipment object it may
    * stand in the scene as (ADR 34). None knows every device: no object's device is gone. */
   readonly plant?: readonly PlantDevice[] | undefined;
+  /** How the page runs its results (ADR 37): none runs none. The editor's engine merges them. */
+  readonly results?: Omit<Options, "merge">;
 }

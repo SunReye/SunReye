@@ -44,7 +44,7 @@ impl Views {
             .filter_map(|&k| planes.get(k).map(|(_, weights)| weights))
             .collect();
         let mut closed = vec![0.0; weights.len()];
-        for (node, row) in table.rows().enumerate() {
+        table.each_shaded(|node, row| {
             let shut = closed
                 .iter_mut()
                 .zip(&weights)
@@ -54,7 +54,7 @@ impl Views {
                 let open = weights.open.get(node).copied().unwrap_or(0.0);
                 *closed += open * f64::from(covered) / f64::from(WHOLE);
             }
-        }
+        });
         let views = weights
             .iter()
             .zip(&closed)

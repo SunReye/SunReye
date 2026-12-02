@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::bytes::{Reader, Writer};
 use crate::plan::{Nodes, Unit};
-use crate::shade::may_shade_near;
+use crate::shade::{Face, Near, toward};
 use crate::shading::sun_at;
 use crate::sky_view::Views;
 use crate::unit_year::UnitYear;
@@ -170,25 +170,24 @@ const CELL: f64 = 0.05;
 /// The occluders a step may trace `unit`'s modules against at the sun itself: those that may
 /// shade one of them under a sun in a cell of the grid whose corners disagree on it.
 fn traced_against<'a>(plan: &Nodes, unit: &Unit, shading: &Shading<'a>) -> Vec<&'a Occluder> {
+    // Each module's face with the rays toward the suns at its edges' nodes: a ray is the same
+    // for every occluder, and what else the bound reads is the same under every sun.
     let modules: Vec<_> = plan
         .modules()
         .skip(unit.modules.start)
         .take(unit.modules.len())
         .filter_map(|(module_type, module)| {
-            let place = module.place?;
+            let face = Face::of(module_type, module.plane, module.place?);
             let edges = shading.table.edges((module_type, module));
-            Some((module_type, (module.plane, place), edges))
+            let rays: Vec<_> = edges.into_iter().map(|node| toward(sun_at(node))).collect();
+            (!rays.is_empty()).then_some((face, rays))
         })
         .collect();
-    shading
-        .occluders
-        .iter()
-        .filter(|occluder| {
-            modules.iter().any(|(module_type, on, edges)| {
-                edges
-                    .iter()
-                    .any(|&node| may_shade_near(occluder, module_type, *on, sun_at(node), CELL))
-            })
+    let may = |occluder: &&Occluder| {
+        modules.iter().any(|(face, rays)| {
+            Near::of(occluder, face, CELL)
+                .is_some_and(|near| rays.iter().any(|&ray| near.under(ray)))
         })
-        .collect()
+    };
+    shading.occluders.iter().filter(may).collect()
 }

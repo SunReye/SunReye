@@ -87,16 +87,25 @@ A plan keeps each unit's year from its last run (ADR 37, #998, `kept.rs`), so a 
 - **Not kept:** soiling is on the light before the circuits, so it reruns every unit; an inverter type's MPPT limits rerun its inputs; a string's own loss reruns its input.
 - `PlantYear.ran` names what the run computed afresh: inputs, micro-inverters, and modules it traced again. `Engine::year` holds it under scene ids, not in the answer across WASM.
 
+### The shading table held and traced
+
+The table (`shading.rs`, `shading/rows.rs`; ADR 37, #1009) holds each sky node's row packed: runs of a cover and how many substrings in a row have it, up to the row's last shaded one; a row that would pack no shorter is held as it is, and a wholly lit row takes no bytes. Every reader takes a row, or its cells over some substrings, into a buffer of its own, so the table is never unpacked whole. A step under a sun whose node and the four around it are wholly lit reads nothing.
+
+- **Traced row by row.** A row is what the kept table holds of each module alike, then each module traced that the kept table lacks, or that a caster added or taken away may shade under that node's sun. A module without a place, or behind whose plane the sun stands, is lit and asks no caster. Nothing lists what to trace beforehand, so a trace holds one row beside the packed table.
+- **A share** (`Plan::trace_part`, `Engine::trace_part`) is every nth node of the grid from its own first: its rows of the plant's table, read off the kept table where that is the plant's, traced otherwise, and the plan's own table left as it was. It stops with nothing once it has traced more cells, a module at a node, than it was let.
+- **The table as bytes** is its shares, one after the other in any order, each under the hash of what shading reads of the plant. `Plan::keep` takes them where they are every share of one count for this plant, each row sound, and `Plan::kept_table` writes the table as its one share. Shares traced by engines that held different tables are the same bytes: a kept cell is copied only where a trace would find it again.
+
 ### What `pv-wasm` exports
 
 Only the engine handle (ADR 30, `crates/pv-wasm`): `reserve` and `release` for the host's buffers, the editing and reading calls (`engine_open`, `engine_load`, `engine_save`, `engine_apply`, `engine_begin`, `engine_preview`, `engine_commit`, `engine_cancel`, `engine_undo`, `engine_redo`, `engine_read`, `engine_elements`, `engine_lines`, `engine_rectangle`, `engine_pick`, `engine_nearby`, `engine_kept_free`, `engine_landing`, `engine_unplaced`, `engine_hand`, `engine_inputs`, `engine_check`), and the results:
 
 - `engine_results`: an instant (`latitude`, `longitude`, `unix`, `ghi`, `dni`, `dhi`, `temperature`, `wind`, optional `horizon`), answered by `Engine::results` under scene ids, in watts (#998).
 - `engine_year`: a `YearRun`, answered by `Engine::year`.
+- `engine_trace_part`: `{share, shares, atMost?}`, answered by `Engine::trace_part`: `{ok: {traced, cells}}` with the share's bytes after the header, `{ok: null}` past `atMost` cells, `invalid_number` for a share that is none of `shares` (#1009).
 - `engine_surround`: the neighbours, each an id, its faces and whether it is shown, hidden or deleted; a deleted one shades nothing.
 - `engine_maps`: a `MapRun` (`latitude`, `longitude`, `weather` as a year's run's, optional `horizon`), answered by `Engine::maps`: `{ok: {faces: [{id, origin, across, up, spacing, columns, rows, values: [byteOffset, count]}]}}`, each face's values `f32` after the header, NaN off the face.
 
-`@sunreye/scene` types them as `Engine.results`, `Engine.year`, `Engine.maps` (each face's values a `Float32Array`) and `Engine.surround`. The WASM build answers within a relative 1e-8 of the native one: wasm32's `sin`, `exp` and `powf` are not glibc's to the last bit (`packages/pv-wasm/year.test.ts` against the native build's `fixtures/year.json`).
+`@sunreye/scene` types them as `Engine.results`, `Engine.year`, `Engine.maps` (each face's values a `Float32Array`), `Engine.tracePart` and `Engine.surround`. The WASM build answers within a relative 1e-8 of the native one: wasm32's `sin`, `exp` and `powf` are not glibc's to the last bit (`packages/pv-wasm/year.test.ts` against the native build's `fixtures/year.json`).
 
 ### Shading table
 

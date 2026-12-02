@@ -4,7 +4,7 @@
 
 export { default as Editor } from "../editor/Editor.svelte";
 
-export { fetchWasm } from "../editor/wasm.ts";
+export { fetchModule, fetchWasm } from "../editor/wasm.ts";
 
 export { BUILDER_SIZE } from "../editor/size.ts";
 
@@ -21,3 +21,5 @@ export { keyed } from "../editor/key.ts";
 export type { Inverter } from "../editor/strings.ts";
 
 export type { PlantDevice } from "../editor/equipment-adding.ts";
+
+export type { MapFeed, MapNote } from "../maps/sight.ts";

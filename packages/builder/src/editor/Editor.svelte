@@ -6,9 +6,9 @@
   to the controller, and everything shown is its view state.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { untrack, type ComponentProps } from "svelte";
   import { BUILDER_SIZE } from "./size.ts";
-  import type { Action, Editor, Entry, Look, Opening, View } from "./editor.ts";
+  import type { Action, Editor, Entry, Look, Opening, Run, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
   import EditorRail from "./EditorRail.svelte";
@@ -16,6 +16,8 @@
   import { layout, PEEK } from "./layout.svelte.ts";
   import { mounted } from "./canvases.ts";
   import { lendGarage, type Garage } from "./garage.ts";
+
+  type ZonesProps = ComponentProps<typeof EditorZones>;
 
   let {
     wasm,
@@ -31,6 +33,10 @@
     microInverters,
     devices,
     plant,
+    mapNote,
+    results,
+    run,
+    note,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -57,6 +63,16 @@
     devices?: Opening["devices"];
     /** The plant's devices with the kinds of equipment each is, which the Equipment level hangs. */
     plant?: Opening["plant"];
+    /** Why there is no irradiance map yet, where the host knows it (no location, the typical year
+     * not made): the legend's place says so, where a filter with `map` set is in force. A host
+     * that runs no results, as for a viewer, asks for no map and has no legend. */
+    mapNote?: ZonesProps["note"];
+    /** How the page runs its results (ADR 37, `@sunreye/builder/results`); none runs none. */
+    results?: Opening["results"];
+    /** The year's run the results take, once the host has its typical year. */
+    run?: Run | undefined;
+    /** Why there is no run yet, in the host's words: the Ertrag level shows it. */
+    note?: string | undefined;
   } = $props();
 
   // A car place's inspector reads it where it shows.
@@ -78,8 +94,28 @@
   let editor: Editor | undefined;
   let view = $state.raw<View>();
 
+  /** The controller's results, once it is there: they take the host's run. */
+  let following = $state.raw<Editor["results"]>();
+
+  // The results take the host's run once both are there, and each new one after.
+  $effect(() => {
+    const [current, asked] = [following, run];
+
+    // Untracked: the run tells every listener, whose callbacks read and write the view state.
+    if (asked !== undefined) untrack(() => current?.run(asked));
+  });
+
   /** The canvas last pressed: the menu and the box show over it. */
   let pressed = $state<string>();
+
+  /** The irradiance maps as shown, and whether the filter in force draws them. */
+  let sighted = $state.raw<ZonesProps["sighted"]>();
+  const mapped = $derived(filters.some(({ name, map }) => name === view?.filter && map === true));
+
+  /** What the legend reads, where the host has results or a note to give for a map. */
+  const legended = $derived(
+    mapped && (results !== undefined || mapNote !== undefined) ? sighted : undefined,
+  );
 
   /** The inspector sheet is pulled up. */
   let open = $state(false);
@@ -97,6 +133,7 @@
       ...(microInverters !== undefined && { microInverters }),
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
+      ...(results !== undefined && { results }),
     }));
   }
 
@@ -107,7 +144,11 @@
   function mount(frame: HTMLElement) {
     const opening = untrack(() => ({ wasm, store, filters, stored, cameras }));
 
-    const { editor: made, stop } = mounted([...frame.querySelectorAll("canvas")], {
+    const {
+      editor: made,
+      sight,
+      stop,
+    } = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
       store: opening.store,
       filters: opening.filters,
@@ -122,6 +163,12 @@
       ...(opening.stored !== undefined && { document: opening.stored }),
     });
 
+    sighted = sight.state;
+
+    const unsight = sight.listen((next) => {
+      sighted = next;
+    });
+
     const unsubscribe = made.subscribe((next) => {
       // A template chosen: the sheet pulled up to offer them goes down, and the house shows.
       if (view?.templates === true && !next.templates) open = false;
@@ -130,12 +177,14 @@
     });
 
     editor = made;
+    following = made.results;
     view = made.view;
     // Templates and a draft to restore are the inspector's body: a sheet starts pulled up for them.
     open = made.view.templates || made.view.restore;
 
     return () => {
       unsubscribe();
+      unsight();
       stop();
     };
   }
@@ -244,7 +293,7 @@
       {#if lower}
         <EditorRail {view} touch={layout.touch} onact={act} />
       {/if}
-      <EditorZones {view} {lower} onact={act} />
+      <EditorZones {view} {lower} sighted={legended} note={mapNote} onact={act} />
     {/if}
   </div>
   {#if view !== undefined}
@@ -252,6 +301,7 @@
       {view}
       {refusal}
       drillable={levels !== undefined}
+      {note}
       sheeted={layout.sheeted}
       {open}
       onopen={(next) => {

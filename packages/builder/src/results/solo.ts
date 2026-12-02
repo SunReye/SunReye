@@ -1,7 +1,8 @@
 // The results Worker apart from a year's months (ADR 37, #999): it answers an instant's results
-// after each step and the maps once edits pause, on its own engine, so neither waits behind a
-// month nor freezes the page while the shading table traces. Each answer is for the latest ask
-// alone; an older one answers none.
+// after each step and the maps once edits pause, on its own engine, so the page never freezes
+// while the shading table traces. It traces the table itself where an edit leaves little to
+// trace, and then waits behind no month; an edit with more to trace waits for the year's Workers'
+// shares (#1009). Each answer is for the latest ask alone; an older one answers none.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the compiled WASM and the maps' typed arrays. */
 import type {
   Instant,
@@ -12,6 +13,7 @@ import type {
   Powered,
   ProfileLimits,
   Refused,
+  TablePart,
 } from "@sunreye/scene";
 import type { Channel } from "./pool.ts";
 import type { FromWorker, ToWorker } from "./protocol.ts";
@@ -26,7 +28,10 @@ interface Asked {
   readonly done: (answer?: FromWorker) => void;
 }
 
-type Slot = "instant" | "maps";
+/** The scene's whole table, or that it has more to trace than the Worker was let. */
+export type Alone = TablePart | { readonly over: true };
+
+type Slot = "instant" | "maps" | "trace";
 
 export class Solo {
   readonly #channel: Channel;
@@ -64,6 +69,23 @@ export class Solo {
     }));
 
     if (answer?.kind === "powered") return answer.powered;
+
+    return answer?.kind === "failed" ? { failed: answer.message } : undefined;
+  }
+
+  /** The scene's shading table traced here alone, `atMost` cells of it, which the Worker's
+   * engine then keeps (#1009); none where a later ask came first. */
+  // fallow-ignore-next-line unused-class-member -- `Table` calls it through its private field.
+  async trace(atMost: number): Promise<Alone | Refused | Failed | undefined> {
+    const answer = await this.#ask("trace", (generation) => ({
+      kind: "trace",
+      generation,
+      share: 0,
+      shares: 1,
+      atMost,
+    }));
+
+    if (answer?.kind === "traced") return answer.part ?? { over: true };
 
     return answer?.kind === "failed" ? { failed: answer.message } : undefined;
   }

@@ -12,7 +12,7 @@ import { Drawings } from "./drawings.ts";
 import { Handles } from "./handles.ts";
 import { Lens } from "./lens.ts";
 import { FlowDraw, type Flowing, type Pacer } from "./flow-draw.ts";
-import { Marks, type Look } from "./marks.ts";
+import { Marks, type Look, type Mapped } from "./marks.ts";
 import { Model } from "./model.ts";
 import { Parking, type Garaged } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
@@ -26,6 +26,8 @@ export class Renderer {
   readonly #lens = new Lens();
   readonly #model = new Model();
   readonly #handles = new Handles();
+  /** The irradiance maps as last given (ADR 37, #1001), drawn again with each answer. */
+  #sighted: Mapped | undefined;
   readonly #drawings = new Drawings();
   /** The flow lines: as they stand in the editor, moving with the live power on a scene shown. */
   readonly #flows: FlowDraw;
@@ -82,6 +84,9 @@ export class Renderer {
 
     if (this.#model.show(answer)) this.#stage.fit(this.#model.group);
 
+    // A roof face this answer drew first carries its map from here on.
+    this.#marks.maps(this.#sighted);
+
     this.#parking.learn(answer);
 
     this.#flows.show(answer.lines);
@@ -89,6 +94,14 @@ export class Renderer {
     this.#drawings.learn(answer);
     this.#drawings.draw(this.#model.solids.values(), this.#traced);
     this.#marks.trace();
+    this.#ask();
+  }
+
+  /** The irradiance maps as the page's sight of them stands, drawn on the roof faces the model
+   * draws; none clears them. A change nothing in them draws asks for no frame. */
+  maps(sighted: Mapped | undefined): void {
+    this.#sighted = sighted;
+    this.#marks.maps(sighted);
     this.#ask();
   }
 
@@ -100,6 +113,7 @@ export class Renderer {
       look.mode === "wire" ? look.wiring : undefined,
       look.toWireModules ?? look.toWire,
     );
+    this.#marks.losses(look);
     this.#marks.markDevices(
       look.devices?.optimizer?.marked ?? NONE,
       look.devices?.microInverter?.marked ?? NONE,
@@ -113,6 +127,7 @@ export class Renderer {
     const lens = this.#lens.aim(camera);
 
     this.#stage.aim(lens);
+    this.#marks.mapped(look.mapped === true);
     this.#model.paint(look.red ?? NONE, look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#model.modules.select(look.outline?.selected ?? NONE);

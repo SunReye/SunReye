@@ -159,26 +159,52 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   - *Maps* run whole in the solo Worker: 0.10 s on the profile's plant, a twentieth of their ceiling, so neither keeping them per face nor splitting faces over Workers is built.
 - *How "an edit's inputs" is split.* An input's year cannot be divided by unit any further: its strings meet on one operating point at every step. So the split is by months of whatever reruns. A moved module reruns its input's year over all Workers at once, and the pole's both inputs do the same. Every row is divided by the Workers, not only a year with nothing kept.
 - *Kept across sessions.* The shading table crosses as bytes under a hash of the scene it was traced from, and takes only on that scene; each unit's kept years cross as their samples' bits (`Engine::kept_table`, `kept_years`, `keep`; `engine_kept`, `engine_keep`). The page stores the table once and each Worker's years under its slot, in IndexedDB, under a short SHA-256 of the pv.wasm bytes rather than the crate's version: every crate is 5.0.0, so a version would never change while the model did. A new build is a new key, so a new crate version still drops them, and opening drops every other build's. Before its first run and instant, each Worker takes them; after each fresh year the page stores them. An unchanged plant then opens with no trace and no unit run afresh: its first year is merges of kept samples. A browser without IndexedDB runs as with nothing kept, by test.
-- *The profile over Workers,* before #1007's exact solver savings, to be measured again once they land (`bun run bench:workers [counts] [words]`: the page's pool in headless Chromium on this host, 18 cores; median of 3, in seconds; WASM memory is every Worker's and the page's engine's). Each row is the bench's year row of the same name (#998):
+- *The profile over Workers,* after #1007's exact solver savings, measured once with #1000 (`bun run bench:workers [counts] [words]`: the page's pool in headless Chromium on this host, 18 cores; median of 3, in seconds; WASM memory is every Worker's and the page's engine's). Each row is the bench's year row of the same name (#998); the last column is #999's at 12 Workers, before #1007:
 
-  | Run | 1 | 2 | 4 | 8 | 12 | Ceiling |
-  | --- | --- | --- | --- | --- | --- | --- |
-  | A year, nothing kept | 29.0 | 14.9 | 8.3 | 6.1 | 3.5 | 10 |
-  | After a module moved, input 2 | 5.4 | 2.8 | 1.4 | 0.96 | 0.64 | 5 |
-  | After a module unwired, input 1 | 22.4 | 11.4 | 6.2 | 4.3 | 2.4 | 5 |
-  | After the pole moved, both inputs | 28.8 | 14.7 | 8.1 | 5.8 | 3.2 | 5 |
-  | After the shed moved, input 1 | 35.9 | 18.6 | 10.4 | 8.2 | 4.95 | 5 |
-  | After a DC cable changed | 0.56 | 0.28 | 0.24 | 0.13 | 0.09 | 0.5 |
-  | After soiling changed, first time | 28.7 | 14.6 | 8.1 | 5.7 | 3.1 | 0.5 |
-  | After the inputs' current limit changed | 31.3 | 15.8 | 8.7 | 6.1 | 3.4 | 0.5 |
-  | WASM memory, MiB | 26 | 43 | 66 | 129 | 192 | |
-  | A year, opened on what IndexedDB kept | | | | | 0.17 | |
+  | Run | 1 | 2 | 4 | 8 | 12 | 12, #999 | Ceiling |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | A year, nothing kept | 3.33 | 1.91 | 1.52 | 0.87 | 1.66 | 3.5 | 10 |
+  | After a module moved, input 2 | 1.20 | 0.75 | 0.55 | 0.31 | 0.36 | 0.64 | 5 |
+  | After a module unwired, input 1 | 2.20 | 1.14 | 0.85 | 0.46 | 0.37 | 2.4 | 5 |
+  | After the pole moved, both inputs | 3.12 | 1.78 | 1.31 | 0.60 | 0.56 | 3.2 | 5 |
+  | After the shed moved, input 1 | 3.33 | 2.91 | 1.92 | 1.34 | 1.18 | 4.95 | 5 |
+  | After a DC cable changed | 0.47 | 0.29 | 0.10 | 0.19 | 0.08 | 0.09 | 0.5 |
+  | After soiling changed, first time | 3.68 | 2.28 | 0.82 | 0.93 | 0.41 | 3.1 | 0.5 |
+  | After the inputs' current limit changed | 3.75 | 2.54 | 0.95 | 1.21 | 0.52 | 3.4 | 0.5 |
+  | WASM memory, MiB | 26 | 41 | 66 | 129 | 192 | 192 | |
+  | A year, opened on what IndexedDB kept | 0.45 | 0.36 | 0.16 | 0.42 | 0.15 | 0.17 | |
 
-  The opened row is a new session (13 Workers spawned and loaded) from the scene to the merged year, after a session that stored its layers: 9 MiB in IndexedDB for the profile's plant, the renderer peaking at 538 MiB.
+  The opened row is a new session (its Workers spawned and loaded) from the scene to the merged year, after a session that stored its layers: 9 MiB in IndexedDB for the profile's plant at 1 Worker (the bench's later counts find the earlier counts' slots still stored). The renderer peaked at 902 MiB over the whole bench, every count in one browser.
 
-  A Worker keeps the years of its last twelve runs, so soiling's second change back to an earlier value is a merge of kept samples (0.09 s): the row's median reads it, the first change is the cost.
-- *Where it stands at 12 Workers.* Met: a year with nothing kept (3.5 s against 10 s), every minimal edit (0.64–4.95 s against 5 s; the shed's is at the line), a changed cable (0.09 s against 0.5 s), a map (0.10 s against 2 s). Missed: a changed soiling (3.1 s) and MPPT limit (3.4 s) against 0.5 s, since both rerun every unit (#998). On fewer cores every row scales back towards the 1-Worker column; a 4-core browser gets 2 Workers.
-- *Memory.* Each Worker holds a whole engine and its own copy of the shading table, plus its months' kept years. On the profile's plant 12 Workers hold 192 MiB of WASM memory, and the renderer peaks at 560 MiB. With #991's cap of 512 racked modules added, a year with nothing kept takes 91 s at 12 Workers: each Worker traces the whole table itself, so the trace is not divided. They hold 1,493 MiB, and the renderer peaks at 1,467 MiB.
+  A Worker keeps the years of its last twelve runs, so soiling's second change back to an earlier value is a merge of kept samples: the row's median reads it, so the soiling row is the worst of three, the first change.
+- *Where it stands at 12 Workers.* Met: every row but one, a year with nothing kept (1.66 s against 10 s), every minimal edit (0.36–1.18 s against 5 s), a changed cable (0.08 s against 0.5 s), a changed soiling (0.41 s), a map (0.10 s against 2 s). Missed by a hair: a changed MPPT limit (0.52 s against 0.5 s), which reruns every unit (#998). A year with nothing kept is slower at 12 Workers than at 8 (0.87 s): with the solver some ten times faster, what each Worker does alone, its own trace of the shading table and its load, no longer divides; why, and whether the pool should be smaller, is measured with #1008, not here. On fewer cores every row scales back towards the 1-Worker column, which now meets every ceiling but soiling's and the MPPT limit's.
+- *Memory.* Each Worker holds a whole engine and its own copy of the shading table, plus its months' kept years. On the profile's plant 12 Workers hold 192 MiB of WASM memory, and the renderer peaks at 560 MiB (#999, 12 Workers alone). With #991's cap of 512 racked modules added, a year with nothing kept takes 91 s at 12 Workers: each Worker traces the whole table itself, so the trace is not divided. They hold 1,493 MiB, and the renderer peaks at 1,467 MiB.
+
+**(amended 2026-12-02, #1001)** The irradiance map on the roof.
+
+- *Where it shows.* A host's filter that sets `map` (ADR 31's `Filter`) draws the maps on the roof faces and a legend over the canvas; Home sets it on its Module and Ertrag filters. The maps are the editor's own results' (`editor.results`), read through `MapFeed`, which `Results` satisfies; a host that runs no results, as for a viewer, asks for no map and has no legend.
+- *Drawing.* Each map is a texture on its face's own triangles, 1 cm over the roof, one texel a sample, read honestly (nearest). The face's outline clips it, so the last partly empty row and column of a face whose length is no whole number of samples show no hole: an empty sample next to a drawn one takes the mean of what it touches, two passes at most. The maps are overlays, drawn after the model against its depth: a module laid on a face stands over the map and the rest of the map shows round it, in the roof view as in 3D.
+- *Colour.* The results' one ramp (`editor/ramp.ts`: inferno from its dark end on) at each sample's share of the scene's best, from 0. Its lightness only rises; steps of an equal share are within half of the mean step in the eye's distance (OKLab); under protanopia, deuteranopia and tritanopia (Machado, severity 1) it still rises and a quarter of it is told apart by more than 6 (OKLab × 100, dataviz's floor, legal with a second encoding: the legend reads each sample's number). Both are held by test (`ramp.test.ts`). The legend's bar is ringed in the foreground, so its ends need no contrast of their own against either theme's surface.
+- *Legend.* "Einstrahlung, kWh/m² im Jahr", the ramp from 0 to the scene's best sample, and under the pointer the sample's value and its share of the best spot, with a tick on the bar; no tooltip (ADR 21). The pointer's ray meets each face's plane in the maps' own frame (`maps/reading.ts`), the nearest from the front, so the pointer asks the engine for nothing and a face's back is never read. "veraltet" marks maps whose answer an edit has made stale; they are drawn fainter.
+- *A changed face.* An engine answer that names a face's mesh, or deletes it, drops that face's map from the scene's maps at once (`Sight.changed`), and the legend's scale stays as it was. The face has a map again only with the service's next answer, not with the same answer's stale flag, which flips with every edit. During a drag of a face no texture is built.
+- *Without a map.* No location: a note that links to the location settings; a typical year not yet made: "wird berechnet"; the typical year lacking archive years: a note to say so. The host says which (`mapNote`); with results and no maps yet the place reads "wird berechnet".
+- *Drag frame.* `VITE_BENCH_DRAG=garage VITE_BENCH_MAPS=1 bun run bench:editor` drags the garage over 60 previews with the house's roof faces carrying their maps, at Hoch on this host's GPU, median of five runs (`VITE_BENCH_MAPS` unset: the same drag with none). The maps make the frame 212 draw calls, 32 more than the 180 without them.
+
+  | | 1× throttle | 4× throttle |
+  | --- | --- | --- |
+  | Without maps, median / longest | 6.7 / 10.5 ms | 29.1 / 39.7 ms |
+  | With maps, median / longest | 7.3 / 11.1 ms | 30.9 / 40.9 ms |
+  | Redraw alone, with and without | 1.6 / 1.2 ms | 8.1 / 6.1 ms |
+
+  The maps add 0.6 ms at 1× and 1.8 ms at 4× to a drag's frame, about 6 %. The frame misses ADR 31's 16 ms at 4× without them already (29.1 ms: the engine's preview is 19.7 ms of it), so the 16 ms is not met; the maps are not what breaks it. A drag of the house itself drops its maps at its first preview and pays nothing.
+
+**(amended 2026-12-02, #1000)** *The Ertrag level.* ADR 31's Ertrag filter, chosen by the builder level "Ertrag", shows the year's results the editor's own service last gave (`editor.results`, `view.results`).
+
+- *Loss per module.* In the modules' one instanced draw each module takes the ramp's colour (`editor/ramp.ts`) by its whole loss as a share of the light on its plane (`energy` plus its losses, clamped to 0..1): the bright end at the scene's least share, the dark end at its most, so the scene's spread fills the ramp. A module that makes nothing, as an unwired one, is grey, as in Wire. The legend reads "Verlust je Modul" with the least and most share and the grey's "erzeugt nichts". Wire's tints and the loss tint take turns: whichever level shows draws its own.
+- *A picked module's page* reads its year's energy and each of its losses by its German name (ADR 17's ids), in the chain's order, beam shading, diffuse shading and the horizon apart, each in kWh and as a share of its light. A picked face has no page here: its numbers are the map's (#1001).
+- *Loss chain.* From the light on the planes through each step the run computed, by its German name, to AC: each a row of what it took (a negative one drawn as a gain, "+"), its share of the planes and a bar of what remains. A step the run did not compute is left out. A chain with no `inverter`, `clipping` or `ac_cable` step ends at DC. The plant's chain is offered first, each inverter's and each micro-inverter's beside it, by chips that wrap at phone width.
+- *States.* Before the first answer the level reads "wird berechnet", or the host's note where it has no run (no location, the typical year not yet made or lacking archive years; Home asks the core again each minute while it is made); a stale answer stays, fainter and marked "veraltet"; a refused scene and a failed run say so. A viewer runs no results (Home asks none for one).
+- *Home's run.* Home's editor asks the core's typical year (`GET /api/v1/typical-year`) and hands the editor the run; the results' Workers are spawned from `@sunreye/builder/results` in the app's build as a module Worker chunk addressed relative to its importer, so it loads under any ingress prefix (proved on the built SPA under a prefix in Chromium).
 
 **(amended 2026-12-02, #1007)** *Exact speed-ups to the year's solver.* Each is its own commit, timed on the profile's plant (`bun run bench:year "table kept"`, a year with the table kept, clear) against the commit before it, natively and in WASM, in seconds:
 
@@ -239,9 +265,38 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
   Each loss's error on the profile's plant, against the exact model's record (`crates/scene/src/tests/profile_year.rs`), relative to the energy of what holds it: every string, input, inverter and loss of the clear and the limited year within 6e-10; overcast, every string and input within 7e-7, the AC within 2.2e-7, the plant's mismatch loss within 4.6e-5, and a module's energy and losses within 8.0e-4, where its string's two peaks all but tie and the point takes the other one, parting the watts otherwise among its modules.
 
+**(amended 2026-12-02, #1009)** *One shading table for all results Workers.*
+
+- *What #999's Workers cost.* Not the table's copy: its trace. One WASM engine at #991's cap held 117.6 MiB after its trace for a table of 13.9 MB, and 10.4 MiB for 1.14 MB on the profile's plant; the rest is what the trace allocated on its way, its lists of what to trace (every module at every sky node) among it, and WASM memory never shrinks. Every engine traced the whole table, the thirteenth being the instant's.
+- *Held packed.* Nine cells in ten are lit (92 % at the cap, 97 % on the profile's plant), and a shadow covers neighbours alike. A row is its runs, a cover and how many substrings in a row have it, up to its last shaded one; a row that would pack no shorter is held as it is, so none takes more than its cells; a lit row takes no bytes. The cap's table is 271 kB and the profile's 88 kB, a fiftieth and a thirteenth. Readers take a row, or its cells over some substrings, into a buffer of their own, and nothing unpacks the table whole. A year reads it as fast as before: a June at the cap took 6.59 s in WASM dense and 6.58 s packed, before the saving below.
+- *Traced row by row,* with no list of what to trace: an engine's WASM memory after its trace at the cap is 3.7 MiB, what its scene alone takes.
+- *Shares by sky node.* A share is every nth node of the grid from its own first, so the shares of one count weigh alike. Each is traced by an engine of its own, off whatever table that engine held: a kept cell is copied only where a trace would find it again, so the shares are the same bytes whoever traced them. The shares of one, two, four and twelve are the table one engine traces alone, and an engine handed them traces nothing and answers the same year, to the byte, natively and through the handle, by test (`crates/scene/src/tests/trace_parts.rs`, `packages/scene/table-shares.test.ts`). The table as bytes is its shares one after the other in any order, each under the hash of what shading reads of the scene, so the page joins them without an engine.
+- *Once per edit.* After every step the page has the table traced once and hands it to every Worker (`results/table.ts`). The instant's Worker tries first, and stops once it has traced 33,120 cells, a module at a node: four modules' worth, 21 ms on the profile's plant and 0.25 s at the cap, of whole traces of 330,540 and 4,324,140 cells. Within that it has traced the whole table and keeps it, which is every small edit: a module moved retraces itself. Past it, each of the year's Workers traces its share and the page joins them. An instant after a small edit so waits for no month under way, which a cancel lets run to its end (#999). An edit with more to trace does wait for it: its shares queue behind the months the year's Workers are in, a June of 0.3 s on the profile's plant and 1.6 s at the cap, where under #999 the instant's Worker began its own trace at once and took 32 s over it. By test at one, two, four and twelve Workers (`apps/home/web/src/lib/results/table.test.ts`): the cells the Workers trace together are those one engine traces, at first and after an edit; no Worker's year traces; and the year, the instant and the maps are the page's own engine's.
+- *A year's `traced`* now tells whether the table was traced again since the year before it: no Worker's own year traces. A Worker that was not handed its scene's table still traces it within its year, exact and slower; the bench counts such parts, and there are none.
+- *Kept across sessions* as before: the table once and each Worker's years in IndexedDB. An unchanged plant opens with no cell traced, by test.
+- *SharedArrayBuffer: not used, no COOP or COEP.*
+  - It cannot hold under Home Assistant's ingress. There Home is a frame of HA's frontend, and a frame is cross-origin isolated only where its top document is: HA's, whose headers are not Home's to set. Measured in Chromium 158: a page sent with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` is isolated and posts a `SharedArrayBuffer` to a Worker; the same page framed by a parent without them is not, and `SharedArrayBuffer` is not defined in it; framed by a parent that sends them too, it is again. So under ingress the unshared path would be the only one, and has to be good by itself.
+  - What sharing could still save is each further Worker's packed copy: 12 × 271 kB = 3.3 MB at the cap with twelve Workers, 1.1 MB on the profile's plant.
+  - One WASM memory shared by the Workers' instances would also need `std` built with atomics, which the pinned toolchain's `wasm32-unknown-unknown` is not (`rustc --print cfg`): a nightly `build-std`.
+- *An exact saving the cap showed.* A unit's kept year hangs on the occluders a step may trace it against (#998). Finding them read the module's face and the occluder's ball anew at every one of the module's edge nodes; they are read once a pair now, and each node's ray once a module. At the cap a June with everything kept took 5.26 s of a fresh one's 6.62 s in WASM; it now takes 0.23 s, and a fresh one 1.60 s. Natively a kept June goes from 1.33 s to 0.20 s and a fresh one from 2.37 s to 1.23 s. The same occluders, so the same keys.
+- *Measured* (`bun run bench:workers <count> cold` and `<count> 512`: one session through the page's service from nothing kept, in headless Chromium on this host, 18 cores, other work running beside it; the profile's rows the median of 3, the cap's one sample; before → after). The first instant is the table's first trace. WASM memory is every Worker's, the instant's too, and the page's engine's.
+
+  | Plant, Workers | First instant, s | Cold year, s | WASM memory, MiB | Renderer peak, MiB |
+  | --- | --- | --- | --- | --- |
+  | Profile, 2 | 0.23 → 0.19 | 1.72 → 1.70 | 45 → 32 | 239 → 228 |
+  | Profile, 4 | 0.25 → 0.16 | 1.06 → 1.09 | 76 → 45 | 275 → 249 |
+  | Profile, 12 | 0.34 → 0.14 | 0.79 → 0.53 | 199 → 101 | 411 → 336 |
+  | Cap, 2 | 34.0 → 17.7 | 74.2 → 29.3 | 383 → 140 | 513 → 356 |
+  | Cap, 4 | 35.2 → 9.0 | 57.3 → 16.7 | 628 → 157 | 731 → 406 |
+  | Cap, 12 | 55.2 → 4.6 | 70.2 → 8.6 | 1,609 → 226 | 1,569 → 510 |
+
+  Before the unit's casters were found faster, the cap's cold year was 57.1, 31.4 and 14.9 s.
+- *What still grows with the Workers.* At the cap each further Worker adds 8.6 MiB of WASM memory, against 123 MiB before, and the renderer's peak 15 MiB, against 106. One engine read stage by stage at the cap: 1.1 MiB fresh, 3.7 MiB with the scene loaded, the same with the table handed, 9.1 MiB once the run is parsed and no month run (7.4 MiB on the profile's plant, from 1.7), 19.1 MiB after June. So a Worker's own 8 MiB are its engine's scene, 2.6 MiB, and the run, 5.4 MiB, whose year of weather each parses whole to run its months; the table is 0.27 MB of it. The units' kept years, some 100 MiB at the cap, are shared out by month and do not grow with the count. Page memory at the cap therefore still grows with the Worker count, by a fourteenth of what it did.
+- *Not built.* The run's weather handed to each Worker by its months alone, which would take most of that 5.4 MiB. The trace at the cap is still 32 s on one thread in WASM, divided by the Workers: 4.6 s at twelve.
+
 ## Open
 
-- **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999, #1007 and #1008, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s in WASM (0.56 s and 0.60 s since #1008; natively 0.44 s and 0.48 s); #999's Workers divide those by the cores a browser lends. #991's cap took 91 s with nothing kept over 12 Workers before #1007 (#1006).
+- **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999, #1007, #1008 and #1009, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s in WASM: 0.56 s and 0.60 s since #1008 (2.6 s and 3.3 s before it), natively 0.44 s and 0.48 s. Over #999's Workers, measured over #1007's solver with #1000, 12 Workers bring soiling to 0.41 s and leave the MPPT limit at 0.52 s, and a year with nothing kept is faster at 8 Workers than at 12; their profile is to be measured again over #1008's solver. A session with nothing kept reaches its year in 0.53 s on the profile's plant and in 8.6 s at #991's cap over 12 Workers (#1009), where it took 70 s; the cap's trace is 4.6 s of it (#1006).
 
 ## Considered options
 
@@ -250,6 +305,8 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 - **The year's run in the core, served to the browser** (2026-12-01). Rejected: it could not read an unsaved scene, and the smallest boards have no time for it.
 - **A scale per face** (2026-12-01). Rejected: a north face would read as bright as a south one.
 - **`rayon` in the browser** (2026-12-01). Rejected: it needs shared memory and cross-origin isolation headers; months over Workers need neither.
+- **The shading table in a `SharedArrayBuffer`** (2026-12-02, #1009). Rejected: a frame under Home Assistant's ingress is never cross-origin isolated, and packed, a copy per Worker is 271 kB at #991's cap.
+- **One Worker that owns the table and answers each month's reads of it** (2026-12-02, #1009). Not built: a month reads some 150 to 850 of the grid's 8,280 nodes, but a unit's key and its sky views read every row, so the owner would have to make those too; packed, the whole table is no larger than a month's rows were.
 
 ## Consequences
 

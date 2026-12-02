@@ -2,7 +2,7 @@
 // and merged (#999). A part crosses as the text the engine wrote, never parsed on the way: a
 // parse would lose a negative zero's sign.
 
-import { isKept, isPart, isTaken, isYear } from "./replies.js";
+import { isKept, isPart, isTaken, isTraced, isYear } from "./replies.js";
 
 /** @import { Engine } from "./engine.d.ts" */
 /** @import { Failure } from "./replies.js" */
@@ -14,6 +14,7 @@ import { isKept, isPart, isTaken, isYear } from "./replies.js";
  * @property {Call} engine_year
  * @property {Call} engine_year_part
  * @property {Call} engine_year_merge
+ * @property {Call} engine_trace_part
  * @property {Call} engine_kept
  * @property {Call} engine_keep
  */
@@ -25,10 +26,25 @@ import { isKept, isPart, isTaken, isYear } from "./replies.js";
  */
 
 /**
+ * A share of the shading table (#1009): its bytes after the header, or none past its limit.
+ * @param {Readonly<Calls>} exports
+ * @param {Sending<string>} send
+ * @returns {Engine["tracePart"]}
+ */
+const tracing = (exports, send) => (share, shares, atMost) => {
+  const asked = JSON.stringify({ share, shares, ...(atMost !== undefined && { atMost }) });
+  const { header, bytes } = send(exports.engine_trace_part, asked, isTraced);
+
+  if ("refused" in header) return header;
+
+  return header.ok === null ? undefined : { ...header.ok, table: bytes };
+};
+
+/**
  * @param {Readonly<Calls>} exports
  * @param {Sending<string>} send
  * @param {Sending<Uint8Array>} sendBytes
- * @returns {Pick<Engine, "year" | "yearPart" | "mergeYears" | "kept" | "keep">}
+ * @returns {Pick<Engine, "year" | "yearPart" | "mergeYears" | "tracePart" | "kept" | "keep">}
  */
 export const years = (exports, send, sendBytes) => ({
   year: (run) => {
@@ -57,6 +73,7 @@ export const years = (exports, send, sendBytes) => ({
 
     return "refused" in header ? header : header.ok;
   },
+  tracePart: tracing(exports, send),
   kept: () => {
     const { header, bytes } = sendBytes(exports.engine_kept, new Uint8Array(), isKept);
     const table = "refused" in header ? 0 : header.ok.table;
