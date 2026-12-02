@@ -1,11 +1,15 @@
 // The aerial image under the scene (ADR 33, ADR 35 *Look*): the state's photograph laid on the
 // studio floor by the true places of its four corners, for tracing a roof. It is the floor's own
-// and no part of what is built: out of the model's bounds, its shadows and its picks.
+// and no part of what is built: out of the model's bounds, its shadows and its picks. It is
+// unlit, so the model's shadows fall on a second mesh over the same geometry (depths identical,
+// so the two never fight), and the studio floor draws no colour while the image shows.
 import {
   BufferAttribute,
   BufferGeometry,
+  LessEqualDepth,
   Mesh,
   MeshBasicMaterial,
+  ShadowMaterial,
   SRGBColorSpace,
   Texture,
 } from "three";
@@ -38,6 +42,11 @@ export function aerialGeometry(corners: Corners): BufferGeometry {
       3,
     ),
   );
+  // The occlusion pass reads normals, and an image with none is drawn black; the shadow bias does too.
+  geometry.setAttribute(
+    "normal",
+    new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3),
+  );
   geometry.setAttribute("uv", new BufferAttribute(new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]), 2));
   // Counter-clockwise seen from above, +y.
   geometry.setIndex([0, 3, 2, 0, 2, 1]);
@@ -45,6 +54,13 @@ export function aerialGeometry(corners: Corners): BufferGeometry {
 
   return geometry;
 }
+
+/** How dark the model's shadow is on the image, where the sun's shadow is whole: close to what it
+ * is on the studio floor in the same light. */
+const SHADOW = 0.45;
+
+/** The depth offset the image and its shadow share, drawing them before what lies on the floor. */
+const OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } as const;
 
 /** A raycast that finds nothing. */
 function nothing(): void {
@@ -65,6 +81,17 @@ export function pictureOf(image: TexImageSource): Texture {
 
 export class Aerial {
   readonly mesh = new Mesh();
+  /** The model's shadow on the image: the image's own geometry, drawn right after it. */
+  readonly shadow = new Mesh(
+    undefined,
+    new ShadowMaterial({
+      opacity: SHADOW,
+      transparent: true,
+      depthWrite: false,
+      depthFunc: LessEqualDepth,
+      ...OFFSET,
+    }),
+  );
   #texture: Texture | undefined;
   /** Whether it is to be drawn once there is an image: the host may say so before it arrives. */
   #shown = false;
@@ -72,9 +99,15 @@ export class Aerial {
   constructor() {
     this.mesh.name = "aerial";
     this.mesh.visible = false;
-    this.mesh.renderOrder = -1;
+    this.mesh.renderOrder = -2;
     // Nothing picks it: the model's raycasts never reach it.
     this.mesh.raycast = nothing;
+    this.shadow.name = "aerial-shadow";
+    this.shadow.visible = false;
+    // Before anything the model draws see-through, which it lies behind.
+    this.shadow.renderOrder = this.mesh.renderOrder + 1;
+    this.shadow.receiveShadow = true;
+    this.shadow.raycast = nothing;
   }
 
   /** Lays `picture` on the floor by `corners`; the last one is let go. */
@@ -83,29 +116,35 @@ export class Aerial {
     this.#release();
     this.#texture = picture;
     this.mesh.geometry = aerialGeometry(corners);
-    this.mesh.material = new MeshBasicMaterial({
-      map: picture,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
-    this.mesh.visible = this.#shown;
+    this.mesh.material = new MeshBasicMaterial({ map: picture, ...OFFSET });
+    this.shadow.geometry = this.mesh.geometry;
+    this.#draw();
   }
 
   /** The image drawn, or not; none laid is never drawn. */
   show(shown: boolean): void {
     this.#shown = shown;
-    this.mesh.visible = shown && this.#texture !== undefined;
+    this.#draw();
+  }
+
+  /** Whether the image is drawn, so the studio floor gives way to it. */
+  get drawn(): boolean {
+    return this.mesh.visible;
   }
 
   /** Lets the image go. */
   clear(): void {
     this.#release();
-    this.mesh.visible = false;
+    this.#draw();
   }
 
   dispose(): void {
     this.clear();
+    this.shadow.material.dispose();
+  }
+
+  #draw(): void {
+    this.mesh.visible = this.shadow.visible = this.#shown && this.#texture !== undefined;
   }
 
   #release(): void {
