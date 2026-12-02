@@ -186,7 +186,7 @@ impl<'a> Sampler<'a> {
 }
 
 /// A module as its casters see it: its samples lie in its plane, within `reach` of its centre.
-struct Face {
+pub struct Face {
     centre: Point,
     /// Out of its front.
     normal: Point,
@@ -194,7 +194,7 @@ struct Face {
 }
 
 impl Face {
-    fn of(module: &ModuleType, plane: Plane, at: Place) -> Self {
+    pub fn of(module: &ModuleType, plane: Plane, at: Place) -> Self {
         let (up_slope, across_slope) = slopes(plane);
         Self {
             centre: at.centre,
@@ -215,30 +215,42 @@ fn slopes(plane: Plane) -> (Point, Point) {
     (up_slope, [azimuth.cos(), -azimuth.sin(), 0.0])
 }
 
-/// Whether `occluder` may shade a sample of the module at `at` on `plane` under any sun within
-/// `angle` of `sun`, a chord of the unit sphere: the bound on balls that `may_shade` starts with,
-/// widened by twice how far a ray turned by `angle` moves at the caster, which bounds how far
+/// What tells whether an occluder may shade a sample of a module under any sun within an angle
+/// of a given one, apart from that sun (ADR 37): the bound on balls that `may_shade` starts with,
+/// widened by twice how far a ray turned by the angle moves at the caster, which bounds how far
 /// both its distance along the ray and its distance from it move.
-pub fn may_shade_near(
-    occluder: &Occluder,
-    module: &ModuleType,
-    (plane, at): (Plane, Place),
-    sun: Sun,
-    angle: f64,
-) -> bool {
-    let (centre, radius) = ball(occluder);
-    let face = Face::of(module, plane, at);
-    // A sample's ray toward a sun before the module's plane rises from it, so it meets nothing
-    // wholly behind the plane.
-    if top(occluder, &face) < -BEHIND {
-        return false;
+pub struct Near {
+    /// From the module's centre to the middle of a ball that holds the occluder.
+    to: Point,
+    /// How far apart a ray and that middle may lie.
+    apart: f64,
+}
+
+impl Near {
+    /// Of `occluder` and the module `face`, for suns within `angle`, a chord of the unit sphere;
+    /// none where the occluder lies wholly behind the module's plane: a sample's ray toward a sun
+    /// before the plane rises from it, so it meets nothing there.
+    pub fn of(occluder: &Occluder, face: &Face, angle: f64) -> Option<Self> {
+        let (centre, radius) = ball(occluder);
+        if top(occluder, face) < -BEHIND {
+            return None;
+        }
+        let to = sub(centre, face.centre);
+        let distance = dot(to, to).sqrt();
+        let apart = (radius + face.reach) * (1.0 + SLACK) + SLACK + 2.0 * distance * angle;
+        Some(Self { to, apart })
     }
-    let ray = direction(sun);
-    let to = sub(centre, face.centre);
-    let along = dot(to, ray);
-    let distance = dot(to, to).sqrt();
-    let apart = (radius + face.reach) * (1.0 + SLACK) + SLACK + 2.0 * distance * angle;
-    along >= -apart && dot(to, to) - along * along <= apart * apart
+
+    /// Whether it may, under a sun `toward` which a ray runs.
+    pub fn under(&self, toward: Point) -> bool {
+        let along = dot(self.to, toward);
+        along >= -self.apart && dot(self.to, self.to) - along * along <= self.apart * self.apart
+    }
+}
+
+/// One long toward `sun`.
+pub fn toward(sun: Sun) -> Point {
+    direction(sun)
 }
 
 /// Metres behind a module's plane from which an occluder lies wholly behind it: rounding is far
