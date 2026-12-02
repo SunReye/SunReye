@@ -1,7 +1,7 @@
 // What a press in Wire is on (ADR 31, #960, #972, #1023): a module or the micro-inverter it is
 // under, the string or AC circuit it is wired into and what a drag from it does; what is to wire
 // and what the menu offers for it; and a string put on another input.
-import type { Id } from "@sunreye/scene";
+import type { Derived, Id } from "@sunreye/scene";
 import type { Ray } from "./camera.ts";
 import type { Item } from "./menu.ts";
 import type { Desk } from "./mode.ts";
@@ -39,26 +39,35 @@ export function wirableAt(ray: Ray, { reads }: Desk): Wirable | undefined {
     : { id: hit.microInverter, microInverter: true };
 }
 
+/** What `value` is wired into: a module's string, a micro-inverter's AC circuit. */
+function intoOf(value: Derived | undefined): Id | undefined {
+  if (value?.kind === "module") return value.string;
+
+  return value?.kind === "microInverter" ? value.acCircuit : undefined;
+}
+
+/** What string or AC circuit `value` holds, in its order. */
+function membersOf(value: Derived | undefined): readonly Id[] {
+  if (value?.kind === "string") return value.modules;
+
+  return value?.kind === "acCircuit" ? value.microInverters : [];
+}
+
+/** `id` as `reads` read it. */
+function readOf(id: Id, { reads }: Desk): Derived | undefined {
+  const reading = reads.read([id]);
+
+  return "refused" in reading ? undefined : reading.derived.get(id);
+}
+
 /** The string or AC circuit `one` is wired into, and whether it is that one's last; none where
  * it is in none. */
-export function wiredOf(one: Wirable, { reads }: Desk): { into: Id; last: boolean } | undefined {
-  const reading = reads.read([one.id]);
-  const value = "refused" in reading ? undefined : reading.derived.get(one.id);
-  let into: Id | undefined;
-
-  if (value?.kind === "module") into = value.string;
-  else if (value?.kind === "microInverter") into = value.acCircuit;
+export function wiredOf(one: Wirable, desk: Desk): { into: Id; last: boolean } | undefined {
+  const into = intoOf(readOf(one.id, desk));
 
   if (into === undefined) return undefined;
 
-  const held = reads.read([into]);
-  const wired = "refused" in held ? undefined : held.derived.get(into);
-  let members: readonly Id[] = [];
-
-  if (wired?.kind === "string") members = wired.modules;
-  else if (wired?.kind === "acCircuit") members = wired.microInverters;
-
-  return { into, last: members.at(-1) === one.id };
+  return { into, last: membersOf(readOf(into, desk)).at(-1) === one.id };
 }
 
 /** What a drag from `on` does. */

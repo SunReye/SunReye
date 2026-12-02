@@ -11,18 +11,18 @@
 // drop it, each one undo step.
 import type { Answer, Id } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
-import { circuitsOf } from "./circuits.ts";
 import type { Item } from "./menu.ts";
 import { NOTHING, still, type ChosenMode, type Desk, type Pointed, type Shown } from "./mode.ts";
-import { unwiredOf } from "./unwired.ts";
 import {
   inputOf,
   isWireAuto,
   isWireAction,
   isWireInput,
   stepOf,
+  type WireAction,
   type WireInput,
 } from "./wire-actions.ts";
+import { crossing, gathered, releaseOf, startOf } from "./wire-drag.ts";
 import {
   drawingFrom,
   itemsOf,
@@ -31,7 +31,6 @@ import {
   putOn,
   toggled,
   wirableAt,
-  wiredOf,
   type Drawing,
   type ToWire,
   type Wirable,
@@ -108,23 +107,21 @@ class Wire implements ChosenMode {
     // Any other wiring step leaves the string the last drag made to the list.
     this.#settle({});
 
-    const step = stepOf(action, this.#selected.ids);
+    const chosen = gathered(action, desk);
 
-    if (action === "wire.unwired")
-      this.#select({ ids: unwiredOf(desk.reads, desk.known.elements), microInverter: false });
-    else if (action === "wire.unwiredMicroInverters")
-      this.#select(
-        {
-          ids: circuitsOf(desk.reads, desk.known.elements).unwiredMicroInverters,
-          microInverter: true,
-        },
-        desk,
-      );
-    else if (step !== undefined && isWireAuto(action)) this.#strung(desk.steps.answer(step));
-    else if (step === undefined || (this.#selected.ids.length > 0 && desk.steps.edit(step)))
-      this.#select(NONE);
+    if (chosen === undefined) this.#stepped(action, desk);
+    else this.#select(chosen, desk);
 
     return true;
+  }
+
+  /** A step taken wires or unwires what is to wire, and it is dropped; refused, it stays. */
+  #stepped(action: WireAction, desk: Desk): void {
+    const step = stepOf(action, this.#selected.ids);
+
+    if (step !== undefined && isWireAuto(action)) this.#strung(desk.steps.answer(step));
+    else if (step === undefined || (this.#selected.ids.length > 0 && desk.steps.edit(step)))
+      this.#select(NONE);
   }
 
   /** The string the last drag made or extended put on another input. */
@@ -174,34 +171,30 @@ class Wire implements ChosenMode {
     return undefined;
   }
 
-  /** A drag from a module let go: what it crossed, more than its first module, wired into a new string or circuit, or into the
-   * one it extends. Refused, they stay to wire and the status line says why. */
+  /** A drag from a module let go: what it crossed wired into a new string or circuit, or into the
+   * one it extends; its one module gathered, as a tap that slipped. */
   #drawn({ drawing, on, before }: Held, desk: Desk): void {
     const ids = this.#selected.ids;
+    const release = releaseOf(drawing, ids);
 
-    if (drawing === undefined || drawing.does === "name" || ids.length === 0) return;
+    if (release === "tap" && on !== undefined) this.#select(toggled(before, on), desk);
+    else if (release !== undefined && release !== "tap") this.#wired(ids, release, desk);
+  }
 
-    // A new string's drag that crossed only its first module was a tap that slipped.
-    if (drawing.does === "new" && on !== undefined && ids.length === 1) {
-      this.#select(toggled(before, on), desk);
-
-      return;
-    }
-
-    const into = drawing.does === "new" ? "new" : drawing.into;
+  /** `ids` wired `into` a string or circuit, or a new one, which the bar names; refused, they
+   * stay to wire and the status line says why. */
+  #wired(ids: readonly Id[], into: "new" | Id, desk: Desk): void {
     const answer = desk.steps.answer({ op: "wire", ids, into });
+    const made = into === "new" ? answer?.created[0] : into;
 
     if (answer === undefined) return;
-
-    const made = drawing.does === "new" ? answer.created[0] : drawing.into;
 
     this.#settle(made === undefined ? {} : { made });
     this.#select(NONE);
   }
 
-  /** A move of the press, once it left where it was: from a module it draws through those in no
-   * string it crosses, of the kind it started on, or names the string its module is in; from
-   * anywhere else it navigates. */
+  /** A move of the press, once it left where it was: from a module it draws or names the string
+   * its module is in; from anywhere else it navigates. */
   #moved(held: Held, { pixel, ray }: Pointed, desk: Desk): Held {
     if (!held.dragged && still(held.from, pixel)) return held;
 
@@ -212,29 +205,19 @@ class Wire implements ChosenMode {
     else if (drawing.does === "name") {
       this.#settle({ named: drawing.into });
       this.#select(held.before, desk);
-    } else {
-      if (!held.dragged) this.#settle({});
-
-      // A string extended starts after its last module, which it holds already.
-      const first = drawing.does === "new" ? [on.id] : [];
-      const crossed = held.dragged ? this.#selected.ids : first;
-      const over = wirableAt(ray, desk);
-      const kept = over?.microInverter === on.microInverter && over.id !== on.id;
-
-      // A drag never unwires: a wired module is passed over.
-      const joins =
-        over !== undefined &&
-        kept &&
-        !crossed.includes(over.id) &&
-        wiredOf(over, desk) === undefined;
-
-      this.#select(
-        { ids: joins ? [...crossed, over.id] : crossed, microInverter: on.microInverter },
-        desk,
-      );
-    }
+    } else this.#drawing(held, on, drawing, wirableAt(ray, desk), desk);
 
     return { ...held, at: pixel, dragged: true };
+  }
+
+  /** A drag drawing from `on`: through those in no string it crosses, of the kind it started on.
+   * Its first move leaves the string the last drag made to the list. */
+  #drawing(held: Held, on: Wirable, drawing: Drawing, over: Wirable | undefined, desk: Desk): void {
+    if (!held.dragged) this.#settle({});
+
+    const crossed = held.dragged ? this.#selected.ids : startOf(drawing, on);
+
+    this.#select({ ids: crossing(crossed, over, on, desk), microInverter: on.microInverter }, desk);
   }
 
   /** What the last drag made or extended, and what one named. */
