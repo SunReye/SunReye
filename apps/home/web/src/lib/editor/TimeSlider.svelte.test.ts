@@ -8,7 +8,7 @@ import { render } from "vitest-browser-svelte";
 import EditorTime from "../../../../../../packages/builder/src/editor/EditorTime.svelte";
 import type { TimeAsked, TimeShown } from "../../../../../../packages/builder/src/editor/time.ts";
 
-/** 12:00 in Berlin on 21 June, measured. */
+/** 12:00 in Berlin on 21 June, measured: docked, as on Ertrag. */
 const NOON: TimeShown = {
   day: "2026-06-21",
   minutes: 720,
@@ -16,6 +16,7 @@ const NOON: TimeShown = {
   sun: { zenith: 29, azimuth: 0 },
   source: "measured",
   today: "2026-06-25",
+  docked: true,
 };
 
 function rendered(time: TimeShown) {

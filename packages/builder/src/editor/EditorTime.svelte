@@ -1,8 +1,9 @@
 <!--
-  The time slider's bar (ADR 35 *Time slider*, *Zones*, #1003): along the canvas's top, the plant's
-  day in a calendar and the time on a slider by the quarter hour, both on one line; Tag and Jahr
-  play it, and the one playing stops; under it where the strings' production comes from. What it
-  asks goes to the controller, which stops any play on any other input.
+  The time slider's bar (ADR 35 *Time slider*, *The sun*, #1003, #1021): docked above the view bar
+  or in the sun's popover, the plant's day in a calendar and the time on a slider by the quarter
+  hour, both on one line; Tag and Jahr play it, and the one playing stops; under it, docked, where
+  the strings' production comes from. What it asks goes to the controller, which stops any play on
+  any other input.
 -->
 <script lang="ts">
   import Play from "@lucide/svelte/icons/play";
@@ -12,6 +13,8 @@
   import DateField from "../components/date-field.svelte";
   import { m } from "../paraglide/messages.js";
   import type { TimeAsked, TimeShown } from "./time.ts";
+  import { clockOf } from "./zoned.ts";
+  import EditorTimeSource from "./EditorTimeSource.svelte";
 
   let {
     time,
@@ -29,15 +32,7 @@
   // with a pick, which stops the play.
   const stepped = $derived(Math.min(Math.round(time.minutes / STEP) * STEP, LAST));
 
-  const clock = $derived(
-    `${String(Math.floor(time.minutes / 60)).padStart(2, "0")}:${String(time.minutes % 60).padStart(2, "0")}`,
-  );
-
-  const SOURCES = {
-    measured: m.editor_time_measured,
-    forecast: m.editor_time_forecast,
-    clear: m.editor_time_clear,
-  } as const;
+  const clock = $derived(clockOf(time.minutes));
 
   const PLAYS = [
     ["day", m.editor_time_day_short, m.editor_time_play_day],
@@ -90,10 +85,5 @@
       </Button>
     {/each}
   </div>
-  <p class="flex gap-1.5 truncate px-1 text-xs text-muted-foreground" aria-live="polite">
-    <span>{SOURCES[time.source]()}</span>
-    {#if time.computing}
-      <span>{m.editor_time_computing()}</span>
-    {/if}
-  </p>
+  <EditorTimeSource {time} />
 </div>
