@@ -178,7 +178,7 @@ function shownOn(renderers: readonly Renderer[], sight: Sight): Observe {
 }
 
 /** Whether a filter, by its name, shows the irradiance maps: the host's say. */
-function showsMaps(filters: Opening["filters"]): (name: string) => boolean {
+export function showsMaps(filters: Opening["filters"]): (name: string | undefined) => boolean {
   return (name) => filters.some((filter) => filter.name === name && filter.map === true);
 }
 

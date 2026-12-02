@@ -14,7 +14,7 @@
   import EditorRail from "./EditorRail.svelte";
   import EditorZones from "./EditorZones.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
-  import { mounted } from "./canvases.ts";
+  import { mounted, showsMaps } from "./canvases.ts";
   import { lendGarage, type Garage } from "./garage.ts";
 
   type ZonesProps = ComponentProps<typeof EditorZones>;
@@ -126,7 +126,7 @@
 
   /** The irradiance maps as shown, and whether the filter in force draws them. */
   let sighted = $state.raw<ZonesProps["sighted"]>();
-  const mapped = $derived(filters.some(({ name, map }) => name === view?.filter && map === true));
+  const mapped = $derived(showsMaps(filters)(view?.filter));
 
   /** What the legend reads, where the host has results or a note to give for a map. */
   const legended = $derived(
