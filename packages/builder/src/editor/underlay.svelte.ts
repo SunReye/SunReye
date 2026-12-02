@@ -19,6 +19,10 @@ export interface Underlay {
   /** The image is drawn on the floor. */
   readonly shown: boolean;
   readonly credit: string;
+  /** The model's opacity over the image, 0.2 to 1. */
+  readonly opacity: number;
+  /** The opacity slider in the view controls. */
+  readonly onopacity: (share: number) => void;
   /** The toggle in the view controls. */
   readonly ontoggle: () => void;
   /** "My house is here": offered while no building stands; told the place clicked, in scene metres
@@ -54,9 +58,16 @@ async function laying(
   if (current()) aerials.lay({ image, corners: laid.corners });
 }
 
+/** The least opacity the model is drawn at: any less and it cannot be told from the image. */
+export const LEAST = 0.2;
+
 export class Underlaid {
   /** Drawn: a choice of the person's once the editor is up. */
-  shown = $state(false);
+  #shown = $state(false);
+
+  /** How opaque the model is drawn over the image: whole again whenever the image is put away,
+   * and never kept. */
+  #opacity = $state(1);
 
   readonly #lent: () => Lent | undefined;
 
@@ -74,28 +85,11 @@ export class Underlaid {
     built: () => boolean | undefined,
   ) {
     this.#lent = lent;
-
-    this.underlay = $derived.by(() => {
-      const laid = lent();
-      const onhere = here();
-
-      return laid === undefined
-        ? undefined
-        : {
-            shown: this.shown,
-            credit: laid.credit,
-            ontoggle: () => {
-              this.shown = !this.shown;
-            },
-            ...(onhere !== undefined && built() === false && { onhere }),
-          };
-    });
+    this.underlay = $derived.by(() => this.#offered(here(), built()));
 
     // The image goes away once, when the first building appears; a choice of the person's wins after.
     $effect(() => {
-      const now = built();
-
-      if (this.#on === undefined || now !== true || this.#stood) return;
+      if (this.#on === undefined || built() !== true || this.#stood) return;
 
       this.#stood = true;
       this.shown = false;
@@ -114,8 +108,44 @@ export class Underlaid {
     });
 
     $effect(() => {
-      this.#on?.show(this.shown && this.#lent() !== undefined);
+      const drawn = this.shown && this.#lent() !== undefined;
+
+      this.#on?.show(drawn);
+      this.#on?.fade(drawn ? this.#opacity : 1);
     });
+  }
+
+  /** What the canvases are given of the image lent: "My house is here" while no building stands. */
+  #offered(onhere: Underlay["onhere"], built: boolean | undefined): Underlay | undefined {
+    const laid = this.#lent();
+
+    if (laid === undefined) return undefined;
+
+    return {
+      shown: this.shown,
+      credit: laid.credit,
+      opacity: this.#opacity,
+      onopacity: this.#dim,
+      ontoggle: () => {
+        this.shown = !this.shown;
+      },
+      ...(onhere !== undefined && built === false && { onhere }),
+    };
+  }
+
+  /** The model's opacity, held between the least it is drawn at and whole. */
+  readonly #dim = (share: number): void => {
+    this.#opacity = Math.min(1, Math.max(LEAST, share));
+  };
+
+  get shown(): boolean {
+    return this.#shown;
+  }
+
+  set shown(shown: boolean) {
+    this.#shown = shown;
+
+    if (!shown) this.#opacity = 1;
   }
 
   /** The canvases are there: the image starts drawn over an empty scene, put away over a building. */
