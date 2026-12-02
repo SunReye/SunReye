@@ -51,8 +51,8 @@ function made(engine: Engine, step: Operation): readonly number[] {
   return answer.created;
 }
 
-/** A Satteldach with a row of three modules wired as one string on input 1 of device 1, an
- * inverter (device 7) on its south wall, a battery (device 8) and a car place (device 9) on the
+/** A Satteldach with a row of three modules wired as one string on input 1 of device 1, that
+ * inverter on its south wall, a battery (device 8) and a car place (device 9) on the
  * ground: as the editor saves it. */
 export function wiredHouse(wasm: Parameters<typeof openEngine>[0]): Wired {
   const engine = openEngine(wasm);
@@ -75,7 +75,7 @@ export function wiredHouse(wasm: Parameters<typeof openEngine>[0]): Wired {
 
   const [inverter = 0] = made(engine, {
     op: "add",
-    object: { kind: "equipment", equipment: "inverter", device: 7 },
+    object: { kind: "equipment", equipment: "inverter", device: 1 },
     place: { part: 2, edge: 8, offset: 2 },
   });
 
@@ -95,7 +95,7 @@ export function wiredHouse(wasm: Parameters<typeof openEngine>[0]): Wired {
     document: saved(engine),
     string,
     modules,
-    inverter: { id: inverter, device: 7 },
+    inverter: { id: inverter, device: 1 },
     battery: { id: battery, device: 8 },
     place: { id: place, device: 9 },
   };

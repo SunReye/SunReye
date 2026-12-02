@@ -9,8 +9,8 @@
   import { plantCeiling } from "../flow/plant-ceiling.svelte.ts";
   import { stalled } from "../flow/reading.ts";
   import type { SceneLayout } from "../live/dashboard.ts";
-  import { lineFlows, plantThroughput } from "../live/line-flows.ts";
-  import { plantDevices } from "../live/plant-devices.ts";
+  import { lineFlows, plantThroughput, sceneFacts } from "../live/line-flows.ts";
+  import { estimatedSeries, plantDevices } from "../live/plant-devices.ts";
   import Scene3d from "../live/Scene3d.svelte";
   import type { SceneLoad } from "./scene-load.svelte.ts";
   import SceneStandIn from "./SceneStandIn.svelte";
@@ -23,8 +23,10 @@
     locked,
     connected,
     body,
+    top,
+    onselect,
   }: {
-    core: Pick<Core, "devices">;
+    core: Pick<Core, "capabilities" | "devices">;
     /** Undefined until the stream first answers. */
     live: Live | undefined;
     layout: SceneLayout;
@@ -35,6 +37,10 @@
     /** Reads an uploaded car body. */
     body: (id: string) => Promise<ArrayBuffer | undefined>;
     load: SceneLoad;
+    /** Pixels at the top the chips leave free: the hero's headline. */
+    top: number;
+    /** Opens a chip's detail sheet. */
+    onselect: (id: string) => void;
   } = $props();
 
   /** The plant's devices, as they are read: the scene hides an object or a line of any other's. */
@@ -46,6 +52,15 @@
   $effect(() => {
     plantCeiling.observe(plantThroughput(values));
   });
+
+  /** By device id, its estimated series (ADR 17); none until capabilities are read. */
+  let estimated = $state.raw<Readonly<Record<string, readonly string[] | undefined>>>({});
+
+  $effect(() => {
+    void estimatedSeries(core).then((next) => (estimated = next));
+  });
+
+  const facts = $derived(sceneFacts(layout, live, estimated));
 
   const flows = $derived((lines: readonly FlowLine[]) => ({
     states: lineFlows(lines, {
@@ -69,6 +84,9 @@
       {connected}
       {body}
       {flows}
+      {facts}
+      {top}
+      {onselect}
       onready={() => {
         load.ready();
       }}
