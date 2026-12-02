@@ -145,6 +145,6 @@ Plain values and helpers. Loads neither three.js nor Svelte, so a unit test reac
 
 The page's results over Web Workers (ADR 37). Loads neither three.js nor Svelte.
 
-- `Results`, `Options`, `Clock`, `State`, `Shown`: the service a view asks for an instant's results, a year's and the maps, each marked stale while edits run.
+- `Results`, `Options`, `Clock`, `State`, `Shown`: the service a view asks for an instant's results, a year's and the maps, each marked stale while edits run. After each step it has the scene's shading table traced once and handed to every Worker (#1009): `Options.alone` is the most cells the instant's Worker traces by itself, and more are shared out over the year's Workers. A year's `traced` tells whether the table was traced again since the year before.
 - `spawn`, `workersFor`: the browser's module Workers, and how many to take of its cores.
 - `Layers`, `buildOf`, `Store`, `indexedStore`: what the Workers keep between sessions, in IndexedDB under the WASM build.

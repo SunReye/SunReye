@@ -7,8 +7,7 @@ import type { Pool } from "./pool.ts";
 import type { Solo } from "./solo.ts";
 
 /** The most cells, a module at a sky node, the instant's Worker traces alone: four modules at
- * every node, some tens of milliseconds on the profile's plant and a quarter of a second at
- * #991's cap. */
+ * every node, 21 ms on the profile's plant and 0.25 s at #991's cap (ADR 37). */
 export const ALONE = 4 * 8280;
 
 export class Table {
