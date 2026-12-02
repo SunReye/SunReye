@@ -57,6 +57,7 @@ It replaces ADR 20's flight in front of a face on a phone.
 - *A compass* stands at the head of the view bar (ADR 35) on both cameras and in the roof view: its needle shows north as the camera is turned, and a click flies the view to north up. It replaces "Norden oben" in the views' menu. A north arrow on the ground was rejected: buildings and a shallow view hide it.
 - *The views' button and the 3D/2D control* stand in the view bar; in the roof view Back takes the views' place there.
 - *The roof view opens on purpose:* a double click on a roof face, Lay row, or "Dachansicht" (ADR 31). Selecting a face no longer opens it, as a click may now change the level and must not move the camera with it.
+- **(amended 2026-12-02, #1023)** *A roof view stays in Verdrahtung.* On a phone Wire asks for the roof view first (ADR 31), so a filter that offers Wire keeps an open roof view as it comes into force, though its click opens none: *Wiring* above and the roof view's leaving on "a filter that picks no face first" except it.
 
 ## Considered options
 

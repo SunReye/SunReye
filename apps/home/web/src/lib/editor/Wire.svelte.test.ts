@@ -26,6 +26,11 @@ const store: Store = {
   save: () => Promise.resolve({ appliesFrom: "2026-11-29T00:00:00Z", warnings: [] }),
 };
 
+const INPUT = { maxCurrent: 16, minVoltage: 150, maxVoltage: 850, startVoltage: 180 };
+
+/** An inverter whose profile lists two inputs. */
+const DEYE = [{ id: 1, name: "Deye", limits: { maxInputVoltage: 800, inputs: [INPUT, INPUT] } }];
+
 /** A gabled house round the origin with a row of three modules on its south face, 15 to 17, and
  * `more`. */
 function laid(more: readonly Operation[] = []): string {
@@ -54,8 +59,9 @@ function laid(more: readonly Operation[] = []): string {
   return document;
 }
 
-/** The editor on the row of three, and `more`, its Strings level opened. */
-async function wiring(more: readonly Operation[] = []): Promise<void> {
+/** The editor on the row of three, and `more`, its Strings level opened; with `deye`, over
+ * `DEYE`. */
+async function wiring(more: readonly Operation[] = [], deye = false): Promise<void> {
   keepOpening();
   fakeFrames();
   await render(Editor, {
@@ -65,6 +71,7 @@ async function wiring(more: readonly Operation[] = []): Promise<void> {
     levels: HOME_LEVELS,
     refusal: (code: string) => code,
     document: laid(more),
+    devices: deye ? DEYE : [],
   });
   await settle(() => page.getByRole("complementary").query() !== null);
   await userEvent.click(page.getByRole("button", { name: "Strings", exact: true }));
@@ -100,6 +107,18 @@ test("a drag across the row makes a string, which the bar names with its count a
 
   await expect.element(bar).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "3 Module ohne String" })).toBeVisible();
+});
+
+test("a string drawn takes the inverter's first input, and the bar puts it on another", async () => {
+  await wiring([], true);
+  await press("mouse", [middleOf(-3), middleOf(-2.4), middleOf(-1.85)]);
+
+  const bar = page.getByRole("toolbar", { name: "Verdrahten" });
+
+  await userEvent.click(bar.getByRole("button", { name: "Eingang 1" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Eingang 2" }));
+
+  await expect.element(bar.getByRole("button", { name: "Eingang 2" })).toBeVisible();
 });
 
 test("on a phone Wire asks for a roof view first", async () => {

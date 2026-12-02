@@ -223,20 +223,22 @@ test("in Select a module under a micro-inverter offers no string on its page: it
   expect(editor.view.restring?.strings).toEqual([]);
 });
 
-test("in Wire a drag across both modules of a micro-inverter serving two wires it once, and its circuit holds both modules", () => {
+test("in Wire a drag across both modules of a micro-inverter serving two gathers it once, and its circuit holds both modules", () => {
   // Micro-inverter 22 of type 21, serving two, on modules 18 and 19.
   const { editor } = wiring([
     microInverterTyped("M2", 2),
     { op: "attach", ids: [18, 19], type: 21 },
   ]);
 
+  // One micro-inverter crossed: the drag gathers it, as a tap does.
   aimedAt(editor, "down", onSouth(MIDDLES[18]));
   aimedAt(editor, "move", onSouth(MIDDLES[19]));
+  aimedAt(editor, "up", onSouth(MIDDLES[19]));
 
   expect(editor.view.toWire).toEqual([22]);
   expect(editor.view.toWireModules).toEqual([18, 19]);
 
-  aimedAt(editor, "up", onSouth(MIDDLES[19]));
+  editor.act("wire.new");
 
   expect(editor.view.wiring?.circuits.map(({ modules }) => modules)).toEqual([[18, 19]]);
 });

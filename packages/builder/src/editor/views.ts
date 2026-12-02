@@ -225,9 +225,10 @@ export class Views {
     return left;
   }
 
-  /** A filter put in force: one whose click picks no face has no roof view. */
+  /** A filter put in force: one whose click picks no face has no roof view, but for Wire's,
+   * which keeps one open: a phone wires in it (ADR 31 *Touch*, #1023). */
   filtered(filter: Readonly<Filter>): void {
-    if (boxedKind(filter) !== "face") this.leave();
+    if (boxedKind(filter) !== "face" && !filter.modes.includes("wire")) this.leave();
   }
 
   /** What a right click along `ray` on canvas `name` adds to the menu: in the Plan camera, an

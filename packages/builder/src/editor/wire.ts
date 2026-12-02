@@ -105,6 +105,9 @@ class Wire implements ChosenMode {
       return true;
     }
 
+    // Any other wiring step leaves the string the last drag made to the list.
+    this.#settle({});
+
     const step = stepOf(action, this.#selected.ids);
 
     if (action === "wire.unwired")
@@ -171,12 +174,19 @@ class Wire implements ChosenMode {
     return undefined;
   }
 
-  /** A drag from a module let go: what it crossed wired into a new string or circuit, or into the
+  /** A drag from a module let go: what it crossed, more than its first module, wired into a new string or circuit, or into the
    * one it extends. Refused, they stay to wire and the status line says why. */
-  #drawn({ drawing }: Held, desk: Desk): void {
+  #drawn({ drawing, on, before }: Held, desk: Desk): void {
     const ids = this.#selected.ids;
 
     if (drawing === undefined || drawing.does === "name" || ids.length === 0) return;
+
+    // A new string's drag that crossed only its first module was a tap that slipped.
+    if (drawing.does === "new" && on !== undefined && ids.length === 1) {
+      this.#select(toggled(before, on), desk);
+
+      return;
+    }
 
     const into = drawing.does === "new" ? "new" : drawing.into;
     const answer = desk.steps.answer({ op: "wire", ids, into });

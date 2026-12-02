@@ -180,12 +180,12 @@ test("in Select Dach, Verdrahtung and Equipment open no roof view", () => {
   }
 });
 
-test("in Select leaving the Module filter, or the face going, leaves the roof view", () => {
+test("in Select leaving the Module filter for one that picks no face nor wires, or the face going, leaves the roof view", () => {
   const { editor } = onModule();
   const before = editor.view.camera;
 
   clickAt(editor, ON_SOUTH);
-  editor.filter("verdrahtung");
+  editor.filter("equipment");
 
   expect(editor.view.cameras["main"]).toEqual({ kind: "3d", camera: before });
 

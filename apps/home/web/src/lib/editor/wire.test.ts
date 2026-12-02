@@ -166,6 +166,75 @@ test("in Wire a string drawn takes the first free input of the first inverter, a
   expect(editor.view.made).toBe(21);
 });
 
+test("in Wire the bar forgets the string a drag made once the toolbar wires another", () => {
+  const { editor } = wiring();
+
+  aimedAt(editor, "down", onSouth(MIDDLES[15]));
+  aimedAt(editor, "move", onSouth(MIDDLES[16]));
+  aimedAt(editor, "up", onSouth(MIDDLES[16]));
+
+  expect(editor.view.made).toBe(21);
+
+  editor.act("wire.unwired");
+  editor.act("wire.new");
+
+  expect(editor.view.made).toBeUndefined();
+});
+
+test("in Wire a drag that crosses only the module it began on gathers it, as a tap does", () => {
+  const { editor, calls } = wiring();
+
+  aimedAt(editor, "down", onSouth(MIDDLES[15]));
+  aimedAt(editor, "move", onSouth([2.3, 6.5]));
+  aimedAt(editor, "up", onSouth([2.3, 6.5]));
+
+  expect(named(calls).filter((name) => STEPS.has(name))).toEqual([]);
+  expect(editor.view.toWire).toEqual([15]);
+});
+
+test("in Wire a string drawn with every input taken is on none, and the status line warns", () => {
+  const input = { maxCurrent: 16, minVoltage: 150, maxVoltage: 850, startVoltage: 180 };
+
+  const devices = [{ id: 1, name: "Deye", limits: { maxInputVoltage: 800, inputs: [input] } }];
+
+  // String 21 on input 1, the only one.
+  const { editor, engine } = wiring(
+    [
+      { op: "wire", ids: [18], into: "new" },
+      { op: "set", ids: [21], property: "device", value: 1 },
+      { op: "set", ids: [21], property: "input", value: 1 },
+    ],
+    { devices },
+  );
+
+  aimedAt(editor, "down", onSouth(MIDDLES[15]));
+  aimedAt(editor, "move", onSouth(MIDDLES[16]));
+  aimedAt(editor, "up", onSouth(MIDDLES[16]));
+
+  const reading = engine.read([22]);
+  const made = "refused" in reading ? undefined : reading.derived.get(22);
+
+  expect(made?.kind === "string" ? [made.device, made.input] : "none").toEqual([
+    undefined,
+    undefined,
+  ]);
+  expect(editor.view.warnings).toEqual([{ code: "no_free_input", ids: [22] }]);
+});
+
+test("a roof view opened on the Modules level stays as the Strings level enters Wire", () => {
+  const { editor } = wiring();
+
+  editor.act("level.modules");
+  clickAt(editor, onSouth([8, 6.5]));
+
+  expect(Object.values(editor.view.cameras).map(({ kind }) => kind)).toEqual(["roof"]);
+
+  editor.act("level.strings");
+
+  expect(editor.view.mode).toBe("wire");
+  expect(Object.values(editor.view.cameras).map(({ kind }) => kind)).toEqual(["roof"]);
+});
+
 test("in Wire a press that starts off a module navigates, and Esc drops the modules to wire", () => {
   const { editor } = wiring();
   const camera = editor.view.camera;
