@@ -87,6 +87,14 @@ mod exports {
         engine_results => crate::engine::results;
         /// The plant's year's run on engine `engine`, during a drag too.
         engine_year => crate::engine::year;
+        /// The plant's year's run over some of its months on engine `engine` (#999).
+        engine_year_part => crate::engine::year_part;
+        /// The year a year's parts make together on engine `engine` (#999).
+        engine_year_merge => crate::engine::year_merge;
+        /// The shading table and units' years engine `engine` keeps (#999).
+        engine_kept => crate::engine::kept;
+        /// Hands engine `engine` a table and years another engine kept on its scene (#999).
+        engine_keep => crate::engine::keep;
         /// Every roof face's irradiance map on engine `engine`, during a drag too.
         engine_maps => crate::engine::maps;
         /// Hands engine `engine` the buildings around the plant.

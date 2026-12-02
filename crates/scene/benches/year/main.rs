@@ -291,39 +291,21 @@ fn plan_rows() -> Result<(), String> {
     Ok(())
 }
 
-/// Runs alternating between `first` and `second` on one engine, which keeps the table and no
-/// unit's year: each run of one follows a run of the other.
-fn alternating(
-    mut engine: Engine,
-    (first, second): (&YearRun, &YearRun),
-) -> Result<[Vec<Duration>; 2], String> {
-    let mut times = [Vec::new(), Vec::new()];
+/// A fresh engine.
+type Opened = fn() -> Result<Engine, String>;
 
-    answered(&mut engine, second)?;
-    for _ in 0..SAMPLES {
-        times[0].push(timed_year(&mut engine, first)?);
-        times[1].push(timed_year(&mut engine, second)?);
-    }
-
-    Ok(times)
-}
-
-/// A year with nothing kept, and with the table kept under each weather.
+/// A year with nothing kept: under the clear sky, overcast, and without MPPT limits. An engine
+/// keeps every run's years under that run's hash (#999), so a fresh engine is the only one that
+/// keeps none; it traces its table first, which "plan: trace" times alone.
 fn cold_rows(runs: &Runs) -> Result<(), String> {
-    if wanted("year: nothing kept") {
-        row(
-            "year: nothing kept",
-            timed(plant, |engine| ran(engine, &runs.clear))?,
-        );
-    }
-    if wanted("year: table kept") || wanted("year: table kept, overcast") {
-        let [clear, dull] = alternating(plant()?, (&runs.clear, &runs.dull))?;
-        row("year: table kept", clear);
-        row("year: table kept, overcast", dull);
-    }
-    if wanted("year: table kept, no limits") {
-        let [clear, _] = alternating(unlimited()?, (&runs.clear, &runs.dull))?;
-        row("year: table kept, no limits", clear);
+    let rows: [(&str, Opened, &YearRun); 3] = [
+        ("year: nothing kept", plant, &runs.clear),
+        ("year: nothing kept, overcast", plant, &runs.dull),
+        ("year: nothing kept, no limits", unlimited, &runs.clear),
+    ];
+
+    for (name, engine, run) in rows.into_iter().filter(|(name, ..)| wanted(name)) {
+        row(name, timed(engine, |engine| ran(engine, run))?);
     }
 
     Ok(())

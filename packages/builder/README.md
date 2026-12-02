@@ -139,3 +139,11 @@ Plain values and helpers. Loads neither three.js nor Svelte, so a unit test reac
 - `editable`, `valueText`, `clock`, `Editable`, `EditableSetting`, `Outcome`, `Refused`: a setting as the value editor edits it.
 - `compact`, `found`, `queryWords`, `tokens`: the catalogue's search.
 - `COUNT_UP_MS`, `EXIT_MS`, `FIGURE_GLIDE_MS`, `SPRINGS`: motion durations.
+
+## `@sunreye/builder/results`
+
+The page's results over Web Workers (ADR 37). Loads neither three.js nor Svelte.
+
+- `Results`, `Options`, `Clock`, `State`, `Shown`: the service a view asks for an instant's results, a year's and the maps, each marked stale while edits run.
+- `spawn`, `workersFor`: the browser's module Workers, and how many to take of its cores.
+- `Layers`, `buildOf`, `Store`, `indexedStore`: what the Workers keep between sessions, in IndexedDB under the WASM build.

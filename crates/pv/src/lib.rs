@@ -9,6 +9,7 @@
 )]
 
 mod ac_circuit;
+mod bytes;
 mod cautious;
 mod chain;
 mod clear_sky;
@@ -19,6 +20,7 @@ mod horizon;
 mod inverter;
 mod kept;
 mod map;
+mod merge;
 mod micro_inverter;
 mod module;
 mod module_year;
@@ -64,7 +66,7 @@ pub use typical::{
     FEWEST_YEARS, TYPICAL_YEAR, Typical, TypicalRefused, quarter_hours, typical_year,
 };
 pub use warranty::Warranty;
-pub use year::{AcCable, AcYear, Cable, Energy};
+pub use year::{AcCable, AcYear, Cable, Energy, utc_month};
 
 /// The cell temperature in °C a string's open-circuit voltage is checked at (ADR 20).
 pub const COLD: f64 = -10.0;

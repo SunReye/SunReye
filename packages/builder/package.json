@@ -43,6 +43,11 @@
       "types": "./src/entries/values.ts",
       "svelte": "./src/entries/values.ts",
       "default": "./src/entries/values.ts"
+    },
+    "./results": {
+      "types": "./src/entries/results.ts",
+      "svelte": "./src/entries/results.ts",
+      "default": "./src/entries/results.ts"
     }
   },
   "scripts": {

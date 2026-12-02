@@ -33,6 +33,7 @@ use crate::spot::{self, SpotPrices, SpotZone};
 use crate::storage::{self, Storage};
 use crate::tariff::{TariffDevice, Tariffs};
 use crate::topology::Topologies;
+use crate::typical_year::TypicalYears;
 use crate::views::Views;
 use crate::weather::{self, Archive, Past, Provider, Weather};
 
@@ -288,13 +289,14 @@ pub async fn serve(
     );
     let _computed = Computed::spawn(&storage, (&layouts, &topologies, &tariffs), &bus);
     let location = PlantLocation::open(storage.database()).await?;
+    let typical = TypicalYears::open(storage.database());
     let spot = SpotZone::open(storage.database()).await?;
     // Boxed: four device tasks would make `serve`'s own future too large to move.
     let forecasting = Box::pin(forecast(
         &storage,
         (boot.weather, boot.archive, boot.spot),
         (layouts.clone(), location.watch(), spot.watch()),
-        &bus,
+        (&bus, typical.clone()),
     ));
     let (imports, backups, cars) = files((boot.share, &boot.data_dir), &storage, &bus, &profiles);
     let api = Api {
@@ -307,6 +309,7 @@ pub async fn serve(
         devices,
         changes: Changes::new(storage.database()),
         location,
+        typical,
         spot,
         imports,
         backups,
@@ -413,19 +416,21 @@ impl Computed {
 /// clear-sky index and the spot-price device until storage stops.
 async fn forecast(
     storage: &Storage,
-    (provider, archive, spot): (impl Provider, impl Archive, impl spot::Provider),
+    (provider, archive, spot): (impl Provider, impl Archive + Send, impl spot::Provider),
     (layouts, location, zone): (
         Layouts,
         watch::Receiver<Option<Location>>,
         watch::Receiver<Option<spot::BiddingZone>>,
     ),
-    bus: &Bus,
+    (bus, typical): (&Bus, TypicalYears),
 ) {
     let weather = Weather::new(provider, weather::DEVICE, bus);
+    // The typical year asks the archive the weather backfill asks.
+    let archive = Arc::new(archive);
     let solar = SolarForecast::new(layouts.clone(), weather::DEVICE, bus);
     let corrections = Corrections::new(layouts.clone(), weather::DEVICE, storage);
     let index = ClearSkyIndex::new(layouts.clone(), weather::DEVICE, storage, bus);
-    let past = Arc::new(Past::new(archive, weather::DEVICE, bus));
+    let past = Arc::new(Past::new(Arc::clone(&archive), weather::DEVICE, bus));
     let learner = Learner::new(Arc::clone(&past), weather::DEVICE, layouts, storage);
     let spot = SpotPrices::new(spot, bus);
     tokio::join!(
@@ -445,8 +450,9 @@ async fn forecast(
             SystemTime::now
         )),
         // Once after the upgrade (ADR 23).
-        Box::pin(past.backfill(storage, location)),
+        Box::pin(past.backfill(storage, location.clone())),
         spot.run(storage, zone, SystemTime::now),
+        Box::pin(typical.run(archive, location, SystemTime::now)),
     );
 }
 

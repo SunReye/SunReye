@@ -1,6 +1,6 @@
 # 37. Results
 
-Status: accepted (2026-11-26), amended (2026-12-01)
+Status: accepted (2026-11-26), amended (2026-12-01, 2026-12-02)
 
 ## Context
 
@@ -33,7 +33,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   - each MPPT input's DC power per step: an input's year reads only its own strings' modules, so an edit to one input leaves the others;
   - everything after DC (cables, the inverter's curve, clipping, the AC cable, the shares below) is arithmetic over the kept powers, so a changed loss, cable or inverter type solves nothing again.
   Rerunning only the steps whose shade changed is built only where the profile shows it paying: a moved occluder changes its neighbours' sky views at every step.
-- *Across sessions.* The browser keeps them in IndexedDB under the same hashes, so an unchanged plant opens on its results. A cache only: never saved with the document, never sent to the core, dropped when the crate's version changes.
+- *Across sessions.* The browser keeps them in IndexedDB under the same hashes, so an unchanged plant opens on its results. A cache only: never saved with the document, never sent to the core, dropped when the crate's version changes (as built, when the WASM build changes; #999 below).
 - *Maps without a year's pass.* The typical year's beam and circumsolar energy on a plane is binned once per plane onto the shading table's sky grid; a sample's irradiation is that sum over its unshaded nodes and the diffuse light by its sky view. A map needs no modules and shows on a bare roof.
 - *Grid.* Square, in the face's plane, aligned to its eave, at 0.5 m, coarsened where a scene would pass a sample cap; a benchmark sets the cap and writes it here. A sample outside the face is empty. A map is dropped when its face changes.
 - *Colour scale.* One for the whole scene, from 0 to its highest sample, on one perceptually even sequential ramp. The legend reads kWh/m² a year and, under the pointer, the value and its share of the best spot (ADR 21).
@@ -105,7 +105,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
   The cap is where the roofs' samples cross the ceiling: about 0.19 ms a sample in WASM, so 10,000 samples take some 1.9 s. It bounds samples, not casters: every caster costs its share of every node, so the 320 m roof's 64 chimneys take it to 2.75 s at the cap. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant loads through the engine handle since #996: over its clear quarter-hour year its two faces' 1,064 samples take 0.32 s in WASM, 0.13 s natively (`bun run bench:year maps`), within the 2 s ceiling.
 - *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, natively 0.7 s to 0.5 s; see `docs/pv-model.md`).
-- *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, are #999's.
+- *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, were #999's, which found neither needed (below).
 
 **(amended 2026-12-02, #998)** *Results kept between runs, as built.*
 
@@ -146,9 +146,43 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   - Next: Workers divide what remains by the cores a browser lends (#999), and the table of curves has its issue (#1006).
 - *The trace at #991's cap,* a rack field of 512 modules (`cargo bench -p sunreye-scene --bench operations -- trace`): 33 s natively, from 143 s at #991, mostly the unfused tracer. An edit retraces only the modules and cells it changes (above); a first trace at the cap is not cut further.
 
+**(amended 2026-12-02, #999)** *The run in the browser.*
+
+- *Parts by UTC month.* `Engine::year_part(run, months)` runs the year over those UTC months alone, and `Engine::merge_years(parts, warranty)` merges parts into the year under the scene's ids. The merge takes each month from the part that ran it, rather than adding the parts, since adding would lose a negative zero's sign. It derives every total, the plant's chain and each year's yield as one run does. One, two and four parts give the bytes of `Engine::year`, natively and through the handle, by test.
+- *Over WASM.* `engine_year_part`'s input is how many months, each month, then the run's text. The engine parses a run once and keeps it under the hash of its text, so a Worker can send the same run with each month. The part follows the reply's header as text. `engine_year_merge` takes `{"parts": [...], "warranty": ...}`, built from the parts' texts without parsing them. In `@sunreye/scene` these are `Engine.yearPart(runText, months)` and `Engine.mergeYears(parts, warranty)`.
+- *Kept per month.* A plan keeps the years of its last twelve runs, each under its own run hash, so a Worker that runs its months one by one keeps each of them. A fresh engine is therefore the only one with nothing kept, and the profile's "nothing kept" rows open a fresh engine for each sample.
+- *The typical year.* `GET /api/v1/typical-year`, admin only, answers the rounded location's typical year as the scene's steps: `{latitude, longitude, sources, weather: {start, step: 900, ghi, dni, dhi, temperature, wind}}`, 2001 from its first quarter hour's middle. A core task makes it once per rounded location from the archive's newest twenty whole UTC years among the twenty-five before the current one (`Archive::year`, Open-Meteo's hourly means), picks the months at the hour and splits them into quarter hours (ADR 17), and keeps it in `typical_year`. Each year is asked up to three times: Open-Meteo's archive leaves some requests hanging, and a year that never answers is passed over rather than holding up the rest. A failed pass is retried after a wait that doubles from a minute up to an hour. Without a location it answers `location.none`; before the year is made, `typical-year.pending` ("wird berechnet"); where fewer than twenty whole years come back, `typical-year.archive`. That shortfall is held in memory alone, so a restart asks the archive again. Made live for Berlin in 276 s: 1,105 kWh/m² global horizontal a year.
+- *The page's results service* (`@sunreye/builder/results`, `Results`). One pool of Workers runs the year's parts, one solo Worker answers the instant and the maps; each Worker holds its own engine, loaded from `engine.save()` after every step, and the page's engine merges the parts. The handed profile limits and the neighbours go with each scene, since the plant reads them. Nothing it holds is saved with the document or sent to the core, by test.
+  - *Instant.* The solo Worker answers it after every step. `save()` is refused mid-drag, so during a drag every answer is marked stale and nothing runs until the step lands.
+  - *Year and maps* run once no step, run or drag has come for a pause. A new edit marks the shown answers stale, cancels the run, and the run answers nothing. A cancel takes effect between months: a month under way, and a trace, run to their end. Tested on the service with a fake clock and Workers on the test's thread, held between months.
+  - *Months over Workers.* Each Worker owns its months for the session, assigned heaviest first by their lit samples, so each keeps the years of its own months. The pool has `min(12, max(1, cores − 2))` Workers. A refused scene answers every ask until one is taken; a Worker that throws fails the run, and the next scene asks again.
+  - *Maps* run whole in the solo Worker: 0.10 s on the profile's plant, a twentieth of their ceiling, so neither keeping them per face nor splitting faces over Workers is built.
+- *How "an edit's inputs" is split.* An input's year cannot be divided by unit any further: its strings meet on one operating point at every step. So the split is by months of whatever reruns. A moved module reruns its input's year over all Workers at once, and the pole's both inputs do the same. Every row is divided by the Workers, not only a year with nothing kept.
+- *Kept across sessions.* The shading table crosses as bytes under a hash of the scene it was traced from, and takes only on that scene; each unit's kept years cross as their samples' bits (`Engine::kept_table`, `kept_years`, `keep`; `engine_kept`, `engine_keep`). The page stores the table once and each Worker's years under its slot, in IndexedDB, under a short SHA-256 of the pv.wasm bytes rather than the crate's version: every crate is 5.0.0, so a version would never change while the model did. A new build is a new key, so a new crate version still drops them, and opening drops every other build's. Before its first run and instant, each Worker takes them; after each fresh year the page stores them. An unchanged plant then opens with no trace and no unit run afresh: its first year is merges of kept samples. A browser without IndexedDB runs as with nothing kept, by test.
+- *The profile over Workers,* before #1007's exact solver savings, to be measured again once they land (`bun run bench:workers [counts] [words]`: the page's pool in headless Chromium on this host, 18 cores; median of 3, in seconds; WASM memory is every Worker's and the page's engine's). Each row is the bench's year row of the same name (#998):
+
+  | Run | 1 | 2 | 4 | 8 | 12 | Ceiling |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | A year, nothing kept | 29.0 | 14.9 | 8.3 | 6.1 | 3.5 | 10 |
+  | After a module moved, input 2 | 5.4 | 2.8 | 1.4 | 0.96 | 0.64 | 5 |
+  | After a module unwired, input 1 | 22.4 | 11.4 | 6.2 | 4.3 | 2.4 | 5 |
+  | After the pole moved, both inputs | 28.8 | 14.7 | 8.1 | 5.8 | 3.2 | 5 |
+  | After the shed moved, input 1 | 35.9 | 18.6 | 10.4 | 8.2 | 4.95 | 5 |
+  | After a DC cable changed | 0.56 | 0.28 | 0.24 | 0.13 | 0.09 | 0.5 |
+  | After soiling changed, first time | 28.7 | 14.6 | 8.1 | 5.7 | 3.1 | 0.5 |
+  | After the inputs' current limit changed | 31.3 | 15.8 | 8.7 | 6.1 | 3.4 | 0.5 |
+  | WASM memory, MiB | 26 | 43 | 66 | 129 | 192 | |
+  | A year, opened on what IndexedDB kept | | | | | 0.17 | |
+
+  The opened row is a new session (13 Workers spawned and loaded) from the scene to the merged year, after a session that stored its layers: 9 MiB in IndexedDB for the profile's plant, the renderer peaking at 538 MiB.
+
+  A Worker keeps the years of its last twelve runs, so soiling's second change back to an earlier value is a merge of kept samples (0.09 s): the row's median reads it, the first change is the cost.
+- *Where it stands at 12 Workers.* Met: a year with nothing kept (3.5 s against 10 s), every minimal edit (0.64–4.95 s against 5 s; the shed's is at the line), a changed cable (0.09 s against 0.5 s), a map (0.10 s against 2 s). Missed: a changed soiling (3.1 s) and MPPT limit (3.4 s) against 0.5 s, since both rerun every unit (#998). On fewer cores every row scales back towards the 1-Worker column; a 4-core browser gets 2 Workers.
+- *Memory.* Each Worker holds a whole engine and its own copy of the shading table, plus its months' kept years. On the profile's plant 12 Workers hold 192 MiB of WASM memory, and the renderer peaks at 560 MiB. With #991's cap of 512 racked modules added, a year with nothing kept takes 91 s at 12 Workers: each Worker traces the whole table itself, so the trace is not divided. They hold 1,493 MiB, and the renderer peaks at 1,467 MiB.
+
 ## Open
 
-- **Run time** (spec #911). Measured (2026-12-02, #996 and #998, above). A minimal edit misses its 5 s ceiling on the profile's two-string input and for an occluder both inputs see; soiling and the MPPT limits miss 0.5 s; a year with nothing kept misses 10 s (#999, #1006).
+- **Run time** (spec #911). Measured (2026-12-02, #996, #998 and #999, above). Over 12 Workers in the browser every ceiling holds but soiling's and the MPPT limits' 0.5 s; a browser lending fewer cores misses more, and #991's cap takes 91 s with nothing kept (#1006).
 
 ## Considered options
 

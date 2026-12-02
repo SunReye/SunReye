@@ -42,6 +42,7 @@ mod insert_point;
 mod irradiance_maps;
 mod items;
 mod kept;
+mod kept_layers;
 mod kept_results;
 mod landing;
 mod lay_row;
@@ -105,6 +106,7 @@ mod undo;
 mod valley;
 mod wire;
 mod wiring;
+mod year_parts;
 mod year_run;
 
 /// A plan position: x and z.

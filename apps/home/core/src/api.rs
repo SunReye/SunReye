@@ -40,6 +40,7 @@ use crate::spot::SpotZone;
 use crate::storage;
 use crate::tariff::Tariffs;
 use crate::topology::Topologies;
+use crate::typical_year::TypicalYears;
 use crate::views::Views;
 use crate::weather;
 
@@ -78,6 +79,7 @@ pub struct Api {
     pub devices: Devices,
     pub changes: Changes,
     pub location: PlantLocation,
+    pub typical: TypicalYears,
     pub spot: SpotZone,
     pub profiles: Profiles,
     pub topologies: Topologies,
@@ -121,6 +123,7 @@ fn template() -> &'static (Router<App>, Bytes) {
             CarBodies::routes(),
             Views::routes(),
             PlantLocation::routes(),
+            TypicalYears::routes(),
             SpotZone::routes(),
             storage_routes(),
             Profiles::routes(),
@@ -592,6 +595,12 @@ pub enum Code {
     LocationNone,
     #[serde(rename = "location.value")]
     LocationValue,
+    /// The location's typical year is being made.
+    #[serde(rename = "typical-year.pending")]
+    TypicalYearPending,
+    /// The archive lacks twenty whole years for the location.
+    #[serde(rename = "typical-year.archive")]
+    TypicalYearArchive,
     /// A retention of no days.
     #[serde(rename = "retention.value")]
     RetentionValue,

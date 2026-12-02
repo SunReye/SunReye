@@ -8,6 +8,7 @@ import type {
   Hit,
   Id,
   Instant,
+  Kept,
   Landed,
   Landing,
   Nearby,
@@ -21,6 +22,7 @@ import type {
   Rectangle,
   Refused,
   Triangle,
+  YearPart,
   YearResults,
   YearRun,
   MapRun,
@@ -92,7 +94,7 @@ export interface Engine {
   check(): readonly Check[];
   /** The plant's electrical results at `instant` (ADR 34): the scene compiled into `pv`'s plant
    * and run under that weather, every string, MPPT input, inverter, micro-inverter and AC circuit
-   * by its place in the plant, the order `check`'s ids follow. A scene does not know where it
+   * under the scene's ids (ADR 37, #998). A scene does not know where it
    * stands, so the instant says. It edits nothing, is no undo step, and answers during a drag
    * too. */
   results(instant: Instant): Powered;
@@ -101,6 +103,20 @@ export interface Engine {
    * cable for what the scene lacks is refused `unknown_id`, a value that is no number
    * `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */
   year(run: YearRun): YearResults | Refused;
+  /** The year's run over the UTC `months` of `run` alone (ADR 37, #999), 0 for January: what a
+   * Web Worker answers. `run` is the run's JSON text, so a Worker hands on the text it was sent;
+   * the engine parses the same text once. It keeps what it computed, each month's run under its
+   * own hash, as `year` does; a month past December is refused `invalid_number`. */
+  yearPart(run: string, months: readonly number[]): YearPart | Refused;
+  /** The year `parts` make together, with each year's yield by `warranty`: the same bytes as
+   * `year` over all their months (#999). Without a part it is refused `invalid_number`. */
+  mergeYears(parts: readonly YearPart[], warranty?: YearRun["warranty"]): YearResults | Refused;
+  /** What the engine keeps of its runs (#999): empty before a run. */
+  kept(): Kept;
+  /** Takes what an engine of the same build kept on this scene, so a run with nothing changed
+   * computes nothing afresh; the table only where it was traced from this scene's shading.
+   * Whether it took both. */
+  keep(kept: Kept): boolean;
   /** Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours
    * handed, keyed by face id; it needs no modules. Weather or a horizon of another shape is
    * refused `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */

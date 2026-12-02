@@ -9,6 +9,7 @@
   "include": [
     "src",
     "e2e",
+    "bench",
     "vite.config.ts",
     "vitest.bench.config.ts",
     "scene-tests.ts",

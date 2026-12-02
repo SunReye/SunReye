@@ -9,6 +9,8 @@
     "index.d.ts",
     "engine.js",
     "replies.js",
+    "send.js",
+    "years.js",
     "engine.d.ts",
     "balcony.d.ts",
     "equipment.d.ts",

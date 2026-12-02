@@ -7,6 +7,7 @@
 // both halves: `bun run bench:year maps`, `bun run bench:year "input 1"`.
 
 import type { Reply } from "../packages/pv-wasm/harness.ts";
+import { prepared, spread } from "./bench-runs.ts";
 
 const root = new URL("../", import.meta.url).pathname;
 const SAMPLES = 3;
@@ -15,19 +16,7 @@ const words = process.argv.slice(2);
 /** Whether the row `name` was asked for: every row without a word. */
 const wanted = (name: string) => words.length === 0 || words.some((word) => name.includes(word));
 
-function sh(command: readonly string[]): void {
-  const { exitCode } = Bun.spawnSync([...command], {
-    cwd: root,
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-
-  if (exitCode !== 0) throw new Error(`${command.join(" ")} failed`);
-}
-
-sh(["cargo", "bench", "--locked", "-p", "sunreye-scene", "--bench", "year", "--", ...words]);
-
-sh(["bun", "run", "--cwd", "packages/pv-wasm", "wasm"]);
+prepared(words);
 
 // Loaded once built: the harness instantiates the WASM as it loads.
 const { frame, send, wasm } = await import("../packages/pv-wasm/harness.ts");
@@ -91,8 +80,7 @@ function made({ header }: Reply): number {
 }
 
 function row(name: string, times: readonly number[]): void {
-  const sorted = times.toSorted((a, b) => a - b);
-  const [median, worst] = [sorted[Math.floor(sorted.length / 2)] ?? 0, sorted.at(-1) ?? 0];
+  const [median, worst] = spread(times);
 
   console.log(
     `${name.padEnd(40)}${median.toFixed(1).padStart(12)}${worst.toFixed(1).padStart(12)}`,
@@ -101,21 +89,6 @@ function row(name: string, times: readonly number[]): void {
 
 const samples = (time: (sample: number) => number) =>
   Array.from({ length: SAMPLES }, (_, sample) => time(sample));
-
-/** Runs alternating between `first` and `second` on `engine`, which keeps the table and no
- * unit's year: each run of one follows a run of the other. */
-function alternating(engine: number, first: string, second: string): readonly number[][] {
-  const times: [number[], number[]] = [[], []];
-
-  answered(engine, second);
-
-  for (let sample = 0; sample < SAMPLES; sample += 1) {
-    times[0].push(timed(engine, first));
-    times[1].push(timed(engine, second));
-  }
-
-  return times;
-}
 
 /** `engine`, which answered the clear year, timed after `step` applied, undone and redone in
  * turn, each a minimal edit; then left as it was. */
@@ -217,22 +190,19 @@ console.log(`\nThe year's run on the profile's plant, in WASM: ${SAMPLES} sample
 
 console.log(`${"".padEnd(40)}${"median".padStart(12)}${"worst".padStart(12)}`);
 
-if (wanted("year: nothing kept")) {
+// An engine keeps every run's years under that run's hash (#999), so a fresh engine is the only
+// one that keeps none; it traces its table first.
+const cold: readonly (readonly [string, () => number, string])[] = [
+  ["year: nothing kept", opened, clear],
+  ["year: nothing kept, overcast", opened, dull],
+  ["year: nothing kept, no limits", unlimited, clear],
+];
+
+for (const [name, engine, run] of cold.filter(([asked]) => wanted(asked))) {
   row(
-    "year: nothing kept",
-    samples(() => timed(opened(), clear)),
+    name,
+    samples(() => timed(engine(), run)),
   );
-}
-
-if (wanted("year: table kept") || wanted("year: table kept, overcast")) {
-  const [kept = [], overcast = []] = alternating(opened(), clear, dull);
-
-  row("year: table kept", kept);
-  row("year: table kept, overcast", overcast);
-}
-
-if (wanted("year: table kept, no limits")) {
-  row("year: table kept, no limits", alternating(unlimited(), clear, dull)[0] ?? []);
 }
 
 const asked = warmed.filter(([name]) => wanted(name));

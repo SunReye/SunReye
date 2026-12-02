@@ -200,6 +200,10 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     lines: () => engine.lines(),
     results: (instant) => engine.results(instant),
     year: (run) => engine.year(run),
+    yearPart: (run, months) => engine.yearPart(run, months),
+    mergeYears: (parts, warranty) => engine.mergeYears(parts, warranty),
+    kept: () => engine.kept(),
+    keep: (kept) => engine.keep(kept),
     maps: (run) => engine.maps(run),
     surround: (neighbours) => {
       engine.surround(neighbours);

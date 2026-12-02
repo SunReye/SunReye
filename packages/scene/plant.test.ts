@@ -238,6 +238,29 @@ test("a year's run answers each micro-inverter and circuit by id, and a neighbou
   });
 });
 
+test("a year's parts, each run by an engine of its own as a Worker's, merge to the year (#999)", () => {
+  const run = { ...WINTER, warranty: { firstYear: 98, yearly: 0.5, years: 3 } };
+  const text = JSON.stringify(run);
+
+  const part = (months: readonly number[]) => {
+    const found = wired().yearPart(text, months);
+
+    if ("refused" in found) throw new Error(found.refused.code);
+
+    return found;
+  };
+
+  const parts = [part([0, 1, 2, 3, 4, 5]), part([6, 7, 8, 9, 10, 11])];
+
+  expect(parts.map(({ months }) => months)).toEqual([
+    [0, 1, 2, 3, 4, 5],
+    [6, 7, 8, 9, 10, 11],
+  ]);
+  expect(wired().mergeYears(parts, run.warranty)).toEqual(wired().year(run));
+  expect(wired().yearPart(text, [12])).toEqual({ refused: { code: "invalid_number", ids: [] } });
+  expect(wired().mergeYears([])).toEqual({ refused: { code: "invalid_number", ids: [] } });
+});
+
 test("each roof face's irradiance map crosses under its id, its values a Float32Array", () => {
   const engine = wired();
   const { latitude, longitude, weather } = WINTER;
@@ -264,4 +287,14 @@ test("each roof face's irradiance map crosses under its id, its values a Float32
   expect(engine.maps({ latitude, longitude, weather, horizon: [[-180, 3]] })).toEqual({
     refused: { code: "invalid_number", ids: [] },
   });
+});
+
+test("what an engine kept spares a fresh engine on the same scene its run and its trace (#999)", () => {
+  const [first, second] = [wired(), wired()];
+  const [year, kept] = [first.year(WINTER), first.kept()];
+
+  expect(kept.table.length + kept.years.length).toBeGreaterThan(0);
+  expect(second.keep(kept)).toBe(true);
+  expect(second.year(WINTER)).toEqual({ ...year, traced: false });
+  expect(wired().keep({ table: new Uint8Array([1]), years: new Uint8Array() })).toBe(false);
 });

@@ -46,6 +46,8 @@
   "problem_tariff_retention": "Repricing reaches back only as far as stored history is kept.",
   "problem_investment_value": "An investment is an amount in EUR above zero.",
   "problem_location_none": "The plant's location has not been set yet.",
+  "problem_typical_year_pending": "The location's typical year is being worked out.",
+  "problem_typical_year_archive": "The weather archive lacks twenty whole years for the location.",
   "problem_location_value": "A latitude must lie from -90 to 90 and a longitude from -180 to 180.",
   "problem_car_size": "A car model may be at most 20 MB.",
   "problem_car_file": "The file is no glTF 2.0 binary (.glb).",

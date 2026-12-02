@@ -2,6 +2,7 @@
 //! runs keep them. What passes DC is kept per lit sample, for the arithmetic after DC; what adds
 //! up linearly is kept by month alone.
 
+use crate::bytes::{Reader, Writer};
 use crate::module::{Open, Rays};
 use crate::plan::{Step, Tallies, Unit, UnitKind};
 use crate::string::{ModuleTally, Tally};
@@ -166,5 +167,69 @@ impl ModuleTally {
         self.warm += other.warm * by;
         self.free += other.free * by;
         self.actual += other.actual * by;
+    }
+}
+
+impl UnitYear {
+    /// The year as the browser keeps it between sessions (#999).
+    pub fn write(&self, out: &mut Writer) {
+        out.count(self.strings)
+            .count(self.modules)
+            .floats(&self.voltage)
+            .floats(&self.power)
+            .floats(&self.free)
+            .floats(&self.string_watts)
+            .floats(&self.actual);
+        for tally in &self.months {
+            out.floats(&tally.light)
+                .floats(&[tally.cool, tally.warm, tally.kept]);
+        }
+        out.count(self.module_months.len());
+        for tally in &self.module_months {
+            out.floats(&tally.light)
+                .floats(&[tally.cool, tally.warm, tally.free, tally.actual]);
+        }
+    }
+
+    /// A year [`Self::write`] wrote; none where the bytes are not one.
+    pub fn read(bytes: &mut Reader) -> Option<Self> {
+        let (strings, modules) = (bytes.count()?, bytes.count()?);
+        let (voltage, power, free) = (bytes.floats()?, bytes.floats()?, bytes.floats()?);
+        let (string_watts, actual) = (bytes.floats()?, bytes.floats()?);
+        let mut months = [Tally::default(); 12];
+        for month in &mut months {
+            let light = bytes.array()?;
+            let [cool, warm, kept] = bytes.array()?;
+            *month = Tally {
+                light,
+                cool,
+                warm,
+                kept,
+            };
+        }
+        let module_months = (0..bytes.count()?)
+            .map(|_| {
+                let light = bytes.array()?;
+                let [cool, warm, free, actual] = bytes.array()?;
+                Some(ModuleTally {
+                    light,
+                    cool,
+                    warm,
+                    free,
+                    actual,
+                })
+            })
+            .collect::<Option<_>>()?;
+        Some(Self {
+            strings,
+            modules,
+            voltage,
+            power,
+            free,
+            string_watts,
+            actual,
+            months,
+            module_months,
+        })
     }
 }
