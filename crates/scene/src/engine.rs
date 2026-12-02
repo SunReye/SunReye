@@ -238,15 +238,13 @@ impl Engine {
         }
         // A window from nothing to anything and no current limit: tracked as an input with none.
         for micro in &mut plant.micro_inverters {
-            for input in &mut micro.kind.inputs {
-                *input = MicroInverterInput {
-                    mppt_min_voltage: 0.0,
-                    mppt_max_voltage: f64::INFINITY,
-                    start_voltage: 0.0,
-                    max_voltage: f64::INFINITY,
-                    max_current: f64::INFINITY,
-                };
-            }
+            micro.kind.inputs.fill(MicroInverterInput {
+                mppt_min_voltage: 0.0,
+                mppt_max_voltage: f64::INFINITY,
+                start_voltage: 0.0,
+                max_voltage: f64::INFINITY,
+                max_current: f64::INFINITY,
+            });
         }
         let weather = clear_weather(unix, location);
         let results = self.compiled_from(&plant).at(location, &weather, horizon);
