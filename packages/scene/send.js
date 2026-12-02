@@ -37,6 +37,7 @@
  * @property {Call} engine_year
  * @property {Call} engine_year_part
  * @property {Call} engine_year_merge
+ * @property {Call} engine_trace_part
  * @property {Call} engine_maps
  * @property {Call} engine_surround
  * @property {Ended} engine_check

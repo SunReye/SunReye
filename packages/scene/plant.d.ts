@@ -82,6 +82,16 @@ export interface Kept {
   readonly years: Uint8Array;
 }
 
+/** A share of a scene's shading table (ADR 37, #1009), as an engine traced it. */
+export interface TablePart {
+  /** The share's bytes: every share of one count, joined, is a `Kept` table. */
+  readonly table: Uint8Array;
+  /** Whether what shading reads of the scene changed since the table the engine kept. */
+  readonly traced: boolean;
+  /** How many cells, a module at a sky node, the share traced. */
+  readonly cells: number;
+}
+
 /** A year's run over some of its UTC months (ADR 37, #999), as an engine wrote it: text handed to
  * `mergeYears` unread, since a parse would lose a negative zero's sign. */
 export interface YearPart {
