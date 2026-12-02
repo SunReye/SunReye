@@ -20,6 +20,7 @@ import {
   UnsignedByteType,
 } from "three";
 import { colours } from "./colours.ts";
+import { cross, dot, type Vector } from "../scene/vector.ts";
 import type { Scale } from "./scale.ts";
 import type { Sighted } from "./sight.ts";
 
@@ -37,10 +38,6 @@ interface Drawn {
   readonly mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
 }
 
-type Vec3 = readonly [number, number, number];
-
-const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
 /** Where the grid's texture reads each vertex of the roof `from`: along the eave over the face's
  * columns, up the slope over its rows. */
 function uvOf(map: FaceMap, position: BufferAttribute): Float32Array {
@@ -48,7 +45,7 @@ function uvOf(map: FaceMap, position: BufferAttribute): Float32Array {
   const [width, height] = [map.columns * map.spacing, map.rows * map.spacing];
 
   for (let at = 0; at < position.count; at += 1) {
-    const from: Vec3 = [
+    const from: Vector = [
       position.getX(at) - map.origin[0],
       position.getY(at) - map.origin[1],
       position.getZ(at) - map.origin[2],
@@ -68,13 +65,7 @@ function laid(map: FaceMap, source: BufferGeometry): BufferGeometry | undefined 
 
   if (!(position instanceof BufferAttribute)) return undefined;
 
-  const [a, b] = [map.across, map.up];
-
-  const normal: Vec3 = [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  const normal = cross(map.across, map.up);
 
   const lifted = new Float32Array(position.count * 3);
 

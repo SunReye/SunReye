@@ -3,14 +3,13 @@
 // engine for nothing.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a map's values are a typed array. */
 import type { FaceMap, Maps } from "@sunreye/scene";
+import { cross, dot, type Vector } from "../scene/vector.ts";
 import { shareOf, type Scale } from "./scale.ts";
 
-type Vec3 = readonly [number, number, number];
-
 /** The ray's own shape, any length of direction. */
-interface Aimed {
-  readonly origin: Vec3;
-  readonly direction: Vec3;
+export interface Aimed {
+  readonly origin: Vector;
+  readonly direction: Vector;
 }
 
 export interface Reading {
@@ -21,14 +20,6 @@ export interface Reading {
   /** Its share of the scene's best sample, 0 to 1. */
   readonly share: number;
 }
-
-const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
 
 /** How far along `ray`, in its own lengths, it meets `face`'s plane from the front, and the
  * sample's value there; none for a ray at its back, along it, or off its grid or its empty
@@ -53,7 +44,7 @@ function crossing(face: FaceMap, ray: Aimed): { at: number; value: number } | un
 
   if (at < 0) return undefined;
 
-  const from: Vec3 = [
+  const from: Vector = [
     ray.origin[0] + ray.direction[0] * at - face.origin[0],
     ray.origin[1] + ray.direction[1] * at - face.origin[1],
     ray.origin[2] + ray.direction[2] * at - face.origin[2],

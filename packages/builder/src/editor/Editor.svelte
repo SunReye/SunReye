@@ -106,6 +106,11 @@
   let sighted = $state.raw<ZonesProps["sighted"]>();
   const mapped = $derived(filters.some(({ name, map }) => name === view?.filter && map === true));
 
+  /** What the legend reads, where the host has results or a note to give for a map. */
+  const legended = $derived(
+    mapped && (results !== undefined || mapNote !== undefined) ? sighted : undefined,
+  );
+
   /** The inspector sheet is pulled up. */
   let open = $state(false);
 
@@ -281,13 +286,7 @@
       {#if lower}
         <EditorRail {view} touch={layout.touch} onact={act} />
       {/if}
-      <EditorZones
-        {view}
-        {lower}
-        sighted={mapped && (results !== undefined || mapNote !== undefined) ? sighted : undefined}
-        note={mapNote}
-        onact={act}
-      />
+      <EditorZones {view} {lower} sighted={legended} note={mapNote} onact={act} />
     {/if}
   </div>
   {#if view !== undefined}

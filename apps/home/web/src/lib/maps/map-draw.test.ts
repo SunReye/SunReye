@@ -8,6 +8,7 @@ import { expect, test } from "bun:test";
 import { BufferAttribute, DataTexture, NearestFilter, SRGBColorSpace } from "three";
 import { openEngine, type Answer, type Operation, type Refused } from "@sunreye/scene";
 import { MapDraw } from "../../../../../../packages/builder/src/maps/map-draw.ts";
+import { MINIATURE_YEAR } from "../results/miniature-year.ts";
 import { rampAt } from "../../../../../../packages/builder/src/editor/ramp.ts";
 import { scaleOf } from "../../../../../../packages/builder/src/maps/scale.ts";
 import { Model } from "../../../../../../packages/builder/src/editor/model.ts";
@@ -47,14 +48,7 @@ function scene() {
   const maps = engine.maps({
     latitude: 52.52,
     longitude: 13.38,
-    weather: {
-      start: Date.UTC(2026, 0, 15, 11) / 1000,
-      step: 30 * 86_400,
-      ghi: [180, 300, 450, 600, 700, 750, 720, 640, 500, 350, 220, 160],
-      dni: [500, 550, 600, 650, 700, 720, 700, 660, 600, 540, 480, 450],
-      dhi: [50, 70, 90, 110, 120, 130, 125, 115, 100, 80, 60, 45],
-      temperature: [2, 4, 8, 12, 17, 20, 22, 21, 16, 11, 6, 3],
-    },
+    weather: MINIATURE_YEAR,
   });
 
   if ("refused" in maps) throw new Error(maps.refused.code);
@@ -134,19 +128,21 @@ test("the texture holds the face's samples in the ramp, read honestly, one texel
 
   draw.show({ maps, scale, stale: false }, model.solids);
 
-  const face = maps.faces[0];
-  const texture = textureOf(draw, face?.id ?? 0);
+  const [face] = maps.faces;
+
+  if (face === undefined) throw new TypeError("no face");
+
+  const texture = textureOf(draw, face.id);
   const data = texture.image.data ?? new Uint8Array();
 
-  expect(data.length).toBe((face?.columns ?? 0) * (face?.rows ?? 0) * 4);
+  expect(data.length).toBe(face.columns * face.rows * 4);
   expect(texture.magFilter).toBe(NearestFilter);
   expect(texture.colorSpace).toBe(SRGBColorSpace);
 
-  const first = face?.values.findIndex((value) => !Number.isNaN(value)) ?? -1;
-  const value = face?.values[first] ?? 0;
+  const first = face.values.findIndex((value) => !Number.isNaN(value));
 
   expect(data.slice(first * 4, first * 4 + 4)).toEqual(
-    Uint8Array.of(...bytes(value / scale.max), 255),
+    Uint8Array.of(...bytes((face.values[first] ?? 0) / scale.max), 255),
   );
 });
 

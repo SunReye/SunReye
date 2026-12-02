@@ -5,7 +5,7 @@
 // here, as it flips with every edit, not with every face. Holds no three.js and draws nothing.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the maps' values are typed arrays. */
 import type { Answer, Id, Maps, Refused } from "@sunreye/scene";
-import { readingAt, type Reading } from "./reading.ts";
+import { readingAt, type Aimed, type Reading } from "./reading.ts";
 import { scaleOf, type Scale } from "./scale.ts";
 
 /** What of the page's results service the maps need: `Results` is one. */
@@ -39,8 +39,6 @@ export type MapNote =
 
 export type Listener = (state: Sighted) => void;
 
-type Ray = Parameters<typeof readingAt>[2];
-
 const NONE: Sighted = { maps: undefined, scale: { max: 0 }, stale: false, reading: undefined };
 
 export class Sight {
@@ -51,7 +49,7 @@ export class Sight {
   readonly #dropped = new Set<Id>();
   #scale = NONE.scale;
   #state: Sighted = NONE;
-  #ray: Ray | undefined;
+  #ray: Aimed | undefined;
 
   constructor(feed?: MapFeed) {
     if (feed !== undefined) this.follow(feed);
@@ -94,7 +92,7 @@ export class Sight {
   }
 
   /** The pointer over `ray`, or gone; the sample it is over is read where the maps hold. */
-  read(ray?: Ray): void {
+  read(ray?: Aimed): void {
     this.#ray = ray;
 
     const reading = this.#readOn(this.#state.maps, this.#state.scale);
