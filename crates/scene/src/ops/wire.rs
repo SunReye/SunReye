@@ -21,7 +21,9 @@ pub struct Wire {
 }
 
 /// What `wire` wires into: a string or an AC circuit, or a new one, which the answer names as
-/// created: a string of the modules' field's type on the first free input of the first inverter
+/// created.
+///
+/// A new string is of the modules' field's type, on the first free input of the first inverter
 /// that lists its inputs (ADR 31); with none free, on no input, and the answer warns
 /// `no_free_input` naming it.
 #[derive(Clone, Copy, Debug, Deserialize)]
