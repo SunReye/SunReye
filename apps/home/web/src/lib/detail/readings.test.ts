@@ -235,6 +235,14 @@ test("the device is named when the core names it", () => {
   expect(read("inverter")?.device).toBeNull();
 });
 
+test("the inverter leads with its AC power where its profile maps it, else with its PV power, as its chip does", () => {
+  expect(read("inverter")?.lead).toBe(7600);
+  expect(read("inverter", plant({ published: { [INVERTER]: ["pv.power"] } }))?.lead).toBe(7800);
+  expect(
+    read("inverter", plant({ published: { [INVERTER]: ["pv.power", "inverter.power"] } }))?.lead,
+  ).toBe(7600);
+});
+
 test("a figure that is not a node has no readings", () => {
   expect(read("production")).toBeNull();
 });

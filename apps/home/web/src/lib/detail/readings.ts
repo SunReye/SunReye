@@ -18,6 +18,7 @@ import {
 } from "./groups.ts";
 import type { MeasurementPoint } from "./consumers.ts";
 import { parseFigure } from "./figures.ts";
+import { inverterPower } from "../inverter-power.ts";
 import { pointsOf, type LivePoint, type LiveSeries } from "../live-graph/series.ts";
 import { reader, type Group, type Reader, type Readings } from "./rows.ts";
 
@@ -127,7 +128,9 @@ function node(id: string, source: Source): Node | null {
   if (id === "inverter") {
     const device = deviceFor(source, ["pv.", "inverter."]);
 
-    return { device, lead: [device, "inverter.power"], groups: inverter };
+    const lead = inverterPower(device === null ? undefined : source.published?.[device]);
+
+    return { device, lead: [device, lead], groups: inverter };
   }
 
   if (flow === undefined) return null;

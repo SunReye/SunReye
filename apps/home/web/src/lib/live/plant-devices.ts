@@ -37,5 +37,6 @@ export function plantDevices(
   return Promise.race([read(), late()]);
 }
 
-/** By device id, its estimated series (ADR 17): what a chip marks "≈" with. */
-export { estimatedSeries } from "./plant-facts.ts";
+/** By device id, its estimated series (ADR 17), what a chip marks "≈" with, and the series its
+ * profile publishes, which an inverter's chip reads by. */
+export { seriesSupport, type SeriesSupport } from "./plant-facts.ts";

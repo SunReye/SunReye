@@ -1,5 +1,6 @@
 // What a live view needs beside the stream: the layout's strings, which series are estimated and
 // which have stored history.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- the core's own answers, read in place. */
 import type { Core, PvString } from "../api/core.ts";
 
 /** The layout's strings; none while it cannot be read. */
@@ -11,21 +12,32 @@ export async function layoutStrings(
   return layout !== null && "strings" in layout ? layout.strings : [];
 }
 
+/** By device id, its estimated series (ADR 17) and the series its profile publishes; none
+ * while capabilities cannot be read. */
+export interface SeriesSupport {
+  readonly estimated: Record<string, readonly string[]>;
+  readonly published: Record<string, readonly string[]>;
+}
+
+export async function seriesSupport(
+  core: Readonly<Pick<Core, "capabilities">>,
+): Promise<SeriesSupport> {
+  const caps = await core.capabilities().catch(() => null);
+  const devices = caps !== null && "devices" in caps ? Object.entries(caps.devices) : [];
+
+  const each = (of: (support: { estimated: string[]; series: string[] }) => string[]) =>
+    Object.fromEntries(
+      devices.flatMap(([d, support]) => (support === undefined ? [] : [[d, of(support)] as const])),
+    );
+
+  return { estimated: each((s) => s.estimated), published: each((s) => s.series) };
+}
+
 /** By device id, its estimated series (ADR 17); none while capabilities cannot be read. */
 export async function estimatedSeries(
   core: Readonly<Pick<Core, "capabilities">>,
 ): Promise<Record<string, readonly string[]>> {
-  const caps = await core.capabilities().catch(() => null);
-
-  return caps !== null && "devices" in caps
-    ? Object.fromEntries(
-        Object.keys(caps.devices).flatMap((d) => {
-          const support = caps.devices[d];
-
-          return support === undefined ? [] : [[d, support.estimated] as const];
-        }),
-      )
-    : {};
+  return (await seriesSupport(core)).estimated;
 }
 
 /** A stored series' first and last stored instant, in ms (ADR 22). */

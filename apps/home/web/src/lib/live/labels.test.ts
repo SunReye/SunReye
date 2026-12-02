@@ -21,7 +21,7 @@ const string = (id: number, name: string, input: number, modules: number): PvStr
 const at = (x: number): SceneObject["at"] => [x, 4, 1];
 
 /** Two 400 W modules in string 11, one in string 12, each at its scene id; the layout's ids are the
- * core's. */
+ * core's. Device 1 publishes no AC power. */
 const scene: Live3d = {
   strings: [string(11, "Süd", 1, 2), string(12, "West", 2, 1)],
   sceneStrings: { "21": 11, "22": 12 },
@@ -30,6 +30,8 @@ const scene: Live3d = {
     { id: 22, kind: "string", device: 1, at: at(8.5) },
   ],
   estimated: { "1": ["pv.string.power[12]"] },
+  // Its profile maps no `inverter.power`: the inverter's chip reads its PV power.
+  published: { "1": ["pv.string.power[11]", "pv.string.power[12]", "pv.power", "battery.power"] },
   values: {
     "1": {
       "pv.string.power[11]": 600,
@@ -179,8 +181,12 @@ test("a car place whose loadpoint reports no vehicle has no chip", () => {
 
 const inverter = (input: Live3d) => equipment(input).find(({ kind }) => kind === "inverter");
 
-test("an inverter's chip reads its AC power, as its sheet does, and its PV without one", () => {
+test("an inverter's chip reads its AC power where its profile maps it, as its sheet does, and its PV power only where it maps none", () => {
   const values = { ...scene.values, "1": { ...scene.values["1"], "inverter.power": 650 } };
-  expect(inverter({ ...scene, values })?.watts).toBe(650);
-  expect(inverter(scene)?.watts).toBe(700);
+  const mapped = { "1": ["pv.power", "inverter.power"] };
+
+  expect(inverter({ ...scene, values, published: mapped })?.watts).toBe(650);
+  // Mapped but not yet read: no chip, never the PV power in its place.
+  expect(inverter({ ...scene, published: mapped })).toBeUndefined();
+  expect(inverter({ ...scene, published: { "1": ["pv.power"] } })?.watts).toBe(700);
 });

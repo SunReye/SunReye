@@ -67,6 +67,8 @@ export interface Readings {
   readonly stale: ByDevice;
   /** Per device, the series that are estimates (ADR 17). */
   readonly estimated: Readonly<Record<string, readonly string[]>>;
+  /** Per device, the series its profile publishes; none before capabilities are read. */
+  readonly published?: Readonly<Record<string, readonly string[]>>;
   /** The clock ages are counted against, epoch ms. */
   readonly now: number;
   /** The Explore route of a device's series; null without stored history (ADR 22). */

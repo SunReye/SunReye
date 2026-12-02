@@ -10,12 +10,7 @@
   import * as Sheet from "#lib/components/ui/sheet/index.js";
   import { SPOT, TARIFF, type Core, type Live, type PvString } from "../api/core.ts";
   import { DrawerSheet } from "@sunreye/builder/controls";
-  import {
-    estimatedSeries,
-    layoutStrings,
-    storedSeries,
-    type Stored,
-  } from "../live/plant-facts.ts";
+  import { layoutStrings, seriesSupport, storedSeries, type Stored } from "../live/plant-facts.ts";
   import { RangeRoute, type Go } from "../range/route.svelte.ts";
   import { input } from "@sunreye/builder/controls";
   import DetailBody from "./DetailBody.svelte";
@@ -98,7 +93,7 @@
   const spec = $derived(figure(shown) ?? figure("production")!);
 
   let strings = $state.raw<readonly PvString[]>([]);
-  let estimated = $state.raw<Source["estimated"]>({});
+  let support = $state.raw<Pick<Source, "estimated" | "published">>({ estimated: {} });
 
   /** The topology's points, which viewers read too (ADR 9, 14). */
   let points = $state.raw<Source["points"]>([]);
@@ -116,7 +111,7 @@
 
     read = true;
     void layoutStrings(core).then((next) => (strings = next));
-    void estimatedSeries(core).then((next) => (estimated = next));
+    void seriesSupport(core).then((next) => (support = next));
     void core
       .topology()
       .then((next) => {
@@ -158,7 +153,7 @@
     strings,
     values,
     stale: live !== undefined && "devices" in live ? (live.stale ?? {}) : {},
-    estimated,
+    ...support,
     names: Object.fromEntries(names),
     points,
     now,
@@ -183,7 +178,7 @@
     {status}
     {day}
     spot={values[SPOT]}
-    input={{ core, route, strings, estimated }}
+    input={{ core, route, strings, estimated: support.estimated }}
     record={stored}
     {priced}
     {admin}

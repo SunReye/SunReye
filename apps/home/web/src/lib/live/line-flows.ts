@@ -102,18 +102,18 @@ export function plantThroughput(values: LiveFacts["values"]): number {
 }
 
 /** What the scene's tints and chips are made from: the layout's strings and the live values
- * alone, never a model's. */
+ * alone, never a model's; which series are estimates and which each profile publishes. */
 export function sceneFacts(
   layout: Pick<SceneLayout, "sceneStrings" | "strings">,
   live: Live | undefined,
-  estimated: Live3d["estimated"],
+  support: Pick<Live3d, "estimated" | "published">,
 ): Omit<Live3d, "objects"> {
   const values = live !== undefined && "devices" in live ? live.devices : {};
 
   return {
     strings: layout.strings,
     sceneStrings: layout.sceneStrings ?? {},
-    estimated,
+    ...support,
     values,
     ...(live !== undefined && "stale" in live && live.stale !== undefined && { stale: live.stale }),
   };
