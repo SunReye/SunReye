@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
-use sunreye_pv::{Horizon, InverterLimits, Location, Plan, Weather, clear_weather};
+use sunreye_pv::{
+    Horizon, InverterLimits, Location, MicroInverterInput, Plan, Weather, clear_weather,
+};
 
 use crate::checks;
 use crate::draft::Draft;
@@ -232,6 +234,18 @@ impl Engine {
                 max_input_voltage: None,
                 inputs: None,
             };
+        }
+        // A window from nothing to anything and no current limit: tracked as an input with none.
+        for micro in &mut plant.micro_inverters {
+            for input in &mut micro.kind.inputs {
+                *input = MicroInverterInput {
+                    mppt_min_voltage: 0.0,
+                    mppt_max_voltage: f64::INFINITY,
+                    start_voltage: 0.0,
+                    max_voltage: f64::INFINITY,
+                    max_current: f64::INFINITY,
+                };
+            }
         }
         let weather = clear_weather(unix, location);
         let results = self.compiled_from(&plant).at(location, &weather, horizon);
