@@ -372,10 +372,7 @@ impl SiteContext {
         };
         Ok(Site {
             opted_in: self.request_position().is_some(),
-            regions: sunreye_site::REGIONS
-                .iter()
-                .map(|region| region.name.to_owned())
-                .collect(),
+            regions: sunreye_site::region_names(),
             load,
             loaded_at: meta.map(|meta| {
                 crate::api::rfc3339(

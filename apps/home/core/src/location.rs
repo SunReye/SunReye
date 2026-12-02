@@ -271,10 +271,7 @@ fn in_a_region(location: Location) -> Result<(), Refused> {
         return Ok(());
     }
     Err(Refused {
-        regions: sunreye_site::REGIONS
-            .iter()
-            .map(|region| region.name.to_owned())
-            .collect(),
+        regions: sunreye_site::region_names(),
         ..Refused::from(NO_REGION)
     })
 }

@@ -49,6 +49,15 @@ impl Region {
     }
 }
 
+/// The names of the regions there are, for a refusal and for the site's status.
+#[must_use]
+pub fn region_names() -> Vec<String> {
+    REGIONS
+        .iter()
+        .map(|region| region.name.to_owned())
+        .collect()
+}
+
 /// The region that covers the position, if any.
 #[must_use]
 pub fn region_at(latitude: f64, longitude: f64) -> Option<&'static Region> {
@@ -73,6 +82,11 @@ fn inside(ring: &[(f64, f64)], latitude: f64, longitude: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_region_names_are_the_lists() {
+        assert_eq!(region_names(), ["Hessen"]);
+    }
 
     #[test]
     fn each_region_names_its_aerial_images_credit_line_and_licence() {
