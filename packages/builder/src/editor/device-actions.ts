@@ -68,6 +68,16 @@ function typeUnder(
   );
 }
 
+/** What attaches the type `id`, an element of kind `held`, as a device of `kind`; none for an
+ * element that is no type of that kind. */
+function attachOf(kind: DeviceKind, held: string, id: Id): DeviceAttach | undefined {
+  if (kind === "optimizer" && held === "optimizerType") return `optimizer.attach.${id}`;
+
+  return kind === "microInverter" && held === "microInverterType"
+    ? `microInverter.attach.${id}`
+    : undefined;
+}
+
 /** The types of `kind` the document carries, as menu items; the one every module of `modules` is
  * under is ticked. */
 function typesOf(
@@ -78,18 +88,12 @@ function typesOf(
   const current = typeUnder(engine, kind, modules);
 
   return picks.known.elements.flatMap(({ id, kind: held, name = "" }): MenuType[] => {
-    const attach: DeviceAttach | undefined =
-      (kind === "optimizer" && held === "optimizerType" && `optimizer.attach.${id}`) ||
-      (kind === "microInverter" && held === "microInverterType" && `microInverter.attach.${id}`) ||
-      undefined;
+    const action = attachOf(kind, held, id);
+    const ticked = current.length > 0 && current.every((type) => type === id);
 
-    if (attach === undefined) return [];
+    if (action === undefined) return [];
 
-    return [
-      current.length > 0 && current.every((type) => type === id)
-        ? { action: attach, name, ticked: true }
-        : { action: attach, name },
-    ];
+    return [ticked ? { action, name, ticked } : { action, name }];
   });
 }
 

@@ -34,17 +34,37 @@
   const Icon = $derived(iconOf(action));
   const key = $derived(keyOf(action));
   const ticked = $derived(current || item.ticked === true);
+  const lit = $derived(item.enter === true);
+  const destructive = $derived(action === "delete" || action === "clearFace");
 </script>
 
+{#snippet leading()}
+  <span class="flex size-4 shrink-0 items-center justify-center">
+    {#if Icon !== undefined}
+      <Icon class="size-[15px] opacity-75" />
+    {/if}
+  </span>
+{/snippet}
+
+{#snippet trailing()}
+  {#if ticked}
+    <Check data-slot="tick" class="size-3.5" aria-label={m.editor_menu_current()} />
+  {:else if key !== undefined}
+    <ContextMenu.Shortcut class="font-mono text-[10.5px] tracking-normal">
+      {key}
+    </ContextMenu.Shortcut>
+  {/if}
+{/snippet}
+
 <ContextMenu.Item
-  variant={action === "delete" || action === "clearFace" ? "destructive" : "default"}
+  variant={destructive ? "destructive" : "default"}
   disabled={why !== undefined}
   aria-current={ticked ? "true" : undefined}
-  data-enter={item.enter === true ? "" : undefined}
+  data-enter={lit ? "" : undefined}
   class={[
     "min-h-7 flex-wrap gap-x-2 gap-y-0 px-2 py-0.5 text-[12.5px] touch:min-h-10.5",
     // The action Enter takes, in a mode's own menu.
-    item.enter === true && "bg-accent",
+    lit && "bg-accent",
   ]}
   onSelect={(event) => {
     // The controller closes the menu where the step is taken; a refused one leaves it open.
@@ -53,20 +73,10 @@
   }}
 >
   {#if !plain}
-    <span class="flex size-4 shrink-0 items-center justify-center">
-      {#if Icon !== undefined}
-        <Icon class="size-[15px] opacity-75" />
-      {/if}
-    </span>
+    {@render leading()}
   {/if}
   <span class={["flex-1", ticked && "font-semibold"]}>{label}</span>
-  {#if ticked}
-    <Check data-slot="tick" class="size-3.5" aria-label={m.editor_menu_current()} />
-  {:else if key !== undefined}
-    <ContextMenu.Shortcut class="font-mono text-[10.5px] tracking-normal">
-      {key}
-    </ContextMenu.Shortcut>
-  {/if}
+  {@render trailing()}
   {#if why !== undefined}
     <!-- Cannot be done here: it says why instead of being chosen. -->
     <span class="basis-full pl-6 text-[10.5px] leading-tight text-muted-foreground">

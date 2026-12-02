@@ -13,8 +13,6 @@ import { Made } from "./made.ts";
 import { inspectedOf, outlinedIn, readOf, spotsOf } from "./picking.ts";
 import type { Engines, Inspected, Outline, Picking } from "./picking.ts";
 
-type Lazily<T> = () => readonly T[];
-
 export class Picks {
   readonly #engine: Engines;
   readonly #filters: readonly Filter[];
@@ -89,7 +87,7 @@ export class Picks {
 
   /** A right click along `ray` at `at`: selects what it is on unless it or its rack field is
    * selected, keeps a wall's spot, and opens the menu of the verbs `modes` offer, then `more`. */
-  menu(ray: Ray, at: Pixel, modes: Lazily<Mode>, more: Lazily<Item>): void {
+  menu(ray: Ray, at: Pixel, modes: () => readonly Mode[], more: () => readonly Item[]): void {
     const hit = this.#struck(ray);
     const picked = hit && this.across.pick(this.#filter, hit, false);
 
@@ -149,7 +147,6 @@ export class Picks {
   }
 
   /** Properties: the selection, for the inspector. */
-  // fallow-ignore-next-line unused-class-member -- reached by the surfaces through `Pick<Picks>`.
   inspect(): void {
     this.#menu = undefined;
     this.#properties = this.#selection.map(({ id }) => id);

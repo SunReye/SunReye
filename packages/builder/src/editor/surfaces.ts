@@ -70,6 +70,17 @@ export interface Surfacing extends Opened {
   readonly middle: () => readonly [number, number] | undefined;
 }
 
+/** What the scene opened on, told to the picks; none for an empty scene. */
+function opened({ engine, document, picks }: Readonly<Surfacing>): Answer | undefined {
+  const loaded = document === undefined ? undefined : engine.load(document);
+
+  if (loaded !== undefined && "refused" in loaded) throw new Error(loaded.refused.code);
+
+  if (loaded !== undefined) picks.answered(loaded);
+
+  return loaded;
+}
+
 export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
@@ -93,13 +104,8 @@ export class Surfaces {
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
    * code: nothing is edited over a layout that cannot be shown. */
   constructor(reach: Readonly<Surfacing>) {
-    const { engine, document, picks } = reach;
-
-    const loaded = document === undefined ? undefined : engine.load(document);
-
-    if (loaded !== undefined && "refused" in loaded) throw new Error(loaded.refused.code);
-
-    if (loaded !== undefined) picks.answered(loaded);
+    const { engine, picks } = reach;
+    const loaded = opened(reach);
 
     this.#reach = reach;
 
