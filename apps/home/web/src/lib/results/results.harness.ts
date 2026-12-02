@@ -4,14 +4,14 @@
 import type { Engine, Maps, Refused } from "../../../../../../packages/scene/index.d.ts";
 import {
   Results,
-  type Clock,
+  type Timers,
   type State,
 } from "../../../../../../packages/builder/src/entries/results.ts";
 import type { Channel } from "../../../../../../packages/builder/src/results/pool.ts";
 import type { Layers, Store } from "../../../../../../packages/builder/src/results/store.ts";
 import type { FromWorker } from "../../../../../../packages/builder/src/results/protocol.ts";
 import { Gate, local } from "./local.harness.ts";
-import { applied, house as houseOn, NOON, RUN } from "./house.harness.ts";
+import { applied, houseOn, NOON, RUN } from "./house.harness.ts";
 
 export { applied, NOON, RUN };
 
@@ -29,7 +29,7 @@ const { exports } = await WebAssembly.instantiate(module);
 export const house = (): Engine => houseOn(exports);
 
 /** Time that passes only when the test says. */
-export class FakeClock implements Clock {
+export class FakeClock implements Timers {
   #now = 0;
   #timers: { at: number; run: () => void }[] = [];
 

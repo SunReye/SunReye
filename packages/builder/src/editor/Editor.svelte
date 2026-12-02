@@ -91,15 +91,18 @@
   const canvases = $derived(Object.keys(LAYOUTS[cameras]));
 
   /** The controller, once its canvases are there, and the view state it last published. */
-  let editor = $state.raw<Editor>();
+  let editor: Editor | undefined;
   let view = $state.raw<View>();
+
+  /** The controller's results, once it is there: they take the host's run. */
+  let following = $state.raw<Editor["results"]>();
 
   // The results take the host's run once both are there, and each new one after.
   $effect(() => {
-    const [current, asked] = [editor, run];
+    const [current, asked] = [following, run];
 
     // Untracked: the run tells every listener, whose callbacks read and write the view state.
-    if (asked !== undefined) untrack(() => current?.results?.run(asked));
+    if (asked !== undefined) untrack(() => current?.run(asked));
   });
 
   /** The canvas last pressed: the menu and the box show over it. */
@@ -174,6 +177,7 @@
     });
 
     editor = made;
+    following = made.results;
     view = made.view;
     // Templates and a draft to restore are the inspector's body: a sheet starts pulled up for them.
     open = made.view.templates || made.view.restore;

@@ -11,13 +11,13 @@ import { fetchWasm } from "@sunreye/builder/editor";
 import type { YearResults } from "@sunreye/scene";
 import EditorErtrag from "../../../../../../packages/builder/src/editor/EditorErtrag.svelte";
 import { noteContext } from "../../../../../../packages/builder/src/editor/ertrag-note.ts";
-import { house, RUN } from "../results/house.harness.ts";
+import { houseOn, RUN } from "../results/house.harness.ts";
 
 const wasm = await fetchWasm();
 
 /** The house's year: two modules on micro-inverters 19 and 20, a third unwired. */
 function year(): YearResults {
-  const ran = house(wasm).year(RUN);
+  const ran = houseOn(wasm).year(RUN);
 
   if ("refused" in ran) throw new TypeError(ran.refused.code);
 

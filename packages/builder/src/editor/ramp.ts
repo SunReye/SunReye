@@ -2,7 +2,7 @@
 // brighter on every view that colours by a value, the modules' loss and the irradiance map alike.
 // Inferno's stops from its dark end on, sRGB 0 to 1; no brand blue (DESIGN.md).
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
 const STOPS: readonly Rgb[] = [
   [0.196, 0.039, 0.369],

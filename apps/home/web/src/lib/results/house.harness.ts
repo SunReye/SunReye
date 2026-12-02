@@ -56,7 +56,7 @@ export const applied = (engine: Readonly<Engine>, operation: Operation): Answer 
 };
 
 /** A Satteldach with three modules, the first two on micro-inverters wired into one circuit: the page's engine. */
-export function house(exports: Readonly<WebAssembly.Exports>): Engine {
+export function houseOn(exports: Readonly<WebAssembly.Exports>): Engine {
   const engine = openEngine(exports);
 
   const steps: readonly Operation[] = [

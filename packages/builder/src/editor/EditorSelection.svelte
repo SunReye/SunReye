@@ -11,7 +11,6 @@
   import EditorModules from "./EditorModules.svelte";
   import EditorDevice from "./EditorDevice.svelte";
   import EditorEquipmentPage from "./EditorEquipmentPage.svelte";
-  import EditorErtragModule from "./EditorErtragModule.svelte";
 
   let {
     view,
@@ -35,35 +34,28 @@
   const device = $derived(equipment?.device);
 </script>
 
-{#if view.level === "ertrag"}
-  <!-- It edits nothing: a module's numbers alone; a face's are the map's (#1001). -->
-  {#if one?.kind === "module"}
-    <EditorErtragModule id={one.id} year={view.results?.year} />
+<EditorFields
+  inspected={view.inspected}
+  measured={view.measured}
+  refused={view.refused}
+  {onenter}
+/>
+{#if equipment !== undefined}
+  {#if device !== undefined}
+    <EditorEquipmentPage {device} plant={view.plant} {onact} />
   {/if}
-{:else}
-  <EditorFields
-    inspected={view.inspected}
-    measured={view.measured}
-    refused={view.refused}
+{:else if one?.kind === "optimizer" || one?.kind === "microInverter"}
+  <EditorDevice {one} devices={view.devices.one} {onenter} {onact} />
+{:else if one !== undefined}
+  <EditorModules
+    {one}
+    types={view.types}
+    fill={view.fill}
+    laying={view.laying}
+    restring={view.restring}
+    lies={view.lies}
+    devices={view.devices.one}
     {onenter}
+    {onact}
   />
-  {#if equipment !== undefined}
-    {#if device !== undefined}
-      <EditorEquipmentPage {device} plant={view.plant} {onact} />
-    {/if}
-  {:else if one?.kind === "optimizer" || one?.kind === "microInverter"}
-    <EditorDevice {one} devices={view.devices.one} {onenter} {onact} />
-  {:else if one !== undefined}
-    <EditorModules
-      {one}
-      types={view.types}
-      fill={view.fill}
-      laying={view.laying}
-      restring={view.restring}
-      lies={view.lies}
-      devices={view.devices.one}
-      {onenter}
-      {onact}
-    />
-  {/if}
 {/if}

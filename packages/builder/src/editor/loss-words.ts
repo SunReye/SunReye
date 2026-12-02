@@ -20,12 +20,12 @@ const LOSS_NAMES: Readonly<Record<LossId, () => string>> = {
   ac_cable: m.editor_loss_ac_cable,
 };
 
-/** The loss ids in the order a chain applies them. */
-export const LOSS_ORDER: readonly LossId[] = Object.keys(LOSS_NAMES).filter((id) => isLossId(id));
-
-export function isLossId(id: string): id is LossId {
+function isLossId(id: string): id is LossId {
   return Object.hasOwn(LOSS_NAMES, id);
 }
+
+/** The loss ids in the order a chain applies them. */
+export const LOSS_ORDER: readonly LossId[] = Object.keys(LOSS_NAMES).filter((id) => isLossId(id));
 
 /** The name of the loss `id`; an id this build does not know reads as itself. */
 export const lossName = (id: string): string => (isLossId(id) ? LOSS_NAMES[id]() : id);

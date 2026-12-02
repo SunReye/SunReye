@@ -9,12 +9,12 @@ import { render } from "vitest-browser-svelte";
 import { fetchWasm } from "@sunreye/builder/editor";
 import type { YearResults } from "@sunreye/scene";
 import EditorErtragModule from "../../../../../../packages/builder/src/editor/EditorErtragModule.svelte";
-import { house, RUN } from "../results/house.harness.ts";
+import { houseOn, RUN } from "../results/house.harness.ts";
 
 const wasm = await fetchWasm();
 
 function year(): YearResults {
-  const ran = house(wasm).year(RUN);
+  const ran = houseOn(wasm).year(RUN);
 
   if ("refused" in ran) throw new TypeError(ran.refused.code);
 

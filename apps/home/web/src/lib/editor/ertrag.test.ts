@@ -66,6 +66,26 @@ test("in Select the Ertrag level edits nothing: no Delete, no typed value, no mo
   expect(named(calls).filter((name) => !["elements", "read", "pick"].includes(name))).toEqual([]);
 });
 
+test("in Select the Ertrag level starts no template and adds nothing", () => {
+  const empty = bench();
+
+  empty.editor.act("level.ertrag");
+  empty.calls.length = 0;
+  empty.editor.act("template.detachedHouse");
+
+  expect(empty.editor.view.templates).toBe(false);
+
+  const built = bench(scene(house()));
+
+  built.editor.act("level.ertrag");
+  // The south face, 11, picked alone: elsewhere Fill face would lay its modules.
+  built.editor.select(11);
+  built.calls.length = 0;
+  built.editor.act("fillFace");
+
+  expect(named([...empty.calls, ...built.calls]).filter((name) => name === "apply")).toEqual([]);
+});
+
 test("in Select the results follow the scene: a year once edits pause, stale after a step", async () => {
   const { editor, idle, clock } = benched();
 

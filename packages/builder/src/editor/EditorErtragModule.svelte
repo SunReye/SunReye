@@ -6,12 +6,12 @@
 -->
 <script lang="ts">
   import type { Id, YearResults } from "@sunreye/scene";
-  import type { Shown } from "../results/service.ts";
+  import type { Answered } from "../results/service.ts";
   import { m } from "../paraglide/messages.js";
   import { LOSS_ORDER, lossName } from "./loss-words.ts";
   import { energyText, shareText } from "./numbers.ts";
 
-  let { id, year }: { id: Id; year: Shown<YearResults> | undefined } = $props();
+  let { id, year }: { id: Id; year: Answered<YearResults> | undefined } = $props();
 
   const module = $derived(
     year === undefined || "refused" in year.answer

@@ -16,7 +16,9 @@ export type Ertrag =
   | { readonly viewer: true };
 
 /** What of the core's typical year a run reads. */
-type Read = Pick<TypicalYear, "latitude" | "longitude"> & { readonly weather: YearRun["weather"] };
+export type Read = Pick<TypicalYear, "latitude" | "longitude"> & {
+  readonly weather: YearRun["weather"];
+};
 
 /** Where the plant's location is set. */
 const LOCATION = "#/settings?group=plant";

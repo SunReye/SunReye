@@ -14,7 +14,7 @@
   import EditorLevels from "./EditorLevels.svelte";
   import EditorLevel from "./EditorLevel.svelte";
   import EditorReady from "./EditorReady.svelte";
-  import EditorSelection from "./EditorSelection.svelte";
+  import EditorInspected from "./EditorInspected.svelte";
   import EditorRoofAdds from "./EditorRoofAdds.svelte";
   import EditorStart from "./EditorStart.svelte";
 
@@ -61,7 +61,7 @@
     <EditorStart {view} {onact} />
   {/if}
   {#if selected}
-    <EditorSelection {view} {onact} {onenter} />
+    <EditorInspected {view} {onact} {onenter} />
   {:else if view.level !== undefined}
     <EditorLevel {view} {onact} {onenter} {onselect} />
   {:else if drillable}

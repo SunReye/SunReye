@@ -35,6 +35,10 @@
       CLOCK.after,
     ),
   );
+
+  const run = $derived(ertrag !== undefined && "run" in ertrag ? ertrag.run : undefined);
+  const note = $derived(ertrag !== undefined && "note" in ertrag ? ertrag.note : undefined);
+  const mapNote = $derived(ertrag !== undefined && "map" in ertrag ? ertrag.map : undefined);
 </script>
 
 {#await opening}
@@ -43,9 +47,9 @@
   <Editor
     {wasm}
     {results}
-    run={ertrag !== undefined && "run" in ertrag ? ertrag.run : undefined}
-    note={ertrag !== undefined && "note" in ertrag ? ertrag.note : undefined}
-    mapNote={ertrag !== undefined && "map" in ertrag ? ertrag.map : undefined}
+    {run}
+    {note}
+    {mapNote}
     {store}
     {garage}
     {library}
