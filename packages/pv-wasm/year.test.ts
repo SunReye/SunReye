@@ -1,8 +1,8 @@
 // A year's run through the engine handle, raw (ADR 37, #994): the smoke test's WASM half. The
 // fixture holds what the native build answers for the house its steps build
-// (`crates/pv-wasm/src/engine.rs` holds the native build to it to the bit), so the two builds
-// agree: to a relative 1e-8, as wasm32's `sin`, `exp` and `powf` are not glibc's to the last bit
-// (4.9e-9 at most when written).
+// (`crates/pv-wasm/src/engine.rs` holds the native build to it: to the bit unoptimised, to a
+// relative 1e-8 optimised), so the two builds agree: to a relative 1e-8, as wasm32's `sin`, `exp`
+// and `powf` are not glibc's to the last bit (4.9e-9 at most when written).
 
 import { expect, test } from "bun:test";
 import fixture from "./fixtures/year.json";
