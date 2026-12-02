@@ -4,7 +4,7 @@
 
 use super::fixtures::{MODULE, rows};
 use super::rig::{
-    Rig, RigInput, RigInverter, RigModule, RigString, RigViews, estimate, estimate_with,
+    Rig, RigInput, RigInverter, RigModule, RigString, RigViews, estimate, estimate_under_views,
 };
 use crate::string::EXACT;
 use crate::{
@@ -84,7 +84,7 @@ fn views(layout: &Rig) -> RigViews {
 }
 
 fn watts(layout: &Rig, weather: &Weather) -> f64 {
-    estimate_with(layout, &views(layout), weather).inverters[0].power
+    estimate_under_views(layout, &views(layout), weather).inverters[0].power
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn rows_of_a_rack_field_take_each_others_diffuse_light() {
     let least = |string| views.of(string).iter().copied().fold(1.0, f64::min);
     let most = |string| views.of(string).iter().copied().fold(0.0, f64::max);
 
-    let strings = estimate_with(&field, &views, &overcast(150.0)).inverters[0].inputs[0]
+    let strings = estimate_under_views(&field, &views, &overcast(150.0)).inverters[0].inputs[0]
         .strings
         .clone();
 
@@ -238,7 +238,7 @@ fn substrings_that_see_nearly_as_much_sky_share_a_circuit_and_keep_their_strings
     let field = rack_field(3.5);
     let views = views(&field);
     let strings = |weather: &Weather| {
-        estimate_with(&field, &views, weather).inverters[0].inputs[0]
+        estimate_under_views(&field, &views, weather).inverters[0].inputs[0]
             .strings
             .clone()
     };
@@ -325,7 +325,7 @@ fn a_horizon_alone_reaches_the_circuit_unrounded() {
     let views = RigViews::new(&open, Some(&horizon));
     let view = views.of(0)[0];
 
-    let under = estimate_with(&open, &views, &overcast(60.0)).inverters[0].power;
+    let under = estimate_under_views(&open, &views, &overcast(60.0)).inverters[0].power;
     let scaled = watts(&open, &overcast(60.0 * view));
 
     assert!(

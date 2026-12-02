@@ -370,6 +370,6 @@ impl RigViews {
 }
 
 /// `rig`'s estimate under the horizon `views` were laid under.
-pub fn estimate_with(rig: &Rig, views: &RigViews, weather: &Weather) -> Estimate {
+pub fn estimate_under_views(rig: &Rig, views: &RigViews, weather: &Weather) -> Estimate {
     estimate_under(rig, views.horizon.as_ref(), weather)
 }
