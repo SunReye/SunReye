@@ -34,7 +34,7 @@ fn a_fresh_engine_handed_the_kept_layers_computes_nothing_afresh_and_answers_the
     assert!(second.keep(&first.kept_table(), &first.kept_years()));
     let again = year(&mut second, &june());
 
-    assert_eq!(again.ran, crate::results::Ran::default());
+    assert_eq!(again.ran, crate::results::RecomputedIds::default());
     assert!(!again.traced);
     assert_eq!(bytes(&again), bytes(&answered));
 }

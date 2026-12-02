@@ -16,7 +16,7 @@ export interface Channel {
 
 /** A year's run of the parts' months, or why the engine refused it, or none where a newer run
  * stopped it. */
-export type Ran =
+export type PoolOutcome =
   | { readonly parts: readonly YearPart[] }
   | Refused
   | { readonly failed: string }
@@ -44,7 +44,7 @@ interface Running {
   waiting: number;
   refused?: Refused;
   failed?: string;
-  readonly done: (ran?: Ran) => void;
+  readonly done: (ran?: PoolOutcome) => void;
 }
 
 export class Pool {
@@ -98,7 +98,7 @@ export class Pool {
   /** A year's run over every month, `runs` its text cut by month (`cut`) and `lit` its weather:
    * each Worker's share, each month a part, and each Worker sent its own months' texts alone,
    * where they changed. A run before it stops between months and answers none. */
-  year(runs: readonly string[], lit: Lit): Promise<Ran> {
+  year(runs: readonly string[], lit: Lit): Promise<PoolOutcome> {
     this.#latest += 1;
 
     const generation = this.#latest;
@@ -106,7 +106,7 @@ export class Pool {
 
     this.#running?.done();
 
-    const { promise, resolve } = Promise.withResolvers<Ran>();
+    const { promise, resolve } = Promise.withResolvers<PoolOutcome>();
 
     this.#running = { generation, parts: [], waiting: this.#channels.length, done: resolve };
 
@@ -274,7 +274,7 @@ function tally(running: Running, message: FromWorker): void {
 }
 
 /** What a run whose Workers are all done answers: a failure first, then a refusal. */
-function ranOf({ failed, refused, parts }: Running): Ran {
+function ranOf({ failed, refused, parts }: Running): PoolOutcome {
   if (failed !== undefined) return { failed };
 
   return refused ?? { parts };

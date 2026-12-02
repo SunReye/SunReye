@@ -119,19 +119,19 @@ pub struct YearResults {
     /// What the run computed afresh rather than kept from the engine's last (ADR 37). Not part of
     /// the answer across the WASM boundary.
     #[serde(skip)]
-    pub ran: Ran,
+    pub ran: RecomputedIds,
 }
 
 /// What a year's run computed afresh: each input by its inverter's device and its number, each
 /// micro-inverter by its id, and each module whose shading it traced again by its id.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Ran {
+pub struct RecomputedIds {
     pub inputs: Vec<(u32, u32)>,
     pub micro_inverters: Vec<Id>,
     pub traced: Vec<Id>,
 }
 
-impl Ran {
+impl RecomputedIds {
     /// What `year` computed afresh, under `scene`'s ids, each inverter by its `device`.
     fn of(scene: &Scene, year: &PlantYear, device: &dyn Fn(usize) -> u32) -> Self {
         let (ids, modules) = (plant::micro_inverter_ids(scene), plant::module_ids(scene));
@@ -479,7 +479,7 @@ impl YearResults {
             modules: ModuleYear::all(scene, year),
             years: warranty.map(|lifetime| lifetime.yields(&year.chain)),
             traced: year.traced,
-            ran: Ran::of(scene, year, &device),
+            ran: RecomputedIds::of(scene, year, &device),
         }
     }
 }

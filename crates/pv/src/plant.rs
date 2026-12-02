@@ -323,13 +323,13 @@ pub struct PlantYear {
     /// since the plan's table was last traced.
     pub traced: bool,
     /// What this run computed afresh rather than kept from the last (ADR 37).
-    pub ran: Ran,
+    pub ran: Recomputed,
 }
 
 /// What a year's run computed afresh: each input by its place among [`PlantYear`]'s, each
 /// micro-inverter by the plant's, and each module whose shading it traced again by the plant's.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Ran {
+pub struct Recomputed {
     pub inputs: Vec<usize>,
     pub micro_inverters: Vec<usize>,
     pub traced: Vec<usize>,
@@ -690,8 +690,8 @@ impl Plan {
     }
 
     /// The units computed afresh, `kinds`, as the plant places them.
-    fn ran(&self, kinds: &[UnitKind]) -> Ran {
-        let mut ran = Ran::default();
+    fn ran(&self, kinds: &[UnitKind]) -> Recomputed {
+        let mut ran = Recomputed::default();
         for kind in kinds {
             match *kind {
                 UnitKind::Input(input) => ran.inputs.push(input),
@@ -744,7 +744,7 @@ impl Plan {
             ac_circuits: ran.ac_circuits,
             modules,
             traced,
-            ran: Ran::default(),
+            ran: Recomputed::default(),
         }
     }
 

@@ -195,7 +195,7 @@ function mapsDrawn(renderers: readonly Renderer[], sight: Sight): () => void {
 }
 
 /** What the editor keeps in the browser: its draft, and the views. */
-function kepts(draft: string, kept: string): Pick<Opening, "drafts" | "views"> {
+function browserKept(draft: string, kept: string): Pick<Opening, "drafts" | "views"> {
   return {
     drafts: {
       read: () => read(draft),
@@ -267,7 +267,7 @@ export function mounted(
     engine,
     clock: { now: () => Date.now(), idle: idler(() => !stopped) },
     motion: () => motion.tier,
-    ...kepts(draft, kept),
+    ...browserKept(draft, kept),
     canvases: layout,
   });
 
