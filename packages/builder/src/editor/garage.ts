@@ -1,7 +1,7 @@
 // What the host lends a car place's inspector (ADR 35 *Car places*, *Car body*): the plant's EVCC
 // loadpoints to link one to, and the core's upload that names a body by its SHA-256. The engine
 // checks neither: a place may name a device that is gone.
-import { createContext } from "svelte";
+import { createContext, type Snippet } from "svelte";
 
 /** One of the plant's EVCC loadpoint devices: the core's device id and its name. */
 export interface Loadpoint {
@@ -20,3 +20,7 @@ export interface Garage {
 /** The garage of the editor a car place's inspector is in, read as it shows; none where the host
  * lends none. */
 export const [garageOf, lendGarage] = createContext<() => Garage | undefined>();
+
+/** What the host shows first on the Surroundings level's page (ADR 33): Home's site action. The
+ * editor lends it, so it is read as it is now. */
+export const [surroundingsOf, lendSurroundings] = createContext<() => Snippet | undefined>();

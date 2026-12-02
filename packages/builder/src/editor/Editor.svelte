@@ -6,7 +6,7 @@
   to the controller, and everything shown is its view state.
 -->
 <script lang="ts">
-  import { untrack, type ComponentProps } from "svelte";
+  import { untrack, type ComponentProps, type Snippet } from "svelte";
   import { BUILDER_SIZE } from "./size.ts";
   import type { Action, Editor, Entry, Look, Opening, Run, Timed, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
@@ -15,7 +15,7 @@
   import EditorZones from "./EditorZones.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
   import { mounted, showsMaps } from "./canvases.ts";
-  import { lendGarage, type Garage } from "./garage.ts";
+  import { lendGarage, lendSurroundings, type Garage } from "./garage.ts";
 
   type ZonesProps = ComponentProps<typeof EditorZones>;
 
@@ -38,6 +38,7 @@
     results,
     run,
     note,
+    surroundings,
   }: {
     /** The engine's WASM artifact, instantiated (`fetchWasm`). */
     wasm: WebAssembly.Exports;
@@ -78,10 +79,14 @@
     run?: Run | undefined;
     /** Why there is no run yet, in the host's words: the Ertrag level shows it. */
     note?: string | undefined;
+    /** What the host shows first on the Surroundings level's page: Home's site action (ADR 33). */
+    surroundings?: Snippet;
   } = $props();
 
   // A car place's inspector reads it where it shows.
   lendGarage(() => garage);
+
+  lendSurroundings(() => surroundings);
 
   /** The fixed zones along a canvas's sides (ADR 35 *Zones*): the bars across its top, the mode
    * rail down its left, and a sheet's peek along its foot. Taken once, as the canvases are. */

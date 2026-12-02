@@ -55,6 +55,7 @@ const TEXTS: Readonly<Record<Code, Text>> = {
   "investment.value": m.problem_investment_value,
   "location.none": m.problem_location_none,
   "location.value": m.problem_location_value,
+  "site.no-region": m.problem_site_no_region,
   "typical-year.pending": m.problem_typical_year_pending,
   "typical-year.archive": m.problem_typical_year_archive,
   "car.size": m.problem_car_size,

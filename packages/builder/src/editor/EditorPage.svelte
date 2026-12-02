@@ -80,6 +80,6 @@
     <EditorReady kind="roof" {onact} />
   {/if}
   {#if surroundings}
-    <EditorGround {onact} />
+    <EditorGround {onact} host />
   {/if}
 </div>
