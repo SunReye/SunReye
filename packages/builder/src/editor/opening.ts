@@ -2,6 +2,7 @@
 // and canvases, the stored document and where the browser keeps the last views.
 import type { Datasheet, Engine, MicroInverterType, OptimizerType } from "@sunreye/scene";
 import type { Options } from "../results/service.ts";
+import type { StoredCorrection } from "./corrected.ts";
 import type { Drafts } from "./draft.ts";
 import type { PlantDevice } from "./equipment-adding.ts";
 import type { Filter } from "./filter.ts";
@@ -57,6 +58,9 @@ export interface Opening {
   readonly zone?: string;
   /** Each string's stored production on a day, which the time slider shows (ADR 35). */
   readonly production?: Production;
+  /** Each MPPT input's learned correction as the core stores it: the Strings group shows it
+   * beside the input's strings (ADR 17). None where the host reads none. */
+  readonly corrections?: readonly StoredCorrection[];
   /** The motion tier the time slider plays at (ADR 21); full where none is given. */
   readonly motion?: () => Tier;
 }

@@ -13,6 +13,8 @@ import { equipped, type PlantDevice } from "./equipment-rows.ts";
 import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
 
+export type { Strings } from "./stringing.ts";
+
 export { typesOf, type Inverter, type Wiring } from "./strings.ts";
 
 export type { DevicesShown } from "./devices.ts";

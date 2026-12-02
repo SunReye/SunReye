@@ -6,6 +6,7 @@
 import type { Check, Element, Engine, Id, ProfileLimits, StringValues } from "@sunreye/scene";
 import { distinct } from "./check-words.ts";
 import { circuitsOf, type Circuits } from "./circuits.ts";
+import type { Correction } from "./corrected.ts";
 import { autoTargetsOf, type FaceCount } from "./face-counts.ts";
 import { readKinds } from "./read-kinds.ts";
 import { tintOf } from "./tints.ts";
@@ -38,6 +39,8 @@ export interface InputRow {
   readonly strings: readonly StringRow[];
   /** The limits its strings in parallel are over together; none where they are over none. */
   readonly checks?: readonly Check[];
+  /** Its learned correction now, as the host stores it; none where it stores none (#1003). */
+  readonly correction?: Correction;
 }
 
 export interface InverterRow {

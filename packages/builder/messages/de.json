@@ -378,6 +378,8 @@
   "editor_strings": "Strings",
   "editor_strings_add": "String hinzufügen",
   "editor_strings_input": "Eingang {input}",
+  "editor_strings_correction": "Korrektur × {factor}",
+  "editor_strings_recent": "30 Tage: {measured} von {modelled} kWh",
   "editor_strings_input_empty": "Kein String",
   "editor_strings_on_no_input": "Ohne Eingang",
   "editor_label_place": "Nr. {place} von {of}",
