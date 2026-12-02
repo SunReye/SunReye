@@ -184,8 +184,11 @@ fn after(mut engine: Engine, run: &YearRun) -> Result<Engine, String> {
 /// `run` with string 67's DC cable `length` metres of 4 mm² copper.
 fn cabled(run: &Value, length: f64) -> Value {
     let mut cabled = run.clone();
+    let copper = json!({"dc": {"67": {"length": length, "crossSection": 4.0}}});
 
-    cabled["cables"] = json!({"dc": {"67": {"length": length, "crossSection": 4.0}}});
+    if let Some(fields) = cabled.as_object_mut() {
+        fields.insert("cables".to_owned(), copper);
+    }
 
     cabled
 }
@@ -197,56 +200,70 @@ fn year_rows(clear: &Value, dull: &Value) -> Result<(), String> {
     let parse = |run: &Value| -> Result<YearRun, String> {
         serde_json::from_value(run.clone()).map_err(|error| error.to_string())
     };
-    let (clear, dull, short, long) = (
-        parse(clear)?,
-        parse(dull)?,
-        parse(&cabled(clear, 30.0))?,
-        parse(&cabled(clear, 60.0))?,
-    );
-    let kept = |run: &YearRun| after(plant()?, run);
-    let moved = |id: u64, by: [f64; 2]| {
-        let step = json!({"op": "move", "ids": [id], "offset": by});
-        applied(after(plant()?, &clear)?, &step)
-    };
+    let (clear_run, dull_run) = (parse(clear)?, parse(dull)?);
 
     row(
         "year: nothing kept",
-        timed(plant, |engine| ran(engine, &clear))?,
+        timed(plant, |engine| ran(engine, &clear_run))?,
     );
     row(
         "year: table kept",
-        timed(|| kept(&dull), |engine| ran(engine, &clear))?,
+        timed(
+            || after(plant()?, &dull_run),
+            |engine| ran(engine, &clear_run),
+        )?,
     );
     row(
         "year: table kept, overcast",
-        timed(|| kept(&clear), |engine| ran(engine, &dull))?,
+        timed(
+            || after(plant()?, &clear_run),
+            |engine| ran(engine, &dull_run),
+        )?,
     );
     row(
         "year: table kept, no limits",
-        timed(|| after(unlimited()?, &dull), |engine| ran(engine, &clear))?,
+        timed(
+            || after(unlimited()?, &dull_run),
+            |engine| ran(engine, &clear_run),
+        )?,
     );
+    edit_rows(
+        &clear_run,
+        (&parse(&cabled(clear, 30.0))?, &parse(&cabled(clear, 60.0))?),
+    )
+}
+
+/// Each "after" row: the clear year after an answer to it and one edit, and a longer DC cable's
+/// year after a shorter one's.
+fn edit_rows(clear: &YearRun, (short, long): (&YearRun, &YearRun)) -> Result<(), String> {
+    let kept = || after(plant()?, clear);
+    let moved = |id: u64, by: [f64; 2]| {
+        let step = json!({"op": "move", "ids": [id], "offset": by});
+        applied(kept()?, &step)
+    };
+
     row(
         "year: after nothing changed",
-        timed(|| kept(&clear), |engine| ran(engine, &clear))?,
+        timed(kept, |engine| ran(engine, clear))?,
     );
     row(
         "year: after a module moved",
-        timed(|| moved(49, [1.5, 0.0]), |engine| ran(engine, &clear))?,
+        timed(|| moved(49, [1.5, 0.0]), |engine| ran(engine, clear))?,
     );
     row(
         "year: after the pole moved",
-        timed(|| moved(18, [0.4, 0.0]), |engine| ran(engine, &clear))?,
+        timed(|| moved(18, [0.4, 0.0]), |engine| ran(engine, clear))?,
     );
     row(
         "year: after a module unwired",
         timed(
-            || applied(kept(&clear)?, &json!({"op": "unwire", "ids": [49]})),
-            |engine| ran(engine, &clear),
+            || applied(kept()?, &json!({"op": "unwire", "ids": [49]})),
+            |engine| ran(engine, clear),
         )?,
     );
     row(
         "year: after a DC cable changed",
-        timed(|| kept(&short), |engine| ran(engine, &long))?,
+        timed(|| after(plant()?, short), |engine| ran(engine, long))?,
     );
     Ok(())
 }
