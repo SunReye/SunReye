@@ -10,7 +10,7 @@ The crate's yearly energy against pvlib's, per string and MPPT input; the tolera
 | --- | --- | --- | --- | --- | --- |
 | Open roof | 6683.6 kWh | 6683.7 kWh | +0.000 % | 0.1 % | 0.1 % |
 | Two orientations on one input | 6892.4 kWh | 6892.5 kWh | +0.003 % | 0.1 % | 0.1 % |
-| Shaded roof | 5838.2 kWh | 5839.0 kWh | +0.013 % | 0.1 % | 0.1 % |
+| Shaded roof | 5839.8 kWh | 5840.5 kWh | +0.013 % | 0.1 % | 0.1 % |
 | Rack field | 6354.1 kWh | 6355.8 kWh | +0.027 % | 0.1 % | 0.1 % |
 
 The two east and west strings each keep within 0.004 % of theirs.
@@ -21,7 +21,7 @@ By UTC month, in %:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Open roof | −0.00 | −0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | −0.00 | −0.00 |
 | Two orientations | +0.00 | +0.01 | +0.01 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 | +0.00 |
-| Shaded roof | +0.00 | +0.01 | +0.02 | +0.01 | +0.01 | +0.01 | +0.01 | +0.01 | +0.02 | +0.01 | +0.00 | +0.00 |
+| Shaded roof | +0.00 | +0.01 | +0.02 | +0.01 | +0.01 | +0.01 | +0.01 | +0.01 | +0.01 | +0.01 | +0.01 | +0.00 |
 | Rack field | +0.02 | +0.04 | +0.03 | +0.03 | +0.03 | +0.02 | +0.03 | +0.03 | +0.03 | +0.03 | +0.03 | +0.02 |
 
 Without shade the crate matches pvlib's chain. With shade a year agrees within 0.03 % and every month within 0.04 %. With the beam's shade traced at every hour's own sun (`traced_every_hour_a_shaded_plants_months_match_pvlib`, as the solar forecast runs) the months are the same.
@@ -32,10 +32,25 @@ All at Berlin (52.52° N, 13.38° E), one MPPT input each, of the crate's test m
 
 - **Open roof:** 16 modules facing south at 35°, nothing around them.
 - **Two orientations on one input:** 10 modules facing east and 10 facing west at 20°, in parallel, on an input with a window of 150–850 V, a 180 V start and 30 A.
-- **Shaded roof:** 16 modules facing south at 35° in portrait, two rows of 8 in one string, and a wall 4 m tall standing 8 m south of the lower row's edge. Through the winter its shadow covers the lower row, the upper row less, so the string's curve steps at its bypass diodes.
+- **Shaded roof:** 16 modules facing south at 35° in portrait, two rows of 8 in one string, the upper row 2 cm above the lower as the builder draws them, and a wall 4 m tall standing 8 m south of the lower row's edge. Through the winter its shadow covers the lower row, the upper row less, so the string's curve steps at its bypass diodes.
 - **Rack field:** 16 modules facing south at 25° in landscape, one row in a field of rows 2.5 m apart. The row in front shades the lowest substrings first.
 
 pvlib knows no scene, so both shaded plants use an obstacle that pvlib models in two dimensions. In the crate, the wall and the row in front are 600 m long.
+
+## On the plant path
+
+`crates/scene/src/tests/pv_proof.rs` builds the same four plants through the scene's own steps (roof, modules, wall as a 600 m box, rack rows, strings, device) and runs them through `Engine::year`, the run the builder calls (#994). Its tolerances are the same.
+
+| Plant | Deviation, year | Months, at most |
+| --- | --- | --- |
+| Open roof | +0.000 % | 0.00 % |
+| Two orientations on one input | +0.003 % | 0.01 % |
+| Shaded roof | +0.013 % | 0.02 % |
+| Rack field | +0.047 % | 0.06 % |
+
+The rack field stands further off than the crate's own because the scene's rows are 30 modules long, about 52 m, not 600 m, so its lowest substrings see more sky past the front row's ends. Each substring's sky view on that path is 0.84871 and 0.91035 on the shaded roof, and 0.93443, 0.96951 and 0.99178 in the field, all within ADR 17's 0.002 of pvlib's. The shade looked up from the plant's kept table keeps within 0.0001 % of the shade traced at every hour's sun (`Plan::traced_at`).
+
+The sun (SPA within 0.02°) and Perez's golden values are proven in `sunreye_pv`'s own tests: they are pure functions of time, place and weather, which the plant path calls unchanged.
 
 ## The weather
 
@@ -64,7 +79,7 @@ The crate judges a substring at its sample points: 27 per substring, 3 across an
 | Substring | Crate | pvlib |
 | --- | --- | --- |
 | Shaded roof, lower row | 0.84871 | 0.84871 |
-| Shaded roof, upper row | 0.90983 | 0.90979 |
+| Shaded roof, upper row | 0.91039 | 0.91039 |
 | Rack field, lowest | 0.93369 | 0.93321 |
 | Rack field, middle | 0.96912 | 0.96947 |
 | Rack field, highest | 0.99166 | 0.99180 |
