@@ -1,12 +1,13 @@
-//! The profile's plant's year (ADR 37, #1007): the solver's speed-ups change its results by no
-//! more than rounding. Its record was written before them, every string, input, module and loss
-//! of three runs: a clear year, the same with each input limited to 9 A, and an overcast one.
+//! The profile's plant's year (ADR 37): how far the piecewise-linear operating point (#1008) sets
+//! its results from the exact model's. Its record was written by the exact model before #1007,
+//! every string, input, module and loss of three runs: a clear year, the same with each input
+//! limited to 9 A, and an overcast one.
 //!
-//! An input's power is flat at its peak, so where it lies is fixed only to some 1e-8 of its
-//! voltage, by any search: what sets one result against another there is kept within `NEAR` of
-//! the year it is part of. A module's mismatch and MPPT-limit losses, differences of its watts at
-//! two operating points, move by some 3e-9 of themselves, 1e-13 of its energy; a month of one of
-//! two strings in parallel by some 1e-9 of itself, 1e-11 of its year.
+//! An input's power is flat at its peak, so a result is kept within its bound of the larger of
+//! itself and the year it is part of. Measured: a module's energy and losses within 8.0e-4 of its
+//! energy, overcast, where its string's two peaks all but tie and the operating point takes the
+//! other, its watts parted otherwise among its modules; everything else within 4.6e-5 (the
+//! overcast year's mismatch), and the clear and limited years within 6e-10.
 
 use serde_json::{Value, json};
 
@@ -18,7 +19,9 @@ use crate::Engine;
 const NEW_YEAR: i64 = 1_767_225_600;
 const HOUR: i64 = 3600;
 /// How near each result keeps its record, relative to itself or to the energy of what holds it.
-const NEAR: f64 = 1e-9;
+const NEAR: f64 = 1e-4;
+/// The same for a module's results: its operating point may take another of its string's peaks.
+const MODULE: f64 = 2e-3;
 
 const RECORD: &str = include_str!("../../fixtures/profile-year.json");
 
@@ -78,13 +81,18 @@ fn found() -> Value {
     })
 }
 
-/// Each place where `found` leaves `expected` by more than `NEAR` of the larger of itself and
+/// Each place where `found` leaves `expected` by more than its bound of the larger of itself and
 /// `scale`, by its path.
 fn apart(found: &Value, expected: &Value, (path, scale): (&str, f64), into: &mut Vec<String>) {
     match (found, expected) {
         (Value::Number(a), Value::Number(b)) => {
             let (a, b) = (a.as_f64().unwrap(), b.as_f64().unwrap());
-            if (a - b).abs() > NEAR * a.abs().max(b.abs()).max(scale) {
+            let near = if path.contains("/modules/") {
+                MODULE
+            } else {
+                NEAR
+            };
+            if (a - b).abs() > near * a.abs().max(b.abs()).max(scale) {
                 into.push(format!("{path}: {a} against {b}"));
             }
         }
@@ -112,7 +120,7 @@ fn apart(found: &Value, expected: &Value, (path, scale): (&str, f64), into: &mut
 }
 
 #[test]
-fn the_profiles_plant_keeps_its_years_results_within_rounding() {
+fn the_profiles_plant_keeps_its_years_results_near_the_exact_models() {
     let expected: Value = serde_json::from_str(RECORD).unwrap();
 
     let found = found();

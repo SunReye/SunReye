@@ -11,10 +11,25 @@ use crate::{COLD, ModuleType, Warning, open_circuit_voltage};
 /// dimmest of them share one circuit: each distinct circuit costs a diode solve wherever the
 /// curve is read.
 const MERGE: f64 = 0.02;
-/// Points per curve before refining; a shaded curve has one peak per shade level.
+/// Points per module's own curve before refining; a shaded curve has one peak per shade level.
 const SAMPLES: u32 = 128;
+/// Currents a string's curve is solved at, spread evenly from none to its highest, beside its
+/// circuits' knees (ADR 17, amended for #1008).
+const SPREAD: u32 = 4;
+/// Where a circuit's curve bends towards its photocurrent, as shares of it: its peak lies among
+/// them.
+const KNEES: [f64; 6] = [0.86, 0.93, 0.97, 0.985, 0.995, 1.0];
 /// Powers this close are equal: an optimized string delivers the same at any current.
-const TIE: f64 = 1e-12;
+pub const TIE: f64 = 1e-12;
+/// The most exact steps that refine a peak read off the solved points (ADR 17, amended for
+/// #1008): Newton's method lands a smooth peak in two or three; a weak substring's knee may take
+/// more.
+pub const STEPS: usize = 8;
+/// How near a refined peak is sought, relative to where it lies.
+const NEAR_PEAK: f64 = 1e-9;
+/// How many solved points a refined peak may climb past, where the points misplaced it.
+const SHIFTS: usize = 3;
+
 /// How near a module's own peak current is sought, relative: its curve may bend sharply there,
 /// where an optimizer's bounds meet.
 const OWN: f64 = 1e-13;
@@ -44,12 +59,12 @@ impl Str {
     }
 
     /// Its operating point downward: the watts it carries of its input's at `point`, split by
-    /// current.
-    pub fn down(curve: &Curve, point: Option<Point>) -> f64 {
+    /// its `current` there after its loss.
+    pub fn down(current: f64, point: Option<Point>) -> f64 {
         match point {
             // Its share first: a string alone on its input carries all of it, to the bit.
             Some(point) if point.total > 0.0 => {
-                point.voltage * point.flowing * (curve.current(point.voltage) / point.total)
+                point.voltage * point.flowing * (current / point.total)
             }
             _ => 0.0,
         }
@@ -86,6 +101,8 @@ pub struct Curve {
     keep: f64,
     /// Its current and voltage before the loss at each sample, from no current up to `top`.
     sampled: Vec<(f64, f64)>,
+    /// Its plain substrings' volts at each sample, without its optimizers'.
+    plain: Vec<f64>,
     /// How its voltage parts among its modules, where it was tallied.
     shares: Shares,
 }
@@ -391,12 +408,39 @@ impl Curve {
         }
         gather.finish(&mut curve);
         if curve.top > 0.0 {
-            curve.sampled = (0..=SAMPLES)
-                .map(|k| sample(curve.top, k))
-                .map(|i| (i, curve.voltage(i)))
+            let currents = curve.solved_at();
+            curve.plain = currents.iter().map(|&i| curve.plain_voltage(i)).collect();
+            curve.sampled = currents
+                .iter()
+                .zip(&curve.plain)
+                .map(|(&i, &plain)| (i, plain + curve.optimizers_voltage(i)))
                 .collect();
         }
         curve
+    }
+
+    /// The currents its curve is solved at: a few spread from none to its highest, each
+    /// circuit's knees and where its bypass diode takes over, and each bounded optimizer's
+    /// knees, where its voltage limit stops binding and where it stops delivering.
+    fn solved_at(&self) -> Vec<f64> {
+        let top = self.top;
+        let spread = (0..=SPREAD).map(|k| top * f64::from(k) / f64::from(SPREAD));
+        let knees = self.groups.iter().flat_map(|(circuit, _)| {
+            let bends = KNEES.map(|share| share * circuit.photocurrent);
+            bends.into_iter().chain([circuit.bypassed()])
+        });
+        let bounded = self
+            .bounded
+            .iter()
+            .flat_map(|b| [b.power / b.max_voltage, b.max_current]);
+        let mut currents: Vec<f64> = spread
+            .chain(knees)
+            .chain(bounded)
+            .filter(|i| i.is_finite() && (0.0..=top).contains(i))
+            .collect();
+        currents.sort_by(f64::total_cmp);
+        currents.dedup();
+        currents
     }
 
     /// Adds an optimizer's output, what its modules give at their peak, `own`, as which unit.
@@ -427,19 +471,19 @@ impl Curve {
         Unit::Bounded(self.bounded.len() - 1)
     }
 
-    /// Sets each of its modules' `into` watts to the string's `watts` at `voltage`, after the
-    /// loss, by its share of the string's voltage there; nothing where it was not tallied or
-    /// carries nothing.
+    /// Sets each of its modules' `into` watts to the string's `watts` at `current` amperes, both
+    /// after the loss, by its share of the string's voltage there; nothing where it was not
+    /// tallied or carries nothing.
     pub fn split(
         &self,
-        (voltage, watts): (f64, f64),
+        (current, watts): (f64, f64),
         modules: &mut [ModuleTally],
         into: fn(&mut ModuleTally) -> &mut f64,
     ) {
         if watts == 0.0 || self.keep <= 0.0 || self.shares.held.is_empty() {
             return;
         }
-        let current = self.current(voltage) / self.keep;
+        let current = current / self.keep;
         // Each circuit solved once: a module sums its substrings' circuits.
         let circuits: Vec<f64> = self
             .shares
@@ -502,6 +546,7 @@ impl Curve {
             top: 0.0,
             keep,
             sampled: Vec::new(),
+            plain: Vec::new(),
             shares: Shares {
                 circuits: Vec::new(),
                 held: Vec::new(),
@@ -540,6 +585,11 @@ impl Curve {
     /// Volts at `current` amperes before the loss.
     #[must_use]
     pub fn voltage(&self, current: f64) -> f64 {
+        self.plain_voltage(current) + self.optimizers_voltage(current)
+    }
+
+    /// Its plain substrings' volts at `current` amperes, lit or bypassed.
+    fn plain_voltage(&self, current: f64) -> f64 {
         let plain: f64 = self
             .groups
             .iter()
@@ -550,13 +600,29 @@ impl Curve {
         } else {
             0.0
         };
+        plain - bypassed
+    }
+
+    /// Its optimizers' volts at `current` amperes.
+    fn optimizers_voltage(&self, current: f64) -> f64 {
         let optimizers = if self.optimized > 0.0 {
             self.optimized / current
         } else {
             0.0
         };
         let bounded: f64 = self.bounded.iter().map(|b| b.voltage(current)).sum();
-        plain - bypassed + optimizers + bounded
+        optimizers + bounded
+    }
+
+    /// Its optimizers' watts at `current` amperes before the loss: exact in the current, never
+    /// read off a chord.
+    fn optimizers_power(&self, current: f64) -> f64 {
+        let bounded: f64 = self
+            .bounded
+            .iter()
+            .map(|b| current * b.voltage(current))
+            .sum();
+        self.optimized + bounded
     }
 
     /// The same and its slope, where no optimizer's limit bounds it: its volts then fall
@@ -591,6 +657,12 @@ impl Curve {
     /// Amperes at `voltage`, after the loss.
     #[must_use]
     pub fn current(&self, voltage: f64) -> f64 {
+        self.current_before(voltage) * self.keep
+    }
+
+    /// Amperes at `voltage`, before the loss: its exact curve, inverted.
+    #[must_use]
+    pub fn current_before(&self, voltage: f64) -> f64 {
         let (Some(&open), Some(&short)) = (self.sampled.first(), self.sampled.last()) else {
             return 0.0;
         };
@@ -598,7 +670,7 @@ impl Curve {
             return 0.0;
         }
         if voltage <= short.1 {
-            return self.top * self.keep;
+            return self.top;
         }
         // The voltage falls as the current rises: the samples on either side of it hold the
         // current, so the search starts a sample wide.
@@ -608,7 +680,7 @@ impl Curve {
         let high = self.sampled.get(after).copied().unwrap_or(short);
         let tolerance = 1e-13 * voltage.abs().max(1.0);
         let ends = [(low.0, low.1 - voltage), (high.0, high.1 - voltage)];
-        let found = if self.bounded.is_empty() {
+        if self.bounded.is_empty() {
             let excess = |i: f64| {
                 let (volts, slope) = self.voltage_and_slope(i);
                 (volts - voltage, slope)
@@ -617,8 +689,186 @@ impl Curve {
         } else {
             let excess = |i: f64| self.voltage(i) - voltage;
             illinois(&excess, ends, tolerance)
+        }
+    }
+
+    /// Amperes at `voltage`, after the loss, as its solved points have it: linear in the voltage
+    /// between them (ADR 17, amended for #1008).
+    #[must_use]
+    pub fn interpolated(&self, voltage: f64) -> f64 {
+        let (Some(&open), Some(&short)) = (self.sampled.first(), self.sampled.last()) else {
+            return 0.0;
         };
-        found * self.keep
+        if voltage >= open.1 {
+            return 0.0;
+        }
+        if voltage <= short.1 {
+            return self.top * self.keep;
+        }
+        let after = self.sampled.partition_point(|(_, v)| *v > voltage);
+        let (Some(&(i0, v0)), Some(&(i1, v1))) = (
+            after.checked_sub(1).and_then(|k| self.sampled.get(k)),
+            self.sampled.get(after),
+        ) else {
+            return 0.0;
+        };
+        (i0 + (i1 - i0) * (v0 - voltage) / (v0 - v1)) * self.keep
+    }
+
+    /// The voltages it was solved at, from no current up, its open circuit first.
+    pub fn solved_voltages(&self) -> impl Iterator<Item = f64> + '_ {
+        self.sampled.iter().map(|(_, v)| *v)
+    }
+
+    /// Whether an optimizer is among its units.
+    #[must_use]
+    pub fn optimized(&self) -> bool {
+        self.optimized > 0.0 || !self.bounded.is_empty()
+    }
+
+    /// What the loss leaves of its current, of 1.
+    #[must_use]
+    pub const fn keep(&self) -> f64 {
+        self.keep
+    }
+
+    /// Its peak alone between the currents `low` and `high` before the loss: the current there,
+    /// its volts and its watts after the loss. Its plain substrings' volts are linear between
+    /// its solved points, so its watts are a quadratic in the current on each segment between
+    /// them, peaking in closed form; its optimizers' watts are exact. Ties go to the highest
+    /// current. One plain circuit keeps its exact peak (ADR 17, amended for #1008).
+    #[must_use]
+    pub fn peak_alone(&self, (low, high): (f64, f64)) -> (f64, f64, f64) {
+        if let Some((circuit, count)) = self.one_circuit() {
+            // Its power is concave in the current: held to the span, its peak is at the nearer end.
+            let current = circuit.peak().clamp(low, high);
+            let volts = count * circuit.voltage(current);
+            return (current, volts, volts * current * self.keep);
+        }
+        let mut ends: Vec<f64> = self
+            .sampled
+            .iter()
+            .map(|(i, _)| *i)
+            .filter(|&i| i > low && i < high)
+            .collect();
+        ends.insert(0, low);
+        ends.push(high);
+        ends.dedup();
+        let watts = |i: f64| (i * self.plain_at(i) + self.optimizers_power(i)) * self.keep;
+        let mut best = (f64::NAN, f64::NEG_INFINITY);
+        let mut consider = |i: f64| {
+            let volts = self.plain_at(i) + self.optimizers_voltage(i);
+            let power = watts(i);
+            if volts.is_finite() && (power > best.1 * (1.0 + TIE) || best.0.is_nan()) {
+                best = (i, power);
+            }
+        };
+        for pair in ends.windows(2).rev() {
+            let &[a, b] = pair else {
+                continue;
+            };
+            consider(b);
+            if let Some(vertex) = self.vertex((a, b)) {
+                consider(vertex);
+            }
+            consider(a);
+        }
+        let current = if best.0.is_nan() { low } else { best.0 };
+        let volts = self.plain_at(current) + self.optimizers_voltage(current);
+        (current, volts, watts(current))
+    }
+
+    /// Its peak alone near `current` amperes before the loss, within `low` and `high` and its
+    /// solved points on either side, climbed on its exact curve (ADR 17, amended for #1008):
+    /// the current and its volts.
+    #[must_use]
+    pub fn refined(&self, current: f64, (low, high): (f64, f64)) -> (f64, f64) {
+        if self.one_circuit().is_some() {
+            return (current, self.modelled(current));
+        }
+        let currents: Vec<f64> = self.sampled.iter().map(|(i, _)| *i).collect();
+        climb(&currents, current, (low, high), |i| {
+            let (volts, slope, bend) = self.plain_bends(i);
+            let total = volts + self.optimizers_voltage(i);
+            let rising = volts + i * slope + self.rising(i);
+            (i * total, rising, 2.0f64.mul_add(slope, i * bend), total)
+        })
+    }
+
+    /// Its plain substrings' volts at `current` amperes before the loss and their first two
+    /// derivatives by the current, exact.
+    #[must_use]
+    pub fn plain_bends(&self, current: f64) -> (f64, f64, f64) {
+        let mut sum = (0.0, 0.0, 0.0);
+        for (circuit, count) in &self.groups {
+            let (volts, slope, bend) = circuit.bends(current);
+            let n = f64::from(*count);
+            sum = (sum.0 + n * volts, sum.1 + n * slope, sum.2 + n * bend);
+        }
+        if current > 0.0 {
+            sum.0 -= f64::from(self.dark) * BYPASS_DROP;
+        }
+        sum
+    }
+
+    /// The volts its bounded optimizers add per ampere at `current`: those whose voltage
+    /// limit binds there, their watts rising with the current.
+    fn rising(&self, current: f64) -> f64 {
+        self.bounded
+            .iter()
+            .filter(|o| current <= o.max_current && current * o.max_voltage < o.power)
+            .map(|o| o.max_voltage)
+            .sum()
+    }
+
+    /// Its one lit circuit and how many substrings share it, where nothing else is in it.
+    fn one_circuit(&self) -> Option<(&Diode, f64)> {
+        match (self.groups.as_slice(), self.dark, self.optimized()) {
+            ([(circuit, count)], 0, false) => Some((circuit, f64::from(*count))),
+            _ => None,
+        }
+    }
+
+    /// Its volts at `current` amperes before the loss as its peak alone takes them: exact with
+    /// one circuit, else its plain substrings' linear between its solved points and its
+    /// optimizers' exact.
+    #[must_use]
+    pub fn modelled(&self, current: f64) -> f64 {
+        match self.one_circuit() {
+            Some((circuit, count)) => count * circuit.voltage(current),
+            None => self.plain_at(current) + self.optimizers_voltage(current),
+        }
+    }
+
+    /// Where its watts peak inside the segment between currents `a` and `b`, if they do: its
+    /// plain volts fall linearly there, its bounded optimizers' watts rise linearly, and the
+    /// unbounded ones' stay.
+    fn vertex(&self, (a, b): (f64, f64)) -> Option<f64> {
+        let (at_a, at_b) = (self.plain_at(a), self.plain_at(b));
+        let slope = (at_b - at_a) / (b - a);
+        let rising = self.rising(f64::midpoint(a, b));
+        let vertex = (slope * a - at_a - rising) / (2.0 * slope);
+        (slope < 0.0 && vertex > a && vertex < b).then_some(vertex)
+    }
+
+    /// Its plain substrings' volts at `current` before the loss, linear between its solved
+    /// points.
+    fn plain_at(&self, current: f64) -> f64 {
+        let after = self.sampled.partition_point(|(i, _)| *i < current);
+        let (Some(&(i1, _)), Some(&v1)) = (self.sampled.get(after), self.plain.get(after)) else {
+            return self.plain.last().copied().unwrap_or(0.0);
+        };
+        let before = after.checked_sub(1);
+        let (Some(&(i0, _)), Some(&v0)) = (
+            before.and_then(|k| self.sampled.get(k)),
+            before.and_then(|k| self.plain.get(k)),
+        ) else {
+            return v1;
+        };
+        if i1 <= i0 {
+            return v1;
+        }
+        v0 + (v1 - v0) * (current - i0) / (i1 - i0)
     }
 
     /// The most amperes after the loss it carries at any voltage from `voltage` up, read off its
@@ -676,9 +926,12 @@ impl Curve {
                 .all(|(a, b)| a.0.to_bits() == b.0.to_bits() && a.1.to_bits() == b.1.to_bits())
     }
 
-    /// Voltages along the curve, from the highest current down.
+    /// Voltages along the curve at evenly spaced currents, from the highest down: where an exact
+    /// search of strings in parallel with an optimizer looks, as before #1008.
     pub fn voltages(&self) -> impl Iterator<Item = f64> + '_ {
-        self.sampled.iter().skip(1).rev().map(|(_, v)| *v)
+        (1..=SAMPLES)
+            .rev()
+            .map(|k| self.voltage(sample(self.top, k)))
     }
 }
 
@@ -902,6 +1155,110 @@ pub fn peak(
 
 /// The same, where `bound` holds `f` from above between two of the points: a point is valued
 /// only where `f` may reach, between its neighbours, the value of the point it may reach highest.
+/// A peak near `start` within `low` and `high` (ADR 17, amended for #1008), `points` holding the
+/// solved points, rising, that it was read off: it is sought between those on either side of
+/// it, and past one where its slope leads on. `at` gives the power at a point, its slope and its
+/// curvature there, and what goes with them. The best point landed on and what goes with it.
+pub fn climb<T>(
+    points: &[f64],
+    start: f64,
+    (low, high): (f64, f64),
+    mut at: impl FnMut(f64) -> (f64, f64, f64, T),
+) -> (f64, T) {
+    let under = |x: f64| {
+        points
+            .iter()
+            .rev()
+            .find(|p| **p < x)
+            .map_or(low, |p| p.max(low))
+    };
+    let over = |x: f64| {
+        points
+            .iter()
+            .find(|p| **p > x)
+            .map_or(high, |p| p.min(high))
+    };
+    let mut span = (under(start), over(start));
+    let mut best = climbed(start, span, &mut at);
+    for _ in 0..SHIFTS {
+        span = match best {
+            Climbed { x, slope, .. } if x >= span.1 && slope > 0.0 && x < high => (x, over(x)),
+            Climbed { x, slope, .. } if x <= span.0 && slope < 0.0 && x > low => (under(x), x),
+            _ => break,
+        };
+        let next = climbed(best.x, span, &mut at);
+        if next.power <= best.power {
+            break;
+        }
+        best = next;
+    }
+    (best.x, best.with)
+}
+
+/// The best point a climb landed on: where, its power and slope there, and what goes with it.
+struct Climbed<T> {
+    x: f64,
+    power: f64,
+    slope: f64,
+    with: T,
+}
+
+/// A peak near `start` within `floor` and `ceiling`: Newton's method on the slope `at` gives, at
+/// most [`STEPS`] times; where its step leaves the span the slope's signs have narrowed, the
+/// secant between the span's ends instead, Illinois' way.
+fn climbed<T>(
+    start: f64,
+    (floor, ceiling): (f64, f64),
+    at: &mut impl FnMut(f64) -> (f64, f64, f64, T),
+) -> Climbed<T> {
+    let (mut below, mut above) = ((floor, None), (ceiling, None));
+    let mut kept = None;
+    let mut x = start;
+    let (power, mut rising, mut falling, with) = at(x);
+    let mut best = Climbed {
+        x,
+        power,
+        slope: rising,
+        with,
+    };
+    for k in 0..=STEPS {
+        // An end kept twice has its slope halved, so the secant reaches past it.
+        let side = rising > 0.0;
+        let (moved, other) = if side {
+            (&mut below, &mut above)
+        } else {
+            (&mut above, &mut below)
+        };
+        *moved = (x, Some(rising));
+        if kept == Some(side) {
+            other.1 = other.1.map(|slope: f64| slope / 2.0);
+        }
+        kept = Some(side);
+        let newton = x - rising / falling;
+        let to = match (below, above) {
+            _ if falling < 0.0 && newton > below.0 && newton < above.0 => newton,
+            ((low, Some(a)), (high, Some(b))) => (high - low).mul_add(a / (a - b), low),
+            _ if side => above.0,
+            _ => below.0,
+        };
+        if k == STEPS || !to.is_finite() || (to - x).abs() <= NEAR_PEAK * x.abs() {
+            break;
+        }
+        x = to;
+        let (power, slope, curving, with) = at(x);
+        (rising, falling) = (slope, curving);
+        if power > best.power {
+            best = Climbed {
+                x,
+                power,
+                slope,
+                with,
+            };
+        }
+    }
+    best
+}
+
 /// Any other could only lose to the peak, so the peak is the same to the bit.
 pub fn peak_within(
     points: &[f64],

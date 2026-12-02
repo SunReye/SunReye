@@ -9,7 +9,7 @@ use crate::inverter::Inverter;
 use crate::kept::Digest;
 use crate::micro_inverter::{MicroInverter, Tallied};
 use crate::module::{Dc, Kind, Module, Planes, Rays};
-use crate::mppt::{Free, Mppt, Point};
+use crate::mppt::{Mppt, Operating, Point};
 use crate::optimizer::{Converter, Optimizer};
 use crate::string::{Curve, ModuleTally, Str, Tally, Tallying};
 use crate::{AcSide, ModuleType, MpptLimits, Place, Plane, Sky};
@@ -270,15 +270,16 @@ impl<'a> Walk<'a> {
     /// them and its watts on up.
     fn input(&mut self, input: &Mppt) {
         let (from, parallel) = last(&self.curves, input.strings);
-        let (point, free) = input.up(parallel, self.tallies.is_some());
-        let shares = parallel.iter().map(|curve| Str::down(curve, point));
+        let operating = input.up(parallel, self.tallies.is_some());
+        let point = operating.point;
+        let shares = (0..parallel.len()).map(|k| Str::down(at(&operating.currents, k), point));
         self.step.strings.extend(shares);
         if let Some(tallies) = self.tallies.as_deref_mut() {
-            tallies.free.push(free.power);
+            tallies.free.push(operating.free.power);
             let ranges = self.ranges.get(from..).unwrap_or_default();
-            for (curve, range) in parallel.iter().zip(ranges) {
+            for (k, (curve, range)) in parallel.iter().zip(ranges).enumerate() {
                 let modules = tallies.modules.get_mut(range.clone()).unwrap_or_default();
-                split(curve, modules, (point, free), input.limits.is_some());
+                split(curve, modules, (&operating, k), input.limits.is_some());
             }
         }
         self.curves.truncate(from);
@@ -327,27 +328,34 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// Sets each of `curve`'s modules' watts at its input's peak free of limits and where it runs,
-/// the same point where it has no `limits`.
+/// The `k`th of `currents`, none where there is none.
+fn at(currents: &[f64], k: usize) -> f64 {
+    currents.get(k).copied().unwrap_or(0.0)
+}
+
+/// Sets each of the `k`th string's modules' watts, `curve`'s, at its input's peak free of limits
+/// and where it runs, the same point where it has no `limits`.
 fn split(
     curve: &Curve,
     modules: &mut [ModuleTally],
-    (point, free): (Option<Point>, Free),
+    (operating, k): (&Operating, usize),
     limits: bool,
 ) {
-    let at_free = free.voltage * curve.current(free.voltage);
-    curve.split((free.voltage, at_free), modules, |m| &mut m.free);
+    let free_current = at(&operating.free_currents, k);
+    let at_free = operating.free.voltage * free_current;
+    curve.split((free_current, at_free), modules, |m| &mut m.free);
     if !limits {
         for module in modules.iter_mut() {
             module.actual = module.free;
         }
         return;
     }
-    let Some(point) = point else {
+    let Some(point) = operating.point else {
         return;
     };
-    let at = Str::down(curve, Some(point));
-    curve.split((point.voltage, at), modules, |m| &mut m.actual);
+    let current = at(&operating.currents, k);
+    let watts = Str::down(current, Some(point));
+    curve.split((current, watts), modules, |m| &mut m.actual);
 }
 
 /// Each string's modules among the plan's with what its own loss leaves of its current, then
