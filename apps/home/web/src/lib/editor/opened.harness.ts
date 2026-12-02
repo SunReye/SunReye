@@ -17,6 +17,7 @@ export type Benched = Partial<
     | "place"
     | "zone"
     | "production"
+    | "motion"
   >
 > & {
   /** Where the bench's clock starts, ms since 1970; 27 November 2026, 14:30 where none. */

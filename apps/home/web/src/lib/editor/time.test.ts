@@ -4,20 +4,18 @@
 // who has no location, there is none. Every test names its mode (ADR 31); time is the bench's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- views carry the editor and its answers. */
 import { expect, test } from "bun:test";
-import type { Production } from "../../../../../../packages/builder/src/editor/time.ts";
-import type { View } from "../../../../../../packages/builder/src/editor/view.ts";
-import { Gate, local } from "../results/local.harness.ts";
-import { COMPILED, FakeClock, PAUSE, house, scene, strung } from "../results/results.harness.ts";
-import { bench, type Bench } from "./editor.harness.ts";
-
-const BERLIN = { latitude: 52.52, longitude: 13.38 };
-const ZONE = "Europe/Berlin";
-
-/** 12:00 in Berlin on 2026-06-21, summer time. */
-const MIDSUMMER = Date.UTC(2026, 5, 21, 10);
-
-/** The editor on the results harness's house over Berlin, its clock at `at`. */
-const located = (at = MIDSUMMER) => bench(scene(house()), { place: BERLIN, zone: ZONE, at });
+import { house, scene, strung } from "../results/results.harness.ts";
+import { bench } from "./editor.harness.ts";
+import {
+  BERLIN,
+  located,
+  MIDSUMMER,
+  stored,
+  strungBench,
+  ten,
+  until,
+  ZONE,
+} from "./time.harness.ts";
 
 test("in Select the Ertrag level's slider stands at the plant's now, the sun where pv reckons it", () => {
   const { editor } = located();
@@ -60,72 +58,6 @@ test("in Select a day and a time picked move the sun to that plant-local instant
   expect(editor.view.time).toMatchObject({ day: "2026-12-21", minutes: 540, unix });
   expect(editor.view.time?.sun).toEqual(house().sun({ ...BERLIN, unix }));
 });
-
-/** 10:00 in Berlin on `day`, summer time, in ms. */
-const ten = (day: number) => Date.UTC(2026, 5, day, 8);
-
-/** What the host stores of string 18: measured on 20 June, forecast on 22 June, at 10:00. */
-const STORED = new Map([
-  ["2026-06-20 measured", { at: ten(20), watts: 900 }],
-  ["2026-06-22 forecast", { at: ten(22), watts: 700 }],
-]);
-
-/** A host that stores `STORED`, noting each read. */
-function stored() {
-  const read: string[] = [];
-
-  const production: Production = (day, kind) => {
-    read.push(`${day} ${kind}`);
-
-    const kept = STORED.get(`${day} ${kind}`);
-
-    return Promise.resolve(
-      kept && [
-        {
-          id: 18,
-          estimated: kind === "measured",
-          points: [{ from: kept.at, to: kept.at + 900_000, watts: kept.watts }],
-        },
-      ],
-    );
-  };
-
-  return { production, read };
-}
-
-/** The editor on the strung house over Berlin at midsummer noon, its results on Workers on the
- * test's thread, and the host's stored production. */
-function strungBench(production?: Production): Bench & { readonly clock: FakeClock } {
-  const clock = new FakeClock();
-
-  const benched = bench(scene(strung()), {
-    place: BERLIN,
-    zone: ZONE,
-    at: MIDSUMMER,
-    ...(production !== undefined && { production }),
-    results: { module: COMPILED, workers: 1, spawn: local(new Gate()), clock, pause: PAUSE },
-  });
-
-  benched.idle();
-
-  return { ...benched, clock };
-}
-
-/** The view the editor next publishes that `holds`. */
-function until(editor: Bench["editor"], holds: (view: View) => boolean): Promise<View> {
-  if (holds(editor.view)) return Promise.resolve(editor.view);
-
-  const { promise, resolve } = Promise.withResolvers<View>();
-
-  const stop = editor.subscribe((view) => {
-    if (!holds(view)) return;
-
-    stop();
-    resolve(view);
-  });
-
-  return promise;
-}
 
 test("in Select a past day shows what each string measured at the instant, an estimate marked", async () => {
   const { production, read } = stored();

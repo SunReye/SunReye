@@ -6,6 +6,7 @@
 import type { Engine, Sun } from "@sunreye/scene";
 import type { Results } from "../results/service.ts";
 import type { Filter } from "./filter.ts";
+import { daylightOf, playedAt, tweenSun, yearDays, type Play, type Tier } from "./play.ts";
 import {
   clearPower,
   Days,
@@ -18,6 +19,8 @@ import {
 import { instantOf, wallOf, type Wall } from "./zoned.ts";
 
 export type { Production } from "./production.ts";
+
+export { DAY_PLAY, STILL_STEP, YEAR_STEP, YEAR_TWEEN, type Tier } from "./play.ts";
 
 /** Where the plant stands, the admin's (ADR 9). */
 export interface Place {
@@ -41,8 +44,8 @@ interface Moment extends Wall {
   readonly sun: Sun;
 }
 
-/** The slider as the view shows it. */
-export type TimeShown = Moment & Told;
+/** The slider as the view shows it: while Jahr tweens, its sun between two days'. */
+export type TimeShown = Moment & Told & { readonly playing?: Play["kind"] };
 
 /** What the time slider is given of the editor. */
 export interface Timing {
@@ -60,6 +63,8 @@ export interface Timing {
   readonly picks: { readonly filter: Pick<Filter, "time"> };
   /** A day was read: what shows changed. */
   readonly changed: () => void;
+  /** The motion tier (ADR 21); full where none is given. */
+  readonly motion?: (() => Tier) | undefined;
 }
 
 /** What the slider asks: a day and a time picked, Tag or Jahr played, or the play stopped. */
@@ -76,6 +81,9 @@ export class Time {
   #shown: TimeShown | undefined;
   /** The clear instant last asked, and the results' instant answer then. */
   #asked: { readonly unix: number; readonly before: unknown } | undefined;
+  #play: Play | undefined;
+  /** While Jahr tweens: the step before's sun, and how far the sun has come from it. */
+  #tween: { readonly from: Sun; readonly t: number } | undefined;
 
   constructor(reach: Timing) {
     this.#reach = reach;
@@ -86,31 +94,82 @@ export class Time {
   get shown(): TimeShown | undefined {
     const { place, picks } = this.#reach;
 
-    if (place === undefined || picks.filter.time !== true) return undefined;
+    if (place === undefined || picks.filter.time !== true) {
+      this.stop();
+
+      return undefined;
+    }
 
     const wall = (this.#wall ??= this.#started());
 
     if (this.#moment?.day !== wall.day || this.#moment.minutes !== wall.minutes)
       this.#moment = this.#made(place, wall);
 
-    const moment = this.#moment;
-    const told = this.#tell(place, moment);
+    const tween = this.#tween;
 
-    if (this.#shown === undefined || !this.#same(moment, told))
-      this.#shown = { ...moment, ...told };
+    const sun =
+      tween === undefined ? this.#moment.sun : tweenSun(tween.from, this.#moment.sun, tween.t);
+
+    const moment = { ...this.#moment, sun };
+    const told = this.#tell(place, moment);
+    const playing = this.#play?.kind;
+
+    if (this.#shown === undefined || !this.#same(moment, told) || this.#shown.playing !== playing)
+      this.#shown = { ...moment, ...told, ...(playing !== undefined && { playing }) };
 
     return this.#shown;
   }
 
   ask(asked: TimeAsked): void {
-    if ("day" in asked) this.#wall = { day: asked.day, minutes: asked.minutes };
+    const { place } = this.#reach;
+
+    if ("stop" in asked || place === undefined) this.stop();
+    else if ("day" in asked) this.#wall = { day: asked.day, minutes: asked.minutes };
+    else this.#start(place, asked.play);
   }
 
   /** A frame the host draws: the play moves on to the clock's now. */
-  tick(): void {}
+  tick(): void {
+    const play = this.#play;
 
-  /** Any input stops the play. */
-  stop(): void {}
+    if (play === undefined || this.#wall === undefined) return;
+
+    const played = playedAt(play, this.#reach.now(), this.#reach.motion?.() ?? "full");
+    const place = this.#reach.place;
+
+    // A new day of Jahr's: the sun is tweened from the day before's.
+    const from =
+      place !== undefined && played.wall.day !== this.#wall.day
+        ? this.#made(place, this.#wall).sun
+        : this.#tween?.from;
+
+    this.#wall = played.wall;
+    this.#tween = played.tween && from && { from, t: played.tween.t };
+
+    if (played.done) this.stop();
+  }
+
+  /** Any input stops the play where it stands. */
+  stop(): void {
+    this.#play = undefined;
+    this.#tween = undefined;
+  }
+
+  #start(place: Place, kind: Play["kind"]): void {
+    const wall = (this.#wall ??= this.#started());
+    const from = this.#reach.now();
+
+    if (kind === "year") {
+      this.#play = { kind, from, days: yearDays(wall.day), minutes: wall.minutes };
+    } else {
+      const up = (minutes: number) => this.#made(place, { day: wall.day, minutes }).sun.zenith < 90;
+      const daylight = daylightOf(up);
+
+      this.#play = daylight && { kind, from, day: wall.day, rise: daylight[0], set: daylight[1] };
+    }
+
+    this.tick();
+  }
 
   /** The plant's now, to the quarter hour below. */
   #started(): Wall {

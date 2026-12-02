@@ -7,7 +7,7 @@ import type { PlantDevice } from "./equipment-adding.ts";
 import type { Filter } from "./filter.ts";
 import type { Inverter } from "./strings.ts";
 import type { Levels, Store } from "./surfaces.ts";
-import type { Place, Production } from "./time.ts";
+import type { Place, Production, Tier } from "./time.ts";
 import type { Keeping, Look } from "./views.ts";
 
 /** The time, held by the host so that a test holds it. */
@@ -57,4 +57,6 @@ export interface Opening {
   readonly zone?: string;
   /** Each string's stored production on a day, which the time slider shows (ADR 35). */
   readonly production?: Production;
+  /** The motion tier the time slider plays at (ADR 21); full where none is given. */
+  readonly motion?: () => Tier;
 }
