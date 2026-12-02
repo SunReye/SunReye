@@ -7,6 +7,10 @@ import { lossName } from "./loss-words.ts";
 /** The steps after which a chain is on the AC side. */
 const AC_STEPS: ReadonlySet<string> = new Set(["inverter", "clipping", "ac_cable"]);
 
+/** Below this share of the planes' light a negative loss is the solver's rounding, no gain: a flat
+ * peak is fixed only to some 1e-9 of itself (ADR 37, #1007). */
+const ROUNDING = 1e-9;
+
 export interface ChainRow {
   readonly id: string;
   readonly name: string;
@@ -30,7 +34,7 @@ export function chainOf(chain: Chain): ChainShown {
     name: lossName(id),
     lost: lost.total,
     after: after.total,
-    gain: lost.total < 0,
+    gain: lost.total < -ROUNDING * planes.total,
   }));
 
   return {

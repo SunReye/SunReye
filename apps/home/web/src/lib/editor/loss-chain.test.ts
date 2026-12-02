@@ -61,3 +61,13 @@ test("a negative loss is a gain, and a chain with no inverter step ends at DC", 
     end: { side: "dc", energy: 940 },
   });
 });
+
+test("a loss negative only by the solver's rounding is no gain", () => {
+  // #1007: a flat peak is fixed only to ~1e-9 of itself, so mismatch can come out a hair below 0.
+  const chain: Chain = {
+    planes: months(5_469_469),
+    steps: [step("mismatch", -5.7e-8, 5_469_469), step("inverter", 184_936, 5_284_533)],
+  };
+
+  expect(chainOf(chain).rows.map(({ gain }) => gain)).toEqual([false, false]);
+});
