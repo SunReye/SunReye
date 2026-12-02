@@ -14,11 +14,13 @@
   import EditorPage from "./EditorPage.svelte";
   import EditorSheet from "./EditorSheet.svelte";
   import { titlesOf, type Titles } from "./row-words.ts";
+  import { lendErtragNote } from "./ertrag-note.ts";
 
   let {
     view,
     refusal,
     drillable,
+    note,
     sheeted,
     open,
     onopen,
@@ -30,6 +32,8 @@
     refusal: (code: string) => string;
     /** The host has levels to drill into. */
     drillable: boolean;
+    /** Why the host has no year's run yet, in its words: the Ertrag level shows it. */
+    note?: string | undefined;
     /** The inspector is a sheet over the canvas, not a column beside it. */
     sheeted: boolean;
     /** The sheet is pulled up. */
@@ -40,6 +44,8 @@
     /** A row of a level's list was clicked. */
     onselect: (id: Id) => void;
   } = $props();
+
+  lendErtragNote(() => note);
 
   /** The page `view` shows: the selection's, else its level's, else the root. */
   const keyOf = (shown: View): string =>

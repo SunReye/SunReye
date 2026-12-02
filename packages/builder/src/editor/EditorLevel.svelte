@@ -34,7 +34,7 @@
 </script>
 
 {#if view.level === "ertrag"}
-  <EditorErtrag results={view.results} />
+  <EditorErtrag results={view.results} plant={view.plant} />
 {:else}
   <EditorList
     {rows}

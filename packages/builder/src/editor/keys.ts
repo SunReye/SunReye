@@ -1,6 +1,6 @@
 // The editor's keys (ADR 31): each chord and what it asks for. A key works only where its action
 // does: a mode's in a filter that offers it.
-import { edits, type Filter, type Kind, type Mode, type Picked } from "./filter.ts";
+import { edits, type Filter, type Mode, type Picked } from "./filter.ts";
 import { duplicates, offered, roofKept, unavailableOf, type Choice } from "./menu.ts";
 import type { Grounded } from "./menu.ts";
 import type { Surfaced } from "./surfaces.ts";
@@ -113,28 +113,24 @@ export function offers(
 
   if (!offered(as, modes, filter.pickable)) return false;
 
-  if (action === "delete" && !edits(filter)) return false;
-
   if (action === "paste") return copied.length > 0;
 
   if (picked.length === 0) return !ON_SELECTION.has(action);
 
-  return as === "duplicate"
-    ? duplicates(picked)
-    : takes(action, picked, modes, filter.pickable, grounded);
+  return as === "duplicate" ? duplicates(picked) : takes(action, picked, modes, filter, grounded);
 }
 
 /** Whether `action` takes `picked`: a mode the selection cannot take is greyed on the rail and
  * Delete is shown with its reason where the filter does not take roof faces, and their keys do
- * nothing. */
+ * nothing; a filter that edits nothing deletes nothing (ADR 31). */
 function takes(
   action: Taken,
   picked: readonly Picked[],
   modes: readonly Mode[],
-  pickable: readonly Kind[],
+  { pickable, ...filter }: Pick<Filter, "pickable" | "edits">,
   grounded?: Grounded,
 ): boolean {
   if (Object.hasOwn(unavailableOf(picked, { modes, pickable }, grounded), action)) return false;
 
-  return action !== "delete" || !roofKept(picked, pickable);
+  return action !== "delete" || (edits(filter) && !roofKept(picked, pickable));
 }

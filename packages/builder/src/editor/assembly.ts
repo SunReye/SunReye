@@ -12,6 +12,8 @@ import { Views } from "./views.ts";
 import type { Published } from "./view.ts";
 import type { Workings } from "./workings.ts";
 
+export type { Workings };
+
 /** What the controller is to its parts. */
 export interface Own extends Pick<Workings, "mode" | "chosen" | "modes" | "choose" | "enter"> {
   /** A Save's answer changed what shows. */
