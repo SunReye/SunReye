@@ -298,19 +298,27 @@ async fn configured_devices_are_polled_from_boot_and_strings_wire_to_their_inver
         FakeArchive::new(Vec::new()).0,
     );
     configure(address, device.address, dir.path()).await;
+    // The first core connects as it takes the device on; stopped before that, the second core's
+    // would be the device's first connection and the test would not tell the two cores apart.
+    let first = device.reads.recv().await.unwrap();
+    assert_eq!(first.connection, 0);
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
-    while device.reads.try_recv().is_ok() {}
 
     let (_, stop, core) = start(
         dir.path(),
         Fake::new(Vec::new(), &[]).0,
         FakeArchive::new(Vec::new()).0,
     );
-    let read = device.reads.recv().await;
+    // Reads the first core sent before it stopped may still reach the device: only one on
+    // another connection is the second core's.
+    let read = loop {
+        let read = device.reads.recv().await.unwrap();
+        if read.connection != 0 {
+            break read;
+        }
+    };
 
-    let read = read.unwrap();
-    // A fresh connection: the first core's was the device's first.
     assert_eq!((read.connection, read.unit), (1, 0));
     stop.send(()).unwrap();
     core.await.unwrap().unwrap();
