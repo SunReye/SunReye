@@ -38,6 +38,10 @@ export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here" | "n
 /** An equipment object asked for: of a kind, for a device (#977). */
 export type Equipping = `add.${DeviceEquipmentKind}.${number}`;
 
+/** The drawing tools the ground's menu starts, and Lay row, where the filter in force offers them
+ * or another level does (#1017). */
+export type Drawing = "line" | "rectangle" | "roofFromLines" | "fence" | "layRow";
+
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
  * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
  * sloped roof face, a ready roof or an obstacle on empty ground, an opening or an equipment object
@@ -56,7 +60,8 @@ export type Choice =
   | WireAction
   | DeviceAction
   | "step"
-  | "makeRoof";
+  | "makeRoof"
+  | Drawing;
 
 export interface Item {
   readonly action: Choice;
@@ -65,6 +70,8 @@ export interface Item {
   /** The string a wiring item wires into, or the optimizer or micro-inverter type it attaches, by
    * its name. */
   readonly name?: string;
+  /** A choice that is the current one, in a submenu that ticks it (ADR 21). */
+  readonly ticked?: true;
 }
 
 /** Open beside the pointer. */
