@@ -63,8 +63,8 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   | 160 m | 8,988 | 1.67 s | 1.31 s |
   | 320 m, coarsened | 9,480 | 2.75 s | 1.74 s |
 
-  The roofs take about 0.19 ms a sample in WASM, so the cap keeps a large plain roof within the 2 s ceiling. It bounds samples, not casters: the 320 m roof's 64 chimneys cost their share of every node, and take it past 2 s. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant is a `pv` layout without roof faces, so the large house stands in for it.
-- *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, see `docs/pv-model.md`).
+  The cap is where the roofs' samples cross the ceiling: about 0.19 ms a sample in WASM, so 10,000 samples take some 1.9 s. It bounds samples, not casters: every caster costs its share of every node, so the 320 m roof's 64 chimneys take it to 2.75 s at the cap. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant is built in `pv`'s own tests on face frames of its own, not as a scene the engine handle can load, so the large house stands in for it until the year's run's profile (#996) settles what the profile's plant is in WASM.
+- *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, natively 0.7 s to 0.5 s; see `docs/pv-model.md`).
 - *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, are #999's.
 
 ## Open
