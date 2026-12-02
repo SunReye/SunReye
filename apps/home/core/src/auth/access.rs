@@ -92,6 +92,16 @@ const ROUTES: &[(Method, &str, Access)] = &[
     (Method::POST, "/api/v1/scan", Admin),
     (Method::GET, "/api/v1/location", Admin),
     (Method::PUT, "/api/v1/location", Admin),
+    // The exact position is the site context's (ADR 33).
+    (Method::GET, "/api/v1/site", Admin),
+    (Method::PUT, "/api/v1/site", Admin),
+    (Method::DELETE, "/api/v1/site", Admin),
+    (Method::POST, "/api/v1/site/recentre", Admin),
+    (Method::POST, "/api/v1/site/reload", Admin),
+    // Every role sees a loaded site (ADR 33).
+    (Method::GET, "/api/v1/site/aerial", Read),
+    (Method::GET, "/api/v1/site/aerial/frame", Read),
+    (Method::GET, "/api/v1/site/outlines", Read),
     (Method::GET, "/api/v1/typical-year", Admin),
     (Method::PUT, "/api/v1/timezone", Admin),
     (Method::GET, "/api/v1/retention", Admin),

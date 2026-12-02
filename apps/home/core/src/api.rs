@@ -35,6 +35,7 @@ use crate::location::PlantLocation;
 use crate::logs::Logs;
 use crate::profiles::Profiles;
 use crate::settings::{Declared, Enable};
+use crate::site::SiteContext;
 use crate::spa;
 use crate::spot::SpotZone;
 use crate::storage;
@@ -79,6 +80,7 @@ pub struct Api {
     pub devices: Devices,
     pub changes: Changes,
     pub location: PlantLocation,
+    pub site: SiteContext,
     pub typical: TypicalYears,
     pub spot: SpotZone,
     pub profiles: Profiles,
@@ -123,6 +125,7 @@ fn template() -> &'static (Router<App>, Bytes) {
             CarBodies::routes(),
             Views::routes(),
             PlantLocation::routes(),
+            SiteContext::routes(),
             TypicalYears::routes(),
             SpotZone::routes(),
             storage_routes(),
@@ -595,6 +598,21 @@ pub enum Code {
     LocationNone,
     #[serde(rename = "location.value")]
     LocationValue,
+    /// No region has public site services at the position (ADR 33).
+    #[serde(rename = "site.no-region")]
+    SiteNoRegion,
+    /// The location's position is the site context's while the admin is opted in (ADR 33).
+    #[serde(rename = "site.opted-in")]
+    SiteOptedIn,
+    /// A site load runs; one at a time.
+    #[serde(rename = "site.busy")]
+    SiteBusy,
+    /// The admin has not opted in to the site context.
+    #[serde(rename = "site.not-opted-in")]
+    SiteNotOptedIn,
+    /// No aerial image is stored.
+    #[serde(rename = "site.none")]
+    SiteNone,
     /// The location's typical year is being made.
     #[serde(rename = "typical-year.pending")]
     TypicalYearPending,
@@ -722,6 +740,9 @@ pub struct ProblemDetails {
     /// The layout document's elements at fault, by scene id, where the core can name them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     ids: Vec<u64>,
+    /// The regions there are, where a position lies in none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    regions: Vec<String>,
 }
 
 /// A [`Problem`] that names the request body's member, the series or the elements at fault.
@@ -731,6 +752,7 @@ pub struct Refused {
     pub pointer: Option<String>,
     pub series: Option<String>,
     pub ids: Vec<u64>,
+    pub regions: Vec<String>,
 }
 
 impl From<Problem> for Refused {
@@ -740,6 +762,7 @@ impl From<Problem> for Refused {
             pointer: None,
             series: None,
             ids: Vec::new(),
+            regions: Vec::new(),
         }
     }
 }
@@ -751,6 +774,7 @@ impl IntoResponse for Refused {
             pointer,
             series,
             ids,
+            regions,
         } = self;
         let details = ProblemDetails {
             status: problem.status.as_u16(),
@@ -758,6 +782,7 @@ impl IntoResponse for Refused {
             pointer,
             series,
             ids,
+            regions,
         };
         let mut response = (problem.status, axum::Json(details)).into_response();
         response.headers_mut().insert(

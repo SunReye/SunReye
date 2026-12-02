@@ -16,6 +16,7 @@ sunreye-catalogue = { path = "packages/catalogue" }
 sunreye-profile = { path = "crates/profile" }
 sunreye-pv = { path = "crates/pv" }
 sunreye-scene = { path = "crates/scene" }
+sunreye-site = { path = "crates/site" }
 utoipa = "6.0.0"
 
 [workspace.lints.rust]

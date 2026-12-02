@@ -25,6 +25,7 @@ use sunreye_core::live::Live;
 use sunreye_core::location::PlantLocation;
 use sunreye_core::logs::Logs;
 use sunreye_core::profiles::{self, Catalogue, Profiles};
+use sunreye_core::site::SiteContext;
 use sunreye_core::spot::SpotZone;
 use sunreye_core::storage::Storage;
 use sunreye_core::tariff::Tariffs;
@@ -269,6 +270,9 @@ pub async fn register(
     let catalogue = profiles.catalogue();
     let topologies = Topologies::new(database.clone());
     let share = data_dir.join("share");
+    let location = PlantLocation::open(database.clone())
+        .await
+        .map_err(Error::core)?;
     let api = Api {
         auth: Auth::open(database.clone(), None)
             .await
@@ -280,9 +284,8 @@ pub async fn register(
         layouts: layouts.clone(),
         devices,
         changes: Changes::new(database.clone()),
-        location: PlantLocation::open(database.clone())
-            .await
-            .map_err(Error::core)?,
+        site: SiteContext::new(location.clone(), Arc::new(Offline), data_dir.join("site")),
+        location,
         typical: TypicalYears::open(database.clone()),
         spot: SpotZone::open(database.clone())
             .await

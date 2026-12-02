@@ -6,6 +6,8 @@
   import { confirmed } from "../feedback.ts";
   import { m } from "../paraglide/messages.js";
   import PlantStep from "../setup/PlantStep.svelte";
+  import SiteAction from "../site/SiteAction.svelte";
+  import { SiteStatus } from "../site/status.svelte.ts";
 
   let { core }: { core: Core } = $props();
 
@@ -19,6 +21,13 @@
   }
 
   const current = $derived.by(() => load());
+
+  // svelte-ignore state_referenced_locally
+  const status = new SiteStatus(core);
+
+  const siteOn = $derived(
+    status.site !== undefined && !("problem" in status.site) && status.site.optedIn,
+  );
 </script>
 
 <DrillCard class="flex flex-col">
@@ -28,10 +37,14 @@
     <PlantStep
       {core}
       current={plant}
+      {siteOn}
       action={m.settings_save()}
       ondone={() => {
         confirmed(m.settings_saved());
       }}
     />
+    <div class="flex flex-col px-4 pb-4">
+      <SiteAction {core} {status} />
+    </div>
   {/await}
 </DrillCard>

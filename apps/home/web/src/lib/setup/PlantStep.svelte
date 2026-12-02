@@ -6,8 +6,9 @@
   import { Button } from "@sunreye/ui/button";
   import ComboboxField from "../components/combobox-field.svelte";
   import FormField from "../components/form-field.svelte";
-  import TextField from "../components/text-field.svelte";
   import { m } from "../paraglide/messages.js";
+  import { coordinate } from "./coordinate.ts";
+  import CoordinateFields from "./CoordinateFields.svelte";
   import Refusal, { answered, refusedInline } from "./Refusal.svelte";
 
   let {
@@ -15,6 +16,7 @@
     ondone,
     current,
     action = m.setup_next(),
+    siteOn = false,
   }: {
     core: Core;
     ondone: () => void;
@@ -22,10 +24,12 @@
     current?: { readonly zone: string; readonly location: Location | undefined };
     /** The submit button's label. */
     action?: string;
+    /** Public site data is on: the position is the site context's, shown and not edited here. */
+    siteOn?: boolean;
   } = $props();
 
   // Only a secure page may ask; a core reached over plain HTTP on the LAN is not one.
-  const locatable = isSecureContext && "geolocation" in navigator;
+  const locatable = $derived(!siteOn && isSecureContext && "geolocation" in navigator);
 
   // The browser's zone is most often the plant's. The field starts from it or the stored zone, and
   // the admin's pick owns it after.
@@ -42,13 +46,6 @@
   // As the latitude.
   // svelte-ignore state_referenced_locally
   let longitudeText = $state(String(current?.location?.longitude ?? ""));
-
-  /** A typed coordinate, with a comma or a point; empty or not a number is none. */
-  function coordinate(text: string): number | undefined {
-    const value = Number(text.trim().replace(",", "."));
-
-    return text.trim() === "" || Number.isNaN(value) ? undefined : value;
-  }
 
   // The zone held or guessed is listed even where the browser's list leaves it out, such as UTC.
   // svelte-ignore state_referenced_locally
@@ -75,17 +72,23 @@
     );
   }
 
+  /** The typed place, or none while either coordinate is not a number. */
+  function placeOf(north: string, east: string): Location | undefined {
+    const latitude = coordinate(north);
+    const longitude = coordinate(east);
+
+    return latitude === undefined || longitude === undefined ? undefined : { latitude, longitude };
+  }
+
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
 
-    const latitude = coordinate(latitudeText);
-    const longitude = coordinate(longitudeText);
+    const location = siteOn ? undefined : placeOf(latitudeText, longitudeText);
 
-    if (latitude === undefined || longitude === undefined) return;
+    if (!siteOn && location === undefined) return;
 
-    const location = { latitude, longitude };
     const set = await core.setTimezone(zone);
-    const placed = set ?? (await core.setLocation(location));
+    const placed = set ?? (location === undefined ? undefined : await core.setLocation(location));
 
     refused = placed !== undefined && "problem" in placed ? answered(placed) : undefined;
 
@@ -106,22 +109,8 @@
       />
     {/snippet}
   </FormField>
-  <div class="grid grid-cols-2 gap-3">
-    <TextField
-      label={m.plant_latitude()}
-      inputmode="decimal"
-      autocomplete="off"
-      required
-      bind:value={latitudeText}
-    />
-    <TextField
-      label={m.plant_longitude()}
-      inputmode="decimal"
-      autocomplete="off"
-      required
-      bind:value={longitudeText}
-    />
-  </div>
+  <CoordinateFields bind:latitude={latitudeText} bind:longitude={longitudeText} readonly={siteOn} />
+  {#if siteOn}<p class="text-sm text-muted-foreground">{m.plant_location_site()}</p>{/if}
   {#if locatable}
     <Button variant="outline" class="self-start" onclick={locate}>
       <LocateFixed data-icon="inline-start" />

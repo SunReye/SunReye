@@ -28,6 +28,7 @@ use crate::location::{Location, PlantLocation};
 use crate::logs::Logs;
 use crate::plant::Plant;
 use crate::profiles::{self, Profiles};
+use crate::site::SiteContext;
 use crate::solar::SolarForecast;
 use crate::spot::{self, SpotPrices, SpotZone};
 use crate::storage::{self, Storage};
@@ -206,18 +207,12 @@ pub struct Boot<P, A, S> {
     pub spot: S,
     /// Where profile indexes are fetched from.
     pub fetch: std::sync::Arc<dyn profiles::Fetch>,
+    /// Where the site context fetches from, after the admin opts in (ADR 33).
+    pub site: std::sync::Arc<dyn profiles::Fetch>,
     /// The compiled-in profile keys.
     pub keys: Option<profiles::Keys>,
     /// Where the core's log lines are kept for the API (ADR 2).
     pub logs: Logs,
-}
-
-/// Creates `dir` if needed, readable by the core alone (ADR 7): its database holds the connections'
-/// secrets.
-pub(crate) fn private(dir: &std::path::Path) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::create_dir_all(dir)?;
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
 }
 
 /// Claims the data directory `dir` for as long as the returned file is open; `None` when a core
@@ -244,7 +239,7 @@ fn open(
     build: SystemTime,
     bus: &Bus,
 ) -> Result<(std::fs::File, Storage), Error> {
-    private(dir)?;
+    crate::private::dir(dir)?;
     let claim = claim(dir)?.ok_or(Error::Running)?;
     let storage = Storage::open(&dir.join(STORE), build, &plant_zone(), bus)?;
     Ok((claim, storage))
@@ -271,6 +266,7 @@ fn files(
 /// # Errors
 /// Another core runs on the data directory, the store cannot be opened or written, or serving
 /// fails.
+#[expect(clippy::too_many_lines, reason = "one boot, wired in one place")]
 pub async fn serve(
     listener: TcpListener,
     boot: Boot<impl Provider + Send, impl Archive + Send, impl spot::Provider + Send>,
@@ -308,6 +304,7 @@ pub async fn serve(
         layouts,
         devices,
         changes: Changes::new(storage.database()),
+        site: SiteContext::new(location.clone(), boot.site, boot.data_dir.join("site")),
         location,
         typical,
         spot,

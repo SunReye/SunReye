@@ -29,6 +29,8 @@ export interface Ray {
   readonly direction: Vec3;
 }
 
+export type { Corners } from "../scene/aerial.ts";
+
 /** A camera's pose: an orbit about its target, the 3D camera's seen in perspective, the Plan
  * camera's and the roof view's orthographic (ADR 32). */
 export interface Camera {

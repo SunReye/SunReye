@@ -113,3 +113,29 @@ test("a browser that keeps its location says so, and the coordinates stay to typ
     .toBeVisible();
   vi.restoreAllMocks();
 });
+
+test("while public site data is on the position shows read-only with a pointer to the site dialog, and a save sends the zone alone", async () => {
+  located(true);
+
+  const transport = testCore();
+  const done = vi.fn<() => void>();
+
+  const screen = await render(PlantStep, {
+    core: connect(transport),
+    ondone: done,
+    current: { zone: "Europe/Berlin", location: { latitude: 50.082_63, longitude: 8.241_58 } },
+    siteOn: true,
+  });
+
+  await expect.element(screen.getByLabelText("Breitengrad")).toHaveValue("50.08263");
+  await expect.element(screen.getByLabelText("Breitengrad")).toHaveAttribute("readonly");
+  await expect.element(screen.getByLabelText("Längengrad")).toHaveAttribute("readonly");
+  await expect.element(screen.getByText(/Umgebungsdaten/u)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Aktuellen Standort verwenden" }).query()).toBeNull();
+
+  await screen.getByRole("button", { name: "Weiter" }).click();
+
+  await expect.poll(() => done.mock.calls.length).toBe(1);
+  expect(transport.calls).toEqual(['PUT /api/v1/timezone {"name":"Europe/Berlin"}']);
+  vi.restoreAllMocks();
+});

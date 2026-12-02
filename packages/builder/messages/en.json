@@ -564,5 +564,9 @@
   "editor_sunpath_north": "N",
   "editor_sunpath_east": "E",
   "editor_sunpath_south": "S",
-  "editor_sunpath_west": "W"
+  "editor_sunpath_west": "W",
+  "editor_aerial": "Aerial image",
+  "editor_aerial_here": "My house is here",
+  "editor_aerial_placing": "Click your house on the aerial image",
+  "editor_aerial_cancel": "Cancel"
 }
