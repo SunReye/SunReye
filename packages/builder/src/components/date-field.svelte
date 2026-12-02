@@ -25,6 +25,7 @@
     label,
     variant = "field",
     shortcut,
+    canvas = false,
     class: className,
     onchange,
   }: {
@@ -40,6 +41,8 @@
      * its text, and picking the picked day again clears too.
      */
     shortcut?: { text: string; value: string };
+    /** Opens over the 3D canvas: its calendar is a canvas chip, with no blur. */
+    canvas?: boolean;
     class?: string;
     onchange: (value: string) => void;
   } = $props();
@@ -188,7 +191,11 @@
   {/if}
   <!-- On touch the trigger opens the drawer below. -->
   {#if input.overlay === "popover"}
-    <Popover.Content class={look.content} align={look.align}>
+    <Popover.Content
+      class={look.content}
+      align={look.align}
+      variant={canvas ? "canvas-chip" : "glass"}
+    >
       {@render calendar()}
     </Popover.Content>
   {/if}

@@ -54,6 +54,19 @@ test("the views' button offers the presets in 3D and Norden oben once the switch
   expect(localStorage.getItem("sunreye.editor.views.one")).toContain('"look":"plan"');
 });
 
+test("the views' menu is a canvas chip: it does not blur the canvas", async () => {
+  await render(Editor, { wasm, store, filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  await userEvent.click(page.getByRole("button", { name: "Ansichten" }));
+  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
+
+  const menu = document.querySelector('[data-slot="dropdown-menu-content"]');
+
+  if (menu === null) throw new Error("the overlay is not open");
+
+  expect(getComputedStyle(menu).backdropFilter).toBe("none");
+});
+
 test("Space on a focused button presses it: it holds no pan", async () => {
   let saves = 0;
 
