@@ -93,6 +93,8 @@ mod exports {
         engine_year_part => crate::engine::year_part;
         /// The year a year's parts make together on engine `engine` (#999).
         engine_year_merge => crate::engine::year_merge;
+        /// One share of the shading table of engine `engine`'s scene (#1009).
+        engine_trace_part => crate::engine::trace_part;
         /// The shading table and units' years engine `engine` keeps (#999).
         engine_kept => crate::engine::kept;
         /// Hands engine `engine` a table and years another engine kept on its scene (#999).

@@ -203,6 +203,7 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     year: (run) => engine.year(run),
     yearPart: (run, months) => engine.yearPart(run, months),
     mergeYears: (parts, warranty) => engine.mergeYears(parts, warranty),
+    tracePart: (share, shares, atMost) => engine.tracePart(share, shares, atMost),
     kept: () => engine.kept(),
     keep: (kept) => engine.keep(kept),
     maps: (run) => engine.maps(run),

@@ -1,8 +1,9 @@
 // The page's results Workers (ADR 37, #999): each runs its share of a year's months on its own
 // engine, the same months from run to run, and answers each month as a part the page merges.
-// A newer run stops the one before between months; a stopped run answers nothing.
+// A newer run stops the one before between months; a stopped run answers nothing. Each traces its
+// share of the scene's shading table too, which the page joins (#1009).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a Worker is sent the compiled WASM, which is no readonly type. */
-import type { Kept, Neighbour, ProfileLimits, Refused, YearPart } from "@sunreye/scene";
+import type { Kept, Neighbour, ProfileLimits, Refused, TablePart, YearPart } from "@sunreye/scene";
 import { shares, type Lit } from "./months.ts";
 import type { FromWorker, ToWorker } from "./protocol.ts";
 
@@ -20,6 +21,18 @@ export type Ran =
   | Refused
   | { readonly failed: string }
   | undefined;
+
+/** The scene's shading table of the Workers' shares, joined, or why an engine refused it, or
+ * none where a newer trace came first. */
+export type Shared = TablePart | Refused | { readonly failed: string } | undefined;
+
+interface Tracing {
+  readonly generation: number;
+  readonly parts: TablePart[];
+  readonly done: (shared?: Shared) => void;
+}
+
+const NONE = new Uint8Array();
 
 interface Scene {
   readonly document: string;
@@ -42,6 +55,7 @@ export class Pool {
   #scene: Scene | undefined;
   #runs: (string | undefined)[];
   #running: Running | undefined;
+  #tracing: Tracing | undefined;
   /** Each Worker's export asked and not yet answered. */
   readonly #exports: ((kept: Kept) => void)[] = [];
   #latest = 0;
@@ -112,6 +126,31 @@ export class Pool {
     return promise;
   }
 
+  /** The scene's shading table, each Worker tracing its share of the sky's nodes (#1009). A
+   * trace before it answers none; a year's run neither stops it nor is stopped by it. */
+  // fallow-ignore-next-line unused-class-member -- `Table` calls it through its private field.
+  trace(): Promise<Shared> {
+    this.#latest += 1;
+
+    const generation = this.#latest;
+    const { promise, resolve } = Promise.withResolvers<Shared>();
+
+    this.#tracing?.done();
+    this.#tracing = { generation, parts: [], done: resolve };
+
+    for (const [share, channel] of this.#channels.entries())
+      channel.send({ kind: "trace", generation, share, shares: this.#channels.length });
+
+    return promise;
+  }
+
+  /** Hands every Worker the scene's table, sent after the scene. */
+  // fallow-ignore-next-line unused-class-member -- `Table` calls it through its private field.
+  hand(table: Uint8Array): void {
+    for (const channel of this.#channels)
+      channel.send({ kind: "keep", kept: { table, years: NONE } });
+  }
+
   /** What a session before kept, for Worker `k`'s months: sent after the scene. */
   // fallow-ignore-next-line unused-class-member -- `Keeping` calls it through its private field.
   keep(k: number, kept: Kept): void {
@@ -146,21 +185,39 @@ export class Pool {
 
   end(): void {
     this.cancel();
+    this.#tracing?.done();
 
     for (const channel of this.#channels) channel.end();
   }
 
-  #heard(k: number, message: FromWorker): void {
-    const running = this.#running;
+  #traced(tracing: Tracing, message: FromWorker): void {
+    const shared = ended(tracing, message, this.#channels.length);
 
-    if (message.kind === "done") this.#memory[k] = message.memory;
+    if (shared === undefined) return;
+
+    this.#tracing = undefined;
+    tracing.done(shared);
+  }
+
+  /** What Worker `k` tells of itself: its memory, and what it keeps where that was asked. */
+  #noted(k: number, message: FromWorker): void {
+    if (message.kind === "done" || message.kind === "traced") this.#memory[k] = message.memory;
 
     if (message.kind === "kept") this.#exports[k]?.(message.kept);
+  }
+
+  #heard(k: number, message: FromWorker): void {
+    this.#noted(k, message);
 
     if (!("generation" in message)) return;
 
-    if (running?.generation !== message.generation) return;
+    if (this.#tracing?.generation === message.generation) this.#traced(this.#tracing, message);
 
+    if (this.#running?.generation === message.generation) this.#ran(this.#running, message);
+  }
+
+  /** `message` of the run under way: its year once every Worker is done. */
+  #ran(running: Running, message: FromWorker): void {
     tally(running, message);
 
     if (running.waiting > 0) return;
@@ -168,6 +225,38 @@ export class Pool {
     this.#running = undefined;
     running.done(ranOf(running));
   }
+}
+
+/** The shares joined: the table, whether any engine's own table was of another scene, and the
+ * cells they traced together. */
+function joined(parts: readonly TablePart[]): TablePart {
+  const table = new Uint8Array(parts.reduce((sum, part) => sum + part.table.length, 0));
+  let at = 0;
+
+  for (const part of parts) {
+    table.set(part.table, at);
+    at += part.table.length;
+  }
+
+  return {
+    table,
+    traced: parts.some(({ traced }) => traced),
+    cells: parts.reduce((sum, { cells }) => sum + cells, 0),
+  };
+}
+
+/** What `message` ends a trace with, if it does: the Workers' shares joined once all are in, a
+ * refusal or a failure at once; a share past a limit never comes, since none was set. */
+function ended(tracing: Tracing, message: FromWorker, count: number): Shared {
+  if (message.kind === "failed") return { failed: message.message };
+
+  if (message.kind !== "traced" || message.part === undefined) return undefined;
+
+  if ("refused" in message.part) return message.part;
+
+  tracing.parts.push(message.part);
+
+  return tracing.parts.length === count ? joined(tracing.parts) : undefined;
 }
 
 /** What `message` adds to the run it belongs to. */

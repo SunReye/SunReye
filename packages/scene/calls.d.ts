@@ -9,6 +9,7 @@ import type {
   Id,
   Instant,
   Kept,
+  TablePart,
   Landed,
   Landing,
   Moment,
@@ -116,6 +117,13 @@ export interface Engine {
   /** The year `parts` make together, with each year's yield by `warranty`: the same bytes as
    * `year` over all their months (#999). Without a part it is refused `invalid_number`. */
   mergeYears(parts: readonly YearPart[], warranty?: YearRun["warranty"]): YearResults | Refused;
+  /** Share `share` of `shares`, from 0, of the scene's shading table (ADR 37, #1009): what a Web
+   * Worker traces of it, every `shares`th node of the sky. It is read off the table the engine
+   * keeps where that is the scene's, and traced otherwise, keeping what the kept table holds of
+   * each module; the engine's own table stays as it was. The shares of one count, joined in any
+   * order, are a table `keep` takes. None once the share traced more than `atMost` cells; a share
+   * that is none of `shares` is refused `invalid_number`. */
+  tracePart(share: number, shares: number, atMost?: number): TablePart | Refused | undefined;
   /** What the engine keeps of its runs (#999): empty before a run. */
   kept(): Kept;
   /** Takes what an engine of the same build kept on this scene, so a run with nothing changed

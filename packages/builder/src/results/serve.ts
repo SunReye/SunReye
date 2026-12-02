@@ -20,11 +20,15 @@ interface Opened {
 
 type Of<Kind extends ToWorker["kind"]> = Extract<ToWorker, { kind: Kind }>;
 
+const NONE = new Uint8Array();
+
 class Served {
   readonly #port: Port;
   #opened: Promise<Opened> | undefined;
   /** The newest run or cancel heard: an older run stops between months. */
   latest = 0;
+  /** The newest trace heard: an older one is not begun. */
+  tracing = 0;
   #run = "";
   /** A scene the engine refused: every ask answers that until a scene it takes. */
   #unloaded: Refused | undefined;
@@ -54,6 +58,7 @@ class Served {
     else if (message.kind === "run") await this.#year(message);
     else if (message.kind === "instant") await this.#instant(message);
     else if (message.kind === "maps") await this.#maps(message);
+    else if (message.kind === "trace") await this.#trace(message);
     else if (message.kind === "keep") (await this.#engine()).engine.keep(message.kept);
     else if (message.kind === "export")
       this.#port.post({ kind: "kept", kept: (await this.#engine()).engine.kept() });
@@ -92,10 +97,24 @@ class Served {
   }
 
   async #instant({ generation, instant }: Of<"instant">): Promise<void> {
-    const { engine } = await this.#engine();
+    const { engine, memory } = await this.#engine();
     const powered = this.#unloaded ?? engine.results(instant);
 
-    this.#port.post({ kind: "powered", generation, powered });
+    this.#port.post({ kind: "powered", generation, powered, memory: memory.buffer.byteLength });
+  }
+
+  /** A share of the scene's table. The one share of one is the whole table: the engine keeps
+   * it, so its next ask traces nothing. */
+  async #trace({ generation, share, shares, atMost }: Of<"trace">): Promise<void> {
+    if (generation < this.tracing) return;
+
+    const { engine, memory } = await this.#engine();
+    const part = this.#unloaded ?? engine.tracePart(share, shares, atMost);
+
+    if (shares === 1 && part !== undefined && "table" in part)
+      engine.keep({ table: part.table, years: NONE });
+
+    this.#port.post({ kind: "traced", generation, part, memory: memory.buffer.byteLength });
   }
 
   async #maps({ generation, run }: Of<"maps">): Promise<void> {
@@ -159,6 +178,8 @@ export function serve(port: Port): void {
     // A newer run or a cancel is read at once; the work itself waits its turn.
     if (message.kind === "run" || message.kind === "cancel")
       served.latest = Math.max(served.latest, message.generation);
+
+    if (message.kind === "trace") served.tracing = Math.max(served.tracing, message.generation);
 
     queue = queue.then(() => served.handle(message));
   });
