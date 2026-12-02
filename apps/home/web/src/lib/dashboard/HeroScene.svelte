@@ -10,7 +10,7 @@
   import { stalled } from "../flow/reading.ts";
   import type { SceneLayout } from "../live/dashboard.ts";
   import { lineFlows, plantThroughput, sceneFacts } from "../live/line-flows.ts";
-  import { plantDevices, seriesSupport, type SeriesSupport } from "../live/plant-devices.ts";
+  import { plantDevices, supportOf } from "../live/plant-devices.ts";
   import Scene3d from "../live/Scene3d.svelte";
   import type { SceneLoad } from "./scene-load.svelte.ts";
   import SceneStandIn from "./SceneStandIn.svelte";
@@ -53,15 +53,10 @@
     plantCeiling.observe(plantThroughput(values));
   });
 
-  /** By device id, its estimated series (ADR 17) and what its profile publishes; none until
-   * capabilities are read. */
-  let support = $state.raw<SeriesSupport>({ estimated: {}, published: {} });
+  /** By device id, its estimated series (ADR 17) and what its profile publishes. */
+  const support = $derived(supportOf(core));
 
-  $effect(() => {
-    void seriesSupport(core).then((next) => (support = next));
-  });
-
-  const facts = $derived(sceneFacts(layout, live, support));
+  const facts = $derived(sceneFacts(layout, live, support.current));
 
   const flows = $derived((lines: readonly FlowLine[]) => ({
     states: lineFlows(lines, {
