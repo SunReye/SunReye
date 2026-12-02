@@ -224,39 +224,7 @@ impl YearRun {
     /// `invalid_number` where the columns differ in length, the step is not positive or a value
     /// is no number.
     pub fn samples(&self) -> Result<Vec<Weather>, Refusal> {
-        let steps = &self.weather;
-        let n = steps.ghi.len();
-        let lengths = [
-            steps.dni.len(),
-            steps.dhi.len(),
-            steps.temperature.len(),
-            steps.wind.as_ref().map_or(n, Vec::len),
-        ];
-        let numbers = [&steps.ghi, &steps.dni, &steps.dhi, &steps.temperature];
-        let finite = numbers
-            .iter()
-            .all(|column| column.iter().all(|v| v.is_finite()));
-        let step = usize::try_from(steps.step).ok().filter(|&step| step > 0);
-        let (Some(step), true, true) = (step, finite, lengths.iter().all(|&len| len == n)) else {
-            return Err(Refusal::of(Code::InvalidNumber));
-        };
-        let wind = |i: usize| {
-            steps
-                .wind
-                .as_ref()
-                .and_then(|wind| wind.get(i).copied().flatten())
-        };
-        Ok((0..n)
-            .zip((steps.start..).step_by(step))
-            .map(|(i, unix)| Weather {
-                unix,
-                ghi: steps.ghi.get(i).copied().unwrap_or(0.0),
-                dni: steps.dni.get(i).copied().unwrap_or(0.0),
-                dhi: steps.dhi.get(i).copied().unwrap_or(0.0),
-                temperature: steps.temperature.get(i).copied().unwrap_or(0.0),
-                wind: wind(i),
-            })
-            .collect())
+        self.weather.samples()
     }
 
     /// What the run is given beside the weather, by the plant's strings and inverters.
@@ -301,6 +269,49 @@ impl YearRun {
                 .map(|device| self.cables.ac.get(device).map(AcCopper::cable))
                 .collect(),
         })
+    }
+}
+
+impl Steps {
+    /// Its weather sample by sample.
+    ///
+    /// # Errors
+    /// `invalid_number` where the columns differ in length, the step is not positive or a value
+    /// is no number.
+    pub fn samples(&self) -> Result<Vec<Weather>, Refusal> {
+        let steps = self;
+        let n = steps.ghi.len();
+        let lengths = [
+            steps.dni.len(),
+            steps.dhi.len(),
+            steps.temperature.len(),
+            steps.wind.as_ref().map_or(n, Vec::len),
+        ];
+        let numbers = [&steps.ghi, &steps.dni, &steps.dhi, &steps.temperature];
+        let finite = numbers
+            .iter()
+            .all(|column| column.iter().all(|v| v.is_finite()));
+        let step = usize::try_from(steps.step).ok().filter(|&step| step > 0);
+        let (Some(step), true, true) = (step, finite, lengths.iter().all(|&len| len == n)) else {
+            return Err(Refusal::of(Code::InvalidNumber));
+        };
+        let wind = |i: usize| {
+            steps
+                .wind
+                .as_ref()
+                .and_then(|wind| wind.get(i).copied().flatten())
+        };
+        Ok((0..n)
+            .zip((steps.start..).step_by(step))
+            .map(|(i, unix)| Weather {
+                unix,
+                ghi: steps.ghi.get(i).copied().unwrap_or(0.0),
+                dni: steps.dni.get(i).copied().unwrap_or(0.0),
+                dhi: steps.dhi.get(i).copied().unwrap_or(0.0),
+                temperature: steps.temperature.get(i).copied().unwrap_or(0.0),
+                wind: wind(i),
+            })
+            .collect())
     }
 }
 
