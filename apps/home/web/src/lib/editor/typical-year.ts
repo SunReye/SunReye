@@ -91,14 +91,14 @@ export function asking(
  * Made in a `$derived` of what it follows, an older one's answers never show. */
 export class Followed {
   #told: Ertrag | undefined;
-  readonly #subscribe: () => void;
+  readonly #track: () => void;
 
   constructor(
     first: () => Promise<Ertrag>,
     ask: () => Promise<Read | Problem>,
     after: (ms: number, then: () => void) => () => void,
   ) {
-    this.#subscribe = createSubscriber((update) => {
+    this.#track = createSubscriber((update) => {
       let stop = NOTHING;
       let gone = false;
 
@@ -127,7 +127,7 @@ export class Followed {
 
   /** None before the first answer. */
   get current(): Ertrag | undefined {
-    this.#subscribe();
+    this.#track();
 
     return this.#told;
   }
