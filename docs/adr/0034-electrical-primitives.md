@@ -105,7 +105,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 - *Attaching and A's operations.* A micro-inverter attached to a wired module is refused (`module_wired`); unwire first. A module deleted, by Resize too, takes its optimizer or micro-inverter in the same step and leaves the device's other modules without one. Unwiring a module under an optimizer unwires all its modules. Auto-stringing and the count of modules in no string pass over modules under a micro-inverter.
 - *The core's row* carries its string's optimizer type by value beside its optimized count, as it carries the module type. One type per row: the type of the string's first optimized module.
 - *A string without placed modules* keeps the optimized count it was stored with, reckoned with a default optimizer type at 99 % efficiency and no limits, ADR 17's 1 %. `set` takes no optimizer for it. Scene-wired, its optimizers are its modules'.
-- *Micro-inverters and the core.* An AC circuit names no device, so the core stores no row for it and its solar forecast leaves micro-inverters out. The engine's results and checks hold them; a core reading waits for a decision of its own.
+- *Micro-inverters and the core.* An AC circuit names no device, so the core stores no row for it and its solar forecast leaves micro-inverters out. The engine's results and checks hold them; a core reading waits for a decision of its own. (2026-12-02, #995: the core's forecast model now reckons them, ADR 17's amendment; what series a micro-inverter's forecast is stored under is still to decide.)
 
 **(amended 2026-11-30, #969)** *Optimizers as built.*
 - *Refusals.* `attach` refuses a remainder `modules_left_over` naming the modules left over, a module with a device `module_has_device`, and a group whose modules sit in different strings, or some in none, `across_strings` naming the group. The codes name no device kind, so micro-inverters reuse them.
@@ -156,7 +156,7 @@ Module ─┬─ (optimizer) ── String ─────── MPPT input ─�
 
 **(amended 2026-11-30, #910 milestone B review)** *What the review of milestone B changed.*
 - *A type typed by hand* is held to what the catalogue holds an entry to, but its maker's seat: `addType` refuses an optimizer or micro-inverter type no datasheet prints, impossible or implausible (a fraction for %, kilowatts for watts), `invalid_number`. Loading a document still refuses only the impossible, so a saved document keeps opening.
-- *The forecast compiles once.* `pv::LayoutPlan` is a layout's plan compiled once, with its sky views laid over it; the core's solar forecast holds one per layout version for every target the version is in force at. `estimate` and `estimate_with` still compile one per call.
+- *The forecast compiles once.* (Replaced by ADR 17's amendment of 2026-12-02, #995: the core holds one plan for all versions, recompiled on a new one, and `LayoutPlan` is gone.)
 - *An unreadable stored optimizer type*, another build's, is reckoned with ADR 17's optimizer as before, and the core warns of it once per stored string while it runs.
 - *Optimizers on modules in no string* have a row of their own on the Strings level, after the modules in no string, counting them with the limits they are over beneath.
 - *Micro-inverters alike* over one limit by one figure still make one line, which counts them and, beside a circuit, numbers them as the circuit orders them, as their labels do.
