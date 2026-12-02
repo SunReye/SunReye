@@ -1,4 +1,4 @@
-//! The year's run's profile (ADR 37, #996), natively: where a year's run on the plant path spends
+//! The year's run's profile (ADR 37, #996, #998), natively: where a year's run on the plant path spends
 //! its time on the profile's plant (`plant.json`, built by the scene's own steps in
 //! `src/tests/profile_plant.rs`) over a clear year at Berlin at quarter hours. It writes the
 //! runs it timed to `target/bench/`, where `scripts/bench-year.ts` times the same in WASM. It
@@ -123,11 +123,8 @@ fn unlimited() -> Result<Engine, String> {
 
     for string in [67, 68, 69] {
         let step = json!({"op": "set", "ids": [string], "property": "device", "value": 9});
-        let operation = serde_json::from_value(step).map_err(|error| error.to_string())?;
 
-        engine
-            .apply(&operation)
-            .map_err(|refusal| format!("{refusal:?}"))?;
+        engine = applied(engine, &step)?;
     }
 
     Ok(engine)
@@ -166,41 +163,90 @@ fn plan_rows() -> Result<(), String> {
     Ok(())
 }
 
-/// The year's runs through the engine, as the browser calls them.
-fn year_rows(clear: &YearRun, dull: &YearRun) -> Result<(), String> {
-    row(
-        "year: nothing kept",
-        timed(plant, |engine| ran(engine, clear))?,
-    );
+/// `engine` with `step` applied.
+fn applied(mut engine: Engine, step: &Value) -> Result<Engine, String> {
+    let operation = serde_json::from_value(step.clone()).map_err(|error| error.to_string())?;
 
-    let kept = || {
-        let mut engine = plant()?;
-        engine
-            .year(clear)
-            .map_err(|refusal| format!("{refusal:?}"))?;
-        Ok(engine)
+    engine
+        .apply(&operation)
+        .map_err(|refusal| format!("{refusal:?}"))?;
+
+    Ok(engine)
+}
+
+/// `engine` after it answered `run`: what it keeps of it.
+fn after(mut engine: Engine, run: &YearRun) -> Result<Engine, String> {
+    engine.year(run).map_err(|refusal| format!("{refusal:?}"))?;
+
+    Ok(engine)
+}
+
+/// `run` with string 67's DC cable `length` metres of 4 mm² copper.
+fn cabled(run: &Value, length: f64) -> Value {
+    let mut cabled = run.clone();
+
+    cabled["cables"] = json!({"dc": {"67": {"length": length, "crossSection": 4.0}}});
+
+    cabled
+}
+
+/// The year's runs through the engine, as the browser calls them. Each "after" row times the run
+/// that follows an engine's answer to the clear year and one edit (#998); the table kept rows
+/// follow an answer to another weather, which keeps the table and no unit's year.
+fn year_rows(clear: &Value, dull: &Value) -> Result<(), String> {
+    let parse = |run: &Value| -> Result<YearRun, String> {
+        serde_json::from_value(run.clone()).map_err(|error| error.to_string())
+    };
+    let (clear, dull, short, long) = (
+        parse(clear)?,
+        parse(dull)?,
+        parse(&cabled(clear, 30.0))?,
+        parse(&cabled(clear, 60.0))?,
+    );
+    let kept = |run: &YearRun| after(plant()?, run);
+    let moved = |id: u64, by: [f64; 2]| {
+        let step = json!({"op": "move", "ids": [id], "offset": by});
+        applied(after(plant()?, &clear)?, &step)
     };
 
     row(
+        "year: nothing kept",
+        timed(plant, |engine| ran(engine, &clear))?,
+    );
+    row(
         "year: table kept",
-        timed(kept, |engine| ran(engine, clear))?,
+        timed(|| kept(&dull), |engine| ran(engine, &clear))?,
     );
     row(
         "year: table kept, overcast",
-        timed(kept, |engine| ran(engine, dull))?,
+        timed(|| kept(&clear), |engine| ran(engine, &dull))?,
     );
-
-    let unlimited_kept = || {
-        let mut engine = unlimited()?;
-        engine
-            .year(clear)
-            .map_err(|refusal| format!("{refusal:?}"))?;
-        Ok(engine)
-    };
-
     row(
         "year: table kept, no limits",
-        timed(unlimited_kept, |engine| ran(engine, clear))?,
+        timed(|| after(unlimited()?, &dull), |engine| ran(engine, &clear))?,
+    );
+    row(
+        "year: after nothing changed",
+        timed(|| kept(&clear), |engine| ran(engine, &clear))?,
+    );
+    row(
+        "year: after a module moved",
+        timed(|| moved(49, [1.5, 0.0]), |engine| ran(engine, &clear))?,
+    );
+    row(
+        "year: after the pole moved",
+        timed(|| moved(18, [0.4, 0.0]), |engine| ran(engine, &clear))?,
+    );
+    row(
+        "year: after a module unwired",
+        timed(
+            || applied(kept(&clear)?, &json!({"op": "unwire", "ids": [49]})),
+            |engine| ran(engine, &clear),
+        )?,
+    );
+    row(
+        "year: after a DC cable changed",
+        timed(|| kept(&short), |engine| ran(engine, &long))?,
     );
     Ok(())
 }
@@ -298,7 +344,7 @@ fn main() -> Result<(), String> {
         return map_row(&clear);
     }
     plan_rows()?;
-    year_rows(&parse(&clear)?, &parse(&dull)?)?;
+    year_rows(&clear, &dull)?;
     instant_row(&parse(&clear)?)?;
     map_row(&clear)?;
 

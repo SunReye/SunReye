@@ -89,23 +89,51 @@ const year = (run: string) => (engine: number) => {
   send(wasm.engine_year, engine, run);
 };
 
-const kept = (unlimited: boolean) => () => {
-  const engine = opened(unlimited);
+/** `run` with string 67's DC cable `length` metres of 4 mm² copper. */
+function cabled(run: string, length: number): string {
+  const cables = JSON.stringify({ dc: { "67": { length, crossSection: 4 } } });
 
-  year(clear)(engine);
+  // The run is one JSON object: its last brace closes it.
+  return `${run.trimEnd().slice(0, -1)},"cables":${cables}}`;
+}
 
-  return engine;
-};
+const [short, long] = [cabled(clear, 30), cabled(clear, 60)];
+
+/** An engine after it answered `run`, then took `steps` (#998): what it keeps of the run. */
+const after =
+  (run: string, steps: readonly object[] = [], unlimited = false) =>
+  (): number => {
+    const engine = opened(unlimited);
+
+    year(run)(engine);
+
+    for (const step of steps) send(wasm.engine_apply, engine, JSON.stringify(step));
+
+    return engine;
+  };
 
 const maps = (engine: number) => {
   send(wasm.engine_maps, engine, clear);
 };
 
+const move = (id: number, offset: readonly [number, number]) => ({
+  op: "move",
+  ids: [id],
+  offset,
+});
+
+// Each "after" row follows an answer to the clear year and one edit; the table kept rows follow
+// an answer to another weather, which keeps the table and no unit's year.
 const years: readonly (readonly [string, () => number, (engine: number) => void])[] = [
   ["year: nothing kept", () => opened(false), year(clear)],
-  ["year: table kept", kept(false), year(clear)],
-  ["year: table kept, overcast", kept(false), year(dull)],
-  ["year: table kept, no limits", kept(true), year(clear)],
+  ["year: table kept", after(dull), year(clear)],
+  ["year: table kept, overcast", after(clear), year(dull)],
+  ["year: table kept, no limits", after(dull, [], true), year(clear)],
+  ["year: after nothing changed", after(clear), year(clear)],
+  ["year: after a module moved", after(clear, [move(49, [1.5, 0])]), year(clear)],
+  ["year: after the pole moved", after(clear, [move(18, [0.4, 0])]), year(clear)],
+  ["year: after a module unwired", after(clear, [{ op: "unwire", ids: [49] }]), year(clear)],
+  ["year: after a DC cable changed", after(short), year(long)],
 ];
 
 const rows = [
