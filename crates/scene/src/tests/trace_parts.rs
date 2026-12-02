@@ -7,10 +7,13 @@ use serde_json::json;
 use super::openings::apply;
 use super::profile_plant::profile_plant;
 use super::year_run::{bytes, clear, run, year};
-use crate::{Code, Engine, YearRun};
+use crate::{Code, Engine, YearPart, YearRun};
 
 /// 00:00 UTC on 2026-06-20.
 const JUNE: i64 = 1_781_913_600;
+
+/// 00:00 UTC on 2026-01-01.
+const NEW_YEAR: i64 = 1_767_225_600;
 
 /// Three June days at the hour.
 fn june() -> YearRun {
@@ -170,4 +173,37 @@ fn shares_that_are_no_whole_table_are_not_taken() {
         !year(&mut handed, &june()).traced,
         "two shares in any order"
     );
+}
+
+#[test]
+fn engines_handed_the_shared_table_run_their_months_to_the_bytes_of_one_run_and_none_traces() {
+    let mut alone = profile_plant();
+    // A clear year sampled every seven hours, which walks each sample through the hours of the
+    // day: every month has samples.
+    let run = run(clear(NEW_YEAR, 7 * 3600, 1252), &json!({"soiling": 2.0}));
+    let whole = bytes(&year(&mut alone, &run));
+
+    for workers in [1, 2, 4, 12] {
+        let (table, _) = shared(&mut |_| loaded(&alone), workers);
+        // Each Worker's months on an engine of its own, its part crossing as text.
+        let part = |worker: usize| {
+            let months: Vec<u8> = (0..12)
+                .filter(|&month| usize::from(month) % workers == worker)
+                .collect();
+            let mut engine = loaded(&alone);
+            engine.keep(&table, &[]);
+            let part = engine.year_part(&run, &months).unwrap();
+            let own = engine
+                .merge_years(std::slice::from_ref(&part), None)
+                .unwrap();
+
+            assert!(!own.traced, "worker {worker} of {workers}");
+            assert!(own.ran.traced.is_empty(), "worker {worker} of {workers}");
+            serde_json::from_str(&serde_json::to_string(&part).unwrap()).unwrap()
+        };
+        let parts: Vec<YearPart> = (0..workers).map(part).collect();
+        let merged = alone.merge_years(&parts, run.warranty).unwrap();
+
+        assert_eq!(bytes(&merged), whole, "{workers} Workers");
+    }
 }

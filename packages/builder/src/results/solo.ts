@@ -1,8 +1,8 @@
 // The results Worker apart from a year's months (ADR 37, #999): it answers an instant's results
-// after each step and the maps once edits pause, on its own engine, so neither waits behind a
-// month nor freezes the page while the shading table traces. It traces the table itself where an
-// edit leaves little to trace (#1009). Each answer is for the latest ask alone; an older one
-// answers none.
+// after each step and the maps once edits pause, on its own engine, so the page never freezes
+// while the shading table traces. It traces the table itself where an edit leaves little to
+// trace, and then waits behind no month; an edit with more to trace waits for the year's Workers'
+// shares (#1009). Each answer is for the latest ask alone; an older one answers none.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the compiled WASM and the maps' typed arrays. */
 import type {
   Instant,
