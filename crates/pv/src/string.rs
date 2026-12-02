@@ -579,6 +579,43 @@ impl Curve {
         illinois(&excess, ends, tolerance) * self.keep
     }
 
+    /// Whether it carries what `other` carries at every voltage, to the bit: alike strings in
+    /// parallel, as under diffuse light alone.
+    pub fn twin(&self, other: &Self) -> bool {
+        let floats = |a: &[f64], b: &[f64]| {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.to_bits() == b.to_bits())
+        };
+        let bounded = |a: &Bounded, b: &Bounded| {
+            floats(
+                &[a.power, a.max_voltage, a.max_current],
+                &[b.power, b.max_voltage, b.max_current],
+            )
+        };
+        self.dark == other.dark
+            && floats(
+                &[self.optimized, self.top, self.keep],
+                &[other.optimized, other.top, other.keep],
+            )
+            && self.groups.len() == other.groups.len()
+            && self
+                .groups
+                .iter()
+                .zip(&other.groups)
+                .all(|((a, n), (b, m))| n == m && same(a, b))
+            && self.bounded.len() == other.bounded.len()
+            && self
+                .bounded
+                .iter()
+                .zip(&other.bounded)
+                .all(|(a, b)| bounded(a, b))
+            && self.sampled.len() == other.sampled.len()
+            && self
+                .sampled
+                .iter()
+                .zip(&other.sampled)
+                .all(|(a, b)| a.0.to_bits() == b.0.to_bits() && a.1.to_bits() == b.1.to_bits())
+    }
+
     /// Voltages along the curve, from the highest current down.
     pub fn voltages(&self) -> impl Iterator<Item = f64> + '_ {
         self.sampled.iter().skip(1).rev().map(|(_, v)| *v)
@@ -773,8 +810,9 @@ pub fn peak(points: &[f64], f: &impl Fn(f64) -> f64, admit: impl Fn(f64) -> bool
             .unwrap_or(x);
         let high = points.get(k + 1).copied().unwrap_or(x);
         let refined = golden(f, low, high);
-        let (x, y) = if f(refined) > y * (1.0 + TIE) {
-            (refined, f(refined))
+        let at_refined = f(refined);
+        let (x, y) = if at_refined > y * (1.0 + TIE) {
+            (refined, at_refined)
         } else {
             (x, y)
         };
