@@ -373,6 +373,8 @@ fn keys(string: &PvString) -> impl Iterator<Item = Key> {
 }
 
 mod model;
+#[cfg(test)]
+pub(crate) mod scenes;
 
 #[cfg(test)]
 mod tests;

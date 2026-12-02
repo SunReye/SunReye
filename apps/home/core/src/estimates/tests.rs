@@ -11,6 +11,8 @@ use tokio::sync::broadcast;
 use super::StringEstimates;
 use crate::bus::{Bus, DeviceId, Reading};
 use crate::layout::{Datasheet, Draft, Inverters, Layouts, StringDraft, Wiring};
+use crate::location::Location;
+use crate::solar::SolarForecast;
 use crate::storage::{Issue, Keep, Storage};
 
 const INVERTER: DeviceId = DeviceId(1);
@@ -224,4 +226,82 @@ async fn estimates_are_stored_as_string_power_history() {
         .unwrap();
     // 1937.91 W in the 1 W step.
     assert_eq!(stored.first().and_then(|p| p.value), Some(1938.0));
+}
+
+/// The saved document of two strings in parallel on input 1, A the lower row, under a tower where
+/// `shaded`, forecast over noon by the solar forecast on clear weather: their ids.
+async fn forecast_of_a_saved_document(shaded: bool) -> (Plant, [u32; 2]) {
+    const WEATHER: DeviceId = DeviceId(3);
+    let dir = tempfile::tempdir().unwrap();
+    let bus = Bus::default();
+    let storage = Storage::open(&dir.path().join("core.sqlite"), UNIX_EPOCH, "UTC", &bus).unwrap();
+    let deye = Profile::load(include_str!("../../../../../profiles/deye-sg05lp3.json")).unwrap();
+    let inverters: Inverters = std::iter::once((INVERTER, Arc::new(deye))).collect();
+    let layouts = Layouts::new(storage.database(), inverters);
+    let version = layouts
+        .draw(at(0), &crate::solar::scenes::document(shaded), at(0))
+        .await
+        .unwrap();
+    let weather = [
+        ("weather.ghi", 880.0),
+        ("weather.dni", 800.0),
+        ("weather.dhi", 150.0),
+        ("weather.temperature", 25.0),
+        ("weather.wind", 3.0),
+    ];
+    for (role, value) in weather {
+        let issue = Issue {
+            issued: at(NOON - 3600),
+            step: 0.01,
+            values: vec![(at(NOON), value)],
+            keep: Keep::Ahead,
+        };
+        let series = bus.intern(role, None);
+        storage.forecast(WEATHER, series, issue).await.unwrap();
+    }
+    let berlin = Location {
+        latitude: 52.52,
+        longitude: 13.38,
+    };
+    SolarForecast::new(layouts.clone(), WEATHER, &bus)
+        .refresh(
+            &storage,
+            &std::collections::HashMap::new(),
+            berlin,
+            at(NOON - 3600),
+        )
+        .await
+        .unwrap();
+    let ids = [version.strings[0].id, version.strings[1].id];
+    let estimates = StringEstimates::spawn(layouts, storage.reader(), storage.declarer(), &bus);
+    let plant = Plant {
+        _dir: dir,
+        bus,
+        storage,
+        _estimates: estimates,
+        south: ids[0],
+        north: ids[1],
+        second: 0,
+    };
+    (plant, ids)
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_occluder_in_the_saved_document_moves_the_split_to_the_string_it_spares() {
+    let mut shares = Vec::new();
+    for shaded in [false, true] {
+        let (plant, ids) = forecast_of_a_saved_document(shaded).await;
+        let mut readings = plant.bus.subscribe();
+
+        plant.measure(1, 6000.0, NOON);
+
+        let split = estimates(&plant.bus, &mut readings, &ids).await;
+        shares.push(split[0] / (split[0] + split[1]));
+    }
+
+    // The tower covers the first string's modules: it keeps a smaller share of the input.
+    let [bare, shaded] = shares[..] else {
+        unreachable!()
+    };
+    assert!(shaded < 0.5 * bare, "{shaded} against {bare}");
 }

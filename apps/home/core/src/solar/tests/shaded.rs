@@ -5,88 +5,14 @@
 
 use std::collections::HashMap;
 
-use serde_json::{Value, json};
+use serde_json::json;
 use sunreye_scene::{Engine, Kind};
 
 use super::{BERLIN, HOUR, INVERTER, NOON, Plant, WEATHER, at, plant};
 use crate::layout::Version;
 use crate::solar::SolarForecast;
 use crate::solar::model::MICRO_INVERTERS;
-
-fn apply(engine: &mut Engine, step: &Value) -> Vec<u64> {
-    let step = serde_json::from_value(step.clone()).unwrap();
-
-    engine
-        .apply(&step)
-        .unwrap()
-        .created
-        .iter()
-        .map(|id| id.0)
-        .collect()
-}
-
-fn modules(engine: &Engine) -> Vec<u64> {
-    engine
-        .elements()
-        .into_iter()
-        .filter(|element| element.kind == Kind::Module)
-        .map(|element| element.id.0)
-        .collect()
-}
-
-/// A keyed document of the house, its modules typed and laid, and `more`.
-fn house(more: &[Value]) -> Engine {
-    let mut engine = Engine::default();
-
-    engine
-        .load(r#"{"version":1,"nextId":1,"key":"k","scene":{"buildings":[]}}"#)
-        .unwrap();
-    for step in [
-        json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
-        json!({"op": "addType", "type": {
-            "kind": "module", "name": "AIKO-A440-MAH54Db", "pmax": 440, "vmp": 34.38, "imp": 12.8,
-            "voc": 40.82, "isc": 13.92, "powerCoefficient": -0.26, "voltageCoefficient": -0.22,
-            "currentCoefficient": 0.05, "width": 1.134, "height": 1.757, "bypassDiodes": 3
-        }}),
-        json!({"op": "layRow", "face": 11, "start": [0.6, 6.9], "end": [9.4, 6.9], "orientation": "portrait"}),
-        json!({"op": "layRow", "face": 11, "start": [0.6, 5.0], "end": [9.4, 5.0], "orientation": "portrait"}),
-    ] {
-        apply(&mut engine, &step);
-    }
-    for step in more {
-        apply(&mut engine, step);
-    }
-
-    engine
-}
-
-/// The house's two rows wired as strings A and B on input 1 of device 1.
-fn wired(engine: &mut Engine) {
-    let laid = modules(engine);
-    let (a, b) = laid.split_at(laid.len() / 2);
-
-    for row in [a, b] {
-        let string = apply(engine, &json!({"op": "addString", "name": "S"}))[0];
-
-        apply(engine, &json!({"op": "wire", "ids": row, "into": string}));
-        for (property, value) in [("device", 1), ("input", 1)] {
-            let set = json!({"op": "set", "ids": [string], "property": property, "value": value});
-
-            apply(engine, &set);
-        }
-    }
-}
-
-/// A box 7 m tall just south of the house's south wall, shading string A's modules at noon.
-fn tower() -> Value {
-    json!({
-        "op": "add",
-        "object": {"kind": "obstacle", "obstacle": {
-            "kind": "box", "width": 4.0, "depth": 1.0, "height": 7.0
-        }},
-        "place": {"ground": [3.2, 9.5]},
-    })
-}
+use crate::solar::scenes::{apply, document, house, modules};
 
 /// `document` saved and forecast over noon: the stored version, then each string's forecast by
 /// its place in the version, input 1's and device 1's.
@@ -97,12 +23,8 @@ struct Forecast {
     inverter: f64,
 }
 
-async fn forecast(plant: &Plant, engine: &Engine) -> Forecast {
-    let version = plant
-        .layouts
-        .draw(at(0), &engine.save().unwrap(), at(0))
-        .await
-        .unwrap();
+async fn forecast(plant: &Plant, document: &str) -> Forecast {
+    let version = plant.layouts.draw(at(0), document, at(0)).await.unwrap();
     let solar = SolarForecast::new(plant.layouts.clone(), WEATHER, &plant.bus);
 
     solar
@@ -126,18 +48,8 @@ async fn forecast(plant: &Plant, engine: &Engine) -> Forecast {
 
 #[tokio::test]
 async fn an_occluder_in_the_saved_document_lowers_the_forecast_of_the_modules_it_shades() {
-    let bare = {
-        let mut engine = house(&[]);
-
-        wired(&mut engine);
-        forecast(&plant(&[NOON]).await, &engine).await
-    };
-    let shaded = {
-        let mut engine = house(&[tower()]);
-
-        wired(&mut engine);
-        forecast(&plant(&[NOON]).await, &engine).await
-    };
+    let bare = forecast(&plant(&[NOON]).await, &document(false)).await;
+    let shaded = forecast(&plant(&[NOON]).await, &document(true)).await;
 
     assert_eq!(bare.version.strings.len(), 2);
     assert_eq!(shaded.version.strings.len(), 2);
@@ -198,7 +110,7 @@ async fn micro_inverters_and_their_ac_circuit_are_reckoned_in_the_forecast() {
     let mut engine = house(&[]);
 
     let count = under_micro_inverters(&mut engine);
-    forecast(&plant, &engine).await;
+    forecast(&plant, &engine.save().unwrap()).await;
     let versions = plant.layouts.versions().await.unwrap();
     let sky = sunreye_pv::Weather {
         unix: i64::try_from(NOON).unwrap(),
