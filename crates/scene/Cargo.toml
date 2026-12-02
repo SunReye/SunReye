@@ -23,3 +23,8 @@ workspace = true
 [[bench]]
 name = "operations"
 harness = false
+
+# The year's run's profile (ADR 37): `bun run bench:year`, natively and in WASM.
+[[bench]]
+name = "year"
+harness = false

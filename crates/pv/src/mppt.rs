@@ -17,6 +17,13 @@ pub struct Mppt {
     pub strings: usize,
 }
 
+/// The peak of an input's strings' summed curve free of its limits: its volts and watts.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Free {
+    pub voltage: f64,
+    pub power: f64,
+}
+
 /// Where an input runs, which it hands down to its strings: its voltage, its strings' summed
 /// amperes there, and what of them its current limit lets flow.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,10 +36,10 @@ pub struct Point {
 impl Mppt {
     /// Its power upward: the operating point at the peak of its strings' summed `curves` within
     /// its limits, none where they cannot reach its window or its start voltage. With
-    /// `tallying`, also the watts at the peak of the summed curve free of the limits.
-    pub fn up(&self, curves: &[Curve], tallying: bool) -> (Option<Point>, f64) {
+    /// `tallying`, also the peak of the summed curve free of the limits.
+    pub fn up(&self, curves: &[Curve], tallying: bool) -> (Option<Point>, Free) {
         if curves.iter().all(|c| c.top <= 0.0) {
-            return (None, 0.0);
+            return (None, Free::default());
         }
         // A free peak searches again where the input's peak searched: each voltage is summed once.
         let summed = Summed {
@@ -45,7 +52,7 @@ impl Mppt {
         let mut candidates: Vec<f64> = curves.iter().flat_map(Curve::voltages).collect();
         let Some((low, high, cap)) = window(self.limits, open_circuit, &current) else {
             let free = tallying.then(|| free_peak(candidates, open_circuit, &current));
-            return (None, free.unwrap_or(0.0));
+            return (None, free.unwrap_or_default());
         };
         let free = (tallying && self.limits.is_some()).then(|| candidates.clone());
         let power = |v: f64| v * current(v).min(cap);
@@ -56,7 +63,13 @@ impl Mppt {
         let total = current(voltage);
         let flowing = total.min(cap);
         // Without limits the input runs at its free peak.
-        let free = free.map_or(voltage * flowing, |c| free_peak(c, open_circuit, &current));
+        let free = free.map_or(
+            Free {
+                voltage,
+                power: voltage * flowing,
+            },
+            |c| free_peak(c, open_circuit, &current),
+        );
         let point = Point {
             voltage,
             total,
@@ -136,14 +149,18 @@ impl Summed<'_> {
     }
 }
 
-/// The watts at the peak of `current`'s curve at any voltage up to `open_circuit`, searched
-/// among `candidates`.
-fn free_peak(mut candidates: Vec<f64>, open_circuit: f64, current: &impl Fn(f64) -> f64) -> f64 {
+/// The peak of `current`'s curve at any voltage up to `open_circuit`, searched among
+/// `candidates`.
+fn free_peak(mut candidates: Vec<f64>, open_circuit: f64, current: &impl Fn(f64) -> f64) -> Free {
     candidates.push(open_circuit);
     candidates.retain(|v| v.is_finite());
     candidates.sort_by(f64::total_cmp);
     let power = |v: f64| v * current(v);
-    power(peak(&candidates, &power, |v| v >= 0.0)).max(0.0)
+    let voltage = peak(&candidates, &power, |v| v >= 0.0);
+    Free {
+        voltage,
+        power: power(voltage).max(0.0),
+    }
 }
 
 /// The voltages the input may run at and its current limit; `None` when its strings cannot

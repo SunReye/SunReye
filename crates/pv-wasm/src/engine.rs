@@ -537,4 +537,26 @@ mod tests {
 
         assert_eq!(reply["ok"], fixture["results"]);
     }
+
+    /// Writes what the native build answers into the fixture: run it after changing the answer,
+    /// then format it.
+    #[test]
+    #[ignore = "writes the fixture"]
+    fn write_the_fixture() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/pv-wasm/fixtures/year.json"
+        );
+        let mut fixture: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let engine = super::open();
+
+        for step in fixture["steps"].as_array().unwrap() {
+            super::apply(engine, step.to_string().as_bytes());
+        }
+        let reply = header(&super::year(engine, fixture["run"].to_string().as_bytes()));
+        fixture["results"] = reply["ok"].clone();
+
+        std::fs::write(path, serde_json::to_string_pretty(&fixture).unwrap() + "\n").unwrap();
+    }
 }

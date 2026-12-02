@@ -44,6 +44,22 @@ pub fn string_ids(scene: &Scene) -> Vec<Id> {
     scene.strings.iter().map(|string| string.id).collect()
 }
 
+/// The ids of the plant's modules, in its order: every module the scene places, wired or not.
+pub fn module_ids(scene: &Scene) -> Vec<Id> {
+    let (mut found, mut places) = (Vec::new(), BTreeMap::new());
+
+    add_modules(scene, &mut found, &mut places);
+
+    let mut ids = vec![Id(0); found.len()];
+    for (id, at) in places {
+        if let Some(slot) = ids.get_mut(at) {
+            *slot = id;
+        }
+    }
+
+    ids
+}
+
 /// The ids of the plant's micro-inverters, in its order.
 pub fn micro_inverter_ids(scene: &Scene) -> Vec<Id> {
     micro_inverters_attached(scene)

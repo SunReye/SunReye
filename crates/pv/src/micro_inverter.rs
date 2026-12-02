@@ -6,7 +6,7 @@ use crate::module::{Dc, Kind};
 use crate::mppt::Mppt;
 use crate::plan::Tracked;
 use crate::sizing::{HOT, peak_voltage};
-use crate::string::{Str, Tally};
+use crate::string::{ModuleTally, Str, Tally, Tallying};
 use crate::{
     AcSide, COLD, MicroInverterInput, MicroInverterType, ModuleType, MpptLimits, Tracking, Warning,
     open_circuit_voltage,
@@ -42,26 +42,29 @@ impl MicroInverter {
     }
 
     /// Its power upward: its inputs' DC watts at their operating points and its AC watts for
-    /// them, adding its modules' stages of the loss chain and its inputs' watts free of their
-    /// limits to `tally`, if any. Each input tracks for itself, so nothing comes down to it.
-    pub fn up(&self, kind: &Kind, below: &[Dc], mut tally: Option<&mut Tallied>) -> (f64, f64) {
+    /// them, adding its modules' stages of the loss chain, its inputs' watts free of their
+    /// limits and each module's own to `tally`, if any, its modules' in their order. Each input
+    /// tracks for itself, so nothing comes down to it.
+    pub fn up(
+        &self,
+        kind: &Kind,
+        below: &[Dc],
+        tally: Option<(&mut Tallied, &mut [ModuleTally])>,
+    ) -> (f64, f64) {
         let dc = if self.series {
             self.inputs
                 .first()
                 .map_or(0.0, |limits| track(kind, below, *limits, tally))
         } else {
-            below
-                .iter()
-                .zip(&self.inputs)
-                .map(|(module, limits)| {
-                    track(
-                        kind,
-                        std::slice::from_ref(module),
-                        *limits,
-                        tally.as_deref_mut(),
-                    )
-                })
-                .sum()
+            let (mut tallied, mut modules) =
+                tally.map_or((None, None), |(t, m)| (Some(t), Some(m)));
+            let mut dc = 0.0;
+            for (k, (module, limits)) in below.iter().zip(&self.inputs).enumerate() {
+                let own = modules.as_deref_mut().and_then(|m| m.get_mut(k..=k));
+                let tally = tallied.as_deref_mut().zip(own);
+                dc += track(kind, std::slice::from_ref(module), *limits, tally);
+            }
+            dc
         };
         (dc, self.ac.output(dc).0)
     }
@@ -127,8 +130,13 @@ pub struct Tallied {
 }
 
 /// The watts `below`'s modules in series give on one input of `limits`, where it tracks them,
-/// tallied into `tally`, if any.
-fn track(kind: &Kind, below: &[Dc], limits: MpptLimits, tally: Option<&mut Tallied>) -> f64 {
+/// tallied into `tally`, if any, with each module's own.
+fn track(
+    kind: &Kind,
+    below: &[Dc],
+    limits: MpptLimits,
+    tally: Option<(&mut Tallied, &mut [ModuleTally])>,
+) -> f64 {
     let alone = Str {
         kind: None,
         loss: 0.0,
@@ -138,15 +146,22 @@ fn track(kind: &Kind, below: &[Dc], limits: MpptLimits, tally: Option<&mut Talli
         limits: Some(limits),
         strings: 1,
     };
-    let Some(tally) = tally else {
+    let Some((tally, modules)) = tally else {
         let curve = alone.up(Some(kind), below, None);
         let (point, _) = input.up(std::slice::from_ref(&curve), false);
         return Tracked::from(point).power;
     };
-    let curve = alone.up(Some(kind), below, Some(&mut tally.stages));
+    let tallying = Tallying {
+        stages: &mut tally.stages,
+        modules: &mut *modules,
+    };
+    let curve = alone.up(Some(kind), below, Some(tallying));
     let (point, free) = input.up(std::slice::from_ref(&curve), true);
-    tally.free += free;
-    Tracked::from(point).power
+    tally.free += free.power;
+    curve.split((free.voltage, free.power), modules, |m| &mut m.free);
+    let tracked = Tracked::from(point);
+    curve.split((tracked.voltage, tracked.power), modules, |m| &mut m.actual);
+    tracked.power
 }
 
 /// The limits every one of `inputs` keeps: the lowest maxima, the highest minima.

@@ -114,7 +114,12 @@ fn what_never_shades_leaves_every_result_as_it_was() {
     ];
 
     for (what, added) in cases {
-        assert_eq!(bytes(&ran(with(&[added]))), bare, "{what}");
+        let mut found = ran(with(&[added]));
+        // A module added is in the answer, producing nothing.
+        found
+            .modules
+            .retain(|module| module.id.0 <= 17 || module.energy != 0.0);
+        assert_eq!(bytes(&found), bare, "{what}");
     }
 }
 
