@@ -1,13 +1,19 @@
 /// <reference types="bun" />
 // fallow-ignore-file coverage-gaps -- a profile, read by a person; run by hand with `bun run bench:year`.
-// The year's run's profile (ADR 37, #996), outside the gate: the native half
-// (`crates/scene/benches/year`), which writes the runs it timed, then the same runs through the
-// release WASM build's engine handle, as the browser calls them, and the roof faces' irradiance
-// maps over the same year (#997). It reports times and judges none. `bun run bench:year maps`
-// times the maps alone.
+// The year's run's profile (ADR 37, #996, #998), outside the gate: the native half
+// (`crates/scene/benches/year`), which writes what it ran, then the same rows through the
+// release WASM build's engine handle, as the browser calls them. It reports times and judges
+// none. `bun run bench:year <word>…` runs only the rows whose names hold one of the words, in
+// both halves: `bun run bench:year maps`, `bun run bench:year "input 1"`.
+
+import type { Reply } from "../packages/pv-wasm/harness.ts";
 
 const root = new URL("../", import.meta.url).pathname;
-const SAMPLES = 5;
+const SAMPLES = 3;
+const words = process.argv.slice(2);
+
+/** Whether the row `name` was asked for: every row without a word. */
+const wanted = (name: string) => words.length === 0 || words.some((word) => name.includes(word));
 
 function sh(command: readonly string[]): void {
   const { exitCode } = Bun.spawnSync([...command], {
@@ -19,15 +25,34 @@ function sh(command: readonly string[]): void {
   if (exitCode !== 0) throw new Error(`${command.join(" ")} failed`);
 }
 
-const plant = await Bun.file(`${root}crates/scene/benches/year/plant.json`).text();
+sh(["cargo", "bench", "--locked", "-p", "sunreye-scene", "--bench", "year", "--", ...words]);
 
-/** An engine on the profile's plant, its strings moved onto inverter 9 where `unlimited`. */
-function opened(unlimited: boolean): number {
+sh(["bun", "run", "--cwd", "packages/pv-wasm", "wasm"]);
+
+// Loaded once built: the harness instantiates the WASM as it loads.
+const { frame, send, wasm } = await import("../packages/pv-wasm/harness.ts");
+
+const read = (name: string) => Bun.file(`${root}target/bench/${name}`).text();
+const plant = await Bun.file(`${root}crates/scene/benches/year/plant.json`).text();
+const clear = await read("year-clear.json");
+const dull = await read("year-overcast.json");
+const cabled = await read("year-cabled.json");
+const soiled = await read("year-soiled.json");
+const shed = await read("shed.json");
+const limited = await read("plant-limited.json");
+
+/** An engine on `document`. */
+function opened(document = plant): number {
   const engine = wasm.engine_open();
 
-  send(wasm.engine_load, engine, plant);
+  send(wasm.engine_load, engine, document);
 
-  if (!unlimited) return engine;
+  return engine;
+}
+
+/** An engine on the plant, its strings moved onto inverter 9: no MPPT limits, no AC side. */
+function unlimited(): number {
+  const engine = opened();
 
   for (const id of [67, 68, 69]) {
     send(
@@ -40,147 +65,196 @@ function opened(unlimited: boolean): number {
   return engine;
 }
 
-/** The median and longest of `SAMPLES` runs of `run`, each after a fresh `before`, in ms. */
-function timed(before: () => number, run: (engine: number) => void): readonly [number, number] {
-  const times: number[] = [];
+/** The time `engine` takes to answer `run`, in ms. */
+function timed(engine: number, run: string): number {
+  const start = performance.now();
 
-  for (let sample = 0; sample < SAMPLES; sample += 1) {
-    const engine = before();
-    const start = performance.now();
+  send(wasm.engine_year, engine, run);
 
-    run(engine);
-
-    times.push(performance.now() - start);
-  }
-
-  times.sort((a, b) => a - b);
-
-  return [times[Math.floor(times.length / 2)] ?? 0, times.at(-1) ?? 0];
+  return performance.now() - start;
 }
 
-function row(name: string, [median, worst]: readonly [number, number]): void {
+/** `engine` answering `run`, untimed: what it keeps of it. */
+function answered(engine: number, run: string): void {
+  send(wasm.engine_year, engine, run);
+}
+
+/** The first id a reply's answer made. */
+function made({ header }: Reply): number {
+  const answer: unknown = header instanceof Object && "ok" in header ? header.ok : undefined;
+  const created: unknown = answer instanceof Object && "created" in answer ? answer.created : [];
+  const first: unknown = Array.isArray(created) ? created[0] : undefined;
+
+  if (!Number.isSafeInteger(first)) throw new TypeError("the step made nothing");
+
+  return Number(first);
+}
+
+function row(name: string, times: readonly number[]): void {
+  const sorted = times.toSorted((a, b) => a - b);
+  const [median, worst] = [sorted[Math.floor(sorted.length / 2)] ?? 0, sorted.at(-1) ?? 0];
+
   console.log(
-    `${name.padEnd(36)}${median.toFixed(1).padStart(12)}${worst.toFixed(1).padStart(12)}`,
+    `${name.padEnd(40)}${median.toFixed(1).padStart(12)}${worst.toFixed(1).padStart(12)}`,
   );
 }
 
-const mapsOnly = process.argv.includes("maps");
+const samples = (time: (sample: number) => number) =>
+  Array.from({ length: SAMPLES }, (_, sample) => time(sample));
 
-sh([
-  "cargo",
-  "bench",
-  "--locked",
-  "-p",
-  "sunreye-scene",
-  "--bench",
-  "year",
-  ...(mapsOnly ? ["--", "maps"] : []),
-]);
+/** Runs alternating between `first` and `second` on `engine`, which keeps the table and no
+ * unit's year: each run of one follows a run of the other. */
+function alternating(engine: number, first: string, second: string): readonly number[][] {
+  const times: [number[], number[]] = [[], []];
 
-sh(["bun", "run", "--cwd", "packages/pv-wasm", "wasm"]);
+  answered(engine, second);
 
-// Loaded once built: the harness instantiates the WASM as it loads.
-const { send, wasm } = await import("../packages/pv-wasm/harness.ts");
+  for (let sample = 0; sample < SAMPLES; sample += 1) {
+    times[0].push(timed(engine, first));
+    times[1].push(timed(engine, second));
+  }
 
-const clear = await Bun.file(`${root}target/bench/year-clear.json`).text();
-const dull = await Bun.file(`${root}target/bench/year-overcast.json`).text();
-
-const year = (run: string) => (engine: number) => {
-  send(wasm.engine_year, engine, run);
-};
-
-/** `run` given `json`, a JSON value, under `key`, as a year's run is given soiling or cables. */
-function given(run: string, key: string, json: string): string {
-  // The run is one JSON object: its last brace closes it.
-  return `${run.trimEnd().slice(0, -1)},${JSON.stringify(key)}:${json}}`;
+  return times;
 }
 
-const cabled = (length: number) =>
-  given(clear, "cables", JSON.stringify({ dc: { "67": { length, crossSection: 4 } } }));
+/** `engine`, which answered the clear year, timed after `step` applied, undone and redone in
+ * turn, each a minimal edit; then left as it was. */
+function edited(engine: number, step: Step): readonly number[] {
+  send(wasm.engine_apply, engine, JSON.stringify(step));
 
-const soiled = (percent: number) => given(clear, "soiling", String(percent));
+  const times = samples((sample) => {
+    if (sample > 0) frame((sample % 2 === 1 ? wasm.engine_undo : wasm.engine_redo)(engine));
 
-// What the native half writes that operations cannot make: the plant with its shed, the shed's
-// id, and the plant with its inputs limited.
-const sheltered = await Bun.file(`${root}target/bench/plant-shed.json`).text();
-const shed = Number(await Bun.file(`${root}target/bench/shed-id.txt`).text());
-const limited = await Bun.file(`${root}target/bench/plant-limited.json`).text();
+    return timed(engine, clear);
+  });
 
-/** An engine on `document` after it answered `run`, then took `steps` (#998). */
-const after =
-  (run: string, steps: readonly object[] = [], document = plant) =>
-  (): number => {
-    const engine = wasm.engine_open();
+  if (SAMPLES % 2 === 1) {
+    frame(wasm.engine_undo(engine));
+    answered(engine, clear);
+  }
 
-    send(wasm.engine_load, engine, document);
-    year(run)(engine);
+  return times;
+}
 
-    for (const step of steps) send(wasm.engine_apply, engine, JSON.stringify(step));
+/** `engine`, which answered the clear year, timed answering `changed` and it in turn; then left
+ * as it was. */
+function changed(engine: number, run: string): readonly number[] {
+  const times = samples((sample) => timed(engine, sample % 2 === 0 ? run : clear));
 
-    return engine;
-  };
+  if (SAMPLES % 2 === 1) answered(engine, clear);
 
-/** An engine on the plant, its strings moved onto inverter 9, after it answered `run`. */
-const unlimited = (run: string) => (): number => {
-  const engine = opened(true);
+  return times;
+}
 
-  year(run)(engine);
+/** `engine`, which answered the clear year on the plant, timed on `document` and the plant in
+ * turn, each loaded; then left as it was. */
+function reloaded(engine: number, document: string): readonly number[] {
+  const times = samples((sample) => {
+    send(wasm.engine_load, engine, sample % 2 === 0 ? document : plant);
 
-  return engine;
-};
+    return timed(engine, clear);
+  });
 
-/** An engine after it answered `run`, then `document` loaded into it, as a changed inverter
- * type. */
-const reloaded = (run: string, document: string) => (): number => {
-  const engine = after(run)();
+  if (SAMPLES % 2 === 1) {
+    send(wasm.engine_load, engine, plant);
+    answered(engine, clear);
+  }
 
-  send(wasm.engine_load, engine, document);
+  return times;
+}
 
-  return engine;
-};
+/** An edit to one element: moved by an offset in metres, or unwired. */
+interface Step {
+  readonly op: "move" | "unwire";
+  readonly ids: readonly number[];
+  readonly offset?: readonly [number, number];
+}
 
-const maps = (engine: number) => {
-  send(wasm.engine_maps, engine, clear);
-};
-
-const move = (id: number, offset: readonly [number, number]) => ({
+const move = (id: number, offset: readonly [number, number]): Step => ({
   op: "move",
   ids: [id],
   offset,
 });
 
-const unwire = (id: number) => ({ op: "unwire", ids: [id] });
+const unwire = (id: number): Step => ({ op: "unwire", ids: [id] });
 
-// Each "after" row follows an answer to the clear year and one edit; the table kept rows follow
-// an answer to another weather, which keeps the table and no unit's year. Module 49 is on input
-// 2, alone in its string; module 35 on input 1, which has two strings in parallel.
-const years: readonly (readonly [string, () => number, (engine: number) => void])[] = [
-  ["year: nothing kept", () => opened(false), year(clear)],
-  ["year: table kept", after(dull), year(clear)],
-  ["year: table kept, overcast", after(clear), year(dull)],
-  ["year: table kept, no limits", unlimited(dull), year(clear)],
-  ["year: after a module moved, input 2", after(clear, [move(49, [1.5, 0])]), year(clear)],
-  ["year: after a module unwired, input 2", after(clear, [unwire(49)]), year(clear)],
-  ["year: after a module unwired, input 1", after(clear, [unwire(35)]), year(clear)],
-  [
-    "year: after the shed moved, input 1",
-    after(clear, [move(shed, [1, 0])], sheltered),
-    year(clear),
-  ],
-  ["year: after the pole moved, both", after(clear, [move(18, [0.4, 0])]), year(clear)],
-  ["year: after nothing changed", after(clear), year(clear)],
-  ["year: after a DC cable changed", after(cabled(30)), year(cabled(60))],
-  ["year: after soiling changed", after(soiled(2)), year(soiled(3))],
-  ["year: after the input limit changed", reloaded(clear, limited), year(clear)],
+// Module 49 is on input 2, alone in its string; module 35 on input 1, which has two strings in
+// parallel; 18 is the pole, which both inputs see.
+const edits: readonly (readonly [string, Step])[] = [
+  ["year: after a module moved, input 2", move(49, [1.5, 0])],
+  ["year: after a module unwired, input 2", unwire(49)],
+  ["year: after a module unwired, input 1", unwire(35)],
+  ["year: after the pole moved, both", move(18, [0.4, 0])],
 ];
 
-const rows = [
-  ...(mapsOnly ? [] : years),
-  ["maps: the roof faces", () => opened(false), maps] as const,
+const shedRow = "year: after the shed moved, input 1";
+
+/** Each row's name and how it is timed, on the one warmed engine the edits share. */
+const warmed: readonly (readonly [string, (engine: number) => readonly number[]])[] = [
+  ["year: after nothing changed", (engine) => samples(() => timed(engine, clear))],
+  ...edits.map(([name, step]) => [name, (engine: number) => edited(engine, step)] as const),
+  [
+    shedRow,
+    (engine) => {
+      const id = made(send(wasm.engine_apply, engine, shed));
+
+      answered(engine, clear);
+
+      const times = edited(engine, move(id, [1, 0]));
+
+      frame(wasm.engine_undo(engine));
+      answered(engine, clear);
+
+      return times;
+    },
+  ],
+  ["year: after a DC cable changed", (engine) => changed(engine, cabled)],
+  ["year: after soiling changed", (engine) => changed(engine, soiled)],
+  ["year: after the input limit changed", (engine) => reloaded(engine, limited)],
 ];
 
 console.log(`\nThe year's run on the profile's plant, in WASM: ${SAMPLES} samples, in ms.`);
 
-console.log(`${"".padEnd(36)}${"median".padStart(12)}${"worst".padStart(12)}`);
+console.log(`${"".padEnd(40)}${"median".padStart(12)}${"worst".padStart(12)}`);
 
-for (const [name, before, run] of rows) row(name, timed(before, run));
+if (wanted("year: nothing kept")) {
+  row(
+    "year: nothing kept",
+    samples(() => timed(opened(), clear)),
+  );
+}
+
+if (wanted("year: table kept") || wanted("year: table kept, overcast")) {
+  const [kept = [], overcast = []] = alternating(opened(), clear, dull);
+
+  row("year: table kept", kept);
+  row("year: table kept, overcast", overcast);
+}
+
+if (wanted("year: table kept, no limits")) {
+  row("year: table kept, no limits", alternating(unlimited(), clear, dull)[0] ?? []);
+}
+
+const asked = warmed.filter(([name]) => wanted(name));
+
+if (asked.length > 0) {
+  const engine = opened();
+
+  answered(engine, clear);
+
+  for (const [name, time] of asked) row(name, time(engine));
+}
+
+if (wanted("maps: the roof faces")) {
+  row(
+    "maps: the roof faces",
+    samples(() => {
+      const engine = opened();
+      const start = performance.now();
+
+      send(wasm.engine_maps, engine, clear);
+
+      return performance.now() - start;
+    }),
+  );
+}
