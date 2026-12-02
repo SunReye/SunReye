@@ -21,8 +21,8 @@ import { framingOf, refitted } from "./framing.ts";
 /** What a canvas can be switched to show (ADR 32 *Switching*). */
 export type Look = "3d" | "plan";
 
-/** What a canvas's views' button, camera switch and Back ask for: "Norden oben" turns the Plan
- * camera north up, Back leaves the roof view (ADR 32). */
+/** What a canvas's view bar asks for: the compass turns the camera north up, Back leaves the
+ * roof view (ADR 32). */
 export type Asked = Look | Preset | "northUp" | "back";
 
 /** Which camera a canvas shows: the 3D, the Plan camera or the roof view. */
@@ -171,8 +171,11 @@ export class Cameras {
             held.size,
           ),
         );
-    } else if (asked === "northUp") this.turn(name, () => 0);
-    else this.#held.set(name, refitted({ ...still, look: asked }, this.#engine));
+    } else if (asked === "northUp") {
+      // The camera shown, 3D or Plan, north up as it looks down; the roof view faces its face.
+      if (roof === undefined)
+        this.#fly(name, { ...(flight?.to ?? this.cameraOf(name)), azimuth: 0 });
+    } else this.#held.set(name, refitted({ ...still, look: asked }, this.#engine));
 
     this.#changed();
   }
