@@ -24,7 +24,7 @@ interface Wired {
 
 const DAY_MS = 86_400_000;
 
-type Read = Pick<Core, "history" | "forecasts">;
+export type Read = Pick<Core, "history" | "forecasts">;
 
 /** `wired`'s answers on `device` as intervals, by the series asked. */
 async function pointsOf(

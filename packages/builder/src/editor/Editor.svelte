@@ -147,11 +147,19 @@
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
       ...(results !== undefined && { results }),
+      ...timed(),
+    }));
+  }
+
+  /** What the host lends the time slider and the corrections beside the strings, each where it
+   * gives it. */
+  function timed() {
+    return {
       ...(place !== undefined && { place }),
       ...(zone !== undefined && { zone }),
       ...(production !== undefined && { production }),
       ...(corrections !== undefined && { corrections }),
-    }));
+    };
   }
 
   /**

@@ -5,7 +5,7 @@
 import type { Core, Layout, Problem } from "../api/core.ts";
 import { productionOf } from "./string-production.ts";
 
-type Asked = Pick<Core, "location" | "timezone" | "corrections" | "history" | "forecasts">;
+export type Asked = Pick<Core, "location" | "timezone" | "corrections" | "history" | "forecasts">;
 
 /** The place, the zone and the corrections, read beside the rest of what the editor opens on. */
 export async function timeOf(from: Asked) {

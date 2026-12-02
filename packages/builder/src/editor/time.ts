@@ -29,7 +29,7 @@ export interface Place {
 }
 
 /** Where the strings' production comes from at the slider's instant, and what it is. */
-interface Told {
+export interface Told {
   readonly source: Source;
   /** Each string's watts; none before the first answer, and for a string with no value then. */
   readonly strings?: readonly StringPower[];
@@ -38,7 +38,7 @@ interface Told {
 }
 
 /** A plant-local day and time, and the instant and the sun they name. */
-interface Moment extends Wall {
+export interface Moment extends Wall {
   /** Seconds since 1970, UTC. */
   readonly unix: number;
   readonly sun: Sun;
@@ -77,6 +77,9 @@ export type TimeAsked = Wall | { readonly play: "day" | "year" } | { readonly st
 
 const QUARTER = 15;
 
+/** What a shown slider differs by: anything else follows from these. */
+const SHOWN = ["unix", "sun", "source", "strings", "computing", "playing", "today"] as const;
+
 export class Time {
   readonly #reach: Timing;
   readonly #days: Days;
@@ -105,6 +108,24 @@ export class Time {
       return undefined;
     }
 
+    const moment = this.#momentOf(place);
+    const today = wallOf(this.#zone, this.#reach.now()).day;
+    const playing = this.#play?.kind;
+
+    const next: TimeShown = {
+      ...moment,
+      ...this.#tell(place, moment, today),
+      today,
+      ...(playing !== undefined && { playing }),
+    };
+
+    if (!this.#same(next)) this.#shown = next;
+
+    return this.#shown;
+  }
+
+  /** The wall clock's moment, its sun tweened while Jahr steps. */
+  #momentOf(place: Place): Moment {
     const wall = (this.#wall ??= this.#started());
 
     if (this.#moment?.day !== wall.day || this.#moment.minutes !== wall.minutes)
@@ -112,25 +133,9 @@ export class Time {
 
     const tween = this.#tween;
 
-    const sun =
-      tween === undefined ? this.#moment.sun : tweenSun(tween.from, this.#moment.sun, tween.t);
+    if (tween === undefined) return this.#moment;
 
-    const today = wallOf(this.#zone, this.#reach.now()).day;
-    const moment = { ...this.#moment, sun };
-    const told = this.#tell(place, moment, today);
-    const playing = this.#play?.kind;
-
-    const shown = this.#shown;
-
-    if (
-      shown === undefined ||
-      !this.#same(moment, told) ||
-      shown.playing !== playing ||
-      shown.today !== today
-    )
-      this.#shown = { ...moment, ...told, today, ...(playing !== undefined && { playing }) };
-
-    return this.#shown;
+    return { ...this.#moment, sun: tweenSun(tween.from, this.#moment.sun, tween.t) };
   }
 
   ask(asked: TimeAsked): void {
@@ -151,18 +156,21 @@ export class Time {
     if (play === undefined || this.#wall === undefined) return;
 
     const played = playedAt(play, this.#reach.now(), this.#reach.motion?.() ?? "full");
-    const place = this.#reach.place;
-
-    // A new day of Jahr's: the sun is tweened from the day before's.
-    const from =
-      place !== undefined && played.wall.day !== this.#wall.day
-        ? this.#made(place, this.#wall).sun
-        : this.#tween?.from;
+    const from = this.#tweenedFrom(this.#wall, played.wall.day);
 
     this.#wall = played.wall;
     this.#tween = played.tween && from && { from, t: played.tween.t };
 
     if (played.done) this.stop();
+  }
+
+  /** On a new day of Jahr's the sun is tweened from the day before's; else from where it was. */
+  #tweenedFrom(was: Wall, day: string): Sun | undefined {
+    const { place } = this.#reach;
+
+    if (place === undefined || day === was.day) return this.#tween?.from;
+
+    return this.#made(place, was).sun;
   }
 
   /** Any input stops the play where it stands. */
@@ -267,16 +275,11 @@ export class Time {
     return told;
   }
 
-  #same(moment: Moment, told: Told): boolean {
+  /** Whether `next` shows what is shown already, so the view keeps its object. */
+  #same(next: TimeShown): boolean {
     const shown = this.#shown;
 
-    return (
-      shown?.unix === moment.unix &&
-      shown.sun === moment.sun &&
-      shown.source === told.source &&
-      shown.strings === told.strings &&
-      shown.computing === told.computing
-    );
+    return shown !== undefined && SHOWN.every((key) => shown[key] === next[key]);
   }
 
   get #zone(): string {

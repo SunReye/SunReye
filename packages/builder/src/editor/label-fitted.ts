@@ -52,7 +52,7 @@ export function fittedOf(
   return { micros: values.microInverters.length, rating };
 }
 
-export type Hung = { readonly first: Id; readonly says: Said } | undefined;
+type Hung = { readonly first: Id; readonly says: Said } | undefined;
 
 /** A string's label hangs at its first module. */
 function stringHung(values: Extract<Derived, { kind: "string" }>): Hung {
@@ -103,7 +103,7 @@ export function hungAll(
 
 /** What the Strings level's picked string or AC circuit `id` hangs its label on, and says: its
  * first module, which for a circuit is its first micro-inverter's (#974). */
-export function hungOf(id: Id, reading: (ids: readonly Id[]) => Reading | undefined): Hung {
+function hungOf(id: Id, reading: (ids: readonly Id[]) => Reading | undefined): Hung {
   const read = reading([id]);
   const values = read?.derived.get(id);
 

@@ -60,7 +60,9 @@ export const clearPower = ({ strings }: Pick<Powered, "strings">): readonly Stri
   strings.map(({ id, power }) => ({ id, watts: power, estimated: false }));
 
 /** A day as read: under way, or what the host answered, none where it stores nothing. */
-type Read = { readonly reading: true } | { readonly strings: readonly StringDay[] | undefined };
+export type Read =
+  | { readonly reading: true }
+  | { readonly strings: readonly StringDay[] | undefined };
 
 /** The days read so far, each once, by day and kind. */
 export class Days {

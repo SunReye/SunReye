@@ -67,7 +67,7 @@ export function strungBench(production?: Production): Bench & { readonly clock: 
 }
 
 /** The view the editor next publishes that `holds`. */
-export function until(editor: Bench["editor"], holds: (view: View) => boolean): Promise<View> {
+export function viewed(editor: Bench["editor"], holds: (view: View) => boolean): Promise<View> {
   if (holds(editor.view)) return Promise.resolve(editor.view);
 
   const { promise, resolve } = Promise.withResolvers<View>();
