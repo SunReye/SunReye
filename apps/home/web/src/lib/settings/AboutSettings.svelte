@@ -4,15 +4,11 @@
   import DrillCard from "../components/drill-in/drill-card.svelte";
   import * as Item from "@sunreye/ui/item";
   import { m } from "../paraglide/messages.js";
+  import AerialCredit from "./AerialCredit.svelte";
+  import OutlineCredits from "./OutlineCredits.svelte";
   import SpotAttribution from "../SpotAttribution.svelte";
 
   let { core }: { core: Core } = $props();
-
-  /** The credit of the site data loaded (ADR 33): none while none is, which the core says. */
-  const loaded = $derived(core.aerialFrame());
-
-  /** Whose data the region outlines Home ships are. */
-  const outlines = $derived(core.outlineCredits());
 </script>
 
 <section aria-labelledby="about-credits" class="flex flex-col">
@@ -41,34 +37,8 @@
           />
         </Item.Content>
       </Item.Root>
-      {#await loaded then frame}
-        {#if !("problem" in frame)}
-          <Item.Root class="rounded-none border-0">
-            <Item.Content>
-              <Item.Title class="text-[15px] font-normal">{m.about_site()}</Item.Title>
-              <Item.Description class="line-clamp-none [&_a]:underline [&_a]:underline-offset-2">
-                {frame.credit}.
-                <a href={frame.licenceUrl}>{frame.licence}</a>.
-              </Item.Description>
-            </Item.Content>
-          </Item.Root>
-        {/if}
-      {/await}
-      {#await outlines then credits}
-        {#if !("problem" in credits)}
-          {#each credits as outline (outline.region)}
-            <Item.Root class="rounded-none border-0">
-              <Item.Content>
-                <Item.Title class="text-[15px] font-normal">{m.about_outline()}</Item.Title>
-                <Item.Description class="line-clamp-none [&_a]:underline [&_a]:underline-offset-2">
-                  {outline.credit}.
-                  <a href={outline.licenceUrl}>{outline.licence}</a>.
-                </Item.Description>
-              </Item.Content>
-            </Item.Root>
-          {/each}
-        {/if}
-      {/await}
+      <AerialCredit {core} />
+      <OutlineCredits {core} />
     </Item.Group>
   </DrillCard>
 </section>
