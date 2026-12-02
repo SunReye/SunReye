@@ -24,6 +24,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "licence": {
+            "description": "The licence's name and where it is published, from the region list.",
+            "type": "string"
+          },
+          "licenceUrl": {
+            "type": "string"
+          },
           "width": {
             "format": "int32",
             "minimum": 0,
@@ -34,7 +41,9 @@
           "width",
           "height",
           "corners",
-          "credit"
+          "credit",
+          "licence",
+          "licenceUrl"
         ],
         "type": "object"
       },
@@ -6585,6 +6594,32 @@
           }
         },
         "summary": "\"My house is here\": makes the place the plant's exact location and loads the site again. The\nscene is not translated, so the place becomes the origin."
+      }
+    },
+    "/api/v1/site/reload": {
+      "post": {
+        "operationId": "reload_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Site"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Fetches the aerial image again, for the position held: a background job as the first load is,\nand the stored image is replaced only if it succeeds."
       }
     },
     "/api/v1/spot-prices": {
