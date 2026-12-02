@@ -7,6 +7,7 @@ import {
   isChecked,
   isCounted,
   isHit,
+  isFit,
   isLanded,
   isLined,
   isListed,
@@ -44,6 +45,7 @@ const CALLS = [
   "engine_rectangle",
   "engine_kept_free",
   "engine_landing",
+  "engine_fit",
   "engine_hand",
   "engine_inputs",
   "engine_pick",
@@ -162,12 +164,13 @@ const told = ({ header }) => ("refused" in header ? header : header.ok);
  * The calls that edit nothing: each answers what it tells or its refusal.
  * @param {Readonly<Handle>} exports
  * @param {Send} send
- * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "sun" | "maps" | "silhouette" | "surround">}
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "fit" | "hand" | "inputs" | "pick" | "nearby" | "results" | "sun" | "maps" | "silhouette" | "surround">}
  */
 const toldBy = (exports, send) => ({
   rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
   keptFree: (face) => told(send(exports.engine_kept_free, JSON.stringify(face), isTriangles)),
   landing: (landing) => told(send(exports.engine_landing, JSON.stringify(landing), isLanded)),
+  fit: (fitting) => told(send(exports.engine_fit, JSON.stringify(fitting), isFit)),
   hand: (limits) => {
     send(exports.engine_hand, JSON.stringify(limits), isCounted);
   },

@@ -23,6 +23,7 @@
  * @property {Call} engine_rectangle
  * @property {Call} engine_kept_free
  * @property {Call} engine_landing
+ * @property {Call} engine_fit
  * @property {Call} engine_hand
  * @property {Call} engine_inputs
  * @property {Call} engine_pick

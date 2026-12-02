@@ -625,6 +625,22 @@ impl Engine {
         crate::landing::landed(&self.scene, landing)
     }
 
+    /// How many of the modules or micro-inverters a Wire drag crossed fit what they would be
+    /// wired into (ADR 31 *The chip*, #1024), with their count, cold voltage and limit. It edits
+    /// nothing and is no step.
+    ///
+    /// # Errors
+    /// Refused during a drag.
+    pub fn fit(&self, fitting: &crate::Fitting) -> Result<crate::Fit, Refusal> {
+        self.idle()?;
+
+        Ok(crate::fit::fitted(
+            &self.scene,
+            Some(&self.profiles),
+            fitting,
+        ))
+    }
+
     /// The modules and rack fields that need a new place (ADR 31, 35): off their face, across
     /// its setback, or over a roof item or a module of a lower id; a rack field's modules are
     /// named by it. A Save is refused while any does. It edits nothing

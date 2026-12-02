@@ -15,6 +15,7 @@
     "balcony.d.ts",
     "equipment.d.ts",
     "lines.d.ts",
+    "fit.d.ts",
     "calls.d.ts",
     "codes.d.ts",
     "ground.d.ts",
