@@ -202,17 +202,33 @@ fn year_rows(clear: &YearRun, dull: &YearRun) -> Result<(), String> {
         "year: table kept, no limits",
         timed(unlimited_kept, |engine| ran(engine, clear))?,
     );
+    Ok(())
+}
+
+/// Each lit sample as an instant, on one compiled plan whose table is traced.
+fn instant_row(clear: &YearRun) -> Result<(), String> {
+    let compiled = || {
+        let mut plan = Plan::compile(&plant()?.plant());
+        plan.trace();
+        Ok(plan)
+    };
+
     row(
         "instants: each lit sample, untallied",
-        timed(kept, |engine| instants(engine, clear))?,
+        timed(compiled, |plan| instants(plan, clear))?,
     );
 
     Ok(())
 }
 
-/// Each lit sample of `run` answered as an instant's results, which tally no loss chain: what a
-/// year's run costs besides its tallies.
-fn instants(engine: &mut Engine, run: &YearRun) -> bool {
+/// Whether the benchmark was asked for the instants alone: `-- instants`.
+fn only_instants() -> bool {
+    std::env::args().skip(1).any(|arg| arg == "instants")
+}
+
+/// Each lit sample of `run` answered as an instant's results on one compiled plan, which tally
+/// no loss chain: what a year's run costs besides its tallies.
+fn instants(plan: &mut Plan, run: &YearRun) -> bool {
     let steps = &run.weather;
     let location = Location {
         latitude: run.latitude,
@@ -236,7 +252,7 @@ fn instants(engine: &mut Engine, run: &YearRun) -> bool {
         };
 
         if weather.ghi > 0.0 || weather.dni > 0.0 || weather.dhi > 0.0 {
-            black_box(engine.results(location, &weather, None));
+            black_box(plan.at(location, &weather, None));
             lit += 1;
         }
     }
@@ -262,8 +278,12 @@ fn main() -> Result<(), String> {
 
     println!("The year's run on the profile's plant, natively: {SAMPLES} samples, in ms.");
     println!("{:<36}{:>12}{:>12}", "", "median", "worst");
+    if only_instants() {
+        return instant_row(&parse(&clear)?);
+    }
     plan_rows()?;
     year_rows(&parse(&clear)?, &parse(&dull)?)?;
+    instant_row(&parse(&clear)?)?;
 
     Ok(())
 }
