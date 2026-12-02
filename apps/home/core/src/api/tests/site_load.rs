@@ -45,10 +45,6 @@ async fn before_opting_in_no_request_reaches_a_site_service() {
     core.ask(&admin, get("/api/v1/site/aerial/frame")).await;
 
     assert_eq!(core.fetched.urls(), Vec::<String>::new());
-    assert_eq!(
-        core.site.begin_load().err(),
-        Some(crate::site::LoadRefused::NotOptedIn)
-    );
 }
 
 #[tokio::test]

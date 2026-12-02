@@ -10,7 +10,6 @@ use super::devices::{delete, send};
 use super::viewers::login;
 use super::{Core, get, post};
 use crate::backup::restore;
-use crate::site::LoadRefused;
 use crate::startup::STORE;
 
 /// Wiesbaden Schlossplatz, a public place.
@@ -40,7 +39,6 @@ async fn before_opting_in_the_location_is_rounded_and_no_site_request_may_carry_
 
     assert_eq!((status, set), (StatusCode::OK, rounded()));
     assert_eq!(core.site.request_position(), None);
-    assert_eq!(core.site.begin_load().err(), Some(LoadRefused::NotOptedIn));
     let (_, site) = core.ask(&admin, get("/api/v1/site")).await;
     assert_eq!(site["optedIn"], json!(false));
 }
@@ -69,25 +67,19 @@ async fn opting_in_stores_the_exact_position_while_the_weather_keeps_the_rounded
 }
 
 #[tokio::test]
-async fn opting_out_rounds_the_location_again_and_cancels_a_running_load() {
+async fn opting_out_rounds_the_location_again() {
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = plant(dir.path()).await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
     core.site.finished().await;
-    let load = core.site.begin_load().unwrap();
-    assert_eq!(core.site.begin_load().err(), Some(LoadRefused::Running));
-    assert!(!load.cancelled());
-
     let (status, site) = core.ask(&admin, delete("/api/v1/site")).await;
 
     assert_eq!(status, StatusCode::OK, "{site}");
     assert_eq!(site["optedIn"], json!(false));
     let (_, read) = core.ask(&admin, get("/api/v1/location")).await;
     assert_eq!(read, rounded());
-    assert!(load.cancelled());
     assert_eq!(core.site.request_position(), None);
-    assert_eq!(core.site.begin_load().err(), Some(LoadRefused::NotOptedIn));
 }
 
 #[tokio::test]

@@ -81,14 +81,6 @@ pub struct SiteContext {
     square: f64,
 }
 
-/// Why no load may begin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LoadRefused {
-    NotOptedIn,
-    /// One load at a time.
-    Running,
-}
-
 /// The one running load: it frees the load slot when dropped, and learns when the admin opts out.
 #[derive(Debug)]
 pub struct Load {
@@ -158,22 +150,13 @@ impl SiteContext {
         self.jobs.subscribe().wait_for(|jobs| *jobs == 0).await.ok();
     }
 
-    /// Begins the one load.
-    ///
-    /// # Errors
-    /// The admin has not opted in, or a load runs.
-    pub fn begin_load(&self) -> Result<Load, LoadRefused> {
-        self.request_position().ok_or(LoadRefused::NotOptedIn)?;
-        self.claim()
-    }
-
     /// Takes the load slot.
-    fn claim(&self) -> Result<Load, LoadRefused> {
+    fn claim(&self) -> Result<Load, Problem> {
         let (cancel, cancelled) = watch::channel(false);
         {
             let mut slot = locked(&self.load);
             if slot.is_some() {
-                return Err(LoadRefused::Running);
+                return Err(BUSY);
             }
             *slot = Some(cancel);
         }
@@ -189,7 +172,7 @@ impl SiteContext {
     /// # Errors
     /// A load runs, the position is off the globe or in no region, or the file cannot be written.
     pub async fn opt_in(&self, position: Location, changed: SystemTime) -> Result<(), Refused> {
-        let load = self.claim().map_err(|_| BUSY)?;
+        let load = self.claim()?;
         let before = self.location.saved();
         self.location.opt_in(position, changed).await?;
         self.start(load, position, Some(before), changed);
@@ -203,7 +186,7 @@ impl SiteContext {
     /// The admin has not opted in, or a load runs.
     pub fn reload(&self, changed: SystemTime) -> Result<(), Refused> {
         let here = self.request_position().ok_or(NOT_OPTED_IN)?;
-        let load = self.claim().map_err(|_| BUSY)?;
+        let load = self.claim()?;
         self.start(load, here, None, changed);
         Ok(())
     }
