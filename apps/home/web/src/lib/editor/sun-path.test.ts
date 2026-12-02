@@ -158,3 +158,20 @@ test("the pointer reads the nearest sample, none far from every path", () => {
   });
   expect(sun.nearest(noon.azimuth, noon.elevation + 40, PER, 3)).toBeUndefined();
 });
+
+test("keys move along a path, to its ends and to the next higher or lower path at the same time", () => {
+  const sun = paths();
+  const june = sample(sun, 5, 720);
+  const next = sun.along(june, "ArrowRight");
+  const peak = sun.along(null, "ArrowRight");
+
+  expect(next).toMatchObject({ month: 5, minutes: 735 });
+  expect(sun.along(june, "ArrowLeft")).toMatchObject({ month: 5, minutes: 705 });
+  expect(sun.along(june, "Home")).toMatchObject({ month: 5, minutes: sample(sun, 5).minutes });
+  expect(sun.along(june, "End")?.month).toBe(5);
+  // June is the highest path: nothing above it, and below it May or July at noon.
+  expect(sun.along(june, "ArrowUp")).toBeUndefined();
+  expect(sun.along(june, "ArrowDown")?.month).toBeOneOf([4, 6]);
+  expect(sun.along(sample(sun, 11, 720), "ArrowDown")).toBeUndefined();
+  expect(peak?.month).toBe(5);
+});

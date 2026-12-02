@@ -50,7 +50,7 @@ test("a module picked in Ertrag shows its sun path, a roof face its own from the
   // The third module, then the bare slope beyond the row.
   await pressAt([4.9, 4.5, 6.5]);
   await expect.element(page.getByText("vom Modul aus gesehen")).toBeVisible();
-  await expect.element(page.getByRole("img", { name: /Sonnenbahn/u })).toBeVisible();
+  await expect.element(page.getByRole("application", { name: /Sonnenbahn/u })).toBeVisible();
 
   await pressAt([8.5, 5.5, 5.5]);
   await expect.element(page.getByText("von der Mitte der Dachfläche aus gesehen")).toBeVisible();

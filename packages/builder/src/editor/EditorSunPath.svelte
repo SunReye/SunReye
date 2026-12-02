@@ -65,9 +65,11 @@
       {silhouette}
       {horizon}
       {marked}
-      onpoint={(at) => {
-        marked = at && sun.nearest(at.azimuth, at.elevation, per, WITHIN);
+      onmark={(sample) => {
+        marked = sample;
       }}
+      near={(azimuth, elevation) => sun.nearest(azimuth, elevation, per, WITHIN)}
+      along={(from, key) => sun.along(from, key)}
     />
     <EditorSunPathLegend {reading} horizon={horizon !== undefined} />
   </section>
