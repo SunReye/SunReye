@@ -6,6 +6,7 @@
 
 use crate::ac_circuit::AcCircuit;
 use crate::inverter::Inverter;
+use crate::kept::Digest;
 use crate::micro_inverter::{MicroInverter, Tallied};
 use crate::module::{Dc, Kind, Module, Rays};
 use crate::mppt::{Free, Mppt, Point};
@@ -453,6 +454,83 @@ impl Nodes {
             strings = strings.end..strings.end;
         }
         units
+    }
+
+    /// Feeds `digest` what a step reads of `nodes`: each node with what it holds by value, its
+    /// module type's datasheet in place of where the plan lists it.
+    pub fn describe(&self, nodes: std::ops::Range<usize>, digest: &mut Digest) {
+        let datasheet = |kind: usize| self.kinds.get(kind).map(|kind| &kind.datasheet);
+        for node in self.order.get(nodes).unwrap_or_default() {
+            match node {
+                Node::Module(module) => {
+                    let Module {
+                        kind,
+                        plane,
+                        place,
+                        like,
+                        ..
+                    } = module;
+                    digest.of(&("module", datasheet(*kind), plane, place, like));
+                }
+                Node::Optimizer(Optimizer {
+                    kind,
+                    converter,
+                    modules,
+                }) => {
+                    digest.of(&("optimizer", datasheet(*kind), converter, modules));
+                }
+                Node::String(Str {
+                    kind,
+                    loss,
+                    modules,
+                }) => {
+                    digest.of(&("string", kind.and_then(datasheet), loss, modules));
+                }
+                Node::Input(Mppt { limits, strings }) => {
+                    digest.of(&("input", limits, strings));
+                }
+                Node::MicroInverter(MicroInverter {
+                    kind,
+                    inputs,
+                    series,
+                    modules,
+                    ..
+                }) => {
+                    digest.of(&("micro-inverter", datasheet(*kind), inputs, series, modules));
+                }
+                Node::Inverter(_) | Node::AcCircuit(_) => {
+                    digest.of(&node);
+                }
+            }
+        }
+    }
+
+    /// Where `modules` of its modules' substrings stand among its substrings.
+    pub fn substrings_of(&self, modules: std::ops::Range<usize>) -> std::ops::Range<usize> {
+        let mut spans = self
+            .order
+            .iter()
+            .filter_map(|node| match node {
+                Node::Module(module) => {
+                    let parts = self.kinds.get(module.kind).map_or(1, Kind::parts);
+                    let like = usize::try_from(module.like).unwrap_or(usize::MAX);
+                    Some(module.first..module.first + usize::from(parts) * like)
+                }
+                Node::Optimizer(_)
+                | Node::String(_)
+                | Node::Input(_)
+                | Node::Inverter(_)
+                | Node::MicroInverter(_)
+                | Node::AcCircuit(_) => None,
+            })
+            .skip(modules.start)
+            .take(modules.len());
+        let first = spans.next();
+        let end = spans
+            .last()
+            .or_else(|| first.clone())
+            .map_or(0, |span| span.end);
+        first.map_or(0..0, |first| first.start..end)
     }
 
     /// Its modules with their types, in plan order: a row of the shading table.

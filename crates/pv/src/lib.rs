@@ -17,6 +17,7 @@ mod diode;
 mod estimate;
 mod horizon;
 mod inverter;
+mod kept;
 mod map;
 mod micro_inverter;
 mod module;
@@ -52,7 +53,7 @@ pub use perez::plane_irradiance;
 pub use plant::{
     InputPower, InverterPower, MicroInverterPower, MicroInverterYear, Plan, Plant, PlantAcCircuit,
     PlantInputYear, PlantInverter, PlantInverterYear, PlantMicroInverter, PlantModule,
-    PlantOptimizer, PlantRun, PlantString, PlantYear, Results, Warning, Wiring,
+    PlantOptimizer, PlantRun, PlantString, PlantYear, Ran, Results, Warning, Wiring,
 };
 pub use shading::ShadingTable;
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};

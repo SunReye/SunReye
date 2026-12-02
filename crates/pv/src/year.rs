@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::ac_circuit::AcCircuit;
 use crate::chain::{Chain, Loss, Step};
@@ -170,7 +170,7 @@ pub fn run(
     };
     let lit = lit(location, weather);
     let units = shaded.plan.units();
-    let years: Vec<Rc<UnitYear>> = units
+    let years: Vec<Arc<UnitYear>> = units
         .iter()
         .map(|unit| year_of(unit, &lit, given))
         .collect();
@@ -189,7 +189,7 @@ pub fn run(
 }
 
 /// Where a run takes each unit's year from: computed, or kept from an earlier run.
-pub type YearOf<'a> = dyn FnMut(&Unit, &[Lit], Given) -> Rc<UnitYear> + 'a;
+pub type YearOf<'a> = dyn FnMut(&Unit, &[Lit], Given) -> Arc<UnitYear> + 'a;
 
 /// Hours in a step of `step` seconds.
 #[expect(
@@ -552,7 +552,7 @@ impl Run {
     fn add_years(
         &mut self,
         plan: &Nodes,
-        (units, years): (&[Unit], &[Rc<UnitYear>]),
+        (units, years): (&[Unit], &[Arc<UnitYear>]),
         lit: &[Lit],
         (cables, hours): (&[Option<Cable>], f64),
     ) {

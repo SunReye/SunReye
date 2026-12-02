@@ -3,7 +3,7 @@
 //! up linearly is kept by month alone.
 
 use crate::module::{Open, Rays};
-use crate::plan::{Tallies, Unit, UnitKind};
+use crate::plan::{Step, Tallies, Unit, UnitKind};
 use crate::string::{ModuleTally, Tally};
 use crate::year::Shaded;
 use crate::{Horizon, Sky};
@@ -57,21 +57,7 @@ impl UnitYear {
         };
         let mut tallies = Tallies::default();
         for sample in lit {
-            let sun = sample.sky.sun;
-            let looked =
-                shaded
-                    .table
-                    .shade_of(shaded.plan, shaded.occluders, sun, unit.modules.clone());
-            let rays = Rays {
-                shade: looked.shade(),
-                open: Open {
-                    clean: given.clean,
-                    ..shaded.views.open(given.horizon, sun)
-                },
-            };
-            let step = shaded
-                .plan
-                .walk(unit.nodes.clone(), &sample.sky, rays, Some(&mut tallies));
+            let step = walked(shaded, unit, sample, given, &mut tallies);
             let (power, voltage, (stages, free)) = match unit.kind {
                 UnitKind::Input(_) => {
                     let tracked = step.inputs.first().copied().unwrap_or_default();
@@ -132,6 +118,25 @@ impl UnitYear {
             .get(k * 12..(k + 1) * 12)
             .unwrap_or_default()
     }
+}
+
+/// `unit`'s step under `sample`'s sky, its shade looked up and traced for its modules alone,
+/// tallied into `tallies`.
+fn walked(shaded: &Shaded, unit: &Unit, sample: &Lit, given: Given, tallies: &mut Tallies) -> Step {
+    let sun = sample.sky.sun;
+    let looked = shaded
+        .table
+        .shade_of(shaded.plan, shaded.occluders, sun, unit.modules.clone());
+    let rays = Rays {
+        shade: looked.shade(),
+        open: Open {
+            clean: given.clean,
+            ..shaded.views.open(given.horizon, sun)
+        },
+    };
+    shaded
+        .plan
+        .walk(unit.nodes.clone(), &sample.sky, rays, Some(tallies))
 }
 
 /// Keeps one sample's string watts, `count` of them.

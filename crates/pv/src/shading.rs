@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use crate::kept::Digest;
 use crate::module::{Module, Shade};
 use crate::perez::cos_incidence;
 use crate::plan::Nodes;
@@ -156,6 +157,18 @@ impl ShadingTable {
             }
         }
         Some(Cow::Owned(row))
+    }
+
+    /// Feeds `digest` every node's row over `substrings`; that it is open where it shades
+    /// nothing.
+    pub(crate) fn describe(&self, substrings: std::ops::Range<usize>, digest: &mut Digest) {
+        if self.nodes.is_empty() {
+            digest.of(&"open");
+            return;
+        }
+        for row in self.rows() {
+            digest.bytes(row.get(substrings.clone()).unwrap_or_default());
+        }
     }
 
     /// Whether the scene shades anything: without, no shading loss is computed.

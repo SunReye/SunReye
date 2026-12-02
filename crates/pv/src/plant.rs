@@ -4,15 +4,16 @@
 //! the plant's warnings and answers its electrical results under any weather.
 
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::chain::Chain;
 use crate::estimate::sky;
+use crate::kept::{KeptYears, Shading, run_key, unit_key};
 use crate::micro_inverter::MicroInverter;
 use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
-use crate::plan::{Builder, Nodes, Unit};
+use crate::plan::{Builder, Nodes, Unit, UnitKind};
 use crate::shade::{Casters, WHOLE};
 use crate::shading;
 use crate::sky_view::Views;
@@ -238,6 +239,7 @@ pub struct Plan {
 struct Kept {
     table: ShadingTable,
     laid: Option<(Option<Horizon>, Views)>,
+    years: KeptYears,
 }
 
 impl Kept {
@@ -313,6 +315,16 @@ pub struct PlantYear {
     /// Whether this run traced the shading table again: what shading reads of the plant changed
     /// since the plan's table was last traced.
     pub traced: bool,
+    /// What this run computed afresh rather than kept from the last (ADR 37).
+    pub ran: Ran,
+}
+
+/// The units a year's run computed afresh: each input by its place among [`PlantYear`]'s, and
+/// each micro-inverter by the plant's.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ran {
+    pub inputs: Vec<usize>,
+    pub micro_inverters: Vec<usize>,
 }
 
 /// An MPPT input's energy, past its strings' DC cables.
@@ -578,17 +590,52 @@ impl Plan {
             ac_cables: run.ac_cables.clone(),
         };
         let open = Views::open_sky();
+        let Kept { table, laid, years } = &mut self.shading;
+        let views = laid.as_ref().map_or(&open, |(_, views)| views);
         let shaded = Shaded {
             plan: &self.nodes,
             occluders: &self.occluders,
-            table: &self.shading.table,
-            views: self.shading.views().unwrap_or(&open),
+            table,
+            views,
         };
+        let shading = Shading {
+            table,
+            views,
+            occluders: &self.occluders,
+        };
+        let alike = run_key(location, (weather, step), run.horizon.as_ref(), run.soiling);
+        let (mut computed, mut kept) = (Vec::new(), Vec::new());
         let mut year_of = |unit: &Unit, lit: &[Lit], given: Given| {
-            Rc::new(UnitYear::of(&shaded, unit, lit, given))
+            let key = unit_key(&self.nodes, unit, &shading);
+            let year = years.get(alike, key).unwrap_or_else(|| {
+                computed.push(unit.kind);
+                Arc::new(UnitYear::of(&shaded, unit, lit, given))
+            });
+            kept.push((key, Arc::clone(&year)));
+            year
         };
         let ran = year::run(&shaded, (location, weather, step), &inputs, &mut year_of);
-        self.in_plant_order(ran, traced)
+        years.keep(alike, kept);
+        let computed = self.ran(&computed);
+        PlantYear {
+            ran: computed,
+            ..self.in_plant_order(ran, traced)
+        }
+    }
+
+    /// The units computed afresh, `kinds`, as the plant places them.
+    fn ran(&self, kinds: &[UnitKind]) -> Ran {
+        let mut ran = Ran::default();
+        for kind in kinds {
+            match *kind {
+                UnitKind::Input(input) => ran.inputs.push(input),
+                UnitKind::MicroInverter(slot) => {
+                    let at = self.micro_inverters.iter().position(|s| *s == Some(slot));
+                    ran.micro_inverters.extend(at);
+                }
+            }
+        }
+        ran
     }
 
     /// A run flat in plan order as the plant orders it.
@@ -631,6 +678,7 @@ impl Plan {
             ac_circuits: ran.ac_circuits,
             modules,
             traced,
+            ran: Ran::default(),
         }
     }
 
