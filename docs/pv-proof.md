@@ -48,7 +48,7 @@ pvlib knows no scene, so both shaded plants use an obstacle that pvlib models in
 | Shaded roof | +0.013 % | 0.02 % |
 | Rack field | +0.047 % | 0.06 % |
 
-The rack field stands further off than the crate's own because the scene's rows are 30 modules long, about 52 m, not 600 m, so its lowest substrings see more sky past the front row's ends. Each substring's sky view on that path is 0.84871 and 0.91035 on the shaded roof, and 0.93443, 0.96951 and 0.99178 in the field, all within ADR 17's 0.002 of pvlib's. The shade looked up from the plant's kept table keeps within 0.0001 % of the shade traced at every hour's sun (`Plan::traced_at`).
+The rack field stands further off than on the crate's own plant, whose rows are 600 m long; the scene's are 30 modules, about 52 m. Each substring's sky view on that path is 0.84871 and 0.91035 on the shaded roof, and 0.93443, 0.96951 and 0.99178 in the field, all within ADR 17's 0.002 of pvlib's. The shade looked up from the plant's kept table keeps within 0.0001 % of the shade traced at every hour's sun (`Plan::traced_at`).
 
 The sun (SPA within 0.02°) and Perez's golden values are proven in `sunreye_pv`'s own tests: they are pure functions of time, place and weather, which the plant path calls unchanged.
 
@@ -79,7 +79,7 @@ The crate judges a substring at its sample points: 27 per substring, 3 across an
 | Substring | Crate | pvlib |
 | --- | --- | --- |
 | Shaded roof, lower row | 0.84871 | 0.84871 |
-| Shaded roof, upper row | 0.91039 | 0.91039 |
+| Shaded roof, upper row | 0.91035 | 0.91039 |
 | Rack field, lowest | 0.93369 | 0.93321 |
 | Rack field, middle | 0.96912 | 0.96947 |
 | Rack field, highest | 0.99166 | 0.99180 |
