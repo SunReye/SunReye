@@ -8,7 +8,7 @@
   import type { Component } from "svelte";
   import "../../app.css";
   import * as ToggleGroup from "@sunreye/ui/toggle-group";
-  import * as Tooltip from "../components/ui/tooltip/index.js";
+  import * as Tooltip from "@sunreye/ui/tooltip";
 
   /** Every section file, in name order: a new one joins the gallery by existing. */
   const sections = Object.entries(

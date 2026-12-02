@@ -3,7 +3,7 @@
   import NavLink from "#lib/components/nav-link.svelte";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { sidebarMenuButtonVariants } from "#lib/components/ui/sidebar/sidebar-menu-button.svelte";
-  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
+  import * as Tooltip from "@sunreye/ui/tooltip";
   import { cn } from "@sunreye/ui/utils";
   import { m } from "../paraglide/messages.js";
   import { href, type NavItem } from "./nav.ts";

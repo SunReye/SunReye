@@ -24,6 +24,7 @@ const KIT = [
   "dropdown-menu",
   "input",
   "item",
+  "kbd",
   "popover",
   "pressable",
   "separator",
@@ -31,6 +32,7 @@ const KIT = [
   "spinner",
   "toggle",
   "toggle-group",
+  "tooltip",
 ];
 
 let out = "";
