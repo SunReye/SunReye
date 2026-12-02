@@ -33,12 +33,23 @@ export function roof() {
   return { document, maps };
 }
 
-/** Time the results' pause waits on: it runs at once, until `hold` stops it. */
-const pause = { held: false };
+/** The results' pause, which passes with no time: a timer runs on the next microtask, or, while
+ * held, when `hold(false)` lets it. */
+const pause = { held: false, timers: new Set<() => void>() };
 
-/** Holds every pause from now on, so that no new answer lands; `release` lets the next run. */
+const flush = (): void => {
+  if (pause.held) return;
+
+  for (const run of pause.timers) {
+    pause.timers.delete(run);
+    run();
+  }
+};
+
+/** Holds every pause from now on, so that no new answer lands; `hold(false)` lets the parked ones run. */
 export const hold = (held: boolean): void => {
   pause.held = held;
+  flush();
 };
 
 /** The results as the page runs them: the app's Workers, one, and a pause that is none. */
@@ -47,13 +58,12 @@ const results: Omit<Options, "merge"> = {
   workers: 1,
   spawn,
   clock: {
-    after: (ms, then) => {
-      const timer = setTimeout(() => {
-        if (!pause.held) then();
-      }, ms);
+    after: (_ms, then) => {
+      pause.timers.add(then);
+      queueMicrotask(flush);
 
       return () => {
-        clearTimeout(timer);
+        pause.timers.delete(then);
       };
     },
   },
