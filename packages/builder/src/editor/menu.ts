@@ -40,7 +40,7 @@ export type Equipping = `add.${DeviceEquipmentKind}.${number}`;
 
 /** The drawing tools the ground's menu starts, and Lay row, where the filter in force offers them
  * or another level does (#1017). */
-export type Drawing = "line" | "rectangle" | "roofFromLines" | "fence" | "layRow";
+export type DrawingMode = "line" | "rectangle" | "roofFromLines" | "fence" | "layRow";
 
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
  * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
@@ -61,7 +61,7 @@ export type Choice =
   | DeviceAction
   | "step"
   | "makeRoof"
-  | Drawing;
+  | DrawingMode;
 
 export interface Item {
   readonly action: Choice;
