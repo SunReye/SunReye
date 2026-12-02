@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sunreye_pv::{Horizon, Location, Results, Weather};
 use sunreye_scene::{
-    Answer, Engine, Id, Landing, Limits, Neighbour, Operation, Ray, Reach, Reading, Refusal,
-    YearRun,
+    Answer, Engine, Id, Landing, Limits, MapRun, Maps, Neighbour, Operation, Ray, Reach, Reading,
+    Refusal, YearRun,
 };
 
 thread_local! {
@@ -241,6 +241,48 @@ pub fn year(handle: u32, run: &[u8]) -> Vec<u8> {
     })
 }
 
+/// Every roof face's irradiance map (ADR 37), or the refusal of weather or a horizon of another
+/// shape. A map's values follow the header as `f32`, NaN off the face, named by a byte offset and
+/// a count as a mesh's positions are. It edits nothing; answered during a drag too.
+pub fn maps(handle: u32, run: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<MapRun>(run) {
+        Ok(run) => match engine.maps(&run) {
+            Ok(maps) => {
+                let (faces, bytes) = mapped(&maps);
+                frame(&json!({ "ok": { "faces": faces } }), &bytes)
+            }
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
+/// Each face's map as the header names it, and their values' bytes one after the other.
+fn mapped(maps: &Maps) -> (Vec<Value>, Vec<u8>) {
+    let mut bytes = Vec::new();
+    let faces = maps
+        .faces
+        .iter()
+        .map(|map| {
+            let values = [bytes.len(), map.values.len()];
+
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "kWh/m² a year as the views draw them: f32 holds them to 1e-7"
+            )]
+            bytes.extend(map.values.iter().flat_map(|&v| (v as f32).to_le_bytes()));
+
+            json!({
+                "id": map.id, "origin": map.origin, "across": map.across, "up": map.up,
+                "spacing": map.spacing, "columns": map.columns, "rows": map.rows,
+                "values": values,
+            })
+        })
+        .collect();
+
+    (faces, bytes)
+}
+
 /// Takes the buildings around the plant (ADR 33), in place of those handed before; never saved.
 pub fn surround(handle: u32, neighbours: &[u8]) -> Vec<u8> {
     with(handle, |engine| {
@@ -409,6 +451,73 @@ mod tests {
         let end = 4 + usize::try_from(len).unwrap_or(0);
 
         serde_json::from_slice(reply.get(4..end).unwrap_or_default()).unwrap_or(Value::Null)
+    }
+
+    /// The bytes after a reply's header.
+    fn payload(reply: &[u8]) -> &[u8] {
+        let len = reply
+            .get(..4)
+            .and_then(|len| <[u8; 4]>::try_from(len).ok())
+            .map_or(0, u32::from_le_bytes);
+
+        reply
+            .get(4 + usize::try_from(len).unwrap_or(0)..)
+            .unwrap_or_default()
+    }
+
+    /// The maps through the handle (#997): each face's header and its values as `f32` after
+    /// it, as the engine answers them, NaN off the face.
+    #[test]
+    fn maps_through_the_handle_carry_each_faces_values_as_f32_after_the_header() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../../packages/pv-wasm/fixtures/year.json"))
+                .unwrap();
+        let engine = super::open();
+
+        for step in fixture["steps"].as_array().unwrap() {
+            super::apply(engine, step.to_string().as_bytes());
+        }
+        let mut run = fixture["run"].clone();
+        for given in ["cables", "soiling", "warranty"] {
+            run.as_object_mut().unwrap().remove(given);
+        }
+
+        let reply = super::maps(engine, run.to_string().as_bytes());
+
+        let faces = header(&reply)["ok"]["faces"].as_array().unwrap().clone();
+        let expected = super::ENGINES.with(|engines| {
+            let engines = engines.borrow();
+            let at = usize::try_from(engine - 1).unwrap();
+            engines[at]
+                .maps(&serde_json::from_value(run.clone()).unwrap())
+                .unwrap()
+        });
+        assert_eq!(faces.len(), expected.faces.len());
+        let bytes = payload(&reply);
+        for (face, map) in faces.iter().zip(&expected.faces) {
+            assert_eq!(face["id"], serde_json::json!(map.id));
+            assert_eq!(face["columns"], map.columns);
+            let [offset, count] =
+                [0, 1].map(|k| usize::try_from(face["values"][k].as_u64().unwrap()).unwrap());
+            assert_eq!(count, map.values.len());
+            let sent = bytes[offset..offset + 4 * count]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|&value| f32::from_le_bytes(value));
+            for (sent, value) in sent.zip(&map.values) {
+                #[expect(clippy::cast_possible_truncation, reason = "what the handle sends")]
+                let narrowed = *value as f32;
+                assert_eq!(sent.to_bits(), narrowed.to_bits());
+            }
+        }
+        // Some samples lie on the faces.
+        assert!(
+            expected
+                .faces
+                .iter()
+                .any(|map| map.values.iter().any(|v| v.is_finite()))
+        );
     }
 
     /// The smoke test's native half (#994): the house built by the fixture's steps answers its
