@@ -2,9 +2,11 @@
 //! more than rounding. Its record was written before them, every string, input, module and loss
 //! of three runs: a clear year, the same with each input limited to 9 A, and an overcast one.
 //!
-//! A module's losses are kept within `NEAR` of its energy: its mismatch and MPPT-limit losses are
-//! differences of its watts at two operating points, which the peak's own tolerance (1e-8 of its
-//! voltage) moves by some 3e-9 of themselves, 1e-13 of its energy.
+//! An input's power is flat at its peak, so where it lies is fixed only to some 1e-8 of its
+//! voltage, by any search: what sets one result against another there is kept within `NEAR` of
+//! the year it is part of. A module's mismatch and MPPT-limit losses, differences of its watts at
+//! two operating points, move by some 3e-9 of themselves, 1e-13 of its energy; a month of one of
+//! two strings in parallel by some 1e-9 of itself, 1e-11 of its year.
 
 use serde_json::{Value, json};
 
@@ -65,7 +67,7 @@ fn limited() -> Engine {
 fn found() -> Value {
     let mut plant = profile_plant();
     let mut limited = limited();
-    let mut answered = |engine: &mut Engine, weather: Value| {
+    let answered = |engine: &mut Engine, weather: Value| {
         serde_json::to_value(engine.year(&run(weather, &json!({}))).unwrap()).unwrap()
     };
 
@@ -92,8 +94,11 @@ fn apart(found: &Value, expected: &Value, (path, scale): (&str, f64), into: &mut
             }
         }
         (Value::Object(a), Value::Object(b)) if a.len() == b.len() => {
-            // A module's energy scales what it holds.
-            let energy = b.get("energy").and_then(Value::as_f64).unwrap_or(0.0);
+            // A module's energy scales what it holds, a year's total its months.
+            let energy = ["energy", "total"]
+                .iter()
+                .filter_map(|key| b.get(*key).and_then(Value::as_f64))
+                .fold(0.0, f64::max);
             for (key, a) in a {
                 match b.get(key) {
                     Some(b) => apart(a, b, (&format!("{path}/{key}"), scale.max(energy)), into),
