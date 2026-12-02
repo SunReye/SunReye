@@ -292,6 +292,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   | Cap, 12 | 10.6 → 8.0 | 217 → 192 | 507 → 446 |
 
   A further Worker, from 2 to 12, adds 2.0 MiB of WASM memory on the profile's plant, from 6.9, and 5.7 MiB at the cap, from 7.7; of the renderer's peak 4.4 MiB, from 10.6, and 9.6 MiB, from 16.7. A changed DC cable over 2 Workers takes 0.11 s, from 0.26 s, though each month's text is now parsed for itself: every month's part used to build the whole year's samples to keep its own.
+- *Kept across sessions* as before: a month's samples hash as they did, so its kept years are found again. A session opened on what IndexedDB kept reaches its year in 0.10 s over 12 Workers on the profile's plant, against 0.48 s with nothing kept, and traces no cell, by test.
 - *What a Worker still holds,* one engine read stage by stage, handed the table and June's weather: on the profile's plant 3.0 MiB after its June, 0.9 MiB of it June's kept years (7.9 MiB before the cut); at the cap 16.7 MiB, 10.8 MiB of it June's kept years (19.1 MiB before). The cap's 5.9 MiB beside the years are the engine itself: 1.1 MiB fresh, 2.6 MiB its scene, 2.1 MiB its compiled plant with the table handed. So page memory at the cap still grows with the Worker count, by each Worker's engine; the run's weather no longer adds to it.
 
 ## Open
