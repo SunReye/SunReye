@@ -69,6 +69,8 @@ test("without a place, as for a viewer, a picked module has no sun path in Ertra
   await pressAt([4.9, 4.5, 6.5]);
 
   // The module is picked: its page waits for the run.
-  await expect.element(page.getByRole("status")).toHaveTextContent("Wird berechnet");
+  await expect
+    .poll(() => page.getByRole("status").element().textContent)
+    .toContain("Wird berechnet");
   await expect.element(page.getByText("Sonnenbahn", { exact: true })).not.toBeInTheDocument();
 });

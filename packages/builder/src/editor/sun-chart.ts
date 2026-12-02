@@ -85,42 +85,56 @@ export function hillOf(frame: Frame, horizon: HorizonProfile | undefined): strin
   return `M${xOf(frame, frame.west).toFixed(1)} ${foot} ${line.join(" ")} L${xOf(frame, frame.east).toFixed(1)} ${foot} Z`;
 }
 
+/** Neighbouring nodes of one row that the scene shades alike, `column` to `end`. */
+interface Span {
+  readonly column: number;
+  readonly end: number;
+  readonly share: number;
+}
+
+/** The shaded spans of `row`: its nodes the scene shades, alike neighbours merged. */
+function spansOf(silhouette: Silhouette, row: number): readonly Span[] {
+  const spans: Span[] = [];
+  const at = (column: number) => silhouette.shade[row * silhouette.columns + column];
+  let column = 0;
+
+  while (column < silhouette.columns) {
+    const share = at(column) ?? 0;
+    let end = column;
+
+    while (at(end + 1) === share) end += 1;
+
+    if (share > 0 && share < BEHIND) spans.push({ column, end, share });
+
+    column = end + 1;
+  }
+
+  return spans;
+}
+
+/** `span` of `row` in chart units, cut to the frame; none where it lies outside it. */
+function runOf(frame: Frame, row: number, { column, end, share }: Span): Run | undefined {
+  const half = STEP / 2;
+  const [low, high] = [Math.max(0, row * STEP - half), Math.min(frame.top, row * STEP + half)];
+  const west = Math.max(frame.west, column * STEP - 180 - half);
+  const east = Math.min(frame.east, end * STEP - 180 + half);
+
+  if (low >= high || west >= east) return undefined;
+
+  return {
+    x: xOf(frame, west),
+    y: yOf(frame, high),
+    width: xOf(frame, east) - xOf(frame, west),
+    height: yOf(frame, low) - yOf(frame, high),
+    share,
+  };
+}
+
 /** The nodes the scene shades, each row's alike neighbours merged, within the frame. */
 export function shadedRuns(frame: Frame, silhouette: Silhouette | undefined): readonly Run[] {
   if (silhouette === undefined) return [];
 
-  const runs: Run[] = [];
-  const half = STEP / 2;
-
-  for (let row = 0; row < silhouette.rows; row += 1) {
-    const low = Math.max(0, row * STEP - half);
-    const high = Math.min(frame.top, row * STEP + half);
-
-    if (low >= high) continue;
-
-    let column = 0;
-
-    while (column < silhouette.columns) {
-      const share = silhouette.shade[row * silhouette.columns + column] ?? 0;
-      let end = column;
-
-      while (silhouette.shade[row * silhouette.columns + end + 1] === share) end += 1;
-
-      const west = Math.max(frame.west, column * STEP - 180 - half);
-      const east = Math.min(frame.east, end * STEP - 180 + half);
-
-      if (share > 0 && share < BEHIND && west < east)
-        runs.push({
-          x: xOf(frame, west),
-          y: yOf(frame, high),
-          width: xOf(frame, east) - xOf(frame, west),
-          height: yOf(frame, low) - yOf(frame, high),
-          share,
-        });
-
-      column = end + 1;
-    }
-  }
-
-  return runs;
+  return Array.from({ length: silhouette.rows }, (_, row) => row).flatMap((row) =>
+    spansOf(silhouette, row).flatMap((span) => runOf(frame, row, span) ?? []),
+  );
 }
