@@ -5,6 +5,7 @@ export const LEVELS = {
   "level.equipment": "equipment",
   "level.modules": "modules",
   "level.strings": "strings",
+  "level.ertrag": "ertrag",
 } as const;
 
 export type Drilled = keyof typeof LEVELS;

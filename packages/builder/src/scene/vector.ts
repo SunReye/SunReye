@@ -6,6 +6,13 @@ export type Vector = readonly [number, number, number];
 
 export const dot = (a: Vector, b: Vector): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/** `a` × `b`, the right-handed cross product. */
+export const cross = (a: Vector, b: Vector): Vector => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
 function unit(v: Vector): Vector {
   const length = Math.hypot(...v) || 1;
 

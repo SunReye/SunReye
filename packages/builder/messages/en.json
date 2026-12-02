@@ -145,6 +145,10 @@
   "editor_level_equipment": "Equipment",
   "editor_level_modules": "Modules",
   "editor_level_strings": "Strings",
+  "editor_level_ertrag": "Yield",
+  "editor_ertrag_computing": "Computing …",
+  "editor_ertrag_stale": "out of date",
+  "editor_ertrag_failed": "The calculation failed.",
   "editor_level_empty": "Nothing here yet.",
   "editor_add_dormer": "Add a dormer",
   "editor_add_roof": "Add a ready roof",
@@ -491,5 +495,14 @@
   "editor_rack_back_to_back": "Back to back",
   "editor_rack_left_out": "Left-out places",
   "editor_rack_place": "Row {row}, place {column}",
-  "editor_rack_bring_back": "Bring back"
+  "editor_rack_bring_back": "Bring back",
+  "editor_map_title": "Irradiation",
+  "editor_map_unit": "kWh/m² a year",
+  "editor_map_reading": "{value} kWh/m² · {share} % of the best spot",
+  "editor_map_hint": "Point at the roof for its value and share",
+  "editor_map_stale": "stale",
+  "editor_map_pending": "The irradiation is being calculated.",
+  "editor_map_location": "Without a location there is no irradiation map.",
+  "editor_map_location_link": "Set the location",
+  "editor_map_archive": "The location lacks weather years, so there is no irradiation map."
 }

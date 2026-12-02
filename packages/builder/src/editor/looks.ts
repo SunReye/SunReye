@@ -10,6 +10,7 @@ import type { Mode } from "./filter.ts";
 import type { Shown } from "./mode.ts";
 import type { DeviceKind } from "./devices.ts";
 import type { Wired } from "./wire-draw.ts";
+import type { Tinted } from "./module-loss.ts";
 
 export type Look = {
   readonly camera: Camera;
@@ -21,6 +22,8 @@ export type Look = {
   readonly face?: Id;
   readonly keptFree?: readonly Triangle[];
   readonly mode?: Mode;
+  /** The filter in force shows the irradiance maps (ADR 37, #1001). */
+  readonly mapped?: boolean;
   /** The Strings level: in Wire each string's and AC circuit's modules are tinted and its wiring
    * order drawn. */
   readonly wiring?: Wired | undefined;
@@ -29,4 +32,5 @@ export type Look = {
   readonly devices?: {
     readonly [Kind in DeviceKind]?: { readonly marked: readonly Id[] };
   };
-} & Shown;
+} & Shown &
+  Tinted;

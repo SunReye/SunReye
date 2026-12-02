@@ -5,7 +5,7 @@ import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/sc
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
 import { boxedKind, keptBy, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
-import { itemsFor, unavailableOf, type Item, type Menu } from "./menu.ts";
+import { itemsFor, shownIn, unavailableOf, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
 import { Made } from "./made.ts";
 import { inspectedOf, outlinedIn, readOf, spotsOf } from "./picking.ts";
@@ -87,7 +87,8 @@ export class Picks {
     if (!keptBy(this.#selection, picked, hit)) this.#select(picked === undefined ? [] : [picked]);
 
     const { pickable } = this.#filter;
-    const items = [...itemsFor(this.#selection, modes, pickable, this.#known.partless), ...more];
+    const all = [...itemsFor(this.#selection, modes, pickable, this.#known.partless), ...more];
+    const items = shownIn(this.#filter, all);
     this.#spot = hit;
     this.#menu = items.length > 0 ? { at, items } : undefined;
     this.#changed();

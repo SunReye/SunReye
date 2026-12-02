@@ -3,7 +3,9 @@
 // `VITE_BENCH_RATE` and the 3D quality `VITE_BENCH_LEVEL`. It judges nothing: it prints what it
 // measured for `bun run bench:editor` to gather. Each redraw runs at once and the GPU finishes it
 // before the next begins, so the time is the main thread's alone and the GPU's is asked of the
-// browser's timer beside it.
+// browser's timer beside it. `VITE_BENCH_DRAG=garage` drags the garage, a building of its own,
+// instead of the house; with `VITE_BENCH_MAPS=1` the house's roof faces carry the irradiance maps
+// meanwhile (ADR 37, #1001), which a drag of what is not the house leaves drawn.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays, and three.js draws with the rest. */
 import { expect, test } from "vitest";
 import { cdp, page } from "vitest/browser";
@@ -24,11 +26,31 @@ const LEVELS: readonly Level[] = ["low", "medium", "high", "ultra"];
 const RATE = Number(import.meta.env["VITE_BENCH_RATE"] ?? 4);
 const LEVEL = LEVELS.find((level) => level === import.meta.env["VITE_BENCH_LEVEL"]) ?? "high";
 
-/** The benchmark house is building 13; the drag moves all of it, a little further each step. */
+/** What `VITE_BENCH_DRAG` names to drag: the benchmark house, building 13, or the garage, 77. */
+const DRAGGED = import.meta.env["VITE_BENCH_DRAG"] === "garage" ? 77 : 13;
+
+/** Whether the house's roof faces carry the irradiance maps while it is dragged. */
+const MAPS = import.meta.env["VITE_BENCH_MAPS"] === "1";
+
+/** A column of a year in miniature, one noon a month, `low` in winter to `high` in summer. */
+const seasonal = (low: number, high: number): number[] =>
+  Array.from({ length: 12 }, (_, month) => low + (high - low) * Math.sin((Math.PI * month) / 11));
+
+/** The year the maps are made from. */
+const MINIATURE = {
+  start: Date.UTC(2026, 0, 15, 11) / 1000,
+  step: 30 * 86_400,
+  ghi: seasonal(150, 750),
+  dni: seasonal(450, 720),
+  dhi: seasonal(45, 130),
+  temperature: seasonal(2, 22),
+};
+
+/** The dragged building moves, a little further each step. */
 function drag(step: number): Operation {
   const far = step * 0.05;
 
-  return { op: "move", ids: [13], offset: [far, far / 2] };
+  return { op: "move", ids: [DRAGGED], offset: [far, far / 2] };
 }
 
 function done(answer: Answer | Refused): Answer {
@@ -92,8 +114,26 @@ async function rig() {
   const engine = openEngine(await fetchWasm());
 
   renderer.resize({ width: 1920, height: 1080 });
-  renderer.look({ camera: { target: [8, 0, 8], azimuth: 35, elevation: 35, distance: 42 } });
+  renderer.look({
+    camera: { target: [8, 0, 8], azimuth: 35, elevation: 35, distance: 42 },
+    mapped: MAPS,
+  });
   renderer.show(done(engine.load(house)));
+
+  if (MAPS) {
+    const maps = engine.maps({ latitude: 52.52, longitude: 13.38, weather: MINIATURE });
+
+    if ("refused" in maps) throw new TypeError(maps.refused.code);
+
+    // What a drag of another building leaves drawn: no face of the house changes.
+    const samples = maps.faces.flatMap(({ values }) => Array.from(values));
+
+    renderer.maps({
+      maps,
+      scale: { max: Math.max(...samples.filter((v) => v >= 0)) },
+      stale: false,
+    });
+  }
 
   const studio = perf.studio;
 
@@ -180,6 +220,8 @@ function reported(
 
   const facts: readonly (readonly [string, number | string])[] = [
     ["rate", RATE],
+    ["dragged", DRAGGED === 77 ? "garage" : "house"],
+    ["maps", String(MAPS)],
     ["level", studio.look.level],
     ["occlusion", String(studio.occlusion)],
     ["gpu", gpuOf(studio.renderer.getContext()) ?? "unknown"],
