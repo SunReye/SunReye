@@ -17,6 +17,9 @@ pub struct Service {
     pub metres_per_pixel: f64,
     /// The credit line shown while the image is (ADR 33, *Credits*).
     pub credit: &'static str,
+    /// The licence's name, as the source's terms call it.
+    pub licence: &'static str,
+    pub licence_url: &'static str,
 }
 
 /// A `GetMap` request and what its answer must be.

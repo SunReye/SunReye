@@ -22,6 +22,8 @@ pub use self::routes::Backups;
 
 /// The car bodies' directory in the data directory and in a backup.
 const CARS: &str = "cars";
+/// What the site context fetched (ADR 33): never backed up, and gone from a restored Home.
+const SITE: &str = "site";
 
 #[derive(Debug)]
 pub enum Error {
@@ -219,7 +221,8 @@ pub async fn write(
         .map_err(io::Error::other)?
 }
 
-/// Restores the backup `file` into `data_dir`, replacing its store and car bodies; refused while
+/// Restores the backup `file` into `data_dir`, replacing its store and car bodies and removing the
+/// site data fetched; refused while
 /// a core runs on it.
 ///
 /// # Errors
@@ -243,6 +246,8 @@ pub fn restore(file: &Path, data_dir: &Path) -> Result<(), Error> {
     std::fs::rename(&staged, &store)?;
     remove_dir(&data_dir.join(CARS))?;
     std::fs::rename(&cars, data_dir.join(CARS))?;
+    // What was fetched belongs to the Home that fetched it: a restored one loads it again.
+    remove_dir(&data_dir.join(SITE))?;
     Ok(())
 }
 

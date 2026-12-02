@@ -1158,5 +1158,12 @@
   "site_reason_size": "the image has the wrong size",
   "site_reason_blank": "the service has no image for this position",
   "site_reason_storage": "the image could not be stored",
-  "site_here_failed": "The site could not be moved: {reason}."
+  "site_here_failed": "The site could not be moved: {reason}.",
+  "site_loaded_at": "Last loaded on {date}.",
+  "site_not_loaded": "Not loaded yet.",
+  "site_reload": "Reload site",
+  "about_site": "Public site data",
+  "about_outline": "Region outline",
+  "about_outline_credit": "© GeoBasis-DE / BKG (2025), simplified",
+  "about_licence_changed": "changed"
 }

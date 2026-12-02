@@ -624,3 +624,49 @@ async fn the_first_run_creates_a_static_key_that_no_response_or_log_line_holds()
     }
     assert!(seen.iter().all(|text| !holds(text, &key)));
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_opted_in_home_fetches_no_site_data_on_its_own_not_at_start_nor_as_time_passes() {
+    let dir = tempfile::tempdir().unwrap();
+    let json = "Content-Type: application/json\r\n";
+    let password = r#"{"password":"correct horse"}"#;
+    let (address, stop, core) = start(
+        dir.path(),
+        Fake::new(Vec::new(), &[]).0,
+        FakeArchive::new(Vec::new()).0,
+    );
+    request(address, "POST", "/api/v1/setup", json, password).await;
+    let (_, response) = request(address, "POST", "/api/v1/login", json, password).await;
+    let headers = format!("Cookie: {}\r\n{json}", session_cookie(&response));
+    let place = r#"{"latitude":50.0826,"longitude":8.2416}"#;
+    request(address, "PUT", "/api/v1/location", &headers, place).await;
+    stop.send(()).unwrap();
+    core.await.unwrap().unwrap();
+    // The admin opted in and the image was loaded, as a first core left it: the opt-in is stored.
+    rusqlite::Connection::open(dir.path().join(super::STORE))
+        .unwrap()
+        .execute("UPDATE location SET exact = 1", [])
+        .unwrap();
+
+    // A restart, and a month of the clock: every task that waits on time gets its turn.
+    let site = std::sync::Arc::new(crate::site::fake::Fake::new());
+    let (address, stop, core) = start_with(Boot {
+        site: std::sync::Arc::<crate::site::fake::Fake>::clone(&site),
+        ..boot(dir.path(), None, SystemTime::UNIX_EPOCH)
+    });
+    tokio::time::advance(Duration::from_hours(24 * 30)).await;
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+    // The sessions ran out meanwhile: signed in again, after the month.
+    let (_, response) = request(address, "POST", "/api/v1/login", json, password).await;
+    let headers = format!("Cookie: {}\r\n{json}", session_cookie(&response));
+
+    let (status, body) = request(address, "GET", "/api/v1/site", &headers, "").await;
+
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains(r#""optedIn":true"#), "{body}");
+    assert_eq!(site.urls(), Vec::<String>::new());
+    stop.send(()).unwrap();
+    core.await.unwrap().unwrap();
+}

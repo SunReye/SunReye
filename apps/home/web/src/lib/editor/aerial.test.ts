@@ -8,6 +8,8 @@ const FRAME = {
   width: 2,
   height: 2,
   credit: "© Hessische Verwaltung für Bodenmanagement und Geoinformation, dl-de/zero-2.0",
+  licence: "Datenlizenz Deutschland – Zero – Version 2.0",
+  licenceUrl: "https://www.govdata.de/dl-de/zero-2-0",
   corners: [
     [-50, -50],
     [50, -50],
