@@ -18,6 +18,7 @@
     "bench:editor": "bun scripts/bench-editor.ts",
     "bench:maps": "bun scripts/bench-maps.ts",
     "bench:workers": "bun scripts/bench-workers.ts",
+    "bench:silhouette": "bun scripts/bench-silhouette.ts",
     "bench:scene": "cargo bench --locked -p sunreye-scene --bench operations",
     "bench:year": "bun scripts/bench-year.ts",
     "smoothness": "bun run --cwd apps/home/web smoothness",

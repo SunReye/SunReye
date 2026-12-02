@@ -105,6 +105,17 @@ pub fn of(scene: &Scene, occluders: &[Occluder], run: &MapRun) -> Result<Maps, R
     Ok(Maps { faces })
 }
 
+/// Where face `id`'s silhouette is seen from (ADR 37, #1002): its plane and its middle, lifted off
+/// it as a module lies, in `pv`'s frame. None for an id that is no face.
+pub fn centre(scene: &Scene, id: Id) -> Option<(Plane, [f64; 3])> {
+    let sheet = sheets(scene).into_iter().find(|sheet| sheet.id == id)?;
+
+    Some((
+        sheet.plane,
+        east_north_up(offset(sheet.from, sheet.normal, FIELD)),
+    ))
+}
+
 /// The spacing every map takes: `SPACING`, or wider where the scene's samples would pass `CAP`.
 fn spacing(sheets: &[Sheet]) -> f64 {
     let count = |spacing| -> usize { sheets.iter().map(|s| s.grid(spacing).on.len()).sum() };

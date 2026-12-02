@@ -41,6 +41,7 @@ mod results;
 mod roof;
 mod scene;
 mod shading;
+mod silhouette;
 mod strings;
 
 pub use answer::{Answer, Check, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
@@ -66,6 +67,7 @@ pub use results::{
 };
 pub use scene::{Covering, Id, LevelLine, Standing};
 pub use shading::{ShadeFace, ShadeSolid, Shading, Solid};
+pub use silhouette::Silhouette;
 pub use strings::{DeviceTypes, Limits, PvString, Wired, ranges};
 
 #[cfg(test)]

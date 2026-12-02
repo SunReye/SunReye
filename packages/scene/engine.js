@@ -18,12 +18,13 @@ import {
   isRectangle,
   isSaved,
   isTriangles,
+  isSilhouette,
   isMaps,
 } from "./replies.js";
 import { receiver, sender } from "./send.js";
 import { years } from "./years.js";
 
-/** @import { Answer, Engine, Id, Maps, Mesh, Operation, Reading, Refused } from "./engine.d.ts" */
+/** @import { Answer, Engine, Id, Maps, Mesh, Operation, Reading, Refused, Silhouette } from "./engine.d.ts" */
 /** @import { Failure, Replied, Sent, SentAnswer, SentMaps, Span } from "./replies.js" */
 
 /** @import { Call, Ended, Frame, Handle } from "./send.js" */
@@ -63,6 +64,7 @@ const CALLS = [
   "engine_kept",
   "engine_keep",
   "engine_maps",
+  "engine_silhouette",
   "engine_surround",
 ];
 
@@ -125,6 +127,10 @@ const maps = ({ header, bytes }) =>
         })),
       };
 
+/** @type {(sent: Frame<Replied<Omit<Silhouette, "shade">>>) => Silhouette | Refused} The shade is the bytes after the header. */
+const silhouette = ({ header, bytes }) =>
+  "refused" in header ? header : { ...header.ok, shade: bytes };
+
 /**
  * @param {Frame<Replied<SentAnswer>>} sent
  * @returns {Answer | Refused}
@@ -156,7 +162,7 @@ const told = ({ header }) => ("refused" in header ? header : header.ok);
  * The calls that edit nothing: each answers what it tells or its refusal.
  * @param {Readonly<Handle>} exports
  * @param {Send} send
- * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "sun" | "maps" | "surround">}
+ * @returns {Pick<Engine, "rectangle" | "keptFree" | "landing" | "hand" | "inputs" | "pick" | "nearby" | "results" | "sun" | "maps" | "silhouette" | "surround">}
  */
 const toldBy = (exports, send) => ({
   rectangle: (ids) => told(send(exports.engine_rectangle, JSON.stringify(ids), isRectangle)),
@@ -171,6 +177,7 @@ const toldBy = (exports, send) => ({
   results: (instant) => send(exports.engine_results, JSON.stringify(instant), isPowered).header.ok,
   sun: (moment) => send(exports.engine_sun, JSON.stringify(moment), isSun).header.ok,
   maps: (run) => maps(send(exports.engine_maps, JSON.stringify(run), isMaps)),
+  silhouette: (id) => silhouette(send(exports.engine_silhouette, JSON.stringify(id), isSilhouette)),
   surround: (neighbours) => {
     send(exports.engine_surround, JSON.stringify(neighbours), isCounted);
   },
