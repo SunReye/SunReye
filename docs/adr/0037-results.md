@@ -59,6 +59,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   | The same, overcast | 23.3 | 24.1 | 43.1 |
   | The same, no MPPT limits | 19.5 | 19.8 | 35.0 |
   | Each lit sample as an instant on one plan, no tallies | | 17.9 | |
+  | The roof faces' maps (#997), same year | | 0.13 | 0.32 |
 
   "Native" is with each module's year. WASM runs at 1.7× native.
 
@@ -73,7 +74,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   4. Overcast's extra 17 %, not yet explained. Under an open sky that same profile found overcast cheaper than clear, but about equal once sky views are laid. The suspect is the views setting substrings apart by more than the 2 % merge, so they no longer share circuits.
   5. The trace per module (#998), which is what #991's cap needs.
 
-  The table of curves stays the last resort: solves do dominate, but it is inexact.
+  Not exact to the bit, so only everywhere at once with the pvlib proof held: `f64::mul_add` is a software `fma` call on wasm32 (#997 halved the maps in WASM by dropping it from their bounds), and the shade tracer, Perez, the sun and the curves still use it; a year in WASM runs at 1.7× native. The table of curves stays the last resort: solves do dominate, but it is inexact.
 
 - *Each module's year* (ADR 17's chain, `module_year.rs`). This replaces the 2026-12-01 *Loss per module*, which shared `string` and `mppt_limits` by delivered power, pending the owner's ruling. A module's chain has its inverter's or micro-inverter's steps.
   - Horizon to temperature are its own, each merged circuit's figure taken by each substring it holds.
@@ -102,7 +103,7 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   | 160 m | 8,988 | 1.67 s | 1.31 s |
   | 320 m, coarsened | 9,480 | 2.75 s | 1.74 s |
 
-  The cap is where the roofs' samples cross the ceiling: about 0.19 ms a sample in WASM, so 10,000 samples take some 1.9 s. It bounds samples, not casters: every caster costs its share of every node, so the 320 m roof's 64 chimneys take it to 2.75 s at the cap. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant is built in `pv`'s own tests on face frames of its own, not as a scene the engine handle can load, so the large house stands in for it until the year's run's profile (#996) settles what the profile's plant is in WASM.
+  The cap is where the roofs' samples cross the ceiling: about 0.19 ms a sample in WASM, so 10,000 samples take some 1.9 s. It bounds samples, not casters: every caster costs its share of every node, so the 320 m roof's 64 chimneys take it to 2.75 s at the cap. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant loads through the engine handle since #996: over its clear quarter-hour year its maps take 0.32 s in WASM, 0.13 s natively (`bun run bench:year maps`), within the 2 s ceiling.
 - *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, natively 0.7 s to 0.5 s; see `docs/pv-model.md`).
 - *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, are #999's.
 
