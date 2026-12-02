@@ -906,6 +906,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/site/outlines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whose data the region outlines are; every role reads it. */
+        get: operations["outlines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/site/recentre": {
         parameters: {
             query?: never;
@@ -2252,6 +2269,16 @@ export interface components {
          * @enum {string}
          */
         Outcome: "verified" | "mismatch" | "unknown" | "partial" | "unchanged" | "refused";
+        /**
+         * @description Whose data each region's outline is, which Home ships: credited whether a site is loaded or
+         *     not.
+         */
+        OutlineCredit: {
+            credit: string;
+            licence: string;
+            licenceUrl: string;
+            region: string;
+        };
         /** @description A deadband override, in the role's unit. */
         Override: {
             /** Format: double */
@@ -4815,6 +4842,25 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    outlines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlineCredit"][];
                 };
             };
         };

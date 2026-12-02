@@ -279,3 +279,24 @@ async fn a_backup_carries_the_opt_in_and_the_exact_position() {
     let (_, location) = core.ask(&admin, get("/api/v1/location")).await;
     assert_eq!((&site["optedIn"], location), (&json!(true), exact()));
 }
+
+#[tokio::test]
+async fn every_role_reads_whose_data_each_regions_outline_is_before_any_site_is_loaded() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    core.viewer(&admin, "grandma", "sunny days").await;
+    let viewer = core.sign_in(login("grandma", "sunny days")).await;
+
+    let (status, outlines) = core.ask(&viewer, get("/api/v1/site/outlines")).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        outlines,
+        json!([{
+            "region": "Hessen",
+            "credit": "© GeoBasis-DE / BKG (2025), vereinfacht",
+            "licence": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+            "licenceUrl": "https://www.govdata.de/dl-de/by-2-0",
+        }])
+    );
+}

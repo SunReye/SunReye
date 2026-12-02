@@ -2633,6 +2633,30 @@
         ],
         "type": "string"
       },
+      "OutlineCredit": {
+        "description": "Whose data each region's outline is, which Home ships: credited whether a site is loaded or\nnot.",
+        "properties": {
+          "credit": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "licenceUrl": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "credit",
+          "licence",
+          "licenceUrl"
+        ],
+        "type": "object"
+      },
       "Override": {
         "description": "A deadband override, in the role's unit.",
         "properties": {
@@ -6576,6 +6600,26 @@
           }
         },
         "summary": "Where the stored aerial image lies in the scene, and its credit line; every role reads it."
+      }
+    },
+    "/api/v1/site/outlines": {
+      "get": {
+        "operationId": "outlines",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OutlineCredit"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whose data the region outlines are; every role reads it."
       }
     },
     "/api/v1/site/recentre": {

@@ -339,6 +339,7 @@ impl SiteContext {
             .routes(routes!(reload_route))
             .routes(routes!(aerial_image))
             .routes(routes!(aerial_frame))
+            .routes(routes!(outlines))
     }
 }
 
@@ -507,6 +508,35 @@ async fn aerial_frame(State((site, _)): Routed) -> Result<Json<AerialFrame>, Pro
         .await
         .map_err(internal)?;
     meta.map(AerialFrame::from).map(Json).ok_or(NONE)
+}
+
+/// Whose data each region's outline is, which Home ships: credited whether a site is loaded or
+/// not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OutlineCredit {
+    pub region: String,
+    pub credit: String,
+    pub licence: String,
+    pub licence_url: String,
+}
+
+/// Whose data the region outlines are; every role reads it.
+#[utoipa::path(get, path = "/api/v1/site/outlines", responses(
+    (status = 200, body = Vec<OutlineCredit>),
+))]
+async fn outlines() -> Json<Vec<OutlineCredit>> {
+    Json(
+        sunreye_site::REGIONS
+            .iter()
+            .map(|region| OutlineCredit {
+                region: region.name.to_owned(),
+                credit: region.outline_source.credit.to_owned(),
+                licence: region.outline_source.licence.to_owned(),
+                licence_url: region.outline_source.licence_url.to_owned(),
+            })
+            .collect(),
+    )
 }
 
 #[cfg(test)]

@@ -15,9 +15,20 @@ pub struct Region {
     pub utm_zone: u8,
     /// Where its aerial image comes from.
     pub aerial: Service,
+    /// Whose data the outline is, and on what licence.
+    pub outline_source: Source,
     /// Rings of `(latitude, longitude)` in degrees; a point is inside when it lies in an odd number
     /// of them, so a ring inside another is a hole.
     outline: &'static [&'static [(f64, f64)]],
+}
+
+/// Whose data something is: the credit line to show, and the licence's name and where it is
+/// published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Source {
+    pub credit: &'static str,
+    pub licence: &'static str,
+    pub licence_url: &'static str,
 }
 
 /// Every region, Hessen first.
@@ -32,6 +43,11 @@ pub const REGIONS: &[Region] = &[Region {
         credit: "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20",
         licence: "Datenlizenz Deutschland – Zero – Version 2.0",
         licence_url: "https://www.govdata.de/dl-de/zero-2-0",
+    },
+    outline_source: Source {
+        credit: "© GeoBasis-DE / BKG (2025), vereinfacht",
+        licence: "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+        licence_url: "https://www.govdata.de/dl-de/by-2-0",
     },
     outline: hessen::OUTLINE,
 }];
