@@ -44,6 +44,8 @@ export { settleRead, type Problem, type Settled } from "./client";
 // The layout as the core's API carries it (ADR 25).
 export type { Layout, PvString } from "@sunreye/scene";
 
+export type { TypicalYear } from "./layouts";
+
 export type { ImportStatus, SharedArchive } from "./imports";
 
 export type {
