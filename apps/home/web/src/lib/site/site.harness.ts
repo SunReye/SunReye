@@ -6,7 +6,7 @@ import { render } from "vitest-browser-svelte";
 import { connect, type Transport } from "../api/core.ts";
 import SiteAction from "./SiteAction.svelte";
 
-export const ROUNDED = { latitude: 50.08, longitude: 8.24 };
+const ROUNDED = { latitude: 50.08, longitude: 8.24 };
 
 /** What the core answers: a location, the site, or a refusal. */
 type Body =
@@ -23,7 +23,7 @@ function json(status: number, body: Body, type = "application/json"): Response {
   return Response.json(body, { status, headers: { "content-type": type } });
 }
 
-export const problem = (status: number, code: string): Response =>
+const problem = (status: number, code: string): Response =>
   json(status, { status, code }, "application/problem+json");
 
 const isPosition = (value: unknown): value is typeof ROUNDED =>
