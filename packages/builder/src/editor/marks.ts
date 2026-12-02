@@ -19,13 +19,13 @@ import {
 import { cssColour } from "../scene/backdrop.ts";
 import { asOverlay } from "../scene/overlays.ts";
 import { GhostDraw } from "./ghost-draw.ts";
-import { KeptShade } from "./kept-shade.ts";
 import type { Look } from "./looks.ts";
+import { OverRoof, type Mapped } from "./over-roof.ts";
 import type { ModuleDraw } from "./module-draw.ts";
 import { DeviceDraw, MICRO_INVERTER_LOOK, OPTIMIZER_LOOK } from "./device-draw.ts";
 import { runsOf, WireDraw, type Wired } from "./wire-draw.ts";
 
-export type { Look };
+export type { Look, Mapped };
 
 type Outline = NonNullable<Look["outline"]>;
 
@@ -60,7 +60,7 @@ export class Marks {
 
   readonly #solids: ReadonlyMap<Id, Mesh>;
   readonly #modules: ModuleDraw;
-  readonly #shade = new KeptShade();
+  readonly #roof = new OverRoof();
   readonly #ghost = new GhostDraw();
   readonly #wires: WireDraw;
   readonly #optimizers: DeviceDraw;
@@ -80,7 +80,7 @@ export class Marks {
     this.overlays = [
       this.#rectangle,
       this.#group,
-      this.#shade.mesh,
+      ...this.#roof.overlays,
       this.#ghost.mesh,
       this.#wires.group,
       this.#optimizers.group,
@@ -107,7 +107,17 @@ export class Marks {
 
   /** Shades the roof a selected face keeps free; none hides it. */
   shade(triangles: readonly Triangle[] | undefined): void {
-    this.#shade.show(triangles);
+    this.#roof.shade.show(triangles);
+  }
+
+  /** The irradiance maps on the roof faces among the model's meshes; none clears them. */
+  maps(shown: Mapped | undefined): void {
+    this.#roof.maps.show(shown, this.#solids);
+  }
+
+  /** Shows or hides the maps. */
+  mapped(shown: boolean): void {
+    this.#roof.maps.visible(shown);
   }
 
   /** Lay row's ghost; none hides it. */
@@ -187,7 +197,7 @@ export class Marks {
     this.#wires.dispose();
     this.#optimizers.dispose();
     this.#micros.dispose();
-    this.#shade.dispose();
+    this.#roof.dispose();
     this.#ghost.dispose();
     this.#outlined = NO_OUTLINE;
     this.trace();

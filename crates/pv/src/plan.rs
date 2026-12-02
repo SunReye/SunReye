@@ -8,7 +8,7 @@ use crate::ac_circuit::AcCircuit;
 use crate::inverter::Inverter;
 use crate::kept::Digest;
 use crate::micro_inverter::{MicroInverter, Tallied};
-use crate::module::{Dc, Kind, Module, Rays};
+use crate::module::{Dc, Kind, Module, Planes, Rays};
 use crate::mppt::{Free, Mppt, Point};
 use crate::optimizer::{Converter, Optimizer};
 use crate::string::{Curve, ModuleTally, Str, Tally, Tallying};
@@ -174,6 +174,8 @@ struct Walk<'a> {
     sky: &'a Sky,
     rays: Rays<'a>,
     tallies: Option<&'a mut Tallies>,
+    /// The step's planes' light.
+    planes: Planes,
     light: Vec<Dc>,
     curves: Vec<Curve>,
     /// Each curve's modules among the tallies'.
@@ -198,6 +200,7 @@ impl<'a> Walk<'a> {
             sky,
             rays,
             tallies,
+            planes: Planes(Vec::new()),
             light: Vec::new(),
             curves: Vec::new(),
             ranges: Vec::new(),
@@ -220,7 +223,8 @@ impl<'a> Walk<'a> {
             tallies.modules.push(ModuleTally::default());
         }
         if let Some(kind) = self.plan.kinds.get(module.kind) {
-            self.light.push(module.up(kind, self.sky, self.rays));
+            let light = module.up(kind, self.sky, self.rays, &mut self.planes);
+            self.light.push(light);
         }
     }
 

@@ -522,5 +522,14 @@
   "editor_rack_back_to_back": "Ost-West",
   "editor_rack_left_out": "Ausgelassene Plätze",
   "editor_rack_place": "Reihe {row}, Platz {column}",
-  "editor_rack_bring_back": "Zurückholen"
+  "editor_rack_bring_back": "Zurückholen",
+  "editor_map_title": "Einstrahlung",
+  "editor_map_unit": "kWh/m² im Jahr",
+  "editor_map_reading": "{value} kWh/m² · {share} % der besten Stelle",
+  "editor_map_hint": "Zeiger auf das Dach: Wert und Anteil",
+  "editor_map_stale": "veraltet",
+  "editor_map_pending": "Die Einstrahlung wird berechnet.",
+  "editor_map_location": "Ohne Standort gibt es keine Einstrahlungskarte.",
+  "editor_map_location_link": "Standort festlegen",
+  "editor_map_archive": "Für den Standort fehlen Wetterjahre, die Einstrahlungskarte entfällt."
 }

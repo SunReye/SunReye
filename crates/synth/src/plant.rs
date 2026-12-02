@@ -29,6 +29,7 @@ use sunreye_core::spot::SpotZone;
 use sunreye_core::storage::Storage;
 use sunreye_core::tariff::Tariffs;
 use sunreye_core::topology::Topologies;
+use sunreye_core::typical_year::TypicalYears;
 use sunreye_core::views::Views;
 use sunreye_core::weather;
 use sunreye_pv as pv;
@@ -282,6 +283,7 @@ pub async fn register(
         location: PlantLocation::open(database.clone())
             .await
             .map_err(Error::core)?,
+        typical: TypicalYears::open(database.clone()),
         spot: SpotZone::open(database.clone())
             .await
             .map_err(Error::core)?,

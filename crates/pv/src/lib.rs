@@ -25,6 +25,7 @@ mod micro_inverter;
 mod module;
 mod module_year;
 mod mppt;
+mod omega;
 mod optimizer;
 mod perez;
 mod plan;

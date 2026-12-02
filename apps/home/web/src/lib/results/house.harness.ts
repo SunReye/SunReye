@@ -9,6 +9,7 @@ import type {
   YearRun,
 } from "../../../../../../packages/scene/index.d.ts";
 import { openEngine } from "../../../../../../packages/scene/index.js";
+import { MINIATURE_YEAR } from "./miniature-year.ts";
 
 const MODULE = {
   kind: "module",
@@ -84,14 +85,7 @@ export function house(exports: Readonly<WebAssembly.Exports>): Engine {
 export const RUN: YearRun = {
   latitude: 52.52,
   longitude: 13.38,
-  weather: {
-    start: Date.UTC(2026, 0, 15, 11) / 1000,
-    step: 30 * 86_400,
-    ghi: [180, 300, 450, 600, 700, 750, 720, 640, 500, 350, 220, 160],
-    dni: [500, 550, 600, 650, 700, 720, 700, 660, 600, 540, 480, 450],
-    dhi: [50, 70, 90, 110, 120, 130, 125, 115, 100, 80, 60, 45],
-    temperature: [2, 4, 8, 12, 17, 20, 22, 21, 16, 11, 6, 3],
-  },
+  weather: MINIATURE_YEAR,
   warranty: { firstYear: 98, yearly: 0.5, years: 2 },
 };
 
