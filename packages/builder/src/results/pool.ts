@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a Worker is sent the compiled WASM, which is no readonly type. */
 import type { Kept, Neighbour, ProfileLimits, Refused, TablePart, YearPart } from "@sunreye/scene";
 import { shares, type Lit } from "./months.ts";
-import type { FromWorker, ToWorker } from "./protocol.ts";
+import { NO_YEARS, type FromWorker, type ToWorker } from "./protocol.ts";
 
 /** One Worker as the page reaches it. */
 export interface Channel {
@@ -31,8 +31,6 @@ interface Tracing {
   readonly parts: TablePart[];
   readonly done: (shared?: Shared) => void;
 }
-
-const NONE = new Uint8Array();
 
 interface Scene {
   readonly document: string;
@@ -156,7 +154,7 @@ export class Pool {
   // fallow-ignore-next-line unused-class-member -- `Table` calls it through its private field.
   hand(table: Uint8Array): void {
     for (const channel of this.#channels)
-      channel.send({ kind: "keep", kept: { table, years: NONE } });
+      channel.send({ kind: "keep", kept: { table, years: NO_YEARS } });
   }
 
   /** What a session before kept, for Worker `k`'s months: sent after the scene. */

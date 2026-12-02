@@ -6,6 +6,7 @@
 import type { Engine, YearRun } from "../../../../../packages/scene/index.js";
 import type { Channel } from "../../../../../packages/builder/src/results/pool.ts";
 import {
+  browserTimers,
   Layers,
   Results,
   buildOf,
@@ -31,15 +32,7 @@ async function session(workers: number, layers: Layers, opening: Opening): Promi
     workers,
     spawn,
     merge: (parts, warranty) => main.mergeYears(parts, warranty),
-    clock: {
-      after: (_, then) => {
-        const timer = setTimeout(then, 0);
-
-        return () => {
-          clearTimeout(timer);
-        };
-      },
-    },
+    clock: { after: (_, then) => browserTimers.after(0, then) },
     pause: 0,
     layers,
   });

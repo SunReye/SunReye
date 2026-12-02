@@ -15,6 +15,9 @@ import type {
   YearPart,
 } from "@sunreye/scene";
 
+/** A kept table with no years: one where no month's years are kept yet. */
+export const NO_YEARS = new Uint8Array();
+
 export type ToWorker =
   /** The engine's WASM, compiled once by the page. */
   | { readonly kind: "open"; readonly module: WebAssembly.Module }
