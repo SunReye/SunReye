@@ -53,7 +53,8 @@ export class Pool {
   readonly #channels: readonly Channel[];
   readonly #memory: number[];
   #scene: Scene | undefined;
-  #runs: (string | undefined)[];
+  /** Each Worker's months' run texts, as last sent. */
+  readonly #sent: Map<number, string>[] = [];
   #running: Running | undefined;
   #tracing: Tracing | undefined;
   /** Each Worker's export asked and not yet answered. */
@@ -64,7 +65,6 @@ export class Pool {
   constructor(module: WebAssembly.Module, workers: number, spawn: () => Channel) {
     this.#channels = Array.from({ length: Math.max(1, Math.min(workers, 12)) }, spawn);
     this.#memory = this.#channels.map(() => 0);
-    this.#runs = this.#channels.map((): string | undefined => undefined);
 
     for (const [k, channel] of this.#channels.entries()) {
       channel.heard((message) => {
@@ -97,9 +97,10 @@ export class Pool {
       channel.send({ kind: "scene", document, neighbours, limits });
   }
 
-  /** A year's run, `run` its text and `lit` its weather, over every month: each Worker's share,
-   * each month a part. A run before it stops between months and answers none. */
-  year(run: string, lit: Lit): Promise<Ran> {
+  /** A year's run over every month, `runs` its text cut by month (`cut`) and `lit` its weather:
+   * each Worker's share, each month a part, and each Worker sent its own months' texts alone,
+   * where they changed. A run before it stops between months and answers none. */
+  year(runs: readonly string[], lit: Lit): Promise<Ran> {
     this.#latest += 1;
 
     const generation = this.#latest;
@@ -112,18 +113,25 @@ export class Pool {
     this.#running = { generation, parts: [], waiting: this.#channels.length, done: resolve };
 
     for (const [k, channel] of this.#channels.entries()) {
-      const changed = this.#runs[k] !== run;
+      const months = shared[k] ?? [];
 
-      this.#runs[k] = run;
-      channel.send({
-        kind: "run",
-        generation,
-        months: shared[k] ?? [],
-        ...(changed && { run }),
-      });
+      channel.send({ kind: "run", generation, months, runs: this.#unsent(k, months, runs) });
     }
 
     return promise;
+  }
+
+  /** The texts of `months` that Worker `k` does not hold as they stand in `runs`, by month; they
+   * count as sent. */
+  #unsent(k: number, months: readonly number[], runs: readonly string[]) {
+    const sent = this.#sent[k] ?? new Map<number, string>();
+    const changed = months.filter((month) => sent.get(month) !== runs[month]);
+
+    for (const month of changed) sent.set(month, runs[month] ?? "");
+
+    this.#sent[k] = sent;
+
+    return Object.fromEntries(changed.map((month) => [month, runs[month] ?? ""]));
   }
 
   /** The scene's shading table, each Worker tracing its share of the sky's nodes (#1009). A

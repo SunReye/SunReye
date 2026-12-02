@@ -16,6 +16,7 @@ import type {
   YearRun,
 } from "@sunreye/scene";
 import { Keeping } from "./keeping.ts";
+import { cut } from "./months.ts";
 import { Pool, type Channel } from "./pool.ts";
 import { Solo } from "./solo.ts";
 import type { Layers } from "./store.ts";
@@ -80,7 +81,8 @@ export class Results {
   #state: State = { running: false };
   #run: YearRun | undefined;
   #instant: Instant | undefined;
-  #text = "";
+  /** The run cut by month: each Worker is sent its own months' texts. */
+  #texts: readonly string[] = [];
   #generation = 0;
   #paused: (() => void) | undefined;
   readonly #keeping: Keeping | undefined;
@@ -147,7 +149,7 @@ export class Results {
   /** The year's run the plant takes: the typical year, the losses and cables, the warranty. */
   run(run: YearRun): void {
     this.#run = run;
-    this.#text = JSON.stringify(run);
+    this.#texts = cut(run);
     this.#edited();
   }
 
@@ -214,7 +216,7 @@ export class Results {
   }
 
   async #year(run: YearRun, current: () => boolean): Promise<void> {
-    const ran = await this.#pool.year(this.#text, run.weather);
+    const ran = await this.#pool.year(this.#texts, run.weather);
 
     // An edit since may have changed the page's scene, which the merge reads.
     if (!current() || ran === undefined) return;

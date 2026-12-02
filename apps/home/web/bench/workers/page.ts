@@ -12,12 +12,13 @@ import {
   type Operation,
   type ProfileLimits,
 } from "../../../../../packages/scene/index.js";
+import { cut } from "../../../../../packages/builder/src/results/months.ts";
 import { Pool } from "../../../../../packages/builder/src/results/pool.ts";
 import { withCap } from "./cap.ts";
 import { coldRows } from "./cold.ts";
 import { opened } from "./opened.ts";
 import { spawn } from "./spawn.ts";
-import { litOf, operationOf, runOf } from "./parse.ts";
+import { operationOf, runOf } from "./parse.ts";
 
 export interface Row {
   readonly workers: number;
@@ -48,9 +49,10 @@ const wanted = (name: string) => words.length === 0 || words.some((word) => name
 
 const text = async (path: string) => (await fetch(path)).text();
 const plant = await text("plant.json");
-const clear = await text("year-clear.json");
-const cabled = await text("year-cabled.json");
-const soiled = await text("year-soiled.json");
+const clearRun = runOf(await text("year-clear.json"));
+const clear = cut(clearRun);
+const cabled = cut(runOf(await text("year-cabled.json")));
+const soiled = cut(runOf(await text("year-soiled.json")));
 const shed = await text("shed.json");
 const limited = await text("plant-limited.json");
 const wasm = new Uint8Array(await (await fetch("pv.wasm")).arrayBuffer());
@@ -59,7 +61,7 @@ const instance = await WebAssembly.instantiate(module);
 const main = openEngine(instance.exports);
 const mainMemory = instance.exports["memory"];
 
-const lit = litOf(clear);
+const lit = clearRun.weather;
 
 /** The bytes the page's engine's WASM memory holds. */
 const pageMemory = () =>
@@ -77,7 +79,7 @@ function edited(step: (engine: Engine) => void): string {
 }
 
 /** The time from the call to the merged year. */
-async function timed(pool: Pool, run: string): Promise<number> {
+async function timed(pool: Pool, run: readonly string[]): Promise<number> {
   const start = performance.now();
   const ran = await pool.year(run, lit);
 
@@ -130,7 +132,7 @@ async function editRow(pool: Pool, operation: Operation): Promise<number[]> {
 }
 
 /** A changed run's runs on `pool`: it and the clear year in turn, then the clear year. */
-async function changedRow(pool: Pool, run: string): Promise<number[]> {
+async function changedRow(pool: Pool, run: readonly string[]): Promise<number[]> {
   const times: number[] = [];
 
   for (let sample = 0; sample < SAMPLES; sample += 1)
@@ -265,7 +267,7 @@ async function measure(workers: number): Promise<void> {
 
 /** Sessions opened on what IndexedDB kept; the row's memory is what IndexedDB holds. */
 async function openedRow(workers: number): Promise<void> {
-  const opening = { module, wasm, spawn, main, plant, run: runOf(clear) };
+  const opening = { module, wasm, spawn, main, plant, run: clearRun };
   const { times, bytes } = await opened(workers, SAMPLES, opening);
 
   rows.push({ workers, name: "year: opened on what was kept (MiB stored)", times, memory: bytes });
@@ -273,7 +275,7 @@ async function openedRow(workers: number): Promise<void> {
 
 /** Sessions with nothing kept on `document`, the page's engine on it. */
 async function cold(workers: number, document: string, sampled: readonly [string, number]) {
-  const opening = { module, spawn, main, document, run: runOf(clear) };
+  const opening = { module, spawn, main, document, run: clearRun };
 
   rows.push(...(await coldRows(workers, sampled, opening, pageMemory)));
 }
