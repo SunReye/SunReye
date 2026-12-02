@@ -5,7 +5,7 @@ import { connect, type Transport } from "../api/core.ts";
 import AboutSettings from "./AboutSettings.svelte";
 
 const CREDIT =
-  "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert";
+  "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20";
 
 /** The credit line as a text of the page: the licence's link follows it in the same paragraph. */
 const CREDIT_LINE = /Geobasisdaten © Hessische Verwaltung/u;

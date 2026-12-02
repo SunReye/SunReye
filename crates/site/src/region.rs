@@ -29,7 +29,7 @@ pub const REGIONS: &[Region] = &[Region {
         endpoint: "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows?",
         layer: "he_dop20_rgb",
         metres_per_pixel: 0.2,
-        credit: "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert",
+        credit: "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20",
         licence: "Datenlizenz Deutschland – Zero – Version 2.0",
         licence_url: "https://www.govdata.de/dl-de/zero-2-0",
     },
@@ -80,7 +80,7 @@ mod tests {
 
         assert_eq!(
             hessen.credit,
-            "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert"
+            "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20"
         );
         assert_eq!(
             hessen.licence,
