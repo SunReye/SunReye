@@ -10,6 +10,7 @@ import type { Mode } from "./filter.ts";
 import type { Shown } from "./mode.ts";
 import type { DeviceKind } from "./devices.ts";
 import type { Wired } from "./wire-draw.ts";
+import type { Tinted } from "./module-loss.ts";
 
 export type Look = {
   readonly camera: Camera;
@@ -29,4 +30,5 @@ export type Look = {
   readonly devices?: {
     readonly [Kind in DeviceKind]?: { readonly marked: readonly Id[] };
   };
-} & Shown;
+} & Shown &
+  Tinted;

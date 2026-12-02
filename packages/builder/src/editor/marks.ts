@@ -121,6 +121,11 @@ export class Marks {
     this.#wires.draw(wired === undefined ? undefined : runsOf(wired), toWire);
   }
 
+  /** The Ertrag level's loss tint, after Wire's: Wire's tints clear it. */
+  losses(look: Look): void {
+    this.#modules.tintedBy(look);
+  }
+
   /** A marker on each module `marked`, under an optimizer, and one of another look on each
    * `micro`, under a micro-inverter. */
   markDevices(marked: readonly Id[], micro: readonly Id[]): void {
