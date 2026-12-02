@@ -198,9 +198,48 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
   The maps add 0.6 ms at 1× and 1.8 ms at 4× to a drag's frame, about 6 %. The frame misses ADR 31's 16 ms at 4× without them already (29.1 ms: the engine's preview is 19.7 ms of it), so the 16 ms is not met; the maps are not what breaks it. A drag of the house itself drops its maps at its first preview and pays nothing.
 
+**(amended 2026-12-02, #1007)** *Exact speed-ups to the year's solver.* Each is its own commit, timed on the profile's plant (`bun run bench:year "table kept"`, a year with the table kept, clear) against the commit before it, natively and in WASM, in seconds:
+
+| Saving | Native | WASM |
+| --- | --- | --- |
+| A substring's voltage in closed form by Wright's omega (`omega.rs`), not Newton's iteration | 17.3 → 6.23 | 27.3 → 8.29 |
+| A peak refined by Brent's method, not golden section | 6.23 → 5.03 | 8.29 → 6.79 |
+| An input values only the candidates its strings' samples let reach the peak: each span between candidates is bounded above by the samples, and the peak is the same to the bit | 5.03 → 2.44 | 6.79 → 3.23 |
+| A plain curve inverted by Newton's method on omega's slope (Illinois stays where a bounded optimizer makes it jump) | 2.44 → 2.33 | 3.23 → 3.01 |
+| A plane's light, its split, beam through the glass and cell temperature, once a step for its modules alike, the same to the bit | 2.32 → 2.19 | 3.01 → 2.79 |
+| `pv` built at `opt-level = 3` (ADR 38), the same to the bit | 2.19 → 2.01 | 2.79 → 2.61 |
+
+- *Results* change only by rounding, everywhere at once. By test (`crates/scene/src/tests/profile_year.rs`), every string, input, module and loss of the profile's plant over a clear year sampled every seven hours, the same with its inputs limited to 9 A, and an overcast one, keeps its record from before them within 1e-9: of itself, or of the energy or the year it is part of. A flat peak's voltage is fixed only to some 1e-8 by any search (its power is flat to the double), so where two searches each find it exactly, a module's mismatch and MPPT-limit losses move by some 3e-9 of themselves and a month of one of two strings in parallel by some 1e-9: 1e-13 of the module's energy, 1e-11 of the string's year. The pvlib proofs keep their bounds, `pv-wasm`'s fixture moved by at most 4e-8 Wh (a 1.55 Wh cable loss; an energy by 1.1e-10 of itself) and was regenerated, and #998's kept answers equal fresh ones to the byte. A string alone on its input now carries its watts to the bit: its share of the input's current is taken first.
+- *Not taken.*
+  - The three-dot triangle test: the trace took 231.8 ms against 232.4 ms; its time is not in the hit test, and its rounding differs at a triangle's edges.
+  - A one-group string's peak found without its sampled curve: 51 % of a clear year's curves are one plain group, none of an overcast one's (the sky views set substrings apart past the 2 % merge), and every reader of a curve's samples would need them made lazily. #1008 replaces the search.
+  - Short-circuiting `exact_row`: its rows are read only as shaded or not, so stopping at a substring's first shaded sample would be exact, but tracing only the substrings whose corners disagree would not (a thin caster can shade one at the sun between lit corners). Its share of a step is small, and `shading.rs` is #999's.
+  - Each input's free peaks kept per step, so a changed MPPT limit reruns only the steps where it binds: it needs the kept layers' byte format, which #999 reworks. It follows #999.
+- *The profile* after #1007, on one thread (`bun run bench:year`, this host's i5-14500, median of 3; measured before #999 merged, whose Workers divide every row), in seconds:
+
+  | Run | Native, #998 | Native | WASM, #998 | WASM | Ceiling |
+  | --- | --- | --- | --- | --- | --- |
+  | Trace the shading table | 0.24 | 0.16 | | | |
+  | A year, nothing kept | 17.5 | 2.17 | 27.5 | 2.82 | 10 |
+  | A year, the table kept | 17.3 | 2.02 | 27.3 | 2.60 | |
+  | The same, overcast | 20.3 | 2.36 | 31.8 | 3.14 | |
+  | The same, no MPPT limits | 16.3 | 1.60 | 26.0 | 2.05 | |
+  | After nothing changed | 0.05 | 0.02 | 0.07 | 0.04 | |
+  | After a module moved, input 2 | 3.1 | 0.67 | 4.8 | 0.87 | 5 |
+  | After a module unwired, input 2 | 2.9 | 0.60 | 4.4 | 0.81 | 5 |
+  | After a module unwired, input 1 | 13.3 | 1.39 | 21.1 | 1.80 | 5 |
+  | After the shed moved, input 1 | 21.5 | 2.09 | 33.9 | 2.84 | 5 |
+  | After the pole moved, both inputs | 17.3 | 2.04 | 27.4 | 2.73 | 5 |
+  | After a DC cable changed | 0.05 | 0.02 | 0.07 | 0.05 | 0.5 |
+  | After soiling changed | 17.3 | 2.00 | 27.2 | 2.59 | 0.5 |
+  | After the inputs' current limit changed | 18.8 | 2.47 | 29.8 | 3.25 | 0.5 |
+  | The roof faces' maps | 0.09 | 0.07 | 0.10 | 0.08 | 2 |
+
+  Every minimal edit and a year with nothing kept now meet their ceilings in WASM on one thread, without Workers. Soiling and the MPPT limits still miss 0.5 s: both rerun the units they reach. Within a step the curves' sampling is now about half of the diode solves, the operating point a quarter.
+
 ## Open
 
-- **Run time** (spec #911). Measured (2026-12-02, #996, #998 and #999, above). Over 12 Workers in the browser every ceiling holds but soiling's and the MPPT limits' 0.5 s; a browser lending fewer cores misses more, and #991's cap takes 91 s with nothing kept (#1006).
+- **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999 and #1007, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s (2.6 s and 3.3 s in WASM); #999's Workers divide those by the cores a browser lends, and their profile is to be measured again over #1007's solver. #991's cap took 91 s with nothing kept over 12 Workers before #1007 (#1006, #1008).
 
 ## Considered options
 

@@ -65,3 +65,8 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The year's run is built for speed (ADR 38): ADR 37's 0.5 s ceilings need it, and its gain and
+# the binaries' growth are recorded there.
+[profile.release.package.sunreye-pv]
+opt-level = 3

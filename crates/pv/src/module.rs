@@ -65,9 +65,9 @@ pub struct Dc {
 impl Module {
     /// Its curve upward: its substrings' light under `sky`. Its operating point comes down to
     /// its string or its optimizer, and it has no check of its own.
-    pub fn up(&self, kind: &Kind, sky: &Sky, light: Rays) -> Dc {
+    pub fn up(&self, kind: &Kind, sky: &Sky, light: Rays, planes: &mut Planes) -> Dc {
         Dc {
-            lit: self.lit(kind, sky, light),
+            lit: self.lit(kind, sky, light, planes),
             own: None,
             like: self.like,
         }
@@ -77,29 +77,69 @@ impl Module {
     /// takes, in W/m², with its light at each optical stage, and its cells' temperature. A
     /// shaded substring loses its beam and the circumsolar part of its diffuse light, which come
     /// from the same patch of sky.
-    fn lit(&self, kind: &Kind, sky: &Sky, Rays { shade, open }: Rays) -> Lit {
-        let split = Split::of(self.plane, sky);
+    fn lit(&self, kind: &Kind, sky: &Sky, Rays { shade, open }: Rays, planes: &mut Planes) -> Lit {
         let parts = usize::from(kind.parts());
-        let views: Vec<f64> = open.of(self.first, parts).collect();
-        let beam = split.beam * incidence_loss(cos_incidence(self.plane, sky.sun));
+        let warming = open.warming(self.first);
+        let PlaneLight {
+            split, beam, cell, ..
+        } = planes.of(self.plane, (warming, open.sun), sky);
         let mut shaded = vec![false; parts];
         if open.sun && (beam > 0.0 || split.circumsolar > 0.0) {
             shade.mark(&kind.datasheet, self, &mut shaded);
         }
-        // The scene's shade, of beam or of sky, leaves the cells' warmth: modules alike stay alike.
-        let open_sky = Light {
-            sun: open.sun,
-            view: open.warming(self.first),
-        };
-        let warming =
-            if open.sun { split.beam } else { 0.0 } + split.sky_diffuse(open_sky) + split.ground;
-        let cell = cell_temperature(warming, sky.temperature, sky.wind);
-        let parts = views
-            .iter()
+        let parts = open
+            .of(self.first, parts)
             .zip(&shaded)
-            .map(|(&view, &shaded)| part(&split, (beam, cell), open, (open_sky.view, view), shaded))
+            .map(|(view, &shaded)| part(&split, (beam, cell), open, (warming, view), shaded))
             .collect();
         Lit { parts }
+    }
+}
+
+/// The light of the planes a step's modules lie on, each worked out once a step: modules on one
+/// plane that warm by the same view take the same.
+#[derive(Default)]
+pub struct Planes(pub Vec<PlaneLight>);
+
+/// A plane's light under one sky, its cells warming by one view: its irradiance split, the beam
+/// through its glass, and its cells' temperature.
+#[derive(Clone, Copy)]
+pub struct PlaneLight {
+    plane: Plane,
+    warming: f64,
+    split: Split,
+    beam: f64,
+    cell: f64,
+}
+
+impl Planes {
+    /// `plane`'s light under `sky`, its cells warming by the view `warming` with the sun up or
+    /// not.
+    fn of(&mut self, plane: Plane, (warming, sun): (f64, bool), sky: &Sky) -> PlaneLight {
+        let same = |a: f64, b: f64| a.to_bits() == b.to_bits();
+        let found = self.0.iter().find(|light| {
+            same(light.plane.tilt, plane.tilt)
+                && same(light.plane.azimuth, plane.azimuth)
+                && same(light.warming, warming)
+        });
+        if let Some(&light) = found {
+            return light;
+        }
+        let split = Split::of(plane, sky);
+        let beam = split.beam * incidence_loss(cos_incidence(plane, sky.sun));
+        // The scene's shade, of beam or of sky, leaves the cells' warmth: modules alike stay alike.
+        let open_sky = Light { sun, view: warming };
+        let warmth =
+            if sun { split.beam } else { 0.0 } + split.sky_diffuse(open_sky) + split.ground;
+        let light = PlaneLight {
+            plane,
+            warming,
+            split,
+            beam,
+            cell: cell_temperature(warmth, sky.temperature, sky.wind),
+        };
+        self.0.push(light);
+        light
     }
 }
 

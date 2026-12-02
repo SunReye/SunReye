@@ -56,6 +56,8 @@ Where the measured energy is near zero, as an idle wallbox's, both read "—". T
 
 **(amended 2026-12-02, #995)** *The solar forecast is on the plant.* The core reads the saved document through `crates/scene` and shades it, the forecast, the corrections, the per-string estimates and the clear-sky index alike, from one plan kept for the last scene run (ADR 17); the unshaded *During the rebuild* paragraph no longer holds, and `Layout` is gone from `pv`. The solar forecast's move into `crates/forecast` still waits. A solar issue of 288 targets on a plant of 33 placed modules under a tower took 2.1 s with the table traced and 0.46 s kept on one development thread, a process peak of 15 MiB; ADR 24's 0.5 CPU and 64 MB could not be set for the measurement here, and 0.5 CPU would about double it (budget 5 s).
 
+**(amended 2026-12-02, #1007)** *`pv` is built for speed.* `[profile.release.package.sunreye-pv] opt-level = 3`: ADR 37's 0.5 s ceilings on a changed soiling or MPPT limit still need it, and the binaries stay within budget. On the profile's plant a year with the table kept took 2.19 s → 2.01 s natively and 2.79 s → 2.61 s in WASM, the trace 0.23 s → 0.16 s, the results the same to the bit. The core's release binary grew 0.37 % (25,972,992 → 26,067,968 bytes), the WASM build 3.3 % (2,208,097 → 2,280,939 bytes).
+
 ## Considered options
 
 - **The solar forecast alone, in the core** (ADR 17). Replaced: loads need forecasting too, and a pure crate is tested without I/O.

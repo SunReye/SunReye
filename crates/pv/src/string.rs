@@ -47,8 +47,9 @@ impl Str {
     /// current.
     pub fn down(curve: &Curve, point: Option<Point>) -> f64 {
         match point {
+            // Its share first: a string alone on its input carries all of it, to the bit.
             Some(point) if point.total > 0.0 => {
-                point.voltage * point.flowing * curve.current(point.voltage) / point.total
+                point.voltage * point.flowing * (curve.current(point.voltage) / point.total)
             }
             _ => 0.0,
         }
@@ -558,6 +559,35 @@ impl Curve {
         plain - bypassed + optimizers + bounded
     }
 
+    /// The same and its slope, where no optimizer's limit bounds it: its volts then fall
+    /// smoothly as the current rises.
+    fn voltage_and_slope(&self, current: f64) -> (f64, f64) {
+        let solved: Vec<(f64, f64)> = self
+            .groups
+            .iter()
+            .map(|(d, n)| {
+                let (volts, slope) = d.voltage_and_slope(current);
+                (f64::from(*n) * volts, f64::from(*n) * slope)
+            })
+            .collect();
+        let plain: f64 = solved.iter().map(|(volts, _)| volts).sum();
+        let falling: f64 = solved.iter().map(|(_, slope)| slope).sum();
+        let bypassed = if current > 0.0 {
+            f64::from(self.dark) * BYPASS_DROP
+        } else {
+            0.0
+        };
+        let (optimizers, optimized) = if self.optimized > 0.0 {
+            (
+                self.optimized / current,
+                -self.optimized / (current * current),
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        (plain - bypassed + optimizers, falling + optimized)
+    }
+
     /// Amperes at `voltage`, after the loss.
     #[must_use]
     pub fn current(&self, voltage: f64) -> f64 {
@@ -576,10 +606,37 @@ impl Curve {
         let before = after.checked_sub(1).and_then(|k| self.sampled.get(k));
         let low = before.copied().unwrap_or(open);
         let high = self.sampled.get(after).copied().unwrap_or(short);
-        let excess = |i: f64| self.voltage(i) - voltage;
         let tolerance = 1e-13 * voltage.abs().max(1.0);
         let ends = [(low.0, low.1 - voltage), (high.0, high.1 - voltage)];
-        illinois(&excess, ends, tolerance) * self.keep
+        let found = if self.bounded.is_empty() {
+            let excess = |i: f64| {
+                let (volts, slope) = self.voltage_and_slope(i);
+                (volts - voltage, slope)
+            };
+            newton(&excess, ends, tolerance)
+        } else {
+            let excess = |i: f64| self.voltage(i) - voltage;
+            illinois(&excess, ends, tolerance)
+        };
+        found * self.keep
+    }
+
+    /// The most amperes after the loss it carries at any voltage from `voltage` up, read off its
+    /// samples: what `current` finds there never exceeds it, as the current falls as the voltage
+    /// rises and `current` searches between the samples on either side.
+    #[must_use]
+    pub fn current_from(&self, voltage: f64) -> f64 {
+        let (Some(&open), Some(&short)) = (self.sampled.first(), self.sampled.last()) else {
+            return 0.0;
+        };
+        if voltage >= open.1 {
+            return 0.0;
+        }
+        if voltage <= short.1 {
+            return self.top * self.keep;
+        }
+        let after = self.sampled.partition_point(|(_, v)| *v > voltage);
+        self.sampled.get(after).copied().unwrap_or(short).0 * self.keep
     }
 
     /// Whether it carries what `other` carries at every voltage, to the bit: alike strings in
@@ -654,6 +711,44 @@ fn shares_behind(held: &mut [Held], first: usize, modules: &[ModuleTally]) {
     }
 }
 
+/// Where the falling `f`, given with its slope, crosses zero between two `ends`, each a point
+/// and `f` there, by Newton's method from their secant: halving wherever a step would leave the
+/// bracket, as where a substring's bypass diode starts to conduct.
+fn newton(f: &impl Fn(f64) -> (f64, f64), ends: [(f64, f64); 2], tolerance: f64) -> f64 {
+    let [(mut low, at_low), (mut high, at_high)] = ends;
+    if at_high.abs() <= tolerance {
+        return high;
+    }
+    if at_low.abs() <= tolerance {
+        return low;
+    }
+    let top = high;
+    let secant = (high * at_low - low * at_high) / (at_low - at_high);
+    let mut x = if secant > low && secant < high {
+        secant
+    } else {
+        f64::midpoint(low, high)
+    };
+    for _ in 0..100 {
+        let (value, slope) = f(x);
+        if value.abs() <= tolerance || high - low <= 1e-15 * top {
+            break;
+        }
+        if value > 0.0 {
+            low = x;
+        } else {
+            high = x;
+        }
+        let step = x - value / slope;
+        x = if step > low && step < high {
+            step
+        } else {
+            f64::midpoint(low, high)
+        };
+    }
+    x
+}
+
 /// The steps after which the Illinois search halves its bracket.
 const HALVE_AFTER: usize = 50;
 
@@ -712,7 +807,7 @@ pub struct Shared {
 /// leaves it within 1e-15.
 fn peak_power(circuit: &Diode) -> f64 {
     let power = |i: f64| i * circuit.voltage(i);
-    power(golden_within(&power, 0.0, circuit.photocurrent, 1e-8)).max(0.0)
+    brent(&power, (0.0, circuit.photocurrent), 1e-8).1.max(0.0)
 }
 
 /// The cell temperature of standard test conditions, in °C.
@@ -794,7 +889,7 @@ fn samples(top: f64) -> Vec<f64> {
 }
 
 /// Where `f` peaks among ascending `points` admitted by `admit`, each local peak refined by
-/// golden section between its neighbours to `tolerance` of where it lies, relative. Ties go to
+/// Brent's method between its neighbours to `tolerance` of where it lies, relative. Ties go to
 /// the first point.
 pub fn peak(
     points: &[f64],
@@ -802,15 +897,31 @@ pub fn peak(
     admit: impl Fn(f64) -> bool,
     tolerance: f64,
 ) -> f64 {
+    peak_within(points, f, admit, tolerance, |_, _| f64::INFINITY)
+}
+
+/// The same, where `bound` holds `f` from above between two of the points: a point is valued
+/// only where `f` may reach, between its neighbours, the value of the point it may reach highest.
+/// Any other could only lose to the peak, so the peak is the same to the bit.
+pub fn peak_within(
+    points: &[f64],
+    f: &impl Fn(f64) -> f64,
+    admit: impl Fn(f64) -> bool,
+    tolerance: f64,
+    bound: impl Fn(f64, f64) -> f64,
+) -> f64 {
     let mut points: Vec<f64> = points.iter().copied().filter(|p| admit(*p)).collect();
     // Equal strings in parallel offer each point twice, and each pair would pass for a peak.
     points.dedup();
-    let values: Vec<f64> = points.iter().map(|p| f(*p)).collect();
+    let values = valued(&points, f, bound);
     let mut best = (f64::NAN, f64::NEG_INFINITY);
     for (k, (&x, &y)) in points.iter().zip(&values).enumerate() {
-        let before = k.checked_sub(1).and_then(|k| values.get(k)).copied();
-        let after = values.get(k + 1).copied();
-        if [before, after]
+        let Some(Valued::Wanted(y)) = y else {
+            continue;
+        };
+        let value = |k: usize| values.get(k).copied().flatten().map(Valued::value);
+        let before = k.checked_sub(1).and_then(value);
+        if [before, value(k + 1)]
             .into_iter()
             .flatten()
             .any(|n| n > y * (1.0 + TIE))
@@ -823,8 +934,7 @@ pub fn peak(
             .copied()
             .unwrap_or(x);
         let high = points.get(k + 1).copied().unwrap_or(x);
-        let refined = golden(f, (low, high), tolerance);
-        let at_refined = f(refined);
+        let (refined, at_refined) = brent(f, (low, high), tolerance);
         let (x, y) = if at_refined > y * (1.0 + TIE) {
             (refined, at_refined)
         } else {
@@ -837,34 +947,204 @@ pub fn peak(
     best.0
 }
 
-/// The maximum of a unimodal `f` on `[low, high]`, to `tolerance` of where it lies.
-fn golden(f: &impl Fn(f64) -> f64, (low, high): (f64, f64), tolerance: f64) -> f64 {
-    golden_within(f, low, high, tolerance)
+/// A point's value: one that may be the peak, or the neighbour of one.
+#[derive(Clone, Copy)]
+enum Valued {
+    Wanted(f64),
+    Beside(f64),
 }
 
-/// The same to within `tolerance` of the current, relative.
-fn golden_within(f: &impl Fn(f64) -> f64, mut low: f64, mut high: f64, tolerance: f64) -> f64 {
-    let ratio = (5.0f64.sqrt() - 1.0) / 2.0;
-    let mut a = high - ratio * (high - low);
-    let mut b = ratio * (high - low) + low;
-    let (mut fa, mut fb) = (f(a), f(b));
-    for _ in 0..100 {
-        if (high - low).abs() <= tolerance * high.abs().max(1.0) {
-            break;
-        }
-        if fa < fb {
-            low = a;
-            a = b;
-            fa = fb;
-            b = ratio * (high - low) + low;
-            fb = f(b);
-        } else {
-            high = b;
-            b = a;
-            fb = fa;
-            a = high - ratio * (high - low);
-            fa = f(a);
+impl Valued {
+    const fn value(self) -> f64 {
+        match self {
+            Self::Wanted(value) | Self::Beside(value) => value,
         }
     }
-    f64::midpoint(low, high)
+}
+
+/// `f` at each of `points` that may be its peak by `bound`, and at their neighbours.
+fn valued(
+    points: &[f64],
+    f: &impl Fn(f64) -> f64,
+    bound: impl Fn(f64, f64) -> f64,
+) -> Vec<Option<Valued>> {
+    let spans: Vec<f64> = points
+        .windows(2)
+        .map(|pair| match pair {
+            [low, high] => bound(*low, *high),
+            _ => f64::INFINITY,
+        })
+        .collect();
+    // What `f` may reach between each point's neighbours.
+    let reaches: Vec<f64> = (0..points.len())
+        .map(|k| {
+            let before = k.checked_sub(1).and_then(|k| spans.get(k)).copied();
+            before
+                .into_iter()
+                .chain(spans.get(k).copied())
+                .reduce(f64::max)
+                .unwrap_or(f64::INFINITY)
+        })
+        .collect();
+    let mut values: Vec<Option<f64>> = vec![None; points.len()];
+    // The point that may reach highest, valued first: the floor every other must reach.
+    let first = reaches
+        .iter()
+        .enumerate()
+        .reduce(|best, next| if next.1 > best.1 { next } else { best })
+        .map(|(k, _)| k);
+    let floor = first.and_then(|k| {
+        let value = f(*points.get(k)?);
+        *values.get_mut(k)? = Some(value);
+        Some(value)
+    });
+    // Short of the floor by more than ties: it could only lose to the peak.
+    let wanted = |k: usize| {
+        let reach = reaches.get(k).copied().unwrap_or(f64::NEG_INFINITY);
+        floor.is_none_or(|floor| floor <= 0.0 || reach >= floor * (1.0 - 4.0 * TIE))
+    };
+    values
+        .into_iter()
+        .zip(points)
+        .enumerate()
+        .map(|(k, (value, &point))| {
+            let beside = k.checked_sub(1).is_some_and(wanted) || wanted(k + 1);
+            let value = || value.unwrap_or_else(|| f(point));
+            if wanted(k) {
+                Some(Valued::Wanted(value()))
+            } else {
+                beside.then(|| Valued::Beside(value()))
+            }
+        })
+        .collect()
+}
+
+/// The maximum of `f` on `[low, high]` and its value there, to `tolerance` of the larger end,
+/// relative, by Brent's method: a parabola through its best three points where it falls well
+/// inside, golden section where not. A smooth peak takes some ten evaluations where golden section
+/// alone takes thirty; at a kink it closes in as golden section does.
+fn brent(f: &impl Fn(f64) -> f64, (low, high): (f64, f64), tolerance: f64) -> (f64, f64) {
+    let first = low + GOLDEN * (high - low);
+    let mut search = Brent {
+        low,
+        high,
+        near: tolerance * high.abs().max(1.0) / 4.0,
+        best: (first, f(first)),
+        second: (first, f64::NAN),
+        third: (first, f64::NAN),
+        moved: 0.0,
+        before: 0.0,
+    };
+    search.second.1 = search.best.1;
+    search.third.1 = search.best.1;
+    for _ in 0..100 {
+        let middle = f64::midpoint(search.low, search.high);
+        let best = search.best.0;
+        if (best - middle).abs() <= 2.0 * search.near - (search.high - search.low) / 2.0 {
+            break;
+        }
+        let step = search.step(middle);
+        let next = best
+            + if step.abs() >= search.near {
+                step
+            } else {
+                search.near.copysign(step)
+            };
+        search.take((next, f(next)));
+    }
+    search.best
+}
+
+/// (3 − √5) / 2: golden section's step, of the larger part.
+const GOLDEN: f64 = 0.381_966_011_250_105_1;
+
+/// Brent's search for a maximum: its bracket, how near it seeks, its best three points with their
+/// values, and its last two steps.
+struct Brent {
+    low: f64,
+    high: f64,
+    near: f64,
+    best: (f64, f64),
+    second: (f64, f64),
+    third: (f64, f64),
+    moved: f64,
+    before: f64,
+}
+
+impl Brent {
+    /// Its next step from the best point: to the vertex of the parabola through its three best
+    /// points where that lies inside and the steps shrink, else golden section into the larger
+    /// part of the bracket about `middle`.
+    fn step(&mut self, middle: f64) -> f64 {
+        let step = self.vertex(middle).unwrap_or_else(|| {
+            self.moved = if self.best.0 >= middle {
+                self.low - self.best.0
+            } else {
+                self.high - self.best.0
+            };
+            GOLDEN * self.moved
+        });
+        self.before = self.moved;
+        self.moved = step;
+        step
+    }
+
+    #[expect(
+        clippy::many_single_char_names,
+        reason = "Brent's parabola, as the literature names it"
+    )]
+    fn vertex(&self, middle: f64) -> Option<f64> {
+        if self.before.abs() <= self.near {
+            return None;
+        }
+        let ((x, at_x), (w, at_w), (v, at_v)) = (self.best, self.second, self.third);
+        let r = (x - w) * (at_x - at_v);
+        let q = (x - v) * (at_x - at_w);
+        let p = (x - v) * q - (x - w) * r;
+        let q = 2.0 * (q - r);
+        // The vertex lies `p / q` from the best.
+        let (p, q) = if q > 0.0 { (-p, q) } else { (p, -q) };
+        let inside = p > q * (self.low - x) && p < q * (self.high - x);
+        if p.abs() >= (q * self.before / 2.0).abs() || !inside {
+            return None;
+        }
+        let to = x + p / q;
+        let at_an_end = to - self.low < 2.0 * self.near || self.high - to < 2.0 * self.near;
+        Some(if at_an_end {
+            self.near.copysign(middle - x)
+        } else {
+            p / q
+        })
+    }
+
+    /// Narrows its bracket by the point `next` and its value, and keeps its best three.
+    fn take(&mut self, (next, at_next): (f64, f64)) {
+        let (best, at_best) = self.best;
+        let same = |a: f64, b: f64| a.to_bits() == b.to_bits();
+        if at_next >= at_best {
+            if next >= best {
+                self.low = best;
+            } else {
+                self.high = best;
+            }
+            self.third = self.second;
+            self.second = self.best;
+            self.best = (next, at_next);
+            return;
+        }
+        if next < best {
+            self.low = next;
+        } else {
+            self.high = next;
+        }
+        if at_next >= self.second.1 || same(self.second.0, best) {
+            self.third = self.second;
+            self.second = (next, at_next);
+        } else if at_next >= self.third.1
+            || same(self.third.0, best)
+            || same(self.third.0, self.second.0)
+        {
+            self.third = (next, at_next);
+        }
+    }
 }
