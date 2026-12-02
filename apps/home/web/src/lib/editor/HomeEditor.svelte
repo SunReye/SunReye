@@ -19,7 +19,7 @@
 
   let { core }: { core: Core } = $props();
 
-  const opening = loaded(core);
+  const opening = $derived(loaded(core));
 
   /** The year's run the Ertrag level and the map take, or why there is none, asked again while
    * the core makes it. */
