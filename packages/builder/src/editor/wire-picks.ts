@@ -100,9 +100,18 @@ export function itemsOf({ known, string }: Desk, micro: boolean): readonly Item[
   const picked = rows.filter(({ id }) => id === string);
   const others = rows.filter(({ id }) => id !== string);
 
+  const [likeliest, ...more] = [...picked, ...others];
+
+  // Enter takes the likeliest string: the picked one, else the first, else a new one.
+  const first: Item =
+    likeliest === undefined
+      ? { action: "wire.new", enter: true }
+      : { action: wireInto(likeliest.id), name: likeliest.name ?? "", enter: true };
+
   return [
-    ...[...picked, ...others].map(({ id, name = "" }) => ({ action: wireInto(id), name })),
-    { action: "wire.new" },
+    first,
+    ...more.map(({ id, name = "" }): Item => ({ action: wireInto(id), name })),
+    ...(likeliest === undefined ? [] : [{ action: "wire.new" } as const]),
     { action: "wire.unwire" },
     { action: "wire.drop" },
   ];

@@ -22,7 +22,9 @@ const LAID: readonly Operation[] = [
 ];
 
 const tickedOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
-  editor.view.menu?.items.flatMap(({ action, ticked }) => (ticked === true ? [action] : [])) ?? [];
+  editor.view.menu?.items.flatMap(({ action, ticked }) =>
+    ticked === true && action.startsWith("optimizer.") ? [action] : [],
+  ) ?? [];
 
 test("in Select the menu on a module under an optimizer ticks its type", () => {
   const { editor } = bench(documentOf(...LAID));

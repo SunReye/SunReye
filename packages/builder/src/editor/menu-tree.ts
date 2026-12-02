@@ -15,7 +15,8 @@ export type SubId =
   | "deviceWall"
   | "draw"
   | "optimizer"
-  | "microInverter";
+  | "microInverter"
+  | "string";
 
 export type Entry =
   | { readonly kind: "item"; readonly item: Item }
@@ -69,6 +70,8 @@ function subOf(action: Choice, wall: boolean): SubId | undefined {
   if (action.startsWith("roof.")) return "roof";
 
   if (action.startsWith("dormer.")) return "dormer";
+
+  if (action.startsWith("string.")) return "string";
 
   if (action.startsWith("optimizer.")) return "optimizer";
 

@@ -116,6 +116,18 @@ test("Roof from lines' menu groups what a line is before the roof", () => {
   ).toEqual([["step", "eave"], ["makeRoof"]]);
 });
 
+test("a module's strings stand in a submenu: none, each string, a new one", () => {
+  expect(
+    outline([
+      { action: "string.new" },
+      { action: "string.into.18", name: "String 1", ticked: true },
+      { action: "string.none" },
+      { action: "move" },
+      { action: "delete" },
+    ]),
+  ).toEqual([["move"], [{ string: ["string.new", "string.into.18", "string.none"] }], ["delete"]]);
+});
+
 test("a menu with no rows has no groups", () => {
   expect(treeOf([])).toEqual([]);
 });

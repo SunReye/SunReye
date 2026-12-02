@@ -24,7 +24,14 @@ import {
 import type { FaceModuling, Laying } from "./face-modules.ts";
 import { deviceable, deviced, isDeviceAction } from "./device-actions.ts";
 import type { DeviceAction } from "./device-actions.ts";
-import { autoStringable, type WireAuto } from "./wire-actions.ts";
+import {
+  autoStringable,
+  isStringAction,
+  stringable,
+  strung,
+  type StringAction,
+  type WireAuto,
+} from "./wire-actions.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, an
  * obstacle, an equipment object, a face's modules, or optimizers and micro-inverters on modules. */
@@ -36,7 +43,8 @@ export type Offered =
   | Equipping
   | "add.equipment"
   | FaceModuling
-  | DeviceAction;
+  | DeviceAction
+  | StringAction;
 
 export const isOffered = (action: string): action is Offered =>
   isReady(action) ||
@@ -45,7 +53,8 @@ export const isOffered = (action: string): action is Offered =>
   isGrounding(action) ||
   isEquipping(action) ||
   isFaceModuling(action) ||
-  isDeviceAction(action);
+  isDeviceAction(action) ||
+  isStringAction(action);
 
 /** What the add lists reach: the equipment objects' reach, on the whole engine; the ground under
  * the screen's middle is where an obstacle from the add list goes too. */
@@ -144,7 +153,8 @@ export class Offers {
 
     if (isEquipping(offered)) return this.#equipment.offers(offered, shown.menu !== undefined);
 
-    if (isDeviceAction(offered)) return this.#reach.picks.selected.length > 0;
+    if (isDeviceAction(offered) || isStringAction(offered))
+      return this.#reach.picks.selected.length > 0;
 
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
@@ -168,6 +178,7 @@ export class Offers {
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
     else if (isEquipping(offered)) this.#equipment.add(offered, menu);
     else if (isDeviceAction(offered)) deviced(offered, this.#reach);
+    else if (isStringAction(offered)) strung(offered, this.#reach);
     else add(offered, menu, this.#reach);
   }
 
@@ -193,6 +204,7 @@ export class Offers {
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
       ...deviceable(struck, this.#reach),
+      ...stringable(struck, this.#reach),
       ...autoStringable(struck, engine, picks.known.elements, picks.filter, crossing),
       ...this.#ground.menu(struck, ray, crossing),
       ...this.#ground.drawable(struck, ray, picks.filter, crossing),

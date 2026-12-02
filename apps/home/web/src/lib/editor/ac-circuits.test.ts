@@ -135,7 +135,7 @@ test("in Wire the menu offers the circuit picked first, the others, a new one, u
   aimedAt(editor, "up", onSouth(MIDDLES[18]), { button: 2 });
 
   expect(editor.view.menu?.items).toEqual([
-    { action: "wire.into.26", name: "Carport" },
+    { action: "wire.into.26", name: "Carport", enter: true },
     { action: "wire.into.25", name: "Garage" },
     { action: "wire.new" },
     { action: "wire.unwire" },
