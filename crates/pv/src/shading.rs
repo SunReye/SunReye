@@ -222,7 +222,7 @@ fn cover(
     clippy::cast_sign_loss,
     reason = "rounded and kept within the grid first"
 )]
-fn nearest(elevation: f64, azimuth: f64) -> usize {
+pub fn nearest(elevation: f64, azimuth: f64) -> usize {
     let step = f64::from(STEP);
     let up = (elevation / step).round().clamp(0.0, 90.0 / step) as usize;
     let round = ((azimuth + 180.0) / step).round().rem_euclid(360.0 / step) as usize;

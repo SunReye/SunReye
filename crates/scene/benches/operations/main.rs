@@ -8,10 +8,10 @@ use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use scenarios::{
-    AIM, AROUND, Drag, HOUSE, MISS, SHADED, STEPS, checked, compiled, drags, planted, racks,
-    railing, scenarios, shaded,
+    AIM, AROUND, Drag, HOUSE, MAP_WIDTHS, MISS, SHADED, STEPS, checked, compiled, drags, map_roof,
+    map_run, planted, racks, railing, scenarios, shaded,
 };
-use sunreye_scene::{Engine, Id, Operation, Ray};
+use sunreye_scene::{Engine, Id, MapRun, Operation, Ray, Steps};
 
 /// How often each row is measured, each time on the house loaded afresh.
 const SAMPLES: usize = 200;
@@ -21,6 +21,9 @@ const RACK_SAMPLES: usize = 20;
 
 /// How often the shading table's trace is measured: it takes minutes a sample.
 const TRACE_SAMPLES: usize = 2;
+
+/// How often a map is measured: it takes up to seconds a sample.
+const MAP_SAMPLES: usize = 5;
 
 /// The middle and the longest of `times`, in microseconds.
 fn spread(mut times: Vec<Duration>) -> (f64, f64) {
@@ -235,12 +238,69 @@ fn shading_rows() -> Result<(), String> {
     Ok(())
 }
 
+/// The irradiance maps (#997) over the proof's hourly year: the large house's faces, then roofs
+/// of rising width, each row with its samples on faces.
+#[expect(
+    clippy::print_stdout,
+    reason = "the report is the benchmark's whole output"
+)]
+fn map_rows() -> Result<(), String> {
+    let run = map_run(8760);
+    let measured = |engine: &Engine| -> Result<(Vec<Duration>, usize), String> {
+        let mut times = Vec::with_capacity(MAP_SAMPLES);
+        let mut samples = 0;
+
+        for _ in 0..MAP_SAMPLES {
+            let start = Instant::now();
+            let maps = black_box(engine.maps(black_box(&run)))
+                .map_err(|refusal| format!("the maps: {refusal:?}"))?;
+
+            times.push(start.elapsed());
+            samples = maps
+                .faces
+                .iter()
+                .map(|map| map.values.iter().filter(|value| !value.is_nan()).count())
+                .sum();
+        }
+
+        Ok((times, samples))
+    };
+
+    println!("Irradiance maps, the proof's hourly year: {MAP_SAMPLES} samples a row.");
+
+    let (house, _) = house()?;
+    let (times, samples) = measured(&house)?;
+
+    row(&format!("maps: house, {samples}"), times);
+
+    for width in MAP_WIDTHS {
+        let mut engine = Engine::default();
+
+        for operation in map_roof(width).map_err(|error| format!("the roof: {error}"))? {
+            engine
+                .apply(&operation)
+                .map_err(|refusal| format!("the roof {width}: {refusal:?}"))?;
+        }
+
+        let (times, samples) = measured(&engine)?;
+
+        row(&format!("maps: {width} m, {samples}"), times);
+    }
+
+    Ok(())
+}
+
 #[expect(
     clippy::print_stdout,
     reason = "the report is the benchmark's whole output"
 )]
 fn main() -> Result<(), String> {
     let (_, elements) = house()?;
+
+    // `-- maps` runs the maps' rows alone: the rest takes minutes.
+    if std::env::args().any(|arg| arg == "maps") {
+        return map_rows();
+    }
 
     println!("The large house: {elements} elements. {SAMPLES} samples a row, microseconds.");
     println!("One frame is 16667.");
@@ -292,5 +352,6 @@ fn main() -> Result<(), String> {
 
     railing_rows()?;
     rack_rows()?;
-    shading_rows()
+    shading_rows()?;
+    map_rows()
 }

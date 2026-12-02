@@ -87,6 +87,8 @@ mod exports {
         engine_results => crate::engine::results;
         /// The plant's year's run on engine `engine`, during a drag too.
         engine_year => crate::engine::year;
+        /// Every roof face's irradiance map on engine `engine`, during a drag too.
+        engine_maps => crate::engine::maps;
         /// Hands engine `engine` the buildings around the plant.
         engine_surround => crate::engine::surround;
         /// Begins a drag of an operation on engine `engine`.

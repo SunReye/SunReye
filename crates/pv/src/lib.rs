@@ -11,6 +11,7 @@ mod diode;
 mod estimate;
 mod horizon;
 mod inverter;
+mod map;
 mod micro_inverter;
 mod module;
 mod mppt;
@@ -39,6 +40,7 @@ pub use device_types::{
 };
 pub use estimate::{LayoutPlan, estimate, estimate_with};
 pub use horizon::{Horizon, HorizonRefused};
+pub use map::{MapPlane, MapSky, irradiance_maps};
 pub use mppt::input_output;
 pub use perez::plane_irradiance;
 pub use plant::{

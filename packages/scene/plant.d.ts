@@ -153,6 +153,37 @@ export interface YearResults {
   readonly traced: boolean;
 }
 
+/** What the irradiance maps are run under (ADR 37): where the plant stands, the weather and the
+ * far horizon, as a year's run is given them. */
+export interface MapRun {
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly weather: Steps;
+  readonly horizon?: HorizonProfile;
+}
+
+/** A roof face's irradiance map (ADR 37), keyed by the face's id: a grid `columns` along its eave
+ * by `rows` up its slope, each sample `spacing` metres square. Sample (column, row) spans
+ * `column` to `column + 1` samples along `across` from `origin` and `row` to `row + 1` along
+ * `up`, both one long in the scene's frame; its value is at `row × columns + column`. */
+export interface FaceMap {
+  readonly id: number;
+  /** A corner of the grid, on the face's plane. */
+  readonly origin: readonly [number, number, number];
+  readonly across: readonly [number, number, number];
+  readonly up: readonly [number, number, number];
+  readonly spacing: number;
+  readonly columns: number;
+  readonly rows: number;
+  /** kWh/m² a year, NaN where a sample lies off the face. */
+  readonly values: Float32Array;
+}
+
+/** Every roof face's map, the scene's buildings, parts and faces in order. */
+export interface Maps {
+  readonly faces: readonly FaceMap[];
+}
+
 /** A building around the plant (ADR 33), handed to the engine and never saved: its faces, each a
  * flat polygon in the scene's frame. A hidden one still shades; a deleted one does not. */
 export interface Neighbour {
