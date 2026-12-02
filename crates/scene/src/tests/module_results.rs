@@ -255,3 +255,74 @@ fn an_unwired_module_is_in_the_answer_producing_nothing() {
     assert!(found.losses.is_empty(), "{found:?}");
     adds_up(&results);
 }
+
+#[test]
+fn like_modules_side_by_side_answer_like_losses() {
+    let mut engine = house();
+
+    let results = year(&mut engine, &run(clear(JUNE, HOUR, 3 * 24), &json!({})));
+
+    let [first, rest @ ..] = &results.modules[..] else {
+        panic!("{results:?}");
+    };
+    for module in rest {
+        for (id, lost) in &first.losses {
+            let other = module.losses[id];
+            assert!(
+                (lost - other).abs() <= 1e-4 * first.energy,
+                "{id}: {lost} against {other}"
+            );
+        }
+    }
+    adds_up(&results);
+}
+
+#[test]
+fn no_module_delivers_more_than_its_own_peak_free_of_limits() {
+    let mut shaded = house();
+    apply(
+        &mut shaded,
+        &chimney(11, [2.0, 7.7], &json!({"height": 2.0})),
+    )
+    .unwrap();
+    let runs = [
+        year(&mut shaded, &winter()),
+        year(&mut profile_plant(), &cabled_june()),
+    ];
+
+    for results in &runs {
+        let scale = results.modules.iter().map(|m| m.energy).fold(0.0, f64::max);
+        for module in &results.modules {
+            let mismatch = module.losses["mismatch"];
+            assert!(mismatch >= -1e-9 * scale, "{module:?}");
+        }
+    }
+}
+
+#[test]
+fn an_input_its_start_voltage_keeps_off_charges_its_modules_free_watts_to_its_limits() {
+    // Input 2, string 69's 14 modules, starts at 950 V: they never reach it.
+    let mut engine = changed(|document| {
+        let input = &mut document["scene"]["inverterTypes"]["8"]["inputs"][1];
+        input["minVoltage"] = json!(900.0);
+        input["startVoltage"] = json!(950.0);
+        input["maxVoltage"] = json!(1000.0);
+    });
+
+    let results = year(&mut engine, &cabled_june());
+
+    let off: Vec<u64> = (36..=49).collect();
+    for module in &results.modules {
+        let losses = &module.losses;
+        if off.contains(&module.id.0) {
+            assert!(module.energy.abs() <= 1e-9, "{module:?}");
+            assert!(losses["mppt_limits"] > 0.0, "{module:?}");
+            for after in ["dc_cable", "inverter", "clipping", "ac_cable"] {
+                assert!(losses[after].abs() <= 1e-9, "{after}: {module:?}");
+            }
+        } else {
+            assert!(module.energy > 0.0, "{module:?}");
+        }
+    }
+    adds_up(&results);
+}
