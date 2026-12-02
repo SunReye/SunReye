@@ -106,7 +106,6 @@ export class Results {
 
   /** A step landed: the scene as it now stands, the buildings around it and the profile limits
    * the host hands. */
-  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   scene(
     document: string,
     neighbours: readonly Neighbour[],
@@ -138,7 +137,6 @@ export class Results {
   }
 
   /** The year's run the plant takes: the typical year, the losses and cables, the warranty. */
-  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   run(run: YearRun): void {
     this.#run = run;
     this.#text = JSON.stringify(run);
@@ -146,7 +144,6 @@ export class Results {
   }
 
   /** Stops every run; the service answers nothing more. */
-  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   end(): void {
     this.#paused?.();
     this.#pool.end();
