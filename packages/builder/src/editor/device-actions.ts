@@ -49,17 +49,51 @@ const under = (devices: ReadonlyMap<Id, readonly Id[]>, modules: readonly Id[]):
     held.some((module) => modules.includes(module)) ? [id] : [],
   );
 
-type MenuType = { readonly action: DeviceAttach; readonly name: string };
+type MenuType = {
+  readonly action: DeviceAttach;
+  readonly name: string;
+  readonly ticked?: true;
+};
 
-/** The types of `kind` the document carries, as menu items. */
-function typesOf(picks: Picks, kind: DeviceKind): MenuType[] {
+/** The type of device each of `modules` is under, or none for a module under no device. */
+function typeUnder(
+  engine: Attaching["engine"],
+  kind: DeviceKind,
+  modules: readonly Id[],
+): readonly (Id | undefined)[] {
+  const devices = readKinds(engine, engine.elements(), [kind]);
+
+  return modules.map(
+    (module) => devices.find(([, { modules: held }]) => held.includes(module))?.[1].type,
+  );
+}
+
+/** What attaches the type `id`, an element of kind `held`, as a device of `kind`; none for an
+ * element that is no type of that kind. */
+function attachOf(kind: DeviceKind, held: string, id: Id): DeviceAttach | undefined {
+  if (kind === "optimizer" && held === "optimizerType") return `optimizer.attach.${id}`;
+
+  return kind === "microInverter" && held === "microInverterType"
+    ? `microInverter.attach.${id}`
+    : undefined;
+}
+
+/** The types of `kind` the document carries, as menu items; the one every module of `modules` is
+ * under is ticked. */
+function typesOf(
+  { engine, picks }: Pick<Attaching, "engine" | "picks">,
+  kind: DeviceKind,
+  modules: readonly Id[],
+): MenuType[] {
+  const current = typeUnder(engine, kind, modules);
+
   return picks.known.elements.flatMap(({ id, kind: held, name = "" }): MenuType[] => {
-    if (kind === "optimizer" && held === "optimizerType")
-      return [{ action: `optimizer.attach.${id}` as const, name }];
+    const action = attachOf(kind, held, id);
+    const ticked = current.length > 0 && current.every((type) => type === id);
 
-    return kind === "microInverter" && held === "microInverterType"
-      ? [{ action: `microInverter.attach.${id}` as const, name }]
-      : [];
+    if (action === undefined) return [];
+
+    return [ticked ? { action, name, ticked } : { action, name }];
   });
 }
 
@@ -79,8 +113,13 @@ function actedOn(hit: Hit | undefined, picks: Picks): readonly Picked[] | undefi
  * document, and taking off the devices of the modules it acts on. */
 export function deviceable(
   hit: Hit | undefined,
-  { engine, picks }: Pick<Attaching, "engine" | "picks">,
-): readonly { readonly action: DeviceAction; readonly name?: string }[] {
+  reach: Pick<Attaching, "engine" | "picks">,
+): readonly {
+  readonly action: DeviceAction;
+  readonly name?: string;
+  readonly ticked?: true;
+}[] {
+  const { engine, picks } = reach;
   const selected = actedOn(hit, picks);
 
   if (selected === undefined) return [];
@@ -90,9 +129,9 @@ export function deviceable(
   const micro = under(devicesOf(engine, "microInverter"), modules).length > 0;
 
   return [
-    ...typesOf(picks, "optimizer"),
+    ...typesOf(reach, "optimizer", modules),
     ...(optimized ? [{ action: "optimizer.detach" as const }] : []),
-    ...typesOf(picks, "microInverter"),
+    ...typesOf(reach, "microInverter", modules),
     ...(micro ? [{ action: "microInverter.detach" as const }] : []),
   ];
 }

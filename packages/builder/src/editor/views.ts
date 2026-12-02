@@ -248,6 +248,22 @@ export class Views {
     return ends === undefined ? [] : [{ action: "alignView" }];
   }
 
+  /** What a right click that picked `picked` adds to the menu: the one roof face's roof view, until
+   * canvas `name` shows it. */
+  roofable(name: string, picked: readonly Picked[]): readonly Item[] {
+    const [one] = picked;
+
+    return picked.length === 1 && one?.kind === "face" && this.shown[name]?.face !== one.id
+      ? [{ action: "roofView" }]
+      : [];
+  }
+
+  /** What the menu's "Ansicht ausrichten" and "Dachansicht" do, on the first canvas. */
+  take(action: "alignView" | "roofView", picked: readonly Picked[]): void {
+    if (action === "alignView") this.align();
+    else this.opens(this.first, picked);
+  }
+
   /** Whether the menu's "Ansicht ausrichten" has an edge to level. */
   get aligning(): boolean {
     return this.#aligning !== undefined;

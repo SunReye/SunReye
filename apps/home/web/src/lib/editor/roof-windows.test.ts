@@ -46,7 +46,6 @@ test("in Select a window's menu moves, turns, sizes, copies and deletes it", () 
     { action: "resize" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 
   editor.act("delete", "menu");
@@ -60,7 +59,8 @@ test("in Select a window chosen from a face's menu lies with its centre at the f
   editor.filter("module");
   clickAt(editor, ON_ROOF, RIGHT);
 
-  expect(menuOf(editor).slice(-3, -1)).toEqual(["add.roofChimney", "add.roofWindow"]);
+  expect(menuOf(editor)).toContain("add.roofChimney");
+  expect(menuOf(editor)).toContain("add.roofWindow");
 
   calls.length = 0;
   editor.act("add.roofWindow", "menu");
@@ -93,7 +93,7 @@ test("in Select a window that overlaps a chimney at the face spot is not added, 
   editor.act("add.roofWindow", "menu");
 
   expect(saved(engine)).toBe(before);
-  expect(editor.view.menu?.items.at(-2)).toEqual({
+  expect(editor.view.menu?.items).toContainEqual({
     action: "add.roofWindow",
     why: "overlapping_roof_item",
   });

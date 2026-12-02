@@ -39,6 +39,7 @@ export function assembled(
   const picks = new Picks(engine, filters);
 
   picks.known.plant = opening.plant;
+  picks.sheeted = opening.sheeted ?? (() => false);
 
   const surfaces = new Surfaces({
     ...opening,

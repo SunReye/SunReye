@@ -7,7 +7,7 @@
   import { Checkbox } from "@sunreye/ui/checkbox";
   import { Input } from "@sunreye/ui/input";
   import * as Item from "@sunreye/ui/item";
-  import { Kbd } from "@sunreye/ui/kbd";
+  import * as Kbd from "@sunreye/ui/kbd";
   import { Progress } from "./ui/progress/index.js";
   import { Skeleton } from "./ui/skeleton/index.js";
   import { Toggle } from "@sunreye/ui/toggle";
@@ -19,7 +19,7 @@
   <Checkbox aria-label="Checkbox" />
   <Input aria-label="Input" />
   <Badge>Badge</Badge>
-  <Kbd>K</Kbd>
+  <Kbd.Root>K</Kbd.Root>
   <Progress value={40} aria-label="Progress" />
   <Skeleton class="h-4 w-8" />
   <Toggle aria-label="Toggle">T</Toggle>

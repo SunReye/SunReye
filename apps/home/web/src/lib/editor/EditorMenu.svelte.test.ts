@@ -65,7 +65,11 @@ test("rows hold an icon, a word and its key, in groups divided by separators, De
   await render(Harness, { menu: { at: [20, 20], items: PART } });
   await expect.element(menu()).toBeVisible();
 
-  const rows = [...document.querySelectorAll<HTMLElement>('[data-slot="context-menu-item"]')];
+  const rows = [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-slot="context-menu-item"], [data-slot="context-menu-sub-trigger"]',
+    ),
+  ];
 
   const words: (string | null)[] = [];
   let icons = 0;
@@ -81,7 +85,7 @@ test("rows hold an icon, a word and its key, in groups divided by separators, De
     expect.stringContaining("Drehen"),
     expect.stringContaining("Größe ändern"),
     expect.stringContaining("Form bearbeiten"),
-    expect.stringContaining("Fenster hinzufügen"),
+    expect.stringContaining("An der Wand hinzufügen"),
     expect.stringContaining("Duplizieren"),
     expect.stringContaining("Löschen"),
   ]);
@@ -202,20 +206,28 @@ test("a menu item asks its action of the editor, as chosen from the menu", async
   expect(asked).toEqual([["rotate", "menu"]]);
 });
 
-test("a wall's menu words an equipment object, each device of its second menu by name, and why none is left", async () => {
+test("a device with none left to place is one greyed row that says why", async () => {
+  await render(Harness, {
+    menu: { at: [20, 20], items: [{ action: "add.equipment", why: "no_device" }] },
+  });
+
+  await expect.element(menu().getByText("Gerät aufstellen")).toBeVisible();
+  await expect.element(menu().getByText("Kein Gerät ohne Platz.")).toBeVisible();
+});
+
+test("each device of a wall's menu hangs from one submenu, by its name", async () => {
   await render(Harness, {
     menu: {
       at: [20, 20],
       items: [
-        { action: "add.equipment", why: "no_device" },
+        { action: "add.window" },
         { action: "add.battery.7", name: "Deye SUN-10K · Batteriespeicher" },
       ],
     },
   });
+  await page.getByRole("menuitem", { name: /^Gerät aufhängen/u }).click();
 
-  await expect.element(menu().getByText("Gerät hinzufügen")).toBeVisible();
   await expect
-    .element(menu().getByRole("menuitem", { name: "Deye SUN-10K · Batteriespeicher" }))
+    .element(page.getByRole("menuitem", { name: "Deye SUN-10K · Batteriespeicher" }))
     .toBeVisible();
-  await expect.element(menu().getByText("Kein Gerät ohne Platz.")).toBeVisible();
 });

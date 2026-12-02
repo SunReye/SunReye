@@ -7,6 +7,7 @@ import {
   chordOf,
   isStep,
   isToggle,
+  isViewing,
   isWireAction,
   KEYS,
   type Action,
@@ -173,18 +174,19 @@ export class Editor {
     this.#parts.views.space(key, false);
   }
 
-  /** What a menu item, `chosen` from the menu, a button or a key asks for. One not offered here
-   * does nothing. */
+  /** A menu item (to its owner's level first), button or key: one not offered does nothing. */
   act(action: Action, chosen?: "menu"): void {
-    if (this.#parts.drag.running || !this.#offers(action)) return;
-
     const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
+
+    if (menu !== undefined) this.#parts.surfaces.toOwner(action);
+
+    if (this.#parts.drag.running || !this.#offers(action)) return;
 
     this.#parts.time.stop();
     this.#parts.picks.close();
 
     if (isToggle(action)) this.#pointing.toggle(action);
-    else if (action === "alignView") this.#parts.views.align();
+    else if (isViewing(action)) this.#parts.views.take(action, this.#parts.picks.picked);
     else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, menu));
     else if (isWireAction(action)) this.#wire(action);
     else this.#taken(action);
@@ -222,9 +224,7 @@ export class Editor {
     this.#publish();
   }
 
-  /** An action the mode takes itself, and forgets what it held of; else a step, Undo, redo, Delete,
-   * Copy, or Duplicate or paste, after which a copy is selected in Move (ADR 31) and else the mode
-   * forgets; else a mode chosen. */
+  /** An action the mode takes itself; else a step, whose copy is selected in Move; else a mode. */
   #taken(action: Taken): void {
     if (this.#chosen.act?.(action, this.#desk(this.#parts.views.first)) === true) return;
 
@@ -234,7 +234,7 @@ export class Editor {
     else this.#chosen.forget?.();
   }
 
-  /** Enters Wire where the editor is in another mode, and has it take `action`. */
+  /** Enters Wire from another mode, and has it take `action`. */
   #wire(action?: WireAction): void {
     if (!this.#modes.includes("wire")) return;
 

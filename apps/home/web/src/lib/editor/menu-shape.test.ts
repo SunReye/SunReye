@@ -1,44 +1,8 @@
 /// <reference types="bun" />
-// The context menu's shape (ADR 31 *The menu*, #1016): its groups, the key each row shows and the
-// facts line under its title. The entries themselves are `menu.test.ts`'s.
+// The context menu's keys and facts (ADR 31 *The menu*, #1016): the key each row shows and the facts
+// line under its title. The groups are `menu-tree.test.ts`'s, the entries `menu.test.ts`'s.
 import { expect, test } from "bun:test";
-import type { Item } from "../../../../../../packages/builder/src/editor/menu.ts";
-import {
-  factsOf,
-  grouped,
-  keyOf,
-} from "../../../../../../packages/builder/src/editor/menu-shape.ts";
-
-const MOVE: Item = { action: "move" };
-const DUPLICATE: Item = { action: "duplicate" };
-const DELETE: Item = { action: "delete" };
-
-test("a menu's rows fall in four groups: transforms, the object's own actions, adds, then Duplicate and Delete", () => {
-  const items: Item[] = [
-    DELETE,
-    { action: "add.window" },
-    { action: "properties" },
-    DUPLICATE,
-    { action: "roof.satteldach" },
-    MOVE,
-    { action: "alignView" },
-    { action: "resize" },
-  ];
-
-  expect(grouped(items).map((group) => group.map(({ action }) => action))).toEqual([
-    ["move", "resize"],
-    ["properties", "alignView"],
-    ["add.window", "roof.satteldach"],
-    ["duplicate", "delete"],
-  ]);
-});
-
-test("a group with no row leaves no gap, and Delete stands after Duplicate", () => {
-  expect(
-    grouped([DELETE, MOVE, DUPLICATE]).map((group) => group.map(({ action }) => action)),
-  ).toEqual([["move"], ["duplicate", "delete"]]);
-  expect(grouped([])).toEqual([]);
-});
+import { factsOf, keyOf } from "../../../../../../packages/builder/src/editor/menu-shape.ts";
 
 test("each row shows the key that asks for its action, none where no key does", () => {
   expect(keyOf("move")).toBe("M");

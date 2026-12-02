@@ -101,8 +101,8 @@ function pitchOf(engine: Readying["engine"], face: Id): number | undefined {
 }
 
 /** Where `ray` struck the ground, where `filter` draws: a ready roof is centred there. */
-function groundOf(ray: Ray, { modes }: Filter): Spot | undefined {
-  const ground = modes.some((mode) => DRAWING.has(mode)) ? onGround(ray) : undefined;
+function groundOf(ray: Ray, { modes }: Filter, crossing: boolean): Spot | undefined {
+  const ground = crossing || modes.some((mode) => DRAWING.has(mode)) ? onGround(ray) : undefined;
 
   return ground === undefined ? undefined : { ground };
 }
@@ -135,9 +135,15 @@ export class Readies {
 
   /** A right click along `ray` under `filter` that `struck` what it did: on a sloped roof face
    * where parts are picked it offers the ready dormers, on empty ground where the filter draws
-   * the ready roofs. */
-  menu(struck: Hit | undefined, ray: Ray, filter: Filter): readonly { readonly action: Ready }[] {
-    this.#spot = struck === undefined ? groundOf(ray, filter) : this.#faceOf(struck, filter);
+   * the ready roofs; where `crossing`, a host with levels, on any level's empty ground. */
+  menu(
+    struck: Hit | undefined,
+    ray: Ray,
+    filter: Filter,
+    crossing: boolean,
+  ): readonly { readonly action: Ready }[] {
+    this.#spot =
+      struck === undefined ? groundOf(ray, filter, crossing) : this.#faceOf(struck, filter);
 
     if (this.#spot === undefined) return [];
 

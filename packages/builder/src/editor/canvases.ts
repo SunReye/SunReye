@@ -26,6 +26,7 @@ export type Hosted = Pick<
   | "devices"
   | "plant"
   | "results"
+  | "sheeted"
 > &
   Timed & {
     /** The engine's WASM artifact, instantiated. */

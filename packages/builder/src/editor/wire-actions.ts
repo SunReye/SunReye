@@ -97,16 +97,21 @@ function autoTargetUnder(
   return rackOf(engine, id) ?? faceUnder(engine, id);
 }
 
-/** What a right click that struck `hit` offers where the `filter` offers Wire: auto-stringing,
- * on a roof face or rack field that holds modules in no string, or on one of its modules. */
+/** What a right click that struck `hit` offers where the `filter` offers Wire, or picks modules
+ * where `crossing`, a host with levels, which goes to the Strings level: auto-stringing, on a roof face or rack field
+ * that holds modules in no string, or on one of its modules. */
 export function autoStringable(
   hit: Hit | undefined,
   engine: Pick<Engine, "read">,
   elements: readonly Element[],
-  { modes }: Readonly<Filter>,
+  { modes, pickable }: Readonly<Filter>,
+  crossing = false,
 ): readonly { readonly action: WireAuto }[] {
   const struck =
-    hit !== undefined && modes.includes("wire") ? autoTargetUnder(engine, hit) : undefined;
+    hit !== undefined &&
+    (modes.includes("wire") || (crossing && pickable.includes("module") && hit.kind === "face"))
+      ? autoTargetUnder(engine, hit)
+      : undefined;
 
   if (struck === undefined) return [];
 

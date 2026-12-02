@@ -98,7 +98,7 @@ export const idsOf = (engine: Engine, kind: string): Id[] =>
 
 export const wasm = await fetchWasm();
 
-export const HOUSE = {
+export const RECTANGLE_HOUSE = {
   op: "drawRectangle",
   corners: [
     [-2, 2],
@@ -119,7 +119,7 @@ export function done(answer: Answer | Refused): Answer {
 export function stored(): string {
   const engine = openEngine(wasm);
 
-  done(engine.apply(HOUSE));
+  done(engine.apply(RECTANGLE_HOUSE));
 
   const document = engine.save();
 

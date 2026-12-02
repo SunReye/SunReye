@@ -7,7 +7,7 @@ import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
 import { EquipmentAdds, isEquipping } from "./equipment-adding.ts";
 import type { EquipmentOffer, Equipments } from "./equipment-adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
-import type { Equipping, Menu, Why } from "./menu.ts";
+import type { DrawingMode, Equipping, Menu, Why } from "./menu.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { ADD_RACK, addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
@@ -53,6 +53,8 @@ export interface Offering extends Equipments {
   readonly engine: Readonly<Engine>;
   /** The filter in force edits: where it does not, nothing is offered (ADR 31). */
   readonly editing: () => boolean;
+  /** The host has levels: the ground's menu offers what any of them owns. */
+  readonly crossing: boolean;
 }
 
 export class Offers {
@@ -174,23 +176,26 @@ export class Offers {
    * picks them, openings and equipment objects on a wall, equipment objects on empty ground where
    * it picks them, or why none of these. */
   menu(ray: Ray): readonly {
-    readonly action: Offered | WireAuto;
+    readonly action: Offered | WireAuto | DrawingMode;
     readonly name?: string;
     readonly why?: Why;
+    readonly ticked?: true;
   }[] {
     const { engine, picks } = this.#reach;
     const hit = engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
+    const { crossing } = this.#reach;
 
     return [
-      ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
+      ...this.#ready.menu(struck, ray, this.#reach.picks.filter, crossing),
       ...addable(struck, this.#reach),
-      ...this.#equipment.menu(struck, ray),
+      ...this.#equipment.menu(struck, ray, crossing),
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
       ...deviceable(struck, this.#reach),
-      ...autoStringable(struck, engine, picks.known.elements, picks.filter),
-      ...this.#ground.menu(struck, ray),
+      ...autoStringable(struck, engine, picks.known.elements, picks.filter, crossing),
+      ...this.#ground.menu(struck, ray, crossing),
+      ...this.#ground.drawable(struck, ray, picks.filter, crossing),
     ];
   }
 
