@@ -95,14 +95,24 @@ async fn an_archive_without_twenty_whole_years_says_how_many_it_has() {
 }
 
 #[tokio::test]
-async fn a_refused_year_is_an_error_and_nothing_is_kept() {
+async fn a_refused_year_is_asked_again_and_a_year_refused_three_times_is_an_error() {
     let dir = tempfile::tempdir().unwrap();
     let (_storage, years) = years(&dir);
     let (archive, _calls) = FakeArchive::new(Vec::new());
-    let archive = archive.with_years(2006..=2025).failing(&[false, true]);
+    let refusing = archive
+        .with_years(2006..=2025)
+        .failing(&[false, true, true, true]);
 
-    assert!(years.make(&archive, BERLIN, 2026).await.is_err());
+    assert!(years.make(&refusing, BERLIN, 2026).await.is_err());
     assert_eq!(years.made(BERLIN).await.unwrap(), Made::Pending);
+
+    // Open-Meteo's archive leaves about one year in four unanswered (2026-12-02).
+    let (archive, _calls) = FakeArchive::new(Vec::new());
+    let flaky = archive
+        .with_years(2006..=2025)
+        .failing(&[true, false, true, true, false]);
+    years.make(&flaky, BERLIN, 2026).await.unwrap();
+    assert!(matches!(years.made(BERLIN).await.unwrap(), Made::Year(_)));
 }
 
 #[tokio::test(start_paused = true)]
@@ -127,4 +137,26 @@ async fn the_task_makes_the_locations_year_once_set_and_retries_a_refused_fetch(
     assert!(matches!(years.made(BERLIN).await.unwrap(), Made::Year(_)));
     drop(set);
     task.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_year_the_archive_has_not_settled_is_passed_over_for_an_older_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_storage, years) = years(&dir);
+    let (archive, _calls) = FakeArchive::new(Vec::new());
+
+    // Early January: 2025 is not whole yet.
+    years
+        .make(&archive.with_years(2001..=2024), BERLIN, 2026)
+        .await
+        .unwrap();
+
+    let Made::Year(year) = years.made(BERLIN).await.unwrap() else {
+        panic!("no typical year");
+    };
+    assert!(
+        year.sources
+            .iter()
+            .all(|source| (2005..=2024).contains(source))
+    );
 }

@@ -40,6 +40,10 @@ const SHORT: Problem = Problem {
 /// The archive's hourly years, from which the months are picked at the hour (ADR 17).
 const HOUR: i64 = 3600;
 const QUARTER: i64 = 900;
+/// How many years back the newest twenty whole ones are sought: the last may not be settled.
+const CANDIDATES: i16 = 25;
+/// How often a year is asked before the make fails and waits.
+const ATTEMPTS: usize = 3;
 const BACKOFF: Duration = Duration::from_secs(60);
 const LONGEST: Duration = Duration::from_secs(3600);
 
@@ -119,8 +123,8 @@ impl TypicalYears {
         Ok(self.kept(at).await?.map_or(Made::Pending, Made::Year))
     }
 
-    /// Makes and keeps `location`'s typical year from the twenty UTC years before `this_year`,
-    /// unless one is kept.
+    /// Makes and keeps `location`'s typical year from the newest twenty whole UTC years of the
+    /// twenty-five before `this_year`, unless one is kept.
     ///
     /// # Errors
     /// The archive or storage failed.
@@ -135,12 +139,18 @@ impl TypicalYears {
             return Ok(());
         }
         let mut years = Vec::with_capacity(FEWEST_YEARS);
-        for year in this_year.saturating_sub(20)..this_year {
-            let samples = archive.year(at, year).await?;
+        let candidates = (this_year.saturating_sub(CANDIDATES)..this_year).rev();
+        for year in candidates {
+            if years.len() == FEWEST_YEARS {
+                break;
+            }
+            let samples = asked(archive, at, year).await?;
             if whole(&samples, year) {
                 years.push(samples);
             }
         }
+        // Oldest first, as the archive's years run.
+        years.reverse();
         if years.len() < FEWEST_YEARS {
             self.short
                 .lock()
@@ -211,6 +221,19 @@ impl TypicalYears {
             .await?;
         Ok(text.and_then(|text| serde_json::from_str(&text).ok()))
     }
+}
+
+/// UTC year `year` at `at`, asked up to [`ATTEMPTS`] times: the archive leaves some requests
+/// unanswered.
+async fn asked(archive: &impl Archive, at: Location, year: i16) -> Result<Vec<Weather>, Error> {
+    let mut failed = None;
+    for _ in 0..ATTEMPTS {
+        match archive.year(at, year).await {
+            Err(Error::Fetch(e)) => failed = Some(Error::Fetch(e)),
+            answered => return answered,
+        }
+    }
+    Err(failed.unwrap_or(Error::Format))
 }
 
 /// Waits after a make for the location's next change, or after a failure `wait` at most, and
