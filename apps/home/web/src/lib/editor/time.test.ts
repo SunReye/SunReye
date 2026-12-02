@@ -43,20 +43,46 @@ test("in Select the slider's today is the plant's, which its Heute picks, past U
   expect(editor.view.time?.today).toBe("2026-06-22");
 });
 
-test("in Select the slider shows only where the filter keeps time, and not for a viewer", () => {
+test("in Select the sun stands at the plant's now on every level, docked only where the filter keeps time, and not for a viewer", () => {
   const { editor } = located();
 
-  expect(editor.view.time).toBeUndefined();
+  // The sun of every level (ADR 35 *The sun*), in the view bar's popover.
+  expect(editor.view.time).toMatchObject({ day: "2026-06-21", minutes: 720, docked: false });
+  expect(editor.view.time?.sun).toEqual(house().sun({ ...BERLIN, unix: MIDSUMMER / 1000 }));
 
   editor.act("level.modules");
 
-  expect(editor.view.time).toBeUndefined();
+  expect(editor.view.time?.docked).toBe(false);
+
+  editor.act("level.ertrag");
+
+  expect(editor.view.time?.docked).toBe(true);
 
   const viewer = bench(scene(house()), { zone: ZONE, at: MIDSUMMER }).editor;
+
+  expect(viewer.view.time).toBeUndefined();
 
   viewer.act("level.ertrag");
 
   expect(viewer.view.time).toBeUndefined();
+});
+
+test("in Select outside Ertrag a day picked moves the sun but tells no production and runs no clear sky", () => {
+  const { production, read } = stored();
+  const { editor, calls, idle } = strungBench(production);
+
+  calls.length = 0;
+  editor.time({ day: "2026-06-19", minutes: 600 });
+  idle();
+
+  const unix = ten(19) / 1000;
+
+  expect(editor.view.time).toMatchObject({ day: "2026-06-19", minutes: 600, unix });
+  expect(editor.view.time?.sun).toEqual(strung().sun({ ...BERLIN, unix }));
+  expect(editor.view.time?.source).toBeUndefined();
+  expect(editor.view.time?.strings).toBeUndefined();
+  expect(read).toEqual([]);
+  expect(calls.map(({ name }) => name).filter((name) => !["sun"].includes(name))).toEqual([]);
 });
 
 test("in Select a day and a time picked move the sun to that plant-local instant", () => {

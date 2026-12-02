@@ -201,6 +201,8 @@
   "editor_applies_from": "Gilt ab",
   "editor_today": "Heute",
   "editor_time": "Zeit",
+  "editor_sun": "Sonne",
+  "editor_sun_missing": "Standort fehlt",
   "editor_time_day": "Datum",
   "editor_time_slider": "Uhrzeit",
   "editor_time_play_day": "Tag abspielen",
