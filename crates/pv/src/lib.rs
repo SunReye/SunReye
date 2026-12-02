@@ -63,9 +63,7 @@ pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
 pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;
 pub use temperature::cell_temperature;
-pub use typical::{
-    FEWEST_YEARS, TYPICAL_YEAR, Typical, TypicalRefused, quarter_hours, typical_year,
-};
+pub use typical::{FEWEST_YEARS, TYPICAL_YEAR, Typical, TypicalRefused, split_hours, typical_year};
 pub use warranty::Warranty;
 pub use year::{AcCable, AcYear, Cable, Energy, utc_month};
 

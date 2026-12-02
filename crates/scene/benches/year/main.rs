@@ -1,9 +1,10 @@
 //! The year's run's profile (ADR 37, #996, #998), natively: where a year's run on the plant path
 //! spends its time on the profile's plant (`plant.json`, built by the scene's own steps in
-//! `src/tests/profile_plant.rs`) over a clear year at Berlin at quarter hours. It writes what it
-//! ran to `target/bench/`, where `scripts/bench-year.ts` times the same in WASM. It reports times
-//! and judges nothing: `bun run bench:year`, or `bun run bench:year <word>…` for the rows whose
-//! names hold one of the words.
+//! `src/tests/profile_plant.rs`) over a clear year at Berlin at half hours, the typical year's
+//! step (ADR 17, amended for #1008). It writes what it ran to `target/bench/`, where
+//! `scripts/bench-year.ts` times the same in WASM. It reports times and judges nothing:
+//! `bun run bench:year`, or `bun run bench:year <word>…` for the rows whose names hold one of the
+//! words.
 
 use std::hint::black_box;
 use std::path::PathBuf;
@@ -26,8 +27,8 @@ const BERLIN: Location = Location {
 
 /// 00:00 UTC on 2026-01-01.
 const NEW_YEAR: i64 = 1_767_225_600;
-const QUARTER: i64 = 900;
-const QUARTERS: i64 = 365 * 96;
+const HALF: i64 = 1800;
+const HALVES: i64 = 365 * 48;
 
 /// Module 49 is on input 2, alone in its string; module 35 on input 1, which has two strings in
 /// parallel; 18 is the pole, which both inputs see.
@@ -94,17 +95,17 @@ fn plant() -> Result<Engine, String> {
     Ok(engine)
 }
 
-/// A year's run at quarter hours under `sky`, each clear sample as it turns that weather.
+/// A year's run at half hours under `sky`, each clear sample as it turns that weather.
 fn year(sky: impl Fn(Weather) -> Weather) -> Value {
-    let samples: Vec<Weather> = (0..QUARTERS)
-        .map(|k| sky(clear_weather(NEW_YEAR + k * QUARTER, BERLIN)))
+    let samples: Vec<Weather> = (0..HALVES)
+        .map(|k| sky(clear_weather(NEW_YEAR + k * HALF, BERLIN)))
         .collect();
     let column = |of: fn(&Weather) -> f64| samples.iter().map(of).collect::<Vec<f64>>();
 
     json!({
         "latitude": BERLIN.latitude, "longitude": BERLIN.longitude,
         "weather": {
-            "start": NEW_YEAR, "step": QUARTER,
+            "start": NEW_YEAR, "step": HALF,
             "ghi": column(|w| w.ghi), "dni": column(|w| w.dni), "dhi": column(|w| w.dhi),
             "temperature": column(|w| w.temperature),
         },

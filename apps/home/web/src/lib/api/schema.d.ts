@@ -996,7 +996,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The plant's rounded location's typical year at quarter hours (ADR 17), made once per location
+         * The plant's rounded location's typical year at half hours (ADR 17), made once per location
          *     and kept. Without a location, `location.none`; while it is made, `typical-year.pending`; with
          *     fewer than twenty whole years in the archive, `typical-year.archive`.
          */
@@ -1638,6 +1638,30 @@ export interface components {
                 };
             };
         };
+        /**
+         * @description A typical year at half hours: the scene's `Steps` (ADR 37), so the browser hands it to a
+         *     year's run as it is.
+         */
+        HalfHours: {
+            dhi: number[];
+            dni: number[];
+            /** @description W/m². */
+            ghi: number[];
+            /**
+             * Format: int64
+             * @description Seconds since 1970, UTC: 2001's first half hour's middle.
+             */
+            start: number;
+            /**
+             * Format: int64
+             * @description Seconds.
+             */
+            step: number;
+            /** @description °C. */
+            temperature: number[];
+            /** @description m/s, each null where unknown. */
+            wind: (number | null)[];
+        };
         /** @description Time-weighted means of one series over a range, at the tier the server picked. */
         History: {
             /** @description In time order; a gap has no point. */
@@ -2266,30 +2290,6 @@ export interface components {
             change: components["schemas"]["Delta"];
             key: string;
         };
-        /**
-         * @description A typical year at quarter hours: the scene's `Steps` (ADR 37), so the browser hands it to a
-         *     year's run as it is.
-         */
-        QuarterHours: {
-            dhi: number[];
-            dni: number[];
-            /** @description W/m². */
-            ghi: number[];
-            /**
-             * Format: int64
-             * @description Seconds since 1970, UTC: 2001's first quarter hour's middle.
-             */
-            start: number;
-            /**
-             * Format: int64
-             * @description Seconds.
-             */
-            step: number;
-            /** @description °C. */
-            temperature: number[];
-            /** @description m/s, each null where unknown. */
-            wind: (number | null)[];
-        };
         /** @description How the core reaches an endpoint, without its secrets. */
         Reach: {
             host: string;
@@ -2625,7 +2625,7 @@ export interface components {
             longitude: number;
             /** @description The past year each month, January first, comes from. */
             sources: number[];
-            weather: components["schemas"]["QuarterHours"];
+            weather: components["schemas"]["HalfHours"];
         };
         /** @description A served profile and the update waiting for it, as the admin reviews it. */
         Update: {

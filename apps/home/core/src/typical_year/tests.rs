@@ -1,5 +1,5 @@
 //! The rounded location's typical year (ADR 17, ADR 37): made once from the archive's last twenty
-//! whole years, at quarter hours, and kept per location.
+//! whole years, at half hours, and kept per location.
 
 use std::time::UNIX_EPOCH;
 
@@ -27,7 +27,7 @@ fn years(dir: &tempfile::TempDir) -> (Storage, TypicalYears) {
 }
 
 #[tokio::test]
-async fn twenty_whole_years_make_the_rounded_locations_typical_year_at_quarter_hours() {
+async fn twenty_whole_years_make_the_rounded_locations_typical_year_at_half_hours() {
     let dir = tempfile::tempdir().unwrap();
     let (_storage, years) = years(&dir);
     let (archive, _calls) = FakeArchive::new(Vec::new());
@@ -40,10 +40,10 @@ async fn twenty_whole_years_make_the_rounded_locations_typical_year_at_quarter_h
         panic!("no typical year");
     };
     assert_eq!((year.latitude, year.longitude), (52.52, 13.38));
-    // 2001 at quarter hours, each stamped at its middle.
-    assert_eq!((year.weather.start, year.weather.step), (978_307_650, 900));
-    assert_eq!(year.weather.ghi.len(), 365 * 96);
-    assert_eq!(year.weather.temperature.len(), 365 * 96);
+    // 2001 at half hours, each stamped at its middle.
+    assert_eq!((year.weather.start, year.weather.step), (978_308_100, 1800));
+    assert_eq!(year.weather.ghi.len(), 365 * 48);
+    assert_eq!(year.weather.temperature.len(), 365 * 48);
     assert!(
         year.sources
             .iter()
@@ -59,6 +59,39 @@ async fn twenty_whole_years_make_the_rounded_locations_typical_year_at_quarter_h
             .unwrap(),
         Made::Year(year)
     );
+}
+
+#[tokio::test]
+async fn a_year_kept_at_quarter_hours_is_made_again_at_half_hours() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_storage, years) = years(&dir);
+    let quarters = serde_json::json!({
+        "latitude": 52.52, "longitude": 13.38, "sources": [2006],
+        "weather": {"start": 978_307_650, "step": 900, "ghi": [0.0], "dni": [0.0], "dhi": [0.0],
+            "temperature": [0.0], "wind": [null]}
+    });
+    years
+        .database
+        .run(move |db| {
+            db.execute(
+                "INSERT INTO typical_year (latitude, longitude, year) VALUES (52.52, 13.38, ?1)",
+                [quarters.to_string()],
+            )
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(years.made(BERLIN).await.unwrap(), Made::Pending);
+    let (archive, _calls) = FakeArchive::new(Vec::new());
+    years
+        .make(&archive.with_years(2006..=2025), BERLIN, 2026)
+        .await
+        .unwrap();
+
+    let Made::Year(year) = years.made(BERLIN).await.unwrap() else {
+        panic!("no typical year");
+    };
+    assert_eq!(year.weather.step, 1800);
 }
 
 #[tokio::test]
