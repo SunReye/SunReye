@@ -57,7 +57,7 @@ export function aerialGeometry(corners: Corners): BufferGeometry {
 
 /** How dark the model's shadow is on the image, where the sun's shadow is whole: close to what it
  * is on the studio floor in the same light. */
-const SHADOW = 0.45;
+const SHADOW = 0.6;
 
 /** The depth offset the image and its shadow share, drawing them before what lies on the floor. */
 const OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } as const;
