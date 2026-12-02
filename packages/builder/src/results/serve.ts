@@ -3,7 +3,7 @@
 // a run's months alone, yielding between months so a cancel or a newer run is read.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the compiled WASM and the engine are driven, not read. */
 import { openEngine, type Engine, type Refused } from "@sunreye/scene";
-import type { FromWorker, ToWorker } from "./protocol.ts";
+import { NO_YEARS, type FromWorker, type ToWorker } from "./protocol.ts";
 
 /** Where a Worker hears and answers. */
 export interface Port {
@@ -19,8 +19,6 @@ interface Opened {
 }
 
 type Of<Kind extends ToWorker["kind"]> = Extract<ToWorker, { kind: Kind }>;
-
-const NONE = new Uint8Array();
 
 class Served {
   readonly #port: Port;
@@ -113,7 +111,7 @@ class Served {
     const part = this.#unloaded ?? engine.tracePart(share, shares, atMost);
 
     if (shares === 1 && part !== undefined && "table" in part)
-      engine.keep({ table: part.table, years: NONE });
+      engine.keep({ table: part.table, years: NO_YEARS });
 
     this.#port.post({ kind: "traced", generation, part, memory: memory.buffer.byteLength });
   }

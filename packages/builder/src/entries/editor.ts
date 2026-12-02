@@ -29,3 +29,5 @@ export type { Place, Production } from "../editor/time.ts";
 export type { StringDay } from "../editor/production.ts";
 
 export type { StoredCorrection } from "../editor/corrected.ts";
+
+export type { Timed } from "../editor/opening.ts";

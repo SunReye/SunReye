@@ -33,6 +33,25 @@ export type Alone = TablePart | { readonly over: true };
 
 type Slot = "instant" | "maps" | "trace";
 
+type Heard<K extends FromWorker["kind"]> = Extract<FromWorker, { readonly kind: K }>;
+
+const isKind = <K extends FromWorker["kind"]>(
+  answer: FromWorker | undefined,
+  kind: K,
+): answer is Heard<K> => answer?.kind === kind;
+
+/** `answer` read by `pick` where it is a `kind`, what the Worker threw where it failed; none where
+ * a later ask came first. */
+function answered<K extends FromWorker["kind"], T>(
+  answer: FromWorker | undefined,
+  kind: K,
+  pick: (heard: Heard<K>) => T,
+): T | Failed | undefined {
+  if (isKind(answer, kind)) return pick(answer);
+
+  return answer?.kind === "failed" ? { failed: answer.message } : undefined;
+}
+
 export class Solo {
   readonly #channel: Channel;
   readonly #asked = new Map<Slot, Asked>();
@@ -68,9 +87,7 @@ export class Solo {
       instant,
     }));
 
-    if (answer?.kind === "powered") return answer.powered;
-
-    return answer?.kind === "failed" ? { failed: answer.message } : undefined;
+    return answered(answer, "powered", (heard) => heard.powered);
   }
 
   /** The scene's shading table traced here alone, `atMost` cells of it, which the Worker's
@@ -85,18 +102,14 @@ export class Solo {
       atMost,
     }));
 
-    if (answer?.kind === "traced") return answer.part ?? { over: true };
-
-    return answer?.kind === "failed" ? { failed: answer.message } : undefined;
+    return answered(answer, "traced", (heard) => heard.part ?? { over: true });
   }
 
   /** Every roof face's map under `run`; none where a later ask came first. */
   async maps(run: MapRun): Promise<Maps | Refused | Failed | undefined> {
     const answer = await this.#ask("maps", (generation) => ({ kind: "maps", generation, run }));
 
-    if (answer?.kind === "mapped") return answer.maps;
-
-    return answer?.kind === "failed" ? { failed: answer.message } : undefined;
+    return answered(answer, "mapped", (heard) => heard.maps);
   }
 
   end(): void {

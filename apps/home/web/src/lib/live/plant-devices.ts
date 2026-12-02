@@ -4,6 +4,8 @@
 // known, so the scene never waits on them for good.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the core's own answers, read in place. */
 import type { Core } from "../api/core.ts";
+import { Settled } from "../settled.svelte.ts";
+import { seriesSupport, type SeriesSupport } from "./plant-facts.ts";
 
 /** How long the scene waits for the devices, in ms. */
 const WAIT_MS = 2000;
@@ -37,5 +39,10 @@ export function plantDevices(
   return Promise.race([read(), late()]);
 }
 
-/** By device id, its estimated series (ADR 17): what a chip marks "≈" with. */
-export { estimatedSeries } from "./plant-facts.ts";
+const NO_SUPPORT: SeriesSupport = { estimated: {}, published: {} };
+
+/** By device id, its estimated series (ADR 17), what a chip marks "≈" with, and the series its
+ * profile publishes, which an inverter's chip reads by: none until capabilities are read. Made in
+ * a `$derived` of `core`, a late answer to an older read never shows. */
+export const supportOf = (core: Readonly<Pick<Core, "capabilities">>): Settled<SeriesSupport> =>
+  new Settled(seriesSupport(core), NO_SUPPORT);

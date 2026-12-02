@@ -2,10 +2,9 @@
 // unchanged plant computes nothing afresh, and stored after each year that lands. The shading
 // table is stored once, from the first Worker; each Worker's years under its slot of the pool.
 import type { Pool } from "./pool.ts";
+import { NO_YEARS } from "./protocol.ts";
 import type { Solo } from "./solo.ts";
 import type { Layers } from "./store.ts";
-
-const NONE = new Uint8Array();
 
 export class Keeping {
   readonly #layers: Readonly<Layers>;
@@ -30,9 +29,9 @@ export class Keeping {
       Array.from({ length: this.#size }, (_, k) => this.#layers.read(this.#slot(k))),
     );
 
-    for (const [k, kept] of years.entries()) this.#pool.keep(k, { table, years: kept ?? NONE });
+    for (const [k, kept] of years.entries()) this.#pool.keep(k, { table, years: kept ?? NO_YEARS });
 
-    solo.keep({ table, years: NONE });
+    solo.keep({ table, years: NO_YEARS });
   }
 
   /** Stores what each Worker keeps now. */

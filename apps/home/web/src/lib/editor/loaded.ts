@@ -3,7 +3,14 @@
 // core's module types and the catalogue's, the plant's devices, how the page runs its results, and
 // the time slider's place, zone, production per string and each MPPT input's correction.
 import { fetchModule, keyed } from "@sunreye/builder/editor";
-import { buildOf, indexedStore, Layers, spawn, workersFor } from "@sunreye/builder/results";
+import {
+  browserTimers,
+  buildOf,
+  indexedStore,
+  Layers,
+  spawn,
+  workersFor,
+} from "@sunreye/builder/results";
 import type { Core } from "../api/core.ts";
 import { homeGarage } from "./garage.ts";
 import { invertersOf, plantOf } from "./inverters.ts";
@@ -16,15 +23,7 @@ import { ertragOf } from "./typical-year.ts";
 const PAUSE = 800;
 
 /** The page's time, as the results and the typical year's asking read it. */
-export const CLOCK = {
-  after: (ms: number, then: () => void): (() => void) => {
-    const timer = setTimeout(then, ms);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  },
-};
+export const CLOCK = browserTimers;
 
 /** How the page runs its results: the artifact compiled once, the browser's cores, and the
  * layers IndexedDB keeps under the artifact's bytes, where it has IndexedDB. */
@@ -76,6 +75,6 @@ export async function loaded(from: Core) {
     stored: keyed("problem" in layout ? undefined : (layout.document ?? undefined)),
     inverters: invertersOf(listed, supports),
     plant: plantOf(listed, supports),
-    ...lentOf(from, time, layout, supports),
+    timed: lentOf(from, time, layout, supports),
   };
 }

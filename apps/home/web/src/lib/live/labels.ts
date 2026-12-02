@@ -7,6 +7,7 @@ import type { SceneObject, Vec3 } from "@sunreye/builder";
 import { PLANT, type PvString, type Values } from "../api/core.ts";
 import { formatFigure } from "../detail/figures.ts";
 import type { EquipmentKind } from "../equipment-kinds.ts";
+import { inverterPower } from "../inverter-power.ts";
 
 /** What the live scene is built from. */
 export interface Live3d {
@@ -18,6 +19,8 @@ export interface Live3d {
   readonly objects: readonly SceneObject[];
   /** By device id, its estimated series (ADR 17). */
   readonly estimated: Readonly<Record<string, readonly string[] | undefined>>;
+  /** By device id, the series its profile publishes; none before capabilities are read. */
+  readonly published?: Readonly<Record<string, readonly string[] | undefined>>;
   readonly values: Values["devices"];
   /** When each stale value was last read; none while none is. */
   readonly stale?: Values["stale"];
@@ -128,9 +131,9 @@ function batteryReading(input: Live3d, device: number | string): Reading | null 
   return power === null ? null : { ...power, soc: input.values[device]?.["battery.soc"] ?? null };
 }
 
-/** An inverter's AC power, as its sheet reads it; its PV power while it publishes none. */
+/** An inverter's AC power, as its sheet reads it; its PV power where its profile maps none. */
 const inverterReading = (input: Live3d, device: string): Reading | null =>
-  seriesReading(input, device, "inverter.power") ?? seriesReading(input, device, "pv.power");
+  seriesReading(input, device, inverterPower(input.published?.[device]));
 
 /** A chip for a reading; none without one. */
 const at = (

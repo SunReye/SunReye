@@ -16,13 +16,13 @@ import {
 } from "./keys.ts";
 import type { ChosenMode, Desk, Modifiers, PointerInput } from "./mode.ts";
 import { builtOf, GRIPPED, isMode, MODES } from "./modes.ts";
-import type { Opening } from "./opening.ts";
+import type { Opening, Timed } from "./opening.ts";
 import { Pointing } from "./pointing.ts";
 import { isSurfaced, type Entry, type Store, type Unkept } from "./surfaces.ts";
 import { Published, type Parts, type View } from "./view.ts";
 import type { Asked, Canvas, Look, WheelInput } from "./views.ts";
 
-export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Unkept, View };
+export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Timed, Unkept, View };
 
 /** The year's run the page's results take (ADR 37). */
 export type Run = Parameters<Handle["run"]>[0];
@@ -285,7 +285,7 @@ export class Editor {
       saving: this.#parts.surfaces.shown,
       presses: this.#pointing.shown,
       shown: this.#chosen.shown,
-      picking: this.#parts.picks.shown,
+      picking: this.#parts.year.picking(this.#parts.picks.shown),
       grip: this.#parts.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),
       labels: this.#parts.labels.shown,
       results: this.#results?.state,

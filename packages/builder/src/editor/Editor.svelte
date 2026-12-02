@@ -8,13 +8,13 @@
 <script lang="ts">
   import { untrack, type ComponentProps } from "svelte";
   import { BUILDER_SIZE } from "./size.ts";
-  import type { Action, Editor, Entry, Look, Opening, Run, View } from "./editor.ts";
+  import type { Action, Editor, Entry, Look, Opening, Run, Timed, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
   import EditorRail from "./EditorRail.svelte";
   import EditorZones from "./EditorZones.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
-  import { mounted } from "./canvases.ts";
+  import { mounted, showsMaps } from "./canvases.ts";
   import { lendGarage, type Garage } from "./garage.ts";
 
   type ZonesProps = ComponentProps<typeof EditorZones>;
@@ -33,10 +33,7 @@
     microInverters,
     devices,
     plant,
-    place,
-    zone,
-    production,
-    corrections,
+    timed,
     mapNote,
     results,
     run,
@@ -67,15 +64,10 @@
     devices?: Opening["devices"];
     /** The plant's devices with the kinds of equipment each is, which the Equipment level hangs. */
     plant?: Opening["plant"];
-    /** Where the plant stands, the admin's: the time slider moves the sun over it. None for a
+    /** Where the plant stands, its zone and each string's stored production, which the time slider
+     * reads, and each MPPT input's correction, which the Strings level shows. No place for a
      * viewer, who has no slider. */
-    place?: Opening["place"];
-    /** The plant's IANA zone: the slider's day and time are its wall clock. */
-    zone?: Opening["zone"];
-    /** Each string's stored production on a day, which the slider shows. */
-    production?: Opening["production"];
-    /** Each MPPT input's learned correction, which the Strings level shows beside its strings. */
-    corrections?: Opening["corrections"];
+    timed?: Timed | undefined;
     /** Why there is no irradiance map yet, where the host knows it (no location, the typical year
      * not made): the legend's place says so, where a filter with `map` set is in force. A host
      * that runs no results, as for a viewer, asks for no map and has no legend. */
@@ -126,7 +118,7 @@
 
   /** The irradiance maps as shown, and whether the filter in force draws them. */
   let sighted = $state.raw<ZonesProps["sighted"]>();
-  const mapped = $derived(filters.some(({ name, map }) => name === view?.filter && map === true));
+  const mapped = $derived(showsMaps(filters)(view?.filter));
 
   /** What the legend reads, where the host has results or a note to give for a map. */
   const legended = $derived(
@@ -150,19 +142,8 @@
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
       ...(results !== undefined && { results }),
-      ...timed(),
+      ...timed,
     }));
-  }
-
-  /** What the host lends the time slider and the corrections beside the strings, each where it
-   * gives it. */
-  function timed() {
-    return {
-      ...(place !== undefined && { place }),
-      ...(zone !== undefined && { zone }),
-      ...(production !== undefined && { production }),
-      ...(corrections !== undefined && { corrections }),
-    };
   }
 
   /**

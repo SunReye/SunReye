@@ -5,15 +5,17 @@
 // browser fetches no weather of its own.
 import type { MapNote } from "@sunreye/builder/editor";
 import type { YearRun } from "@sunreye/scene";
+import { createSubscriber } from "svelte/reactivity";
 import type { Problem, TypicalYear } from "../api/core.ts";
 import { problemText } from "../i18n/problems.ts";
+import { m } from "../paraglide/messages.js";
 
 /** The run the editor takes; or why there is none, `pending` where asking again will bring one;
  * or a viewer's, who runs none. */
 export type Ertrag =
   | { readonly run: YearRun }
   | { readonly note: string; readonly map?: MapNote; readonly pending?: true }
-  | { readonly viewer: true };
+  | { readonly viewer: true; readonly note: string };
 
 /** What of the core's typical year a run reads. */
 export type Read = Pick<TypicalYear, "latitude" | "longitude"> & {
@@ -39,7 +41,7 @@ export function ertragOf(year: Read | Problem): Ertrag {
     return { run: { latitude, longitude, weather } };
   }
 
-  if (year.problem === "auth.forbidden") return { viewer: true };
+  if (year.problem === "auth.forbidden") return { viewer: true, note: m.builder_ertrag_viewer() };
 
   const map = mapNoteOf(year.problem);
   const note = problemText(year.problem);
@@ -86,29 +88,48 @@ export function asking(
   };
 }
 
-/** The first answer once the editor has loaded, told, then `asking`'s; the answer stops both. */
-export function following(
-  first: () => Promise<Ertrag>,
-  ask: () => Promise<Read | Problem>,
-  told: (ertrag: Ertrag) => void,
-  after: (ms: number, then: () => void) => () => void,
-): () => void {
-  let stop = NOTHING;
-  let gone = false;
+/** The first answer once the editor has loaded, then `asking`'s, followed while it is read.
+ * Made in a `$derived` of what it follows, an older one's answers never show. */
+export class Followed {
+  #told: Ertrag | undefined;
+  readonly #track: () => void;
 
-  const follow = async (): Promise<void> => {
-    const ertrag = await first();
+  constructor(
+    first: () => Promise<Ertrag>,
+    ask: () => Promise<Read | Problem>,
+    after: (ms: number, then: () => void) => () => void,
+  ) {
+    this.#track = createSubscriber((update) => {
+      let stop = NOTHING;
+      let gone = false;
 
-    if (gone) return;
+      const tell = (ertrag: Ertrag): void => {
+        this.#told = ertrag;
+        update();
+      };
 
-    told(ertrag);
-    stop = asking(ertrag, ask, told, after);
-  };
+      const follow = async (): Promise<void> => {
+        const ertrag = await first();
 
-  void follow();
+        if (gone) return;
 
-  return () => {
-    gone = true;
-    stop();
-  };
+        tell(ertrag);
+        stop = asking(ertrag, ask, tell, after);
+      };
+
+      void follow();
+
+      return () => {
+        gone = true;
+        stop();
+      };
+    });
+  }
+
+  /** None before the first answer. */
+  get current(): Ertrag | undefined {
+    this.#track();
+
+    return this.#told;
+  }
 }

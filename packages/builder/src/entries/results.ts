@@ -11,6 +11,8 @@ export {
 
 export { spawn } from "../results/browser.ts";
 
+export { browserTimers } from "../results/timers.ts";
+
 export { workersFor } from "../results/months.ts";
 
 export { Layers, buildOf, type Store } from "../results/store.ts";

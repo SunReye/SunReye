@@ -8,7 +8,7 @@ import { forget, read, write } from "../kept.ts";
 import { Sight } from "../maps/sight.ts";
 import { motion } from "../motion/tier.svelte.ts";
 import type { Zones } from "./camera.ts";
-import { Editor, type Look, type Opening } from "./editor.ts";
+import { Editor, type Look, type Opening, type Timed } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer } from "./renderer.ts";
@@ -26,23 +26,20 @@ export type Hosted = Pick<
   | "devices"
   | "plant"
   | "results"
-  | "place"
-  | "zone"
-  | "production"
-  | "corrections"
-> & {
-  /** The engine's WASM artifact, instantiated. */
-  readonly wasm: WebAssembly.Exports;
-  /** The canvases by name and the camera each opens on. */
-  readonly canvases: Readonly<Record<string, Look>>;
-  /** Where the browser keeps the views. */
-  readonly kept: string;
-  /** Where the browser mirrors the draft. */
-  readonly draft: string;
-  readonly zones: Zones;
-  /** Told the canvas each press is on: its menu and box show over it. */
-  readonly pressed: (name: string) => void;
-};
+> &
+  Timed & {
+    /** The engine's WASM artifact, instantiated. */
+    readonly wasm: WebAssembly.Exports;
+    /** The canvases by name and the camera each opens on. */
+    readonly canvases: Readonly<Record<string, Look>>;
+    /** Where the browser keeps the views. */
+    readonly kept: string;
+    /** Where the browser mirrors the draft. */
+    readonly draft: string;
+    readonly zones: Zones;
+    /** Told the canvas each press is on: its menu and box show over it. */
+    readonly pressed: (name: string) => void;
+  };
 
 /** Draws `canvas`, the host's `name`, as `editor` shows it and tells `editor` its size; the answer
  * stops it and frees the renderer. */
@@ -178,7 +175,7 @@ function shownOn(renderers: readonly Renderer[], sight: Sight): Observe {
 }
 
 /** Whether a filter, by its name, shows the irradiance maps: the host's say. */
-function showsMaps(filters: Opening["filters"]): (name: string) => boolean {
+export function showsMaps(filters: Opening["filters"]): (name: string | undefined) => boolean {
   return (name) => filters.some((filter) => filter.name === name && filter.map === true);
 }
 
@@ -195,7 +192,7 @@ function mapsDrawn(renderers: readonly Renderer[], sight: Sight): () => void {
 }
 
 /** What the editor keeps in the browser: its draft, and the views. */
-function kepts(draft: string, kept: string): Pick<Opening, "drafts" | "views"> {
+function browserKept(draft: string, kept: string): Pick<Opening, "drafts" | "views"> {
   return {
     drafts: {
       read: () => read(draft),
@@ -267,7 +264,7 @@ export function mounted(
     engine,
     clock: { now: () => Date.now(), idle: idler(() => !stopped) },
     motion: () => motion.tier,
-    ...kepts(draft, kept),
+    ...browserKept(draft, kept),
     canvases: layout,
   });
 

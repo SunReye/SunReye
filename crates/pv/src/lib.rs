@@ -57,7 +57,7 @@ pub use perez::plane_irradiance;
 pub use plant::{
     InputPower, InverterPower, MicroInverterPower, MicroInverterYear, Plan, Plant, PlantAcCircuit,
     PlantInputYear, PlantInverter, PlantInverterYear, PlantMicroInverter, PlantModule,
-    PlantOptimizer, PlantRun, PlantString, PlantYear, Ran, Results, Warning, Wiring,
+    PlantOptimizer, PlantRun, PlantString, PlantYear, Recomputed, Results, Warning, Wiring,
 };
 pub use shading::{ShadingTable, Share, TablePart};
 pub use silhouette::{BEHIND, Seat, silhouette};

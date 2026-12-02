@@ -7,7 +7,7 @@
 //! plant's chain as one run does.
 
 use crate::chain::{Chain, Step};
-use crate::plant::{MicroInverterYear, PlantInputYear, PlantInverterYear, PlantYear, Ran};
+use crate::plant::{MicroInverterYear, PlantInputYear, PlantInverterYear, PlantYear, Recomputed};
 use crate::year::{AcYear, Energy};
 
 /// Which part ran each UTC month, by its place among the parts.
@@ -142,8 +142,8 @@ impl Merge<'_> {
     }
 
     /// What any part computed afresh, each once and in order.
-    fn ran(&self) -> Ran {
-        let union = |of: fn(&Ran) -> &Vec<usize>| {
+    fn ran(&self) -> Recomputed {
+        let union = |of: fn(&Recomputed) -> &Vec<usize>| {
             let mut all: Vec<usize> = self
                 .parts
                 .iter()
@@ -153,7 +153,7 @@ impl Merge<'_> {
             all.dedup();
             all
         };
-        Ran {
+        Recomputed {
             inputs: union(|ran| &ran.inputs),
             micro_inverters: union(|ran| &ran.micro_inverters),
             traced: union(|ran| &ran.traced),

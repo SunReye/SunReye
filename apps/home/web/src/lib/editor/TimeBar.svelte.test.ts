@@ -36,7 +36,7 @@ function overlap(a: Element, b: Element): boolean {
 
 test("on a desktop the bar stands along the top, clear of the views' button, and Tag plays and stops from it", async () => {
   await page.viewport(1280, 800);
-  await opened([TIMED], { place: PLACE, zone: "Europe/Berlin" });
+  await opened([TIMED], { timed: { place: PLACE, zone: "Europe/Berlin" } });
   await expect.element(bar()).toBeVisible();
 
   expect(overlap(bar().element(), views().element())).toBe(false);
@@ -48,7 +48,7 @@ test("on a desktop the bar stands along the top, clear of the views' button, and
 
 test("on a phone the bar sits under the views' button, clear of it and of the map's legend", async () => {
   await page.viewport(360, 740);
-  await opened([TIMED], { place: PLACE, zone: "Europe/Berlin", run: RUN });
+  await opened([TIMED], { timed: { place: PLACE, zone: "Europe/Berlin" }, run: RUN });
   await expect.element(bar()).toBeVisible();
   await expect.element(legend()).toBeVisible();
 

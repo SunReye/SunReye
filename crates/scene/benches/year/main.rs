@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use sunreye_pv::{Location, Plan, Weather, clear_weather};
+use sunreye_pv::{Location, Plan, PlantRun, Weather, clear_weather};
 use sunreye_scene::{Engine, MapRun, YearRun};
 
 /// The profile's plant as saved.
@@ -292,6 +292,44 @@ fn plan_rows() -> Result<(), String> {
     Ok(())
 }
 
+/// A clear year on a fresh plan, nothing kept, under the scene's sky (its table traced in the
+/// year, then traced before it) and under an open one, the plant without an occluder (#911 story
+/// 105: a clear year under a shaded scene costs at most twice the open sky's). Natively only.
+fn sky_rows(run: &YearRun) -> Result<(), String> {
+    let plant = plant()?.plant();
+    let mut open = plant.clone();
+    open.occluders.clear();
+    let samples = run.samples().map_err(|refusal| format!("{refusal:?}"))?;
+    let given = PlantRun {
+        dc_cables: vec![None; plant.strings.len()],
+        ac_cables: vec![None; plant.inverters.len()],
+        ..PlantRun::default()
+    };
+    let year = |plan: &mut Plan| {
+        black_box(plan.year(run.location(), &given, &samples, run.weather.step));
+        true
+    };
+
+    let traced = |of: &sunreye_pv::Plant| {
+        let mut plan = Plan::compile(of);
+        plan.trace();
+        plan
+    };
+
+    for (name, of, trace) in [
+        ("plan: clear year, the scene's sky", &plant, false),
+        ("plan: clear year, the table traced", &plant, true),
+        ("plan: clear year, open sky", &open, false),
+    ] {
+        if wanted(name) {
+            let fresh = || Ok(if trace { traced(of) } else { Plan::compile(of) });
+            row(name, timed(fresh, year)?);
+        }
+    }
+
+    Ok(())
+}
+
 /// A fresh engine.
 type Opened = fn() -> Result<Engine, String>;
 
@@ -534,6 +572,7 @@ fn main() -> Result<(), String> {
     println!("The year's run on the profile's plant, natively: {SAMPLES} samples, in ms.");
     println!("{:<40}{:>12}{:>12}", "", "median", "worst");
     plan_rows()?;
+    sky_rows(&runs.clear)?;
     cold_rows(&runs)?;
     edit_rows(&runs)?;
     instant_and_map_rows(&clear, &runs)

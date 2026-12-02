@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a Worker is sent the compiled WASM, which is no readonly type. */
 import type { Kept, Neighbour, ProfileLimits, Refused, TablePart, YearPart } from "@sunreye/scene";
 import { shares, type Lit } from "./months.ts";
-import type { FromWorker, ToWorker } from "./protocol.ts";
+import { NO_YEARS, type FromWorker, type ToWorker } from "./protocol.ts";
 
 /** One Worker as the page reaches it. */
 export interface Channel {
@@ -16,7 +16,7 @@ export interface Channel {
 
 /** A year's run of the parts' months, or why the engine refused it, or none where a newer run
  * stopped it. */
-export type Ran =
+export type PoolOutcome =
   | { readonly parts: readonly YearPart[] }
   | Refused
   | { readonly failed: string }
@@ -32,8 +32,6 @@ interface Tracing {
   readonly done: (shared?: Shared) => void;
 }
 
-const NONE = new Uint8Array();
-
 interface Scene {
   readonly document: string;
   readonly neighbours: readonly Neighbour[];
@@ -46,7 +44,7 @@ interface Running {
   waiting: number;
   refused?: Refused;
   failed?: string;
-  readonly done: (ran?: Ran) => void;
+  readonly done: (ran?: PoolOutcome) => void;
 }
 
 export class Pool {
@@ -100,7 +98,7 @@ export class Pool {
   /** A year's run over every month, `runs` its text cut by month (`cut`) and `lit` its weather:
    * each Worker's share, each month a part, and each Worker sent its own months' texts alone,
    * where they changed. A run before it stops between months and answers none. */
-  year(runs: readonly string[], lit: Lit): Promise<Ran> {
+  year(runs: readonly string[], lit: Lit): Promise<PoolOutcome> {
     this.#latest += 1;
 
     const generation = this.#latest;
@@ -108,7 +106,7 @@ export class Pool {
 
     this.#running?.done();
 
-    const { promise, resolve } = Promise.withResolvers<Ran>();
+    const { promise, resolve } = Promise.withResolvers<PoolOutcome>();
 
     this.#running = { generation, parts: [], waiting: this.#channels.length, done: resolve };
 
@@ -156,7 +154,7 @@ export class Pool {
   // fallow-ignore-next-line unused-class-member -- `Table` calls it through its private field.
   hand(table: Uint8Array): void {
     for (const channel of this.#channels)
-      channel.send({ kind: "keep", kept: { table, years: NONE } });
+      channel.send({ kind: "keep", kept: { table, years: NO_YEARS } });
   }
 
   /** What a session before kept, for Worker `k`'s months: sent after the scene. */
@@ -276,7 +274,7 @@ function tally(running: Running, message: FromWorker): void {
 }
 
 /** What a run whose Workers are all done answers: a failure first, then a refusal. */
-function ranOf({ failed, refused, parts }: Running): Ran {
+function ranOf({ failed, refused, parts }: Running): PoolOutcome {
   if (failed !== undefined) return { failed };
 
   return refused ?? { parts };

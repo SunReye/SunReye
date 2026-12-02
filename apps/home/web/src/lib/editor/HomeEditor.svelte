@@ -16,7 +16,7 @@
   import { m } from "../paraglide/messages.js";
   import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
   import { CLOCK, loaded } from "./loaded.ts";
-  import { following, type Ertrag } from "./typical-year.ts";
+  import { Followed } from "./typical-year.ts";
 
   let { core }: { core: Core } = $props();
 
@@ -24,18 +24,17 @@
 
   /** The year's run the Ertrag level and the map take, or why there is none, asked again while
    * the core makes it. */
-  let ertrag = $state.raw<Ertrag>();
+  const followed = $derived.by(() => {
+    const [opened, from] = [opening, core];
 
-  $effect(() =>
-    following(
-      async () => (await opening).ertrag,
-      () => core.typicalYear(),
-      (told) => {
-        ertrag = told;
-      },
+    return new Followed(
+      async () => (await opened).ertrag,
+      () => from.typicalYear(),
       CLOCK.after,
-    ),
-  );
+    );
+  });
+
+  const ertrag = $derived(followed.current);
 
   const run = $derived(ertrag !== undefined && "run" in ertrag ? ertrag.run : undefined);
   const note = $derived(ertrag !== undefined && "note" in ertrag ? ertrag.note : undefined);
@@ -59,10 +58,7 @@
     {microInverters}
     devices={opened.inverters}
     plant={opened.plant}
-    place={opened.place}
-    zone={opened.zone}
-    production={opened.production}
-    corrections={opened.corrections}
+    timed={opened.timed}
     filters={HOME_FILTERS}
     levels={HOME_LEVELS}
     document={stored}
