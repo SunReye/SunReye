@@ -45,6 +45,15 @@ function fittedNumbers(fitted: Fitted): readonly string[] {
   ];
 }
 
+/** A string's watts at the time slider's instant: a kilowatt and more to a tenth, "≈" where they are
+ * an estimate (ADR 35). */
+function powerText({ watts, estimated }: NonNullable<Said["power"]>): string {
+  const shown =
+    Math.abs(watts) >= 1000 ? `${shownNumber(watts / 1000, 1)} kW` : `${shownNumber(watts, 0)} W`;
+
+  return estimated ? `≈ ${shown}` : shown;
+}
+
 /** A roof part's, face's or edge's numbers: the geometry. */
 function geometryNumbers(values: Values | undefined): readonly string[] {
   if (values?.kind === "part") return partNumbers(values);
@@ -58,7 +67,9 @@ function geometryNumbers(values: Values | undefined): readonly string[] {
 }
 
 /** The numbers `says` shows after its name. */
-export function labelNumbers({ values, wired, fitted }: Said): readonly string[] {
+export function labelNumbers({ values, wired, fitted, power }: Said): readonly string[] {
+  if (power !== undefined) return [powerText(power)];
+
   if (fitted !== undefined) return fittedNumbers(fitted);
 
   if (values?.kind === "module") return moduleNumbers(values, wired);

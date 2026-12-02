@@ -76,6 +76,31 @@ function circuitHung(values: Extract<Derived, { kind: "acCircuit" }>, read: Read
   return { first, says: { kind: "acCircuit", name, values, fitted } };
 }
 
+/** The labels that hang at a first module: the Strings level's picked string or AC circuit
+ * `picked`, and each string with watts at the time slider's instant (ADR 35), saying them. */
+export function hungAll(
+  picked: Id | undefined,
+  powered: readonly NonNullable<Said["power"] & { readonly id: Id }>[] | undefined,
+  reading: (ids: readonly Id[]) => Reading | undefined,
+): readonly { readonly id: Id; readonly first: Id; readonly says: Said }[] {
+  const powers = new Map(
+    (powered ?? []).map(({ id, watts, estimated }) => [id, { watts, estimated }]),
+  );
+
+  const ids = [...new Set([...(picked === undefined ? [] : [picked]), ...powers.keys()])];
+
+  return ids.flatMap((id) => {
+    const hung = hungOf(id, reading);
+    const power = powers.get(id);
+
+    if (hung === undefined) return [];
+
+    return [
+      { id, first: hung.first, says: power === undefined ? hung.says : { ...hung.says, power } },
+    ];
+  });
+}
+
 /** What the Strings level's picked string or AC circuit `id` hangs its label on, and says: its
  * first module, which for a circuit is its first micro-inverter's (#974). */
 export function hungOf(id: Id, reading: (ids: readonly Id[]) => Reading | undefined): Hung {

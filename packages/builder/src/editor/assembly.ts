@@ -67,6 +67,7 @@ export function assembled(
     views,
     running: () => drag.running,
     string: () => surfaces.listing.stringing.picked,
+    powered: () => time.shown?.strings,
     reading: (ids) => picks.read(ids),
   });
 
