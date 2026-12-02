@@ -8,9 +8,9 @@ use crate::ac_circuit::AcCircuit;
 use crate::inverter::Inverter;
 use crate::micro_inverter::{MicroInverter, Tallied};
 use crate::module::{Dc, Kind, Module, Rays};
-use crate::mppt::{Mppt, Point};
+use crate::mppt::{Free, Mppt, Point};
 use crate::optimizer::{Converter, Optimizer};
-use crate::string::{Curve, Str, Tally};
+use crate::string::{Curve, ModuleTally, Str, Tally, Tallying};
 use crate::{AcSide, ModuleType, MpptLimits, Place, Plane, Sky};
 
 /// One node of a plan. A new kind is one more variant, and every match over them names each.
@@ -33,6 +33,8 @@ pub struct Nodes {
     order: Vec<Node>,
     /// How many substrings its modules have.
     substrings: usize,
+    /// Each module node's place among its plant's modules, where it was compiled from one.
+    placed: Vec<Option<usize>>,
 }
 
 /// Compiles a plan node by node: a string after its modules, an input after its strings, an
@@ -65,6 +67,14 @@ impl Builder {
             like,
             first,
         }));
+        self.plan.placed.push(None);
+    }
+
+    /// The last module node is the plant's `at`th module.
+    pub fn placed(&mut self, at: usize) {
+        if let Some(last) = self.plan.placed.last_mut() {
+            *last = Some(at);
+        }
     }
 
     /// An optimizer of the last `modules` module nodes, of type `kind`, converting as
@@ -116,13 +126,14 @@ impl Builder {
 }
 
 /// Each string's stages of the loss chain, in plan order, each input's watts free of its
-/// limits, in plan order, and each micro-inverter's of both, in plan order: what a year's run
-/// adds up besides the step.
+/// limits, in plan order, each micro-inverter's of both, in plan order, and each module's own,
+/// in plan order: what a year's run adds up besides the step.
 #[derive(Debug, Default)]
 pub struct Tallies {
     pub strings: Vec<Tally>,
     pub free: Vec<f64>,
     pub micro_inverters: Vec<Tallied>,
+    pub modules: Vec<ModuleTally>,
 }
 
 /// A plan's output under one sky, flat: each string's watts, each input's operating point,
@@ -164,6 +175,10 @@ struct Walk<'a> {
     tallies: Option<&'a mut Tallies>,
     light: Vec<Dc>,
     curves: Vec<Curve>,
+    /// Each curve's modules among the tallies'.
+    ranges: Vec<std::ops::Range<usize>>,
+    /// How many of the tallies' modules a string or micro-inverter has taken.
+    claimed: usize,
     watts: Vec<f64>,
     /// AC watts.
     ac: Vec<f64>,
@@ -184,6 +199,8 @@ impl<'a> Walk<'a> {
             tallies,
             light: Vec::new(),
             curves: Vec::new(),
+            ranges: Vec::new(),
+            claimed: 0,
             watts: Vec::new(),
             ac: Vec::new(),
             step: Step {
@@ -198,9 +215,23 @@ impl<'a> Walk<'a> {
 
     /// A module hands up its light.
     fn module(&mut self, module: &Module) {
+        if let Some(tallies) = self.tallies.as_deref_mut() {
+            tallies.modules.push(ModuleTally::default());
+        }
         if let Some(kind) = self.plan.kinds.get(module.kind) {
             self.light.push(module.up(kind, self.sky, self.rays));
         }
+    }
+
+    /// The modules handed up since a string or micro-inverter last took its own, which the next
+    /// takes.
+    fn claim(&mut self) -> std::ops::Range<usize> {
+        let end = self
+            .tallies
+            .as_deref()
+            .map_or(0, |tallies| tallies.modules.len());
+        let from = std::mem::replace(&mut self.claimed, end);
+        from..end
     }
 
     /// An optimizer takes its modules' light and hands it up behind it.
@@ -214,13 +245,19 @@ impl<'a> Walk<'a> {
 
     /// A string takes its modules' light and hands up its curve.
     fn string(&mut self, string: &Str) {
+        let range = self.claim();
         let (from, below) = last(&self.light, string.modules);
         let kind = string.kind.and_then(|kind| self.plan.kinds.get(kind));
-        let mut tally = self.tallies.is_some().then(Tally::default);
-        self.curves.push(string.up(kind, below, tally.as_mut()));
+        let mut stages = Tally::default();
+        let tallying = self.tallies.as_deref_mut().map(|tallies| Tallying {
+            stages: &mut stages,
+            modules: tallies.modules.get_mut(range.clone()).unwrap_or_default(),
+        });
+        self.curves.push(string.up(kind, below, tallying));
+        self.ranges.push(range);
         self.light.truncate(from);
-        if let (Some(tallies), Some(tally)) = (self.tallies.as_deref_mut(), tally) {
-            tallies.strings.push(tally);
+        if let Some(tallies) = self.tallies.as_deref_mut() {
+            tallies.strings.push(stages);
         }
     }
 
@@ -231,10 +268,16 @@ impl<'a> Walk<'a> {
         let (point, free) = input.up(parallel, self.tallies.is_some());
         let shares = parallel.iter().map(|curve| Str::down(curve, point));
         self.step.strings.extend(shares);
-        self.curves.truncate(from);
         if let Some(tallies) = self.tallies.as_deref_mut() {
-            tallies.free.push(free);
+            tallies.free.push(free.power);
+            let ranges = self.ranges.get(from..).unwrap_or_default();
+            for (curve, range) in parallel.iter().zip(ranges) {
+                let modules = tallies.modules.get_mut(range.clone()).unwrap_or_default();
+                split(curve, modules, (point, free), input.limits.is_some());
+            }
         }
+        self.curves.truncate(from);
+        self.ranges.truncate(from);
         let tracked = Tracked::from(point);
         self.watts.push(tracked.power);
         self.step.inputs.push(tracked);
@@ -249,15 +292,22 @@ impl<'a> Walk<'a> {
 
     /// A micro-inverter takes its modules' light and hands up its AC watts.
     fn micro_inverter(&mut self, micro: &MicroInverter) {
+        let range = self.claim();
         let (from, below) = last(&self.light, micro.modules);
-        let mut tally = self.tallies.is_some().then(Tallied::default);
+        let mut tally = Tallied::default();
+        let tallying = self.tallies.as_deref_mut().map(|tallies| {
+            (
+                &mut tally,
+                tallies.modules.get_mut(range).unwrap_or_default(),
+            )
+        });
         let watts = self
             .plan
             .kinds
             .get(micro.kind)
-            .map_or((0.0, 0.0), |kind| micro.up(kind, below, tally.as_mut()));
+            .map_or((0.0, 0.0), |kind| micro.up(kind, below, tallying));
         self.light.truncate(from);
-        if let (Some(tallies), Some(tally)) = (self.tallies.as_deref_mut(), tally) {
+        if let Some(tallies) = self.tallies.as_deref_mut() {
             tallies.micro_inverters.push(tally);
         }
         self.ac.push(watts.1);
@@ -271,6 +321,36 @@ impl<'a> Walk<'a> {
         self.ac.truncate(from);
     }
 }
+
+/// Sets each of `curve`'s modules' watts at its input's peak free of limits and where it runs,
+/// the same point where it has no `limits`.
+fn split(
+    curve: &Curve,
+    modules: &mut [ModuleTally],
+    (point, free): (Option<Point>, Free),
+    limits: bool,
+) {
+    let at_free = free.voltage * curve.current(free.voltage);
+    curve.split((free.voltage, at_free), modules, |m| &mut m.free);
+    if !limits {
+        for module in modules.iter_mut() {
+            module.actual = module.free;
+        }
+        return;
+    }
+    let Some(point) = point else {
+        return;
+    };
+    let at = Str::down(curve, Some(point));
+    curve.split((point.voltage, at), modules, |m| &mut m.actual);
+}
+
+/// Each string's modules among the plan's with what its own loss leaves of its current, then
+/// each micro-inverter's.
+pub type ModuleRanges = (
+    Vec<(std::ops::Range<usize>, f64)>,
+    Vec<std::ops::Range<usize>>,
+);
 
 /// The last `count` of what a kind handed up, which its parent takes.
 fn last<T>(handed: &[T], count: usize) -> (usize, &[T]) {
@@ -286,6 +366,7 @@ impl Nodes {
             tallies.strings.clear();
             tallies.free.clear();
             tallies.micro_inverters.clear();
+            tallies.modules.clear();
         }
         let mut walk = Walk::over(self, sky, rays, tallies);
         for node in &self.order {
@@ -316,6 +397,12 @@ impl Nodes {
             | Node::MicroInverter(_)
             | Node::AcCircuit(_) => None,
         })
+    }
+
+    /// Each module node's place among its plant's modules, in plan order, where it was compiled
+    /// from one.
+    pub fn placed(&self) -> &[Option<usize>] {
+        &self.placed
     }
 
     /// How many substrings its modules have: a row's width.
@@ -390,6 +477,28 @@ impl Nodes {
             | Node::Inverter(_)
             | Node::MicroInverter(_) => None,
         })
+    }
+
+    /// Where each string's modules stand among the plan's, in plan order, with what its own loss
+    /// leaves of its current; then each micro-inverter's.
+    pub fn module_ranges(&self) -> ModuleRanges {
+        let (mut strings, mut micro_inverters) = (Vec::new(), Vec::new());
+        let (mut from, mut end) = (0, 0);
+        for node in &self.order {
+            match node {
+                Node::Module(_) => end += 1,
+                Node::String(string) => {
+                    strings.push((from..end, 1.0 - string.loss / 100.0));
+                    from = end;
+                }
+                Node::MicroInverter(_) => {
+                    micro_inverters.push(from..end);
+                    from = end;
+                }
+                Node::Optimizer(_) | Node::Input(_) | Node::Inverter(_) | Node::AcCircuit(_) => {}
+            }
+        }
+        (strings, micro_inverters)
     }
 
     /// Where each string's substrings start among the plan's, and where the last ends.

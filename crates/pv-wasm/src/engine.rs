@@ -525,14 +525,17 @@ mod tests {
     /// two apart, and the fit and the solves magnify that to some 5e-9 (`year.test.ts` holds
     /// WASM, with its own libm, to the same).
     const LIBM: f64 = 1e-8;
+    /// Or a microwatt-hour: a module's small loss is a difference of large energies (#996).
+    const FLOOR: f64 = 1e-6;
 
-    /// `found` against `wanted`: the same JSON but for its numbers, each within `LIBM` of it.
+    /// `found` against `wanted`: the same JSON but for its numbers, each within `LIBM` of it or
+    /// `FLOOR`.
     fn assert_near(found: &Value, wanted: &Value, at: &str) {
         match (found, wanted) {
             (Value::Number(found), Value::Number(wanted)) => {
                 let (found, wanted) = (found.as_f64().unwrap(), wanted.as_f64().unwrap());
                 assert!(
-                    (found - wanted).abs() <= LIBM * wanted.abs(),
+                    (found - wanted).abs() <= LIBM * wanted.abs() + FLOOR,
                     "{at}: {found} against {wanted}"
                 );
             }
@@ -578,5 +581,27 @@ mod tests {
         } else {
             assert_near(&reply["ok"], &fixture["results"], "");
         }
+    }
+
+    /// Writes what the native build answers into the fixture: run it after changing the answer,
+    /// then format it.
+    #[test]
+    #[ignore = "writes the fixture"]
+    fn write_the_fixture() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/pv-wasm/fixtures/year.json"
+        );
+        let mut fixture: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let engine = super::open();
+
+        for step in fixture["steps"].as_array().unwrap() {
+            super::apply(engine, step.to_string().as_bytes());
+        }
+        let reply = header(&super::year(engine, fixture["run"].to_string().as_bytes()));
+        fixture["results"] = reply["ok"].clone();
+
+        std::fs::write(path, serde_json::to_string_pretty(&fixture).unwrap() + "\n").unwrap();
     }
 }

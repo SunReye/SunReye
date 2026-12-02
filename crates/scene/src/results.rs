@@ -108,6 +108,8 @@ pub struct YearResults {
     /// The plant's loss chain: its inverters' and micro-inverters' added, over the losses all of
     /// them have.
     pub chain: ChainYear,
+    /// Each module the scene places, in its order (ADR 37).
+    pub modules: Vec<ModuleYear>,
     /// Each year's yield in Wh by the warranty, where the run is given one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub years: Option<Vec<f64>>,
@@ -138,6 +140,18 @@ pub struct InverterYear {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ac: Option<AcSide>,
     pub chain: ChainYear,
+}
+
+/// A module's year (ADR 37), in Wh over the run.
+///
+/// What it delivers past its inverter's chain, and each loss that chain has, by its id: those
+/// that arise in it its own, those after them its share. An unwired module, or one on what
+/// carries no power, delivers nothing and has no loss.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ModuleYear {
+    pub id: Id,
+    pub energy: f64,
+    pub losses: BTreeMap<&'static str, f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -421,6 +435,7 @@ impl YearResults {
                 })
                 .collect(),
             chain: ChainYear::of(&year.chain),
+            modules: ModuleYear::all(scene, year),
             years: warranty.map(|lifetime| lifetime.yields(&year.chain)),
             traced: year.traced,
         }
@@ -445,6 +460,30 @@ impl InverterYear {
             dc: (&inverter.dc).into(),
             ac: inverter.ac.as_ref().map(AcSide::of),
             chain: ChainYear::of(&inverter.chain),
+        }
+    }
+}
+
+impl ModuleYear {
+    /// Every module `scene` places, its year from `year`.
+    fn all(scene: &Scene, year: &PlantYear) -> Vec<Self> {
+        plant::module_ids(scene)
+            .into_iter()
+            .zip(&year.modules)
+            .map(|(id, chain)| Self::of(id, chain.as_ref()))
+            .collect()
+    }
+
+    fn of(id: Id, chain: Option<&Chain>) -> Self {
+        Self {
+            id,
+            energy: chain.map_or(0.0, |chain| chain.end().total),
+            losses: chain
+                .map(Chain::losses)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(loss, lost)| (loss.id(), lost.total))
+                .collect(),
         }
     }
 }

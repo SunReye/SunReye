@@ -46,6 +46,46 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 - *Speed.* Ceilings, on the profile's plant in WASM, measured by benchmark and never asserted in a test: a year's results within 5 s of a minimal edit (one occluder or module moved, one string rewired), within 0.5 s of a changed loss, cable or inverter type, a map within 2 s, a run with nothing kept within 10 s. They are ceilings, not targets: the owner wants results near real time, so any exact saving the profile shows is taken. The first ticket after the plant path profiles it and records where the time goes.
 - *Savings.* Exact ones first: like substrings share one solve (ADR 17), wherever the plant path's profile shows it does not yet; a run with nothing kept splits its months over Web Workers and adds them in calendar order, the same to the bit at any worker count. Then, only if solves still dominate the profile, a table of curves by irradiance and cell temperature may replace the diode solve: everywhere, core and browser alike, never beside the exact solve, and only while the pvlib proof keeps its bounds (ADR 17).
 
+**(amended 2026-12-02, #996)** *Where a year's run spends its time, and each module's year.*
+
+- *The profile.* `bun run bench:year` loads the profile's plant as the scene's own steps build it (`crates/scene/benches/year/plant.json`, `src/tests/profile_plant.rs`): `pv`'s owner-like house, an 18 m × 10 m Satteldach at 35° with a chimney, a neighbour, a broadleaf, a conifer and a pole, 46 modules in three strings on two MPPT inputs of one typed inverter, 39 occluders. It runs a clear 2026 at Berlin at quarter hours (35 040 samples, about 17 500 lit) through `Engine::year`, natively and in the release WASM build. Median of 3 native and 5 WASM samples, in seconds:
+
+  | Run | Native, #994 | Native | WASM |
+  | --- | --- | --- | --- |
+  | Trace the shading table | 0.64 | 0.65 | |
+  | Lay the sky views | 0.002 | 0.002 | |
+  | A year, nothing kept | 20.7 | 21.3 | 38.2 |
+  | A year, the table kept | 20.0 | 20.6 | 35.8 |
+  | The same, overcast | 23.3 | 24.1 | 43.1 |
+  | The same, no MPPT limits | 19.5 | 19.8 | 35.0 |
+  | Each lit sample as an instant on one plan, no tallies | | 17.9 | |
+  | The roof faces' maps (#997), same year | | 0.13 | 0.32 |
+
+  "Native" is with each module's year. WASM runs at 1.7× native.
+
+- *The split.* About 3 % is the trace, and the step is the rest. Within a step (`pv`'s stage profile on the layout path at #994, since removed with `Layout` (#995): the same `Nodes::step`, but tracing the beam at the sun under an open sky, so its shade share is a tracer's, not a lookup's) the operating point is about 80 %: each candidate voltage inverts every other string's curve on its input, and each inversion solves every circuit's diode several times; how that splits against the golden section's refinement to 1e-13 is not yet measured. Shade is about 10 %, and the curves and the datasheet fit about 10 %. Sun and transposition are under 1 %. The tallies, the loss chain and each module's, cost 15 % over the instants alone; each module's year added 3 % to the run. MPPT limits cost 4 %. Overcast costs 17 % more than clear natively, 20 % in WASM. At #991's cap of 512 racked modules the trace alone takes 143 s natively, so there the trace dominates.
+
+- *Where it stands.* Nothing kept, a year in WASM takes 3.8× the 10 s ceiling, and a kept one is far past the 5 s and 0.5 s ceilings.
+
+- *The exact savings it points to, in order.*
+  1. The months over Web Workers: the same to the bit at any count (each month adds up alone), and it divides the wall time by the cores a browser lends.
+  2. The operating point, once its inside is measured. A string's current at its own sample voltages already costs no solve: the inversion lands on the sample and stops. What remains is each other string's inversion at those voltages, and the peak's refinement. Equal circuits on one input's strings can share each diode solve, which is exact to the bit. A coarser refinement is not exact (`docs/pv-model.md`, *Cost*).
+  3. The kept layers (#998): a changed loss, cable or inverter type is arithmetic over each input's kept DC power, which no solve repeats. That is the 0.5 s ceiling.
+  4. Overcast's extra 17 %, not yet explained. Under an open sky that same profile found overcast cheaper than clear, but about equal once sky views are laid. The suspect is the views setting substrings apart by more than the 2 % merge, so they no longer share circuits.
+  5. The trace per module (#998), which is what #991's cap needs.
+
+  Not exact to the bit, so only everywhere at once with the pvlib proof held: `f64::mul_add` is a software `fma` call on wasm32 (#997 halved the maps in WASM by dropping it from their bounds). The year's run still calls it in the diode and string curves, the operating point's 80 % of a step, and in the shade tracer, Perez and the sun. Located, not measured: a year in WASM runs at 1.7× native, and how much of that is `fma` is not split out. The table of curves stays the last resort: solves do dominate, but it is inexact.
+
+- *Each module's year* (ADR 17's chain, `module_year.rs`). This replaces the 2026-12-01 *Loss per module*, which shared `string` and `mppt_limits` by delivered power, pending the owner's ruling. A module's chain has its inverter's or micro-inverter's steps.
+  - Horizon to temperature are its own, each merged circuit's figure taken by each substring it holds.
+  - `string` is its own too: what its string's loss leaves of its own peak. It is not shared, because a string's loss is on the current all its modules carry alike.
+  - Mismatch is its own peak less what it delivers at the input's peak free of limits: its string's watts there by its share of the string's voltage at that current. A module behind an optimizer takes its optimizer's share by its own peak. A bypassed module's share is negative: its diodes dissipate.
+  - `mppt_limits` is the same split at the operating point. `dc_cable` is its string's factor, and `inverter`, `clipping` and `ac_cable` its inverter's factor at each stage. So each loss after mismatch is shared by what each module carries into it, within the string, input or inverter it arises in. An input its start voltage keeps off charges all its modules' free watts to `mppt_limits`, and none of the inverter's losses after it, by test; sharing by delivered power at the free point would charge them inverter losses on power they never carried.
+  - A module's losses sum to its whole loss. The modules' sum to their inverters' and micro-inverters' chains, loss by loss, within 1e-9, by test; the plant's chain truncates (ADR 17), so the test reads the inverters' chains.
+  - Counted modules of a typed string have no id: their string and chain hold them, and no module entry does.
+
+- *The answer's shape, per module.* `modules`: every module the scene places, in its order, `{id, energy, losses}`, in Wh over the run with no months. `losses` is keyed by loss id, and only for the losses its inverter's chain has. An unwired module, or one on what carries no power, answers `energy: 0` and no losses. The light on its plane is `energy` plus its losses. It crosses as JSON in the reply's header, typed `ModuleYear` in `@sunreye/scene`. `pv` keeps each module's months, so the Workers can add them up.
+
 **(amended 2026-12-02, #997)** The irradiance maps as built.
 
 - *The grid.* The rows rise from the face's eave; a sample's value is read at its middle, and one whose middle lies off the face is empty, so a face whose length is no whole number of samples leaves its last column or row partly empty. A fixed face takes a map as a roof face does. Samples are read 2 cm off the face, where a module is.
@@ -63,13 +103,13 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   | 160 m | 8,988 | 1.67 s | 1.31 s |
   | 320 m, coarsened | 9,480 | 2.75 s | 1.74 s |
 
-  The cap is where the roofs' samples cross the ceiling: about 0.19 ms a sample in WASM, so 10,000 samples take some 1.9 s. It bounds samples, not casters: every caster costs its share of every node, so the 320 m roof's 64 chimneys take it to 2.75 s at the cap. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant is built in `pv`'s own tests on face frames of its own, not as a scene the engine handle can load, so the large house stands in for it until the year's run's profile (#996) settles what the profile's plant is in WASM.
+  The cap is where the roofs' samples cross the ceiling: about 0.19 ms a sample in WASM, so 10,000 samples take some 1.9 s. It bounds samples, not casters: every caster costs its share of every node, so the 320 m roof's 64 chimneys take it to 2.75 s at the cap. The large house, the densest scene measured, is its map within 0.9 s. The profile's plant loads through the engine handle since #996: over its clear quarter-hour year its two faces' 1,064 samples take 0.32 s in WASM, 0.13 s natively (`bun run bench:year maps`), within the 2 s ceiling.
 - *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, natively 0.7 s to 0.5 s; see `docs/pv-model.md`).
 - *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, are #999's.
 
 ## Open
 
-- **Run time** (spec #911). The split of a year's run on the plant path, to be measured by its first profile.
+- **Run time** (spec #911). Measured (2026-12-02, #996, above); the savings it points to are to be built.
 
 ## Considered options
 

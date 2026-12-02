@@ -122,6 +122,34 @@ export interface Chain {
   }[];
 }
 
+/** A loss's stable id (ADR 17), in the order a chain applies it. */
+export type LossId =
+  | "horizon"
+  | "beam_shading"
+  | "diffuse_shading"
+  | "incidence"
+  | "soiling"
+  | "irradiance_level"
+  | "temperature"
+  | "string"
+  | "mismatch"
+  | "mppt_limits"
+  | "dc_cable"
+  | "inverter"
+  | "clipping"
+  | "ac_cable";
+
+/** A module's year (ADR 37), without months: what it delivers in Wh past its inverter's chain,
+ * and each loss that chain has, in Wh, the losses up to `temperature` its own, mismatch its peak
+ * less what it delivers free of limits, the rest its share. Its losses and energy add up to its
+ * light on its plane; the modules' to their chains', loss by loss. An unwired module, or one on
+ * what carries no power, delivers 0 and has no loss. */
+export interface ModuleYear {
+  readonly id: number;
+  readonly energy: number;
+  readonly losses: Readonly<Partial<Record<LossId, number>>>;
+}
+
 /** A year's results under the scene's ids (ADR 37). What carries no power answers nothing. */
 export interface YearResults {
   readonly strings: readonly { readonly id: number; readonly energy: Months }[];
@@ -147,6 +175,8 @@ export interface YearResults {
   readonly acCircuits: readonly { readonly id: number; readonly energy: Months }[];
   /** The plant's: its inverters' and micro-inverters' added, over the losses all of them have. */
   readonly chain: Chain;
+  /** Every module the scene places, in its order. */
+  readonly modules: readonly ModuleYear[];
   /** Each year's yield in Wh by the warranty, where the run is given one. */
   readonly years?: readonly number[];
   /** Whether the run traced the shading table again. */

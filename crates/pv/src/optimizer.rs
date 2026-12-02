@@ -53,6 +53,8 @@ pub struct Optimizer {
 pub struct Own {
     /// Their substrings by the circuits they share.
     pub shared: Vec<Shared>,
+    /// Which of them each of their substrings shares, in their order.
+    pub members: Vec<usize>,
     /// Amperes, volts and watts at its input's peak.
     pub current: f64,
     pub voltage: f64,
@@ -62,7 +64,9 @@ pub struct Own {
 
 impl Own {
     /// Adds one tracker's substrings, by the circuits they share, at their peak.
-    fn track(&mut self, shared: Vec<Shared>) {
+    fn track(&mut self, (shared, members): (Vec<Shared>, Vec<usize>)) {
+        let first = self.shared.len();
+        self.members.extend(members.into_iter().map(|k| first + k));
         let (current, power) = Curve::peak_of(&shared);
         self.current = self.current.max(current);
         self.power += power;
@@ -122,13 +126,14 @@ impl Optimizer {
             };
             let mut own = Own {
                 shared: Vec::new(),
+                members: Vec::new(),
                 current: 0.0,
                 voltage: 0.0,
                 power: 0.0,
                 converter: self.converter,
             };
             for lights in tracked {
-                own.track(circuits(reference, module, lights));
+                own.track(circuits(reference, module, &lights));
             }
             own
         });
