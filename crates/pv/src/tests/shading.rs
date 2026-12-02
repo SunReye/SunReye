@@ -234,7 +234,7 @@ fn a_sun_reads_the_nearest_node_on_either_side_of_north() {
     );
 
     for (at, node) in cases {
-        let row = beams(kept.table().row(at).unwrap());
+        let row = beams(&kept.table().row(at).unwrap());
 
         assert_eq!(row, traced_at(&layout, node), "the sun at {at:?}");
     }
@@ -253,7 +253,7 @@ fn minute_off_its_node(layout: &Rig, kept: &Plan, day: i64, azimuths: fn(f64) ->
                 && kept
                     .table()
                     .row(sun)
-                    .is_some_and(|row| beams(row) != traced_at(layout, sun))
+                    .is_some_and(|row| beams(&row) != traced_at(layout, sun))
         })
         .unwrap()
 }
@@ -334,7 +334,7 @@ fn a_step_reads_a_shade_no_node_around_it_sees_from_the_table() {
         "the ball shades the module"
     );
     assert!(
-        !beams(kept.table().row(sun).unwrap()).contains(&true),
+        !beams(&kept.table().row(sun).unwrap()).contains(&true),
         "the nearest node sees no shade"
     );
 

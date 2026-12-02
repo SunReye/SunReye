@@ -86,7 +86,7 @@ fn a_caster_no_node_sees_still_reruns_a_unit_traced_at_the_sun_against_it() {
     let mut plan = Plan::compile(&plant(None));
     let run = PlantRun::default();
     let before = plan.year(BERLIN, &run, &weather, QUARTER);
-    let cells = plan.table().cells().to_vec();
+    let cells = plan.table().cells();
     // A lit sample whose sun the pole's shadow edge crosses the module between nodes at.
     let traced = weather
         .iter()
