@@ -17,6 +17,7 @@
     "bench": "bun scripts/bench.ts",
     "bench:editor": "bun scripts/bench-editor.ts",
     "bench:scene": "cargo bench --locked -p sunreye-scene --bench operations",
+    "bench:year": "bun scripts/bench-year.ts",
     "smoothness": "bun run --cwd apps/home/web smoothness",
     "build:profiles": "bun packages/sdk/src/cli.ts build profiles",
     "publish:profiles": "bun scripts/publish-profiles.ts",
