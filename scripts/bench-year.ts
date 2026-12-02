@@ -89,28 +89,55 @@ const year = (run: string) => (engine: number) => {
   send(wasm.engine_year, engine, run);
 };
 
-/** `run` with string 67's DC cable `length` metres of 4 mm² copper. */
-function cabled(run: string, length: number): string {
-  const cables = JSON.stringify({ dc: { "67": { length, crossSection: 4 } } });
-
+/** `run` given `json`, a JSON value, under `key`, as a year's run is given soiling or cables. */
+function given(run: string, key: string, json: string): string {
   // The run is one JSON object: its last brace closes it.
-  return `${run.trimEnd().slice(0, -1)},"cables":${cables}}`;
+  return `${run.trimEnd().slice(0, -1)},${JSON.stringify(key)}:${json}}`;
 }
 
-const [short, long] = [cabled(clear, 30), cabled(clear, 60)];
+const cabled = (length: number) =>
+  given(clear, "cables", JSON.stringify({ dc: { "67": { length, crossSection: 4 } } }));
 
-/** An engine after it answered `run`, then took `steps` (#998): what it keeps of the run. */
+const soiled = (percent: number) => given(clear, "soiling", String(percent));
+
+// What the native half writes that operations cannot make: the plant with its shed, the shed's
+// id, and the plant with its inputs limited.
+const sheltered = await Bun.file(`${root}target/bench/plant-shed.json`).text();
+const shed = Number(await Bun.file(`${root}target/bench/shed-id.txt`).text());
+const limited = await Bun.file(`${root}target/bench/plant-limited.json`).text();
+
+/** An engine on `document` after it answered `run`, then took `steps` (#998). */
 const after =
-  (run: string, steps: readonly object[] = [], unlimited = false) =>
+  (run: string, steps: readonly object[] = [], document = plant) =>
   (): number => {
-    const engine = opened(unlimited);
+    const engine = wasm.engine_open();
 
+    send(wasm.engine_load, engine, document);
     year(run)(engine);
 
     for (const step of steps) send(wasm.engine_apply, engine, JSON.stringify(step));
 
     return engine;
   };
+
+/** An engine on the plant, its strings moved onto inverter 9, after it answered `run`. */
+const unlimited = (run: string) => (): number => {
+  const engine = opened(true);
+
+  year(run)(engine);
+
+  return engine;
+};
+
+/** An engine after it answered `run`, then `document` loaded into it, as a changed inverter
+ * type. */
+const reloaded = (run: string, document: string) => (): number => {
+  const engine = after(run)();
+
+  send(wasm.engine_load, engine, document);
+
+  return engine;
+};
 
 const maps = (engine: number) => {
   send(wasm.engine_maps, engine, clear);
@@ -122,18 +149,29 @@ const move = (id: number, offset: readonly [number, number]) => ({
   offset,
 });
 
+const unwire = (id: number) => ({ op: "unwire", ids: [id] });
+
 // Each "after" row follows an answer to the clear year and one edit; the table kept rows follow
-// an answer to another weather, which keeps the table and no unit's year.
+// an answer to another weather, which keeps the table and no unit's year. Module 49 is on input
+// 2, alone in its string; module 35 on input 1, which has two strings in parallel.
 const years: readonly (readonly [string, () => number, (engine: number) => void])[] = [
   ["year: nothing kept", () => opened(false), year(clear)],
   ["year: table kept", after(dull), year(clear)],
   ["year: table kept, overcast", after(clear), year(dull)],
-  ["year: table kept, no limits", after(dull, [], true), year(clear)],
+  ["year: table kept, no limits", unlimited(dull), year(clear)],
+  ["year: after a module moved, input 2", after(clear, [move(49, [1.5, 0])]), year(clear)],
+  ["year: after a module unwired, input 2", after(clear, [unwire(49)]), year(clear)],
+  ["year: after a module unwired, input 1", after(clear, [unwire(35)]), year(clear)],
+  [
+    "year: after the shed moved, input 1",
+    after(clear, [move(shed, [1, 0])], sheltered),
+    year(clear),
+  ],
+  ["year: after the pole moved, both", after(clear, [move(18, [0.4, 0])]), year(clear)],
   ["year: after nothing changed", after(clear), year(clear)],
-  ["year: after a module moved", after(clear, [move(49, [1.5, 0])]), year(clear)],
-  ["year: after the pole moved", after(clear, [move(18, [0.4, 0])]), year(clear)],
-  ["year: after a module unwired", after(clear, [{ op: "unwire", ids: [49] }]), year(clear)],
-  ["year: after a DC cable changed", after(short), year(long)],
+  ["year: after a DC cable changed", after(cabled(30)), year(cabled(60))],
+  ["year: after soiling changed", after(soiled(2)), year(soiled(3))],
+  ["year: after the input limit changed", reloaded(clear, limited), year(clear)],
 ];
 
 const rows = [

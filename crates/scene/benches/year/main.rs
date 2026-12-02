@@ -181,16 +181,94 @@ fn after(mut engine: Engine, run: &YearRun) -> Result<Engine, String> {
     Ok(engine)
 }
 
-/// `run` with string 67's DC cable `length` metres of 4 mm² copper.
-fn cabled(run: &Value, length: f64) -> Value {
-    let mut cabled = run.clone();
-    let copper = json!({"dc": {"67": {"length": length, "crossSection": 4.0}}});
+/// `run` given `value` under `key`, as a year's run is given soiling or cables.
+fn given(run: &Value, key: &str, value: Value) -> Value {
+    let mut given = run.clone();
 
-    if let Some(fields) = cabled.as_object_mut() {
-        fields.insert("cables".to_owned(), copper);
+    if let Some(fields) = given.as_object_mut() {
+        fields.insert(key.to_owned(), value);
     }
 
-    cabled
+    given
+}
+
+/// `run` with string 67's DC cable `length` metres of 4 mm² copper.
+fn cabled(run: &Value, length: f64) -> Value {
+    let copper = json!({"length": length, "crossSection": 4.0});
+
+    given(run, "cables", json!({"dc": {"67": copper}}))
+}
+
+/// The plant with a shed north of the house, which the north face's modules alone see, and the
+/// shed's id.
+fn shed() -> Result<(Engine, u64), String> {
+    let mut engine = plant()?;
+    let shed = json!({
+        "op": "add",
+        "object": {"kind": "obstacle", "obstacle": {
+            "kind": "box", "width": 3.0, "depth": 2.0, "height": 6.0,
+        }},
+        "place": {"ground": [9.0, -3.0]},
+    });
+    let operation = serde_json::from_value(shed).map_err(|error| error.to_string())?;
+    let answer = engine
+        .apply(&operation)
+        .map_err(|refusal| format!("{refusal:?}"))?;
+    let id = answer
+        .created
+        .first()
+        .map(|id| id.0)
+        .ok_or_else(|| "no shed".to_owned())?;
+
+    Ok((engine, id))
+}
+
+/// The plant with its shed after an answer to `run`, then the shed moved a metre east: input 1
+/// reruns alone.
+fn shed_moved(run: &YearRun) -> Result<Engine, String> {
+    let (engine, id) = shed()?;
+
+    applied(
+        after(engine, run)?,
+        &json!({"op": "move", "ids": [id], "offset": [1.0, 0.0]}),
+    )
+}
+
+/// `engine` with its inverter type's inputs limited to 9 A each, as a changed inverter type.
+fn limited(mut engine: Engine) -> Result<Engine, String> {
+    let saved = engine.save().map_err(|refusal| format!("{refusal:?}"))?;
+    let mut document: Value = serde_json::from_str(&saved).map_err(|error| error.to_string())?;
+    let inputs = document
+        .pointer_mut("/scene/inverterTypes/8/inputs")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| "no inverter type 8".to_owned())?;
+
+    for input in inputs.iter_mut().filter_map(Value::as_object_mut) {
+        input.insert("maxCurrent".to_owned(), json!(9.0));
+    }
+    engine
+        .load(&document.to_string())
+        .map_err(|refusal| format!("{refusal:?}"))?;
+
+    Ok(engine)
+}
+
+/// The edits the WASM half cannot make through operations, as documents: the plant with its
+/// shed, the shed's id, and the plant with its inputs limited.
+fn write_edits() -> Result<(), String> {
+    let (sheltered, id) = shed()?;
+    let saved = |engine: &Engine| engine.save().map_err(|refusal| format!("{refusal:?}"));
+    let files = [
+        ("plant-shed.json", saved(&sheltered)?),
+        ("shed-id.txt", id.to_string()),
+        ("plant-limited.json", saved(&limited(plant()?)?)?),
+    ];
+
+    for (name, contents) in files {
+        std::fs::write(written(name), contents).map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
 }
 
 /// The year's runs through the engine, as the browser calls them. Each "after" row times the run
@@ -227,43 +305,74 @@ fn year_rows(clear: &Value, dull: &Value) -> Result<(), String> {
             |engine| ran(engine, &clear_run),
         )?,
     );
-    edit_rows(
+    shade_rows(&clear_run)?;
+    loss_rows(
         &clear_run,
-        (&parse(&cabled(clear, 30.0))?, &parse(&cabled(clear, 60.0))?),
+        [
+            (parse(&cabled(clear, 30.0))?, parse(&cabled(clear, 60.0))?),
+            (
+                parse(&given(clear, "soiling", json!(2.0)))?,
+                parse(&given(clear, "soiling", json!(3.0)))?,
+            ),
+        ],
     )
 }
 
-/// Each "after" row: the clear year after an answer to it and one edit, and a longer DC cable's
-/// year after a shorter one's.
-fn edit_rows(clear: &YearRun, (short, long): (&YearRun, &YearRun)) -> Result<(), String> {
+/// What a row's run follows: an engine as it stands before it.
+type Setup<'a> = dyn Fn() -> Result<Engine, String> + 'a;
+
+/// The clear year after an answer to it and one edit to what an input's modules see or how they
+/// are wired. Module 49 is on input 2, alone in its string; module 35 on input 1, which has two
+/// strings in parallel.
+fn shade_rows(clear: &YearRun) -> Result<(), String> {
     let kept = || after(plant()?, clear);
-    let moved = |id: u64, by: [f64; 2]| {
-        let step = json!({"op": "move", "ids": [id], "offset": by});
-        applied(kept()?, &step)
-    };
+    let moved =
+        |id: u64, by: [f64; 2]| applied(kept()?, &json!({"op": "move", "ids": [id], "offset": by}));
+    let unwired = |id: u64| applied(kept()?, &json!({"op": "unwire", "ids": [id]}));
+    let rows: [(&str, &Setup); 5] = [
+        ("year: after a module moved, input 2", &|| {
+            moved(49, [1.5, 0.0])
+        }),
+        ("year: after a module unwired, input 2", &|| unwired(49)),
+        ("year: after a module unwired, input 1", &|| unwired(35)),
+        ("year: after the shed moved, input 1", &|| shed_moved(clear)),
+        ("year: after the pole moved, both", &|| {
+            moved(18, [0.4, 0.0])
+        }),
+    ];
+
+    for (name, before) in rows {
+        row(name, timed(before, |engine| ran(engine, clear))?);
+    }
+    Ok(())
+}
+
+/// The clear year after an answer to it with nothing changed, or to it given another loss: each
+/// pair a run, then the same with that loss changed.
+fn loss_rows(clear: &YearRun, [cables, soiling]: [(YearRun, YearRun); 2]) -> Result<(), String> {
+    let kept = || after(plant()?, clear);
 
     row(
         "year: after nothing changed",
         timed(kept, |engine| ran(engine, clear))?,
     );
     row(
-        "year: after a module moved",
-        timed(|| moved(49, [1.5, 0.0]), |engine| ran(engine, clear))?,
-    );
-    row(
-        "year: after the pole moved",
-        timed(|| moved(18, [0.4, 0.0]), |engine| ran(engine, clear))?,
-    );
-    row(
-        "year: after a module unwired",
+        "year: after a DC cable changed",
         timed(
-            || applied(kept()?, &json!({"op": "unwire", "ids": [49]})),
-            |engine| ran(engine, clear),
+            || after(plant()?, &cables.0),
+            |engine| ran(engine, &cables.1),
         )?,
     );
     row(
-        "year: after a DC cable changed",
-        timed(|| after(plant()?, short), |engine| ran(engine, long))?,
+        "year: after soiling changed",
+        timed(
+            || after(plant()?, &soiling.0),
+            |engine| ran(engine, &soiling.1),
+        )?,
+    );
+    row(
+        "year: after the input limit changed",
+        timed(|| limited(kept()?), |engine| ran(engine, clear))?,
     );
     Ok(())
 }
@@ -351,6 +460,7 @@ fn main() -> Result<(), String> {
     for (name, run) in [("year-clear.json", &clear), ("year-overcast.json", &dull)] {
         std::fs::write(written(name), run.to_string()).map_err(|error| error.to_string())?;
     }
+    write_edits()?;
 
     println!("The year's run on the profile's plant, natively: {SAMPLES} samples, in ms.");
     println!("{:<36}{:>12}{:>12}", "", "median", "worst");
