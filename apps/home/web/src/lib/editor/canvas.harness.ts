@@ -141,3 +141,24 @@ export function keeping(): Store & { readonly kept: string[] } {
     },
   };
 }
+
+// Where the zones' overlays stand (ADR 35 *Zones*), by their boxes on the page.
+
+/** Whether the boxes of `a` and `b` overlap. */
+export function overlap(a: Element, b: Element): boolean {
+  const [x, y] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+
+  return x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
+}
+
+/** Whether `upper` stands wholly above `lower`. */
+export function above(upper: Element, lower: Element): boolean {
+  return upper.getBoundingClientRect().bottom <= lower.getBoundingClientRect().top;
+}
+
+/** The middle of `element`'s box, across and down the page. */
+export function middleOf(element: Element): [number, number] {
+  const { left, top, width, height } = element.getBoundingClientRect();
+
+  return [left + width / 2, top + height / 2];
+}

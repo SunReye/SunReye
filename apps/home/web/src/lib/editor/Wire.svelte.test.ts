@@ -13,7 +13,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, realTimers, settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop, onPage } from "./canvas.harness.ts";
+import { keepOpening, onDesktop, onPage, above } from "./canvas.harness.ts";
 import { holdDown, press, releaseAt } from "./pointer.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET, microInverterTyped } from "./modules.harness.ts";
@@ -109,6 +109,8 @@ test("a drag across the row makes a string, which the bar names with its count a
   const bar = page.getByRole("toolbar", { name: "Verdrahten" });
 
   await expect.element(bar.getByRole("status")).toHaveTextContent("String 1 · 3 Module · 132 V");
+  // In the row above the view bar.
+  expect(above(bar.element(), page.getByRole("group", { name: "Ansicht" }).element())).toBe(true);
 
   await userEvent.click(bar.getByRole("button", { name: "Rückgängig" }));
 
@@ -187,6 +189,9 @@ test("the Strings level enters Wire, and the modules in no string are wired into
   const toolbar = page.getByRole("toolbar", { name: "Verdrahten" });
 
   await expect.element(toolbar.getByRole("status")).toHaveTextContent("3 Module ausgewählt");
+  expect(above(toolbar.element(), page.getByRole("group", { name: "Ansicht" }).element())).toBe(
+    true,
+  );
 
   await userEvent.click(toolbar.getByRole("button", { name: "In neuen String" }));
 
