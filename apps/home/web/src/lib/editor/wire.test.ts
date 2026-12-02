@@ -5,7 +5,7 @@
 // undo step. A press anywhere else navigates. Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import { aimedAt, clickAt, key, named } from "./editor.harness.ts";
+import { aimedAt, clickAt, doubleClickAt, key, named } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
 import { microInverterTyped } from "./modules.harness.ts";
 import { MIDDLES, modulesOf, onSouth, wiring } from "./wire.harness.ts";
@@ -225,7 +225,7 @@ test("a roof view opened on the Modules level stays as the Strings level enters 
   const { editor } = wiring();
 
   editor.act("level.modules");
-  clickAt(editor, onSouth([8, 6.5]));
+  doubleClickAt(editor, onSouth([8, 6.5]));
 
   expect(Object.values(editor.view.cameras).map(({ kind }) => kind)).toEqual(["roof"]);
 
