@@ -15,6 +15,7 @@
   import { problemText } from "../i18n/problems.ts";
   import SiteAction from "../site/SiteAction.svelte";
   import { m } from "../paraglide/messages.js";
+  import { FollowedAerial } from "./aerial.svelte.ts";
   import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
   import { CLOCK, loaded } from "./loaded.ts";
   import { Followed } from "./typical-year.ts";
@@ -39,6 +40,11 @@
 
   const run = $derived(ertrag !== undefined && "run" in ertrag ? ertrag.run : undefined);
   const note = $derived(ertrag !== undefined && "note" in ertrag ? ertrag.note : undefined);
+
+  /** The image the site context holds, and where the site stands. */
+  // svelte-ignore state_referenced_locally
+  const aerial = new FollowedAerial(core);
+
   const mapNote = $derived(ertrag !== undefined && "map" in ertrag ? ertrag.map : undefined);
 </script>
 
@@ -64,9 +70,11 @@
     levels={HOME_LEVELS}
     document={stored}
     refusal={problemText}
+    aerial={aerial.current}
+    onhere={aerial.here}
   >
     {#snippet surroundings()}
-      <SiteAction {core} />
+      <SiteAction {core} status={aerial.status} />
     {/snippet}
   </Editor>
 {/await}

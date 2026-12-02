@@ -1146,5 +1146,17 @@
   "explore_view_updated": "Ansicht aktualisiert.",
   "explore_view_renamed": "Ansicht umbenannt.",
   "explore_view_deleted": "Ansicht gelöscht.",
-  "api_reference": "API-Referenz"
+  "api_reference": "API-Referenz",
+  "problem_site_busy": "Die Umgebung wird bereits geladen.",
+  "problem_site_not_opted_in": "Öffentliche Umgebungsdaten sind aus.",
+  "problem_site_none": "Es wurde noch kein Luftbild geladen.",
+  "site_loading": "Luftbild wird geladen …",
+  "site_failed": "Die Umgebung konnte nicht geladen werden: {reason}. Nichts wurde geändert.",
+  "site_reason_network": "der Dienst des Landes ist nicht erreichbar",
+  "site_reason_service": "der Dienst hat mit einem Fehler geantwortet",
+  "site_reason_malformed": "die Antwort des Dienstes ist nicht lesbar",
+  "site_reason_size": "das Bild hat die falsche Größe",
+  "site_reason_blank": "der Dienst hat für diese Position kein Bild",
+  "site_reason_storage": "das Bild konnte nicht gespeichert werden",
+  "site_here_failed": "Die Umgebung konnte nicht verschoben werden: {reason}."
 }

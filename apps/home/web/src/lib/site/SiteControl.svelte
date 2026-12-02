@@ -1,4 +1,4 @@
-<!-- The site button for an admin, and the dialog it opens; it keeps what the core last said. -->
+<!-- The site button for an admin, and the dialog it opens; the status is the core's say. -->
 <script lang="ts">
   import { Button } from "@sunreye/ui/button";
   import { ResponsiveSheet } from "@sunreye/builder/controls";
@@ -7,13 +7,21 @@
   import { m } from "../paraglide/messages.js";
   import SiteForm from "./SiteForm.svelte";
 
-  let { core, site: first }: { core: Core; site: Site } = $props();
-
-  // The core's answer to each opt-in and opt-out owns it after.
-  // svelte-ignore state_referenced_locally
-  let site = $state.raw(first);
+  let { core, site, onchange }: { core: Core; site: Site; onchange: (site: Site) => void } =
+    $props();
 
   let open = $state(false);
+
+  /** Whether a load ran when the status was last looked at: its end closes the dialog. */
+  let ran = false;
+
+  $effect(() => {
+    const running = site.load.state === "running";
+
+    if (ran && !running && site.load.state === "idle") open = false;
+
+    ran = running;
+  });
 </script>
 
 <Button variant="outline" class="self-start" onclick={() => (open = true)}>
@@ -26,8 +34,10 @@
       {core}
       {site}
       onchange={(next) => {
-        site = next;
-        open = false;
+        onchange(next);
+
+        // A load that started shows its progress here; any other answer is the end of it.
+        if (next.load.state !== "running") open = false;
       }}
     />
   {/if}

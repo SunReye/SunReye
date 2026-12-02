@@ -1146,5 +1146,17 @@
   "explore_view_updated": "View updated.",
   "explore_view_renamed": "View renamed.",
   "explore_view_deleted": "View deleted.",
-  "api_reference": "API reference"
+  "api_reference": "API reference",
+  "problem_site_busy": "A site load is already running.",
+  "problem_site_not_opted_in": "Public site data is off.",
+  "problem_site_none": "No aerial image has been loaded.",
+  "site_loading": "Loading the aerial image…",
+  "site_failed": "The site could not be loaded: {reason}. Nothing was changed.",
+  "site_reason_network": "the state's service could not be reached",
+  "site_reason_service": "the service answered with an error",
+  "site_reason_malformed": "the service's answer could not be read",
+  "site_reason_size": "the image has the wrong size",
+  "site_reason_blank": "the service has no image for this position",
+  "site_reason_storage": "the image could not be stored",
+  "site_here_failed": "The site could not be moved: {reason}."
 }
