@@ -246,6 +246,29 @@ impl Diode {
     /// the bypass diode holds it.
     #[must_use]
     pub fn voltage_and_slope(&self, current: f64) -> (f64, f64) {
+        let (voltage, slope, _) = self.unheld(current);
+        if voltage > -BYPASS_DROP {
+            (voltage, slope)
+        } else {
+            (-BYPASS_DROP, 0.0)
+        }
+    }
+
+    /// The voltage at `current` and its first two derivatives by the current, the bypass diode
+    /// holding it flat.
+    #[must_use]
+    pub fn bends(&self, current: f64) -> (f64, f64, f64) {
+        let bends = self.unheld(current);
+        if bends.0 > -BYPASS_DROP {
+            bends
+        } else {
+            (-BYPASS_DROP, 0.0, 0.0)
+        }
+    }
+
+    /// The voltage at `current` and its first two derivatives by the current, before the bypass
+    /// diode holds it: dV/dI = −Rs − Rsh / (1 + ω) and d²V/dI² = −Rsh² ω / (a (1 + ω)³).
+    fn unheld(&self, current: f64) -> (f64, f64, f64) {
         let c = self.shunt_over_ideality * (self.photocurrent + self.saturation_current - current);
         let (w, log) = omega(self.log_term + c);
         let across = if w > 1.0 {
@@ -253,15 +276,60 @@ impl Diode {
         } else {
             self.ideality * (c - w)
         };
-        let voltage = across - current * self.series_resistance;
-        if voltage > -BYPASS_DROP {
-            (
-                voltage,
-                -self.series_resistance - self.shunt_resistance / (1.0 + w),
-            )
-        } else {
-            (-BYPASS_DROP, 0.0)
+        let above = 1.0 + w;
+        (
+            across - current * self.series_resistance,
+            -self.series_resistance - self.shunt_resistance / above,
+            -self.shunt_resistance * self.shunt_over_ideality * w / (above * above * above),
+        )
+    }
+
+    /// The current at its own maximum power, by Newton's method on the power's slope, the
+    /// voltage plus the current times its slope, which falls from the open circuit to the
+    /// photocurrent: to the double.
+    #[must_use]
+    pub fn peak(&self) -> f64 {
+        let slope = |i: f64| {
+            let (voltage, dv, d2v) = self.unheld(i);
+            (voltage + i * dv, 2.0 * dv + i * d2v)
+        };
+        let (mut low, mut high) = (0.0, self.photocurrent);
+        let mut i = 0.9 * high;
+        for _ in 0..100 {
+            let (value, falling) = slope(i);
+            if value > 0.0 {
+                low = i;
+            } else {
+                high = i;
+            }
+            let step = i - value / falling;
+            let next = if step > low && step < high {
+                step
+            } else {
+                f64::midpoint(low, high)
+            };
+            if (next - i).abs() <= 1e-15 * high || high - low <= 1e-15 * self.photocurrent {
+                return next;
+            }
+            i = next;
         }
+        i
+    }
+
+    /// The current past its photocurrent at which its voltage falls to the bypass diode's
+    /// drop, where the bypass diode takes over, by Newton's method: where its curve bends hard.
+    #[must_use]
+    pub fn bypassed(&self) -> f64 {
+        let mut i = self.photocurrent;
+        for _ in 0..50 {
+            let (voltage, slope, _) = self.unheld(i);
+            let next = i - (voltage + BYPASS_DROP) / slope;
+            if !next.is_finite() || (next - i).abs() <= 1e-14 * i.abs().max(1.0) {
+                break;
+            }
+            i = next;
+        }
+        i
     }
 
     /// The same by Newton's method on the current balance: what the closed form is held to.

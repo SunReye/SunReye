@@ -26,6 +26,8 @@ By UTC month, in %:
 
 Without shade the crate matches pvlib's chain. With shade a year agrees within 0.03 % and every month within 0.04 %. With the beam's shade traced at every hour's own sun (`traced_every_hour_a_shaded_plants_months_match_pvlib`, as the solar forecast runs) the months are the same.
 
+Since #1008 the operating point is read off each string's solved points and climbed on its exact curve (ADR 17, amended): the figures above are the exact search's to the printed digit.
+
 ## The plants
 
 All at Berlin (52.52° N, 13.38° E), one MPPT input each, of the crate's test module (Vmp 34 V, Imp 11.76 A, Voc 41 V, Isc 12.5 A, 1.134 × 1.722 m, three bypass diodes), with no string loss.

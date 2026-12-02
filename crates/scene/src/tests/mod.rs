@@ -37,6 +37,7 @@ mod ground_equipment;
 mod ground_free;
 mod ground_racks;
 mod ground_surfaces;
+mod half_hours;
 mod held;
 mod import_building;
 mod insert_point;

@@ -5,7 +5,7 @@
 use std::f64::consts::TAU;
 
 use crate::{
-    Location, TypicalRefused, Weather, cautious, clear_weather, quarter_hours, typical_year,
+    Location, TypicalRefused, Weather, cautious, clear_weather, split_hours, typical_year,
 };
 
 const BERLIN: Location = Location {
@@ -254,7 +254,7 @@ fn close(a: f64, b: f64) -> bool {
 fn a_clear_days_hourly_means_split_back_into_its_quarter_hours() {
     let day = june_day();
 
-    let split = quarter_hours(&hourly(&day), BERLIN);
+    let split = split_hours(&hourly(&day), BERLIN, 4);
 
     assert_eq!(split.len(), 96);
     for (ours, clear) in split.iter().zip(&day) {
@@ -281,7 +281,7 @@ fn a_cloudy_hour_keeps_its_energy_and_the_clear_skys_shape() {
         wind: None,
     };
 
-    let split = quarter_hours(&[hour], BERLIN);
+    let split = split_hours(&[hour], BERLIN, 4);
 
     let stamps: Vec<i64> = split.iter().map(|w| w.unix).collect();
     assert_eq!(
@@ -299,6 +299,34 @@ fn a_cloudy_hour_keeps_its_energy_and_the_clear_skys_shape() {
 }
 
 #[test]
+fn a_cloudy_hour_splits_into_two_half_hours_that_keep_its_energy() {
+    let noonish = midnight(2026, 6, 21) + 10 * 3600 + 1800;
+    let hour = Weather {
+        unix: noonish,
+        ghi: 300.0,
+        dni: 80.0,
+        dhi: 240.0,
+        temperature: 14.0,
+        wind: Some(2.0),
+    };
+
+    let split = split_hours(&[hour], BERLIN, 2);
+
+    let stamps: Vec<i64> = split.iter().map(|w| w.unix).collect();
+    assert_eq!(stamps, [noonish - 900, noonish + 900]);
+    let mean = |f: fn(&Weather) -> f64| split.iter().map(f).sum::<f64>() / 2.0;
+    assert!(close(mean(|w| w.ghi), 300.0));
+    assert!(close(mean(|w| w.dni), 80.0));
+    assert!(close(mean(|w| w.dhi), 240.0));
+    assert!(split[0].ghi < split[1].ghi, "morning: rising");
+    assert!(
+        split
+            .iter()
+            .all(|w| close(w.temperature, 14.0) && w.wind.is_some_and(|v| close(v, 2.0)))
+    );
+}
+
+#[test]
 fn a_sunrise_hour_puts_its_light_where_the_sun_is_up() {
     // Berlin's sun rises near 02:43 UTC on 21 June: the hour from 02:00 has its first two
     // quarters dark.
@@ -311,7 +339,7 @@ fn a_sunrise_hour_puts_its_light_where_the_sun_is_up() {
         wind: None,
     };
 
-    let split = quarter_hours(&[hour], BERLIN);
+    let split = split_hours(&[hour], BERLIN, 4);
 
     let ghi: Vec<f64> = split.iter().map(|w| w.ghi).collect();
     assert_eq!(&ghi[..2], [0.0, 0.0]);
@@ -330,7 +358,7 @@ fn twilight_with_no_clear_sky_in_the_hour_is_spread_evenly() {
         wind: None,
     };
 
-    let split = quarter_hours(&[hour], BERLIN);
+    let split = split_hours(&[hour], BERLIN, 4);
 
     let even = |a: f64, b: f64| (a - b).abs() < 1e-12;
     assert!(

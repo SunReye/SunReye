@@ -148,19 +148,22 @@ fn track(
     };
     let Some((tally, modules)) = tally else {
         let curve = alone.up(Some(kind), below, None);
-        let (point, _) = input.up(std::slice::from_ref(&curve), false);
-        return Tracked::from(point).power;
+        let operating = input.up(std::slice::from_ref(&curve), false);
+        return Tracked::from(operating.point).power;
     };
     let tallying = Tallying {
         stages: &mut tally.stages,
         modules: &mut *modules,
     };
     let curve = alone.up(Some(kind), below, Some(tallying));
-    let (point, free) = input.up(std::slice::from_ref(&curve), true);
+    let operating = input.up(std::slice::from_ref(&curve), true);
+    let free = operating.free;
     tally.free += free.power;
-    curve.split((free.voltage, free.power), modules, |m| &mut m.free);
-    let tracked = Tracked::from(point);
-    curve.split((tracked.voltage, tracked.power), modules, |m| &mut m.actual);
+    let at_free = operating.free_currents.first().copied().unwrap_or(0.0);
+    curve.split((at_free, free.power), modules, |m| &mut m.free);
+    let tracked = Tracked::from(operating.point);
+    let at = operating.currents.first().copied().unwrap_or(0.0);
+    curve.split((at, tracked.power), modules, |m| &mut m.actual);
     tracked.power
 }
 

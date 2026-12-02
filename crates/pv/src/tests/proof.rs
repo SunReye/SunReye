@@ -9,7 +9,7 @@ use super::rig::{
     Rig, RigInput, RigInverter, RigModule, RigString, RigViews, estimate_of, estimate_under, plan,
     year,
 };
-use crate::{Energy, Location, MpptLimits, Occluder, Place, Plane, Point, Weather};
+use crate::{Energy, Location, MpptLimits, Occluder, Place, Plane, Point, Weather, split_hours};
 
 const BERLIN: Location = Location {
     latitude: 52.52,
@@ -261,6 +261,42 @@ fn two_orientations_on_one_input_match_pvlib_over_a_year() {
 #[test]
 fn a_rack_fields_year_matches_pvlib() {
     check("rack_field", &weather());
+}
+
+/// How near the rack field's year at half hours stays to the same hours at quarter hours (ADR 17,
+/// amended for #1008), and its worst month: measured 0.006 % and 0.23 %.
+const HALF_YEAR: f64 = 0.001;
+const HALF_MONTH: f64 = 0.005;
+
+#[test]
+#[expect(
+    clippy::print_stdout,
+    reason = "the measured bounds ADR 17 quotes, with --nocapture"
+)]
+fn half_hours_keep_a_rack_fields_year_near_its_quarter_hours() {
+    let hourly = weather();
+    let at = |parts: u8| {
+        let split = split_hours(&hourly, BERLIN, parts);
+        year(&rack_field(), &split, HOUR / i64::from(parts)).inverters[0].inputs[0].energy
+    };
+
+    let (half, quarter) = (at(2), at(4));
+
+    let off = |h: f64, q: f64| h / q - 1.0;
+    let worst = half
+        .months
+        .iter()
+        .zip(quarter.months)
+        .map(|(&h, q)| off(h, q).abs())
+        .fold(0.0, f64::max);
+    let year = off(half.total, quarter.total);
+    println!(
+        "rack_field half against quarter hours: year {:+.4} %, worst month {:.4} %",
+        100.0 * year,
+        100.0 * worst
+    );
+    assert!(year.abs() <= HALF_YEAR, "year: {:+.4} %", 100.0 * year);
+    assert!(worst <= HALF_MONTH, "worst month: {:.4} %", 100.0 * worst);
 }
 
 /// Each substring's view of the sky averaged over it, as pvlib has it: beside the wall the 2D

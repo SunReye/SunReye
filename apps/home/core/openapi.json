@@ -1422,6 +1422,72 @@
         ],
         "type": "object"
       },
+      "HalfHours": {
+        "description": "A typical year at half hours: the scene's `Steps` (ADR 37), so the browser hands it to a\nyear's run as it is.",
+        "properties": {
+          "dhi": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "dni": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "ghi": {
+            "description": "W/m².",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "start": {
+            "description": "Seconds since 1970, UTC: 2001's first half hour's middle.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "step": {
+            "description": "Seconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "temperature": {
+            "description": "°C.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "wind": {
+            "description": "m/s, each null where unknown.",
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "step",
+          "ghi",
+          "dni",
+          "dhi",
+          "temperature",
+          "wind"
+        ],
+        "type": "object"
+      },
       "History": {
         "description": "Time-weighted means of one series over a range, at the tier the server picked.",
         "properties": {
@@ -2869,72 +2935,6 @@
         ],
         "type": "object"
       },
-      "QuarterHours": {
-        "description": "A typical year at quarter hours: the scene's `Steps` (ADR 37), so the browser hands it to a\nyear's run as it is.",
-        "properties": {
-          "dhi": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
-          "dni": {
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
-          "ghi": {
-            "description": "W/m².",
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
-          "start": {
-            "description": "Seconds since 1970, UTC: 2001's first quarter hour's middle.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "step": {
-            "description": "Seconds.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "temperature": {
-            "description": "°C.",
-            "items": {
-              "format": "double",
-              "type": "number"
-            },
-            "type": "array"
-          },
-          "wind": {
-            "description": "m/s, each null where unknown.",
-            "items": {
-              "format": "double",
-              "type": [
-                "number",
-                "null"
-              ]
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "start",
-          "step",
-          "ghi",
-          "dni",
-          "dhi",
-          "temperature",
-          "wind"
-        ],
-        "type": "object"
-      },
       "Reach": {
         "description": "How the core reaches an endpoint, without its secrets.",
         "properties": {
@@ -3877,7 +3877,7 @@
             "type": "array"
           },
           "weather": {
-            "$ref": "#/components/schemas/QuarterHours"
+            "$ref": "#/components/schemas/HalfHours"
           }
         },
         "required": [
@@ -6719,7 +6719,7 @@
             }
           }
         },
-        "summary": "The plant's rounded location's typical year at quarter hours (ADR 17), made once per location\nand kept. Without a location, `location.none`; while it is made, `typical-year.pending`; with\nfewer than twenty whole years in the archive, `typical-year.archive`."
+        "summary": "The plant's rounded location's typical year at half hours (ADR 17), made once per location\nand kept. Without a location, `location.none`; while it is made, `typical-year.pending`; with\nfewer than twenty whole years in the archive, `typical-year.archive`."
       }
     },
     "/api/v1/viewers": {

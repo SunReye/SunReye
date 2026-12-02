@@ -6,8 +6,8 @@ import { expect, test } from "bun:test";
 import { asking, ertragOf, type Ertrag } from "./typical-year.ts";
 
 const WEATHER = {
-  start: 978_307_650,
-  step: 900,
+  start: 978_308_100,
+  step: 1800,
   ghi: [0, 120],
   dni: [0, 300],
   dhi: [0, 40],

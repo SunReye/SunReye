@@ -88,39 +88,54 @@ pub fn typical_year(years: &[Vec<Weather>], step: i64) -> Result<Typical, Typica
     Ok(Typical { weather, sources })
 }
 
-/// Each hourly mean of `hourly`, stamped at its hour's middle, as four quarter hours stamped at
-/// theirs (ADR 17).
+/// Seconds in an hour.
+const HOUR: i64 = 3600;
+
+/// Each hourly mean of `hourly`, stamped at its hour's middle, as `parts` equal steps stamped at
+/// theirs (ADR 17): two half hours for a year's run, four quarter hours to bound them.
 ///
 /// Global, direct normal and diffuse irradiance each follow their clear-sky shape over `location`
-/// across the hour, and the four quarters' mean is the hour's, so the hour's energy is kept. An
-/// hour whose clear sky is dark throughout is spread evenly. Temperature and wind are held.
+/// across the hour, and the steps' mean is the hour's, so the hour's energy is kept. An hour
+/// whose clear sky is dark throughout is spread evenly. Temperature and wind are held.
 #[must_use]
-pub fn quarter_hours(hourly: &[Weather], location: Location) -> Vec<Weather> {
-    let mut quarters = Vec::with_capacity(hourly.len() * 4);
+pub fn split_hours(hourly: &[Weather], location: Location, parts: u8) -> Vec<Weather> {
+    let count = usize::from(parts.max(1));
+    let step = HOUR / i64::from(parts.max(1));
+    let mut steps = Vec::with_capacity(hourly.len() * count);
     for hour in hourly {
-        let stamps = [-1350, -450, 450, 1350].map(|offset| hour.unix + offset);
-        let clear = stamps.map(|unix| {
-            let sky = clear_sky(
-                sun_position(unix, location),
-                day_of_year(unix.div_euclid(SECONDS_PER_DAY)),
-            );
-            [sky.ghi.max(0.0), sky.dni.max(0.0), sky.dhi.max(0.0)]
-        });
+        let stamps: Vec<i64> = (0..i64::from(parts.max(1)))
+            .map(|k| hour.unix - HOUR / 2 + step / 2 + k * step)
+            .collect();
+        let clear: Vec<[f64; 3]> = stamps
+            .iter()
+            .map(|&unix| {
+                let sky = clear_sky(
+                    sun_position(unix, location),
+                    day_of_year(unix.div_euclid(SECONDS_PER_DAY)),
+                );
+                [sky.ghi.max(0.0), sky.dni.max(0.0), sky.dhi.max(0.0)]
+            })
+            .collect();
         let means = [hour.ghi, hour.dni, hour.dhi];
-        let shares: [[f64; 4]; 3] = std::array::from_fn(|k| {
-            let shape = clear.map(|c| c.get(k).copied().unwrap_or(0.0));
+        #[expect(clippy::cast_precision_loss, reason = "a handful of steps")]
+        let many = count as f64;
+        let shares: [Vec<f64>; 3] = std::array::from_fn(|k| {
+            let shape: Vec<f64> = clear
+                .iter()
+                .map(|c| c.get(k).copied().unwrap_or(0.0))
+                .collect();
             let sum: f64 = shape.iter().sum();
             let mean = means.get(k).copied().unwrap_or(0.0);
             if sum > 0.0 {
-                shape.map(|c| 4.0 * mean * c / sum)
+                shape.iter().map(|c| many * mean * c / sum).collect()
             } else {
-                [mean; 4]
+                vec![mean; count]
             }
         });
         let [ghi, dni, dhi] = shares;
         for (q, unix) in stamps.into_iter().enumerate() {
-            let at = |of: &[f64; 4]| of.get(q).copied().unwrap_or(0.0);
-            quarters.push(Weather {
+            let at = |of: &[f64]| of.get(q).copied().unwrap_or(0.0);
+            steps.push(Weather {
                 unix,
                 ghi: at(&ghi),
                 dni: at(&dni),
@@ -129,7 +144,7 @@ pub fn quarter_hours(hourly: &[Weather], location: Location) -> Vec<Weather> {
             });
         }
     }
-    quarters
+    steps
 }
 
 /// The UTC year `samples` cover whole at `step`, in order.

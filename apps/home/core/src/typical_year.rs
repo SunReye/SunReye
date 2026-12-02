@@ -1,6 +1,6 @@
 //! The rounded location's typical year (ADR 17, ADR 37), served to the admin alone.
 //!
-//! Made once per location from the archive's last twenty whole UTC years and split into quarter
+//! Made once per location from the archive's last twenty whole UTC years and split into half
 //! hours, then kept; the browser runs a year's results on it and fetches no weather.
 //!
 //! The module owns the `typical_year` table.
@@ -14,7 +14,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use sunreye_pv::{FEWEST_YEARS, Weather, quarter_hours, typical_year};
+use sunreye_pv::{FEWEST_YEARS, Weather, split_hours, typical_year};
 use tokio::sync::watch;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -39,7 +39,8 @@ const SHORT: Problem = Problem {
 };
 /// The archive's hourly years, from which the months are picked at the hour (ADR 17).
 const HOUR: i64 = 3600;
-const QUARTER: i64 = 900;
+/// A year's run takes the typical year at half hours (ADR 17, amended for #1008).
+const HALF: i64 = 1800;
 /// How many years back the newest twenty whole ones are sought: the last may not be settled.
 const CANDIDATES: i16 = 25;
 /// How often a year is asked before the make fails and waits.
@@ -47,12 +48,12 @@ const ATTEMPTS: usize = 3;
 const BACKOFF: Duration = Duration::from_secs(60);
 const LONGEST: Duration = Duration::from_secs(3600);
 
-/// A typical year at quarter hours: the scene's `Steps` (ADR 37), so the browser hands it to a
+/// A typical year at half hours: the scene's `Steps` (ADR 37), so the browser hands it to a
 /// year's run as it is.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct QuarterHours {
-    /// Seconds since 1970, UTC: 2001's first quarter hour's middle.
+pub struct HalfHours {
+    /// Seconds since 1970, UTC: 2001's first half hour's middle.
     pub start: i64,
     /// Seconds.
     pub step: i64,
@@ -75,7 +76,7 @@ pub struct TypicalYear {
     pub longitude: f64,
     /// The past year each month, January first, comes from.
     pub sources: Vec<i64>,
-    pub weather: QuarterHours,
+    pub weather: HalfHours,
 }
 
 /// What is kept for a location.
@@ -219,7 +220,9 @@ impl TypicalYears {
                 .optional()
             })
             .await?;
-        Ok(text.and_then(|text| serde_json::from_str(&text).ok()))
+        // A year kept at another step, as at quarter hours before #1008, is made again.
+        let year = text.and_then(|text| serde_json::from_str::<TypicalYear>(&text).ok());
+        Ok(year.filter(|year| year.weather.step == HALF))
     }
 }
 
@@ -282,44 +285,45 @@ fn whole(samples: &[Weather], year: i16) -> bool {
             .all(|(sample, k)| sample.unix == start + HOUR / 2 + k * HOUR)
 }
 
-/// The typical year of `years` at `at`, at quarter hours.
+/// The typical year of `years` at `at`, at half hours.
 fn typical(years: &[Vec<Weather>], at: Location) -> Result<TypicalYear, Error> {
     let picked = typical_year(years, HOUR).map_err(|_| Error::Format)?;
-    let quarters = quarter_hours(
+    let halves = split_hours(
         &picked.weather,
         sunreye_pv::Location {
             latitude: at.latitude,
             longitude: at.longitude,
         },
+        2,
     );
-    let start = quarters.first().map_or(0, |first| first.unix);
-    let even = quarters
+    let start = halves.first().map_or(0, |first| first.unix);
+    let even = halves
         .iter()
         .zip(0..)
-        .all(|(quarter, k)| quarter.unix == start + k * QUARTER);
+        .all(|(half, k)| half.unix == start + k * HALF);
     if !even {
         return Err(Error::Format);
     }
-    let column = |of: fn(&Weather) -> f64| quarters.iter().map(of).collect();
+    let column = |of: fn(&Weather) -> f64| halves.iter().map(of).collect();
     Ok(TypicalYear {
         latitude: at.latitude,
         longitude: at.longitude,
         sources: picked.sources.to_vec(),
-        weather: QuarterHours {
+        weather: HalfHours {
             start,
-            step: QUARTER,
+            step: HALF,
             ghi: column(|w| w.ghi),
             dni: column(|w| w.dni),
             dhi: column(|w| w.dhi),
             temperature: column(|w| w.temperature),
-            wind: quarters.iter().map(|w| w.wind).collect(),
+            wind: halves.iter().map(|w| w.wind).collect(),
         },
     })
 }
 
 type Served = State<(PlantLocation, TypicalYears)>;
 
-/// The plant's rounded location's typical year at quarter hours (ADR 17), made once per location
+/// The plant's rounded location's typical year at half hours (ADR 17), made once per location
 /// and kept. Without a location, `location.none`; while it is made, `typical-year.pending`; with
 /// fewer than twenty whole years in the archive, `typical-year.archive`.
 #[utoipa::path(get, path = "/api/v1/typical-year", responses(

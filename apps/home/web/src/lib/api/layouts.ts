@@ -15,7 +15,7 @@ export type ModuleCatalogue = components["schemas"]["ModuleCatalogue"];
 /** What the admin enters for a module type (ADR 17). */
 export type Datasheet = components["schemas"]["Datasheet"];
 
-/** The rounded location's typical year at quarter hours, the weather of a year's run (ADR 37). */
+/** The rounded location's typical year at half hours, the weather of a year's run (ADR 37). */
 export type TypicalYear = components["schemas"]["TypicalYear"];
 
 export interface Layouts extends CarBodies, PvModel, LayoutDocument {

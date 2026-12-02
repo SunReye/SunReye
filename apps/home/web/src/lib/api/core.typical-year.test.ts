@@ -10,8 +10,8 @@ const YEAR: TypicalYear = {
   longitude: 13.41,
   sources: [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021],
   weather: {
-    start: 978_307_650,
-    step: 900,
+    start: 978_308_100,
+    step: 1800,
     ghi: [0, 0],
     dni: [0, 0],
     dhi: [0, 0],

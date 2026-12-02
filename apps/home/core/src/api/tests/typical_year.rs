@@ -48,11 +48,11 @@ async fn the_admin_reads_the_typical_year_of_the_rounded_location_once_it_is_mad
     );
     assert_eq!(
         (&year["weather"]["start"], &year["weather"]["step"]),
-        (&json!(978_307_650), &json!(900))
+        (&json!(978_308_100), &json!(1800))
     );
     assert_eq!(
         year["weather"]["ghi"].as_array().map(Vec::len),
-        Some(365 * 96)
+        Some(365 * 48)
     );
 }
 
