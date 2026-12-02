@@ -574,5 +574,10 @@
   "editor_dormer_satteldachgaube": "Gable dormer",
   "editor_dormer_walmgaube": "Hipped dormer",
   "editor_dormer_flachdachgaube": "Flat-roof dormer",
-  "editor_dormer_zwerchhaus": "Wall dormer"
+  "editor_dormer_zwerchhaus": "Wall dormer",
+  "editor_wire_chip": "Does the string fit",
+  "editor_wire_chip_volts": "{volts} V of {max} V",
+  "editor_wire_chip_circuit": "{count} of {most} micro-inverters",
+  "editor_wire_unfit": "Did not fit, left in no string: {count}",
+  "editor_wire_unfit_micro_inverters": "Did not fit, left on no AC circuit: {count}"
 }

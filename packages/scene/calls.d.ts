@@ -32,6 +32,9 @@ import type {
   MapRun,
   Maps,
 } from "./engine.d.ts";
+import type { Fit, Fitting } from "./fit.d.ts";
+
+export type * from "./fit.d.ts";
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
  * call but `preview`, `commit`, `cancel`, `pick`, `nearby`, `elements` and `lines` is refused. */
@@ -71,6 +74,10 @@ export interface Engine {
   /** Where a tap in Lay row at `landing` would lay its module, by Lay row's own snap, and why it
    * would not fit there: the editor's ghost (ADR 31). It edits nothing and is no undo step. */
   landing(landing: Landing): Landed | Refused;
+  /** How many of the modules or micro-inverters a Wire drag crossed fit what they would be wired
+   * into, with their count, cold voltage and limit: the drag's chip (ADR 31). It edits nothing
+   * and is no undo step. */
+  fit(fitting: Fitting): Fit | Refused;
   /** Takes the profile limits of the inverters without a type by device id, which the host hands
    * at load (ADR 34), in place of those handed before. They are never saved. */
   hand(limits: Readonly<Record<number, ProfileLimits>>): void;

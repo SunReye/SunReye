@@ -574,5 +574,10 @@
   "editor_dormer_satteldachgaube": "Satteldachgaube",
   "editor_dormer_walmgaube": "Walmgaube",
   "editor_dormer_flachdachgaube": "Flachdachgaube",
-  "editor_dormer_zwerchhaus": "Zwerchhaus"
+  "editor_dormer_zwerchhaus": "Zwerchhaus",
+  "editor_wire_chip": "Passt der String",
+  "editor_wire_chip_volts": "{volts} V von {max} V",
+  "editor_wire_chip_circuit": "{count} von {most} Mikrowechselrichtern",
+  "editor_wire_unfit": "Passten nicht mehr, bleiben ohne String: {count}",
+  "editor_wire_unfit_micro_inverters": "Passten nicht mehr, bleiben ohne AC-Kreis: {count}"
 }

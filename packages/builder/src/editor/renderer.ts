@@ -29,6 +29,13 @@ export interface Aerials {
   readonly show: (drawn: boolean) => void;
 }
 
+/** A refusal's ids and the modules past a Wire drag's limit, and both together. */
+interface Reds {
+  readonly red: readonly Id[];
+  readonly past: readonly Id[];
+  readonly both: readonly Id[];
+}
+
 export class Renderer {
   readonly #stage: Stage;
   readonly #lens = new Lens();
@@ -48,6 +55,8 @@ export class Renderer {
   /** The time slider's sun the studio was last lit from. */
   #sun: NonNullable<Look["time"]>["sun"] | undefined;
   #line: Look["line"];
+  /** A refusal's ids and the modules a Wire drag crossed past the limit, red together. */
+  #reds: Reds = { red: NONE, past: NONE, both: NONE };
   readonly #parking: Parking;
 
   /** The frame asked for, until it is drawn. */
@@ -128,6 +137,17 @@ export class Renderer {
     this.#ask();
   }
 
+  /** What `look` draws red: a refusal's ids, and the modules past a Wire drag's limit (#1024);
+   * the same list while both are the same. */
+  #redOf({ red = NONE, pastLimit = NONE }: Look): readonly Id[] {
+    if (pastLimit.length === 0) return red;
+
+    if (red !== this.#reds.red || pastLimit !== this.#reds.past)
+      this.#reds = { red, past: pastLimit, both: [...red, ...pastLimit] };
+
+    return this.#reds.both;
+  }
+
   /** What is drawn over the model: the kept-free roof, the ghost, Wire's strings, the markers. */
   #mark(look: Look): void {
     this.#marks.shade(look.keptFree);
@@ -152,7 +172,7 @@ export class Renderer {
     this.#stage.aim(lens);
     this.#daylit(look.time?.sun);
     this.#marks.mapped(look.mapped === true);
-    this.#model.paint(look.red ?? NONE, look.face, look.hidden ?? NONE);
+    this.#model.paint(this.#redOf(look), look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#model.modules.select(look.outline?.selected ?? NONE);
     this.#mark(look);
