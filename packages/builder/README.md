@@ -130,6 +130,13 @@ The scene's settings a settings screen offers. Loads no three.js.
 - `frameLimit`, `FRAME_LIMITS`, `FrameLimit`.
 - `focusEffects`, `weatherEffects`.
 
+## `@sunreye/builder/reading`
+
+The one pointer reading of a chart (ADR 21 *Chart reading*), shared by Home's charts and the builder's own. Loads no three.js.
+
+- `ChartReader`, `Readable`, `Move`: the reader a chart runs on: the point under a finger, the pointer or the arrow keys, held after a press inside a sheet.
+- `markSheet`, `sheetContext`: a sheet marks itself so the charts inside it read a held finger; `sheetContext` gives a part rendered without one that context.
+
 ## `@sunreye/builder/controls`
 
 The parts with words of their own that screens share with the builder. Loads no three.js.
