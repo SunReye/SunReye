@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sunreye_profile::{RoleKind, Unit};
 use tokio::sync::watch;
 
+mod bench;
 mod shaded;
 
 use super::SolarForecast;
