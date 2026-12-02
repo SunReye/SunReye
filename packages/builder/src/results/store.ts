@@ -42,9 +42,20 @@ export class Layers {
   }
 }
 
-/** A short hash of the engine's WASM bytes: its build, as the layers' keys carry it. */
-export async function buildOf(wasm: Uint8Array<ArrayBuffer>): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", wasm));
+/** A 32-bit FNV-1a of `bytes` from `basis`. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the bytes are only read.
+function fnv(bytes: Uint8Array, basis: number): string {
+  let hash = basis;
 
-  return [...digest.subarray(0, 8)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01_00_01_93);
+
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+/** A short hash of the engine's WASM bytes: its build, as the layers' keys carry it. Not
+ * `crypto.subtle`, which a browser withholds from a plain-http address such as Home's on the LAN:
+ * the key names a cache, it guards nothing. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the bytes are only read.
+export function buildOf(wasm: Uint8Array): string {
+  return fnv(wasm, 0x81_1c_9d_c5) + fnv(wasm, 0x05_0c_5d_1f);
 }

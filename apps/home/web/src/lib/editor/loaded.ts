@@ -29,7 +29,7 @@ export const CLOCK = browserTimers;
  * layers IndexedDB keeps under the artifact's bytes, where it has IndexedDB. */
 async function resultsOf(module: WebAssembly.Module, bytes: Uint8Array<ArrayBuffer>) {
   const kept = await indexedStore();
-  const layers = kept && new Layers(kept, await buildOf(bytes));
+  const layers = kept && new Layers(kept, buildOf(bytes));
 
   return {
     module,

@@ -16,14 +16,29 @@ test("a browser without IndexedDB has no store, so the page runs as with nothing
   expect(await indexedStore()).toBeUndefined();
 });
 
-test("a build is named by its WASM's bytes alone", async () => {
+test("a build is named by its WASM's bytes alone", () => {
   const wasm = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
 
-  expect(await buildOf(wasm)).toBe(await buildOf(wasm.slice()));
-  expect(await buildOf(wasm)).not.toBe(
-    await buildOf(new Uint8Array([0, 97, 115, 109, 2, 0, 0, 0])),
-  );
-  expect(await buildOf(wasm)).toMatch(/^[\da-f]{16}$/u);
+  expect(buildOf(wasm)).toBe(buildOf(wasm.slice()));
+  expect(buildOf(wasm)).not.toBe(buildOf(new Uint8Array([0, 97, 115, 109, 2, 0, 0, 0])));
+  expect(buildOf(wasm)).toMatch(/^[\da-f]{16}$/u);
+});
+
+test("a page on a plain-http address, where the browser gives no crypto.subtle, still names its build", () => {
+  const wasm = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+  const named = buildOf(wasm);
+  const real = globalThis.crypto;
+
+  Object.defineProperty(globalThis, "crypto", {
+    configurable: true,
+    value: { getRandomValues: real.getRandomValues.bind(real) },
+  });
+
+  try {
+    expect(buildOf(wasm)).toBe(named);
+  } finally {
+    Object.defineProperty(globalThis, "crypto", { configurable: true, value: real });
+  }
 });
 
 test("an unchanged plant opens on what the session before kept, computing nothing afresh", async () => {
