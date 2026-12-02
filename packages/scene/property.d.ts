@@ -111,9 +111,13 @@ export type Property =
       readonly value: number;
     }
   | {
-      /** A rack field's rows, single or in pairs back to back (ADR 35 *Racks*). */
+      /** A rack field's rows, single or in pairs back to back (ADR 35 *Racks*). Switching them
+       * sets the tilt (10° back to back, else 15°) and the spacing (a pair's depth and 30 cm, else
+       * the usual); a `tilt` or `spacing` sent here wins. */
       readonly property: "backToBack";
       readonly value?: boolean;
+      readonly tilt?: number;
+      readonly spacing?: number;
     }
   | {
       /** A rack field's places left out, each `[row, column]`; every other place holds a module,

@@ -441,7 +441,11 @@ fn a_back_to_back_pair_shades_neither_side_and_each_face_lies_where_pv_samples_i
     // modules each, 14 to 16 facing west and 17 to 19 east (#988).
     let mut engine = grounded(&json!({"spacing": 3.5, "width": 3.5}));
 
-    apply(&mut engine, &set(13, "backToBack", &json!(true))).unwrap();
+    let mut pairs = set(13, "backToBack", &json!(true));
+
+    pairs["tilt"] = json!(15.0);
+    pairs["spacing"] = json!(3.5);
+    apply(&mut engine, &pairs).unwrap();
 
     strung(&mut engine, &[14, 15, 16]);
     strung(&mut engine, &[17, 18, 19]);

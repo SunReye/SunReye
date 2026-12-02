@@ -197,7 +197,7 @@ test("in Select Save with a building moved onto a ground rack asks the store not
   });
   expect(misplaced).toEqual([{ on: RACKED.rack, rackField: true, number: 1, modules: 8 }]);
   expect(editor.view.selection).toEqual([RACKED.rack]);
-  expect(unkept && unkeptWords(unkept, misplaced, String, "de")).toContain("Gestellfeld 1");
+  expect(unkept && unkeptWords(unkept, misplaced, String, "de")).toContain("Aufständerung 1");
 });
 
 test("in Select the Surroundings level lists a ground rack field, a row picking it", () => {

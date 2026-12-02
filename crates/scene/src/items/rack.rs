@@ -16,6 +16,12 @@ use crate::{Code, Id};
 /// The usual tilt, in degrees.
 pub const TILT: f64 = 15.0;
 
+/// The tilt a rack field takes back to back, in degrees (ADR 35).
+pub const PAIRED_TILT: f64 = 10.0;
+
+/// Metres kept between two pairs of rows to walk through, beyond their depth.
+const MAINTENANCE: f64 = 0.3;
+
 /// The usual rectangle, in modules: columns along a row, and rows.
 const USUAL: [usize; 2] = [4, 2];
 
@@ -96,9 +102,8 @@ impl Stance {
 /// centimetre above. Its modules are none yet.
 pub fn usual(module_type: Id, datasheet: &Datasheet, orientation: Orientation, tilt: f64) -> Rack {
     let stance = Stance::of(datasheet, orientation, tilt);
-    let above = |metres: f64| ((metres * 100.0) - TOLERANCE).ceil() / 100.0;
     let [columns, rows] = USUAL.map(|count| f64::from(u32::try_from(count).unwrap_or(1)));
-    let spacing = above(2.0f64.mul_add(stance.rise, stance.depth));
+    let spacing = spaced(stance, false);
 
     Rack {
         width: above(columns.mul_add(stance.across, (columns - 1.0) * GAP)),
@@ -111,6 +116,21 @@ pub fn usual(module_type: Id, datasheet: &Datasheet, orientation: Orientation, t
         back_to_back: false,
         modules: Vec::new(),
     }
+}
+
+/// `metres` to the centimetre above.
+fn above(metres: f64) -> f64 {
+    ((metres * 100.0) - TOLERANCE).ceil() / 100.0
+}
+
+/// The usual spacing of rows of modules standing `stance`: single rows' depth and twice their
+/// rise apart; back to back, a pair's depth and a maintenance gap. To the centimetre above.
+pub fn spaced(stance: Stance, back_to_back: bool) -> f64 {
+    above(if back_to_back {
+        2.0f64.mul_add(stance.depth, MAINTENANCE)
+    } else {
+        2.0f64.mul_add(stance.rise, stance.depth)
+    })
 }
 
 /// The turn that faces a rack on `frame` south: its rectangle's up pointing north.

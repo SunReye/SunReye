@@ -59,7 +59,7 @@ async function opened(): Promise<void> {
   });
   await settle(() => page.getByRole("complementary").query() !== null);
   await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
-  await userEvent.click(page.getByRole("button", { name: "Gestellfeld 1" }));
+  await userEvent.click(page.getByRole("button", { name: "Aufständerung 1" }));
 }
 
 afterEach(async () => {
@@ -70,17 +70,28 @@ afterEach(async () => {
 const choice = (group: string, name: string) =>
   page.getByRole("group", { name: group }).getByRole("radio", { name });
 
-test("a rack field's rows are set back to back once its spacing leaves room for a pair", async () => {
+test("a fresh rack field switched to Ost-West takes 10° and a pair's spacing, and back takes the usual again", async () => {
   await opened();
+
+  const tilt = page.getByRole("textbox", { name: "Neigung der Module", exact: true });
+  const spacing = page.getByRole("textbox", { name: "Reihenabstand", exact: true });
 
   await expect.element(choice("Reihen", "Einzeln")).toBeChecked();
   await expect.element(choice("Ausrichtung", "Hochkant")).toBeChecked();
+  await expect.element(tilt).toHaveValue("15,0");
+  await expect.element(spacing).toHaveValue("2,61");
 
-  await userEvent.fill(page.getByRole("textbox", { name: "Reihenabstand", exact: true }), "3,5");
-  await userEvent.keyboard("{Tab}");
-  await userEvent.click(choice("Reihen", "Rücken an Rücken"));
+  await userEvent.click(choice("Reihen", "Ost-West"));
 
-  await expect.element(choice("Reihen", "Rücken an Rücken")).toBeChecked();
+  await expect.element(choice("Reihen", "Ost-West")).toBeChecked();
+  await expect.element(tilt).toHaveValue("10,0");
+  await expect.element(spacing).toHaveValue("3,77");
+
+  await userEvent.click(choice("Reihen", "Einzeln"));
+
+  await expect.element(choice("Reihen", "Einzeln")).toBeChecked();
+  await expect.element(tilt).toHaveValue("15,0");
+  await expect.element(spacing).toHaveValue("2,61");
 });
 
 test("a rack field's left-out place is listed and brought back", async () => {
