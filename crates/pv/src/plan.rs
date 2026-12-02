@@ -325,7 +325,7 @@ impl<'a> Walk<'a> {
             let ranges = self.ranges.get(from..).unwrap_or_default();
             for (curve, range) in parallel.iter().zip(ranges) {
                 let modules = tallies.modules.get_mut(range.clone()).unwrap_or_default();
-                split(curve, modules, (point, free));
+                split(curve, modules, (point, free), input.limits.is_some());
             }
         }
         self.curves.truncate(from);
@@ -374,10 +374,22 @@ impl<'a> Walk<'a> {
     }
 }
 
-/// Sets each of `curve`'s modules' watts at its input's peak free of limits and where it runs.
-fn split(curve: &Curve, modules: &mut [ModuleTally], (point, free): (Option<Point>, Free)) {
+/// Sets each of `curve`'s modules' watts at its input's peak free of limits and where it runs,
+/// the same point where it has no `limits`.
+fn split(
+    curve: &Curve,
+    modules: &mut [ModuleTally],
+    (point, free): (Option<Point>, Free),
+    limits: bool,
+) {
     let at_free = free.voltage * curve.current(free.voltage);
     curve.split((free.voltage, at_free), modules, |m| &mut m.free);
+    if !limits {
+        for module in modules.iter_mut() {
+            module.actual = module.free;
+        }
+        return;
+    }
     let Some(point) = point else {
         return;
     };

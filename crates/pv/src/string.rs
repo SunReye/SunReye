@@ -436,11 +436,22 @@ impl Curve {
             return;
         }
         let current = self.current(voltage) / self.keep;
+        // Each circuit solved once: a module sums its substrings' circuits.
+        let circuits: Vec<f64> = self
+            .shares
+            .circuits
+            .iter()
+            .map(|circuit| match circuit {
+                Some(circuit) => circuit.voltage(current),
+                None if current > 0.0 => -BYPASS_DROP,
+                None => 0.0,
+            })
+            .collect();
         let volts: Vec<f64> = self
             .shares
             .held
             .iter()
-            .map(|held| self.voltage_of(held, current))
+            .map(|held| self.voltage_of(held, (current, &circuits)))
             .collect();
         let sum: f64 = volts.iter().sum();
         if sum == 0.0 {
@@ -451,16 +462,13 @@ impl Curve {
         }
     }
 
-    /// One module's volts at `current` amperes before the loss.
-    fn voltage_of(&self, held: &Held, current: f64) -> f64 {
+    /// One module's volts at `current` amperes before the loss, its plain circuits' at it being
+    /// `circuits`.
+    fn voltage_of(&self, held: &Held, (current, circuits): (f64, &[f64])) -> f64 {
         match held {
-            Held::Plain(circuits) => circuits
+            Held::Plain(own) => own
                 .iter()
-                .map(|&k| match self.shares.circuits.get(k).copied().flatten() {
-                    Some(circuit) => circuit.voltage(current),
-                    None if current > 0.0 => -BYPASS_DROP,
-                    None => 0.0,
-                })
+                .map(|&k| circuits.get(k).copied().unwrap_or(0.0))
                 .sum(),
             Held::Behind { unit, share } => {
                 let volts = match unit {
