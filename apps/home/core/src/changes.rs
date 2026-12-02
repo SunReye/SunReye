@@ -100,6 +100,33 @@ pub fn append(db: &Connection, entry: &Entry) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Keeps each of `subject`'s entries that `drop` picks by its state and blanks that state: the
+/// entry stays, what it held is gone. Inside the caller's transaction.
+///
+/// # Errors
+/// The file cannot be written.
+pub fn drop_states(
+    db: &Connection,
+    subject: Subject,
+    drop: impl Fn(&serde_json::Value) -> bool,
+) -> rusqlite::Result<()> {
+    let mut states =
+        db.prepare("SELECT id, state FROM change WHERE subject = ?1 AND state IS NOT NULL")?;
+    let picked: Vec<i64> = states
+        .query_map([name(&subject)], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+        .into_iter()
+        .filter(|(_, state)| serde_json::from_str(state).is_ok_and(|state| drop(&state)))
+        .map(|(id, _)| id)
+        .collect();
+    for id in picked {
+        db.execute("UPDATE change SET state = NULL WHERE id = ?1", [id])?;
+    }
+    Ok(())
+}
+
 /// The change-log feature module.
 #[derive(Debug, Clone)]
 pub struct Changes {

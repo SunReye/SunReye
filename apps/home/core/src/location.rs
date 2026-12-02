@@ -345,23 +345,9 @@ fn write(db: &Connection, stored: Stored, changed: SystemTime) -> rusqlite::Resu
 /// Opting out takes the exact position out of Home (ADR 33): every log entry whose position is
 /// not its own rounding keeps that a change happened and loses the coordinates.
 fn drop_exact_positions(db: &Connection) -> rusqlite::Result<()> {
-    let mut states = db
-        .prepare("SELECT id, state FROM change WHERE subject = 'location' AND state IS NOT NULL")?;
-    let exact: Vec<i64> = states
-        .query_map([], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?
-        .into_iter()
-        .filter(|(_, state)| {
-            serde_json::from_str::<Location>(state).is_ok_and(|at| at != at.rounded())
-        })
-        .map(|(id, _)| id)
-        .collect();
-    for id in exact {
-        db.execute("UPDATE change SET state = NULL WHERE id = ?1", [id])?;
-    }
-    Ok(())
+    changes::drop_states(db, Subject::Location, |state| {
+        serde_json::from_value::<Location>(state.clone()).is_ok_and(|at| at != at.rounded())
+    })
 }
 
 type LocationState = State<(PlantLocation, Clock)>;
