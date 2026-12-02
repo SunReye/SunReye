@@ -101,6 +101,8 @@ mod exports {
         engine_keep => crate::engine::keep;
         /// Every roof face's irradiance map on engine `engine`, during a drag too.
         engine_maps => crate::engine::maps;
+        /// What the scene closes of the sky seen from a module or face on engine `engine`.
+        engine_silhouette => crate::engine::silhouette;
         /// Hands engine `engine` the buildings around the plant.
         engine_surround => crate::engine::surround;
         /// Begins a drag of an operation on engine `engine`.

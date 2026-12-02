@@ -207,6 +207,7 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     kept: () => engine.kept(),
     keep: (kept) => engine.keep(kept),
     maps: (run) => engine.maps(run),
+    silhouette: (id) => engine.silhouette(id),
     surround: (neighbours) => {
       engine.surround(neighbours);
     },

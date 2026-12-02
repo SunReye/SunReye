@@ -252,7 +252,6 @@ impl Casters {
     }
 
     /// Whether any caster blocks the ray from `point`: every caster tested.
-    #[cfg(test)]
     pub fn block(&self, point: Point) -> bool {
         self.casters
             .iter()
