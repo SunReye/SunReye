@@ -412,6 +412,22 @@ fn mapped(maps: &Maps) -> (Vec<Value>, Vec<u8>) {
     (faces, bytes)
 }
 
+/// What the scene closes of the sky seen from the module or roof face `id` (ADR 37, #1002): the
+/// header names the id and the grid, and the shade, a byte a node, follows it. It edits nothing;
+/// answered during a drag too.
+pub fn silhouette(handle: u32, id: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Id>(id) {
+        Ok(id) => match engine.silhouette(id) {
+            Ok(seen) => frame(
+                &json!({ "ok": { "id": seen.id, "columns": seen.columns, "rows": seen.rows } }),
+                &seen.shade,
+            ),
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
 /// Takes the buildings around the plant (ADR 33), in place of those handed before; never saved.
 pub fn surround(handle: u32, neighbours: &[u8]) -> Vec<u8> {
     with(handle, |engine| {

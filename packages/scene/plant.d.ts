@@ -239,6 +239,19 @@ export interface Maps {
   readonly faces: readonly FaceMap[];
 }
 
+/** What the scene closes of the sky seen from a module or a roof face's centre (ADR 37, #1002),
+ * keyed by its id, on the shading table's grid: `columns` azimuths from north (−180°) round through
+ * east in 2° steps by `rows` elevations from the horizon to the zenith, node (column, row) at
+ * `row × columns + column`. A node is 0 where the sun there is free, up to 100 for the share of a
+ * module the scene shades (a face's centre is 0 or 100), and 255 where the sun stands behind the
+ * place's plane. */
+export interface Silhouette {
+  readonly id: number;
+  readonly columns: number;
+  readonly rows: number;
+  readonly shade: Uint8Array;
+}
+
 /** A building around the plant (ADR 33), handed to the engine and never saved: its faces, each a
  * flat polygon in the scene's frame. A hidden one still shades; a deleted one does not. */
 export interface Neighbour {
