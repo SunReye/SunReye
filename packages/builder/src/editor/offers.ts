@@ -179,6 +179,7 @@ export class Offers {
     readonly action: Offered | WireAuto | DrawingMode;
     readonly name?: string;
     readonly why?: Why;
+    readonly ticked?: true;
   }[] {
     const { engine, picks } = this.#reach;
     const hit = engine.pick(ray);

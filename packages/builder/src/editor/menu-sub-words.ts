@@ -1,5 +1,6 @@
 // The context menu's submenus by their names and icons (ADR 31 *The menu*, #1017).
 import type { Component } from "svelte";
+import Cpu from "@lucide/svelte/icons/cpu";
 import House from "@lucide/svelte/icons/house";
 import PenLine from "@lucide/svelte/icons/pen-line";
 import Plug from "@lucide/svelte/icons/plug";
@@ -16,6 +17,8 @@ export const SUB_WORDS = {
   device: m.editor_menu_sub_device_stand,
   deviceWall: m.editor_menu_sub_device_hang,
   draw: m.editor_add_draw,
+  optimizer: m.editor_module_optimizer,
+  microInverter: m.editor_module_micro_inverter,
 } satisfies Record<SubId, () => string>;
 
 export const SUB_ICONS = {
@@ -27,4 +30,6 @@ export const SUB_ICONS = {
   device: Plug,
   deviceWall: Plug,
   draw: PenLine,
+  optimizer: Cpu,
+  microInverter: Cpu,
 } satisfies Record<SubId, Component<{ class?: string }>>;

@@ -3,7 +3,8 @@
 import type { Choice, Item } from "./menu.ts";
 
 /** What a submenu holds: ready roofs, dormers, what is added on a wall, on a roof face and on the
- * ground, a device stood on the ground or hung on a wall, and the drawing tools. */
+ * ground, a device stood on the ground or hung on a wall, the drawing tools, and the optimizer or
+ * micro-inverter type a module takes. */
 export type SubId =
   | "roof"
   | "dormer"
@@ -12,7 +13,9 @@ export type SubId =
   | "ground"
   | "device"
   | "deviceWall"
-  | "draw";
+  | "draw"
+  | "optimizer"
+  | "microInverter";
 
 export type Entry =
   | { readonly kind: "item"; readonly item: Item }
@@ -62,6 +65,10 @@ function subOf(action: Choice, wall: boolean): SubId | undefined {
   if (action.startsWith("roof.")) return "roof";
 
   if (action.startsWith("dormer.")) return "dormer";
+
+  if (action.startsWith("optimizer.")) return "optimizer";
+
+  if (action.startsWith("microInverter.")) return "microInverter";
 
   // A device with a place offered: `add.<kind>.<device>`; "add.equipment" is its absence.
   if (action.startsWith("add.") && action !== "add.equipment")

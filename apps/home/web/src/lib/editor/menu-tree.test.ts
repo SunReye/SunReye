@@ -91,6 +91,25 @@ test("a roof face's menu leads with its roof view, then its own actions, what is
   ]);
 });
 
+test("a module's optimizer and micro-inverter types each stand in a submenu, between its actions and Delete", () => {
+  expect(
+    outline([
+      { action: "delete" },
+      { action: "optimizer.attach.18", name: "Maker P1", ticked: true },
+      { action: "optimizer.detach" },
+      { action: "microInverter.attach.30", name: "Maker M1" },
+      { action: "move" },
+    ]),
+  ).toEqual([
+    ["move"],
+    [
+      { optimizer: ["optimizer.attach.18", "optimizer.detach"] },
+      { microInverter: ["microInverter.attach.30"] },
+    ],
+    ["delete"],
+  ]);
+});
+
 test("a menu with no rows has no groups", () => {
   expect(treeOf([])).toEqual([]);
 });

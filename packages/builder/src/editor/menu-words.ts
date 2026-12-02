@@ -61,10 +61,8 @@ const isLabelled = (action: Choice): action is keyof typeof LABELS => action in 
 function wiredWords({ action, name = "" }: Item, microInverters: boolean): string | undefined {
   if (isWireInto(action)) return m.editor_wire_into({ name });
 
-  if (isDeviceAttach(action))
-    return action.startsWith("microInverter.")
-      ? m.editor_micro_inverter_attach({ name })
-      : m.editor_optimizer_attach({ name });
+  // A type is a row of its device's submenu: it names itself alone.
+  if (isDeviceAttach(action)) return name;
 
   if (action === "wire.new" && microInverters) return m.editor_wire_new_circuit();
 
