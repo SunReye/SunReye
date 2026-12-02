@@ -5,14 +5,12 @@
   the modules still in no string. For an AC circuit: its name and micro-inverter count.
 -->
 <script lang="ts">
-  import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import { Button } from "@sunreye/ui/button";
-  import * as DropdownMenu from "@sunreye/ui/dropdown-menu";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
   import { shownNumber } from "./numbers.ts";
-  import { wireInput } from "./wire-actions.ts";
+  import EditorWiredInput from "./EditorWiredInput.svelte";
 
   let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
 
@@ -45,51 +43,30 @@
     return `${name} · ${m.editor_wire_micro_inverters({ count: microInverters.length })}`;
   });
 
-  const input = $derived(
-    string?.values.input === undefined
-      ? m.editor_wire_no_input()
-      : m.editor_wire_input({ input: string.values.input }),
-  );
+  /** The inverter offered, where the bar names a string. */
+  const offered = $derived(string === undefined ? undefined : device);
 
-  const unwired = $derived(view.wiring?.unwired.length ?? 0);
+  /** The bar stands while nothing is to wire. */
+  const standing = $derived(said !== undefined && (view.toWire?.length ?? 0) === 0);
+
+  const colour = $derived(string?.colour ?? circuit?.colour);
+
+  /** The modules in no string, offered beside a string. */
+  const unwired = $derived(string === undefined ? 0 : (view.wiring?.unwired.length ?? 0));
 </script>
 
-{#if said !== undefined && (view.toWire?.length ?? 0) === 0}
+{#if standing}
   <div
     role="toolbar"
     aria-label={m.editor_wire()}
     class="canvas-chip no-scrollbar flex h-11 max-w-full items-center gap-1 overflow-x-auto rounded-md px-2 text-sm whitespace-nowrap ring-1 ring-border/60 elevation-1"
   >
     <span role="status" class="flex shrink-0 items-center gap-2 px-1 tabular-nums">
-      <span
-        class="size-3 shrink-0 rounded-full"
-        style:background={string?.colour ?? circuit?.colour}
-      ></span>
+      <span class="size-3 shrink-0 rounded-full" style:background={colour}></span>
       {said}
     </span>
-    {#if string !== undefined && device !== undefined}
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger>
-          {#snippet child({ props })}
-            <Button {...props} variant="ghost" size="sm" class="shrink-0 gap-1">
-              {input}
-              <ChevronDown class="size-4" />
-            </Button>
-          {/snippet}
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="start" class="w-44">
-          {#each { length: device.inputs }, at (at)}
-            <DropdownMenu.Item
-              class="min-h-10"
-              onSelect={() => {
-                onact(wireInput(device.id, at + 1));
-              }}
-            >
-              {m.editor_wire_input({ input: at + 1 })}
-            </DropdownMenu.Item>
-          {/each}
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
+    {#if offered}
+      <EditorWiredInput input={string?.values.input} device={offered} {onact} />
     {/if}
     <Button
       variant="ghost"
@@ -103,7 +80,7 @@
     >
       <Undo2 />
     </Button>
-    {#if string !== undefined && unwired > 0}
+    {#if unwired > 0}
       <Button
         variant="ghost"
         size="sm"
