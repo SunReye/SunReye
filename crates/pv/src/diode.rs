@@ -239,6 +239,13 @@ impl Diode {
     /// where ω is large and c − ω would cancel.
     #[must_use]
     pub fn voltage(&self, current: f64) -> f64 {
+        self.voltage_and_slope(current).0
+    }
+
+    /// The voltage at `current` and its slope there, dV/dI = −Rs − Rsh / (1 + ω): none where
+    /// the bypass diode holds it.
+    #[must_use]
+    pub fn voltage_and_slope(&self, current: f64) -> (f64, f64) {
         let c = self.shunt_over_ideality * (self.photocurrent + self.saturation_current - current);
         let (w, log) = omega(self.log_term + c);
         let across = if w > 1.0 {
@@ -247,7 +254,14 @@ impl Diode {
             self.ideality * (c - w)
         };
         let voltage = across - current * self.series_resistance;
-        voltage.max(-BYPASS_DROP)
+        if voltage > -BYPASS_DROP {
+            (
+                voltage,
+                -self.series_resistance - self.shunt_resistance / (1.0 + w),
+            )
+        } else {
+            (-BYPASS_DROP, 0.0)
+        }
     }
 
     /// The same by Newton's method on the current balance: what the closed form is held to.

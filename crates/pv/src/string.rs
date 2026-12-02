@@ -558,6 +558,35 @@ impl Curve {
         plain - bypassed + optimizers + bounded
     }
 
+    /// The same and its slope, where no optimizer's limit bounds it: its volts then fall
+    /// smoothly as the current rises.
+    fn voltage_and_slope(&self, current: f64) -> (f64, f64) {
+        let solved: Vec<(f64, f64)> = self
+            .groups
+            .iter()
+            .map(|(d, n)| {
+                let (volts, slope) = d.voltage_and_slope(current);
+                (f64::from(*n) * volts, f64::from(*n) * slope)
+            })
+            .collect();
+        let plain: f64 = solved.iter().map(|(volts, _)| volts).sum();
+        let falling: f64 = solved.iter().map(|(_, slope)| slope).sum();
+        let bypassed = if current > 0.0 {
+            f64::from(self.dark) * BYPASS_DROP
+        } else {
+            0.0
+        };
+        let (optimizers, optimized) = if self.optimized > 0.0 {
+            (
+                self.optimized / current,
+                -self.optimized / (current * current),
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        (plain - bypassed + optimizers, falling + optimized)
+    }
+
     /// Amperes at `voltage`, after the loss.
     #[must_use]
     pub fn current(&self, voltage: f64) -> f64 {
@@ -576,10 +605,19 @@ impl Curve {
         let before = after.checked_sub(1).and_then(|k| self.sampled.get(k));
         let low = before.copied().unwrap_or(open);
         let high = self.sampled.get(after).copied().unwrap_or(short);
-        let excess = |i: f64| self.voltage(i) - voltage;
         let tolerance = 1e-13 * voltage.abs().max(1.0);
         let ends = [(low.0, low.1 - voltage), (high.0, high.1 - voltage)];
-        illinois(&excess, ends, tolerance) * self.keep
+        let found = if self.bounded.is_empty() {
+            let excess = |i: f64| {
+                let (volts, slope) = self.voltage_and_slope(i);
+                (volts - voltage, slope)
+            };
+            newton(&excess, ends, tolerance)
+        } else {
+            let excess = |i: f64| self.voltage(i) - voltage;
+            illinois(&excess, ends, tolerance)
+        };
+        found * self.keep
     }
 
     /// The most amperes after the loss it carries at any voltage from `voltage` up, read off its
@@ -670,6 +708,44 @@ fn shares_behind(held: &mut [Held], first: usize, modules: &[ModuleTally]) {
             *share = if sum > 0.0 { warm(k) / sum } else { alike };
         }
     }
+}
+
+/// Where the falling `f`, given with its slope, crosses zero between two `ends`, each a point
+/// and `f` there, by Newton's method from their secant: halving wherever a step would leave the
+/// bracket, as where a substring's bypass diode starts to conduct.
+fn newton(f: &impl Fn(f64) -> (f64, f64), ends: [(f64, f64); 2], tolerance: f64) -> f64 {
+    let [(mut low, at_low), (mut high, at_high)] = ends;
+    if at_high.abs() <= tolerance {
+        return high;
+    }
+    if at_low.abs() <= tolerance {
+        return low;
+    }
+    let top = high;
+    let secant = (high * at_low - low * at_high) / (at_low - at_high);
+    let mut x = if secant > low && secant < high {
+        secant
+    } else {
+        f64::midpoint(low, high)
+    };
+    for _ in 0..100 {
+        let (value, slope) = f(x);
+        if value.abs() <= tolerance || high - low <= 1e-15 * top {
+            break;
+        }
+        if value > 0.0 {
+            low = x;
+        } else {
+            high = x;
+        }
+        let step = x - value / slope;
+        x = if step > low && step < high {
+            step
+        } else {
+            f64::midpoint(low, high)
+        };
+    }
+    x
 }
 
 /// The steps after which the Illinois search halves its bracket.
