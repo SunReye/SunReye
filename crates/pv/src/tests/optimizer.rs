@@ -3,10 +3,13 @@
 //! one serving several modules runs them in series or tracks each, as its type says.
 
 use super::fixtures::MODULE;
+use super::rig::{
+    Estimate, Rig, RigInput, RigInverter, RigModule, RigOptimizer, RigString, estimate_under,
+};
 use crate::{
-    Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, ModuleOptimizer,
-    MpptLimits, Occluder, OptimizerType, Place, Plan, Plane, Plant, PlantInverter, PlantModule,
-    PlantOptimizer, PlantString, PvString, Tracking, Warning, Weather, Wiring, clear_weather,
+    Conversion, InverterLimits, Location, MpptLimits, Occluder, OptimizerType, Place, Plan, Plane,
+    Plant, PlantInverter, PlantModule, PlantOptimizer, PlantString, Tracking, Warning, Weather,
+    Wiring, clear_weather,
 };
 
 const BERLIN: Location = Location {
@@ -99,9 +102,8 @@ fn morning_of(plant: &Plant) -> (f64, f64) {
 }
 
 /// `layout`'s estimate this morning under its sky views, as a plant's instant lays them.
-fn laid(layout: &Layout) -> crate::Estimate {
-    let views = crate::SkyViews::new(layout, &mut crate::ShadingTable::default(), None);
-    crate::estimate_with(layout, &views, &morning())
+fn laid(layout: &Rig) -> Estimate {
+    estimate_under(layout, None, &morning())
 }
 
 fn under(kind: OptimizerType, modules: Vec<usize>) -> PlantOptimizer {
@@ -284,23 +286,23 @@ fn a_layouts_optimized_modules_go_under_its_optimizer_type_as_many_to_each_as_it
         ..roomy(2)
     };
     let placed = modules(6);
-    let layout = Layout {
+    let layout = Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
-                strings: vec![PvString {
+                strings: vec![RigString {
                     module: MODULE,
                     modules: placed
                         .iter()
-                        .map(|m| Module {
+                        .map(|m| RigModule {
                             plane: m.plane,
                             place: m.place,
                         })
                         .collect(),
                     optimizers: [vec![0, 1], vec![2, 3], vec![4]]
                         .into_iter()
-                        .map(|modules| ModuleOptimizer {
+                        .map(|modules| RigOptimizer {
                             kind: kind.clone(),
                             modules,
                         })

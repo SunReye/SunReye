@@ -136,7 +136,31 @@ async fn plant(inverters: &[(DeviceId, Option<f64>)]) -> Plant {
 /// The clear-sky watts of an unrated inverter's input 1, by quarter start: the solar forecast
 /// on clear-sky weather at each quarter's midpoint.
 async fn clear_sky() -> BTreeMap<u64, f64> {
-    let plant = plant(&[(FIRST_INVERTER, None)]).await;
+    clear_sky_of(&plant(&[(FIRST_INVERTER, None)]).await).await
+}
+
+/// Berlin, the scene of a saved document in place of the strings by form: two strings in
+/// parallel on input 1, one of them under a tower where `shaded`.
+async fn plant_drawn(shaded: bool) -> Plant {
+    let dir = tempfile::tempdir().unwrap();
+    let bus = Bus::default();
+    let storage = Storage::open(&dir.path().join("core.sqlite"), UNIX_EPOCH, "UTC", &bus).unwrap();
+    let profiles: Inverters = std::iter::once((FIRST_INVERTER, Arc::new(deye(None)))).collect();
+    let layouts = Layouts::new(storage.database(), profiles);
+    layouts
+        .draw(at(0), &crate::solar::scenes::document(shaded), at(0))
+        .await
+        .unwrap();
+    Plant {
+        _dir: dir,
+        bus,
+        storage,
+        layouts,
+    }
+}
+
+/// [`clear_sky`] of `plant`'s input 1 of device 1.
+async fn clear_sky_of(plant: &Plant) -> BTreeMap<u64, f64> {
     let location = pv::Location {
         latitude: BERLIN.latitude,
         longitude: BERLIN.longitude,
@@ -298,6 +322,23 @@ async fn a_clear_day_is_about_one_and_the_night_is_null() {
             assert_eq!(index, None, "{q}: sun at {}°", elevation(q));
         }
     }
+}
+
+#[tokio::test]
+async fn an_occluder_in_the_saved_document_lowers_the_clear_sky_a_day_is_read_against() {
+    // What the plant made unshaded, measured; the saved document's tower is what the model knows.
+    let clear = clear_sky_of(&plant_drawn(false).await).await;
+    let plant = plant_drawn(true).await;
+    plant.measure(FIRST_INVERTER, &clear, |w| w).await;
+
+    plant.catch_up(&HashMap::new(), NOW).await;
+
+    let stored = plant.stored().await;
+    let most = bright(&clear)
+        .into_iter()
+        .filter_map(|q| stored[&q])
+        .fold(0.0, f64::max);
+    assert!(most > 1.2, "{stored:?}");
 }
 
 #[tokio::test]

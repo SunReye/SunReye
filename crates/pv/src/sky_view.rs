@@ -5,69 +5,7 @@ use crate::module::Open;
 use crate::plan::Nodes;
 use crate::shade::WHOLE;
 use crate::shading::{AZIMUTHS, ELEVATIONS, STEP, sun_at};
-use crate::{Horizon, Layout, Occluder, Plane, ShadingTable, Sun};
-
-/// Each substring's sky view, in layout order, computed once for every instant run under one
-/// scene and horizon.
-#[derive(Debug, Clone)]
-pub struct SkyViews<'a> {
-    horizon: Option<&'a Horizon>,
-    laid: Views,
-    /// Where each string's substrings start in `views`, and where the last ends.
-    #[cfg(test)]
-    starts: Vec<usize>,
-}
-
-impl<'a> SkyViews<'a> {
-    /// Refreshes `table` for `layout` first: a node a substring's beam is shaded at is closed to
-    /// its diffuse light too, by the share of the substring in shade there.
-    pub fn new(layout: &Layout, table: &mut ShadingTable, horizon: Option<&'a Horizon>) -> Self {
-        Self::over(&Nodes::of(layout), &layout.occluders, table, horizon)
-    }
-
-    /// The same for a plan under `occluders`.
-    pub(crate) fn over(
-        plan: &Nodes,
-        occluders: &[Occluder],
-        table: &mut ShadingTable,
-        horizon: Option<&'a Horizon>,
-    ) -> Self {
-        table.refresh_for(plan, occluders);
-        Self {
-            horizon,
-            laid: Views::laid(plan, table, horizon),
-            #[cfg(test)]
-            starts: plan.string_starts(),
-        }
-    }
-
-    /// No horizon and no diffuse shade: every substring sees the whole sky.
-    #[cfg(test)]
-    pub(crate) const fn open_sky() -> Self {
-        Self {
-            horizon: None,
-            laid: Views {
-                views: Vec::new(),
-                warming: Vec::new(),
-            },
-            starts: Vec::new(),
-        }
-    }
-
-    /// What the horizon and the scene leave the plan's substrings under `sun`.
-    pub(crate) fn open(&self, sun: Sun) -> Open<'_> {
-        self.laid.open(self.horizon, sun)
-    }
-
-    /// The `string`th string's substrings' views, module by module.
-    #[cfg(test)]
-    pub(crate) fn of(&self, string: usize) -> &[f64] {
-        match (self.starts.get(string), self.starts.get(string + 1)) {
-            (Some(&start), Some(&stop)) => self.laid.views.get(start..stop).unwrap_or_default(),
-            _ => &[],
-        }
-    }
-}
+use crate::{Horizon, Plane, ShadingTable, Sun};
 
 /// Each substring's sky view and the view its cells warm by, in plan order, as laid over a
 /// shading table under one horizon: what a compiled plan keeps between runs.

@@ -382,11 +382,20 @@ fn module_type() -> Value {
     })
 }
 
-/// The layout as the `pv` model takes it, with the limits and AC ratings the inverters'
-/// profiles declare, as the core's own model reads them.
+/// The plant as the `pv` model takes it, with the limits and AC ratings the inverters' profiles
+/// declare, as the core's own model reads them: each inverter's inputs in turn, each input's
+/// strings in the order of [`STRINGS`].
 fn wiring(layouts: &Layouts) -> Result<Wiring, Error> {
     let module = datasheet().model();
-    let mut inverters = Vec::new();
+    let mut plant = pv::Plant {
+        occluders: Vec::new(),
+        modules: Vec::new(),
+        optimizers: Vec::new(),
+        strings: Vec::new(),
+        inverters: Vec::new(),
+        micro_inverters: Vec::new(),
+        ac_circuits: Vec::new(),
+    };
     let mut ratings = [0.0; 2];
     for (place, rating) in ratings.iter_mut().enumerate() {
         let device = u32::try_from(place + 1).map_err(|e| Error::Setup(e.to_string()))?;
@@ -395,36 +404,58 @@ fn wiring(layouts: &Layouts) -> Result<Wiring, Error> {
             .limits(DeviceId(device), None)
             .ok_or_else(|| Error::Setup(format!("device {device} is no inverter")))?;
         *rating = inverter.ac_rating.unwrap_or(f64::INFINITY);
-        let inputs = (1_u32..=2)
-            .zip(&inverter.inputs)
-            .map(|(input, limits)| pv::Input {
-                limits: Some(*limits),
-                strings: STRINGS
-                    .iter()
-                    .filter(|s| s.inverter == place && s.input == input)
-                    .map(|s| {
-                        let plane = pv::Plane {
-                            tilt: s.tilt,
-                            azimuth: s.azimuth,
-                        };
-                        pv::PvString::on_one_plane(module, plane, s.modules, LOSS)
-                    })
-                    .collect(),
-            })
-            .collect();
-        inverters.push(pv::Inverter { inputs, ac: None });
+        let inputs: Vec<_> = inverter.inputs.iter().take(2).copied().collect();
+        plant.inverters.push(pv::PlantInverter {
+            device,
+            limits: pv::InverterLimits {
+                max_input_voltage: Some(inverter.max_input_voltage),
+                inputs: Some(inputs.clone()),
+            },
+            ac: None,
+        });
+        for input in (1_u32..).take(inputs.len()) {
+            add_strings(&mut plant, &module, (place, device, input));
+        }
     }
     Ok(Wiring {
-        layout: pv::Layout {
-            location: pv::Location {
-                latitude: LATITUDE,
-                longitude: LONGITUDE,
-            },
-            inverters,
-            occluders: Vec::new(),
+        plant,
+        location: pv::Location {
+            latitude: LATITUDE,
+            longitude: LONGITUDE,
         },
         ratings,
     })
+}
+
+/// The strings of [`STRINGS`] on `input` of the inverter at `place` of device `device`, their
+/// modules alike on the string's plane and unplaced.
+fn add_strings(
+    plant: &mut pv::Plant,
+    module: &pv::ModuleType,
+    (place, device, input): (usize, u32, u32),
+) {
+    let strings = STRINGS
+        .iter()
+        .filter(|s| s.inverter == place && s.input == input);
+    for s in strings {
+        let facing = pv::Plane {
+            tilt: s.tilt,
+            azimuth: s.azimuth,
+        };
+        let first = plant.modules.len();
+        let modules = (0..s.modules).map(|_| pv::PlantModule {
+            kind: *module,
+            plane: facing,
+            place: None,
+        });
+        plant.modules.extend(modules);
+        plant.strings.push(pv::PlantString {
+            wiring: pv::Wiring::Placed((first..plant.modules.len()).collect()),
+            loss: LOSS,
+            device: Some(device),
+            input: Some(input),
+        });
+    }
 }
 
 /// The admin's session on the router.

@@ -15,6 +15,7 @@ mod plant;
 mod plant_shade;
 mod profile;
 mod proof;
+mod rig;
 mod shade;
 mod shading;
 mod sizing;

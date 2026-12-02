@@ -1,10 +1,8 @@
 //! Shade, optimizers and MPPT limits on one input against pvlib 0.16.1 (`fixtures/input.csv`).
 
 use super::fixtures::{MODULE, Row, adr_17, assert_peak, rows};
-use crate::{
-    Input, Module, ModuleOptimizer, MpptLimits, Occluder, Place, Plane, Point, PvString, Sky, Sun,
-    input_output,
-};
+use super::rig::{RigInput, RigModule, RigOptimizer, RigString, input_output};
+use crate::{MpptLimits, Occluder, Place, Plane, Point, Sky, Sun};
 
 fn sky(row: &Row) -> Sky {
     let wind: String = row.get("wind");
@@ -59,9 +57,9 @@ fn limits(row: &Row) -> Option<MpptLimits> {
 }
 
 /// An ADR 17 optimizer on each of the modules `at`.
-fn alone(at: &[usize]) -> Vec<ModuleOptimizer> {
+fn alone(at: &[usize]) -> Vec<RigOptimizer> {
     at.iter()
-        .map(|&module| ModuleOptimizer {
+        .map(|&module| RigOptimizer {
             kind: adr_17(),
             modules: vec![module],
         })
@@ -70,7 +68,7 @@ fn alone(at: &[usize]) -> Vec<ModuleOptimizer> {
 
 /// The row's strings, each module 3 m from the next, and a small ball on the sun's ray through
 /// each substring the row shades.
-fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
+fn input(row: &Row, sun: Sun) -> (RigInput, Vec<Occluder>) {
     let limits = limits(row);
     let mut occluders = Vec::new();
     let mut strings = Vec::new();
@@ -104,7 +102,7 @@ fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
             if optimizer == "o" {
                 under.push(m);
             }
-            built.push(Module {
+            built.push(RigModule {
                 plane,
                 place: Some(Place {
                     centre,
@@ -112,14 +110,14 @@ fn input(row: &Row, sun: Sun) -> (Input, Vec<Occluder>) {
                 }),
             });
         }
-        strings.push(PvString {
+        strings.push(RigString {
             module: MODULE,
             optimizers: alone(&under),
             modules: built,
             loss: 2.0,
         });
     }
-    (Input { limits, strings }, occluders)
+    (RigInput { limits, strings }, occluders)
 }
 
 #[test]

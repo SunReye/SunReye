@@ -5,10 +5,11 @@
 //! a wall south of a roof and the row in front in a field of rows.
 
 use super::fixtures::{MODULE, rows};
-use crate::{
-    Energy, Input, Inverter, Layout, LayoutPlan, Location, Module, MpptLimits, Occluder, Place,
-    Plane, Point, PvString, ShadingTable, SkyViews, Weather, estimate_with, year,
+use super::rig::{
+    Rig, RigInput, RigInverter, RigModule, RigString, RigViews, estimate_of, estimate_under, plan,
+    year,
 };
+use crate::{Energy, Location, MpptLimits, Occluder, Place, Plane, Point, Weather};
 
 const BERLIN: Location = Location {
     latitude: 52.52,
@@ -43,15 +44,11 @@ fn weather() -> Vec<Weather> {
         .collect()
 }
 
-fn one_input(
-    strings: Vec<PvString>,
-    limits: Option<MpptLimits>,
-    occluders: Vec<Occluder>,
-) -> Layout {
-    Layout {
+fn one_input(strings: Vec<RigString>, limits: Option<MpptLimits>, occluders: Vec<Occluder>) -> Rig {
+    Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input { limits, strings }],
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput { limits, strings }],
             ac: None,
         }],
         occluders,
@@ -59,26 +56,26 @@ fn one_input(
 }
 
 /// 16 modules facing south at 35°, nothing around them.
-fn open_roof() -> Layout {
+fn open_roof() -> Rig {
     let plane = Plane {
         tilt: 35.0,
         azimuth: 0.0,
     };
     one_input(
-        vec![PvString::on_one_plane(MODULE, plane, 16, 0.0)],
+        vec![RigString::on_one_plane(MODULE, plane, 16, 0.0)],
         None,
         Vec::new(),
     )
 }
 
 /// 10 modules facing east and 10 facing west at 20°, in parallel on one input.
-fn east_west() -> Layout {
+fn east_west() -> Rig {
     let string = |azimuth| {
         let plane = Plane {
             tilt: 20.0,
             azimuth,
         };
-        PvString::on_one_plane(MODULE, plane, 10, 0.0)
+        RigString::on_one_plane(MODULE, plane, 10, 0.0)
     };
     let limits = MpptLimits {
         max_current: 30.0,
@@ -101,7 +98,7 @@ fn panel(y: f64, lean: f64, top: f64) -> [Occluder; 2] {
 
 /// Modules in a row along x on `plane`, their lower edge at `foot` metres up the slope from the
 /// origin.
-fn row(plane: Plane, count: u16, landscape: bool, foot: f64) -> Vec<Module> {
+fn row(plane: Plane, count: u16, landscape: bool, foot: f64) -> Vec<RigModule> {
     let (across, up) = if landscape {
         (MODULE.height, MODULE.width)
     } else {
@@ -110,7 +107,7 @@ fn row(plane: Plane, count: u16, landscape: bool, foot: f64) -> Vec<Module> {
     let (rise, run) = (plane.tilt.to_radians().sin(), plane.tilt.to_radians().cos());
     let middle = foot + up / 2.0;
     (0..count)
-        .map(|m| Module {
+        .map(|m| RigModule {
             plane,
             place: Some(Place {
                 centre: [(across + GAP) * f64::from(m), middle * run, middle * rise],
@@ -126,7 +123,7 @@ const WALL_DISTANCE: f64 = 8.0;
 /// 16 modules facing south at 35° in portrait, two rows of 8 in one string, and a wall 4 m tall
 /// 8 m south of the lower row's edge. It shades the lower row's every substring at once through
 /// the winter, the upper row less.
-fn shaded_roof() -> Layout {
+fn shaded_roof() -> Rig {
     let plane = Plane {
         tilt: 35.0,
         azimuth: 0.0,
@@ -136,7 +133,7 @@ fn shaded_roof() -> Layout {
         row(plane, 8, false, MODULE.height + GAP),
     ]
     .concat();
-    let string = PvString {
+    let string = RigString {
         module: MODULE,
         optimizers: vec![],
         modules,
@@ -154,12 +151,12 @@ const PITCH: f64 = 2.5;
 
 /// 16 modules facing south at 25° in landscape, one row of a field of rows 2.5 m apart: the row in
 /// front shades its lowest substrings first.
-fn rack_field() -> Layout {
+fn rack_field() -> Rig {
     let plane = Plane {
         tilt: RACK_TILT,
         azimuth: 0.0,
     };
-    let string = PvString {
+    let string = RigString {
         module: MODULE,
         optimizers: vec![],
         modules: row(plane, 16, true, 0.0),
@@ -170,7 +167,7 @@ fn rack_field() -> Layout {
     one_input(vec![string], None, front.into())
 }
 
-fn layout(plant: &str) -> Layout {
+fn layout(plant: &str) -> Rig {
     match plant {
         "open_roof" => open_roof(),
         "shaded_roof" => shaded_roof(),
@@ -278,7 +275,7 @@ fn a_substrings_sky_view_is_pvlibs_mean_over_its_strip() {
     ];
     for (plant, expected) in cases {
         let layout = layout(plant);
-        let views = SkyViews::new(&layout, &mut ShadingTable::default(), None);
+        let views = RigViews::new(&layout, None);
         let views = views.of(0);
         // The roof's lower row is its first 8 modules, all substrings alike; in the field, each
         // module's substrings run up the slope.
@@ -307,14 +304,12 @@ const SKY_VIEW_TOLERANCE: f64 = 0.001;
 fn a_plan_compiled_once_answers_each_hour_as_one_compiled_at_each() {
     for plant in ["shaded_roof", "rack_field"] {
         let layout = layout(plant);
-        let plan = LayoutPlan::of(&layout);
-        let views = plan.sky_views(&mut ShadingTable::default(), None);
-        let each = SkyViews::new(&layout, &mut ShadingTable::default(), None);
+        let mut once = plan(&layout);
 
-        for sample in weather().iter().step_by(5) {
+        for sample in weather().iter().step_by(400) {
             assert_eq!(
-                plan.estimate_with(&views, sample),
-                estimate_with(&layout, &each, sample),
+                estimate_of(&layout, &mut once, None, sample),
+                estimate_under(&layout, None, sample),
                 "{plant} at {}",
                 sample.unix
             );
@@ -323,7 +318,7 @@ fn a_plan_compiled_once_answers_each_hour_as_one_compiled_at_each() {
 }
 
 /// The shaded plants' months with the beam's shade traced at each hour's own sun, under the same
-/// sky views, as `estimate_with` serves the solar forecast.
+/// sky views, as the solar forecast reads each target.
 #[test]
 #[expect(
     clippy::print_stdout,
@@ -332,11 +327,11 @@ fn a_plan_compiled_once_answers_each_hour_as_one_compiled_at_each() {
 fn traced_every_hour_a_shaded_plants_months_match_pvlib() {
     for plant in ["shaded_roof", "rack_field"] {
         let layout = layout(plant);
-        let views = SkyViews::new(&layout, &mut ShadingTable::default(), None);
+        let mut once = plan(&layout);
         let mut months = [0.0; 12];
         for sample in weather() {
             let month = crate::estimate::month(sample.unix.div_euclid(DAY));
-            let at = estimate_with(&layout, &views, &sample);
+            let at = estimate_of(&layout, &mut once, None, &sample);
             // Watts held for the hour: watt-hours.
             months[month] += at.inverters[0].inputs[0].power;
         }

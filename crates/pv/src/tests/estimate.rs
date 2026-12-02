@@ -2,32 +2,31 @@
 //! the MPPT and inverter limits on top of it.
 
 use super::fixtures::{MODULE, Row, rows};
-use crate::{
-    Estimate, Input, Inverter, Layout, Location, MpptLimits, Plane, PvString, Weather, estimate,
-};
+use super::rig::{Estimate, Rig, RigInput, RigInverter, RigString, estimate};
+use crate::{Location, MpptLimits, Plane, Weather};
 
-fn string(azimuth: f64, modules: u16) -> PvString {
+fn string(azimuth: f64, modules: u16) -> RigString {
     let plane = Plane {
         tilt: 35.0,
         azimuth,
     };
-    PvString::on_one_plane(MODULE, plane, modules, 2.0)
+    RigString::on_one_plane(MODULE, plane, modules, 2.0)
 }
 
 /// Input 1: 16 south and 16 north in parallel; input 2: 14 south.
-fn owner(limits: [Option<MpptLimits>; 2]) -> Layout {
-    Layout {
+fn owner(limits: [Option<MpptLimits>; 2]) -> Rig {
+    Rig {
         location: Location {
             latitude: 52.52,
             longitude: 13.38,
         },
-        inverters: vec![Inverter {
+        inverters: vec![RigInverter {
             inputs: vec![
-                Input {
+                RigInput {
                     limits: limits[0],
                     strings: vec![string(0.0, 16), string(180.0, 16)],
                 },
-                Input {
+                RigInput {
                     limits: limits[1],
                     strings: vec![string(0.0, 14)],
                 },
@@ -126,7 +125,7 @@ fn inputs_and_the_inverter_sum_their_strings_without_limits() {
 #[test]
 fn parallel_strings_share_a_capped_input_by_their_modelled_current() {
     // Twins but for their loss, so one voltage: current, and so the share, follows power.
-    let lossy = PvString {
+    let lossy = RigString {
         loss: 12.0,
         ..string(0.0, 16)
     };

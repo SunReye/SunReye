@@ -1,34 +1,23 @@
-//! A plant like the owner's under its occluders: a guard on its shaded output, and the model's
-//! cost by stage (`docs/pv-model.md`) and a year's run's, printed by
-//! `cargo test -p sunreye-pv --release profile:: -- --ignored --nocapture`.
-
-use std::hint::black_box;
-use std::time::Instant;
+//! A plant like the owner's under its occluders: a guard on its shaded output.
 
 use super::fixtures::{MODULE, adr_17};
-use crate::diode::fit;
+use super::rig::{Rig, RigInput, RigInverter, RigModule, RigOptimizer, RigString, estimate};
 use crate::estimate::{SECONDS_PER_DAY, day_of_year};
-use crate::module::{Open, Rays, Shade};
 use crate::perez::cos_incidence;
-use crate::plan::{Nodes, Tallies};
 use crate::shade::{Casters, offset};
 use crate::{
-    Horizon, Input, Inverter, Layout, Location, Module, ModuleOptimizer, MpptLimits, Occluder,
-    Place, Plane, Point, PvString, ShadingTable, Sky, SkyViews, Sun, Weather, clear_weather,
-    estimate, estimate_with, input_output, plane_irradiance, sun_position, year, year_with,
+    Location, MpptLimits, Occluder, Place, Plane, Point, Sky, Sun, Weather, clear_weather,
+    sun_position,
 };
 
 const BERLIN: Location = Location {
     latitude: 52.52,
     longitude: 13.38,
 };
-/// 00:00 UTC on 2026-01-01.
-const NEW_YEAR: i64 = 1_767_225_600;
 /// 00:00 UTC on 2026-06-21, 2026-03-21 and 2026-12-21.
 const JUNE: i64 = 1_782_000_000;
 const MARCH: i64 = 1_774_051_200;
 const DECEMBER: i64 = 1_797_811_200;
-const QUARTER: i64 = 900;
 const HOUR: i64 = 3600;
 
 /// One roof face's frame in the shading frame (east, north, up).
@@ -205,26 +194,26 @@ fn faces() -> (FaceFrame, FaceFrame) {
 
 /// Input 1: strings 0 and 1 in parallel; input 2: string 2. No optimizers, and a maximum input
 /// current the strings never reach.
-fn layout() -> Layout {
+fn layout() -> Rig {
     plant(|_| false, 26.0)
 }
 
 /// The plant with an optimizer on each module `optimized` picks by its place along its string,
 /// and each input's maximum current. South: strings 0 (16 modules) and 2 (14); north: string 1
 /// (16).
-fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
+fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Rig {
     let (south, north) = faces();
-    let string = |face: &FaceFrame, columns: u32, cells: std::ops::Range<u32>| PvString {
+    let string = |face: &FaceFrame, columns: u32, cells: std::ops::Range<u32>| RigString {
         module: MODULE,
         optimizers: (0..cells.len())
             .filter(|&along| optimized(along))
-            .map(|along| ModuleOptimizer {
+            .map(|along| RigOptimizer {
                 kind: adr_17(),
                 modules: vec![along],
             })
             .collect(),
         modules: cells
-            .map(|cell| Module {
+            .map(|cell| RigModule {
                 plane: face.plane,
                 place: Some(face.cell(cell / columns, cell % columns)),
             })
@@ -237,15 +226,15 @@ fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
         max_voltage: 850.0,
         start_voltage: 180.0,
     });
-    Layout {
+    Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
+        inverters: vec![RigInverter {
             inputs: vec![
-                Input {
+                RigInput {
                     limits,
                     strings: vec![string(&south, 10, 0..16), string(&north, 8, 0..16)],
                 },
-                Input {
+                RigInput {
                     limits,
                     strings: vec![string(&south, 10, 16..30)],
                 },
@@ -256,12 +245,12 @@ fn plant(optimized: impl Fn(usize) -> bool, max_current: f64) -> Layout {
     }
 }
 
-fn strings(layout: &Layout) -> impl Iterator<Item = &PvString> {
+fn strings(layout: &Rig) -> impl Iterator<Item = &RigString> {
     let inputs = layout.inverters.iter().flat_map(|i| &i.inputs);
     inputs.flat_map(|i| &i.strings)
 }
 
-fn sky(layout: &Layout, weather: &Weather) -> Sky {
+fn sky(layout: &Rig, weather: &Weather) -> Sky {
     Sky {
         sun: sun_position(weather.unix, layout.location),
         day_of_year: day_of_year(weather.unix.div_euclid(SECONDS_PER_DAY)),
@@ -274,7 +263,7 @@ fn sky(layout: &Layout, weather: &Weather) -> Sky {
 }
 
 /// Each string's shaded substrings, among its modules that face the sun.
-fn shaded(layout: &Layout, weather: &Weather) -> Vec<u32> {
+fn shaded(layout: &Rig, weather: &Weather) -> Vec<u32> {
     let sun = sky(layout, weather).sun;
     let casters = Casters::under(sun, &layout.occluders);
     strings(layout)
@@ -458,375 +447,4 @@ fn ruling_casters_out_never_changes_what_is_shaded() {
     }
     // Both happen often, so the sweep compares shade with shade.
     assert!(shaded > 500 && lit > 500, "{shaded} shaded, {lit} lit");
-}
-
-/// The best of five runs, in milliseconds.
-fn time(run: impl Fn()) -> f64 {
-    let once = || {
-        let start = Instant::now();
-        run();
-        start.elapsed().as_secs_f64() * 1e3
-    };
-    (0..5).map(|_| once()).fold(f64::MAX, f64::min)
-}
-
-/// The beam shade traced past `casters` under an open sky.
-const fn traced(casters: &Casters) -> Rays<'_> {
-    Rays {
-        shade: Shade::Traced(casters),
-        open: Open::SKY,
-    }
-}
-
-/// Milliseconds each stage takes over a day's `weather`.
-fn stages(layout: &Layout, weather: &[Weather]) -> [(&'static str, f64); 7] {
-    let skies: Vec<Sky> = weather.iter().map(|w| sky(layout, w)).collect();
-    let each = |run: &dyn Fn(&Sky)| time(|| skies.iter().for_each(run));
-    let sun = time(|| {
-        for w in weather {
-            black_box(sun_position(w.unix, layout.location));
-        }
-    });
-    let transposition = each(&|sky| {
-        for module in strings(layout).flat_map(|s| &s.modules) {
-            black_box(plane_irradiance(module.plane, sky));
-        }
-    });
-    let shade = time(|| {
-        for w in weather.iter().filter(|w| w.dni > 0.0) {
-            black_box(shaded(layout, w));
-        }
-    });
-    let fitting = each(&|_| {
-        for string in strings(layout) {
-            black_box(fit(&string.module));
-        }
-    });
-    let plan = Nodes::of(layout);
-    let curves = each(&|sky| {
-        let casters = Casters::under(sky.sun, &layout.occluders);
-        black_box(plan.curves(sky, traced(&casters)));
-    });
-    let operating = each(&|sky| {
-        for input in layout.inverters.iter().flat_map(|i| &i.inputs) {
-            black_box(input_output(input, sky, &layout.occluders));
-        }
-    });
-    let whole = time(|| {
-        for w in weather {
-            black_box(estimate(layout, w));
-        }
-    });
-    [
-        ("sun position", sun),
-        ("transposition", transposition),
-        ("shade", shade),
-        ("datasheet fit", fitting),
-        (
-            "rest of the curves",
-            curves - transposition - shade - fitting,
-        ),
-        ("operating point", operating - curves),
-        ("estimate", whole),
-    ]
-}
-
-#[test]
-#[ignore = "a profile, read by a person"]
-#[expect(clippy::print_stdout, reason = "a profile, read by a person")]
-fn cost_by_stage() {
-    let layout = layout();
-    for (day, start) in [("June", JUNE), ("March", MARCH), ("December", DECEMBER)] {
-        let weather: Vec<Weather> = (0..96)
-            .map(|k| clear_weather(start + QUARTER * k, BERLIN))
-            .collect();
-        let lit = weather.iter().filter(|w| w.ghi > 0.0).count();
-
-        println!("{day}: {lit} of 96 instants lit; ms per instant");
-        for (stage, milliseconds) in stages(&layout, &weather) {
-            println!("  {stage:<18} {:.4}", milliseconds / 96.0);
-        }
-    }
-}
-
-#[test]
-#[ignore = "a profile, read by a person"]
-#[expect(clippy::print_stdout, reason = "a profile, read by a person")]
-fn a_years_run() {
-    let layout = layout();
-    let weather: Vec<Weather> = (0..365 * 96)
-        .map(|k| clear_weather(NEW_YEAR + QUARTER * k, BERLIN))
-        .collect();
-    let start = Instant::now();
-    let run = black_box(year(&layout, &weather, QUARTER));
-    let elapsed = start.elapsed().as_secs_f64();
-
-    let kwh = run.inverters[0].dc.total / 1e3;
-    println!("a clear 2026 at quarter hours: {elapsed:.2} s, {kwh:.0} kWh");
-
-    let profile: Vec<[f64; 2]> = (-180_i16..180)
-        .map(|azimuth| {
-            let azimuth = f64::from(azimuth);
-            [azimuth, 6.0f64.mul_add((azimuth / 30.0).sin(), 12.0)]
-        })
-        .collect();
-    let horizon = Horizon::new(&profile).unwrap();
-    let start = Instant::now();
-    let run = black_box(year_with(
-        &layout,
-        &mut ShadingTable::default(),
-        Some(&horizon),
-        &weather,
-        QUARTER,
-    ));
-    let elapsed = start.elapsed().as_secs_f64();
-    let kwh = run.inverters[0].dc.total / 1e3;
-    println!("the same under hills of 6–18°: {elapsed:.2} s, {kwh:.0} kWh");
-}
-
-#[test]
-#[ignore = "a profile, read by a person"]
-#[expect(clippy::print_stdout, reason = "a profile, read by a person")]
-fn a_shading_table() {
-    let layout = layout();
-    let weather: Vec<Weather> = (0..365 * 96)
-        .map(|k| clear_weather(NEW_YEAR + QUARTER * k, BERLIN))
-        .collect();
-    let mut table = ShadingTable::default();
-    let start = Instant::now();
-    table.refresh(&layout);
-    let built = start.elapsed().as_secs_f64();
-    let start = Instant::now();
-    let run = black_box(year_with(&layout, &mut table, None, &weather, QUARTER));
-    let looked_up = start.elapsed().as_secs_f64();
-
-    let views = SkyViews::new(&layout, &mut table, None);
-    let start = Instant::now();
-    let mut traced = [[0.0; 12]; 2];
-    for sample in weather
-        .iter()
-        .filter(|w| w.ghi > 0.0 || w.dni > 0.0 || w.dhi > 0.0)
-    {
-        let month = crate::estimate::month(sample.unix.div_euclid(SECONDS_PER_DAY));
-        let at = estimate_with(&layout, &views, sample);
-        for (input, at) in traced.iter_mut().zip(&at.inverters[0].inputs) {
-            input[month] += at.power / 4.0;
-        }
-    }
-    let by_tracing = start.elapsed().as_secs_f64();
-
-    let inputs = &run.inverters[0].inputs;
-    let off = |looked: f64, traced: f64| (looked - traced).abs() / traced;
-    let monthly = inputs.iter().zip(&traced).flat_map(|(input, traced)| {
-        input
-            .energy
-            .months
-            .iter()
-            .zip(traced)
-            .map(|(&l, &t)| off(l, t))
-    });
-    let yearly = inputs
-        .iter()
-        .zip(&traced)
-        .map(|(input, traced)| off(input.energy.total, traced.iter().sum()));
-    println!(
-        "a shading table: traced in {built:.2} s; a clear year looked up {looked_up:.2} s, traced {by_tracing:.2} s"
-    );
-    println!(
-        "  off by at most {:.3} % in a month and {:.3} % in the year, per input",
-        100.0 * monthly.fold(0.0, f64::max),
-        100.0 * yearly.fold(0.0, f64::max),
-    );
-}
-
-/// Diffuse light alone, as under overcast or a sun below a horizon, against the same day clear.
-#[test]
-#[ignore = "a profile, read by a person"]
-#[expect(clippy::print_stdout, reason = "a profile, read by a person")]
-fn diffuse_only() {
-    let layout = layout();
-    let clear: Vec<Weather> = (0..96)
-        .map(|k| clear_weather(MARCH + QUARTER * k, BERLIN))
-        .filter(|w| w.ghi > 0.0)
-        .collect();
-    let overcast: Vec<Weather> = clear
-        .iter()
-        .map(|w| Weather {
-            ghi: w.dhi,
-            dni: 0.0,
-            ..*w
-        })
-        .collect();
-    for (what, weather) in [("clear", &clear), ("overcast", &overcast)] {
-        let n = f64::from(u32::try_from(weather.len()).unwrap());
-        let skies: Vec<Sky> = weather.iter().map(|w| sky(&layout, w)).collect();
-        let plan = Nodes::of(&layout);
-        let curves = time(|| {
-            for sky in &skies {
-                let casters = Casters::under(sky.sun, &layout.occluders);
-                black_box(plan.curves(sky, traced(&casters)));
-            }
-        });
-        let whole = time(|| {
-            for w in weather {
-                black_box(estimate(&layout, w));
-            }
-        });
-        println!(
-            "March, {what}: ms per instant: curves {:.4}, estimate {:.4}",
-            curves / n,
-            whole / n
-        );
-    }
-}
-/// A clear March day and the same overcast through a year's run, which lays the scene's sky
-/// views: their cost over the open sky's, which `cost_by_stage` and `diffuse_only` run.
-#[test]
-#[ignore = "a profile, read by a person"]
-#[expect(clippy::print_stdout, reason = "a profile, read by a person")]
-fn a_day_under_the_scenes_sky() {
-    let layout = layout();
-    let clear: Vec<Weather> = (0..96)
-        .map(|k| clear_weather(MARCH + QUARTER * k, BERLIN))
-        .collect();
-    let overcast: Vec<Weather> = clear
-        .iter()
-        .map(|w| Weather {
-            ghi: w.dhi * 1.5,
-            dni: 0.0,
-            dhi: w.dhi * 1.5,
-            ..*w
-        })
-        .collect();
-    let mut table = ShadingTable::default();
-    table.refresh(&layout);
-    let table = std::cell::RefCell::new(table);
-    for (what, weather) in [("clear", &clear), ("overcast", &overcast)] {
-        let run = || year_with(&layout, &mut table.borrow_mut(), None, weather, QUARTER);
-        let ms = time(|| _ = black_box(run()));
-        let strings = run().inverters[0]
-            .inputs
-            .iter()
-            .flat_map(|i| &i.strings)
-            .map(|e| e.total)
-            .collect::<Vec<_>>();
-        println!(
-            "March, {what}, sky views laid: {:.4} ms per instant; strings {strings:.0?} Wh",
-            ms / 96.0
-        );
-    }
-    // What the browser's clear sky runs: each instant traced, under views laid once.
-    let hills: Vec<[f64; 2]> = (-180_i16..180)
-        .map(|azimuth| [f64::from(azimuth), 15.0])
-        .collect();
-    let hills = Horizon::new(&hills).unwrap();
-    for (what, weather, horizon) in [
-        ("clear", &clear, None),
-        ("overcast", &overcast, None),
-        ("clear under hills of 15°", &clear, Some(&hills)),
-    ] {
-        let views = SkyViews::new(&layout, &mut table.borrow_mut(), horizon);
-        let ms = time(|| {
-            for w in weather {
-                black_box(estimate_with(&layout, &views, w));
-            }
-        });
-        println!(
-            "March, {what}, estimate_with: {:.4} ms per instant",
-            ms / 96.0
-        );
-    }
-}
-
-/// Each lit clear quarter hour of 2026 at Berlin.
-fn clear_year() -> Vec<Weather> {
-    (0..365 * 96)
-        .map(|k| clear_weather(NEW_YEAR + QUARTER * k, BERLIN))
-        .filter(|w| w.ghi > 0.0 || w.dni > 0.0 || w.dhi > 0.0)
-        .collect()
-}
-
-/// Each string's watt-hours over `weather` at quarter hours, its shade looked up in `table`.
-fn energy(
-    layout: &Layout,
-    table: &ShadingTable,
-    views: &SkyViews,
-    weather: &[Weather],
-) -> Vec<f64> {
-    let mut wh = vec![0.0; 3];
-    // A year's run tallies its loss chain: its cost is part of the run's.
-    let mut tallies = Tallies::default();
-    let plan = Nodes::of(layout);
-    for w in weather {
-        let sky = sky(layout, w);
-        let looked = table.shade(&plan, &layout.occluders, sky.sun);
-        let rays = Rays {
-            shade: looked.shade(),
-            open: views.open(sky.sun),
-        };
-        let at = plan.step(&sky, rays, Some(&mut tallies));
-        for (wh, watts) in wh.iter_mut().zip(&at.strings) {
-            *wh += watts / 4.0;
-        }
-    }
-    wh
-}
-
-/// ADR 17: laying the scene's sky views at most doubles a clear year's cost over the open sky's.
-#[test]
-#[ignore = "a timing, run in release"]
-#[expect(clippy::print_stdout, reason = "a profile, read by a person")]
-fn a_clear_year_under_the_scenes_sky_costs_at_most_twice_the_open_skys() {
-    let layout = layout();
-    let weather = clear_year();
-    let mut table = ShadingTable::default();
-    let views = SkyViews::new(&layout, &mut table, None);
-    let seconds = |views: &SkyViews| {
-        let start = Instant::now();
-        black_box(energy(&layout, &table, views, &weather));
-        start.elapsed().as_secs_f64()
-    };
-
-    let open = seconds(&SkyViews::open_sky());
-    let laid = seconds(&views);
-
-    println!(
-        "a clear year: open sky {open:.2} s, sky views {laid:.2} s, {:.2}×",
-        laid / open
-    );
-    assert!(laid <= 2.0 * open, "{laid:.2} s against {open:.2} s");
-}
-
-/// ADR 17: merging substrings alike moves no string's energy by more than 0.3 % from a circuit
-/// per substring, over the 21st of each month, clear.
-#[test]
-#[ignore = "exact views cost minutes, run in release"]
-#[expect(clippy::print_stdout, reason = "a profile, read by a person")]
-fn merging_substrings_alike_keeps_each_strings_energy_within_three_permille() {
-    let layout = layout();
-    let weather: Vec<Weather> = (0..12)
-        .flat_map(|month| {
-            let day = NEW_YEAR + SECONDS_PER_DAY * (30 * month + 20);
-            (0..96).map(move |k| clear_weather(day + QUARTER * k, BERLIN))
-        })
-        .filter(|w| w.ghi > 0.0)
-        .collect();
-    let mut table = ShadingTable::default();
-    let views = SkyViews::new(&layout, &mut table, None);
-
-    let merged = energy(&layout, &table, &views, &weather);
-    crate::string::EXACT.set(true);
-    let exact = energy(&layout, &table, &views, &weather);
-    crate::string::EXACT.set(false);
-
-    let open = energy(&layout, &table, &SkyViews::open_sky(), &weather);
-    for (k, ((m, e), o)) in merged.iter().zip(&exact).zip(&open).enumerate() {
-        let off = (m - e) / e;
-        println!(
-            "string {k}: {:.4} % off a circuit each; the scene's diffuse shade takes {:.3} %",
-            100.0 * off,
-            100.0 * (o - e) / o
-        );
-        assert!(off.abs() <= 0.003, "string {k}: {m} Wh against {e} Wh");
-    }
 }
