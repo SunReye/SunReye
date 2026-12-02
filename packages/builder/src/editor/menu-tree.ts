@@ -61,21 +61,20 @@ const SUB_OF = new Map<string, SubId>([
   ]),
 ]);
 
+/** The submenu a row stands in by the start of its action. */
+const PREFIXES: readonly (readonly [string, SubId])[] = [
+  ["roof.", "roof"],
+  ["dormer.", "dormer"],
+  ["string.", "string"],
+  ["optimizer.", "optimizer"],
+  ["microInverter.", "microInverter"],
+];
+
 /** The submenu `action` stands in; none for a row of its own. */
 function subOf(action: Choice, wall: boolean): SubId | undefined {
-  const named = SUB_OF.get(action);
+  const named = SUB_OF.get(action) ?? PREFIXES.find(([start]) => action.startsWith(start))?.[1];
 
   if (named !== undefined) return named;
-
-  if (action.startsWith("roof.")) return "roof";
-
-  if (action.startsWith("dormer.")) return "dormer";
-
-  if (action.startsWith("string.")) return "string";
-
-  if (action.startsWith("optimizer.")) return "optimizer";
-
-  if (action.startsWith("microInverter.")) return "microInverter";
 
   // A device with a place offered: `add.<kind>.<device>`; "add.equipment" is its absence.
   if (action.startsWith("add.") && action !== "add.equipment")

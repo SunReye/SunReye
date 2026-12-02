@@ -65,7 +65,7 @@ const LABELS = {
   "dormer.zwerchhaus": m.editor_dormer_zwerchhaus,
   ...GROUND_WORDS,
 } satisfies Record<
-  Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping | StringInto>,
+  Exclude<Choice, WireInto | WireAuto | DeviceAttach | Equipping | StringInto | "confirm">,
   () => string
 >;
 

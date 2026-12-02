@@ -8,6 +8,7 @@ import type { Answer, Element, Engine, Hit, Id, Operation, Refused } from "@sunr
 import { readFields, rackFieldsOf } from "./carriers.ts";
 import { autoTargetsOf } from "./face-counts.ts";
 import type { Filter } from "./filter.ts";
+import type { Item } from "./menu.ts";
 import { allDevices, modulesIn } from "./device-actions.ts";
 import type { Picks } from "./picks.ts";
 import { readKinds } from "./read-kinds.ts";
@@ -143,12 +144,6 @@ export interface Stringing {
   readonly stepped: (result: Answer | Refused) => boolean;
 }
 
-interface MenuString {
-  readonly action: StringAction;
-  readonly name?: string;
-  readonly ticked?: true;
-}
-
 /** The string each module of `modules` is wired into, none for a module in none, and whether any is
  * under a micro-inverter, which no string takes. */
 interface Held {
@@ -172,7 +167,7 @@ function heldBy(engine: Stringing["engine"], modules: readonly Id[]): Held {
 export function stringable(
   hit: Hit | undefined,
   { engine, picks }: Pick<Stringing, "engine" | "picks">,
-): readonly MenuString[] {
+): readonly Item[] {
   if (hit?.kind !== "module" || !picks.filter.pickable.includes("module")) return [];
 
   // The right click selected what it struck: the modules are the selection's, as the step takes.
@@ -184,7 +179,7 @@ export function stringable(
 
   return [
     none ? { action: "string.none", ticked: true } : { action: "string.none" },
-    ...picks.known.elements.flatMap(({ id, kind, name = "" }): MenuString[] => {
+    ...picks.known.elements.flatMap(({ id, kind, name = "" }): Item[] => {
       if (kind !== "string") return [];
 
       const action: StringInto = `string.into.${id}`;

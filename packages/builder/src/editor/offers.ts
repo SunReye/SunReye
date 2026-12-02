@@ -7,7 +7,7 @@ import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
 import { EquipmentAdds, isEquipping } from "./equipment-adding.ts";
 import type { EquipmentOffer, Equipments } from "./equipment-adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
-import type { DrawingMode, Equipping, Menu, Why } from "./menu.ts";
+import type { Equipping, Item, Menu } from "./menu.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { ADD_RACK, addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
@@ -30,7 +30,6 @@ import {
   stringable,
   strung,
   type StringAction,
-  type WireAuto,
 } from "./wire-actions.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, an
@@ -45,6 +44,9 @@ export type Offered =
   | FaceModuling
   | DeviceAction
   | StringAction;
+
+/** What is done to the modules selected: a device attached or taken off, a string chosen. */
+const onSelection = (action: string): boolean => isDeviceAction(action) || isStringAction(action);
 
 export const isOffered = (action: string): action is Offered =>
   isReady(action) ||
@@ -153,8 +155,7 @@ export class Offers {
 
     if (isEquipping(offered)) return this.#equipment.offers(offered, shown.menu !== undefined);
 
-    if (isDeviceAction(offered) || isStringAction(offered))
-      return this.#reach.picks.selected.length > 0;
+    if (onSelection(offered)) return this.#reach.picks.selected.length > 0;
 
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
@@ -186,12 +187,7 @@ export class Offers {
    * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
    * picks them, openings and equipment objects on a wall, equipment objects on empty ground where
    * it picks them, or why none of these. */
-  menu(ray: Ray): readonly {
-    readonly action: Offered | WireAuto | DrawingMode;
-    readonly name?: string;
-    readonly why?: Why;
-    readonly ticked?: true;
-  }[] {
+  menu(ray: Ray): readonly Item[] {
     const { engine, picks } = this.#reach;
     const hit = engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
