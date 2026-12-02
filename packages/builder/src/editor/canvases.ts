@@ -6,6 +6,7 @@
 import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
 import { Sight } from "../maps/sight.ts";
+import { motion } from "../motion/tier.svelte.ts";
 import type { Zones } from "./camera.ts";
 import { Editor, type Look, type Opening } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
@@ -24,6 +25,10 @@ export type Hosted = Pick<
   | "devices"
   | "plant"
   | "results"
+  | "place"
+  | "zone"
+  | "production"
+  | "corrections"
 > & {
   /** The engine's WASM artifact, instantiated. */
   readonly wasm: WebAssembly.Exports;
@@ -258,6 +263,7 @@ export function mounted(
     ...opening,
     engine,
     clock: { now: () => Date.now(), idle: idler(() => !stopped) },
+    motion: () => motion.tier,
     ...kepts(draft, kept),
     canvases: layout,
   });

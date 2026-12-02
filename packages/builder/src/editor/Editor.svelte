@@ -33,6 +33,10 @@
     microInverters,
     devices,
     plant,
+    place,
+    zone,
+    production,
+    corrections,
     mapNote,
     results,
     run,
@@ -63,6 +67,15 @@
     devices?: Opening["devices"];
     /** The plant's devices with the kinds of equipment each is, which the Equipment level hangs. */
     plant?: Opening["plant"];
+    /** Where the plant stands, the admin's: the time slider moves the sun over it. None for a
+     * viewer, who has no slider. */
+    place?: Opening["place"];
+    /** The plant's IANA zone: the slider's day and time are its wall clock. */
+    zone?: Opening["zone"];
+    /** Each string's stored production on a day, which the slider shows. */
+    production?: Opening["production"];
+    /** Each MPPT input's learned correction, which the Strings level shows beside its strings. */
+    corrections?: Opening["corrections"];
     /** Why there is no irradiance map yet, where the host knows it (no location, the typical year
      * not made): the legend's place says so, where a filter with `map` set is in force. A host
      * that runs no results, as for a viewer, asks for no map and has no legend. */
@@ -134,6 +147,10 @@
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
       ...(results !== undefined && { results }),
+      ...(place !== undefined && { place }),
+      ...(zone !== undefined && { zone }),
+      ...(production !== undefined && { production }),
+      ...(corrections !== undefined && { corrections }),
     }));
   }
 
@@ -293,7 +310,17 @@
       {#if lower}
         <EditorRail {view} touch={layout.touch} onact={act} />
       {/if}
-      <EditorZones {view} {lower} sighted={legended} note={mapNote} onact={act} />
+      <EditorZones
+        {view}
+        {lower}
+        sighted={legended}
+        note={mapNote}
+        both={cameras === "both"}
+        onact={act}
+        ontime={(asked) => {
+          editor?.time(asked);
+        }}
+      />
     {/if}
   </div>
   {#if view !== undefined}
