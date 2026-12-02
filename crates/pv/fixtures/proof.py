@@ -35,6 +35,8 @@ from generate import (
 
 # The crate's test module (`fixtures.rs`), in metres.
 WIDTH, HEIGHT = 1.134, 1.722
+# Between modules side by side and between rows, as the scene lays them (#994).
+GAP = 0.02
 ALBEDO = 0.25
 
 YEAR = 2026
@@ -150,7 +152,8 @@ def east_west(sky):
 
 
 # A wall south of a roof: its top WALL_HEIGHT above the lower row's lower edge, WALL_DISTANCE
-# south of it. Two rows of 8 modules in portrait at 35°, one above the other, in one string.
+# south of it. Two rows of 8 modules in portrait at 35°, one above the other GAP apart, in one
+# string.
 WALL_HEIGHT, WALL_DISTANCE, ROOF_TILT = 4.0, 8.0, 35.0
 
 
@@ -169,7 +172,12 @@ def wall_view(lower, upper):
     return float(np.mean((1 + np.cos(beta + tops)) / (1 + math.cos(beta))))
 
 
-ROOF_VIEWS = [wall_view(r * HEIGHT, (r + 1) * HEIGHT) for r in range(2)]
+def row_foot(r):
+    """How far up the slope row `r`'s lower edge stands from the lower row's."""
+    return r * (HEIGHT + GAP)
+
+
+ROOF_VIEWS = [wall_view(row_foot(r), row_foot(r) + HEIGHT) for r in range(2)]
 
 
 def shaded_roof(sky):
@@ -180,7 +188,7 @@ def shaded_roof(sky):
     modules = []
     for r in range(2):
         # Portrait: each substring runs up the whole module, so its lower edge decides.
-        lit = elevation >= wall_top(r * HEIGHT)
+        lit = elevation >= wall_top(row_foot(r))
         modules += [module(light, (lit,) * N, (ROOF_VIEWS[r],) * N)] * 8
     return [String(modules, 0.0)], None
 

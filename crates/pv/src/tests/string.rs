@@ -1,7 +1,8 @@
 //! One string on one plane against pvlib 0.16.1 (`fixtures/string.csv`) and its datasheet.
 
 use super::fixtures::{MODULE, Row, assert_peak, rows};
-use crate::{Input, Plane, PvString, Sky, Sun, input_output};
+use super::rig::{RigInput, RigString, input_output};
+use crate::{Plane, Sky, Sun};
 
 fn sky(row: &Row) -> Sky {
     let wind: String = row.get("wind");
@@ -20,10 +21,10 @@ fn sky(row: &Row) -> Sky {
 }
 
 /// 16 modules, 2 % loss, alone on an input without limits.
-fn alone(plane: Plane) -> Input {
-    Input {
+fn alone(plane: Plane) -> RigInput {
+    RigInput {
         limits: None,
-        strings: vec![PvString::on_one_plane(MODULE, plane, 16, 2.0)],
+        strings: vec![RigString::on_one_plane(MODULE, plane, 16, 2.0)],
     }
 }
 
@@ -123,9 +124,9 @@ fn a_candidate_offered_twice_is_searched_once() {
     let once: Vec<f64> = (0..=100).map(|k| f64::from(k) / 10.0).collect();
     let twice: Vec<f64> = once.iter().flat_map(|&v| [v, v]).collect();
 
-    let at_once = crate::string::peak(&once, &power, |_| true);
+    let at_once = crate::string::peak(&once, &power, |_| true, 1e-13);
     let searched_once = calls.replace(0);
-    let at_twice = crate::string::peak(&twice, &power, |_| true);
+    let at_twice = crate::string::peak(&twice, &power, |_| true, 1e-13);
 
     assert!((at_twice - at_once).abs() < 1e-9, "{at_twice} != {at_once}");
     assert!(

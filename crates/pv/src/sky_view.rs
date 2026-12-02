@@ -1,40 +1,35 @@
 //! Diffuse shading (ADR 17): the share of the isotropic sky each substring sees over the shading
 //! table's grid, above the horizon profile the caller supplies and past the scene.
 
+use crate::kept::Digest;
 use crate::module::Open;
 use crate::plan::Nodes;
 use crate::shade::WHOLE;
 use crate::shading::{AZIMUTHS, ELEVATIONS, STEP, sun_at};
-use crate::{Horizon, Layout, Occluder, Plane, ShadingTable, Sun};
+use crate::{Horizon, Plane, ShadingTable, Sun};
 
-/// Each substring's sky view, in layout order, computed once for every instant run under one
-/// scene and horizon.
-#[derive(Debug, Clone)]
-pub struct SkyViews<'a> {
-    horizon: Option<&'a Horizon>,
+/// Each substring's sky view and the view its cells warm by, in plan order, as laid over a
+/// shading table under one horizon: what a compiled plan keeps between runs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Views {
     views: Vec<f64>,
     /// Each substring's plane's view above the horizon alone, which its cells warm by.
     warming: Vec<f64>,
-    /// Where each string's substrings start in `views`, and where the last ends.
-    #[cfg(test)]
-    starts: Vec<usize>,
 }
 
-impl<'a> SkyViews<'a> {
-    /// Refreshes `table` for `layout` first: a node a substring's beam is shaded at is closed to
-    /// its diffuse light too, by the share of the substring in shade there.
-    pub fn new(layout: &Layout, table: &mut ShadingTable, horizon: Option<&'a Horizon>) -> Self {
-        Self::over(&Nodes::of(layout), &layout.occluders, table, horizon)
+impl Views {
+    /// Every substring sees the whole sky.
+    pub(crate) const fn open_sky() -> Self {
+        Self {
+            views: Vec::new(),
+            warming: Vec::new(),
+        }
     }
 
-    /// The same for a plan under `occluders`.
-    pub(crate) fn over(
-        plan: &Nodes,
-        occluders: &[Occluder],
-        table: &mut ShadingTable,
-        horizon: Option<&'a Horizon>,
-    ) -> Self {
-        table.refresh_for(plan, occluders);
+    /// Laid over `table`, which must have been refreshed for `plan`: a node a substring's beam
+    /// is shaded at is closed to its diffuse light too, by the share of the substring in shade
+    /// there.
+    pub(crate) fn laid(plan: &Nodes, table: &ShadingTable, horizon: Option<&Horizon>) -> Self {
         let mut planes: Vec<(Plane, Weights)> = Vec::new();
         // Each substring's plane's weights, as an index into `planes`.
         let mut of_plane = Vec::with_capacity(plan.substrings());
@@ -49,7 +44,7 @@ impl<'a> SkyViews<'a> {
             .filter_map(|&k| planes.get(k).map(|(_, weights)| weights))
             .collect();
         let mut closed = vec![0.0; weights.len()];
-        for (node, row) in table.rows().enumerate() {
+        table.each_shaded(|node, row| {
             let shut = closed
                 .iter_mut()
                 .zip(&weights)
@@ -59,57 +54,41 @@ impl<'a> SkyViews<'a> {
                 let open = weights.open.get(node).copied().unwrap_or(0.0);
                 *closed += open * f64::from(covered) / f64::from(WHOLE);
             }
-        }
+        });
         let views = weights
             .iter()
             .zip(&closed)
             .map(|(w, &c)| w.view(c))
             .collect();
         let warming = weights.iter().map(|w| w.view(0.0)).collect();
-        Self {
-            horizon,
-            views,
-            warming,
-            #[cfg(test)]
-            starts: plan.string_starts(),
-        }
-    }
-
-    /// No horizon and no diffuse shade: every substring sees the whole sky.
-    #[cfg(test)]
-    pub(crate) const fn open_sky() -> Self {
-        Self {
-            horizon: None,
-            views: Vec::new(),
-            warming: Vec::new(),
-            starts: Vec::new(),
-        }
+        Self { views, warming }
     }
 
     /// What the horizon and the scene leave the plan's substrings under `sun`.
-    pub(crate) fn open(&self, sun: Sun) -> Open<'_> {
+    pub(crate) fn open(&self, horizon: Option<&Horizon>, sun: Sun) -> Open<'_> {
         Open {
-            sun: self
-                .horizon
-                .is_none_or(|h| 90.0 - sun.zenith >= h.elevation(sun.azimuth)),
+            sun: horizon.is_none_or(|h| 90.0 - sun.zenith >= h.elevation(sun.azimuth)),
             views: &self.views,
             warming: &self.warming,
             clean: 1.0,
         }
     }
 
+    /// Feeds `digest` the views and warmth of `substrings`; that the whole sky is open where
+    /// none were laid.
+    pub(crate) fn describe(&self, substrings: std::ops::Range<usize>, digest: &mut Digest) {
+        if self.views.is_empty() {
+            digest.of(&"open sky");
+            return;
+        }
+        digest
+            .floats(self.views.get(substrings.clone()).unwrap_or_default())
+            .floats(self.warming.get(substrings).unwrap_or_default());
+    }
+
     /// Every substring's view, in plan order.
     pub(crate) fn all(&self) -> &[f64] {
         &self.views
-    }
-
-    /// The `string`th string's substrings' views, module by module.
-    #[cfg(test)]
-    pub(crate) fn of(&self, string: usize) -> &[f64] {
-        match (self.starts.get(string), self.starts.get(string + 1)) {
-            (Some(&start), Some(&stop)) => self.views.get(start..stop).unwrap_or_default(),
-            _ => &[],
-        }
     }
 }
 
@@ -123,8 +102,7 @@ fn weights_of(
     if let Some(k) = planes.iter().position(|(known, _)| *known == plane) {
         return k;
     }
-    let open_above = |_, sun: Sun| horizon.map_or(0.0, |h| h.elevation(sun.azimuth));
-    planes.push((plane, Weights::of(plane, open_above)));
+    planes.push((plane, Weights::under(plane, horizon)));
     planes.len() - 1
 }
 
@@ -139,9 +117,9 @@ pub fn sky_view(plane: Plane, open_above: impl Fn(usize, Sun) -> f64) -> f64 {
 
 /// What each node adds to a plane's sky view.
 #[derive(Debug, Clone)]
-struct Weights {
+pub struct Weights {
     /// Each node's open part, by node.
-    open: Vec<f64>,
+    pub open: Vec<f64>,
     /// Their sum.
     sum: f64,
     /// The same under an open sky.
@@ -149,6 +127,13 @@ struct Weights {
 }
 
 impl Weights {
+    /// `plane`'s under `horizon`, as a plan's views lay them.
+    pub fn under(plane: Plane, horizon: Option<&Horizon>) -> Self {
+        Self::of(plane, |_, sun: Sun| {
+            horizon.map_or(0.0, |h| h.elevation(sun.azimuth))
+        })
+    }
+
     fn of(plane: Plane, open_above: impl Fn(usize, Sun) -> f64) -> Self {
         let (tilt, facing) = (plane.tilt.to_radians(), plane.azimuth);
         let half = f64::from(STEP) / 2.0;
@@ -179,7 +164,7 @@ impl Weights {
     }
 
     /// The view with `closed` of the open sum taken away.
-    fn view(&self, closed: f64) -> f64 {
+    pub fn view(&self, closed: f64) -> f64 {
         if self.whole > 0.0 {
             (self.sum - closed).max(0.0) / self.whole
         } else {
@@ -192,7 +177,7 @@ impl Weights {
 /// tilted `tilt` and a direction whose azimuth is `across` (its cosine) from the plane's.
 fn cosine_weight(tilt: f64, across: f64, low: f64, high: f64) -> f64 {
     let (top, bottom) = (high.sin(), low.sin());
-    let up = top.mul_add(top, -bottom * bottom) / 2.0;
+    let up = (top * top - bottom * bottom) / 2.0;
     let level = (high - low) / 2.0 + ((2.0 * high).sin() - (2.0 * low).sin()) / 4.0;
-    tilt.cos().mul_add(up, tilt.sin() * across * level)
+    tilt.cos() * up + tilt.sin() * across * level
 }

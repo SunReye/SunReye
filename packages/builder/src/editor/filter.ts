@@ -54,7 +54,17 @@ export interface Filter {
   readonly pickable: readonly Kind[];
   /** Select among them: Esc returns there. */
   readonly modes: readonly Mode[];
+  /** Shows the irradiance map on the roof (ADR 37, #1001): the host's Module filter and, with
+   * its Ertrag level, that one. */
+  readonly map?: true;
+  /** False where it shows and edits nothing (ADR 31, Ertrag): no Delete, no typed value. */
+  readonly edits?: boolean;
+  /** Keeps time: the time slider moves the sun (ADR 35, #1003), the host's Ertrag filter. */
+  readonly time?: true;
 }
+
+/** Whether `filter` edits the scene: every filter but one that only shows (ADR 31, Ertrag). */
+export const edits = (filter: Pick<Filter, "edits">): boolean => filter.edits !== false;
 
 /** One selected element and what kind it is: a building has no value of its own to tell it. A
  * railing is a side of a balcony's (ADR 35): its id is the balcony's, with the side. */

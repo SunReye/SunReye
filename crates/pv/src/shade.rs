@@ -1,4 +1,9 @@
-//! Beam shade on a placed module's bypass-diode substrings (ADR 20).
+//! Beam shade on a placed module's bypass-diode substrings (ADR 20), and on a map's points
+//! (ADR 37).
+
+mod sheet;
+
+pub use sheet::{Outlines, Sheet};
 
 use crate::{ModuleType, Occluder, Place, Plane, Point, Sun};
 
@@ -140,18 +145,8 @@ impl<'a> Sampler<'a> {
         at: Place,
         rule_out: bool,
     ) -> Self {
-        let (tilt, azimuth) = (plane.tilt.to_radians(), plane.azimuth.to_radians());
-        let up_slope = [
-            azimuth.sin() * tilt.cos(),
-            azimuth.cos() * tilt.cos(),
-            tilt.sin(),
-        ];
-        let across_slope = [azimuth.cos(), -azimuth.sin(), 0.0];
-        let face = Face {
-            centre: at.centre,
-            normal: cross(across_slope, up_slope),
-            reach: module.width.hypot(module.height) / 2.0,
-        };
+        let (up_slope, across_slope) = slopes(plane);
+        let face = Face::of(module, plane, at);
         // Most casters cannot shade this module under this sun: each sample tests the rest.
         let near: Vec<&Caster> = casters
             .casters
@@ -191,11 +186,139 @@ impl<'a> Sampler<'a> {
 }
 
 /// A module as its casters see it: its samples lie in its plane, within `reach` of its centre.
-struct Face {
+pub struct Face {
     centre: Point,
     /// Out of its front.
     normal: Point,
     reach: f64,
+}
+
+impl Face {
+    pub fn of(module: &ModuleType, plane: Plane, at: Place) -> Self {
+        let (up_slope, across_slope) = slopes(plane);
+        Self {
+            centre: at.centre,
+            normal: cross(across_slope, up_slope),
+            reach: module.width.hypot(module.height) / 2.0,
+        }
+    }
+}
+
+/// One long up `plane`'s slope, and across it, level.
+fn slopes(plane: Plane) -> (Point, Point) {
+    let (tilt, azimuth) = (plane.tilt.to_radians(), plane.azimuth.to_radians());
+    let up_slope = [
+        azimuth.sin() * tilt.cos(),
+        azimuth.cos() * tilt.cos(),
+        tilt.sin(),
+    ];
+    (up_slope, [azimuth.cos(), -azimuth.sin(), 0.0])
+}
+
+/// What tells whether an occluder may shade a sample of a module under any sun within an angle
+/// of a given one, apart from that sun (ADR 37): the bound on balls that `may_shade` starts with,
+/// widened by twice how far a ray turned by the angle moves at the caster, which bounds how far
+/// both its distance along the ray and its distance from it move.
+pub struct Near {
+    /// From the module's centre to the middle of a ball that holds the occluder.
+    to: Point,
+    /// How far apart a ray and that middle may lie.
+    apart: f64,
+}
+
+impl Near {
+    /// Of `occluder` and the module `face`, for suns within `angle`, a chord of the unit sphere;
+    /// none where the occluder lies wholly behind the module's plane: a sample's ray toward a sun
+    /// before the plane rises from it, so it meets nothing there.
+    pub fn of(occluder: &Occluder, face: &Face, angle: f64) -> Option<Self> {
+        let (centre, radius) = ball(occluder);
+        if top(occluder, face) < -BEHIND {
+            return None;
+        }
+        let to = sub(centre, face.centre);
+        let distance = dot(to, to).sqrt();
+        let apart = (radius + face.reach) * (1.0 + SLACK) + SLACK + 2.0 * distance * angle;
+        Some(Self { to, apart })
+    }
+
+    /// Whether it may, under a sun `toward` which a ray runs.
+    pub fn under(&self, toward: Point) -> bool {
+        let along = dot(self.to, toward);
+        along >= -self.apart && dot(self.to, self.to) - along * along <= self.apart * self.apart
+    }
+}
+
+/// One long toward `sun`.
+pub fn toward(sun: Sun) -> Point {
+    direction(sun)
+}
+
+/// Metres behind a module's plane from which an occluder lies wholly behind it: rounding is far
+/// below.
+const BEHIND: f64 = 1e-6;
+
+/// How far `occluder` reaches out of the front of `face`'s plane at most, in metres; below zero
+/// where it lies wholly behind it.
+fn top(occluder: &Occluder, face: &Face) -> f64 {
+    let height = |p: Point| dot(sub(p, face.centre), face.normal);
+    match *occluder {
+        Occluder::Triangle(corners) => corners.map(height).into_iter().fold(f64::MIN, f64::max),
+        Occluder::Sphere { .. } | Occluder::Cylinder { .. } | Occluder::Cone { .. } => {
+            let (centre, radius) = ball(occluder);
+            height(centre) + radius
+        }
+    }
+}
+
+/// A ball that holds `occluder`.
+fn ball(occluder: &Occluder) -> (Point, f64) {
+    match *occluder {
+        Occluder::Triangle(corners) => {
+            let [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = corners;
+            let centre = [
+                (ax + bx + cx) / 3.0,
+                (ay + by + cy) / 3.0,
+                (az + bz + cz) / 3.0,
+            ];
+            let far = corners.map(|p| dot(sub(p, centre), sub(p, centre)));
+            (centre, far.into_iter().fold(0.0, f64::max).sqrt())
+        }
+        Occluder::Sphere { centre, radius } => (centre, radius.abs()),
+        Occluder::Cylinder {
+            base,
+            radius,
+            height,
+        }
+        | Occluder::Cone {
+            base,
+            radius,
+            height,
+        } => (
+            offset(base, [0.0, 0.0, 1.0], height / 2.0),
+            radius.hypot(height / 2.0),
+        ),
+    }
+}
+
+/// Whether `occluder` may shade a sample of the module at `at` on `plane` under `sun`: what a
+/// module's cover tests before any sample, so one it rules out changes no cover (ADR 37).
+pub fn may_shade(
+    occluder: &Occluder,
+    module: &ModuleType,
+    (plane, at): (Plane, Place),
+    sun: Sun,
+) -> bool {
+    let ray = direction(sun);
+    Caster::new(ray, occluder)
+        .is_some_and(|caster| caster.reaches(&Face::of(module, plane, at), ray))
+}
+
+/// Out of the front of `plane`, one long.
+pub fn normal(plane: Plane) -> Point {
+    direction(Sun {
+        zenith: plane.tilt,
+        azimuth: plane.azimuth,
+    })
 }
 
 impl Caster {
@@ -259,8 +382,8 @@ impl Caster {
     fn reaches(&self, face: &Face, ray: Point) -> bool {
         let to = sub(self.centre, face.centre);
         let along = dot(to, ray);
-        let apart = (self.radius + face.reach).mul_add(1.0 + SLACK, SLACK);
-        if along < -apart || along.mul_add(-along, dot(to, to)) > apart * apart {
+        let apart = (self.radius + face.reach) * (1.0 + SLACK) + SLACK;
+        if along < -apart || along * -along + dot(to, to) > apart * apart {
             return false;
         }
         let facing = dot(face.normal, ray);
@@ -289,7 +412,7 @@ impl Caster {
             Shape::Sphere { radius } => {
                 let to = sub(origin, self.centre);
                 let b = dot(ray, to);
-                let discriminant = b.mul_add(b, radius.mul_add(radius, -dot(to, to)));
+                let discriminant = b * b + (radius * radius - dot(to, to));
                 discriminant >= 0.0 && discriminant.sqrt() - b > CLEARANCE
             }
             Shape::Cylinder {
@@ -310,7 +433,7 @@ impl Caster {
 /// each one's weight: edge to edge, so a shadow on a substring's edge takes its beam (#889).
 fn samples(module: &ModuleType, parts: u8, part: u8) -> impl Iterator<Item = (f64, f64, u8)> + '_ {
     let strip = module.width / f64::from(parts);
-    let start = strip.mul_add(f64::from(part), -module.width / 2.0);
+    let start = strip * f64::from(part) - module.width / 2.0;
     // The trapezoid rule's weights: the end points count half.
     let spread = |k: u32, n: u32, length: f64| {
         let at = length * f64::from(k) / f64::from(n - 1);
@@ -342,7 +465,7 @@ fn direction(sun: Sun) -> Point {
 pub const fn offset(p: Point, along: Point, by: f64) -> Point {
     let [x, y, z] = p;
     let [dx, dy, dz] = along;
-    [by.mul_add(dx, x), by.mul_add(dy, y), by.mul_add(dz, z)]
+    [by * dx + x, by * dy + y, by * dz + z]
 }
 
 pub fn sub(a: Point, b: Point) -> Point {
@@ -350,14 +473,14 @@ pub fn sub(a: Point, b: Point) -> Point {
 }
 
 pub fn dot(a: Point, b: Point) -> f64 {
-    a[0].mul_add(b[0], a[1].mul_add(b[1], a[2] * b[2]))
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 pub fn cross(a: Point, b: Point) -> Point {
     [
-        a[1].mul_add(b[2], -a[2] * b[1]),
-        a[2].mul_add(b[0], -a[0] * b[2]),
-        a[0].mul_add(b[1], -a[1] * b[0]),
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
     ]
 }
 
@@ -424,10 +547,10 @@ fn cone(origin: Point, ray: Point, radius: f64, height: f64) -> bool {
     // …where it lies inside the double cone x² + y² ≤ k²(h − z)², which below the apex is this
     // one: f(t) = at² + 2bt + c ≤ 0.
     let (kk, rest) = ((radius / height).powi(2), height - oz);
-    let a = (-kk * dz).mul_add(dz, dx.mul_add(dx, dy * dy));
-    let b = (kk * rest).mul_add(dz, ox.mul_add(dx, oy * dy));
-    let c = (-kk * rest).mul_add(rest, ox.mul_add(ox, oy * oy));
-    let inside = |t: f64| a.mul_add(t, 2.0 * b).mul_add(t, c) <= 0.0;
+    let a = (-kk * dz) * dz + (dx * dx + dy * dy);
+    let b = (kk * rest) * dz + (ox * dx + oy * dy);
+    let c = (-kk * rest) * rest + (ox * ox + oy * oy);
+    let inside = |t: f64| (a * t + 2.0 * b) * t + c <= 0.0;
     let vertex = -b / a;
     inside(enter)
         || inside(leave)
@@ -439,16 +562,20 @@ fn cylinder(origin: Point, ray: Point, radius: f64, height: f64) -> bool {
     let [ox, oy, oz] = origin;
     let [dx, dy, dz] = ray;
     // The stretch of the ray inside the infinite cylinder…
-    let a = dx.mul_add(dx, dy * dy);
-    let b = ox.mul_add(dx, oy * dy);
-    let c = ox.mul_add(ox, oy.mul_add(oy, -radius * radius));
+    let a = dx * dx + dy * dy;
+    let b = ox * dx + oy * dy;
+    let c = ox * ox + (oy * oy - radius * radius);
     let (mut enter, mut leave) = if a < 1e-12 {
         if c > 0.0 {
             return false;
         }
         (f64::NEG_INFINITY, f64::INFINITY)
     } else {
-        let discriminant = b.mul_add(b, -a * c);
+        #[expect(
+            clippy::suspicious_operation_groupings,
+            reason = "the quadratic's discriminant, b² − ac with b halved"
+        )]
+        let discriminant = b * b - a * c;
         if discriminant < 0.0 {
             return false;
         }

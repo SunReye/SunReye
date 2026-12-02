@@ -536,6 +536,8 @@
           "investment.value",
           "location.none",
           "location.value",
+          "typical-year.pending",
+          "typical-year.archive",
           "retention.value",
           "zone.value",
           "connection.none",
@@ -1417,6 +1419,72 @@
         },
         "required": [
           "devices"
+        ],
+        "type": "object"
+      },
+      "HalfHours": {
+        "description": "A typical year at half hours: the scene's `Steps` (ADR 37), so the browser hands it to a\nyear's run as it is.",
+        "properties": {
+          "dhi": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "dni": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "ghi": {
+            "description": "W/m².",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "start": {
+            "description": "Seconds since 1970, UTC: 2001's first half hour's middle.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "step": {
+            "description": "Seconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "temperature": {
+            "description": "°C.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "wind": {
+            "description": "m/s, each null where unknown.",
+            "items": {
+              "format": "double",
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "step",
+          "ghi",
+          "dni",
+          "dhi",
+          "temperature",
+          "wind"
         ],
         "type": "object"
       },
@@ -3786,6 +3854,38 @@
             "type": "object"
           }
         },
+        "type": "object"
+      },
+      "TypicalYear": {
+        "description": "The rounded location's typical year, stamped in 2001.",
+        "properties": {
+          "latitude": {
+            "description": "The location to 0.01°, as it leaves the home.",
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "sources": {
+            "description": "The past year each month, January first, comes from.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/HalfHours"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "sources",
+          "weather"
+        ],
         "type": "object"
       },
       "Update": {
@@ -6594,6 +6694,32 @@
           }
         },
         "summary": "Changes the topology from an instant on; new points get fresh ids. Aggregates already stored\nkeep the topology they were computed with (ADR 14)."
+      }
+    },
+    "/api/v1/typical-year": {
+      "get": {
+        "operationId": "served",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TypicalYear"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The plant's rounded location's typical year at half hours (ADR 17), made once per location\nand kept. Without a location, `location.none`; while it is made, `typical-year.pending`; with\nfewer than twenty whole years in the archive, `typical-year.archive`."
       }
     },
     "/api/v1/viewers": {

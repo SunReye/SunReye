@@ -1,0 +1,489 @@
+{
+  "nextId": 70,
+  "scene": {
+    "buildings": [
+      {
+        "edges": [
+          {
+            "from": 3,
+            "id": 7,
+            "to": 4
+          },
+          {
+            "from": 4,
+            "id": 8,
+            "to": 5
+          },
+          {
+            "from": 5,
+            "id": 9,
+            "to": 6
+          },
+          {
+            "from": 6,
+            "id": 10,
+            "to": 3
+          }
+        ],
+        "fields": [
+          {
+            "carrier": {
+              "face": 11,
+              "kind": "roofFace",
+              "part": 2
+            },
+            "id": 19,
+            "moduleType": 13,
+            "modules": [
+              {
+                "at": [0.73, 0.97],
+                "id": 20,
+                "orientation": "portrait"
+              },
+              {
+                "at": [1.884, 0.97],
+                "id": 21,
+                "orientation": "portrait"
+              },
+              {
+                "at": [3.038, 0.97],
+                "id": 22,
+                "orientation": "portrait"
+              },
+              {
+                "at": [4.192, 0.97],
+                "id": 23,
+                "orientation": "portrait"
+              },
+              {
+                "at": [5.346, 0.97],
+                "id": 24,
+                "orientation": "portrait"
+              },
+              {
+                "at": [6.5, 0.97],
+                "id": 25,
+                "orientation": "portrait"
+              },
+              {
+                "at": [7.654, 0.97],
+                "id": 26,
+                "orientation": "portrait"
+              },
+              {
+                "at": [8.808, 0.97],
+                "id": 27,
+                "orientation": "portrait"
+              },
+              {
+                "at": [9.962, 0.97],
+                "id": 28,
+                "orientation": "portrait"
+              },
+              {
+                "at": [11.116, 0.97],
+                "id": 29,
+                "orientation": "portrait"
+              },
+              {
+                "at": [0.73, 2.7119999999999997],
+                "id": 30,
+                "orientation": "portrait"
+              },
+              {
+                "at": [1.884, 2.7119999999999997],
+                "id": 31,
+                "orientation": "portrait"
+              },
+              {
+                "at": [3.038, 2.7119999999999997],
+                "id": 32,
+                "orientation": "portrait"
+              },
+              {
+                "at": [4.192, 2.7119999999999997],
+                "id": 33,
+                "orientation": "portrait"
+              },
+              {
+                "at": [5.346, 2.7119999999999997],
+                "id": 34,
+                "orientation": "portrait"
+              },
+              {
+                "at": [6.5, 2.7119999999999997],
+                "id": 35,
+                "orientation": "portrait"
+              },
+              {
+                "at": [7.654, 2.7119999999999997],
+                "id": 36,
+                "orientation": "portrait"
+              },
+              {
+                "at": [8.808, 2.7119999999999997],
+                "id": 37,
+                "orientation": "portrait"
+              },
+              {
+                "at": [9.962, 2.7119999999999997],
+                "id": 38,
+                "orientation": "portrait"
+              },
+              {
+                "at": [11.116, 2.7119999999999997],
+                "id": 39,
+                "orientation": "portrait"
+              },
+              {
+                "at": [0.73, 4.454],
+                "id": 40,
+                "orientation": "portrait"
+              },
+              {
+                "at": [1.884, 4.454],
+                "id": 41,
+                "orientation": "portrait"
+              },
+              {
+                "at": [3.038, 4.454],
+                "id": 42,
+                "orientation": "portrait"
+              },
+              {
+                "at": [4.192, 4.454],
+                "id": 43,
+                "orientation": "portrait"
+              },
+              {
+                "at": [5.346, 4.454],
+                "id": 44,
+                "orientation": "portrait"
+              },
+              {
+                "at": [6.5, 4.454],
+                "id": 45,
+                "orientation": "portrait"
+              },
+              {
+                "at": [7.654, 4.454],
+                "id": 46,
+                "orientation": "portrait"
+              },
+              {
+                "at": [8.808, 4.454],
+                "id": 47,
+                "orientation": "portrait"
+              },
+              {
+                "at": [9.962, 4.454],
+                "id": 48,
+                "orientation": "portrait"
+              },
+              {
+                "at": [11.116, 4.454],
+                "id": 49,
+                "orientation": "portrait"
+              }
+            ],
+            "orientation": "portrait"
+          },
+          {
+            "carrier": {
+              "face": 12,
+              "kind": "roofFace",
+              "part": 2
+            },
+            "id": 50,
+            "moduleType": 13,
+            "modules": [
+              {
+                "at": [14.729999999999999, 0.97],
+                "id": 51,
+                "orientation": "portrait"
+              },
+              {
+                "at": [13.575999999999999, 0.97],
+                "id": 52,
+                "orientation": "portrait"
+              },
+              {
+                "at": [12.421999999999999, 0.97],
+                "id": 53,
+                "orientation": "portrait"
+              },
+              {
+                "at": [11.267999999999999, 0.97],
+                "id": 54,
+                "orientation": "portrait"
+              },
+              {
+                "at": [10.113999999999999, 0.97],
+                "id": 55,
+                "orientation": "portrait"
+              },
+              {
+                "at": [8.959999999999999, 0.97],
+                "id": 56,
+                "orientation": "portrait"
+              },
+              {
+                "at": [7.806, 0.97],
+                "id": 57,
+                "orientation": "portrait"
+              },
+              {
+                "at": [6.652, 0.97],
+                "id": 58,
+                "orientation": "portrait"
+              },
+              {
+                "at": [14.729999999999999, 2.7119999999999997],
+                "id": 59,
+                "orientation": "portrait"
+              },
+              {
+                "at": [13.575999999999999, 2.7119999999999997],
+                "id": 60,
+                "orientation": "portrait"
+              },
+              {
+                "at": [12.421999999999999, 2.7119999999999997],
+                "id": 61,
+                "orientation": "portrait"
+              },
+              {
+                "at": [11.267999999999999, 2.7119999999999997],
+                "id": 62,
+                "orientation": "portrait"
+              },
+              {
+                "at": [10.113999999999999, 2.7119999999999997],
+                "id": 63,
+                "orientation": "portrait"
+              },
+              {
+                "at": [8.959999999999999, 2.7119999999999997],
+                "id": 64,
+                "orientation": "portrait"
+              },
+              {
+                "at": [7.806, 2.7119999999999997],
+                "id": 65,
+                "orientation": "portrait"
+              },
+              {
+                "at": [6.652, 2.7119999999999997],
+                "id": 66,
+                "orientation": "portrait"
+              }
+            ],
+            "orientation": "portrait"
+          }
+        ],
+        "id": 1,
+        "items": [
+          {
+            "centre": [14.0, 7.5],
+            "face": 11,
+            "id": 14,
+            "kind": "roof",
+            "object": {
+              "depth": 0.6,
+              "height": 1.0,
+              "kind": "roofChimney",
+              "width": 0.6
+            },
+            "part": 2
+          }
+        ],
+        "parts": [
+          {
+            "eaveHeight": 3.0,
+            "faces": [
+              {
+                "baseEdge": 8,
+                "id": 11,
+                "pitch": 35.0
+              },
+              {
+                "baseEdge": 10,
+                "id": 12,
+                "pitch": 35.0
+              }
+            ],
+            "id": 2,
+            "wallLine": [
+              {
+                "edge": 7,
+                "overhang": 0.3
+              },
+              {
+                "edge": 8,
+                "overhang": 0.5
+              },
+              {
+                "edge": 9,
+                "overhang": 0.3
+              },
+              {
+                "edge": 10,
+                "overhang": 0.5
+              }
+            ]
+          }
+        ],
+        "points": [
+          {
+            "id": 3,
+            "x": 0.0,
+            "z": 0.0
+          },
+          {
+            "id": 4,
+            "x": 0.0,
+            "z": 10.0
+          },
+          {
+            "id": 5,
+            "x": 18.0,
+            "z": 10.0
+          },
+          {
+            "id": 6,
+            "x": 18.0,
+            "z": 0.0
+          }
+        ],
+        "recipe": {
+          "corner": [0.0, 0.0],
+          "depth": 10.0,
+          "eaveHeight": 3.0,
+          "generator": "readyRoof",
+          "roof": "satteldach",
+          "top": 6.501037691048548,
+          "turn": 0.0,
+          "width": 18.0
+        }
+      }
+    ],
+    "ground": [
+      {
+        "id": 15,
+        "kind": "obstacle",
+        "obstacle": {
+          "corner": [-6.0, 14.0],
+          "depth": 4.0,
+          "height": 7.0,
+          "kind": "box",
+          "rotation": 0.0,
+          "width": 5.0
+        }
+      },
+      {
+        "id": 16,
+        "kind": "obstacle",
+        "obstacle": {
+          "centre": [20.0, 14.0],
+          "crown": "broadleaf",
+          "height": 9.0,
+          "kind": "tree",
+          "radius": 2.5
+        }
+      },
+      {
+        "id": 17,
+        "kind": "obstacle",
+        "obstacle": {
+          "centre": [-3.0, -3.0],
+          "crown": "conifer",
+          "height": 10.0,
+          "kind": "tree",
+          "radius": 2.0
+        }
+      },
+      {
+        "id": 18,
+        "kind": "obstacle",
+        "obstacle": {
+          "centre": [9.0, 16.0],
+          "height": 8.0,
+          "kind": "cylinder",
+          "radius": 0.1
+        }
+      }
+    ],
+    "inverterTypes": {
+      "8": {
+        "acRating": 12000.0,
+        "efficiency": 97.6,
+        "inputs": [
+          {
+            "maxCurrent": 26.0,
+            "maxVoltage": 850.0,
+            "minVoltage": 150.0,
+            "startVoltage": 180.0
+          },
+          {
+            "maxCurrent": 26.0,
+            "maxVoltage": 850.0,
+            "minVoltage": 150.0,
+            "startVoltage": 180.0
+          }
+        ],
+        "maker": "Deye",
+        "maxInputVoltage": 1000.0,
+        "model": "SUN-12K"
+      }
+    },
+    "moduleTypes": [
+      {
+        "datasheet": {
+          "bypassDiodes": 3,
+          "currentCoefficient": 0.05,
+          "height": 1.722,
+          "imp": 11.76,
+          "isc": 12.5,
+          "name": "PROFILE",
+          "pmax": 399.84,
+          "powerCoefficient": -0.35,
+          "vmp": 34.0,
+          "voc": 41.0,
+          "voltageCoefficient": -0.27,
+          "width": 1.134
+        },
+        "id": 13
+      }
+    ],
+    "strings": [
+      {
+        "device": 8,
+        "id": 67,
+        "input": 1,
+        "loss": 2.0,
+        "moduleType": 13,
+        "modules": [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35],
+        "name": "Süd 1"
+      },
+      {
+        "device": 8,
+        "id": 68,
+        "input": 1,
+        "loss": 2.0,
+        "moduleType": 13,
+        "modules": [51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66],
+        "name": "Nord"
+      },
+      {
+        "device": 8,
+        "id": 69,
+        "input": 2,
+        "loss": 2.0,
+        "moduleType": 13,
+        "modules": [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49],
+        "name": "Süd 2"
+      }
+    ]
+  },
+  "version": 1
+}

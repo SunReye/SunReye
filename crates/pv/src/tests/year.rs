@@ -2,10 +2,8 @@
 //! the run. `estimate` is pinned to pvlib on its own, so it is the oracle here.
 
 use super::fixtures::MODULE;
-use crate::{
-    AcSide, Energy, Input, Inverter, Layout, Location, Plane, PvString, Weather, clear_weather,
-    estimate, year,
-};
+use super::rig::{Rig, RigInput, RigInverter, RigString, estimate, year};
+use crate::{AcSide, Energy, Location, Plane, Weather, clear_weather};
 
 const QUARTER: i64 = 900;
 
@@ -20,34 +18,34 @@ const SYDNEY: Location = Location {
     longitude: 151.21,
 };
 
-fn string(azimuth: f64, modules: u16) -> PvString {
+fn string(azimuth: f64, modules: u16) -> RigString {
     let plane = Plane {
         tilt: 35.0,
         azimuth,
     };
-    PvString::on_one_plane(MODULE, plane, modules, 2.0)
+    RigString::on_one_plane(MODULE, plane, modules, 2.0)
 }
 
 /// Input 1: 16 south and 16 north in parallel; input 2: 14 south. A second inverter: 10 west.
-fn plant(location: Location) -> Layout {
-    Layout {
+fn plant(location: Location) -> Rig {
+    Rig {
         location,
         inverters: vec![
-            Inverter {
+            RigInverter {
                 inputs: vec![
-                    Input {
+                    RigInput {
                         limits: None,
                         strings: vec![string(0.0, 16), string(180.0, 16)],
                     },
-                    Input {
+                    RigInput {
                         limits: None,
                         strings: vec![string(0.0, 14)],
                     },
                 ],
                 ac: None,
             },
-            Inverter {
-                inputs: vec![Input {
+            RigInverter {
+                inputs: vec![RigInput {
                     limits: None,
                     strings: vec![string(90.0, 10)],
                 }],
@@ -203,7 +201,7 @@ fn noon() -> (Weather, f64) {
 }
 
 /// The first inverter typed at 96 %, rated so that `dc` watts load it to `load` of its DC rating.
-fn typed(dc: f64, load: f64) -> Layout {
+fn typed(dc: f64, load: f64) -> Rig {
     let mut layout = plant(BERLIN);
     layout.inverters[0].ac = Some(AcSide {
         rating: 0.96 * dc / load,

@@ -8,18 +8,29 @@ import type {
   Hit,
   Id,
   Instant,
+  Kept,
+  TablePart,
   Landed,
   Landing,
+  Moment,
   Nearby,
+  Neighbour,
   Operation,
   Powered,
   ProfileLimits,
   Ray,
   Reach,
   Reading,
+  Silhouette,
   Rectangle,
   Refused,
+  Sun,
   Triangle,
+  YearPart,
+  YearResults,
+  YearRun,
+  MapRun,
+  Maps,
 } from "./engine.d.ts";
 
 /** One scene in the engine's memory. A call the engine cannot read throws. During a drag every
@@ -87,8 +98,48 @@ export interface Engine {
   check(): readonly Check[];
   /** The plant's electrical results at `instant` (ADR 34): the scene compiled into `pv`'s plant
    * and run under that weather, every string, MPPT input, inverter, micro-inverter and AC circuit
-   * by its place in the plant, the order `check`'s ids follow. A scene does not know where it
+   * under the scene's ids (ADR 37, #998). A scene does not know where it
    * stands, so the instant says. It edits nothing, is no undo step, and answers during a drag
    * too. */
   results(instant: Instant): Powered;
+  /** Where the sun stands at `moment` (#1003), as the plant is run under it. It reads no scene,
+   * edits nothing, and answers during a drag too. */
+  sun(moment: Moment): Sun;
+  /** The plant's year's run (ADR 37): the scene's plant over the weather given, its shade read off
+   * the shading table the engine keeps, traced again only when what shading reads changed. A
+   * cable for what the scene lacks is refused `unknown_id`, a value that is no number
+   * `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */
+  year(run: YearRun): YearResults | Refused;
+  /** The year's run over the UTC `months` of `run` alone (ADR 37, #999), 0 for January: what a
+   * Web Worker answers. `run` is the run's JSON text, so a Worker hands on the text it was sent;
+   * the engine parses the same text once. It keeps what it computed, each month's run under its
+   * own hash, as `year` does; a month past December is refused `invalid_number`. */
+  yearPart(run: string, months: readonly number[]): YearPart | Refused;
+  /** The year `parts` make together, with each year's yield by `warranty`: the same bytes as
+   * `year` over all their months (#999). Without a part it is refused `invalid_number`. */
+  mergeYears(parts: readonly YearPart[], warranty?: YearRun["warranty"]): YearResults | Refused;
+  /** Share `share` of `shares`, from 0, of the scene's shading table (ADR 37, #1009): what a Web
+   * Worker traces of it, every `shares`th node of the sky. It is read off the table the engine
+   * keeps where that is the scene's, and traced otherwise, keeping what the kept table holds of
+   * each module; the engine's own table stays as it was. The shares of one count, joined in any
+   * order, are a table `keep` takes. None once the share traced more than `atMost` cells; a share
+   * that is none of `shares` is refused `invalid_number`. */
+  tracePart(share: number, shares: number, atMost?: number): TablePart | Refused | undefined;
+  /** What the engine keeps of its runs (#999): empty before a run. */
+  kept(): Kept;
+  /** Takes what an engine of the same build kept on this scene, so a run with nothing changed
+   * computes nothing afresh; the table only where it was traced from this scene's shading.
+   * Whether it took both. */
+  keep(kept: Kept): boolean;
+  /** Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours
+   * handed, keyed by face id; it needs no modules. Weather or a horizon of another shape is
+   * refused `invalid_number`. It edits nothing, is no undo step, and answers during a drag too. */
+  maps(run: MapRun): Maps | Refused;
+  /** What the scene closes of the sky seen from the module or roof face `id` (ADR 37, #1002), on
+   * the shading table's grid. A id that is no module or face is refused `unknown_id` or
+   * `wrong_kind`. It edits nothing, is no undo step, and answers during a drag too. */
+  silhouette(id: Id): Silhouette | Refused;
+  /** Hands the engine the buildings around the plant (ADR 33), in place of those handed before.
+   * They are never saved. */
+  surround(neighbours: readonly Neighbour[]): void;
 }

@@ -6,13 +6,12 @@
 import { openEngine, type Engine, type FlowLine, type Id } from "@sunreye/scene";
 import { read, write } from "../kept.ts";
 import { motion } from "../motion/tier.svelte.ts";
-import { loadCar } from "./bodies.ts";
-import carUrl from "./car.glb?url";
 import { flown, shown } from "./canvases.ts";
 import { Editor } from "./editor.ts";
 import { changeOf, observed } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer, type Flowing } from "./renderer.ts";
+import { hosting, type Hosting } from "./scene-hosting.ts";
 
 /** Why a scene is not drawn: "webgl2" when this browser has none. */
 export type SceneFailure = "webgl2" | "failed";
@@ -32,12 +31,9 @@ export interface Viewed {
 /** An uploaded car body's bytes by id; none where it cannot be read. */
 export type BodyReader = (id: string) => Promise<ArrayBuffer | undefined>;
 
-export interface Viewing {
+export interface Viewing extends Hosting {
   /** Keeps the pointers from the camera, or gives them back. */
   readonly lock: (locked: boolean) => void;
-  /** Parks a car on each car place whose loadpoint device is `connected`, in its uploaded body
-   * where `body` reads it. */
-  readonly park: (connected: ReadonlySet<number>, body: BodyReader | undefined) => void;
   /** The scene's flow lines (ADR 34), which the host maps to its devices' live power. */
   readonly lines: () => readonly FlowLine[];
   /** Each flow line's live state by what it runs from (#985); `still`: nothing travels. */
@@ -104,13 +100,7 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
   const hiding = hidingGone(engine.lines(), stored.plant);
 
   return {
-    park: (connected, body) => {
-      renderer.park(connected, {
-        template: () => loadCar(carUrl),
-        body,
-        still: () => motion.still,
-      });
-    },
+    ...hosting(renderer, { editor, engine, canvas }, stored.plant),
     lines: () => engine.lines(),
     flow: (states, still) => {
       renderer.flow(hiding(states), still);

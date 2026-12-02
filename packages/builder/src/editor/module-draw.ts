@@ -5,6 +5,9 @@
 // the selection's colour, as its outline alone was too faint on a dark panel (#966).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws these. */
 import type { Answer, Derived, Id, ModuleValues } from "@sunreye/scene";
+import { cssColour } from "../scene/backdrop.ts";
+import { spanOf, tintedBy, type Tinted } from "./module-loss.ts";
+import { rampAt } from "./ramp.ts";
 import {
   BoxGeometry,
   Color,
@@ -61,6 +64,10 @@ export class ModuleDraw {
   #selected: readonly Id[] = [];
   /** Wire's tints by module; none outside Wire. */
   #strung: ReadonlyMap<Id, Color> | undefined;
+  /** What a module `#strung` leaves out is drawn in. */
+  #rest = GREY;
+  /** The loss shares last tinted by. */
+  #shares: ReadonlyMap<Id, number | null> | undefined;
   #mesh = this.#made(16);
 
   /** The draw: none of its instances where no module is placed. */
@@ -121,10 +128,60 @@ export class ModuleDraw {
     return true;
   }
 
-  /** Wire's tints: each module `strung` names in its string's colour, the others grey; none,
-   * outside Wire, and each is the panel it was. */
-  tint(strung?: ReadonlyMap<Id, Color>): void {
+  /** Wire's tints: each module `strung` names in its string's colour, the others in `rest`, grey
+   * in Wire; none, outside Wire, and each is the panel it was. */
+  tint(strung?: ReadonlyMap<Id, Color>, rest: Color = GREY): void {
+    // Wire's tints replace the loss tint: a loss tint shown again is drawn again.
+    this.#shares = undefined;
+    this.#paint(strung, rest);
+  }
+
+  /** Each module of `lit` drawn between its body's colour and `solar`, the solar flow's colour
+   * as the page has it by default, as far as its light, 0 to 1; the others in the body's. */
+  light(lit: ReadonlyMap<Id, number>, solar: Color = cssColour("var(--e-solar)")): void {
+    this.tint(
+      new Map([...lit].map(([id, light]) => [id, new Color().copy(PANEL).lerp(solar, light)])),
+      PANEL,
+    );
+  }
+
+  /** The loss tint `look` shows, where its shares changed: every look would recolour them. */
+  tintedBy(look: Tinted): void {
+    const shares = tintedBy(look);
+
+    if (shares !== this.#shares) this.losses(shares);
+  }
+
+  /** The Ertrag level's tints: each module of `shares` from the ramp's bright end at the least
+   * loss to its dark end at the most, grey where it makes nothing; none, and each is the panel it
+   * was. */
+  losses(shares?: ReadonlyMap<Id, number | null>): void {
+    this.#shares = shares;
+
+    if (shares === undefined) {
+      this.#paint();
+
+      return;
+    }
+
+    const { least, most } = spanOf(shares);
+    const span = most - least;
+
+    this.#paint(
+      new Map(
+        [...shares].map(([id, share]) => [
+          id,
+          share === null
+            ? GREY
+            : new Color().setRGB(...rampAt(span > 0 ? 1 - (share - least) / span : 1)),
+        ]),
+      ),
+    );
+  }
+
+  #paint(strung?: ReadonlyMap<Id, Color>, rest: Color = GREY): void {
     this.#strung = strung;
+    this.#rest = rest;
     this.#colour();
   }
 
@@ -186,7 +243,7 @@ export class ModuleDraw {
 
     if (this.#selected.includes(id)) return SELECTED;
 
-    return this.#strung === undefined ? PANEL : (this.#strung.get(id) ?? GREY);
+    return this.#strung === undefined ? PANEL : (this.#strung.get(id) ?? this.#rest);
   }
 
   #made(capacity: number): InstancedMesh {

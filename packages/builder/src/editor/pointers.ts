@@ -20,6 +20,29 @@ const kindOf = (type: string): PointerInput["kind"] =>
 /** Pixels a wheel's line and page scroll, as `deltaMode` names them. */
 const WHEEL_UNITS = [1, 16, 800] as const;
 
+/** What a pointer event tells the controller: where it is, as `ray`, on canvas `name`. */
+function pointerOf(
+  event: PointerEvent,
+  phase: PointerInput["phase"],
+  ray: PointerInput["ray"],
+  name: string,
+): PointerInput {
+  return {
+    phase,
+    id: event.pointerId,
+    kind: kindOf(event.pointerType),
+    button: event.button,
+    modifiers: {
+      shift: event.shiftKey,
+      ctrl: event.ctrlKey,
+      alt: event.altKey,
+      meta: event.metaKey,
+    },
+    ray,
+    canvas: name,
+  };
+}
+
 /** Tells `editor` the pointers and the wheel on `canvas`, the host's canvas `name`, and the host
  * each press on it; the answer stops it. */
 export function watchPointers(
@@ -27,6 +50,7 @@ export function watchPointers(
   editor: Editor,
   name: string,
   pressed: (name: string) => void,
+  aimed: (ray?: PointerInput["ray"]) => void = () => {},
 ): () => void {
   const stop = new AbortController();
 
@@ -48,20 +72,11 @@ export function watchPointers(
           pressed(name);
         }
 
-        editor.pointer({
-          phase,
-          id: event.pointerId,
-          kind: kindOf(event.pointerType),
-          button: event.button,
-          modifiers: {
-            shift: event.shiftKey,
-            ctrl: event.ctrlKey,
-            alt: event.altKey,
-            meta: event.metaKey,
-          },
-          ray: rayOf(event),
-          canvas: name,
-        });
+        // What the pointer is over, for the irradiance maps' legend: a finger's last place stays.
+        if (phase === "move" || phase === "down") aimed(rayOf(event));
+        else if (phase === "cancel") aimed();
+
+        editor.pointer(pointerOf(event, phase, rayOf(event), name));
       },
       { signal: stop.signal },
     );

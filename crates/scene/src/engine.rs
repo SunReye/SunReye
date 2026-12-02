@@ -1,13 +1,23 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::mem::{self, Discriminant};
 
+use sunreye_pv::{
+    Horizon, InverterLimits, Location, MicroInverterInput, Plan, Share, TablePart, Weather,
+    clear_weather,
+};
+
 use crate::checks;
 use crate::draft::Draft;
+use crate::instant::InstantResults;
 use crate::kept::{self, Kept};
 use crate::lines;
+use crate::maps::{self, MapRun, Maps};
 use crate::ops::selection;
+use crate::parts::{self, YearPart};
 use crate::rectangle::{self, Rectangle};
+use crate::results::{Lifetime, Neighbour, YearResults, YearRun};
 use crate::scene::Scene;
+use crate::silhouette::{self, Silhouette};
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
     Answer, Check, Code, Derived, Element, Hit, Id, Nearby, Operation, Ray, Reach, Reading,
@@ -34,6 +44,11 @@ pub struct Engine {
     /// The limits of the inverters without a type, from their profiles, as the host handed
     /// them: never saved.
     profiles: BTreeMap<u32, Limits>,
+    /// The buildings around the plant, as the host handed them (ADR 33): never saved.
+    neighbours: Vec<Neighbour>,
+    /// The plant last run, compiled, with its shading table and sky views (ADR 17): a run
+    /// traces and lays them again only where what they read changed.
+    plan: Option<Plan>,
     /// The scene before each step, the latest last.
     done: VecDeque<Scene>,
     /// The scene before each undo, the latest last.
@@ -62,6 +77,8 @@ impl Default for Engine {
             next_id: 1,
             key: None,
             profiles: BTreeMap::new(),
+            neighbours: Vec::new(),
+            plan: None,
             done: VecDeque::new(),
             undone: Vec::new(),
             drag: None,
@@ -179,7 +196,178 @@ impl Engine {
     /// primitives, and what shades them.
     #[must_use]
     pub fn plant(&self) -> sunreye_pv::Plant {
-        plant::of(&self.scene, &self.profiles)
+        plant::of(&self.scene, &self.profiles, &self.neighbours)
+    }
+
+    /// Takes the buildings around the plant (ADR 33), in place of those handed before. They are
+    /// not saved; a hidden one still shades and a deleted one does not.
+    pub fn surround(&mut self, neighbours: Vec<Neighbour>) {
+        self.neighbours = neighbours;
+    }
+
+    /// The plant's electrical results at `location` under `weather` and the horizon profile, if
+    /// any (ADR 37): an instant's results under the scene's ids, its shade read off the shading
+    /// table the engine keeps.
+    /// It edits nothing, and answers during a drag too, the scene as last previewed.
+    pub fn results(
+        &mut self,
+        location: Location,
+        weather: &Weather,
+        horizon: Option<&Horizon>,
+    ) -> InstantResults {
+        let plant = self.plant();
+        let results = self.compiled_from(&plant).at(location, weather, horizon);
+
+        InstantResults::of(&self.scene, &plant, &results)
+    }
+
+    /// The time slider's clear sky at `unix` over `location` (ADR 35): Ineichen and Perez's at sea
+    /// level, still air at 20 °C, with no MPPT input capped, a profile's or a type's, since the
+    /// browser reads no inverter profile; an AC rating still clips. It edits nothing.
+    pub fn clear_results(
+        &mut self,
+        location: Location,
+        unix: i64,
+        horizon: Option<&Horizon>,
+    ) -> InstantResults {
+        let mut plant = self.plant();
+        for inverter in &mut plant.inverters {
+            inverter.limits = InverterLimits {
+                max_input_voltage: None,
+                inputs: None,
+            };
+        }
+        // A window from nothing to anything and no current limit: tracked as an input with none.
+        for micro in &mut plant.micro_inverters {
+            micro.kind.inputs.fill(MicroInverterInput {
+                mppt_min_voltage: 0.0,
+                mppt_max_voltage: f64::INFINITY,
+                start_voltage: 0.0,
+                max_voltage: f64::INFINITY,
+                max_current: f64::INFINITY,
+            });
+        }
+        let weather = clear_weather(unix, location);
+        let results = self.compiled_from(&plant).at(location, &weather, horizon);
+
+        InstantResults::of(&self.scene, &plant, &results)
+    }
+
+    /// One of `shares` shares of the scene's shading table (ADR 37, #1009), from 0: what a Web
+    /// Worker traces of it, every `shares`th node of the sky. The share is read off the table
+    /// the engine keeps where that is the scene's, and traced otherwise, keeping what the kept
+    /// table holds of each module; the engine's own table stays as it was. The shares of one
+    /// count, one after the other, are the table [`Self::keep`] takes. None once the share
+    /// traced more than `at_most` cells.
+    ///
+    /// # Errors
+    /// `invalid_number` for a share that is none of `shares`.
+    pub fn trace_part(
+        &mut self,
+        share: usize,
+        shares: usize,
+        at_most: usize,
+    ) -> Result<Option<TablePart>, Refusal> {
+        let share = Share::new(share, shares).ok_or(Refusal::of(Code::InvalidNumber))?;
+        let plant = self.plant();
+
+        Ok(self.compiled_from(&plant).trace_part(share, at_most))
+    }
+
+    /// The shading table the engine keeps, as the browser stores it between sessions (ADR 37,
+    /// #999); empty before a run.
+    #[must_use]
+    pub fn kept_table(&self) -> Vec<u8> {
+        self.plan.as_ref().map(Plan::kept_table).unwrap_or_default()
+    }
+
+    /// Each unit's year of the engine's last runs, as the browser stores them; empty before a
+    /// run.
+    #[must_use]
+    pub fn kept_years(&self) -> Vec<u8> {
+        self.plan.as_ref().map(Plan::kept_years).unwrap_or_default()
+    }
+
+    /// Takes the table and years an engine of the same build kept on this scene, so a run with
+    /// nothing changed computes nothing afresh: the table only where it was traced from what
+    /// shading reads of this scene. Whether it took both.
+    pub fn keep(&mut self, table: &[u8], years: &[u8]) -> bool {
+        let plant = self.plant();
+        self.compiled_from(&plant).keep(table, years)
+    }
+
+    /// The plant's year's run (ADR 37): a year's results under the scene's ids. It edits nothing,
+    /// and answers during a drag too, the scene as last previewed.
+    ///
+    /// # Errors
+    /// A refusal naming what the run is given that the scene lacks or that is no number.
+    pub fn year(&mut self, run: &YearRun) -> Result<YearResults, Refusal> {
+        let samples = run.samples()?;
+        let plant = self.plant();
+        let given = run.given(&self.scene, &plant)?;
+        let plan = self.compiled_from(&plant);
+        let year = plan.year(run.location(), &given, &samples, run.weather.step);
+
+        Ok(YearResults::of(&self.scene, &plant, &year, run.warranty))
+    }
+
+    /// The plant's year's run over the UTC `months` of `run` alone (ADR 37, #999): what a Web
+    /// Worker answers, to be merged with the others' by [`Self::merge_years`]. It keeps what it
+    /// computed as a whole run does, each month's run under its own hash.
+    ///
+    /// # Errors
+    /// As [`Self::year`], and `invalid_number` for a month past December.
+    pub fn year_part(&mut self, run: &YearRun, months: &[u8]) -> Result<YearPart, Refusal> {
+        let samples = parts::samples_in(run, months)?;
+        let plant = self.plant();
+        let given = run.given(&self.scene, &plant)?;
+        let plan = self.compiled_from(&plant);
+        let year = plan.year(run.location(), &given, &samples, run.weather.step);
+
+        Ok(YearPart::new(months.to_vec(), year))
+    }
+
+    /// The year `parts` make together under the scene's ids, with each year's yield by
+    /// `warranty`: the same to the bit as [`Self::year`] over all their months (ADR 37, #999).
+    ///
+    /// # Errors
+    /// `invalid_number` without a part.
+    pub fn merge_years(
+        &self,
+        parts: &[YearPart],
+        warranty: Option<Lifetime>,
+    ) -> Result<YearResults, Refusal> {
+        parts::merged(&self.scene, &self.plant(), parts, warranty)
+    }
+
+    /// Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours
+    /// handed. It edits nothing, needs no modules, and answers during a drag too, the scene as
+    /// last previewed.
+    ///
+    /// # Errors
+    /// `invalid_number` for weather or a horizon of another shape.
+    pub fn maps(&self, run: &MapRun) -> Result<Maps, Refusal> {
+        maps::of(&self.scene, &self.plant().occluders, run)
+    }
+
+    /// What the scene closes of the sky seen from the module or roof face `id` (ADR 37, #1002):
+    /// the shading table's grid, node by node. It edits nothing, is no undo step, and answers
+    /// during a drag too, the scene as last previewed.
+    ///
+    /// # Errors
+    /// `unknown_id` for an id that is no element, `wrong_kind` for one that is no module or face.
+    pub fn silhouette(&self, id: Id) -> Result<Silhouette, Refusal> {
+        silhouette::of(&self.scene, &self.plant(), id)
+    }
+
+    /// The plan of `plant`, keeping the last one's shading table and sky views.
+    fn compiled_from(&mut self, plant: &sunreye_pv::Plant) -> &mut Plan {
+        let plan = self
+            .plan
+            .take()
+            .map_or_else(|| Plan::compile(plant), |kept| kept.recompile(plant));
+
+        self.plan.insert(plan)
     }
 
     /// The devices' inverter and battery types, as the document carries them.

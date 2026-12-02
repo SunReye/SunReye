@@ -3,17 +3,25 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's parts change in place. */
 import { Drag } from "./drag.ts";
 import { Labels } from "./labels.ts";
-import { railingOf, type Desk } from "./mode.ts";
 import type { Opening } from "./opening.ts";
 import { Picks } from "./picks.ts";
 import { Steps } from "./steps.ts";
 import { Surfaces } from "./surfaces.ts";
+import { Time, type Timing } from "./time.ts";
 import { Views } from "./views.ts";
-import type { Published } from "./view.ts";
 import type { Workings } from "./workings.ts";
+import { YearRed } from "./year-red.ts";
+
+export type { Workings };
+
+export { deskOf, offered } from "./desk.ts";
+
+export type { TimeAsked } from "./time.ts";
 
 /** What the controller is to its parts. */
 export interface Own extends Pick<Workings, "mode" | "chosen" | "modes" | "choose" | "enter"> {
+  /** The page's results, where the host runs them: the time slider's clear sky runs there. */
+  readonly results: Timing["results"];
   /** A Save's answer changed what shows. */
   readonly changed: () => void;
   /** Puts the filter named so in force. */
@@ -24,9 +32,10 @@ export interface Own extends Pick<Workings, "mode" | "chosen" | "modes" | "choos
  * its refusal. */
 export function assembled(
   { engine, clock, filters, canvases, views: keeping, ...opening }: Readonly<Opening>,
-  { changed, inForce, ...own }: Own,
+  { changed, inForce, results, ...own }: Own,
 ): Workings {
-  const views = new Views({ engine, canvases, now: clock.now, keeping });
+  const { now } = clock;
+  const views = new Views({ engine, canvases, now, keeping });
   const picks = new Picks(engine, filters);
 
   picks.known.plant = opening.plant;
@@ -59,57 +68,13 @@ export function assembled(
     views,
     running: () => drag.running,
     string: () => surfaces.listing.stringing.picked,
+    powered: () => time.shown?.strings,
     reading: (ids) => picks.read(ids),
   });
 
-  return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, now: clock.now };
-}
+  const time = new Time({ ...opening, engine, results, now, picks, changed });
 
-/** The desk of a mode pressed on canvas `name`. */
-export function deskOf(
-  name: string,
-  { engine, views, picks, steps, drag, surfaces, choose, now }: Workings,
-  published: Published,
-): Desk {
-  const camera = views.cameraOf(name);
-  const canvas = views.sizeOf(name);
+  const year = new YearRed(engine, picks, results);
 
-  return {
-    camera,
-    canvas,
-    navigate: (by) => {
-      views.dragged(name, by);
-    },
-    steps,
-    reads: engine,
-    known: picks.known,
-    string: surfaces.listing.stringing.picked,
-    orientationOn: (face, side) => surfaces.adding.orientationOn(face, side),
-    drag,
-    now,
-    filter: picks.filter,
-    take: (picked) => {
-      picks.take(picked);
-    },
-    choose,
-    click: (ray, adding) => {
-      const picked = picks.click(ray, adding);
-
-      if (!adding) views.clicked(name, picked?.id, picks.filter);
-    },
-    face: (face) => {
-      picks.take([{ id: face, kind: "face" }]);
-      views.roof(name, face);
-    },
-    box: (box) => {
-      picks.box(box, { camera, canvas });
-    },
-    hover: (ray) => {
-      picks.hover(ray);
-    },
-    selection: picks.selected,
-    railing: railingOf(picks.shown.inspected),
-    grip: published.parts.grip,
-    handles: published.view.handles,
-  };
+  return { ...own, engine, picks, session, views, drag, steps, surfaces, labels, time, year, now };
 }

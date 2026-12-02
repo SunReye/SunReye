@@ -5,11 +5,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
 import { forget, read, write } from "../kept.ts";
+import { Sight } from "../maps/sight.ts";
+import { motion } from "../motion/tier.svelte.ts";
 import type { Zones } from "./camera.ts";
-import { Editor, type Look, type Opening } from "./editor.ts";
+import { Editor, type Look, type Opening, type Timed } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
 import { watchPointers } from "./pointers.ts";
 import { Renderer } from "./renderer.ts";
+import { SunPaths } from "./sun-path.ts";
 
 export type Hosted = Pick<
   Opening,
@@ -22,19 +25,21 @@ export type Hosted = Pick<
   | "microInverters"
   | "devices"
   | "plant"
-> & {
-  /** The engine's WASM artifact, instantiated. */
-  readonly wasm: WebAssembly.Exports;
-  /** The canvases by name and the camera each opens on. */
-  readonly canvases: Readonly<Record<string, Look>>;
-  /** Where the browser keeps the views. */
-  readonly kept: string;
-  /** Where the browser mirrors the draft. */
-  readonly draft: string;
-  readonly zones: Zones;
-  /** Told the canvas each press is on: its menu and box show over it. */
-  readonly pressed: (name: string) => void;
-};
+  | "results"
+> &
+  Timed & {
+    /** The engine's WASM artifact, instantiated. */
+    readonly wasm: WebAssembly.Exports;
+    /** The canvases by name and the camera each opens on. */
+    readonly canvases: Readonly<Record<string, Look>>;
+    /** Where the browser keeps the views. */
+    readonly kept: string;
+    /** Where the browser mirrors the draft. */
+    readonly draft: string;
+    readonly zones: Zones;
+    /** Told the canvas each press is on: its menu and box show over it. */
+    readonly pressed: (name: string) => void;
+  };
 
 /** Draws `canvas`, the host's `name`, as `editor` shows it and tells `editor` its size; the answer
  * stops it and frees the renderer. */
@@ -43,6 +48,7 @@ export function shown(
   renderer: Renderer,
   canvas: HTMLCanvasElement,
   zones: Zones,
+  mapped: (filter: string) => boolean = () => false,
 ): () => void {
   const name = canvas.dataset["camera"] ?? "main";
 
@@ -54,11 +60,15 @@ export function shown(
   });
 
   const unsubscribe = editor.subscribe((next) => {
-    renderer.look({ ...next, ...next.cameras[name] });
+    renderer.look({ ...next, ...next.cameras[name], mapped: mapped(next.filter) });
   });
 
   sized.observe(canvas);
-  renderer.look({ ...editor.view, ...editor.view.cameras[name] });
+  renderer.look({
+    ...editor.view,
+    ...editor.view.cameras[name],
+    mapped: mapped(editor.view.filter),
+  });
 
   return () => {
     sized.disconnect();
@@ -67,18 +77,31 @@ export function shown(
   };
 }
 
-/** What a canvas is drawn with beside its renderer. */
-type Drawing = Pick<Hosted, "zones" | "pressed">;
+/** What a canvas is drawn with beside its renderer: the zones and what a press tells, whether the
+ * filter in force shows the irradiance maps, and where the pointer over it is told. */
+interface Drawing extends Pick<Hosted, "zones" | "pressed"> {
+  readonly mapped: (filter: string) => boolean;
+  readonly sight: Sight;
+}
 
 /** Draws `canvas`, the host's `name`, and tells `editor` its pointers and size. */
 function drawn(
   editor: Editor,
   renderer: Renderer,
   canvas: HTMLCanvasElement,
-  { zones, pressed }: Drawing,
+  { zones, pressed, mapped, sight }: Drawing,
 ) {
-  const unwatch = watchPointers(canvas, editor, canvas.dataset["camera"] ?? "main", pressed);
-  const unshow = shown(editor, renderer, canvas, zones);
+  const unwatch = watchPointers(
+    canvas,
+    editor,
+    canvas.dataset["camera"] ?? "main",
+    pressed,
+    (ray) => {
+      sight.read(ray);
+    },
+  );
+
+  const unshow = shown(editor, renderer, canvas, zones, mapped);
 
   return () => {
     unwatch();
@@ -103,8 +126,9 @@ export function flown(editor: Editor, holds = true): () => void {
     if (editor.view.holding) waiting = setTimeout(held, HOLD_POLL);
   };
 
-  const unsubscribe = editor.subscribe(({ flying, holding }) => {
-    if (flying)
+  const unsubscribe = editor.subscribe(({ flying, holding, time }) => {
+    // A flight, and the time slider played, move on a frame at a time.
+    if (flying || time?.playing !== undefined)
       asked ??= requestAnimationFrame(() => {
         asked = undefined;
         editor.tick();
@@ -134,38 +158,42 @@ function idler(live: () => boolean): (then: () => void) => void {
   };
 }
 
-/** Tells each of the `renderers` what an engine call changed. A drag's answers (begin, preview)
+/** Tells each of the `renderers` what an engine call changed, and `sight` first, so a roof face
+ * it changed has lost its map before the face is drawn again. A drag's answers (begin, preview)
  * are told as such until it is committed or cancelled: no refining burst between them. */
-function shownOn(renderers: readonly Renderer[]): Observe {
+function shownOn(renderers: readonly Renderer[], sight: Sight): Observe {
   return (call) => {
     const change = changeOf(call);
     const dragging = call.name === "begin" || call.name === "preview";
 
-    if (change !== undefined) for (const renderer of renderers) renderer.show(change, dragging);
+    if (change === undefined) return;
+
+    sight.changed(change);
+
+    for (const renderer of renderers) renderer.show(change, dragging);
   };
 }
 
-/** An editor on its canvases, and how to take it off them. */
-export interface Mounted {
-  readonly editor: Editor;
-  readonly stop: () => void;
+/** Whether a filter, by its name, shows the irradiance maps: the host's say. */
+export function showsMaps(filters: Opening["filters"]): (name: string | undefined) => boolean {
+  return (name) => filters.some((filter) => filter.name === name && filter.map === true);
 }
 
-/** The editor on the `canvases`, each marked with its name in `data-camera`. */
-export function mounted(
-  canvases: readonly HTMLCanvasElement[],
-  { wasm, canvases: layout, kept, draft, zones, pressed, ...opening }: Hosted,
-): Mounted {
-  const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
-  /** Taken off its canvases: nothing waits on the page for it. */
-  let stopped = false;
+/** Has each of the `renderers` draw the maps `sight` holds now, and each as it changes; the answer
+ * stops it. */
+function mapsDrawn(renderers: readonly Renderer[], sight: Sight): () => void {
+  const draw = () => {
+    for (const renderer of renderers) renderer.maps(sight.state);
+  };
 
-  const engine = observed(openEngine(wasm), shownOn(drawing.map(({ renderer }) => renderer)));
+  draw();
 
-  const editor = new Editor({
-    ...opening,
-    engine,
-    clock: { now: () => Date.now(), idle: idler(() => !stopped) },
+  return sight.listen(draw);
+}
+
+/** What the editor keeps in the browser: its draft, and the views. */
+function browserKept(draft: string, kept: string): Pick<Opening, "drafts" | "views"> {
+  return {
     drafts: {
       read: () => read(draft),
       write: (text) => {
@@ -175,26 +203,87 @@ export function mounted(
         forget(draft);
       },
     },
-    canvases: layout,
     views: {
       read: () => read(kept),
       write: (text) => {
         write(kept, text);
       },
     },
+  };
+}
+
+/** Draws every canvas of `drawing` as `editor` shows it, plays its flights, and has the maps drawn
+ * on each as `how.sight` has them; the answers stop each. */
+function drawnOn(
+  editor: Editor,
+  drawing: readonly { readonly canvas: HTMLCanvasElement; readonly renderer: Renderer }[],
+  how: Drawing,
+): (() => void)[] {
+  return [
+    ...drawing.map(({ canvas, renderer }) => drawn(editor, renderer, canvas, how)),
+    flown(editor),
+    mapsDrawn(
+      drawing.map(({ renderer }) => renderer),
+      how.sight,
+    ),
+  ];
+}
+
+/** An editor on its canvases, and how to take it off them. */
+export interface Mounted {
+  readonly editor: Editor;
+  /** The irradiance maps as the canvases draw them, and the sample under the pointer. */
+  readonly sight: Sight;
+  /** The sun's paths over the plant and the silhouette from a picked place (ADR 37). */
+  readonly sun: SunPaths;
+  readonly stop: () => void;
+}
+
+/** The editor on the `canvases`, each marked with its name in `data-camera`. */
+export function mounted(
+  canvases: readonly HTMLCanvasElement[],
+  { wasm, canvases: layout, kept, draft, zones, pressed, ...opening }: Hosted,
+): Mounted {
+  const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
+  const sight = new Sight();
+  const mapped = showsMaps(opening.filters);
+
+  /** Taken off its canvases: nothing waits on the page for it. */
+  let stopped = false;
+
+  const engine = observed(
+    openEngine(wasm),
+    shownOn(
+      drawing.map(({ renderer }) => renderer),
+      sight,
+    ),
+  );
+
+  const editor = new Editor({
+    ...opening,
+    engine,
+    clock: { now: () => Date.now(), idle: idler(() => !stopped) },
+    motion: () => motion.tier,
+    ...browserKept(draft, kept),
+    canvases: layout,
   });
 
-  const stops = [
-    ...drawing.map(({ canvas, renderer }) => drawn(editor, renderer, canvas, { zones, pressed })),
-    flown(editor),
-  ];
+  // The maps come from the results the editor runs, once it has them.
+  if (editor.results !== undefined) sight.follow(editor.results);
+
+  const stops = drawnOn(editor, drawing, { zones, pressed, mapped, sight });
 
   return {
     editor,
+    sight,
+    sun: new SunPaths(engine, { place: opening.place, zone: opening.zone, now: () => Date.now() }),
     stop: () => {
       stopped = true;
+      sight.dispose();
 
       for (const stop of stops) stop();
+
+      editor.results?.end();
     },
   };
 }

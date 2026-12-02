@@ -36,12 +36,12 @@ pub fn clear_sky(sun: Sun, day_of_year: u16) -> Irradiance {
     // At sea level fh1 = fh2 = 1, cg1 = 0.868 and cg2 = 0.0387.
     let ghi = 0.868 * extra * cos_zenith * (-0.0387 * airmass * tl).exp();
     let beam = (0.664 + 0.163) * (-0.09 * airmass * (tl - 1.0)).exp() * extra;
-    let corrected = ghi * ((1.0 - 0.2f64.mul_add(-(-tl).exp(), 0.1) / (0.1 + 0.882)) / cos_zenith);
+    let corrected = ghi * ((1.0 - (0.2f64 * -(-tl).exp() + 0.1) / (0.1 + 0.882)) / cos_zenith);
     let dni = beam.min(corrected);
     Irradiance {
         ghi,
         dni,
-        dhi: dni.mul_add(-cos_zenith, ghi),
+        dhi: (dni * -cos_zenith + ghi),
     }
 }
 

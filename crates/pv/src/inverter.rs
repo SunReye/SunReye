@@ -29,7 +29,7 @@ impl AcSide {
         }
         let nominal = self.efficiency / 100.0;
         let load = dc * nominal / self.rating;
-        let efficiency = nominal / 0.9637 * (-0.0059 / load + (-0.0162f64).mul_add(load, 0.9858));
+        let efficiency = nominal / 0.9637 * (-0.0059 / load + ((-0.0162f64) * load + 0.9858));
         let curve = (efficiency * dc).max(0.0);
         let ac = curve.min(self.rating);
         (ac, curve - ac)

@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
-use sunreye_pv::{Plan, PlantModule, ShadingTable, Sun};
+use sunreye_pv::{Plan, PlantModule, Sun};
 
 use super::balconies::balcony;
 use super::lay_row::tap;
@@ -319,7 +319,7 @@ fn at_the_foot_of_a_row_in_a_long_field_a_substring_sees_the_sky_of_the_closed_f
     strung(&mut engine, &[14 + 60 + 15]);
     strung(&mut engine, &[14 + 15]);
 
-    let views = Plan::compile(&engine.plant()).sky_views(&mut ShadingTable::default(), None);
+    let views = Plan::compile(&engine.plant()).sky_views(None);
 
     let [back, front] = &views[..] else {
         panic!("{views:?}");

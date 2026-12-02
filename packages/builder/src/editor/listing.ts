@@ -13,6 +13,8 @@ import { equipped, type PlantDevice } from "./equipment-rows.ts";
 import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
 
+export type { Strings } from "./stringing.ts";
+
 export { typesOf, type Inverter, type Wiring } from "./strings.ts";
 
 export type { DevicesShown } from "./devices.ts";
@@ -77,6 +79,7 @@ const UNDER: Partial<Record<Level, readonly Under[]>> = {
   modules: ["face", ...ROOF_KIND_LIST, "moduleField"],
   surroundings: [],
   equipment: [],
+  ertrag: [],
 };
 
 const nameOf = ({ kind, standing, opening }: Element): RowName => {

@@ -157,6 +157,8 @@ Everything else stays visible and is not pickable.
 
 **(amended 2026-12-01, spec #911)** A fifth filter, Ertrag, chosen by a builder level of that name: modules and roof faces are pickable, Select is its one mode. It shows the results (ADR 37): modules tinted by loss, the irradiance map, the loss chain diagram, a picked module's numbers and sun path in the inspector, and the time slider (ADR 35). It edits nothing.
 
+**(amended 2026-12-02, #1000)** *Editing nothing* is a filter's `edits: false` (`Filter`, `edits()` in `filter.ts`), which Ertrag sets. Such a filter offers Properties alone in the menu and no Delete by key; no template, add list or right click adds; the inspector takes no typed value but the day a Save applies from; a held press lifts no module. Undo and redo still take back steps made in other filters (*Open*). On the Ertrag level a picked module's page shows its year and its losses, and a picked face no page of its own: its numbers are the map's (ADR 37).
+
 **(amended 2026-11-27, spec #908)** Home's builder levels (ADR 35, *Layout*) choose the filter: Buildings and Surroundings choose Dach, Modules Module, Strings Verdrahtung, Equipment Equipment; drilling into an object keeps its filter, and there is no other filter control. Neighbours (ADR 33) are pickable in Dach. At the inspector's root, and when an empty scene first opens, the filter is Dach.
 
 **(amended 2026-11-27, spec #908)** What the editor's step settled:
@@ -203,7 +205,7 @@ Everything else stays visible and is not pickable.
 - *A click picks* from `pick`'s hit the first kind the filter lets pick of its part, its building and, on a roof face, the face: in Dach the part, in Module the roof face. A wall offers no face, so in Module it picks nothing, and nothing behind it.
 - *The box* takes, of the parts (Dach) or roof faces (Module) whose meshes show wholly inside it, those not yet selected, and adds them to the selection; it never takes a building. **(amended 2026-11-28, #932)** The editor looks among the parts and faces the engine's `elements` lists, with no geometry of its own; their meshes are read when the box is let go.
 - *A right click* on an object already selected keeps the selection; on another it selects that one; on nothing it clears it, and a menu of what can be added there opens where the filter offers any. It keeps a wall's spot even where the filter picks nothing there.
-- *The menu* offers Move, Rotate and Resize once their modes are built and the filter offers them, Delete and Properties in every filter. Delete takes roof faces only where the filter lets pick parts (Dach): in Module a stage never touches what it does not own, so on a face the menu shows Delete with the editor's own `roof_not_here` and the key does nothing; #910 makes it clear the face's modules. A verb whose operation does not take every selected kind says `wrong_kind`; Resize on several objects says the editor's own `one_object`. Every engine code and the editor's own are worded in German and English.
+- *The menu* offers Move, Rotate and Resize once their modes are built and the filter offers them, Delete and Properties in every filter that edits (ADR 31 #1000 amendment above: Properties alone where it does not). Delete takes roof faces only where the filter lets pick parts (Dach): in Module a stage never touches what it does not own, so on a face the menu shows Delete with the editor's own `roof_not_here` and the key does nothing; #910 makes it clear the face's modules. A verb whose operation does not take every selected kind says `wrong_kind`; Resize on several objects says the editor's own `one_object`. Every engine code and the editor's own are worded in German and English.
 - *Forgetting.* An edit, undo or redo drops deleted ids from the selection, the hover outline and what Properties names. The wall spot goes with any step taken, a left click, a box and a filter change. A filter change also drops the hover outline and closes the menu.
 - *Hover* is Select's: a mouse or pen moving with no press under way; it goes when the pointer leaves the canvas.
 
@@ -346,6 +348,7 @@ Everything else stays visible and is not pickable.
 ## Open
 
 - **Reference laptop** (owner). The machine the browser's drag frame is judged on.
+- **Undo and redo in a filter that edits nothing** (#1000). Ertrag keeps them, so a step made on another level can be taken back while its results show; whether they should do nothing there is the owner's.
 
 ## Considered options
 

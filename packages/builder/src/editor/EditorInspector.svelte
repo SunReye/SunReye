@@ -14,11 +14,16 @@
   import EditorPage from "./EditorPage.svelte";
   import EditorSheet from "./EditorSheet.svelte";
   import { titlesOf, type Titles } from "./row-words.ts";
+  import { lendErtragNote } from "./ertrag-note.ts";
+  import { lendSunPath, type LentSun } from "./sun-lend.ts";
 
   let {
     view,
     refusal,
     drillable,
+    note,
+    sun,
+    horizon,
     sheeted,
     open,
     onopen,
@@ -30,6 +35,11 @@
     refusal: (code: string) => string;
     /** The host has levels to drill into. */
     drillable: boolean;
+    /** Why the host has no year's run yet, in its words: the Ertrag level shows it. */
+    note?: string | undefined;
+    /** The sun's paths over the plant and the far horizon: the Ertrag level's sun path. */
+    sun?: LentSun["sun"];
+    horizon?: LentSun["horizon"];
     /** The inspector is a sheet over the canvas, not a column beside it. */
     sheeted: boolean;
     /** The sheet is pulled up. */
@@ -40,6 +50,10 @@
     /** A row of a level's list was clicked. */
     onselect: (id: Id) => void;
   } = $props();
+
+  lendErtragNote(() => note);
+
+  lendSunPath(() => ({ sun, horizon }));
 
   /** The page `view` shows: the selection's, else its level's, else the root. */
   const keyOf = (shown: View): string =>

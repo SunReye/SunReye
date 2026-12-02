@@ -3,11 +3,13 @@
 //! one serving several modules runs them in series or tracks each, as its type says.
 
 use super::fixtures::MODULE;
+use super::rig::{
+    Estimate, Rig, RigInput, RigInverter, RigModule, RigOptimizer, RigString, estimate_under,
+};
 use crate::{
-    Conversion, Input, Inverter, InverterLimits, Layout, Location, Module, ModuleOptimizer,
-    MpptLimits, Occluder, OptimizerType, Place, Plan, Plane, Plant, PlantInverter, PlantModule,
-    PlantOptimizer, PlantString, PvString, Tracking, Warning, Weather, Wiring, clear_weather,
-    estimate,
+    Conversion, InverterLimits, Location, MpptLimits, Occluder, OptimizerType, Place, Plan, Plane,
+    Plant, PlantInverter, PlantModule, PlantOptimizer, PlantString, Tracking, Warning, Weather,
+    Wiring, clear_weather,
 };
 
 const BERLIN: Location = Location {
@@ -94,9 +96,14 @@ fn plant(
 
 /// The string's watts and its input's volts this morning.
 fn morning_of(plant: &Plant) -> (f64, f64) {
-    let results = Plan::compile(plant).at(BERLIN, &morning());
+    let results = Plan::compile(plant).at(BERLIN, &morning(), None);
     let voltage = results.inputs.first().map_or(0.0, |input| input.voltage);
     (results.strings[0], voltage)
+}
+
+/// `layout`'s estimate this morning under its sky views, as a plant's instant lays them.
+fn laid(layout: &Rig) -> Estimate {
+    estimate_under(layout, None, &morning())
 }
 
 fn under(kind: OptimizerType, modules: Vec<usize>) -> PlantOptimizer {
@@ -182,7 +189,7 @@ fn an_optimizer_that_only_bucks_never_raises_its_modules_voltage() {
     assert_near(raised, plain, "raised into the window");
     assert!(volts >= 150.0, "{volts} V");
     assert_eq!(lowered, 0.0);
-    let night = Plan::compile(&plant(modules(2), each(&buck), None)).at(BERLIN, &dark());
+    let night = Plan::compile(&plant(modules(2), each(&buck), None)).at(BERLIN, &dark(), None);
     assert_eq!((night.strings[0], night.inputs[0].voltage), (0.0, 0.0));
 }
 
@@ -279,23 +286,23 @@ fn a_layouts_optimized_modules_go_under_its_optimizer_type_as_many_to_each_as_it
         ..roomy(2)
     };
     let placed = modules(6);
-    let layout = Layout {
+    let layout = Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
-                strings: vec![PvString {
+                strings: vec![RigString {
                     module: MODULE,
                     modules: placed
                         .iter()
-                        .map(|m| Module {
+                        .map(|m| RigModule {
                             plane: m.plane,
                             place: m.place,
                         })
                         .collect(),
                     optimizers: [vec![0, 1], vec![2, 3], vec![4]]
                         .into_iter()
-                        .map(|modules| ModuleOptimizer {
+                        .map(|modules| RigOptimizer {
                             kind: kind.clone(),
                             modules,
                         })
@@ -318,7 +325,7 @@ fn a_layouts_optimized_modules_go_under_its_optimizer_type_as_many_to_each_as_it
     plant.occluders = vec![ball];
 
     let (expected, _) = morning_of(&plant);
-    let found = estimate(&layout, &morning()).inverters[0].power;
+    let found = laid(&layout).inverters[0].power;
 
     assert!(expected > 1000.0, "{expected} W");
     assert_near(found, expected, "the layout against the plant");

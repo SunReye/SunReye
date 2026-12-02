@@ -1,14 +1,14 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
-import { assembled, deskOf } from "./assembly.ts";
+import { assembled, deskOf, offered, type TimeAsked, type Workings } from "./assembly.ts";
+import { following, type Following, type Handle } from "./followed.ts";
 import {
   chordOf,
   isStep,
   isToggle,
   isWireAction,
   KEYS,
-  offers,
   type Action,
   type KeyInput,
   type Taken,
@@ -16,26 +16,34 @@ import {
 } from "./keys.ts";
 import type { ChosenMode, Desk, Modifiers, PointerInput } from "./mode.ts";
 import { builtOf, GRIPPED, isMode, MODES } from "./modes.ts";
-import type { Opening } from "./opening.ts";
+import type { Opening, Timed } from "./opening.ts";
 import { Pointing } from "./pointing.ts";
 import { isSurfaced, type Entry, type Store, type Unkept } from "./surfaces.ts";
 import { Published, type Parts, type View } from "./view.ts";
 import type { Asked, Canvas, Look, WheelInput } from "./views.ts";
-import type { Workings } from "./workings.ts";
 
-export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Unkept, View };
+export type { Action, Entry, Look, Modifiers, Opening, PointerInput, Store, Timed, Unkept, View };
+
+/** The year's run the page's results take (ADR 37). */
+export type Run = Parameters<Handle["run"]>[0];
 
 export class Editor {
   readonly #parts: Workings;
   readonly #published: Published;
   readonly #pointing: Pointing;
+  readonly #results: Following["results"];
   #mode: View["mode"] = "select";
   #modes: View["modes"];
   #chosen: ChosenMode = MODES.select();
 
   /** An editor on `engine` and `document`: one the engine does not read throws its refusal. */
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the results' compiled WASM and Workers.
   constructor(opening: Readonly<Opening>) {
-    this.#parts = assembled(opening, {
+    const followed = following(opening);
+
+    this.#results = followed.results;
+    this.#parts = assembled(followed.opening, {
+      results: followed.results,
       mode: () => this.#mode,
       chosen: () => this.#chosen,
       modes: () => this.#modes,
@@ -56,6 +64,9 @@ export class Editor {
     this.#modes = builtOf(this.#parts.picks.filter);
     this.#pointing = new Pointing(this.#parts, (name) => this.#desk(name));
     this.#published = new Published(this.#made());
+    this.#results?.listen(() => {
+      this.#publish();
+    });
   }
 
   get view(): View {
@@ -65,6 +76,17 @@ export class Editor {
   /** Tells `listener` each new view state; the answer stops it. */
   subscribe(listener: (view: View) => void): () => void {
     return this.#published.subscribe(listener);
+  }
+
+  /** The page's results, where the host runs them: it hands them their run and ends them. */
+  get results(): Handle | undefined {
+    return this.#results;
+  }
+
+  /** The time slider (ADR 35): a day and a time picked, Tag or Jahr played, or the play stopped. */
+  time(asked: TimeAsked): void {
+    this.#parts.time.ask(asked);
+    this.#publish();
   }
 
   /** Canvas `name`'s size, the first's where none is named: screen distances are judged on it. */
@@ -82,6 +104,7 @@ export class Editor {
   /** A frame the host draws while a camera flies: the flights play to the clock's now. */
   tick(): void {
     this.#parts.views.tick();
+    this.#parts.time.tick();
     this.#pointing.held();
     this.#publish();
   }
@@ -102,18 +125,22 @@ export class Editor {
   }
 
   pointer(input: Readonly<PointerInput>): void {
+    this.#parts.time.stop();
     this.#pointing.pointer(input);
     this.#publish();
   }
 
   /** The wheel or a trackpad's pinch: zooms to the cursor. */
   wheel(input: Readonly<WheelInput>): void {
+    this.#parts.time.stop();
     this.#parts.views.wheel(input);
     this.#publish();
   }
 
   /** Answers whether it took the key: one it has no use for or does not offer is the browser's. */
   key(input: Readonly<KeyInput>): boolean {
+    this.#parts.time.stop();
+
     // Space held pans: a left drag navigates until it is let go.
     if (this.#parts.views.space(chordOf(input), true)) return true;
 
@@ -152,6 +179,7 @@ export class Editor {
 
     const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
 
+    this.#parts.time.stop();
     this.#parts.picks.close();
 
     if (isToggle(action)) this.#pointing.toggle(action);
@@ -167,6 +195,7 @@ export class Editor {
   enter(entry: Entry): void {
     if (this.#parts.drag.running) return;
 
+    this.#parts.time.stop();
     this.#parts.surfaces.enter(entry);
     this.#publish();
   }
@@ -176,7 +205,9 @@ export class Editor {
   select(id: View["selection"][number]): void {
     if (this.#parts.drag.running) return;
 
-    const { views, surfaces } = this.#parts;
+    const { views, surfaces, time } = this.#parts;
+
+    time.stop();
 
     // A string's row picks it, and enters Wire where the filter offers it.
     if (surfaces.listing.stringing.pick(id)) this.#wire();
@@ -214,22 +245,7 @@ export class Editor {
 
   /** Whether `action` is offered here: by the cameras, the surfaces or the filter's modes. */
   #offers(action: Action): boolean {
-    if (isToggle(action)) return true;
-
-    if (isWireAction(action)) return this.#modes.includes("wire");
-
-    if (action === "alignView") return this.#parts.views.aligning;
-
-    if (isSurfaced(action)) return this.#parts.surfaces.offers(action);
-
-    const { picks, steps } = this.#parts;
-
-    return offers(action, this.#modes, {
-      filter: picks.filter,
-      picked: picks.picked,
-      copied: steps.copied,
-      grounded: picks.known.partless,
-    });
+    return offered(action, this.#modes, this.#parts);
   }
 
   #desk(name: string): Desk {
@@ -269,9 +285,11 @@ export class Editor {
       saving: this.#parts.surfaces.shown,
       presses: this.#pointing.shown,
       shown: this.#chosen.shown,
-      picking: this.#parts.picks.shown,
+      picking: this.#parts.year.picking(this.#parts.picks.shown),
       grip: this.#parts.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),
       labels: this.#parts.labels.shown,
+      results: this.#results?.state,
+      time: this.#parts.time.shown,
     };
   }
 

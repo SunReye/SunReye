@@ -2,7 +2,14 @@
 //!
 //! Angles are in degrees. Azimuths follow ADR 17: 0 = south, −90 = east, 90 = west.
 
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply-add is a call into software on wasm32 and on x86-64's baseline, so \
+              the model is written without one, the same in the core and the browser"
+)]
+
 mod ac_circuit;
+mod bytes;
 mod cautious;
 mod chain;
 mod clear_sky;
@@ -11,15 +18,21 @@ mod diode;
 mod estimate;
 mod horizon;
 mod inverter;
+mod kept;
+mod map;
+mod merge;
 mod micro_inverter;
 mod module;
+mod module_year;
 mod mppt;
+mod omega;
 mod optimizer;
 mod perez;
 mod plan;
 mod plant;
 mod shade;
 mod shading;
+mod silhouette;
 mod sizing;
 mod sky_view;
 mod string;
@@ -27,38 +40,34 @@ mod stringing;
 mod sun;
 mod temperature;
 mod typical;
+mod unit_year;
 mod warranty;
 mod year;
 
-pub use cautious::{Basis, Cautious, cautious, irradiation};
+pub use cautious::{Basis, Cautious, cautious};
 pub use chain::{Chain, Loss, Step};
 pub use clear_sky::{Irradiance, clear_sky, clear_weather};
 pub use device_types::{
     BatteryType, Conversion, InverterType, MicroInverterInput, MicroInverterType, MpptInput,
     OptimizerType, Tracking,
 };
-pub use estimate::{LayoutPlan, estimate, estimate_with};
 pub use horizon::{Horizon, HorizonRefused};
-pub use mppt::input_output;
+pub use map::{MapPlane, MapSky, irradiance_maps};
 pub use perez::plane_irradiance;
 pub use plant::{
-    InputPower, InverterPower, MicroInverterPower, Plan, Plant, PlantAcCircuit, PlantInverter,
-    PlantMicroInverter, PlantModule, PlantOptimizer, PlantString, Results, Warning, Wiring,
+    InputPower, InverterPower, MicroInverterPower, MicroInverterYear, Plan, Plant, PlantAcCircuit,
+    PlantInputYear, PlantInverter, PlantInverterYear, PlantMicroInverter, PlantModule,
+    PlantOptimizer, PlantRun, PlantString, PlantYear, Recomputed, Results, Warning, Wiring,
 };
-pub use shading::ShadingTable;
+pub use shading::{ShadingTable, Share, TablePart};
+pub use silhouette::{BEHIND, Seat, silhouette};
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
-pub use sky_view::SkyViews;
 pub use stringing::{Cut, CutString, Unwired, cut_strings};
 pub use sun::sun_position;
 pub use temperature::cell_temperature;
-pub use typical::{
-    FEWEST_YEARS, TYPICAL_YEAR, Typical, TypicalRefused, quarter_hours, typical_year,
-};
+pub use typical::{FEWEST_YEARS, TYPICAL_YEAR, Typical, TypicalRefused, split_hours, typical_year};
 pub use warranty::Warranty;
-pub use year::{
-    AcCable, AcYear, Cable, Energy, InputYear, InverterYear, RunInputs, Year, year, year_run,
-    year_with,
-};
+pub use year::{AcCable, AcYear, Cable, Energy, utc_month};
 
 /// The cell temperature in °C a string's open-circuit voltage is checked at (ADR 20).
 pub const COLD: f64 = -10.0;
@@ -68,7 +77,7 @@ pub const COLD: f64 = -10.0;
 #[must_use]
 pub fn open_circuit_voltage(module: &ModuleType, modules: u16, temperature: f64) -> f64 {
     let per_module =
-        module.voc * (module.voltage_coefficient / 100.0).mul_add(temperature - 25.0, 1.0);
+        module.voc * ((module.voltage_coefficient / 100.0) * (temperature - 25.0) + 1.0);
     per_module * f64::from(modules)
 }
 
@@ -160,14 +169,6 @@ pub struct Place {
     pub landscape: bool,
 }
 
-/// One module of a string.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Module {
-    pub plane: Plane,
-    /// Without a place nothing shades it.
-    pub place: Option<Place>,
-}
-
 /// What casts beam shade: blocks, roofs, carports, boxes and hedges as triangles, broadleaf
 /// crowns as spheres, conifer crowns as upright cones, chimneys, poles and trunks as upright
 /// cylinders.
@@ -191,42 +192,6 @@ pub enum Occluder {
     },
 }
 
-/// Modules of one type in series.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PvString {
-    pub module: ModuleType,
-    pub modules: Vec<Module>,
-    /// Its optimizers, each over modules of the string; a module is under at most one.
-    pub optimizers: Vec<ModuleOptimizer>,
-    /// Wiring, soiling and mismatch a run is not given otherwise, on its current, in %: the loss
-    /// chain's string loss (ADR 17).
-    pub loss: f64,
-}
-
-/// An optimizer of a layout's string and the modules of the string it serves, by their place in
-/// it (ADR 34).
-#[derive(Debug, Clone, PartialEq)]
-pub struct ModuleOptimizer {
-    pub kind: OptimizerType,
-    pub modules: Vec<usize>,
-}
-
-impl PvString {
-    /// A string entered by form: every module on one plane, unplaced, without optimizers.
-    #[must_use]
-    pub fn on_one_plane(module: ModuleType, plane: Plane, modules: u16, loss: f64) -> Self {
-        let modules = (0..modules)
-            .map(|_| Module { plane, place: None })
-            .collect();
-        Self {
-            module,
-            modules,
-            optimizers: Vec::new(),
-            loss,
-        }
-    }
-}
-
 /// One MPPT input's limits, from the inverter profile (ADR 5).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MpptLimits {
@@ -239,22 +204,6 @@ pub struct MpptLimits {
     pub start_voltage: f64,
 }
 
-/// A plant's wiring: inverters, their MPPT inputs and the strings in parallel on each.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Layout {
-    pub location: Location,
-    pub inverters: Vec<Inverter>,
-    /// The scene's shade casters, in the frame of the modules' places.
-    pub occluders: Vec<Occluder>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Inverter {
-    pub inputs: Vec<Input>,
-    /// From its inverter type; without one a year's run reports no AC side (ADR 27).
-    pub ac: Option<AcSide>,
-}
-
 /// An inverter type's AC rating and efficiency, which a year's run turns DC into AC with.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AcSide {
@@ -262,14 +211,6 @@ pub struct AcSide {
     pub rating: f64,
     /// The European weighted efficiency, in %.
     pub efficiency: f64,
-}
-
-/// One MPPT input and its strings in parallel.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Input {
-    /// From the inverter profile; without them nothing is capped (ADR 5).
-    pub limits: Option<MpptLimits>,
-    pub strings: Vec<PvString>,
 }
 
 /// The weather at one instant, irradiance in W/m².
@@ -284,29 +225,6 @@ pub struct Weather {
     pub temperature: f64,
     /// Wind speed in m/s, when the weather source has it.
     pub wind: Option<f64>,
-}
-
-/// A layout's output at one instant, in the layout's order.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Estimate {
-    pub inverters: Vec<InverterEstimate>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct InverterEstimate {
-    /// Watts, the sum of its inputs. The AC rating caps a forecast, not the model, so a
-    /// learner sees what a clipped hour would have produced (ADR 17).
-    pub power: f64,
-    pub inputs: Vec<InputEstimate>,
-}
-
-/// An MPPT input's operating point and each string's share of its power, in watts.
-#[derive(Debug, Clone, PartialEq)]
-pub struct InputEstimate {
-    pub current: f64,
-    pub voltage: f64,
-    pub power: f64,
-    pub strings: Vec<f64>,
 }
 
 #[cfg(test)]

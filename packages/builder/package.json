@@ -34,6 +34,11 @@
       "svelte": "./src/entries/settings.ts",
       "default": "./src/entries/settings.ts"
     },
+    "./reading": {
+      "types": "./src/entries/reading.ts",
+      "svelte": "./src/entries/reading.ts",
+      "default": "./src/entries/reading.ts"
+    },
     "./controls": {
       "types": "./src/entries/controls.ts",
       "svelte": "./src/entries/controls.ts",
@@ -43,6 +48,11 @@
       "types": "./src/entries/values.ts",
       "svelte": "./src/entries/values.ts",
       "default": "./src/entries/values.ts"
+    },
+    "./results": {
+      "types": "./src/entries/results.ts",
+      "svelte": "./src/entries/results.ts",
+      "default": "./src/entries/results.ts"
     }
   },
   "scripts": {

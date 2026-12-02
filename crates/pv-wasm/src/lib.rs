@@ -1,5 +1,5 @@
 //! WASM exports of the `scene` crate for the browser (ADRs 2, 30), and of the plant's results
-//! as the `pv` crate answers them (ADR 34, #974).
+//! as the `pv` crate answers them: an instant's and a year's (ADR 34, ADR 37).
 //!
 //! The host writes into a buffer from `reserve`, a call returns `ptr << 32 | len` of a reply,
 //! framed as `engine` frames it, and the host hands every buffer back to `release`.
@@ -85,6 +85,26 @@ mod exports {
         engine_inputs => crate::engine::inputs;
         /// The plant's electrical results at an instant on engine `engine`, during a drag too.
         engine_results => crate::engine::results;
+        /// Where the sun stands at an instant over a place; reads no scene (#1003).
+        engine_sun => crate::engine::sun;
+        /// The plant's year's run on engine `engine`, during a drag too.
+        engine_year => crate::engine::year;
+        /// The plant's year's run over some of its months on engine `engine` (#999).
+        engine_year_part => crate::engine::year_part;
+        /// The year a year's parts make together on engine `engine` (#999).
+        engine_year_merge => crate::engine::year_merge;
+        /// One share of the shading table of engine `engine`'s scene (#1009).
+        engine_trace_part => crate::engine::trace_part;
+        /// The shading table and units' years engine `engine` keeps (#999).
+        engine_kept => crate::engine::kept;
+        /// Hands engine `engine` a table and years another engine kept on its scene (#999).
+        engine_keep => crate::engine::keep;
+        /// Every roof face's irradiance map on engine `engine`, during a drag too.
+        engine_maps => crate::engine::maps;
+        /// What the scene closes of the sky seen from a module or face on engine `engine`.
+        engine_silhouette => crate::engine::silhouette;
+        /// Hands engine `engine` the buildings around the plant.
+        engine_surround => crate::engine::surround;
         /// Begins a drag of an operation on engine `engine`.
         engine_begin => crate::engine::begin;
         /// Shows the drag of engine `engine` with new arguments.

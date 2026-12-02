@@ -3,7 +3,16 @@
 // another engine. The engine's own cases are the crates' tests.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import type { Answer, Engine, Instant, Operation, Refused } from "./index.d.ts";
+import type {
+  Answer,
+  Engine,
+  Instant,
+  Neighbour,
+  Operation,
+  Refused,
+  YearResults,
+  YearRun,
+} from "./index.d.ts";
 import { openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
@@ -105,7 +114,10 @@ test("micro-inverters attached and wired into a circuit are checked, run under a
   expect(strings).toEqual([]);
   expect(microInverters).toHaveLength(2);
   expect(microInverters.every(({ dc, ac }) => ac > 0 && ac < dc)).toBe(true);
-  expect(acCircuits).toEqual([microInverters.reduce((sum, { ac }) => sum + ac, 0)]);
+  expect(microInverters.map(({ id }) => id)).toEqual([19, 20]);
+  expect(acCircuits).toEqual([
+    { id: 21, power: microInverters.reduce((sum, { ac }) => sum + ac, 0) },
+  ]);
 
   const document = engine.save();
   const loaded = openEngine(instance.exports);
@@ -158,4 +170,131 @@ test("a module on a balcony's railing is a vertical plane the pv crate runs unde
   expect(document).toContain(
     '"carrier":{"kind":"balconyRailing","part":2,"balcony":14,"side":"front"}',
   );
+});
+
+/** Four clear hours of a December noon in Berlin, an hour apart. */
+const WINTER: YearRun = {
+  latitude: 52.52,
+  longitude: 13.38,
+  weather: {
+    start: 1_797_843_600,
+    step: 3600,
+    ghi: [180, 260, 280, 250],
+    dni: [500, 620, 650, 600],
+    dhi: [50, 58, 60, 56],
+    temperature: [3, 4, 5, 5],
+  },
+};
+
+/** A wall 9 m tall and 10 m long 3 m south of the house, a neighbour's face. */
+const neighbour = (shown: Neighbour["shown"]): Neighbour => ({
+  id: "DEHE0001",
+  faces: [
+    [
+      [0, 0, 11],
+      [10, 0, 11],
+      [10, 9, 11],
+      [0, 9, 11],
+    ],
+  ],
+  shown,
+});
+
+test("a year's run answers each micro-inverter and circuit by id, and a neighbour shades it until deleted", () => {
+  const engine = wired();
+
+  const ran = (): YearResults => {
+    const results = engine.year(WINTER);
+
+    if ("refused" in results) throw new Error(results.refused.code);
+
+    return results;
+  };
+
+  const open = ran();
+
+  expect(open.microInverters.map(({ id }) => id)).toEqual([19, 20]);
+  expect(open.acCircuits.map(({ id }) => id)).toEqual([21]);
+  expect(open.acCircuits[0]?.energy.total).toBeGreaterThan(0);
+  expect(open.modules.map(({ id }) => id)).toEqual([15, 16, 17]);
+  // The micro-inverters' modules lose to their inverters' curves; the unwired ones deliver nothing.
+  const producing = open.modules.filter(({ energy }) => energy > 0);
+
+  expect(producing.length).toBeGreaterThan(0);
+  expect(producing.every(({ losses }) => (losses.inverter ?? 0) > 0)).toBe(true);
+
+  engine.surround([neighbour("hidden")]);
+
+  const behind = ran();
+
+  expect(behind.traced).toBe(true);
+  expect(behind.acCircuits[0]?.energy.total).toBeLessThan(open.acCircuits[0]?.energy.total ?? 0);
+
+  engine.surround([neighbour("deleted")]);
+
+  expect(ran().acCircuits).toEqual(open.acCircuits);
+  expect(engine.year({ ...WINTER, soiling: 100 })).toEqual({
+    refused: { code: "invalid_number", ids: [] },
+  });
+});
+
+test("a year's parts, each run by an engine of its own as a Worker's, merge to the year (#999)", () => {
+  const run = { ...WINTER, warranty: { firstYear: 98, yearly: 0.5, years: 3 } };
+  const text = JSON.stringify(run);
+
+  const part = (months: readonly number[]) => {
+    const found = wired().yearPart(text, months);
+
+    if ("refused" in found) throw new Error(found.refused.code);
+
+    return found;
+  };
+
+  const parts = [part([0, 1, 2, 3, 4, 5]), part([6, 7, 8, 9, 10, 11])];
+
+  expect(parts.map(({ months }) => months)).toEqual([
+    [0, 1, 2, 3, 4, 5],
+    [6, 7, 8, 9, 10, 11],
+  ]);
+  expect(wired().mergeYears(parts, run.warranty)).toEqual(wired().year(run));
+  expect(wired().yearPart(text, [12])).toEqual({ refused: { code: "invalid_number", ids: [] } });
+  expect(wired().mergeYears([])).toEqual({ refused: { code: "invalid_number", ids: [] } });
+});
+
+test("each roof face's irradiance map crosses under its id, its values a Float32Array", () => {
+  const engine = wired();
+  const { latitude, longitude, weather } = WINTER;
+
+  const found = engine.maps({ latitude, longitude, weather });
+
+  if ("refused" in found) throw new Error(found.refused.code);
+
+  expect(found.faces.map(({ id }) => id)).toEqual([11, 12]);
+
+  for (const { values, columns, rows } of found.faces) {
+    expect(values).toBeInstanceOf(Float32Array);
+    expect(values.length).toBe(columns * rows);
+  }
+
+  // The south face lies in the winter noon's sun. 10.6 m from verge to verge takes 22 samples,
+  // the last one's middle past the verge: empty, NaN.
+  const south = [...(found.faces[0]?.values ?? [])];
+  const on = south.filter((value) => !Number.isNaN(value));
+
+  expect(on.length).toBeGreaterThan(200);
+  expect(on.length).toBeLessThan(south.length);
+  expect(on.every((value) => value > 0)).toBe(true);
+  expect(engine.maps({ latitude, longitude, weather, horizon: [[-180, 3]] })).toEqual({
+    refused: { code: "invalid_number", ids: [] },
+  });
+});
+
+test("what an engine kept spares a fresh engine on the same scene its run and its trace (#999)", () => {
+  const [first, second] = [wired(), wired()];
+  const [year, kept] = [first.year(WINTER), first.kept()];
+
+  expect(kept.table.length + kept.years.length).toBeGreaterThan(0);
+  expect(second.keep(kept)).toBe(true);
+  expect(second.year(WINTER)).toEqual({ ...year, traced: false });
+  expect(wired().keep({ table: new Uint8Array([1]), years: new Uint8Array() })).toBe(false);
 });

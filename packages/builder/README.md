@@ -73,6 +73,9 @@ A stored scene, shown and never edited. Loads three.js: import it where a scene 
   - `connected?`: the loadpoint devices reporting a connected vehicle: once the house is on screen a car parks on each car place naming one, fading in, its upload read by `body?(id)` where it names one.
   - `flows?`: given the scene's flow lines, each live tick's `LiveLines`: every line's `Flowing` state (colour, way, share, seconds to cross) by what it runs from, and whether nothing travels; none leaves the lines resting.
   - `onready`, `onerror`: the first frame is drawn, or why none will be, a `SceneFailure`: `"webgl2"` where the browser has none, `"failed"` where the engine does not read the document.
+  - `shares?`: each string's share of its peak, 0 to 1, lighting its modules; a string left out stays dark.
+  - `onobjects?`: once the scene is made, its `SceneObjects`: each `SceneObject` (a string, an equipment object or a car place, with its device) at the `Vec3` its label hangs from, and the corners of the box round the house.
+  - `onproject?`: where a `Vec3` of the scene lands on the canvas, a `Pixel` in CSS pixels from the top left, or none off screen; told once the scene is made and again each time the camera moves.
 - `speak`, `Locale`: the language the package's words are in; `null` gives back the one Paraglide's local-storage key holds.
 
 ## `@sunreye/builder/editor`
@@ -82,17 +85,26 @@ The editor on the geometry engine (`@sunreye/scene`'s `openEngine`), 3D with its
 - `Editor`: one canvas of the editor's controller, its modes over it, and the inspector beside it: its drill-in levels, the selection's numbers, an empty scene's templates, the ready roofs, "Restore unsaved changes", and its foot with redo, the day the layout applies from and Save. Every edit is one of the engine's operations; nothing is sent until Save. The draft is mirrored in the browser's local storage after each committed step once the page is idle. Props:
   - `wasm`: the engine's WASM artifact instantiated, from `fetchWasm`; the editor opens an engine of its own in it.
   - `store: Store`: where Save writes a `LayoutVersion`, the engine's document and the instant it applies from. It answers a `Kept`, the instant the layout applies from and its warnings in the consumer's words, else an `Unkept`: the core's code, or none where the core was not reached, and the modules that need a new place where it names them.
-  - `filters: Filter[]`: the host's stages of work (ADR 31 *Filters*), the first in force at the start: each a `name`, the kinds it lets pick (`pickable`) and the modes it offers (`modes`, Select among them). A click, a Shift-drag box and a right click select only what the filter lets pick; the right click's in-scene menu offers the verbs of the modes built and offered, and says why one cannot be done.
-  - `levels?: Levels`: the filter each of the inspector's levels (`Level`: buildings, surroundings, equipment, modules, strings) puts in force; none for an inspector without levels.
+  - `filters: Filter[]`: the host's stages of work (ADR 31 *Filters*), the first in force at the start: each a `name`, the kinds it lets pick (`pickable`) and the modes it offers (`modes`, Select among them), `map: true` where it draws the irradiance map on the roof (ADR 37), and `time: true` where it shows the time slider (ADR 35). A filter with `edits: false` shows and edits nothing: no Delete, no typed value, no add, no module lifted (Ertrag). A click, a Shift-drag box and a right click select only what the filter lets pick; the right click's in-scene menu offers the verbs of the modes built and offered, and says why one cannot be done.
+  - `levels?: Levels`: the filter each of the inspector's levels (`Level`: buildings, surroundings, equipment, modules, strings, ertrag) puts in force; none for an inspector without levels.
   - `document?`: the stored document the scene opens on; none for an empty scene.
   - `refusal(code)`: a refusal's code in the consumer's words.
   - `devices?: Inverter[]`: the plant's inverters the Strings level wires strings to, pending ones included: each its device `id`, `name` and, where it has a profile, its `limits` (`ProfileLimits`), handed to the engine at load and never stored.
   - `plant?: PlantDevice[]`: the plant's devices, pending ones included: each its device `id`, `name` and the `kinds` of equipment object it may stand in the scene as (`inverter`, `battery`, `meter`, `wallbox`). The Equipment level's "+" hangs one for each kind without an object, and lists each object by its device's name; never stored.
+  - `results?`: how the page runs its results (ADR 37, `@sunreye/builder/results`'s `Options` without `merge`: the compiled `module`, the `workers`, `spawn`, the `clock`, the `pause` and, where kept, the `layers`); none runs none. The editor merges the years on its own engine and sends each step's scene once the page is idle.
+  - `run?: YearRun`: the year's run the results take, the host's typical year at the plant's location; `note?`: why there is none yet, in the consumer's words, which the Ertrag level shows.
+  - `place?: Place`: where the plant stands, `{ latitude, longitude }`, the admin's: the time slider moves the sun over it, and Ertrag's sun path is drawn over it. None for a viewer, who has no slider, no play, no clear sky and no sun path.
+  - `zone?`: the plant's IANA zone; the slider's day and time and the sun path's hour lines are its wall clock, UTC where none.
+  - `production?: Production`: `(day, kind)`, each string's stored production on plant-local `day` (`YYYY-MM-DD`), `kind` `"measured"` for a past day and `"forecast"` for today and two more: `StringDay`s, each a scene string's `id`, whether it is `estimated` ("≈") and its `points` `{ from, to, watts }` in ms; none or none at all runs the clear sky in the page's results.
+  - `corrections?: StoredCorrection[]`: each MPPT input's learned correction as `GET /api/v1/corrections` serves it, `{ device, input, factors, recent }`; the Strings level shows the factor at the plant's present month and hour and the last 30 days beside the input's strings.
+  - `Timed`: `place`, `zone`, `production` and `corrections` together, as the time slider and the Strings group read them.
+  - `mapNote?: MapNote`: why a filter with `map` has no irradiance map yet, where the host knows it: `{ kind: "location", href }` (no location, the legend links to where it is set), `{ kind: "pending" }` (the typical year is being made) or `{ kind: "archive" }` (the archive has too few years). The legend's place reads it. With results and no map yet it reads "wird berechnet"; a host that runs no results and gives no note, as for a viewer, asks for no map and has no legend. The maps come from the editor's own results; `MapFeed` is the seam, which `Results` satisfies.
   - `garage?: Garage`: what a car place's inspector offers: the plant's EVCC loadpoints (`Loadpoint`: the core's device id and its name), and `upload(glb)`, which stores a car body through the host and answers `{ body }`, its SHA-256, or `{ why }` in the consumer's words. Without one no loadpoint is offered and no body uploaded.
 - `fetchWasm`: fetches the artifact `@sunreye/pv-wasm` ships and instantiates it.
+- `fetchModule`: the same artifact compiled once, with its `exports`, `module` (the results' Workers take it) and `bytes` (`buildOf` keys the kept layers by them).
 - `BUILDER_SIZE`: the editor's height classes, for a placeholder while it loads.
 - `keyed`: `(document?)`, the document with a key: a new empty one of a random key where none is given, the given one keyed where it has none (ADR 34). The host keys a document it first makes.
-- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`, `PlantDevice`.
+- The host's shapes: `Store`, `LayoutVersion`, `Kept`, `Unkept`, `Filter`, `Level`, `Levels`, `Garage`, `Loadpoint`, `Inverter`, `PlantDevice`, `MapNote`, `MapFeed`, `Place`, `Production`, `StringDay`, `StoredCorrection`.
 - `EQUIPMENT_KINDS`: the kinds of equipment object a device may stand as, in the order the editor offers them; a host names a `PlantDevice`'s `kinds` from it.
 
 ## `@sunreye/builder/canvas`
@@ -119,6 +131,13 @@ The scene's settings a settings screen offers. Loads no three.js.
 - `frameLimit`, `FRAME_LIMITS`, `FrameLimit`.
 - `focusEffects`, `weatherEffects`.
 
+## `@sunreye/builder/reading`
+
+The one pointer reading of a chart (ADR 21 *Chart reading*), shared by Home's charts and the builder's own. Loads no three.js.
+
+- `ChartReader`, `Readable`, `Move`: the reader a chart runs on: the point under a finger, the pointer or the arrow keys, held after a press inside a sheet.
+- `markSheet`, `sheetContext`: a sheet marks itself so the charts inside it read a held finger; `sheetContext` gives a part rendered without one that context.
+
 ## `@sunreye/builder/controls`
 
 The parts with words of their own that screens share with the builder. Loads no three.js.
@@ -136,3 +155,12 @@ Plain values and helpers. Loads neither three.js nor Svelte, so a unit test reac
 - `editable`, `valueText`, `clock`, `Editable`, `EditableSetting`, `Outcome`, `Refused`: a setting as the value editor edits it.
 - `compact`, `found`, `queryWords`, `tokens`: the catalogue's search.
 - `COUNT_UP_MS`, `EXIT_MS`, `FIGURE_GLIDE_MS`, `SPRINGS`: motion durations.
+
+## `@sunreye/builder/results`
+
+The page's results over Web Workers (ADR 37). Loads neither three.js nor Svelte.
+
+- `Results`, `Options`, `Timers`, `State`, `Answered`: the service a view asks for an instant's results, a year's and the maps, each marked stale while edits run. After each step it has the scene's shading table traced once and handed to every Worker (#1009): `Options.alone` is the most cells the instant's Worker traces by itself, and more are shared out over the year's Workers. A year's `traced` tells whether the table was traced again since the year before.
+- `browserTimers`: the browser's own `Timers` for `Options.clock`; a test hands fake ones.
+- `spawn`, `workersFor`: the browser's module Workers, and how many to take of its cores.
+- `Layers`, `buildOf`, `Store`, `indexedStore`: what the Workers keep between sessions, in IndexedDB under the WASM build.

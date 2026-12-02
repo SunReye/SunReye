@@ -13,7 +13,7 @@ use sunreye_core::storage::{Issue, Keep, Storage};
 use sunreye_core::weather::Weather;
 
 use crate::Error;
-use crate::model::{Knot, Wiring, parallel};
+use crate::model::{Knot, Wiring, parallel_with};
 use crate::plant::{STRING_COUNT, STRING_INVERTERS};
 use crate::providers::{Clock, Forecasts, Prices, local_midnight};
 use crate::series::Stored;
@@ -108,15 +108,19 @@ fn modelled(sky: Sky, wiring: &Wiring, issues: &[(i64, Vec<i64>)]) -> Vec<Issued
         .enumerate()
         .flat_map(|(i, (issued, targets))| targets.iter().map(move |t| (i, *issued, *t)))
         .collect();
-    let knots = parallel(flat.len(), |k| {
-        flat.get(k)
-            .map_or_else(Knot::default, |&(_, issued, target)| {
-                capped(
-                    Knot::of(wiring, &sky.forecast(target, issued).weather()),
-                    wiring,
-                )
-            })
-    });
+    let knots = parallel_with(
+        flat.len(),
+        || wiring.plan(),
+        |plan, k| {
+            flat.get(k)
+                .map_or_else(Knot::default, |&(_, issued, target)| {
+                    capped(
+                        Knot::of(plan, wiring, &sky.forecast(target, issued).weather()),
+                        wiring,
+                    )
+                })
+        },
+    );
     let mut grouped: Vec<Issued> = issues
         .iter()
         .map(|(issued, _)| Issued {

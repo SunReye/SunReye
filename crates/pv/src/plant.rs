@@ -4,19 +4,27 @@
 //! the plant's warnings and answers its electrical results under any weather.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+
+use crate::chain::Chain;
 use crate::estimate::sky;
+use crate::kept::{KeptYears, Shading, run_key, unit_key};
 use crate::micro_inverter::MicroInverter;
 use crate::module::{Open, Rays, Shade};
 use crate::mppt::Mppt;
 use crate::optimizer::{Converter, Optimizer};
-use crate::plan::{Builder, Nodes};
+use crate::plan::{Builder, Nodes, Unit, UnitKind};
 use crate::shade::{Casters, WHOLE};
-use crate::shading;
+use crate::shading::{self, Retraced, Share, TablePart};
+use crate::sky_view::Views;
 use crate::string::Str;
+use crate::unit_year::{Given, Lit, UnitYear};
+use crate::year::{self, Run, RunInputs, Shaded};
 use crate::{
-    AcSide, Horizon, InverterLimits, Location, MicroInverterType, ModuleType, MpptLimits, Occluder,
-    OptimizerType, Place, Plane, ShadingTable, SkyViews, Sun, Weather,
+    AcCable, AcSide, AcYear, Cable, Energy, Horizon, InverterLimits, Location, MicroInverterType,
+    ModuleType, MpptLimits, Occluder, OptimizerType, Place, Plane, ShadingTable, Sky, Sun, Weather,
 };
 
 /// A plant as its primitives. Nothing in it is refused: a string that lacks what it needs to
@@ -208,6 +216,9 @@ pub enum Warning {
 }
 
 /// A plant compiled once (ADR 34): its warnings, and its electrical results under any weather.
+///
+/// It keeps its shading table and sky views between runs (ADR 17), traced and laid again only
+/// where what they read changed.
 #[derive(Debug)]
 pub struct Plan {
     occluders: Vec<Occluder>,
@@ -219,6 +230,141 @@ pub struct Plan {
     inputs: Vec<(usize, u32)>,
     /// Each of the plant's micro-inverters' place among the plan's, where it carries power.
     micro_inverters: Vec<Option<usize>>,
+    /// How many modules the plant places.
+    modules: usize,
+    shading: Kept,
+}
+
+/// What a plan keeps of its shade: its shading table, and its sky views with the horizon they
+/// were laid under.
+#[derive(Debug, Default)]
+struct Kept {
+    table: ShadingTable,
+    laid: Option<(Option<Horizon>, Views)>,
+    years: KeptYears,
+}
+
+impl Kept {
+    /// Traces the table again where what shading reads of `nodes` under `occluders` changed,
+    /// dropping the views laid over it, and says what it traced: nothing where nothing changed.
+    fn trace(&mut self, nodes: &Nodes, occluders: &[Occluder]) -> Option<Retraced> {
+        let traced = self.table.refresh_for(nodes, occluders);
+        if traced.is_some() {
+            self.laid = None;
+        }
+        traced
+    }
+
+    /// The table refreshed and the views laid under `horizon`, each only where what it reads
+    /// changed; what the table traced again.
+    fn lay(
+        &mut self,
+        nodes: &Nodes,
+        occluders: &[Occluder],
+        horizon: Option<&Horizon>,
+    ) -> Option<Retraced> {
+        let traced = self.trace(nodes, occluders);
+        let laid = self
+            .laid
+            .as_ref()
+            .is_some_and(|(under, _)| under.as_ref() == horizon);
+        if !laid {
+            let views = Views::laid(nodes, &self.table, horizon);
+            self.laid = Some((horizon.cloned(), views));
+        }
+        traced
+    }
+
+    /// The views last laid; none before the first.
+    fn views(&self) -> Option<&Views> {
+        self.laid.as_ref().map(|(_, views)| views)
+    }
+}
+
+/// What a plant's year's run is given beside its weather, never part of the plant (ADR 17).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlantRun {
+    /// The far horizon.
+    pub horizon: Option<Horizon>,
+    /// Of the light reaching the cells, in %.
+    pub soiling: Option<f64>,
+    /// Each string's cable to its inverter, by the plant's strings in its order; none where
+    /// missing.
+    pub dc_cables: Vec<Option<Cable>>,
+    /// Each inverter's cable to the grid connection, by the plant's inverters in its order; none
+    /// where missing.
+    pub ac_cables: Vec<Option<AcCable>>,
+}
+
+/// A plant's energy over a year's run, in Wh by UTC month, each list in the plant's order as
+/// [`Results`] has it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlantYear {
+    /// Each string's energy at its inverter, past its DC cable; nothing for one that carries no
+    /// power.
+    pub strings: Vec<Energy>,
+    /// Each MPPT input that carries strings, by its inverter's place in the plant, then its
+    /// number.
+    pub inputs: Vec<PlantInputYear>,
+    pub inverters: Vec<PlantInverterYear>,
+    /// Each micro-inverter; nothing, and no chain, for one on no circuit.
+    pub micro_inverters: Vec<MicroInverterYear>,
+    /// Each AC circuit's AC energy.
+    pub ac_circuits: Vec<Energy>,
+    /// The plant's loss chain: its inverters' and micro-inverters' added, over the losses all of
+    /// them have.
+    pub chain: Chain,
+    /// Each placed module's chain, in the plant's order: the losses that arise in it, and its
+    /// share of those its string, input and inverter or micro-inverter take, so the modules'
+    /// add up to their inverters' chains, loss by loss (ADR 37). None for one that carries no
+    /// power.
+    pub modules: Vec<Option<Chain>>,
+    /// Whether this run traced the shading table again: what shading reads of the plant changed
+    /// since the plan's table was last traced.
+    pub traced: bool,
+    /// What this run computed afresh rather than kept from the last (ADR 37).
+    pub ran: Recomputed,
+}
+
+/// What a year's run computed afresh: each input by its place among [`PlantYear`]'s, each
+/// micro-inverter by the plant's, and each module whose shading it traced again by the plant's.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Recomputed {
+    pub inputs: Vec<usize>,
+    pub micro_inverters: Vec<usize>,
+    pub traced: Vec<usize>,
+}
+
+/// An MPPT input's energy, past its strings' DC cables.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PlantInputYear {
+    /// Its inverter's place in the plant, and its number from 1.
+    pub inverter: usize,
+    pub input: u32,
+    pub energy: Energy,
+}
+
+/// An inverter's energy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PlantInverterYear {
+    /// The sum of its inputs.
+    pub dc: Energy,
+    /// Past its efficiency curve and its AC rating, and what the rating cut; none without an AC
+    /// side.
+    pub ac: Option<AcYear>,
+    /// From the planes to its DC sum, or with an AC side to what it delivers past its AC cable.
+    pub chain: Chain,
+}
+
+/// A micro-inverter's energy.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct MicroInverterYear {
+    /// The sum of its inputs.
+    pub dc: Energy,
+    /// Past its efficiency curve and its AC rating, and what the rating cut.
+    pub ac: AcYear,
+    /// From the planes to its AC output.
+    pub chain: Option<Chain>,
 }
 
 /// A plant's electrical results under one weather instant.
@@ -297,7 +443,60 @@ impl Plan {
             strings,
             inputs,
             micro_inverters,
+            modules: plant.modules.len(),
+            shading: Kept::default(),
         }
+    }
+
+    /// `plant` compiled, keeping this plan's shading table and sky views: its next run traces
+    /// and lays them again only where what they read of `plant` changed (ADR 17).
+    #[must_use]
+    pub fn recompile(self, plant: &Plant) -> Self {
+        Self {
+            shading: self.shading,
+            ..Self::compile(plant)
+        }
+    }
+
+    /// The shading table as the browser keeps it between sessions (ADR 37, #999).
+    #[must_use]
+    pub fn kept_table(&self) -> Vec<u8> {
+        self.shading.table.export()
+    }
+
+    /// One share of the shading table of the plant as it stands (ADR 37, #1009): its rows at
+    /// the share's nodes, off the table this plan keeps where that was traced from the plant,
+    /// and traced otherwise, keeping what the kept table holds alike. The plan's own table stays
+    /// as it was: the shares together are handed back through [`Self::keep`]. None once the
+    /// share traced more than `at_most` cells.
+    #[must_use]
+    pub fn trace_part(&self, share: Share, at_most: usize) -> Option<TablePart> {
+        self.shading
+            .table
+            .part(&self.nodes, &self.occluders, share, at_most)
+    }
+
+    /// Each unit's year of the last runs, as the browser keeps them between sessions.
+    #[must_use]
+    pub fn kept_years(&self) -> Vec<u8> {
+        self.shading.years.export()
+    }
+
+    /// Takes a table and years another plan of the same build kept, in place of its own: the
+    /// table only where it was traced from what shading reads of this plan, so a run then traces
+    /// nothing, and the years only where they read back. Whether it took both.
+    pub fn keep(&mut self, table: &[u8], years: &[u8]) -> bool {
+        let years = KeptYears::import(years);
+        let table = ShadingTable::import(&self.nodes, &self.occluders, table);
+        let both = table.is_some() && years.is_some();
+        if let Some(table) = table {
+            self.shading.table = table;
+            self.shading.laid = None;
+        }
+        if let Some(years) = years {
+            self.shading.years = years;
+        }
+        both
     }
 
     /// Where the plant leaves a limit: each string's own in the plant's order, then each
@@ -308,17 +507,75 @@ impl Plan {
         &self.warnings
     }
 
-    /// The plant's electrical results at `location` under `weather`, its shade traced at the
-    /// sun. Where it stands is no part of a plant: a scene does not know it.
-    #[must_use]
-    pub fn at(&self, location: Location, weather: &Weather) -> Results {
+    /// The plant's electrical results at `location` under `weather` and the horizon profile,
+    /// if any: its sky views laid and its shade read off its kept table as a year's run reads
+    /// them. Where it stands is no part of a plant: a scene does not know it.
+    pub fn at(
+        &mut self,
+        location: Location,
+        weather: &Weather,
+        horizon: Option<&Horizon>,
+    ) -> Results {
+        self.shading.lay(&self.nodes, &self.occluders, horizon);
         let sky = sky(location, weather);
+        let looked = self
+            .shading
+            .table
+            .shade(&self.nodes, &self.occluders, sky.sun);
+        self.under(&sky, looked.shade(), horizon)
+    }
+
+    /// The same with the beam's shade traced at the sun itself, as the solar forecast reads each
+    /// target (ADR 17): only its sky views come off the kept table.
+    pub fn traced_at(
+        &mut self,
+        location: Location,
+        weather: &Weather,
+        horizon: Option<&Horizon>,
+    ) -> Results {
+        self.shading.lay(&self.nodes, &self.occluders, horizon);
+        let sky = sky(location, weather);
+        let casters = Casters::under(sky.sun, &self.occluders);
+        self.under(&sky, Shade::Traced(&casters), horizon)
+    }
+
+    /// The shading table as last traced.
+    #[cfg(test)]
+    pub(crate) const fn table(&self) -> &ShadingTable {
+        &self.shading.table
+    }
+
+    /// Its compiled nodes.
+    #[cfg(test)]
+    pub(crate) const fn nodes(&self) -> &Nodes {
+        &self.nodes
+    }
+
+    /// The results under `sky` with the beam traced at its sun and the whole sky open: no sky
+    /// view, no horizon. What a test proves the physics against pvlib's instant by.
+    #[cfg(test)]
+    pub(crate) fn traced_open(&self, sky: &Sky) -> Results {
         let casters = Casters::under(sky.sun, &self.occluders);
         let rays = Rays {
             shade: Shade::Traced(&casters),
             open: Open::SKY,
         };
-        let step = self.nodes.step(&sky, rays, None);
+        self.in_plant_order_at(self.nodes.step(sky, rays, None))
+    }
+
+    /// Its results under `sky`, its beam shaded as `shade` says and its sky views as laid.
+    fn under(&self, sky: &Sky, shade: Shade, horizon: Option<&Horizon>) -> Results {
+        let views = self.shading.views();
+        let rays = Rays {
+            shade,
+            open: views.map_or(Open::SKY, |views| views.open(horizon, sky.sun)),
+        };
+        let step = self.nodes.step(sky, rays, None);
+        self.in_plant_order_at(step)
+    }
+
+    /// A step flat in plan order as the plant orders it.
+    fn in_plant_order_at(&self, step: crate::plan::Step) -> Results {
         let watts = |slot: usize| step.strings.get(slot).copied();
         Results {
             strings: self
@@ -361,10 +618,168 @@ impl Plan {
         }
     }
 
-    /// Traces `table` again where what shading reads of the plant changed since it was traced
-    /// (ADR 17), and says whether it did.
-    pub fn trace(&self, table: &mut ShadingTable) -> bool {
-        table.refresh_for(&self.nodes, &self.occluders)
+    /// The plant's year's run at `location` over `weather` at `step` seconds, under what `run`
+    /// gives it (ADR 17): each sample's power held for the step and counted in the UTC month of
+    /// its instant, its shade read off the kept table and its sky views laid under the run's
+    /// horizon.
+    pub fn year(
+        &mut self,
+        location: Location,
+        run: &PlantRun,
+        weather: &[Weather],
+        step: i64,
+    ) -> PlantYear {
+        let traced = self
+            .shading
+            .lay(&self.nodes, &self.occluders, run.horizon.as_ref());
+        let mut dc_cables = vec![None; self.nodes.strings().count()];
+        for (slot, cable) in self.strings.iter().zip(&run.dc_cables) {
+            if let Some(at) = slot.and_then(|slot| dc_cables.get_mut(slot)) {
+                *at = *cable;
+            }
+        }
+        let inputs = RunInputs {
+            horizon: run.horizon.as_ref(),
+            soiling: run.soiling,
+            dc_cables,
+            ac_cables: run.ac_cables.clone(),
+        };
+        let open = Views::open_sky();
+        let Kept { table, laid, years } = &mut self.shading;
+        let views = laid.as_ref().map_or(&open, |(_, views)| views);
+        let shaded = Shaded {
+            plan: &self.nodes,
+            occluders: &self.occluders,
+            table,
+            views,
+        };
+        let shading = Shading {
+            table,
+            views,
+            occluders: &self.occluders,
+        };
+        let alike = run_key(location, (weather, step), run.horizon.as_ref(), run.soiling);
+        let (mut computed, mut kept) = (Vec::new(), Vec::new());
+        let mut year_of = |unit: &Unit, lit: &[Lit], given: Given| {
+            let key = unit_key(&self.nodes, unit, &shading);
+            let year = years.get(alike, key).unwrap_or_else(|| {
+                computed.push(unit.kind);
+                Arc::new(UnitYear::of(&shaded, unit, lit, given))
+            });
+            kept.push((key, Arc::clone(&year)));
+            year
+        };
+        let ran = year::run(&shaded, (location, weather, step), &inputs, &mut year_of);
+        years.keep(alike, kept);
+        let mut computed = self.ran(&computed);
+        computed.traced = self.in_plant_modules(traced.as_ref());
+        PlantYear {
+            ran: computed,
+            ..self.in_plant_order(ran, traced.is_some())
+        }
+    }
+
+    /// The modules `retraced`, as the plant places them.
+    fn in_plant_modules(&self, retraced: Option<&Retraced>) -> Vec<usize> {
+        let placed = self.nodes.placed();
+        let modules = retraced.map_or(&[][..], |retraced| &retraced.modules);
+        modules
+            .iter()
+            .filter_map(|&k| placed.get(k).copied().flatten())
+            .collect()
+    }
+
+    /// The units computed afresh, `kinds`, as the plant places them.
+    fn ran(&self, kinds: &[UnitKind]) -> Recomputed {
+        let mut ran = Recomputed::default();
+        for kind in kinds {
+            match *kind {
+                UnitKind::Input(input) => ran.inputs.push(input),
+                UnitKind::MicroInverter(slot) => {
+                    let at = self.micro_inverters.iter().position(|s| *s == Some(slot));
+                    ran.micro_inverters.extend(at);
+                }
+            }
+        }
+        ran
+    }
+
+    /// A run flat in plan order as the plant orders it.
+    fn in_plant_order(&self, mut ran: Run, traced: bool) -> PlantYear {
+        let modules = self.modules_in_plant_order(std::mem::take(&mut ran.modules.chains));
+        let of_string = |slot: &Option<usize>| {
+            slot.and_then(|slot| ran.strings.get(slot).copied())
+                .unwrap_or_default()
+        };
+        let inverters: Vec<PlantInverterYear> = ran
+            .inverters
+            .into_iter()
+            .map(|inverter| PlantInverterYear {
+                dc: inverter.dc,
+                ac: inverter.ac,
+                chain: inverter.chain,
+            })
+            .collect();
+        let micro_inverters = self.micro_inverters_in_plant_order(ran.micro_inverters);
+        let chains = inverters.iter().map(|inverter| &inverter.chain).chain(
+            micro_inverters
+                .iter()
+                .filter_map(|micro| micro.chain.as_ref()),
+        );
+        PlantYear {
+            strings: self.strings.iter().map(of_string).collect(),
+            inputs: self
+                .inputs
+                .iter()
+                .zip(&ran.inputs)
+                .map(|(&(inverter, input), (energy, _))| PlantInputYear {
+                    inverter,
+                    input,
+                    energy: *energy,
+                })
+                .collect(),
+            chain: Chain::sum(chains),
+            inverters,
+            micro_inverters,
+            ac_circuits: ran.ac_circuits,
+            modules,
+            traced,
+            ran: Recomputed::default(),
+        }
+    }
+
+    /// Each micro-inverter's year, in plan order, by the plant's; nothing for one the plan lacks.
+    fn micro_inverters_in_plant_order(&self, ran: Vec<year::Micro>) -> Vec<MicroInverterYear> {
+        let mut micro: Vec<_> = ran.into_iter().map(Some).collect();
+        self.micro_inverters
+            .iter()
+            .map(|slot| {
+                let ran = slot.and_then(|slot| micro.get_mut(slot)?.take());
+                ran.map_or_else(MicroInverterYear::default, |ran| MicroInverterYear {
+                    dc: ran.dc,
+                    ac: ran.ac,
+                    chain: Some(ran.chain),
+                })
+            })
+            .collect()
+    }
+
+    /// Each module's chain, in plan order, by the plant's placed modules; none for one the plan
+    /// lacks.
+    fn modules_in_plant_order(&self, chains: Vec<Chain>) -> Vec<Option<Chain>> {
+        let mut modules = vec![None; self.modules];
+        for (chain, placed) in chains.into_iter().zip(self.nodes.placed()) {
+            if let Some(slot) = placed.and_then(|at| modules.get_mut(at)) {
+                *slot = Some(chain);
+            }
+        }
+        modules
+    }
+
+    /// Traces its shading table again where what shading reads of the plant changed since it
+    /// was traced (ADR 17), and says whether it did.
+    pub fn trace(&mut self) -> bool {
+        self.shading.trace(&self.nodes, &self.occluders).is_some()
     }
 
     /// How much of each substring lies in beam shade under `sun`, of 1, traced at the sun: by the
@@ -381,11 +796,12 @@ impl Plan {
         self.by_string(&shares)
     }
 
-    /// Each substring's view of the sky (ADR 17) under the horizon profile, `table` traced for
-    /// the plant first: by the plant's strings, as [`Self::beam_shade`] has them.
-    pub fn sky_views(&self, table: &mut ShadingTable, horizon: Option<&Horizon>) -> Vec<Vec<f64>> {
-        let views = SkyViews::over(&self.nodes, &self.occluders, table, horizon);
-        self.by_string(views.all())
+    /// Each substring's view of the sky (ADR 17) under the horizon profile, its table traced
+    /// first where it must be: by the plant's strings, as [`Self::beam_shade`] has them.
+    pub fn sky_views(&mut self, horizon: Option<&Horizon>) -> Vec<Vec<f64>> {
+        self.shading.lay(&self.nodes, &self.occluders, horizon);
+        let views = self.shading.views().map_or(&[][..], Views::all);
+        self.by_string(views)
     }
 
     /// `substrings`, the plan's in its order, by the plant's strings in its order.
@@ -568,8 +984,9 @@ fn add_circuits(build: &mut Builder, plant: &Plant) -> Vec<Option<usize>> {
                 continue;
             };
             let kind = build.kind(&first.kind);
-            for module in &modules {
+            for (&at, module) in micro.modules.iter().zip(&modules) {
                 build.module(kind, (module.plane, module.place), 1);
+                build.placed(at);
             }
             build.micro_inverter(MicroInverter::of(kind, &micro.kind, modules.len()));
             if let (Some(slot), Some(next)) = (slots.get_mut(at), order.next()) {
@@ -685,8 +1102,9 @@ fn add_placed(build: &mut Builder, plant: &Plant, named: &[usize]) -> (Option<us
     let Some(kind) = placed.first().map(|(_, first)| build.kind(&first.kind)) else {
         return (None, 0);
     };
-    let node = |build: &mut Builder, module: &PlantModule| {
+    let node = |build: &mut Builder, (at, module): (usize, &PlantModule)| {
         build.module(kind, (module.plane, module.place), 1);
+        build.placed(at);
     };
     let mut behind = Vec::new();
     let mut units = 0;
@@ -696,14 +1114,16 @@ fn add_placed(build: &mut Builder, plant: &Plant, named: &[usize]) -> (Option<us
             .iter()
             .position(|o| o.modules.contains(&at));
         match optimizer.and_then(|o| Some((o, plant.optimizers.get(o)?))) {
-            None => node(build, module),
+            None => node(build, (at, module)),
             Some((o, _)) if behind.contains(&o) => continue,
             Some((o, optimizer)) => {
                 behind.push(o);
                 let own = optimizer.modules.iter().filter(|at| named.contains(at));
-                let own: Vec<&PlantModule> = own.filter_map(|&at| plant.modules.get(at)).collect();
-                for module in &own {
-                    node(build, module);
+                let own: Vec<(usize, &PlantModule)> = own
+                    .filter_map(|&at| Some((at, plant.modules.get(at)?)))
+                    .collect();
+                for &placed in &own {
+                    node(build, placed);
                 }
                 build.optimizer(kind, Converter::of(&optimizer.kind), own.len());
             }

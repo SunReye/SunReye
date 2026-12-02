@@ -7,11 +7,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the core's own values, read in place. */
 import type { Flowing } from "@sunreye/builder";
 import type { FlowLine, FlowSource } from "@sunreye/scene";
-import type { Values } from "../api/core.ts";
+import type { Live, Values } from "../api/core.ts";
 import { flowColour } from "../energy-colours.ts";
 import { DEAD_BAND_W, railPulse, throughputWatts } from "../flow/flow-pulse.ts";
 import { buildPowerGraph } from "../flow/power-graph.ts";
 import { flowReading } from "../flow/reading.ts";
+import type { SceneLayout } from "./dashboard.ts";
+import type { Live3d } from "./labels.ts";
 
 export interface LiveFacts {
   /** By device id, its series' live values. */
@@ -97,4 +99,22 @@ function flowing(line: FlowLine, facts: LiveFacts): Flowing {
  * 3D scene's lines are drawn against the same ceiling when the 2D flow is not mounted. */
 export function plantThroughput(values: LiveFacts["values"]): number {
   return throughputWatts(buildPowerGraph(flowReading(values, [], {})).segments);
+}
+
+/** What the scene's tints and chips are made from: the layout's strings and the live values
+ * alone, never a model's; which series are estimates and which each profile publishes. */
+export function sceneFacts(
+  layout: Pick<SceneLayout, "sceneStrings" | "strings">,
+  live: Live | undefined,
+  support: Pick<Live3d, "estimated" | "published">,
+): Omit<Live3d, "objects"> {
+  const values = live !== undefined && "devices" in live ? live.devices : {};
+
+  return {
+    strings: layout.strings,
+    sceneStrings: layout.sceneStrings ?? {},
+    ...support,
+    values,
+    ...(live !== undefined && "stale" in live && live.stale !== undefined && { stale: live.stale }),
+  };
 }

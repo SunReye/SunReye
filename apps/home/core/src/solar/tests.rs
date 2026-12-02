@@ -9,6 +9,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use sunreye_profile::{RoleKind, Unit};
 use tokio::sync::watch;
 
+mod bench;
+mod shaded;
+
 use super::SolarForecast;
 use crate::bus::{Bus, DeviceId};
 use crate::correction::{Cell as Learned, Grid};
@@ -844,4 +847,201 @@ async fn the_inverter_forecast_is_capped_at_its_inverter_types_ac_rating() {
 
     let inverter = plant.forecast("pv.power", None, &[NOON]).await[0];
     assert_near(inverter, 3000.0, "inverter");
+}
+
+/// The forecast of a plant stored by form, every kind of string at once: two parallel strings, an
+/// input with a part-optimized string and one with an optimizer type by value, under a typed
+/// inverter whose rating clips and a learned factor: its bits.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one plant, built and read in one place"
+)]
+async fn pinned() -> Vec<(String, Vec<u64>)> {
+    let plant = plant(&[NOON, NOON + 3 * HOUR]).await;
+    let optimizer = sunreye_pv::OptimizerType {
+        maker: "Maker".into(),
+        model: "P".into(),
+        maker_country: None,
+        made_in: None,
+        modules_served: 2,
+        max_input_voltage: 125.0,
+        max_input_current: 15.0,
+        max_input_power: 900.0,
+        max_output_voltage: 80.0,
+        max_output_current: 15.0,
+        conversion: sunreye_pv::Conversion::BuckAndBoost,
+        inputs: sunreye_pv::Tracking::Tracked,
+        efficiency: 96.0,
+    };
+    let kept = |input, azimuth, modules, optimized, kind: Option<sunreye_pv::OptimizerType>| {
+        let draft = plant.string(None, input, azimuth, modules);
+        StringDraft {
+            wiring: Wiring {
+                optimized,
+                optimizer_type: kind,
+                ..draft.wiring
+            },
+            ..draft
+        }
+    };
+    let input = sunreye_pv::MpptInput {
+        max_current: 36.0,
+        min_voltage: 160.0,
+        max_voltage: 650.0,
+        start_voltage: 160.0,
+    };
+    let kind = sunreye_pv::InverterType {
+        maker: "Maker".into(),
+        model: "X3".into(),
+        maker_country: None,
+        made_in: None,
+        max_input_voltage: 800.0,
+        ac_rating: 9000.0,
+        efficiency: 97.0,
+        inputs: vec![input; 2],
+    };
+    let document = serde_json::json!({
+        "version": 1, "nextId": 1,
+        "scene": {"buildings": [], "inverterTypes": {INVERTER.0.to_string(): kind}},
+    });
+    let layout = plant
+        .layouts
+        .change(
+            at(0),
+            Draft {
+                document: document.to_string(),
+                ..Draft::new(vec![
+                    kept(1, 0.0, 16, 0, None),
+                    kept(1, 180.0, 16, 0, None),
+                    kept(2, -45.0, 14, 5, None),
+                    kept(2, 45.0, 14, 7, Some(optimizer)),
+                ])
+            },
+            at(0),
+        )
+        .await
+        .unwrap();
+    let mut grid = Grid::default();
+    grid.set(
+        6,
+        13,
+        Learned {
+            ratio: 1.3,
+            weight: 5.0,
+        },
+    );
+    let learned = HashMap::from([((INVERTER, 2), grid)]);
+    let forecast = SolarForecast::new(plant.layouts.clone(), WEATHER, &plant.bus);
+
+    forecast
+        .refresh(&plant.storage, &learned, BERLIN, at(NOON - HOUR))
+        .await
+        .unwrap();
+
+    let targets = [NOON, NOON + 3 * HOUR];
+    let mut series = Vec::new();
+    for string in &layout.strings {
+        series.push(("pv.string.power", Some(string.id)));
+    }
+    series.extend([
+        ("pv.mppt.power", Some(1)),
+        ("pv.mppt.power", Some(2)),
+        ("pv.power", None),
+    ]);
+    let mut bits = Vec::new();
+    // The model's own values, before any correction, at two skies.
+    let sky = |unix: u64, ghi: f64| sunreye_pv::Weather {
+        unix: i64::try_from(unix).unwrap(),
+        ghi,
+        dni: ghi * 0.9,
+        dhi: ghi * 0.17,
+        temperature: 25.0,
+        wind: Some(3.0),
+    };
+    let weather = vec![
+        (at(NOON), sky(NOON, 880.0)),
+        (at(NOON + 3 * HOUR), sky(NOON + 3 * HOUR, 420.0)),
+    ];
+    let versions = plant.layouts.versions().await.unwrap();
+    let modelled = super::estimates(&plant.layouts, &versions, BERLIN, weather)
+        .await
+        .unwrap();
+    for (target, values) in modelled {
+        let mut keys: Vec<_> = values.iter().collect();
+        keys.sort_by_key(|((device, role, index), _)| (device.0, *role, *index));
+        let at = target.duration_since(UNIX_EPOCH).unwrap().as_secs();
+        for ((device, role, index), value) in keys {
+            let name = format!("{at} {} {role} {index:?}", device.0);
+            bits.push((name, vec![value.to_bits()]));
+        }
+    }
+    for (role, index) in series {
+        let values = plant.forecast(role, index, &targets).await;
+        bits.push((
+            format!("{role} {index:?}"),
+            values.iter().map(|v| v.to_bits()).collect(),
+        ));
+    }
+    bits
+}
+
+/// What the model and the stored forecast were before the forecast read the plant, which a form
+/// plant's forecast keeps to the bit (ADR 17).
+const PINNED: &str = "\
+1782039600 1 pv.mppt.power Some(1) [4665830029990106665]
+1782039600 1 pv.mppt.power Some(2) [4666244866024728448]
+1782039600 1 pv.power None [4670541047634788052]
+1782039600 1 pv.string.power Some(1) [4662956104395197406]
+1782039600 1 pv.string.power Some(2) [4658167898332086504]
+1782039600 1 pv.string.power Some(3) [4661846159247737169]
+1782039600 1 pv.string.power Some(4) [4661636373546978736]
+1782039600 4294967294 pv.power None [0]
+1782050400 1 pv.mppt.power Some(1) [4660145369950643235]
+1782050400 1 pv.mppt.power Some(2) [4660273338740923846]
+1782050400 1 pv.power None [4664712953973154036]
+1782050400 1 pv.string.power Some(1) [4657232792931748899]
+1782050400 1 pv.string.power Some(2) [4653539969484140544]
+1782050400 1 pv.string.power Some(3) [4653151038568861748]
+1782050400 1 pv.string.power Some(4) [4657555227179668908]
+1782050400 4294967294 pv.power None [0]
+pv.string.power Some(1) [4658162374933479424, 4658404267491590144]
+pv.string.power Some(2) [4653388295445676032, 4655129921864073216]
+pv.string.power Some(3) [4657839118514913280, 4654588962143207424]
+pv.string.power Some(4) [4657608221073080320, 4658679145398534144]
+pv.mppt.power Some(1) [4660999114933141504, 4661668717514457088]
+pv.mppt.power Some(2) [4662227269421367296, 4661670916537712640]
+pv.power None [4666173416653455360, 4666173416653455360]
+";
+
+/// Within a part in a hundred million of the bits the pins were taken in, by the debug profile
+/// with fused multiplies and adds: `pv` has used none since (#998), and an optimised build pairs a
+/// `sin` with its `cos` into one `sincos`, an ulp from the two apart; the solver magnifies either
+/// to its last digits.
+fn assert_pinned_bits(series: &str, found: u64, pinned: u64) {
+    let (found, pinned) = (f64::from_bits(found), f64::from_bits(pinned));
+    assert!(
+        (found - pinned).abs() <= 1e-8 * pinned.abs().max(1.0),
+        "{series}: {found} against {pinned}"
+    );
+}
+
+#[tokio::test]
+async fn a_plant_stored_by_form_forecasts_as_it_did_before_the_forecast_read_the_plant() {
+    let found = pinned().await;
+    let pinned: Vec<(&str, Vec<u64>)> = PINNED
+        .lines()
+        .map(|line| {
+            let (series, bits) = line.split_once(" [").unwrap();
+            let bits = bits.trim_end_matches(']').split(", ");
+            (series, bits.map(|bit| bit.parse().unwrap()).collect())
+        })
+        .collect();
+
+    assert_eq!(found.len(), pinned.len());
+    for ((series, found), (name, pinned)) in found.iter().zip(&pinned) {
+        assert_eq!(series, name);
+        for (found, pinned) in found.iter().zip(pinned) {
+            assert_pinned_bits(series, *found, *pinned);
+        }
+    }
 }

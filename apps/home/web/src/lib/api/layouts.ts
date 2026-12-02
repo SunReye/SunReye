@@ -15,6 +15,9 @@ export type ModuleCatalogue = components["schemas"]["ModuleCatalogue"];
 /** What the admin enters for a module type (ADR 17). */
 export type Datasheet = components["schemas"]["Datasheet"];
 
+/** The rounded location's typical year at half hours, the weather of a year's run (ADR 37). */
+export type TypicalYear = components["schemas"]["TypicalYear"];
+
 export interface Layouts extends CarBodies, PvModel, LayoutDocument {
   /** The PV layout in force now. */
   layout(): Promise<Layout | Problem>;
@@ -24,6 +27,8 @@ export interface Layouts extends CarBodies, PvModel, LayoutDocument {
   moduleCatalogue(): Promise<ModuleCatalogue | Problem>;
   /** Adds a module type from its datasheet; admin only. */
   addModuleType(datasheet: Readonly<Datasheet>): Promise<ModuleType | Problem>;
+  /** The rounded location's typical year; admin only. */
+  typicalYear(): Promise<TypicalYear | Problem>;
 }
 
 export function layouts(client: Client): Layouts {
@@ -43,6 +48,11 @@ export function layouts(client: Client): Layouts {
     },
     moduleCatalogue: async () => {
       const { data, error, response } = await client.GET("/api/v1/module-catalogue");
+
+      return data ?? refusal(error, response.status);
+    },
+    typicalYear: async () => {
+      const { data, error, response } = await client.GET("/api/v1/typical-year");
 
       return data ?? refusal(error, response.status);
     },

@@ -11,9 +11,9 @@ import type {
   Refused,
 } from "@sunreye/scene";
 import { settingOf, type Entry } from "./entries.ts";
-import type { Mode } from "./filter.ts";
+import { edits, type Mode } from "./filter.ts";
 import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
-import { Listing, typesOf, type Inverter, type Row, type Wiring } from "./listing.ts";
+import { Listing, typesOf, type Inverter, type Row, type Strings, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
 import { Session, type Opened, type Saving } from "./session.ts";
@@ -59,6 +59,10 @@ export interface Surfacing extends Opened {
   readonly optimizers?: readonly OptimizerType[] | undefined;
   readonly microInverters?: readonly MicroInverterType[] | undefined;
   readonly devices?: readonly Inverter[] | undefined;
+  /** Each MPPT input's correction, as the host stores it. */
+  readonly corrections?: Strings["corrections"];
+  /** The plant's IANA zone. */
+  readonly zone?: string | undefined;
   readonly plant?: Offering["plant"];
   /** A step's answer, told to the controller; answers whether it was taken. */
   readonly stepped: (result: Answer | Refused) => boolean;
@@ -107,14 +111,9 @@ export class Surfaces {
     this.adding = new Offers({
       ...reach,
       equipping: reach.levels?.equipment === undefined ? undefined : () => this.#drill("equipment"),
+      editing: () => edits(picks.filter),
     });
-    this.listing = new Listing(picks, reach.running, {
-      engine,
-      devices: reach.devices ?? [],
-      optimizers: reach.optimizers,
-      microInverters: reach.microInverters,
-      plant: reach.plant,
-    });
+    this.listing = new Listing(picks, reach.running, { ...reach, devices: reach.devices ?? [] });
     this.#measuring = new Measuring(engine, picks);
     this.#templates = loaded === undefined || loaded.created.length === 0;
     this.session = new Session(reach);
@@ -198,11 +197,10 @@ export class Surfaces {
 
   /** A value entered: the day, the laying, or an element's number as one undo step. */
   enter(entry: Entry): void {
-    if ("day" in entry) {
-      this.session.day(entry.day);
+    // A filter that edits nothing takes no value but the day a Save applies from, no edit itself.
+    if ("day" in entry) this.session.day(entry.day);
 
-      return;
-    }
+    if ("day" in entry || !edits(this.#reach.picks.filter)) return;
 
     if ("laying" in entry) {
       this.adding.lay(entry.laying);
@@ -262,7 +260,7 @@ export class Surfaces {
 
     return {
       ...this.#saving,
-      templates: this.#templates && this.session.untouched,
+      templates: this.#templates && this.session.untouched && edits(this.#reach.picks.filter),
       dormers: this.adding.dormers,
       openings: this.adding.openings,
       roofItems: this.adding.roofItems,

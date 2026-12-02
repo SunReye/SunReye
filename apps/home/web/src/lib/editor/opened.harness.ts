@@ -14,5 +14,13 @@ export type Benched = Partial<
     | "microInverters"
     | "devices"
     | "plant"
+    | "place"
+    | "zone"
+    | "production"
+    | "motion"
+    | "corrections"
   >
->;
+> & {
+  /** Where the bench's clock starts, ms since 1970; 27 November 2026, 14:30 where none. */
+  readonly at?: number;
+};

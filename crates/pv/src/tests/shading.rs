@@ -1,14 +1,17 @@
 //! Shading as a table (ADR 17): a year's run looks up which substrings a scene shades by the sun's
-//! position. `estimate_with` traces every instant's beam shade, under the same sky views, and is
+//! position. A traced estimate traces every instant's beam shade, under the same sky views, and is
 //! the oracle.
 
 use super::fixtures::{MODULE, adr_17};
+use super::rig::{
+    Estimate, Rig, RigInput, RigInverter, RigModule, RigOptimizer, RigString, Run, estimate_of,
+    estimate_under, plan, year, year_by,
+};
 use crate::perez::cos_incidence;
 use crate::shade::Casters;
 use crate::{
-    Energy, Estimate, Input, Inverter, Layout, Location, Module, ModuleOptimizer, MpptLimits,
-    Occluder, Place, Plane, PvString, ShadingTable, SkyViews, Sun, Weather, clear_weather,
-    estimate_with, sun_position, year, year_with,
+    Energy, Location, MpptLimits, Occluder, Place, Plan, Plane, Sun, Weather, clear_weather,
+    sun_position,
 };
 
 const QUARTER: i64 = 900;
@@ -37,9 +40,9 @@ const DAY_TOLERANCE: f64 = 0.001;
 const RUN_TOLERANCE: f64 = 0.001;
 
 /// A row of `count` portrait modules 1.2 m apart at 5 m, facing `azimuth` at 35°.
-fn row(azimuth: f64, count: u8) -> PvString {
+fn row(azimuth: f64, count: u8) -> RigString {
     let modules = (0..count)
-        .map(|m| Module {
+        .map(|m| RigModule {
             plane: Plane {
                 tilt: 35.0,
                 azimuth,
@@ -50,7 +53,7 @@ fn row(azimuth: f64, count: u8) -> PvString {
             }),
         })
         .collect();
-    PvString {
+    RigString {
         module: MODULE,
         optimizers: vec![],
         modules,
@@ -60,7 +63,7 @@ fn row(azimuth: f64, count: u8) -> PvString {
 
 /// Two rows in parallel, one turned 30° west, beside a wall to the east and under a pole and a
 /// crown on the side the sun stands at noon: `toward` is +1 north of the rows, −1 south.
-fn shaded(location: Location, azimuth: f64, toward: f64) -> Layout {
+fn shaded(location: Location, azimuth: f64, toward: f64) -> Rig {
     let wall = |a: [f64; 2], b: [f64; 2]| {
         [
             Occluder::Triangle([[a[0], a[1], 0.0], [b[0], b[1], 0.0], [b[0], b[1], 10.0]]),
@@ -79,10 +82,10 @@ fn shaded(location: Location, azimuth: f64, toward: f64) -> Layout {
         },
     ];
     occluders.extend(wall([14.0, -8.0], [14.0, 8.0]));
-    Layout {
+    Rig {
         location,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
                 strings: vec![row(azimuth, 8), row(azimuth + 30.0, 8)],
             }],
@@ -103,21 +106,17 @@ fn clear_days(location: Location) -> Vec<Weather> {
 }
 
 /// The estimate with its beam shade traced, under the sky views the table gives.
-fn traced(layout: &Layout, weather: &Weather) -> Estimate {
-    estimate_with(
-        layout,
-        &SkyViews::new(layout, &mut ShadingTable::default(), None),
-        weather,
-    )
+fn traced(layout: &Rig, weather: &Weather) -> Estimate {
+    estimate_under(layout, None, weather)
 }
 
 /// Each string's energy by month, every instant traced.
-fn traced_months(layout: &Layout, weather: &[Weather]) -> Vec<[f64; 12]> {
-    let views = SkyViews::new(layout, &mut ShadingTable::default(), None);
+fn traced_months(layout: &Rig, weather: &[Weather]) -> Vec<[f64; 12]> {
+    let mut once = plan(layout);
     let mut strings = vec![[0.0; 12]; 2];
     for sample in weather {
         let month = crate::estimate::month(sample.unix.div_euclid(DAY));
-        let at = estimate_with(layout, &views, sample);
+        let at = estimate_of(layout, &mut once, None, sample);
         for (string, watts) in strings.iter_mut().zip(&at.inverters[0].inputs[0].strings) {
             string[month] += watts / 4.0;
         }
@@ -144,9 +143,9 @@ fn assert_within(strings: &[Energy], traced: &[[f64; 12]]) {
 
 /// Each string's energy by month, traced, once the scene is shown to shade the first row every
 /// month.
-fn traced_in_shade(layout: &Layout, weather: &[Weather]) -> Vec<[f64; 12]> {
+fn traced_in_shade(layout: &Rig, weather: &[Weather]) -> Vec<[f64; 12]> {
     let traced = traced_months(layout, weather);
-    let open = Layout {
+    let open = Rig {
         occluders: Vec::new(),
         ..layout.clone()
     };
@@ -173,16 +172,15 @@ fn a_years_run_through_the_table_matches_the_traced_one_month_by_month() {
 fn the_table_holds_where_azimuths_wrap() {
     let layout = shaded(SYDNEY, 180.0, 1.0);
     let weather = clear_days(SYDNEY);
-    let mut table = ShadingTable::default();
 
-    let run = year_with(&layout, &mut table, None, &weather, QUARTER);
+    let run = year(&layout, &weather, QUARTER);
 
     let traced = traced_in_shade(&layout, &weather);
     assert_within(&run.inverters[0].inputs[0].strings, &traced);
 }
 
 /// Each substring in layout order, shaded or not, traced under `sun`.
-fn traced_at(layout: &Layout, sun: Sun) -> Vec<bool> {
+fn traced_at(layout: &Rig, sun: Sun) -> Vec<bool> {
     let casters = Casters::under(sun, &layout.occluders);
     let strings = layout.inverters[0].inputs[0].strings.iter();
     strings
@@ -214,8 +212,8 @@ fn sun(elevation: f64, azimuth: f64) -> Sun {
 #[test]
 fn a_sun_reads_the_nearest_node_on_either_side_of_north() {
     let layout = shaded(SYDNEY, 180.0, 1.0);
-    let mut table = ShadingTable::default();
-    table.refresh(&layout);
+    let mut kept = plan(&layout);
+    kept.trace();
     // The sun, and the node 2° apart it reads.
     let cases = [
         (sun(20.6, 179.4), sun(20.0, 180.0)),
@@ -236,43 +234,45 @@ fn a_sun_reads_the_nearest_node_on_either_side_of_north() {
     );
 
     for (at, node) in cases {
-        let row = beams(table.row(at).unwrap());
+        let row = beams(&kept.table().row(at).unwrap());
 
         assert_eq!(row, traced_at(&layout, node), "the sun at {at:?}");
     }
-    assert_eq!(table.row(sun(-0.1, 180.0)), None, "the sun down");
+    assert_eq!(kept.table().row(sun(-0.1, 180.0)), None, "the sun down");
 }
 
 /// A minute of `day` where the node nearest the sun and the sun itself disagree on a substring's
 /// beam, the sun's azimuth within `azimuths`.
-fn minute_off_its_node(
-    layout: &Layout,
-    table: &ShadingTable,
-    day: i64,
-    azimuths: fn(f64) -> bool,
-) -> Weather {
+fn minute_off_its_node(layout: &Rig, kept: &Plan, day: i64, azimuths: fn(f64) -> bool) -> Weather {
     (0..1440)
         .map(|m| clear_weather(day + 60 * m, layout.location))
         .find(|w| {
             let sun = sun_position(w.unix, layout.location);
             sun.zenith < 85.0
                 && azimuths(sun.azimuth)
-                && table
+                && kept
+                    .table()
                     .row(sun)
-                    .is_some_and(|row| beams(row) != traced_at(layout, sun))
+                    .is_some_and(|row| beams(&row) != traced_at(layout, sun))
         })
         .unwrap()
 }
 
 /// One minute's energy, its shade looked up, against the same minute traced.
-fn looked_up_and_traced(layout: &Layout, table: &mut ShadingTable, minute: &Weather) -> (f64, f64) {
-    let run = year_with(layout, table, None, std::slice::from_ref(minute), 60);
+fn looked_up_and_traced(layout: &Rig, kept: &mut Plan, minute: &Weather) -> (f64, f64) {
+    let run = year_by(
+        layout,
+        kept,
+        &Run::default(),
+        std::slice::from_ref(minute),
+        60,
+    );
     let traced = traced(layout, minute).inverters[0].power / 60.0;
     (run.inverters[0].dc.total, traced)
 }
 
 /// A layout, a day, and the azimuths to find a minute at.
-type Case = (Layout, i64, fn(f64) -> bool);
+type Case = (Rig, i64, fn(f64) -> bool);
 
 #[test]
 fn where_the_nodes_around_the_sun_disagree_a_step_traces_its_beam() {
@@ -286,11 +286,11 @@ fn where_the_nodes_around_the_sun_disagree_a_step_traces_its_beam() {
         }),
     ];
     for (layout, day, azimuths) in cases {
-        let mut table = ShadingTable::default();
-        table.refresh(&layout);
-        let minute = minute_off_its_node(&layout, &table, day, azimuths);
+        let mut kept = plan(&layout);
+        kept.trace();
+        let minute = minute_off_its_node(&layout, &kept, day, azimuths);
 
-        let (looked_up, traced) = looked_up_and_traced(&layout, &mut table, &minute);
+        let (looked_up, traced) = looked_up_and_traced(&layout, &mut kept, &minute);
 
         assert!(
             (looked_up - traced).abs() <= 1e-9 * traced,
@@ -327,18 +327,18 @@ fn a_step_reads_a_shade_no_node_around_it_sees_from_the_table() {
         centre: std::array::from_fn(|k| 200.0f64.mul_add(toward[k], module[k])),
         radius: 0.25,
     }];
-    let mut table = ShadingTable::default();
-    table.refresh(&layout);
+    let mut kept = plan(&layout);
+    kept.trace();
     assert!(
         traced_at(&layout, sun).contains(&true),
         "the ball shades the module"
     );
     assert!(
-        !beams(table.row(sun).unwrap()).contains(&true),
+        !beams(&kept.table().row(sun).unwrap()).contains(&true),
         "the nearest node sees no shade"
     );
 
-    let (looked_up, traced) = looked_up_and_traced(&layout, &mut table, &minute);
+    let (looked_up, traced) = looked_up_and_traced(&layout, &mut kept, &minute);
 
     assert!(
         looked_up > traced * (1.0 + 1e-6),
@@ -349,19 +349,22 @@ fn a_step_reads_a_shade_no_node_around_it_sees_from_the_table() {
 #[test]
 fn the_table_is_traced_again_when_the_scene_or_the_layout_changes_and_not_otherwise() {
     let layout = shaded(BERLIN, 0.0, -1.0);
-    let mut table = ShadingTable::default();
+    let mut once = plan(&layout);
+    let run = Run::default();
     let june = clear_weather(JUNE_21 + 11 * 3600, BERLIN);
-    let _ = year_with(&layout, &mut table, None, &[june], QUARTER);
+    assert!(year_by(&layout, &mut once, &run, &[june], QUARTER).traced);
     let december = clear_weather(DECEMBER_21 + 11 * 3600, BERLIN);
-    let _ = year_with(&layout, &mut table, None, &[december], QUARTER);
-    assert!(!table.refresh(&layout), "a year's run traced it, once");
+    assert!(
+        !year_by(&layout, &mut once, &run, &[december], QUARTER).traced,
+        "a year's run traced it, once"
+    );
 
-    let changed = |change: &dyn Fn(&mut Layout)| {
+    let changed = |change: &dyn Fn(&mut Rig)| {
         let mut changed = layout.clone();
         change(&mut changed);
-        let mut table = ShadingTable::default();
-        table.refresh(&layout);
-        table.refresh(&changed)
+        let mut table = plan(&layout);
+        table.trace();
+        table.recompile(&changed.plant()).trace()
     };
     for (what, change) in retraced() {
         assert!(changed(change), "{what}");
@@ -372,7 +375,7 @@ fn the_table_is_traced_again_when_the_scene_or_the_layout_changes_and_not_otherw
 }
 
 /// What changed, and the change.
-type Change<'a> = (&'a str, &'a dyn Fn(&mut Layout));
+type Change<'a> = (&'a str, &'a dyn Fn(&mut Rig));
 
 /// Changes to what shading reads: each traces the table again.
 fn retraced() -> [Change<'static>; 8] {
@@ -403,7 +406,7 @@ fn kept() -> [Change<'static>; 5] {
         ("a string's loss", &|l| first(l).loss = 5.0),
         ("a datasheet's electrics", &|l| first(l).module.vmp += 1.0),
         ("an optimizer", &|l| {
-            first(l).optimizers = vec![ModuleOptimizer {
+            first(l).optimizers = vec![RigOptimizer {
                 kind: adr_17(),
                 modules: vec![0],
             }];
@@ -419,6 +422,6 @@ fn kept() -> [Change<'static>; 5] {
     ]
 }
 
-fn first(layout: &mut Layout) -> &mut PvString {
+fn first(layout: &mut Rig) -> &mut RigString {
     &mut layout.inverters[0].inputs[0].strings[0]
 }
