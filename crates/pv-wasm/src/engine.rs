@@ -535,7 +535,7 @@ mod tests {
             (Value::Number(found), Value::Number(wanted)) => {
                 let (found, wanted) = (found.as_f64().unwrap(), wanted.as_f64().unwrap());
                 assert!(
-                    (found - wanted).abs() <= LIBM * wanted.abs() + FLOOR,
+                    (found - wanted).abs() <= LIBM.mul_add(wanted.abs(), FLOOR),
                     "{at}: {found} against {wanted}"
                 );
             }
