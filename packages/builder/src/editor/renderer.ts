@@ -27,6 +27,8 @@ export interface Aerials {
   readonly lay: (laid?: { readonly image: TexImageSource; readonly corners: Corners }) => void;
   /** Draws it or puts it away. */
   readonly show: (drawn: boolean) => void;
+  /** Draws the model at `share` of its opacity, 0 to 1, so the image shows through it. */
+  readonly fade: (share: number) => void;
 }
 
 export class Renderer {
@@ -125,6 +127,12 @@ export class Renderer {
   /** The aerial image drawn or put away. */
   aerialShown(shown: boolean): void {
     this.#stage.show(shown);
+    this.#ask();
+  }
+
+  /** The model drawn at `share` of its opacity, 0 to 1. */
+  fade(share: number): void {
+    this.#model.fade(share);
     this.#ask();
   }
 
@@ -259,6 +267,9 @@ export function fannedAerial(renderers: readonly Renderer[]): Aerials {
     },
     show: (drawn) => {
       for (const renderer of renderers) renderer.aerialShown(drawn);
+    },
+    fade: (share) => {
+      for (const renderer of renderers) renderer.fade(share);
     },
   };
 }

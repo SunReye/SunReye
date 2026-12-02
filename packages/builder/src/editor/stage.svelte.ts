@@ -55,7 +55,7 @@ export class Stage {
     this.#opened = openStudio(canvas, camera);
     this.studio = this.#opened.studio;
     this.#burst = new Burst(this.studio, held);
-    this.studio.scene.add(this.#aerial.mesh);
+    this.studio.scene.add(this.#aerial.mesh, this.#aerial.shadow);
     this.#light();
     // Light and dark mode are the root element's class.
     this.#watch = new MutationObserver(() => {
@@ -139,11 +139,14 @@ export class Stage {
   lay(laid?: { readonly image: TexImageSource; readonly corners: Corners }): void {
     if (laid === undefined) this.#aerial.clear();
     else this.#aerial.set(pictureOf(laid.image), laid.corners);
+
+    this.studio.floor(!this.#aerial.drawn);
   }
 
   /** The aerial image drawn or put away. */
   show(drawn: boolean): void {
     this.#aerial.show(drawn);
+    this.studio.floor(!this.#aerial.drawn);
   }
 
   /** Lights the studio from `sun` as pv reckons it, the time slider's, or the fixed afternoon
