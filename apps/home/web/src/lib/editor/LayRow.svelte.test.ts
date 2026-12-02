@@ -102,11 +102,11 @@ test("a roof face picked at the Modules level is filled and cleared from the ins
   await settle(() => page.getByRole("complementary").query() !== null);
   await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
-  await userEvent.click(page.getByRole("button", { name: "Dachfläche füllen" }));
-  await userEvent.click(page.getByRole("button", { name: "Dachfläche leeren" }));
+  await userEvent.click(page.getByRole("button", { name: "Fläche füllen" }));
+  await userEvent.click(page.getByRole("button", { name: "Alle Module löschen" }));
 
   await expect
-    .element(page.getByRole("button", { name: "Dachfläche leeren" }))
+    .element(page.getByRole("button", { name: "Alle Module löschen" }))
     .not.toBeInTheDocument();
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
@@ -140,7 +140,7 @@ test("a roof face's inspector sets the orientation, gap, rows and margin Fill fa
 
   await userEvent.fill(page.getByRole("textbox", { name: "Freihalteabstand" }), "30");
   await userEvent.keyboard("{Enter}");
-  await userEvent.click(page.getByRole("button", { name: "Dachfläche füllen" }));
+  await userEvent.click(page.getByRole("button", { name: "Fläche füllen" }));
 
   // The face holds its field now: its orientation is the field's, offered on the field's page.
   await expect.element(page.getByRole("radio", { name: "Quer" })).not.toBeInTheDocument();

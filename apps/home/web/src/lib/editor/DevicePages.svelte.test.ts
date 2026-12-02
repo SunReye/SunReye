@@ -74,7 +74,9 @@ test("the menu attaches each optimizer type by its name, and takes one off", asy
     },
   });
 
-  await page.getByRole("menuitem", { name: "Optimierer Maker P2 anbringen" }).click();
+  await page.getByRole("menuitem", { name: /^Optimierer$/u }).click();
+  await page.getByRole("menuitem", { name: "Maker P2" }).click();
+  await page.getByRole("menuitem", { name: /^Optimierer$/u }).click();
   await page.getByRole("menuitem", { name: "Optimierer entfernen" }).click();
 
   expect(acted).toEqual(["optimizer.attach.19", "optimizer.detach"]);
@@ -116,7 +118,9 @@ test("the menu attaches each micro-inverter type by its name, and takes one off"
     },
   });
 
-  await page.getByRole("menuitem", { name: "Mikrowechselrichter Maker M2 anbringen" }).click();
+  await page.getByRole("menuitem", { name: /^Mikrowechselrichter$/u }).click();
+  await page.getByRole("menuitem", { name: "Maker M2" }).click();
+  await page.getByRole("menuitem", { name: /^Mikrowechselrichter$/u }).click();
   await page.getByRole("menuitem", { name: "Mikrowechselrichter entfernen" }).click();
 
   expect(acted).toEqual(["microInverter.attach.21", "microInverter.detach"]);

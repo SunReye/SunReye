@@ -114,3 +114,26 @@ test("a submenu is a canvas chip: it does not blur the canvas", async () => {
 
   expect(getComputedStyle(chip).backdropFilter).toBe("none");
 });
+
+test("a ticked choice is marked current, and the action Enter takes is lit", async () => {
+  await render(Harness, {
+    menu: {
+      at: [20, 20],
+      items: [
+        { action: "eave", ticked: true },
+        { action: "gable" },
+        { action: "makeRoof", enter: true },
+      ],
+    },
+  });
+
+  await expect
+    .element(page.getByRole("menuitem", { name: /^Traufe/u }))
+    .toHaveAttribute("aria-current", "true");
+  await expect
+    .element(page.getByRole("menuitem", { name: /^Giebel/u }))
+    .not.toHaveAttribute("aria-current");
+  await expect
+    .element(page.getByRole("menuitem", { name: /^Dach erzeugen/u }))
+    .toHaveAttribute("data-enter");
+});
