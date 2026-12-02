@@ -5,6 +5,7 @@
 // the horizon is the run's.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a silhouette's shade is a typed array. */
 import type { Engine, HorizonProfile, Id, Silhouette } from "@sunreye/scene";
+import type { Move } from "../chart-reading/reader.svelte.ts";
 import type { Place } from "./time.ts";
 import { instantOf, wallOf } from "./zoned.ts";
 
@@ -118,6 +119,23 @@ export class SunPaths {
     return best;
   }
 
+  /** The sample a key moves to from `from`, or from the highest sun where none is read: along
+   * its path with Left and Right and to its ends with Home and End, to the next higher or lower
+   * path at the same time of day with Up and Down. */
+  along(from: Sample | null, key: Move): Sample | undefined {
+    const { months } = this.paths ?? { months: [] };
+    const ranked = months.toSorted((a, b) => peak(a) - peak(b));
+    const here = from === null ? undefined : months.find(({ month }) => month === from.month);
+
+    if (from === null || here === undefined)
+      return ranked.at(-1)?.points.toSorted((a, b) => b.elevation - a.elevation)[0];
+
+    if (key === "ArrowUp" || key === "ArrowDown")
+      return nearInTime(ranked[ranked.indexOf(here) + (key === "ArrowUp" ? 1 : -1)], from);
+
+    return alongPath(here.points, from, key);
+  }
+
   #made(place: Place): Paths {
     const zone = this.#reach.zone ?? "UTC";
     const year = wallOf(zone, this.#reach.now()).day.slice(0, 4);
@@ -139,6 +157,28 @@ export class SunPaths {
     return { months, hours: hoursOf(months) };
   }
 }
+
+/** Where a sideways key or Home and End move on a path's points, from `from`. */
+function alongPath(
+  points: readonly Sample[],
+  from: Sample,
+  key: Exclude<Move, "ArrowUp" | "ArrowDown">,
+): Sample | undefined {
+  const at = points.findIndex(({ minutes }) => minutes === from.minutes);
+  const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: points.length - 1 }[key];
+
+  return points[Math.min(points.length - 1, Math.max(0, to))];
+}
+
+/** The sample of `path` nearest `from`'s time of day; none without a path. */
+const nearInTime = (path: MonthPath | undefined, from: Sample): Sample | undefined =>
+  path?.points.toSorted(
+    (a, b) => Math.abs(a.minutes - from.minutes) - Math.abs(b.minutes - from.minutes),
+  )[0];
+
+/** How high a path's sun stands at its peak. */
+const peak = (path: MonthPath): number =>
+  Math.max(...path.points.map(({ elevation }) => elevation));
 
 /** The hour lines of `months`: each whole local hour's samples, month by month. */
 function hoursOf(months: readonly MonthPath[]): readonly HourLine[] {

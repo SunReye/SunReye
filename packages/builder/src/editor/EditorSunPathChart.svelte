@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import type { HorizonProfile, Silhouette } from "@sunreye/scene";
+  import { ChartReader, type Move } from "../chart-reading/reader.svelte.ts";
   import { m } from "../paraglide/messages.js";
   import { getLocale } from "../paraglide/runtime.js";
   import { CHART, PLOT, curveOf, hillOf, shadedRuns, xOf, yOf, type Frame } from "./sun-chart.ts";
@@ -18,15 +19,21 @@
     silhouette,
     horizon,
     marked,
-    onpoint,
+    onmark,
+    near,
+    along,
   }: {
     paths: Paths;
     frame: Frame;
     silhouette: Silhouette | undefined;
     horizon: HorizonProfile | undefined;
+    /** The sample being read; none with none. */
     marked: Sample | undefined;
-    /** The pointer is over `azimuth`, `elevation`, or off the chart. */
-    onpoint: (at: { azimuth: number; elevation: number } | undefined) => void;
+    onmark: (sample: Sample | undefined) => void;
+    /** The sample of a path within reach of a place, in degrees. */
+    near: (azimuth: number, elevation: number) => Sample | undefined;
+    /** Where a key moves the reading from `from`. */
+    along: (from: Sample | null, key: Move) => Sample | undefined;
   } = $props();
 
   const uid = $props.id();
@@ -78,150 +85,158 @@
       }),
   );
 
-  let svg: SVGSVGElement | undefined = $state();
-
-  function pointed(event: PointerEvent) {
-    if (svg === undefined) return;
-
-    const box = svg.getBoundingClientRect();
-
-    const [x, y] = [
-      ((event.clientX - box.left) / box.width) * CHART.width,
-      ((event.clientY - box.top) / box.height) * CHART.height,
-    ];
-
-    onpoint({
-      azimuth: frame.west + ((x - PLOT.left) / PLOT.width) * (frame.east - frame.west),
-      elevation: (1 - (y - PLOT.top) / PLOT.height) * frame.top,
-    });
-  }
+  /** On the one pointer reading (ADR 21): the sample of a path under the pointer, or a key's. */
+  const reading = new ChartReader<Sample | undefined>(
+    () => ({
+      over: (x, y) =>
+        near(
+          frame.west + ((x * CHART.width - PLOT.left) / PLOT.width) * (frame.east - frame.west),
+          (1 - (y * CHART.height - PLOT.top) / PLOT.height) * frame.top,
+        ),
+      band: (sample) => (sample === undefined ? -1 : sample.month * 2000 + sample.minutes),
+      step: (from, key) => along(from ?? null, key),
+    }),
+    {
+      store: {
+        get: () => marked ?? null,
+        set: (sample) => {
+          onmark(sample ?? undefined);
+        },
+      },
+    },
+  );
 </script>
 
-<!-- The legend under it reads the pointer's sample, so the chart itself carries no role. -->
-<svg
-  bind:this={svg}
-  viewBox="0 0 {CHART.width} {CHART.height}"
-  class="block w-full touch-pan-y select-none"
-  role="img"
+<!-- Up and down stays the sheet's scroll. The legend under it reads the place. -->
+<div
+  role="application"
+  aria-roledescription={m.editor_sunpath_title()}
   aria-label={m.editor_sunpath_label()}
-  onpointermove={pointed}
-  onpointerdown={pointed}
-  onpointerleave={() => {
-    onpoint(undefined);
-  }}
+  tabindex="0"
+  class="touch-pan-y select-none"
+  {...reading.on}
 >
-  <defs>
-    <pattern
-      id="hatch-{uid}"
-      width="4"
-      height="4"
-      patternUnits="userSpaceOnUse"
-      patternTransform="rotate(45)"
-    >
-      <rect width="4" height="4" class="fill-chart-4/15" />
-      <line x1="0" y1="0" x2="0" y2="4" stroke-width="1.5" class="stroke-chart-4" />
-    </pattern>
-    <clipPath id="plot-{uid}">
-      <rect x={PLOT.left} y={PLOT.top} width={PLOT.width} height={PLOT.height} />
-    </clipPath>
-  </defs>
+  <svg viewBox="0 0 {CHART.width} {CHART.height}" class="block w-full" aria-hidden="true">
+    <defs>
+      <pattern
+        id="hatch-{uid}"
+        width="4"
+        height="4"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(45)"
+      >
+        <rect width="4" height="4" class="fill-chart-4/15" />
+        <line x1="0" y1="0" x2="0" y2="4" stroke-width="1.5" class="stroke-chart-4" />
+      </pattern>
+      <clipPath id="plot-{uid}">
+        <rect x={PLOT.left} y={PLOT.top} width={PLOT.width} height={PLOT.height} />
+      </clipPath>
+    </defs>
 
-  {#each across as azimuth (azimuth)}
-    <line
-      x1={xOf(frame, azimuth)}
-      x2={xOf(frame, azimuth)}
-      y1={PLOT.top}
-      y2={PLOT.top + PLOT.height}
-      class="stroke-border"
-      stroke-width="0.5"
-    />
-    {@const letter = compass.get(azimuth)}
-    {#if letter !== undefined}
+    {#each across as azimuth (azimuth)}
+      <line
+        x1={xOf(frame, azimuth)}
+        x2={xOf(frame, azimuth)}
+        y1={PLOT.top}
+        y2={PLOT.top + PLOT.height}
+        class="stroke-border"
+        stroke-width="0.5"
+      />
+      {@const letter = compass.get(azimuth)}
+      {#if letter !== undefined}
+        <text
+          x={xOf(frame, azimuth)}
+          y={CHART.height - 6}
+          text-anchor="middle"
+          class="fill-muted-foreground text-[10px]"
+        >
+          {letter()}
+        </text>
+      {/if}
+    {/each}
+    {#each up as elevation (elevation)}
+      <line
+        x1={PLOT.left}
+        x2={PLOT.left + PLOT.width}
+        y1={yOf(frame, elevation)}
+        y2={yOf(frame, elevation)}
+        class="stroke-border"
+        stroke-width="0.5"
+      />
       <text
-        x={xOf(frame, azimuth)}
-        y={CHART.height - 6}
-        text-anchor="middle"
+        x={PLOT.left - 4}
+        y={yOf(frame, elevation) + 3}
+        text-anchor="end"
         class="fill-muted-foreground text-[10px]"
       >
-        {letter()}
+        {elevation}°
       </text>
-    {/if}
-  {/each}
-  {#each up as elevation (elevation)}
-    <line
-      x1={PLOT.left}
-      x2={PLOT.left + PLOT.width}
-      y1={yOf(frame, elevation)}
-      y2={yOf(frame, elevation)}
-      class="stroke-border"
-      stroke-width="0.5"
-    />
-    <text
-      x={PLOT.left - 4}
-      y={yOf(frame, elevation) + 3}
-      text-anchor="end"
-      class="fill-muted-foreground text-[10px]"
-    >
-      {elevation}°
-    </text>
-  {/each}
-
-  <g clip-path="url(#plot-{uid})">
-    {#if hill !== ""}
-      <path d={hill} class="fill-muted-foreground/30 stroke-muted-foreground" stroke-width="1" />
-    {/if}
-    {#each runs as { x, y, width, height, share }, at (at)}
-      <rect {x} {y} {width} {height} fill="url(#hatch-{uid})" opacity={0.4 + (0.6 * share) / 100} />
     {/each}
-    {#each paths.hours as { hour, points } (hour)}
-      <path
-        d={curveOf(frame, points)}
-        fill="none"
-        class="stroke-muted-foreground"
-        stroke-width="0.75"
-        stroke-dasharray="2 2"
+
+    <g clip-path="url(#plot-{uid})">
+      {#if hill !== ""}
+        <path d={hill} class="fill-muted-foreground/30 stroke-muted-foreground" stroke-width="1" />
+      {/if}
+      {#each runs as { x, y, width, height, share }, at (at)}
+        <rect
+          {x}
+          {y}
+          {width}
+          {height}
+          fill="url(#hatch-{uid})"
+          opacity={0.4 + (0.6 * share) / 100}
+        />
+      {/each}
+      {#each paths.hours as { hour, points } (hour)}
+        <path
+          d={curveOf(frame, points)}
+          fill="none"
+          class="stroke-muted-foreground"
+          stroke-width="0.75"
+          stroke-dasharray="2 2"
+        />
+      {/each}
+      {#each paths.months as { month, points } (month)}
+        <path
+          d={curveOf(frame, points)}
+          fill="none"
+          class="stroke-foreground"
+          stroke-width={named.some((one) => one.month === month) ? 1.5 : 0.75}
+        />
+      {/each}
+    </g>
+
+    {#each lettered as { hour, low } (hour)}
+      <text
+        x={xOf(frame, low.azimuth)}
+        y={yOf(frame, low.elevation) - 3}
+        text-anchor="middle"
+        class="fill-muted-foreground stroke-background text-[8px] [paint-order:stroke]"
+        stroke-width="3"
+      >
+        {hour}
+      </text>
+    {/each}
+    {#each named as { month, at } (month)}
+      <text
+        x={xOf(frame, at.azimuth)}
+        y={yOf(frame, at.elevation) - 4}
+        text-anchor="middle"
+        class="fill-foreground stroke-background text-[9px] font-medium [paint-order:stroke]"
+        stroke-width="3"
+      >
+        {day.format(Date.UTC(2026, month, 21))}
+      </text>
+    {/each}
+
+    {#if marked !== undefined}
+      <circle
+        cx={xOf(frame, marked.azimuth)}
+        cy={yOf(frame, marked.elevation)}
+        r="4"
+        class="fill-primary stroke-background"
+        stroke-width="1.5"
       />
-    {/each}
-    {#each paths.months as { month, points } (month)}
-      <path
-        d={curveOf(frame, points)}
-        fill="none"
-        class="stroke-foreground"
-        stroke-width={named.some((one) => one.month === month) ? 1.5 : 0.75}
-      />
-    {/each}
-  </g>
-
-  {#each lettered as { hour, low } (hour)}
-    <text
-      x={xOf(frame, low.azimuth)}
-      y={yOf(frame, low.elevation) - 3}
-      text-anchor="middle"
-      class="fill-muted-foreground stroke-background text-[8px] [paint-order:stroke]"
-      stroke-width="3"
-    >
-      {hour}
-    </text>
-  {/each}
-  {#each named as { month, at } (month)}
-    <text
-      x={xOf(frame, at.azimuth)}
-      y={yOf(frame, at.elevation) - 4}
-      text-anchor="middle"
-      class="fill-foreground stroke-background text-[9px] font-medium [paint-order:stroke]"
-      stroke-width="3"
-    >
-      {day.format(Date.UTC(2026, month, 21))}
-    </text>
-  {/each}
-
-  {#if marked !== undefined}
-    <circle
-      cx={xOf(frame, marked.azimuth)}
-      cy={yOf(frame, marked.elevation)}
-      r="4"
-      class="fill-primary stroke-background"
-      stroke-width="1.5"
-    />
-  {/if}
-</svg>
+    {/if}
+  </svg>
+</div>

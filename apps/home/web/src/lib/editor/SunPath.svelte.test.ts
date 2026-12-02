@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the engine and its typed arrays. */
 import "../../app.css";
 import { expect, test } from "vitest";
-import { cdp, page } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { fetchWasm } from "@sunreye/builder/editor";
 import type { Neighbour } from "@sunreye/scene";
@@ -55,7 +55,7 @@ function sunOf(walled: boolean, located = true) {
 
 const hill = Array.from({ length: 360 }, (_, degree): [number, number] => [degree - 180, 30]);
 
-const chart = () => page.getByRole("img", { name: /Sonnenbahn/u });
+const chart = () => page.getByRole("application", { name: /Sonnenbahn/u });
 const reading = () => page.getByTestId("sun-reading");
 
 /** Moves the pointer onto the sample of `month` at `minutes`. */
@@ -180,4 +180,29 @@ test("it fits a phone's width with no horizontal scroll", async () => {
   expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
   await screen.unmount();
   host.remove();
+});
+
+test("keys read along the paths: Right along one, Up to the next higher, Home to its start", async () => {
+  await render(EditorSunPath, {
+    props: { id: 15, kind: "module" },
+    context: sunContext({ sun: sunOf(true), horizon: undefined }),
+  });
+
+  chart().element().focus();
+  // From none, the highest sun of the year: the June path at its peak.
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(() => reading().element().textContent).toMatch(/Jun\.? · \d+:\d\d Uhr/u);
+
+  const first = reading().element().textContent;
+
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(() => reading().element().textContent).not.toBe(first);
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.poll(() => reading().element().textContent).toMatch(/Mai|Jul/u);
+  await userEvent.keyboard("{Home}");
+  await expect
+    .poll(() => reading().element().textContent)
+    .toMatch(/Uhr: von hinten|Uhr: Sonne frei/u);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => reading().element().textContent).toContain("Zeiger auf eine Bahn");
 });
