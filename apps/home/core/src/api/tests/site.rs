@@ -88,28 +88,62 @@ async fn opting_out_rounds_the_location_again_and_cancels_a_running_load() {
 }
 
 #[tokio::test]
-async fn each_change_of_the_stored_location_is_logged_exact_or_rounded() {
+async fn each_change_of_the_stored_location_is_logged_exact_while_opted_in() {
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = plant(dir.path()).await;
 
+    core.ask(&admin, send("PUT", "/api/v1/location", &exact()))
+        .await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+
+    let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
+    assert_eq!(states(&log), [rounded(), exact()]);
+}
+
+#[tokio::test]
+async fn opting_out_keeps_that_the_location_changed_and_drops_every_exact_position_from_the_log() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    core.ask(&admin, send("PUT", "/api/v1/location", &exact()))
+        .await;
+    core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
+        .await;
+    let moved = json!({ "latitude": 50.123_45, "longitude": 8.654_32 });
+    core.ask(&admin, send("PUT", "/api/v1/location", &moved))
+        .await;
+
     core.ask(&admin, delete("/api/v1/site")).await;
 
     let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
-    let states: Vec<_> = log["changes"]
+    let entries = log["changes"].as_array().unwrap();
+    // The rounded entry stays; the two exact ones keep their place and lose the position.
+    assert_eq!(
+        states(&log),
+        [
+            rounded(),
+            Value::Null,
+            Value::Null,
+            json!({ "latitude": 50.12, "longitude": 8.65 })
+        ]
+    );
+    assert!(
+        entries
+            .iter()
+            .all(|entry| entry["subject"] == json!("location"))
+    );
+    let raw = log.to_string();
+    assert!(!raw.contains("50.08263") && !raw.contains("8.24158") && !raw.contains("50.12345"));
+}
+
+/// Each location entry's state, oldest first.
+fn states(log: &Value) -> Vec<Value> {
+    log["changes"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|entry| (&entry["subject"], &entry["state"]))
-        .collect();
-    assert_eq!(
-        states,
-        [
-            (&json!("location"), &exact()),
-            (&json!("location"), &rounded()),
-        ]
-    );
+        .map(|entry| entry["state"].clone())
+        .collect()
 }
 
 #[tokio::test]
