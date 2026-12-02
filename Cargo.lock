@@ -1201,6 +1201,7 @@ dependencies = [
  "sunreye-profile",
  "sunreye-pv",
  "sunreye-scene",
+ "sunreye-site",
  "tempfile",
  "tokio",
  "tower",

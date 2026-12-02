@@ -18,7 +18,7 @@ use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
-use crate::api::{Clock, Code, Problem, ProblemDetails, internal};
+use crate::api::{Clock, Code, Problem, ProblemDetails, Refused, internal};
 use crate::changes::{self, Action, Entry, Subject};
 use crate::storage::{Database, Error};
 
@@ -37,6 +37,10 @@ const NONE: Problem = Problem {
 const VALUE: Problem = Problem {
     status: StatusCode::UNPROCESSABLE_ENTITY,
     code: Code::LocationValue,
+};
+const NO_REGION: Problem = Problem {
+    status: StatusCode::UNPROCESSABLE_ENTITY,
+    code: Code::SiteNoRegion,
 };
 /// Who sets the location: the one admin (ADR 9).
 const ACTOR: &str = "admin";
@@ -67,11 +71,25 @@ impl Location {
     }
 }
 
+/// What the `location` table holds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Stored {
+    position: Location,
+    /// The admin opted in to the site context (ADR 33), so the position is not rounded.
+    exact: bool,
+}
+
 /// The location feature module; clones share one location.
+///
+/// The position it stores is rounded to 0.01° until the admin opts in to the site context. What
+/// the weather, the forecasts and the typical year follow ([`PlantLocation::watch`]) is always the
+/// rounded one, so opting in never lets the exact position leave in a weather request.
 #[derive(Debug, Clone)]
 pub struct PlantLocation {
     database: Database,
+    /// The rounded location.
     current: Arc<watch::Sender<Option<Location>>>,
+    stored: Arc<watch::Sender<Option<Stored>>>,
 }
 
 impl PlantLocation {
@@ -83,33 +101,110 @@ impl PlantLocation {
         let stored = database.run(read).await?;
         Ok(Self {
             database,
-            current: Arc::new(watch::channel(stored).0),
+            current: Arc::new(watch::channel(stored.map(|s| s.position.rounded())).0),
+            stored: Arc::new(watch::channel(stored).0),
         })
     }
 
-    /// The location, now and after each change.
+    /// The rounded location, now and after each change.
     #[must_use]
     pub fn watch(&self) -> watch::Receiver<Option<Location>> {
         self.current.subscribe()
     }
 
-    /// Sets the location at `changed`, rounded to 0.01°.
+    /// The location as stored: exact while the admin is opted in to the site context.
+    #[must_use]
+    pub fn position(&self) -> Option<Location> {
+        self.stored.borrow().map(|stored| stored.position)
+    }
+
+    /// The exact position, only while the admin is opted in.
+    #[must_use]
+    pub fn exact(&self) -> Option<Location> {
+        self.stored
+            .borrow()
+            .and_then(|stored| stored.exact.then_some(stored.position))
+    }
+
+    /// Sets the location at `changed`: rounded to 0.01°, or as typed, in a region, while opted in.
     ///
     /// # Errors
-    /// A coordinate off the globe, or the file cannot be written.
-    pub async fn set(&self, location: Location, changed: SystemTime) -> Result<Location, Problem> {
-        let on_globe = (-90.0..=90.0).contains(&location.latitude)
-            && (-180.0..=180.0).contains(&location.longitude);
-        if !on_globe {
-            return Err(VALUE);
+    /// A coordinate off the globe, a position no region covers while opted in, or the file
+    /// cannot be written.
+    pub async fn set(&self, location: Location, changed: SystemTime) -> Result<Location, Refused> {
+        on_globe(location)?;
+        let exact = self.exact().is_some();
+        if exact {
+            in_a_region(location)?;
         }
-        let location = location.rounded();
+        let kept = if exact { location } else { location.rounded() };
+        self.store(
+            Stored {
+                position: kept,
+                exact,
+            },
+            changed,
+        )
+        .await?;
+        self.current.send_replace(Some(kept.rounded()));
+        Ok(kept)
+    }
+
+    /// Stores the exact position and the opt-in at `changed`.
+    ///
+    /// # Errors
+    /// A coordinate off the globe, a position no region covers, or the file cannot be written.
+    pub async fn opt_in(&self, location: Location, changed: SystemTime) -> Result<(), Refused> {
+        on_globe(location)?;
+        in_a_region(location)?;
+        let stored = Stored {
+            position: location,
+            exact: true,
+        };
+        self.store(stored, changed).await?;
+        self.follow(location);
+        Ok(())
+    }
+
+    /// Rounds the stored location again at `changed`, if it is exact.
+    ///
+    /// # Errors
+    /// The file cannot be written.
+    pub async fn opt_out(&self, changed: SystemTime) -> Result<(), Problem> {
+        let Some(exact) = self.exact() else {
+            return Ok(());
+        };
+        let rounded = exact.rounded();
+        self.store(
+            Stored {
+                position: rounded,
+                exact: false,
+            },
+            changed,
+        )
+        .await?;
+        self.follow(rounded);
+        Ok(())
+    }
+
+    /// Writes the row and its log entry in one transaction.
+    async fn store(&self, stored: Stored, changed: SystemTime) -> Result<(), Problem> {
         self.database
-            .run(move |db| write(db, location, changed))
+            .run(move |db| write(db, stored, changed))
             .await
             .map_err(internal)?;
-        self.current.send_replace(Some(location));
-        Ok(location)
+        self.stored.send_replace(Some(stored));
+        Ok(())
+    }
+
+    /// Lets the followers of the rounded location know only if it moved.
+    fn follow(&self, position: Location) {
+        let rounded = position.rounded();
+        self.current.send_if_modified(|current| {
+            let moved = *current != Some(rounded);
+            *current = Some(rounded);
+            moved
+        });
     }
 
     /// The location routes: the admin's location and everyone's sun tint.
@@ -120,29 +215,60 @@ impl PlantLocation {
     }
 }
 
-fn read(db: &Connection) -> rusqlite::Result<Option<Location>> {
-    db.query_row("SELECT latitude, longitude FROM location", [], |row| {
-        Ok(Location {
-            latitude: row.get(0)?,
-            longitude: row.get(1)?,
-        })
+fn on_globe(location: Location) -> Result<(), Problem> {
+    let on_globe = (-90.0..=90.0).contains(&location.latitude)
+        && (-180.0..=180.0).contains(&location.longitude);
+    if on_globe { Ok(()) } else { Err(VALUE) }
+}
+
+/// Told offline, from the region list's outlines (ADR 33).
+fn in_a_region(location: Location) -> Result<(), Refused> {
+    if sunreye_site::region_at(location.latitude, location.longitude).is_some() {
+        return Ok(());
+    }
+    Err(Refused {
+        regions: sunreye_site::REGIONS
+            .iter()
+            .map(|region| region.name.to_owned())
+            .collect(),
+        ..Refused::from(NO_REGION)
     })
+}
+
+fn read(db: &Connection) -> rusqlite::Result<Option<Stored>> {
+    db.query_row(
+        "SELECT latitude, longitude, exact FROM location",
+        [],
+        |row| {
+            Ok(Stored {
+                position: Location {
+                    latitude: row.get(0)?,
+                    longitude: row.get(1)?,
+                },
+                exact: row.get(2)?,
+            })
+        },
+    )
     .optional()
 }
 
-fn write(db: &Connection, location: Location, changed: SystemTime) -> rusqlite::Result<()> {
+fn write(db: &Connection, stored: Stored, changed: SystemTime) -> rusqlite::Result<()> {
     let tx = db.unchecked_transaction()?;
     tx.execute(
-        "INSERT INTO location (id, latitude, longitude) VALUES (0, ?1, ?2)
+        "INSERT INTO location (id, latitude, longitude, exact) VALUES (0, ?1, ?2, ?3)
          ON CONFLICT (id) DO UPDATE SET latitude = excluded.latitude,
-         longitude = excluded.longitude",
-        params![location.latitude, location.longitude],
+         longitude = excluded.longitude, exact = excluded.exact",
+        params![
+            stored.position.latitude,
+            stored.position.longitude,
+            stored.exact
+        ],
     )?;
     let entry = Entry {
         subject: Subject::Location,
         id: 0,
         action: Action::Change,
-        state: serde_json::to_value(location).ok(),
+        state: serde_json::to_value(stored.position).ok(),
         actor: ACTOR,
         changed,
         applies_from: changed,
@@ -159,11 +285,11 @@ type LocationState = State<(PlantLocation, Clock)>;
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
 ))]
 async fn location(State((location, _)): LocationState) -> Result<Json<Location>, Problem> {
-    let current = *location.current.borrow();
-    current.map(Json).ok_or(NONE)
+    location.position().map(Json).ok_or(NONE)
 }
 
-/// Sets the plant's location, stored to 0.01°; the weather and solar forecasts follow at once.
+/// Sets the plant's location, stored to 0.01° unless the admin opted in to the site context; the
+/// weather and solar forecasts follow at once, at the rounded one.
 #[utoipa::path(put, path = "/api/v1/location", request_body = Location, responses(
     (status = 200, body = Location),
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
@@ -171,7 +297,7 @@ async fn location(State((location, _)): LocationState) -> Result<Json<Location>,
 async fn set_location(
     State((location, clock)): LocationState,
     body: Result<Json<Location>, JsonRejection>,
-) -> Result<Json<Location>, Problem> {
+) -> Result<Json<Location>, Refused> {
     let Json(draft) = body.map_err(|_| BODY)?;
     Ok(Json(location.set(draft, clock()).await?))
 }

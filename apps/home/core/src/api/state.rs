@@ -19,6 +19,7 @@ use crate::live::Live;
 use crate::location::{Location, PlantLocation};
 use crate::logs::Logs;
 use crate::profiles::Profiles;
+use crate::site::SiteContext;
 use crate::spot::SpotZone;
 use crate::storage::{self, Reader, Retention, Zones};
 use crate::tariff::Tariffs;
@@ -101,6 +102,10 @@ from_api!((Views, Clock), |api| (
 ));
 from_api!((PlantLocation, Clock), |api| (
     api.location.clone(),
+    Clock::clone(&api.clock)
+));
+from_api!((SiteContext, Clock), |api| (
+    api.site.clone(),
     Clock::clone(&api.clock)
 ));
 from_api!((PlantLocation, TypicalYears), |api| (

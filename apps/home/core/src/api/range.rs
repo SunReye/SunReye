@@ -58,5 +58,6 @@ pub fn named(problem: Problem, series: &str) -> Refused {
         pointer: None,
         series: Some(series.to_owned()),
         ids: Vec::new(),
+        regions: Vec::new(),
     }
 }

@@ -601,6 +601,7 @@ async fn archive_weather_drops_its_stored_hours_on_upgrade_and_still_reads_hourl
         .unwrap()
         .execute_batch(
             "ALTER TABLE step DROP COLUMN cadence;
+             ALTER TABLE location DROP COLUMN exact;
              DROP TABLE correction_recent;
              DROP TABLE layout_string_key;
              DROP TABLE layout_document;
