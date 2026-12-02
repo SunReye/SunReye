@@ -24,6 +24,8 @@ interface Handle {
   readonly engine_check: Ended;
   readonly engine_results: Call;
   readonly engine_year: Call;
+  readonly engine_year_part: Call;
+  readonly engine_year_merge: Call;
   readonly engine_maps: Call;
   readonly engine_surround: Call;
 }
@@ -51,6 +53,8 @@ const CALLS = [
   "engine_check",
   "engine_results",
   "engine_year",
+  "engine_year_part",
+  "engine_year_merge",
   "engine_maps",
   "engine_surround",
 ];

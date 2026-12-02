@@ -10,8 +10,9 @@ use crate::kept::{self, Kept};
 use crate::lines;
 use crate::maps::{self, MapRun, Maps};
 use crate::ops::selection;
+use crate::parts::{self, YearPart};
 use crate::rectangle::{self, Rectangle};
-use crate::results::{Neighbour, YearResults, YearRun};
+use crate::results::{Lifetime, Neighbour, YearResults, YearRun};
 use crate::scene::Scene;
 use crate::strings::{self, DeviceTypes, Limits, Wired};
 use crate::{
@@ -229,6 +230,35 @@ impl Engine {
         let year = plan.year(run.location(), &given, &samples, run.weather.step);
 
         Ok(YearResults::of(&self.scene, &plant, &year, run.warranty))
+    }
+
+    /// The plant's year's run over the UTC `months` of `run` alone (ADR 37, #999): what a Web
+    /// Worker answers, to be merged with the others' by [`Self::merge_years`]. It keeps what it
+    /// computed as a whole run does, each month's run under its own hash.
+    ///
+    /// # Errors
+    /// As [`Self::year`], and `invalid_number` for a month past December.
+    pub fn year_part(&mut self, run: &YearRun, months: &[u8]) -> Result<YearPart, Refusal> {
+        let samples = parts::samples_in(run, months)?;
+        let plant = self.plant();
+        let given = run.given(&self.scene, &plant)?;
+        let plan = self.compiled_from(&plant);
+        let year = plan.year(run.location(), &given, &samples, run.weather.step);
+
+        Ok(YearPart::new(months.to_vec(), year))
+    }
+
+    /// The year `parts` make together under the scene's ids, with each year's yield by
+    /// `warranty`: the same to the bit as [`Self::year`] over all their months (ADR 37, #999).
+    ///
+    /// # Errors
+    /// `invalid_number` without a part.
+    pub fn merge_years(
+        &self,
+        parts: &[YearPart],
+        warranty: Option<Lifetime>,
+    ) -> Result<YearResults, Refusal> {
+        parts::merged(&self.scene, &self.plant(), parts, warranty)
     }
 
     /// Every roof face's irradiance map (ADR 37) under the scene's shading and the neighbours

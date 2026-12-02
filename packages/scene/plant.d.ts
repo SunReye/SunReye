@@ -75,6 +75,14 @@ export interface Copper {
   readonly crossSection: number;
 }
 
+/** A year's run over some of its UTC months (ADR 37, #999), as an engine wrote it: text handed to
+ * `mergeYears` unread, since a parse would lose a negative zero's sign. */
+export interface YearPart {
+  /** The UTC months it ran, 0 for January. */
+  readonly months: readonly number[];
+  readonly text: string;
+}
+
 /** A year's run (ADR 37): where the plant stands, the weather, and what ADR 17 says a run is
  * given, never stored in the scene. */
 export interface YearRun {

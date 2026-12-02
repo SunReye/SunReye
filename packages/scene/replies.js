@@ -71,6 +71,9 @@ export const isPowered = (value) => isReply(value);
 /** @type {(value: unknown) => value is Replied<YearResults> | Failure} */
 export const isYear = (value) => isReply(value);
 
+/** @type {(value: unknown) => value is Replied<{ readonly months: readonly number[] }> | Failure} */
+export const isPart = (value) => isReply(value);
+
 /**
  * @typedef {{ readonly faces: readonly (Omit<FaceMap, "values"> & { readonly values: Span })[] }} SentMaps
  * The maps as the header names them, each face's values by byte offset and count.

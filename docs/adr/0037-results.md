@@ -146,6 +146,12 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
   - Next: Workers divide what remains by the cores a browser lends (#999), and the table of curves has its issue (#1006).
 - *The trace at #991's cap,* a rack field of 512 modules (`cargo bench -p sunreye-scene --bench operations -- trace`): 33 s natively, from 143 s at #991, mostly the unfused tracer. An edit retraces only the modules and cells it changes (above); a first trace at the cap is not cut further.
 
+**(amended 2026-12-02, #999)** *The run in the browser.*
+
+- *Parts by UTC month.* `Engine::year_part(run, months)` runs the year over those UTC months alone, and `Engine::merge_years(parts, warranty)` merges parts into the year under the scene's ids. The merge takes each month from the part that ran it, rather than adding the parts, since adding would lose a negative zero's sign. It derives every total, the plant's chain and each year's yield as one run does. One, two and four parts give the bytes of `Engine::year`, natively and through the handle, by test.
+- *Over WASM.* `engine_year_part`'s input is how many months, each month, then the run's text. The engine parses a run once and keeps it under the hash of its text, so a Worker can send the same run with each month. The part follows the reply's header as text. `engine_year_merge` takes `{"parts": [...], "warranty": ...}`, built from the parts' texts without parsing them. In `@sunreye/scene` these are `Engine.yearPart(runText, months)` and `Engine.mergeYears(parts, warranty)`.
+- *Kept per month.* A plan keeps the years of its last twelve runs, each under its own run hash, so a Worker that runs its months one by one keeps each of them. A fresh engine is therefore the only one with nothing kept, and the profile's "nothing kept" rows open a fresh engine for each sample.
+
 ## Open
 
 - **Run time** (spec #911). Measured (2026-12-02, #996 and #998, above). A minimal edit misses its 5 s ceiling on the profile's two-string input and for an occluder both inputs see; soiling and the MPPT limits miss 0.5 s; a year with nothing kept misses 10 s (#999, #1006).

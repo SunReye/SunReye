@@ -5,6 +5,8 @@ use std::ops::Range;
 
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+
 use crate::ac_circuit::AcCircuit;
 use crate::chain::{Chain, Loss, Step};
 use crate::estimate::{SECONDS_PER_DAY, month, sky};
@@ -17,7 +19,7 @@ use crate::{AcSide, Horizon, Location, Occluder, ShadingTable, Weather};
 
 /// Watt-hours by UTC month, January first, and over the whole run: its months' sum, added in
 /// calendar order once the run ends, so a run split by months adds up to the same bits.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct Energy {
     pub months: [f64; 12],
     pub total: f64,
@@ -72,7 +74,7 @@ impl AcYear {
 }
 
 /// An inverter's output after its efficiency curve, and what its AC rating cut off it.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct AcYear {
     pub energy: Energy,
     pub clipped: Energy,
@@ -188,6 +190,12 @@ pub fn run(
     run.totalled()
 }
 
+/// The UTC month `unix` counts in, 0 for January: what a run tallies each sample by.
+#[must_use]
+pub fn utc_month(unix: i64) -> usize {
+    month(unix.div_euclid(SECONDS_PER_DAY))
+}
+
 /// Where a run takes each unit's year from: computed, or kept from an earlier run.
 pub type YearOf<'a> = dyn FnMut(&Unit, &[Lit], Given) -> Arc<UnitYear> + 'a;
 
@@ -208,7 +216,7 @@ pub fn lit(location: Location, weather: &[Weather]) -> Vec<Lit> {
         .filter(|sample| sample.ghi > 0.0 || sample.dni > 0.0 || sample.dhi > 0.0)
         .map(|sample| Lit {
             sky: sky(location, sample),
-            month: month(sample.unix.div_euclid(SECONDS_PER_DAY)),
+            month: utc_month(sample.unix),
         })
         .collect()
 }

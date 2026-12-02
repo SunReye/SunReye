@@ -2,10 +2,12 @@
 //! what an inverter delivers. A loss is the energy before it less the energy after it, so the
 //! losses sum, and their factors multiply, to the whole.
 
+use serde::{Deserialize, Serialize};
+
 use crate::Energy;
 
 /// A named loss, in the order the chain applies it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Loss {
     /// The far horizon: beam and circumsolar light with the sun below it, and the sky it hides.
     Horizon,
@@ -116,7 +118,7 @@ impl Loss {
 }
 
 /// The energy left after a loss.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Step {
     pub loss: Loss,
     pub after: Energy,
@@ -124,7 +126,7 @@ pub struct Step {
 
 /// Irradiation on the planes as energy at the datasheet's efficiency, and the energy after each
 /// loss the run computed. A loss it did not compute is absent.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Chain {
     /// Each module's plane irradiation in kWh/m² times its datasheet kWp (Vmp × Imp), in Wh.
     pub planes: Energy,

@@ -105,6 +105,7 @@ mod undo;
 mod valley;
 mod wire;
 mod wiring;
+mod year_parts;
 mod year_run;
 
 /// A plan position: x and z.

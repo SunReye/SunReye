@@ -30,6 +30,7 @@ mod maps;
 mod modules;
 mod nearby;
 mod ops;
+mod parts;
 mod pick;
 mod plant;
 mod polygon;
@@ -55,6 +56,7 @@ pub use lines::{Current, Line, Source};
 pub use maps::{FaceMap, MapRun, Maps};
 pub use nearby::{NearEdge, NearPoint, Nearby, Reach};
 pub use ops::*;
+pub use parts::YearPart;
 pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
 pub use results::{

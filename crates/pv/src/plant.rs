@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+
 use crate::chain::Chain;
 use crate::estimate::sky;
 use crate::kept::{KeptYears, Shading, run_key, unit_key};
@@ -296,7 +298,7 @@ pub struct PlantRun {
 
 /// A plant's energy over a year's run, in Wh by UTC month, each list in the plant's order as
 /// [`Results`] has it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlantYear {
     /// Each string's energy at its inverter, past its DC cable; nothing for one that carries no
     /// power.
@@ -326,7 +328,7 @@ pub struct PlantYear {
 
 /// What a year's run computed afresh: each input by its place among [`PlantYear`]'s, each
 /// micro-inverter by the plant's, and each module whose shading it traced again by the plant's.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ran {
     pub inputs: Vec<usize>,
     pub micro_inverters: Vec<usize>,
@@ -334,7 +336,7 @@ pub struct Ran {
 }
 
 /// An MPPT input's energy, past its strings' DC cables.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PlantInputYear {
     /// Its inverter's place in the plant, and its number from 1.
     pub inverter: usize,
@@ -343,7 +345,7 @@ pub struct PlantInputYear {
 }
 
 /// An inverter's energy.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlantInverterYear {
     /// The sum of its inputs.
     pub dc: Energy,
@@ -355,7 +357,7 @@ pub struct PlantInverterYear {
 }
 
 /// A micro-inverter's energy.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct MicroInverterYear {
     /// The sum of its inputs.
     pub dc: Energy,

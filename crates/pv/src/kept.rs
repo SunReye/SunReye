@@ -47,29 +47,36 @@ impl Digest {
     }
 }
 
-/// The years a plan keeps: each unit's under its key, from the last run, all under the hash of
-/// what every unit of that run read alike.
+/// How many runs' years a plan keeps: a Web Worker runs each of its months alone (#999), and a
+/// year has twelve.
+const RUNS: usize = 12;
+
+/// The years a plan keeps from its last runs, newest first: each unit's under its key, all under
+/// the hash of what every unit of that run read alike.
 #[derive(Debug, Default)]
 pub struct KeptYears {
-    run: u64,
-    units: Vec<(u64, Arc<UnitYear>)>,
+    runs: Vec<(u64, Units)>,
 }
 
+/// A run's units' years, each under its key.
+type Units = Vec<(u64, Arc<UnitYear>)>;
+
 impl KeptYears {
-    /// The year kept under `key` for a run whose shared reads hash to `run`; none for another run.
+    /// The year kept under `key` for a run whose shared reads hash to `run`.
     pub fn get(&self, run: u64, key: u64) -> Option<Arc<UnitYear>> {
-        if self.run != run {
-            return None;
-        }
-        self.units
+        let (_, units) = self.runs.iter().find(|(kept, _)| *kept == run)?;
+        units
             .iter()
             .find(|(kept, _)| *kept == key)
             .map(|(_, year)| Arc::clone(year))
     }
 
-    /// Keeps the years of a run whose shared reads hash to `run`, in place of those kept.
-    pub fn keep(&mut self, run: u64, units: Vec<(u64, Arc<UnitYear>)>) {
-        *self = Self { run, units };
+    /// Keeps the years of a run whose shared reads hash to `run`, in place of what that run kept
+    /// before, and forgets the oldest run past twelve.
+    pub fn keep(&mut self, run: u64, units: Units) {
+        self.runs.retain(|(kept, _)| *kept != run);
+        self.runs.insert(0, (run, units));
+        self.runs.truncate(RUNS);
     }
 }
 
