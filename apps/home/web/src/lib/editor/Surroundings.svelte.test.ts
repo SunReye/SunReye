@@ -3,11 +3,11 @@
 import "../../app.css";
 import { createRawSnippet } from "svelte";
 import { expect, test } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -38,7 +38,7 @@ async function opened(): Promise<void> {
 test("the host's action shows on the Surroundings level", async () => {
   await opened();
 
-  await userEvent.click(page.getByRole("button", { name: "Umgebung", exact: true }));
+  await chooseLevel("Umgebung");
 
   await expect.element(page.getByRole("button", { name: "Host action" })).toBeVisible();
 });
@@ -46,7 +46,7 @@ test("the host's action shows on the Surroundings level", async () => {
 test("the Buildings level has none of the host's action", async () => {
   await opened();
 
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
 
   await expect
     .element(page.getByRole("button", { name: "Gebäude 1" }).or(page.getByRole("heading").first()))

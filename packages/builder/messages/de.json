@@ -568,5 +568,9 @@
   "editor_aerial": "Luftbild",
   "editor_aerial_here": "Hier steht mein Haus",
   "editor_aerial_placing": "Klicke dein Haus im Luftbild an",
-  "editor_aerial_cancel": "Abbrechen"
+  "editor_aerial_cancel": "Abbrechen",
+  "editor_levels": "Ebenen",
+  "editor_saved": "Gespeichert",
+  "editor_save_options": "Speichern: Optionen",
+  "editor_document": "Dokument"
 }

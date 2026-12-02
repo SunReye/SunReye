@@ -10,12 +10,18 @@ import { DRAWING_MODES } from "./drawing-modes.ts";
 import type { Mode } from "./filter.ts";
 import { MODULE_BAR } from "./module-bar.ts";
 
-export const MODES = [
-  ["select", m.editor_mode_select, MousePointer2],
-  ["move", m.editor_mode_move, Move],
-  ["rotate", m.editor_mode_rotate, RotateCw],
-  ["resize", m.editor_mode_resize, Scaling],
-  ["editShape", m.editor_mode_edit_shape, PenLine],
-  ...DRAWING_MODES,
-  ...MODULE_BAR,
-] as const satisfies readonly (readonly [Mode, () => string, Component])[];
+type Entry = readonly [Mode, () => string, Component];
+
+/** The rail's groups, each set apart from the next by a rule (ADR 31 *The rail*): Select and the
+ * transforms; the drawing tools; Lay row and Wire. */
+export const GROUPS = [
+  [
+    ["select", m.editor_mode_select, MousePointer2],
+    ["move", m.editor_mode_move, Move],
+    ["rotate", m.editor_mode_rotate, RotateCw],
+    ["resize", m.editor_mode_resize, Scaling],
+    ["editShape", m.editor_mode_edit_shape, PenLine],
+  ],
+  DRAWING_MODES,
+  MODULE_BAR,
+] as const satisfies readonly (readonly Entry[])[];

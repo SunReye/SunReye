@@ -11,7 +11,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, realTimers, settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET, microInverterTyped } from "./modules.harness.ts";
 
@@ -64,7 +64,7 @@ async function wiring(more: readonly Operation[] = []): Promise<void> {
     document: laid(more),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Strings", exact: true }));
+  await chooseLevel("Strings");
 }
 
 afterEach(() => {
@@ -75,9 +75,7 @@ afterEach(() => {
 test("the Strings level enters Wire, and the modules in no string are wired into a new string from the toolbar", async () => {
   await wiring();
 
-  await expect
-    .element(page.getByRole("button", { name: "Verdrahten" }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(page.getByRole("radio", { name: "Verdrahten" })).toBeChecked();
 
   await userEvent.click(page.getByRole("button", { name: "3 Module ohne String" }));
 

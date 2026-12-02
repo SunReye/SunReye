@@ -11,7 +11,7 @@
   import type { Action, Editor, Entry, Look, Opening, Run, Timed, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
-  import EditorRail from "./EditorRail.svelte";
+  import EditorChrome from "./EditorChrome.svelte";
   import EditorZones from "./EditorZones.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
   import { mounted, showsMaps } from "./canvases.ts";
@@ -149,6 +149,9 @@
   const legended = $derived(
     mapped && (results !== undefined || mapNote !== undefined) ? sighted : undefined,
   );
+
+  /** The canvases' width: the level switcher is one button where it does not fit. */
+  let width = $state(0);
 
   /** The inspector sheet is pulled up. */
   let open = $state(false);
@@ -310,6 +313,7 @@
 <div class={["relative flex overflow-clip", BUILDER_SIZE]}>
   <div
     class={["relative grid h-full min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
+    bind:clientWidth={width}
     {@attach mount}
   >
     {#each canvases as name (name)}
@@ -328,9 +332,17 @@
       />
     {/each}
     {#if view !== undefined}
-      {#if lower}
-        <EditorRail {view} touch={layout.touch} onact={act} />
-      {/if}
+      <EditorChrome
+        {view}
+        {width}
+        {lower}
+        {refusal}
+        both={cameras === "both"}
+        onact={act}
+        onday={(day) => {
+          enter({ day });
+        }}
+      />
       <EditorZones
         {view}
         {lower}
@@ -347,8 +359,6 @@
   {#if view !== undefined}
     <EditorInspector
       {view}
-      {refusal}
-      drillable={levels !== undefined}
       {note}
       {sun}
       horizon={run?.horizon}

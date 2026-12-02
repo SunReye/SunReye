@@ -68,47 +68,27 @@ test("the views' menu is a canvas chip: it does not blur the canvas", async () =
 });
 
 test("Space on a focused button presses it: it holds no pan", async () => {
-  let saves = 0;
-
-  const counting: Store = {
-    save: () => {
-      saves += 1;
-
-      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
-    },
-  };
-
-  await render(Editor, { wasm, store: counting, filters: FILTERS, refusal });
+  await render(Editor, { wasm, store, filters: FILTERS, refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
 
-  page.getByRole("button", { name: "Speichern" }).element().focus();
+  page.getByRole("button", { name: "Ansichten" }).element().focus();
   await userEvent.keyboard(" ");
 
-  await expect.poll(() => saves).toBe(1);
+  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
 });
 
 test("Enter on a focused button presses it, where Roof from lines would take Enter", async () => {
-  let saves = 0;
-
-  const counting: Store = {
-    save: () => {
-      saves += 1;
-
-      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
-    },
-  };
-
   const drawing = [
     { name: "dach", pickable: ["part"], modes: ["select", "roofFromLines"] },
   ] as const;
 
-  await render(Editor, { wasm, store: counting, filters: drawing, refusal });
+  await render(Editor, { wasm, store, filters: drawing, refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
 
-  page.getByRole("button", { name: "Speichern" }).element().focus();
+  page.getByRole("button", { name: "Ansichten" }).element().focus();
   await userEvent.keyboard("{Enter}");
 
-  await expect.poll(() => saves).toBe(1);
+  await expect.element(page.getByRole("menuitem", { name: "Norden" })).toBeVisible();
 });
 
 test("side by side, the Plan and the 3D camera are two canvases and the switch is gone", async () => {

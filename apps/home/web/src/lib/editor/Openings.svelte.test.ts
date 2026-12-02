@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -70,7 +70,7 @@ afterEach(async () => {
 test("the Buildings level adds an opening, picked at once, and lists it under its building", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
 
   await expect.element(adds().getByRole("button", { name: "Garagentor" })).toBeVisible();
   await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
@@ -89,7 +89,7 @@ test("the Buildings level adds an opening, picked at once, and lists it under it
 test("an opening's width typed is taken, and a door's sill is refused with its reason", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
   await typed("Breite", "1,2");
 
@@ -119,7 +119,7 @@ test('on a phone "+" offers the openings; one chosen is added and the sheet clos
 test("Ctrl+C and Ctrl+V stay a text field's while it has the focus, and off it add a copy (#946)", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
   await userEvent.click(field("Breite"));
   await userEvent.keyboard("{Control>}c{/Control}{Control>}v{/Control}");
@@ -137,7 +137,7 @@ test("Ctrl+C and Ctrl+V stay a text field's while it has the focus, and off it a
 test("a glass opening's night light is chosen from Automatisch, Leuchtet and Dunkel; a garage door offers none (#946)", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  await chooseLevel("Gebäude");
   await userEvent.click(adds().getByRole("button", { name: "Haustür" }));
 
   const light = page.getByRole("group", { name: "Nachtlicht" });

@@ -7,7 +7,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { documentFrom } from "./document.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { TYPED } from "./modules.harness.ts";
@@ -58,7 +58,7 @@ const grip = () => page.getByRole("button", { name: "Inspektor aufziehen" });
 test("on a phone a rack field's inspector level opens in the pulled-up sheet with its recipe", async () => {
   await opened(racked());
   await userEvent.click(grip());
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Aufständerung 1" }));
 
   await expect

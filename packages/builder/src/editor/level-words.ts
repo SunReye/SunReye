@@ -1,4 +1,4 @@
-// The inspector's drill-in levels by their names and icons (ADR 35 *Layout*, #928, #941).
+// The levels by their names and icons (ADR 35 *Layout*, #928, #941).
 import type { Component } from "svelte";
 import Cable from "@lucide/svelte/icons/cable";
 import ChartColumnDecreasing from "@lucide/svelte/icons/chart-column-decreasing";
@@ -9,13 +9,13 @@ import Trees from "@lucide/svelte/icons/trees";
 import { m } from "../paraglide/messages.js";
 import type { Level } from "./surfaces.ts";
 
-/** The levels in the order the inspector lists them. */
+/** The levels in working order, as the level switcher shows them (ADR 35 *Layout*). */
 export const LEVELS = [
   ["buildings", m.editor_level_buildings],
   ["surroundings", m.editor_level_surroundings],
-  ["equipment", m.editor_level_equipment],
   ["modules", m.editor_level_modules],
   ["strings", m.editor_level_strings],
+  ["equipment", m.editor_level_equipment],
   ["ertrag", m.editor_level_ertrag],
 ] as const satisfies readonly (readonly [Level, () => string])[];
 

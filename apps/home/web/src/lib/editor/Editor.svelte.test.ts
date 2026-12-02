@@ -224,9 +224,7 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
 
   await userEvent.keyboard("b");
 
-  await expect
-    .element(page.getByRole("button", { name: "Rechteck" }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(page.getByRole("radio", { name: "Rechteck" })).toBeChecked();
 
   // Two corners on the ground in front of the house.
   await press("mouse", [onCanvas(0.3, 0.8)]);
@@ -246,7 +244,7 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
   // The frame draws every mesh of the stored house and the new one: more than the first did.
   expect(both.meshes).toBeGreaterThan(one.meshes / one.frames);
 
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   expect(store.kept).toHaveLength(1);
@@ -281,7 +279,7 @@ test("a right click on the house opens the menu beside it, and Delete there remo
   await expect.element(page.getByRole("status")).toBeVisible();
   drawn();
 
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   expect(store.kept).toEqual(['{"version":1,"nextId":12,"scene":{"buildings":[]}}']);
 });

@@ -568,5 +568,9 @@
   "editor_aerial": "Aerial image",
   "editor_aerial_here": "My house is here",
   "editor_aerial_placing": "Click your house on the aerial image",
-  "editor_aerial_cancel": "Cancel"
+  "editor_aerial_cancel": "Cancel",
+  "editor_levels": "Levels",
+  "editor_saved": "Saved",
+  "editor_save_options": "Save options",
+  "editor_document": "Document"
 }

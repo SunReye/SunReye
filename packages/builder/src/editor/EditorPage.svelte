@@ -1,5 +1,5 @@
 <!--
-  One page of the inspector under its header (#928, #941): the root's levels, a level's objects
+  One page of the inspector under its header (#928, #941): a level's objects
   with the Buildings level's ready roofs and openings, or the selection's exact numbers with the
   ready dormers for one sloped roof face, the openings and the balcony for a building, a part or
   what stands on its walls, and a roof chimney for a roof face or a roof item where the filter
@@ -11,7 +11,6 @@
   import type { Action, Entry, View } from "./editor.ts";
   import EditorAdds from "./EditorAdds.svelte";
   import EditorGround from "./EditorGround.svelte";
-  import EditorLevels from "./EditorLevels.svelte";
   import EditorLevel from "./EditorLevel.svelte";
   import EditorReady from "./EditorReady.svelte";
   import EditorInspected from "./EditorInspected.svelte";
@@ -21,7 +20,6 @@
   let {
     view,
     current,
-    drillable,
     onact,
     onenter,
     onselect,
@@ -30,7 +28,6 @@
     view: View;
     /** It is the page in place, not one sliding away. */
     current: boolean;
-    drillable: boolean;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     onselect: (id: Id) => void;
@@ -64,8 +61,6 @@
     <EditorInspected {view} {onact} {onenter} />
   {:else if view.level !== undefined}
     <EditorLevel {view} {onact} {onenter} {onselect} />
-  {:else if drillable}
-    <EditorLevels {onact} />
   {/if}
   {#if dormers}
     <EditorReady kind="dormer" {onact} />

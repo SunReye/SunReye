@@ -8,13 +8,12 @@ import type { Handle } from "../../../../../../packages/builder/src/editor/gizmo
 import { bench, clickAt, key, named, saved } from "./editor.harness.ts";
 import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 
-test("in Select each level puts its filter in force; the root and an empty scene's first open are Dach", () => {
+test("in Select each level puts its filter in force; an empty scene opens on Buildings, in Dach", () => {
   const { editor, calls } = bench();
 
   calls.length = 0;
 
-  expect(editor.view).toMatchObject({ filter: "dach", mode: "select" });
-  expect(editor.view.level).toBeUndefined();
+  expect(editor.view).toMatchObject({ filter: "dach", mode: "select", level: "buildings" });
 
   for (const [level, filter] of [
     ["modules", "module"],
@@ -28,11 +27,6 @@ test("in Select each level puts its filter in force; the root and an empty scene
     expect(editor.view).toMatchObject({ level, filter });
   }
 
-  editor.act("level.modules");
-  editor.act("root");
-
-  expect(editor.view.level).toBeUndefined();
-  expect(editor.view.filter).toBe("dach");
   // A level's list reads the elements; nothing is edited.
   expect(named(calls).filter((name) => name !== "elements")).toEqual([]);
 });
@@ -154,7 +148,7 @@ test("in Select a value the engine refuses changes nothing and says why", () => 
   expect(editor.view.unsaved).toBe(false);
 });
 
-test("in Select the inspector's Back drills out one step at a time: the object, then the level", () => {
+test("in Select the inspector's Back drills out of the object to its level's list, where it ends", () => {
   const { editor } = bench(twoHouses());
 
   editor.act("level.modules");
@@ -167,7 +161,7 @@ test("in Select the inspector's Back drills out one step at a time: the object, 
 
   editor.act("back");
 
-  expect(editor.view.level).toBeUndefined();
-  // At the root there is nothing to go back to.
-  expect(editor.view.filter).toBe("dach");
+  // The inspector has no root: nothing is left to go back to.
+  expect(editor.view).toMatchObject({ level: "buildings", filter: "dach" });
+  expect(editor.view.selection).toEqual([]);
 });

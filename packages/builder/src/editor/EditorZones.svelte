@@ -41,16 +41,18 @@
   /** Clear of the views' button at the top right: the 3D/2D switch and the menu, on a phone the
    * row under them. */
   const across = $derived.by(() => {
-    if (layout.phone) return { top: "64px", right: "12px" };
+    if (layout.phone) return { top: "116px", left: "12px", right: "12px" };
 
-    return { top: "12px", right: both ? "calc(50% + 68px)" : "13rem" };
+    // Under the level switcher and the document's controls, right of the rail (#1019).
+    return { top: "64px", left: "4.5rem", right: both ? "calc(50% + 68px)" : "13rem" };
   });
 </script>
 
 {#if view.time !== undefined}
   <div
-    class="pointer-events-none absolute left-3 z-10 flex *:pointer-events-auto"
+    class="pointer-events-none absolute z-10 flex *:pointer-events-auto"
     style:top={across.top}
+    style:left={across.left}
     style:right={across.right}
   >
     <EditorTime time={view.time} {ontime} />

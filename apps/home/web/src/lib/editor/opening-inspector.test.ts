@@ -50,12 +50,6 @@ test("in Select an opening's row clicked selects it, and the inspector is titled
 
   expect(editor.view.selection).toEqual([14]);
   expect(titlesOf(editor.view).title).toBe("Haustür 1");
-
-  // Outside its level's list it is named by its kind.
-  editor.act("root");
-  clickAt(editor, ON_PANE);
-
-  expect(titlesOf(editor.view).title).toBe("Fenster");
 });
 
 test("in Select an opening shows its width, height and sill to type into", () => {
