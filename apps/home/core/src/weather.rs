@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::ops::{ControlFlow, Range};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::OptionalExtension;
@@ -93,6 +94,33 @@ pub trait Archive: Sync {
         from: jiff::civil::Date,
         to: jiff::civil::Date,
     ) -> impl Future<Output = Result<Vec<Slot>, Error>> + Send;
+
+    /// The UTC year `year` at `location`, for a typical year (ADR 17): hourly means, each stamped
+    /// at its hour's middle; an hour the source lacks is absent.
+    fn year(
+        &self,
+        location: Location,
+        year: i16,
+    ) -> impl Future<Output = Result<Vec<sunreye_pv::Weather>, Error>> + Send;
+}
+
+impl<T: Archive + Send> Archive for Arc<T> {
+    fn fetch(
+        &self,
+        location: Location,
+        from: jiff::civil::Date,
+        to: jiff::civil::Date,
+    ) -> impl Future<Output = Result<Vec<Slot>, Error>> + Send {
+        T::fetch(self, location, from, to)
+    }
+
+    fn year(
+        &self,
+        location: Location,
+        year: i16,
+    ) -> impl Future<Output = Result<Vec<sunreye_pv::Weather>, Error>> + Send {
+        T::year(self, location, year)
+    }
 }
 
 #[derive(Debug)]

@@ -34,6 +34,7 @@ use crate::spot::SpotZone;
 use crate::storage::{Problem, Storage};
 use crate::tariff::Tariffs;
 use crate::topology::Topologies;
+use crate::typical_year::TypicalYears;
 use crate::views::Views;
 use crate::weather;
 
@@ -71,6 +72,7 @@ mod statistics;
 mod tariff;
 mod tokens;
 mod topology;
+mod typical_year;
 mod viewers;
 mod views;
 mod zone;
@@ -124,6 +126,8 @@ struct Core {
     /// The layout module the API serves: strings and types are set through it, as no route
     /// takes them until the engine's document holds the wiring (#910).
     layouts: Layouts,
+    /// The typical years the API serves: made through it, as only the core's task makes them.
+    typical: TypicalYears,
     router: Router,
 }
 
@@ -157,7 +161,6 @@ impl Core {
         if seeded {
             seed_admin(&storage).await;
         }
-        let auth = Auth::open(storage.database(), ingress).await.unwrap();
         let (problems, watched) = watch::channel(Vec::new());
         let clock = Arc::new(Mutex::new(None));
         let set = Arc::clone(&clock);
@@ -166,9 +169,9 @@ impl Core {
             .await
             .unwrap();
         let layouts = Layouts::new(storage.database(), deye());
-        let logs = Logs::default();
+        let (logs, typical) = (Logs::default(), TypicalYears::open(storage.database()));
         let api = Api {
-            auth,
+            auth: Auth::open(storage.database(), ingress).await.unwrap(),
             live: Live::spawn(&bus),
             problems: watched,
             history: storage.reader(),
@@ -178,6 +181,7 @@ impl Core {
             devices: devices(&storage, &profiles, &bus).await.scanning(scanner),
             changes: Changes::new(storage.database()),
             location: PlantLocation::open(storage.database()).await.unwrap(),
+            typical: typical.clone(),
             spot: SpotZone::open(storage.database()).await.unwrap(),
             imports: imports(path.parent().unwrap(), &storage, &bus, &profiles),
             backups: backups(path.parent().unwrap(), &storage),
@@ -198,6 +202,7 @@ impl Core {
             logs,
             clock,
             layouts,
+            typical,
             storage,
         }
     }
@@ -268,7 +273,7 @@ fn enforce_contract(router: Router, document: Arc<serde_json::Value>) -> Router 
 }
 
 async fn json(response: Response<Body>) -> serde_json::Value {
-    let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+    let body = axum::body::to_bytes(response.into_body(), 1 << 23)
         .await
         .unwrap();
     serde_json::from_slice(&body).unwrap()
@@ -303,6 +308,7 @@ async fn a_route_missing_from_the_openapi_document_fails_the_contract_test() {
         devices: devices(&storage, &profiles, &Bus::default()).await,
         changes: Changes::new(storage.database()),
         location: PlantLocation::open(storage.database()).await.unwrap(),
+        typical: TypicalYears::open(storage.database()),
         spot: SpotZone::open(storage.database()).await.unwrap(),
         imports: imports(dir.path(), &storage, &Bus::default(), &profiles),
         backups: backups(dir.path(), &storage),

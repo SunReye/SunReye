@@ -23,6 +23,7 @@ use crate::spot::SpotZone;
 use crate::storage::{self, Reader, Retention, Zones};
 use crate::tariff::Tariffs;
 use crate::topology::Topologies;
+use crate::typical_year::TypicalYears;
 use crate::views::Views;
 
 macro_rules! from_api {
@@ -101,6 +102,10 @@ from_api!((Views, Clock), |api| (
 from_api!((PlantLocation, Clock), |api| (
     api.location.clone(),
     Clock::clone(&api.clock)
+));
+from_api!((PlantLocation, TypicalYears), |api| (
+    api.location.clone(),
+    api.typical.clone()
 ));
 from_api!((SpotZone, Clock), |api| (
     api.spot.clone(),

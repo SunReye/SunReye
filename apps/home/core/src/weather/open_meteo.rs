@@ -56,15 +56,8 @@ impl Archive for OpenMeteoArchive {
             .map_err(|e| Error::Fetch(e.to_string()))??;
         parse_archive(&body)
     }
-}
 
-impl OpenMeteoArchive {
-    /// The UTC year `year` at `location`, rounded, for a typical year (ADR 17): hourly means, each
-    /// stamped at its hour's middle.
-    ///
-    /// # Errors
-    /// The archive could not be reached, refused, or did not answer with a year.
-    pub async fn year(&self, location: Location, year: i16) -> Result<Vec<Weather>, Error> {
+    async fn year(&self, location: Location, year: i16) -> Result<Vec<Weather>, Error> {
         let url = year_url(location.rounded(), year);
         let body = tokio::task::spawn_blocking(move || get(&url))
             .await
