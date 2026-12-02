@@ -428,6 +428,14 @@ _Avoid_: Stage, workspace, layer
 The editor's objects grouped by the work done on them, each with its filter and its list: in Home Gebäude, Umgebung, Module, Strings, Geräte and Ertrag. A click on an object changes to its level.
 _Avoid_: Tab, stage, submenu
 
+**Roof chooser**:
+The choice of a building's roof shape by word and picture, beside a building just drawn and on its page.
+_Avoid_: Roof picker, ready-roof list
+
+**Reshape**:
+Making a generated building again with another roof shape or a turned ridge, over the same rectangle.
+_Avoid_: Reroof, convert
+
 **Level switcher**:
 The control over the canvas that names the levels and changes between them.
 _Avoid_: Tabs, workspace switcher

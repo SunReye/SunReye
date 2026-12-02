@@ -359,6 +359,11 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - *Left out:* a command palette, a sheet that resizes or folds away, keys for the levels.
 - *Considered and rejected:* an outline of the whole scene on the left with the properties on the right, which needs two sheets on a phone and takes the most width; SunReye Plan's frame of level tabs over a captioned ribbon, about 130 px of height for captions a homeowner reads once.
 
+**(amended 2026-12-02, the owner's second round on #967: drawing a building)**
+- *The roof chooser* names a building's roof shape by word and picture: Satteldach, Walmdach, Pultdach, Flachdach, Zeltdach, and the other ready roofs behind "Weitere Dachformen". It stands first on a building's page, with Traufhöhe, Dachneigung and "First drehen" under it, and as a chip beside a building just drawn, gone at the next click elsewhere. The building changes as a shape is picked. A building without generator arguments shows its shape as "Frei" and no chooser.
+- *"Fertiges Dach hinzufügen" goes,* from the list, the menu and the phone: a building is drawn and its shape chosen. The templates stay the empty scene's start without drawing, and their hint holds: size and roof are changed after.
+- *An empty scene with an aerial image* says "Umriss des Hauses nachzeichnen" beside the templates.
+
 ## Open
 
 - **Which correction the Strings group shows** (#1003, owner). It shows the cell of the plant's present hour, so at night every input reads "× 1,00", an unlearned cell's; the month's daylight mean, or the slider's instant, would read otherwise.

@@ -377,6 +377,19 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
 - *The next step is offered.* A roof face with no module offers Fill face, and one holding modules in no string offers auto-stringing, each in a chip over the canvas and in the inspector.
 - *Considered and rejected:* a second click on one place that goes deeper, as a state hidden between gestures; the transforms as a row of icons at the menu's head, which leaves no room for a key or a reason; an empty string made first and filled after.
 
+**(amended 2026-12-02, the owner's second round on #967: drawing a building)** The owner could not tell how a roof is drawn: four tools disagreed, a rectangle's flat roof could never be pitched, and a gable roof from lines took a traced ridge and some sixteen inputs.
+- *One drawing mode on the rail,* "Gebäude zeichnen" (B), in place of Rectangle, Line and Roof from lines there. Three clicks: two set a wall, in any direction; the third sets the depth. As the third lands the building stands, walls and roof, one undo step, selected. Its first wall is its eave side.
+- *Its roof* is a Satteldach at 3 m eaves and 35°, changed at once or later by the roof chooser (ADR 35), which sends Reshape (ADR 30).
+- *Lengths.* Each step shows its length beside the pointer, in the value box: a typed length is exact, Tab changes field, as in Move.
+- *Snapping* is the mode's as any drawing tool's, and to the edges of the aerial image's buildings where a site is loaded (ADR 33).
+- *The status line* says what each step waits for: "Erste Ecke setzen", "Wand ziehen", "Tiefe setzen". Line, Roof from lines and Fence say theirs too.
+- *Esc* takes back one click at a time, then leaves the mode.
+- *Against a building.* A rectangle drawn with a wall on another building's wall asks "Zum Haus hinzufügen?": yes makes it a part of that building, no a building of its own, as a garage is.
+- *On a roof face* the mode draws a part standing on it, a dormer, and the chooser offers the dormers.
+- *Line and Roof from lines* leave the rail and stay in the ground's menu as "Freies Dach zeichnen", for roofs no rectangle makes. An unclosed chain stays as a drawing when the tool is left, to be continued from its last point; Delete takes it out.
+- *Corrected.* A closed outline whose lines are all eaves is made a Pultdach rising from the first of them, not a hipped roof as *Roof from lines* above says: hips are traced.
+- *Considered and rejected:* a rectangle by two clicks, which stands square to north only; named roofs on any outline in the first version, which waits for a generator (ADR 30).
+
 ## Open
 
 - **Reference laptop** (owner). The machine the browser's drag frame is judged on.

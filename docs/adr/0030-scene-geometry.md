@@ -1,6 +1,6 @@
 # 30. Scene geometry
 
-Status: accepted (2026-11-26), amended (2026-11-27 to 2026-11-29)
+Status: accepted (2026-11-26), amended (2026-11-27 to 2026-12-02)
 
 ## Context
 
@@ -205,6 +205,12 @@ Other features wait.
 - *The ground* is a grid of heights the host hands the engine, never saved. A part standing on the ground stands at the lowest ground under its wall line, and its walls reach the ground at every corner. *Heights from the standing* holds unchanged.
 - *A neighbour's mark* makes a building one of the plant's own neighbours: it shades, takes every edit and holds no modules. A marked building may carry the source id it replaces. Marking a building that holds module fields, and adding a module field to a marked one, are refused naming the fields. Removing the mark makes it a building of the plant.
 - *Stored.* The mark, a building's source id and the scene's lists of hidden and deleted source ids are in the document, under a new format version.
+
+**(amended 2026-12-02, the owner's second round on #967: drawing a building)** A roof's shape is chosen, and chosen again.
+- *Reshape* is a new operation: a building that keeps its generator arguments is made again with another ready roof, or with its ridge turned a quarter, over the same rectangle. Its outline, eave height, name, colours and the items on its walls stay; an item on a wall that goes needs a new place; a module on a face that goes is removed in the same undo step, and the answer says how many. A building without generator arguments is refused.
+- *A turned ridge* is the generator's own argument, not a Rotate with its sides swapped: the rectangle stays where it is.
+- *The pitch makes the top.* A ready roof placed by a pitch has its top worked out from its width and that pitch, so 35° is 35°; the fixed 7 m top made 45° on the usual house. A pitch typed for a generated building of one pitch sets its top and keeps its arguments; a pitch typed on one face of it still drops them, as before.
+- *Free outlines wait.* A named roof on an outline that is no rectangle needs a generator the engine has not. Until it has, such a roof is traced with Roof from lines.
 
 ## Considered options
 
