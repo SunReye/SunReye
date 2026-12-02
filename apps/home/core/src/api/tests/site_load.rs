@@ -90,6 +90,13 @@ async fn opting_in_loads_the_image_as_a_job_and_serves_it_to_every_role() {
     );
     assert_eq!(frame["corners"].as_array().unwrap().len(), 4);
     assert!(frame["credit"].as_str().unwrap().contains("HVBG"));
+    assert_eq!(
+        (&frame["licence"], &frame["licenceUrl"]),
+        (
+            &json!("Datenlizenz Deutschland – Zero – Version 2.0"),
+            &json!("https://www.govdata.de/dl-de/zero-2-0")
+        )
+    );
     // A viewer never reads the opt-in.
     let (status, _) = core.ask(&viewer, get("/api/v1/site")).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
@@ -304,4 +311,139 @@ async fn re_centring_needs_an_opt_in_and_an_admin() {
     );
     assert_eq!(forbidden, StatusCode::FORBIDDEN);
     assert_eq!(core.fetched.urls().len(), 0);
+}
+
+fn reload() -> axum::http::Request<axum::body::Body> {
+    send("POST", "/api/v1/site/reload", &json!({}))
+}
+
+#[tokio::test]
+async fn reloading_fetches_the_same_square_again_and_replaces_the_image_when_it_succeeds() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    core.opt_in(&admin, &place()).await;
+    let first = core.site_state(&admin).await["loadedAt"].clone();
+    core.set_clock(std::time::UNIX_EPOCH + std::time::Duration::from_hours(498_408));
+
+    let (status, site) = core.ask(&admin, reload()).await;
+    core.site.finished().await;
+
+    assert_eq!(status, StatusCode::OK, "{site}");
+    assert_eq!(site["load"]["state"], json!("running"));
+    let urls = core.fetched.urls();
+    assert_eq!(urls.len(), 2);
+    assert_eq!(urls[0], urls[1]);
+    let after = core.site_state(&admin).await;
+    assert_eq!(after["load"], json!({ "state": "idle" }));
+    assert_ne!(after["loadedAt"], first, "{after}");
+    // The position was not written again: the change log holds the opt-in's one entry.
+    let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
+    let entries = log["changes"].as_array().unwrap();
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|entry| entry["subject"] == json!("location"))
+            .count(),
+        1,
+        "{log}"
+    );
+}
+
+#[tokio::test]
+async fn a_reload_that_fails_keeps_the_stored_image_and_says_why() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    core.opt_in(&admin, &place()).await;
+    let before = core.site_state(&admin).await["loadedAt"].clone();
+    let (_, frame) = core.ask(&admin, get("/api/v1/site/aerial/frame")).await;
+    core.set_clock(std::time::UNIX_EPOCH + std::time::Duration::from_hours(498_408));
+    core.fetched.answer(Err("offline".to_owned()));
+
+    core.ask(&admin, reload()).await;
+    core.site.finished().await;
+
+    let site = core.site_state(&admin).await;
+    assert_eq!(site["optedIn"], json!(true));
+    assert_eq!(
+        site["load"],
+        json!({ "state": "failed", "reason": "network" })
+    );
+    assert_eq!(site["loadedAt"], before);
+    let (status, after) = core.ask(&admin, get("/api/v1/site/aerial/frame")).await;
+    assert_eq!((status, after), (StatusCode::OK, frame));
+    let (_, location) = core.ask(&admin, get("/api/v1/location")).await;
+    assert_eq!(location, place());
+}
+
+#[tokio::test]
+async fn only_an_opted_in_admin_reloads_and_never_while_a_load_runs() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    core.viewer(&admin, "grandma", "sunny days").await;
+    let viewer = core.sign_in(login("grandma", "sunny days")).await;
+
+    let (status, refused) = core.ask(&admin, reload()).await;
+    let (forbidden, _) = core.ask(&viewer, reload()).await;
+
+    assert_eq!(
+        (status, &refused["code"]),
+        (StatusCode::CONFLICT, &json!("site.not-opted-in"))
+    );
+    assert_eq!(forbidden, StatusCode::FORBIDDEN);
+    assert_eq!(core.fetched.urls().len(), 0);
+
+    let release = core.fetched.hold();
+    core.ask(&admin, send("PUT", "/api/v1/site", &place()))
+        .await;
+    let (busy, body) = core.ask(&admin, reload()).await;
+    release.send(()).unwrap();
+    core.site.finished().await;
+
+    assert_eq!(
+        (busy, &body["code"]),
+        (StatusCode::CONFLICT, &json!("site.busy"))
+    );
+}
+
+#[tokio::test]
+async fn a_backup_leaves_the_site_folder_out_and_a_restored_home_shows_its_site_as_not_loaded() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    core.opt_in(&admin, &place()).await;
+    let (status, _) = core
+        .ask(
+            &admin,
+            send("POST", "/api/v1/backups", &json!({ "name": "site.tar" })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let file = dir.path().join("share").join("site.tar");
+    let bytes = std::fs::read(&file).unwrap();
+    let marker = SCHLOSSPLATZ.get(1000..1032).unwrap();
+    assert!(!bytes.windows(marker.len()).any(|window| window == marker));
+    assert!(!bytes.windows(11).any(|window| window == b"aerial.json"));
+    // A Home restored over a data directory that holds fetched files shows none of them.
+    let restored = dir.path().join("restored");
+    std::fs::create_dir_all(restored.join("site")).unwrap();
+    std::fs::write(restored.join("site").join("aerial-1.jpg"), SCHLOSSPLATZ).unwrap();
+
+    crate::backup::restore(&file, &restored).unwrap();
+
+    assert!(!restored.join("site").exists());
+    let core = Core::open(&restored.join(STORE)).await;
+    let admin = core
+        .sign_in(super::post("/api/v1/login", "correct horse"))
+        .await;
+    let site = core.site_state(&admin).await;
+    assert_eq!(site["optedIn"], json!(true));
+    assert_eq!(site["load"], json!({ "state": "idle" }));
+    assert!(site.get("loadedAt").is_none(), "{site}");
+    let (status, _) = core.ask(&admin, get("/api/v1/site/aerial/frame")).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(core.fetched.urls(), Vec::<String>::new());
+    // The load is offered again, and fetches on the admin's word alone.
+    core.ask(&admin, reload()).await;
+    core.site.finished().await;
+    assert_eq!(core.fetched.urls().len(), 1);
+    assert!(core.site_state(&admin).await.get("loadedAt").is_some());
 }

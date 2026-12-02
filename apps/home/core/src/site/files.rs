@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use sunreye_site::AerialImage;
+use sunreye_site::{AerialImage, Service};
 use utoipa::ToSchema;
 
 /// What the folder keeps about the stored image, beside its file.
@@ -17,6 +17,8 @@ pub struct Meta {
     pub height: u32,
     pub corners: [[f64; 2]; 4],
     pub credit: String,
+    pub licence: String,
+    pub licence_url: String,
     /// When it was fetched, Unix seconds.
     pub loaded: u64,
     /// The image's file under the folder: one per load, so a new one never replaces a file a
@@ -35,6 +37,9 @@ pub struct AerialFrame {
     pub corners: [[f64; 2]; 4],
     /// The credit line of the image's source, from the region list.
     pub credit: String,
+    /// The licence's name and where it is published, from the region list.
+    pub licence: String,
+    pub licence_url: String,
 }
 
 impl From<Meta> for AerialFrame {
@@ -44,6 +49,8 @@ impl From<Meta> for AerialFrame {
             height: meta.height,
             corners: meta.corners,
             credit: meta.credit,
+            licence: meta.licence,
+            licence_url: meta.licence_url,
         }
     }
 }
@@ -88,7 +95,7 @@ impl Files {
     pub fn store(
         &self,
         image: &AerialImage,
-        credit: &str,
+        source: &Service,
         at: SystemTime,
         cancelled: impl FnOnce() -> bool,
     ) -> std::io::Result<bool> {
@@ -105,7 +112,9 @@ impl Files {
             width: image.width,
             height: image.height,
             corners: image.corners,
-            credit: credit.to_owned(),
+            credit: source.credit.to_owned(),
+            licence: source.licence.to_owned(),
+            licence_url: source.licence_url.to_owned(),
             loaded,
             file: file.clone(),
         };

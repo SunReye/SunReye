@@ -1,9 +1,15 @@
-<!-- Settings › About SunReye: credits whose licences ask to be shown, CC BY 4.0's title, author, source, licence and changes. The spot prices' credit also stays beside them (ADR 12). -->
+<!-- Settings › About SunReye: credits whose licences ask to be shown, CC BY 4.0's title, author, source, licence and changes. The spot prices' credit also stays beside them (ADR 12). The site data loaded is credited from the core's frame, none while none is loaded (ADR 26, 33); the region outline Home ships is credited always. -->
 <script lang="ts">
+  import type { Core } from "../api/core.ts";
   import DrillCard from "../components/drill-in/drill-card.svelte";
   import * as Item from "@sunreye/ui/item";
   import { m } from "../paraglide/messages.js";
   import SpotAttribution from "../SpotAttribution.svelte";
+
+  let { core }: { core: Core } = $props();
+
+  /** The credit of the site data loaded (ADR 33): none while none is, which the core says. */
+  const loaded = $derived(core.aerialFrame());
 </script>
 
 <section aria-labelledby="about-credits" class="flex flex-col">
@@ -30,6 +36,28 @@
           <SpotAttribution
             class="text-left text-sm leading-normal font-normal text-muted-foreground [&_a]:underline [&_a]:underline-offset-2"
           />
+        </Item.Content>
+      </Item.Root>
+      {#await loaded then frame}
+        {#if !("problem" in frame)}
+          <Item.Root class="rounded-none border-0">
+            <Item.Content>
+              <Item.Title class="text-[15px] font-normal">{m.about_site()}</Item.Title>
+              <Item.Description class="line-clamp-none [&_a]:underline [&_a]:underline-offset-2">
+                {frame.credit}.
+                <a href={frame.licenceUrl}>{frame.licence}</a>.
+              </Item.Description>
+            </Item.Content>
+          </Item.Root>
+        {/if}
+      {/await}
+      <Item.Root class="rounded-none border-0">
+        <Item.Content>
+          <Item.Title class="text-[15px] font-normal">{m.about_outline()}</Item.Title>
+          <Item.Description class="line-clamp-none [&_a]:underline [&_a]:underline-offset-2">
+            {m.about_outline_credit()},
+            <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>.
+          </Item.Description>
         </Item.Content>
       </Item.Root>
     </Item.Group>

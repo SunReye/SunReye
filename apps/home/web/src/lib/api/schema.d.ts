@@ -925,6 +925,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/site/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetches the aerial image again, for the position held: a background job as the first load is,
+         *     and the stored image is replaced only if it succeeds.
+         */
+        post: operations["reload_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/spot-prices": {
         parameters: {
             query?: never;
@@ -1196,6 +1216,9 @@ export interface components {
             credit: string;
             /** Format: int32 */
             height: number;
+            /** @description The licence's name and where it is published, from the region list. */
+            licence: string;
+            licenceUrl: string;
             /** Format: int32 */
             width: number;
         };
@@ -4806,6 +4829,33 @@ export interface operations {
                 "application/json": components["schemas"]["Place"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Site"];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    reload_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

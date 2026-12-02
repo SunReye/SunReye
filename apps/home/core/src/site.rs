@@ -192,14 +192,31 @@ impl SiteContext {
         let load = self.claim().map_err(|_| BUSY)?;
         let previous = self.location.exact();
         self.location.opt_in(position, changed).await?;
+        self.start(load, position, previous, changed);
+        Ok(())
+    }
+
+    /// Fetches the image again for the position held, at `changed`: the same job, and the stored
+    /// image is replaced only if it succeeds. The position is not written again.
+    ///
+    /// # Errors
+    /// The admin has not opted in, or a load runs.
+    pub fn reload(&self, changed: SystemTime) -> Result<(), Refused> {
+        let here = self.request_position().ok_or(NOT_OPTED_IN)?;
+        let load = self.claim().map_err(|_| BUSY)?;
+        self.start(load, here, Some(here), changed);
+        Ok(())
+    }
+
+    /// Runs `load` for `position` as a background job that outlives the request.
+    fn start(&self, load: Load, position: Location, previous: Option<Location>, at: SystemTime) {
         self.progress.send_replace(Progress::Running);
         self.jobs.send_modify(|jobs| *jobs += 1);
         let site = self.clone();
         tokio::spawn(async move {
-            site.run(load, position, previous, changed).await;
+            site.run(load, position, previous, at).await;
             site.jobs.send_modify(|jobs| *jobs -= 1);
         });
-        Ok(())
     }
 
     /// Moves the site to the place `east` and `south` metres from where it is centred, in scene
@@ -265,6 +282,8 @@ impl SiteContext {
             Err(reason) => {
                 tracing::warn!(reason, "the site did not load");
                 let restored = match previous {
+                    // A reload moved nothing: there is nothing to put back.
+                    Some(before) if before == position => Ok(()),
                     Some(before) => self.location.opt_in(before, at).await.map_err(|_| ()),
                     None => self.location.opt_out(at).await.map_err(|_| ()),
                 };
@@ -297,13 +316,13 @@ impl SiteContext {
         }
         let files = self.files.clone();
         let cancel = load.cancel.clone();
-        let credit = region.aerial.credit;
+        let source = region.aerial;
         tokio::task::spawn_blocking(move || {
             let image = request
                 .read(&body)
                 .map_err(sunreye_site::AerialError::code)?;
             files
-                .store(&image, credit, at, || *cancel.borrow())
+                .store(&image, &source, at, || *cancel.borrow())
                 .map(drop)
                 .map_err(|_| "storage")
         })
@@ -316,6 +335,7 @@ impl SiteContext {
         OpenApiRouter::new()
             .routes(routes!(site, opt_in_route, opt_out_route))
             .routes(routes!(recentre_route))
+            .routes(routes!(reload_route))
             .routes(routes!(aerial_image))
             .routes(routes!(aerial_frame))
     }
@@ -449,6 +469,17 @@ async fn recentre_route(
 ) -> Result<Json<Site>, Refused> {
     let Json(place) = body.map_err(|_| BODY)?;
     site.recentre(place.x, place.z, clock()).await?;
+    Ok(Json(site.status().await?))
+}
+
+/// Fetches the aerial image again, for the position held: a background job as the first load is,
+/// and the stored image is replaced only if it succeeds.
+#[utoipa::path(post, path = "/api/v1/site/reload", responses(
+    (status = 200, body = Site),
+    (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
+))]
+async fn reload_route(State((site, clock)): Routed) -> Result<Json<Site>, Refused> {
+    site.reload(clock())?;
     Ok(Json(site.status().await?))
 }
 

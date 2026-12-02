@@ -1158,5 +1158,12 @@
   "site_reason_size": "das Bild hat die falsche Größe",
   "site_reason_blank": "der Dienst hat für diese Position kein Bild",
   "site_reason_storage": "das Bild konnte nicht gespeichert werden",
-  "site_here_failed": "Die Umgebung konnte nicht verschoben werden: {reason}."
+  "site_here_failed": "Die Umgebung konnte nicht verschoben werden: {reason}.",
+  "site_loaded_at": "Zuletzt geladen am {date}.",
+  "site_not_loaded": "Noch nicht geladen.",
+  "site_reload": "Umgebung neu laden",
+  "about_site": "Öffentliche Umgebungsdaten",
+  "about_outline": "Umriss der Region",
+  "about_outline_credit": "© GeoBasis-DE / BKG (2025), vereinfacht",
+  "about_licence_changed": "verändert"
 }
