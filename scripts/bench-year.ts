@@ -102,21 +102,6 @@ function row(name: string, times: readonly number[]): void {
 const samples = (time: (sample: number) => number) =>
   Array.from({ length: SAMPLES }, (_, sample) => time(sample));
 
-/** Runs alternating between `first` and `second` on `engine`, which keeps the table and no
- * unit's year: each run of one follows a run of the other. */
-function alternating(engine: number, first: string, second: string): readonly number[][] {
-  const times: [number[], number[]] = [[], []];
-
-  answered(engine, second);
-
-  for (let sample = 0; sample < SAMPLES; sample += 1) {
-    times[0].push(timed(engine, first));
-    times[1].push(timed(engine, second));
-  }
-
-  return times;
-}
-
 /** `engine`, which answered the clear year, timed after `step` applied, undone and redone in
  * turn, each a minimal edit; then left as it was. */
 function edited(engine: number, step: Step): readonly number[] {
@@ -217,22 +202,19 @@ console.log(`\nThe year's run on the profile's plant, in WASM: ${SAMPLES} sample
 
 console.log(`${"".padEnd(40)}${"median".padStart(12)}${"worst".padStart(12)}`);
 
-if (wanted("year: nothing kept")) {
+// An engine keeps every run's years under that run's hash (#999), so a fresh engine is the only
+// one that keeps none; it traces its table first.
+const cold: readonly (readonly [string, () => number, string])[] = [
+  ["year: nothing kept", opened, clear],
+  ["year: nothing kept, overcast", opened, dull],
+  ["year: nothing kept, no limits", unlimited, clear],
+];
+
+for (const [name, engine, run] of cold.filter(([asked]) => wanted(asked))) {
   row(
-    "year: nothing kept",
-    samples(() => timed(opened(), clear)),
+    name,
+    samples(() => timed(engine(), run)),
   );
-}
-
-if (wanted("year: table kept") || wanted("year: table kept, overcast")) {
-  const [kept = [], overcast = []] = alternating(opened(), clear, dull);
-
-  row("year: table kept", kept);
-  row("year: table kept, overcast", overcast);
-}
-
-if (wanted("year: table kept, no limits")) {
-  row("year: table kept, no limits", alternating(unlimited(), clear, dull)[0] ?? []);
 }
 
 const asked = warmed.filter(([name]) => wanted(name));
