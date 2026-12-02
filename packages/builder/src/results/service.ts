@@ -14,8 +14,10 @@ import type {
   YearResults,
   YearRun,
 } from "@sunreye/scene";
+import { Keeping } from "./keeping.ts";
 import { Pool, type Channel } from "./pool.ts";
 import { Solo } from "./solo.ts";
+import type { Layers } from "./store.ts";
 
 /** Time as the service reads it. */
 export interface Clock {
@@ -53,9 +55,16 @@ export interface Options {
   readonly clock: Clock;
   /** How long edits pause before a year's run, in ms. */
   readonly pause: number;
+  /** Where the Workers' layers are kept between sessions; none keeps nothing (IndexedDB absent). */
+  readonly layers?: Layers;
 }
 
 export type Listener = (state: State) => void;
+
+/** A layer IndexedDB would not read or write: a cache, so the page runs as with nothing kept. */
+function lost(): void {
+  // Nothing to tell: the next year runs whole.
+}
 
 export class Results {
   readonly #options: Options;
@@ -68,11 +77,18 @@ export class Results {
   #text = "";
   #generation = 0;
   #paused: (() => void) | undefined;
+  readonly #keeping: Keeping | undefined;
+  /** What a session before kept, handed to the Workers once they have a scene. */
+  #restored: Promise<void> | undefined;
+  /** Resolves once the layers of the last year that landed are stored. */
+  kept: Promise<void> = Promise.resolve();
 
   constructor(options: Options) {
     this.#options = options;
     this.#pool = new Pool(options.module, options.workers, options.spawn);
     this.#solo = new Solo(options.module, options.spawn());
+    this.#keeping =
+      options.layers && new Keeping(options.layers, this.#pool, Math.min(options.workers, 12));
   }
 
   get state(): State {
@@ -98,6 +114,7 @@ export class Results {
   ): void {
     this.#pool.scene(document, neighbours, limits);
     this.#solo.scene(document, neighbours, limits);
+    this.#restored ??= this.#keeping?.restore(this.#solo).catch(lost);
     this.#edited();
     void this.#powered();
   }
@@ -175,6 +192,7 @@ export class Results {
   }
 
   async #both(run: YearRun, current: () => boolean): Promise<void> {
+    await this.#restored;
     await Promise.all([this.#year(run, current), this.#maps(run, current)]);
 
     if (current()) this.#tell({ running: false });
@@ -193,6 +211,8 @@ export class Results {
     }
 
     const answer = "parts" in ran ? this.#options.merge(ran.parts, run.warranty) : ran;
+
+    if ("parts" in ran && this.#keeping) this.kept = this.#keeping.store().catch(lost);
 
     this.#tell({ year: { answer, stale: false } });
   }
@@ -218,6 +238,8 @@ export class Results {
     const instant = this.#instant;
 
     if (instant === undefined) return;
+
+    await this.#restored;
 
     const generation = this.#generation;
     const powered = await this.#solo.instant(instant);

@@ -2,7 +2,7 @@
 // engine, the same months from run to run, and answers each month as a part the page merges.
 // A newer run stops the one before between months; a stopped run answers nothing.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- a Worker is sent the compiled WASM, which is no readonly type. */
-import type { Neighbour, ProfileLimits, Refused, YearPart } from "@sunreye/scene";
+import type { Kept, Neighbour, ProfileLimits, Refused, YearPart } from "@sunreye/scene";
 import { shares, type Lit } from "./months.ts";
 import type { FromWorker, ToWorker } from "./protocol.ts";
 
@@ -42,6 +42,8 @@ export class Pool {
   #scene: Scene | undefined;
   #runs: (string | undefined)[];
   #running: Running | undefined;
+  /** Each Worker's export asked and not yet answered. */
+  readonly #exports: ((kept: Kept) => void)[] = [];
   #latest = 0;
 
   /** `workers` Workers, each from `spawn`, on the engine's compiled WASM. */
@@ -110,6 +112,27 @@ export class Pool {
     return promise;
   }
 
+  /** What a session before kept, for Worker `k`'s months: sent after the scene. */
+  // fallow-ignore-next-line unused-class-member -- `Keeping` calls it through its private field.
+  keep(k: number, kept: Kept): void {
+    this.#channels[k]?.send({ kind: "keep", kept });
+  }
+
+  /** What each Worker keeps, in their order. */
+  // fallow-ignore-next-line unused-class-member -- `Keeping` calls it through its private field.
+  kept(): Promise<readonly Kept[]> {
+    return Promise.all(
+      this.#channels.map((channel, k) => {
+        const { promise, resolve } = Promise.withResolvers<Kept>();
+
+        this.#exports[k] = resolve;
+        channel.send({ kind: "export" });
+
+        return promise;
+      }),
+    );
+  }
+
   /** Stops the run under way between months: it answers none. */
   cancel(): void {
     this.#latest += 1;
@@ -131,6 +154,10 @@ export class Pool {
     const running = this.#running;
 
     if (message.kind === "done") this.#memory[k] = message.memory;
+
+    if (message.kind === "kept") this.#exports[k]?.(message.kept);
+
+    if (!("generation" in message)) return;
 
     if (running?.generation !== message.generation) return;
 

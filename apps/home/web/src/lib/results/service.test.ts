@@ -15,6 +15,7 @@ import {
   plain,
   results,
   scene,
+  shown,
   until,
 } from "./results.harness.ts";
 
@@ -169,14 +170,9 @@ test("a drag holds every answer, stale, and nothing runs until its step lands", 
 
   applied(engine, { op: "delete", ids: [20] });
   service.editing();
-  const { instant, year, maps, running } = service.state;
-
-  expect([instant?.stale, year?.stale, maps?.stale, running]).toEqual([true, true, true, false]);
-  expect([instant?.answer, year?.answer, maps?.answer]).toEqual([
-    before.instant?.answer,
-    before.year?.answer,
-    before.maps?.answer,
-  ]);
+  expect(shown(service.state, "stale")).toEqual([true, true, true]);
+  expect(shown(service.state, "answer")).toEqual(shown(before, "answer"));
+  expect(service.state.running).toBe(false);
 
   clock.pass(PAUSE);
   expect(service.state.running).toBe(false);

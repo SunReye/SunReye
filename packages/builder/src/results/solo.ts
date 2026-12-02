@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the compiled WASM and the maps' typed arrays. */
 import type {
   Instant,
+  Kept,
   MapRun,
   Maps,
   Neighbour,
@@ -46,6 +47,12 @@ export class Solo {
     limits: Readonly<Record<number, ProfileLimits>>,
   ): void {
     this.#channel.send({ kind: "scene", document, neighbours, limits });
+  }
+
+  /** What a session before kept on this scene: the table, so the instant traces nothing. */
+  // fallow-ignore-next-line unused-class-member -- `Keeping` calls it through its private field.
+  keep(kept: Kept): void {
+    this.#channel.send({ kind: "keep", kept });
   }
 
   /** The plant's results at `instant`; none where a later ask came first. */
@@ -91,6 +98,8 @@ export class Solo {
   }
 
   #heard(message: FromWorker): void {
+    if (!("generation" in message)) return;
+
     for (const [slot, asked] of this.#asked) {
       if (asked.generation !== message.generation) continue;
 

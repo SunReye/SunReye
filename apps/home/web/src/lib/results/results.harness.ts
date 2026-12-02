@@ -17,6 +17,7 @@ import {
   type State,
 } from "../../../../../../packages/builder/src/entries/results.ts";
 import type { Channel } from "../../../../../../packages/builder/src/results/pool.ts";
+import type { Layers, Store } from "../../../../../../packages/builder/src/results/store.ts";
 import type { FromWorker } from "../../../../../../packages/builder/src/results/protocol.ts";
 import { Gate, local } from "./local.harness.ts";
 
@@ -158,6 +159,7 @@ export function results(
   compiled = module,
   tap?: (message: FromWorker) => void,
   spawn: () => Channel = local(gate, tap),
+  layers?: Layers,
 ) {
   const clock = new FakeClock();
 
@@ -165,6 +167,7 @@ export function results(
     module: compiled,
     workers,
     spawn,
+    ...(layers && { layers }),
     merge: (parts, warranty) => engine.mergeYears(parts, warranty),
     clock,
     pause: PAUSE,
@@ -206,3 +209,28 @@ export const scene = (engine: Engine): string => {
 
   return saved;
 };
+
+/** A store over a map, as IndexedDB keeps bytes under keys. */
+export function memoryStore(): Store & { readonly map: Map<string, Uint8Array> } {
+  const map = new Map<string, Uint8Array>();
+
+  return {
+    map,
+    read: (key: string) => Promise.resolve(map.get(key)),
+    write: (key: string, written: Uint8Array) => {
+      map.set(key, written);
+
+      return Promise.resolve();
+    },
+    keys: () => Promise.resolve([...map.keys()]),
+    remove: (key: string) => {
+      map.delete(key);
+
+      return Promise.resolve();
+    },
+  };
+}
+
+/** The instant's, the year's and the maps' `field`, in that order. */
+export const shown = (state: State, field: "answer" | "stale") =>
+  [state.instant, state.year, state.maps].map((answer) => answer?.[field]);

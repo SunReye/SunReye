@@ -54,6 +54,9 @@ class Served {
     else if (message.kind === "run") await this.#year(message);
     else if (message.kind === "instant") await this.#instant(message);
     else if (message.kind === "maps") await this.#maps(message);
+    else if (message.kind === "keep") (await this.#engine()).engine.keep(message.kept);
+    else if (message.kind === "export")
+      this.#port.post({ kind: "kept", kept: (await this.#engine()).engine.kept() });
   }
 
   #open({ module }: Of<"open">): void {
