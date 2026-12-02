@@ -22,6 +22,7 @@ pub mod location;
 pub mod logs;
 pub mod mqtt;
 pub mod plant;
+mod private;
 pub mod profiles;
 pub mod publisher;
 pub mod records;

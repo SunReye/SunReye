@@ -26,5 +26,5 @@
 </script>
 
 {#if site !== undefined && !("problem" in site)}
-  <SiteControl {core} {site} onchange={(next) => (status.site = next)} />
+  <SiteControl {core} {site} ended={status.ended} onchange={(next) => (status.site = next)} />
 {/if}

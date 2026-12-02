@@ -215,14 +215,6 @@ pub struct Boot<P, A, S> {
     pub logs: Logs,
 }
 
-/// Creates `dir` if needed, readable by the core alone (ADR 7): its database holds the connections'
-/// secrets.
-pub(crate) fn private(dir: &std::path::Path) -> std::io::Result<()> {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::create_dir_all(dir)?;
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-}
-
 /// Claims the data directory `dir` for as long as the returned file is open; `None` when a core
 /// already holds it. A restore claims it too, so it never replaces a store in use.
 pub(crate) fn claim(dir: &std::path::Path) -> std::io::Result<Option<std::fs::File>> {
@@ -247,7 +239,7 @@ fn open(
     build: SystemTime,
     bus: &Bus,
 ) -> Result<(std::fs::File, Storage), Error> {
-    private(dir)?;
+    crate::private::dir(dir)?;
     let claim = claim(dir)?.ok_or(Error::Running)?;
     let storage = Storage::open(&dir.join(STORE), build, &plant_zone(), bus)?;
     Ok((claim, storage))

@@ -4,7 +4,11 @@ import { afterEach, beforeEach, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Answer, type Engine, type Id, type Refused } from "@sunreye/scene";
-import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
+import {
+  OPENING,
+  pixelOf,
+  type Vec3,
+} from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { playFrame } from "../motion/clock.harness.ts";
 
@@ -39,6 +43,18 @@ export function onCanvas(across: number, down: number): [number, number] {
     .getBoundingClientRect();
 
   return [left + across * width, top + down * height];
+}
+
+/** Where scene point `point` shows on the page, the canvas seen through `OPENING`. */
+export function onPage(point: Vec3): [number, number] {
+  const { left, top, width, height } = page
+    .getByLabelText("Gebäude-Editor")
+    .element()
+    .getBoundingClientRect();
+
+  const [x = 0, y = 0] = pixelOf(OPENING, { width, height }, point) ?? [];
+
+  return [left + x, top + y];
 }
 
 /** Runs the file's tests on a landscape laptop screen: the inspector a column beside the canvas.

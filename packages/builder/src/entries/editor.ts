@@ -6,7 +6,7 @@ export { default as Editor } from "../editor/Editor.svelte";
 
 export { fetchModule, fetchWasm } from "../editor/wasm.ts";
 
-export { BUILDER_SIZE } from "../editor/size.ts";
+export { BUILDER_SIZE } from "../editor/layout.svelte.ts";
 
 export type { Kept, LayoutVersion, Store, Unkept } from "../editor/session.ts";
 

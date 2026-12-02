@@ -103,7 +103,7 @@ impl Files {
         if cancelled() {
             return Ok(false);
         }
-        crate::startup::private(&self.dir)?;
+        crate::private::dir(&self.dir)?;
         let loaded = at.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         let file = format!("aerial-{loaded}.jpg");
         let old = self.meta().map(|meta| meta.file);

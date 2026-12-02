@@ -107,19 +107,6 @@ fn an_image_of_another_size_than_asked_is_refused() {
 }
 
 #[test]
-fn each_refusal_has_a_stable_code() {
-    let codes = [
-        AerialError::Service,
-        AerialError::Malformed,
-        AerialError::Size,
-        AerialError::Blank,
-    ]
-    .map(AerialError::code);
-
-    assert_eq!(codes, ["service", "malformed", "size", "blank"]);
-}
-
-#[test]
 fn a_place_displaced_by_metres_is_that_many_metres_away() {
     let origin = (50.0826, 8.2416);
 

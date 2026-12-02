@@ -4,12 +4,11 @@
   import DrillCard from "../components/drill-in/drill-card.svelte";
   import * as Item from "@sunreye/ui/item";
   import { m } from "../paraglide/messages.js";
+  import AerialCredit from "./AerialCredit.svelte";
+  import OutlineCredits from "./OutlineCredits.svelte";
   import SpotAttribution from "../SpotAttribution.svelte";
 
   let { core }: { core: Core } = $props();
-
-  /** The credit of the site data loaded (ADR 33): none while none is, which the core says. */
-  const loaded = $derived(core.aerialFrame());
 </script>
 
 <section aria-labelledby="about-credits" class="flex flex-col">
@@ -38,28 +37,8 @@
           />
         </Item.Content>
       </Item.Root>
-      {#await loaded then frame}
-        {#if !("problem" in frame)}
-          <Item.Root class="rounded-none border-0">
-            <Item.Content>
-              <Item.Title class="text-[15px] font-normal">{m.about_site()}</Item.Title>
-              <Item.Description class="line-clamp-none [&_a]:underline [&_a]:underline-offset-2">
-                {frame.credit}.
-                <a href={frame.licenceUrl}>{frame.licence}</a>.
-              </Item.Description>
-            </Item.Content>
-          </Item.Root>
-        {/if}
-      {/await}
-      <Item.Root class="rounded-none border-0">
-        <Item.Content>
-          <Item.Title class="text-[15px] font-normal">{m.about_outline()}</Item.Title>
-          <Item.Description class="line-clamp-none [&_a]:underline [&_a]:underline-offset-2">
-            {m.about_outline_credit()},
-            <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>.
-          </Item.Description>
-        </Item.Content>
-      </Item.Root>
+      <AerialCredit {core} />
+      <OutlineCredits {core} />
     </Item.Group>
   </DrillCard>
 </section>

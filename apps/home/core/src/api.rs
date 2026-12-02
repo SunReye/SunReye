@@ -601,6 +601,9 @@ pub enum Code {
     /// No region has public site services at the position (ADR 33).
     #[serde(rename = "site.no-region")]
     SiteNoRegion,
+    /// The location's position is the site context's while the admin is opted in (ADR 33).
+    #[serde(rename = "site.opted-in")]
+    SiteOptedIn,
     /// A site load runs; one at a time.
     #[serde(rename = "site.busy")]
     SiteBusy,

@@ -368,6 +368,21 @@ pub fn first_inverter(
         .find(|(_, limits)| limits.inputs.is_some())
 }
 
+/// Where a new string goes (ADR 31): the first inverter that lists its inputs, as auto-stringing
+/// takes it, and the lowest of its inputs no string names; none where every input is taken.
+/// Nothing where no inverter lists its inputs.
+pub fn first_free_input(
+    scene: &Scene,
+    profiles: Option<&BTreeMap<u32, Limits>>,
+) -> Option<(u32, Option<u32>)> {
+    let (device, limits) = first_inverter(scene, profiles)?;
+    let count = limits.inputs.map_or(0, |inputs| inputs.len());
+    let taken = inputs_taken(scene, device);
+    let free = (1..=u32::try_from(count).unwrap_or(u32::MAX)).find(|input| !taken.contains(input));
+
+    Some((device, free))
+}
+
 /// The inputs of inverter `device` that strings of `scene` name.
 pub fn inputs_taken(scene: &Scene, device: u32) -> Vec<u32> {
     let own = scene

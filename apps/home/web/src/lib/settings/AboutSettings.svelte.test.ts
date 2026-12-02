@@ -5,35 +5,47 @@ import { connect, type Transport } from "../api/core.ts";
 import AboutSettings from "./AboutSettings.svelte";
 
 const CREDIT =
-  "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20, verändert";
+  "Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), DOP20";
 
 /** The credit line as a text of the page: the licence's link follows it in the same paragraph. */
 const CREDIT_LINE = /Geobasisdaten © Hessische Verwaltung/u;
+
+/** Whose data the region outline is, as the core's region list says. */
+const OUTLINES = [
+  {
+    region: "Hessen",
+    credit: "© GeoBasis-DE / BKG (2025), vereinfacht",
+    licence: "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+    licenceUrl: "https://www.govdata.de/dl-de/by-2-0",
+  },
+];
 
 /** A core that holds a loaded site (its frame), or none (the frame is refused `site.none`). */
 function core(loaded: boolean): Transport {
   return {
     base: "http://core.test/",
-    fetch: () =>
+    fetch: (request) =>
       Promise.resolve(
-        loaded
-          ? Response.json({
-              width: 2500,
-              height: 2500,
-              corners: [
-                [0, 0],
-                [1, 0],
-                [1, 1],
-                [0, 1],
-              ],
-              credit: CREDIT,
-              licence: "Datenlizenz Deutschland – Zero – Version 2.0",
-              licenceUrl: "https://www.govdata.de/dl-de/zero-2-0",
-            })
-          : Response.json(
-              { status: 404, code: "site.none" },
-              { status: 404, headers: { "content-type": "application/problem+json" } },
-            ),
+        request.url.endsWith("/api/v1/site/outlines")
+          ? Response.json(OUTLINES)
+          : loaded
+            ? Response.json({
+                width: 2500,
+                height: 2500,
+                corners: [
+                  [0, 0],
+                  [1, 0],
+                  [1, 1],
+                  [0, 1],
+                ],
+                credit: CREDIT,
+                licence: "Datenlizenz Deutschland – Zero – Version 2.0",
+                licenceUrl: "https://www.govdata.de/dl-de/zero-2-0",
+              })
+            : Response.json(
+                { status: 404, code: "site.none" },
+                { status: 404, headers: { "content-type": "application/problem+json" } },
+              ),
       ),
   };
 }
@@ -99,6 +111,8 @@ test("About credits the region outline Home ships, loaded site or not", async ()
     .element(screen.getByText(/© GeoBasis-DE \/ BKG \(2025\), vereinfacht/u))
     .toBeVisible();
   await expect
-    .element(screen.getByRole("link", { name: "dl-de/by-2-0" }))
+    .element(
+      screen.getByRole("link", { name: "Datenlizenz Deutschland – Namensnennung – Version 2.0" }),
+    )
     .toHaveAttribute("href", "https://www.govdata.de/dl-de/by-2-0");
 });

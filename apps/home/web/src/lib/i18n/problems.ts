@@ -56,6 +56,7 @@ const TEXTS: Readonly<Record<Code, Text>> = {
   "location.none": m.problem_location_none,
   "location.value": m.problem_location_value,
   "site.no-region": m.problem_site_no_region,
+  "site.opted-in": m.problem_site_opted_in,
   "site.busy": m.problem_site_busy,
   "site.not-opted-in": m.problem_site_not_opted_in,
   "site.none": m.problem_site_none,

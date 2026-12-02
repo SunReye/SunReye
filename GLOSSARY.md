@@ -760,6 +760,14 @@ _Avoid_: Output, report, simulation results
 A roof face's yearly irradiation per square metre, sampled over the face and drawn on it, shaded as the year's run shades.
 _Avoid_: Heat map, solar map
 
+**Optimal plane**:
+The tilt and azimuth that take the most open-sky irradiation over the typical year at a location; what every yield on the Ertrag level is read against.
+_Avoid_: Best module, ideal orientation, reference plane
+
+**Plane loss**:
+What a module's plane takes less than the optimal plane under an open sky, as a share. It stands before the loss chain and is none of its losses. German UI: Ausrichtung.
+_Avoid_: Orientation loss (orientation is a module's portrait or landscape), transposition loss
+
 **Cautious yield**:
 The yearly yield exceeded in nine years of ten (P90): the simulated typical year less 1.2816 deviations of past years' irradiation on the planes over the typical year's.
 _Avoid_: Worst case, minimum yield

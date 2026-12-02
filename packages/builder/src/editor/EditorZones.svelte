@@ -2,7 +2,8 @@
   The canvas's zones (ADR 35 *Zones*, #929): the time slider along the top where the view has one
   (#1003), left of the views' button, and on a phone under it; the status line at the lower left,
   and on a phone undo and "+" at the lower right, over them the irradiance map's legend; over them
-  Wire's toolbar while modules are to wire (#960). Over a pulled-up inspector sheet the lower ones
+  Wire's toolbar while modules are to wire (#960), and after a drag its bar naming the string
+  made (#1023). Over a pulled-up inspector sheet the lower ones
   are not drawn, so no two overlays overlap; over a pulled-down one they stand above its peek.
 -->
 <script lang="ts">
@@ -13,6 +14,7 @@
   import EditorPhone from "./EditorPhone.svelte";
   import EditorStatus from "./EditorStatus.svelte";
   import EditorTime from "./EditorTime.svelte";
+  import EditorWired from "./EditorWired.svelte";
   import EditorWiring from "./EditorWiring.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
 
@@ -64,6 +66,7 @@
   >
     <div class="pointer-events-auto max-w-full">
       <EditorWiring {view} {onact} />
+      <EditorWired {view} {onact} />
     </div>
     {#if sighted !== undefined}
       <div class="pointer-events-none max-w-full">

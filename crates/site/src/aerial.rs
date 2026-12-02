@@ -59,19 +59,6 @@ pub enum AerialError {
     Blank,
 }
 
-impl AerialError {
-    /// A stable code, as the core's API names it.
-    #[must_use]
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::Service => "service",
-            Self::Malformed => "malformed",
-            Self::Size => "size",
-            Self::Blank => "blank",
-        }
-    }
-}
-
 impl Region {
     /// The request for the `side` metres square round the position, at the service's resolution.
     #[must_use]
