@@ -8,6 +8,7 @@ import { homeGarage } from "./garage.ts";
 import { invertersOf, plantOf } from "./inverters.ts";
 import { libraryOf, microInvertersOf, optimizersOf } from "./library.ts";
 import { homeStore } from "./store.ts";
+import { ertragOf } from "./typical-year.ts";
 
 /** How long edits pause before a year's run and the maps (ADR 37). */
 const PAUSE = 800;
@@ -42,23 +43,28 @@ async function resultsOf(module: WebAssembly.Module, bytes: Uint8Array<ArrayBuff
 /** The engine's artifact and the stored document of the layout in force; none without one. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the core's client, asked.
 export async function loaded(from: Core) {
-  const [artifact, layout, garage, types, catalogue, devices, capabilities] = await Promise.all([
-    fetchModule(),
-    from.layout(),
-    homeGarage(from),
-    from.moduleTypes(),
-    from.moduleCatalogue(),
-    from.devices(),
-    from.capabilities(),
-  ]);
+  const [artifact, layout, garage, types, catalogue, devices, capabilities, year] =
+    await Promise.all([
+      fetchModule(),
+      from.layout(),
+      homeGarage(from),
+      from.moduleTypes(),
+      from.moduleCatalogue(),
+      from.devices(),
+      from.capabilities(),
+      from.typicalYear(),
+    ]);
 
   const sheets = "problem" in catalogue ? { sheets: [] } : catalogue;
   const listed = "problem" in devices ? [] : devices;
   const supports = "problem" in capabilities ? {} : capabilities.devices;
+  const ertrag = ertragOf(year);
 
   return {
     wasm: artifact.exports,
-    results: await resultsOf(artifact.module, artifact.bytes),
+    // A viewer, refused the typical year, runs no results and asks for no map.
+    results: "viewer" in ertrag ? undefined : await resultsOf(artifact.module, artifact.bytes),
+    ertrag,
     garage,
     library: libraryOf("problem" in types ? [] : types, sheets),
     optimizers: optimizersOf(sheets),

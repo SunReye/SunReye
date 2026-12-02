@@ -15,15 +15,19 @@
   import { m } from "../paraglide/messages.js";
   import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
   import { CLOCK, loaded } from "./loaded.ts";
-  import { asking, type Ertrag } from "./typical-year.ts";
+  import { following, type Ertrag } from "./typical-year.ts";
 
   let { core }: { core: Core } = $props();
 
-  /** The year's run the Ertrag level takes, or why there is none, asked again while it is made. */
+  const opening = loaded(core);
+
+  /** The year's run the Ertrag level and the map take, or why there is none, asked again while
+   * the core makes it. */
   let ertrag = $state.raw<Ertrag>();
 
   $effect(() =>
-    asking(
+    following(
+      async () => (await opening).ertrag,
       () => core.typicalYear(),
       (told) => {
         ertrag = told;
@@ -33,7 +37,7 @@
   );
 </script>
 
-{#await loaded(core)}
+{#await opening}
   <Skeleton class={["rounded-none", BUILDER_SIZE]} role="status" aria-label={m.builder_loading()} />
 {:then { wasm, results, garage, library, optimizers, microInverters, store, stored, inverters, plant }}
   <Editor
@@ -41,6 +45,7 @@
     {results}
     run={ertrag !== undefined && "run" in ertrag ? ertrag.run : undefined}
     note={ertrag !== undefined && "note" in ertrag ? ertrag.note : undefined}
+    mapNote={ertrag !== undefined && "map" in ertrag ? ertrag.map : undefined}
     {store}
     {garage}
     {library}
