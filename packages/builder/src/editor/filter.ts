@@ -113,7 +113,7 @@ const ITSELF: ReadonlySet<string> = new Set([
 ]);
 
 /** Whether a hit of `kind` picks what it struck itself, not a part, a building or a face. */
-const picksItself = (
+export const picksItself = (
   kind: Hit["kind"],
 ): kind is
   | "opening"

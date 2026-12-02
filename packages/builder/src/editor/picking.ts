@@ -12,6 +12,7 @@ import type {
   Reading,
   WallSpot,
 } from "@sunreye/scene";
+import type { Pixel } from "./camera.ts";
 import type { Kind, Mode, Picked } from "./filter.ts";
 import type { Menu, Why } from "./menu.ts";
 
@@ -36,6 +37,14 @@ export interface Inspected {
   readonly name?: string;
 }
 
+/** What a mouse is over where a click would pick another level's object (ADR 31, *Hover*): its
+ * kind and values, for the chip that names it, and where the mouse came onto it. */
+export interface Hovered {
+  readonly kind: Kind;
+  readonly values?: Derived;
+  readonly at: Pixel;
+}
+
 export interface Picking {
   readonly filter: string;
   readonly selection: readonly Id[];
@@ -43,6 +52,8 @@ export interface Picking {
   /** The selection with its values: the inspector drills to it. */
   readonly inspected: readonly Inspected[];
   readonly menu?: Menu;
+  /** Named in a chip: what a click would pick, where it is another level's. */
+  readonly hover?: Hovered;
   /** The filter's modes the selection cannot take, each with why, as the menu says it. */
   readonly unavailable: Readonly<Partial<Record<Mode, Why>>>;
   /** Where the last right click struck a wall, until an edit, an undo or another pick. */

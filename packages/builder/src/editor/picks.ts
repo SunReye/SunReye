@@ -4,20 +4,26 @@
 import type { Answer, Hit, Id, Notice, Ray, Reading, Refused } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
 import { boxed, type Box, type Seen } from "./box.ts";
-import { boxedKind, keptBy, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
+import { Across } from "./across.ts";
+import { keptBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { itemsFor, shownIn, unavailableOf, type Item, type Menu } from "./menu.ts";
 import { Known } from "./known.ts";
+import { Hover } from "./hover.ts";
 import { Made } from "./made.ts";
 import { inspectedOf, outlinedIn, readOf, spotsOf } from "./picking.ts";
 import type { Engines, Inspected, Outline, Picking } from "./picking.ts";
+
+type Lazily<T> = () => readonly T[];
 
 export class Picks {
   readonly #engine: Engines;
   readonly #filters: readonly Filter[];
   #filter: Filter;
   #selection: readonly Picked[] = [];
-  #hovered: Id | undefined;
-  #outline: Outline = { selected: [], hovered: [] };
+  readonly #hover = new Hover();
+  /** Lets a click pick across the host's levels; without them a filter gates every pick. */
+  across = new Across();
+  #selected: Outline["selected"] = [];
   #inspected: readonly Inspected[] = [];
   #reading: Reading | undefined;
   #menu: Menu | undefined;
@@ -62,32 +68,36 @@ export class Picks {
 
     this.#filter = filter;
     this.#spot = undefined;
-    this.#hovered = undefined;
-    this.#outline = { ...this.#outline, hovered: [] };
+    this.#hover.away();
     this.#menu = undefined;
     this.#select(this.#selection.filter(({ kind }) => filter.pickable.includes(kind)));
   }
 
   /** A left click along `ray` selects what it strikes, or `adding` toggles it; answers it. */
   click(ray: Ray, adding: boolean): Picked | undefined {
-    const picked = this.#pick(ray);
+    const picked = this.#pick(ray, adding);
 
-    if (!adding) this.#select(picked === undefined ? [] : [picked]);
-    else if (picked !== undefined) this.#select(this.#toggled(picked));
+    if (!adding) {
+      this.#select(picked === undefined ? [] : [picked]);
+      this.across.land(this.#filter, picked);
+    } else if (picked !== undefined) this.#select(this.#toggled(picked));
 
     return picked;
   }
 
   /** A right click along `ray` at `at`: selects what it is on unless it or its rack field is
    * selected, keeps a wall's spot, and opens the menu of the verbs `modes` offer, then `more`. */
-  menu(ray: Ray, at: Pixel, modes: readonly Mode[], more: readonly Item[] = []): void {
+  menu(ray: Ray, at: Pixel, modes: Lazily<Mode>, more: Lazily<Item>): void {
     const hit = this.#struck(ray);
-    const picked = hit && pickedBy(this.#filter, hit);
+    const picked = hit && this.across.pick(this.#filter, hit, false);
 
-    if (!keptBy(this.#selection, picked, hit)) this.#select(picked === undefined ? [] : [picked]);
+    if (!keptBy(this.#selection, picked, hit)) {
+      this.#select(picked === undefined ? [] : [picked]);
+      this.across.land(this.#filter, picked);
+    }
 
     const { pickable } = this.#filter;
-    const all = [...itemsFor(this.#selection, modes, pickable, this.#known.partless), ...more];
+    const all = [...itemsFor(this.#selection, modes(), pickable, this.#known.partless), ...more()];
     const items = shownIn(this.#filter, all);
     this.#spot = hit;
     this.#menu = items.length > 0 ? { at, items, about: true } : undefined;
@@ -101,25 +111,17 @@ export class Picks {
   }
 
   /** A mouse or pen over `ray`, or gone: what it would pick is outlined faintly. */
-  hover(ray: Ray | undefined): void {
+  hover(ray: Ray | undefined, at: Pixel): void {
     const hit = ray && this.#struck(ray);
-    const id = hit && pickedBy(this.#filter, hit)?.id;
+    const picked = hit && this.across.pick(this.#filter, hit, false);
+    const elsewhere = picked !== undefined && this.across.other(this.#filter, picked) !== undefined;
 
-    if (id === this.#hovered) return;
-
-    const hovered = id === undefined ? [] : [id];
-
-    this.#hovered = id;
-    this.#outline = {
-      ...this.#outline,
-      hovered: outlinedIn(readOf(this.#engine, hovered), hovered),
-    };
-    this.#changed();
+    if (this.#hover.over(this.#engine, picked, elsewhere, at)) this.#changed();
   }
 
   /** A box let go: what is wholly in it is added to the selection. */
   box(box: Box, seen: Seen): void {
-    const kind = boxedKind(this.#filter);
+    const kind = this.across.boxed(this.#filter);
     const ids = kind === undefined ? [] : this.#known.ofKind(kind);
     const kept = this.#selection;
 
@@ -237,10 +239,7 @@ export class Picks {
 
   /** Drops `deleted` from what is hovered and what the inspector shows. */
   #forget(deleted: readonly Id[]): void {
-    if (this.#hovered !== undefined && deleted.includes(this.#hovered)) {
-      this.#hovered = undefined;
-      this.#outline = { ...this.#outline, hovered: [] };
-    }
+    this.#hover.away(deleted);
 
     this.#properties = this.#properties?.filter((id) => !deleted.includes(id));
   }
@@ -252,13 +251,13 @@ export class Picks {
   }
 
   /** What a click along `ray` picks; it forgets the wall spot and closes the menu. */
-  #pick(ray: Ray): Picked | undefined {
+  #pick(ray: Ray, adding: boolean): Picked | undefined {
     const hit = this.#struck(ray);
 
     this.#spot = undefined;
     this.#menu = undefined;
 
-    return hit && pickedBy(this.#filter, hit);
+    return hit && this.across.pick(this.#filter, hit, adding);
   }
 
   #toggled(picked: Picked): readonly Picked[] {
@@ -273,7 +272,7 @@ export class Picks {
     const reading = readOf(this.#engine, ids);
 
     [this.#selection, this.#reading] = [selection, reading];
-    this.#outline = { ...this.#outline, selected: outlinedIn(reading, ids) };
+    this.#selected = outlinedIn(reading, ids);
     this.#inspected = inspectedOf(selection, reading, (id) => this.#known.elementOf(id));
     this.#changed();
   }
@@ -282,12 +281,13 @@ export class Picks {
     return {
       filter: this.#filter.name,
       selection: this.#selection.map(({ id }) => id),
-      outline: this.#outline,
+      outline: { selected: this.#selected, hovered: this.#hover.outline },
       inspected: this.#inspected,
       warnings: this.#warnings,
       ...this.#known.looked(this.#red),
       unavailable: unavailableOf(this.#selection, this.#filter, this.#known.partless),
       ...(this.#menu !== undefined && { menu: this.#menu }),
+      ...(this.#hover.chip !== undefined && { hover: this.#hover.chip }),
       ...spotsOf(this.#spot),
       ...(this.#properties !== undefined && { properties: this.#properties }),
       ...(this.#refused !== undefined && { refused: this.#refused }),

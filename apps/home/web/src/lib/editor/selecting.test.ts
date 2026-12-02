@@ -52,7 +52,7 @@ test("in Select Shift-click adds a house and Ctrl-click on a selected one takes 
   expect(editor.view.selection).toEqual([A.part]);
 });
 
-test("in Select in Module a click on a roof selects its face, one on a wall nothing", () => {
+test("in Select in Module a click on a roof selects its face, one on a wall its part on Buildings", () => {
   const { editor } = bench(twoHouses());
 
   editor.filter("module");
@@ -60,22 +60,21 @@ test("in Select in Module a click on a roof selects its face, one on a wall noth
 
   expect(editor.view.selection).toEqual([A.face]);
   expect(editor.view.outline.selected).toEqual([A.face]);
+  // The click moved no camera (ADR 31).
+  expect(editor.view.cameras["main"]?.kind).toBe("3d");
 
-  // The click opened the roof view (#927): Esc leaves it for the wall to be seen again. The wall
-  // is struck first and is not the filter's: nothing behind it is picked.
-  key(editor, "Escape");
   clickAt(editor, A_WALL);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "buildings", selection: [A.part] });
 });
 
-test("in Select in Verdrahtung a click on a house picks nothing", () => {
+test("in Select in Verdrahtung a click on a house picks its roof face, and the level follows", () => {
   const { editor } = bench(twoHouses());
 
   editor.filter("verdrahtung");
   clickAt(editor, ON_A);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "modules", selection: [A.face] });
 });
 
 test("in Select a plain drag over a house orbits and makes no engine call", () => {

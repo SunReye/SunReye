@@ -252,6 +252,16 @@ export function clickAt(
   aimedAt(editor, "up", place, init);
 }
 
+/** A double click on a place in the scene: a roof face's opens its roof view (ADR 31). */
+export function doubleClickAt(
+  editor: Editor,
+  place: readonly [number, number, number],
+  init: Init = {},
+): void {
+  clickAt(editor, place, init);
+  clickAt(editor, place, init);
+}
+
 /** A key without modifiers, or with those named. Answers whether the editor took it. */
 export function key(editor: Editor, name: string, held: Partial<Modifiers> = {}): boolean {
   return editor.key({ key: name, modifiers: { ...PLAIN, ...held } });

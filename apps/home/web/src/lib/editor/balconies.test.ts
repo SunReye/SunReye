@@ -14,7 +14,7 @@ const RIGHT = { button: 2 } as const;
 /** A value to the millimetre. */
 const milli = (value: number): number => Math.round(value * 1e3) / 1e3;
 
-test("in Select a click on a balcony in Dach picks it, and in Module nothing", () => {
+test("in Select a click on a balcony in Dach picks it, and from Module too, the level following", () => {
   const { editor } = bench(balconied());
 
   clickAt(editor, ON_SLAB);
@@ -30,7 +30,7 @@ test("in Select a click on a balcony in Dach picks it, and in Module nothing", (
   module.filter("module");
   clickAt(module, ON_SLAB);
 
-  expect(module.view.selection).toEqual([]);
+  expect(module.view).toMatchObject({ level: "buildings", selection: [HOUSE.first] });
 });
 
 test("in Select a balcony's menu moves, sizes, duplicates and deletes it", () => {

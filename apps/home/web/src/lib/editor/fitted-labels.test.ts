@@ -35,8 +35,8 @@ function said(select: (editor: ReturnType<typeof wiring>["editor"]) => void) {
 
 /** A click in Verdrahtung on module `id`'s place: it picks the optimizer or micro-inverter on it. */
 const picked = (id: 15 | 19) => (editor: ReturnType<typeof wiring>["editor"]) => {
-  editor.act("level.modules");
-  editor.filter("verdrahtung");
+  editor.act("level.strings");
+  editor.act("select");
   clickAt(editor, onSouth(MIDDLES[id]));
 };
 

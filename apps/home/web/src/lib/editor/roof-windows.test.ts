@@ -17,7 +17,7 @@ const RIGHT = { button: 2 } as const;
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a click on a window in Module picks it, and in Dach nothing behind it", () => {
+test("in Select a click on a window in Module picks it, and from Buildings too, the level following", () => {
   const { editor } = bench(windowed());
 
   editor.filter("module");
@@ -28,10 +28,10 @@ test("in Select a click on a window in Module picks it, and in Dach nothing behi
     { id: ROOF.first, kind: "roofItem", values: { kind: "roofWindow", width: 0.78 } },
   ]);
 
-  editor.filter("dach");
+  editor.act("level.buildings");
   clickAt(editor, ON_PANE);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "modules", selection: [ROOF.first] });
 });
 
 test("in Select a window's menu moves, turns, sizes, copies and deletes it", () => {

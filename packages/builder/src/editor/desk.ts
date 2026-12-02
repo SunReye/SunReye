@@ -48,9 +48,7 @@ export function deskOf(
     },
     choose,
     click: (ray, adding) => {
-      const picked = picks.click(ray, adding);
-
-      if (!adding) views.clicked(name, picked?.id, picks.filter);
+      picks.click(ray, adding);
     },
     face: (face) => {
       picks.take([{ id: face, kind: "face" }]);
@@ -59,8 +57,8 @@ export function deskOf(
     box: (box) => {
       picks.box(box, { camera, canvas });
     },
-    hover: (ray) => {
-      picks.hover(ray);
+    hover: (ray, at) => {
+      picks.hover(ray, at);
     },
     selection: picks.selected,
     railing: railingOf(picks.shown.inspected),

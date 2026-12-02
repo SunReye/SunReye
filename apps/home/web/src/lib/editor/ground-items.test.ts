@@ -44,7 +44,7 @@ const verbs = (pointed: boolean): Item[] => [
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a click picks a ground surface, a car place and a fence in Dach, and none in Module", () => {
+test("in Select a click picks a ground surface, a car place and a fence in Dach, and from Module too, the level following", () => {
   const { editor } = bench(documentOf(LAWN, PLACE, FENCE));
 
   clickAt(editor, [-8, 0.01, 8]);
@@ -64,7 +64,7 @@ test("in Select a click picks a ground surface, a car place and a fence in Dach,
   editor.filter("module");
   clickAt(editor, [-8, 0.01, 8]);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "surroundings", selection: [1] });
 });
 
 test("in Select a ground item's menu moves, turns, sizes, copies and deletes it, and a fence's shapes it", () => {

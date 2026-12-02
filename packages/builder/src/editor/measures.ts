@@ -5,6 +5,7 @@
 import type { Engine, Id, Operation, Reading } from "@sunreye/scene";
 import { isOnGround, type Picked } from "./filter.ts";
 import type { Sizer } from "./gizmo.ts";
+import { settingOf } from "./entries.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 import { groundMiddle, isGround } from "./ground-handles.ts";
@@ -151,6 +152,15 @@ export class Measuring {
     }
 
     return this.#measures?.measured;
+  }
+
+  /** The operation a typed `entry` is, an element's number; none where it sets nothing. */
+  setting(entry: Parameters<typeof settingOf>[0]): Operation | undefined {
+    return settingOf(
+      entry,
+      (id, field, value) => this.operationOf(id, field, value),
+      this.#picks.known,
+    );
   }
 
   /** The operation that gives `id`'s `field` the `value` typed; none where it is not measured. */

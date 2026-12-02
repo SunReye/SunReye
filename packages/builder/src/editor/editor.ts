@@ -50,8 +50,10 @@ export class Editor {
       choose: (mode) => {
         this.#choose(mode);
       },
-      enter: () => {
-        if (this.#parts.picks.selected.length > 0) this.act("editShape");
+      enter: (canvas) => {
+        const { picks, views } = this.#parts;
+
+        if (!views.opens(canvas, picks.picked) && picks.selected.length > 0) this.act("editShape");
       },
       changed: () => {
         this.#publish();
@@ -117,7 +119,6 @@ export class Editor {
     this.#parts.picks.choose(name);
     this.#chosen.forget?.();
     this.#modes = builtOf(this.#parts.picks.filter);
-    this.#parts.views.filtered(this.#parts.picks.filter);
 
     if (!this.#modes.includes(this.#mode)) this.#choose("select");
 
@@ -200,18 +201,17 @@ export class Editor {
     this.#publish();
   }
 
-  /** A row of the inspector's list clicked: its object selected as a click on it would, a roof
-   * face's roof view opened. */
+  /** A row of the inspector's list clicked: its object selected as a click on it would. */
   select(id: View["selection"][number]): void {
     if (this.#parts.drag.running) return;
 
-    const { views, surfaces, time } = this.#parts;
+    const { surfaces, time } = this.#parts;
 
     time.stop();
 
     // A string's row picks it, and enters Wire where the filter offers it.
     if (surfaces.listing.stringing.pick(id)) this.#wire();
-    else if (surfaces.listing.select(id)?.kind === "face") views.roof(views.first, id);
+    else surfaces.listing.select(id);
 
     this.#publish();
   }
