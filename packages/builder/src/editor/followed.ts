@@ -7,8 +7,9 @@ import { Results } from "../results/service.ts";
 import type { Opening } from "./opening.ts";
 import { observed, type Call } from "./observed.ts";
 
-/** What of the service the host reaches through the editor: its run, its instant, its end. */
-export type Handle = Pick<Results, "run" | "at" | "end">;
+/** What of the service the host reaches through the editor: its run, its instant, what it tells
+ * (the maps too, which the view leaves out), its end. */
+export type Handle = Pick<Results, "run" | "at" | "end" | "listen">;
 
 /** What of the service the editor's steps tell. */
 export type Follower = Pick<Results, "scene" | "editing">;
