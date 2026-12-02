@@ -2,11 +2,13 @@
 //! trims each module's sky view.
 
 use super::fixtures::MODULE;
+use super::rig::{
+    Rig, RigInput, RigInverter, RigModule, RigString, Run, estimate_under, plan, year, year_by,
+};
 use crate::sky_view::sky_view;
 use crate::{
-    Horizon, HorizonRefused, Input, Inverter, Layout, Location, Loss, Module, Occluder, Place,
-    Plane, PvString, ShadingTable, SkyViews, Weather, clear_weather, estimate, estimate_with,
-    sun_position, year, year_with,
+    Horizon, HorizonRefused, Location, Loss, Occluder, Place, Plane, Weather, clear_weather,
+    sun_position,
 };
 
 const QUARTER: i64 = 900;
@@ -24,9 +26,9 @@ const SOUTH: Plane = Plane {
 };
 
 /// Ten modules facing south at 35°, placed in a row, a pole south-east of them.
-fn plant() -> Layout {
+fn plant() -> Rig {
     let modules = (0..10)
-        .map(|m| Module {
+        .map(|m| RigModule {
             plane: SOUTH,
             place: Some(Place {
                 centre: [1.2 * f64::from(m), 0.0, 5.0],
@@ -34,12 +36,12 @@ fn plant() -> Layout {
             }),
         })
         .collect();
-    Layout {
+    Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
-                strings: vec![PvString {
+                strings: vec![RigString {
                     module: MODULE,
                     optimizers: vec![],
                     modules,
@@ -63,18 +65,8 @@ fn clear_day() -> Vec<Weather> {
         .collect()
 }
 
-fn views<'a>(layout: &Layout, horizon: Option<&'a Horizon>) -> SkyViews<'a> {
-    SkyViews::new(layout, &mut ShadingTable::default(), horizon)
-}
-
-fn watts(layout: &Layout, horizon: Option<&Horizon>, weather: &Weather) -> f64 {
-    horizon
-        .map_or_else(
-            || estimate(layout, weather),
-            |h| estimate_with(layout, &views(layout, Some(h)), weather),
-        )
-        .inverters[0]
-        .power
+fn watts(layout: &Rig, horizon: Option<&Horizon>, weather: &Weather) -> f64 {
+    estimate_under(layout, horizon, weather).inverters[0].power
 }
 
 /// One pair per degree from −180 going east, each elevation from `at`.
@@ -238,14 +230,11 @@ fn a_run_with_a_horizon_yields_less_than_without() {
     .unwrap();
 
     let without = year(&layout, &clear_day(), QUARTER).inverters[0].dc.total;
-    let with = year_with(
-        &layout,
-        &mut ShadingTable::default(),
-        Some(&hills),
-        &clear_day(),
-        QUARTER,
-    )
-    .inverters[0]
+    let run = Run {
+        horizon: Some(hills),
+        ..Run::default()
+    };
+    let with = year_by(&layout, &mut plan(&layout), &run, &clear_day(), QUARTER).inverters[0]
         .dc
         .total;
 
@@ -261,13 +250,11 @@ fn an_open_horizon_computes_as_before() {
     let layout = plant();
     let open = Horizon::new(&profile(|_| 0.0)).unwrap();
 
-    let with = year_with(
-        &layout,
-        &mut ShadingTable::default(),
-        Some(&open),
-        &clear_day(),
-        QUARTER,
-    );
+    let run = Run {
+        horizon: Some(open.clone()),
+        ..Run::default()
+    };
+    let with = year_by(&layout, &mut plan(&layout), &run, &clear_day(), QUARTER);
 
     let mut without = year(&layout, &clear_day(), QUARTER);
     // A horizon supplied is a loss computed, even at nothing.
@@ -276,11 +263,10 @@ fn an_open_horizon_computes_as_before() {
     assert_eq!(horizon.after, without.inverters[0].chain.planes);
     without.inverters[0].chain.steps.insert(0, horizon);
     assert_eq!(with, without);
-    let (open, none) = (views(&layout, Some(&open)), views(&layout, None));
     for sample in clear_day() {
         assert_eq!(
-            estimate_with(&layout, &open, &sample),
-            estimate_with(&layout, &none, &sample)
+            estimate_under(&layout, Some(&open), &sample),
+            estimate_under(&layout, None, &sample)
         );
     }
 }
@@ -288,18 +274,19 @@ fn an_open_horizon_computes_as_before() {
 #[test]
 fn a_horizon_leaves_the_layout_and_its_shading_table_alone() {
     let layout = plant();
-    let hills = Horizon::new(&profile(|_| 10.0)).unwrap();
-    let mut table = ShadingTable::default();
-    let without = year_with(&layout, &mut table, None, &clear_day(), QUARTER);
+    let hills = Run {
+        horizon: Some(Horizon::new(&profile(|_| 10.0)).unwrap()),
+        ..Run::default()
+    };
+    let mut plan = plan(&layout);
+    let without = year_by(&layout, &mut plan, &Run::default(), &clear_day(), QUARTER);
 
-    let with = year_with(&layout, &mut table, Some(&hills), &clear_day(), QUARTER);
+    let with = year_by(&layout, &mut plan, &hills, &clear_day(), QUARTER);
 
-    assert!(!table.refresh(&layout), "a horizon retraced the table");
-    assert_ne!(with, without);
-    assert_eq!(
-        year_with(&layout, &mut table, None, &clear_day(), QUARTER),
-        without
-    );
+    assert!(!with.traced, "a horizon retraced the table");
+    assert_ne!(with.inverters, without.inverters);
+    let again = year_by(&layout, &mut plan, &Run::default(), &clear_day(), QUARTER);
+    assert_eq!(again.inverters, without.inverters);
 }
 
 #[test]
@@ -341,11 +328,7 @@ fn under_a_sun_below_the_profile_the_scene_shades_nothing_more() {
         centre: [0, 1, 2].map(|k| 12.0f64.mul_add(toward_sun[k], middle[k])),
         radius: 2.0,
     };
-    let bare = Layout {
-        occluders: Vec::new(),
-        ..plant()
-    };
-    let crowned = Layout {
+    let crowned = Rig {
         occluders: vec![crown],
         ..plant()
     };
@@ -358,11 +341,34 @@ fn under_a_sun_below_the_profile_the_scene_shades_nothing_more() {
     }))
     .unwrap();
 
-    // The crown takes its share of the sky from both: only the beam's shade tells them apart.
-    let power = |layout: &Layout, views: &SkyViews| {
-        estimate_with(layout, views, &morning).inverters[0].power
+    // The crown takes its share of the sky either way: only the beam's shade is the scene's own
+    // loss, which a sun under the hill never has.
+    let beam_lost = |horizon: Option<Horizon>| {
+        let run = Run {
+            horizon,
+            ..Run::default()
+        };
+        let chain = year_by(&crowned, &mut plan(&crowned), &run, &[morning], QUARTER).inverters[0]
+            .chain
+            .clone();
+        let at = chain
+            .steps
+            .iter()
+            .position(|step| step.loss == Loss::BeamShading)
+            .unwrap();
+        let before = if at == 0 {
+            chain.planes
+        } else {
+            chain.steps[at - 1].after
+        };
+        before.total - chain.steps[at].after.total
     };
-    let (open, hidden) = (views(&crowned, None), views(&crowned, Some(&hill)));
-    assert!(power(&crowned, &open) < power(&bare, &open));
-    assert_eq!(power(&crowned, &hidden), power(&bare, &hidden));
+    assert!(
+        beam_lost(None) > 0.0,
+        "the crown shades the beam in the open"
+    );
+    assert!(
+        beam_lost(Some(hill)).abs() < 1e-9,
+        "under the hill it does not"
+    );
 }

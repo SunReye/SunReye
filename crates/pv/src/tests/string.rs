@@ -1,7 +1,8 @@
 //! One string on one plane against pvlib 0.16.1 (`fixtures/string.csv`) and its datasheet.
 
 use super::fixtures::{MODULE, Row, assert_peak, rows};
-use crate::{Input, Plane, PvString, Sky, Sun, input_output};
+use super::rig::{RigInput, RigString, input_output};
+use crate::{Plane, Sky, Sun};
 
 fn sky(row: &Row) -> Sky {
     let wind: String = row.get("wind");
@@ -20,10 +21,10 @@ fn sky(row: &Row) -> Sky {
 }
 
 /// 16 modules, 2 % loss, alone on an input without limits.
-fn alone(plane: Plane) -> Input {
-    Input {
+fn alone(plane: Plane) -> RigInput {
+    RigInput {
         limits: None,
-        strings: vec![PvString::on_one_plane(MODULE, plane, 16, 2.0)],
+        strings: vec![RigString::on_one_plane(MODULE, plane, 16, 2.0)],
     }
 }
 

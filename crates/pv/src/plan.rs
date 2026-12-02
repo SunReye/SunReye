@@ -11,10 +11,7 @@ use crate::module::{Dc, Kind, Module, Rays};
 use crate::mppt::{Mppt, Point};
 use crate::optimizer::{Converter, Optimizer};
 use crate::string::{Curve, Str, Tally};
-use crate::{
-    AcSide, Estimate, Input, InputEstimate, InverterEstimate, Layout, ModuleType, MpptLimits,
-    OptimizerType, Place, Plane, PvString, Sky,
-};
+use crate::{AcSide, ModuleType, MpptLimits, Place, Plane, Sky};
 
 /// One node of a plan. A new kind is one more variant, and every match over them names each.
 #[derive(Debug)]
@@ -99,55 +96,6 @@ impl Builder {
         self.plan
             .order
             .push(Node::Inverter(Inverter { ac, inputs }));
-    }
-
-    /// A layout's input with its strings and their modules: each of a string's optimizers over
-    /// its modules, which are emitted together where the last of them stands, a plain module
-    /// where it stands.
-    pub fn input(&mut self, input: &Input) {
-        for string in &input.strings {
-            self.layout_string(string);
-        }
-        self.mppt(input.limits, input.strings.len());
-    }
-
-    /// A layout's string, its optimizers over their modules.
-    fn layout_string(&mut self, string: &PvString) {
-        let kind = self.kind(&string.module);
-        let mut waiting: Vec<Vec<&crate::Module>> = vec![Vec::new(); string.optimizers.len()];
-        let mut units = 0;
-        for (at, module) in string.modules.iter().enumerate() {
-            let under = string
-                .optimizers
-                .iter()
-                .zip(&mut waiting)
-                .find(|(o, _)| o.modules.contains(&at));
-            let Some((optimizer, held)) = under else {
-                self.module(kind, (module.plane, module.place), 1);
-                units += 1;
-                continue;
-            };
-            held.push(module);
-            if held.len() == optimizer.modules.len() {
-                self.optimized(kind, &optimizer.kind, &std::mem::take(held));
-                units += 1;
-            }
-        }
-        for (optimizer, held) in string.optimizers.iter().zip(&waiting) {
-            if !held.is_empty() {
-                self.optimized(kind, &optimizer.kind, held);
-                units += 1;
-            }
-        }
-        self.string(Some(kind), string.loss, units);
-    }
-
-    /// `modules` of type `kind` under one optimizer of type `optimizer`.
-    fn optimized(&mut self, kind: usize, optimizer: &OptimizerType, modules: &[&crate::Module]) {
-        for module in modules {
-            self.module(kind, (module.plane, module.place), 1);
-        }
-        self.optimizer(kind, Converter::of(optimizer), modules.len());
     }
 
     /// A micro-inverter of the last `micro.modules` module nodes.
@@ -331,18 +279,6 @@ fn last<T>(handed: &[T], count: usize) -> (usize, &[T]) {
 }
 
 impl Nodes {
-    /// A layout's plan: its inverters, inputs, strings and modules in the layout's order.
-    pub fn of(layout: &Layout) -> Self {
-        let mut plan = Builder::default();
-        for inverter in &layout.inverters {
-            for input in &inverter.inputs {
-                plan.input(input);
-            }
-            plan.inverter(inverter.ac, inverter.inputs.len());
-        }
-        plan.finish()
-    }
-
     /// The plan under `sky` and what `rays` let reach its modules, tallying into `tallies`, if
     /// any, which it clears first.
     pub fn step(&self, sky: &Sky, rays: Rays, mut tallies: Option<&mut Tallies>) -> Step {
@@ -364,55 +300,6 @@ impl Nodes {
             }
         }
         walk.step
-    }
-
-    /// Each string's curve under `sky`, in plan order: a step's first half, for a profile.
-    #[cfg(test)]
-    pub fn curves(&self, sky: &Sky, rays: Rays) -> Vec<Curve> {
-        let mut walk = Walk::over(self, sky, rays, None);
-        for node in &self.order {
-            match node {
-                Node::Module(module) => walk.module(module),
-                Node::Optimizer(optimizer) => walk.optimizer(optimizer),
-                Node::String(string) => walk.string(string),
-                Node::Input(_)
-                | Node::Inverter(_)
-                | Node::MicroInverter(_)
-                | Node::AcCircuit(_) => {}
-            }
-        }
-        walk.curves
-    }
-
-    /// `step` as the layout this plan was compiled from nests it.
-    pub fn nested(&self, step: &Step) -> Estimate {
-        let (mut strings, mut tracked) = (step.strings.iter(), step.inputs.iter());
-        let mut powers = step.inverters.iter();
-        let mut inputs = Vec::new();
-        let mut inverters = Vec::new();
-        for node in &self.order {
-            match node {
-                Node::Module(_)
-                | Node::Optimizer(_)
-                | Node::String(_)
-                | Node::MicroInverter(_)
-                | Node::AcCircuit(_) => {}
-                Node::Input(input) => {
-                    let at = tracked.next().copied().unwrap_or_default();
-                    inputs.push(InputEstimate {
-                        current: at.current,
-                        voltage: at.voltage,
-                        power: at.power,
-                        strings: strings.by_ref().take(input.strings).copied().collect(),
-                    });
-                }
-                Node::Inverter(_) => inverters.push(InverterEstimate {
-                    power: powers.next().copied().unwrap_or_default(),
-                    inputs: std::mem::take(&mut inputs),
-                }),
-            }
-        }
-        Estimate { inverters }
     }
 
     /// Its modules with their types, in plan order: a row of the shading table.

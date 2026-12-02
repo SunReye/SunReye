@@ -16,11 +16,10 @@ use crate::shade::{Casters, WHOLE};
 use crate::shading;
 use crate::sky_view::Views;
 use crate::string::Str;
-use crate::year::{self, Run, Shaded};
+use crate::year::{self, Run, RunInputs, Shaded};
 use crate::{
     AcCable, AcSide, AcYear, Cable, Energy, Horizon, InverterLimits, Location, MicroInverterType,
-    ModuleType, MpptLimits, Occluder, OptimizerType, Place, Plane, RunInputs, ShadingTable, Sky,
-    Sun, Weather,
+    ModuleType, MpptLimits, Occluder, OptimizerType, Place, Plane, ShadingTable, Sky, Sun, Weather,
 };
 
 /// A plant as its primitives. Nothing in it is refused: a string that lacks what it needs to
@@ -467,6 +466,24 @@ impl Plan {
         let sky = sky(location, weather);
         let casters = Casters::under(sky.sun, &self.occluders);
         self.under(&sky, Shade::Traced(&casters), horizon)
+    }
+
+    /// The shading table as last traced.
+    #[cfg(test)]
+    pub(crate) const fn table(&self) -> &ShadingTable {
+        &self.shading.table
+    }
+
+    /// The results under `sky` with the beam traced at its sun and the whole sky open: no sky
+    /// view, no horizon. What a test proves the physics against pvlib's instant by.
+    #[cfg(test)]
+    pub(crate) fn traced_open(&self, sky: &Sky) -> Results {
+        let casters = Casters::under(sky.sun, &self.occluders);
+        let rays = Rays {
+            shade: Shade::Traced(&casters),
+            open: Open::SKY,
+        };
+        self.in_plant_order_at(self.nodes.step(sky, rays, None))
     }
 
     /// Its results under `sky`, its beam shaded as `shade` says and its sky views as laid.

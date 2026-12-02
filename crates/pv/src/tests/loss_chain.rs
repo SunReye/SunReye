@@ -2,10 +2,13 @@
 //! the planes to the energy each inverter delivers, every loss named.
 
 use super::fixtures::MODULE;
+use super::rig::{
+    Rig, RigInput, RigInverter, RigModule, RigString, Run, Year, estimate, plan, year, year_by,
+};
+use crate::estimate::{SECONDS_PER_DAY, day_of_year};
 use crate::{
-    AcCable, AcSide, Cable, Chain, Energy, Horizon, Input, Inverter, Layout, Location, Loss,
-    Module, MpptLimits, Occluder, Place, Plane, PvString, RunInputs, ShadingTable, Warranty,
-    Weather, Year, clear_weather, estimate, irradiation, year, year_run,
+    AcCable, AcSide, Cable, Chain, Energy, Horizon, Location, Loss, MpptLimits, Occluder, Place,
+    Plane, Sky, Warranty, Weather, clear_weather, plane_irradiance, sun_position,
 };
 
 const QUARTER: i64 = 900;
@@ -19,35 +22,35 @@ const BERLIN: Location = Location {
 const JUNE_21: i64 = 1_782_000_000;
 const DECEMBER_21: i64 = 1_797_811_200;
 
-fn string(azimuth: f64, modules: u16) -> PvString {
+fn string(azimuth: f64, modules: u16) -> RigString {
     let plane = Plane {
         tilt: 35.0,
         azimuth,
     };
-    PvString::on_one_plane(MODULE, plane, modules, 2.0)
+    RigString::on_one_plane(MODULE, plane, modules, 2.0)
 }
 
 /// 16 south and 16 north in parallel on one input, 14 south on another; a second inverter with
 /// 10 west.
-fn plant() -> Layout {
-    Layout {
+fn plant() -> Rig {
+    Rig {
         location: BERLIN,
         inverters: vec![
-            Inverter {
+            RigInverter {
                 inputs: vec![
-                    Input {
+                    RigInput {
                         limits: None,
                         strings: vec![string(0.0, 16), string(180.0, 16)],
                     },
-                    Input {
+                    RigInput {
                         limits: None,
                         strings: vec![string(0.0, 14)],
                     },
                 ],
                 ac: None,
             },
-            Inverter {
-                inputs: vec![Input {
+            RigInverter {
+                inputs: vec![RigInput {
                     limits: None,
                     strings: vec![string(90.0, 10)],
                 }],
@@ -78,8 +81,54 @@ fn ids(chain: &Chain) -> Vec<Loss> {
     chain.steps.iter().map(|step| step.loss).collect()
 }
 
+/// The rig's Perez irradiation over `weather` in Wh/m², each sample held for a quarter hour: the
+/// mean over its modules weighted by datasheet power, with no shade, incidence-angle loss or
+/// electrics.
+fn irradiation(layout: &Rig, weather: &[Weather]) -> f64 {
+    let mut planes: Vec<(Plane, f64)> = Vec::new();
+    let strings = layout
+        .inverters
+        .iter()
+        .flat_map(|inverter| &inverter.inputs)
+        .flat_map(|input| &input.strings);
+    for string in strings {
+        let power = string.module.vmp * string.module.imp;
+        for module in &string.modules {
+            match planes.iter_mut().find(|(plane, _)| *plane == module.plane) {
+                Some((_, weight)) => *weight += power,
+                None => planes.push((module.plane, power)),
+            }
+        }
+    }
+    let total: f64 = planes.iter().map(|(_, weight)| weight).sum();
+    let hours = QUARTER as f64 / 3600.0;
+    let watts: f64 = weather
+        .iter()
+        .filter(|w| w.ghi > 0.0 || w.dni > 0.0 || w.dhi > 0.0)
+        .map(|w| {
+            let sky = Sky {
+                sun: sun_position(w.unix, layout.location),
+                day_of_year: day_of_year(w.unix.div_euclid(SECONDS_PER_DAY)),
+                ghi: w.ghi,
+                dni: w.dni,
+                dhi: w.dhi,
+                temperature: w.temperature,
+                wind: w.wind,
+            };
+            planes
+                .iter()
+                .map(|(plane, weight)| {
+                    let p = plane_irradiance(*plane, &sky);
+                    (p.beam + p.sky_diffuse + p.ground_diffuse) * weight
+                })
+                .sum::<f64>()
+        })
+        .sum();
+    watts / total * hours
+}
+
 /// The datasheet watts of the `inverter`th inverter's modules.
-fn peak_watts(layout: &Layout, inverter: usize) -> f64 {
+fn peak_watts(layout: &Rig, inverter: usize) -> f64 {
     layout.inverters[inverter]
         .inputs
         .iter()
@@ -101,7 +150,7 @@ fn the_chain_runs_from_the_planes_to_the_dc_sum_with_only_what_was_computed() {
         alone.inverters = vec![layout.inverters[k].clone()];
         assert_near(
             chain.planes.total,
-            irradiation(&alone, &weather, QUARTER) * peak_watts(&layout, k) / 1000.0,
+            irradiation(&alone, &weather) * peak_watts(&layout, k) / 1000.0,
             "the planes' irradiation at the datasheet's efficiency",
         );
         assert_eq!(
@@ -242,18 +291,12 @@ fn after(chain: &Chain, loss: Loss) -> Energy {
         .map_or_else(|| panic!("{loss:?} is in the chain"), |step| step.after)
 }
 
-fn run(layout: &Layout, inputs: &RunInputs, weather: &[Weather]) -> Year {
-    year_run(
-        layout,
-        &mut ShadingTable::default(),
-        inputs,
-        weather,
-        QUARTER,
-    )
+fn run(layout: &Rig, inputs: &Run, weather: &[Weather]) -> Year {
+    year_by(layout, &mut plan(layout), inputs, weather, QUARTER)
 }
 
 /// The first inverter typed at 96 %, rated at half its June noon's DC, so it clips.
-fn typed() -> Layout {
+fn typed() -> Rig {
     let mut layout = plant();
     let noon = clear_weather(JUNE_21 + 11 * 3600, BERLIN);
     let dc = estimate(&layout, &noon).inverters[0].power;
@@ -315,9 +358,9 @@ fn the_plant_s_chain_adds_its_inverters_over_the_losses_all_of_them_have() {
 }
 
 /// Ten modules south at 35° in a row, a pole due south of them.
-fn shaded() -> Layout {
+fn shaded() -> Rig {
     let modules = (0..10)
-        .map(|m| Module {
+        .map(|m| RigModule {
             plane: Plane {
                 tilt: 35.0,
                 azimuth: 0.0,
@@ -328,12 +371,12 @@ fn shaded() -> Layout {
             }),
         })
         .collect();
-    Layout {
+    Rig {
         location: BERLIN,
-        inverters: vec![Inverter {
-            inputs: vec![Input {
+        inverters: vec![RigInverter {
+            inputs: vec![RigInput {
                 limits: None,
-                strings: vec![PvString {
+                strings: vec![RigString {
                     module: MODULE,
                     optimizers: vec![],
                     modules,
@@ -360,9 +403,9 @@ fn uniform(at: f64) -> Horizon {
 fn a_horizon_and_the_scene_take_beam_and_diffuse_light_each_as_its_own_loss() {
     let layout = shaded();
     let hills = uniform(10.0);
-    let inputs = RunInputs {
-        horizon: Some(&hills),
-        ..RunInputs::default()
+    let inputs = Run {
+        horizon: Some(hills.clone()),
+        ..Run::default()
     };
 
     let year = run(&layout, &inputs, &days());
@@ -382,7 +425,7 @@ fn a_horizon_and_the_scene_take_beam_and_diffuse_light_each_as_its_own_loss() {
         assert!(lost > 0.0005 && lost < 0.3, "{loss:?}: {lost}");
     }
     assert_eq!(chain.end(), year.inverters[0].dc);
-    let open = run(&layout, &RunInputs::default(), &days());
+    let open = run(&layout, &Run::default(), &days());
     assert_eq!(
         open.inverters[0].chain.planes, chain.planes,
         "the planes' irradiation is before the horizon"
@@ -392,12 +435,12 @@ fn a_horizon_and_the_scene_take_beam_and_diffuse_light_each_as_its_own_loss() {
 #[test]
 fn soiling_takes_its_share_of_the_light_through_the_glass_and_lowers_the_yield() {
     let layout = plant();
-    let soiled = RunInputs {
+    let soiled = Run {
         soiling: Some(3.0),
-        ..RunInputs::default()
+        ..Run::default()
     };
 
-    let clean = run(&layout, &RunInputs::default(), &days());
+    let clean = run(&layout, &Run::default(), &days());
     let dirty = run(&layout, &soiled, &days());
 
     let chain = &dirty.inverters[0].chain;
@@ -418,7 +461,7 @@ fn soiling_takes_its_share_of_the_light_through_the_glass_and_lowers_the_yield()
 #[test]
 fn an_input_s_limits_take_what_its_free_peak_would_have_given() {
     let mut limited = plant();
-    let free = run(&limited, &RunInputs::default(), &days());
+    let free = run(&limited, &Run::default(), &days());
     limited.inverters[0].inputs[1].limits = Some(MpptLimits {
         max_current: 6.0,
         min_voltage: 200.0,
@@ -426,7 +469,7 @@ fn an_input_s_limits_take_what_its_free_peak_would_have_given() {
         start_voltage: 250.0,
     });
 
-    let capped = run(&limited, &RunInputs::default(), &days());
+    let capped = run(&limited, &Run::default(), &days());
 
     let chain = &capped.inverters[0].chain;
     assert_eq!(ids(chain).last(), Some(&Loss::MpptLimits));
@@ -452,9 +495,9 @@ fn a_dc_cable_loses_its_resistance_times_the_string_s_current_squared() {
         length: 25.0,
         cross_section: 4.0,
     };
-    let cables = RunInputs {
+    let cables = Run {
         dc_cables: vec![None, None, Some(cable)],
-        ..RunInputs::default()
+        ..Run::default()
     };
 
     let year = run(&layout, &cables, &[noon]);
@@ -491,9 +534,9 @@ fn an_ac_cable_loses_its_resistance_times_the_current_squared_in_each_conductor(
     };
     for (three_phase, conductors, volts) in [(true, 3.0, 3f64.sqrt() * 400.0), (false, 2.0, 230.0)]
     {
-        let inputs = RunInputs {
+        let inputs = Run {
             ac_cables: vec![Some(AcCable { cable, three_phase })],
-            ..RunInputs::default()
+            ..Run::default()
         };
 
         let year = run(&layout, &inputs, &[morning]);
@@ -551,14 +594,14 @@ fn a_warranty_never_takes_a_year_below_nothing() {
 fn a_lone_evenly_lit_string_loses_nothing_to_mismatch_and_parallel_planes_do() {
     let mut lone = plant();
     lone.inverters.truncate(1);
-    lone.inverters[0].inputs = vec![Input {
+    lone.inverters[0].inputs = vec![RigInput {
         limits: None,
         strings: vec![string(0.0, 14)],
     }];
     let mut mixed = lone.clone();
     mixed.inverters[0].inputs[0].strings.push(string(180.0, 14));
 
-    let mismatch = |layout: &Layout| {
+    let mismatch = |layout: &Rig| {
         let chain = year(layout, &days(), QUARTER).inverters[0].chain.clone();
         find(&chain, Loss::Mismatch).total / chain.end().total
     };
