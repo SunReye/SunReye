@@ -99,6 +99,7 @@
   "locale_label": "Sprache",
   "nav_builder": "3D-Haus",
   "builder_loading": "Die Szene wird geladen …",
+  "builder_ertrag_viewer": "Den Ertrag berechnet nur der Admin.",
   "builder_no_webgl": "Dieser Browser kann keine 3D-Grafik (WebGL2) darstellen.",
   "builder_form": "Die PV-Anlage im Formular beschreiben",
   "nav_settings": "Einstellungen",

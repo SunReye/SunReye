@@ -39,6 +39,12 @@ test("before the first answer the page says it computes, and the host's note whe
   await expect.element(page.getByText("Wird berechnet …")).not.toBeInTheDocument();
 });
 
+test("a host that runs no results, as for a viewer, is never told the page computes", async () => {
+  await render(EditorErtrag, { results: undefined });
+
+  await expect.element(page.getByText("Wird berechnet …")).not.toBeInTheDocument();
+});
+
 test("an answer shows the loss legend and the plant's chain, from the planes to AC, a gain marked", async () => {
   await render(EditorErtrag, {
     results: { running: false, year: { answer: year(), stale: false } },

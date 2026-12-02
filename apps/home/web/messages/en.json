@@ -99,6 +99,7 @@
   "locale_label": "Language",
   "nav_builder": "3D house",
   "builder_loading": "Loading the scene …",
+  "builder_ertrag_viewer": "Only the admin computes the yield.",
   "builder_no_webgl": "This browser cannot show 3D graphics (WebGL2).",
   "builder_form": "Describe the PV plant in the form",
   "nav_settings": "Settings",

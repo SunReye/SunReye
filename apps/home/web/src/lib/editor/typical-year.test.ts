@@ -39,8 +39,11 @@ test("without a location, while the year is made, or without the archive's years
   });
 });
 
-test("a viewer, whom the core refuses the year, runs no results and is told nothing", () => {
-  expect(ertragOf({ problem: "auth.forbidden" })).toEqual({ viewer: true });
+test("a viewer, whom the core refuses the year, runs no results and is told why, with no map's note", () => {
+  expect(ertragOf({ problem: "auth.forbidden" })).toEqual({
+    viewer: true,
+    note: "Den Ertrag berechnet nur der Admin.",
+  });
   // Any other refusal is the admin's to read, and draws no map's note.
   expect(ertragOf({ problem: "internal" })).not.toHaveProperty("map");
 });

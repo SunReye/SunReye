@@ -1,7 +1,7 @@
 <!--
   Where the Ertrag level's results stand (ADR 37, #1000): failed, the host's note where it has no
-  run, "wird berechnet" before the first answer, "veraltet" while edits have come since, or a
-  refusal of the scene.
+  run, "wird berechnet" before the first answer of results the host runs, "veraltet" while edits
+  have come since, or a refusal of the scene.
 -->
 <script lang="ts">
   import type { State } from "../results/service.ts";
@@ -20,7 +20,9 @@
 {:else if year === undefined && note !== undefined}
   <p class="px-1 text-sm text-muted-foreground">{note}</p>
 {:else if year === undefined}
-  <p class="px-1 text-sm text-muted-foreground" role="status">{m.editor_ertrag_computing()}</p>
+  {#if results !== undefined}
+    <p class="px-1 text-sm text-muted-foreground" role="status">{m.editor_ertrag_computing()}</p>
+  {/if}
 {:else if year.stale}
   <p class="px-1 text-sm text-muted-foreground" role="status">{m.editor_ertrag_stale()}</p>
 {/if}
