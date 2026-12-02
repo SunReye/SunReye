@@ -33,6 +33,7 @@ export class YearRed {
   }
 
   /** `given` with the year's refused ids red where the filter in force shows and edits nothing. */
+  // fallow-ignore-next-line unused-class-member -- the editor calls it through its parts.
   picking(given: Picking): Picking {
     const red = edits(this.#picks.filter) ? [] : this.#red();
 
