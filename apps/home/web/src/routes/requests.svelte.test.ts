@@ -150,6 +150,8 @@ test("the dashboard opens on one read of each thing it shows", async () => {
     "sun-tint": 1,
     live: 1,
     costs: 1,
+    // What each string is estimated from, for the "≈" on its chip (ADR 35).
+    capabilities: 1,
     // The plant's day: its two powers in one read, its six energies in another (ADR 9).
     [`devices/${PLANT}/history`]: 1,
     [`devices/${PLANT}/statistics`]: 1,
@@ -164,12 +166,10 @@ test("the dashboard opens on one read of each thing it shows", async () => {
   await sceneMayMount();
   await settled(() => urls.length);
 
-  // What each string is estimated from, for the "≈" on its chip (ADR 35): read once the scene's
-  // chips ask for it, which a host without WebGL never does.
-  const { capabilities = 0, ...rest } = tally(urls);
+  // The capabilities are read once the scene's facts first ask for them, after the rest settles.
+  await expect.poll(() => tally(urls).capabilities).toBe(1);
 
-  expect(rest).toEqual(reads);
-  expect(capabilities).toBeLessThanOrEqual(1);
+  expect(tally(urls)).toEqual(reads);
 });
 
 test("History opened from the dashboard reads nothing the dashboard already read", async () => {
