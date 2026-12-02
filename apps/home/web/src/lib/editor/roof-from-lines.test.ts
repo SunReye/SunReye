@@ -117,6 +117,37 @@ test("in Roof from lines Enter makes the roof at 3 m eaves and 35°, one undo st
   expect(uncounted(saved(engine))).toBe(uncounted(before));
 });
 
+test("in Roof from lines the menu ticks what the line is, and Enter's row is the roof", () => {
+  const { editor, engine } = bench(TRACED);
+  const north = lineAt(engine, [0, -4]);
+
+  key(editor, "f");
+  clickOn(editor, [0, 4]);
+  clickOn(editor, [0, -4], { button: 2 });
+
+  expect(editor.view.menu?.items).toEqual([
+    { action: "eave", ticked: true },
+    { action: "gable" },
+    { action: "step" },
+    { action: "makeRoof", enter: true },
+  ]);
+
+  editor.act("gable");
+
+  expect(editor.view.traced?.gables).toEqual([north]);
+
+  clickOn(editor, [0, -4], { button: 2 });
+
+  expect(
+    editor.view.menu?.items.flatMap(({ ticked }, at) => (ticked === true ? [at] : [])),
+  ).toEqual([1]);
+
+  editor.act("step");
+  editor.act("eave");
+
+  expect(editor.view.traced).toMatchObject({ gables: [], steps: [] });
+});
+
 test("in Roof from lines the menu marks a step, and the roof takes it", () => {
   const { editor, engine, calls } = bench(TRACED);
   const north = lineAt(engine, [0, -4]);
@@ -124,9 +155,6 @@ test("in Roof from lines the menu marks a step, and the roof takes it", () => {
   key(editor, "f");
   clickOn(editor, [0, 4]);
   clickOn(editor, [0, -4], { button: 2 });
-
-  expect(editor.view.menu?.items.map(({ action }) => action)).toEqual(["step", "makeRoof"]);
-
   editor.act("step");
 
   expect(editor.view.traced?.steps).toEqual([north]);

@@ -21,12 +21,12 @@ afterEach(() => {
 });
 
 /** A right click on the house, in the middle of the opening view: its menu opens beside it. */
-async function opened(store: Store) {
+async function opened(store: Store, at: readonly [number, number] = [0.5, 0.5]) {
   await render(Editor, { wasm, store, filters: FILTERS, document: stored(), refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
 
-  const [x, y] = onCanvas(0.5, 0.5);
+  const [x, y] = onCanvas(at[0], at[1]);
   const right = { button: "right", x, y, clickCount: 1 } as const;
 
   await cdp().send("Input.dispatchMouseEvent", { ...right, type: "mousePressed" });
@@ -43,6 +43,30 @@ test("Esc takes back the open menu", async () => {
   const { menu } = await opened(keeping());
 
   await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+});
+
+test("Esc takes back the menu with a submenu open", async () => {
+  // Empty ground: the ready roofs are a submenu.
+  const { menu } = await opened(keeping(), [0.15, 0.15]);
+
+  await page.getByRole("menuitem", { name: /^Fertiges Dach/u }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Satteldach" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+});
+
+test("a click on the canvas closes the menu with a submenu open", async () => {
+  const { menu } = await opened(keeping(), [0.15, 0.15]);
+
+  await page.getByRole("menuitem", { name: /^Fertiges Dach/u }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Satteldach" })).toBeVisible();
+
+  const [x, y] = onCanvas(0.9, 0.9);
+  const left = { button: "left", x, y, clickCount: 1 } as const;
+
+  await cdp().send("Input.dispatchMouseEvent", { ...left, type: "mousePressed" });
+  await cdp().send("Input.dispatchMouseEvent", { ...left, type: "mouseReleased" });
   await expect.element(menu).not.toBeInTheDocument();
 });
 

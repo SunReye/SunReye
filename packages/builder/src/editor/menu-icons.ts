@@ -10,9 +10,7 @@ import Spline from "@lucide/svelte/icons/spline";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import { EDIT_POINTS } from "./filter.ts";
 
-type Icon = typeof Move;
-
-const VERB_ICONS = new Map<string, Icon>([
+const VERB_ICONS = new Map<string, typeof Move>([
   ["move", Move],
   ["rotate", RotateCw],
   ["resize", Scaling],
@@ -24,6 +22,6 @@ const VERB_ICONS = new Map<string, Icon>([
 ]);
 
 /** The icon of `action`'s row; none where the row has none, and its column stays empty. */
-export function iconOf(action: string): Icon | undefined {
+export function iconOf(action: string): typeof Move | undefined {
   return VERB_ICONS.get(action) ?? (action.startsWith("add.") ? Plus : undefined);
 }

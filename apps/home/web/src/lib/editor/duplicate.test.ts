@@ -85,11 +85,13 @@ test("in Select the menu offers Duplicate in Dach, and on a roof face in Module 
   expect(editor.view.menu).toBeUndefined();
   expect(editor.view.selection).toEqual([A_COPY]);
 
-  // Module copies roof chimneys, not roof faces: the item says why, and the key is the browser's.
+  // Module copies roof chimneys, not roof faces: the menu leaves it out, and the key is the browser's.
   editor.filter("module");
   clickAt(editor, ON_A, RIGHT);
 
-  expect(editor.view.menu?.items).toContainEqual({ action: "duplicate", why: "wrong_kind" });
+  expect(editor.view.menu?.items).not.toContainEqual(
+    expect.objectContaining({ action: "duplicate" }),
+  );
 
   calls.length = 0;
 

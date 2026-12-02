@@ -60,8 +60,8 @@ test("in Select a blank name is refused and said why", () => {
   expect(saved(engine)).toBe(before);
 });
 
-test("in Select Properties on a house right-clicked names its building on the part's page", () => {
-  const { editor } = bench(gabled());
+test("in Select Properties on a house right-clicked on a sheet names its building on the part's page", () => {
+  const { editor } = bench(gabled(), { sheeted: () => true });
 
   clickAt(editor, ON_GABLED, RIGHT);
   editor.act("properties", "menu");

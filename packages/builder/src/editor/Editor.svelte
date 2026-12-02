@@ -170,6 +170,8 @@
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
       ...(results !== undefined && { results }),
+      // The menu offers Eigenschaften where the inspector is a sheet.
+      sheeted: () => layout.sheeted,
       ...timed,
     }));
   }

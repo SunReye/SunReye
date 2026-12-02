@@ -15,7 +15,7 @@ import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import {
   done,
-  HOUSE,
+  RECTANGLE_HOUSE,
   idsOf,
   keeping,
   onCanvas,
@@ -49,7 +49,7 @@ test("the renderer draws each answered mesh in place of the one of its id, a fra
 
   expect(empty.frames).toBe(1);
 
-  const house = done(engine.apply(HOUSE));
+  const house = done(engine.apply(RECTANGLE_HOUSE));
 
   renderer.show(house);
   played();
@@ -65,7 +65,7 @@ test("the renderer draws each answered mesh in place of the one of its id, a fra
 
   // Moved, still in view, every mesh is answered again: drawn in place of itself, not beside.
   renderer.show(done(engine.apply({ op: "move", ids: idsOf(engine, "building"), offset: [7, 0] })));
-  renderer.show(done(engine.apply({ ...HOUSE, eaveHeight: 2.5 })));
+  renderer.show(done(engine.apply({ ...RECTANGLE_HOUSE, eaveHeight: 2.5 })));
   played();
 
   // Two answers before a frame are one frame: the grid's two draws, the moved house and the new
@@ -91,7 +91,7 @@ test("the renderer outlines the selection over the model and what is hovered, a 
   const engine: Engine = openEngine(wasm);
   const drawn = watched();
   const lines = vi.spyOn(WebGL2RenderingContext.prototype, "drawArrays");
-  const house = done(engine.apply(HOUSE));
+  const house = done(engine.apply(RECTANGLE_HOUSE));
   const walls = idsOf(engine, "edge");
   const roof = idsOf(engine, "face");
 

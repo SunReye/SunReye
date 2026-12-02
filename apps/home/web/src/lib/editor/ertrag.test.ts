@@ -63,7 +63,7 @@ test("in Select the Ertrag level edits nothing: no Delete, no typed value, no mo
   clickAt(editor, ON_MODULE, { button: 2 });
 
   expect(editor.view.selection).toEqual([15]);
-  expect(editor.view.menu?.items).toEqual([{ action: "properties" }]);
+  expect(editor.view.menu).toBeUndefined();
 
   calls.length = 0;
   key(editor, "Delete");

@@ -41,6 +41,9 @@ export interface Opening extends Timed {
   readonly store: Store;
   /** The host's filters (ADR 31): the first is in force at the start. */
   readonly filters: readonly [Filter, ...Filter[]];
+  /** The inspector is a bottom sheet over the canvas: the menu then offers Eigenschaften, and a
+   * long press where Ertrag opens no menu pulls the sheet up. Never, where the host has none. */
+  readonly sheeted?: () => boolean;
   /** The filter each of the inspector's levels puts in force; none without an inspector. */
   readonly levels?: Levels;
   /** The stored document the scene opens on; none for an empty scene. */
