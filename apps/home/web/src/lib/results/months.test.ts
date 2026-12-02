@@ -3,7 +3,8 @@
 // same months from run to run, so it keeps their years, and the heaviest months go first, each
 // to the Worker with the least to do.
 import { expect, test } from "bun:test";
-import { shares, workersFor } from "../../../../../../packages/builder/src/results/months.ts";
+import { workersFor } from "../../../../../../packages/builder/src/entries/results.ts";
+import { shares } from "../../../../../../packages/builder/src/results/months.ts";
 
 /** 2026 at the hour: a sample lit from 06:00 to 18:00 UTC in June, 09:00 to 15:00 elsewhere. */
 function year() {

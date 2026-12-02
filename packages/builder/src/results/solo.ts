@@ -49,7 +49,7 @@ export class Solo {
   }
 
   /** The plant's results at `instant`; none where a later ask came first. */
-  async instant(instant: Instant): Promise<Powered | Failed | undefined> {
+  async instant(instant: Instant): Promise<Powered | Refused | Failed | undefined> {
     const answer = await this.#ask("instant", (generation) => ({
       kind: "instant",
       generation,

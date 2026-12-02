@@ -15,14 +15,16 @@ import {
   Results,
   type Clock,
   type State,
-} from "../../../../../../packages/builder/src/results/service.ts";
+} from "../../../../../../packages/builder/src/entries/results.ts";
+import type { Channel } from "../../../../../../packages/builder/src/results/pool.ts";
+import type { FromWorker } from "../../../../../../packages/builder/src/results/protocol.ts";
 import { Gate, local } from "./local.harness.ts";
 
 const bytes = await Bun.file(
   new URL("../../../../../../packages/pv-wasm/dist/pv.wasm", import.meta.url),
 ).bytes();
 
-export const module = new WebAssembly.Module(bytes);
+const module = new WebAssembly.Module(bytes);
 const { exports } = await WebAssembly.instantiate(module);
 
 const MODULE = {
@@ -149,13 +151,20 @@ class FakeClock implements Clock {
 export const PAUSE = 800;
 
 /** The service on `engine`'s scene, its Workers on the test's thread. */
-export function results(engine: Engine, workers = 2, gate = new Gate(), compiled = module) {
+export function results(
+  engine: Engine,
+  workers = 2,
+  gate = new Gate(),
+  compiled = module,
+  tap?: (message: FromWorker) => void,
+  spawn: () => Channel = local(gate, tap),
+) {
   const clock = new FakeClock();
 
   const service = new Results({
     module: compiled,
     workers,
-    spawn: local(gate),
+    spawn,
     merge: (parts, warranty) => engine.mergeYears(parts, warranty),
     clock,
     pause: PAUSE,

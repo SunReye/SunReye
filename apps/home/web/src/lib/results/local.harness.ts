@@ -29,6 +29,7 @@ export class Gate {
     for (const waiting of this.#waiting.splice(0)) waiting();
   }
 
+  // fallow-ignore-next-line unused-class-member -- `local` hands it to each Worker as its yield.
   readonly pass = async (): Promise<void> => {
     const held = this.#held;
 
@@ -42,14 +43,16 @@ export class Gate {
   };
 }
 
-/** Spawns a Worker on the test's thread, waiting at `gate` between months. */
-export function local(gate = new Gate()): () => Channel {
+/** Spawns a Worker on the test's thread, waiting at `gate` between months; `tap` sees each
+ * message the Worker posts. */
+export function local(gate = new Gate(), tap?: (message: FromWorker) => void): () => Channel {
   return () => {
     let page: ((message: FromWorker) => void) | undefined;
     let worker: ((message: ToWorker) => void) | undefined;
 
     serve({
       post: (message) => {
+        tap?.(message);
         queueMicrotask(() => page?.(message));
       },
       listen: (heard) => {

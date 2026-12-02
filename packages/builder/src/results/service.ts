@@ -55,7 +55,7 @@ export interface Options {
   readonly pause: number;
 }
 
-type Listener = (state: State) => void;
+export type Listener = (state: State) => void;
 
 export class Results {
   readonly #options: Options;
@@ -90,6 +90,7 @@ export class Results {
 
   /** A step landed: the scene as it now stands, the buildings around it and the profile limits
    * the host hands. */
+  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   scene(
     document: string,
     neighbours: readonly Neighbour[],
@@ -103,6 +104,7 @@ export class Results {
 
   /** A drag began or moved: no step yet, so no Worker can read it (ADR 37). Every answer stays,
    * stale, and nothing runs until the step lands. */
+  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   editing(): void {
     this.#generation += 1;
     this.#pool.cancel();
@@ -112,12 +114,14 @@ export class Results {
   }
 
   /** The instant whose results the page shows, asked at once. */
+  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   at(instant: Instant): void {
     this.#instant = instant;
     void this.#powered();
   }
 
   /** The year's run the plant takes: the typical year, the losses and cables, the warranty. */
+  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   run(run: YearRun): void {
     this.#run = run;
     this.#text = JSON.stringify(run);
@@ -125,6 +129,7 @@ export class Results {
   }
 
   /** Stops every run; the service answers nothing more. */
+  // fallow-ignore-next-line unused-class-member -- the views of #1000 and #1001 call it; its tests do now.
   end(): void {
     this.#paused?.();
     this.#pool.end();

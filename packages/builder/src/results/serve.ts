@@ -26,8 +26,10 @@ class Served {
   /** The newest run or cancel heard: an older run stops between months. */
   latest = 0;
   #run = "";
-  /** A scene the engine refused: every run answers that until a scene it takes. */
+  /** A scene the engine refused: every ask answers that until a scene it takes. */
   #unloaded: Refused | undefined;
+  /** What a scene's load threw: every ask fails with it until a scene loads. */
+  #broken: string | undefined;
 
   constructor(port: Port) {
     this.#port = port;
@@ -65,28 +67,38 @@ class Served {
   }
 
   #engine(): Promise<Opened> {
+    if (this.#broken !== undefined) return Promise.reject(new Error(this.#broken));
+
     return this.#opened ?? Promise.reject(new Error("a results Worker was asked before its WASM"));
   }
 
   async #scene({ document, neighbours, limits }: Of<"scene">): Promise<void> {
-    const { engine } = await this.#engine();
-    const loaded = engine.load(document);
+    this.#broken = undefined;
 
-    this.#unloaded = "refused" in loaded ? loaded : undefined;
-    engine.surround(neighbours);
-    engine.hand(limits);
+    try {
+      const { engine } = await this.#engine();
+      const loaded = engine.load(document);
+
+      this.#unloaded = "refused" in loaded ? loaded : undefined;
+      engine.surround(neighbours);
+      engine.hand(limits);
+    } catch (error) {
+      this.#broken = String(error);
+      throw error;
+    }
   }
 
   async #instant({ generation, instant }: Of<"instant">): Promise<void> {
     const { engine } = await this.#engine();
+    const powered = this.#unloaded ?? engine.results(instant);
 
-    this.#port.post({ kind: "powered", generation, powered: engine.results(instant) });
+    this.#port.post({ kind: "powered", generation, powered });
   }
 
   async #maps({ generation, run }: Of<"maps">): Promise<void> {
     const { engine } = await this.#engine();
 
-    this.#port.post({ kind: "mapped", generation, maps: engine.maps(run) });
+    this.#port.post({ kind: "mapped", generation, maps: this.#unloaded ?? engine.maps(run) });
   }
 
   async #year({ generation, run, months }: Of<"run">): Promise<void> {

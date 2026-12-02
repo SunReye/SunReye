@@ -4,6 +4,7 @@
 // run and the last answer stays, marked stale. Real engines run on the test's thread.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- states hold the maps' typed arrays. */
 import { expect, test } from "bun:test";
+import { spawn } from "../../../../../../packages/builder/src/entries/results.ts";
 import { Gate } from "./local.harness.ts";
 import {
   NOON,
@@ -34,6 +35,25 @@ test("a year with nothing kept over one, two and four Workers is the page's own 
     expect(year).toEqual({ answer: expected, stale: false });
     service.end();
   }
+});
+
+test("over the browser's own Workers, the year and the instant are the page's own", async () => {
+  const engine = house();
+  const { service, clock } = results(engine, 3, new Gate(), undefined, undefined, spawn);
+
+  service.run(RUN);
+  service.at(NOON);
+  service.scene(scene(engine), [], {});
+  clock.pass(PAUSE);
+
+  const ran = await until(
+    service,
+    (state) => state.year !== undefined && state.instant !== undefined,
+  );
+
+  expect(ran.year).toEqual({ answer: engine.year(RUN), stale: false });
+  expect(ran.instant).toEqual({ answer: engine.results(NOON), stale: false });
+  service.end();
 });
 
 test("an instant's results follow every step, and a year's wait until edits pause", async () => {
@@ -69,8 +89,11 @@ test("an instant's results follow every step, and a year's wait until edits paus
 test("a new edit cancels the run; the last answer stays, stale, until the new one lands", async () => {
   const engine = house();
   const gate = new Gate();
-  const { service, clock } = results(engine, 2, gate);
-  const { latitude, longitude, weather } = RUN;
+  const crossed = { parts: 0 };
+
+  const { service, clock } = results(engine, 2, gate, undefined, (message) => {
+    if (message.kind === "part") crossed.parts += 1;
+  });
 
   service.run(RUN);
   service.scene(scene(engine), [], {});
@@ -84,8 +107,6 @@ test("a new edit cancels the run; the last answer stays, stale, until the new on
   const year = engine.year(RUN);
 
   expect(first.year).toEqual({ answer: year, stale: false });
-  expect(first.maps?.stale).toBe(false);
-  expect(plain(first.maps?.answer)).toEqual(plain(engine.maps({ latitude, longitude, weather })));
 
   applied(engine, { op: "delete", ids: [20] });
   service.scene(scene(engine), [], {});
@@ -99,7 +120,12 @@ test("a new edit cancels the run; the last answer stays, stale, until the new on
   await held;
   applied(engine, { op: "delete", ids: [19] });
   service.scene(scene(engine), [], {});
+  crossed.parts = 0;
   gate.open();
+  await until(service, (state) => !state.running);
+  // Each Worker stops at the gate: none runs a month more of the cancelled run.
+  await Promise.resolve();
+  expect(crossed.parts).toBe(0);
   expect(service.state.year).toEqual({ answer: year, stale: true });
 
   clock.pass(PAUSE);
@@ -108,6 +134,22 @@ test("a new edit cancels the run; the last answer stays, stale, until the new on
 
   expect(last.year?.answer).toEqual(engine.year(RUN));
   expect(last.year?.answer).not.toEqual(year);
+  service.end();
+});
+
+test("the maps run beside the year once edits pause", async () => {
+  const engine = house();
+  const { service, clock } = results(engine);
+  const { latitude, longitude, weather } = RUN;
+
+  service.run(RUN);
+  service.scene(scene(engine), [], {});
+  clock.pass(PAUSE);
+
+  const { maps } = await until(service, (state) => state.maps !== undefined);
+
+  expect(maps?.stale).toBe(false);
+  expect(plain(maps?.answer)).toEqual(plain(engine.maps({ latitude, longitude, weather })));
   service.end();
 });
 
@@ -127,12 +169,14 @@ test("a drag holds every answer, stale, and nothing runs until its step lands", 
 
   applied(engine, { op: "delete", ids: [20] });
   service.editing();
-  expect(service.state).toEqual({
-    instant: { ...before.instant, stale: true },
-    year: { ...before.year, stale: true },
-    maps: { ...before.maps, stale: true },
-    running: false,
-  });
+  const { instant, year, maps, running } = service.state;
+
+  expect([instant?.stale, year?.stale, maps?.stale, running]).toEqual([true, true, true, false]);
+  expect([instant?.answer, year?.answer, maps?.answer]).toEqual([
+    before.instant?.answer,
+    before.year?.answer,
+    before.maps?.answer,
+  ]);
 
   clock.pass(PAUSE);
   expect(service.state.running).toBe(false);
@@ -196,4 +240,37 @@ test("a year's run saves nothing with the document and sends nothing out", async
 
   expect(scene(engine)).toBe(document);
   expect(fetched).toEqual([]);
+});
+
+test("a scene the Workers cannot take answers nothing fresh until one they can", async () => {
+  const engine = house();
+  const { service, clock } = results(engine);
+
+  service.run(RUN);
+  service.at(NOON);
+  service.scene(scene(engine), [], {});
+  clock.pass(PAUSE);
+  await until(service, (state) => state.year?.stale === false && state.maps?.stale === false);
+
+  service.scene("not a document", [], {});
+  clock.pass(PAUSE);
+
+  const refused = await until(service, (state) => !state.running && state.year?.stale === false);
+
+  const loaded = engine.load("not a document");
+
+  if (!("refused" in loaded)) throw new Error("the engine took no document");
+
+  const why = { refused: loaded.refused };
+
+  expect(refused.year?.answer).toEqual(why);
+  expect(refused.maps?.answer).toEqual(why);
+  expect(refused.instant?.answer).toEqual(why);
+
+  service.scene(scene(engine), [], {});
+
+  const back = await until(service, (state) => state.instant?.answer !== refused.instant?.answer);
+
+  expect(back.instant).toEqual({ answer: engine.results(NOON), stale: false });
+  service.end();
 });

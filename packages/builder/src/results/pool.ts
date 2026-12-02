@@ -58,11 +58,6 @@ export class Pool {
     }
   }
 
-  /** How many Workers run. */
-  get size(): number {
-    return this.#channels.length;
-  }
-
   /** The bytes the Workers' WASM memories held when each last finished a run. */
   get memory(): number {
     return this.#memory.reduce((sum, bytes) => sum + bytes, 0);
@@ -137,20 +132,28 @@ export class Pool {
 
     if (message.kind === "done") this.#memory[k] = message.memory;
 
-    if (running === undefined || message.generation !== running.generation) return;
+    if (running?.generation !== message.generation) return;
 
-    if (message.kind === "part") running.parts.push(message.part);
-    else if (message.kind === "refused") running.refused = message.refused;
-    else if (message.kind === "failed") running.failed = message.message;
-    else if (message.kind === "done") running.waiting -= 1;
+    tally(running, message);
 
     if (running.waiting > 0) return;
 
     this.#running = undefined;
-    running.done(
-      running.failed === undefined
-        ? (running.refused ?? { parts: running.parts })
-        : { failed: running.failed },
-    );
+    running.done(ranOf(running));
   }
+}
+
+/** What `message` adds to the run it belongs to. */
+function tally(running: Running, message: FromWorker): void {
+  if (message.kind === "part") running.parts.push(message.part);
+  else if (message.kind === "refused") running.refused = message.refused;
+  else if (message.kind === "failed") running.failed = message.message;
+  else if (message.kind === "done") running.waiting -= 1;
+}
+
+/** What a run whose Workers are all done answers: a failure first, then a refusal. */
+function ranOf({ failed, refused, parts }: Running): Ran {
+  if (failed !== undefined) return { failed };
+
+  return refused ?? { parts };
 }
