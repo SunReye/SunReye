@@ -791,7 +791,7 @@ impl Curve {
             let (volts, slope, bend) = self.plain_bends(i);
             let total = volts + self.optimizers_voltage(i);
             let rising = volts + i * slope + self.rising(i);
-            (i * total, rising, 2.0f64.mul_add(slope, i * bend), total)
+            (i * total, rising, 2.0 * slope + i * bend, total)
         })
     }
 
@@ -1237,7 +1237,7 @@ fn climbed<T>(
         let newton = x - rising / falling;
         let to = match (below, above) {
             _ if falling < 0.0 && newton > below.0 && newton < above.0 => newton,
-            ((low, Some(a)), (high, Some(b))) => (high - low).mul_add(a / (a - b), low),
+            ((low, Some(a)), (high, Some(b))) => low + (high - low) * (a / (a - b)),
             _ if side => above.0,
             _ => below.0,
         };

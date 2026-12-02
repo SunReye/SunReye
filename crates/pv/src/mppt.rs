@@ -462,8 +462,8 @@ fn refined(
     let (at, local) = climb(&voltages, voltage, (low, high), |v| {
         let local: Vec<Local> = curves.iter().map(|c| Local::about(c, v)).collect();
         let (current, rising, curving) = summed_at(&local, v);
-        let slope = v.mul_add(rising, current);
-        let falling = 2.0f64.mul_add(rising, v * curving);
+        let slope = v * rising + current;
+        let falling = 2.0 * rising + v * curving;
         (v * current.min(cap), slope, falling, local)
     });
     let currents = local.iter().map(|l| l.at(at).0).collect();
