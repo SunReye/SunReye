@@ -92,10 +92,10 @@ class Served {
   }
 
   async #instant({ generation, instant }: Of<"instant">): Promise<void> {
-    const { engine } = await this.#engine();
+    const { engine, memory } = await this.#engine();
     const powered = this.#unloaded ?? engine.results(instant);
 
-    this.#port.post({ kind: "powered", generation, powered });
+    this.#port.post({ kind: "powered", generation, powered, memory: memory.buffer.byteLength });
   }
 
   async #maps({ generation, run }: Of<"maps">): Promise<void> {

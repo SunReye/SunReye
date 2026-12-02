@@ -45,7 +45,13 @@ export type FromWorker =
   | { readonly kind: "refused"; readonly generation: number; readonly refused: Refused }
   /** A run finished or stopped, with the bytes the Worker's WASM memory holds. */
   | { readonly kind: "done"; readonly generation: number; readonly memory: number }
-  | { readonly kind: "powered"; readonly generation: number; readonly powered: Powered | Refused }
+  /** An instant's answer, with the bytes the Worker's WASM memory holds. */
+  | {
+      readonly kind: "powered";
+      readonly generation: number;
+      readonly powered: Powered | Refused;
+      readonly memory: number;
+    }
   | { readonly kind: "mapped"; readonly generation: number; readonly maps: Maps | Refused }
   | { readonly kind: "kept"; readonly kept: Kept }
   /** What was asked at `generation` threw: the Worker's engine may be gone. */

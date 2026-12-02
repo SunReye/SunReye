@@ -16,7 +16,6 @@ const out = `${root}target/bench/browser/`;
 const [counts = "1,2,4,8,12", ...words] = process.argv.slice(2);
 
 // The native half writes the runs; its cheapest row is enough.
-// The native half writes the runs; its cheapest row is enough.
 prepared(["plan: compile"]);
 
 const built = await Bun.build({
@@ -120,11 +119,11 @@ try {
     `${"".padEnd(44)}${"workers".padStart(8)}${"median".padStart(10)}${"worst".padStart(10)}${"MiB".padStart(8)}`,
   );
 
-  for (const { workers, name, times, memory } of measured) {
+  for (const { workers, name, times, memory, traced } of measured) {
     const [median, worst] = spread(times);
 
     console.log(
-      `${name.padEnd(44)}${String(workers).padStart(8)}${median.toFixed(0).padStart(10)}${worst.toFixed(0).padStart(10)}${(memory / 2 ** 20).toFixed(0).padStart(8)}`,
+      `${name.padEnd(44)}${String(workers).padStart(8)}${median.toFixed(0).padStart(10)}${worst.toFixed(0).padStart(10)}${(memory / 2 ** 20).toFixed(0).padStart(8)}${traced === undefined ? "" : `  ${String(traced)} parts traced`}`,
     );
   }
 
