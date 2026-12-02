@@ -213,6 +213,12 @@ test("a year's run answers each micro-inverter and circuit by id, and a neighbou
   expect(open.microInverters.map(({ id }) => id)).toEqual([19, 20]);
   expect(open.acCircuits.map(({ id }) => id)).toEqual([21]);
   expect(open.acCircuits[0]?.energy.total).toBeGreaterThan(0);
+  expect(open.modules.map(({ id }) => id)).toEqual([15, 16, 17]);
+  // The micro-inverters' modules lose to their inverters' curves; the unwired ones deliver nothing.
+  const producing = open.modules.filter(({ energy }) => energy > 0);
+
+  expect(producing.length).toBeGreaterThan(0);
+  expect(producing.every(({ losses }) => (losses.inverter ?? 0) > 0)).toBe(true);
 
   engine.surround([neighbour("hidden")]);
 

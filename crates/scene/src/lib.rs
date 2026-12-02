@@ -53,7 +53,8 @@ pub use pick::{Hit, Ray, Struck, WallSpot};
 pub use rectangle::Rectangle;
 pub use results::{
     AcCopper, AcSide, Cables, ChainYear, CircuitYear, Copper, InputYear, InverterYear, Lifetime,
-    LossYear, MicroInverterYear, Months, Neighbour, Shown, Steps, StringYear, YearResults, YearRun,
+    LossYear, MicroInverterYear, ModuleYear, Months, Neighbour, Shown, Steps, StringYear,
+    YearResults, YearRun,
 };
 pub use scene::{Covering, Id, LevelLine, Standing};
 pub use shading::{ShadeFace, ShadeSolid, Shading, Solid};

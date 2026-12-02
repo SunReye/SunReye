@@ -47,6 +47,7 @@ mod micro_inverters;
 mod module_fields;
 mod module_moves;
 mod module_places;
+mod module_results;
 mod module_set;
 mod module_turns;
 mod module_types;
