@@ -10,6 +10,7 @@ mod kept;
 mod loss_chain;
 mod map;
 mod micro_inverter;
+mod mppt;
 mod optimizer;
 mod perez;
 mod plant;

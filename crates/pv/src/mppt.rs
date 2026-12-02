@@ -203,11 +203,16 @@ impl Mppt {
         let Some((low, high, cap)) = window else {
             return Operating::none(free);
         };
-        let (voltage, currents) = match free_at {
+        let inside = match free_at {
             Some((v, currents)) if v >= low && v <= high && currents.iter().sum::<f64>() <= cap => {
                 (v, currents)
             }
             _ => peak((low, high), cap),
+        };
+        let (voltage, currents) = if self.limits.is_some() {
+            ended(curves, inside, (low, high, cap), open)
+        } else {
+            inside
         };
         Operating::at(voltage, currents, cap, free)
     }
@@ -463,6 +468,32 @@ fn refined(
     });
     let currents = local.iter().map(|l| l.at(at).0).collect();
     (at, currents)
+}
+
+/// The better of `climbed` and the window's ends `low` and `high` short of the `open` circuit,
+/// weighed on parallel `curves`' exact currents held to `cap`: a knee at an end, where the
+/// solved points read it low, may peak above the peak climbed inside.
+fn ended(
+    curves: &[Curve],
+    climbed: (f64, Vec<f64>),
+    (low, high, cap): (f64, f64, f64),
+    open: f64,
+) -> (f64, Vec<f64>) {
+    let power = |(v, currents): &(f64, Vec<f64>)| v * currents.iter().sum::<f64>().min(cap);
+    let each = |v: f64| (v, curves.iter().map(|c| c.current(v)).collect::<Vec<f64>>());
+    let mut best = climbed;
+    // At the open circuit nothing flows.
+    let ends = if high < open {
+        vec![low, high]
+    } else {
+        vec![low]
+    };
+    for end in ends.into_iter().map(each) {
+        if power(&end) > power(&best) * (1.0 + TIE) {
+            best = end;
+        }
+    }
+    best
 }
 
 /// Where parallel `curves`' summed current falls to `cap` between `low`, where it is above it,
