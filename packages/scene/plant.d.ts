@@ -16,10 +16,9 @@ export interface Instant {
   readonly horizon?: HorizonProfile;
 }
 
-/** An MPPT input's operating point: its inverter's place in the plant's inverters and its number
- * from 1. */
+/** An MPPT input's operating point: its inverter's device and its number from 1. */
 export interface InputPower {
-  readonly inverter: number;
+  readonly device: number;
   readonly input: number;
   /** Amperes, volts and watts. */
   readonly current: number;
@@ -28,29 +27,30 @@ export interface InputPower {
 }
 
 /** An inverter's watts: its inputs summed, and past its efficiency curve and AC rating where it
- * has an AC side, null where it has none. */
+ * has an inverter type, absent where it has none. */
 export interface InverterPower {
+  readonly device: number;
   readonly dc: number;
-  readonly ac: number | null;
+  readonly ac?: number;
 }
 
 /** A micro-inverter's watts: its inputs summed, and past its efficiency curve and AC rating. */
 export interface MicroPower {
+  readonly id: number;
   readonly dc: number;
   readonly ac: number;
 }
 
-/** A plant's results at one instant. Each list is in the plant's order, which is the scene's: its
- * strings, inverters by device, micro-inverters and AC circuits in the order they were made.
- * What carries no power, a string on no input or a micro-inverter on no circuit, answers 0. */
+/** A plant's results at one instant (ADR 37), under the scene's ids: its strings, micro-inverters
+ * and AC circuits in the scene's order, inputs and inverters by device. What carries no power, a
+ * string on no input or a micro-inverter on no circuit, answers 0. */
 export interface Powered {
-  /** Each string's watts. */
-  readonly strings: readonly number[];
+  readonly strings: readonly { readonly id: number; readonly power: number }[];
   readonly inputs: readonly InputPower[];
   readonly inverters: readonly InverterPower[];
   readonly microInverters: readonly MicroPower[];
   /** Each AC circuit's AC watts. */
-  readonly acCircuits: readonly number[];
+  readonly acCircuits: readonly { readonly id: number; readonly power: number }[];
 }
 
 /** The far horizon (ADR 17): `[azimuth, elevation]` pairs in degrees, one per degree from −180

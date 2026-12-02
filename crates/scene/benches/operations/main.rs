@@ -297,9 +297,12 @@ fn map_rows() -> Result<(), String> {
 fn main() -> Result<(), String> {
     let (_, elements) = house()?;
 
-    // `-- maps` runs the maps' rows alone: the rest takes minutes.
+    // `-- maps` and `-- trace` run those rows alone: the rest takes minutes.
     if std::env::args().any(|arg| arg == "maps") {
         return map_rows();
+    }
+    if std::env::args().any(|arg| arg == "trace") {
+        return shading_rows();
     }
 
     println!("The large house: {elements} elements. {SAMPLES} samples a row, microseconds.");

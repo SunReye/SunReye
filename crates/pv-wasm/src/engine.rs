@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sunreye_pv::{Horizon, Location, Results, Weather};
+use sunreye_pv::{Horizon, Location, Weather};
 use sunreye_scene::{
     Answer, Engine, Id, Landing, Limits, MapRun, Maps, Neighbour, Operation, Ray, Reach, Reading,
     Refusal, YearRun,
@@ -225,7 +225,7 @@ pub fn results(handle: u32, instant: &[u8]) -> Vec<u8> {
 
             let results = engine.results(place, &weather, horizon.as_ref());
 
-            frame(&json!({ "ok": powered(&results) }), &[])
+            frame(&json!({ "ok": results }), &[])
         }
         Err(reply) => reply,
     })
@@ -297,26 +297,6 @@ pub fn surround(handle: u32, neighbours: &[u8]) -> Vec<u8> {
 }
 
 /// `results` as the host reads them, in the plant's orders.
-fn powered(results: &Results) -> Value {
-    json!({
-        "strings": results.strings,
-        "inputs": results.inputs.iter().map(|input| json!({
-            "inverter": input.inverter,
-            "input": input.input,
-            "current": input.current,
-            "voltage": input.voltage,
-            "power": input.power,
-        })).collect::<Vec<_>>(),
-        "inverters": results.inverters.iter()
-            .map(|inverter| json!({ "dc": inverter.dc, "ac": inverter.ac }))
-            .collect::<Vec<_>>(),
-        "microInverters": results.micro_inverters.iter()
-            .map(|micro| json!({ "dc": micro.dc, "ac": micro.ac }))
-            .collect::<Vec<_>>(),
-        "acCircuits": results.ac_circuits,
-    })
-}
-
 /// Every element of the scene; answered during a drag too.
 pub fn elements(handle: u32) -> Vec<u8> {
     with(handle, |engine| {

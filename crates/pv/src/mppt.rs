@@ -8,6 +8,11 @@ use crate::sizing::{HOT, peak_voltage};
 use crate::string::{Curve, peak};
 use crate::{COLD, ModuleType, MpptLimits, Warning, open_circuit_voltage};
 
+/// How near an input's peak voltage is sought, relative (ADR 17, amended for #998): a smooth
+/// peak's power is then off by about 1e-16 and a kink's by about 1e-8, both inside the pvlib
+/// proof's bounds, at 16 % less of a year's run than 1e-13.
+const NEAR: f64 = 1e-8;
+
 /// An MPPT input of a plan: its strings are the string nodes just before it.
 #[derive(Debug)]
 pub struct Mppt {
@@ -44,6 +49,7 @@ impl Mppt {
         // A free peak searches again where the input's peak searched: each voltage is summed once.
         let summed = Summed {
             curves,
+            twins: twins(curves),
             memo: (tallying && self.limits.is_some()).then(RefCell::default),
         };
         let current = |v: f64| summed.at(v);
@@ -59,7 +65,7 @@ impl Mppt {
         candidates.extend([low, high]);
         candidates.retain(|v| v.is_finite());
         candidates.sort_by(f64::total_cmp);
-        let voltage = peak(&candidates, &power, |v| v >= low && v <= high);
+        let voltage = peak(&candidates, &power, |v| v >= low && v <= high, NEAR);
         let total = current(voltage);
         let flowing = total.min(cap);
         // Without limits the input runs at its free peak.
@@ -128,15 +134,37 @@ impl Mppt {
     }
 }
 
-/// The strings' currents summed at a voltage, remembered by voltage when `memo` is there.
+/// The strings' currents summed at a voltage, each alike an earlier one's taken from it, and
+/// remembered by voltage when `memo` is there.
 struct Summed<'a> {
     curves: &'a [Curve],
+    /// Each curve's earlier twin, if any.
+    twins: Vec<Option<usize>>,
     memo: Option<RefCell<HashMap<u64, f64>>>,
+}
+
+/// Each of `curves`' first earlier twin, if any.
+fn twins(curves: &[Curve]) -> Vec<Option<usize>> {
+    curves
+        .iter()
+        .enumerate()
+        .map(|(k, curve)| {
+            let earlier = curves.get(..k).unwrap_or_default();
+            earlier.iter().position(|other| other.twin(curve))
+        })
+        .collect()
 }
 
 impl Summed<'_> {
     fn at(&self, voltage: f64) -> f64 {
-        let summed = || self.curves.iter().map(|c| c.current(voltage)).sum::<f64>();
+        let summed = || {
+            let mut currents: Vec<f64> = Vec::with_capacity(self.curves.len());
+            for (curve, twin) in self.curves.iter().zip(&self.twins) {
+                let known = twin.and_then(|k| currents.get(k).copied());
+                currents.push(known.unwrap_or_else(|| curve.current(voltage)));
+            }
+            currents.iter().sum::<f64>()
+        };
         let Some(memo) = &self.memo else {
             return summed();
         };
@@ -156,7 +184,7 @@ fn free_peak(mut candidates: Vec<f64>, open_circuit: f64, current: &impl Fn(f64)
     candidates.retain(|v| v.is_finite());
     candidates.sort_by(f64::total_cmp);
     let power = |v: f64| v * current(v);
-    let voltage = peak(&candidates, &power, |v| v >= 0.0);
+    let voltage = peak(&candidates, &power, |v| v >= 0.0, NEAR);
     Free {
         voltage,
         power: power(voltage).max(0.0),

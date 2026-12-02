@@ -1,6 +1,7 @@
 //! Diffuse shading (ADR 17): the share of the isotropic sky each substring sees over the shading
 //! table's grid, above the horizon profile the caller supplies and past the scene.
 
+use crate::kept::Digest;
 use crate::module::Open;
 use crate::plan::Nodes;
 use crate::shade::WHOLE;
@@ -71,6 +72,18 @@ impl Views {
             warming: &self.warming,
             clean: 1.0,
         }
+    }
+
+    /// Feeds `digest` the views and warmth of `substrings`; that the whole sky is open where
+    /// none were laid.
+    pub(crate) fn describe(&self, substrings: std::ops::Range<usize>, digest: &mut Digest) {
+        if self.views.is_empty() {
+            digest.of(&"open sky");
+            return;
+        }
+        digest
+            .floats(self.views.get(substrings.clone()).unwrap_or_default())
+            .floats(self.warming.get(substrings).unwrap_or_default());
     }
 
     /// Every substring's view, in plan order.
@@ -164,7 +177,7 @@ impl Weights {
 /// tilted `tilt` and a direction whose azimuth is `across` (its cosine) from the plane's.
 fn cosine_weight(tilt: f64, across: f64, low: f64, high: f64) -> f64 {
     let (top, bottom) = (high.sin(), low.sin());
-    let up = top.mul_add(top, -bottom * bottom) / 2.0;
+    let up = (top * top - bottom * bottom) / 2.0;
     let level = (high - low) / 2.0 + ((2.0 * high).sin() - (2.0 * low).sin()) / 4.0;
-    tilt.cos().mul_add(up, tilt.sin() * across * level)
+    tilt.cos() * up + tilt.sin() * across * level
 }

@@ -6,7 +6,7 @@
 //! plane, shadows run long, so the points are laid out square to the ray instead and a caster's
 //! outline finds them. No point is missed, and every other point is spared the test.
 
-use super::{CLEARANCE, Caster, Casters, FACING, SLACK, Shape, cross, sub};
+use super::{CLEARANCE, Caster, Casters, FACING, SLACK, Shape, cross, dot, offset, sub};
 use crate::Point;
 
 /// The sun's cosine onto the plane below which the points are laid out square to the ray: a
@@ -304,7 +304,7 @@ fn front(
     let floor = if facing < FACING {
         f64::NEG_INFINITY
     } else {
-        CLEARANCE.mul_add(facing / 2.0, -SLACK)
+        CLEARANCE * (facing / 2.0) - SLACK
     };
     match &caster.shape {
         Shape::Triangle(triangle) => {
@@ -399,30 +399,6 @@ fn bounds(places: &[[f64; 2]]) -> Bounds {
 
 fn widened([low, high]: Bounds, by: f64) -> Bounds {
     [low.map(|x| x - by), high.map(|x| x + by)]
-}
-
-/// The dot product unfused: wasm32 has no fused multiply-add, and a software one costs more than
-/// the rounding it saves in bounds that `MARGIN` widens. Only bounds are found with it; every
-/// point's test is the module's.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "wasm32's fused multiply-add is a call into software"
-)]
-fn dot(a: Point, b: Point) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-/// `by` along `along` from `p`, unfused as `dot` is.
-#[expect(
-    clippy::suboptimal_flops,
-    reason = "wasm32's fused multiply-add is a call into software"
-)]
-fn offset(p: Point, along: Point, by: f64) -> Point {
-    [
-        p[0] + by * along[0],
-        p[1] + by * along[1],
-        p[2] + by * along[2],
-    ]
 }
 
 /// Which cell `size` long a place `along` an axis from the first cell's corner lies in; none

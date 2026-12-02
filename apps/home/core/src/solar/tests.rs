@@ -1013,19 +1013,16 @@ pv.mppt.power Some(2) [4662227269421367296, 4661670916537712640]
 pv.power None [4666173416653455360, 4666173416653455360]
 ";
 
-/// The bits of the debug profile, the one the pins were taken in: an optimised build pairs a
-/// `sin` with its `cos` into one `sincos`, an ulp from the two apart, which the solver magnifies
-/// to the last digits, a part in a hundred million.
+/// Within a part in a hundred million of the bits the pins were taken in, by the debug profile
+/// with fused multiplies and adds: `pv` has used none since (#998), and an optimised build pairs a
+/// `sin` with its `cos` into one `sincos`, an ulp from the two apart; the solver magnifies either
+/// to its last digits.
 fn assert_pinned_bits(series: &str, found: u64, pinned: u64) {
-    if cfg!(debug_assertions) {
-        assert_eq!(found, pinned, "{series}");
-    } else {
-        let (found, pinned) = (f64::from_bits(found), f64::from_bits(pinned));
-        assert!(
-            (found - pinned).abs() <= 1e-8 * pinned.abs().max(1.0),
-            "{series}: {found} against {pinned}"
-        );
-    }
+    let (found, pinned) = (f64::from_bits(found), f64::from_bits(pinned));
+    assert!(
+        (found - pinned).abs() <= 1e-8 * pinned.abs().max(1.0),
+        "{series}: {found} against {pinned}"
+    );
 }
 
 #[tokio::test]

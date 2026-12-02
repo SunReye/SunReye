@@ -81,6 +81,6 @@ impl Horizon {
         let k = below as usize % DEGREES;
         let at = |k: usize| self.elevations.get(k % DEGREES).copied().unwrap_or(0.0);
         let share = from_north - below;
-        share.mul_add(at(k + 1) - at(k), at(k))
+        share * (at(k + 1) - at(k)) + at(k)
     }
 }

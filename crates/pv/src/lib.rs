@@ -2,6 +2,12 @@
 //!
 //! Angles are in degrees. Azimuths follow ADR 17: 0 = south, −90 = east, 90 = west.
 
+#![expect(
+    clippy::suboptimal_flops,
+    reason = "a fused multiply-add is a call into software on wasm32 and on x86-64's baseline, so \
+              the model is written without one, the same in the core and the browser"
+)]
+
 mod ac_circuit;
 mod cautious;
 mod chain;
@@ -11,6 +17,7 @@ mod diode;
 mod estimate;
 mod horizon;
 mod inverter;
+mod kept;
 mod map;
 mod micro_inverter;
 mod module;
@@ -29,6 +36,7 @@ mod stringing;
 mod sun;
 mod temperature;
 mod typical;
+mod unit_year;
 mod warranty;
 mod year;
 
@@ -45,7 +53,7 @@ pub use perez::plane_irradiance;
 pub use plant::{
     InputPower, InverterPower, MicroInverterPower, MicroInverterYear, Plan, Plant, PlantAcCircuit,
     PlantInputYear, PlantInverter, PlantInverterYear, PlantMicroInverter, PlantModule,
-    PlantOptimizer, PlantRun, PlantString, PlantYear, Results, Warning, Wiring,
+    PlantOptimizer, PlantRun, PlantString, PlantYear, Ran, Results, Warning, Wiring,
 };
 pub use shading::ShadingTable;
 pub use sizing::{HOT, InverterLimits, longest_string, peak_voltage};
@@ -66,7 +74,7 @@ pub const COLD: f64 = -10.0;
 #[must_use]
 pub fn open_circuit_voltage(module: &ModuleType, modules: u16, temperature: f64) -> f64 {
     let per_module =
-        module.voc * (module.voltage_coefficient / 100.0).mul_add(temperature - 25.0, 1.0);
+        module.voc * ((module.voltage_coefficient / 100.0) * (temperature - 25.0) + 1.0);
     per_module * f64::from(modules)
 }
 

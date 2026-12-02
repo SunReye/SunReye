@@ -124,9 +124,9 @@ fn a_candidate_offered_twice_is_searched_once() {
     let once: Vec<f64> = (0..=100).map(|k| f64::from(k) / 10.0).collect();
     let twice: Vec<f64> = once.iter().flat_map(|&v| [v, v]).collect();
 
-    let at_once = crate::string::peak(&once, &power, |_| true);
+    let at_once = crate::string::peak(&once, &power, |_| true, 1e-13);
     let searched_once = calls.replace(0);
-    let at_twice = crate::string::peak(&twice, &power, |_| true);
+    let at_twice = crate::string::peak(&twice, &power, |_| true, 1e-13);
 
     assert!((at_twice - at_once).abs() < 1e-9, "{at_twice} != {at_once}");
     assert!(

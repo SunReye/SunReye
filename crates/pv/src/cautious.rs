@@ -46,7 +46,7 @@ pub fn cautious(simulated: f64, typical: f64, years: &[(i64, f64)]) -> Option<Ca
     let deviation = (ratios.map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
     Some(Cautious {
         p50: simulated,
-        p90: simulated * P90.mul_add(-deviation, 1.0),
+        p90: simulated * (P90 * -deviation + 1.0),
         basis: Basis {
             typical,
             years: years.to_vec(),

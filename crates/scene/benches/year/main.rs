@@ -1,8 +1,9 @@
-//! The year's run's profile (ADR 37, #996), natively: where a year's run on the plant path spends
-//! its time on the profile's plant (`plant.json`, built by the scene's own steps in
-//! `src/tests/profile_plant.rs`) over a clear year at Berlin at quarter hours. It writes the
-//! runs it timed to `target/bench/`, where `scripts/bench-year.ts` times the same in WASM. It
-//! reports times and judges nothing: `bun run bench:year`.
+//! The year's run's profile (ADR 37, #996, #998), natively: where a year's run on the plant path
+//! spends its time on the profile's plant (`plant.json`, built by the scene's own steps in
+//! `src/tests/profile_plant.rs`) over a clear year at Berlin at quarter hours. It writes what it
+//! ran to `target/bench/`, where `scripts/bench-year.ts` times the same in WASM. It reports times
+//! and judges nothing: `bun run bench:year`, or `bun run bench:year <word>…` for the rows whose
+//! names hold one of the words.
 
 use std::hint::black_box;
 use std::path::PathBuf;
@@ -27,6 +28,60 @@ const BERLIN: Location = Location {
 const NEW_YEAR: i64 = 1_767_225_600;
 const QUARTER: i64 = 900;
 const QUARTERS: i64 = 365 * 96;
+
+/// Module 49 is on input 2, alone in its string; module 35 on input 1, which has two strings in
+/// parallel; 18 is the pole, which both inputs see.
+const EDITS: [(&str, u64, Edit); 4] = [
+    (
+        "year: after a module moved, input 2",
+        49,
+        Edit::Moved([1.5, 0.0]),
+    ),
+    ("year: after a module unwired, input 2", 49, Edit::Unwired),
+    ("year: after a module unwired, input 1", 35, Edit::Unwired),
+    (
+        "year: after the pole moved, both",
+        18,
+        Edit::Moved([0.4, 0.0]),
+    ),
+];
+const SHED_ROW: &str = "year: after the shed moved, input 1";
+const LIMIT_ROW: &str = "year: after the input limit changed";
+
+#[derive(Clone, Copy)]
+enum Edit {
+    Moved([f64; 2]),
+    Unwired,
+}
+
+impl Edit {
+    fn of(self, id: u64) -> Value {
+        match self {
+            Self::Moved(offset) => json!({"op": "move", "ids": [id], "offset": offset}),
+            Self::Unwired => json!({"op": "unwire", "ids": [id]}),
+        }
+    }
+}
+
+/// The runs every row reads.
+struct Runs {
+    clear: YearRun,
+    dull: YearRun,
+    /// The clear year with string 67 cabled, and soiled at 3 %.
+    cabled: YearRun,
+    soiled: YearRun,
+}
+
+/// Whether the row `name` was asked for: every row without a word, else those whose names hold
+/// one of the words given after `--`.
+fn wanted(name: &str) -> bool {
+    let words: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|arg| !arg.starts_with("--"))
+        .collect();
+
+    words.is_empty() || words.iter().any(|word| name.contains(word.as_str()))
+}
 
 /// The profile's plant, loaded.
 fn plant() -> Result<Engine, String> {
@@ -66,7 +121,18 @@ const fn overcast(clear: Weather) -> Weather {
     }
 }
 
-/// Where the WASM half finds the runs.
+/// `run` given `value` under `key`, as a year's run is given soiling or cables.
+fn given(run: &Value, key: &str, value: Value) -> Value {
+    let mut given = run.clone();
+
+    if let Some(fields) = given.as_object_mut() {
+        fields.insert(key.to_owned(), value);
+    }
+
+    given
+}
+
+/// Where the WASM half finds what this half ran.
 fn written(name: &str) -> PathBuf {
     PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/bench")).join(name)
 }
@@ -87,7 +153,7 @@ fn spread(mut times: Vec<Duration>) -> (f64, f64) {
 fn row(name: &str, times: Vec<Duration>) {
     let (median, worst) = spread(times);
 
-    println!("{name:<36}{median:>12.1}{worst:>12.1}");
+    println!("{name:<40}{median:>12.1}{worst:>12.1}");
 }
 
 /// `run`'s time, `SAMPLES` times, each after a fresh `before`.
@@ -117,126 +183,294 @@ fn ran(engine: &mut Engine, run: &YearRun) -> bool {
     engine.year(run).is_ok()
 }
 
+/// `engine` answering `run`, untimed: what it keeps of it.
+fn answered(engine: &mut Engine, run: &YearRun) -> Result<(), String> {
+    engine
+        .year(run)
+        .map(drop)
+        .map_err(|refusal| format!("{refusal:?}"))
+}
+
+/// The time `engine` takes to answer `run`.
+fn timed_year(engine: &mut Engine, run: &YearRun) -> Result<Duration, String> {
+    let start = Instant::now();
+    let ran = ran(black_box(engine), black_box(run));
+    let taken = start.elapsed();
+
+    ran.then_some(taken)
+        .ok_or_else(|| "a sample did not run".to_owned())
+}
+
+/// `step` applied to `engine`, and the ids it made.
+fn apply(engine: &mut Engine, step: &Value) -> Result<Vec<u64>, String> {
+    let operation = serde_json::from_value(step.clone()).map_err(|error| error.to_string())?;
+    let answer = engine
+        .apply(&operation)
+        .map_err(|refusal| format!("{refusal:?}"))?;
+
+    Ok(answer.created.iter().map(|id| id.0).collect())
+}
+
+/// Undone (`back`) or redone on `engine`.
+fn turned(engine: &mut Engine, back: bool) -> Result<(), String> {
+    let turned = if back { engine.undo() } else { engine.redo() };
+
+    turned.map(drop).map_err(|refusal| format!("{refusal:?}"))
+}
+
 /// The plant's strings moved onto inverter 9, which has no type: no MPPT limits, no AC side.
 fn unlimited() -> Result<Engine, String> {
     let mut engine = plant()?;
 
     for string in [67, 68, 69] {
-        let step = json!({"op": "set", "ids": [string], "property": "device", "value": 9});
-        let operation = serde_json::from_value(step).map_err(|error| error.to_string())?;
-
-        engine
-            .apply(&operation)
-            .map_err(|refusal| format!("{refusal:?}"))?;
+        apply(
+            &mut engine,
+            &json!({"op": "set", "ids": [string], "property": "device", "value": 9}),
+        )?;
     }
 
     Ok(engine)
+}
+
+/// A shed north of the house, which the north face's modules alone see.
+fn shed() -> Value {
+    json!({
+        "op": "add",
+        "object": {"kind": "obstacle", "obstacle": {
+            "kind": "box", "width": 3.0, "depth": 2.0, "height": 6.0,
+        }},
+        "place": {"ground": [9.0, -3.0]},
+    })
+}
+
+/// The plant saved with its inverter type's inputs limited to 9 A each, as a changed type.
+fn limited() -> Result<String, String> {
+    let saved = plant()?.save().map_err(|refusal| format!("{refusal:?}"))?;
+    let mut document: Value = serde_json::from_str(&saved).map_err(|error| error.to_string())?;
+    let inputs = document
+        .pointer_mut("/scene/inverterTypes/8/inputs")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| "no inverter type 8".to_owned())?;
+
+    for input in inputs.iter_mut().filter_map(Value::as_object_mut) {
+        input.insert("maxCurrent".to_owned(), json!(9.0));
+    }
+
+    Ok(document.to_string())
 }
 
 /// The plan's own stages: compiling, tracing the table and laying the sky views over it.
 fn plan_rows() -> Result<(), String> {
     let plant = plant()?.plant();
 
-    row(
-        "plan: compile",
-        timed(
-            || Ok(()),
-            |()| {
-                black_box(Plan::compile(&plant));
-                true
-            },
-        )?,
-    );
-    row(
-        "plan: trace",
-        timed(|| Ok(Plan::compile(&plant)), Plan::trace)?,
-    );
-    row(
-        "plan: sky views",
-        timed(
-            || {
-                let mut plan = Plan::compile(&plant);
-                plan.trace();
-                Ok(plan)
-            },
-            |plan| !plan.sky_views(None).is_empty(),
-        )?,
-    );
+    if wanted("plan: compile") {
+        let compile = |(): &mut ()| {
+            black_box(Plan::compile(&plant));
+            true
+        };
+        row("plan: compile", timed(|| Ok(()), compile)?);
+    }
+    if wanted("plan: trace") {
+        row(
+            "plan: trace",
+            timed(|| Ok(Plan::compile(&plant)), Plan::trace)?,
+        );
+    }
+    if wanted("plan: sky views") {
+        let traced = || {
+            let mut plan = Plan::compile(&plant);
+            plan.trace();
+            Ok(plan)
+        };
+        row(
+            "plan: sky views",
+            timed(traced, |plan| !plan.sky_views(None).is_empty())?,
+        );
+    }
 
     Ok(())
 }
 
-/// The year's runs through the engine, as the browser calls them.
-fn year_rows(clear: &YearRun, dull: &YearRun) -> Result<(), String> {
-    row(
-        "year: nothing kept",
-        timed(plant, |engine| ran(engine, clear))?,
-    );
+/// Runs alternating between `first` and `second` on one engine, which keeps the table and no
+/// unit's year: each run of one follows a run of the other.
+fn alternating(
+    mut engine: Engine,
+    (first, second): (&YearRun, &YearRun),
+) -> Result<[Vec<Duration>; 2], String> {
+    let mut times = [Vec::new(), Vec::new()];
 
-    let kept = || {
-        let mut engine = plant()?;
+    answered(&mut engine, second)?;
+    for _ in 0..SAMPLES {
+        times[0].push(timed_year(&mut engine, first)?);
+        times[1].push(timed_year(&mut engine, second)?);
+    }
+
+    Ok(times)
+}
+
+/// A year with nothing kept, and with the table kept under each weather.
+fn cold_rows(runs: &Runs) -> Result<(), String> {
+    if wanted("year: nothing kept") {
+        row(
+            "year: nothing kept",
+            timed(plant, |engine| ran(engine, &runs.clear))?,
+        );
+    }
+    if wanted("year: table kept") || wanted("year: table kept, overcast") {
+        let [clear, dull] = alternating(plant()?, (&runs.clear, &runs.dull))?;
+        row("year: table kept", clear);
+        row("year: table kept, overcast", dull);
+    }
+    if wanted("year: table kept, no limits") {
+        let [clear, _] = alternating(unlimited()?, (&runs.clear, &runs.dull))?;
+        row("year: table kept, no limits", clear);
+    }
+
+    Ok(())
+}
+
+/// `engine`, which answered `base`, timed after `step` applied, undone and redone in turn, each
+/// a minimal edit; then left as it was, `base` answered again.
+fn edited(engine: &mut Engine, base: &YearRun, step: &Value) -> Result<Vec<Duration>, String> {
+    apply(engine, step)?;
+
+    let mut times = vec![timed_year(engine, base)?];
+
+    for sample in 1..SAMPLES {
+        turned(engine, sample % 2 == 1)?;
+        times.push(timed_year(engine, base)?);
+    }
+    if SAMPLES % 2 == 1 {
+        turned(engine, true)?;
+        answered(engine, base)?;
+    }
+
+    Ok(times)
+}
+
+/// `engine`, which answered `base`, timed answering `changed` and `base` in turn; then left as
+/// it was.
+fn changed(
+    engine: &mut Engine,
+    base: &YearRun,
+    changed: &YearRun,
+) -> Result<Vec<Duration>, String> {
+    let mut times = Vec::with_capacity(SAMPLES);
+
+    for sample in 0..SAMPLES {
+        let run = if sample % 2 == 0 { changed } else { base };
+        times.push(timed_year(engine, run)?);
+    }
+    if SAMPLES % 2 == 1 {
+        answered(engine, base)?;
+    }
+
+    Ok(times)
+}
+
+/// `engine`, which answered `base` on the plant, timed on `limited` and the plant in turn,
+/// each loaded; then left as it was.
+fn reloaded(engine: &mut Engine, base: &YearRun, limited: &str) -> Result<Vec<Duration>, String> {
+    let mut times = Vec::with_capacity(SAMPLES);
+    let load = |engine: &mut Engine, document: &str| {
         engine
-            .year(clear)
-            .map_err(|refusal| format!("{refusal:?}"))?;
-        Ok(engine)
+            .load(document)
+            .map(drop)
+            .map_err(|refusal| format!("{refusal:?}"))
     };
 
-    row(
-        "year: table kept",
-        timed(kept, |engine| ran(engine, clear))?,
-    );
-    row(
-        "year: table kept, overcast",
-        timed(kept, |engine| ran(engine, dull))?,
-    );
+    for sample in 0..SAMPLES {
+        load(engine, if sample % 2 == 0 { limited } else { PLANT })?;
+        times.push(timed_year(engine, base)?);
+    }
+    if SAMPLES % 2 == 1 {
+        load(engine, PLANT)?;
+        answered(engine, base)?;
+    }
 
-    let unlimited_kept = || {
-        let mut engine = unlimited()?;
-        engine
-            .year(clear)
-            .map_err(|refusal| format!("{refusal:?}"))?;
-        Ok(engine)
-    };
+    Ok(times)
+}
 
-    row(
-        "year: table kept, no limits",
-        timed(unlimited_kept, |engine| ran(engine, clear))?,
-    );
+/// The clear year after one edit, each row on one engine that answered it before: a module or
+/// an occluder moved, a module unwired, a loss changed.
+fn edit_rows(runs: &Runs) -> Result<(), String> {
+    let names = EDITS.iter().map(|(name, ..)| *name).chain([
+        SHED_ROW,
+        "year: after nothing changed",
+        "year: after a DC cable changed",
+        "year: after soiling changed",
+        LIMIT_ROW,
+    ]);
+    if !names.into_iter().any(wanted) {
+        return Ok(());
+    }
+
+    let base = &runs.clear;
+    let mut engine = plant()?;
+
+    answered(&mut engine, base)?;
+    if wanted("year: after nothing changed") {
+        let times = (0..SAMPLES).map(|_| timed_year(&mut engine, base));
+        row(
+            "year: after nothing changed",
+            times.collect::<Result<_, _>>()?,
+        );
+    }
+    for (name, id, edit) in EDITS.into_iter().filter(|(name, ..)| wanted(name)) {
+        row(name, edited(&mut engine, base, &edit.of(id))?);
+    }
+    if wanted(SHED_ROW) {
+        let id = apply(&mut engine, &shed())?.first().copied().unwrap_or(0);
+        answered(&mut engine, base)?;
+        row(
+            SHED_ROW,
+            edited(&mut engine, base, &Edit::Moved([1.0, 0.0]).of(id))?,
+        );
+        turned(&mut engine, true)?;
+        answered(&mut engine, base)?;
+    }
+    if wanted("year: after a DC cable changed") {
+        let times = changed(&mut engine, base, &runs.cabled)?;
+        row("year: after a DC cable changed", times);
+    }
+    if wanted("year: after soiling changed") {
+        row(
+            "year: after soiling changed",
+            changed(&mut engine, base, &runs.soiled)?,
+        );
+    }
+    if wanted(LIMIT_ROW) {
+        row(LIMIT_ROW, reloaded(&mut engine, base, &limited()?)?);
+    }
+
     Ok(())
 }
 
-/// Each lit sample as an instant, on one compiled plan whose table is traced.
-fn instant_row(clear: &YearRun) -> Result<(), String> {
-    let compiled = || {
-        let mut plan = Plan::compile(&plant()?.plant());
-        plan.trace();
-        Ok(plan)
-    };
-
-    row(
-        "instants: each lit sample, untallied",
-        timed(compiled, |plan| instants(plan, clear))?,
-    );
-
-    Ok(())
-}
-
-/// The irradiance maps of the plant's roof faces over the clear year (#997), which needs no
-/// modules: what ADR 37's 2 s ceiling reads.
-fn map_row(clear: &Value) -> Result<(), String> {
-    let run: MapRun = serde_json::from_value(clear.clone()).map_err(|error| error.to_string())?;
-
-    row(
-        "maps: the roof faces",
-        timed(plant, |engine| engine.maps(&run).is_ok())?,
-    );
+/// Each lit sample as an instant on one compiled plan whose table is traced, and the irradiance
+/// maps of the plant's roof faces over the clear year (#997), which need no modules: what ADR
+/// 37's 2 s ceiling reads.
+fn instant_and_map_rows(clear: &Value, runs: &Runs) -> Result<(), String> {
+    if wanted("instants: each lit sample, untallied") {
+        let compiled = || {
+            let mut plan = Plan::compile(&plant()?.plant());
+            plan.trace();
+            Ok(plan)
+        };
+        row(
+            "instants: each lit sample, untallied",
+            timed(compiled, |plan| instants(plan, &runs.clear))?,
+        );
+    }
+    if wanted("maps: the roof faces") {
+        let run: MapRun =
+            serde_json::from_value(clear.clone()).map_err(|error| error.to_string())?;
+        row(
+            "maps: the roof faces",
+            timed(plant, |engine| engine.maps(&run).is_ok())?,
+        );
+    }
 
     Ok(())
-}
-
-/// Whether the benchmark was asked for `rows` alone: `-- instants` or `-- maps`.
-fn only(rows: &str) -> bool {
-    std::env::args().skip(1).any(|arg| arg == rows)
 }
 
 /// Each lit sample of `run` answered as an instant's results on one compiled plan, which tally
@@ -273,34 +507,51 @@ fn instants(plan: &mut Plan, run: &YearRun) -> bool {
     lit > 0
 }
 
+/// Writes what the WASM half runs: the runs, the shed's step and the limited plant.
+fn write(files: &[(&str, String)]) -> Result<(), String> {
+    std::fs::create_dir_all(written("")).map_err(|error| error.to_string())?;
+    for (name, contents) in files {
+        std::fs::write(written(name), contents).map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
+
 #[expect(
     clippy::print_stdout,
     reason = "the report is the benchmark's whole output"
 )]
 fn main() -> Result<(), String> {
     let (clear, dull) = (year(|clear| clear), year(overcast));
+    let cabled = given(
+        &clear,
+        "cables",
+        json!({"dc": {"67": {"length": 30.0, "crossSection": 4.0}}}),
+    );
+    let soiled = given(&clear, "soiling", json!(3.0));
     let parse = |run: &Value| -> Result<YearRun, String> {
         serde_json::from_value(run.clone()).map_err(|error| error.to_string())
     };
-    let directory = written("");
+    let runs = Runs {
+        clear: parse(&clear)?,
+        dull: parse(&dull)?,
+        cabled: parse(&cabled)?,
+        soiled: parse(&soiled)?,
+    };
 
-    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    for (name, run) in [("year-clear.json", &clear), ("year-overcast.json", &dull)] {
-        std::fs::write(written(name), run.to_string()).map_err(|error| error.to_string())?;
-    }
+    write(&[
+        ("year-clear.json", clear.to_string()),
+        ("year-overcast.json", dull.to_string()),
+        ("year-cabled.json", cabled.to_string()),
+        ("year-soiled.json", soiled.to_string()),
+        ("shed.json", shed().to_string()),
+        ("plant-limited.json", limited()?),
+    ])?;
 
     println!("The year's run on the profile's plant, natively: {SAMPLES} samples, in ms.");
-    println!("{:<36}{:>12}{:>12}", "", "median", "worst");
-    if only("instants") {
-        return instant_row(&parse(&clear)?);
-    }
-    if only("maps") {
-        return map_row(&clear);
-    }
+    println!("{:<40}{:>12}{:>12}", "", "median", "worst");
     plan_rows()?;
-    year_rows(&parse(&clear)?, &parse(&dull)?)?;
-    instant_row(&parse(&clear)?)?;
-    map_row(&clear)?;
-
-    Ok(())
+    cold_rows(&runs)?;
+    edit_rows(&runs)?;
+    instant_and_map_rows(&clear, &runs)
 }

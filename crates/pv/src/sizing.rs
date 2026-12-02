@@ -28,7 +28,7 @@ impl From<&InverterType> for InverterLimits {
 #[must_use]
 pub fn peak_voltage(module: &ModuleType, modules: u16, temperature: f64) -> f64 {
     let per_module =
-        module.vmp * (module.voltage_coefficient / 100.0).mul_add(temperature - 25.0, 1.0);
+        module.vmp * ((module.voltage_coefficient / 100.0) * (temperature - 25.0) + 1.0);
     per_module * f64::from(modules)
 }
 

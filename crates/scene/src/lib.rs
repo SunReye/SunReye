@@ -21,6 +21,7 @@ mod elements;
 mod engine;
 mod flat;
 mod ground;
+mod instant;
 mod items;
 mod kept;
 mod landing;
@@ -45,6 +46,9 @@ pub use answer::{Answer, Check, Code, Derived, Finish, Mesh, Reading, Refusal, R
 pub use elements::{Element, Kind};
 pub use engine::Engine;
 pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};
+pub use instant::{
+    CircuitPower, InputPower, InstantResults, InverterPower, MicroInverterPower, StringPower,
+};
 pub use items::{EquipmentKind, Light, OpeningKind};
 pub use landing::{Landed, Landing};
 pub use lines::{Current, Line, Source};

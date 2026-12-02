@@ -77,11 +77,21 @@ A year's run also keeps a loss chain per module (ADR 37, #996, `module_year.rs`)
 
 So a module's losses sum to its whole loss, and the modules' sum to their chains', loss by loss (`crates/scene/src/tests/module_results.rs`). `Engine::year` answers them per module under its scene id, without months: its energy, and its loss by each id its chain has. An unwired module, or one on what carries no power, delivers 0 and has no loss. A typed string's counted modules have no id and are not listed.
 
+### Kept between runs
+
+A plan keeps each unit's year from its last run (ADR 37, #998, `kept.rs`), so a run after an edit computes afresh only what the edit changed, and answers to the bit what a run with nothing kept answers.
+
+- **A unit** is an MPPT input, its strings and their modules and optimizers, or a micro-inverter. Its year (`unit_year.rs`) is each lit sample's voltage, watts and free watts before the cables, its strings' watts and each module's share, and its strings' and modules' tallies by month.
+- **Its key** hashes what it reads: its nodes by value, each module's datasheet in place of its index; its substrings' rows of the shading table and their sky views and warming; and the occluders a step may trace it against at the sun, those near a module under a sun in a cell of the grid whose corners disagree. Every unit's key also takes the location, the weather and its step, the horizon and the soiling.
+- **After DC** a run is arithmetic over the units' kept samples: the cables, the inverter's curve, clipping, the AC cable and each module's share. A changed cable or warranty, or an inverter's AC rating or efficiency, reruns no unit.
+- **Not kept:** soiling is on the light before the circuits, so it reruns every unit; an inverter type's MPPT limits rerun its inputs; a string's own loss reruns its input.
+- `PlantYear.ran` names what the run computed afresh: inputs, micro-inverters, and modules it traced again. `Engine::year` holds it under scene ids, not in the answer across WASM.
+
 ### What `pv-wasm` exports
 
 Only the engine handle (ADR 30, `crates/pv-wasm`): `reserve` and `release` for the host's buffers, the editing and reading calls (`engine_open`, `engine_load`, `engine_save`, `engine_apply`, `engine_begin`, `engine_preview`, `engine_commit`, `engine_cancel`, `engine_undo`, `engine_redo`, `engine_read`, `engine_elements`, `engine_lines`, `engine_rectangle`, `engine_pick`, `engine_nearby`, `engine_kept_free`, `engine_landing`, `engine_unplaced`, `engine_hand`, `engine_inputs`, `engine_check`), and the results:
 
-- `engine_results`: an instant (`latitude`, `longitude`, `unix`, `ghi`, `dni`, `dhi`, `temperature`, `wind`, optional `horizon`), answered by `Engine::results`.
+- `engine_results`: an instant (`latitude`, `longitude`, `unix`, `ghi`, `dni`, `dhi`, `temperature`, `wind`, optional `horizon`), answered by `Engine::results` under scene ids, in watts (#998).
 - `engine_year`: a `YearRun`, answered by `Engine::year`.
 - `engine_surround`: the neighbours, each an id, its faces and whether it is shown, hidden or deleted; a deleted one shades nothing.
 - `engine_maps`: a `MapRun` (`latitude`, `longitude`, `weather` as a year's run's, optional `horizon`), answered by `Engine::maps`: `{ok: {faces: [{id, origin, across, up, spacing, columns, rows, values: [byteOffset, count]}]}}`, each face's values `f32` after the header, NaN off the face.
@@ -96,7 +106,7 @@ Which substrings a scene shades depends on the sun's direction, not on the date 
 - At each node, every placed module facing the sun is traced as below, and each of its substrings is stored with how much of it lies in shade, its shaded samples' weight out of 64, in layout order. Any shaded sample takes its beam. With no occluders or no placed module nothing is traced.
 - A step reads the node nearest the sun; azimuths wrap at north. The sun below the horizon reads nothing.
 - Where the four nodes around the sun disagree on a substring's beam, a shadow's edge crosses between them: each module with such a substring is traced at the sun itself, and the rest are looked up (#890).
-- `refresh` compares what shading reads (the occluders; each string's module size, bypass diodes, and modules' planes and places, in order) with what the table was traced from, and traces again only when they differ.
+- `refresh` compares what shading reads (the occluders; each module's size, bypass diodes, plane and place) with what the table was traced from, and retraces only what changed (#998). A module matched by all it holds keeps its column wherever it moved in the plant's order; a new or moved module is traced at every node. A changed occluder, an old or a new one, retraces only the cells, a module at a node, it may shade (`shade::may_shade`, the tracer's own bound). The table is the same to the bit as one traced afresh.
 - The tests bound a string's energy at 0.1 % in a clear day and over a run against tracing every instant under the same sky views; the test scene reads under 0.0001 %. On the profile's plant a clear year reads at most 0.004 % off in a month and 0.000 % in the year. A shadow smaller than a cell, such as a ball far off, can fall between the nodes unseen, which a test pins. The nearest node alone moved a shade's edge by up to a node's half-width, about 4 minutes of sun: 3.1 % in a clear day, 0.34 % in a month on the profile's plant and up to 4.4 % in a winter month of the proof ([pv-proof.md](pv-proof.md)). Tracing where the nodes disagree costs a clear year about 4 % more, still 1.15–1.24× the open sky's (`profile::a_clear_year_under_the_scenes_sky_costs_at_most_twice_the_open_skys`).
 
 The profile `cargo test -p sunreye-pv --release profile::a_shading_table -- --ignored --nocapture` prints the table's build time, the year's run looked up and traced, and their difference.
@@ -147,7 +157,7 @@ Each roof face's year of light in kWh/m² on a grid of samples (ADR 37, `map.rs`
 - The year is binned once per plane: each step's beam and circumsolar light by the node of the shading table's grid nearest its sun, where the horizon leaves the sun; the isotropic sky and the ground's light summed whole. A sample's irradiation is the beam of the nodes whose sun reaches it, the isotropic sky by its sky view, and the ground's light: what the year's run's light is on a substring there before the glass (the `diffuse_shading` stage). Where a step's horizon band takes more than the sky gives, the run floors its sky diffuse at nothing; the floor's share is added to every sample, so an unshaded sample reads the run's light exactly, horizon included (`irradiance_maps::an_unshaded_faces_map_reads_the_years_run_irradiation_on_its_plane`).
 - A sample's sky view is its plane's over the grid, each node it is shaded at closed whole. A node behind the plane closes nothing, as the shading table shades no module there.
 - Each node's shaded samples are found by the test a module's sample takes. Which samples are tested is found from the casters' shadows: a caster's part in front of the plane is cast along the ray onto it, and only the samples in the cells its shadow covers are tested; where the sun grazes the plane (cosine under 0.1) the samples are laid out square to the ray and the caster's outline finds them. Both are exact: the maps equal testing every sample against every caster, to the bit (`map::a_maps_points_found_by_shadow_read_as_tested_against_every_caster`).
-- These bounds use unfused arithmetic: wasm32 has no fused multiply-add, and `f64::mul_add` there is a call into software. That halved the maps' time in WASM. A module's test, shared with the year's run, still fuses.
+- These bounds, as all of `pv`, use unfused arithmetic: wasm32 has no fused multiply-add, and `f64::mul_add` there is a call into software (below, *Cost*).
 - A scene whose faces would take over 10,000 samples is coarsened alike: every face takes one wider spacing, the narrowest that keeps the scene within the cap.
 
 ## Validation
@@ -190,14 +200,12 @@ What the cost is made of:
 
 - **The operating point is diode solves.** Each power tried at a voltage inverts every string's curve, each inversion solves every group's diode a few times, and each solve is a few Newton steps with one exponential.
 - **Allocation is negligible:** under 100 per instant, on either libc.
-- **`mul_add` is a libm call where the target's baseline has no FMA:** x86-64 and WASM. glibc dispatches to the instruction at run time; musl computes it in software. arm64 has FMA in its baseline. A diode's voltage, the innermost loop, therefore uses plain arithmetic. The vector helpers shade uses still call `mul_add`, which is musl's remaining gap.
+- **`mul_add` is a libm call where the target's baseline has no FMA:** x86-64 and WASM. glibc dispatches to the instruction at run time; musl computes it in software. arm64 has FMA in its baseline. So `pv` uses none (#998): plain arithmetic everywhere, the same bits in the core and the browser. That took a clear quarter-hour year on the profile's plant in WASM from 38.2 s to 32.5 s, its maps from 0.32 s to 0.10 s, and its trace natively from 0.65 s to 0.22 s; the pvlib proofs keep their bounds.
 - **Shade is cheap only because of the bounds** above: without them it is 46 modules × 81 samples × 39 occluders.
 
-Not done, each needing a decision:
+- **An input's peak voltage is sought to 1e-8** (#998), not 1e-13: the flat peak fixes its power to about 1e-16 there. A clear year on the profile's plant natively went from 20.8 s to 17.5 s. A module's own peak current stays at 1e-13.
 
-- **FMA in the amd64 image.** Closes the rest of the musl gap. The image would then die on a CPU without FMA: anything before Haswell, and the Atom-class Celerons. ADR 2.
-- **Plain arithmetic in the vector helpers.** `dot`, `cross` and `offset` also place the scene's geometry, where a changed last digit can reach tests that compare coordinates exactly.
-- **A coarser peak.** Golden section refines voltage to 1e-13, about 60 steps per peak and a third of the operating point, though the flat peak fixes voltage only to about 1e-8. So do the 128 samples per curve. Both trade accuracy against pvlib.
+Not done, needing a decision: **fewer samples per curve.** Each curve's 128 samples place the candidates; fewer trade accuracy against pvlib.
 
 ## The core's forecast issue
 

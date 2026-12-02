@@ -80,7 +80,7 @@ test("an engine handle attaches micro-inverters, wires a circuit, checks, answer
   });
 
   const number: unknown = expect.any(Number);
-  const power = { dc: number, ac: number };
+  const power = { id: number, dc: number, ac: number };
 
   expect(send(wasm.engine_results, engine, JSON.stringify(NOON)).header).toMatchObject({
     ok: {
@@ -88,7 +88,7 @@ test("an engine handle attaches micro-inverters, wires a circuit, checks, answer
       inputs: [],
       inverters: [],
       microInverters: [power, power],
-      acCircuits: [number],
+      acCircuits: [{ id: number, power: number }],
     },
   });
 

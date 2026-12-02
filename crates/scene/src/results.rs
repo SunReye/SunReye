@@ -116,6 +116,47 @@ pub struct YearResults {
     /// Whether the run traced the shading table again (ADR 17): what shading reads of the plant
     /// changed since the engine last ran it.
     pub traced: bool,
+    /// What the run computed afresh rather than kept from the engine's last (ADR 37). Not part of
+    /// the answer across the WASM boundary.
+    #[serde(skip)]
+    pub ran: Ran,
+}
+
+/// What a year's run computed afresh: each input by its inverter's device and its number, each
+/// micro-inverter by its id, and each module whose shading it traced again by its id.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Ran {
+    pub inputs: Vec<(u32, u32)>,
+    pub micro_inverters: Vec<Id>,
+    pub traced: Vec<Id>,
+}
+
+impl Ran {
+    /// What `year` computed afresh, under `scene`'s ids, each inverter by its `device`.
+    fn of(scene: &Scene, year: &PlantYear, device: &dyn Fn(usize) -> u32) -> Self {
+        let (ids, modules) = (plant::micro_inverter_ids(scene), plant::module_ids(scene));
+        Self {
+            inputs: year
+                .ran
+                .inputs
+                .iter()
+                .filter_map(|&at| year.inputs.get(at))
+                .map(|input| (device(input.inverter), input.input))
+                .collect(),
+            micro_inverters: year
+                .ran
+                .micro_inverters
+                .iter()
+                .filter_map(|&k| ids.get(k).copied())
+                .collect(),
+            traced: year
+                .ran
+                .traced
+                .iter()
+                .filter_map(|&k| modules.get(k).copied())
+                .collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -438,6 +479,7 @@ impl YearResults {
             modules: ModuleYear::all(scene, year),
             years: warranty.map(|lifetime| lifetime.yields(&year.chain)),
             traced: year.traced,
+            ran: Ran::of(scene, year, &device),
         }
     }
 }

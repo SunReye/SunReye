@@ -187,9 +187,9 @@ fn bin(
                 Some(bin) => *bin += from_sun,
                 None => bins.low += from_sun,
             }
-            let linear = view.mul_add(split.isotropic, circumsolar);
-            bins.isotropic = split.isotropic.mul_add(hours, bins.isotropic);
-            bins.rest = (split.ground + linear.max(0.0) - linear).mul_add(hours, bins.rest);
+            let linear = view * split.isotropic + circumsolar;
+            bins.isotropic += split.isotropic * hours;
+            bins.rest += (split.ground + linear.max(0.0) - linear) * hours;
         }
     }
     binned

@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use crate::chain::{Chain, Loss};
 use crate::string::ModuleTally;
+use crate::unit_year::UnitYear;
 
 /// The watts an inverter or micro-inverter carries past its DC sum in one step.
 #[derive(Debug, Clone, Copy, Default)]
@@ -97,16 +98,17 @@ impl Modules {
         }
     }
 
-    /// Adds string `string`'s modules' watts in one step, held for `hours` in `month`: `own`,
-    /// the step's module tallies, its cable's watts and its inverter's past its DC sum.
+    /// Adds string `string`'s modules' watts past the DC sum in one step, held for `hours` in
+    /// `month`: each its watts at the operating point, `actual`, its string's cable's watts and its
+    /// inverter's past its DC sum.
     pub fn add_string(
         &mut self,
         string: usize,
-        own: &[ModuleTally],
+        actual: &[f64],
         (cabled, past): (Cabled, Past),
         (month, hours): (usize, f64),
     ) {
-        let Some((range, keep)) = self.strings.get(string).cloned() else {
+        let Some((range, _)) = self.strings.get(string).cloned() else {
             return;
         };
         let carried = if cabled.before > 0.0 {
@@ -114,38 +116,56 @@ impl Modules {
         } else {
             0.0
         };
-        for (chain, module) in self
-            .chains
-            .get_mut(range.clone())
-            .unwrap_or_default()
-            .iter_mut()
-            .zip(own.get(range).unwrap_or_default())
-        {
-            let dc = module.actual * carried;
-            add(chain, module, (keep, dc, past), (month, hours));
+        let chains = self.chains.get_mut(range).unwrap_or_default();
+        for (chain, &watts) in chains.iter_mut().zip(actual) {
+            add_past(chain, (watts * carried, past), (month, hours));
         }
     }
 
-    /// The same for micro-inverter `micro`'s modules: no string loss and no cable.
+    /// The same for micro-inverter `micro`'s modules: no cable.
     pub fn add_micro(
         &mut self,
         micro: usize,
-        own: &[ModuleTally],
+        actual: &[f64],
         past: Past,
         (month, hours): (usize, f64),
     ) {
         let Some(range) = self.micro_inverters.get(micro).cloned() else {
             return;
         };
-        for (chain, module) in self
-            .chains
-            .get_mut(range.clone())
-            .unwrap_or_default()
-            .iter_mut()
-            .zip(own.get(range).unwrap_or_default())
-        {
-            add(chain, module, (1.0, module.actual, past), (month, hours));
+        let chains = self.chains.get_mut(range).unwrap_or_default();
+        for (chain, &watts) in chains.iter_mut().zip(actual) {
+            add_past(chain, (watts, past), (month, hours));
         }
+    }
+
+    /// Adds the stages that arise in string `string`'s modules up to the operating point, by
+    /// month: each module's own as its unit's `year` holds them, the string's first module its
+    /// `first`th.
+    pub fn add_string_months(&mut self, string: usize, (year, first): (&UnitYear, usize)) {
+        let Some((range, keep)) = self.strings.get(string).cloned() else {
+            return;
+        };
+        let chains = self.chains.get_mut(range).unwrap_or_default();
+        for (k, chain) in chains.iter_mut().enumerate() {
+            add_own(chain, year.module_months(first + k), keep);
+        }
+    }
+
+    /// The same for micro-inverter `micro`'s modules, which no string loss takes.
+    pub fn add_micro_months(&mut self, micro: usize, year: &UnitYear) {
+        let Some(range) = self.micro_inverters.get(micro).cloned() else {
+            return;
+        };
+        let chains = self.chains.get_mut(range).unwrap_or_default();
+        for (k, chain) in chains.iter_mut().enumerate() {
+            add_own(chain, year.module_months(k), 1.0);
+        }
+    }
+
+    /// How many modules string `string` has.
+    pub fn string_modules(&self, string: usize) -> usize {
+        self.strings.get(string).map_or(0, |(range, _)| range.len())
     }
 
     /// Its chains totalled, each its months added in calendar order.
@@ -157,37 +177,54 @@ impl Modules {
     }
 }
 
-/// Adds one module's watts in one step to `chain`, held for `hours` in `month`: its tally, what
-/// its string's loss leaves, its watts past its string's cable, and its inverter's past the DC
-/// sum.
-fn add(
-    chain: &mut Chain,
-    module: &ModuleTally,
-    (keep, dc, past): (f64, f64, Past),
-    (month, hours): (usize, f64),
-) {
-    chain
-        .planes
-        .add(month, module.light.first().copied().unwrap_or(0.0) * hours);
+/// Adds a module's watts past its string's cable, `dc`, held for `hours` in `month`, to `chain`'s
+/// stages past the DC sum, as its inverter's past its own, `past`, share them.
+fn add_past(chain: &mut Chain, (dc, past): (f64, Past), (month, hours): (usize, f64)) {
     for step in &mut chain.steps {
         let watts = match step.loss {
-            Loss::Horizon => module.light.get(1),
-            Loss::BeamShading => module.light.get(2),
-            Loss::DiffuseShading => module.light.get(3),
-            Loss::Incidence => module.light.get(4),
-            Loss::Soiling => module.light.get(5),
-            Loss::IrradianceLevel => Some(&module.cool),
-            Loss::Temperature => Some(&module.warm),
-            Loss::Mismatch => Some(&module.free),
-            Loss::MpptLimits => Some(&module.actual),
-            Loss::DcCable => Some(&dc),
-            Loss::String | Loss::Inverter | Loss::Clipping | Loss::AcCable => None,
-        };
-        let watts = match (watts, step.loss) {
-            (Some(&watts), _) => watts,
-            (None, Loss::String) => keep * module.warm,
-            (None, loss) => past.of(loss, dc).unwrap_or(0.0),
+            Loss::DcCable => dc,
+            Loss::Inverter | Loss::Clipping | Loss::AcCable => {
+                past.of(step.loss, dc).unwrap_or(0.0)
+            }
+            Loss::Horizon
+            | Loss::BeamShading
+            | Loss::DiffuseShading
+            | Loss::Incidence
+            | Loss::Soiling
+            | Loss::IrradianceLevel
+            | Loss::Temperature
+            | Loss::String
+            | Loss::Mismatch
+            | Loss::MpptLimits => continue,
         };
         step.after.add(month, watts * hours);
+    }
+}
+
+/// Adds a module's own stages by month, `months`, to `chain`: what arises in it, what its string's
+/// loss leaves of it by `keep`, and what it delivers free of limits and where it runs.
+fn add_own(chain: &mut Chain, months: &[ModuleTally], keep: f64) {
+    for (month, module) in months.iter().enumerate() {
+        chain
+            .planes
+            .add(month, module.light.first().copied().unwrap_or(0.0));
+        for step in &mut chain.steps {
+            let watts = match step.loss {
+                Loss::Horizon => module.light.get(1).copied(),
+                Loss::BeamShading => module.light.get(2).copied(),
+                Loss::DiffuseShading => module.light.get(3).copied(),
+                Loss::Incidence => module.light.get(4).copied(),
+                Loss::Soiling => module.light.get(5).copied(),
+                Loss::IrradianceLevel => Some(module.cool),
+                Loss::Temperature => Some(module.warm),
+                Loss::String => Some(keep * module.warm),
+                Loss::Mismatch => Some(module.free),
+                Loss::MpptLimits => Some(module.actual),
+                Loss::DcCable | Loss::Inverter | Loss::Clipping | Loss::AcCable => None,
+            };
+            if let Some(watts) = watts {
+                step.after.add(month, watts);
+            }
+        }
     }
 }

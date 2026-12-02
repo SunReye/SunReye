@@ -21,24 +21,18 @@ pub fn sun_position(unix: i64, location: Location) -> Sun {
     let (declination, equation_of_time) = solar_coordinates(centuries);
 
     // Minutes of the UTC day, shifted to local apparent solar time.
-    let solar_minutes = 4.0f64.mul_add(
-        location.longitude,
-        day.rem_euclid(1.0).mul_add(1440.0, equation_of_time),
-    );
+    let solar_minutes =
+        4.0f64 * location.longitude + (day.rem_euclid(1.0) * 1440.0 + equation_of_time);
     let hour_angle = (solar_minutes / 4.0 - 180.0).to_radians();
     let latitude = location.latitude.to_radians();
 
-    let cos_zenith = latitude.sin().mul_add(
-        declination.sin(),
-        latitude.cos() * declination.cos() * hour_angle.cos(),
-    );
+    let cos_zenith =
+        latitude.sin() * declination.sin() + latitude.cos() * declination.cos() * hour_angle.cos();
     let zenith = cos_zenith.clamp(-1.0, 1.0).acos();
     // From south, positive west, as the hour angle.
-    let azimuth = hour_angle.sin().atan2(
-        hour_angle
-            .cos()
-            .mul_add(latitude.sin(), -declination.tan() * latitude.cos()),
-    );
+    let azimuth = hour_angle
+        .sin()
+        .atan2(hour_angle.cos() * latitude.sin() - declination.tan() * latitude.cos());
 
     Sun {
         zenith: zenith.to_degrees(),
@@ -51,7 +45,7 @@ fn polynomial(t: f64, coefficients: &[f64]) -> f64 {
     coefficients
         .iter()
         .rev()
-        .fold(0.0, |sum, coefficient| sum.mul_add(t, *coefficient))
+        .fold(0.0, |sum, coefficient| sum * t + *coefficient)
 }
 
 /// The sun's declination in radians and the equation of time in minutes, `centuries` from J2000.
@@ -64,21 +58,16 @@ fn solar_coordinates(centuries: f64) -> (f64, f64) {
         centuries,
         &[0.016_708_634, -0.000_042_037, -0.000_000_126_7],
     );
-    let centre = anomaly.sin().mul_add(
-        polynomial(centuries, &[1.914_602, -0.004_817, -0.000_014]),
-        (2.0 * anomaly).sin().mul_add(
-            polynomial(centuries, &[0.019_993, -0.000_101]),
-            (3.0 * anomaly).sin() * 0.000_289,
-        ),
-    );
+    let centre = anomaly.sin() * polynomial(centuries, &[1.914_602, -0.004_817, -0.000_014])
+        + ((2.0 * anomaly).sin() * polynomial(centuries, &[0.019_993, -0.000_101])
+            + (3.0 * anomaly).sin() * 0.000_289);
     let node = polynomial(centuries, &[125.04, -1934.136]).to_radians();
-    let apparent_longitude = 0.004_78f64
-        .mul_add(-node.sin(), mean_longitude.to_degrees() + centre - 0.005_69)
+    let apparent_longitude = (0.004_78f64 * -node.sin()
+        + (mean_longitude.to_degrees() + centre - 0.005_69))
         .to_radians();
     let obliquity_seconds = polynomial(centuries, &[21.448, -46.815, -0.000_59, 0.001_813]);
-    let obliquity = 0.002_56f64
-        .mul_add(node.cos(), 23.0 + (26.0 + obliquity_seconds / 60.0) / 60.0)
-        .to_radians();
+    let obliquity =
+        (0.002_56f64 * node.cos() + (23.0 + (26.0 + obliquity_seconds / 60.0) / 60.0)).to_radians();
     let declination = (obliquity.sin() * apparent_longitude.sin()).asin();
 
     let half_tan = (obliquity / 2.0).tan().powi(2);

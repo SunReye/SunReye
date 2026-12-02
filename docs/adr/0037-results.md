@@ -107,9 +107,48 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 - *Savings taken, all exact.* Each caster's shadow finds the samples it may cover instead of a bounding ball per patch (natively, the large house from 2.4 s over a clear quarter-hour year to 0.7 s over the proof's hourly year; binning either year takes under 0.05 s); its bounds use unfused arithmetic (WASM 1.8 s to 0.9 s, natively 0.7 s to 0.5 s; see `docs/pv-model.md`).
 - *Not yet.* Maps are run whole each time; keeping them per face under a hash of what each reads, and splitting faces over Web Workers, are #999's.
 
+**(amended 2026-12-02, #998)** *Results kept between runs, as built.*
+
+- *An instant's answer* is under the scene's ids too, as a year's is: `strings` `{id, power}` in the scene's order, `inputs` `{device, input, current, voltage, power}`, `inverters` `{device, dc, ac}` with `ac` absent without an inverter type, `microInverters` `{id, dc, ac}`, `acCircuits` `{id, power}`, in watts (`Engine::results`, `engine_results`, typed `Powered` in `@sunreye/scene`).
+- *What is kept* (`pv`'s `kept.rs`, `unit_year.rs`, `docs/pv-model.md`, *Kept between runs*). A unit is an MPPT input with its strings, modules and optimizers, or a micro-inverter. Each unit's year is kept under a hash of what it reads: its nodes by value, its substrings' rows of the shading table, their sky views, and the occluders a step may trace it against at the sun. Every unit's year also hangs on the location, the weather and its step, the horizon and the soiling. After DC a run is arithmetic over the kept samples. The shading table keeps each module's column wherever it moved in the plant's order; a changed occluder retraces only the cells, a module at a node, that the tracer's own bound says it may shade. A run's `ran` names the inputs, micro-inverters and modules it computed afresh, by test, and is no part of the answer across WASM.
+- *Byte-identical, by test* (`crates/scene/src/tests/kept_results.rs`): after each of nothing changed, a module moved, a module unwired, the pole moved, a DC cable changed, a warranty given, the inverter's AC rating and efficiency changed, its inputs' current limit changed, soiling changed, and undo, the kept answer's bytes equal a fresh engine's, and the inputs rerun are named. A moved module retraces itself alone; a shed moved north of the house retraces only north-face modules and reruns their input alone.
+- *Where "solves nothing again" does not hold.* Soiling is on the light before the circuits, so it reruns every unit. An inverter type's MPPT limits rerun its inputs: the window and current limit move the operating point. A string's own loss reruns its input. Cables, the AC rating and efficiency, and the warranty rerun nothing.
+- *Memory.* A unit keeps each lit sample's watts per module: about 17,500 samples × 8 bytes per module, some 70 MB at #991's 512 modules.
+- *Inexact savings taken everywhere at once* (ADR 17, amended): no fused multiply-add, and an input's peak voltage sought to 1e-8. The pvlib proofs keep their bounds.
+- *The operating point's inside,* by diode solves over the clear year (111.7 M): sampling the curves 10 %, each circuit's own peak 6 %, the window 0.4 %, the candidate scan 38 %, the golden refinement 38 %, the peak free of limits 4.5 %, splitting and handing down 2.4 %. Alike strings on one input now take their currents once, and a refined peak's power is read once, both exact.
+- *Overcast* costs 16 % more solves than clear (129.1 M), in sampling (+46 %) and own peaks (+48 %): diffuse light sets substrings' irradiance apart by more than the 2 % merge, so more distinct circuits are solved. That is the model, not a fault.
+- *The profile* (`bun run bench:year`, or `bun run bench:year <word>…` for the rows whose names hold a word; this host's i5-14500, median of 3 native and 5 WASM samples; the bench as it now stands, 3 samples in each half, reads the same within 1 %), in seconds. Module 49 is on input 2, alone in its string of 14 modules; module 35 and the north face, which the shed shades, are on input 1, with two strings of 16 in parallel. The table kept rows follow an answer to another weather. Each "after" row follows an answer to the clear year, with one edit to the plant or to what the run is given. All the edit rows share one warmed engine: an edit, its undo and its redo are each a timed minimal edit, so the bench runs no cold year per sample, and a full run takes 33 minutes rather than an hour:
+
+  | Run | Native, #996 | Native | WASM, #996 | WASM | Ceiling |
+  | --- | --- | --- | --- | --- | --- |
+  | Trace the shading table | 0.65 | 0.24 | | | |
+  | A year, nothing kept | 21.3 | 17.5 | 38.2 | 27.5 | 10 |
+  | A year, the table kept | 20.6 | 17.3 | 35.8 | 27.3 | |
+  | The same, overcast | 24.1 | 20.3 | 43.1 | 31.8 | |
+  | The same, no MPPT limits | 19.8 | 16.3 | 35.0 | 26.0 | |
+  | After nothing changed | | 0.05 | | 0.07 | |
+  | After a module moved, input 2 | | 3.1 | | 4.8 | 5 |
+  | After a module unwired, input 2 | | 2.9 | | 4.4 | 5 |
+  | After a module unwired, input 1 | | 13.3 | | 21.1 | 5 |
+  | After the shed moved, input 1 | | 21.5 | | 33.9 | 5 |
+  | After the pole moved, both inputs | | 17.3 | | 27.4 | 5 |
+  | After a DC cable changed | | 0.05 | | 0.07 | 0.5 |
+  | After soiling changed | | 17.3 | | 27.2 | 0.5 |
+  | After the inputs' current limit changed | | 18.8 | | 29.8 | 0.5 |
+  | The roof faces' maps | 0.13 | 0.09 | 0.32 | 0.10 | 2 |
+
+  An edit to one input's modules or shade reruns that input alone. A changed cable reruns nothing. The shed's row costs more than input 1's share of a plain year: its shade on the north face sets that string's substrings apart, so they share fewer circuits.
+- *Missed.*
+  - *5 s on input 1.* Each of its years scans and refines two strings in parallel, so a minimal edit there takes 21.1 s in WASM, and 33.9 s with the shed's shade on it. A minimal edit meets 5 s only on input 2 (4.4–4.8 s), and only with the peak sought to 1e-8: at 1e-13 a moved module there would take about 6.3 s.
+  - *5 s for an occluder both inputs see.* The pole changes the sky views of the modules around it, and a view is read at every step, so both inputs rerun whole: 27.4 s. Rerunning only the steps whose shade changed cannot help, as the ADR foresaw.
+  - *0.5 s for soiling and the MPPT limits.* Both rerun the units they reach (above): 27.2 s and 29.8 s. A cable, the AC rating and efficiency, and the warranty meet it (0.07 s).
+  - *10 s for a year with nothing kept:* 2.8× it.
+  - Next: Workers divide what remains by the cores a browser lends (#999), and the table of curves has its issue (#1006).
+- *The trace at #991's cap,* a rack field of 512 modules (`cargo bench -p sunreye-scene --bench operations -- trace`): 33 s natively, from 143 s at #991, mostly the unfused tracer. An edit retraces only the modules and cells it changes (above); a first trace at the cap is not cut further.
+
 ## Open
 
-- **Run time** (spec #911). Measured (2026-12-02, #996, above); the savings it points to are to be built.
+- **Run time** (spec #911). Measured (2026-12-02, #996 and #998, above). A minimal edit misses its 5 s ceiling on the profile's two-string input and for an occluder both inputs see; soiling and the MPPT limits miss 0.5 s; a year with nothing kept misses 10 s (#999, #1006).
 
 ## Considered options
 
