@@ -13,6 +13,7 @@ mod horizon;
 mod inverter;
 mod micro_inverter;
 mod module;
+mod module_year;
 mod mppt;
 mod optimizer;
 mod perez;

@@ -35,8 +35,8 @@ pub struct Str {
 
 impl Str {
     /// Its curve upward: its modules' substrings in series, as `below` hands them up, its stages
-    /// of the loss chain added to `tally`, if any.
-    pub fn up(&self, kind: Option<&Kind>, below: &[Dc], tally: Option<&mut Tally>) -> Curve {
+    /// of the loss chain and its modules' own added to `tally`, if any.
+    pub fn up(&self, kind: Option<&Kind>, below: &[Dc], tally: Option<Tallying>) -> Curve {
         Curve::series(kind, 1.0 - self.loss / 100.0, below, tally)
     }
 
@@ -82,6 +82,37 @@ pub struct Curve {
     keep: f64,
     /// Its current and voltage before the loss at each sample, from no current up to `top`.
     sampled: Vec<(f64, f64)>,
+    /// How its voltage parts among its modules, where it was tallied.
+    shares: Shares,
+}
+
+/// How a string's voltage at a current parts among its modules: what splits its watts among
+/// them (ADR 37).
+#[derive(Default)]
+struct Shares {
+    /// Its plain substrings' circuits, none in the dark.
+    circuits: Vec<Option<Diode>>,
+    /// Each of its modules, as its tally holds them.
+    held: Vec<Held>,
+}
+
+/// What a module's voltage is made of.
+enum Held {
+    /// Its substrings' circuits, among the string's plain ones.
+    Plain(Vec<usize>),
+    /// Its share of its optimizer's voltage.
+    Behind { unit: Unit, share: f64 },
+}
+
+/// An optimizer as one unit of its string's curve.
+#[derive(Clone, Copy)]
+enum Unit {
+    /// Delivering its watts at any current.
+    Unbounded(f64),
+    /// One of the curve's bounded optimizers.
+    Bounded(usize),
+    /// Delivering nothing.
+    Dark,
 }
 
 /// An optimizer whose output a limit bounds: what it delivers is its own power at any current
@@ -130,6 +161,24 @@ impl Tally {
     }
 }
 
+/// A module's watts at each stage of the loss chain that arises in it, as [`Tally`] holds a
+/// string's, and what it delivers at its input's operating point free of limits and at the one
+/// it runs at: its string's watts there by its share of the string's voltage (ADR 37).
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct ModuleTally {
+    pub light: [f64; LIGHT],
+    pub cool: f64,
+    pub warm: f64,
+    pub free: f64,
+    pub actual: f64,
+}
+
+/// What a string's curve tallies: its stages, and its modules' own, in its order.
+pub struct Tallying<'a> {
+    pub stages: &'a mut Tally,
+    pub modules: &'a mut [ModuleTally],
+}
+
 /// Solves a string's substrings at their own maximum power points for its tally.
 struct Owner<'a> {
     reference: &'a Diode,
@@ -149,6 +198,34 @@ impl Owner<'_> {
             for (sum, light) in tally.light.iter_mut().zip(part.light) {
                 *sum = self.nominal.mul_add(light, *sum);
             }
+        }
+    }
+
+    /// Adds a module's substrings' light, `lit`, to its `module` tally.
+    fn module_light(&self, module: &mut ModuleTally, parts: &[crate::module::Part]) {
+        for part in parts {
+            for (sum, light) in module.light.iter_mut().zip(part.light) {
+                *sum = self.nominal.mul_add(light, *sum);
+            }
+        }
+    }
+
+    /// Adds each of a string's substrings at its circuit's own maximum power points to its
+    /// module's tally: substring `k` shares `shared[members[k]]` and lies in `modules[of[k]]`.
+    fn attribute(
+        &mut self,
+        shared: &[Shared],
+        (members, of): (&[usize], &[usize]),
+        modules: &mut [ModuleTally],
+    ) {
+        for (&circuit, &module) in members.iter().zip(of) {
+            let (Some(circuit), Some(module)) = (shared.get(circuit), modules.get_mut(module))
+            else {
+                continue;
+            };
+            let (cool, warm) = self.own(circuit);
+            module.cool += cool;
+            module.warm += warm;
         }
     }
 
@@ -186,42 +263,129 @@ impl Owner<'_> {
     }
 }
 
+/// What a string's curve gathers of its modules as it walks them: its stages and its modules'
+/// own where it tallies, and its plain substrings, merged across its modules once all are in.
+struct Gather<'a, 'o> {
+    owner: Owner<'o>,
+    stages: Option<&'a mut Tally>,
+    modules: Option<&'a mut [ModuleTally]>,
+    /// A module's substrings.
+    parts: usize,
+    plain: Vec<(f64, f64)>,
+    /// Each plain substring's module.
+    plain_of: Vec<usize>,
+    held: Vec<Held>,
+}
+
+impl Gather<'_, '_> {
+    /// Takes one unit of the string, a module or an optimizer's modules, `dc`, into `curve`.
+    fn unit(&mut self, curve: &mut Curve, dc: &Dc) {
+        let first = self.held.len();
+        for _ in 0..dc.like {
+            self.light(dc, first);
+            match &dc.own {
+                Some(own) => self.behind(curve, own, (first, dc.lit.parts.len())),
+                None => self.plain(dc, first),
+            }
+        }
+        if let Some(modules) = self.modules.as_deref() {
+            shares_behind(&mut self.held, first, modules);
+        }
+    }
+
+    /// Adds `dc`'s light to the stages and to its modules' from `first`.
+    fn light(&mut self, dc: &Dc, first: usize) {
+        if let Some(stages) = self.stages.as_deref_mut() {
+            self.owner.light(stages, &dc.lit);
+        }
+        let Some(modules) = self.modules.as_deref_mut() else {
+            return;
+        };
+        let chunks = dc.lit.parts.chunks(self.parts);
+        for (module, chunk) in modules.iter_mut().skip(first).zip(chunks) {
+            self.owner.module_light(module, chunk);
+        }
+    }
+
+    /// Takes an optimizer's modules from `first`, `substrings` of them, at their own peaks.
+    fn behind(&mut self, curve: &mut Curve, own: &Own, (first, substrings): (usize, usize)) {
+        self.owner.add(self.stages.as_deref_mut(), &own.shared);
+        if let Some(modules) = self.modules.as_deref_mut() {
+            let of: Vec<usize> = (0..own.members.len())
+                .map(|k| first + k / self.parts)
+                .collect();
+            self.owner
+                .attribute(&own.shared, (&own.members, &of), modules);
+        }
+        let unit = curve.behind(own);
+        if self.held.len() == first {
+            let count = substrings / self.parts;
+            self.held
+                .extend((0..count).map(|_| Held::Behind { unit, share: 0.0 }));
+        }
+    }
+
+    /// Takes a plain module, its place `first`, whose substrings merge with the string's.
+    fn plain(&mut self, dc: &Dc, first: usize) {
+        self.plain.extend(dc.lit.lights());
+        self.plain_of
+            .extend(std::iter::repeat_n(first, dc.lit.parts.len()));
+        if self.held.len() == first {
+            self.held.push(Held::Plain(Vec::new()));
+        }
+    }
+
+    /// Merges the plain substrings into circuits and adds them to `curve`, tallied.
+    fn finish(mut self, curve: &mut Curve) {
+        let (reference, module) = (self.owner.reference, self.owner.module);
+        let (shared, members) = circuits(reference, module, &self.plain);
+        self.owner.add(self.stages, &shared);
+        if let Some(modules) = self.modules {
+            self.owner
+                .attribute(&shared, (&members, &self.plain_of), modules);
+            hold_plain(&mut self.held, &members, &self.plain_of);
+            curve.shares = Shares {
+                circuits: shared.iter().map(|circuit| circuit.circuit).collect(),
+                held: self.held,
+            };
+        }
+        curve.add_all(&shared);
+    }
+}
+
 impl Curve {
     /// A string's curve from what its modules hand up, of type `kind` and keeping `keep` of its
-    /// current, adding the string's stages of the loss chain to `tally`, if any.
-    fn series(kind: Option<&Kind>, keep: f64, below: &[Dc], mut tally: Option<&mut Tally>) -> Self {
+    /// current, adding the string's stages of the loss chain and its modules' own to `tally`,
+    /// if any.
+    fn series(kind: Option<&Kind>, keep: f64, below: &[Dc], tally: Option<Tallying>) -> Self {
         let mut curve = Self::empty(keep);
         let Some((kind, reference)) = kind.and_then(|kind| Some((kind, kind.reference.as_ref()?)))
         else {
             return curve;
         };
         let module = &kind.datasheet;
-        let mut owner = Owner {
-            reference,
-            module,
-            nominal: module.vmp * module.imp / f64::from(kind.parts()) / 1000.0,
-            keep,
-            owns: Vec::new(),
+        let (stages, modules) = tally.map_or((None, None), |tally| {
+            (Some(tally.stages), Some(tally.modules))
+        });
+        let mut gather = Gather {
+            owner: Owner {
+                reference,
+                module,
+                nominal: module.vmp * module.imp / f64::from(kind.parts()) / 1000.0,
+                keep,
+                owns: Vec::new(),
+            },
+            stages,
+            modules,
+            parts: usize::from(kind.parts()),
+            plain: Vec::new(),
+            plain_of: Vec::new(),
+            held: Vec::new(),
         };
-        // The string's plain substrings, merged across modules.
-        let mut plain = Vec::new();
-        for (dc, _) in below
-            .iter()
-            .flat_map(|dc| (0..dc.like).map(move |k| (dc, k)))
-        {
-            if let Some(tally) = tally.as_deref_mut() {
-                owner.light(tally, &dc.lit);
-            }
-            if let Some(own) = &dc.own {
-                owner.add(tally.as_deref_mut(), &own.shared);
-                curve.behind(own);
-            } else {
-                plain.extend(dc.lit.lights());
-            }
+        for dc in below {
+            gather.unit(&mut curve, dc);
         }
-        let shared = circuits(reference, module, plain);
-        owner.add(tally, &shared);
-        curve.add_all(&shared);
+        gather.finish(&mut curve);
         if curve.top > 0.0 {
             curve.sampled = (0..=SAMPLES)
                 .map(|k| sample(curve.top, k))
@@ -231,17 +395,17 @@ impl Curve {
         curve
     }
 
-    /// Adds an optimizer's output, what its modules give at their peak, `own`.
-    fn behind(&mut self, own: &Own) {
+    /// Adds an optimizer's output, what its modules give at their peak, `own`, as which unit.
+    fn behind(&mut self, own: &Own) -> Unit {
         let converter = own.converter;
         if converter.unbounded() {
             self.optimized = converter.efficiency.mul_add(own.power, self.optimized);
             self.top = self.top.max(own.current);
-            return;
+            return Unit::Unbounded(converter.efficiency * own.power);
         }
         // In the dark it delivers nothing at any current.
         if own.power <= 0.0 {
-            return;
+            return Unit::Dark;
         }
         let bounded = Bounded {
             power: converter.efficiency * own.power,
@@ -256,6 +420,57 @@ impl Curve {
         let reach = bounded.max_current.min(bounded.power / bounded.max_voltage);
         self.top = self.top.max(own.current).max(reach);
         self.bounded.push(bounded);
+        Unit::Bounded(self.bounded.len() - 1)
+    }
+
+    /// Sets each of its modules' `into` watts to the string's `watts` at `voltage`, after the
+    /// loss, by its share of the string's voltage there; nothing where it was not tallied or
+    /// carries nothing.
+    pub fn split(
+        &self,
+        (voltage, watts): (f64, f64),
+        modules: &mut [ModuleTally],
+        into: fn(&mut ModuleTally) -> &mut f64,
+    ) {
+        if watts == 0.0 || self.keep <= 0.0 || self.shares.held.is_empty() {
+            return;
+        }
+        let current = self.current(voltage) / self.keep;
+        let volts: Vec<f64> = self
+            .shares
+            .held
+            .iter()
+            .map(|held| self.voltage_of(held, current))
+            .collect();
+        let sum: f64 = volts.iter().sum();
+        if sum == 0.0 {
+            return;
+        }
+        for (module, volts) in modules.iter_mut().zip(volts) {
+            *into(module) = watts * volts / sum;
+        }
+    }
+
+    /// One module's volts at `current` amperes before the loss.
+    fn voltage_of(&self, held: &Held, current: f64) -> f64 {
+        match held {
+            Held::Plain(circuits) => circuits
+                .iter()
+                .map(|&k| match self.shares.circuits.get(k).copied().flatten() {
+                    Some(circuit) => circuit.voltage(current),
+                    None if current > 0.0 => -BYPASS_DROP,
+                    None => 0.0,
+                })
+                .sum(),
+            Held::Behind { unit, share } => {
+                let volts = match unit {
+                    Unit::Unbounded(watts) if current > 0.0 => watts / current,
+                    Unit::Bounded(k) => self.bounded.get(*k).map_or(0.0, |b| b.voltage(current)),
+                    Unit::Unbounded(_) | Unit::Dark => 0.0,
+                };
+                share * volts
+            }
+        }
     }
 
     /// The current and the power at the maximum power point of substrings in series, by the
@@ -275,6 +490,10 @@ impl Curve {
             top: 0.0,
             keep,
             sampled: Vec::new(),
+            shares: Shares {
+                circuits: Vec::new(),
+                held: Vec::new(),
+            },
         }
     }
 
@@ -358,6 +577,35 @@ impl Curve {
     }
 }
 
+/// Each plain module's circuits: plain substring `k` shares circuit `members[k]` and lies in
+/// module `of[k]`.
+fn hold_plain(held: &mut [Held], members: &[usize], of: &[usize]) {
+    for (&circuit, &module) in members.iter().zip(of) {
+        if let Some(Held::Plain(circuits)) = held.get_mut(module) {
+            circuits.push(circuit);
+        }
+    }
+}
+
+/// Each module behind an optimizer from `first` on its share of its voltage: its own peak's share
+/// of theirs, alike where they have none.
+fn shares_behind(held: &mut [Held], first: usize, modules: &[ModuleTally]) {
+    let behind = held.get_mut(first..).unwrap_or_default();
+    let warm = |k: usize| modules.get(first + k).map_or(0.0, |module| module.warm);
+    let count = behind.len();
+    let sum: f64 = (0..count).map(warm).sum();
+    for (k, held) in behind.iter_mut().enumerate() {
+        if let Held::Behind { share, .. } = held {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "an optimizer serves at most four"
+            )]
+            let alike = 1.0 / count as f64;
+            *share = if sum > 0.0 { warm(k) / sum } else { alike };
+        }
+    }
+}
+
 /// Where the falling `f` crosses zero between two `ends`, each a point and `f` there, by the
 /// Illinois method: false position that halves the weight of an end that keeps its place.
 fn illinois(f: &impl Fn(f64) -> f64, ends: [(f64, f64); 2], tolerance: f64) -> f64 {
@@ -419,27 +667,41 @@ const STC_CELL: f64 = 25.0;
 
 /// The circuits of substrings, each its effective irradiance and cell temperature: those at one
 /// temperature within `MERGE` above the dimmest of them share one at their mean irradiance,
-/// which keeps their summed photocurrent and shunt conductance, both proportional to it.
+/// which keeps their summed photocurrent and shunt conductance, both proportional to it; and
+/// which of them each of `lights`, in its order, shares.
 pub fn circuits(
     reference: &Diode,
     module_type: &ModuleType,
-    mut lights: Vec<(f64, f64)>,
-) -> Vec<Shared> {
+    lights: &[(f64, f64)],
+) -> (Vec<Shared>, Vec<usize>) {
     let parts = module_type.bypass_diodes.max(1);
     let width = merge();
-    lights.sort_by(|(a, hot), (b, warm)| hot.total_cmp(warm).then(a.total_cmp(b)));
+    let mut order: Vec<usize> = (0..lights.len()).collect();
+    let light = |k: usize| lights.get(k).copied().unwrap_or_default();
+    order.sort_by(|&a, &b| {
+        let ((a, hot), (b, warm)) = (light(a), light(b));
+        hot.total_cmp(&warm).then(a.total_cmp(&b))
+    });
+    let mut members = vec![0; lights.len()];
     let mut merged = Vec::new();
-    let mut rest = lights.as_slice();
-    while let Some(&(dimmest, cell)) = rest.first() {
-        let alike = |&&(effective, at): &&(f64, f64)| {
+    let mut rest = order.as_slice();
+    while let Some(&first) = rest.first() {
+        let (dimmest, cell) = light(first);
+        let alike = |&&k: &&usize| {
+            let (effective, at) = light(k);
             at.to_bits() == cell.to_bits() && effective <= width.mul_add(dimmest.abs(), dimmest)
         };
         let n = rest.iter().take_while(alike).count();
         let (these, after) = rest.split_at(n);
         // Summed from the dimmest, so substrings alike keep their irradiance to the bit.
-        let above: f64 = these.iter().map(|(effective, _)| effective - dimmest).sum();
+        let above: f64 = these.iter().map(|&k| light(k).0 - dimmest).sum();
         let count = u32::try_from(n).unwrap_or(u32::MAX);
         let mean = above / f64::from(count) + dimmest;
+        for &k in these {
+            if let Some(member) = members.get_mut(k) {
+                *member = merged.len();
+            }
+        }
         merged.push(Shared {
             circuit: reference.substring(module_type, parts, mean, cell),
             count,
@@ -448,7 +710,7 @@ pub fn circuits(
         });
         rest = after;
     }
-    merged
+    (merged, members)
 }
 
 #[cfg(test)]

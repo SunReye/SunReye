@@ -226,6 +226,8 @@ pub struct Plan {
     inputs: Vec<(usize, u32)>,
     /// Each of the plant's micro-inverters' place among the plan's, where it carries power.
     micro_inverters: Vec<Option<usize>>,
+    /// How many modules the plant places.
+    modules: usize,
     shading: Kept,
 }
 
@@ -302,6 +304,11 @@ pub struct PlantYear {
     /// The plant's loss chain: its inverters' and micro-inverters' added, over the losses all of
     /// them have.
     pub chain: Chain,
+    /// Each placed module's chain, in the plant's order: the losses that arise in it, and its
+    /// share of those its string, input and inverter or micro-inverter take, so the modules'
+    /// add up to their inverters' chains, loss by loss (ADR 37). None for one that carries no
+    /// power.
+    pub modules: Vec<Option<Chain>>,
     /// Whether this run traced the shading table again: what shading reads of the plant changed
     /// since the plan's table was last traced.
     pub traced: bool,
@@ -415,6 +422,7 @@ impl Plan {
             strings,
             inputs,
             micro_inverters,
+            modules: plant.modules.len(),
             shading: Kept::default(),
         }
     }
@@ -562,7 +570,8 @@ impl Plan {
     }
 
     /// A run flat in plan order as the plant orders it.
-    fn in_plant_order(&self, ran: Run, traced: bool) -> PlantYear {
+    fn in_plant_order(&self, mut ran: Run, traced: bool) -> PlantYear {
+        let modules = self.modules_in_plant_order(std::mem::take(&mut ran.modules.chains));
         let of_string = |slot: &Option<usize>| {
             slot.and_then(|slot| ran.strings.get(slot).copied())
                 .unwrap_or_default()
@@ -576,20 +585,7 @@ impl Plan {
                 chain: inverter.chain,
             })
             .collect();
-        let micro: Vec<_> = ran.micro_inverters.into_iter().map(Some).collect();
-        let mut micro = micro;
-        let micro_inverters: Vec<MicroInverterYear> = self
-            .micro_inverters
-            .iter()
-            .map(|slot| {
-                let ran = slot.and_then(|slot| micro.get_mut(slot)?.take());
-                ran.map_or_else(MicroInverterYear::default, |ran| MicroInverterYear {
-                    dc: ran.dc,
-                    ac: ran.ac,
-                    chain: Some(ran.chain),
-                })
-            })
-            .collect();
+        let micro_inverters = self.micro_inverters_in_plant_order(ran.micro_inverters);
         let chains = inverters.iter().map(|inverter| &inverter.chain).chain(
             micro_inverters
                 .iter()
@@ -611,8 +607,37 @@ impl Plan {
             inverters,
             micro_inverters,
             ac_circuits: ran.ac_circuits,
+            modules,
             traced,
         }
+    }
+
+    /// Each micro-inverter's year, in plan order, by the plant's; nothing for one the plan lacks.
+    fn micro_inverters_in_plant_order(&self, ran: Vec<year::Micro>) -> Vec<MicroInverterYear> {
+        let mut micro: Vec<_> = ran.into_iter().map(Some).collect();
+        self.micro_inverters
+            .iter()
+            .map(|slot| {
+                let ran = slot.and_then(|slot| micro.get_mut(slot)?.take());
+                ran.map_or_else(MicroInverterYear::default, |ran| MicroInverterYear {
+                    dc: ran.dc,
+                    ac: ran.ac,
+                    chain: Some(ran.chain),
+                })
+            })
+            .collect()
+    }
+
+    /// Each module's chain, in plan order, by the plant's placed modules; none for one the plan
+    /// lacks.
+    fn modules_in_plant_order(&self, chains: Vec<Chain>) -> Vec<Option<Chain>> {
+        let mut modules = vec![None; self.modules];
+        for (chain, placed) in chains.into_iter().zip(self.nodes.placed()) {
+            if let Some(slot) = placed.and_then(|at| modules.get_mut(at)) {
+                *slot = Some(chain);
+            }
+        }
+        modules
     }
 
     /// Traces its shading table again where what shading reads of the plant changed since it
@@ -823,8 +848,9 @@ fn add_circuits(build: &mut Builder, plant: &Plant) -> Vec<Option<usize>> {
                 continue;
             };
             let kind = build.kind(&first.kind);
-            for module in &modules {
+            for (&at, module) in micro.modules.iter().zip(&modules) {
                 build.module(kind, (module.plane, module.place), 1);
+                build.placed(at);
             }
             build.micro_inverter(MicroInverter::of(kind, &micro.kind, modules.len()));
             if let (Some(slot), Some(next)) = (slots.get_mut(at), order.next()) {
@@ -940,8 +966,9 @@ fn add_placed(build: &mut Builder, plant: &Plant, named: &[usize]) -> (Option<us
     let Some(kind) = placed.first().map(|(_, first)| build.kind(&first.kind)) else {
         return (None, 0);
     };
-    let node = |build: &mut Builder, module: &PlantModule| {
+    let node = |build: &mut Builder, (at, module): (usize, &PlantModule)| {
         build.module(kind, (module.plane, module.place), 1);
+        build.placed(at);
     };
     let mut behind = Vec::new();
     let mut units = 0;
@@ -951,14 +978,16 @@ fn add_placed(build: &mut Builder, plant: &Plant, named: &[usize]) -> (Option<us
             .iter()
             .position(|o| o.modules.contains(&at));
         match optimizer.and_then(|o| Some((o, plant.optimizers.get(o)?))) {
-            None => node(build, module),
+            None => node(build, (at, module)),
             Some((o, _)) if behind.contains(&o) => continue,
             Some((o, optimizer)) => {
                 behind.push(o);
                 let own = optimizer.modules.iter().filter(|at| named.contains(at));
-                let own: Vec<&PlantModule> = own.filter_map(|&at| plant.modules.get(at)).collect();
-                for module in &own {
-                    node(build, module);
+                let own: Vec<(usize, &PlantModule)> = own
+                    .filter_map(|&at| Some((at, plant.modules.get(at)?)))
+                    .collect();
+                for &placed in &own {
+                    node(build, placed);
                 }
                 build.optimizer(kind, Converter::of(&optimizer.kind), own.len());
             }
