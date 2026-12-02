@@ -1013,8 +1013,9 @@ pv.mppt.power Some(2) [4662227269421367296, 4661670916537712640]
 pv.power None [4666173416653455360, 4666173416653455360]
 ";
 
-/// The bits of the debug profile, the one the pins were taken in: a release build fuses
-/// multiplies and adds, which moves the solver's last digits, a part in a hundred million.
+/// The bits of the debug profile, the one the pins were taken in: an optimised build pairs a
+/// `sin` with its `cos` into one `sincos`, an ulp from the two apart, which the solver magnifies
+/// to the last digits, a part in a hundred million.
 fn assert_pinned_bits(series: &str, found: u64, pinned: u64) {
     if cfg!(debug_assertions) {
         assert_eq!(found, pinned, "{series}");

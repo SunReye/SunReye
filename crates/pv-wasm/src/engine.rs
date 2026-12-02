@@ -520,8 +520,49 @@ mod tests {
         );
     }
 
+    /// How far a number of a build's answer may stand from the fixture's, of it: an optimised
+    /// build pairs a `sin` with its `cos` into one `sincos`, which glibc answers an ulp from the
+    /// two apart, and the fit and the solves magnify that to some 5e-9 (`year.test.ts` holds
+    /// WASM, with its own libm, to the same).
+    const LIBM: f64 = 1e-8;
+    /// Or a microwatt-hour: a module's small loss is a difference of large energies (#996).
+    const FLOOR: f64 = 1e-6;
+
+    /// `found` against `wanted`: the same JSON but for its numbers, each within `LIBM` of it or
+    /// `FLOOR`.
+    fn assert_near(found: &Value, wanted: &Value, at: &str) {
+        match (found, wanted) {
+            (Value::Number(found), Value::Number(wanted)) => {
+                let (found, wanted) = (found.as_f64().unwrap(), wanted.as_f64().unwrap());
+                assert!(
+                    (found - wanted).abs() <= LIBM.mul_add(wanted.abs(), FLOOR),
+                    "{at}: {found} against {wanted}"
+                );
+            }
+            (Value::Array(found), Value::Array(wanted)) => {
+                assert_eq!(found.len(), wanted.len(), "{at}");
+                for (k, (found, wanted)) in found.iter().zip(wanted).enumerate() {
+                    assert_near(found, wanted, &format!("{at}/{k}"));
+                }
+            }
+            (Value::Object(found), Value::Object(wanted)) => {
+                assert_eq!(
+                    found.keys().collect::<Vec<_>>(),
+                    wanted.keys().collect::<Vec<_>>(),
+                    "{at}"
+                );
+                for (key, found) in found {
+                    assert_near(found, &wanted[key], &format!("{at}/{key}"));
+                }
+            }
+            _ => assert_eq!(found, wanted, "{at}"),
+        }
+    }
+
     /// The smoke test's native half (#994): the house built by the fixture's steps answers its
-    /// year's run as the fixture has it, which `year.test.ts` holds the WASM build to.
+    /// year's run as the fixture has it, which `year.test.ts` holds the WASM build to. To the bit
+    /// in a build without optimisation, which the fixture was written by; within `LIBM` in one
+    /// with.
     #[test]
     fn a_years_run_through_the_handle_answers_natively_as_the_fixture_has_it() {
         let fixture: Value =
@@ -535,7 +576,11 @@ mod tests {
         }
         let reply = header(&super::year(engine, fixture["run"].to_string().as_bytes()));
 
-        assert_eq!(reply["ok"], fixture["results"]);
+        if cfg!(debug_assertions) {
+            assert_eq!(reply["ok"], fixture["results"]);
+        } else {
+            assert_near(&reply["ok"], &fixture["results"], "");
+        }
     }
 
     /// Writes what the native build answers into the fixture: run it after changing the answer,
