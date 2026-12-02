@@ -7,8 +7,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { AddedObject, AddedObstacle, Answer, Engine, Hit, Ray, Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
-import type { GROUND } from "./filter.ts";
-import type { Menu } from "./menu.ts";
+import type { Filter, GROUND } from "./filter.ts";
+import type { DrawingMode, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
 import type { Flat } from "./sizing.ts";
 
@@ -78,7 +78,15 @@ function objectOf(grounding: Grounding): readonly [AddedObject, (typeof GROUND)[
 }
 
 /** What lies flat on the ground: a right click on it strikes the ground spot too. */
-const FLAT = new Set<string>(["groundSurface", "carPlace"]);
+export const FLAT = new Set<string>(["groundSurface", "carPlace"]);
+
+/** The drawing tools the ground's menu starts. */
+export const DRAWING_ACTIONS = [
+  "line",
+  "rectangle",
+  "roofFromLines",
+  "fence",
+] as const satisfies readonly DrawingMode[];
 
 export interface Grounds {
   readonly engine: Pick<Engine, "apply">;
@@ -113,13 +121,38 @@ export class Ground {
   }
 
   /** What a right click along `ray` that `struck` what it did offers: on empty ground, or on what
-   * lies flat on it, each the filter picks, at the ground spot. */
-  menu(struck: Hit | undefined, ray: Ray): readonly { readonly action: Grounding }[] {
+   * lies flat on it, each the filter picks, at the ground spot; all of them where `crossing`, a
+   * host with levels, which goes to the level that owns them. */
+  menu(
+    struck: Hit | undefined,
+    ray: Ray,
+    crossing: boolean,
+  ): readonly { readonly action: Grounding }[] {
     const ground = struck === undefined || FLAT.has(struck.kind);
 
-    this.#spot = ground && this.offered ? onGround(ray) : undefined;
+    this.#spot = ground && (crossing || this.offered) ? onGround(ray) : undefined;
 
-    return this.#spot === undefined ? [] : this.#items;
+    if (this.#spot === undefined) return [];
+
+    return crossing ? GROUND_ACTIONS.map((action) => ({ action })) : this.#items;
+  }
+
+  /** What a right click along `ray` that `struck` what it did offers to draw: on empty ground or
+   * what lies flat on it, each tool the filter offers, or every one where `crossing`, a host with
+   * levels, which goes to the level that owns them. */
+  drawable(
+    struck: Hit | undefined,
+    ray: Ray,
+    { modes }: Readonly<Filter>,
+    crossing: boolean,
+  ): readonly { readonly action: DrawingMode }[] {
+    const ground = (struck === undefined || FLAT.has(struck.kind)) && onGround(ray) !== undefined;
+
+    if (!ground) return [];
+
+    return DRAWING_ACTIONS.flatMap((action) =>
+      crossing || modes.includes(action) ? [{ action }] : [],
+    );
   }
 
   /** Whether `grounding` is offered: from the open menu at its ground spot, or from the list. */

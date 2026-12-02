@@ -5,7 +5,7 @@
 import type { Answer, Datasheet, MicroInverterType, OptimizerType, Refused } from "@sunreye/scene";
 import type { Entry } from "./entries.ts";
 import { edits, type Mode } from "./filter.ts";
-import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
+import { LEVELS, ownerOfAction, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Strings, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
@@ -114,6 +114,7 @@ export class Surfaces {
 
     this.adding = new Offers({
       ...reach,
+      crossing: reach.levels !== undefined,
       equipping: reach.levels?.equipment === undefined ? undefined : () => this.#drill("equipment"),
       editing: () => edits(picks.filter),
     });
@@ -178,6 +179,16 @@ export class Surfaces {
     }
 
     return undefined;
+  }
+
+  /** Goes to the level that owns `action`, chosen from a menu, where the filter in force is not
+   * its level's; the selection and the camera stay (ADR 31). */
+  toOwner(action: string): void {
+    const { levels, picks } = this.#reach;
+    const owner = ownerOfAction(action);
+
+    if (levels !== undefined && owner !== undefined && levels[owner] !== picks.filter.name)
+      void this.#drill(owner);
   }
 
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */
