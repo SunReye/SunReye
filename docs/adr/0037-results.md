@@ -52,34 +52,34 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
   | Run | Native, #994 | Native | WASM |
   | --- | --- | --- | --- |
-  | Trace the shading table | 0.64 | 0.64 | |
+  | Trace the shading table | 0.64 | 0.65 | |
   | Lay the sky views | 0.002 | 0.002 | |
-  | A year, nothing kept | 20.7 | 22.0 | 37.9 |
-  | A year, the table kept | 20.0 | 21.3 | 35.8 |
-  | The same, overcast | 23.3 | 24.8 | 41.2 |
-  | The same, no MPPT limits | 19.5 | 20.7 | 35.0 |
-  | Each lit sample as an instant, no tallies | 18.4 | 18.5 | |
+  | A year, nothing kept | 20.7 | 21.3 | 38.2 |
+  | A year, the table kept | 20.0 | 20.6 | 35.8 |
+  | The same, overcast | 23.3 | 24.1 | 43.1 |
+  | The same, no MPPT limits | 19.5 | 19.8 | 35.0 |
+  | Each lit sample as an instant on one plan, no tallies | | 17.9 | |
 
   "Native" is with each module's year. WASM runs at 1.7× native.
 
-- *The split.* About 3 % is the trace, and the step is the rest. Within a step (`pv`'s `cost_by_stage`, the same `Nodes::step`) the operating point is about 80 %: each candidate voltage inverts every string's curve, and each inversion solves every circuit's diode several times. Shade lookup is about 10 %, and the curves and the datasheet fit about 10 %. Sun and transposition are under 1 %. The tallies, the loss chain and each module's, cost 15 % over the instants alone; each module's year added 6.5 % to the run. MPPT limits cost 3 %. Overcast costs 16 % more than clear. At #991's cap of 512 racked modules the trace alone takes 143 s natively, so there the trace dominates.
+- *The split.* About 3 % is the trace, and the step is the rest. Within a step (`pv`'s `cost_by_stage`: the same `Nodes::step`, but tracing the beam at the sun under an open sky, so its shade share is a tracer's, not a lookup's) the operating point is about 80 %: each candidate voltage inverts every other string's curve on its input, and each inversion solves every circuit's diode several times; how that splits against the golden section's refinement to 1e-13 is not yet measured. Shade is about 10 %, and the curves and the datasheet fit about 10 %. Sun and transposition are under 1 %. The tallies, the loss chain and each module's, cost 15 % over the instants alone; each module's year added 3 % to the run. MPPT limits cost 4 %. Overcast costs 17 % more than clear natively, 20 % in WASM. At #991's cap of 512 racked modules the trace alone takes 143 s natively, so there the trace dominates.
 
 - *Where it stands.* Nothing kept, a year in WASM takes 3.8× the 10 s ceiling, and a kept one is far past the 5 s and 0.5 s ceilings.
 
 - *The exact savings it points to, in order.*
   1. The months over Web Workers: the same to the bit at any count (each month adds up alone), and it divides the wall time by the cores a browser lends.
-  2. The operating point. A string's current at its own sample voltages is its sample's current, which needs no inversion. Every candidate but the window's ends is some string's sample, so an input of one string inverts almost nothing and an input of two inverts half. This is exact to the solve's tolerance (1e-13), not to the bit, so the fixtures move in their last digits. Equal circuits on one input's strings can also share each diode solve, which is exact to the bit.
+  2. The operating point, once its inside is measured. A string's current at its own sample voltages already costs no solve: the inversion lands on the sample and stops. What remains is each other string's inversion at those voltages, and the peak's refinement. Equal circuits on one input's strings can share each diode solve, which is exact to the bit. A coarser refinement is not exact (`docs/pv-model.md`, *Cost*).
   3. The kept layers (#998): a changed loss, cable or inverter type is arithmetic over each input's kept DC power, which no solve repeats. That is the 0.5 s ceiling.
-  4. Overcast's extra 16 %, not yet explained: it is the same number of lit samples with less light.
+  4. Overcast's extra 17 %, not yet explained. Under an open sky `pv`'s profile finds overcast cheaper than clear, but about equal once sky views are laid. The suspect is the views setting substrings apart by more than the 2 % merge, so they no longer share circuits.
   5. The trace per module (#998), which is what #991's cap needs.
 
   The table of curves stays the last resort: solves do dominate, but it is inexact.
 
-- *Each module's year* (ADR 17's chain, `module_year.rs`). A module's chain has its inverter's or micro-inverter's steps.
+- *Each module's year* (ADR 17's chain, `module_year.rs`). This replaces the 2026-12-01 *Loss per module*, which shared `string` and `mppt_limits` by delivered power, pending the owner's ruling. A module's chain has its inverter's or micro-inverter's steps.
   - Horizon to temperature are its own, each merged circuit's figure taken by each substring it holds.
   - `string` is its own too: what its string's loss leaves of its own peak. It is not shared, because a string's loss is on the current all its modules carry alike.
   - Mismatch is its own peak less what it delivers at the input's peak free of limits: its string's watts there by its share of the string's voltage at that current. A module behind an optimizer takes its optimizer's share by its own peak. A bypassed module's share is negative: its diodes dissipate.
-  - `mppt_limits` is the same split at the operating point. `dc_cable` is its string's factor, and `inverter`, `clipping` and `ac_cable` its inverter's factor at each stage. So each loss after mismatch is shared by what each module carries into it, within the string, input or inverter it arises in.
+  - `mppt_limits` is the same split at the operating point. `dc_cable` is its string's factor, and `inverter`, `clipping` and `ac_cable` its inverter's factor at each stage. So each loss after mismatch is shared by what each module carries into it, within the string, input or inverter it arises in. An input its start voltage keeps off charges all its modules' free watts to `mppt_limits`, and none of the inverter's losses after it, by test; sharing by delivered power at the free point would charge them inverter losses on power they never carried.
   - A module's losses sum to its whole loss. The modules' sum to their inverters' and micro-inverters' chains, loss by loss, within 1e-9, by test; the plant's chain truncates (ADR 17), so the test reads the inverters' chains.
   - Counted modules of a typed string have no id: their string and chain hold them, and no module entry does.
 
