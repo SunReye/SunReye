@@ -2,7 +2,7 @@
 // its GPU and uploads it under the scene's key. Nothing waits for it and nothing shows: a browser
 // that draws in software, a key the core holds already or a scene edited since bakes nothing, and
 // a failure is dropped, leaving the fallback until a later Save.
-import { encoded } from "../scene/bake-file.ts";
+import { encoded, type Stored } from "../scene/bake-file.ts";
 
 /** Where the host keeps the bakes: Home's core (ADR 9). */
 export interface Bakes {
@@ -21,7 +21,7 @@ export interface Baking {
   /** Holds the frame watch until the release: a bake's frames are no evidence of the scene's cost. */
   readonly hold: () => () => void;
   /** The map of the scene as it stands, and the fingerprint of the atlas it was baked on. */
-  readonly bake: () => Promise<{ readonly map: Uint8Array; readonly fingerprint: string }>;
+  readonly bake: () => Promise<Stored>;
 }
 
 /** The bake under way, a scene's or a car body's: the next waits for it, one GPU and one upload
@@ -53,7 +53,7 @@ export class Baker {
     if (this.#baking.key() !== key) return;
 
     const release = this.#baking.hold();
-    let baked: Awaited<ReturnType<Baking["bake"]>>;
+    let baked: Stored;
 
     try {
       baked = await this.#baking.bake();

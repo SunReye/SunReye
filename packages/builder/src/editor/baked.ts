@@ -13,7 +13,7 @@ import {
 } from "three";
 import { decoded, fingerprint } from "../scene/bake-file.ts";
 import { groundBake } from "../scene/ground-bake.ts";
-import { atlas, SIDE, type Meshes } from "../scene/occlusion-bake.ts";
+import { atlas, freed, SIDE, type Meshes } from "../scene/occlusion-bake.ts";
 import { openness } from "../scene/openness.ts";
 import type { Model } from "./model.ts";
 import type { Renderer } from "./renderer.ts";
@@ -81,7 +81,7 @@ export class ShownBake {
 
     // A view stopped while the bake was read draws nothing more.
     if (this.#stopped || (await fingerprint(laid)) !== stored.fingerprint) {
-      for (const geometry of [...laid.receivers, laid.ground]) geometry.dispose();
+      freed(laid);
 
       return false;
     }

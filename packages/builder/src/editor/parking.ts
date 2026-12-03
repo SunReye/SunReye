@@ -6,6 +6,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js adds, fades and frees the cars in place. */
 import type { Answer } from "@sunreye/scene";
 import { Group, type Material, type Object3D } from "three";
+import { freed } from "../scene/occlusion-bake.ts";
 import { carBody, parsed, placedModel, type Drawn } from "./bodies.ts";
 import { carBaked, Dressed, type CarBaked } from "./car-baked.ts";
 import { CarPlaces, type Parked } from "./parked.ts";
@@ -106,15 +107,7 @@ export class Parking {
     this.#group.removeFromParent();
     this.#free();
 
-    void Promise.all(this.#baked.values()).then((bakes) => {
-      const geometries = bakes.flatMap((baked) =>
-        baked === undefined ? [] : [...baked.receivers, baked.ground],
-      );
-
-      for (const geometry of geometries) geometry.dispose();
-
-      return geometries.length;
-    });
+    void freedAll(this.#baked.values());
   }
 
   async #draw(cars: readonly Parked[], key: string, garaged: Garaged): Promise<void> {
@@ -255,4 +248,9 @@ export class Parking {
 
     this.#owned = [];
   }
+}
+
+/** Frees each body's atlas once read. */
+async function freedAll(bakes: Iterable<Promise<CarBaked | undefined>>): Promise<void> {
+  for (const baked of await Promise.all(bakes)) if (baked !== undefined) freed(baked);
 }

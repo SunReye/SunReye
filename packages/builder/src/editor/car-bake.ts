@@ -5,8 +5,8 @@
 // length it draws the car at.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's objects and renderer. */
 import { Box3, InstancedMesh, Mesh, Vector3, type Object3D, type WebGLRenderer } from "three";
-import { fingerprint } from "../scene/bake-file.ts";
-import { atlas, bake, type Atlas, type Laying } from "../scene/occlusion-bake.ts";
+import { storedBake, type Stored } from "../scene/bake-file.ts";
+import { atlas, type Atlas, type Laying } from "../scene/occlusion-bake.ts";
 import { seat } from "./bodies.ts";
 
 /** A body's map: 512², the patch 1 m past the body; 256² does not fit the default sedan's charts. */
@@ -39,16 +39,7 @@ export function layCar(model: Object3D): Atlas {
   );
 }
 
-/** The bake of `model` on `renderer`'s GPU, and the fingerprint of the atlas it was baked on. */
-export async function bakeCar(
-  renderer: WebGLRenderer,
-  model: Object3D,
-): Promise<{ readonly map: Uint8Array; readonly fingerprint: string }> {
-  const laid = layCar(model);
-
-  try {
-    return { map: await bake(renderer, laid), fingerprint: await fingerprint(laid) };
-  } finally {
-    for (const geometry of [...laid.receivers, laid.ground]) geometry.dispose();
-  }
+/** The bake of `model` on `renderer`'s GPU, as it is stored. */
+export function bakeCar(renderer: WebGLRenderer, model: Object3D): Promise<Stored> {
+  return storedBake(renderer, layCar(model));
 }

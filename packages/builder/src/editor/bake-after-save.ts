@@ -3,25 +3,18 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's meshes and renderer. */
 import type { Engine } from "@sunreye/scene";
 import { motion } from "../motion/tier.svelte.ts";
-import { fingerprint } from "../scene/bake-file.ts";
-import { atlas, bake } from "../scene/occlusion-bake.ts";
+import { storedBake, type Stored } from "../scene/bake-file.ts";
+import { atlas } from "../scene/occlusion-bake.ts";
 import { gpuOf, inSoftware } from "../scene/quality.ts";
 import { Baker, type Bakes } from "./baker.ts";
 import { covered } from "./baked.ts";
 import type { Renderer } from "./renderer.ts";
 
-/** The bake of what `renderer` draws now, and the fingerprint of its atlas. */
-export async function baked(
-  renderer: Renderer,
-): Promise<{ readonly map: Uint8Array; readonly fingerprint: string }> {
+/** The bake of what `renderer` draws now, as it is stored. */
+export function baked(renderer: Renderer): Promise<Stored> {
   const { model, studio } = renderer.baking();
-  const laid = atlas(covered(model));
 
-  try {
-    return { map: await bake(studio.renderer, laid), fingerprint: await fingerprint(laid) };
-  } finally {
-    for (const geometry of [...laid.receivers, laid.ground]) geometry.dispose();
-  }
+  return storedBake(studio.renderer, atlas(covered(model)));
 }
 
 /** Bakes each scene a Save kept on `renderer`'s GPU into `bakes`; none where there are none. */

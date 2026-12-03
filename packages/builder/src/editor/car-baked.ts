@@ -16,6 +16,7 @@ import {
 } from "three";
 import { decoded, fingerprint } from "../scene/bake-file.ts";
 import { groundBake } from "../scene/ground-bake.ts";
+import { freed } from "../scene/occlusion-bake.ts";
 import type { Drawn } from "./bodies.ts";
 import { CAR, layCar, LENGTH, longerOf } from "./car-bake.ts";
 
@@ -39,7 +40,7 @@ export async function carBaked(model: Object3D, png: ArrayBuffer): Promise<CarBa
   const laid = layCar(model);
 
   if ((await fingerprint(laid)) !== stored.fingerprint) {
-    for (const geometry of [...laid.receivers, laid.ground]) geometry.dispose();
+    freed(laid);
 
     return undefined;
   }

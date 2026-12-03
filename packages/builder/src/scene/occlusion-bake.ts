@@ -62,6 +62,11 @@ export interface Atlas {
   readonly places: readonly Matrix4[];
 }
 
+/** Frees the geometries `laid` holds: the caller owns them once an atlas is laid. */
+export function freed({ receivers, ground }: Pick<Atlas, "receivers" | "ground">): void {
+  for (const geometry of [...receivers, ground]) geometry.dispose();
+}
+
 /** How a map is laid: its side, and how far its ground reaches past the meshes, in metres. */
 export interface Laying {
   readonly side: number;
