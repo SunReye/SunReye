@@ -572,6 +572,10 @@ _Avoid_: Chimney obstacle, stack
 How sharply a browser draws the scene (Auto, Niedrig, Mittel, Hoch, Ultra), apart from what moves.
 _Avoid_: Graphics tier, motion tier
 
+**Occlusion bake**:
+How much sky each surface of one saved version of the Scene sees, worked out once and kept.
+_Avoid_: Lightmap, AO texture, GI
+
 **Roof window**:
 A window lying flush in one roof face; it casts no shade and no module may cover it.
 _Avoid_: Skylight, Dachfenster, roof obstacle
