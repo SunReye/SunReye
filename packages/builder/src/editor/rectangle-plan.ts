@@ -7,8 +7,8 @@ import type { Level } from "./pen.ts";
 
 export type PlaceRoof = Extract<Operation, { readonly op: "placeRoof" }>;
 
-/** The dormer a rectangle on a roof face makes, matching a drawn building's Satteldach: the
- * chooser changes it (#1035). */
+/** The dormer a rectangle on a roof face makes, matching a drawn building's Satteldach. No
+ * chooser changes it: the engine keeps no dormer's kind for Reshape to change. */
 const DORMER = "satteldachgaube";
 
 /** The walls' top a building is drawn with; its roof takes the engine's 35°, given no top or
