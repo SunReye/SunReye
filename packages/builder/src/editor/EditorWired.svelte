@@ -8,6 +8,7 @@
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
+  import EditorChipBar from "./EditorChipBar.svelte";
   import type { Action, View } from "./editor.ts";
   import { shownNumber } from "./numbers.ts";
   import EditorWiredInput from "./EditorWiredInput.svelte";
@@ -55,42 +56,39 @@
   const unwired = $derived(string === undefined ? 0 : (view.wiring?.unwired.length ?? 0));
 </script>
 
-{#if standing}
-  <div
-    role="toolbar"
-    aria-label={m.editor_wire()}
-    class="canvas-chip no-scrollbar flex h-11 max-w-full items-center gap-1 overflow-x-auto rounded-md px-2 text-sm whitespace-nowrap ring-1 ring-border/60 elevation-1"
+{#snippet bar()}
+  <span role="status" class="flex shrink-0 items-center gap-2 px-1 tabular-nums">
+    <span class="size-3 shrink-0 rounded-full" style:background={colour}></span>
+    {said}
+  </span>
+  {#if offered}
+    <EditorWiredInput input={string?.values.input} device={offered} {onact} />
+  {/if}
+  <Button
+    variant="ghost"
+    size="icon"
+    class="shrink-0"
+    aria-label={m.builder_undo()}
+    title={m.builder_undo()}
+    onclick={() => {
+      onact("undo");
+    }}
   >
-    <span role="status" class="flex shrink-0 items-center gap-2 px-1 tabular-nums">
-      <span class="size-3 shrink-0 rounded-full" style:background={colour}></span>
-      {said}
-    </span>
-    {#if offered}
-      <EditorWiredInput input={string?.values.input} device={offered} {onact} />
-    {/if}
+    <Undo2 />
+  </Button>
+  {#if unwired > 0}
     <Button
       variant="ghost"
-      size="icon-sm"
       class="shrink-0"
-      aria-label={m.builder_undo()}
-      title={m.builder_undo()}
       onclick={() => {
-        onact("undo");
+        onact("wire.unwired");
       }}
     >
-      <Undo2 />
+      {m.editor_wire_unwired({ count: unwired })}
     </Button>
-    {#if unwired > 0}
-      <Button
-        variant="ghost"
-        size="sm"
-        class="shrink-0"
-        onclick={() => {
-          onact("wire.unwired");
-        }}
-      >
-        {m.editor_wire_unwired({ count: unwired })}
-      </Button>
-    {/if}
-  </div>
+  {/if}
+{/snippet}
+
+{#if standing}
+  <EditorChipBar label={m.editor_wire()} role="toolbar" scrolls groups={[bar]} />
 {/if}

@@ -18,6 +18,7 @@
   let {
     wiring,
     warnings = [],
+    marked = [],
     onact,
     onenter,
     onselect,
@@ -26,6 +27,8 @@
     wiring: Wiring;
     /** The last step's warnings: a string's stand under its row. */
     warnings?: View["warnings"];
+    /** What Back came from: its row stays marked beside the string picked. */
+    marked?: readonly StringRow["id"][];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A string's row clicked: it is selected and its page opens. */
@@ -56,7 +59,7 @@
     label={string.values.name}
     fact={factOf(string)}
     dot={string.colour}
-    marked={wiring.picked === string.id}
+    marked={wiring.picked === string.id || marked.includes(string.id)}
     onclick={() => {
       onselect(string.id);
     }}
@@ -86,4 +89,4 @@
   {/if}
   <EditorUnwired {wiring} {onact} />
 </section>
-<EditorCircuits {wiring} {onact} {onenter} {onselect} {onhover} />
+<EditorCircuits {wiring} {marked} {onact} {onenter} {onselect} {onhover} />

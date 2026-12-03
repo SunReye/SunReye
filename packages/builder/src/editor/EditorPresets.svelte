@@ -16,12 +16,7 @@
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button
-        {...props}
-        variant="ghost"
-        aria-label={m.builder_views()}
-        class="canvas-chip size-11 ring-1 ring-border/60 elevation-1"
-      >
+      <Button {...props} variant="ghost" size="icon" aria-label={m.builder_views()}>
         <Rotate3d />
       </Button>
     {/snippet}

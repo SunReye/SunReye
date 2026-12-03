@@ -30,7 +30,7 @@
 <DropdownMenu.Root>
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
-      <Button {...props} variant="ghost" size="sm" class="shrink-0 gap-1">
+      <Button {...props} variant="ghost" class="shrink-0 gap-1">
         {label}
         <ChevronDown class="size-4" />
       </Button>

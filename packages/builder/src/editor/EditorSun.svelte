@@ -26,7 +26,7 @@
 
   let open = $state(false);
 
-  const CHIP = "canvas-chip h-11 gap-1.5 px-3 tabular-nums ring-1 ring-border/60 elevation-1";
+  const CHIP = "tabular-nums";
 </script>
 
 {#if time === undefined}
@@ -44,7 +44,7 @@
       {clockOf(time.minutes)}
     </Popover.Trigger>
     {#if input.overlay === "popover"}
-      <Popover.Content side="top" class="w-[min(32rem,90vw)] p-0" variant="canvas-chip">
+      <Popover.Content side="top" class="w-[min(32rem,90vw)] p-1" variant="canvas-chip">
         <EditorTime {time} {ontime} />
       </Popover.Content>
     {/if}

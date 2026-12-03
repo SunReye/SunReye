@@ -9,7 +9,7 @@
   import type { TimeAsked } from "./time.ts";
   import EditorNextStep from "./EditorNextStep.svelte";
   import type { NextStep } from "./next-step.ts";
-  import EditorTime from "./EditorTime.svelte";
+  import EditorTimeBar from "./EditorTimeBar.svelte";
   import EditorWired from "./EditorWired.svelte";
   import EditorWiring from "./EditorWiring.svelte";
   import { layout } from "./layout.svelte.ts";
@@ -30,7 +30,7 @@
 
 <div class="flex min-w-0 flex-col items-center gap-2 *:pointer-events-auto">
   {#if view.time?.docked === true && !layout.phone}
-    <EditorTime time={view.time} {ontime} />
+    <EditorTimeBar time={view.time} {ontime} />
   {/if}
   <EditorWiring {view} {onact} />
   <EditorWired {view} {onact} />

@@ -18,6 +18,7 @@
 
   let {
     view,
+    marked,
     onact,
     onenter,
     onselect,
@@ -25,6 +26,8 @@
     ondrill,
   }: {
     view: View;
+    /** The objects whose rows are marked: the selection's, or what Back came from. */
+    marked: View["selection"];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     onselect: (id: View["selection"][number]) => void;
@@ -43,7 +46,7 @@
     learned={view.learned}
   />
 {:else}
-  <EditorRows {view} {onact} {onselect} {onhover} {ondrill} />
+  <EditorRows {view} {marked} {onact} {onselect} {onhover} {ondrill} />
 {/if}
 {#if view.level === "modules"}
   <EditorTypes {types} library={view.library} {onenter} />
@@ -73,6 +76,7 @@
   <EditorStrings
     wiring={view.wiring}
     warnings={view.warnings}
+    {marked}
     {onact}
     {onenter}
     {onselect}

@@ -1,5 +1,6 @@
 <!--
-  Under the docked time slider (ADR 35 *Time slider*, #1003, #1021): where the strings' production
+  Over the docked time slider, or under it in a phone's view drawer (ADR 35 *Time slider*, #1003,
+  #1021, #1040): where the strings' production
   at its instant comes from, and whether it is still computed. The sun's popover tells none.
 -->
 <script lang="ts">

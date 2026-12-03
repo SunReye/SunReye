@@ -13,6 +13,7 @@
     labelledby,
     fill = false,
     canvas = false,
+    inset = false,
     apart,
   }: {
     /** Each option's value and its text. */
@@ -26,6 +27,9 @@
     fill?: boolean;
     /** Floats over the 3D canvas. */
     canvas?: boolean;
+    /** Lies in a bar's surface (ADR 35 *The view bar*): no ring or surface of its own, its options
+     * the bar's 36 px controls. */
+    inset?: boolean;
     /** The option set apart from those before it by a rule. */
     apart?: T;
   } = $props();
@@ -42,11 +46,12 @@
 
 <ToggleGroup.Root
   type="single"
-  size="sm"
+  size={inset ? "default" : "sm"}
   spacing={1}
   bind:value={() => value, set}
   class={[
-    "rounded-md p-0.5 text-foreground ring-1 ring-border/60",
+    "text-foreground",
+    !inset && "rounded-md p-0.5 ring-1 ring-border/60",
     // One equal column per option, without a class per count; the kit's own `style` keeps its gap.
     fill && "grid w-full auto-cols-fr grid-flow-col",
     canvas && "canvas-chip elevation-1",
