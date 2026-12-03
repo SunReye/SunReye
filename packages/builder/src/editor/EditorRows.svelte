@@ -7,7 +7,7 @@
   import { emptyOf } from "./empty-list.ts";
   import EditorEmpty from "./EditorEmpty.svelte";
   import EditorList from "./EditorList.svelte";
-  import type { Count } from "./row-groups.ts";
+  import type { Count, Marked } from "./row-groups.ts";
 
   let {
     view,
@@ -19,7 +19,7 @@
   }: {
     view: View;
     /** The objects whose rows are marked. */
-    marked: View["selection"];
+    marked: Marked;
     onact: (action: Action) => void;
     onselect: (id: View["selection"][number]) => void;
     onhover: (id?: View["selection"][number]) => void;
@@ -37,7 +37,7 @@
     {rows}
     warnings={view.warnings}
     counted={view.level === "buildings"}
-    selection={marked}
+    {marked}
     {onselect}
     {onhover}
     {ondrill}

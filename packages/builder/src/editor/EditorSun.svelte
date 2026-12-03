@@ -25,12 +25,10 @@
   } = $props();
 
   let open = $state(false);
-
-  const CHIP = "tabular-nums";
 </script>
 
 {#if time === undefined}
-  <Button variant="ghost" class={CHIP} disabled>
+  <Button variant="ghost" class="tabular-nums" disabled>
     <SunIcon />
     {m.editor_sun_missing()}
   </Button>
@@ -38,7 +36,7 @@
   <Popover.Root bind:open>
     <Popover.Trigger
       aria-label="{m.editor_sun()} {clockOf(time.minutes)}"
-      class={buttonVariants({ variant: "ghost", class: [CHIP, open && "bg-accent"] })}
+      class={buttonVariants({ variant: "ghost", class: ["tabular-nums", open && "bg-accent"] })}
     >
       <SunIcon />
       {clockOf(time.minutes)}

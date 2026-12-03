@@ -11,6 +11,9 @@ export type Counted = (typeof COUNTED)[number];
 
 const isCounted = (kind: string): kind is Counted => COUNTED.some((each) => each === kind);
 
+/** The objects whose rows a list marks: the selection's, or what Back came from. */
+export type Marked = readonly Id[];
+
 /** How many of a kind stand on a building. */
 export interface Count {
   readonly building: Id;

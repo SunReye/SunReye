@@ -13,7 +13,7 @@
   import EditorErtrag from "./EditorErtrag.svelte";
   import EditorTypes from "./EditorTypes.svelte";
   import { m } from "../paraglide/messages.js";
-  import type { Count } from "./row-groups.ts";
+  import type { Count, Marked } from "./row-groups.ts";
   import { MICRO_INVERTER_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
 
   let {
@@ -27,7 +27,7 @@
   }: {
     view: View;
     /** The objects whose rows are marked: the selection's, or what Back came from. */
-    marked: View["selection"];
+    marked: Marked;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     onselect: (id: View["selection"][number]) => void;

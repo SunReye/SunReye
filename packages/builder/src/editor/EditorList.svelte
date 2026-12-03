@@ -11,14 +11,14 @@
   import EditorListLine from "./EditorListLine.svelte";
   import EditorCountRow from "./EditorCountRow.svelte";
   import type { Row } from "./listing.ts";
-  import { entriesOf, type Count, type Entry } from "./row-groups.ts";
+  import { entriesOf, type Count, type Entry, type Marked } from "./row-groups.ts";
   import { rowWords } from "./row-words.ts";
 
   let {
     rows,
     warnings,
     counted = false,
-    selection,
+    marked,
     onselect,
     onremove,
     onhover,
@@ -29,8 +29,8 @@
     warnings: View["warnings"];
     /** What stands on a building is listed by kind and count (the Buildings level). */
     counted?: boolean;
-    /** The objects selected: their rows are marked. */
-    selection: readonly Id[];
+    /** The objects whose rows are marked. */
+    marked: Marked;
     onselect: (id: Id) => void;
     /** An object whose device is gone is removed from its row. */
     onremove: (id: Id) => void;
@@ -49,8 +49,8 @@
       ? `${entry.row.kind}:${entry.row.id}`
       : `${entry.counted.name}:${entry.counted.building}`;
 
-  const marked = ({ id, part }: Row): boolean =>
-    selection.includes(id) || (part !== undefined && selection.includes(part));
+  const isMarked = ({ id, part }: Row): boolean =>
+    marked.includes(id) || (part !== undefined && marked.includes(part));
 </script>
 
 {#if rows.length > 0}
@@ -62,7 +62,7 @@
         <EditorListLine
           row={entry.row}
           {warnings}
-          marked={marked(entry.row)}
+          marked={isMarked(entry.row)}
           {onselect}
           {onremove}
           {onhover}

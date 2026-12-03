@@ -64,6 +64,7 @@ function rendered(wiring: Wiring) {
 
   const shown = render(EditorStrings, {
     wiring,
+    marked: [],
     onact: (action: string) => {
       acted.push(action);
     },
