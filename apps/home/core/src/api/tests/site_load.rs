@@ -261,6 +261,26 @@ async fn a_second_load_while_one_runs_is_refused_and_opting_out_cancels_it() {
 }
 
 #[tokio::test]
+async fn opting_out_leaves_the_occlusion_bakes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    let key = super::bakes::STRAY;
+    core.opt_in(&admin, &place()).await;
+    core.upload_bake(&admin, key, super::bakes::png(1024, 0))
+        .await;
+
+    core.ask(&admin, delete("/api/v1/site")).await;
+
+    assert!(core.has_bake(&admin, key).await);
+    assert!(
+        !dir.path()
+            .join("site")
+            .join(format!("{key}.scene.png"))
+            .exists()
+    );
+}
+
+#[tokio::test]
 async fn opting_out_deletes_the_stored_image() {
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = plant(dir.path()).await;

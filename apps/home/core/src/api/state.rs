@@ -9,6 +9,7 @@ use tokio::sync::watch;
 use crate::api::{App, Clock};
 use crate::auth::Auth;
 use crate::backup::Backups;
+use crate::bakes::OcclusionBakes;
 use crate::cars::CarBodies;
 use crate::changes::Changes;
 use crate::correction::Corrections;
@@ -96,6 +97,12 @@ from_api!((Tariffs, Clock), |api| (
 ));
 from_api!(Changes, |api| api.changes.clone());
 from_api!(CarBodies, |api| api.cars.clone());
+from_api!(OcclusionBakes, |api| api.cars.bakes());
+from_api!((Layouts, Clock, OcclusionBakes), |api| (
+    api.layouts.clone(),
+    Clock::clone(&api.clock),
+    api.cars.bakes()
+));
 from_api!((Views, Clock), |api| (
     api.views.clone(),
     Clock::clone(&api.clock)

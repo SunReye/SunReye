@@ -564,6 +564,9 @@
           "layout.value",
           "layout.document",
           "layout.module-place",
+          "bake.file",
+          "bake.size",
+          "bake.none",
           "car.size",
           "car.file",
           "car.uri",
@@ -5969,6 +5972,92 @@
           }
         },
         "summary": "Adds a module type from its datasheet, entered or copied from the module catalogue."
+      }
+    },
+    "/api/v1/occlusion-bakes/{key}": {
+      "get": {
+        "operationId": "download_bake",
+        "parameters": [
+          {
+            "description": "The scene's bake key: 64 lowercase hex digits",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The occlusion bake of the scene whose key is given."
+      },
+      "put": {
+        "operationId": "upload_bake",
+        "parameters": [
+          {
+            "description": "The scene's bake key: 64 lowercase hex digits",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/png": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Stored"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stores the bake of the scene whose key is given: an 8-bit grey PNG of 1024 by 1024, at most\n4 MB, the bytes as they are. The same key twice is one file."
       }
     },
     "/api/v1/payback": {

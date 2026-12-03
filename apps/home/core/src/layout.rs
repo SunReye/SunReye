@@ -27,6 +27,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::api::{Clock, Code, Problem, ProblemDetails, Refused, internal};
+use crate::bakes::OcclusionBakes;
 use crate::bus::DeviceId;
 use crate::changes::{self, Action, Entry, Subject};
 use crate::storage::{Database, Error};
@@ -1038,7 +1039,7 @@ struct LayoutChange {
     (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
 ))]
 async fn change_layout(
-    State((layouts, clock)): LayoutState,
+    State((layouts, clock, bakes)): State<(Layouts, Clock, OcclusionBakes)>,
     body: Result<Json<LayoutChange>, JsonRejection>,
 ) -> Result<Json<Layout>, Refused> {
     let Json(change) = body.map_err(|_| BODY)?;
@@ -1046,6 +1047,11 @@ async fn change_layout(
     let version = layouts
         .draw(applies_from, &change.document, clock())
         .await?;
+    // The version is stored: a bake no kept version matches goes, and a failure to delete it
+    // leaves the Save done (ADR 35).
+    if let Err(e) = bakes.prune(&layouts).await {
+        tracing::warn!("occlusion bakes not pruned: {e}");
+    }
     let warnings = layouts.warnings(&version);
     let scenes = layouts.scenes(&version).await.map_err(internal)?;
     Ok(Json(Layout::new(&version, warnings, scenes)))

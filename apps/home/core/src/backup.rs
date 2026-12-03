@@ -1,4 +1,5 @@
-//! Backup and restore (ADR 3): the store and the car bodies (ADR 20) in one tar.
+//! Backup and restore (ADR 3): the store, the car bodies (ADR 20) and the occlusion bakes (ADR 35)
+//! in one tar.
 //!
 //! The store is copied by SQLite's online backup API. Credential secrets stay out unless asked
 //! (ADR 7); every other table goes in, so the core's identity (ADR 16) does too.
@@ -346,11 +347,13 @@ fn pack(out: File, store: &Path, cars: &Path) -> io::Result<u64> {
     Ok(out.metadata()?.len())
 }
 
-/// A car body's file name: its SHA-256 in lowercase hex, then `.glb`.
+/// A file of the `cars` directory a backup carries: a car body, its SHA-256 in lowercase hex and
+/// `.glb`, or a scene's occlusion bake, its key in lowercase hex and `.scene.png` (ADR 35).
 fn body(name: &str) -> bool {
-    name.strip_suffix(".glb").is_some_and(|id| {
-        id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    })
+    [".glb", crate::bakes::SUFFIX]
+        .iter()
+        .filter_map(|suffix| name.strip_suffix(suffix))
+        .any(|id| id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
 /// Unpacks the backup `file`: its store to `store`, its car bodies into `cars`.
