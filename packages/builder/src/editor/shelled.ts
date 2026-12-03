@@ -1,6 +1,7 @@
 // The shell the surfaces show (#908 *Shell*), and parts of it read for the selection (#957, #960,
 // #969): the roof a selected face keeps free, the library's module types the document lacks, and
 // the strings one selected module may join.
+import type { Learned } from "./corrected.ts";
 import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
 import type { Level } from "./levels.ts";
@@ -42,6 +43,8 @@ export interface Shell extends Saving {
   readonly keptFree?: readonly Triangle[];
   /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
   readonly wiring?: Wiring | undefined;
+  /** On the Ertrag level, each MPPT input's learned correction now, as the host stores it. */
+  readonly learned?: readonly Learned[] | undefined;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
   /** The document's module types, by name, for a field's to be chosen. */
