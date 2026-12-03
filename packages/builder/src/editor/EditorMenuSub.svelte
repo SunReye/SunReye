@@ -70,6 +70,10 @@
       onEscapeKeydown={(event) => {
         event.preventDefault();
       }}
+      oncontextmenu={(event) => {
+        // Portalled apart from the menu, so the menu's own guard never sees a right click here.
+        event.preventDefault();
+      }}
     >
       <div class={["p-1", sub.columns === 2 && "grid grid-cols-2 gap-x-0.5"]}>
         {#each sub.items as item (item.action)}

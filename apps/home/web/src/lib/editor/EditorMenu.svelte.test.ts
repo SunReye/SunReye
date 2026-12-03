@@ -48,6 +48,27 @@ test("a right click released on the editor's menu opens no browser menu", async 
   expect(menu().element().dispatchEvent(released)).toBe(false);
 });
 
+test("a right click released on a submenu opens no browser menu", async () => {
+  await render(Harness, {
+    menu: {
+      at: [20, 20],
+      items: [
+        { action: "add.window" },
+        { action: "add.battery.7", name: "Deye SUN-10K · Batteriespeicher" },
+      ],
+    },
+  });
+  await page.getByRole("menuitem", { name: /^Gerät aufhängen/u }).click();
+
+  const device = page.getByRole("menuitem", { name: "Deye SUN-10K · Batteriespeicher" });
+
+  await expect.element(device).toBeVisible();
+
+  const released = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+
+  expect(device.element().dispatchEvent(released)).toBe(false);
+});
+
 test("an object's menu has its list name over one line of facts, and empty ground has neither", async () => {
   const screen = await render(Harness, {
     menu: { at: [20, 20], items: PART },
