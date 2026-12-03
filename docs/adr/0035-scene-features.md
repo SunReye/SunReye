@@ -379,6 +379,8 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - *Fingerprint.* **(amended 2026-12-03, #1047)** The bake carries a fingerprint of the atlas it was baked on; a view whose own atlas of the same meshes differs (another three.js or JS engine) draws live ambient occlusion, as where no bake matches.
 - *Where it shows.* The dashboard and every read-only view of a saved version, at every 3D quality (Niedrig included) and motion tier, about 0.15 ms a frame; live ambient occlusion is off wherever it shows. It darkens the floor and the aerial image as the live pass did. The builder keeps live ambient occlusion while editing (ADR 32). Where no bake matches, a read-only view draws live ambient occlusion as before.
 - *Cars.* Each car body has an occlusion bake of its own: its darkening of itself and a soft patch on the ground under it, stored beside the body and named by the body's hash, so every car place with that body shares it. The patch lies on the floor or the aerial image and fades in and out with the car (*Loading*: about 350 ms; at once on the still tier). The whole car is also darkened by the scene's bake where it stands, so a car under a carport reads darker. The browser that uploads a GLB bakes it right after; the default sedan's ships with SunReye, made once by a script running the same browser bake. A body without one shows without occlusion or patch.
+  - **(amended 2026-12-03, #1049)** A car's own bake and patch show only where the scene's bake shows; where a view draws live ambient occlusion, they would darken the car twice.
+  - **(amended 2026-12-03, #1049)** A body without a bake of its own takes no darkening from the scene's bake either: there is no map of its own to scale.
 
 ## Open
 
