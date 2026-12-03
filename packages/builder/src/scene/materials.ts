@@ -3,6 +3,7 @@
 // reflect. Two maps are generated in code, a module's cells and the light a lit opening spills.
 import {
   AdditiveBlending,
+  ClampToEdgeWrapping,
   DataTexture,
   DoubleSide,
   LinearFilter,
@@ -125,8 +126,13 @@ export function litGlass(): MeshPhysicalMaterial {
 /** The light lit panes spill on the floor or a roof below them: warm light added over what it
  * lies on, out until the lamps come on. No light source lights it. */
 export function spilt(): MeshBasicMaterial {
+  const light = map("spill", "map");
+
+  // Brightest along its edge at the wall: repeated, that row would bleed into its far edge.
+  light.wrapS = light.wrapT = ClampToEdgeWrapping;
+
   return new MeshBasicMaterial({
-    map: map("spill", "map"),
+    map: light,
     transparent: true,
     opacity: 0,
     depthWrite: false,

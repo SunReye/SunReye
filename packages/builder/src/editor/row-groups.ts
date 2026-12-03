@@ -5,7 +5,7 @@ import type { Wall } from "./facts.ts";
 import type { Row } from "./listing.ts";
 
 /** The kinds a building lists by count, in the order it lists them. */
-const COUNTED = ["face", "dormer", "opening", "balcony"] as const;
+const COUNTED = ["face", "dormer", "opening", "roofWindow", "balcony"] as const;
 
 export type Counted = (typeof COUNTED)[number];
 
@@ -23,7 +23,9 @@ export type Entry = { readonly row: Row } | { readonly counted: Count };
 function countedAs({ kind, name }: Row): Counted | undefined {
   if (name === "dormer") return "dormer";
 
-  return kind === "face" || kind === "opening" || kind === "balcony" ? kind : undefined;
+  return kind === "face" || kind === "opening" || kind === "roofWindow" || kind === "balcony"
+    ? kind
+    : undefined;
 }
 
 /** The rows listed under the building `id`: those after its row up to the next building's. */

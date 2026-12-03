@@ -83,6 +83,25 @@ test("a building's name typed is listed in its place, and saved", async () => {
   expect(await lastSaved()).toContain('"name":"Garage"');
 });
 
+test("a building without a name shows the name the list shows in its field, and emptying the field returns to it", async () => {
+  await opened();
+  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }));
+
+  const field = page.getByRole("textbox", { name: "Name", exact: true });
+
+  await expect.element(field).toHaveAttribute("placeholder", "Haus");
+
+  await userEvent.fill(field, "Garage");
+  await userEvent.keyboard("{Tab}");
+  await userEvent.clear(field);
+  await userEvent.keyboard("{Tab}");
+
+  await expect.element(field).toHaveValue("");
+  await expect.element(field).toHaveAttribute("placeholder", "Haus");
+  await expect.element(page.getByRole("button", { name: /^Haus\b/u })).toBeVisible();
+});
+
 test("a part's roof colour from a swatch and its open mark from a tick are saved", async () => {
   await opened();
   await chooseLevel("Gebäude");

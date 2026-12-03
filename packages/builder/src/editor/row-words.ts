@@ -62,9 +62,30 @@ const OBSTACLE_WORDS = {
   hedge: m.editor_obstacle_hedge,
 } satisfies Record<ObstacleKind, () => string>;
 
+/** What the first of a kind that is told by its role alone is called: "Haus", "Wechselrichter". */
+function firstWords(name: RowName): string | undefined {
+  if (name === "building") return m.editor_row_house();
+
+  const kind = EQUIPMENT_KINDS.find((each) => each === name);
+
+  return kind === undefined ? undefined : EQUIPMENT_WORDS[kind]();
+}
+
 /** What a row calls its object: its name, else its kind and number; the first building is "Haus". */
 export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
-  label ?? (name === "building" && number === 1 ? m.editor_row_house() : ROWS[name]({ number }));
+  label ?? (number === 1 ? firstWords(name) : undefined) ?? ROWS[name]({ number });
+
+/** The name the object `one` is shown by where it has none of its own, which its name field
+ * shows in its place: its building's row in the list ("Haus", "Gebäude 2") numbered afresh, else
+ * the page's own title. */
+export function shownName(
+  one: Pick<Inspected, "building" | "kind" | "values">,
+  listed: readonly Row[],
+): string {
+  const row = listed.find(({ id, kind }) => kind === "building" && id === one.building);
+
+  return row === undefined ? objectWords(one) : rowWords({ name: row.name, number: row.number });
+}
 
 /** The openings by their names: in the add list, and over one's numbers. */
 export const OPENING_WORDS = {
@@ -146,13 +167,16 @@ export function objectWords({ kind, values }: Pick<Inspected, "kind" | "values">
 }
 
 /** A row's one fact, in its words: a size in metres, or a count. */
-export const factWords = (fact: Fact): string =>
-  "size" in fact
-    ? m.editor_menu_facts_size({
-        width: shownNumber(fact.size[0], 2),
-        height: shownNumber(fact.size[1], 2),
-      })
-    : String(fact.count);
+export function factWords(fact: Fact): string {
+  if ("text" in fact) return fact.text;
+
+  if ("count" in fact) return String(fact.count);
+
+  return m.editor_menu_facts_size({
+    width: shownNumber(fact.size[0], 2),
+    height: shownNumber(fact.size[1], 2),
+  });
+}
 
 const WALLS = {
   north: m.editor_wall_north,
@@ -170,5 +194,6 @@ export const COUNTED_WORDS = {
   face: m.editor_kind_roofs,
   dormer: m.editor_kind_dormers,
   opening: m.editor_kind_openings,
+  roofWindow: m.editor_kind_roof_windows,
   balcony: m.editor_kind_balconies,
 } satisfies Record<Counted, () => string>;

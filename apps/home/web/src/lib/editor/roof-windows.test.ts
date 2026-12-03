@@ -4,8 +4,13 @@
 // copied, listed and sized by typed values. Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
+import { entriesOf } from "../../../../../../packages/builder/src/editor/row-groups.ts";
 import { groupsOf, notesOf } from "../../../../../../packages/builder/src/editor/fields.ts";
-import { rowWords, titlesOf } from "../../../../../../packages/builder/src/editor/row-words.ts";
+import {
+  COUNTED_WORDS,
+  rowWords,
+  titlesOf,
+} from "../../../../../../packages/builder/src/editor/row-words.ts";
 import { chimneyed, ROOF, roofed } from "./chimneys.harness.ts";
 import { bench, clickAt, key, saved } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
@@ -17,21 +22,66 @@ const RIGHT = { button: 2 } as const;
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a click on a window in Module picks it, and from Buildings too, the level following", () => {
+test("in Select a click on a window picks it from any level and the level follows to Buildings", () => {
   const { editor } = bench(windowed());
 
   editor.filter("module");
   clickAt(editor, ON_PANE);
 
-  expect(editor.view.selection).toEqual([ROOF.first]);
+  expect(editor.view).toMatchObject({ level: "buildings", selection: [ROOF.first] });
   expect(editor.view.inspected).toMatchObject([
-    { id: ROOF.first, kind: "roofItem", values: { kind: "roofWindow", width: 0.78 } },
+    { id: ROOF.first, kind: "roofWindow", values: { kind: "roofWindow", width: 0.78 } },
   ]);
+
+  editor.act("level.modules");
+  clickAt(editor, ON_PANE);
+
+  expect(editor.view).toMatchObject({ level: "buildings", selection: [ROOF.first] });
 
   editor.act("level.buildings");
   clickAt(editor, ON_PANE);
 
-  expect(editor.view).toMatchObject({ level: "modules", selection: [ROOF.first] });
+  expect(editor.view).toMatchObject({ level: "buildings", selection: [ROOF.first] });
+});
+
+test("in Select a right click on a window from Modules lands on Buildings with its menu", () => {
+  const { editor } = bench(windowed());
+
+  editor.act("level.modules");
+  clickAt(editor, ON_PANE, RIGHT);
+
+  expect(editor.view).toMatchObject({ level: "buildings", selection: [ROOF.first] });
+  expect(menuOf(editor)).toEqual(["move", "rotate", "resize", "duplicate", "delete"]);
+});
+
+test("in Select a Shift-click on a window from Modules does not add it to a selection there", () => {
+  const { editor } = bench(windowed());
+
+  editor.act("level.modules");
+  clickAt(editor, ON_ROOF);
+  clickAt(editor, ON_PANE, { held: { shift: true } });
+
+  expect(editor.view).toMatchObject({ level: "modules", selection: [ROOF.south] });
+});
+
+test("in Select Modules does not list a window, and Buildings lists it under the building", () => {
+  const { editor } = bench(windowed());
+
+  editor.act("level.modules");
+
+  expect(editor.view.listed.map(({ id, kind }) => [id, kind])).toEqual([
+    [ROOF.building, "building"],
+    [ROOF.south, "face"],
+    [ROOF.north, "face"],
+  ]);
+
+  editor.act("level.buildings");
+
+  expect(
+    editor.view.listed
+      .filter(({ kind }) => kind === "roofWindow")
+      .map(({ id, depth, pickable }) => [id, depth, pickable]),
+  ).toEqual([[ROOF.first, 1, true]]);
 });
 
 test("in Select a window's menu moves, turns, sizes, copies and deletes it", () => {
@@ -74,9 +124,10 @@ test("in Select a window chosen from a face's menu lies with its centre at the f
   });
   expect(editor.view.selection).toEqual([ROOF.first]);
   expect(editor.view.inspected).toMatchObject([
-    { kind: "roofItem", values: { kind: "roofWindow" } },
+    { kind: "roofWindow", values: { kind: "roofWindow" } },
   ]);
   expect(editor.view.menu).toBeUndefined();
+  expect(editor.view.level).toBe("buildings");
 
   key(editor, "z", { ctrl: true });
 
@@ -152,20 +203,31 @@ test("in Select a window's width and length are typed as Resize sizes it", () =>
   expect(editor.view.inspected).toMatchObject([{ values: { width: 1, length: 1.5 } }]);
 });
 
-test("in Select the Modules level lists a window under its building, named, with its sizes to type", () => {
+test("in Select the Buildings list counts a building's roof windows beside its openings", () => {
   const { editor } = bench(windowed());
 
-  editor.act("level.modules");
+  editor.act("level.buildings");
 
-  expect(
-    editor.view.listed.map(({ id, kind, depth, pickable }) => [id, kind, depth, pickable]),
-  ).toEqual([
-    [ROOF.building, "building", 0, false],
-    [ROOF.south, "face", 1, true],
-    [ROOF.north, "face", 1, true],
-    [ROOF.first, "roofWindow", 1, true],
+  const counted = entriesOf(editor.view.listed).flatMap((entry) =>
+    "counted" in entry
+      ? [{ name: COUNTED_WORDS[entry.counted.name](), count: entry.counted.count }]
+      : [],
+  );
+
+  expect(counted).toEqual([
+    { name: "Dachflächen", count: 2 },
+    { name: "Dachflächenfenster", count: 1 },
   ]);
-  expect(editor.view.listed.map((row) => rowWords(row)).at(-1)).toBe("Dachflächenfenster 1");
+});
+
+test("in Select the Buildings level lists a window under its building, named, with its sizes to type", () => {
+  const { editor } = bench(windowed());
+
+  editor.act("level.buildings");
+
+  const row = editor.view.listed.find(({ kind }) => kind === "roofWindow");
+
+  expect(row && rowWords(row)).toBe("Dachflächenfenster 1");
 
   editor.select(ROOF.first);
 
@@ -184,7 +246,7 @@ test("in Select the Modules level lists a window under its building, named, with
 test("in Select a window whose face is gone says it needs a new place", () => {
   const { editor } = bench(windowed({ op: "delete", ids: [ROOF.south] }));
 
-  editor.act("level.modules");
+  editor.act("level.buildings");
   editor.select(ROOF.first);
 
   expect(notesOf(editor.view.inspected)).toEqual(["Braucht einen neuen Platz."]);

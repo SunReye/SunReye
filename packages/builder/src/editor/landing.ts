@@ -32,6 +32,7 @@ const ON_BUILDINGS: ReadonlySet<Kind> = new Set([
   "point",
   "opening",
   "balcony",
+  "roofWindow",
 ]);
 
 const ON_MODULES: ReadonlySet<Kind> = new Set([
