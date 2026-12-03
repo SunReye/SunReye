@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "bun:test";
 import type { Neighbour, Reading } from "./index.d.ts";
-import { openEngine } from "./index.js";
+import { bakeKeyOf, openEngine } from "./index.js";
 
 const { instance } = await WebAssembly.instantiate(
   await Bun.file(new URL("../pv-wasm/dist/pv.wasm", import.meta.url)).bytes(),
@@ -55,6 +55,23 @@ test("the browser's build gives the key with a shown neighbour the native build 
   engine.surround([WALL]);
 
   expect(engine.bakeKey()).toBe(NEIGHBOURED_KEY);
+});
+
+test("the key, or none while the engine refuses one during a drag", () => {
+  const { engine } = drawn();
+
+  expect(bakeKeyOf(engine)).toBe(RECTANGLE_KEY);
+
+  engine.begin({
+    op: "drawRectangle",
+    corners: [
+      [9, -3],
+      [6, 0],
+    ],
+    eaveHeight: 2.5,
+  });
+
+  expect(bakeKeyOf(engine)).toBeUndefined();
 });
 
 test("a neighbour shown changes the key, one deleted gives it back", () => {

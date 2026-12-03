@@ -1,7 +1,7 @@
 // The editor's bake after a Save (ADR 35 Occlusion bake): each scene a Save kept, baked on a
 // canvas's GPU into the host's bakes, the frame watch held meanwhile.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's meshes and renderer. */
-import type { Engine } from "@sunreye/scene";
+import { bakeKeyOf, type Engine } from "@sunreye/scene";
 import { motion } from "../motion/tier.svelte.ts";
 import { storedBake, type Stored } from "../scene/bake-file.ts";
 import { atlas } from "../scene/occlusion-bake.ts";
@@ -27,12 +27,7 @@ export function bakedOn(
 
   const baker = new Baker(bakes, {
     software: () => inSoftware(gpuOf(renderer.baking().studio.renderer.getContext())),
-    key: () => {
-      const key = engine.bakeKey();
-
-      // Refused while a drag runs.
-      return key instanceof Object ? undefined : key;
-    },
+    key: () => bakeKeyOf(engine),
     hold: () => motion.hold(),
     bake: () => baked(renderer),
   });

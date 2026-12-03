@@ -3,7 +3,7 @@
 // the editor's renderer draws it. A host that locks the camera keeps the pointers from it. The
 // connected cars park on their places once the host asks (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
-import { openEngine, type Engine, type FlowLine, type Id } from "@sunreye/scene";
+import { bakeKeyOf, openEngine, type Engine, type FlowLine, type Id } from "@sunreye/scene";
 import { read, write } from "../kept.ts";
 import { motion } from "../motion/tier.svelte.ts";
 import { ShownBake } from "./baked.ts";
@@ -138,8 +138,8 @@ export async function shownBake(
   engine: Readonly<Engine>,
   reader: BakeReader,
 ): Promise<void> {
-  const key = engine.bakeKey();
-  const png = key instanceof Object ? undefined : await reader(key);
+  const key = bakeKeyOf(engine);
+  const png = key === undefined ? undefined : await reader(key);
 
   if (png !== undefined) await bake.show(png);
 }
