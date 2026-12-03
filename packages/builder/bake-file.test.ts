@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { inflateSync } from "node:zlib";
 import { BoxGeometry, Mesh, Vector3 } from "three";
 import { decoded, encoded, fingerprint } from "./src/scene/bake-file.ts";
-import { atlas, SIDE, type Atlas } from "./src/scene/occlusion-bake.ts";
+import { atlas, BAKE_SIDE, type Atlas } from "./src/scene/occlusion-bake.ts";
 
 function wall(x: number): Mesh {
   const standing = new Mesh(new BoxGeometry(4, 3, 0.3));
@@ -62,13 +62,17 @@ test("a uv moved by under an eighth of a texel keeps the fingerprint, by a texel
   const laid = atlas({ receivers: [wall(0)], occluders: [] });
   const kept = await fingerprint(laid);
 
-  expect(await fingerprint(moved(laid, 0.01 / SIDE))).toBe(kept);
-  expect(await fingerprint(moved(laid, 1 / SIDE))).not.toBe(kept);
+  expect(await fingerprint(moved(laid, 0.01 / BAKE_SIDE))).toBe(kept);
+  expect(await fingerprint(moved(laid, 1 / BAKE_SIDE))).not.toBe(kept);
 });
 
 test("the map is an 8-bit grey PNG of 1024², the fingerprint in its text, its top row v = 1", async () => {
   // Each map row r reads r: row 0 is v = 0, the bottom of the picture.
-  const map = Uint8Array.from({ length: SIDE * SIDE }, (_, i) => Math.floor(i / SIDE) % 256);
+  const map = Uint8Array.from(
+    { length: BAKE_SIDE * BAKE_SIDE },
+    (_, i) => Math.floor(i / BAKE_SIDE) % 256,
+  );
+
   const png = await encoded(map, "ab".repeat(32));
   const chunks = chunksOf(png);
   const header = chunks[0]?.data ?? new Uint8Array();
@@ -87,25 +91,25 @@ test("the map is an 8-bit grey PNG of 1024², the fingerprint in its text, its t
 
   const rows = inflateSync(chunks[2]?.data ?? new Uint8Array());
 
-  expect(rows).toHaveLength(SIDE * (SIDE + 1));
+  expect(rows).toHaveLength(BAKE_SIDE * (BAKE_SIDE + 1));
   // No filter on any row; the top row is the map's last, the bottom its first.
   expect([
     rows[0],
     rows[1],
-    rows[(SIDE - 1) * (SIDE + 1)],
-    rows[(SIDE - 1) * (SIDE + 1) + 1],
+    rows[(BAKE_SIDE - 1) * (BAKE_SIDE + 1)],
+    rows[(BAKE_SIDE - 1) * (BAKE_SIDE + 1) + 1],
   ]).toEqual([0, 1023 % 256, 0, 0]);
 });
 
 test("a stored bake reads back as the map it was made of, row 0 at v = 0, with its fingerprint", async () => {
-  const map = Uint8Array.from({ length: SIDE * SIDE }, (_, i) => (i * 7) % 251);
+  const map = Uint8Array.from({ length: BAKE_SIDE * BAKE_SIDE }, (_, i) => (i * 7) % 251);
   const png = await encoded(map, "cd".repeat(32));
 
   expect(await decoded(png.buffer)).toEqual({ map, fingerprint: "cd".repeat(32) });
 });
 
 test("bytes that are no bake of ours read as none: not a PNG, a damaged one, one without a fingerprint", async () => {
-  const png = await encoded(new Uint8Array(SIDE * SIDE), "cd".repeat(32));
+  const png = await encoded(new Uint8Array(BAKE_SIDE * BAKE_SIDE), "cd".repeat(32));
   const damaged = png.slice();
   // A byte of the width: the header's checksum no longer holds.
   damaged[18] = 0x08;
@@ -130,7 +134,7 @@ test("a bake of another side reads back at its own side alone: a car's is no sce
   expect(await decoded(png.buffer, side)).toEqual({ map, fingerprint: "ef".repeat(32) });
   expect(await decoded(png.buffer)).toBeUndefined();
 
-  const scene = await encoded(new Uint8Array(SIDE * SIDE), "ef".repeat(32));
+  const scene = await encoded(new Uint8Array(BAKE_SIDE * BAKE_SIDE), "ef".repeat(32));
 
   expect(await decoded(scene.buffer, side)).toBeUndefined();
 });

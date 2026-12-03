@@ -25,7 +25,7 @@ import { REACH } from "./occlusion-shaders.ts";
 import { into, resolve, tracer } from "./occlusion-trace.ts";
 
 /** The map's side in texels; one byte a texel. */
-export const SIDE = 1024;
+export const BAKE_SIDE = 1024;
 
 /** Rays a texel, over all passes. */
 const RAYS = 128;
@@ -74,7 +74,7 @@ export interface Laying {
 }
 
 /** A scene's: 1024², its ground past the meshes by the bake's reach. */
-const SCENE: Laying = { side: SIDE, margin: REACH };
+const SCENE: Laying = { side: BAKE_SIDE, margin: REACH };
 
 /** Lays the map out over `meshes` and the ground under them, three's own unwrap at its lightmap
  * setting. Throws where the charts do not fit. Reads the meshes, changes none. */

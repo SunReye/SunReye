@@ -5,7 +5,7 @@ import { type DataTexture, InstancedMesh, type Material, Mesh, Raycaster, Vector
 import { aoMapped, aoTexture } from "../scene/ao-map.ts";
 import { decoded, fingerprint } from "../scene/bake-file.ts";
 import { groundBake } from "../scene/ground-bake.ts";
-import { atlas, freed, SIDE, type Meshes } from "../scene/occlusion-bake.ts";
+import { atlas, freed, BAKE_SIDE, type Meshes } from "../scene/occlusion-bake.ts";
 import { openness } from "../scene/openness.ts";
 import type { Model } from "./model.ts";
 import type { Baking } from "./parking.ts";
@@ -71,7 +71,7 @@ export class ShownBake {
 
     this.drop();
 
-    const texture = aoTexture(stored.map, SIDE);
+    const texture = aoTexture(stored.map, BAKE_SIDE);
     const materials = new Set<Material>();
 
     for (const [i, solid] of meshes.receivers.entries()) {
@@ -112,7 +112,7 @@ export class ShownBake {
       false,
     );
 
-    return hit?.uv1 === undefined ? 1 : openness(shown.map, SIDE, hit.uv1);
+    return hit?.uv1 === undefined ? 1 : openness(shown.map, BAKE_SIDE, hit.uv1);
   }
 
   /** Takes the bake away for good: one still being read is not drawn. */

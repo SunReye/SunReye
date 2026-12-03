@@ -5,7 +5,7 @@
 // three.js or JS engine may pack the charts otherwise for the same key.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- typed arrays and three.js geometry. */
 import type { BufferGeometry, WebGLRenderer } from "three";
-import { bake, freed, SIDE, type Atlas } from "./occlusion-bake.ts";
+import { bake, freed, BAKE_SIDE, type Atlas } from "./occlusion-bake.ts";
 
 /** The `tEXt` keyword the fingerprint is stored under. */
 const ATLAS_TEXT = "sunreye-atlas";
@@ -74,7 +74,7 @@ export async function storedBake(renderer: WebGLRenderer, laid: Atlas): Promise<
 }
 
 /** The bake of `side`² `png` holds, as `encoded` wrote it; none for bytes that are not one. */
-export async function decoded(png: ArrayBuffer, side = SIDE): Promise<Stored | undefined> {
+export async function decoded(png: ArrayBuffer, side = BAKE_SIDE): Promise<Stored | undefined> {
   const chunks = chunksOf(new Uint8Array(png));
   const told = chunks && toldOf(chunks, side);
 
