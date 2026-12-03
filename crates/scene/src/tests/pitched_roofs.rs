@@ -113,6 +113,24 @@ fn a_kind_without_one_pitch_to_name_takes_no_pitch() {
 }
 
 #[test]
+fn a_sloped_roof_placed_with_neither_top_nor_pitch_is_placed_at_35_degrees() {
+    let mut engine = Engine::default();
+
+    apply(
+        &mut engine,
+        &json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10,
+            "depth": 8, "eaveHeight": 3}),
+    )
+    .unwrap();
+
+    for value in engine.read(&[Id(1)]).unwrap().derived.values() {
+        if let Derived::Face { pitch, .. } = value {
+            close(*pitch, 35.0);
+        }
+    }
+}
+
+#[test]
 fn a_pitch_beside_a_top_or_out_of_range_is_refused() {
     let mut both = by_pitch("satteldach", [10.0, 8.0]);
 
@@ -120,8 +138,6 @@ fn a_pitch_beside_a_top_or_out_of_range_is_refused() {
 
     for call in [
         both,
-        json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10,
-            "depth": 8, "eaveHeight": 3}),
         json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10,
             "depth": 8, "eaveHeight": 3, "pitch": 90}),
         json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10,

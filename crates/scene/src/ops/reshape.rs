@@ -1,5 +1,6 @@
 use serde::Deserialize;
 
+use super::place_roof::PITCH;
 use super::regenerate::reshaped;
 use super::{PlaceRoof, ReadyRoof};
 use crate::draft::Draft;
@@ -23,9 +24,6 @@ pub struct Reshape {
     #[serde(default)]
     pub turn_ridge: bool,
 }
-
-/// The pitch a roof is given where the building had none to keep: a flat one has no top.
-const PITCH: f64 = 35.0;
 
 /// `roof`, sloped, at 35°; a kind whose faces differ in pitch takes the top that 35° over its
 /// shorter side gives.

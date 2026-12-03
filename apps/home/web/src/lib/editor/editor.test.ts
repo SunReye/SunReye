@@ -83,7 +83,6 @@ test("Gebäude zeichnen, chosen with B: two clicks set a wall, a third its depth
     width: 5,
     depth: 5,
     eaveHeight: 3,
-    pitch: 35,
     turn: rounded((Math.atan2(4, 3) * 180) / Math.PI),
   });
   expect(cornersOf(engine)).toEqual(["-1,7", "-4,3", "0,0", "3,4"]);

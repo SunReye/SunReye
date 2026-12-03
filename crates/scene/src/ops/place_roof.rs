@@ -79,6 +79,10 @@ pub enum ReadyRoof {
 /// How wide a parapet is.
 const PARAPET: f64 = 0.3;
 
+/// The pitch a sloped roof is placed at where neither its top nor its pitch is given, and the one
+/// Reshape gives a roof that had none to keep (ADR 30 *The pitch makes the top*).
+pub(super) const PITCH: f64 = 35.0;
+
 /// How a face of a part being made rises.
 pub(super) enum Rise {
     /// Level at the eave height.
@@ -298,7 +302,8 @@ impl PlaceRoof {
     /// beside a top or out of range (`invalid_number`), and for a kind whose faces would not
     /// all share one pitch over this rectangle (`wrong_kind`).
     fn topped(&self) -> Result<Self, Refusal> {
-        let Some(pitch) = self.pitch else {
+        let unset = self.top == 0.0 && self.roof != ReadyRoof::Flachdach;
+        let Some(pitch) = self.pitch.or_else(|| unset.then_some(PITCH)) else {
             return Ok(self.clone());
         };
 

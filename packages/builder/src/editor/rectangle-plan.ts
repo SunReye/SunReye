@@ -11,10 +11,9 @@ export type PlaceRoof = Extract<Operation, { readonly op: "placeRoof" }>;
  * chooser changes it (#1035). */
 const DORMER = "satteldachgaube";
 
-/** The walls' top and the roof's pitch a building is drawn with: the roof chooser and the
- * building's page change them (ADR 35). */
+/** The walls' top a building is drawn with; its roof takes the engine's 35°, given no top or
+ * pitch. The roof chooser and the building's page change them (ADR 35). */
 const EAVE_HEIGHT = 3;
-const PITCH = 35;
 
 /** How far a typed value may lie from the exact one shown and still be it, untouched: the box
  * shows metres to the centimetre and degrees to the tenth. */
@@ -79,7 +78,6 @@ export function placing(from: Place, to: Place, depth: number): PlaceRoof {
     width: length,
     depth: Math.abs(depth),
     eaveHeight: EAVE_HEIGHT,
-    pitch: PITCH,
     turn: (Math.atan2(z, x) * DEGREES + 360) % 360,
   };
 }
