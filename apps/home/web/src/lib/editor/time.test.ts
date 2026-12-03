@@ -67,6 +67,39 @@ test("in Select the sun stands at the plant's now on every level, docked only wh
   expect(viewer.view.time).toBeUndefined();
 });
 
+test("in Select the studio keeps its fixed afternoon until the sun is moved; Ertrag lights it from the plant's now", () => {
+  // ADR 35 *Light*, the owner's ruling of 2026-12-03 (#1040).
+  const { editor } = located();
+
+  expect(editor.view.time?.lit).toBe(false);
+
+  editor.act("level.ertrag");
+
+  expect(editor.view.time?.lit).toBe(true);
+
+  editor.act("level.buildings");
+
+  expect(editor.view.time?.lit).toBe(false);
+
+  editor.time({ day: "2026-06-21", minutes: 600 });
+
+  expect(editor.view.time?.lit).toBe(true);
+
+  editor.act("level.ertrag");
+  editor.act("level.modules");
+
+  // Moved once, the instant lights every level.
+  expect(editor.view.time).toMatchObject({ lit: true, minutes: 600 });
+});
+
+test("in Select a play moves the sun: the studio is lit by it", () => {
+  const { editor } = located();
+
+  editor.time({ play: "day" });
+
+  expect(editor.view.time?.lit).toBe(true);
+});
+
 test("in Select outside Ertrag a day picked moves the sun but tells no production and runs no clear sky", () => {
   const { production, read } = stored();
   const { editor, calls, idle } = strungBench(production);

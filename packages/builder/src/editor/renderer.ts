@@ -240,10 +240,11 @@ export class Renderer {
     this.#stage.dispose();
   }
 
-  /** Lights the studio from the time slider's sun under the instant's weather; picking leaves out
-   * what blurs. A light that did not change is not set again. */
+  /** Lights the studio from the time slider's sun under the instant's weather, once it lights the
+   * studio, else from the fixed afternoon; picking leaves out what blurs. A light that did not
+   * change is not set again. */
   #daylit({ time, weather, selection = NONE }: Look): void {
-    const sun = time?.sun;
+    const sun = time?.lit === true ? time.sun : undefined;
     const exactly = selection.length > 0;
     const [was, wasExact] = this.#weathered ?? [];
 

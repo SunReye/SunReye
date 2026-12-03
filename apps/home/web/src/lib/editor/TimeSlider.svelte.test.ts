@@ -17,6 +17,7 @@ const NOON: TimeShown = {
   source: "measured",
   today: "2026-06-25",
   docked: true,
+  lit: true,
 };
 
 function rendered(time: TimeShown) {
