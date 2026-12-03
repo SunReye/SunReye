@@ -42,27 +42,123 @@ export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Arra
   for (let row = 0; row < SIDE; row++)
     rows.set(map.subarray((SIDE - 1 - row) * SIDE, (SIDE - row) * SIDE), row * (SIDE + 1) + 1);
 
-  const header = new Uint8Array(13);
-  const sides = new DataView(header.buffer);
-
-  sides.setUint32(0, SIDE);
-  sides.setUint32(4, SIDE);
-  // Bit depth 8, colour type 0 (grey); deflate, filtering 0 and no interlace stay 0.
-  header[8] = 8;
-
   return joined([
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header),
+    chunk("IHDR", header()),
     chunk("tEXt", new TextEncoder().encode(`${ATLAS_TEXT}\0${atlas}`)),
     chunk("IDAT", await deflated(rows)),
     chunk("IEND", new Uint8Array()),
   ]);
 }
 
+/** A bake as stored: its map in `bake`'s order and the fingerprint of its atlas. */
+export interface Stored {
+  readonly map: Uint8Array;
+  readonly fingerprint: string;
+}
+
+/** The bake `png` holds, as `encoded` wrote it; none for bytes that are not one. */
+export async function decoded(png: ArrayBuffer): Promise<Stored | undefined> {
+  const chunks = chunksOf(new Uint8Array(png));
+  const told = chunks && toldOf(chunks);
+
+  if (chunks === undefined || told === undefined) return undefined;
+
+  const rows = await inflated(
+    joined(chunks.filter(({ type }) => type === "IDAT").map(({ data }) => data)),
+  );
+
+  const map = rows && unfiltered(rows);
+
+  return map && { map, fingerprint: told };
+}
+
+/** The fingerprint `chunks` tell under a bake's header; none where they are no bake of ours. */
+function toldOf(chunks: readonly Chunk[]): string | undefined {
+  const text = chunks.find(({ type }) => type === "tEXt")?.data;
+  const [keyword, told] = text === undefined ? [] : new TextDecoder().decode(text).split("\0");
+
+  return chunks[0]?.type === "IHDR" && same(chunks[0].data, header()) && keyword === ATLAS_TEXT
+    ? (told ?? "")
+    : undefined;
+}
+
+/** The map of a bake's inflated `rows`, row 0 at v 0; none where they are no bake of ours. */
+function unfiltered(rows: Uint8Array): Uint8Array | undefined {
+  if (rows.length !== SIDE * (SIDE + 1)) return undefined;
+
+  const map = new Uint8Array(SIDE * SIDE);
+
+  for (let row = 0; row < SIDE; row++) {
+    // Each row unfiltered, as `encoded` writes it: another filter is no bake of ours.
+    if (rows[row * (SIDE + 1)] !== 0) return undefined;
+
+    map.set(rows.subarray(row * (SIDE + 1) + 1, (row + 1) * (SIDE + 1)), (SIDE - 1 - row) * SIDE);
+  }
+
+  return map;
+}
+
+interface Chunk {
+  readonly type: string;
+  readonly data: Uint8Array;
+}
+
+const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** `png`'s chunks, each whose checksum holds; none where it is no PNG or one does not. */
+function chunksOf(png: Uint8Array): Chunk[] | undefined {
+  if (!same(png.subarray(0, 8), SIGNATURE)) return undefined;
+
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const chunks: Chunk[] = [];
+
+  for (let at = 8; at + 12 <= png.length;) {
+    const length = view.getUint32(at);
+    const typed = png.subarray(at + 4, at + 8 + length);
+
+    if (at + 12 + length > png.length || view.getUint32(at + 8 + length) !== crc32(typed))
+      return undefined;
+
+    chunks.push({ type: new TextDecoder().decode(typed.subarray(0, 4)), data: typed.subarray(4) });
+    at += 12 + length;
+  }
+
+  return chunks;
+}
+
+function same(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
+}
+
+/** `bytes` inflated; none where they are no deflate stream. */
+async function inflated(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array | undefined> {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+
+  try {
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    return undefined;
+  }
+}
+
 async function deflated(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
 
   return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** The header of a bake: 1024², 8-bit grey, deflated, no interlace. */
+function header(): Uint8Array {
+  const made = new Uint8Array(13);
+  const sides = new DataView(made.buffer);
+
+  sides.setUint32(0, SIDE);
+  sides.setUint32(4, SIDE);
+  // Bit depth 8, colour type 0 (grey); deflate, filtering 0 and no interlace stay 0.
+  made[8] = 8;
+
+  return made;
 }
 
 function chunk(type: string, data: Uint8Array): Uint8Array {
@@ -77,7 +173,7 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
   return framed;
 }
 
-function joined(parts: readonly Uint8Array[]): Uint8Array {
+function joined(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
   const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let at = 0;
 

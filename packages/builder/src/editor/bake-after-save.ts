@@ -2,35 +2,23 @@
 // canvas's GPU into the host's bakes, the frame watch held meanwhile.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's meshes and renderer. */
 import type { Engine } from "@sunreye/scene";
-import { InstancedMesh } from "three";
 import { motion } from "../motion/tier.svelte.ts";
 import { fingerprint } from "../scene/bake-file.ts";
-import { atlas, bake, type Meshes } from "../scene/occlusion-bake.ts";
+import { atlas, bake } from "../scene/occlusion-bake.ts";
 import { gpuOf, inSoftware } from "../scene/quality.ts";
 import { Baker, type Bakes } from "./baker.ts";
-import type { Model } from "./model.ts";
+import { covered } from "./baked.ts";
 import type { Renderer } from "./renderer.ts";
 
-/** What the bake covers: the engine's meshes in the order of their element ids, whatever is
- * hidden or painted, so a view lays the same atlas; the modules and the trim only darken. */
-function covered({ solids, group }: Model): Meshes {
-  group.updateMatrixWorld(true);
-
-  return {
-    receivers: [...solids].toSorted(([a], [b]) => a - b).map(([, solid]) => solid),
-    occluders: group.children.filter((child) => child instanceof InstancedMesh),
-  };
-}
-
 /** The bake of what `renderer` draws now, and the fingerprint of its atlas. */
-async function baked(
+export async function baked(
   renderer: Renderer,
 ): Promise<{ readonly map: Uint8Array; readonly fingerprint: string }> {
-  const { model, gl } = renderer.baking();
+  const { model, studio } = renderer.baking();
   const laid = atlas(covered(model));
 
   try {
-    return { map: await bake(gl, laid), fingerprint: await fingerprint(laid) };
+    return { map: await bake(studio.renderer, laid), fingerprint: await fingerprint(laid) };
   } finally {
     for (const geometry of [...laid.receivers, laid.ground]) geometry.dispose();
   }
@@ -45,7 +33,7 @@ export function bakedOn(
   if (renderer === undefined || bakes === undefined) return undefined;
 
   const baker = new Baker(bakes, {
-    software: () => inSoftware(gpuOf(renderer.baking().gl.getContext())),
+    software: () => inSoftware(gpuOf(renderer.baking().studio.renderer.getContext())),
     key: () => {
       const key = engine.bakeKey();
 

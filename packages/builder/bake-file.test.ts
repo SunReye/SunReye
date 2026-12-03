@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { inflateSync } from "node:zlib";
 import { BoxGeometry, Mesh } from "three";
-import { encoded, fingerprint } from "./src/scene/bake-file.ts";
+import { decoded, encoded, fingerprint } from "./src/scene/bake-file.ts";
 import { atlas, SIDE, type Atlas } from "./src/scene/occlusion-bake.ts";
 
 function wall(x: number): Mesh {
@@ -95,4 +95,29 @@ test("the map is an 8-bit grey PNG of 1024², the fingerprint in its text, its t
     rows[(SIDE - 1) * (SIDE + 1)],
     rows[(SIDE - 1) * (SIDE + 1) + 1],
   ]).toEqual([0, 1023 % 256, 0, 0]);
+});
+
+test("a stored bake reads back as the map it was made of, row 0 at v = 0, with its fingerprint", async () => {
+  const map = Uint8Array.from({ length: SIDE * SIDE }, (_, i) => (i * 7) % 251);
+  const png = await encoded(map, "cd".repeat(32));
+
+  expect(await decoded(png.buffer)).toEqual({ map, fingerprint: "cd".repeat(32) });
+});
+
+test("bytes that are no bake of ours read as none: not a PNG, a damaged one, one without a fingerprint", async () => {
+  const png = await encoded(new Uint8Array(SIDE * SIDE), "cd".repeat(32));
+  const damaged = png.slice();
+  // A byte of the width: the header's checksum no longer holds.
+  damaged[18] = 0x08;
+
+  const chunks = chunksOf(png);
+
+  const plain = new Uint8Array([
+    ...png.subarray(0, 33),
+    ...png.subarray(33 + 12 + (chunks[1]?.data.length ?? 0)),
+  ]);
+
+  expect(await decoded(new TextEncoder().encode("bake.none").buffer)).toBeUndefined();
+  expect(await decoded(damaged.buffer)).toBeUndefined();
+  expect(await decoded(plain.buffer)).toBeUndefined();
 });

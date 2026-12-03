@@ -112,10 +112,18 @@ export class Renderer {
     this.#ask();
   }
 
-  /** The model and the GPU this canvas draws it with, which an occlusion bake reads (ADR 35). */
+  /** What an occlusion bake reads and draws on (ADR 35): the model, the studio it is drawn in,
+   * and the switch that tells the studio a bake is drawn and asks for a frame. */
   // oxlint-disable-next-line typescript/explicit-function-return-type -- the model and the studio's own renderer, as they are.
   baking() {
-    return { model: this.#model, gl: this.#stage.studio.renderer };
+    return {
+      model: this.#model,
+      studio: this.#stage.studio,
+      shown: (shown: boolean) => {
+        this.#stage.baked(shown);
+        this.#ask();
+      },
+    };
   }
 
   /** The irradiance maps as the page's sight of them stands, drawn on the roof faces the model

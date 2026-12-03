@@ -21,6 +21,9 @@ import { untone } from "./tone.ts";
 /** Metres of floor each way; it fades long before its edge. */
 const FLOOR = 400;
 
+/** The floor's height: a hair below the footprints, so it never flickers through them. */
+export const FLOOR_Y = -0.01;
+
 /** Resolves any CSS colour (oklch included) to linear RGB through a 1 px canvas. */
 export function cssColour(expression: string): Color {
   const canvas = document.createElement("canvas");
@@ -100,8 +103,7 @@ export function ground(fade: Fade): Mesh {
   const mesh = new Mesh(new PlaneGeometry(FLOOR, FLOOR), material);
 
   mesh.rotation.x = -Math.PI / 2;
-  // A hair below the footprints, so the floor never flickers through them.
-  mesh.position.y = -0.01;
+  mesh.position.y = FLOOR_Y;
   mesh.receiveShadow = true;
 
   return mesh;

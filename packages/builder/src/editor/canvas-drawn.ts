@@ -1,5 +1,6 @@
 // One canvas of the editor in the browser (#908, #927): its renderer drawing what the editor
-// shows through the canvas's camera, and the canvas's pointers and size told to the editor.
+// shows through the canvas's camera, the canvas's pointers and size told to the editor, a
+// flight's frames played while one flies, and a held finger's long press waited for.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import type { Sight } from "../maps/sight.ts";
 import type { Zones } from "./camera.ts";
@@ -75,5 +76,41 @@ export function drawn(
   return () => {
     unwatch();
     unshow();
+  };
+}
+
+/** Milliseconds between the ticks that wait for a held finger to be a long press. */
+const HOLD_POLL = 50;
+
+/** Plays a flight's frames while one flies, a frame at a time, and ticks while a finger is held
+ * for a long press, unless nothing here opens on one (`holds` false). The answer stops it. */
+export function flown(editor: Editor, holds = true): () => void {
+  let asked: number | undefined;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+
+  /** One tick for the held finger; another while it is still held. */
+  const held = () => {
+    waiting = undefined;
+    editor.tick();
+
+    if (editor.view.holding) waiting = setTimeout(held, HOLD_POLL);
+  };
+
+  const unsubscribe = editor.subscribe(({ flying, holding, time }) => {
+    // A flight, and the time slider played, move on a frame at a time.
+    if (flying || time?.playing !== undefined)
+      asked ??= requestAnimationFrame(() => {
+        asked = undefined;
+        editor.tick();
+      });
+
+    if (holds && holding) waiting ??= setTimeout(held, HOLD_POLL);
+  });
+
+  return () => {
+    if (asked !== undefined) cancelAnimationFrame(asked);
+
+    clearTimeout(waiting);
+    unsubscribe();
   };
 }

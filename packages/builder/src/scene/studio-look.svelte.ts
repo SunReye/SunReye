@@ -18,6 +18,9 @@ export interface Opened {
   readonly look: () => Look;
   /** Follows this browser's 3D quality and focus settings. */
   readonly follow: (editing: boolean) => void;
+  /** An occlusion bake is drawn, or no longer: live occlusion is off while it is, at every
+   * level and tier (ADR 35 *Occlusion bake*). */
+  readonly bake: (shown: boolean) => void;
   /** What the studio is to draw of `given`: read in an effect, it follows the Wettereffekte
    * switch. */
   readonly weather: (given: SceneWeather | undefined) => SceneWeather | undefined;
@@ -52,6 +55,7 @@ export function openStudio(
     }),
   );
 
+  let baked = $state(false);
   const hide = quality.show();
   const unmeasure = perf.show(studio);
   // Preparing the scene is no evidence of what the device holds.
@@ -62,8 +66,11 @@ export function openStudio(
     studio,
     look,
     follow(editing) {
-      studio.follow(look());
+      studio.follow(baked ? { ...look(), occlusion: false } : look());
       studio.focus(editing ? { tiltShift: false, depthOfField: false } : focusEffects);
+    },
+    bake(shown) {
+      baked = shown;
     },
     weather,
     settle,

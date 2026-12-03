@@ -1,6 +1,6 @@
 // The editor's canvases in the browser (#908, #927): one controller on an engine of its own, a
 // renderer per canvas drawing each answer (`canvas-drawn.ts`), the views kept in the browser, a
-// flight's frames played while one flies, a held finger's long press waited for, and each scene a
+// flight's frames played while one flies (`canvas-drawn.ts`), and each scene a
 // Save kept baked on the first canvas's GPU (ADR 35 *Occlusion bake*).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM and three.js, driven in place. */
 import { openEngine } from "@sunreye/scene";
@@ -10,7 +10,7 @@ import { motion } from "../motion/tier.svelte.ts";
 import { Editor, type Look, type Opening, type Timed } from "./editor.ts";
 import { changeOf, observed, type Observe } from "./observed.ts";
 import { bakedOn } from "./bake-after-save.ts";
-import { drawn, type Drawing } from "./canvas-drawn.ts";
+import { drawn, flown, type Drawing } from "./canvas-drawn.ts";
 import { fannedAerial, Renderer, type Aerials } from "./renderer.ts";
 import { SunPaths } from "./sun-path.ts";
 
@@ -40,42 +40,6 @@ export type Hosted = Pick<
     readonly zones: Drawing["zones"];
     readonly pressed: Drawing["pressed"];
   };
-
-/** Milliseconds between the ticks that wait for a held finger to be a long press. */
-const HOLD_POLL = 50;
-
-/** Plays a flight's frames while one flies, a frame at a time, and ticks while a finger is held
- * for a long press, unless nothing here opens on one (`holds` false). The answer stops it. */
-export function flown(editor: Editor, holds = true): () => void {
-  let asked: number | undefined;
-  let waiting: ReturnType<typeof setTimeout> | undefined;
-
-  /** One tick for the held finger; another while it is still held. */
-  const held = () => {
-    waiting = undefined;
-    editor.tick();
-
-    if (editor.view.holding) waiting = setTimeout(held, HOLD_POLL);
-  };
-
-  const unsubscribe = editor.subscribe(({ flying, holding, time }) => {
-    // A flight, and the time slider played, move on a frame at a time.
-    if (flying || time?.playing !== undefined)
-      asked ??= requestAnimationFrame(() => {
-        asked = undefined;
-        editor.tick();
-      });
-
-    if (holds && holding) waiting ??= setTimeout(held, HOLD_POLL);
-  });
-
-  return () => {
-    if (asked !== undefined) cancelAnimationFrame(asked);
-
-    clearTimeout(waiting);
-    unsubscribe();
-  };
-}
 
 /** Runs `then` once the page is idle, where the browser cannot tell after the frames due, while
  * `live` holds: an editor taken off its canvases writes no draft after. */
