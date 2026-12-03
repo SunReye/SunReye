@@ -229,3 +229,24 @@ test("Back from an object's page returns to the list scrolled to its row, marked
   // The mark is not a selection: nothing is selected.
   await expect.element(page.getByRole("heading", { name: "Gebäude 14" })).not.toBeInTheDocument();
 });
+
+test("Back from an opening, which has no row of its own, marks its building's Fenster und Türen row", async () => {
+  await opened(documentOf(HOUSE, WINDOW));
+  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: /^Fenster und Türen 1/u }));
+  await userEvent.click(page.getByRole("button", { name: /^Fenster 1 1,20 × 1,40 m/u }));
+  await expect.element(page.getByRole("heading", { name: "Fenster 1" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+
+  const group = page.getByRole("button", { name: /^Fenster und Türen 1/u });
+
+  await expect.poll(() => group.elements().length).toBe(1);
+  await expect.element(group).toHaveAttribute("aria-current", "true");
+  // The other counted kinds, and the building, stay unmarked.
+  await expect
+    .element(page.getByRole("button", { name: /^Dachflächen 2/u }))
+    .not.toHaveAttribute("aria-current");
+  await expect
+    .element(page.getByRole("button", { name: /^Haus\b/u }).first())
+    .not.toHaveAttribute("aria-current");
+});

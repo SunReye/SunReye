@@ -28,7 +28,7 @@
     dot?: string | undefined;
     /** It stands under a row above it. */
     nested?: boolean;
-    /** Its object is the one selected. */
+    /** Its object is the one selected, or what Back came from. */
     marked?: boolean;
     /** A list of its own opens from it. */
     opens?: boolean;

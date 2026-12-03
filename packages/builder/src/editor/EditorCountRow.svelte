@@ -9,10 +9,13 @@
 
   let {
     counted,
+    marked = false,
     ondrill,
     onhover,
   }: {
     counted: Count;
+    /** An object of this kind is marked: it has no row of its own, so its group is. */
+    marked?: boolean;
     ondrill: (count: Count) => void;
     /** The pointer is over the building, or off it. */
     onhover: (id: number | undefined) => void;
@@ -22,6 +25,7 @@
 <EditorListRow
   nested
   opens
+  {marked}
   label={COUNTED_WORDS[counted.name]()}
   fact={String(counted.count)}
   onclick={() => {

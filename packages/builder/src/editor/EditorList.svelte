@@ -11,7 +11,7 @@
   import EditorListLine from "./EditorListLine.svelte";
   import EditorCountRow from "./EditorCountRow.svelte";
   import type { Row } from "./listing.ts";
-  import { entriesOf, type Count, type Entry, type Marked } from "./row-groups.ts";
+  import { entriesOf, rowsOfKind, type Count, type Entry, type Marked } from "./row-groups.ts";
   import { rowWords } from "./row-words.ts";
 
   let {
@@ -51,13 +51,22 @@
 
   const isMarked = ({ id, part }: Row): boolean =>
     marked.includes(id) || (part !== undefined && marked.includes(part));
+
+  /** An object of the counted kind is marked: those folded into a count have no row of their own. */
+  const countMarked = ({ building, name }: Count): boolean =>
+    rowsOfKind(rows, building, name).some((row) => isMarked(row));
 </script>
 
 {#if rows.length > 0}
   <Item.Group aria-label={m.editor_level_list()} class="gap-0.5">
     {#each entries as entry (keyOf(entry))}
       {#if "counted" in entry}
-        <EditorCountRow counted={entry.counted} {ondrill} {onhover} />
+        <EditorCountRow
+          counted={entry.counted}
+          marked={countMarked(entry.counted)}
+          {ondrill}
+          {onhover}
+        />
       {:else if entry.row.pickable}
         <EditorListLine
           row={entry.row}
