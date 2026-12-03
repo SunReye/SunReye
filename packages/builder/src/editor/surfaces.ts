@@ -104,7 +104,8 @@ export class Surfaces {
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
    * code: nothing is edited over a layout that cannot be shown. */
   constructor(reach: Readonly<Surfacing>) {
-    const { engine, picks } = reach;
+    const { engine } = reach;
+    const picks: Picks = reach.picks;
     const loaded = opened(reach);
 
     this.#reach = reach;
@@ -113,7 +114,7 @@ export class Surfaces {
 
     // A click on another level's object: the inspector goes there, the selection kept.
     if (reach.levels !== undefined)
-      picks.across.within({
+      picks.pickAcross({
         levels: reach.levels,
         kept: () => this.#level,
         mode: reach.mode,
