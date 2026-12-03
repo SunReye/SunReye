@@ -118,8 +118,11 @@ export function relief(choice: Quality, device: Device): boolean {
   return device.tier === "full" ? level > 1 : level > 0;
 }
 
-/** Software rasterisers, and GPU families too slow for Hoch. */
-const WEAK = /swiftshader|llvmpipe|software|basic render|mali-[t4]|powervr|videocore|vivante/iu;
+/** Software rasterisers: a browser that draws with one has no GPU. */
+const SOFTWARE = /swiftshader|llvmpipe|software|basic render/iu;
+
+/** GPU families too slow for Hoch. */
+const SLOW = /mali-[t4]|powervr|videocore|vivante/iu;
 
 /** Discrete cards, Apple's own, and integrated or mobile GPUs of recent years. Intel's Xe
  * generation (11th gen on, the reference laptop's) is Iris Xe, Arc, UHD Graphics from 710, or on
@@ -137,10 +140,15 @@ const STRONG = [
 
 /** Whether WebGL2's unmasked renderer names a discrete or capable GPU; unknown ones are not. */
 export function capable(gpu: string | null): boolean {
-  if (gpu === null || WEAK.test(gpu)) return false;
+  if (gpu === null || inSoftware(gpu) || SLOW.test(gpu)) return false;
 
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a pattern, only tested.
   return STRONG.some((family) => family.test(gpu));
+}
+
+/** Whether WebGL2's unmasked renderer is a software rasteriser; one it does not name is not. */
+export function inSoftware(gpu: string | null): boolean {
+  return gpu !== null && SOFTWARE.test(gpu);
 }
 
 /** WebGL2's unmasked renderer, where the browser tells. */
