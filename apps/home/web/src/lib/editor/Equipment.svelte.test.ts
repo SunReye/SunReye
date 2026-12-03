@@ -206,3 +206,20 @@ test("an inverter whose device the host no longer hands over is listed as gone a
   await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).not.toBeInTheDocument();
   await expect.element(row.getByRole("button", { name: "Netzanschluss" })).toBeVisible();
 });
+
+test("a device's long model name gives way to its role on the list row", async () => {
+  await opened(house(HUNG), [
+    { id: 7, name: "SUN-15K-SG05LP3-EU-SM2 Hybrid", kinds: ["inverter"] },
+  ]);
+
+  const row = page.getByRole("button", { name: /^Wechselrichter\b.*SUN-15K/u });
+
+  await expect.element(row).toBeVisible();
+  await expect
+    .poll(() => {
+      const role = row.getByText("Wechselrichter", { exact: true }).element();
+
+      return role.scrollWidth <= role.clientWidth;
+    })
+    .toBe(true);
+});
