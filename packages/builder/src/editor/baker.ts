@@ -69,6 +69,6 @@ export class Baker {
       release();
     }
 
-    await this.#bakes.put(key, await encoded(baked.map, baked.fingerprint));
+    await this.#bakes.put(key, await encoded(baked));
   }
 }

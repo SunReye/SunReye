@@ -1,11 +1,12 @@
-// The occlusion bake's file (ADR 35 Occlusion bake): the map as an 8-bit grey PNG, a scene's 1024²
-// and a car body's 512², with
-// the fingerprint of the atlas it was baked on in a `tEXt` chunk `sunreye-atlas`. A view lays its
-// own atlas from the same meshes and takes the bake only where the fingerprints agree: another
-// three.js or JS engine may pack the charts otherwise for the same key.
+// The occlusion bake's file (ADR 35 Occlusion bake, #1051): the map(s) as an 8-bit grey PNG, a
+// scene's 2048×2560 (2048² buildings above a 2048×512 band holding the 512² ground) and a car
+// body's 512², with the fingerprint of the atlas(es) it was baked on in a `tEXt` chunk
+// `sunreye-atlas`. A view lays its own atlas from the same meshes and takes the bake only where
+// the fingerprints agree: another three.js or JS engine may pack the charts otherwise for the same
+// key.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- typed arrays and three.js geometry. */
 import type { BufferGeometry, WebGLRenderer } from "three";
-import { bake, freed, BAKE_SIDE, type Atlas } from "./occlusion-bake.ts";
+import { bake, freed, SCENE, type Atlas, type Baked, type Laying } from "./occlusion-bake.ts";
 import { sha256 } from "./sha256.ts";
 
 /** The `tEXt` keyword the fingerprint is stored under. */
@@ -17,14 +18,20 @@ const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
 /** Steps a texel a uv is told in: a difference under an eighth of a texel is none. */
 const STEPS = 8;
 
-/** The hex SHA-256 of the atlas's `uv1`, the receivers' in order and then the ground's, each
- * corner rounded to an eighth of a texel, each geometry led by its corner count. */
+/** The hex SHA-256 of the atlas's `uv1`, the receivers' in order (at `side`) and then the ground's
+ * (at `groundSide`, or `side` when shared), each corner rounded to an eighth of a texel, each
+ * geometry led by its corner count. */
 export function fingerprint({
   side,
+  groundSide,
   receivers,
   ground,
-}: Pick<Atlas, "side" | "receivers" | "ground">): Promise<string> {
-  const told = [...receivers, ground].flatMap((geometry) => corners(geometry, side * STEPS));
+}: Pick<Atlas, "side" | "groundSide" | "receivers" | "ground">): Promise<string> {
+  const told = [
+    ...receivers.flatMap((geometry) => corners(geometry, side * STEPS)),
+    ...corners(ground, (groundSide ?? side) * STEPS),
+  ];
+
   const ints = new Int32Array(told);
 
   return Promise.resolve(sha256(new Uint8Array(ints.buffer)));
@@ -41,43 +48,64 @@ function corners(geometry: BufferGeometry, steps: number): number[] {
   ];
 }
 
-/** `map`, a square (row 0 at v = 0, `bake`'s order), as the PNG stored: rows top-down, so its top
- * is v = 1. */
-export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Array<ArrayBuffer>> {
+/** A bake as stored: its map (and the ground's own, where split) in `bake`'s order and the
+ * fingerprint of its atlas(es). */
+export interface Stored extends Baked {
+  readonly fingerprint: string;
+}
+
+/** `stored` (each map a square with row 0 at v = 0, `bake`'s order) as the PNG stored: rows
+ * top-down so each section's top is v = 1; where split, the ground sits in the first columns of
+ * the band below the buildings. */
+export async function encoded({
+  map,
+  ground,
+  fingerprint: atlas,
+}: Stored): Promise<Uint8Array<ArrayBuffer>> {
   const side = Math.round(Math.sqrt(map.length));
-  const rows = new Uint8Array(side * (side + 1));
+  const groundSide = ground === undefined ? 0 : Math.round(Math.sqrt(ground.length));
+  const height = side + groundSide;
+  const stride = side + 1;
+  const rows = new Uint8Array(height * stride);
 
   for (let row = 0; row < side; row++)
-    rows.set(map.subarray((side - 1 - row) * side, (side - row) * side), row * (side + 1) + 1);
+    rows.set(map.subarray((side - 1 - row) * side, (side - row) * side), row * stride + 1);
+
+  if (ground !== undefined)
+    for (let row = 0; row < groundSide; row++)
+      rows.set(
+        ground.subarray((groundSide - 1 - row) * groundSide, (groundSide - row) * groundSide),
+        (side + row) * stride + 1,
+      );
 
   return joined([
     SIGNATURE,
-    chunk("IHDR", header(side)),
+    chunk("IHDR", header(side, height)),
     chunk("tEXt", new TextEncoder().encode(`${ATLAS_TEXT}\0${atlas}`)),
     chunk("IDAT", await deflated(rows)),
     chunk("IEND", new Uint8Array()),
   ]);
 }
 
-/** A bake as stored: its map in `bake`'s order and the fingerprint of its atlas. */
-export interface Stored {
-  readonly map: Uint8Array;
-  readonly fingerprint: string;
-}
-
 /** The bake of `laid` on `renderer`'s GPU as it is stored, `laid` freed after. */
 export async function storedBake(renderer: WebGLRenderer, laid: Atlas): Promise<Stored> {
   try {
-    return { map: await bake(renderer, laid), fingerprint: await fingerprint(laid) };
+    return { ...(await bake(renderer, laid)), fingerprint: await fingerprint(laid) };
   } finally {
     freed(laid);
   }
 }
 
-/** The bake of `side`² `png` holds, as `encoded` wrote it; none for bytes that are not one. */
-export async function decoded(png: ArrayBuffer, side = BAKE_SIDE): Promise<Stored | undefined> {
+/** The bake of `layout` `png` holds, as `encoded` wrote it; none for bytes that are not one. */
+export async function decoded(
+  png: ArrayBuffer,
+  layout: Pick<Laying, "side" | "ground"> = SCENE,
+): Promise<Stored | undefined> {
+  const width = layout.side;
+  const groundSide = layout.ground ?? 0;
+  const height = width + groundSide;
   const chunks = chunksOf(new Uint8Array(png));
-  const told = chunks && toldOf(chunks, side);
+  const told = chunks && toldOf(chunks, width, height);
 
   if (chunks === undefined || told === undefined) return undefined;
 
@@ -85,35 +113,49 @@ export async function decoded(png: ArrayBuffer, side = BAKE_SIDE): Promise<Store
     joined(chunks.filter(({ type }) => type === "IDAT").map(({ data }) => data)),
   );
 
-  const map = rows && unfiltered(rows, side);
+  const maps = rows && unfiltered(rows, width, groundSide);
 
-  return map && { map, fingerprint: told };
+  return maps && { ...maps, fingerprint: told };
 }
 
 /** The fingerprint `chunks` tell under a bake's header; none where they are no bake of ours. */
-function toldOf(chunks: readonly Chunk[], side: number): string | undefined {
+function toldOf(chunks: readonly Chunk[], width: number, height: number): string | undefined {
   const text = chunks.find(({ type }) => type === "tEXt")?.data;
   const [keyword, told] = text === undefined ? [] : new TextDecoder().decode(text).split("\0");
 
-  return chunks[0]?.type === "IHDR" && same(chunks[0].data, header(side)) && keyword === ATLAS_TEXT
+  return chunks[0]?.type === "IHDR" &&
+    same(chunks[0].data, header(width, height)) &&
+    keyword === ATLAS_TEXT
     ? (told ?? "")
     : undefined;
 }
 
-/** The map of a bake's inflated `rows`, row 0 at v 0; none where they are no bake of ours. */
-function unfiltered(rows: Uint8Array, side: number): Uint8Array | undefined {
-  if (rows.length !== side * (side + 1)) return undefined;
+/** The map(s) of a bake's inflated `rows`, row 0 at v 0; none where they are no bake of ours. */
+function unfiltered(rows: Uint8Array, side: number, groundSide: number): Baked | undefined {
+  const height = side + groundSide;
+  const stride = side + 1;
+
+  if (rows.length !== height * stride) return undefined;
+
+  // Each row unfiltered, as `encoded` writes it: another filter is no bake of ours.
+  for (let row = 0; row < height; row++) if (rows[row * stride] !== 0) return undefined;
 
   const map = new Uint8Array(side * side);
 
-  for (let row = 0; row < side; row++) {
-    // Each row unfiltered, as `encoded` writes it: another filter is no bake of ours.
-    if (rows[row * (side + 1)] !== 0) return undefined;
+  for (let row = 0; row < side; row++)
+    map.set(rows.subarray(row * stride + 1, (row + 1) * stride), (side - 1 - row) * side);
 
-    map.set(rows.subarray(row * (side + 1) + 1, (row + 1) * (side + 1)), (side - 1 - row) * side);
+  if (groundSide === 0) return { map };
+
+  const ground = new Uint8Array(groundSide * groundSide);
+
+  for (let row = 0; row < groundSide; row++) {
+    const start = (side + row) * stride + 1;
+
+    ground.set(rows.subarray(start, start + groundSide), (groundSide - 1 - row) * groundSide);
   }
 
-  return map;
+  return { map, ground };
 }
 
 interface Chunk {
@@ -163,13 +205,13 @@ async function deflated(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** The header of a bake of `side`²: 8-bit grey, deflated, no interlace. */
-function header(side: number): Uint8Array {
+/** The header of a bake of `width` by `height`: 8-bit grey, deflated, no interlace. */
+function header(width: number, height: number): Uint8Array {
   const made = new Uint8Array(13);
   const sides = new DataView(made.buffer);
 
-  sides.setUint32(0, side);
-  sides.setUint32(4, side);
+  sides.setUint32(0, width);
+  sides.setUint32(4, height);
   // Bit depth 8, colour type 0 (grey); deflate, filtering 0 and no interlace stay 0.
   made[8] = 8;
 
