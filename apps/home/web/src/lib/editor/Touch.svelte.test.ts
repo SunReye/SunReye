@@ -110,3 +110,21 @@ test("a finger held on a house opens its menu once the long press is reached, an
 
   await expect.element(page.getByRole("menu")).toBeVisible();
 });
+
+test("a finger's tap on the peek's header pulls the sheet up, and its handle lets it down", async () => {
+  await opened(house());
+
+  const handle = page.getByRole("button", { name: "Inspektor aufziehen" });
+  const title = page.getByRole("heading", { name: "Gebäude" }).element().parentElement;
+
+  await expect.element(handle).toHaveAttribute("aria-expanded", "false");
+
+  // The title is a handle for a pointer: a button laid over it.
+  await tap(page.elementLocator(title!.querySelector("button")!));
+
+  await expect.element(handle).toHaveAttribute("aria-expanded", "true");
+
+  await tap(handle);
+
+  await expect.element(handle).toHaveAttribute("aria-expanded", "false");
+});
