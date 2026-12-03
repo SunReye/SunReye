@@ -22,6 +22,8 @@ export interface Measured {
   readonly width?: number;
   /** The pitch its roof faces share; "mixed" where they differ. */
   readonly pitch?: number | "mixed";
+  /** A building's eave height, where its parts share one. */
+  readonly eaves?: number;
   /** The middle of its points' extent, east and south of the scene's origin: where Move's gizmo
    * stands, but for overhangs. */
   readonly east: number;
@@ -29,7 +31,7 @@ export interface Measured {
 }
 
 /** What the inspector types beside the engine's values: `turn` is an angle to turn by. */
-export type Measure = "length" | "width" | "east" | "south" | "turn";
+export type Measure = "length" | "width" | "east" | "south" | "turn" | "eaves";
 
 type Sizer = ReturnType<typeof sizers>[number];
 
@@ -40,6 +42,8 @@ interface Measures {
   readonly building: Id;
   readonly length?: Edge | undefined;
   readonly width?: Edge | undefined;
+  /** The part a building's typed eave height is Resize's of: its first. */
+  readonly part?: Id | undefined;
 }
 
 /** Outward directions closer than this go as far. */
@@ -99,6 +103,19 @@ function grounded(engine: Pick<Engine, "read">, id: Id): Measures | undefined {
   return { building: id, measured: { id, east, south } };
 }
 
+/** A building's eave height its parts share, and the first of them; none where they differ. */
+function eavesOf(reading: Reading): { readonly eaves: number; readonly part: Id } | undefined {
+  const parts = [...reading.derived].flatMap(([id, value]) =>
+    value.kind === "part" ? [{ part: id, eaves: value.eaveHeight }] : [],
+  );
+
+  const [first] = parts;
+
+  return first && parts.every(({ eaves }) => Math.abs(eaves - first.eaves) <= EVEN)
+    ? first
+    : undefined;
+}
+
 /** What `stood` measures of `one`: its sides by Resize's handles and its middle. */
 function measuredOn(stood: Stood, one: Picked): Measures | undefined {
   const reading = one.kind === "building" ? stood.all : stood.parts.get(one.id);
@@ -113,12 +130,16 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
     [...reading.derived.values()].flatMap((v) => (v.kind === "face" ? [v.pitch] : [])),
   );
 
+  const eaves = one.kind === "building" ? eavesOf(reading) : undefined;
+
   return {
     building: stood.building,
     length,
     width,
+    part: eaves?.part,
     measured: {
       id: one.id,
+      ...(eaves && { eaves: eaves.eaves }),
       ...(length && { length: length.length }),
       ...(width && { width: width.length }),
       ...(pitch !== undefined && { pitch }),
@@ -150,6 +171,13 @@ function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | unde
 
   return one && stood && measuredOn(stood, one);
 }
+
+/** A building's eave height typed: Resize's of its first part, which a ready roof's recipe
+ * lifts whole. */
+const raised = ({ building, part }: Measures, value: number): Operation | undefined =>
+  part === undefined
+    ? undefined
+    : { op: "resize", id: building, handle: "eaveHeight", part, value };
 
 /** The selection's measures, read once per selection the picks show: never during a drag, whose
  * previews change no selection. */
@@ -206,6 +234,8 @@ export class Measuring {
     if (field === "east") return { op: "move", ids, offset: [value - measured.east, 0] };
 
     if (field === "south") return { op: "move", ids, offset: [0, value - measured.south] };
+
+    if (field === "eaves") return raised(measures, value);
 
     const side = measures[field];
 
