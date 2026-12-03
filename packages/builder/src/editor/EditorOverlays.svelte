@@ -27,6 +27,12 @@
     /** Esc from a field of the value box. */
     onescape: () => void;
   } = $props();
+
+  /** The snapped place's name, else the label's: the one name the canvas shows. */
+  const named = $derived(view.snap ?? view.label);
+
+  /** The modules and micro-inverters the next Wire step takes. */
+  const toWire = $derived(view.toWire?.length ?? 0);
 </script>
 
 {#if view.box !== undefined}
@@ -39,12 +45,10 @@
     style:height="{Math.abs(to[1] - from[1])}px"
   ></div>
 {/if}
-{#if view.snap !== undefined}
-  <EditorNamed at={view.snap.at} name={view.snap.name} />
-{:else if view.label !== undefined}
-  <EditorNamed at={view.label.at} name={view.label.name} />
+{#if named !== undefined}
+  <EditorNamed at={named.at} name={named.name} />
 {/if}
-{#if view.hover !== undefined && view.snap === undefined && view.label === undefined}
+{#if view.hover !== undefined && named === undefined}
   <EditorHover hover={view.hover} />
 {/if}
 <EditorWireChip chip={view.chip} />
@@ -56,7 +60,7 @@
     menu={view.menu}
     title={headingOf(view)}
     mode={view.mode}
-    toWire={view.toWire?.length ?? 0}
+    {toWire}
     microInverters={view.toWireKind === "microInverter"}
     {onact}
   />
