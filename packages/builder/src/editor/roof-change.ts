@@ -26,15 +26,13 @@ export interface Asked {
   readonly modules: number;
 }
 
-export type Changed = Extract<
-  Settable,
-  { readonly roofChange: unknown } | { readonly roofAnswer: unknown }
->;
+/** An entry that changes a building's roof: `RoofChanging` takes it before any operation is made. */
+export type Changes = { readonly roofChange: unknown } | { readonly roofAnswer: unknown };
 
 /** What a reshape is not: a number or property set, or a type, string or wiring step. */
-export type Elsewhere = Exclude<Settable, Changed>;
+export type Elsewhere = Exclude<Settable, Changes>;
 
-const isChange = (entry: Settable): entry is Changed =>
+const isChange = (entry: Settable): entry is Extract<Settable, Changes> =>
   "roofChange" in entry || "roofAnswer" in entry;
 
 const operationOf = ({ building, roof, turnRidge }: RoofChange): Operation => ({

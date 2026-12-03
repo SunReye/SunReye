@@ -4,16 +4,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Engine, Id, Operation, Reading } from "@sunreye/scene";
 import { isOnGround, type Picked } from "./filter.ts";
-import type { Sizer } from "./gizmo.ts";
-import { RoofChanging, settingOf, type Asked, type Settable } from "./entries.ts";
+import { settingOf, type Settable } from "./entries.ts";
 import { sharedPitch } from "./facts.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 import { groundMiddle, isGround } from "./ground-handles.ts";
+import { RoofChanging } from "./roof-change.ts";
 import { placesOf, sizers } from "./sizing.ts";
 import { stoodOn, type Stood } from "./stood.ts";
-
-export type { Asked };
 
 /** One selected building's or part's numbers beside the engine's values: metres. */
 export interface Measured {
@@ -32,6 +30,8 @@ export interface Measured {
 
 /** What the inspector types beside the engine's values: `turn` is an angle to turn by. */
 export type Measure = "length" | "width" | "east" | "south" | "turn";
+
+type Sizer = ReturnType<typeof sizers>[number];
 
 type Edge = Extract<Sizer, { readonly handle: "edge" }>;
 
@@ -167,7 +167,7 @@ export class Measuring {
   }
 
   /** The roof change that waits for a yes, and how many modules it would remove. */
-  get asked(): Asked | undefined {
+  get asked(): RoofChanging["asked"] {
     return this.#changing.asked;
   }
 

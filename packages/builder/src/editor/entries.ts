@@ -14,7 +14,7 @@ import type { Field } from "./fields.ts";
 import type { Known } from "./known.ts";
 import type { Measuring } from "./measures.ts";
 import { groundSizing, isGroundSizing } from "./obstacle-handles.ts";
-import type { RoofChange } from "./roof-change.ts";
+import type { Changes, RoofChange } from "./roof-change.ts";
 
 export type Entry =
   | { readonly day: string }
@@ -60,11 +60,6 @@ export type Own = { readonly day: string } | { readonly laying: unknown };
 
 /** The entries an operation answers: all but the day and the laying, which are the editor's own. */
 export type Settable = Exclude<Entry, Own>;
-
-export { RoofChanging, type Asked } from "./roof-change.ts";
-
-/** An entry that changes a building's roof: `RoofChanging` takes it before any operation is made. */
-export type Changes = { readonly roofChange: unknown } | { readonly roofAnswer: unknown };
 
 /** An entry that wires modules or micro-inverters, adds or deletes an AC circuit, or attaches a
  * device to modules. */
