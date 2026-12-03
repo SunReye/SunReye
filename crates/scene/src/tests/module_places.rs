@@ -28,7 +28,7 @@ fn lying(engine: &Engine, id: u64) -> (Value, Value) {
     (micro(&read["at"]), micro(&read["corner"]))
 }
 
-fn modules(engine: &Engine) -> Vec<Id> {
+pub(super) fn modules(engine: &Engine) -> Vec<Id> {
     let elements = engine.elements();
     let modules = elements.iter().filter(|element| element.field.is_some());
 

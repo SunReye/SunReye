@@ -14,6 +14,7 @@ import type {
 import type { ExtendFence } from "./ground.d.ts";
 import type { FieldHandle, ModuleOperation } from "./module.d.ts";
 import type { PointOperation } from "./points.d.ts";
+import type { RoofChoice } from "./reshape.d.ts";
 import type { Property } from "./property.d.ts";
 
 export type { Covering, Light, Property } from "./property.d.ts";
@@ -118,6 +119,7 @@ export type Operation =
       /** Metres up its wall, for what stands on one only; 0 without. */
       readonly up?: number;
     }
+  | RoofChoice
   | ({
       /** Sizes a building: made again from its recipe where it has one, every element that
        * survives keeping its id, and stretched from its far side where it has none. Refused

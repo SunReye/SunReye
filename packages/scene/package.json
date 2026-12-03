@@ -27,6 +27,7 @@
     "plant.d.ts",
     "points.d.ts",
     "property.d.ts",
+    "reshape.d.ts",
     "roof-item.d.ts",
     "schema.d.ts",
     "README.md"

@@ -473,6 +473,7 @@ fn add_carport(engine: &mut Engine) -> (Id, Vec<Id>) {
             eave_height: 2.5,
             top: 3.0,
             turn: 0.0,
+            turned_ridge: false,
         }))
         .unwrap()
         .created;

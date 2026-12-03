@@ -28,6 +28,10 @@ pub struct PlaceRoof {
     /// Degrees it is turned about its corner, clockwise seen from above.
     #[serde(default)]
     pub turn: f64,
+    /// Its ridge, and what stands for one, turned a quarter over the same rectangle: along z
+    /// before any turn, not along x.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub turned_ridge: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,7 +270,30 @@ impl PlaceRoof {
 
         let recipe = Recipe::ReadyRoof(self.clone());
 
-        Ok(made(recipe, &self.shapes(), self.corner, self.turn, id))
+        Ok(made(recipe, &self.laid(), self.corner, self.turn, id))
+    }
+
+    /// The parts this roof is made of over its rectangle: with the ridge turned, made over the
+    /// rectangle's sides swapped and turned a quarter back into it.
+    fn laid(&self) -> Vec<Shape> {
+        if !self.turned_ridge {
+            return self.shapes();
+        }
+
+        let across = Self {
+            width: self.depth,
+            depth: self.width,
+            ..self.clone()
+        };
+        let mut shapes = across.shapes();
+
+        for corner in shapes.iter_mut().flat_map(|shape| &mut shape.corners) {
+            let [x, z] = *corner;
+
+            *corner = [self.width - z, x];
+        }
+
+        shapes
     }
 
     /// The parts this roof is made of.
