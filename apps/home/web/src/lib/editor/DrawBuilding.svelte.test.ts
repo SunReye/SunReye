@@ -2,7 +2,7 @@
 // sets, and the value box takes a typed length while the pointer moves on over the canvas. The
 // controller's own cases are in `editor.test.ts`.
 import "../../app.css";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor } from "@sunreye/builder/editor";
@@ -18,7 +18,6 @@ const FILTERS = [
 ] as const;
 
 afterEach(() => {
-  vi.restoreAllMocks();
   localStorage.clear();
 });
 
