@@ -2,7 +2,7 @@
 // Delete and Duplicate. Every step's answer is told to picking, so the selection keeps only what
 // still exists, and a step taken is one more unsaved.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
-import type { Answer, Engine, Id, Operation, Refused } from "@sunreye/scene";
+import type { Answer, Code, Engine, Id, Notice, Operation, Refused } from "@sunreye/scene";
 import { copiesOf } from "./copies.ts";
 import { fieldsOn } from "./face-modules.ts";
 import { clears } from "./menu.ts";
@@ -41,6 +41,15 @@ export class Steps {
   /** Runs `operation` as one undo step and answers what it changed; refused, nothing. */
   answer(operation: Operation): Answer | undefined {
     const result = this.#engine.apply(operation);
+
+    return this.stepped(result) ? result : undefined;
+  }
+
+  /** As `answer`, but a refusal coded `asks` comes back untold: the mode asks the user. */
+  attempt(operation: Operation, asks: Code): Answer | Notice | undefined {
+    const result = this.#engine.apply(operation);
+
+    if ("refused" in result && result.refused.code === asks) return result.refused;
 
     return this.stepped(result) ? result : undefined;
   }

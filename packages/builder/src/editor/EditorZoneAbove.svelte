@@ -1,12 +1,13 @@
 <!--
   What stands above the view bar (ADR 35 *Zones*, #1020), only while there is one: Ertrag's docked
   time bar (#1003, #1021; on a phone it is in the view drawer, #1029), or Wire's toolbar and its bar
-  naming the string a drag made (#960, #1023), or else the next step a selected roof face offers
-  (#1027).
+  naming the string a drag made (#960, #1023), or Gebäude zeichnen's question against a house
+  (#1036), or else the next step a selected roof face offers (#1027).
 -->
 <script lang="ts">
   import type { Action, View } from "./editor.ts";
   import type { TimeAsked } from "./time.ts";
+  import EditorJoining from "./EditorJoining.svelte";
   import EditorNextStep from "./EditorNextStep.svelte";
   import type { NextStep } from "./next-step.ts";
   import EditorTimeBar from "./EditorTimeBar.svelte";
@@ -34,7 +35,9 @@
   {/if}
   <EditorWiring {view} {onact} />
   <EditorWired {view} {onact} />
-  {#if view.next !== undefined && view.time?.docked !== true && view.mode !== "wire"}
+  {#if view.asking === true}
+    <EditorJoining {onact} />
+  {:else if view.next !== undefined && view.time?.docked !== true && view.mode !== "wire"}
     <EditorNextStep next={view.next} {onnext} />
   {/if}
 </div>
