@@ -5,7 +5,7 @@ import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
+import { Editor, fetchWasm, type PlantDevice, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
 import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
@@ -120,7 +120,7 @@ const HUNG: Operation = {
   place: { part: 2, edge: 8, offset: 5 },
 };
 
-async function opened(document: string, plant: typeof PLANT | readonly never[]): Promise<void> {
+async function opened(document: string, plant: readonly PlantDevice[]): Promise<void> {
   keepOpening();
   await render(Editor, {
     wasm,
