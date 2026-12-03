@@ -8,12 +8,12 @@ import {
   AddEquation,
   type BufferGeometry,
   CustomBlending,
+  DstColorFactor,
   LessEqualDepth,
   Mesh,
   MeshBasicMaterial,
-  SrcColorFactor,
+  OneMinusSrcAlphaFactor,
   type Texture,
-  ZeroFactor,
 } from "three";
 import { LIFT, OFFSET } from "./aerial.ts";
 import { FLOOR_Y } from "./backdrop.ts";
@@ -39,11 +39,13 @@ function laid(
     new MeshBasicMaterial({
       // As occlusion, which darkens every channel alike: a grey map's red alone would tint.
       aoMap: map,
-      // What is under it, times the bake: no colour of its own, no fog, no tone.
+      // What is under it, times the bake weighed by the opacity, so it fades as a car does:
+      // under × bake × opacity + under × (1 − opacity). No colour of its own, no fog, no tone.
       blending: CustomBlending,
       blendEquation: AddEquation,
-      blendSrc: ZeroFactor,
-      blendDst: SrcColorFactor,
+      blendSrc: DstColorFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      premultipliedAlpha: true,
       transparent,
       depthWrite: false,
       depthFunc: LessEqualDepth,

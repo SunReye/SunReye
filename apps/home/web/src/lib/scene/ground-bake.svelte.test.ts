@@ -156,3 +156,19 @@ test("half the sky darkens the floor, and the aerial image over it, once each, n
     studio = undefined;
   }
 });
+
+// A car's patch fades in with the car (ADR 35 *Cars*): at half its opacity a closed bake takes
+// half the light, about 0.73 of the open side in sRGB.
+test("a ground bake drawn at half its opacity darkens half as much", () => {
+  const opened = above();
+  const decals = halved();
+
+  for (const { material } of decals) for (const faded of [material].flat()) faded.opacity = 0.5;
+
+  opened.scene.add(...decals);
+  opened.render();
+
+  const [west, east] = halves(opened);
+
+  expect(west / east).toBeCloseTo(0.73, 1);
+});
