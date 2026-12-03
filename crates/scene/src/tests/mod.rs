@@ -70,6 +70,7 @@ mod openings;
 mod optimizers;
 mod pick;
 mod place_dormer;
+mod pitched_roofs;
 mod place_roof;
 mod plant;
 mod profile_plant;
@@ -129,6 +130,7 @@ fn roof(roof: ReadyRoof) -> PlaceRoof {
         depth: 8.0,
         eave_height: 3.0,
         top: 7.0,
+        pitch: None,
         turn: 0.0,
     }
 }

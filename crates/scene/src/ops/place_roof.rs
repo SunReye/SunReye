@@ -24,7 +24,12 @@ pub struct PlaceRoof {
     pub eave_height: f64,
     /// The roof's highest point over the wall line: a ridge, an apex or a Pultdach's high side.
     /// A Flachdach has none.
+    #[serde(default)]
     pub top: f64,
+    /// Degrees, in place of a top, for a kind whose faces all share one pitch over this
+    /// rectangle: the top is worked out from it, and kept as the argument in its stead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pitch: Option<f64>,
     /// Degrees it is turned about its corner, clockwise seen from above.
     #[serde(default)]
     pub turn: f64,
@@ -243,6 +248,46 @@ impl PlaceRoof {
 
     /// The building this roof makes, its ids taken from `id`.
     pub(super) fn building(&self, id: impl FnMut() -> Id) -> Result<Building, Refusal> {
+        let roof = self.topped()?;
+
+        roof.sound()?;
+
+        let recipe = Recipe::ReadyRoof(roof.clone());
+
+        Ok(made(recipe, &roof.shapes(), roof.corner, roof.turn, id))
+    }
+
+    /// This roof with its top worked out from its pitch, where it is placed by one. Refused
+    /// beside a top or out of range (`invalid_number`), and for a kind whose faces would not
+    /// all share one pitch over this rectangle (`wrong_kind`).
+    fn topped(&self) -> Result<Self, Refusal> {
+        let Some(pitch) = self.pitch else {
+            return Ok(self.clone());
+        };
+
+        if !(pitch > 0.0 && pitch < 90.0) || self.top != 0.0 {
+            return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        // Every slope this kind makes goes with its rise: read them at a rise of one.
+        let unit = Self {
+            top: self.eave_height + 1.0,
+            pitch: None,
+            ..self.clone()
+        };
+
+        unit.sound()?;
+
+        let slope = one_slope(&unit.shapes()).ok_or_else(|| Refusal::of(Code::WrongKind))?;
+
+        Ok(Self {
+            top: self.eave_height + pitch.to_radians().tan() / slope,
+            ..unit
+        })
+    }
+
+    /// Refuses numbers this roof cannot be made of.
+    fn sound(&self) -> Result<(), Refusal> {
         let (width, depth) = (self.width, self.depth);
         let sloped = self.roof != ReadyRoof::Flachdach;
         let [x, z] = self.corner;
@@ -264,9 +309,7 @@ impl PlaceRoof {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
-        let recipe = Recipe::ReadyRoof(self.clone());
-
-        Ok(made(recipe, &self.shapes(), self.corner, self.turn, id))
+        Ok(())
     }
 
     /// The parts this roof is made of.
@@ -494,6 +537,19 @@ pub(super) fn made(
     }
 
     building
+}
+
+/// The one slope every sloped face of `shapes` rises by; none where they differ or none slopes.
+fn one_slope(shapes: &[Shape]) -> Option<f64> {
+    let mut slopes = shapes.iter().flat_map(|shape| &shape.faces).filter_map(|rise| match *rise {
+        Rise::Level => None,
+        Rise::Base(_, slope) | Rise::On(_, _, slope) => Some(slope),
+    });
+    let first = slopes.next()?;
+
+    slopes
+        .all(|slope| (slope - first).abs() <= first * 1e-9)
+        .then_some(first)
 }
 
 /// A Mansard roof's faces: from each of `sides` a face up to the break `inset` in, two thirds of

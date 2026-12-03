@@ -249,8 +249,15 @@ export type Operation =
       /** The wall line's size along z, before any turn. */
       readonly depth: number;
       readonly eaveHeight: number;
-      /** The roof's highest point over the wall line; a Flachdach has none. */
-      readonly top: number;
+      /** The roof's highest point over the wall line; a Flachdach has none. Left out where a
+       * pitch is given. */
+      readonly top?: number;
+      /** Degrees, above 0 and under 90, in place of a top: the top is worked out from the
+       * rectangle and kept as the recipe's argument (35° is 35°). Only for a kind whose faces
+       * all share one pitch over this rectangle: a Satteldach, Pultdach, Walmdach, Sheddach or
+       * Schmetterlingsdach, a Zeltdach on a square and a Krüppelwalmdach no deeper than wide;
+       * any other is refused (`wrong_kind`), a pitch beside a top too (`invalid_number`). */
+      readonly pitch?: number;
       /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
       readonly turn?: number;
     }
