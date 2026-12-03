@@ -7,18 +7,10 @@
   import { Button } from "@sunreye/ui/button";
   import * as DropdownMenu from "@sunreye/ui/dropdown-menu";
   import { m } from "../paraglide/messages.js";
+  import { PRESETS } from "./presets.ts";
   import type { Asked } from "./views.ts";
 
   let { onlook }: { onlook: (asked: Asked) => void } = $props();
-
-  const PRESETS = [
-    ["north", m.view_north],
-    ["east", m.view_east],
-    ["south", m.view_south],
-    ["west", m.view_west],
-    ["top", m.view_top],
-    ["isometric", m.view_isometric],
-  ] as const satisfies readonly (readonly [Asked, () => string])[];
 </script>
 
 <DropdownMenu.Root>

@@ -7,7 +7,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, plusAdd } from "./canvas.harness.ts";
 import { documentFrom } from "./document.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { TYPED } from "./modules.harness.ts";
@@ -69,16 +69,12 @@ test("on a phone a rack field's inspector level opens in the pulled-up sheet wit
     .toBeVisible();
 });
 
-test('on a phone "+" offers a rack field on the ground; one chosen is added and the sheet closes', async () => {
+test("on a phone the Umgebung list's ＋ offers a rack field on the ground; one chosen is added", async () => {
   await opened(documentFrom(wasm, TYPED));
-  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
-
-  const surroundings = page.getByRole("region", { name: "Zur Umgebung hinzufügen" });
-
-  await userEvent.click(surroundings.getByRole("button", { name: "Aufständerung" }));
-  await expect.element(surroundings).not.toBeInTheDocument();
-
   await userEvent.click(grip());
+  await chooseLevel("Umgebung");
+  await plusAdd("Aufständerung");
+
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();

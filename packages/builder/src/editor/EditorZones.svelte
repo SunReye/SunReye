@@ -13,9 +13,9 @@
   import type { Editor, View } from "./editor.ts";
   import type { Underlay } from "./underlay.svelte.ts";
   import EditorPhone from "./EditorPhone.svelte";
+  import EditorPhoneView from "./EditorPhoneView.svelte";
   import EditorStatus from "./EditorStatus.svelte";
-  import EditorSky from "./EditorSky.svelte";
-  import EditorViewBar from "./EditorViewBar.svelte";
+  import EditorBarZone from "./EditorBarZone.svelte";
   import EditorZoneAbove from "./EditorZoneAbove.svelte";
   import EditorZoneRight from "./EditorZoneRight.svelte";
   import { layout, PEEK } from "./layout.svelte.ts";
@@ -54,7 +54,7 @@
   } = $props();
 
   // The view bar here is the first canvas's: the editor's default.
-  const onlook: ComponentProps<typeof EditorViewBar>["onlook"] = (asked) => {
+  const onlook: ComponentProps<typeof EditorBarZone>["onlook"] = (asked) => {
     editing()?.look(asked);
   };
 
@@ -62,7 +62,7 @@
     editing()?.time(asked);
   };
 
-  const onweather: ComponentProps<typeof EditorSky>["onweather"] = (asked) => {
+  const onweather: ComponentProps<typeof EditorBarZone>["onweather"] = (asked) => {
     editing()?.weather(asked);
   };
 
@@ -93,21 +93,20 @@
         </p>
       {/if}
     </div>
-    {#if seen !== undefined}
+    {#if seen !== undefined && !layout.phone}
       <div class="bar pointer-events-auto">
-        <EditorViewBar {seen} switchable {aerial} {onlook}>
-          {#snippet sun()}
-            <EditorSky {view} {ontime} {onweather} />
-          {/snippet}
-        </EditorViewBar>
+        <EditorBarZone {view} {seen} {aerial} {onlook} {ontime} {onweather} />
       </div>
     {/if}
     <div class="right"><EditorZoneRight {here} bind:placing {sighted} {note} /></div>
     {#if layout.phone}
-      <div class="phone pointer-events-auto"><EditorPhone {view} {onact} /></div>
+      <div class="phone pointer-events-auto"><EditorPhone {onact} /></div>
     {/if}
   </div>
 </div>
+{#if layout.phone && seen !== undefined}
+  <EditorPhoneView {view} {seen} switchable {aerial} {onlook} {ontime} {onweather} />
+{/if}
 
 <style>
   /* One row of status line, view bar and the right's overlays, the time or Wire's bar above the
