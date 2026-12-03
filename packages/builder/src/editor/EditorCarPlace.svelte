@@ -12,7 +12,7 @@
   import type { Entry } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
   import EditorColours from "./EditorColours.svelte";
-  import { garageOf } from "./garage.ts";
+  import { garageOf, uploadBody } from "./garage.ts";
   import { CAR_SWATCHES, painted } from "./properties.ts";
 
   let { id, place, onenter }: { id: Id; place: CarPlace; onenter: (entry: Entry) => void } =
@@ -26,7 +26,8 @@
   let refused = $state<string>();
 
   async function upload(file: File): Promise<void> {
-    const answer = await garage()?.upload(file);
+    const lent = garage();
+    const answer = lent && (await uploadBody(lent, file));
 
     if (answer === undefined) return;
 

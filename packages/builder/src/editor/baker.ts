@@ -24,11 +24,13 @@ export interface Baking {
   readonly bake: () => Promise<{ readonly map: Uint8Array; readonly fingerprint: string }>;
 }
 
+/** The bake under way, a scene's or a car body's: the next waits for it, one GPU and one upload
+ * at a time. */
+let last: Promise<unknown> = Promise.resolve();
+
 export class Baker {
   readonly #bakes: Bakes;
   readonly #baking: Baking;
-  /** The bake under way: the next waits for it, one GPU and one upload at a time. */
-  #last: Promise<unknown> = Promise.resolve();
 
   constructor(bakes: Bakes, baking: Baking) {
     this.#bakes = bakes;
@@ -38,9 +40,10 @@ export class Baker {
   /** Bakes the scene kept under `key`, after any bake under way; resolves once done or dropped. */
   async bake(key: string): Promise<void> {
     // A failure is dropped: the version keeps the fallback until a later Save.
-    this.#last = this.#last.then(() => this.#run(key)).catch(() => null);
+    const run = last.then(() => this.#run(key)).catch(() => null);
 
-    await this.#last;
+    last = run;
+    await run;
   }
 
   async #run(key: string): Promise<void> {
