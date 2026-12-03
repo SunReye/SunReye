@@ -177,6 +177,32 @@ test("on a phone Wire asks for a roof view first", async () => {
     .toHaveTextContent("Öffne zum Verdrahten eine Dachfläche.");
 });
 
+test("on a phone the roof view the prompt asks for is opened from a face's ⋯ and kept into Wire", async () => {
+  await page.viewport(414, 896);
+  keepOpening();
+  fakeFrames();
+  await render(Editor, {
+    wasm,
+    store,
+    filters: HOME_FILTERS,
+    levels: HOME_LEVELS,
+    refusal: (code: string) => code,
+    document: laid(),
+  });
+  await settle(() => page.getByRole("complementary").query() !== null);
+  await chooseLevel("Module");
+
+  // A tap on the south roof face selects it; the peek's ⋯ offers its roof view.
+  await press("mouse", [onPage([2, 3 + 1.5 * 0.75, 2.5])]);
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Dachansicht" }));
+  await chooseLevel("Strings");
+
+  // The roof view stays with the level: Wire has what it asked for.
+  await expect.element(page.getByRole("button", { name: "Zurück" })).toBeVisible();
+  expect(page.getByText("Öffne zum Verdrahten eine Dachfläche.").query()).toBeNull();
+});
+
 test("the Strings level enters Wire, and the modules in no string are wired into a new string from the toolbar", async () => {
   await wiring();
 

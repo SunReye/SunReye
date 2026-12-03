@@ -104,16 +104,12 @@ test("an opening's width typed is taken, and a door's sill is refused with its r
   await expect.element(field("Brüstung")).toHaveValue("0,00");
 });
 
-test('on a phone "+" offers the openings; one chosen is added and the sheet closes', async () => {
+test("on a phone a building's ＋ offers the openings; one chosen is added and picked", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
-  await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Fenster" }));
-
-  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-
-  // The new window is picked: pulled up, the inspector shows its sizes.
   await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
+  await addOnHouse("Fenster");
 
+  // The new window is picked: the pulled-up inspector shows its sizes.
   await expect.element(field("Brüstung")).toHaveValue("0,90");
 });
 

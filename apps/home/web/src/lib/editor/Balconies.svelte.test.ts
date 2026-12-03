@@ -100,14 +100,10 @@ test("a balcony's depth typed is taken, and a floor above the eave is refused wi
   await expect.element(field("Bodenhöhe")).toHaveValue("2,30");
 });
 
-test('on a phone "+" offers a balcony; one chosen is added and the sheet closes', async () => {
+test("on a phone a building's ＋ offers a balcony; one chosen is added and picked", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
-  await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Balkon" }));
-
-  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-
   await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
+  await addOnHouse("Balkon");
 
   await expect.element(field("Geländer")).toHaveValue("1,00");
 });

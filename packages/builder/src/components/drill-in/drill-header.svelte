@@ -9,6 +9,7 @@
   import type { Snippet } from "svelte";
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import { Button } from "@sunreye/ui/button";
+  import { Pressable } from "@sunreye/ui/pressable";
 
   let {
     back,
@@ -16,6 +17,7 @@
     onback,
     sub,
     action,
+    onpress,
     heading = "h2",
     class: className,
   }: {
@@ -26,6 +28,8 @@
     /** A line under the title, such as how far setup has come. */
     sub?: string | undefined;
     action?: Snippet;
+    /** A tap on the title and its line: the header is a handle. */
+    onpress?: (() => void) | undefined;
     heading?: "h2" | "h3";
     class?: string;
   } = $props();
@@ -54,12 +58,21 @@
   {:else}
     <span></span>
   {/if}
-  <div class={["flex min-w-0 flex-col px-1 leading-tight", action ? "text-left" : "text-center"]}>
+  <div
+    class={[
+      "relative flex min-w-0 flex-col px-1 leading-tight",
+      action ? "text-left" : "text-center",
+    ]}
+  >
     <svelte:element this={heading} class="truncate text-[15px] font-semibold">
       {title}
     </svelte:element>
     {#if sub !== undefined}
       <span class="text-xs text-muted-foreground tabular-nums">{sub}</span>
+    {/if}
+    {#if onpress !== undefined}
+      <!-- A handle for a pointer only: a keyboard has the sheet's own. -->
+      <Pressable class="absolute -inset-1" aria-hidden="true" tabindex={-1} onclick={onpress} />
     {/if}
   </div>
   {#if action}<div class="justify-self-end">{@render action()}</div>{/if}

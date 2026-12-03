@@ -7,11 +7,14 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { opened, NOT } from "./roof-map.harness.ts";
 
 afterEach(async () => {
+  await page.viewport(414, 896);
   localStorage.clear();
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
 });
 
 test("on touch the sun opens the time slider in a drawer", async () => {
+  // A tablet's width: on a phone's the sun and weather are in the view drawer (PhoneChrome).
+  await page.viewport(1024, 768);
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await opened([NOT], {
     timed: { place: { latitude: 52.52, longitude: 13.38 }, zone: "Europe/Berlin" },
@@ -28,6 +31,8 @@ test("on touch the sun opens the time slider in a drawer", async () => {
 });
 
 test("on touch the weather opens its layers in a drawer", async () => {
+  // A tablet's width: on a phone's the sun and weather are in the view drawer (PhoneChrome).
+  await page.viewport(1024, 768);
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true });
   await opened([NOT]);
 

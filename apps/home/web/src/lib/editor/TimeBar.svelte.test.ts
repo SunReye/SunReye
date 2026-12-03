@@ -53,15 +53,16 @@ test("on a desktop the bar stands docked above the view bar, the legend at the l
   await expect.element(page.getByRole("button", { name: "Tag abspielen" })).toBeVisible();
 });
 
-test("on a phone the bar stands above the view bar, clear of it and of the map's legend", async () => {
+test("on a phone the bar is in the view drawer, and the map's legend stands clear of undo", async () => {
   await page.viewport(360, 740);
   await opened([TIMED], { timed: { place: PLACE, zone: "Europe/Berlin" }, run: RUN });
-  await expect.element(bar()).toBeVisible();
   await expect.element(legend()).toBeVisible();
 
-  expect(above(bar().element(), views().element())).toBe(true);
-  expect(overlap(bar().element(), legend().element())).toBe(false);
-  expect(bar().element().getBoundingClientRect().right).toBeLessThanOrEqual(360);
+  expect(bar().query()).toBeNull();
+  expect(views().query()).toBeNull();
+  expect(
+    overlap(legend().element(), page.getByRole("button", { name: "Rückgängig" }).element()),
+  ).toBe(false);
 });
 
 test("a viewer, with no place, has no bar", async () => {

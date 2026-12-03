@@ -1,13 +1,13 @@
 <!--
   The canvas's own controls (ADR 35 *Layout*, #1019): the level switcher at its top left, the
-  document's undo, redo and Save at its top right, the mode rail down its left. Over a pulled-up
+  document's undo, redo and, beside a column inspector, Save at its top right, the mode rail down its left. Over a pulled-up
   sheet the rail is not drawn.
 -->
 <script lang="ts">
   import type { Action, View } from "./editor.ts";
   import EditorLevelSwitch from "./EditorLevelSwitch.svelte";
   import EditorRail from "./EditorRail.svelte";
-  import EditorSave from "./EditorSave.svelte";
+  import EditorDocument from "./EditorDocument.svelte";
   import { layout } from "./layout.svelte.ts";
 
   /** The canvas width in pixels below which the level switcher is one button. */
@@ -37,7 +37,9 @@
   {#if view.level !== undefined}
     <EditorLevelSwitch level={view.level} narrow={layout.phone || width < NARROW} {onact} />
   {/if}
-  <EditorSave {view} {refusal} {onact} {onday} />
+  {#if !layout.phone}
+    <EditorDocument {view} {refusal} {onact} {onday} />
+  {/if}
   {#if lower}
     <EditorRail {view} touch={layout.touch} {onact} />
   {/if}
