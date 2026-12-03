@@ -43,7 +43,7 @@
     {#if view.time === undefined}
       <p class="px-1 text-sm text-muted-foreground">{m.editor_sun_missing()}</p>
     {:else}
-      <EditorTime time={view.time} {ontime} />
+      <EditorTime time={view.time} stacked {ontime} />
       <EditorTimeSource time={view.time} />
     {/if}
   </section>
