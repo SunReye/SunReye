@@ -609,7 +609,7 @@ export interface paths {
         /** The occlusion bake of the scene whose key is given. */
         get: operations["download_bake"];
         /**
-         * Stores the bake of the scene whose key is given: an 8-bit grey PNG of 1024 by 1024, at most
+         * Stores the bake of the scene whose key is given: an 8-bit grey PNG of 2048 by 2560, at most
          *     4 MB, the bytes as they are. The same key twice is one file.
          */
         put: operations["upload_bake"];

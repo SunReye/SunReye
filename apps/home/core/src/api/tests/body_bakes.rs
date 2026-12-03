@@ -4,7 +4,7 @@
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 
-use super::bakes::{STRAY, png, png_of};
+use super::bakes::{SCENE_HEIGHT, SCENE_WIDTH, STRAY, png, png_of};
 use super::cars::{embedded, upload};
 use super::viewers::login;
 use super::{Core, HOME, from, get, problem, with_cookie};
@@ -34,6 +34,7 @@ async fn a_bodys_bake_is_kept_beside_it_and_every_role_downloads_it() {
     let viewer = core.sign_in(login("grandma", "sunny days")).await;
     let id = uploaded(&core, &admin).await;
     let bake = png_of(
+        512,
         512,
         0,
         &[(b"tEXt", b"sunreye-atlas\0beef")],
@@ -69,8 +70,13 @@ async fn a_bake_of_a_scenes_size_is_no_bodys_and_a_bodys_is_no_scenes() {
     let (core, admin) = Core::signed_in(&dir.path().join("core.sqlite")).await;
     let id = uploaded(&core, &admin).await;
 
-    let scene_sized = core.send(with_cookie(&admin, put(&id, png(1024, 0)))).await;
-    let body_sized = core.upload_bake(&admin, STRAY, png(512, 0)).await;
+    let scene_sized = core
+        .send(with_cookie(
+            &admin,
+            put(&id, png(SCENE_WIDTH, SCENE_HEIGHT, 0)),
+        ))
+        .await;
+    let body_sized = core.upload_bake(&admin, STRAY, png(512, 512, 0)).await;
 
     assert_eq!(
         problem(scene_sized).await,
@@ -94,9 +100,11 @@ async fn no_body_takes_no_bake_a_viewer_uploads_none_and_none_stored_is_not_foun
     let id = uploaded(&core, &admin).await;
 
     let bodiless = core
-        .send(with_cookie(&admin, put(STRAY, png(512, 0))))
+        .send(with_cookie(&admin, put(STRAY, png(512, 512, 0))))
         .await;
-    let refused = core.send(with_cookie(&viewer, put(&id, png(512, 0)))).await;
+    let refused = core
+        .send(with_cookie(&viewer, put(&id, png(512, 512, 0))))
+        .await;
     let none = core
         .send(with_cookie(
             &viewer,
