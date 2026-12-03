@@ -89,6 +89,8 @@ export const offered = (
 export interface Restring {
   /** The string it is wired into; none in none. */
   readonly string?: Id;
+  /** Its place in that string's wiring order, one-based; none in none. */
+  readonly place?: { readonly at: number; readonly of: number };
   /** The strings of no module type or of its, in id order. */
   readonly strings: readonly { readonly id: Id; readonly name: string }[];
 }
@@ -122,8 +124,21 @@ export function restringOf(
       : [];
   });
 
-  return { strings: joined, ...(module.string !== undefined && { string: module.string }) };
+  const order =
+    module.string === undefined ? undefined : stringOf(reading.derived.get(module.string));
+
+  const at = order?.indexOf(inspected[0]?.id ?? -1) ?? -1;
+
+  return {
+    strings: joined,
+    ...(module.string !== undefined && { string: module.string }),
+    ...(order !== undefined && at >= 0 && { place: { at: at + 1, of: order.length } }),
+  };
 }
+
+/** The placed modules of a derived string in wiring order. */
+const stringOf = (derived: Derived | undefined): readonly Id[] | undefined =>
+  derived?.kind === "string" ? derived.modules : undefined;
 
 /** The module type of a module field or a rack field. */
 const typeOf = (field: Derived | undefined): Id | undefined =>

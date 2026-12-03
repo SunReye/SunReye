@@ -101,10 +101,11 @@ test("a roof face picked at the Modules level is filled and cleared from the ins
   await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
   await userEvent.click(page.getByRole("button", { name: "Fläche füllen" }));
-  await userEvent.click(page.getByRole("button", { name: "Alle Module löschen" }));
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Alle Module löschen" }));
 
   await expect
-    .element(page.getByRole("button", { name: "Alle Module löschen" }))
+    .element(page.getByRole("menuitem", { name: "Alle Module löschen" }))
     .not.toBeInTheDocument();
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))

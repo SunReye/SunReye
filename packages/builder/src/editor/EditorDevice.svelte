@@ -2,13 +2,12 @@
   A module's or a device's optimizer and micro-inverter in the inspector (ADR 34, #969, #971): a
   module's page attaches one of a type serving one, changes its type or takes it off, and offers
   the one kind its other device leaves open; a device's page changes its type to another serving
-  as many modules, or takes it off its modules. Each is one undo step.
+  as many modules, Each is one undo step; taking a device off its modules is the ⋯.
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
-  import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
-  import type { Action, Entry } from "./editor.ts";
+  import type { Entry } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
   import type { DeviceKind, Held, DevicesHeld } from "./devices.ts";
 
@@ -16,13 +15,11 @@
     one,
     devices,
     onenter,
-    onact,
   }: {
     /** The module, optimizer or micro-inverter selected. */
     one: { readonly id: number; readonly kind: string };
     devices: DevicesHeld | undefined;
     onenter: (entry: Entry) => void;
-    onact: (action: Action) => void;
   } = $props();
 
   const NONE = "none";
@@ -35,13 +32,12 @@
     readonly held: Held;
   }
 
-  /** A kind's words: its title on a module's page and on a device's, and its removal. */
+  /** A kind's words: its title on a module's page and on a device's. */
   interface Words {
     readonly property: Section["property"];
     readonly module: () => string;
     readonly device: () => string;
     readonly none: () => string;
-    readonly detach: () => string;
   }
 
   const WORDS: Readonly<Record<DeviceKind, Words>> = {
@@ -50,14 +46,12 @@
       module: m.editor_module_optimizer,
       device: m.editor_optimizer_type,
       none: m.editor_module_optimizer_none,
-      detach: m.editor_optimizer_detach,
     },
     microInverter: {
       property: "microInverterType",
       module: m.editor_module_micro_inverter,
       device: m.editor_micro_inverter_type,
       none: m.editor_module_micro_inverter_none,
-      detach: m.editor_micro_inverter_detach,
     },
   };
 
@@ -98,8 +92,6 @@
       ? { attach: [one.id], type }
       : { ids: [device], property, value: type };
   }
-
-  const detach = $derived(WORDS[on ?? "optimizer"].detach());
 </script>
 
 {#each sections as section (section.property)}
@@ -117,15 +109,3 @@
     }}
   />
 {/each}
-{#if !module && devices !== undefined}
-  <Button
-    variant="outline"
-    size="sm"
-    class="justify-start"
-    onclick={() => {
-      onact("delete");
-    }}
-  >
-    {detach}
-  </Button>
-{/if}

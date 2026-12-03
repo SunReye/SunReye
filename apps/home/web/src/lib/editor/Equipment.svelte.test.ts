@@ -133,7 +133,7 @@ async function opened(document: string, plant: typeof PLANT | readonly never[]):
   await chooseLevel("Geräte");
 }
 
-test("an inverter's page shows its kind, its device and removal, and offers no other device", async () => {
+test("an inverter's page shows its device, offers no other, and is removed by its ⋯", async () => {
   await opened(house(HUNG), PLANT);
   await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
 
@@ -141,7 +141,9 @@ test("an inverter's page shows its kind, its device and removal, and offers no o
 
   await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
   await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
-  await userEvent.click(one.getByRole("button", { name: "Entfernen" }));
+  await expect.element(one.getByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+  await userEvent.click(page.getByRole("menuitem", { name: /^Löschen/u }));
 
   // One undo step took it out: its device is offered again.
   await expect
@@ -153,7 +155,7 @@ test("an inverter's page shows its kind, its device and removal, and offers no o
     .toBeVisible();
 });
 
-test("one on the ground has the same page: its device and removal (#981)", async () => {
+test("one on the ground has the same page: its device and its ⋯ (#981)", async () => {
   const stood: Operation = {
     op: "add",
     object: { kind: "equipment", equipment: "inverter", device: 7 },
@@ -166,7 +168,7 @@ test("one on the ground has the same page: its device and removal (#981)", async
   const one = page.getByRole("region", { name: "Gerät", exact: true });
 
   await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
-  await expect.element(one.getByRole("button", { name: "Entfernen" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Mehr" })).toBeVisible();
 });
 
 test("the grid object is listed by its name and its page has no device and no removal (#983)", async () => {

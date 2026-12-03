@@ -151,3 +151,20 @@ test("a module's page changes its micro-inverter's type, or takes it off, and of
   ]);
   expect(page.getByRole("group", { name: "Optimierer" }).elements()).toHaveLength(0);
 });
+
+test("a module's page says its place in its string, read only, and has no removal of its own", async () => {
+  await render(EditorModules, {
+    one: MODULE,
+    types: [],
+    fill: undefined,
+    laying: { orientation: "portrait", gap: 0.02, alignment: "lowerLeft", keepOut: 0 },
+    restring: { string: 22, place: { at: 2, of: 12 }, strings: [{ id: 22, name: "Nord" }] },
+    devices: undefined,
+    onenter: () => {},
+  });
+
+  await expect.element(page.getByText("Platz im String")).toBeVisible();
+  await expect.element(page.getByText("2 von 12")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /entfernen/iu })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("spinbutton")).not.toBeInTheDocument();
+});

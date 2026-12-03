@@ -89,6 +89,11 @@ export class Offers {
         };
   }
 
+  /** What the ⋯ of the selected face or railing side adds: Clear face, where it holds modules. */
+  get cleared(): readonly Item[] {
+    return this.fill?.clear === true ? [{ action: "clearFace" }] : [];
+  }
+
   /** What new modules are laid by. */
   get laying(): Laying {
     return this.#laying;

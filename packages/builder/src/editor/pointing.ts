@@ -119,11 +119,12 @@ export class Pointing {
 
   /** The selection's menu at `at`: what a right click on it offers but where it needs a spot. */
   menuAt(at: Pixel): void {
-    const { picks, modes, views } = this.#reach;
+    const { picks, modes, views, surfaces } = this.#reach;
     const { filter, picked, known } = picks;
 
     const all = [
       ...itemsFor(picked, modes(), filter.pickable, known.partless),
+      ...surfaces.adding.cleared,
       ...views.roofable(views.first, picked),
     ];
 
