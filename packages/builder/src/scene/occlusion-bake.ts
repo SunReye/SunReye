@@ -48,6 +48,8 @@ export interface Meshes {
 
 /** Where each surface lies in the map: what a view needs to apply a bake of these meshes. */
 export interface Atlas {
+  /** The map's side in texels. */
+  readonly side: number;
   /** Each receiver's geometry in its own space, with `uv1` into the map, in `receivers`' order:
    * it may hold more corners than the receiver's own, split along its charts. */
   readonly receivers: readonly BufferGeometry[];
@@ -60,11 +62,20 @@ export interface Atlas {
   readonly places: readonly Matrix4[];
 }
 
+/** How a map is laid: its side, and how far its ground reaches past the meshes, in metres. */
+export interface Laying {
+  readonly side: number;
+  readonly margin: number;
+}
+
+/** A scene's: 1024², its ground past the meshes by the bake's reach. */
+const SCENE: Laying = { side: SIDE, margin: REACH };
+
 /** Lays the map out over `meshes` and the ground under them, three's own unwrap at its lightmap
  * setting. Throws where the charts do not fit. Reads the meshes, changes none. */
-export function atlas({ receivers, occluders }: Meshes): Atlas {
+export function atlas({ receivers, occluders }: Meshes, { side, margin }: Laying = SCENE): Atlas {
   const darkening = trianglesOf([...receivers, ...occluders]);
-  const ground = groundOf(darkening);
+  const ground = groundOf(darkening, margin);
   const laid = new Group();
 
   const copies = [...receivers, ground].map((mesh) => {
@@ -77,7 +88,7 @@ export function atlas({ receivers, occluders }: Meshes): Atlas {
     return copy;
   });
 
-  if (unwrapUVs(laid, { attribute: "uv1", resolution: SIDE, padding: PADDING }) === null)
+  if (unwrapUVs(laid, { attribute: "uv1", resolution: side, padding: PADDING }) === null)
     throw new Error("The occlusion bake's charts do not fit its map.");
 
   const places = copies.map(({ matrix }) => matrix.clone());
@@ -87,19 +98,19 @@ export function atlas({ receivers, occluders }: Meshes): Atlas {
 
   ground.geometry.dispose();
 
-  return { receivers: geometries, ground: flat, triangles, places };
+  return { side, receivers: geometries, ground: flat, triangles, places };
 }
 
-/** A plane at height 0 under `triangles`, past their footprint by the bake's reach on each side:
- * from the corners themselves, never a bounding box three.js may have kept from before. */
-function groundOf(triangles: Float32Array): Mesh {
+/** A plane at height 0 under `triangles`, past their footprint by `margin` on each side: from the
+ * corners themselves, never a bounding box three.js may have kept from before. */
+function groundOf(triangles: Float32Array, margin: number): Mesh {
   const box = new Box3().setFromArray(triangles);
 
   const size = box.getSize(new Vector3());
   const centre = box.getCenter(new Vector3());
 
   return new Mesh(
-    new PlaneGeometry(size.x + 2 * REACH, size.z + 2 * REACH)
+    new PlaneGeometry(size.x + 2 * margin, size.z + 2 * margin)
       .rotateX(-Math.PI / 2)
       .translate(centre.x, 0, centre.z),
   );
@@ -150,16 +161,16 @@ export async function bake(renderer: WebGLRenderer, laid: Atlas): Promise<Uint8A
     place: laid.places[i] ?? new Matrix4(),
   }));
 
-  const trace = tracer(surfaces, laid.triangles, { rays: RAYS, passes: PASSES, side: SIDE });
+  const trace = tracer(surfaces, laid.triangles, { rays: RAYS, passes: PASSES, side: laid.side });
 
-  const summed = new WebGLRenderTarget(SIDE, SIDE, {
+  const summed = new WebGLRenderTarget(laid.side, laid.side, {
     type: HalfFloatType,
     minFilter: NearestFilter,
     magFilter: NearestFilter,
     depthBuffer: false,
   });
 
-  const resolved = new WebGLRenderTarget(SIDE, SIDE, { depthBuffer: false });
+  const resolved = new WebGLRenderTarget(laid.side, laid.side, { depthBuffer: false });
 
   try {
     into(renderer, summed, () => {
@@ -187,7 +198,7 @@ export async function bake(renderer: WebGLRenderer, laid: Atlas): Promise<Uint8A
       resolve(renderer, summed);
     });
 
-    return await read(renderer, resolved);
+    return await read(renderer, resolved, laid.side);
   } finally {
     trace.dispose();
     summed.dispose();
@@ -196,10 +207,14 @@ export async function bake(renderer: WebGLRenderer, laid: Atlas): Promise<Uint8A
 }
 
 /** The resolved map's red channel, read back without blocking the page. */
-async function read(renderer: WebGLRenderer, resolved: WebGLRenderTarget): Promise<Uint8Array> {
-  const rgba = new Uint8Array(SIDE * SIDE * 4);
+async function read(
+  renderer: WebGLRenderer,
+  resolved: WebGLRenderTarget,
+  side: number,
+): Promise<Uint8Array> {
+  const rgba = new Uint8Array(side * side * 4);
 
-  await renderer.readRenderTargetPixelsAsync(resolved, 0, 0, SIDE, SIDE, rgba);
+  await renderer.readRenderTargetPixelsAsync(resolved, 0, 0, side, side, rgba);
 
-  return Uint8Array.from({ length: SIDE * SIDE }, (_, i) => rgba[i * 4] ?? 0);
+  return Uint8Array.from({ length: side * side }, (_, i) => rgba[i * 4] ?? 0);
 }
