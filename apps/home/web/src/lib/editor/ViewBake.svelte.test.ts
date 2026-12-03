@@ -37,9 +37,9 @@ function shown(): Renderer {
 
 /** The bake of what `renderer` draws, as stored: under its own atlas's fingerprint or `told`. */
 async function stored(renderer: Renderer, told?: string): Promise<ArrayBuffer> {
-  const { map, fingerprint } = await baked(renderer);
+  const result = await baked(renderer);
 
-  return (await encoded(map, told ?? fingerprint)).slice().buffer;
+  return (await encoded({ ...result, fingerprint: told ?? result.fingerprint })).slice().buffer;
 }
 
 /** Whether the studio draws live occlusion now. */
@@ -112,6 +112,24 @@ test("bytes that are no bake are not drawn", async () => {
   const bytes = new TextEncoder().encode("no bake").buffer;
 
   expect(await new ShownBake(shown()).show(bytes)).toBe(false);
+});
+
+test("an old 1024² bake is refused and the view draws live occlusion", async () => {
+  const renderer = shown();
+
+  const old = (
+    await encoded({ map: new Uint8Array(1024 * 1024).fill(200), fingerprint: "ab".repeat(32) })
+  ).slice().buffer;
+
+  quality.choice = "high";
+  flushSync();
+
+  expect(await new ShownBake(renderer).show(old)).toBe(false);
+  flushSync();
+
+  expect(occluded(renderer)).toBe(true);
+
+  for (const material of materials(renderer)) expect(material).toHaveProperty("aoMap", null);
 });
 
 test("a bake taken away gives live occlusion back", async () => {

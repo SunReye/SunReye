@@ -32,7 +32,7 @@ export interface CarBaked {
 
 /** The bake `png` holds for `model`; none where it is no bake of a body or of another atlas. */
 export async function carBaked(model: Object3D, png: ArrayBuffer): Promise<CarBaked | undefined> {
-  const stored = await decoded(png, CAR.side);
+  const stored = await decoded(png, CAR);
 
   if (stored === undefined) return undefined;
 

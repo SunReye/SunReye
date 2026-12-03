@@ -28,7 +28,7 @@ function body(): Group {
 async function halfOpen(): Promise<ArrayBuffer> {
   const map = new Uint8Array(512 * 512).fill(128);
 
-  return (await encoded(map, await fingerprint(layCar(body())))).slice().buffer;
+  return (await encoded({ map, fingerprint: await fingerprint(layCar(body())) })).slice().buffer;
 }
 
 const place = (ground: [number, number], device: number): Operation => ({
@@ -69,7 +69,7 @@ test("a car at the house's foot reads darker than one in the open, parked before
   const kept = await baked(renderer);
   const bake = new ShownBake(renderer);
 
-  await bake.show((await encoded(kept.map, kept.fingerprint)).slice().buffer);
+  await bake.show((await encoded(kept)).slice().buffer);
 
   expect(patches()).toHaveLength(1);
 
