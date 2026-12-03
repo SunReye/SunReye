@@ -24,7 +24,5 @@
   {m.editor_aerial()}
 </Button>
 {#if aerial.shown}
-  <div class="flex min-h-11 items-center px-1">
-    <EditorAerialOpacity {aerial} />
-  </div>
+  <EditorAerialOpacity {aerial} labelled />
 {/if}

@@ -146,6 +146,9 @@ test("the aerial toggle is in the drawer, and brings the image and puts it away"
   await expect
     .element(drawer().getByRole("slider", { name: "Deckkraft" }))
     .toHaveAttribute("aria-valuenow", "100");
+  // Its row says what it is and its value beside the slider.
+  await expect.element(drawer().getByText("Deckkraft", { exact: true })).toBeVisible();
+  await expect.element(drawer().getByText("100 %", { exact: true })).toBeVisible();
 
   await userEvent.click(toggle);
 

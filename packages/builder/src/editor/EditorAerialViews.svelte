@@ -23,7 +23,5 @@
   <ImageIcon />
 </Button>
 {#if aerial.shown}
-  <div class="flex h-9 w-28 items-center px-2">
-    <EditorAerialOpacity {aerial} />
-  </div>
+  <EditorAerialOpacity {aerial} />
 {/if}
