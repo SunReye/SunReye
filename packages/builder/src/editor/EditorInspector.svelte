@@ -7,12 +7,13 @@
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
-  import DrillHeader from "../components/drill-in/drill-header.svelte";
   import DrillPush from "../components/drill-in/drill-push.svelte";
   import type { Action, Entry, View } from "./editor.ts";
   import EditorPage from "./EditorPage.svelte";
+  import EditorPageHead from "./EditorPageHead.svelte";
   import EditorSheet from "./EditorSheet.svelte";
-  import { titlesOf, type Titles } from "./row-words.ts";
+  import type { Kinded } from "./page-head.ts";
+  import type { Count } from "./row-groups.ts";
   import { lendErtragNote } from "./ertrag-note.ts";
   import { lendSunPath, type LentSun } from "./sun-lend.ts";
 
@@ -27,6 +28,8 @@
     onact,
     onenter,
     onselect,
+    onhover,
+    onmenu,
   }: {
     view: View;
     /** Why the host has no year's run yet, in its words: the Ertrag level shows it. */
@@ -43,58 +46,93 @@
     onenter: (entry: Entry) => void;
     /** A row of a level's list was clicked. */
     onselect: (id: Id) => void;
+    /** The pointer is over a row's object, or off it. */
+    onhover: (id: Id | undefined) => void;
+    /** The page's "⋯" was pressed: the menu opens at this point of the canvases' frame. */
+    onmenu: (at: [number, number]) => void;
   } = $props();
 
   lendErtragNote(() => note);
 
   lendSunPath(() => ({ sun, horizon }));
 
-  /** The page `view` shows: the selection's, else its level's list. */
-  const keyOf = (shown: View): string =>
+  /** The page `view` shows without a kind open: the selection's, else its level's list. */
+  const baseOf = (shown: View): string =>
     shown.inspected.length > 0
       ? `object:${shown.selection.join(",")}`
       : `level:${shown.level ?? "none"}`;
 
-  const key = $derived(keyOf(view));
+  /** A kind of what stands on a building, open over the page it was opened from. */
+  let opened = $state<{ readonly kinded: Kinded; readonly from: string }>();
 
-  /** How deep the page is: a level's list, the selection under it. */
-  const depthOf = (shown: View): number => (shown.inspected.length > 0 ? 1 : 0);
+  // A selection or a level that changed closes it, from the canvas as from a row.
+  $effect.pre(() => {
+    if (opened !== undefined && opened.from !== baseOf(view)) opened = undefined;
+  });
 
-  const up = $derived(view.inspected.length > 0 ? `level:${view.level ?? "none"}` : null);
+  const kinded = $derived(opened?.kinded);
+
+  const keyOf = (shown: View, within: Kinded | undefined): string =>
+    within === undefined
+      ? baseOf(shown)
+      : `kind:${within.building}:${within.name}:${baseOf(shown)}`;
+
+  const key = $derived(keyOf(view, kinded));
+
+  /** How deep the page is: a level's list, the selection or a kind under it, a kind under that. */
+  const depthOf = (shown: View, within: Kinded | undefined): number =>
+    Number(shown.inspected.length > 0) + Number(within !== undefined);
+
+  const up = $derived(depthOf(view, kinded) === 0 ? null : upOf(view, kinded));
+
+  function upOf(shown: View, within: Kinded | undefined): string {
+    if (within !== undefined) return baseOf(shown);
+
+    return `level:${shown.level ?? "none"}`;
+  }
 
   // The view each page last showed: one sliding away stays as it was, as the selection it shows
   // is already gone from the view when Back drills out.
-  const seen = new Map<string, { readonly view: View; readonly titles: Titles }>();
+  const seen = new Map<string, { readonly view: View; readonly kinded: Kinded | undefined }>();
 
-  /** The page in place, with its titles. */
-  const current = $derived({ view, titles: titlesOf(view) });
+  /** The page in place. */
+  const current = $derived({ view, kinded });
 
   $effect.pre(() => {
     seen.set(key, current);
   });
+
+  function back(): void {
+    if (opened === undefined) onact("back");
+    else opened = undefined;
+  }
+
+  function drill({ building, name }: Count): void {
+    opened = { kinded: { building, name }, from: baseOf(view) };
+  }
 </script>
 
 <EditorSheet {sheeted} {open} {onopen}>
   <DrillPush
     at={key}
-    depth={depthOf(view)}
+    depth={depthOf(view, kinded)}
     {up}
-    onback={() => {
-      onact("back");
-    }}
+    onback={back}
     class="min-h-0 flex-1 grid-rows-[minmax(0,1fr)]"
   >
     {#snippet children(shown)}
-      {@const { view: at, titles } = shown === key ? current : (seen.get(shown) ?? current)}
-      {@const { title, back } = titles}
-      <DrillHeader
-        {back}
-        {title}
-        onback={() => {
-          onact("back");
-        }}
+      {@const at = shown === key ? current : (seen.get(shown) ?? current)}
+      <EditorPageHead view={at.view} kinded={at.kinded} onback={back} {onact} {onmenu} />
+      <EditorPage
+        view={at.view}
+        kinded={at.kinded}
+        current={shown === key}
+        {onact}
+        {onenter}
+        {onselect}
+        {onhover}
+        ondrill={drill}
       />
-      <EditorPage view={at} current={shown === key} {onact} {onenter} {onselect} />
     {/snippet}
   </DrillPush>
 </EditorSheet>

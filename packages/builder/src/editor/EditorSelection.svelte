@@ -11,15 +11,22 @@
   import EditorModules from "./EditorModules.svelte";
   import EditorDevice from "./EditorDevice.svelte";
   import EditorEquipmentPage from "./EditorEquipmentPage.svelte";
+  import EditorStands from "./EditorStands.svelte";
+  import type { Id } from "@sunreye/scene";
+  import type { Count } from "./row-groups.ts";
 
   let {
     view,
     onact,
     onenter,
+    ondrill,
+    onhover,
   }: {
     view: View;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
+    ondrill: (count: Count) => void;
+    onhover: (id: Id | undefined) => void;
   } = $props();
 
   const one = $derived(view.inspected.length === 1 ? view.inspected[0] : undefined);
@@ -40,6 +47,7 @@
   refused={view.refused}
   {onenter}
 />
+<EditorStands {view} {onact} {ondrill} {onhover} />
 {#if equipment !== undefined}
   {#if device !== undefined}
     <EditorEquipmentPage {device} plant={view.plant} {onact} />

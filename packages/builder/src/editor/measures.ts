@@ -6,6 +6,7 @@ import type { Engine, Id, Operation, Reading } from "@sunreye/scene";
 import { isOnGround, type Picked } from "./filter.ts";
 import type { Sizer } from "./gizmo.ts";
 import { settingOf } from "./entries.ts";
+import { sharedPitch } from "./facts.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 import { groundMiddle, isGround } from "./ground-handles.ts";
@@ -19,6 +20,8 @@ export interface Measured {
   readonly length?: number;
   /** How far it reaches behind its most southerly wall-line edge. */
   readonly width?: number;
+  /** The pitch its roof faces share; "mixed" where they differ. */
+  readonly pitch?: number | "mixed";
   /** The middle of its points' extent, east and south of the scene's origin: where Move's gizmo
    * stands, but for overhangs. */
   readonly east: number;
@@ -99,10 +102,14 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
   const reading = one.kind === "building" ? stood.all : stood.parts.get(one.id);
   const centre = reading && middleOf(reading);
 
-  if (centre === undefined) return undefined;
+  if (reading === undefined || centre === undefined) return undefined;
 
   const handles = sizers(stood);
   const [length, width] = [sideAlong(handles, 0), sideAlong(handles, 2)];
+
+  const pitch = sharedPitch(
+    [...reading.derived.values()].flatMap((v) => (v.kind === "face" ? [v.pitch] : [])),
+  );
 
   return {
     building: stood.building,
@@ -112,10 +119,23 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
       id: one.id,
       ...(length && { length: length.length }),
       ...(width && { width: width.length }),
+      ...(pitch !== undefined && { pitch }),
       east: centre[0],
       south: centre[1],
     },
   };
+}
+
+/** A building's length and width as the inspector shows them: none where it has none. */
+export function footprintOf(
+  engine: Pick<Engine, "read">,
+  building: Id,
+): readonly [number, number] | undefined {
+  const stood = stoodOn(engine, building, building);
+  const measured = stood && measuredOn(stood, { id: building, kind: "building" });
+  const { length, width } = measured?.measured ?? {};
+
+  return length === undefined || width === undefined ? undefined : [length, width];
 }
 
 function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {

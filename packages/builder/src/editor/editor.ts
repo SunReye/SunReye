@@ -40,7 +40,8 @@ export class Editor {
   readonly #parts: Workings;
   readonly #published: Published;
   readonly #pointing: Pointing;
-  readonly #results: Following["results"];
+  /** The page's results, where the host runs them: it hands them their run and ends them. */
+  readonly results: Following["results"];
   #mode: View["mode"] = "select";
   #modes: View["modes"];
   #chosen: ChosenMode = MODES.select();
@@ -50,7 +51,7 @@ export class Editor {
   constructor(opening: Readonly<Opening>) {
     const followed = following(opening);
 
-    this.#results = followed.results;
+    this.results = followed.results;
     this.#parts = assembled(followed.opening, {
       results: followed.results,
       mode: () => this.#mode,
@@ -75,7 +76,7 @@ export class Editor {
     this.#modes = builtOf(this.#parts.picks.filter);
     this.#pointing = new Pointing(this.#parts, (name) => this.#desk(name));
     this.#published = new Published(this.#made());
-    this.#results?.listen(() => {
+    this.results?.listen(() => {
       this.#publish();
     });
   }
@@ -87,11 +88,6 @@ export class Editor {
   /** Tells `listener` each new view state; the answer stops it. */
   subscribe(listener: (view: View) => void): () => void {
     return this.#published.subscribe(listener);
-  }
-
-  /** The page's results, where the host runs them: it hands them their run and ends them. */
-  get results(): Handle | undefined {
-    return this.#results;
   }
 
   /** The time slider (ADR 35): a day and a time picked, Tag or Jahr played, or the play stopped. */
@@ -177,7 +173,7 @@ export class Editor {
     // During a drag every action is refused, and none is the browser's.
     if (this.#parts.drag.running) return true;
 
-    if (!this.#offers(asked)) return false;
+    if (!offered(asked, this.#modes, this.#parts)) return false;
 
     this.act(asked);
 
@@ -194,7 +190,7 @@ export class Editor {
 
     if (menu !== undefined) this.#parts.surfaces.toOwner(action);
 
-    if (this.#parts.drag.running || !this.#offers(action)) return;
+    if (this.#parts.drag.running || !offered(action, this.#modes, this.#parts)) return;
 
     this.#parts.time.stop();
     this.#parts.picks.close();
@@ -219,16 +215,21 @@ export class Editor {
 
   /** A row of the inspector's list clicked: its object selected as a click on it would. */
   select(id: View["selection"][number]): void {
-    if (this.#parts.drag.running) return;
+    this.#pointing.select(id, () => {
+      this.#wire();
+    });
+    this.#publish();
+  }
 
-    const { surfaces, time } = this.#parts;
+  /** A pointer over a list row, or off it: its object is outlined faintly. */
+  over(id?: View["selection"][number]): void {
+    this.#parts.surfaces.listing.over(id);
+    this.#publish();
+  }
 
-    time.stop();
-
-    // A string's row picks it, and enters Wire where the filter offers it.
-    if (surfaces.listing.stringing.pick(id)) this.#wire();
-    else surfaces.listing.select(id);
-
+  /** Opens the menu of the selection at `at`, as its right click would, but on no spot. */
+  menu(at: Parameters<Pointing["menuAt"]>[0]): void {
+    this.#pointing.menuAt(at);
     this.#publish();
   }
 
@@ -255,11 +256,6 @@ export class Editor {
     if (this.#mode !== "wire") this.#choose("wire");
 
     if (action !== undefined) this.#chosen.act?.(action, this.#desk(this.#parts.views.first));
-  }
-
-  /** Whether `action` is offered here: by the cameras, the surfaces or the filter's modes. */
-  #offers(action: Action): boolean {
-    return offered(action, this.#modes, this.#parts);
   }
 
   #desk(name: string): Desk {
@@ -290,7 +286,7 @@ export class Editor {
   }
 
   #made(): Parts {
-    return partsOf(this.#parts, this.#pointing.shown, this.#results?.state);
+    return partsOf(this.#parts, this.#pointing.shown, this.results?.state);
   }
 
   /** Publishes the view state where a part of it changed. */

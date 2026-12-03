@@ -248,6 +248,9 @@
     editor?.select(id);
   }
 
+  const over = (id?: number) => editor?.over(id);
+  const menuAt = (at: [number, number]) => editor?.menu(at);
+
   /** Values typed into the value box, one for each field. */
   function type(values: readonly number[]) {
     editor?.type(values);
@@ -312,7 +315,7 @@
 />
 
 <!-- Clipped: a sheet's rest must not show behind the shell's bottom bar (`--bar-clear`). -->
-<div class={["relative flex overflow-clip", BUILDER_SIZE]}>
+<div class={["relative flex overflow-clip", BUILDER_SIZE]} data-editor-root>
   <div
     class={["relative grid h-full min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
     {@attach mount}
@@ -372,6 +375,8 @@
       onact={act}
       onenter={enter}
       onselect={select}
+      onhover={over}
+      onmenu={menuAt}
     />
   {/if}
 </div>

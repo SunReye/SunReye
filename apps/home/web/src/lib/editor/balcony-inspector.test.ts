@@ -24,14 +24,13 @@ test("in Select the Buildings level lists a building's balconies after its openi
 
   editor.act("level.buildings");
 
-  expect(editor.view.listed.slice(2)).toEqual([
+  const stood = editor.view.listed.filter(({ kind }) => kind === "opening" || kind === "balcony");
+
+  expect(stood).toMatchObject([
     { id: 14, kind: "opening", name: "window", number: 1, depth: 1, pickable: true },
     { id: 13, kind: "balcony", name: "balcony", number: 1, depth: 1, pickable: true },
   ]);
-  expect(editor.view.listed.slice(2).map((row) => rowWords(row))).toEqual([
-    "Fenster 1",
-    "Balkon 1",
-  ]);
+  expect(stood.map((row) => rowWords(row))).toEqual(["Fenster 1", "Balkon 1"]);
 
   editor.select(13);
 

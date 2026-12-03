@@ -2,7 +2,9 @@
 // first; what they leave goes to the mode, the right button and a long press open the menu, a
 // double click enters Edit shape. The press's meanings are `presses.ts`'.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's parts, driven in place. */
-import type { Item } from "./menu.ts";
+import type { Id } from "@sunreye/scene";
+import { itemsFor, shownIn, type Item } from "./menu.ts";
+import type { Pixel } from "./camera.ts";
 import { ENTERING } from "./modes.ts";
 import type { Desk, Pointed, PointerInput } from "./mode.ts";
 import type { Toggle } from "./keys.ts";
@@ -101,6 +103,31 @@ export class Pointing {
     this.#presses.watch(pointed, drag.running);
 
     if (this.#presses.doubled(pointed, drag.running) && ENTERING.includes(mode())) enter(canvas);
+  }
+
+  /** Selects the object of list row `id`: a string's, and `wire` enters Wire; none in a drag. */
+  select(id: Id, wire: () => void): void {
+    const { drag, time, surfaces } = this.#reach;
+
+    if (drag.running) return;
+
+    time.stop();
+
+    if (surfaces.listing.stringing.pick(id)) wire();
+    else surfaces.listing.select(id);
+  }
+
+  /** The selection's menu at `at`: what a right click on it offers but where it needs a spot. */
+  menuAt(at: Pixel): void {
+    const { picks, modes, views } = this.#reach;
+    const { filter, picked, known } = picks;
+
+    const all = [
+      ...itemsFor(picked, modes(), filter.pickable, known.partless),
+      ...views.roofable(views.first, picked),
+    ];
+
+    picks.open(at, shownIn(filter, all, picks.sheeted()), true);
   }
 
   /** The right button let go where it was pressed opens the menu. */

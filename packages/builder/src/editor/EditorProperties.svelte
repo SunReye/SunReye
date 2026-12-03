@@ -14,7 +14,6 @@
   import EditorCovering from "./EditorCovering.svelte";
   import EditorLight from "./EditorLight.svelte";
   import EditorOnGround from "./EditorOnGround.svelte";
-  import EditorName from "./EditorName.svelte";
   import { coloured, covered, marked, ROOF_SWATCHES, WALL_SWATCHES } from "./properties.ts";
 
   let { one, onenter }: { one: Inspected; onenter: (entry: Entry) => void } = $props();
@@ -33,9 +32,6 @@
   </label>
 {/snippet}
 
-{#if one.building !== undefined}
-  <EditorName building={one.building} name={one.name} {onenter} />
-{/if}
 {#if values?.kind === "part"}
   <EditorColours
     title={m.editor_property_roof_colour()}

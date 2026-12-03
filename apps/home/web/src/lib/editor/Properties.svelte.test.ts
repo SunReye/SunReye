@@ -74,19 +74,19 @@ afterEach(() => {
 test("a building's name typed is listed in its place, and saved", async () => {
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(page.getByRole("button", { name: "Gebäude 1" }));
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }));
   await userEvent.fill(page.getByRole("textbox", { name: "Name", exact: true }), "Garage");
   await userEvent.keyboard("{Tab}");
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "Garage" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Garage/u })).toBeVisible();
   expect(await lastSaved()).toContain('"name":"Garage"');
 });
 
 test("a part's roof colour from a swatch and its open mark from a tick are saved", async () => {
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }));
   await userEvent.click(page.getByRole("radio", { name: "Anthrazit" }));
   await userEvent.click(page.getByRole("checkbox"));
 
@@ -111,7 +111,7 @@ test("a roof face's covering from its toggles is saved", async () => {
 test("a custom roof colour is typed as #rrggbb, and another format is refused and said why", async () => {
   await opened();
   await chooseLevel("Gebäude");
-  await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }));
 
   const own = page.getByRole("textbox", { name: "Dachfarbe: Eigene Farbe" });
 

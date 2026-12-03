@@ -71,21 +71,26 @@ afterEach(() => {
   localStorage.clear();
 });
 
-test("the Buildings level lists the house and its part; a row picked drills to it", async () => {
+test("the Buildings level lists the house with its size, and a row picked drills to its page", async () => {
   await opened(documentOf(HOUSE));
   await chooseLevel("Gebäude");
 
-  await expect.element(page.getByRole("button", { name: "Gebäude 1" })).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
+  await expect.element(page.getByRole("button", { name: /^Haus 10,00 × 8,00 m/u })).toBeVisible();
+  // What stands on it is listed by kind, with counts.
+  await expect.element(page.getByRole("button", { name: /^Dachflächen 2/u })).toBeVisible();
 
-  await expect.element(page.getByRole("heading", { name: "Baukörper 1" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }).first());
+
+  await expect.element(page.getByRole("heading", { name: "Haus" })).toBeVisible();
   await expect.element(field("Länge")).toHaveValue("10,00");
   await expect.element(field("Breite")).toHaveValue("8,00");
+  await expect.element(field("Dachneigung")).not.toBeInTheDocument();
+  await expect.element(page.getByText("Dachneigung")).toBeVisible();
 
   // Back to the level, named on its button.
-  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "Baukörper 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Haus\b/u }).first()).toBeVisible();
 });
 
 test("a click on the house in the canvas drills the level to its part", async () => {
@@ -98,13 +103,13 @@ test("a click on the house in the canvas drills the level to its part", async ()
 
   await press("mouse", [[canvas.left + x, canvas.top + y]]);
 
-  await expect.element(page.getByRole("heading", { name: "Baukörper 1" })).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Haus" })).toBeVisible();
 });
 
 test("a length, a position, a turn and an eave height typed are each taken", async () => {
   await opened(documentOf(HOUSE));
   await chooseLevel("Gebäude");
-  await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }));
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }).first());
 
   await typed("Länge", "12,5");
 
@@ -117,11 +122,16 @@ test("a length, a position, a turn and an eave height typed are each taken", asy
 
   await expect.element(field("Ost")).toHaveValue("3,00");
 
-  await typed("Drehen um", "90");
+  await userEvent.fill(field("Drehen um"), "90");
+  await userEvent.keyboard("{Enter}");
 
-  // A turn is no value of its own: the field shows 0 again, and the house runs north–south.
-  await expect.element(field("Drehen um")).toHaveValue("0,0");
+  // A turn is no value of its own: the field empties, and the house runs north–south.
+  await expect.element(field("Drehen um")).toHaveValue("");
   await expect.element(field("Breite")).toHaveValue("12,50");
+
+  await userEvent.click(page.getByRole("button", { name: "90° nach links drehen" }));
+
+  await expect.element(field("Länge")).toHaveValue("12,50");
 
   await typed("Traufhöhe", "4");
 
@@ -150,12 +160,42 @@ test("a length the engine refuses changes nothing and the inspector says why", a
     ),
   );
   await chooseLevel("Gebäude");
-  // Each building's part is its first: house A's comes first.
-  await userEvent.click(page.getByRole("button", { name: "Baukörper 1" }).first());
+  // House A's row comes first.
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }).first());
   await typed("Länge", "5");
 
   await expect
     .element(page.getByRole("alert").getByText("Das Gebäude würde ein anderes berühren."))
     .toBeVisible();
   await expect.element(field("Länge")).toHaveValue("4,00");
+});
+
+/** A window on the house's south wall, edge 8 of the placed roof. */
+const WINDOW: Operation = {
+  op: "add",
+  object: { kind: "opening", opening: "window" },
+  place: { part: 2, edge: 8, offset: 4.4 },
+};
+
+test("what stands on a building opens as a list of its own: the openings by wall, a row picked drills to its page", async () => {
+  await opened(documentOf(HOUSE, WINDOW));
+  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: /^Fenster und Türen 1/u }));
+
+  await expect.element(page.getByRole("heading", { name: "Fenster und Türen" })).toBeVisible();
+  await expect.element(page.getByText("Südwand · 10,00 m")).toBeVisible();
+
+  await userEvent.click(page.getByRole("button", { name: /^Fenster 1 1,20 × 1,40 m/u }));
+
+  await expect.element(page.getByRole("heading", { name: "Fenster 1" })).toBeVisible();
+  await expect.element(field("Breite")).toHaveValue("1,20");
+});
+
+test("a page's ⋯ opens the object's menu, and its ＋ adds what stands on it", async () => {
+  await opened(documentOf(HOUSE));
+  await chooseLevel("Gebäude");
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }).first());
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+
+  await expect.element(page.getByRole("menuitem", { name: /^Löschen/u })).toBeVisible();
 });

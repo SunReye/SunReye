@@ -83,7 +83,7 @@ test("a tap in Lay row on the roof face picked lays a module, and its field is l
 
   await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "Modulfeld 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Modulfeld 1/u })).toBeVisible();
 });
 
 test("a roof face picked at the Modules level is filled and cleared from the inspector", async () => {

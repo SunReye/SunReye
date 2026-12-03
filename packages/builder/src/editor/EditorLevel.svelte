@@ -5,7 +5,6 @@
   object (#977).
 -->
 <script lang="ts">
-  import type { Id } from "@sunreye/scene";
   import type { Action, Entry, View } from "./editor.ts";
   import EditorList from "./EditorList.svelte";
   import EditorStrings from "./EditorStrings.svelte";
@@ -14,6 +13,7 @@
   import EditorErtrag from "./EditorErtrag.svelte";
   import EditorTypes from "./EditorTypes.svelte";
   import { m } from "../paraglide/messages.js";
+  import type { Count } from "./row-groups.ts";
   import { MICRO_INVERTER_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
 
   let {
@@ -21,11 +21,15 @@
     onact,
     onenter,
     onselect,
+    onhover,
+    ondrill,
   }: {
     view: View;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
-    onselect: (id: Id) => void;
+    onselect: (id: View["selection"][number]) => void;
+    onhover: (id?: View["selection"][number]) => void;
+    ondrill: (count: Count) => void;
   } = $props();
 
   /** The level's rows but the module types, which show apart. */
@@ -38,7 +42,11 @@
 {:else}
   <EditorList
     {rows}
+    counted={view.level === "buildings"}
+    selection={view.selection}
     {onselect}
+    {onhover}
+    {ondrill}
     onremove={(id) => {
       onselect(id);
       onact("delete");

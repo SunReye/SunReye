@@ -24,7 +24,7 @@
     title: string;
     onback?: (() => void) | undefined;
     /** A line under the title, such as how far setup has come. */
-    sub?: string;
+    sub?: string | undefined;
     action?: Snippet;
     heading?: "h2" | "h3";
     class?: string;

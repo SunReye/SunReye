@@ -179,3 +179,15 @@ export function middleOf(element: Element): [number, number] {
 
   return [left + width / 2, top + height / 2];
 }
+
+/** Adds `name` from the open page's or list's "＋" menu. */
+export async function plusAdd(name: string): Promise<void> {
+  await userEvent.click(page.getByRole("button", { name: "Hier hinzufügen", exact: true }).first());
+  await userEvent.click(page.getByRole("menuitem", { name, exact: true }));
+}
+
+/** Picks the house from the Buildings list, and adds `name` from its page's "＋". */
+export async function addOnHouse(name: string): Promise<void> {
+  await userEvent.click(page.getByRole("button", { name: /^Haus\b/u }).first());
+  await plusAdd(name);
+}

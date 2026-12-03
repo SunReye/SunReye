@@ -11,7 +11,7 @@ import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop, plusAdd } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -71,7 +71,7 @@ test("an empty scene offers the templates; one placed shows the dot and Save kee
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
   // Selected: the inspector shows its building.
-  await expect.element(page.getByRole("heading", { name: "Gebäude 1" })).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Haus" })).toBeVisible();
 
   await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
@@ -112,7 +112,7 @@ test("the Buildings level adds a ready roof", async () => {
 
   await opened(store);
   await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
-  await userEvent.click(page.getByRole("button", { name: "Walmdach" }));
+  await plusAdd("Walmdach");
 
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
@@ -141,7 +141,7 @@ test("Save is filled while a step is unsaved and reads Gespeichert after; its po
 
   await opened(store);
   await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
-  await userEvent.click(page.getByRole("button", { name: "Walmdach" }));
+  await plusAdd("Walmdach");
 
   const save = page.getByRole("button", { name: "Speichern", exact: true });
 
@@ -183,8 +183,7 @@ test("a sloped roof face picked in Modules offers the ready dormers; one chosen 
   const [x, y] = pixelOf(OPENING, canvas, onSouth) ?? [0, 0];
 
   await press("mouse", [[canvas.left + x, canvas.top + y]]);
-  await expect.element(page.getByRole("region", { name: "Gaube hinzufügen" })).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Satteldachgaube setzen" }));
+  await plusAdd("Satteldachgaube");
 
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))

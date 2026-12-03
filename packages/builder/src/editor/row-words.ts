@@ -2,10 +2,13 @@
 import type { EquipmentKind, ObstacleKind, OpeningKind } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 import type { View } from "./editor.ts";
+import type { Fact, Wall } from "./facts.ts";
 import { EQUIPMENT_KINDS, type Kind } from "./filter.ts";
 import { titleOf } from "./level-words.ts";
 import type { Row, RowName } from "./listing.ts";
+import { shownNumber } from "./numbers.ts";
 import type { Inspected } from "./picking.ts";
+import type { Counted } from "./row-groups.ts";
 
 const ROWS = {
   building: m.editor_row_building,
@@ -59,9 +62,9 @@ const OBSTACLE_WORDS = {
   hedge: m.editor_obstacle_hedge,
 } satisfies Record<ObstacleKind, () => string>;
 
-/** What a row calls its object: its name, else its kind and number. */
+/** What a row calls its object: its name, else its kind and number; the first building is "Haus". */
 export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
-  label ?? ROWS[name]({ number });
+  label ?? (name === "building" && number === 1 ? m.editor_row_house() : ROWS[name]({ number }));
 
 /** The openings by their names: in the add list, and over one's numbers. */
 export const OPENING_WORDS = {
@@ -120,7 +123,7 @@ export function objectTitle(inspected: readonly Inspected[], listed: readonly Ro
   if (one === undefined || more.length > 0)
     return m.editor_selected_count({ count: inspected.length });
 
-  const row = listed.find(({ id }) => id === one.id);
+  const row = listed.find(({ id, part }) => id === one.id || part === one.id);
 
   if (row !== undefined) return rowWords(row);
 
@@ -138,3 +141,31 @@ export function objectWords({ kind, values }: Pick<Inspected, "kind" | "values">
 
   return values?.kind === "opening" ? OPENING_WORDS[values.opening]() : kindWords(kind);
 }
+
+/** A row's one fact, in its words: a size in metres, or a count. */
+export const factWords = (fact: Fact): string =>
+  "size" in fact
+    ? m.editor_menu_facts_size({
+        width: shownNumber(fact.size[0], 2),
+        height: shownNumber(fact.size[1], 2),
+      })
+    : String(fact.count);
+
+const WALLS = {
+  north: m.editor_wall_north,
+  east: m.editor_wall_east,
+  south: m.editor_wall_south,
+  west: m.editor_wall_west,
+} satisfies Record<Wall["direction"], (inputs: Readonly<{ length: string }>) => string>;
+
+/** A wall by the side it faces and its length. */
+export const wallWords = ({ direction, length }: Wall): string =>
+  WALLS[direction]({ length: shownNumber(length, 2) });
+
+/** What stands on a building, by kind. */
+export const COUNTED_WORDS = {
+  face: m.editor_kind_roofs,
+  dormer: m.editor_kind_dormers,
+  opening: m.editor_kind_openings,
+  balcony: m.editor_kind_balconies,
+} satisfies Record<Counted, () => string>;

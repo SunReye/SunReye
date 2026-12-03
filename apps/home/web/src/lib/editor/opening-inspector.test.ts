@@ -30,16 +30,15 @@ test("in Select the Buildings level lists a building's openings after its parts,
 
   editor.act("level.buildings");
 
-  expect(editor.view.listed.slice(2)).toEqual([
+  const openings = editor.view.listed.filter(({ kind }) => kind === "opening");
+
+  // Numbered in the order they were added, listed by wall and along it.
+  expect(openings).toMatchObject([
+    { id: 15, kind: "opening", name: "window", number: 2, depth: 1, pickable: true },
     { id: 13, kind: "opening", name: "window", number: 1, depth: 1, pickable: true },
     { id: 14, kind: "opening", name: "frontDoor", number: 1, depth: 1, pickable: true },
-    { id: 15, kind: "opening", name: "window", number: 2, depth: 1, pickable: true },
   ]);
-  expect(editor.view.listed.slice(2).map((row) => rowWords(row))).toEqual([
-    "Fenster 1",
-    "Haustür 1",
-    "Fenster 2",
-  ]);
+  expect(openings.map((row) => rowWords(row))).toEqual(["Fenster 2", "Fenster 1", "Haustür 1"]);
 });
 
 test("in Select an opening's row clicked selects it, and the inspector is titled by its row", () => {
