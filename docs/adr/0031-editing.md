@@ -355,6 +355,7 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
   - A level chosen by hand clears the selection and keeps the camera.
 - *Hover* outlines what a click would pick, and a chip names it where it is another level's.
 - *No click moves the camera.* The roof view (ADR 32) opens on a double click on a roof face, on choosing Lay row, and on "Dachansicht" in the face's menu. Selecting a face no longer opens it.
+  - **(ruled 2026-12-03, the owner on #967, #1040)** Lay row chosen with no face selected: a press on a face selects it and opens its roof view, the press laying nothing. Recorded as built (#967's review fixes), no change.
 - *The menu* is the kit's context menu (ADR 21), opened by the editor at its own point and kept wholly inside the canvas: it flips or shifts at an edge and scrolls in itself where it is taller than the canvas.
   - *Shape.* A title, the object's list name, over one line of its facts. Then rows of an icon, a word and its key, in groups: the transforms; the object's own actions; what can be added, as submenus; Duplicate and Delete last, Delete in red. The mode in force is ticked.
   - *Submenus* go one deep: beside their row for a mouse, and on touch in the menu's place under "Zurück".
@@ -379,6 +380,7 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
   - ADR 35's drag that wired at once (2026-11-19) failed three ways, each answered here: the mode shows the drag is armed, no drag unwires, and the roof view makes the modules large enough to hit.
 - *The next step is offered.* A roof face with no module offers Fill face, and one holding modules in no string offers auto-stringing, each in a chip over the canvas and in the inspector.
   - **(as built 2026-12-03, #1027)** Where the chip stands waits for the owner (*Open*); the simplest the ADR allows is its proposal: in the row above the view bar, for the one roof face selected, on the Modules level alone, where a face takes modules, and not while Ertrag's time bar or Wire's bars stand. Fill face is offered where the filter would fill the face and it holds no module; auto-stringing where it holds modules in no string, with how many. Its press goes to its owner's level first, as a menu item's: auto-stringing takes the Strings level.
+  - **(ruled 2026-12-03, the owner on #967, #1040)** The chip stays where #1027 put it, above the view bar, as one canvas-chip bar of the view bar's height (ADR 35 *The view bar*). The *Open* point is settled.
 - *Considered and rejected:* a second click on one place that goes deeper, as a state hidden between gestures; the transforms as a row of icons at the menu's head, which leaves no room for a key or a reason; an empty string made first and filled after.
 
 **(amended 2026-12-02, the owner's second round on #967: drawing a building)** The owner could not tell how a roof is drawn: four tools disagreed, a rectangle's flat roof could never be pitched, and a gable roof from lines took a traced ridge and some sixteen inputs.
@@ -397,8 +399,8 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
 ## Open
 
 - **Reference laptop** (owner). The machine the browser's drag frame is judged on.
-- **A wiring drag over a wired module or a second module type** (#967, owner). Proposed: a wired module is passed over and the string runs on; a module of another type ends the string before it, drawn red, and the chip says so.
-- **Where the next-step chip stands** (#967, owner). Proposed: in the action bar's row above the view bar, for the selected roof face only.
+- ~~**A wiring drag over a wired module or a second module type**~~ Settled 2026-12-03 by the owner (#1040): a drag passes over wired modules and modules of another type and the string runs on; the engine refuses a second module type in one string (`mixed_module_type`), those modules left to wire, as #1023 built.
+- ~~**Where the next-step chip stands**~~ Settled 2026-12-03 by the owner (#1040): above the view bar, for the selected roof face only, as #1027 built.
 - **Undo and redo in a filter that edits nothing** (#1000). Ertrag keeps them, so a step made on another level can be taken back while its results show; whether they should do nothing there is the owner's.
 
 **(amended 2026-12-02, spec #912's grilling)** Neighbours' operations (ADR 33).
