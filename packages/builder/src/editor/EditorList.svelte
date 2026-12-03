@@ -49,9 +49,7 @@
     selection.includes(id) || (part !== undefined && selection.includes(part));
 </script>
 
-{#if rows.length === 0}
-  <p class="px-1 text-sm text-muted-foreground">{m.editor_level_empty()}</p>
-{:else}
+{#if rows.length > 0}
   <Item.Group aria-label={m.editor_level_list()} class="gap-0.5">
     {#each entries as entry (keyOf(entry))}
       {#if "counted" in entry}

@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
-  import EditorList from "./EditorList.svelte";
+  import EditorRows from "./EditorRows.svelte";
   import EditorStrings from "./EditorStrings.svelte";
   import EditorDeviceTypes from "./EditorDeviceTypes.svelte";
   import EditorEquipment from "./EditorEquipment.svelte";
@@ -32,8 +32,6 @@
     ondrill: (count: Count) => void;
   } = $props();
 
-  /** The level's rows but the module types, which show apart. */
-  const rows = $derived(view.listed.filter(({ kind }) => kind !== "moduleType"));
   const types = $derived(view.listed.filter(({ kind }) => kind === "moduleType"));
 </script>
 
@@ -45,18 +43,7 @@
     learned={view.learned}
   />
 {:else}
-  <EditorList
-    {rows}
-    counted={view.level === "buildings"}
-    selection={view.selection}
-    {onselect}
-    {onhover}
-    {ondrill}
-    onremove={(id) => {
-      onselect(id);
-      onact("delete");
-    }}
-  />
+  <EditorRows {view} {onact} {onselect} {onhover} {ondrill} />
 {/if}
 {#if view.level === "modules"}
   <EditorTypes {types} library={view.library} {onenter} />
