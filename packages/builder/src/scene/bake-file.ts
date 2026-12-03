@@ -6,6 +6,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- typed arrays and three.js geometry. */
 import type { BufferGeometry, WebGLRenderer } from "three";
 import { bake, freed, BAKE_SIDE, type Atlas } from "./occlusion-bake.ts";
+import { sha256 } from "./sha256.ts";
 
 /** The `tEXt` keyword the fingerprint is stored under. */
 const ATLAS_TEXT = "sunreye-atlas";
@@ -18,15 +19,15 @@ const STEPS = 8;
 
 /** The hex SHA-256 of the atlas's `uv1`, the receivers' in order and then the ground's, each
  * corner rounded to an eighth of a texel, each geometry led by its corner count. */
-export async function fingerprint({
+export function fingerprint({
   side,
   receivers,
   ground,
 }: Pick<Atlas, "side" | "receivers" | "ground">): Promise<string> {
   const told = [...receivers, ground].flatMap((geometry) => corners(geometry, side * STEPS));
-  const digest = await crypto.subtle.digest("SHA-256", new Int32Array(told));
+  const ints = new Int32Array(told);
 
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Promise.resolve(sha256(new Uint8Array(ints.buffer)));
 }
 
 function corners(geometry: BufferGeometry, steps: number): number[] {

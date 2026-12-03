@@ -58,6 +58,21 @@ test("the same meshes laid again give the same fingerprint", async () => {
   expect(await fingerprint(atlas(walls))).toMatch(/^[0-9a-f]{64}$/u);
 });
 
+test("a plain-http address, which has no crypto.subtle, gives the same fingerprint", async () => {
+  const laid = atlas({ receivers: [wall(0), wall(5)], occluders: [] });
+  const secure = await fingerprint(laid);
+
+  Object.defineProperty(crypto, "subtle", { value: undefined, configurable: true });
+
+  try {
+    expect(await fingerprint(laid)).toBe(secure);
+  } finally {
+    Reflect.deleteProperty(crypto, "subtle");
+  }
+
+  expect(crypto.subtle).toBeDefined();
+});
+
 test("a uv moved by under an eighth of a texel keeps the fingerprint, by a texel changes it", async () => {
   const laid = atlas({ receivers: [wall(0)], occluders: [] });
   const kept = await fingerprint(laid);
