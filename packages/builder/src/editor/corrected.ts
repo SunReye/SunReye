@@ -82,3 +82,7 @@ export const learnedOf = (stored: readonly StoredCorrection[], cell: Cell): read
     factor:
       factors.find((each) => each.month === cell.month && each.hour === cell.hour)?.factor ?? 1,
   }));
+
+/** What shows of them: a factor that rounds to 1 at two decimals is no correction. */
+export const changed = (learned: readonly Learned[]): readonly Learned[] =>
+  learned.filter(({ factor }) => Math.round(factor * 100) !== 100);

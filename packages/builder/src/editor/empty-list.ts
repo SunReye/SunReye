@@ -51,7 +51,7 @@ function emptied(
 /** What the level in force says where it holds nothing; none where it holds something, where its
  * templates are the empty state, or where it has no list (Equipment lists the grid, Ertrag the
  * results). */
-export function emptyOf(view: Readonly<Held>): Empty | undefined {
+export function emptyOf(view: Readonly<View>): Empty | undefined {
   const { level, listed, wiring, templates } = view;
 
   if (level === undefined || (level === "buildings" && templates)) return undefined;
