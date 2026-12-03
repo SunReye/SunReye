@@ -99,6 +99,7 @@ test("a building without a name shows the name the list shows in its field, and 
 
   await expect.element(field).toHaveValue("");
   await expect.element(field).toHaveAttribute("placeholder", "Haus");
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
   await expect.element(page.getByRole("button", { name: /^Haus\b/u })).toBeVisible();
 });
 
