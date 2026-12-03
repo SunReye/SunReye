@@ -1,7 +1,11 @@
 import type { Lens } from "./lens.ts";
 import { DEPTH_METRES, depthDefines } from "./depth-metres.ts";
 import {
+  AdditiveBlending,
   DoubleSide,
+  Material,
+  Mesh,
+  type Object3D,
   OrthographicCamera,
   type DepthTexture,
   type Fog,
@@ -43,6 +47,33 @@ const COMPOSITE = `
     if (depth == 1.0) gl_FragColor = scene;
   }
 `;
+
+/** Whether `object` only adds light over what lies under it. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js objects are mutable classes.
+const adds = (object: Object3D): boolean =>
+  object instanceof Mesh &&
+  object.material instanceof Material &&
+  object.material.blending === AdditiveBlending;
+
+/** Runs `draw` with what only adds light over what lies under it hidden, as a lit pane's spill:
+ * it is no surface. Drawn into the occlusion's normals, it stood in for the surface under it. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js hides by flipping `visible`.
+export function asSurfaces(scene: Object3D, draw: () => void): void {
+  const hidden: Object3D[] = [];
+
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js hands each object as it is.
+  scene.traverseVisible((object) => {
+    if (adds(object)) hidden.push(object);
+  });
+
+  for (const object of hidden) object.visible = false;
+
+  try {
+    draw();
+  } finally {
+    for (const object of hidden) object.visible = true;
+  }
+}
 
 export class OcclusionPass extends GTAOPass {
   readonly #composite: FullScreenQuad;
@@ -116,7 +147,9 @@ export class OcclusionPass extends GTAOPass {
     write: WebGLRenderTarget,
     read: WebGLRenderTarget,
   ): void {
-    super.render(renderer, write, read, 0, false);
+    asSurfaces(this.scene, () => {
+      super.render(renderer, write, read, 0, false);
+    });
     this.#uniforms.tScene.value = read.texture;
     this.#uniforms.fogNear.value = this.#fog.near;
     this.#uniforms.fogFar.value = this.#fog.far;
