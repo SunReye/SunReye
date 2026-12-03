@@ -138,22 +138,25 @@ export class Surfaces {
   get shown(): Shell {
     const shown = this.#shown;
 
-    if (
-      shown === undefined ||
-      this.#saving !== this.session.shown ||
-      this.#inspected !== this.#reach.picks.shown.inspected ||
-      this.#listed() !== shown.listed ||
-      this.#wired !== this.listing.stringing.shown(this.#level) ||
-      this.listing.devices(this.#level) !== shown.devices ||
-      // Only the equipment offered follows the elements; a drag's previews would read them again
-      // at every one, and its end does.
-      (this.adding.equipping &&
-        !this.#reach.running() &&
-        this.#elements !== this.#reach.picks.known.elements)
-    )
-      return (this.#shown = this.#made());
+    if (shown !== undefined && !this.#stale(shown)) return shown;
 
-    return shown;
+    return (this.#shown = this.#made());
+  }
+
+  /** Whether what `shown` was made of has changed. Only the equipment offered follows the
+   * elements; a drag's previews would read them again at every one, and its end does. */
+  #stale(shown: Shell): boolean {
+    const { picks, running } = this.#reach;
+    const reread = this.adding.equipping && !running() && this.#elements !== picks.known.elements;
+
+    return [
+      this.#saving !== this.session.shown,
+      this.#inspected !== picks.shown.inspected,
+      this.#listed() !== shown.listed,
+      this.#wired !== this.listing.stringing.shown(this.#level),
+      this.listing.devices(this.#level) !== shown.devices,
+      reread,
+    ].some(Boolean);
   }
 
   offers(surfaced: Surfaced): boolean {
@@ -176,7 +179,8 @@ export class Surfaces {
     if (isStart(surfaced)) return this.#start(surfaced);
 
     if (isOffered(surfaced)) this.adding.act(surfaced, menu);
-    else if (surfaced === "back") this.#back();
+    // Back: from the selection to its level's list, where it ends.
+    else if (surfaced === "back") this.#reach.picks.take([]);
     else if (surfaced === "properties") this.#reach.picks.inspect();
     else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();
@@ -237,11 +241,6 @@ export class Surfaces {
     const operation = this.#measuring.setting(entry);
 
     if (operation !== undefined) this.#reach.stepped(this.#reach.engine.apply(operation));
-  }
-
-  /** Back in the inspector: from the selection to its level's list, where it ends. */
-  #back(): void {
-    this.#reach.picks.take([]);
   }
 
   /** The draft taken back: restored is not saved, a step that loads the draft. */

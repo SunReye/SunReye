@@ -9,11 +9,11 @@
   import Layers from "@lucide/svelte/icons/layers";
   import Magnet from "@lucide/svelte/icons/magnet";
   import { Button } from "@sunreye/ui/button";
-  import * as Kbd from "@sunreye/ui/kbd";
   import * as ToggleGroup from "@sunreye/ui/toggle-group";
   import * as Tooltip from "@sunreye/ui/tooltip";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
+  import EditorRailItem from "./EditorRailItem.svelte";
   import type { Mode } from "./filter.ts";
   import { railOf } from "./rail-groups.ts";
 
@@ -56,29 +56,8 @@
         {#if at > 0}
           <hr aria-hidden="true" class="mx-1 my-0.5 border-border/60" />
         {/if}
-        {#each group as { mode, name, Icon, key, reason } (mode)}
-          <Tooltip.Root>
-            <Tooltip.Trigger>
-              {#snippet child({ props })}
-                <!-- Greyed, not disabled: the reason stays a tooltip, and the controller refuses the mode. -->
-                <ToggleGroup.Item
-                  {...props}
-                  value={mode}
-                  aria-label={name}
-                  aria-disabled={reason !== undefined}
-                  class={{ "opacity-50": reason !== undefined }}
-                  onclick={choose(mode)}
-                >
-                  <Icon />
-                </ToggleGroup.Item>
-              {/snippet}
-            </Tooltip.Trigger>
-            <Tooltip.Content side="right" sideOffset={8} variant="canvas-chip">
-              {name}
-              {#if key !== undefined}<Kbd.Root>{key}</Kbd.Root>{/if}
-              {#if reason !== undefined}<span class="text-muted-foreground">{reason}</span>{/if}
-            </Tooltip.Content>
-          </Tooltip.Root>
+        {#each group as item (item.mode)}
+          <EditorRailItem {item} onchoose={choose(item.mode)} />
         {/each}
       {/each}
     </ToggleGroup.Root>

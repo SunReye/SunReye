@@ -11,7 +11,7 @@
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
-  import { LEVELS, titleOf } from "./level-words.ts";
+  import { LEVEL_WORDS, titleOf } from "./level-words.ts";
   import type { Level } from "./levels.ts";
 
   let {
@@ -25,10 +25,10 @@
     onact: (action: Action) => void;
   } = $props();
 
-  const options = LEVELS.map(([each, label]) => [each, label()] as const);
+  const options = LEVEL_WORDS.map(([each, label]) => [each, label()] as const);
 
   function choose(next: string): void {
-    const chosen = LEVELS.find(([each]) => each === next)?.[0];
+    const chosen = LEVEL_WORDS.find(([each]) => each === next)?.[0];
 
     if (chosen !== undefined && chosen !== level) onact(`level.${chosen}`);
   }
