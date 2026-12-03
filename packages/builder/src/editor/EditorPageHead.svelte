@@ -8,7 +8,7 @@
   import { Button } from "@sunreye/ui/button";
   import DrillHeader from "../components/drill-in/drill-header.svelte";
   import { m } from "../paraglide/messages.js";
-  import type { Action, View } from "./editor.ts";
+  import type { Action, Entry, View } from "./editor.ts";
   import EditorPlus from "./EditorPlus.svelte";
   import { anchorOf } from "./menu-anchor.ts";
   import { headOf, type Kinded } from "./page-head.ts";
@@ -19,6 +19,7 @@
     kinded,
     onback,
     onact,
+    onenter,
     onmenu,
     onopen,
   }: {
@@ -27,6 +28,7 @@
     kinded?: Kinded | undefined;
     onback: () => void;
     onact: (action: Action) => void;
+    onenter: (entry: Entry) => void;
     /** The "⋯" was pressed: the menu opens at this point of the canvases' frame. */
     onmenu: (at: [number, number]) => void;
     /** A tap on its title pulls the sheet up, where one peeks. */
@@ -57,7 +59,7 @@
       <Ellipsis />
     </Button>
   {:else if !page}
-    <EditorPlus {groups} {onact} />
+    <EditorPlus {groups} {onact} {onenter} />
   {/if}
 {/snippet}
 

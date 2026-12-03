@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
+  import type { View } from "./editor.ts";
   import * as Item from "@sunreye/ui/item";
   import { m } from "../paraglide/messages.js";
   import EditorListLine from "./EditorListLine.svelte";
@@ -15,6 +16,7 @@
 
   let {
     rows,
+    warnings,
     counted = false,
     selection,
     onselect,
@@ -23,6 +25,8 @@
     ondrill,
   }: {
     rows: readonly Row[];
+    /** The last step's warnings: a row's object's stand under it. */
+    warnings: View["warnings"];
     /** What stands on a building is listed by kind and count (the Buildings level). */
     counted?: boolean;
     /** The objects selected: their rows are marked. */
@@ -49,9 +53,7 @@
     selection.includes(id) || (part !== undefined && selection.includes(part));
 </script>
 
-{#if rows.length === 0}
-  <p class="px-1 text-sm text-muted-foreground">{m.editor_level_empty()}</p>
-{:else}
+{#if rows.length > 0}
   <Item.Group aria-label={m.editor_level_list()} class="gap-0.5">
     {#each entries as entry (keyOf(entry))}
       {#if "counted" in entry}
@@ -59,6 +61,7 @@
       {:else if entry.row.pickable}
         <EditorListLine
           row={entry.row}
+          {warnings}
           marked={marked(entry.row)}
           {onselect}
           {onremove}

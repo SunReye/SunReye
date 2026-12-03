@@ -242,3 +242,35 @@ test("a stored house away from the origin opens in the middle of the canvas betw
 
   await expect.element(page.getByRole("region", { name: "Baukörper" })).toBeVisible();
 });
+
+test("an empty scene's Buildings list is the templates; declined, it says what goes there and offers to draw", async () => {
+  await opened(keeping());
+  await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
+
+  await expect.element(page.getByText("Hier stehen die Gebäude.")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Haus zeichnen" }));
+
+  await expect.element(page.getByRole("radio", { name: "Rechteck" })).toBeChecked();
+});
+
+test("the templates stay the Buildings list's: another level's empty list names its own and offers its add", async () => {
+  await opened(keeping());
+  await chooseLevel("Umgebung");
+
+  await expect
+    .element(page.getByRole("region", { name: "Womit beginnen?" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("Hier liegen Boden, Zäune, Bäume und Stellplätze."))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Bodenfläche anlegen" })).toBeVisible();
+
+  await chooseLevel("Module");
+  await expect.element(page.getByText("Hier stehen die Modulfelder.")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Reihe legen" }));
+  await expect.element(page.getByRole("radio", { name: "Reihe legen" })).toBeChecked();
+
+  await chooseLevel("Strings");
+  await expect.element(page.getByText("Hier stehen die Strings.")).toBeVisible();
+  await expect.element(page.getByText("Hier ist noch nichts.")).not.toBeInTheDocument();
+});

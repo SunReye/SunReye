@@ -132,6 +132,7 @@
         kinded={at.kinded}
         onback={back}
         {onact}
+        {onenter}
         {onmenu}
         onopen={sheeted && !open ? () => onopen(true) : undefined}
       />

@@ -13,7 +13,7 @@ import { equipped, type PlantDevice } from "./equipment-rows.ts";
 import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
 
-export type { Strings } from "./stringing.ts";
+export type { Learned, Strings } from "./stringing.ts";
 
 export { typesOf, type Inverter, type Wiring } from "./strings.ts";
 
@@ -118,6 +118,7 @@ const LISTED = new Set<string>([
   "carPlace",
   "fence",
   "moduleField",
+  "string",
   ...EQUIPMENT_KINDS,
 ]);
 
@@ -184,6 +185,12 @@ export class Listing {
     }
 
     return this.#rows;
+  }
+
+  /** Back from a page: nothing selected, no string picked. */
+  back(): void {
+    this.#picks.take([]);
+    this.stringing.release();
   }
 
   /** Outlines the object of the row `id` a pointer is over, or none. */

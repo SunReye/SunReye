@@ -104,7 +104,7 @@ test("a drag across the row makes a string, which the bar names with its count a
     middleOf(-0.7),
   ]);
 
-  await expect.element(page.getByRole("button", { name: "String 1 3 Module" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^String 1 3( ·|$)/u })).toBeVisible();
 
   const bar = page.getByRole("toolbar", { name: "Verdrahten" });
 
@@ -136,7 +136,7 @@ test("a drag's chip counts the modules against the inverter's maximum, red past 
   await releaseAt("mouse", middleOf(-0.7));
 
   await expect.element(chip).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "String 1 2 Module" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^String 1 2( ·|$)/u })).toBeVisible();
   await expect
     .element(page.getByRole("group", { name: "Status" }))
     .toHaveTextContent("Passten nicht mehr, bleiben ohne String: 1");
@@ -219,7 +219,7 @@ test("the Strings level enters Wire, and the modules in no string are wired into
 
   await userEvent.click(toolbar.getByRole("button", { name: "In neuen String" }));
 
-  await expect.element(page.getByRole("button", { name: "String 1 3 Module" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^String 1 3( ·|$)/u })).toBeVisible();
   await expect.element(toolbar).not.toBeInTheDocument();
   await expect
     .element(page.getByRole("button", { name: "3 Module ohne String" }))
@@ -228,13 +228,11 @@ test("the Strings level enters Wire, and the modules in no string are wired into
 
 test("a face holding modules in no string is auto-strung from the Strings level", async () => {
   await wiring();
-  await userEvent.click(
-    page.getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" }),
-  );
+  await userEvent.click(page.getByRole("button", { name: "Automatisch verdrahten", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "String 1 3 Module" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^String 1 3( ·|$)/u })).toBeVisible();
   await expect
-    .element(page.getByRole("button", { name: "Dachfläche 1 automatisch verdrahten (3 Module)" }))
+    .element(page.getByRole("button", { name: "Automatisch verdrahten", exact: true }))
     .not.toBeInTheDocument();
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
@@ -259,4 +257,16 @@ test("the micro-inverters on no AC circuit are selected from the Strings level a
     .element(page.getByRole("button", { name: "AC 1 3 Mikrowechselrichter" }))
     .toBeVisible();
   await expect.element(toolbar).not.toBeInTheDocument();
+});
+
+test("a string drawn with every input taken: the warning stands under its row, not in the status line", async () => {
+  await wiring([{ op: "layRow", face: 11, start: [1, 2.5], end: [2.2, 2.5] }], "small");
+  await press("mouse", [middleOf(-3), middleOf(-1.8)]);
+  await press("mouse", [middleOf(1), middleOf(2.2)]);
+
+  const none = page.getByText("Kein Eingang des Wechselrichters ist frei.");
+
+  await expect.element(page.getByRole("button", { name: /^String 2/u })).toBeVisible();
+  await expect.element(none).toBeVisible();
+  expect(none.element().closest("[role=group]")?.getAttribute("aria-label")).not.toBe("Status");
 });

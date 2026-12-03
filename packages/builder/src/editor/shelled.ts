@@ -6,12 +6,12 @@ import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye
 import type { PlantDevice } from "./equipment-adding.ts";
 import { standOf, type Stand } from "./facts.ts";
 import type { Level } from "./levels.ts";
-import type { DevicesShown, Row, Wiring } from "./listing.ts";
+import type { DevicesShown, Learned, Row, Wiring } from "./listing.ts";
 import type { Measured } from "./measures.ts";
 import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
 import type { Saving, Unkept } from "./session.ts";
-import { facesOf, type FaceCount } from "./face-counts.ts";
+import { facesOf, nextOf, type FaceCount, type NextStep } from "./next-step.ts";
 
 export type { FaceCount };
 
@@ -44,6 +44,8 @@ export interface Shell extends Saving {
   readonly keptFree?: readonly Triangle[];
   /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
   readonly wiring?: Wiring | undefined;
+  /** On the Ertrag level, each MPPT input's learned correction now, as the host stores it. */
+  readonly learned?: readonly Learned[] | undefined;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
   /** The document's module types, by name, for a field's to be chosen. */
@@ -62,6 +64,8 @@ export interface Shell extends Saving {
   /** The roof faces of the modules a refused Save named, each with how many. */
   readonly misplaced?: readonly FaceCount[];
   readonly devices: DevicesShown;
+  /** What the one roof face selected offers next, in a chip over the canvas (#1027). */
+  readonly next?: NextStep;
 }
 
 /** The roof the one roof face `inspected` keeps free; none for anything else. */
@@ -223,6 +227,7 @@ export function presentOf(
 ): Partial<Shell> {
   const kept = keptOf(engine, inspected);
   const restring = restringOf(engine, inspected, elements);
+  const next = nextOf(engine, { inspected, elements }, fill, level);
   const stand = standOf(engine, inspected);
 
   return {
@@ -233,6 +238,7 @@ export function presentOf(
     ...(measured !== undefined && { measured }),
     ...(kept !== undefined && { keptFree: kept }),
     ...(level !== undefined && { level }),
+    ...(next !== undefined && { next }),
   };
 }
 

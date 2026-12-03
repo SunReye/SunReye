@@ -102,12 +102,13 @@ test("a roof face picked at the Modules level is filled and cleared from the ins
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
 
   // The page's one order: its values, its laying and Fill face, then what stands on it.
-  const filling = page.getByRole("button", { name: "Fläche füllen" }).element();
+  const inspector = page.getByRole("complementary");
+  const filling = inspector.getByRole("button", { name: "Fläche füllen" }).element();
   const stands = page.getByRole("region", { name: "Auf dieser Fläche" }).element();
 
   expect(filling.compareDocumentPosition(stands) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-  await userEvent.click(page.getByRole("button", { name: "Fläche füllen" }));
+  await userEvent.click(inspector.getByRole("button", { name: "Fläche füllen" }));
   await userEvent.click(page.getByRole("button", { name: "Mehr" }));
   await userEvent.click(page.getByRole("menuitem", { name: "Alle Module löschen" }));
 
@@ -146,7 +147,9 @@ test("a roof face's inspector sets the orientation, gap, rows and margin Fill fa
 
   await userEvent.fill(page.getByRole("textbox", { name: "Freihalteabstand" }), "30");
   await userEvent.keyboard("{Enter}");
-  await userEvent.click(page.getByRole("button", { name: "Fläche füllen" }));
+  await userEvent.click(
+    page.getByRole("complementary").getByRole("button", { name: "Fläche füllen" }),
+  );
 
   // The face holds its field now: its orientation is the field's, offered on the field's page.
   await expect.element(page.getByRole("radio", { name: "Quer" })).not.toBeInTheDocument();

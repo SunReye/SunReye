@@ -7,15 +7,18 @@
   import { Button } from "@sunreye/ui/button";
   import * as DropdownMenu from "@sunreye/ui/dropdown-menu";
   import { m } from "../paraglide/messages.js";
-  import type { Action } from "./editor.ts";
+  import type { Action, Entry } from "./editor.ts";
   import type { Plus as Adds } from "./plus.ts";
 
   let {
     groups,
     onact,
+    onenter,
   }: {
     groups: readonly Adds[];
     onact: (action: Action) => void;
+    /** An add with a value: a string without modules; none where nothing adds with one. */
+    onenter?: (entry: Entry) => void;
   } = $props();
 </script>
 
@@ -37,14 +40,15 @@
           {#if title !== undefined}
             <DropdownMenu.Label>{title}</DropdownMenu.Label>
           {/if}
-          {#each items as { action, label } (action)}
+          {#each items as add (add.label)}
             <DropdownMenu.Item
               class="min-h-9 touch:min-h-11"
               onSelect={() => {
-                onact(action);
+                if ("entry" in add) onenter?.(add.entry);
+                else onact(add.action);
               }}
             >
-              {label}
+              {add.label}
             </DropdownMenu.Item>
           {/each}
         </DropdownMenu.Group>
