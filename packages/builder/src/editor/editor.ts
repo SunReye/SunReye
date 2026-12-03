@@ -100,7 +100,7 @@ export class Editor {
     this.#publish();
   }
 
-  /** The weather (ADR 23): Gespeichert switched on, or a trial's layer changed. */
+  // fallow-ignore-next-line unused-class-member -- the zones call it through `editing()`.
   weather(asked: WeatherAsked): void {
     this.#parts.weather.ask(asked);
     this.#publish();
