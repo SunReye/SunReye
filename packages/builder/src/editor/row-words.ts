@@ -66,6 +66,18 @@ const OBSTACLE_WORDS = {
 export const rowWords = ({ name, number, label }: Pick<Row, "name" | "number" | "label">): string =>
   label ?? (name === "building" && number === 1 ? m.editor_row_house() : ROWS[name]({ number }));
 
+/** The name the object `one` is shown by where it has none of its own, which its name field
+ * shows in its place: its building's row in the list ("Haus", "Gebäude 2") numbered afresh, else
+ * the page's own title. */
+export function shownName(
+  one: Pick<Inspected, "building" | "kind" | "values">,
+  listed: readonly Row[],
+): string {
+  const row = listed.find(({ id, kind }) => kind === "building" && id === one.building);
+
+  return row === undefined ? objectWords(one) : rowWords({ name: row.name, number: row.number });
+}
+
 /** The openings by their names: in the add list, and over one's numbers. */
 export const OPENING_WORDS = {
   window: m.editor_opening_window,
