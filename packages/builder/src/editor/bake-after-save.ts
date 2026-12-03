@@ -5,7 +5,6 @@ import { bakeKeyOf, type Engine } from "@sunreye/scene";
 import { motion } from "../motion/tier.svelte.ts";
 import { storedBake, type Stored } from "../scene/bake-file.ts";
 import { atlas } from "../scene/occlusion-bake.ts";
-import { gpuOf, inSoftware } from "../scene/quality.ts";
 import { Baker, type Bakes } from "./baker.ts";
 import { covered } from "./baked.ts";
 import type { Renderer } from "./renderer.ts";
@@ -26,7 +25,7 @@ export function bakedOn(
   if (renderer === undefined || bakes === undefined) return undefined;
 
   const baker = new Baker(bakes, {
-    software: () => inSoftware(gpuOf(renderer.baking().studio.renderer.getContext())),
+    software: () => renderer.baking().software(),
     key: () => bakeKeyOf(engine),
     hold: () => motion.hold(),
     bake: () => baked(renderer),

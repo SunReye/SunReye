@@ -9,6 +9,8 @@ import { Group, type Material, type Object3D } from "three";
 import { freed } from "../scene/occlusion-bake.ts";
 import { carBody, parsed, placedModel, type Drawn } from "./bodies.ts";
 import { carBaked, Dressed, type CarBaked } from "./car-baked.ts";
+import type { Studio } from "../scene/studio.ts";
+import type { Model } from "./model.ts";
 import { CarPlaces, type Parked } from "./parked.ts";
 import type { Reader } from "./reader.ts";
 
@@ -31,6 +33,17 @@ export interface Garaged {
 
 /** The sky the scene's bake has at (`x`, `z`) on the ground, 0 to 1. */
 export type Sky = (x: number, z: number) => number;
+
+/** What a scene's occlusion bake reads and draws on (ADR 35): the model, the studio it is drawn
+ * in, and the switch that tells the studio and the parked cars it is drawn, with its sky. */
+export interface Baking {
+  readonly model: Model;
+  readonly studio: Studio;
+  /** The browser draws in software: it bakes nothing. */
+  readonly software: () => boolean;
+  /** The scene's bake is drawn, with the sky it has, or no longer. */
+  readonly shown: (sky?: Sky) => void;
+}
 
 /** A car parked, its body's bake, and that bake drawn on it. */
 interface Standing {

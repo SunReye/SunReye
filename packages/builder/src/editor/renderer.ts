@@ -3,8 +3,8 @@
 // it; what the controller shows beside the model (handles, rings, outlines, drawings) is drawn
 // after it, in no shade of it. It draws one frame after a change, never more than the frame limit
 // allows, and none without one, then Ultra's refining burst on the picture it settled on, but not
-// while a drag runs; it holds nothing the controller needs. A scene shown parks the connected
-// cars on their places (#951).
+// while a drag runs; it holds nothing the controller needs. A scene shown parks the connected cars
+// on their places (#951).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js draws on the canvas, and an answer's meshes are typed arrays. */
 import type { Answer, Id } from "@sunreye/scene";
 import { frameOf, type Canvas, type Corners, type Vec3 } from "./camera.ts";
@@ -14,7 +14,7 @@ import { Lens } from "./lens.ts";
 import { FlowDraw, type Flowing, type Pacer } from "./flow-draw.ts";
 import { Marks, type Look, type Mapped } from "./marks.ts";
 import { Model } from "./model.ts";
-import { Parking, type Garaged, type Sky } from "./parking.ts";
+import { Parking, type Baking, type Garaged } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
 
 export type { Corners, Flowing, Look };
@@ -112,15 +112,13 @@ export class Renderer {
     this.#ask();
   }
 
-  /** What an occlusion bake reads and draws on (ADR 35): the model, the studio it is drawn in,
-   * and the switch that tells the studio a bake is drawn and asks for a frame. */
-  // oxlint-disable-next-line typescript/explicit-function-return-type -- the model and the studio's own renderer, as they are.
-  baking() {
+  /** What an occlusion bake reads and draws on (ADR 35); `shown` says a bake is drawn, or not. */
+  baking(): Baking {
     return {
       model: this.#model,
       studio: this.#stage.studio,
-      /** The scene's bake is drawn, with the sky it has, or no longer. */
-      shown: (sky?: Sky) => {
+      software: () => this.#stage.software,
+      shown: (sky) => {
         this.#stage.baked(sky !== undefined);
         this.#parking.sky(sky);
         this.#ask();
@@ -139,7 +137,6 @@ export class Renderer {
   /** Lays the aerial image on the floor by its corners (scene metres, `[x, z]`); none takes it up. */
   aerial(laid?: { readonly image: TexImageSource; readonly corners: Corners }): void {
     this.#stage.lay(laid);
-
     this.#ask();
   }
 

@@ -8,6 +8,7 @@ import { groundBake } from "../scene/ground-bake.ts";
 import { atlas, freed, SIDE, type Meshes } from "../scene/occlusion-bake.ts";
 import { openness } from "../scene/openness.ts";
 import type { Model } from "./model.ts";
+import type { Baking } from "./parking.ts";
 import type { Renderer } from "./renderer.ts";
 
 /** What the bake covers: the engine's meshes in the order of their element ids, whatever is
@@ -42,7 +43,7 @@ const DOWN = new Vector3(0, -1, 0);
 
 /** A stored bake drawn over what `renderer` draws, live occlusion off, until dropped. */
 export class ShownBake {
-  readonly #on: ReturnType<Renderer["baking"]>;
+  readonly #on: Baking;
   #shown: Shown | undefined;
   #stopped = false;
 
