@@ -26,13 +26,13 @@ export interface Asked {
   readonly modules: number;
 }
 
-type Changed = Extract<
+export type Changed = Extract<
   Settable,
   { readonly roofChange: unknown } | { readonly roofAnswer: unknown }
 >;
 
 /** What a reshape is not: a number or property set, or a type, string or wiring step. */
-type Elsewhere = Exclude<Settable, Changed>;
+export type Elsewhere = Exclude<Settable, Changed>;
 
 const isChange = (entry: Settable): entry is Changed =>
   "roofChange" in entry || "roofAnswer" in entry;

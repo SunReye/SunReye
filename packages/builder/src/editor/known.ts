@@ -130,6 +130,7 @@ export class Known {
     return this.elementOf(id)?.building;
   }
 
+  // fallow-ignore-next-line unused-class-member -- `Surfaces` calls it through its reach's picks.
   buildings(): Id[] {
     return this.ofKind("building");
   }
@@ -142,20 +143,6 @@ export class Known {
       if (element.kind === kind) ids.push(element.id);
 
     return ids;
-  }
-
-  /** The easternmost point of every building, read; none without a building. */
-  eastOf(): number | undefined {
-    const buildings = this.buildings();
-    const reading = buildings.length === 0 ? undefined : this.#engine.read(buildings);
-
-    if (reading === undefined || "refused" in reading) return undefined;
-
-    const xs = [...reading.derived.values()].flatMap((value) =>
-      value.kind === "point" ? [value.x] : [],
-    );
-
-    return xs.length === 0 ? undefined : Math.max(...xs);
   }
 
   /** The meshes `ids` are drawn with: a building's and a part's roof faces and walls, a face's

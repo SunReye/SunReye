@@ -7,9 +7,7 @@
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
   import type { TimeAsked } from "./time.ts";
-  import EditorJoining from "./EditorJoining.svelte";
-  import EditorNextStep from "./EditorNextStep.svelte";
-  import EditorRoofChip from "./EditorRoofChip.svelte";
+  import EditorZoneStep from "./EditorZoneStep.svelte";
   import type { NextStep } from "./next-step.ts";
   import EditorTimeBar from "./EditorTimeBar.svelte";
   import EditorWired from "./EditorWired.svelte";
@@ -31,13 +29,6 @@
     /** A roof was pressed on the new building's chip. */
     onenter: (entry: Entry) => void;
   } = $props();
-
-  /** The roof the building just drawn has: it is selected, as itself or as its part. */
-  const fresh = $derived(
-    view.fresh === undefined
-      ? undefined
-      : view.inspected.find(({ building }) => building === view.fresh)?.roofing?.roof,
-  );
 </script>
 
 <div class="flex min-w-0 flex-col items-center gap-2 *:pointer-events-auto">
@@ -46,11 +37,5 @@
   {/if}
   <EditorWiring {view} {onact} />
   <EditorWired {view} {onact} />
-  {#if view.asking === true}
-    <EditorJoining {onact} />
-  {:else if view.fresh !== undefined && fresh !== undefined}
-    <EditorRoofChip building={view.fresh} roof={fresh} {onenter} />
-  {:else if view.next !== undefined && view.time?.docked !== true && view.mode !== "wire"}
-    <EditorNextStep next={view.next} {onnext} />
-  {/if}
+  <EditorZoneStep {view} {onact} {onnext} {onenter} />
 </div>

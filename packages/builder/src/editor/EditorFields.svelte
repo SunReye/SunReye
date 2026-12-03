@@ -59,9 +59,7 @@
         {onenter}
       />
     {/if}
-    {#if one.building !== undefined && one.roofing !== undefined}
-      <EditorRoofChooser building={one.building} roofing={one.roofing} {asked} {onenter} />
-    {/if}
+    <EditorRoofChooser {one} {asked} {onenter} />
     {#each groupsOf(one, measured) as group (group.title)}
       <EditorFieldGroup id={one.id} {group} {inForce} {onenter} />
     {/each}

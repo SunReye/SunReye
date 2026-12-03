@@ -54,21 +54,30 @@ const pitchOf = (pitch: number | "mixed", generated: boolean): Shown => ({
   ...(pitch !== "mixed" && generated && { field: "roofPitch" as const }),
 });
 
-/** A building's or part's length and width, and its eave and ridge heights. */
+/** A building's or part's length and width. */
+const spanOf = (measured: Measured | undefined): Shown[] => [
+  ...(measured?.length === undefined
+    ? []
+    : [metres(m.editor_field_length(), measured.length, "length")]),
+  ...(measured?.width === undefined
+    ? []
+    : [metres(m.editor_field_width(), measured.width, "width")]),
+];
+
+/** A part's eave and ridge heights. */
+const heightsOf = (values: Inspected["values"]): Shown[] =>
+  values?.kind === "part"
+    ? [
+        metres(m.editor_eave_height(), values.eaveHeight, "eaveHeight"),
+        metres(m.editor_ridge_height(), values.ridgeHeight),
+      ]
+    : [];
+
+/** A building's or part's length and width, its eave and ridge heights and its pitch. */
 function sizeOf({ values, roofing }: Inspected, measured: Measured | undefined): Shown[] {
   return [
-    ...(measured?.length === undefined
-      ? []
-      : [metres(m.editor_field_length(), measured.length, "length")]),
-    ...(measured?.width === undefined
-      ? []
-      : [metres(m.editor_field_width(), measured.width, "width")]),
-    ...(values?.kind === "part"
-      ? [
-          metres(m.editor_eave_height(), values.eaveHeight, "eaveHeight"),
-          metres(m.editor_ridge_height(), values.ridgeHeight),
-        ]
-      : []),
+    ...spanOf(measured),
+    ...heightsOf(values),
     ...(measured?.pitch === undefined
       ? []
       : [pitchOf(measured.pitch, roofing?.roof !== undefined)]),

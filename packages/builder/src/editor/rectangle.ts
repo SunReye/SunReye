@@ -18,6 +18,7 @@ import {
   depthAt,
   exactly,
   fieldsOf,
+  heightOf,
   outlineOf,
   placing,
   typedEnd,
@@ -284,13 +285,11 @@ class Drawing implements ChosenMode {
     const fields = at === undefined ? [] : fieldsOf(this.#clicks, at);
     const anchor = this.#anchor;
     const snap = this.#pointed?.at.name;
-    // The outline lies at the face's height where it is drawn on a roof face.
-    const height = this.#level.standing === "ground" ? {} : { height: this.#level.height };
 
     this.#shown = {
       ...(this.#fresh !== undefined && { fresh: this.#fresh }),
       waits: WAITS[this.#clicks.length] ?? "corner",
-      ...(outline && { rectangle: { corners: outline, ...height } }),
+      ...(outline && { rectangle: { corners: outline, ...heightOf(this.#level) } }),
       ...(anchor && fields.length > 0 && { values: { at: anchor, fields } }),
       ...(snap && this.#pointed && { snap: { at: this.#pointed.pixel, name: snap } }),
     };
