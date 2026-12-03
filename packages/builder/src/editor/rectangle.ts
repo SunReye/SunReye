@@ -31,6 +31,15 @@ import {
 import type { Snapped } from "./snap.ts";
 import type { ChosenMode, Desk, Pointed, Shown } from "./mode.ts";
 
+/** The level a first click at `ray` draws on: the ground where it snaps there to a wall's point
+ * or edge, as a wall started on a house's corner under its eave does; else a roof face of the
+ * selection where the ray strikes one (`levelOf`). */
+function levelAt({ ray, modifiers }: Pick<Pointed, "ray" | "modifiers">, desk: Desk): Level {
+  const ground = penned(ray, GROUND, desk, { off: modifiers.alt });
+
+  return ground?.name === undefined ? levelOf(ray, desk) : GROUND;
+}
+
 class Drawing implements ChosenMode {
   /** The clicks set: none, the wall's start, or both its ends. */
   #clicks: readonly Place[] = [];
@@ -154,7 +163,7 @@ class Drawing implements ChosenMode {
     this.#held = undefined;
     this.#asking = undefined;
 
-    if (this.#clicks.length === 0) this.#level = levelOf(input.ray, desk);
+    if (this.#clicks.length === 0) this.#level = levelAt(input, desk);
 
     const at = this.#placed(input, desk);
 
@@ -235,7 +244,7 @@ class Drawing implements ChosenMode {
   #placed({ ray, modifiers }: Pointed, desk: Desk): Snapped | undefined {
     const [from, to] = this.#clicks;
     const last = to ?? from;
-    const level = from === undefined ? levelOf(ray, desk) : this.#level;
+    const level = from === undefined ? levelAt({ ray, modifiers }, desk) : this.#level;
     const at = penned(ray, level, desk, { off: modifiers.alt, ...(last && { from: last }) });
 
     if (at === undefined || from === undefined) return at;

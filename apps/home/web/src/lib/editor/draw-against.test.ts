@@ -6,21 +6,29 @@
 import { expect, test } from "bun:test";
 import type { Engine } from "@sunreye/scene";
 import type { Editor } from "../../../../../../packages/builder/src/editor/editor.ts";
-import { bench, clickOn, key } from "./editor.harness.ts";
+import { bench, clickOn, key, type Init } from "./editor.harness.ts";
 
-/** A house 6 m by 4 m from the origin, then a rectangle drawn on its east wall reaching 3 m east:
- * the question stands. */
-function drawnAgainst(): { readonly editor: Editor; readonly engine: Engine } {
-  const benched = bench();
+/** A house 6 m by 4 m from the origin, then a rectangle drawn on its east wall reaching 3 m east,
+ * seen in the 3D camera or from above: the question stands. */
+function drawnAgainst(seen: "3d" | "plan" = "3d"): {
+  readonly editor: Editor;
+  readonly engine: Engine;
+} {
+  const benched = bench(undefined, { canvases: { [seen]: seen } });
   const { editor } = benched;
+  const on: Init = { canvas: seen };
 
   key(editor, "b");
-  clickOn(editor, [0, 0]);
-  clickOn(editor, [6, 0]);
-  clickOn(editor, [3, 4]);
-  clickOn(editor, [6, 0]);
-  clickOn(editor, [6, 4]);
-  clickOn(editor, [9, 2]);
+
+  for (const place of [
+    [0, 0],
+    [6, 0],
+    [3, 4],
+    [6, 0],
+    [6, 4],
+    [9, 2],
+  ] as const)
+    clickOn(editor, place, on);
 
   return benched;
 }
@@ -46,6 +54,13 @@ test("a rectangle drawn on another building's wall asks before it stands", () =>
   // The rectangle stays shown while it asks; the box is gone.
   expect(editor.view.rectangle?.corners).toHaveLength(4);
   expect(editor.view.values).toBeUndefined();
+});
+
+test("from above, a wall started on the selected house's corner under its eave still asks", () => {
+  const { editor, engine } = drawnAgainst("plan");
+
+  expect(editor.view.asking).toBe(true);
+  expect(buildingsOf(engine)).toHaveLength(1);
 });
 
 test("yes joins the house as a part of it, the new part selected, one undo step", () => {

@@ -53,7 +53,8 @@ test("on the selected house's roof the rectangle is a dormer along the eave, sel
   clickOn(editor, [3, 8], LOOSE);
   calls.length = 0;
 
-  clickAt(editor, onNorth(2, 1), LOOSE);
+  // Snapping on: the first click's ground under the roof catches no wall.
+  clickAt(editor, onNorth(2, 1));
   // Off the eave's line: the wall runs along the eave all the same.
   clickAt(editor, onNorth(4, 1.6), LOOSE);
 
