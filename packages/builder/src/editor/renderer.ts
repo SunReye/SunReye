@@ -14,7 +14,7 @@ import { Lens } from "./lens.ts";
 import { FlowDraw, type Flowing, type Pacer } from "./flow-draw.ts";
 import { Marks, type Look, type Mapped } from "./marks.ts";
 import { Model } from "./model.ts";
-import { Parking, type Garaged } from "./parking.ts";
+import { Parking, type Garaged, type Sky } from "./parking.ts";
 import { Stage } from "./stage.svelte.ts";
 
 export type { Corners, Flowing, Look };
@@ -119,8 +119,10 @@ export class Renderer {
     return {
       model: this.#model,
       studio: this.#stage.studio,
-      shown: (shown: boolean) => {
-        this.#stage.baked(shown);
+      /** The scene's bake is drawn, with the sky it has, or no longer. */
+      shown: (sky?: Sky) => {
+        this.#stage.baked(sky !== undefined);
+        this.#parking.sky(sky);
         this.#ask();
       },
     };

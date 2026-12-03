@@ -66,6 +66,16 @@ export const bakeReader =
     return "problem" in read ? undefined : read;
   };
 
+/** An uploaded car body's own occlusion bake by its id (ADR 35 *Cars*); none where the core has
+ * none or cannot say. */
+export const bodyBakeReader =
+  (core: Readonly<Pick<Core, "bodyBake">>) =>
+  async (id: string): Promise<ArrayBuffer | undefined> => {
+    const read = await core.bodyBake(id);
+
+    return "problem" in read ? undefined : read;
+  };
+
 /** Reads an uploaded car body's bytes from the core; none where it refuses. */
 export const bodyReader =
   (core: Readonly<Pick<Core, "carBody">>) =>

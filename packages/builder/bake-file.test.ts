@@ -2,7 +2,7 @@
 // fingerprint of the atlas it was baked on, so a view whose atlas differs takes none of it.
 import { expect, test } from "bun:test";
 import { inflateSync } from "node:zlib";
-import { BoxGeometry, Mesh } from "three";
+import { BoxGeometry, Mesh, Vector3 } from "three";
 import { decoded, encoded, fingerprint } from "./src/scene/bake-file.ts";
 import { atlas, SIDE, type Atlas } from "./src/scene/occlusion-bake.ts";
 
@@ -120,4 +120,34 @@ test("bytes that are no bake of ours read as none: not a PNG, a damaged one, one
   expect(await decoded(new TextEncoder().encode("bake.none").buffer)).toBeUndefined();
   expect(await decoded(damaged.buffer)).toBeUndefined();
   expect(await decoded(plain.buffer)).toBeUndefined();
+});
+
+test("a bake of another side reads back at its own side alone: a car's is no scene's", async () => {
+  const side = 512;
+  const map = Uint8Array.from({ length: side * side }, (_, i) => (i * 5) % 249);
+  const png = await encoded(map, "ef".repeat(32));
+
+  expect(await decoded(png.buffer, side)).toEqual({ map, fingerprint: "ef".repeat(32) });
+  expect(await decoded(png.buffer)).toBeUndefined();
+
+  const scene = await encoded(new Uint8Array(SIDE * SIDE), "ef".repeat(32));
+
+  expect(await decoded(scene.buffer, side)).toBeUndefined();
+});
+
+test("an atlas of another side and margin lays its ground past the meshes by that margin", async () => {
+  const laid = atlas({ receivers: [wall(0)], occluders: [] }, { side: 512, margin: 1 });
+
+  laid.ground.computeBoundingBox();
+
+  expect(laid.side).toBe(512);
+  expect(
+    laid.ground.boundingBox
+      ?.getSize(new Vector3())
+      .toArray()
+      .map((metres) => Math.round(metres * 100) / 100),
+  ).toEqual([6, 0, 2.3]);
+  expect(await fingerprint(laid)).not.toBe(
+    await fingerprint(atlas({ receivers: [wall(0)], occluders: [] })),
+  );
 });

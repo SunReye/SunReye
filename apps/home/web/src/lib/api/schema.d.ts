@@ -114,6 +114,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/car-bodies/{id}/occlusion-bake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The occlusion bake of the uploaded car body whose id is given (ADR 35 *Cars*). */
+        get: operations["download_body_bake"];
+        /**
+         * Stores the occlusion bake of the uploaded car body whose id is given: an 8-bit grey PNG of
+         *     512 by 512, at most 4 MB, the bytes as they are. A body not uploaded takes none.
+         */
+        put: operations["upload_body_bake"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/changes": {
         parameters: {
             query?: never;
@@ -3127,6 +3148,69 @@ export interface operations {
                 content: {
                     "model/gltf-binary": number[];
                 };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    download_body_bake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The body's SHA-256 in hex */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": number[];
+                };
+            };
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    upload_body_bake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The body's SHA-256 in hex */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/png": number[];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             "4XX": {
                 headers: {

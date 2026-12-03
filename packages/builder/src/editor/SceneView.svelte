@@ -33,6 +33,7 @@
     connected = [],
     body,
     bake,
+    bodyBake,
     flows,
     shares,
     onobjects,
@@ -60,6 +61,8 @@
     /** Reads the scene's occlusion bake by its key, read once as the canvas is made; none draws
      * live occlusion (ADR 35). */
     bake?: BakeReader | undefined;
+    /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
+    bodyBake?: BakeReader | undefined;
     /** Each flow line's live state, by what it runs from; none leaves them resting. */
     flows?: ((lines: readonly FlowLine[]) => LiveLines) | undefined;
     /** Each string's share of its peak, 0 to 1, lighting its modules; none, or a string left
@@ -85,7 +88,9 @@
   let drawn = $state(false);
 
   function mount(canvas: HTMLCanvasElement) {
-    const made = untrack(() => viewed(canvas, { wasm, document: stored, kept, plant, bake }));
+    const made = untrack(() =>
+      viewed(canvas, { wasm, document: stored, kept, plant, bake, bodyBake }),
+    );
 
     if (made === "webgl2" || made === "failed") {
       untrack(() => onerror?.(made));

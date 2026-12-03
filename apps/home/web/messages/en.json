@@ -49,7 +49,7 @@
   "problem_typical_year_pending": "The location's typical year is being worked out.",
   "problem_typical_year_archive": "The weather archive lacks twenty whole years for the location.",
   "problem_location_value": "A latitude must lie from -90 to 90 and a longitude from -180 to 180.",
-  "problem_bake_file": "The occlusion bake is no 8-bit greyscale PNG of 1024 by 1024.",
+  "problem_bake_file": "The occlusion bake is no 8-bit greyscale PNG of the agreed size.",
   "problem_bake_size": "An occlusion bake may be at most 4 MB.",
   "problem_bake_none": "There is no occlusion bake for this scene.",
   "problem_car_size": "A car model may be at most 20 MB.",

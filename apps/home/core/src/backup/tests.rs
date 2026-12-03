@@ -108,8 +108,8 @@ async fn a_restored_backup_brings_back_raw_history_and_the_car_bodies() {
     assert_eq!(car, b"glb");
 }
 
-/// A scene's occlusion bake and a restore: both come back, with the car body beside them, and a
-/// file in `cars` that is neither stays out of the backup.
+/// A scene's and a car body's occlusion bake and a restore: all come back, with the car body
+/// beside them, and a file in `cars` that is none of them stays out of the backup.
 #[tokio::test]
 async fn a_restored_backup_brings_back_the_occlusion_bakes() {
     let dir = tempfile::tempdir().unwrap();
@@ -118,6 +118,7 @@ async fn a_restored_backup_brings_back_the_occlusion_bakes() {
     data.record(&storage).await;
     let cars = data.dir.join("cars");
     std::fs::write(cars.join(format!("{CAR}.scene.png")), b"png").unwrap();
+    std::fs::write(cars.join(format!("{CAR}.body.png")), b"body").unwrap();
     std::fs::write(cars.join("stray.png"), b"stray").unwrap();
     let file = dir.path().join("sunreye.tar");
 
@@ -135,6 +136,10 @@ async fn a_restored_backup_brings_back_the_occlusion_bakes() {
     assert_eq!(
         std::fs::read(cars.join(format!("{CAR}.glb"))).unwrap(),
         b"glb"
+    );
+    assert_eq!(
+        std::fs::read(cars.join(format!("{CAR}.body.png"))).unwrap(),
+        b"body"
     );
     assert!(!cars.join("stray.png").exists());
 }

@@ -4579,6 +4579,92 @@
         "summary": "An uploaded body."
       }
     },
+    "/api/v1/car-bodies/{id}/occlusion-bake": {
+      "get": {
+        "operationId": "download_body_bake",
+        "parameters": [
+          {
+            "description": "The body's SHA-256 in hex",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The occlusion bake of the uploaded car body whose id is given (ADR 35 *Cars*)."
+      },
+      "put": {
+        "operationId": "upload_body_bake",
+        "parameters": [
+          {
+            "description": "The body's SHA-256 in hex",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/png": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Stored"
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stores the occlusion bake of the uploaded car body whose id is given: an 8-bit grey PNG of\n512 by 512, at most 4 MB, the bytes as they are. A body not uploaded takes none."
+      }
+    },
     "/api/v1/changes": {
       "get": {
         "operationId": "changes",

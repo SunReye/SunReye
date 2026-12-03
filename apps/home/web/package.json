@@ -8,6 +8,7 @@
   "scripts": {
     "i18n": "bun scripts/i18n.ts && bun run --cwd ../../../packages/builder i18n",
     "car": "bun scripts/car.ts",
+    "car:bake": "SUNREYE_BAKE_CAR=1 vitest run --project scene src/lib/scene/car-bake.svelte.test.ts",
     "smoothness": "bun e2e/smoothness.ts",
     "flash": "bun e2e/flash.ts",
     "gallery": "bun e2e/gallery.ts",

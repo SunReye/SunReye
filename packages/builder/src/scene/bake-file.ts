@@ -1,4 +1,5 @@
-// The occlusion bake's file (ADR 35 Occlusion bake): the map as an 8-bit grey PNG of 1024², with
+// The occlusion bake's file (ADR 35 Occlusion bake): the map as an 8-bit grey PNG, a scene's 1024²
+// and a car body's 512², with
 // the fingerprint of the atlas it was baked on in a `tEXt` chunk `sunreye-atlas`. A view lays its
 // own atlas from the same meshes and takes the bake only where the fingerprints agree: another
 // three.js or JS engine may pack the charts otherwise for the same key.
@@ -10,41 +11,44 @@ import { SIDE, type Atlas } from "./occlusion-bake.ts";
 const ATLAS_TEXT = "sunreye-atlas";
 
 /** Steps a texel a uv is told in: a difference under an eighth of a texel is none. */
-const STEPS = SIDE * 8;
+const STEPS = 8;
 
 /** The hex SHA-256 of the atlas's `uv1`, the receivers' in order and then the ground's, each
  * corner rounded to an eighth of a texel, each geometry led by its corner count. */
 export async function fingerprint({
+  side,
   receivers,
   ground,
-}: Pick<Atlas, "receivers" | "ground">): Promise<string> {
-  const told = [...receivers, ground].flatMap((geometry) => corners(geometry));
+}: Pick<Atlas, "side" | "receivers" | "ground">): Promise<string> {
+  const told = [...receivers, ground].flatMap((geometry) => corners(geometry, side * STEPS));
   const digest = await crypto.subtle.digest("SHA-256", new Int32Array(told));
 
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function corners(geometry: BufferGeometry): number[] {
+function corners(geometry: BufferGeometry, steps: number): number[] {
   const uv = geometry.getAttribute("uv1");
 
   return [
     uv.count,
     ...Array.from({ length: uv.count * 2 }, (_, i) =>
-      Math.round((i % 2 === 0 ? uv.getX(i / 2) : uv.getY((i - 1) / 2)) * STEPS),
+      Math.round((i % 2 === 0 ? uv.getX(i / 2) : uv.getY((i - 1) / 2)) * steps),
     ),
   ];
 }
 
-/** `map` (row 0 at v = 0, `bake`'s order) as the PNG stored: rows top-down, so its top is v = 1. */
+/** `map`, a square (row 0 at v = 0, `bake`'s order), as the PNG stored: rows top-down, so its top
+ * is v = 1. */
 export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Array> {
-  const rows = new Uint8Array(SIDE * (SIDE + 1));
+  const side = Math.round(Math.sqrt(map.length));
+  const rows = new Uint8Array(side * (side + 1));
 
-  for (let row = 0; row < SIDE; row++)
-    rows.set(map.subarray((SIDE - 1 - row) * SIDE, (SIDE - row) * SIDE), row * (SIDE + 1) + 1);
+  for (let row = 0; row < side; row++)
+    rows.set(map.subarray((side - 1 - row) * side, (side - row) * side), row * (side + 1) + 1);
 
   return joined([
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header()),
+    chunk("IHDR", header(side)),
     chunk("tEXt", new TextEncoder().encode(`${ATLAS_TEXT}\0${atlas}`)),
     chunk("IDAT", await deflated(rows)),
     chunk("IEND", new Uint8Array()),
@@ -57,10 +61,10 @@ export interface Stored {
   readonly fingerprint: string;
 }
 
-/** The bake `png` holds, as `encoded` wrote it; none for bytes that are not one. */
-export async function decoded(png: ArrayBuffer): Promise<Stored | undefined> {
+/** The bake of `side`² `png` holds, as `encoded` wrote it; none for bytes that are not one. */
+export async function decoded(png: ArrayBuffer, side = SIDE): Promise<Stored | undefined> {
   const chunks = chunksOf(new Uint8Array(png));
-  const told = chunks && toldOf(chunks);
+  const told = chunks && toldOf(chunks, side);
 
   if (chunks === undefined || told === undefined) return undefined;
 
@@ -68,32 +72,32 @@ export async function decoded(png: ArrayBuffer): Promise<Stored | undefined> {
     joined(chunks.filter(({ type }) => type === "IDAT").map(({ data }) => data)),
   );
 
-  const map = rows && unfiltered(rows);
+  const map = rows && unfiltered(rows, side);
 
   return map && { map, fingerprint: told };
 }
 
 /** The fingerprint `chunks` tell under a bake's header; none where they are no bake of ours. */
-function toldOf(chunks: readonly Chunk[]): string | undefined {
+function toldOf(chunks: readonly Chunk[], side: number): string | undefined {
   const text = chunks.find(({ type }) => type === "tEXt")?.data;
   const [keyword, told] = text === undefined ? [] : new TextDecoder().decode(text).split("\0");
 
-  return chunks[0]?.type === "IHDR" && same(chunks[0].data, header()) && keyword === ATLAS_TEXT
+  return chunks[0]?.type === "IHDR" && same(chunks[0].data, header(side)) && keyword === ATLAS_TEXT
     ? (told ?? "")
     : undefined;
 }
 
 /** The map of a bake's inflated `rows`, row 0 at v 0; none where they are no bake of ours. */
-function unfiltered(rows: Uint8Array): Uint8Array | undefined {
-  if (rows.length !== SIDE * (SIDE + 1)) return undefined;
+function unfiltered(rows: Uint8Array, side: number): Uint8Array | undefined {
+  if (rows.length !== side * (side + 1)) return undefined;
 
-  const map = new Uint8Array(SIDE * SIDE);
+  const map = new Uint8Array(side * side);
 
-  for (let row = 0; row < SIDE; row++) {
+  for (let row = 0; row < side; row++) {
     // Each row unfiltered, as `encoded` writes it: another filter is no bake of ours.
-    if (rows[row * (SIDE + 1)] !== 0) return undefined;
+    if (rows[row * (side + 1)] !== 0) return undefined;
 
-    map.set(rows.subarray(row * (SIDE + 1) + 1, (row + 1) * (SIDE + 1)), (SIDE - 1 - row) * SIDE);
+    map.set(rows.subarray(row * (side + 1) + 1, (row + 1) * (side + 1)), (side - 1 - row) * side);
   }
 
   return map;
@@ -148,13 +152,13 @@ async function deflated(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** The header of a bake: 1024², 8-bit grey, deflated, no interlace. */
-function header(): Uint8Array {
+/** The header of a bake of `side`²: 8-bit grey, deflated, no interlace. */
+function header(side: number): Uint8Array {
   const made = new Uint8Array(13);
   const sides = new DataView(made.buffer);
 
-  sides.setUint32(0, SIDE);
-  sides.setUint32(4, SIDE);
+  sides.setUint32(0, side);
+  sides.setUint32(4, side);
   // Bit depth 8, colour type 0 (grey); deflate, filtering 0 and no interlace stay 0.
   made[8] = 8;
 

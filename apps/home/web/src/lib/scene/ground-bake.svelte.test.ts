@@ -53,7 +53,8 @@ function halved(west = 0) {
   return groundBake(ground, map);
 }
 
-/** The red channel's mean over the picture's west and east thirds. */
+/** The mean of every colour channel over the picture's west and east thirds: the bake darkens
+ * them alike, never tints. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- reads its GL context.
 function halves(opened: Studio): [number, number] {
   const gl = opened.renderer.getContext();
@@ -64,7 +65,9 @@ function halves(opened: Studio): [number, number] {
   const third = (from: number) =>
     mean(
       Array.from({ length: SIDE * SIDE }, (_, i) => i).flatMap((i) =>
-        Math.floor(((i % SIDE) * 3) / SIDE) === from ? [pixels[i * 4] ?? 0] : [],
+        Math.floor(((i % SIDE) * 3) / SIDE) === from
+          ? [0, 1, 2].map((channel) => pixels[i * 4 + channel] ?? 0)
+          : [],
       ),
     );
 
@@ -152,4 +155,20 @@ test("half the sky darkens the floor, and the aerial image over it, once each, n
     opened.dispose();
     studio = undefined;
   }
+});
+
+// A car's patch fades in with the car (ADR 35 *Cars*): at half its opacity a closed bake takes
+// half the light, about 0.73 of the open side in sRGB.
+test("a ground bake drawn at half its opacity darkens half as much", () => {
+  const opened = above();
+  const decals = halved();
+
+  for (const { material } of decals) for (const faded of [material].flat()) faded.opacity = 0.5;
+
+  opened.scene.add(...decals);
+  opened.render();
+
+  const [west, east] = halves(opened);
+
+  expect(west / east).toBeCloseTo(0.73, 1);
 });

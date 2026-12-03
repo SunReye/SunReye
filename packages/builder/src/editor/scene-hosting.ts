@@ -3,9 +3,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM, the editor and the engine, read in place. */
 import type { Engine } from "@sunreye/scene";
 import { motion } from "../motion/tier.svelte.ts";
-import { loadCar } from "./bodies.ts";
 import { pixelOf, type Pixel, type Vec3 } from "./camera.ts";
-import carUrl from "./car.glb?url";
+import { defaultCar, defaultCarBake } from "./default-car.ts";
 import type { Editor } from "./editor.ts";
 import { litModules } from "./module-lit.ts";
 import { readKinds } from "./read-kinds.ts";
@@ -38,7 +37,13 @@ export function hosting(
     editor,
     engine,
     canvas,
-  }: Readonly<{ editor: Editor; engine: Engine; canvas: HTMLCanvasElement }>,
+    bodyBake,
+  }: Readonly<{
+    editor: Editor;
+    engine: Engine;
+    canvas: HTMLCanvasElement;
+    bodyBake?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
+  }>,
   plant: ReadonlySet<number> | undefined,
 ): Hosting {
   const modules = new Map(
@@ -48,9 +53,10 @@ export function hosting(
   return {
     park: (connected, body) => {
       renderer.park(connected, {
-        template: () => loadCar(carUrl),
+        template: defaultCar,
         body,
         still: () => motion.still,
+        bake: (id) => (id === undefined ? defaultCarBake() : bodyBake?.(id)),
       });
     },
     objects: () => ({ objects: objectsOf(engine, plant), house: renderer.extent() ?? [] }),

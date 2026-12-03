@@ -54,11 +54,11 @@ fn triangle(buffer: &Value) -> Value {
     })
 }
 
-fn embedded() -> Vec<u8> {
+pub(super) fn embedded() -> Vec<u8> {
     glb(&triangle(&json!({ "byteLength": 36 })), &[0; 36])
 }
 
-fn upload(body: Body) -> Request<Body> {
+pub(super) fn upload(body: Body) -> Request<Body> {
     let request = Request::post("/api/v1/car-bodies")
         .header(header::CONTENT_TYPE, "model/gltf-binary")
         .body(body)

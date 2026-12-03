@@ -1,8 +1,10 @@
-//! Occlusion bakes (ADR 35, spec #1043): the grey PNG a browser baked of a saved scene.
+//! Occlusion bakes (ADR 35, spec #1043): the grey PNG a browser baked of a saved scene, or of a
+//! car body (ADR 35 *Cars*).
 //!
-//! Each is 8 bits and 1024 by 1024, kept in the car bodies' directory (ADR 20) as
-//! `<key>.scene.png` under the key the scene's meshes give it. The admin's browser uploads it;
-//! every role downloads it.
+//! A scene's is 8 bits and 1024 by 1024, kept in the car bodies' directory (ADR 20) as
+//! `<key>.scene.png` under the key the scene's meshes give it. A body's is 512 by 512, its
+//! darkening of itself and its patch on the ground, kept beside it as `<id>.body.png`. The
+//! admin's browser uploads them; every role downloads them.
 //!
 //! A bake is derived data, never fetched, so it lives with the car bodies and not in `site`
 //! (ADR 33): a backup carries it, a restore brings it back and opting out of the site leaves it.
@@ -27,11 +29,27 @@ use crate::layout::Layouts;
 
 /// The largest upload, in bytes: a 1024 by 1024 grey PNG is about a megabyte.
 const MAX: usize = 4 * 1024 * 1024;
-/// The side of a bake, in texels.
-const SIDE: u32 = 1024;
 const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
-/// A bake's file name ends so, after its key; a car body's own files end otherwise.
+/// A scene's bake's file name ends so, after its key; a car body's own files end otherwise.
 pub const SUFFIX: &str = ".scene.png";
+/// A car body's bake's file name ends so, after the body's id.
+pub const BODY_SUFFIX: &str = ".body.png";
+
+/// What a bake is of: the side of its map, in texels, and how its file name ends.
+#[derive(Debug, Clone, Copy)]
+struct Kind {
+    side: u32,
+    suffix: &'static str,
+}
+
+const SCENE: Kind = Kind {
+    side: 1024,
+    suffix: SUFFIX,
+};
+const BODY: Kind = Kind {
+    side: 512,
+    suffix: BODY_SUFFIX,
+};
 
 const FILE: Problem = Problem {
     status: StatusCode::UNPROCESSABLE_ENTITY,
@@ -44,6 +62,10 @@ const SIZE: Problem = Problem {
 const NONE: Problem = Problem {
     status: StatusCode::NOT_FOUND,
     code: Code::BakeNone,
+};
+const NO_BODY: Problem = Problem {
+    status: StatusCode::NOT_FOUND,
+    code: Code::CarNone,
 };
 
 /// The occlusion bakes, in the car bodies' directory.
@@ -61,11 +83,53 @@ impl OcclusionBakes {
 
     /// Uploading is the admin's; reading is a viewer's, who sees the scene.
     pub fn routes() -> OpenApiRouter<crate::api::App> {
-        OpenApiRouter::new().routes(routes!(download_bake, upload_bake))
+        OpenApiRouter::new()
+            .routes(routes!(download_bake, upload_bake))
+            .routes(routes!(download_body_bake, upload_body_bake))
     }
 
-    fn path(&self, key: &str) -> PathBuf {
-        self.dir.join(format!("{key}{SUFFIX}"))
+    fn path(&self, kind: Kind, id: &str) -> PathBuf {
+        self.dir.join(format!("{id}{}", kind.suffix))
+    }
+
+    /// The bake of `kind` stored under `id`, or why not.
+    async fn read(&self, kind: Kind, id: &str) -> Response {
+        if !is_key(id) {
+            return NONE.into_response();
+        }
+
+        let path = self.path(kind, id);
+
+        match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+            Ok(Ok(bytes)) => ([(header::CONTENT_TYPE, "image/png")], bytes).into_response(),
+            Ok(Err(e)) if e.kind() == ErrorKind::NotFound => NONE.into_response(),
+            _ => INTERNAL.into_response(),
+        }
+    }
+
+    /// Stores `request` as the bake of `kind` under `id`, once it is one.
+    async fn write(&self, kind: Kind, id: &str, request: Body) -> Result<StatusCode, Problem> {
+        let bytes = capped(request, MAX)
+            .await
+            .map_err(|e| if e.code == Code::CarSize { SIZE } else { e })?;
+
+        check(&bytes, kind.side)?;
+
+        let (dir, path) = (Arc::clone(&self.dir), self.path(kind, id));
+
+        tokio::task::spawn_blocking(move || {
+            std::fs::create_dir_all(&*dir)?;
+
+            let part = path.with_extension("part");
+
+            std::fs::write(&part, bytes)?;
+            std::fs::rename(part, path)
+        })
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+
+        Ok(StatusCode::CREATED)
     }
 
     /// Deletes every bake whose key no kept layout version gives: the key of each version's
@@ -150,17 +214,7 @@ fn is_key(text: &str) -> bool {
     ),
 )]
 async fn download_bake(State(bakes): State<OcclusionBakes>, Path(key): Path<String>) -> Response {
-    if !is_key(&key) {
-        return NONE.into_response();
-    }
-
-    let path = bakes.path(&key);
-
-    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
-        Ok(Ok(bytes)) => ([(header::CONTENT_TYPE, "image/png")], bytes).into_response(),
-        Ok(Err(e)) if e.kind() == ErrorKind::NotFound => NONE.into_response(),
-        _ => INTERNAL.into_response(),
-    }
+    bakes.read(SCENE, &key).await
 }
 
 /// Stores the bake of the scene whose key is given: an 8-bit grey PNG of 1024 by 1024, at most
@@ -182,34 +236,57 @@ async fn upload_bake(
         return Err(NONE);
     }
 
-    let bytes = capped(request, MAX)
-        .await
-        .map_err(|e| if e.code == Code::CarSize { SIZE } else { e })?;
+    bakes.write(SCENE, &key, request).await
+}
 
-    check(&bytes)?;
+/// The occlusion bake of the uploaded car body whose id is given (ADR 35 *Cars*).
+#[utoipa::path(get, path = "/api/v1/car-bodies/{id}/occlusion-bake",
+    params(("id" = String, Path, description = "The body's SHA-256 in hex")),
+    responses(
+        (status = 200, body = Vec<u8>, content_type = "image/png"),
+        (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
+    ),
+)]
+async fn download_body_bake(
+    State(bakes): State<OcclusionBakes>,
+    Path(id): Path<String>,
+) -> Response {
+    bakes.read(BODY, &id).await
+}
 
-    let (dir, path) = (Arc::clone(&bakes.dir), bakes.path(&key));
+/// Stores the occlusion bake of the uploaded car body whose id is given: an 8-bit grey PNG of
+/// 512 by 512, at most 4 MB, the bytes as they are. A body not uploaded takes none.
+#[utoipa::path(put, path = "/api/v1/car-bodies/{id}/occlusion-bake",
+    params(("id" = String, Path, description = "The body's SHA-256 in hex")),
+    request_body(content = Vec<u8>, content_type = "image/png"),
+    responses(
+        (status = 201, description = "Stored"),
+        (status = "4XX", body = ProblemDetails, content_type = "application/problem+json"),
+    ),
+)]
+async fn upload_body_bake(
+    State(bakes): State<OcclusionBakes>,
+    Path(id): Path<String>,
+    request: Body,
+) -> Result<StatusCode, Problem> {
+    let body = bakes.dir.join(format!("{id}.glb"));
+    let uploaded = is_key(&id)
+        && tokio::task::spawn_blocking(move || body.is_file())
+            .await
+            .map_err(internal)?;
 
-    tokio::task::spawn_blocking(move || {
-        std::fs::create_dir_all(&*dir)?;
+    if !uploaded {
+        return Err(NO_BODY);
+    }
 
-        let part = path.with_extension("part");
-
-        std::fs::write(&part, bytes)?;
-        std::fs::rename(part, path)
-    })
-    .await
-    .map_err(internal)?
-    .map_err(internal)?;
-
-    Ok(StatusCode::CREATED)
+    bakes.write(BODY, &id, request).await
 }
 
 /// A PNG that decodes: its chunks follow one another with their checksums to an `IEND` that ends
-/// the file, its `IHDR` is first and says 1024 by 1024 at 8 bits of grey, and its `IDAT`s inflate
-/// to one filtered row of 1024 texels after another. Ancillary chunks, a `tEXt` holding the
+/// the file, its `IHDR` is first and says `side` by `side` at 8 bits of grey, and its `IDAT`s
+/// inflate to one filtered row of `side` texels after another. Ancillary chunks, a `tEXt` holding the
 /// atlas's fingerprint (#1047) among them, are admitted, and the bytes are kept as they are.
-fn check(bytes: &[u8]) -> Result<(), Problem> {
+fn check(bytes: &[u8], side: u32) -> Result<(), Problem> {
     let mut rest = bytes.strip_prefix(SIGNATURE).ok_or(FILE)?;
     let (mut header, mut data, mut ended) = (None, Vec::new(), false);
 
@@ -241,12 +318,12 @@ fn check(bytes: &[u8]) -> Result<(), Problem> {
 
         // 8 bits, colour type 0 (grey), compression and filter 0, no interlace.
         header.len() == 13
-            && word(0) == Some(SIDE)
-            && word(4) == Some(SIDE)
+            && word(0) == Some(side)
+            && word(4) == Some(side)
             && header.get(8..) == Some(&[8, 0, 0, 0, 0])
     });
 
-    if grey && ended && decodes(&data) {
+    if grey && ended && decodes(&data, side) {
         Ok(())
     } else {
         Err(FILE)
@@ -270,18 +347,18 @@ fn chunk(bytes: &[u8]) -> Option<([u8; 4], &[u8], &[u8])> {
 
 /// Whether `zlib` inflates to exactly the rows of a bake, each led by a filter type 0 to 4. It
 /// reads no further than that, so a small file that inflates to gigabytes costs nothing.
-fn decodes(zlib: &[u8]) -> bool {
+fn decodes(zlib: &[u8], side: u32) -> bool {
     use std::io::Read as _;
 
-    let row = usize::try_from(SIDE).unwrap_or(0) + 1;
-    let size = row * usize::try_from(SIDE).unwrap_or(0);
-    let mut inflated = Vec::with_capacity(size);
+    let row = usize::try_from(side).unwrap_or(0) + 1;
+    let bytes = row * usize::try_from(side).unwrap_or(0);
+    let mut inflated = Vec::with_capacity(bytes);
     let read = flate2::read::ZlibDecoder::new(zlib)
-        .take(u64::try_from(size).unwrap_or(0) + 1)
+        .take(u64::try_from(bytes).unwrap_or(0) + 1)
         .read_to_end(&mut inflated);
 
     read.is_ok()
-        && inflated.len() == size
+        && inflated.len() == bytes
         && inflated
             .chunks(row)
             .all(|row| row.first().is_some_and(|&filter| filter <= 4))

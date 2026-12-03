@@ -87,7 +87,7 @@ function stand<T extends Object3D>(object: T, { at, heading }: Parked): T {
 }
 
 /** `model` centred over the origin and set on the ground, its nose turned from glTF's +z to −z. */
-function seat(model: Object3D, scale = 1): Group {
+export function seat(model: Object3D, scale = 1): Group {
   const inner = new Group();
   const seated = new Group();
 
@@ -109,6 +109,8 @@ function seat(model: Object3D, scale = 1): Group {
 export interface Drawn {
   readonly car: Group;
   readonly materials: readonly Material[];
+  /** What its model is scaled by. */
+  readonly scale: number;
 }
 
 /** `model` cloned with a copy of each material, casting and taking shadows. */
@@ -139,16 +141,14 @@ export function carBody(car: Parked, template: Group): Drawn {
     }
   }
 
-  return { car: stand(seat(copy), car), materials };
+  return { car: stand(seat(copy), car), materials, scale: 1 };
 }
 
 /** An uploaded model at its stand, scaled so its longer side is the place's length. */
 export function placedModel(model: Object3D, car: Parked): Drawn {
   const { copy, materials } = owned(model);
   const size = new Box3().setFromObject(copy).getSize(new Vector3());
+  const scale = car.length / Math.max(size.x, size.z, Number.EPSILON);
 
-  return {
-    car: stand(seat(copy, car.length / Math.max(size.x, size.z, Number.EPSILON)), car),
-    materials,
-  };
+  return { car: stand(seat(copy, scale), car), materials, scale };
 }

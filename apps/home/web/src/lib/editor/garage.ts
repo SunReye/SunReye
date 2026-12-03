@@ -1,6 +1,6 @@
 // The editor's garage as Home answers it (#951, ADR 35 *Car places*): the plant's EVCC loadpoints,
 // its devices of the EVCC profile, and the core's car-body upload (ADR 35 *Car body*), a refusal
-// in the app's words. Devices are the admin's to read: without them, or where they cannot be read,
+// in the app's words, and each body's occlusion bake (ADR 35 *Cars*). Devices are the admin's to read: without them, or where they cannot be read,
 // none is offered, and the editor opens all the same.
 import type { Garage, Loadpoint } from "@sunreye/builder/editor";
 import type { Core } from "../api/core.ts";
@@ -23,7 +23,9 @@ async function loadpointsOf(core: Pick<Core, "devices">): Promise<Loadpoint[]> {
   }
 }
 
-export async function homeGarage(core: Pick<Core, "devices" | "uploadCarBody">): Promise<Garage> {
+export async function homeGarage(
+  core: Pick<Core, "devices" | "uploadCarBody" | "bodyBake" | "uploadBodyBake">,
+): Promise<Garage> {
   const loadpoints = await loadpointsOf(core);
 
   return {
@@ -33,6 +35,15 @@ export async function homeGarage(core: Pick<Core, "devices" | "uploadCarBody">):
       const uploaded = await core.uploadCarBody(glb);
 
       return "problem" in uploaded ? { why: problemText(uploaded.problem) } : { body: uploaded.id };
+    },
+    // Each body's own occlusion bake, beside it on the core (ADR 35 *Cars*).
+    bakes: {
+      has: async (id) => !("problem" in (await core.bodyBake(id))),
+      put: async (id, png) => {
+        const put = await core.uploadBodyBake(id, png);
+
+        if (put !== undefined) throw new Error(put.problem);
+      },
     },
   };
 }
