@@ -131,11 +131,11 @@ export class Parking {
     for (const { drawn: car } of this.#standing) this.#group.add(car.car);
 
     this.#dress();
-    this.#owned = this.#standing.flatMap(({ drawn: car, dressed }) => [
-      ...car.materials,
-      ...(dressed?.materials ?? []),
-    ]);
-    this.#fade(this.#owned, garaged.still());
+
+    const patches = new Set(this.#standing.flatMap(({ dressed }) => dressed?.materials ?? []));
+
+    this.#owned = [...this.#standing.flatMap(({ drawn: car }) => car.materials), ...patches];
+    this.#fade(this.#owned, garaged.still(), patches);
   }
 
   /** Each car in its body's bake while the scene's is drawn; as it came otherwise. */
@@ -209,8 +209,9 @@ export class Parking {
   }
 
   /** Shows `materials` over about 350 ms from nothing to their own opacity, at once while motion
-   * is `still`. */
-  #fade(materials: readonly Material[], still: boolean): void {
+   * is `still`. Of `patches` only the opacity changes: a patch keeps its place in the drawing
+   * order, the one on the aerial image before what lies on the ground. */
+  #fade(materials: readonly Material[], still: boolean, patches: ReadonlySet<Material>): void {
     this.#changed();
 
     if (still || materials.length === 0) return;
@@ -223,7 +224,7 @@ export class Parking {
       for (const [at, material] of materials.entries()) {
         const { opacity, transparent } = own[at] ?? { opacity: 1, transparent: false };
 
-        material.transparent = transparent || share < 1;
+        material.transparent = transparent || (share < 1 && !patches.has(material));
         material.opacity = opacity * share;
         material.needsUpdate = true;
       }

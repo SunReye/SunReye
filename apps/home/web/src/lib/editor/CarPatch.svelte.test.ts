@@ -76,18 +76,29 @@ function parking(
 const cars = (scene: Object3D) => scene.getObjectsByProperty("name", "car");
 const patches = (scene: Object3D) => scene.getObjectsByProperty("name", "patch");
 
-/** The opacity of what `decal` is drawn in; none for no mesh. */
-function opacityOf(decal: Object3D): number[] {
+interface Drawing {
+  readonly opacity: number;
+  readonly transparent: boolean;
+}
+
+/** How `decal` is drawn; none for no mesh. */
+function drawingOf(decal: Object3D): Drawing[] {
   const material: unknown = decal instanceof Mesh ? decal.material : undefined;
 
-  return material instanceof Material ? [material.opacity] : [];
+  return material instanceof Material
+    ? [{ opacity: material.opacity, transparent: material.transparent }]
+    : [];
 }
+
+/** How the patch decals are drawn. */
+const decalMaterials = (scene: Object3D): Drawing[] =>
+  patches(scene)
+    .flatMap((patch) => patch.children)
+    .flatMap((decal) => drawingOf(decal));
 
 /** The patch decals' opacities. */
 const opacities = (scene: Object3D): number[] =>
-  patches(scene)
-    .flatMap((patch) => patch.children)
-    .flatMap((decal) => opacityOf(decal));
+  decalMaterials(scene).map(({ opacity }) => opacity);
 
 /** The mean texel of the map a car's paint takes, 0 to 255; none without one. */
 function painted(car: Object3D | undefined): number | undefined {
@@ -116,10 +127,14 @@ test("with the scene's bake drawn a car takes its body's, and its patch fades in
   playFrame();
 
   const [first] = opacities(scene);
+  // Mid-fade each decal keeps its place in the drawing order: the one on the aerial image draws
+  // before what lies on the ground, as the scene's own does.
+  const sorted = decalMaterials(scene).map(({ transparent }) => transparent);
 
   await settle(() => opacities(scene).every((opacity) => opacity === 1));
 
   expect(first).toBeLessThan(0.5);
+  expect(sorted).toEqual([false, true, false, true]);
   expect(cars(scene)).toHaveLength(2);
 });
 
@@ -131,6 +146,8 @@ test("on the still tier the patch is there at once", async () => {
   await settle(() => patches(scene).length === 2);
 
   expect(opacities(scene).every((opacity) => opacity === 1)).toBe(true);
+  // Laid at 4.7 m, drawn at the body's own 4 m: the patch is scaled as the car is drawn.
+  expect(patches(scene).map(({ scale }) => scale.x)).toEqual([4 / 4.7, 4 / 4.7]);
 });
 
 test("a car under a carport is darker than the same car in the open", async () => {
