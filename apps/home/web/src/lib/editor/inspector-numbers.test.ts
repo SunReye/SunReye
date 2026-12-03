@@ -8,6 +8,10 @@ import { expect, test } from "bun:test";
 import type { Call } from "../../../../../../packages/builder/src/editor/observed.ts";
 import { bench, clickAt, key, made, saved } from "./editor.harness.ts";
 import { A } from "./selecting.harness.ts";
+import { QUARTER } from "../../../../../../packages/builder/src/editor/fields.ts";
+import { sharedPitch } from "../../../../../../packages/builder/src/editor/facts.ts";
+import { documentOf } from "./editor.harness.ts";
+import { GABLE } from "./openings.harness.ts";
 import {
   GABLED,
   gabled,
@@ -158,4 +162,59 @@ test("in Select a roof face and several objects have no lengths or position", ()
   editor.select(GABLED.faces[0]);
 
   expect(editor.view.measured).toBeUndefined();
+});
+
+test("in Select a part's measures carry the pitch its roof faces share, else mixed", () => {
+  const { editor } = bench(gabled());
+
+  clickAt(editor, ON_GABLED);
+
+  expect(editor.view.measured?.pitch).toBeCloseTo(36.87, 2);
+
+  const { editor: steep } = bench(
+    documentOf(GABLE, { op: "setPitch", face: GABLED.faces[0], pitch: 20 }),
+  );
+
+  clickAt(steep, ON_GABLED);
+
+  expect(steep.view.measured?.pitch).toBe("mixed");
+});
+
+test("pitches within a twentieth of a degree are one, others are mixed, none is none", () => {
+  expect(sharedPitch([35, 35.04])).toBeCloseTo(35, 1);
+  expect(sharedPitch([35, 36])).toBe("mixed");
+  expect(sharedPitch([])).toBeUndefined();
+});
+
+/** Where point `id` of the gabled house stands, east and south of the origin. */
+function pointOf(
+  engine: ReturnType<typeof bench>["engine"],
+  id: number,
+): readonly [number, number] {
+  const reading = engine.read([GABLED.building]);
+  const value = "refused" in reading ? undefined : reading.derived.get(id);
+
+  if (value?.kind !== "point") throw new TypeError("no point");
+
+  return [value.x, value.z];
+}
+
+test("in Select the quarter turns are clockwise seen from above, east towards south", () => {
+  const { editor, engine } = bench(gabled());
+  const [x, z] = pointOf(engine, GABLED.points[0]);
+
+  clickAt(editor, ON_GABLED);
+  editor.enter({ id: GABLED.part, field: "turn", value: QUARTER.right });
+
+  const [right, down] = pointOf(engine, GABLED.points[0]);
+
+  // A point at (x, z) about the middle (0, 0) goes to (-z, x).
+  expect([right, down].map((value) => Math.round(value * 1e6) / 1e6)).toEqual([-z, x]);
+
+  editor.enter({ id: GABLED.part, field: "turn", value: QUARTER.left });
+
+  expect(pointOf(engine, GABLED.points[0]).map((value) => Math.round(value * 1e6) / 1e6)).toEqual([
+    x,
+    z,
+  ]);
 });

@@ -61,3 +61,15 @@ export function footprintFact(
 
   return size === undefined ? undefined : { size };
 }
+
+/** Pitches closer than this, in degrees, are one. */
+const SAME = 0.05;
+
+/** The pitch `pitches` share, "mixed" where they differ, none where there are none. */
+export function sharedPitch(pitches: readonly number[]): number | "mixed" | undefined {
+  const [first, ...rest] = pitches;
+
+  if (first === undefined) return undefined;
+
+  return rest.every((each) => Math.abs(each - first) <= SAME) ? first : "mixed";
+}

@@ -8,6 +8,9 @@ import type { GroundSizing } from "./obstacle-handles.ts";
 import type { Inspected } from "./picking.ts";
 import { ROOF_KIND_LIST } from "./roof-kinds.ts";
 
+/** A quarter turn, in degrees clockwise seen from above (ADR 31 *Rotation*). */
+export const QUARTER = { left: -90, right: 90 } as const;
+
 export type Field = Typed | Measure | Sizing | GroundSizing;
 
 /** The numbers typed that no handle sizes: a part's eave height, a face's pitch and setback, a
