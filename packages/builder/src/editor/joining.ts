@@ -1,5 +1,5 @@
 // Gebäude zeichnen against a house (ADR 31 *Against a building*, #1036): the answers to "Zum Haus
-// hinzufügen?" and what joining selects.
+// hinzufügen?", and what a part it adds to a building selects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Id } from "@sunreye/scene";
 import type { Picked } from "./filter.ts";
@@ -10,8 +10,9 @@ export type Joining = "join" | "standAlone";
 export const isJoining = (action: string): action is Joining =>
   action === "join" || action === "standAlone";
 
-/** What joining building `building` made: the new part, then the building. */
-export function joinedBy({ created, changed }: Answer, building: Id): readonly Picked[] {
+/** What a new part on building `building` made, joined to it or a dormer on its roof: the part,
+ * then the building. */
+export function partMadeOn({ created, changed }: Answer, building: Id): readonly Picked[] {
   const part = created.find((id) => changed.derived.get(id)?.kind === "part");
 
   return [

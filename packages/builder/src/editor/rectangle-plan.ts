@@ -1,10 +1,14 @@
 // Gebäude zeichnen's plan (ADR 31, amended 2026-12-02): the wall two clicks set, the rectangle its
 // depth makes, the ready roof standing on it, and the value box's fields, all as numbers on the
 // ground.
-import type { Operation } from "@sunreye/scene";
+import type { Id, Operation } from "@sunreye/scene";
 import type { Field, Waits } from "./mode.ts";
 
 type PlaceRoof = Extract<Operation, { readonly op: "placeRoof" }>;
+
+/** The dormer a rectangle on a roof face makes, matching a drawn building's Satteldach: the
+ * chooser changes it (#1035). */
+const DORMER = "satteldachgaube";
 
 /** The walls' top and the roof's pitch a building is drawn with: the roof chooser and the
  * building's page change them (ADR 35). */
@@ -129,4 +133,31 @@ export function typedEnd(
   return length > 0 && Number.isFinite(heading)
     ? [from[0] + along[0] * length, from[1] + along[1] * length]
     : undefined;
+}
+
+/** `at` taken onto the line through `from` along `[start, end]`: a wall on a roof face runs along
+ * its eave. */
+export function alongLine(from: Place, [start, end]: readonly [Place, Place], at: Place): Place {
+  const { along } = wallOf(start, end);
+  const [x, z] = minus(at, from);
+  const length = x * along[0] + z * along[1];
+
+  return [from[0] + along[0] * length, from[1] + along[1] * length];
+}
+
+/** The dormer standing on roof face `face` over the rectangle on the wall `from`–`to`, `depth`
+ * square to it: the wall its width, the depth up the face, its middle the rectangle's. */
+export function dormerOn(face: Id, from: Place, to: Place, depth: number): Operation {
+  const { square } = wallOf(from, to);
+  // Halfway along the wall, then half the depth square to it.
+  const middle = (axis: 0 | 1): number => (from[axis] + to[axis]) / 2 + (square[axis] * depth) / 2;
+
+  return {
+    op: "placeDormer",
+    dormer: DORMER,
+    face,
+    middle: [middle(0), middle(1)],
+    width: wallOf(from, to).length,
+    depth: Math.abs(depth),
+  };
 }

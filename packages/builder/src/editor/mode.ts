@@ -41,9 +41,12 @@ export interface Pointed extends PointerInput {
 
 /** What a mode shows beside the model. */
 export interface Shown {
-  /** Gebäude zeichnen's outline on the ground, each corner x and z: the wall to the pointer, then
-   * the rectangle to the depth under it. */
-  readonly rectangle?: { readonly corners: readonly (readonly [number, number])[] };
+  /** Gebäude zeichnen's outline, each corner x and z: the wall to the pointer, then the rectangle
+   * to the depth under it; at `height` where it is drawn on a roof face, else on the ground. */
+  readonly rectangle?: {
+    readonly corners: readonly (readonly [number, number])[];
+    readonly height?: number;
+  };
   /** What a drawing tool's next click sets, said in the status line (ADR 31). */
   readonly waits?: Waits;
   /** Gebäude zeichnen's rectangle lies on another building's wall: it asks whether to join that

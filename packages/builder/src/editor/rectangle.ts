@@ -10,12 +10,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Id } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
-import { GROUND, penned } from "./pen.ts";
+import { GROUND, levelOf, penned, type Level } from "./pen.ts";
 import { madeBy } from "./ready.ts";
 import type { Picked } from "./filter.ts";
-import { isJoining, joinedBy } from "./joining.ts";
+import { isJoining, partMadeOn } from "./joining.ts";
 import {
+  alongLine,
   cornersOf,
+  dormerOn,
   depthAt,
   exactly,
   fieldsOf,
@@ -42,6 +44,9 @@ class Drawing implements ChosenMode {
   /** The rectangle lies on building `building`'s wall at `depth`: the mode asks whether it joins
    * it (ADR 31 *Against a building*). */
   #asking: { readonly building: Id; readonly depth: number } | undefined;
+  /** What the first click landed on: the ground, or a roof face of the part selected, where the
+   * rectangle is a dormer (ADR 31 *On a roof face*). */
+  #level: Level = GROUND;
   #shown: Shown = { waits: "corner" };
 
   get shown(): Shown {
@@ -125,7 +130,8 @@ class Drawing implements ChosenMode {
 
   #typedWall(values: readonly number[]): void {
     const [from] = this.#clicks;
-    const end = from && typedEnd(from, values, this.#exact());
+    const typed = from && typedEnd(from, values, this.#exact());
+    const end = typed && this.#alongEave(typed);
 
     if (from !== undefined && end !== undefined) this.#clicks = [from, end];
   }
@@ -148,6 +154,8 @@ class Drawing implements ChosenMode {
   #released(input: Pointed, desk: Desk): void {
     this.#held = undefined;
     this.#asking = undefined;
+
+    if (this.#clicks.length === 0) this.#level = levelOf(input.ray, desk);
 
     const at = this.#placed(input, desk);
 
@@ -181,6 +189,16 @@ class Drawing implements ChosenMode {
 
     if (from === undefined || to === undefined) return;
 
+    const { standing } = this.#level;
+
+    if (standing !== "ground" && "face" in standing) {
+      const answer = desk.steps.answer(dormerOn(standing.face, from, to, depth));
+
+      if (answer !== undefined) this.#done(answer, desk.known.buildingOf(standing.face), desk);
+
+      return;
+    }
+
     const answer = desk.steps.attempt(placing(from, to, depth), "against_building");
 
     if (answer === undefined) return;
@@ -192,30 +210,46 @@ class Drawing implements ChosenMode {
     } else this.#done(answer, undefined, desk);
   }
 
-  /** The building stood: the clicks go, and what it made is selected, else the building it
-   * joined, as the filter picks. */
-  #done(answer: Answer, joined: Id | undefined, desk: Desk): void {
-    const made: readonly Picked[] =
-      joined === undefined ? madeBy(answer) : joinedBy(answer, joined);
+  /** The building stood: the clicks go, and what it made is selected, else the building its new
+   * part is of, as the filter picks. */
+  #done(answer: Answer, on: Id | undefined, desk: Desk): void {
+    const made: readonly Picked[] = on === undefined ? madeBy(answer) : partMadeOn(answer, on);
 
     this.#clicks = [];
     this.#anchor = undefined;
     desk.take(made.filter(({ kind }) => desk.filter.pickable.includes(kind)).slice(0, 1));
   }
 
-  /** The ground at `ray`, snapped unless Alt is held: from the wall's start, then from its end
-   * and square to the wall. */
+  /** `at` on a roof face taken onto the line along its eave from the wall's start; elsewhere as
+   * it is. */
+  #alongEave(at: Place): Place {
+    const [from] = this.#clicks;
+    const { eave } = this.#level;
+
+    return from && eave ? alongLine(from, eave, at) : at;
+  }
+
+  /** The level at `ray`, snapped unless Alt is held: from the wall's start, along a face's eave,
+   * then from its end and square to the wall. */
   #placed({ ray, modifiers }: Pointed, desk: Desk): Snapped | undefined {
     const [from, to] = this.#clicks;
     const last = to ?? from;
-    const at = penned(ray, GROUND, desk, { off: modifiers.alt, ...(last && { from: last }) });
+    const level = from === undefined ? levelOf(ray, desk) : this.#level;
+    const at = penned(ray, level, desk, { off: modifiers.alt, ...(last && { from: last }) });
 
-    if (at === undefined || from === undefined || to === undefined) return at;
+    if (at === undefined || from === undefined) return at;
+
+    if (to === undefined) return { ...at, place: this.#alongEave(at.place) };
 
     const { square } = wallOf(from, to);
     const depth = depthAt(from, to, at.place);
 
     return { ...at, place: [to[0] + square[0] * depth, to[1] + square[1] * depth] };
+  }
+
+  /** The outline's height on a roof face; none on the ground. */
+  #height(): { readonly height?: number } {
+    return this.#level.standing === "ground" ? {} : { height: this.#level.height };
   }
 
   #refresh(): void {
@@ -244,7 +278,7 @@ class Drawing implements ChosenMode {
 
     this.#shown = {
       waits: WAITS[this.#clicks.length] ?? "corner",
-      ...(outline && { rectangle: { corners: outline } }),
+      ...(outline && { rectangle: { corners: outline, ...this.#height() } }),
       ...(anchor && fields.length > 0 && { values: { at: anchor, fields } }),
       ...(snap && this.#pointed && { snap: { at: this.#pointed.pixel, name: snap } }),
     };
