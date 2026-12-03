@@ -4,12 +4,13 @@
 
 use serde::Serialize;
 
+use crate::ReadyRoof;
 use crate::devices::Kind as DeviceKind;
 use crate::ground::{ObstacleKind, OnGround};
 use crate::items::lying::{self, Lying};
 use crate::items::{self, OpeningKind, Stood};
 use crate::modules::held::{self, Holder, Holding};
-use crate::scene::{Building, Item, Part, Scene, WallKind};
+use crate::scene::{Building, Item, Part, Recipe, Scene, WallKind};
 use crate::{Derived, Id, Standing};
 
 /// One element of the scene.
@@ -40,6 +41,12 @@ pub struct Element {
     /// A module's: the field it is in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<Id>,
+    /// A building's: the ready roof its generator makes; none for one no ready roof made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roof: Option<ReadyRoof>,
+    /// A building's: its ridge is turned a quarter.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub turned_ridge: bool,
     /// An equipment object's: the plant's device it stands for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device: Option<u32>,
@@ -109,16 +116,10 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
             | OnGround::RackField { .. } => None,
         };
         let element = move |id, kind, obstacle| Element {
-            id,
-            kind,
             building: on.id(),
-            part: None,
-            standing: None,
-            opening: None,
             obstacle,
-            name: None,
-            field: None,
             device: if id == on.id() { device } else { None },
+            ..alone(id, kind)
         };
         // A fence's points and lines, as a drawing's, are its building's.
         let held = on.values().into_iter().skip(1).map(move |(id, value)| {
@@ -146,6 +147,8 @@ pub fn listed(scene: &Scene) -> Vec<Element> {
         name: Some(module_type.datasheet.name.clone()),
         field: None,
         device: None,
+        roof: None,
+        turned_ridge: false,
     }));
     elements.extend(devices(scene));
     elements.extend(wirings(scene));
@@ -201,25 +204,26 @@ const fn alone(id: Id, kind: Kind) -> Element {
         name: None,
         field: None,
         device: None,
+        roof: None,
+        turned_ridge: false,
     }
 }
 
 /// The elements of `building`.
 fn of(building: &Building) -> Vec<Element> {
     let element = |id, kind, part| Element {
-        id,
-        kind,
         building: building.id,
         part,
-        standing: None,
-        opening: None,
-        obstacle: None,
-        name: None,
-        field: None,
-        device: None,
+        ..alone(id, kind)
+    };
+    let (roof, turned_ridge) = match &building.recipe {
+        Some(Recipe::ReadyRoof(roof)) => (Some(roof.roof), roof.turned_ridge),
+        Some(Recipe::LHouse(_)) | None => (None, false),
     };
     let mut elements = vec![Element {
         name: building.name.clone(),
+        roof,
+        turned_ridge,
         ..element(building.id, Kind::Building, None)
     }];
 
@@ -286,6 +290,8 @@ fn fields(holding: Holding<'_>) -> impl Iterator<Item = Element> + '_ {
         name: None,
         field,
         device: None,
+        roof: None,
+        turned_ridge: false,
     };
     // A rack field is listed as the roof item it is.
     let own = match holding.holder {

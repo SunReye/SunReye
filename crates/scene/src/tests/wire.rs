@@ -24,6 +24,7 @@ const OPERATIONS: &str = concat!(
 );
 const ANSWERS: &str = concat!(
     include_str!("../../../../packages/scene/engine.d.ts"),
+    include_str!("../../../../packages/scene/elements.d.ts"),
     include_str!("../../../../packages/scene/codes.d.ts"),
     include_str!("../../../../packages/scene/lines.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
