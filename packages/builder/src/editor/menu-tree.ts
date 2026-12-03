@@ -55,10 +55,7 @@ const SUB_OF = new Map<string, SubId>([
     "add.carPlace",
     "add.groundRackField",
   ].map((action): [string, SubId] => [action, "ground"]),
-  ...["line", "rectangle", "roofFromLines", "fence"].map((action): [string, SubId] => [
-    action,
-    "draw",
-  ]),
+  ...["rectangle", "line", "fence"].map((action): [string, SubId] => [action, "draw"]),
 ]);
 
 /** The submenu a row stands in by the start of its action. */

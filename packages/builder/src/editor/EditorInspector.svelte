@@ -23,6 +23,7 @@
     sun,
     horizon,
     sheeted,
+    traceable = false,
     open,
     onopen,
     onact,
@@ -41,6 +42,8 @@
     horizon?: LentSun["horizon"];
     /** The inspector is a sheet over the canvas, not a column beside it. */
     sheeted: boolean;
+    /** The host lends an aerial image to trace a house on: an empty scene offers to. */
+    traceable?: boolean;
     /** The sheet is pulled up. */
     open: boolean;
     onopen: (open: boolean) => void;
@@ -168,6 +171,7 @@
         view={at.view}
         kinded={at.kinded}
         current={shown === key}
+        {traceable}
         {marked}
         peeking={sheeted && !open}
         {onact}

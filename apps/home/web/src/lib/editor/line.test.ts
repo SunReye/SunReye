@@ -113,7 +113,7 @@ function openChain(editor: Editor): void {
   clickOn(editor, [4, -3]);
 }
 
-test("in Line, Esc ends an unclosed chain, taking its drawing out as one delete; Ctrl+Z brings it back", () => {
+test("in Line, Esc ends an unclosed chain and its drawing stays; a second Esc leaves the tool", () => {
   const { editor, engine, calls } = bench();
 
   editor.act("line");
@@ -122,28 +122,24 @@ test("in Line, Esc ends an unclosed chain, taking its drawing out as one delete;
   const drawn = saved(engine);
 
   expect(key(editor, "Escape")).toBe(true);
-  expect(ops(calls)).toEqual(["drawLine", "drawLine", "delete"]);
-  expect(saved(engine)).toContain('"buildings":[]');
-  // The tool is kept; a second Esc leaves it.
-  expect(editor.view.mode).toBe("line");
-
-  key(editor, "z", { ctrl: true });
-
+  expect(ops(calls)).toEqual(["drawLine", "drawLine"]);
   expect(saved(engine)).toBe(drawn);
+  expect(editor.view.mode).toBe("line");
 
   key(editor, "Escape");
 
   expect(editor.view.mode).toBe("select");
+  expect(saved(engine)).toBe(drawn);
 });
 
-test("in Line a click on the chain's last point ends it as Esc does", () => {
+test("in Line a click on the chain's last point ends it, its drawing staying", () => {
   const { editor, calls } = bench();
 
   editor.act("line");
   openChain(editor);
   clickOn(editor, [4.05, -3]);
 
-  expect(ops(calls)).toEqual(["drawLine", "drawLine", "delete"]);
+  expect(ops(calls)).toEqual(["drawLine", "drawLine"]);
 });
 
 test("in Line a chain that closed a loop ends taking nothing out", () => {
@@ -158,28 +154,28 @@ test("in Line a chain that closed a loop ends taking nothing out", () => {
   expect(saved(engine)).toContain('"edges":[');
 });
 
-test("leaving Line takes nothing out; a chain started elsewhere takes out the drawing left open", () => {
+test("leaving Line, and starting a chain elsewhere, take no drawing out", () => {
   const { editor, engine, calls } = bench();
 
   editor.act("line");
   openChain(editor);
   key(editor, "b");
-
-  expect(ops(calls)).toEqual(["drawLine", "drawLine"]);
-
   key(editor, "l");
-  clickOn(editor, [20, 20]);
+  clickOn(editor, [-8, 6]);
+  clickOn(editor, [-4, 6]);
 
-  expect(ops(calls)).toEqual(["drawLine", "drawLine", "delete"]);
-  expect(saved(engine)).toContain('"buildings":[]');
+  expect(ops(calls)).toEqual(["drawLine", "drawLine", "drawLine"]);
+  // Two drawings, each kept.
+  expect(saved(engine).match(/"parts"/gu)).toHaveLength(2);
 });
 
-test("a chain started on a drawing left open goes on with it and takes it not out", () => {
+test("a chain started on the last point of a drawing left open continues it", () => {
   const { editor, engine, calls } = bench();
 
   editor.act("line");
   openChain(editor);
-  key(editor, "b");
+  key(editor, "Escape");
+  key(editor, "Escape");
   key(editor, "l");
   clickOn(editor, [4, -3]);
   clickOn(editor, [0, -3]);
@@ -187,4 +183,27 @@ test("a chain started on a drawing left open goes on with it and takes it not ou
   expect(ops(calls)).toEqual(["drawLine", "drawLine", "drawLine"]);
   // One drawing of three lines.
   expect(saved(engine).match(/"from"/gu)).toHaveLength(3);
+  expect(saved(engine).match(/"parts"/gu)).toHaveLength(1);
+});
+
+test("a drawing left open is a row of the Buildings list, and Delete takes it out as one step", () => {
+  const { editor, engine } = bench();
+
+  editor.act("line");
+  openChain(editor);
+  key(editor, "Escape");
+  key(editor, "Escape");
+
+  const [row] = editor.view.listed;
+
+  expect(editor.view.listed).toHaveLength(1);
+
+  editor.select(row!.id);
+  key(editor, "Delete");
+
+  expect(saved(engine)).toContain('"buildings":[]');
+
+  key(editor, "z", { ctrl: true });
+
+  expect(saved(engine)).toContain('"edges":[');
 });

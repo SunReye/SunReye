@@ -13,7 +13,9 @@ onDesktop();
 
 const refusal = (code: string): string => code;
 
-const FILTERS = [{ name: "dach", pickable: ["building"], modes: ["select", "rectangle"] }] as const;
+const FILTERS = [
+  { name: "dach", pickable: ["building"], modes: ["select", "rectangle", "line", "roofFromLines"] },
+] as const;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -127,4 +129,30 @@ test("a rectangle typed onto the house's west wall asks, and Hinzufügen joins i
   await asked.getByRole("button", { name: "Hinzufügen" }).click();
   await expect.element(asked).not.toBeInTheDocument();
   await expect.element(page.getByText("Erste Ecke setzen")).toBeVisible();
+});
+
+test("Freies Dach zeichnen says what each step waits for, in Line and in Roof from lines", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+
+  // The save dot is a status too: the line is the Status group.
+  const status = page.getByRole("group", { name: "Status" });
+  const says = (text: string) => expect.poll(() => status.element().textContent).toContain(text);
+
+  await userEvent.keyboard("l");
+  await says("Ersten Punkt setzen");
+
+  await mouse(0.4, 0.6, true);
+  await says("Nächsten Punkt setzen");
+
+  await mouse(0.6, 0.6, true);
+  await mouse(0.6, 0.4);
+  await says("Nächsten Punkt setzen");
+
+  await userEvent.keyboard("{Escape}");
+  await says("Ersten Punkt setzen");
+
+  await userEvent.keyboard("f");
+  await says("Umriss antippen");
 });

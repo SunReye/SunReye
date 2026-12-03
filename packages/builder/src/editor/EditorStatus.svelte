@@ -25,6 +25,10 @@
     corner: m.editor_waits_corner,
     wall: m.editor_waits_wall,
     depth: m.editor_waits_depth,
+    point: m.editor_waits_point,
+    onward: m.editor_waits_onward,
+    outline: m.editor_waits_outline,
+    marking: m.editor_waits_marking,
   } satisfies Record<NonNullable<View["waits"]>, () => string>;
 
   /** On a phone Wire asks for a roof view first: its modules are too small to hit otherwise
