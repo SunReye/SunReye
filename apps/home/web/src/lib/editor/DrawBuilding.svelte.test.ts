@@ -96,7 +96,7 @@ test("a digit typed and then a click instead of Enter leaves the next wall's val
     .not.toHaveValue("9");
 });
 
-test("a building just drawn has its roofs in a chip, one pressed reshapes it, and the next click takes the chip away", async () => {
+test("a building just drawn has its pictured roofs and First drehen in a chip, one pressed reshapes it, and the next click takes the chip away", async () => {
   await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
   await settle(() => page.getByRole("toolbar").query() !== null);
   played();
@@ -112,6 +112,19 @@ test("a building just drawn has its roofs in a chip, one pressed reshapes it, an
   await userEvent.click(chip.getByRole("radio", { name: "Walmdach" }));
 
   await expect.element(chip.getByRole("radio", { name: "Walmdach" })).toBeChecked();
+  // Each roof by its picture, as on the building's page.
+  expect(
+    chip.getByRole("radio", { name: "Pultdach" }).element().querySelector("svg"),
+  ).not.toBeNull();
+
+  // First drehen turns the ridge; a roof without one cannot be turned.
+  const turn = chip.getByRole("button", { name: "First drehen" });
+
+  await expect.element(turn).toBeDisabled();
+  await userEvent.click(chip.getByRole("radio", { name: "Satteldach" }));
+  await expect.element(turn).toBeEnabled();
+  await userEvent.click(turn);
+  await expect.element(chip.getByRole("radio", { name: "Satteldach" })).toBeChecked();
 
   await mouse(0.2, 0.8, true);
 
