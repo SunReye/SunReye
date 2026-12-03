@@ -8,11 +8,11 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import ImageIcon from "@lucide/svelte/icons/image";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import { Button } from "@sunreye/ui/button";
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
+  import EditorAerialViews from "./EditorAerialViews.svelte";
   import EditorCompass from "./EditorCompass.svelte";
   import EditorPresets from "./EditorPresets.svelte";
   import type { Underlay } from "./underlay.svelte.ts";
@@ -64,15 +64,7 @@
     />
   {/if}
   {#if aerial !== undefined && seen.kind !== "roof"}
-    <Button
-      variant="ghost"
-      aria-label={m.editor_aerial()}
-      aria-pressed={aerial.shown}
-      class={["canvas-chip size-11 ring-1 ring-border/60 elevation-1", aerial.shown && "bg-accent"]}
-      onclick={aerial.ontoggle}
-    >
-      <ImageIcon />
-    </Button>
+    <EditorAerialViews {aerial} />
   {/if}
   {#if seen.kind === "3d"}
     <EditorPresets {onlook} />

@@ -96,6 +96,13 @@ export class Studio {
     this.#passes.aim(camera);
   }
 
+  /** The studio floor drawn, or given way to an image lying over it (ADR 33): the two are a hair
+   * apart, and fight in the depth buffer at a distance. */
+  // fallow-ignore-next-line unused-class-member -- the stage calls it through its public `studio`.
+  floor(drawn: boolean): void {
+    this.#plot.floor.visible = drawn;
+  }
+
   /** Whether the ambient-occlusion pass runs. */
   get occlusion(): boolean {
     return this.#passes.occlusion;

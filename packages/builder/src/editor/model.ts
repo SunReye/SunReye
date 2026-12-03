@@ -16,7 +16,7 @@ import {
   Mesh,
   MeshStandardMaterial,
 } from "three";
-import { finished, PLAIN } from "./finished.ts";
+import { Fade, finished, PLAIN } from "./finished.ts";
 import { Clays } from "./clays.ts";
 import { Glow } from "./glow.ts";
 import { ITEM_FINISHES, itemMaterials } from "./item-finishes.ts";
@@ -48,6 +48,8 @@ export class Model {
   /** An item's materials, by `ITEM_FINISHES`, its lit panes the glow's. */
   readonly #item = itemMaterials(() => this.glow.pane);
   readonly #layers = new GroundLayers();
+  /** The opacity everything is drawn at over the aerial image. */
+  readonly #fade = new Fade();
   readonly modules = new ModuleDraw();
 
   readonly #clays = new Clays();
@@ -78,6 +80,8 @@ export class Model {
     for (const [id, mesh] of changed.meshes) this.#redraw(id, mesh);
 
     if (moved) this.#moved();
+
+    this.#fade.again(this.group);
 
     return moved || laid;
   }
@@ -110,6 +114,12 @@ export class Model {
     return changed;
   }
 
+  /** Everything drawn at `share` of its own opacity, 0 to 1, so the aerial image shows through;
+   * its shadows fall as at 1. */
+  fade(share: number): void {
+    this.#fade.to(this.group, share);
+  }
+
   /** A refusal's meshes red, and in the roof view all but its face's and roof items' faded; the
    * meshes of `hidden` are not drawn. */
   paint(red: readonly Id[], face?: Id, hidden: readonly Id[] = NONE): boolean {
@@ -124,6 +134,8 @@ export class Model {
       solid.material = this.#materialOf(id);
       solid.visible = !hidden.includes(id);
     }
+
+    this.#fade.again(this.group);
 
     return true;
   }

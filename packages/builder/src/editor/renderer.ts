@@ -19,15 +19,9 @@ import { Stage } from "./stage.svelte.ts";
 
 export type { Corners, Flowing, Look };
 
-const NONE: readonly never[] = [];
+export { fannedAerial, type Aerials } from "./aerials.ts";
 
-/** The aerial image on every canvas's floor (ADR 33). */
-export interface Aerials {
-  /** Lays `image` by its `corners`; none takes the one laid up. */
-  readonly lay: (laid?: { readonly image: TexImageSource; readonly corners: Corners }) => void;
-  /** Draws it or puts it away. */
-  readonly show: (drawn: boolean) => void;
-}
+const NONE: readonly never[] = [];
 
 /** A refusal's ids and the modules past a Wire drag's limit, and both together. */
 interface Reds {
@@ -150,6 +144,12 @@ export class Renderer {
     return this.#reds.both;
   }
 
+  /** The model drawn at `share` of its opacity, 0 to 1. */
+  fade(share: number): void {
+    this.#model.fade(share);
+    this.#ask();
+  }
+
   /** What is drawn over the model: the kept-free roof, the ghost, Wire's strings, the markers. */
   #mark(look: Look): void {
     this.#marks.shade(look.keptFree);
@@ -240,9 +240,6 @@ export class Renderer {
     this.#stage.dispose();
   }
 
-  /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
-  /** Lights the studio from the time slider's sun, the lamps coming on across dusk; without one,
-   * the fixed afternoon and no lamps (ADR 35). */
   /** Lights the studio from the time slider's sun under the instant's weather; picking leaves out
    * what blurs. A light that did not change is not set again. */
   #daylit({ time, weather, selection = NONE }: Look): void {
@@ -260,6 +257,7 @@ export class Renderer {
     this.#model.light(sun === undefined ? 0 : day.lamps);
   }
 
+  /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
   #ask(): void {
     this.#stage.rest();
 
@@ -282,16 +280,4 @@ export class Renderer {
       if (moving) this.#ask();
     });
   }
-}
-
-/** `renderers` told as one, for the aerial image. */
-export function fannedAerial(renderers: readonly Renderer[]): Aerials {
-  return {
-    lay: (laid) => {
-      for (const renderer of renderers) renderer.aerial(laid);
-    },
-    show: (drawn) => {
-      for (const renderer of renderers) renderer.aerialShown(drawn);
-    },
-  };
 }

@@ -1,13 +1,12 @@
 <!--
   The cameras in a phone's view drawer (ADR 35 *Three conditions*, #1029): 3D or Plan, the 3D
-  camera's presets, and the aerial image's toggle where the host lends one. Each is one request to
-  the controller, as the view bar's own are.
+  camera's presets, and the aerial image's toggle where the host lends one, with the model's
+  opacity over it while it shows. Each is one request to the controller, as the view bar's own are.
 -->
 <script lang="ts">
-  import ImageIcon from "@lucide/svelte/icons/image";
-  import { Button } from "@sunreye/ui/button";
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
+  import EditorAerialDrawer from "./EditorAerialDrawer.svelte";
   import EditorPresetButtons from "./EditorPresetButtons.svelte";
   import type { Underlay } from "./underlay.svelte.ts";
   import type { Asked, Seen } from "./views.ts";
@@ -47,17 +46,7 @@
       <EditorPresetButtons {onlook} />
     {/if}
     {#if aerial !== undefined}
-      <Button
-        variant="outline"
-        size="sm"
-        class={["justify-start", aerial.shown && "bg-accent"]}
-        aria-label={m.editor_aerial()}
-        aria-pressed={aerial.shown}
-        onclick={aerial.ontoggle}
-      >
-        <ImageIcon />
-        {m.editor_aerial()}
-      </Button>
+      <EditorAerialDrawer {aerial} />
     {/if}
   </section>
 {/if}

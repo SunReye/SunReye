@@ -643,5 +643,6 @@
   "editor_wire_chip_volts": "{volts} V of {max} V",
   "editor_wire_chip_circuit": "{count} of {most} micro-inverters",
   "editor_wire_unfit": "Did not fit, left in no string: {count}",
-  "editor_wire_unfit_micro_inverters": "Did not fit, left on no AC circuit: {count}"
+  "editor_wire_unfit_micro_inverters": "Did not fit, left on no AC circuit: {count}",
+  "editor_aerial_opacity": "Opacity"
 }
