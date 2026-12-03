@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
-  import type { Action, Entry } from "./editor.ts";
+  import type { Action, Entry, View } from "./editor.ts";
   import type { StringRow, Wiring } from "./strings.ts";
   import EditorChecks from "./EditorChecks.svelte";
   import EditorCircuits from "./EditorCircuits.svelte";
@@ -17,12 +17,15 @@
 
   let {
     wiring,
+    warnings = [],
     onact,
     onenter,
     onselect,
     onhover = () => {},
   }: {
     wiring: Wiring;
+    /** The last step's warnings: a string's stand under its row. */
+    warnings?: View["warnings"];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A string's row clicked: it is selected and its page opens. */
@@ -61,7 +64,7 @@
       onhover(over ? string.id : undefined);
     }}
   />
-  <EditorChecks checks={string.checks} {wiring} />
+  <EditorChecks checks={string.checks} {wiring} {warnings} about={[string.id]} />
 {/snippet}
 
 {#snippet group(title: string, strings: readonly StringRow[], checks?: StringRow["checks"])}

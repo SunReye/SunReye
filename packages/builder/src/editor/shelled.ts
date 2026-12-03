@@ -1,16 +1,17 @@
 // The shell the surfaces show (#908 *Shell*), and parts of it read for the selection (#957, #960,
 // #969): the roof a selected face keeps free, the library's module types the document lacks, and
 // the strings one selected module may join.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
+import { standOf, type Stand } from "./facts.ts";
 import type { Level } from "./levels.ts";
-import type { DevicesShown, Row, Wiring } from "./listing.ts";
+import type { DevicesShown, Learned, Row, Wiring } from "./listing.ts";
 import type { Measured } from "./measures.ts";
 import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
 import type { Saving, Unkept } from "./session.ts";
-import { facesOf, type FaceCount } from "./face-counts.ts";
-import { nextOf, type NextStep } from "./next-step.ts";
+import { facesOf, nextOf, type FaceCount, type NextStep } from "./next-step.ts";
 
 export type { FaceCount };
 
@@ -43,6 +44,8 @@ export interface Shell extends Saving {
   readonly keptFree?: readonly Triangle[];
   /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
   readonly wiring?: Wiring | undefined;
+  /** On the Ertrag level, each MPPT input's learned correction now, as the host stores it. */
+  readonly learned?: readonly Learned[] | undefined;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
   /** The document's module types, by name, for a field's to be chosen. */
@@ -52,6 +55,8 @@ export interface Shell extends Saving {
   readonly fill?: NonNullable<Offers["fill"]>;
   /** The one module selected: its string and those it may join. */
   readonly restring?: Restring;
+  /** The one equipment object on a wall selected: its wall and its place along it. */
+  readonly stand?: Stand;
   /** The one module field selected: what it lies on, a roof face or a railing side. */
   readonly lies?: FaceCount;
   /** What new modules are laid by: a face's without a field, and Fill face's rules. */
@@ -92,6 +97,8 @@ export const offered = (
 export interface Restring {
   /** The string it is wired into; none in none. */
   readonly string?: Id;
+  /** Its place in that string's wiring order, one-based; none in none. */
+  readonly place?: { readonly at: number; readonly of: number };
   /** The strings of no module type or of its, in id order. */
   readonly strings: readonly { readonly id: Id; readonly name: string }[];
 }
@@ -104,11 +111,12 @@ export function restringOf(
   elements: readonly Element[],
 ): Restring | undefined {
   const [one, ...more] = inspected;
-  const module = one?.values;
 
   // A module under a micro-inverter is in no string by design (ADR 34).
-  if (module?.kind !== "module" || more.length > 0 || module.microInverter !== undefined)
+  if (one?.values?.kind !== "module" || more.length > 0 || one.values.microInverter !== undefined)
     return undefined;
+
+  const module = one.values;
 
   const strings = elements.flatMap(({ id, kind }) => (kind === "string" ? [id] : []));
   const reading = engine.read([module.field, ...strings]);
@@ -117,16 +125,45 @@ export function restringOf(
 
   const type = typeOf(reading.derived.get(module.field));
 
-  const joined = strings.flatMap((id) => {
-    const string = reading.derived.get(id);
+  const joined = joinable(reading.derived, strings, type);
+  const place = placeIn(reading.derived, one.id, module.string);
+
+  return {
+    strings: joined,
+    ...(module.string !== undefined && { string: module.string }),
+    ...(place !== undefined && { place }),
+  };
+}
+
+/** The strings among `strings` a module of `type` may join, in id order. */
+const joinable = (
+  derived: ReadonlyMap<Id, Derived>,
+  strings: readonly Id[],
+  type: ReturnType<typeof typeOf>,
+): Restring["strings"] =>
+  strings.flatMap((id) => {
+    const string = derived.get(id);
 
     return string?.kind === "string" && takes(string.moduleType, type)
       ? [{ id, name: string.name }]
       : [];
   });
 
-  return { strings: joined, ...(module.string !== undefined && { string: module.string }) };
+/** Module `id`'s place among the modules of `string`, in its wiring order; none in none. */
+function placeIn(
+  derived: ReadonlyMap<Id, Derived>,
+  id: Id,
+  string: Id | undefined,
+): Restring["place"] | undefined {
+  const order = string === undefined ? undefined : stringOf(derived.get(string));
+  const at = order?.indexOf(id) ?? -1;
+
+  return order !== undefined && at >= 0 ? { at: at + 1, of: order.length } : undefined;
 }
+
+/** The placed modules of a derived string in wiring order. */
+const stringOf = (derived: Derived | undefined): readonly Id[] | undefined =>
+  derived?.kind === "string" ? derived.modules : undefined;
 
 /** The module type of a module field or a rack field. */
 const typeOf = (field: Derived | undefined): Id | undefined =>
@@ -191,10 +228,12 @@ export function presentOf(
   const kept = keptOf(engine, inspected);
   const restring = restringOf(engine, inspected, elements);
   const next = nextOf(engine, { inspected, elements }, fill, level);
+  const stand = standOf(engine, inspected);
 
   return {
     ...(fill !== undefined && { fill }),
     ...(restring !== undefined && { restring }),
+    ...(stand !== undefined && { stand }),
     ...placesOf(engine, elements, unkept, inspected),
     ...(measured !== undefined && { measured }),
     ...(kept !== undefined && { keptFree: kept }),

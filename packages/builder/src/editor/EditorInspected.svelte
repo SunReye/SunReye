@@ -16,12 +16,14 @@
     view,
     onact,
     onenter,
+    onselect,
     ondrill,
     onhover,
   }: {
     view: View;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
+    onselect: (id: Id) => void;
     ondrill: (count: Count) => void;
     onhover: (id: Id | undefined) => void;
   } = $props();
@@ -37,7 +39,7 @@
 {#if strung !== undefined}
   <EditorStringPage wiring={strung} {onenter} />
 {:else if view.level !== "ertrag"}
-  <EditorSelection {view} {onact} {onenter} {ondrill} {onhover} />
+  <EditorSelection {view} {onact} {onenter} {onselect} {ondrill} {onhover} />
 {:else if one !== undefined && kind === "module"}
   <EditorErtragModule id={one.id} {year} />
   <EditorSunPath id={one.id} kind="module" answered={year} />

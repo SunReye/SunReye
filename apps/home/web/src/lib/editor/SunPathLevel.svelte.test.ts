@@ -53,6 +53,9 @@ test("a module picked in Ertrag shows its sun path, a roof face its own from the
   await pressAt([4.9, 4.5, 6.5]);
   await expect.element(page.getByText("vom Modul aus gesehen")).toBeVisible();
   await expect.element(page.getByRole("application", { name: /Sonnenbahn/u })).toBeVisible();
+  // Ertrag's page takes no typed value and has no "⋯" (ADR 35 *Ertrag's pages*, #1028).
+  await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Mehr" })).not.toBeInTheDocument();
 
   await pressAt([8.5, 5.5, 5.5]);
   await expect.element(page.getByText("von der Mitte der Dachfläche aus gesehen")).toBeVisible();

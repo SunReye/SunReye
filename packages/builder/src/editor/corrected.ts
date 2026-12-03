@@ -66,3 +66,23 @@ export function corrected(
     inputs: inverter.inputs.map((row) => inputOf(inverter.device, row)),
   }));
 }
+
+/** One MPPT input's learned correction now, as the Ertrag level lists it. */
+export interface Learned {
+  readonly device: number;
+  readonly input: number;
+  readonly factor: number;
+}
+
+/** Each stored correction at `cell`: an unlearned cell applies 1. */
+export const learnedOf = (stored: readonly StoredCorrection[], cell: Cell): readonly Learned[] =>
+  stored.map(({ device, input, factors }) => ({
+    device,
+    input,
+    factor:
+      factors.find((each) => each.month === cell.month && each.hour === cell.hour)?.factor ?? 1,
+  }));
+
+/** What shows of them: a factor that rounds to 1 at two decimals is no correction. */
+export const changed = (learned: readonly Learned[]): readonly Learned[] =>
+  learned.filter(({ factor }) => Math.round(factor * 100) !== 100);

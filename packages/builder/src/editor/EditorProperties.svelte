@@ -27,7 +27,7 @@
 
 {#snippet mark(property: "open" | "pitchConfirmed", label: string, ticked: boolean)}
   <label class="flex min-h-11 items-center gap-3 px-1 text-sm">
-    <Checkbox checked={ticked} onCheckedChange={(next) => send(marked(one.id, property, next))} />
+    <Checkbox checked={ticked} onCheckedChange={(next) => send(marked([one.id], property, next))} />
     {label}
   </label>
 {/snippet}
@@ -37,17 +37,20 @@
     title={m.editor_property_roof_colour()}
     swatches={ROOF_SWATCHES}
     current={values.roofColour}
-    onchoose={(chosen) => send(coloured(one.id, "roofColour", chosen))}
+    onchoose={(chosen) => send(coloured([one.id], "roofColour", chosen))}
   />
   <EditorColours
     title={m.editor_property_wall_colour()}
     swatches={WALL_SWATCHES}
     current={values.wallColour}
-    onchoose={(chosen) => send(coloured(one.id, "wallColour", chosen))}
+    onchoose={(chosen) => send(coloured([one.id], "wallColour", chosen))}
   />
   {@render mark("open", m.editor_property_open(), values.open ?? false)}
 {:else if values?.kind === "face"}
-  <EditorCovering current={values.covering} onchoose={(chosen) => send(covered(one.id, chosen))} />
+  <EditorCovering
+    current={values.covering}
+    onchoose={(chosen) => send(covered([one.id], chosen))}
+  />
   {@render mark(
     "pitchConfirmed",
     m.editor_property_pitch_confirmed(),

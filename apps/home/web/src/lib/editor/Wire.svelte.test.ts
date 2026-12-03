@@ -232,3 +232,15 @@ test("the micro-inverters on no AC circuit are selected from the Strings level a
     .toBeVisible();
   await expect.element(toolbar).not.toBeInTheDocument();
 });
+
+test("a string drawn with every input taken: the warning stands under its row, not in the status line", async () => {
+  await wiring([{ op: "layRow", face: 11, start: [1, 2.5], end: [2.2, 2.5] }], "small");
+  await press("mouse", [middleOf(-3), middleOf(-1.8)]);
+  await press("mouse", [middleOf(1), middleOf(2.2)]);
+
+  const none = page.getByText("Kein Eingang des Wechselrichters ist frei.");
+
+  await expect.element(page.getByRole("button", { name: /^String 2/u })).toBeVisible();
+  await expect.element(none).toBeVisible();
+  expect(none.element().closest("[role=group]")?.getAttribute("aria-label")).not.toBe("Status");
+});

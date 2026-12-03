@@ -2,7 +2,8 @@
   The status line (ADR 35 *Zones*, #929): one row at the canvas's lower left that never wraps or
   grows; what does not fit scrolls sideways. Empty, it is not drawn. Here it says what the mode waits for, on a phone
   Wire's roof view first, what Wire's last drag named or left (#1023, #1024), why the last
-  step was refused and its warnings; the powers and the strings are #911's.
+  step was refused (its warnings stand under their row and value: ADR 35 *A warning*); the powers
+  and the strings are #911's.
 -->
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
@@ -27,14 +28,10 @@
       !Object.values(view.cameras).some(({ kind }) => kind === "roof"),
   );
 
-  /** What Wire's last drag says, why the last step was refused, and its warnings, in words. */
+  /** What Wire's last drag says and why the last step was refused, in words. */
   const notices = $derived([
     ...wireWords(view),
-    ...new Set(
-      [...(view.refused === undefined ? [] : [view.refused]), ...view.warnings].map(({ code }) =>
-        worded(code),
-      ),
-    ),
+    ...(view.refused === undefined ? [] : [worded(view.refused.code)]),
   ]);
 </script>
 

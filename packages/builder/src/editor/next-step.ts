@@ -11,6 +11,9 @@ import type { Inspected } from "./picking.ts";
 import { unwiredOf } from "./unwired.ts";
 import { wireAuto, type WireAuto } from "./wire-actions.ts";
 
+// The shell reads where modules lie with the next step (its import cap).
+export { facesOf, type FaceCount } from "./face-counts.ts";
+
 /** Fill face, or auto-stringing of how many modules. */
 export type NextStep =
   | { readonly action: "fillFace" }
