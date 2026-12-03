@@ -15,6 +15,7 @@ import type {
 import type { Pixel } from "./camera.ts";
 import type { Kind, Mode, Picked } from "./filter.ts";
 import type { Menu, Why } from "./menu.ts";
+import type { Roofing } from "./roof-change.ts";
 
 /** The meshes outlined over the model, by element id. */
 export interface Outline {
@@ -35,6 +36,8 @@ export interface Inspected {
   readonly building?: Id;
   /** That building's name, where it has one. */
   readonly name?: string;
+  /** A building's, or a ground part's building's, roof and ridge: what the chooser shows. */
+  readonly roofing?: Roofing;
 }
 
 /** What a mouse is over where a click would pick another level's object (ADR 31, *Hover*): its
@@ -105,6 +108,24 @@ const buildingOf = (
   elementOf: (id: Id) => Element | undefined,
 ): Id | undefined => (kind === "building" || kind === "part" ? elementOf(id)?.building : undefined);
 
+/** What the chooser shows of building `owner` for a building, or a part on the ground; none for a
+ * part standing on a face, which no roof's generator made. */
+function roofingOf(
+  kind: Kind,
+  id: Id,
+  owner: Element | undefined,
+  elementOf: (id: Id) => Element | undefined,
+): Roofing | undefined {
+  const standing = kind === "part" ? elementOf(id)?.standing : "ground";
+
+  if (owner === undefined || standing !== "ground") return undefined;
+
+  return {
+    ...(owner.roof !== undefined && { roof: owner.roof }),
+    turned: owner.turnedRidge === true,
+  };
+}
+
 /** `selection` with the values `reading` holds for it, and a building's or part's building and
  * its name, from the elements `elementOf` gives. */
 export const inspectedOf = (
@@ -115,7 +136,9 @@ export const inspectedOf = (
   selection.map(({ id, kind, side }) => {
     const values = reading?.derived.get(id);
     const building = buildingOf(kind, id, elementOf);
-    const name = building === undefined ? undefined : elementOf(building)?.name;
+    const owner = building === undefined ? undefined : elementOf(building);
+    const name = owner?.name;
+    const roofing = roofingOf(kind, id, owner, elementOf);
 
     return {
       id,
@@ -124,6 +147,7 @@ export const inspectedOf = (
       ...(values !== undefined && { values }),
       ...(building !== undefined && { building }),
       ...(name !== undefined && { name }),
+      ...(roofing !== undefined && { roofing }),
     };
   });
 

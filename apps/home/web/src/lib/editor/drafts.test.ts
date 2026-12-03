@@ -162,10 +162,9 @@ test("in Select a draft restored over a stored scene replaces it: nothing of the
   const stored = twoHouses();
   const crashing = bench(stored, { drafts });
 
-  // The session took house A away and placed a ready roof east of B.
+  // The session took house A away.
   clickAt(crashing.editor, ON_A);
   key(crashing.editor, "Delete");
-  crashing.editor.act("roof.satteldach");
   crashing.idle();
 
   const { editor, engine, calls } = bench(stored, { drafts });
@@ -176,11 +175,4 @@ test("in Select a draft restored over a stored scene replaces it: nothing of the
 
   expect(unkeyed(saved(engine))).toBe(drafts.text ?? "");
   expect(editor.view).toMatchObject({ selection: [], inspected: [] });
-
-  // A ready roof goes 1 m east of what the draft holds: its ready roof's east wall at x = 21.
-  editor.act("roof.walmdach");
-
-  const placed = calls.flatMap(({ name, args }) => (name === "apply" ? [args[0]] : []));
-
-  expect(placed).toMatchObject([{ op: "placeRoof", corner: [22, -4] }]);
 });

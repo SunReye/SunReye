@@ -1,5 +1,5 @@
 // What the add lists and a right click offer to add (ADR 35 *Ready shapes*, *Openings*, #928, #945,
-// #948, #950, #977): ready roofs and dormers, openings, roof chimneys and windows, obstacles and
+// #948, #950, #977): ready dormers, openings, roof chimneys and windows, obstacles and
 // equipment objects. Each is one undo step, and what it made is selected.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Engine, Id, Operation, Ray, RailingSide } from "@sunreye/scene";
@@ -112,7 +112,7 @@ export class Offers {
 
   constructor(reach: Offering) {
     this.#reach = reach;
-    this.#ready = new Readies({ engine: reach.engine, known: reach.picks.known });
+    this.#ready = new Readies({ engine: reach.engine });
     this.#ground = new Ground(reach);
     this.#equipment = new EquipmentAdds(reach);
   }
@@ -163,7 +163,7 @@ export class Offers {
     if (onSelection(offered)) return this.#reach.picks.selected.length > 0;
 
     return isReady(offered)
-      ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
+      ? this.#ready.offers(shown.menu !== undefined, this.#sloped)
       : shown.wallSpot !== undefined || this.openings;
   }
 
@@ -189,8 +189,7 @@ export class Offers {
   }
 
   /** What a right click along `ray` offers to add: ready dormers on a sloped roof face where
-   * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
-   * picks them, openings and equipment objects on a wall, equipment objects on empty ground where
+   * parts are picked, obstacles on empty ground where the filter picks them, openings and equipment objects on a wall, equipment objects on empty ground where
    * it picks them, or why none of these. */
   menu(ray: Ray): readonly Item[] {
     const { engine, picks } = this.#reach;
@@ -199,7 +198,7 @@ export class Offers {
     const { crossing } = this.#reach;
 
     return [
-      ...this.#ready.menu(struck, ray, this.#reach.picks.filter, crossing),
+      ...this.#ready.menu(struck, this.#reach.picks.filter),
       ...addable(struck, this.#reach),
       ...this.#equipment.menu(struck, ray, crossing),
       ...roofItemAddable(struck, this.#reach),

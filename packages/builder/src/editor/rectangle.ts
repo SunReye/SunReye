@@ -1,12 +1,10 @@
 // Gebäude zeichnen (ADR 31, amended 2026-12-02): a drawing tool. Two clicks on the ground set a
 // wall at any angle, a third the depth, and a Satteldach of 3 m eaves and 35° stands on the
 // rectangle, selected, as one undo step; its first wall is an eave. The mode owns its drag, so none
-// orbits, and stays chosen for the next building. Nothing is held in the engine between the
-// clicks. Each click snaps as the other drawing tools' do (ADR 31 *Snapping*), unless Alt is held:
-// the wall's end from its start, the depth from the wall's end, square to the wall. The value box
-// shows each step's length and takes typed ones; Esc takes back one click at a time. A rectangle
-// wall on wall with another building asks first whether it joins it (ADR 31 *Against a
-// building*, #1036).
+// orbits, and stays chosen for the next building. Each click snaps as the other drawing tools' do
+// (ADR 31 *Snapping*), unless Alt is held. The value box shows each step's length and takes typed
+// ones; Esc takes back one click at a time. A rectangle wall on wall with another building asks
+// first whether it joins it (ADR 31 *Against a building*, #1036).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays. */
 import type { Answer, Id, Operation } from "@sunreye/scene";
 import type { Pixel } from "./camera.ts";
@@ -20,6 +18,7 @@ import {
   depthAt,
   exactly,
   fieldsOf,
+  heightOf,
   outlineOf,
   placing,
   typedEnd,
@@ -49,6 +48,8 @@ class Drawing implements ChosenMode {
   #anchor: Pixel | undefined;
   /** The pointer that went down. */
   #held: number | undefined;
+  /** The building just stood, until the next click (ADR 35 *The roof chooser*). */
+  #fresh: Id | undefined;
   /** The rectangle lies on building `building`'s wall at `depth`: the mode asks whether it joins
    * it (ADR 31 *Against a building*). */
   #asking: { readonly building: Id; readonly depth: number } | undefined;
@@ -67,7 +68,10 @@ class Drawing implements ChosenMode {
 
       this.#pointed = at && { at, pixel: input.pixel };
     } else if (input.phase === "down") {
-      if (input.button === 0) this.#held = input.id;
+      if (input.button === 0) {
+        this.#held = input.id;
+        this.#fresh = undefined;
+      }
     } else if (this.#held === input.id) {
       this.#released(input, desk);
     }
@@ -227,6 +231,7 @@ class Drawing implements ChosenMode {
 
     this.#clicks = [];
     this.#anchor = undefined;
+    this.#fresh = on === undefined ? made.find(({ kind }) => kind === "building")?.id : undefined;
     desk.take(made.filter(({ kind }) => desk.filter.pickable.includes(kind)).slice(0, 1));
   }
 
@@ -257,11 +262,6 @@ class Drawing implements ChosenMode {
     return { ...at, place: [to[0] + square[0] * depth, to[1] + square[1] * depth] };
   }
 
-  /** The outline's height on a roof face; none on the ground. */
-  #height(): { readonly height?: number } {
-    return this.#level.standing === "ground" ? {} : { height: this.#level.height };
-  }
-
   #refresh(): void {
     const [from, to] = this.#clicks;
     const asking = this.#asking;
@@ -287,8 +287,9 @@ class Drawing implements ChosenMode {
     const snap = this.#pointed?.at.name;
 
     this.#shown = {
+      ...(this.#fresh !== undefined && { fresh: this.#fresh }),
       waits: WAITS[this.#clicks.length] ?? "corner",
-      ...(outline && { rectangle: { corners: outline, ...this.#height() } }),
+      ...(outline && { rectangle: { corners: outline, ...heightOf(this.#level) } }),
       ...(anchor && fields.length > 0 && { values: { at: anchor, fields } }),
       ...(snap && this.#pointed && { snap: { at: this.#pointed.pixel, name: snap } }),
     };

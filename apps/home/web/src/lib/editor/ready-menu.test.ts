@@ -1,21 +1,20 @@
 /// <reference types="bun" />
-// Ready shapes from the ground's menu and the add list (ADR 31 *Ready roofs*, *Ready dormers*,
-// #928): in Dach a right click on empty ground offers the ready roofs, centred where it struck; one
-// sloped roof face selected offers the ready dormers in the inspector, placed in its middle. Every
+// Ready dormers from the add list (ADR 31 *Ready dormers*, #928): one sloped roof face selected
+// offers the ready dormers in the inspector, placed in its middle. The ground's menu offers no
+// ready roof any more: Gebäude zeichnen stands one and the roof chooser changes it (#1035). Every
 // test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
 import { GROUND_ACTIONS } from "../../../../../../packages/builder/src/editor/ground-adding.ts";
-import { worded } from "../../../../../../packages/builder/src/editor/words.ts";
 import { bench, clickAt, doubleClickAt, key } from "./editor.harness.ts";
-import { applied, house, ON_SOUTH, ROOFS } from "./ready.harness.ts";
+import { applied, house, ON_SOUTH } from "./ready.harness.ts";
 import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 
 /** The menu's actions. */
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a right click on empty ground in Dach clears the selection and offers the ready roofs, then the obstacles", () => {
+test("in Select a right click on empty ground in Dach clears the selection and offers no ready roof, only the obstacles", () => {
   const { editor } = bench(twoHouses());
 
   clickAt(editor, ON_A);
@@ -25,82 +24,12 @@ test("in Select a right click on empty ground in Dach clears the selection and o
 
   expect(editor.view.selection).toEqual([]);
   expect(menuOf(editor)).toEqual([
-    ...ROOFS.map((roof) => `roof.${roof}`),
     "add.equipment",
     ...GROUND_ACTIONS,
     "rectangle",
     "line",
     "fence",
   ]);
-});
-
-test("in Select a ready roof from the ground's menu stands centred where the ground was clicked, selected", () => {
-  const { editor, engine, calls } = bench(twoHouses());
-
-  clickAt(editor, EMPTY, { button: 2 });
-  calls.length = 0;
-  editor.act("roof.pultdach", "menu");
-
-  const [placed] = applied(calls);
-
-  expect(placed).toMatchObject({
-    op: "placeRoof",
-    roof: "pultdach",
-    width: 10,
-    depth: 8,
-    eaveHeight: 3,
-    top: 7,
-  });
-  // Centred on the struck ground point, to float32 meshes' precision.
-  expect(placed).toMatchObject({
-    corner: [expect.closeTo(EMPTY[0] - 5, 3), expect.closeTo(EMPTY[2] - 4, 3)],
-  });
-  expect(editor.view.menu).toBeUndefined();
-
-  const [building] = editor.view.selection;
-
-  const rectangle = engine.rectangle([building ?? NaN]);
-
-  if ("refused" in rectangle) throw new TypeError(rectangle.refused.code);
-
-  expect(rectangle.width).toBeCloseTo(10, 9);
-  expect(rectangle.depth).toBeCloseTo(8, 9);
-});
-
-test("in Select a ready roof from the add list after the ground's menu closed goes in the first free place", () => {
-  const { editor, calls } = bench(twoHouses());
-
-  clickAt(editor, EMPTY, { button: 2 });
-  key(editor, "escape");
-  calls.length = 0;
-  editor.act("roof.walmdach");
-
-  expect(applied(calls)).toMatchObject([{ op: "placeRoof", corner: [11, -4] }]);
-});
-
-test("in Select a ready roof from the add list while the ground's menu is open goes in the first free place", () => {
-  const { editor, calls } = bench(twoHouses());
-
-  clickAt(editor, EMPTY, { button: 2 });
-  calls.length = 0;
-  editor.act("roof.walmdach");
-
-  expect(applied(calls)).toMatchObject([{ op: "placeRoof", corner: [11, -4] }]);
-  expect(editor.view.menu).toBeUndefined();
-});
-
-test("in Select a ready roof from the ground's menu touching a building is refused, and says so", () => {
-  const { editor, calls } = bench(twoHouses());
-
-  // House A's south wall stands at z = 2: a roof centred 2 m south of it reaches over it.
-  clickAt(editor, [0, 0, 4], { button: 2 });
-  calls.length = 0;
-  editor.act("roof.satteldach", "menu");
-
-  expect(applied(calls)).toMatchObject([{ op: "placeRoof" }]);
-  expect(editor.view.refused?.code).toBe("touching_building");
-  expect(worded("touching_building")).not.toBe("touching_building");
-  expect(editor.view.selection).toEqual([]);
 });
 
 test("in Select a right click on empty ground in Module offers the same menu as in Dach", () => {
@@ -111,9 +40,8 @@ test("in Select a right click on empty ground in Module offers the same menu as 
 
   const offered = menuOf(editor);
 
-  expect(["roof.pultdach", "add.box", "line"].every((action) => offered.includes(action))).toBe(
-    true,
-  );
+  expect(["add.box", "line"].every((action) => offered.includes(action))).toBe(true);
+  expect(offered.some((action) => action.startsWith("roof."))).toBe(false);
 });
 
 /** The house with its south roof face selected, as Module picks it, back in Dach. */

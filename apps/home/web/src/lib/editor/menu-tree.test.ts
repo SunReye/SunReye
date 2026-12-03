@@ -28,11 +28,9 @@ test("what is added on a wall stands in one submenu after the verbs, Duplicate a
   ).toEqual([["move"], [{ wall: ["add.window", "add.balcony"] }], ["duplicate", "delete"]]);
 });
 
-test("ready roofs, dormers, roof items and obstacles each get a submenu of their own", () => {
+test("ready dormers, roof items and obstacles each get a submenu of their own", () => {
   expect(
     outline([
-      { action: "roof.satteldach" },
-      { action: "roof.pultdach" },
       { action: "dormer.walmgaube" },
       { action: "add.roofChimney" },
       { action: "add.rackField", why: "roof_not_here" },
@@ -41,7 +39,6 @@ test("ready roofs, dormers, roof items and obstacles each get a submenu of their
     ]),
   ).toEqual([
     [
-      { roof: ["roof.satteldach", "roof.pultdach"] },
       { dormer: ["dormer.walmgaube"] },
       { onRoof: ["add.roofChimney", "add.rackField"] },
       { ground: ["add.box", "add.hedge"] },
@@ -62,15 +59,11 @@ test("a device with none to place stays one greyed row, not a submenu", () => {
   expect(outline([{ action: "add.equipment", why: "no_device" }])).toEqual([["add.equipment"]]);
 });
 
-test("the drawing tools stand in one submenu after what is added, and Ansicht ausrichten after it", () => {
-  expect(
-    outline([
-      { action: "alignView" },
-      { action: "line" },
-      { action: "rectangle" },
-      { action: "roof.satteldach" },
-    ]),
-  ).toEqual([[{ roof: ["roof.satteldach"] }], [{ draw: ["line", "rectangle"] }], ["alignView"]]);
+test("the drawing tools stand in one submenu, and Ansicht ausrichten after it", () => {
+  expect(outline([{ action: "alignView" }, { action: "line" }, { action: "rectangle" }])).toEqual([
+    [{ draw: ["line", "rectangle"] }],
+    ["alignView"],
+  ]);
 });
 
 test("a roof face's menu leads with its roof view, then its own actions, what is added on the roof, and Alle Module löschen", () => {

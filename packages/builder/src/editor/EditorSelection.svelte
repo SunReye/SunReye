@@ -62,6 +62,7 @@
     listed={view.listed}
     measured={view.measured}
     refused={view.refused}
+    asked={view.roofAsked}
     {onenter}
   />
   {#if equipment !== undefined}

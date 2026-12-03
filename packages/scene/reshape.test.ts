@@ -78,3 +78,15 @@ test("a building that no ready roof made is refused with its code", () => {
 
   expect(answer).toMatchObject({ refused: { code: "no_ready_roof", ids: [building] } });
 });
+
+test("a building's element names its ready roof and whether its ridge is turned", () => {
+  const { engine, building } = house();
+  const named = () => engine.elements().find(({ id }) => id === building);
+
+  expect(named()).toMatchObject({ roof: "satteldach" });
+  expect(named()?.turnedRidge).toBeUndefined();
+
+  engine.apply({ op: "reshape", building, roof: "zeltdach", turnRidge: true });
+
+  expect(named()).toMatchObject({ roof: "zeltdach", turnedRidge: true });
+});

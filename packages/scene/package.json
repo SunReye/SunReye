@@ -12,6 +12,7 @@
     "send.js",
     "years.js",
     "engine.d.ts",
+    "elements.d.ts",
     "balcony.d.ts",
     "building-handle.d.ts",
     "equipment.d.ts",

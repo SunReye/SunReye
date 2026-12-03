@@ -41,6 +41,9 @@ export interface Pointed extends PointerInput {
 
 /** What a mode shows beside the model. */
 export interface Shown {
+  /** The building Gebäude zeichnen just stood, until the next click: its roof chooser is a chip
+   * beside it (ADR 35 *The roof chooser*). */
+  readonly fresh?: Id;
   /** Gebäude zeichnen's outline, each corner x and z: the wall to the pointer, then the rectangle
    * to the depth under it; at `height` where it is drawn on a roof face, else on the ground. */
   readonly rectangle?: {

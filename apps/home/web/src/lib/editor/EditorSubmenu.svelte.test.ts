@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import type { Item } from "../../../../../../packages/builder/src/editor/menu.ts";
-import { ROOF_ACTIONS } from "../../../../../../packages/builder/src/editor/ready.ts";
+import { DORMER_ACTIONS } from "../../../../../../packages/builder/src/editor/ready.ts";
 import { onDesktop } from "./canvas.harness.ts";
 import Harness from "./menu.harness.svelte";
 
@@ -19,7 +19,7 @@ const menu = () => page.getByRole("menu", { name: "Kontextmenü" });
 const scroller = () =>
   document.querySelector<HTMLElement>('[data-slot="context-menu-sub-viewport"]');
 
-const ROOFS: Item[] = ROOF_ACTIONS.map((action) => ({ action }));
+const DORMERS: Item[] = DORMER_ACTIONS.map((action) => ({ action }));
 
 /** The open submenu's surface. */
 const flyout = () => document.querySelector<HTMLElement>('[data-slot="context-menu-sub-content"]');
@@ -65,14 +65,14 @@ for (const [name, at] of [
   ["bottom left", [2, H - 2]],
   ["bottom right", [W - 2, H - 2]],
 ] as const) {
-  test(`the ready roofs' two columns stay inside the canvas, from a menu at its ${name} corner`, async () => {
+  test(`the ready dormers' submenu stays inside the canvas, from a menu at its ${name} corner`, async () => {
     await render(Harness, {
-      menu: { at, items: [...ROOFS, { action: "delete" }] },
+      menu: { at, items: [...DORMERS, { action: "delete" }] },
       width: W,
       height: H,
     });
-    await page.getByRole("menuitem", { name: /^Fertiges Dach/u }).click();
-    await expect.element(page.getByRole("menuitem", { name: "Satteldach" })).toBeVisible();
+    await page.getByRole("menuitem", { name: /^Gaube setzen/u }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Satteldachgaube" })).toBeVisible();
 
     await expect
       .poll(() => {
@@ -91,9 +91,9 @@ for (const [name, at] of [
 }
 
 test("a submenu taller than the canvas scrolls inside itself", async () => {
-  await render(Harness, { menu: { at: [20, 20], items: ROOFS }, height: 160 });
-  await page.getByRole("menuitem", { name: /^Fertiges Dach/u }).click();
-  await expect.element(page.getByRole("menuitem", { name: "Satteldach" })).toBeVisible();
+  await render(Harness, { menu: { at: [20, 20], items: DORMERS }, height: 160 });
+  await page.getByRole("menuitem", { name: /^Gaube setzen/u }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Satteldachgaube" })).toBeVisible();
 
   await expect
     .poll(() => (scroller()?.scrollHeight ?? 0) > (scroller()?.clientHeight ?? 0))
@@ -104,9 +104,9 @@ test("a submenu taller than the canvas scrolls inside itself", async () => {
 });
 
 test("a submenu is a canvas chip: it does not blur the canvas", async () => {
-  await render(Harness, { menu: { at: [20, 20], items: ROOFS } });
-  await page.getByRole("menuitem", { name: /^Fertiges Dach/u }).click();
-  await expect.element(page.getByRole("menuitem", { name: "Satteldach" })).toBeVisible();
+  await render(Harness, { menu: { at: [20, 20], items: DORMERS } });
+  await page.getByRole("menuitem", { name: /^Gaube setzen/u }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Satteldachgaube" })).toBeVisible();
 
   const chip = flyout();
 

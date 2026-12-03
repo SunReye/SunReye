@@ -5,13 +5,15 @@
 import type { Engine, Id, Operation, Reading } from "@sunreye/scene";
 import { isOnGround, type Picked } from "./filter.ts";
 import type { Sizer } from "./gizmo.ts";
-import { settingOf } from "./entries.ts";
+import { RoofChanging, settingOf, type Asked, type Settable } from "./entries.ts";
 import { sharedPitch } from "./facts.ts";
 import type { Inspected } from "./picking.ts";
 import type { Picks } from "./picks.ts";
 import { groundMiddle, isGround } from "./ground-handles.ts";
 import { placesOf, sizers } from "./sizing.ts";
 import { stoodOn, type Stood } from "./stood.ts";
+
+export type { Asked };
 
 /** One selected building's or part's numbers beside the engine's values: metres. */
 export interface Measured {
@@ -154,12 +156,19 @@ function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | unde
 export class Measuring {
   readonly #engine: Pick<Engine, "read">;
   readonly #picks: Picks;
+  readonly #changing: RoofChanging;
   #for: readonly Inspected[] | undefined;
   #measures: Measures | undefined;
 
-  constructor(engine: Pick<Engine, "read">, picks: Picks) {
+  constructor(engine: Pick<Engine, "begin" | "cancel" | "read">, picks: Picks) {
     this.#engine = engine;
     this.#picks = picks;
+    this.#changing = new RoofChanging(engine);
+  }
+
+  /** The roof change that waits for a yes, and how many modules it would remove. */
+  get asked(): Asked | undefined {
+    return this.#changing.asked;
   }
 
   /** What shows of the selection the picks show now. */
@@ -174,12 +183,11 @@ export class Measuring {
     return this.#measures?.measured;
   }
 
-  /** The operation a typed `entry` is, an element's number; none where it sets nothing. */
-  setting(entry: Parameters<typeof settingOf>[0]): Operation | undefined {
-    return settingOf(
-      entry,
-      (id, field, value) => this.operationOf(id, field, value),
-      this.#picks.known,
+  /** The operation a typed `entry` is, an element's number or a roof changed; none where it sets
+   * nothing, or a roof change waits for a yes. */
+  setting(entry: Settable): Operation | undefined {
+    return this.#changing.of(entry, (rest) =>
+      settingOf(rest, (id, field, value) => this.operationOf(id, field, value), this.#picks.known),
     );
   }
 

@@ -151,6 +151,8 @@ fn an_opening_is_listed_with_its_kind_and_its_part() {
         name: None,
         field: None,
         device: None,
+        roof: None,
+        turned_ridge: false,
     };
 
     assert_eq!(

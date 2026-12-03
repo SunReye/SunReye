@@ -15,6 +15,7 @@ import { GABLE } from "./openings.harness.ts";
 import {
   GABLED,
   gabled,
+  handmade,
   L_HOUSE,
   lHouse,
   NEIGHBOUR,
@@ -250,4 +251,37 @@ test("in Select roof faces of different pitches show the pitch as mixed", () => 
   const [size] = one === undefined ? [] : groupsOf(one, editor.view.measured);
 
   expect(size?.rows.at(-1)).toMatchObject({ label: "Dachneigung", text: "gemischt" });
+});
+
+test("a generated roof's Dachneigung is typed, and is Resize's roofPitch of its building", () => {
+  const { editor, calls } = bench(gabled());
+
+  clickAt(editor, ON_GABLED);
+
+  const [one] = editor.view.inspected;
+  const [size] = one === undefined ? [] : groupsOf(one, editor.view.measured);
+
+  expect(size?.rows.at(-1)).toMatchObject({ label: "Dachneigung", field: "roofPitch" });
+
+  calls.length = 0;
+  editor.enter({ id: GABLED.part, field: "roofPitch", value: 30 });
+
+  expect(made(edits(calls))).toEqual([
+    [{ op: "resize", id: GABLED.building, handle: "roofPitch", value: 30 }],
+  ]);
+  expect(editor.view.refused).toBeUndefined();
+});
+
+test("a roof shaped by hand, or of faces that differ, shows its Dachneigung but takes none", () => {
+  for (const stored of [handmade(), documentOf(GABLE, { op: "setPitch", face: 11, pitch: 20 })]) {
+    const { editor } = bench(stored);
+
+    clickAt(editor, ON_GABLED);
+
+    const [one] = editor.view.inspected;
+    const [size] = one === undefined ? [] : groupsOf(one, editor.view.measured);
+
+    expect(size?.rows.at(-1)).toMatchObject({ label: "Dachneigung" });
+    expect(size?.rows.at(-1)?.field).toBeUndefined();
+  }
 });

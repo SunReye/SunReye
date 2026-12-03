@@ -21,8 +21,7 @@ export type { Drilled, Level, Levels } from "./levels.ts";
 
 export type { Entry } from "./entries.ts";
 
-/** What the surfaces ask for without a value: a level, Back, Properties, Save, the
- * draft's offer, a template, a ready shape, an opening. */
+/** What the surfaces ask for without a value: a level, Back, Save, the draft's offer, an add. */
 export type Surfaced =
   | Drilled
   | "back"
@@ -154,6 +153,7 @@ export class Surfaces {
       this.#listed() !== shown.listed,
       this.#wired !== this.listing.stringing.shown(this.#level),
       this.listing.devices(this.#level) !== shown.devices,
+      this.#measuring.asked !== shown.roofAsked,
       reread,
     ].some(Boolean);
   }
@@ -165,9 +165,8 @@ export class Surfaces {
 
     if (isOffered(surfaced)) return this.adding.offers(surfaced);
 
-    if (surfaced === "properties") return this.#reach.picks.selected.length > 0;
-
-    if (surfaced === "back") return this.#reach.picks.selected.length > 0;
+    if (surfaced === "properties" || surfaced === "back")
+      return this.#reach.picks.selected.length > 0;
 
     return surfaced === "save" || this.#reach.levels !== undefined;
   }
@@ -287,6 +286,7 @@ export class Surfaces {
       library: level === "modules" ? offered(this.#reach.library ?? [], listed) : [],
       types: typesOf(this.#elements),
       laying: this.adding.laying,
+      roofAsked: this.#measuring.asked,
       devices: this.listing.devices(level),
       wiring,
       learned: this.listing.stringing.learned(level),

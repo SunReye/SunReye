@@ -2,11 +2,10 @@
 // submenus one level deep. The controller's menu stays flat; the shape is made here.
 import type { Choice, Item } from "./menu.ts";
 
-/** What a submenu holds: ready roofs, dormers, what is added on a wall, on a roof face and on the
+/** What a submenu holds: ready dormers, what is added on a wall, on a roof face and on the
  * ground, a device stood on the ground or hung on a wall, the drawing tools, and the optimizer or
  * micro-inverter type a module takes. */
 export type SubId =
-  | "roof"
   | "dormer"
   | "wall"
   | "onRoof"
@@ -24,8 +23,6 @@ export type Entry =
       readonly kind: "sub";
       readonly id: SubId;
       readonly items: readonly Item[];
-      /** The ready roofs stand in two columns. */
-      readonly columns: 1 | 2;
     };
 
 const TRANSFORMS: ReadonlySet<Choice> = new Set(["move", "rotate", "resize", "editShape"]);
@@ -60,7 +57,6 @@ const SUB_OF = new Map<string, SubId>([
 
 /** The submenu a row stands in by the start of its action. */
 const PREFIXES: readonly (readonly [string, SubId])[] = [
-  ["roof.", "roof"],
   ["dormer.", "dormer"],
   ["string.", "string"],
   ["optimizer.", "optimizer"],
@@ -139,7 +135,7 @@ class Groups {
       const first = [item];
 
       this.#subs.set(sub, first);
-      slot?.push({ kind: "sub", id: sub, items: first, columns: sub === "roof" ? 2 : 1 });
+      slot?.push({ kind: "sub", id: sub, items: first });
     } else held.push(item);
   }
 

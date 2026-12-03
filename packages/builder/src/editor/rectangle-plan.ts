@@ -3,6 +3,7 @@
 // ground.
 import type { Id, Operation } from "@sunreye/scene";
 import type { Field, Waits } from "./mode.ts";
+import type { Level } from "./pen.ts";
 
 export type PlaceRoof = Extract<Operation, { readonly op: "placeRoof" }>;
 
@@ -161,3 +162,7 @@ export function dormerOn(face: Id, from: Place, to: Place, depth: number): Opera
     depth: Math.abs(depth),
   };
 }
+
+/** The outline's height where it is drawn on a roof face; none on the ground. */
+export const heightOf = (level: Level): { readonly height?: number } =>
+  level.standing === "ground" ? {} : { height: level.height };

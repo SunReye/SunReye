@@ -97,6 +97,28 @@ test("a digit typed and then a click instead of Enter leaves the next wall's val
     .not.toHaveValue("9");
 });
 
+test("a building just drawn has its roofs in a chip, one pressed reshapes it, and the next click takes the chip away", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+  await userEvent.keyboard("b");
+  await mouse(0.3, 0.6, true);
+  await mouse(0.5, 0.6, true);
+  await mouse(0.5, 0.7, true);
+
+  const chip = page.getByRole("toolbar", { name: "Dachform" });
+
+  await expect.element(chip.getByRole("radio", { name: "Satteldach" })).toBeChecked();
+
+  await userEvent.click(chip.getByRole("radio", { name: "Walmdach" }));
+
+  await expect.element(chip.getByRole("radio", { name: "Walmdach" })).toBeChecked();
+
+  await mouse(0.2, 0.8, true);
+
+  await expect.element(page.getByRole("toolbar", { name: "Dachform" })).not.toBeInTheDocument();
+});
+
 /** Types `keys` into the value box, which a digit focuses, and takes them with Enter. */
 async function typed(keys: string): Promise<void> {
   await userEvent.keyboard(`${keys}{Enter}`);
