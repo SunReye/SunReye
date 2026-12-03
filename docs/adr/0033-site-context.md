@@ -86,7 +86,7 @@ They replace ADR 20's prisms supplied by the consumer.
 - *Seen from* the centre of all modules at their mean height, or 5 m above the origin without modules, and worked out again when that point moves more than 5 m. One profile per plant.
 - *What shading reads* includes neighbours, the ground grid and the horizon profile: a change of any retraces the table and drops kept results (ADR 37), in the browser and in the core. Hiding and showing change nothing.
 
-**(amended 2026-12-03, spec #1043)** *The bake and the site.* A read-only view's occlusion bake (ADR 35) darkens the aerial image as the live pass did, though the image is drawn unlit. The bake covers the official neighbours shown when it was baked and lives with the car bodies, never in `site`, so a backup carries it and opting out leaves it.
+**(amended 2026-12-03, spec #1043)** *The bake and the site.* A read-only view's occlusion bake (ADR 35) darkens the aerial image as the live pass did, though the image is drawn unlit. The bake covers the official neighbours shown when it was baked and lives with the car bodies, never in `site`, so a backup carries it and opting out leaves it. **(amended 2026-12-03, spec #1053)** Under per-building occlusion bakes, official neighbours are occluders only: when `Shown` they darken any sheet within 3 m and carry no sheet of their own, while the plant's own neighbour buildings stay ordinary buildings with sheets.
 
 ## Considered options
 
