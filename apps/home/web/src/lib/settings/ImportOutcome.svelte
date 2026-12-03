@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ImportStatus } from "../api/core";
-  import { Progress } from "#lib/components/ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import { problemText } from "../i18n/problems";
   import { m } from "../paraglide/messages.js";
   import Refusal from "../setup/Refusal.svelte";

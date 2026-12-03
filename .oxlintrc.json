@@ -27,6 +27,7 @@
     "packages/ui/src/item/**",
     "packages/ui/src/popover/**",
     "packages/ui/src/pressable/**",
+    "packages/ui/src/progress/**",
     "packages/ui/src/separator/**",
     "packages/ui/src/slider/**",
     "packages/ui/src/spinner/**",

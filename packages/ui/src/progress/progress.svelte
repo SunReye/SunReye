@@ -36,7 +36,7 @@
 
 <script lang="ts">
   import { Progress as ProgressPrimitive } from "bits-ui";
-  import { cn, type WithoutChildrenOrChild } from "@sunreye/ui/utils";
+  import { cn, type WithoutChildrenOrChild } from "../utils.ts";
 
   let {
     ref = $bindable(null),
