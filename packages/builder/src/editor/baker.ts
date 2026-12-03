@@ -24,9 +24,20 @@ export interface Baking {
   readonly bake: () => Promise<Stored>;
 }
 
-/** The bake under way, a scene's or a car body's: the next waits for it, one GPU and one upload
- * at a time. */
-let last: Promise<unknown> = Promise.resolve();
+/** A queue: each task runs once the one before has settled; a failure is dropped. */
+function queue(): (task: () => Promise<void>) => Promise<void> {
+  let last: Promise<unknown> = Promise.resolve();
+
+  return async (task) => {
+    const run = last.then(task).catch(() => null);
+
+    last = run;
+    await run;
+  };
+}
+
+/** The bakes, a scene's or a car body's, whichever Baker asks: one GPU and one upload at a time. */
+const onGpu = queue();
 
 export class Baker {
   readonly #bakes: Bakes;
@@ -40,10 +51,7 @@ export class Baker {
   /** Bakes the scene kept under `key`, after any bake under way; resolves once done or dropped. */
   async bake(key: string): Promise<void> {
     // A failure is dropped: the version keeps the fallback until a later Save.
-    const run = last.then(() => this.#run(key)).catch(() => null);
-
-    last = run;
-    await run;
+    await onGpu(() => this.#run(key));
   }
 
   async #run(key: string): Promise<void> {
