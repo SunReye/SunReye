@@ -183,3 +183,35 @@ fn a_document_whose_ready_roof_keeps_an_against_is_refused() {
         })
     );
 }
+
+#[test]
+fn standing_on_its_own_against_it_it_reshapes_and_moves_off_but_not_back() {
+    let mut engine = house(0.0);
+    let mut call = garage(&engine, 0.0);
+
+    call["against"] = json!({"building": 1, "join": false});
+    apply(&mut engine, &call).unwrap();
+
+    // Already against the house: an edit that leaves it there is no new touch.
+    apply(
+        &mut engine,
+        &json!({"op": "reshape", "building": 13, "roof": "pultdach"}),
+    )
+    .unwrap();
+    apply(
+        &mut engine,
+        &json!({"op": "move", "ids": [13], "offset": [1.0, 0.0]}),
+    )
+    .unwrap();
+
+    // Moved back against it, it touches again: a Move keeps the touching rules.
+    assert_eq!(
+        apply(
+            &mut engine,
+            &json!({"op": "move", "ids": [13], "offset": [-1.0, 0.0]}),
+        )
+        .map(|_| ())
+        .map_err(|refusal| refusal.code),
+        Err(Code::TouchingBuilding)
+    );
+}
