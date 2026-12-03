@@ -52,7 +52,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | --- | --- |
 | move | ids, an offset |
 | rotate | ids, a centre, an angle |
-| resize | an id, a handle (edge, corner, pitch or eave height), a value |
+| resize | an id, a handle (edge, corner, pitch, eave height or roof pitch), a value |
 | move point | a point id, a plan position |
 | insert point | an edge id, an offset |
 | delete point | a point id |
@@ -62,9 +62,10 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | roof from lines | edge ids, the eaves among them, an eave height, a top, a standing |
 | set overhang | a roof-outline edge id, metres |
 | set pitch | a face id, degrees |
-| place roof | a ready roof, a corner, a width, a depth, an eave height, a top |
+| place roof | a ready roof, a corner, a width, a depth, an eave height, a top or a pitch |
 | place dormer | a ready dormer, a face id, a middle, a width, a depth, a front eave height |
 | place template | a template, a corner, a turn |
+| reshape | a building id, a ready roof, whether to turn the ridge a quarter |
 | duplicate | ids |
 | import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |
@@ -190,7 +191,7 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
   - Without a recipe the part's eave height is written, and its level faces' heights go as far. Pitches and base edges stay, so the ridges go as far too.
   - With a recipe every height of it goes as far as that part's eaves do, and the building is made again: a ready roof of several parts, and an L-house, rise as one.
   - Refused: a height under 0, or of 0 but for a part on a face (`invalid_number`); a part under a fixed face (`fixed_face`), whose corners would stay behind; a part that is not the building's (`unknown_id`, `wrong_kind`).
-- *A building made to touch another.* Move, Rotate and Resize are refused (`touching_building`) where a building they moved, turned or sized has a wall line that touches, crosses, lies in or lies round a wall line of another building it stood clear of before, naming the buildings in the way. "Before" is the scene the operation runs on, in a drag the scene from before the drag.
+- *A building made to touch another.* Move, Rotate and Resize are refused (`touching_building`) where a building they moved, turned or sized has a wall line that touches, crosses, lies in or lies round a wall line of another building it stood clear of before, or shares ground with one it stood against (#1036), naming the buildings in the way. "Before" is the scene the operation runs on, in a drag the scene from before the drag.
   - Two buildings that touched before, as two building models imported wall to wall, are not this edit's doing: they are moved together, sized, and dragged clear of each other. Once clear, they are refused back.
   - Some points of a building moved or turned are checked as the whole is. Move point is not: no edit of a shape is refused between buildings (ADR 30).
 - *A dormer moved onto another.* Move is refused (`overlapping_part`) where two parts standing on one face share ground that did not before, naming both. Cheek to cheek they share none. Rotate and Resize are not checked between parts. **(amended 2026-11-29, spec #909 review:** Rotate is, as Move is. Resize stretches the whole building, its parts with it, so it cannot lay one part over another and is not checked**)**
@@ -362,7 +363,7 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
   - *Submenus* go one deep: beside their row for a mouse, and on touch in the menu's place under "Zurück".
   - *A verb a kind never takes is left out.* One the situation blocks stays, greyed, with its reason: Resize on several objects, Delete on the grid object. This replaces the listed `wrong_kind`.
   - *Properties* is offered only where the inspector is a bottom sheet (ADR 35), where it pulls the sheet up.
-  - *Empty ground,* on every level that edits: the ready roofs, what stands on the ground, a device to stand there, the drawing tools and "Ansicht ausrichten". A roof face offers Lay row. An action another level owns changes to that level first.
+  - *Empty ground,* on every level that edits: what stands on the ground, a device to stand there, the drawing tools and "Ansicht ausrichten". A roof face offers Lay row. An action another level owns changes to that level first.
   - *A roof face's menu:* Dachansicht, Fill face, Lay row, auto-stringing, what is added on the roof, and "Alle Module löschen" while it holds any.
   - *A choice* may stand in a submenu, ticked, where the inspector holds the same choice as a select field: a module's string and its optimizer, and eave, gable end or step in Roof from lines.
   - *A mode's own menu* highlights the action Enter takes.
@@ -391,10 +392,14 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
 - *Snapping* is the mode's as any drawing tool's, and to the edges of the aerial image's buildings where a site is loaded (ADR 33).
 - *The status line* says what each step waits for: "Erste Ecke setzen", "Wand ziehen", "Tiefe setzen". Line, Roof from lines and Fence say theirs too.
 - *Esc* takes back one click at a time, then leaves the mode.
+- *As built* (#1034). The mode keeps the id `rectangle`; its third click sends `placeRoof` (a Satteldach, `eaveHeight` 3, `pitch` 35, `turn`): the wall is the roof's width, its corner the wall's start with the depth on the side `turn` gives the depth, else the wall's end turned round, so the first wall is an eave either way. The engine's `drawRectangle` stays, no longer sent by the editor. The second click snaps as Line's does, from the first; the third is snapped, then taken square to the wall. The building made is selected where the filter picks buildings, and the mode stays chosen for the next. The value box stands where the last click landed: the wall's length and direction (degrees from north), then the depth; a typed depth goes to the pointer's side of the wall, or the side `turn` gives where it is on neither. A digit typed while no field has focus starts the box's first field, so the pointer need not cross the canvas to reach it; from the first key typed until Enter or focus leaving the box, the box holds its values, and a field sent back as it was shown keeps the exact value. The value box does this for every mode that shows one.
 - *Against a building.* A rectangle drawn with a wall on another building's wall asks "Zum Haus hinzufügen?": yes makes it a part of that building, no a building of its own, as a garage is.
 - *On a roof face* the mode draws a part standing on it, a dormer, and the chooser offers the dormers.
+- *As built* (#1036; ADR 30, amended 2026-12-03). A third click whose rectangle lies wall on wall with another building is refused `against_building`, unnoticed; the mode keeps the rectangle shown and asks "Zum Haus hinzufügen?" above the view bar, where the next step's chip stands. "Hinzufügen" places it again with `against` joining that building, "Eigenes Gebäude" without joining, each one undo step; the new part, else the building, is selected. Esc or another click drops the question and keeps the wall. The first click on a roof face of the part or building selected draws on that face: the wall runs along the face's eave, the third click sets the depth up it, and a Satteldachgaube stands there by `placeDormer`, the new part selected. On a roof not selected the clicks fall to the ground under it, as before. The chooser offering the other dormers waits for #1035 (ADR 30 *Not yet*).
 - *Line and Roof from lines* leave the rail and stay in the ground's menu as "Freies Dach zeichnen", for roofs no rectangle makes. An unclosed chain stays as a drawing when the tool is left, to be continued from its last point; Delete takes it out.
+- *As built* (#1037). Line and Roof from lines are on no rail, and their keys L and F still choose them. The ground's menu offers "Gebäude zeichnen", "Freies Dach zeichnen" and "Zaun" under Zeichnen: Freies Dach zeichnen starts Line, and a right click in Line offers "Dach aus Linien", which chooses Roof from lines where no key reaches (a phone). An unclosed chain stays as a drawing when it ends, by Esc, a click on its last point or another tool: nothing takes a drawing out but Delete, on its row of the Buildings list; a chain whose first click snaps to a point of it goes on from there. The status line of Line and Fence waits for "Ersten Punkt setzen", then "Nächsten Punkt setzen · Esc beendet"; Roof from lines for "Umriss antippen", then "Außenlinie antippen: Giebel · Enter erzeugt das Dach". An empty scene with an aerial image offers "Umriss des Hauses nachzeichnen" beside the templates, which chooses Gebäude zeichnen.
 - *Corrected.* A closed outline whose lines are all eaves is made a Pultdach rising from the first of them, not a hipped roof as *Roof from lines* above says: hips are traced.
+- *By a pitch* (#1032; ADR 30, *The pitch makes the top*). `placeRoof` takes `pitch`, degrees, in place of `top`, for a kind whose faces all share one pitch over its rectangle; any other kind is refused (`wrong_kind`), a pitch beside a top or outside 0 to 90 (`invalid_number`). A sloped kind given neither top nor pitch is placed at 35°, the one default the editor's drawn building relies on. The top worked out is the argument kept, never the pitch. Resize's `roofPitch` handle (a building and degrees) types the pitch of a whole generated building of one pitch, a ready roof or an L-house: it is made again with that top, its arguments kept, every surviving element keeping its id. A building without arguments, or of a kind of several pitches, is refused (`wrong_kind`, naming it). `setPitch` on one face still drops them. A later Resize of the rectangle keeps the top, so a pitch typed before drifts with the depth, as any ready roof's does.
 - *Considered and rejected:* a rectangle by two clicks, which stands square to north only; named roofs on any outline in the first version, which waits for a generator (ADR 30).
 
 ## Open

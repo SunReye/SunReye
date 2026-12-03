@@ -174,6 +174,7 @@ test("in Select a right click on a wall keeps its spot until an edit or another 
   clickAt(editor, A_WALL, RIGHT);
   editor.act("rectangle");
   clickOn(editor, [-8, 8]);
+  clickOn(editor, [-6, 8]);
   clickOn(editor, [-6, 6]);
 
   expect(editor.view.wallSpot).toBeUndefined();
@@ -244,6 +245,7 @@ test("undo and redo keep only the selected ids that still exist", () => {
 
   editor.act("rectangle");
   clickOn(editor, [-8, 8]);
+  clickOn(editor, [-6, 8]);
   clickOn(editor, [-6, 6]);
   editor.act("select");
   // The new house's part is 24: building 23, then its part.

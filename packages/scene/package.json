@@ -12,7 +12,9 @@
     "send.js",
     "years.js",
     "engine.d.ts",
+    "elements.d.ts",
     "balcony.d.ts",
+    "building-handle.d.ts",
     "equipment.d.ts",
     "lines.d.ts",
     "fit.d.ts",
@@ -27,6 +29,7 @@
     "plant.d.ts",
     "points.d.ts",
     "property.d.ts",
+    "reshape.d.ts",
     "roof-item.d.ts",
     "schema.d.ts",
     "README.md"

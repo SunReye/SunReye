@@ -7,7 +7,7 @@ import type { PlantDevice } from "./equipment-adding.ts";
 import { standOf, type Stand } from "./facts.ts";
 import type { Level } from "./levels.ts";
 import type { DevicesShown, Learned, Row, Wiring } from "./listing.ts";
-import type { Measured } from "./measures.ts";
+import type { Measured, Measuring } from "./measures.ts";
 import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
 import type { Saving, Unkept } from "./session.ts";
@@ -64,6 +64,8 @@ export interface Shell extends Saving {
   /** The roof faces of the modules a refused Save named, each with how many. */
   readonly misplaced?: readonly FaceCount[];
   readonly devices: DevicesShown;
+  /** A roof change that would remove modules, waiting for a yes (ADR 35 *The roof chooser*). */
+  readonly roofAsked?: Measuring["asked"];
   /** What the one roof face selected offers next, in a chip over the canvas (#1027). */
   readonly next?: NextStep;
 }

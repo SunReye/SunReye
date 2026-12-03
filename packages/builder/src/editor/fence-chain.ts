@@ -3,9 +3,9 @@
 // last point, each one undo step, snapped to what is there. Esc, or a click on the last point,
 // ends the chain and picks the fence; the next click starts another.
 import type { Flat, Id } from "@sunreye/scene";
-import { GROUND, penned } from "./pen.ts";
+import { chainWaits, GROUND, penned } from "./pen.ts";
 import type { Snapped } from "./snap.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
+import { type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
 /** The chain under way: its last point, and the fence once its second click added it. */
 interface Chain {
@@ -33,7 +33,7 @@ class FenceChain implements ChosenMode {
   #chain: Chain | undefined;
   /** The pointer that went down. */
   #held: number | undefined;
-  #shown: Shown = NOTHING;
+  #shown: Shown = chainWaits(false);
 
   get shown(): Shown {
     return this.#shown;
@@ -48,9 +48,10 @@ class FenceChain implements ChosenMode {
       const clicked = phase === "up" && this.#held === id;
 
       this.#held = undefined;
-      this.#shown = NOTHING;
 
       if (clicked) this.#clicked(input, desk);
+
+      this.#shown = chainWaits(this.#chain !== undefined);
     }
   }
 
@@ -67,12 +68,13 @@ class FenceChain implements ChosenMode {
     const chain = this.#chain;
 
     if (at === undefined || (chain === undefined && at.name === undefined)) {
-      this.#shown = NOTHING;
+      this.#shown = chainWaits(chain !== undefined);
 
       return;
     }
 
     this.#shown = {
+      ...chainWaits(chain !== undefined),
       ...(chain && {
         line: { from: [chain.from[0], 0, chain.from[1]], to: [at.place[0], 0, at.place[1]] },
       }),
@@ -92,7 +94,7 @@ class FenceChain implements ChosenMode {
   /** Another step was taken: the chain is no longer the last one's. */
   forget(): void {
     this.#chain = undefined;
-    this.#shown = NOTHING;
+    this.#shown = chainWaits(false);
   }
 
   #clicked(input: Pointed, desk: Desk): void {
@@ -125,7 +127,7 @@ class FenceChain implements ChosenMode {
     const fence = this.#chain?.fence;
 
     this.#chain = undefined;
-    this.#shown = NOTHING;
+    this.#shown = chainWaits(false);
 
     if (fence !== undefined) desk.take([{ id: fence, kind: "fence" }]);
   }

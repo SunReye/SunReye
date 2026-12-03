@@ -27,6 +27,8 @@ fn of(id: u64, kind: Kind, field: Option<u64>) -> Element {
         name: None,
         field: field.map(Id),
         device: None,
+        roof: None,
+        turned_ridge: false,
     }
 }
 

@@ -41,11 +41,20 @@ export interface Pointed extends PointerInput {
 
 /** What a mode shows beside the model. */
 export interface Shown {
-  /** Rectangle's first corner and where the pointer is, each x and z, until the second click. */
+  /** The building Gebäude zeichnen just stood, until the next click: its roof chooser is a chip
+   * beside it (ADR 35 *The roof chooser*). */
+  readonly fresh?: Id;
+  /** Gebäude zeichnen's outline, each corner x and z: the wall to the pointer, then the rectangle
+   * to the depth under it; at `height` where it is drawn on a roof face, else on the ground. */
   readonly rectangle?: {
-    readonly from: readonly [number, number];
-    readonly to: readonly [number, number];
+    readonly corners: readonly (readonly [number, number])[];
+    readonly height?: number;
   };
+  /** What a drawing tool's next click sets, said in the status line (ADR 31). */
+  readonly waits?: Waits;
+  /** Gebäude zeichnen's rectangle lies on another building's wall: it asks whether to join that
+   * building (ADR 31 *Against a building*). */
+  readonly asking?: true;
   /** Select's box while a Shift-drag draws it. */
   readonly box?: Box;
   /** The value box beside the pointer: a drag's values, and where typed ones go. */
@@ -92,6 +101,11 @@ export interface Shown {
   /** What a tap made an outer line, named beside the pointer. */
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
+
+/** What a drawing tool waits for, said in the status line. Gebäude zeichnen's next click sets its
+ * first corner, the wall's end or the depth; Line's and Fence's a chain's first point or the next
+ * one; Roof from lines waits for an outline to pick, then for lines of it to mark. */
+export type Waits = "corner" | "wall" | "depth" | "point" | "onward" | "outline" | "marking";
 
 /** What a Wire drag's chip says: how many the string or circuit would hold, a string's cold
  * open-circuit voltage against its inverter's maximum where that is known, a circuit's most; and

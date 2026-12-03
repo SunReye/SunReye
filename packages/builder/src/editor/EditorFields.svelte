@@ -10,6 +10,7 @@
   import type { Id, Notice } from "@sunreye/scene";
   import type { Entry, View } from "./editor.ts";
   import EditorName from "./EditorName.svelte";
+  import EditorRoofChooser from "./EditorRoofChooser.svelte";
   import EditorFieldGroup from "./EditorFieldGroup.svelte";
   import EditorProperties from "./EditorProperties.svelte";
   import { groupsOf, notesOf, type Field } from "./fields.ts";
@@ -22,12 +23,15 @@
     listed,
     measured,
     refused,
+    asked,
     onenter,
   }: {
     inspected: View["inspected"];
     listed: View["listed"];
     measured: View["measured"];
     refused: Notice | undefined;
+    /** The roof change waiting for a yes. */
+    asked: View["roofAsked"];
     onenter: (entry: Entry) => void;
   } = $props();
 
@@ -55,6 +59,7 @@
         {onenter}
       />
     {/if}
+    <EditorRoofChooser {one} {asked} {onenter} />
     {#each groupsOf(one, measured) as group (group.title)}
       <EditorFieldGroup id={one.id} {group} {inForce} {onenter} />
     {/each}

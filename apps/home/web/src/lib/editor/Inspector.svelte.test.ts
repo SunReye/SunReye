@@ -1,5 +1,5 @@
 // The inspector beside the canvas (#928): an empty scene's templates, the draft offered back, a
-// level's ready roofs, a sloped face's ready dormers, the selection's numbers and the foot's Save.
+// building's openings, a sloped face's ready dormers, the selection's numbers and the foot's Save.
 // The controller's own cases are `inspector.test.ts`, `templates.test.ts`, `drafts.test.ts`,
 // `ready.test.ts` and `ready-menu.test.ts`.
 import "../../app.css";
@@ -11,7 +11,7 @@ import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { chooseLevel, keepOpening, onDesktop, plusAdd } from "./canvas.harness.ts";
+import { addOnHouse, chooseLevel, keepOpening, onDesktop, plusAdd } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -107,12 +107,24 @@ test("a draft left in the browser is offered back, and Restore loads it, keyed w
   expect(localStorage.getItem(DRAFT)).toBeNull();
 });
 
-test("the Buildings level adds a ready roof", async () => {
+/** A detached house standing, as the core stores it. */
+function houseDocument(): string {
+  const engine = openEngine(wasm);
+
+  engine.apply({ op: "placeTemplate", template: "detachedHouse", corner: [-5, -4] });
+
+  const stored = engine.save();
+
+  if (stored instanceof Object) throw new TypeError(stored.refused.code);
+
+  return stored;
+}
+
+test("a building's page adds a window", async () => {
   const store = keeping();
 
-  await opened(store);
-  await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
-  await plusAdd("Walmdach");
+  await opened(store, houseDocument());
+  await addOnHouse("Fenster");
 
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
@@ -139,9 +151,8 @@ test("the level switcher names the levels in working order with Ertrag set apart
 test("Save is filled while a step is unsaved and reads Gespeichert after; its popover holds the day", async () => {
   const store = keeping();
 
-  await opened(store);
-  await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
-  await plusAdd("Walmdach");
+  await opened(store, houseDocument());
+  await addOnHouse("Fenster");
 
   const save = page.getByRole("button", { name: "Speichern", exact: true });
 
@@ -250,7 +261,7 @@ test("an empty scene's Buildings list is the templates; declined, it says what g
   await expect.element(page.getByText("Hier stehen die Gebäude.")).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Haus zeichnen" }));
 
-  await expect.element(page.getByRole("radio", { name: "Rechteck" })).toBeChecked();
+  await expect.element(page.getByRole("radio", { name: "Gebäude zeichnen" })).toBeChecked();
 });
 
 test("the templates stay the Buildings list's: another level's empty list names its own and offers its add", async () => {

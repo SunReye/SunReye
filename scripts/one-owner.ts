@@ -47,6 +47,8 @@ export const RULES: readonly Rule[] = [
       "scene/PerfOverlay.svelte": "A choice that may be left empty means the default (ADR 21).",
       "editor/EditorColours.svelte": "Swatches show a colour, not a word (ADR 35 Colours).",
       "editor/EditorCovering.svelte": "Six coverings wrap, as no segmented row does (ADR 35).",
+      "editor/EditorRoofTiles.svelte":
+        "Roofs pictured over or beside their words, and nine more that wrap, as no segmented row does (ADR 35 The roof chooser).",
       "editor/EditorChoice.svelte":
         "Finishes and loadpoints wrap, as no segmented row does (ADR 35).",
       "editor/EditorRail.svelte":

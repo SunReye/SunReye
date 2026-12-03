@@ -84,8 +84,8 @@ test("the Buildings level lists the house with its size, and a row picked drills
   await expect.element(page.getByRole("heading", { name: "Haus" })).toBeVisible();
   await expect.element(field("Länge")).toHaveValue("10,00");
   await expect.element(field("Breite")).toHaveValue("8,00");
-  await expect.element(field("Dachneigung")).not.toBeInTheDocument();
-  await expect.element(page.getByText("Dachneigung")).toBeVisible();
+  // A ready roof's pitch is typed: its generator makes the roof again.
+  await expect.element(field("Dachneigung")).toBeVisible();
 
   // Back to the level, named on its button.
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));

@@ -1,6 +1,7 @@
 //! Through the engine's interface only: answers, refusals, saved documents and readings.
 
 mod ac_circuits;
+mod against;
 mod alone;
 mod arms;
 mod auto_string;
@@ -69,6 +70,7 @@ mod opening_open_part;
 mod openings;
 mod optimizers;
 mod pick;
+mod pitched_roofs;
 mod place_dormer;
 mod place_roof;
 mod plant;
@@ -83,6 +85,7 @@ mod railing_fields;
 mod read;
 mod ready_roofs;
 mod rectangle;
+mod reshape;
 mod resize;
 mod roof_chimney_edits;
 mod roof_chimney_place;
@@ -129,7 +132,10 @@ fn roof(roof: ReadyRoof) -> PlaceRoof {
         depth: 8.0,
         eave_height: 3.0,
         top: 7.0,
+        pitch: None,
         turn: 0.0,
+        turned_ridge: false,
+        against: None,
     }
 }
 

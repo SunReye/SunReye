@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use super::against::{self, Against};
 use super::rotate::about;
-use super::shape;
 use crate::draft::Draft;
 use crate::flat::Flat;
 use crate::scene::{
@@ -24,10 +24,23 @@ pub struct PlaceRoof {
     pub eave_height: f64,
     /// The roof's highest point over the wall line: a ridge, an apex or a Pultdach's high side.
     /// A Flachdach has none.
+    #[serde(default)]
     pub top: f64,
+    /// Degrees, in place of a top, for a kind whose faces all share one pitch over this
+    /// rectangle: the top is worked out from it, and kept as the argument in its stead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pitch: Option<f64>,
     /// Degrees it is turned about its corner, clockwise seen from above.
     #[serde(default)]
     pub turn: f64,
+    /// Its ridge, and what stands for one, turned a quarter over the same rectangle: along z
+    /// before any turn, not along x.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub turned_ridge: bool,
+    /// The building its wall line lies against, wall on wall, as the host answered
+    /// `against_building`: it stands there, on its own or joined. Never kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<Against>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,6 +78,10 @@ pub enum ReadyRoof {
 
 /// How wide a parapet is.
 const PARAPET: f64 = 0.3;
+
+/// The pitch a sloped roof is placed at where neither its top nor its pitch is given, and the one
+/// Reshape gives a roof that had none to keep (ADR 30 *The pitch makes the top*).
+pub(super) const PITCH: f64 = 35.0;
 
 /// How a face of a part being made rises.
 pub(super) enum Rise {
@@ -235,14 +252,101 @@ impl PlaceRoof {
             .map(|part| part.corners(&building))
             .collect();
 
-        shape::alone(draft.scene, &[], &walls)?;
-        draft.scene.buildings.push(building);
+        against::judged(draft.scene, &walls, self.against)?;
+
+        let Some(Against {
+            building: into,
+            join: true,
+        }) = self.against
+        else {
+            draft.scene.buildings.push(building);
+
+            return Ok(());
+        };
+        let scene = &mut *draft.scene;
+        let known = scene.ids().contains(&into);
+        let target = scene.buildings.iter_mut().find(|kept| kept.id == into);
+        let target = target.ok_or_else(|| Refusal::missing(known, into))?;
+
+        *target = against::joined(target.clone(), building);
 
         Ok(())
     }
 
+    /// This roof with every face at `pitch` degrees, its top worked out as a placing by that
+    /// pitch works it out.
+    pub(super) fn pitched(&self, pitch: f64) -> Result<Self, Refusal> {
+        Self {
+            top: 0.0,
+            pitch: Some(pitch),
+            ..self.clone()
+        }
+        .topped()
+    }
+
     /// The building this roof makes, its ids taken from `id`.
     pub(super) fn building(&self, id: impl FnMut() -> Id) -> Result<Building, Refusal> {
+        let roof = self.topped()?;
+
+        roof.sound()?;
+
+        let recipe = Recipe::ReadyRoof(Self {
+            against: None,
+            ..roof
+        });
+
+        Ok(made(recipe, &roof.laid(), roof.corner, roof.turn, id))
+    }
+
+    /// This roof with its top worked out from its pitch, where it is placed by one, or from 35°
+    /// where a sloped kind is given neither top nor pitch. Refused beside a top or out of range
+    /// (`invalid_number`), and for a kind whose faces would not all share one pitch over this
+    /// rectangle (`wrong_kind`).
+    fn topped(&self) -> Result<Self, Refusal> {
+        let unset = self.top == 0.0 && self.roof != ReadyRoof::Flachdach;
+        let Some(pitch) = self.pitch.or_else(|| unset.then_some(PITCH)) else {
+            return Ok(self.clone());
+        };
+
+        if !(pitch > 0.0 && pitch < 90.0) || self.top != 0.0 {
+            return Err(Refusal::of(Code::InvalidNumber));
+        }
+
+        // Every slope this kind makes goes with its rise: read them at a rise of one.
+        let unit = Self {
+            top: self.eave_height + 1.0,
+            pitch: None,
+            ..self.clone()
+        };
+
+        unit.sound()?;
+
+        let slope = one_slope(&unit.laid()).ok_or_else(|| Refusal::of(Code::WrongKind))?;
+
+        Ok(Self {
+            top: self.eave_height + pitch.to_radians().tan() / slope,
+            ..unit
+        })
+    }
+
+    /// The one pitch every sloped face of this roof has, in degrees; none for a flat roof or a
+    /// kind whose faces differ.
+    pub(super) fn one_pitch(&self) -> Option<f64> {
+        let sloped = self.roof != ReadyRoof::Flachdach && self.top > self.eave_height;
+
+        sloped
+            .then(|| one_slope(&self.laid()))
+            .flatten()
+            .map(|slope| slope.atan().to_degrees())
+    }
+
+    /// Whether it is arguments a building could keep: a top that makes it, never a pitch.
+    pub(crate) fn kept(&self) -> bool {
+        self.pitch.is_none() && self.against.is_none() && self.sound().is_ok()
+    }
+
+    /// Refuses numbers this roof cannot be made of.
+    fn sound(&self) -> Result<(), Refusal> {
         let (width, depth) = (self.width, self.depth);
         let sloped = self.roof != ReadyRoof::Flachdach;
         let [x, z] = self.corner;
@@ -264,9 +368,30 @@ impl PlaceRoof {
             return Err(Refusal::of(Code::CollapsingFace));
         }
 
-        let recipe = Recipe::ReadyRoof(self.clone());
+        Ok(())
+    }
 
-        Ok(made(recipe, &self.shapes(), self.corner, self.turn, id))
+    /// The parts this roof is made of over its rectangle: with the ridge turned, made over the
+    /// rectangle's sides swapped and turned a quarter back into it.
+    fn laid(&self) -> Vec<Shape> {
+        if !self.turned_ridge {
+            return self.shapes();
+        }
+
+        let across = Self {
+            width: self.depth,
+            depth: self.width,
+            ..self.clone()
+        };
+        let mut shapes = across.shapes();
+
+        for corner in shapes.iter_mut().flat_map(|shape| &mut shape.corners) {
+            let [x, z] = *corner;
+
+            *corner = [self.width - z, x];
+        }
+
+        shapes
     }
 
     /// The parts this roof is made of.
@@ -494,6 +619,22 @@ pub(super) fn made(
     }
 
     building
+}
+
+/// The one slope every sloped face of `shapes` rises by; none where they differ or none slopes.
+fn one_slope(shapes: &[Shape]) -> Option<f64> {
+    let mut slopes = shapes
+        .iter()
+        .flat_map(|shape| &shape.faces)
+        .filter_map(|rise| match *rise {
+            Rise::Level => None,
+            Rise::Base(_, slope) | Rise::On(_, _, slope) => Some(slope),
+        });
+    let first = slopes.next()?;
+
+    slopes
+        .all(|slope| (slope - first).abs() <= first * 1e-9)
+        .then_some(first)
 }
 
 /// A Mansard roof's faces: from each of `sides` a face up to the break `inset` in, two thirds of

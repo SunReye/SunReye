@@ -6,12 +6,13 @@ import { keyed } from "../../../../../../packages/builder/src/editor/key.ts";
 import { writes } from "./line.harness.ts";
 import { answered, bench, clickOn, KEPT, key, named, saved, type Bench } from "./editor.harness.ts";
 
-/** A bench in Rectangle with one building drawn: something unsaved. */
+/** A bench in Gebäude zeichnen with one building drawn: something unsaved. */
 function drawn(): Bench {
   const drawing = bench();
 
   key(drawing.editor, "b");
   clickOn(drawing.editor, [0, 0]);
+  clickOn(drawing.editor, [4, 0]);
   clickOn(drawing.editor, [4, -3]);
   drawing.calls.length = 0;
 
@@ -85,11 +86,12 @@ test("the dot stays where the core is not reached", async () => {
   expect(editor.view).toMatchObject({ unsaved: true, saving: false, unkept: {} });
 });
 
-test("in Rectangle an edit made while a save is under way keeps the dot", async () => {
+test("in Gebäude zeichnen an edit made while a save is under way keeps the dot", async () => {
   const { editor, asked } = drawn();
 
   editor.act("save");
   clickOn(editor, [10, 10]);
+  clickOn(editor, [14, 10]);
   clickOn(editor, [14, 7]);
   asked[0]?.answer(KEPT);
   await answered(editor);

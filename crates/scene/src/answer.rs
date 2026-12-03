@@ -509,6 +509,8 @@ pub enum Code {
     MixedModuleType,
     /// Attach would leave modules over: their count is no multiple of what the type serves.
     ModulesLeftOver,
+    /// A warning: a reshape took away the modules of the roof faces it removed; the ids are theirs.
+    ModulesRemoved,
     /// Attach names a module that already has an optimizer or a micro-inverter.
     ModuleHasDevice,
     /// Wire names a module under a micro-inverter: it is in no string.
@@ -535,6 +537,8 @@ pub enum Code {
     NoRoom,
     /// Lines that close no loop, or whose loops make no single outline.
     NoOutline,
+    /// Reshape of a building no ready roof made: one drawn by hand, or from a template.
+    NoReadyRoof,
     /// No step is left to give again.
     NothingToRedo,
     /// No step is left to take back.
@@ -580,6 +584,9 @@ pub enum Code {
     /// A building made, moved, turned or sized would have its walls touch or cross another
     /// building's.
     TouchingBuilding,
+    /// A ready roof's wall line would lie along another building's wall, sharing no ground with
+    /// it: placed again with `against` naming that building, it stands there (ADR 30).
+    AgainstBuilding,
     UnknownField,
     UnknownFormatVersion,
     UnknownId,

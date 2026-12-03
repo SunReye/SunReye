@@ -39,10 +39,11 @@ test("over a scene with a building the image starts put away, and the toggle bri
   await expect.element(page.getByText(CREDIT)).toBeVisible();
 });
 
-/** A building drawn in Rectangle with real pointers over an empty scene. */
+/** A building drawn in Gebäude zeichnen with real pointers over an empty scene. */
 async function drawn(): Promise<void> {
   await userEvent.keyboard("b");
   await press("mouse", [onCanvas(0.4, 0.4)]);
+  await press("mouse", [onCanvas(0.55, 0.4)]);
   await press("mouse", [onCanvas(0.55, 0.55)]);
   played();
 }
@@ -63,6 +64,7 @@ test("the image puts itself away once, when the first building appears, and the 
   await userEvent.keyboard("{Escape}");
   await userEvent.keyboard("b");
   await press("mouse", [onCanvas(0.2, 0.7)]);
+  await press("mouse", [onCanvas(0.3, 0.7)]);
   await press("mouse", [onCanvas(0.3, 0.8)]);
   played();
 
@@ -138,4 +140,28 @@ test("without the host's say My house is here is not offered over an empty scene
   await opened({ aerial: AERIAL });
 
   expect(page.getByRole("button", { name: "Hier steht mein Haus" }).query()).toBeNull();
+});
+
+test("an empty scene with an image offers to trace the house's outline beside the templates, and draws", async () => {
+  await opened({ aerial: AERIAL });
+
+  const trace = page.getByRole("button", { name: "Umriss des Hauses nachzeichnen" });
+
+  await expect.element(trace).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }))
+    .toBeVisible();
+
+  await userEvent.click(trace);
+
+  await expect.element(page.getByRole("radio", { name: "Gebäude zeichnen" })).toBeChecked();
+});
+
+test("without an image, or over a building, the templates do not offer to trace", async () => {
+  await opened({});
+
+  await expect
+    .element(page.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }))
+    .toBeVisible();
+  expect(page.getByRole("button", { name: "Umriss des Hauses nachzeichnen" }).query()).toBeNull();
 });

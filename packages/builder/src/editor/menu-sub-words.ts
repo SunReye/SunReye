@@ -10,7 +10,6 @@ import { m } from "../paraglide/messages.js";
 import type { SubId } from "./menu-tree.ts";
 
 export const SUB_WORDS = {
-  roof: m.editor_menu_sub_roof,
   dormer: m.editor_menu_sub_dormer,
   wall: m.editor_add_on_wall,
   onRoof: m.editor_menu_sub_on_roof,
@@ -24,7 +23,6 @@ export const SUB_WORDS = {
 } satisfies Record<SubId, () => string>;
 
 export const SUB_ICONS = {
-  roof: House,
   dormer: House,
   wall: Plus,
   onRoof: Plus,

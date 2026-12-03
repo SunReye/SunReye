@@ -1,6 +1,7 @@
 <!--
   What the inspector offers as the editor opens (#928): "Restore unsaved changes" where a crashed
-  editor left a draft, else the templates where the scene is empty, on the Buildings list (ADR 35 *Templates*). Neither
+  editor left a draft, else the templates where the scene is empty, on the Buildings list (ADR 35
+  *Templates*), and with an aerial image the way to trace the house's outline from it. Neither
   covers the canvas.
 -->
 <script lang="ts">
@@ -9,7 +10,11 @@
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
 
-  let { view, onact }: { view: View; onact: (action: Action) => void } = $props();
+  let {
+    view,
+    traceable = false,
+    onact,
+  }: { view: View; traceable?: boolean; onact: (action: Action) => void } = $props();
 
   const TEMPLATES = [
     ["detachedHouse", m.editor_template_detached_house],
@@ -49,6 +54,17 @@
   <section aria-label={m.editor_templates()} class="flex flex-col gap-2">
     <h3 class="text-sm font-medium">{m.editor_templates()}</h3>
     <p class="text-sm text-muted-foreground">{m.editor_templates_hint()}</p>
+    {#if traceable}
+      <Button
+        variant="outline"
+        class="justify-start"
+        onclick={() => {
+          onact("rectangle");
+        }}
+      >
+        {m.editor_trace_outline()}
+      </Button>
+    {/if}
     {#each TEMPLATES as [template, label] (template)}
       <Button
         variant="outline"

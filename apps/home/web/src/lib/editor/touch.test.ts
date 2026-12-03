@@ -55,7 +55,7 @@ test("in Select a finger held on a wall keeps the wall spot, as a right click do
   expect(editor.view.wallSpot?.height).toBeCloseTo(1.5, 6);
 });
 
-test("in Select a finger held on empty ground offers the ready roofs, as a right click does, and selects nothing", () => {
+test("in Select a finger held on empty ground offers the ground's menu, as a right click does, and selects nothing", () => {
   const { editor, later } = bench(twoHouses());
 
   touchDown(editor, EMPTY);
@@ -64,9 +64,7 @@ test("in Select a finger held on empty ground offers the ready roofs, as a right
   expect(editor.view.selection).toEqual([]);
   const offered: string[] = editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-  expect(["roof.pultdach", "add.box", "line"].every((action) => offered.includes(action))).toBe(
-    true,
-  );
+  expect(["add.box", "line"].every((action) => offered.includes(action))).toBe(true);
   expect(offered).not.toContain("delete");
 });
 

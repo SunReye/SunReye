@@ -1,6 +1,7 @@
 <!--
   The status line (ADR 35 *Zones*, #929): one row at the canvas's lower left that never wraps or
-  grows; what does not fit scrolls sideways. Empty, it is not drawn. Here it says what the mode waits for, on a phone
+  grows; what does not fit scrolls sideways. Empty, it is not drawn. Here it says what the mode waits for, a
+  drawing tool's next click among it (ADR 31, amended 2026-12-02), on a phone
   Wire's roof view first, what Wire's last drag named or left (#1023, #1024), why the last
   step was refused (its warnings stand under their row and value: ADR 35 *A warning*); the powers
   and the strings are #911's.
@@ -20,6 +21,16 @@
     type: m.editor_asks_type,
   } satisfies Record<NonNullable<View["asks"]>, () => string>;
 
+  const WAITS = {
+    corner: m.editor_waits_corner,
+    wall: m.editor_waits_wall,
+    depth: m.editor_waits_depth,
+    point: m.editor_waits_point,
+    onward: m.editor_waits_onward,
+    outline: m.editor_waits_outline,
+    marking: m.editor_waits_marking,
+  } satisfies Record<NonNullable<View["waits"]>, () => string>;
+
   /** On a phone Wire asks for a roof view first: its modules are too small to hit otherwise
    * (ADR 31 *Touch*). */
   const roofFirst = $derived(
@@ -35,7 +46,7 @@
   ]);
 </script>
 
-{#if view.asks !== undefined || roofFirst || notices.length > 0}
+{#if view.asks !== undefined || view.waits !== undefined || roofFirst || notices.length > 0}
   <div
     role="group"
     aria-label={m.editor_status()}
@@ -45,6 +56,8 @@
       <span role="status" class="shrink-0">
         {ASKS[view.asks]()}
       </span>
+    {:else if view.waits !== undefined}
+      <span role="status" class="shrink-0">{WAITS[view.waits]()}</span>
     {:else if roofFirst}
       <span role="status" class="shrink-0">{m.editor_wire_asks_roof()}</span>
     {/if}

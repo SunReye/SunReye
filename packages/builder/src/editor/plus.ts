@@ -6,7 +6,7 @@ import type { Entry, View } from "./editor.ts";
 import type { Choice } from "./menu.ts";
 import { OBSTACLE_ACTIONS, SURROUNDING_ACTIONS } from "./ground-adding.ts";
 import { labelOf } from "./menu-words.ts";
-import { DORMER_ACTIONS, ROOF_ACTIONS } from "./ready.ts";
+import { DORMER_ACTIONS } from "./ready.ts";
 import { ADD_CHIMNEY, ADD_WINDOW } from "./roof-adding.ts";
 import type { Counted } from "./row-groups.ts";
 
@@ -76,8 +76,7 @@ function listPlus(
       },
     ];
 
-  if (level === "buildings")
-    return [run(["rectangle", "line", "roofFromLines"]), run(ROOF_ACTIONS, m.editor_add_roof())];
+  if (level === "buildings") return [run(["rectangle", "line", "roofFromLines"])];
 
   return level === "surroundings" && obstacles
     ? [

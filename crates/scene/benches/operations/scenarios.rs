@@ -75,7 +75,7 @@ pub struct Scenario {
 }
 
 /// Every operation's arguments on the house, in the order of the operations' names.
-fn alone() -> [Value; 31] {
+fn alone() -> [Value; 32] {
     let window = json!({"kind": "opening", "opening": "window"});
     // What the operations that make something name first: a point, a fence, and a drawing's lines.
     let (point, fence, lines) = (NEXT, NEXT, NEXT + 4);
@@ -104,6 +104,7 @@ fn alone() -> [Value; 31] {
         json!({"op": "placeDormer", "dormer": "walmgaube", "face": 30, "middle": [7, 8], "width": 2, "depth": 2, "eaveHeight": 1}),
         json!({"op": "placeRoof", "roof": "krueppelwalmdach", "corner": [20, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
         json!({"op": "placeTemplate", "template": "lHouse", "corner": [20, 0]}),
+        json!({"op": "reshape", "building": 112, "roof": "satteldach"}),
         json!({"op": "resize", "id": 77, "handle": "edge", "edge": 83, "value": 1}),
         json!({"op": "roofFromLines", "edges": [lines, lines + 1, lines + 2, lines + 3], "eaves": [lines + 1], "eaveHeight": 3, "top": 5}),
         json!({"op": "rotate", "ids": [13], "centre": [6, 6], "angle": 30}),
@@ -231,6 +232,7 @@ const fn needs(operation: &Operation) -> Needs {
         | Operation::PlaceDormer(_)
         | Operation::PlaceRoof(_)
         | Operation::PlaceTemplate(_)
+        | Operation::Reshape(_)
         | Operation::Resize(_)
         | Operation::Rotate(_)
         | Operation::Set(_)
@@ -528,6 +530,7 @@ pub const fn name(operation: &Operation) -> &'static str {
         Operation::PlaceDormer(_) => "placeDormer",
         Operation::PlaceRoof(_) => "placeRoof",
         Operation::PlaceTemplate(_) => "placeTemplate",
+        Operation::Reshape(_) => "reshape",
         Operation::Resize(_) => "resize",
         Operation::RoofFromLines(_) => "roofFromLines",
         Operation::Rotate(_) => "rotate",

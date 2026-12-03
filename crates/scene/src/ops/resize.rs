@@ -51,6 +51,13 @@ pub enum Resize {
         /// Metres above what the part stands on.
         value: f64,
     },
+    /// The pitch of every face of a generated building of one pitch: made again with its top
+    /// where that pitch reaches, keeping its generator arguments.
+    RoofPitch {
+        id: Id,
+        /// Degrees.
+        value: f64,
+    },
     /// An opening's width: its far side goes, its near end stays. A box's along its x. A roof
     /// chimney's or window's: its right side goes, its left stays.
     Width { id: Id, value: f64 },
@@ -91,10 +98,24 @@ type Takes = (Option<Lying>, Option<Change>, Option<Size>);
 /// A building's handle: its edge, corner, face or part, and the value it is sized to.
 #[derive(Clone, Copy)]
 enum Held {
-    Edge { edge: Id, value: f64 },
-    Corner { corner: Id, value: Flat },
-    Pitch { face: Id, value: f64 },
-    EaveHeight { part: Id, value: f64 },
+    Edge {
+        edge: Id,
+        value: f64,
+    },
+    Corner {
+        corner: Id,
+        value: Flat,
+    },
+    Pitch {
+        face: Id,
+        value: f64,
+    },
+    EaveHeight {
+        part: Id,
+        value: f64,
+    },
+    /// The building's own pitch: it holds no element of it.
+    RoofPitch(Id, f64),
 }
 
 impl Held {
@@ -104,7 +125,8 @@ impl Held {
             Self::Edge { edge: id, .. }
             | Self::Corner { corner: id, .. }
             | Self::Pitch { face: id, .. }
-            | Self::EaveHeight { part: id, .. } => id,
+            | Self::EaveHeight { part: id, .. }
+            | Self::RoofPitch(id, _) => id,
         }
     }
 }
@@ -181,6 +203,7 @@ impl Resize {
             Self::EaveHeight { id, part, value } => {
                 Sized::Building(id, Held::EaveHeight { part, value })
             }
+            Self::RoofPitch { id, value } => Sized::Building(id, Held::RoofPitch(id, value)),
             Self::Width { id, value } => Sized::Item(
                 id,
                 (
@@ -240,6 +263,7 @@ fn building(draft: &mut Draft<'_>, id: Id, held: Held) -> Result<(), Refusal> {
     let resized = match held {
         Held::Pitch { face, value } => return SetPitch { face, pitch: value }.run(draft),
         Held::EaveHeight { part, value } => raised(building, part, value, draft)?,
+        Held::RoofPitch(_, value) => pitched(&building, value, draft)?,
         Held::Edge { .. } | Held::Corner { .. } => {
             // Made again or stretched, the building would lose or leave behind a fixed face.
             fixed::unedited(draft.scene, &[id])?;
@@ -303,6 +327,7 @@ fn pulls(building: &Building, held: Held) -> Result<Option<(Vec<Pull>, Id)>, Ref
 
             Ok(parts.any(|own| own.id == part).then(|| (Vec::new(), part)))
         }
+        Held::RoofPitch(id, _) => Ok(Some((Vec::new(), id))),
     }
 }
 
@@ -375,6 +400,29 @@ fn raised(
     }
 
     Ok(building)
+}
+
+/// `building` made again with every face at `value` degrees. Refused where it keeps no generator
+/// arguments, or its kind has no one pitch over its rectangle (`wrong_kind`, naming it).
+fn pitched(building: &Building, value: f64, draft: &mut Draft<'_>) -> Result<Building, Refusal> {
+    let several = || Refusal {
+        code: Code::WrongKind,
+        ids: vec![building.id],
+    };
+    let recipe = match &building.recipe {
+        Some(Recipe::ReadyRoof(roof)) => roof.pitched(value).map(Recipe::ReadyRoof),
+        Some(Recipe::LHouse(house)) => house.pitched(value).map(Recipe::LHouse),
+        None => return Err(several()),
+    };
+    let recipe = recipe.map_err(|refusal| {
+        if refusal.code == Code::WrongKind {
+            several()
+        } else {
+            refusal
+        }
+    })?;
+
+    rebuilt(building, &recipe, draft)
 }
 
 /// The wall-line edges of `building`.

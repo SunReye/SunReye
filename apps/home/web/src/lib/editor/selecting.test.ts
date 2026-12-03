@@ -128,8 +128,11 @@ test("in Select a Shift-drag box finds a house drawn here and one brought back b
 
   editor.act("rectangle");
   clickOn(editor, [-2, 2]);
+  clickOn(editor, [2, 2]);
   clickOn(editor, [2, -1]);
   editor.act("select");
+  // The house drawn stands selected: a click on empty ground lets it go.
+  clickOn(editor, [-8, -8]);
   boxRound();
 
   expect(editor.view.selection).toEqual([A.part]);

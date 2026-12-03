@@ -47,11 +47,11 @@ test("Esc takes back the open menu", async () => {
 });
 
 test("Esc takes back the menu with a submenu open", async () => {
-  // Empty ground: the ready roofs are a submenu.
+  // Empty ground: the drawing tools are a submenu.
   const { menu } = await opened(keeping(), [0.15, 0.15]);
 
-  await page.getByRole("menuitem", { name: /^Fertiges Dach/u }).click();
-  await expect.element(page.getByRole("menuitem", { name: "Satteldach" })).toBeVisible();
+  await page.getByRole("menuitem", { name: /^Zeichnen/u }).click();
+  await expect.element(page.getByRole("menuitem", { name: /^Gebäude zeichnen/u })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(menu).not.toBeInTheDocument();
 });
@@ -59,8 +59,8 @@ test("Esc takes back the menu with a submenu open", async () => {
 test("a click on the canvas closes the menu with a submenu open", async () => {
   const { menu } = await opened(keeping(), [0.15, 0.15]);
 
-  await page.getByRole("menuitem", { name: /^Fertiges Dach/u }).click();
-  await expect.element(page.getByRole("menuitem", { name: "Satteldach" })).toBeVisible();
+  await page.getByRole("menuitem", { name: /^Zeichnen/u }).click();
+  await expect.element(page.getByRole("menuitem", { name: /^Gebäude zeichnen/u })).toBeVisible();
 
   const [x, y] = onCanvas(0.9, 0.9);
   const left = { button: "left", x, y, clickCount: 1 } as const;

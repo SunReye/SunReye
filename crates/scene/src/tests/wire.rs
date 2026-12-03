@@ -14,6 +14,8 @@ const OPERATIONS: &str = concat!(
     include_str!("../../../../packages/scene/operation.d.ts"),
     include_str!("../../../../packages/scene/names.d.ts"),
     include_str!("../../../../packages/scene/points.d.ts"),
+    include_str!("../../../../packages/scene/reshape.d.ts"),
+    include_str!("../../../../packages/scene/building-handle.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),
     include_str!("../../../../packages/scene/equipment.d.ts"),
     include_str!("../../../../packages/scene/roof-item.d.ts"),
@@ -22,6 +24,7 @@ const OPERATIONS: &str = concat!(
 );
 const ANSWERS: &str = concat!(
     include_str!("../../../../packages/scene/engine.d.ts"),
+    include_str!("../../../../packages/scene/elements.d.ts"),
     include_str!("../../../../packages/scene/codes.d.ts"),
     include_str!("../../../../packages/scene/lines.d.ts"),
     include_str!("../../../../packages/scene/balcony.d.ts"),

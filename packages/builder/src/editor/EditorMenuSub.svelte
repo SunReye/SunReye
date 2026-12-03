@@ -63,7 +63,7 @@
       variant="canvas-chip"
       collisionBoundary={boundary}
       collisionPadding={4}
-      class={sub.columns === 2 ? "w-[330px]" : "w-[200px]"}
+      class="w-[200px]"
       onInteractOutside={(event) => {
         event.preventDefault();
       }}
@@ -75,7 +75,7 @@
         event.preventDefault();
       }}
     >
-      <div class={["p-1", sub.columns === 2 && "grid grid-cols-2 gap-x-0.5"]}>
+      <div class="p-1">
         {#each sub.items as item (item.action)}
           <EditorMenuRow {item} plain label={labelOf(item, microInverters, wall)} {onact} />
         {/each}

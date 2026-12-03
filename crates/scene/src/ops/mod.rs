@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::draft::Draft;
 use crate::{Id, Refusal};
 
+mod against;
 mod fixed;
 mod loops;
 mod regenerate;
@@ -63,6 +64,7 @@ mod move_point;
 mod place_dormer;
 mod place_roof;
 mod place_template;
+mod reshape;
 mod resize;
 mod roof_from_lines;
 mod rotate;
@@ -96,6 +98,7 @@ operations! {
     place_dormer::PlaceDormer,
     place_roof::PlaceRoof,
     place_template::PlaceTemplate,
+    reshape::Reshape,
     resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
@@ -108,6 +111,7 @@ operations! {
 
 pub use add::{Object, Place};
 pub use add_type::NewType;
+pub use against::Against;
 #[expect(
     clippy::redundant_pub_crate,
     reason = "the read `landing` lays as Lay row does; `pub` would publish it through the crate's glob"
@@ -134,12 +138,14 @@ impl Operation {
             Self::ExtendFence(ExtendFence { fence, .. }) => vec![*fence],
             Self::InsertPoint(InsertPoint { edge, .. })
             | Self::SetOverhang(SetOverhang { edge, .. }) => vec![*edge],
+            Self::Reshape(Reshape { building, .. }) => vec![*building],
             Self::SetPitch(SetPitch { face, .. }) => vec![*face],
             Self::Resize(
                 Resize::Edge { id, .. }
                 | Resize::Corner { id, .. }
                 | Resize::Pitch { id, .. }
                 | Resize::EaveHeight { id, .. }
+                | Resize::RoofPitch { id, .. }
                 | Resize::Width { id, .. }
                 | Resize::Height { id, .. }
                 | Resize::Sill { id, .. }
