@@ -30,7 +30,8 @@ interface Shown {
   readonly materials: ReadonlySet<Material>;
   readonly decals: readonly Mesh[];
   /** What a car stands on: the receivers, and the ground under them. */
-  readonly under: readonly Mesh[];
+  readonly receivers: readonly Mesh[];
+  readonly ground: Mesh;
 }
 
 /** How high over the ground the sky a car sees is read: above a path or a terrace, below a
@@ -82,10 +83,16 @@ export class ShownBake {
     aoMapped(materials, texture);
 
     const decals = groundBake(laid.ground, texture);
-    const under = [...meshes.receivers, new Mesh(laid.ground)];
 
     this.#on.studio.scene.add(...decals);
-    this.#shown = { texture, map: stored.map, materials, decals, under };
+    this.#shown = {
+      texture,
+      map: stored.map,
+      materials,
+      decals,
+      receivers: meshes.receivers,
+      ground: new Mesh(laid.ground),
+    };
     this.#on.shown((x, z) => this.sky(x, z) ?? 1);
 
     return true;
@@ -100,7 +107,7 @@ export class ShownBake {
     if (shown === undefined) return undefined;
 
     const [hit] = new Raycaster(new Vector3(x, STANDING, z), DOWN).intersectObjects(
-      [...shown.under],
+      [...shown.receivers, shown.ground],
       false,
     );
 
@@ -123,7 +130,7 @@ export class ShownBake {
     this.#on.shown();
     aoMapped(shown.materials, null);
     shown.texture.dispose();
-    shown.under.at(-1)?.geometry.dispose();
+    shown.ground.geometry.dispose();
 
     for (const decal of shown.decals) {
       decal.removeFromParent();

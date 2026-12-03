@@ -10,6 +10,9 @@ import { bake, freed, SIDE, type Atlas } from "./occlusion-bake.ts";
 /** The `tEXt` keyword the fingerprint is stored under. */
 const ATLAS_TEXT = "sunreye-atlas";
 
+/** The bytes every PNG starts with. */
+const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 /** Steps a texel a uv is told in: a difference under an eighth of a texel is none. */
 const STEPS = 8;
 
@@ -47,7 +50,7 @@ export async function encoded(map: Uint8Array, atlas: string): Promise<Uint8Arra
     rows.set(map.subarray((side - 1 - row) * side, (side - row) * side), row * (side + 1) + 1);
 
   return joined([
-    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    SIGNATURE,
     chunk("IHDR", header(side)),
     chunk("tEXt", new TextEncoder().encode(`${ATLAS_TEXT}\0${atlas}`)),
     chunk("IDAT", await deflated(rows)),
@@ -116,8 +119,6 @@ interface Chunk {
   readonly type: string;
   readonly data: Uint8Array;
 }
-
-const SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** `png`'s chunks, each whose checksum holds; none where it is no PNG or one does not. */
 function chunksOf(png: Uint8Array): Chunk[] | undefined {
