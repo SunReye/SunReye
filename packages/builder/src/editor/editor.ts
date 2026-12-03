@@ -283,6 +283,10 @@ export class Editor {
     this.#mode = mode;
     this.#chosen = made();
     this.#pointing.off();
+
+    // Lay row lays on its face square on (ADR 31): choosing it opens that face's roof view.
+    if (mode === "layRow")
+      this.#parts.views.opens(this.#parts.views.first, this.#parts.picks.picked);
   }
 
   #made(): Parts {
