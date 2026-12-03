@@ -99,7 +99,7 @@ const READERS = {
 type Sharing = keyof typeof READERS;
 
 /** The values `set` takes for every one of `ids`, which are of one kind. */
-export type Shared = NonNullable<ReturnType<(typeof READERS)[Sharing]>> & {
+export type Shared = NonNullable<ReturnType<(typeof READERS)[keyof typeof READERS]>> & {
   readonly ids: readonly Id[];
 };
 

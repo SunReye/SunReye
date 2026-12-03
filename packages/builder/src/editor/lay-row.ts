@@ -92,15 +92,30 @@ const rowOf = ({ on, side, start, orientation }: Held, end: Place): Operation =>
   ...(orientation !== undefined && { orientation }),
 });
 
+/** The roof face a press at `hit` opens instead of beginning a row: with none selected, the face
+ * struck or under the module struck; else another face than `target`, or one under a module on
+ * it. None where the press begins a row or selects what it strikes. */
+function otherFace(
+  target: CarrierTarget | undefined,
+  hit: Hit | undefined,
+  desk: Desk,
+): Id | undefined {
+  if (hit === undefined) return undefined;
+
+  if (target === undefined) return faceUnder(desk.reads, hit.id);
+
+  const under = strays(hit, target, desk) ? undefined : carrierUnder(hit, target, desk);
+
+  return under === target.on ? undefined : under;
+}
+
 /** A left press: a row begun on the face or railing side selected; with none selected, or on
  * another face, a face struck, or a module on it, selected in its roof view (ADR 31: Lay row works
  * in the roof view); else what it strikes selected. The row held; none where none began. */
 function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
   const target = targetOf(desk);
   const hit = hitOf(ray, desk);
-
-  const face =
-    target === undefined && hit !== undefined ? faceUnder(desk.reads, hit.id) : undefined;
+  const face = otherFace(target, hit, desk);
 
   if (face !== undefined) {
     desk.face(face);
@@ -110,14 +125,6 @@ function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
 
   if (target === undefined || hit === undefined || strays(hit, target, desk)) {
     desk.click(ray, false);
-
-    return undefined;
-  }
-
-  const under = carrierUnder(hit, target, desk);
-
-  if (under !== undefined && under !== target.on) {
-    desk.face(under);
 
     return undefined;
   }

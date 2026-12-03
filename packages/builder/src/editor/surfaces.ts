@@ -194,13 +194,14 @@ export class Surfaces {
     return undefined;
   }
 
-  /** Goes to the level that owns `action`, chosen from an open menu or the next step's chip, where
-   * the filter in force is not its level's; the selection and the camera stay (ADR 31). */
-  toOwner(action: string): void {
+  /** Goes to the level that owns `action`, where it was `asked` from an open menu or the next
+   * step's chip and the filter in force is not its level's; the selection and the camera stay
+   * (ADR 31). */
+  toOwner(action: string, asked: boolean): void {
     const { levels, picks } = this.#reach;
     const owner = ownerOfAction(action);
 
-    if (levels !== undefined && owner !== undefined && levels[owner] !== picks.filter.name)
+    if (asked && levels !== undefined && owner !== undefined && levels[owner] !== picks.filter.name)
       void this.#drill(owner);
   }
 

@@ -189,7 +189,7 @@ export class Editor {
   act(action: Action, chosen?: ChosenFrom): void {
     const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
 
-    if (chosen === "next" || menu !== undefined) this.#parts.surfaces.toOwner(action);
+    this.#parts.surfaces.toOwner(action, chosen === "next" || menu !== undefined);
 
     if (this.#parts.drag.running || !offered(action, this.#modes, this.#parts)) return;
 

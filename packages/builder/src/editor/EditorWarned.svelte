@@ -7,16 +7,14 @@
   // above its values.
   import type { Notice } from "@sunreye/scene";
 
-  type Warned = Notice["code"];
-
   /** A module's string: no inverter input was free for it, or no cut into equal strings held it. */
-  export const ON_STRING: readonly Warned[] = ["no_free_input", "no_equal_cut"];
+  export const ON_STRING: readonly Notice["code"][] = ["no_free_input", "no_equal_cut"];
 
   /** A string's inverter and input: none was free for it. */
-  export const ON_INPUT: readonly Warned[] = ["no_free_input"];
+  export const ON_INPUT: readonly Notice["code"][] = ["no_free_input"];
 
   /** The warnings a value of the page of an object of `kind` shows under it: none at its head. */
-  export const underValues = (kind: string | undefined): readonly Warned[] =>
+  export const underValues = (kind: string | undefined): readonly Notice["code"][] =>
     kind === "module" ? ON_STRING : [];
 </script>
 
