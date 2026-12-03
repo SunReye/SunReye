@@ -6,12 +6,15 @@ import {
   InstancedMesh,
   LinearFilter,
   type Material,
-  type Mesh,
+  Mesh,
+  Raycaster,
   RedFormat,
+  Vector3,
 } from "three";
 import { decoded, fingerprint } from "../scene/bake-file.ts";
 import { groundBake } from "../scene/ground-bake.ts";
 import { atlas, SIDE, type Meshes } from "../scene/occlusion-bake.ts";
+import { openness } from "../scene/openness.ts";
 import type { Model } from "./model.ts";
 import type { Renderer } from "./renderer.ts";
 
@@ -42,9 +45,18 @@ function textureOf(map: Uint8Array): DataTexture {
 
 interface Shown {
   readonly texture: DataTexture;
+  readonly map: Uint8Array;
   readonly materials: ReadonlySet<Material>;
   readonly decals: readonly Mesh[];
+  /** What a car stands on: the receivers, and the ground under them. */
+  readonly under: readonly Mesh[];
 }
+
+/** How high over the ground the sky a car sees is read: above a path or a terrace, below a
+ * carport's roof. */
+const STANDING = 0.5;
+
+const DOWN = new Vector3(0, -1, 0);
 
 /** A stored bake drawn over what `renderer` draws, live occlusion off, until dropped. */
 export class ShownBake {
@@ -89,13 +101,29 @@ export class ShownBake {
     this.#aoMapped(materials, texture);
 
     const decals = groundBake(laid.ground, texture);
+    const under = [...meshes.receivers, new Mesh(laid.ground)];
 
-    laid.ground.dispose();
     this.#on.studio.scene.add(...decals);
-    this.#shown = { texture, materials, decals };
-    this.#on.shown(true);
+    this.#shown = { texture, map: stored.map, materials, decals, under };
+    this.#on.shown((x, z) => this.sky(x, z) ?? 1);
 
     return true;
+  }
+
+  /** The sky a car standing at (`x`, `z`) on the ground sees, 0 to 1, as the bake has it under
+   * it: a path's or a terrace's own, else the ground's, open past the ground's rim. None without
+   * a bake. */
+  sky(x: number, z: number): number | undefined {
+    const shown = this.#shown;
+
+    if (shown === undefined) return undefined;
+
+    const [hit] = new Raycaster(new Vector3(x, STANDING, z), DOWN).intersectObjects(
+      [...shown.under],
+      false,
+    );
+
+    return hit?.uv1 === undefined ? 1 : openness(shown.map, SIDE, hit.uv1);
   }
 
   /** Takes the bake away for good: one still being read is not drawn. */
@@ -111,9 +139,10 @@ export class ShownBake {
     if (shown === undefined) return;
 
     this.#shown = undefined;
-    this.#on.shown(false);
+    this.#on.shown();
     this.#aoMapped(shown.materials, null);
     shown.texture.dispose();
+    shown.under.at(-1)?.geometry.dispose();
 
     for (const decal of shown.decals) {
       decal.removeFromParent();
