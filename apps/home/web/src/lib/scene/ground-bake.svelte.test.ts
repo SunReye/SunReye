@@ -42,10 +42,10 @@ function above(): Studio {
   return studio;
 }
 
-/** A ground 20 m square whose bake is closed on its west half and open on its east. */
-function halved() {
+/** A ground 20 m square whose bake reads `west` on its west half and open sky on its east. */
+function halved(west = 0) {
   const ground = new PlaneGeometry(20, 20).rotateX(-Math.PI / 2);
-  const map = new DataTexture(new Uint8Array([0, 255]), 2, 1, RedFormat);
+  const map = new DataTexture(new Uint8Array([west, west, 255, 255]), 4, 1, RedFormat);
 
   ground.setAttribute("uv1", new BufferAttribute(ground.getAttribute("uv").array, 2));
   map.needsUpdate = true;
@@ -96,8 +96,9 @@ test("a path lying on the closed ground shows over it, not the dark ground it co
   expect(west).toBeGreaterThan(east / 2);
 });
 
-test("over the aerial image the bake darkens the image, the floor given way to it", () => {
-  const opened = above();
+/** A white aerial image 30 m square laid over the floor, which gives way to it. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- it adds to its scene.
+function aerialOver(opened: Studio): void {
   const aerial = new Aerial();
   const white = document.createElement("canvas");
 
@@ -118,11 +119,37 @@ test("over the aerial image the bake darkens the image, the floor given way to i
   ]);
   aerial.show(true);
   opened.floor(false);
-  opened.scene.add(aerial.mesh, aerial.shadow, ...halved());
+  opened.scene.add(aerial.mesh, aerial.shadow);
+}
+
+test("over the aerial image the bake darkens the image, the floor given way to it", () => {
+  const opened = above();
+
+  aerialOver(opened);
+  opened.scene.add(...halved());
   opened.render();
 
   const [west, east] = halves(opened);
 
   expect(east).toBeGreaterThan(150);
   expect(west).toBeLessThan(east / 4);
+});
+
+// Half the sky, 128, multiplies the linear colour by a half once: about 0.75 of the open side in
+// sRGB; twice would give about 0.53.
+test("half the sky darkens the floor, and the aerial image over it, once each, not twice", () => {
+  for (const aerial of [false, true]) {
+    const opened = above();
+
+    if (aerial) aerialOver(opened);
+
+    opened.scene.add(...halved(128));
+    opened.render();
+
+    const [west, east] = halves(opened);
+
+    expect([aerial, west / east]).toEqual([aerial, expect.closeTo(0.75, 1)]);
+    opened.dispose();
+    studio = undefined;
+  }
 });
