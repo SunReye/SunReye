@@ -1,0 +1,128 @@
+// The occlusion bake on the ground (ADR 35 Occlusion bake, ADR 33): the bake's ground darkens the
+// studio floor, or the aerial image where it lies over the floor, through the ground's UVs.
+import { afterEach, expect, test } from "vitest";
+import {
+  BoxGeometry,
+  BufferAttribute,
+  Color,
+  DataTexture,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RedFormat,
+  Vector3,
+} from "three";
+import { look } from "./probe.harness.ts";
+import { mean, SIDE } from "./studio-pixels.harness.ts";
+import { Aerial, pictureOf } from "../../../../../../packages/builder/src/scene/aerial.ts";
+import { groundBake } from "../../../../../../packages/builder/src/scene/ground-bake.ts";
+import { daylight, theme } from "../../../../../../packages/builder/src/scene/light.ts";
+import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
+
+let studio: Studio | undefined;
+
+afterEach(() => {
+  studio?.dispose();
+  studio = undefined;
+});
+
+/** A studio seen from straight above the ground's middle, at noon. */
+function above(): Studio {
+  const camera = new PerspectiveCamera(40, 1, 0.1, 500);
+
+  camera.position.set(0, 30, 0);
+  camera.up.set(0, 0, -1);
+  camera.lookAt(0, 0, 0);
+  studio = new Studio(document.createElement("canvas"), camera, () => look("medium"));
+  studio.setSize(SIDE, SIDE);
+  studio.frame(new Vector3(0, 0, 0), 10);
+  studio.light(daylight([0, 1, 0.2]), theme(false), new Color(0.95, 0.95, 0.96));
+
+  return studio;
+}
+
+/** A ground 20 m square whose bake is closed on its west half and open on its east. */
+function halved() {
+  const ground = new PlaneGeometry(20, 20).rotateX(-Math.PI / 2);
+  const map = new DataTexture(new Uint8Array([0, 255]), 2, 1, RedFormat);
+
+  ground.setAttribute("uv1", new BufferAttribute(ground.getAttribute("uv").array, 2));
+  map.needsUpdate = true;
+
+  return groundBake(ground, map);
+}
+
+/** The red channel's mean over the picture's west and east thirds. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- reads its GL context.
+function halves(opened: Studio): [number, number] {
+  const gl = opened.renderer.getContext();
+  const pixels = new Uint8Array(SIDE * SIDE * 4);
+
+  gl.readPixels(0, 0, SIDE, SIDE, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+  const third = (from: number) =>
+    mean(
+      Array.from({ length: SIDE * SIDE }, (_, i) => i).flatMap((i) =>
+        Math.floor(((i % SIDE) * 3) / SIDE) === from ? [pixels[i * 4] ?? 0] : [],
+      ),
+    );
+
+  return [third(0), third(2)];
+}
+
+test("the bake darkens the studio floor where it is closed and leaves it where it is open", () => {
+  const opened = above();
+
+  opened.scene.add(...halved());
+  opened.render();
+
+  const [west, east] = halves(opened);
+
+  expect(east).toBeGreaterThan(150);
+  expect(west).toBeLessThan(east / 4);
+});
+
+test("a path lying on the closed ground shows over it, not the dark ground it covers", () => {
+  const opened = above();
+  const path = new Mesh(new BoxGeometry(20, 0.004, 20), new MeshStandardMaterial());
+
+  path.position.set(-10, 0.002, 0);
+  opened.scene.add(path, ...halved());
+  opened.render();
+
+  const [west, east] = halves(opened);
+
+  expect(west).toBeGreaterThan(east / 2);
+});
+
+test("over the aerial image the bake darkens the image, the floor given way to it", () => {
+  const opened = above();
+  const aerial = new Aerial();
+  const white = document.createElement("canvas");
+
+  const paint = white.getContext("2d");
+
+  white.width = white.height = 4;
+
+  if (paint !== null) {
+    paint.fillStyle = "#fff";
+    paint.fillRect(0, 0, 4, 4);
+  }
+
+  aerial.set(pictureOf(white), [
+    [-15, -15],
+    [15, -15],
+    [15, 15],
+    [-15, 15],
+  ]);
+  aerial.show(true);
+  opened.floor(false);
+  opened.scene.add(aerial.mesh, aerial.shadow, ...halved());
+  opened.render();
+
+  const [west, east] = halves(opened);
+
+  expect(east).toBeGreaterThan(150);
+  expect(west).toBeLessThan(east / 4);
+});

@@ -25,7 +25,7 @@ export type Corners = readonly [
 
 /** How far over the floor the image lies, in metres: far under a roof's eave and over any
  * depth buffer's rounding at the distances the editor frames. */
-const LIFT = 0.02;
+export const LIFT = 0.02;
 
 /** The image as two triangles: its corners where they lie, `uv` by the picture's own frame, so
  * it is never resampled. */
@@ -60,7 +60,11 @@ export function aerialGeometry(corners: Corners): BufferGeometry {
 const SHADOW = 0.6;
 
 /** The depth offset the image and its shadow share, drawing them before what lies on the floor. */
-const OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } as const;
+export const OFFSET = {
+  polygonOffset: true,
+  polygonOffsetFactor: -2,
+  polygonOffsetUnits: -2,
+} as const;
 
 /** A raycast that finds nothing. */
 function nothing(): void {
