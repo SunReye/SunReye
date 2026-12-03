@@ -91,3 +91,18 @@ const OTHER = {
   height: 1.757,
   bypassDiodes: 3,
 };
+
+test("in Select a module's page says its place in its string, from the string's wiring order", () => {
+  const { editor } = picked();
+
+  expect(editor.view.restring?.place).toBeUndefined();
+
+  editor.enter({ wire: [16], into: 22 });
+  editor.enter({ wire: [15], into: 22 });
+
+  expect(editor.view.restring?.place).toEqual({ at: 2, of: 2 });
+
+  editor.enter({ wire: [17], into: 22 });
+
+  expect(editor.view.restring?.place).toEqual({ at: 2, of: 3 });
+});

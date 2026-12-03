@@ -14,6 +14,7 @@
     swatches,
     current,
     plain = m.editor_swatch_clay(),
+    mixed = false,
     onchoose,
   }: {
     title: string;
@@ -22,6 +23,8 @@
     swatches: readonly Swatch[];
     /** The part's own colour; none for the clay. */
     current: string | undefined;
+    /** Several objects differ in it: none is pressed, and it says so (#1026). */
+    mixed?: boolean;
     /** A swatch, the clay or a typed colour chosen. */
     onchoose: (chosen: string) => void;
   } = $props();
@@ -34,18 +37,21 @@
     if (colour !== "") onchoose(colour);
 
     await tick();
-    input.value = ownOf(current, swatches);
+    input.value = mixed ? "" : ownOf(current, swatches);
   }
 </script>
 
 <div class="flex flex-col gap-1.5">
-  <h3 class="px-1 text-xs font-medium text-muted-foreground">{title}</h3>
+  <h3 class="px-1 text-xs font-medium text-muted-foreground">
+    {title}{#if mixed}
+      · {m.editor_mixed()}{/if}
+  </h3>
   <div class="flex flex-wrap items-center gap-2 px-1">
     <ToggleGroup.Root
       type="single"
       variant="outline"
       aria-label={title}
-      bind:value={() => current ?? CLAY, onchoose}
+      bind:value={() => (mixed ? "" : (current ?? CLAY)), onchoose}
     >
       <ToggleGroup.Item value={CLAY} aria-label={plain}>
         {plain}
@@ -63,7 +69,7 @@
       aria-label={`${title}: ${m.editor_property_own_colour()}`}
       placeholder="#rrggbb"
       class="h-8 w-28 font-mono"
-      value={ownOf(current, swatches)}
+      value={mixed ? "" : ownOf(current, swatches)}
       onchange={(event) => {
         void typed(event);
       }}

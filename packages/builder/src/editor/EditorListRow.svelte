@@ -45,7 +45,7 @@
   {@attach reveal}
   aria-current={marked ? "true" : undefined}
   class={[
-    "h-auto min-h-9 w-full justify-start gap-3 rounded-md px-3 text-left text-sm font-normal hover:bg-accent/60 touch:min-h-11",
+    "h-auto min-h-9 w-full justify-start gap-3 rounded-md px-3 text-left text-sm font-normal whitespace-normal hover:bg-accent/60 motion-safe:hover:translate-y-0 touch:min-h-11",
     nested && "pl-9",
     marked && "bg-accent text-accent-foreground",
   ]}

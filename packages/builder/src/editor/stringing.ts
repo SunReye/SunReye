@@ -8,6 +8,8 @@ import { cellOf, corrected, learnedOf, type Learned, type StoredCorrection } fro
 import type { Picks } from "./picks.ts";
 import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 
+export type { Learned };
+
 /** What the Strings level reads its strings from, the host's inverters, and each MPPT input's
  * correction with the plant's clock that picks its month and hour. */
 export interface Strings {

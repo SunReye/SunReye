@@ -45,9 +45,9 @@
 </script>
 
 {#if kind === "module"}
-  <EditorModule {one} {restring} {devices} {onenter} {onact} />
+  <EditorModule {one} {restring} {devices} {onenter} />
 {:else if kind === "moduleField"}
-  <EditorField {one} {types} {lies} {onenter} {onact} />
+  <EditorField {one} {types} {lies} {onenter} />
 {:else if rack !== undefined}
   <EditorRack id={one.id} {rack} {types} {onenter} />
 {:else if fill !== undefined}
