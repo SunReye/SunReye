@@ -54,6 +54,8 @@ export class Renderer {
   #traced: Look["traced"];
   /** The time slider's sun the studio was last lit from. */
   #sun: NonNullable<Look["time"]>["sun"] | undefined;
+  /** The weather and whether anything was selected, as last lit. */
+  #weathered: readonly [Look["weather"], boolean] | undefined;
   #line: Look["line"];
   /** A refusal's ids and the modules a Wire drag crossed past the limit, red together. */
   #reds: Reds = { red: NONE, past: NONE, both: NONE };
@@ -170,7 +172,7 @@ export class Renderer {
     const lens = this.#lens.aim(camera);
 
     this.#stage.aim(lens);
-    this.#daylit(look.time?.sun);
+    this.#daylit(look);
     this.#marks.mapped(look.mapped === true);
     this.#model.paint(this.#redOf(look), look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
@@ -241,12 +243,19 @@ export class Renderer {
   /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
   /** Lights the studio from the time slider's sun, the lamps coming on across dusk; without one,
    * the fixed afternoon and no lamps (ADR 35). */
-  #daylit(sun: NonNullable<Look["time"]>["sun"] | undefined): void {
-    if (sun === this.#sun) return;
+  /** Lights the studio from the time slider's sun under the instant's weather; picking leaves out
+   * what blurs. A light that did not change is not set again. */
+  #daylit({ time, weather, selection = NONE }: Look): void {
+    const sun = time?.sun;
+    const exactly = selection.length > 0;
+    const [was, wasExact] = this.#weathered ?? [];
+
+    if (sun === this.#sun && weather === was && exactly === wasExact) return;
 
     this.#sun = sun;
+    this.#weathered = [weather, exactly];
 
-    const day = this.#stage.sun(sun);
+    const day = this.#stage.sun(sun, weather && { weather: weather.weather, exactly });
 
     this.#model.light(sun === undefined ? 0 : day.lamps);
   }
