@@ -1,6 +1,6 @@
 # 33. Site context
 
-Status: accepted (2026-11-26)
+Status: accepted (2026-11-26), amended (2026-12-03)
 
 ## Context
 
@@ -85,6 +85,8 @@ They replace ADR 20's prisms supplied by the consumer.
 - *The terrain shades through the horizon profile* (ADR 17): one profile from the near terrain and the far elevation data together. The terrain mesh is no occluder, which would break ADR 37's ceilings; a steep bank a few metres from a module therefore shades every module alike.
 - *Seen from* the centre of all modules at their mean height, or 5 m above the origin without modules, and worked out again when that point moves more than 5 m. One profile per plant.
 - *What shading reads* includes neighbours, the ground grid and the horizon profile: a change of any retraces the table and drops kept results (ADR 37), in the browser and in the core. Hiding and showing change nothing.
+
+**(amended 2026-12-03, spec #1043)** *The bake and the site.* A read-only view's occlusion bake (ADR 35) darkens the aerial image as the live pass did, though the image is drawn unlit. The bake covers the official neighbours shown when it was baked and lives with the car bodies, never in `site`, so a backup carries it and opting out leaves it.
 
 ## Considered options
 

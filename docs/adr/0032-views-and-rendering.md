@@ -1,6 +1,6 @@
 # 32. Views and rendering
 
-Status: accepted (2026-11-26), amended (2026-11-27 to 2026-11-30)
+Status: accepted (2026-11-26), amended (2026-11-27 to 2026-12-03)
 
 ## Context
 
@@ -57,6 +57,8 @@ It replaces ADR 20's flight in front of a face on a phone.
 - *A compass* stands at the head of the view bar (ADR 35) on both cameras and in the roof view: its needle shows north as the camera is turned, and a click flies the view to north up. It replaces "Norden oben" in the views' menu. A north arrow on the ground was rejected: buildings and a shallow view hide it.
 - *The views' button and the 3D/2D control* stand in the view bar; in the roof view Back takes the views' place there.
 - *The roof view opens on purpose:* a double click on a roof face, Lay row, or "Dachansicht" (ADR 31). Selecting a face no longer opens it, as a click may now change the level and must not move the camera with it.
+
+**(amended 2026-12-03, spec #1043)** *The editor keeps live occlusion.* The builder draws live ambient occlusion while editing, as above; a saved version's occlusion bake (ADR 35) is for the dashboard and every read-only view, where it replaces the live pass.
 
 ## Considered options
 

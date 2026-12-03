@@ -1,6 +1,6 @@
 # 35. Scene features
 
-Status: accepted (2026-11-26), moved from ADR 20 (accepted 2026-11-09, amended 2026-11-10 to 2026-11-25), amended (2026-11-27 to 2026-11-29)
+Status: accepted (2026-11-26), moved from ADR 20 (accepted 2026-11-09, amended 2026-11-10 to 2026-11-25), amended (2026-11-27 to 2026-12-03)
 
 ## Context
 
@@ -365,6 +365,14 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - *"Fertiges Dach hinzufügen" goes,* from the list, the menu and the phone: a building is drawn and its shape chosen. The templates stay the empty scene's start without drawing, and their hint holds: size and roof are changed after.
 - *An empty scene with an aerial image* says "Umriss des Hauses nachzeichnen" beside the templates.
 
+**(amended 2026-12-03, spec #1043's grilling)** *Occlusion bake* (GLOSSARY). It overturns *Materials*' "No texture files ship", *Rendering quality*'s "Nothing ships as a texture file" and "Tones … are the same at every level", and *Light*'s "it is off on the lite and still motion tiers" for every view that shows a bake.
+- *What.* The ambient occlusion of the built scene, ray-traced once in a browser over the meshes and stored: a 1024² map from 128 stratified rays a texel, blurred by one texel, the same whatever the baking browser's 3D quality. It carries occlusion only; the lamps' light, the sky's colour and bounce light are a later spec's.
+- *Who bakes.* The browser that saves (ADR 31), right after Save, on its GPU. Save does not wait for it and nothing shows while it runs. A browser that draws in software skips it silently, and a tab closed mid-bake leaves none: the version keeps the fallback until a later Save from a GPU. There is no "bake now". Uploading one needs the admin role, as Save does; other viewers only download.
+- *What it covers and is matched by.* The engine's meshes and the official neighbours shown (ADR 33) as they stood when it was baked, under a hash of all of them, never a version's id or document text. Versions with the same meshes share a bake, a Save that stores nothing keeps it, and an engine upgrade or a change in the state's buildings that changes what it covers falls back until the next Save. Modules darken the roof under them and carry no bake of their own. Parked cars are outside it: they neither darken it nor take it.
+- *Stored* on the core as a file named by that hash, beside the car bodies, included in backups and restored with them. A bake no kept version matches is deleted at the next Save.
+- *Where it shows.* The dashboard and every read-only view of a saved version, at every 3D quality (Niedrig included) and motion tier, about 0.15 ms a frame; live ambient occlusion is off wherever it shows. It darkens the floor and the aerial image as the live pass did. The builder keeps live ambient occlusion while editing (ADR 32). Where no bake matches, a read-only view draws live ambient occlusion as before.
+- *Cars.* Each car body has an occlusion bake of its own: its darkening of itself and a soft patch on the ground under it, stored beside the body and named by the body's hash, so every car place with that body shares it. The patch lies on the floor or the aerial image and fades in and out with the car (*Loading*: about 350 ms; at once on the still tier). The whole car is also darkened by the scene's bake where it stands, so a car under a carport reads darker. The browser that uploads a GLB bakes it right after; the default sedan's ships with SunReye, made once by a script running the same browser bake. A body without one shows without occlusion or patch.
+
 ## Open
 
 - **Which correction the Strings group shows** (#1003, owner). It shows the cell of the plant's present hour, so at night every input reads "× 1,00", an unlearned cell's; the month's daylight mean, or the slider's instant, would read otherwise.
@@ -391,6 +399,10 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - **Hoch on every capable GPU** (until 2026-11-19). Rejected after measuring a phone: a 4096 shadow map, contact shadows and occlusion at 1.5 on a screen of pixel ratio 3 cost most of each frame.
 - **Stepping tints to each tick.** Rejected: a cloud's edge moves a string's glow far enough for a step to show. Only a tick that moves nothing visibly steps.
 - **Generated finishes, and a look per 3D quality level** (2026-11-16). Rejected by the owner as trying too hard to look real; the white box under realistic light replaced them (#783), and Filmic ACES tone mapping went with them: it pressed sunlit and shaded white together.
+- **Real-time global illumination** (2026-12-03, spike). Rejected for now: three's voxel GI needs WebGPU, cost 15–20 ms a frame and about 45 ms each time the scene is voxelised again, and porting the renderer is weeks; a scene that stands still is better baked.
+- **Baking in the core** (2026-12-03). Rejected: the core runs on small hosts without a GPU, and the browser that saves has one.
+- **A bake per saved version's id** (2026-12-03). Rejected: an engine upgrade would show a stale bake, and an unchanged Save would need a new one.
+- **Keeping the bake in `site/`** (2026-12-03). Rejected: backups leave that folder out and opting out wipes it, while a bake is derived from the plant's own scene.
 - **A numbers-only builder.** Rejected: homeowners think in roofs and drags; the numbers stay in the inspector for precision.
 
 ## Consequences
