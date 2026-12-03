@@ -22,7 +22,7 @@
       options={LIGHTS()}
       value={light}
       onchange={(chosen) => {
-        onenter(lit(one.id, chosen));
+        onenter(lit([one.id], chosen));
       }}
       label={m.editor_property_light()}
     />

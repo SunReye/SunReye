@@ -100,11 +100,19 @@ test("a roof face picked at the Modules level is filled and cleared from the ins
   await settle(() => page.getByRole("complementary").query() !== null);
   await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
+
+  // The page's one order: its values, its laying and Fill face, then what stands on it.
+  const filling = page.getByRole("button", { name: "Fläche füllen" }).element();
+  const stands = page.getByRole("region", { name: "Auf dieser Fläche" }).element();
+
+  expect(filling.compareDocumentPosition(stands) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
   await userEvent.click(page.getByRole("button", { name: "Fläche füllen" }));
-  await userEvent.click(page.getByRole("button", { name: "Alle Module löschen" }));
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Alle Module löschen" }));
 
   await expect
-    .element(page.getByRole("button", { name: "Alle Module löschen" }))
+    .element(page.getByRole("menuitem", { name: "Alle Module löschen" }))
     .not.toBeInTheDocument();
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))

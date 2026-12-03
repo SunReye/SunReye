@@ -8,7 +8,7 @@
   import { Input } from "@sunreye/ui/input";
   import { m } from "../paraglide/messages.js";
   import type { Entry } from "./editor.ts";
-  import { named } from "./properties.ts";
+  import { renamed } from "./properties.ts";
 
   let {
     building,
@@ -20,7 +20,7 @@
   async function rename(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
     const input = event.currentTarget;
 
-    if (input.value !== (name ?? "")) onenter(named(building, input.value));
+    if (input.value !== (name ?? "")) onenter(renamed(building, input.value));
 
     await tick();
     input.value = name ?? "";

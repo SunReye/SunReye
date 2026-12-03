@@ -54,7 +54,7 @@
       {onhover}
     />
   {:else if selected}
-    <EditorInspected {view} {onact} {onenter} {ondrill} {onhover} />
+    <EditorInspected {view} {onact} {onenter} {onselect} {ondrill} {onhover} />
   {:else if view.level !== undefined}
     <EditorLevel {view} {onact} {onenter} {onselect} {onhover} {ondrill} />
   {/if}
