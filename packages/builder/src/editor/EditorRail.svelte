@@ -9,7 +9,7 @@
   import Layers from "@lucide/svelte/icons/layers";
   import Magnet from "@lucide/svelte/icons/magnet";
   import { Button } from "@sunreye/ui/button";
-  import { Kbd } from "@sunreye/ui/kbd";
+  import * as Kbd from "@sunreye/ui/kbd";
   import * as ToggleGroup from "@sunreye/ui/toggle-group";
   import * as Tooltip from "@sunreye/ui/tooltip";
   import { m } from "../paraglide/messages.js";
@@ -75,7 +75,7 @@
             </Tooltip.Trigger>
             <Tooltip.Content side="right" sideOffset={8} variant="canvas-chip">
               {name}
-              {#if key !== undefined}<Kbd>{key}</Kbd>{/if}
+              {#if key !== undefined}<Kbd.Root>{key}</Kbd.Root>{/if}
               {#if reason !== undefined}<span class="text-muted-foreground">{reason}</span>{/if}
             </Tooltip.Content>
           </Tooltip.Root>

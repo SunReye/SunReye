@@ -1,6 +1,7 @@
 /// <reference types="bun" />
 // AC circuits in the editor (ADR 34, #972): micro-inverters wired into them in the Wire mode as
-// modules are into strings, a tap or a drag on a module under one selecting the micro-inverter;
+// modules are into strings, a tap on a module under one selecting the micro-inverter, a drag wiring them
+// into a new circuit (#1023);
 // listed beside the strings under Verdrahtung, added, renamed and deleted there; a module under a
 // micro-inverter labelled with its circuit. Each step is one undo step. Every test names its mode
 // (ADR 31).
@@ -55,15 +56,16 @@ test("in Wire a tap on a module under a micro-inverter selects the micro-inverte
   expect(editor.view.toWire).toEqual([22]);
 });
 
-test("in Wire a drag across modules under micro-inverters selects them in the order crossed", () => {
-  const { editor } = wiring(MICROS);
+test("in Wire a drag across modules under micro-inverters wires them, in the order crossed, into a new circuit", () => {
+  const { editor, engine } = wiring(MICROS);
 
   aimedAt(editor, "down", onSouth(MIDDLES[17]));
   aimedAt(editor, "move", onSouth(MIDDLES[16]));
   aimedAt(editor, "move", onSouth(MIDDLES[15]));
   aimedAt(editor, "up", onSouth(MIDDLES[15]));
 
-  expect(editor.view.toWire).toEqual([24, 23, 22]);
+  expect(editor.view.made).toBe(25);
+  expect(microsOf(engine, 25)).toEqual([24, 23, 22]);
 });
 
 test("in Wire a selection never holds both modules and micro-inverters", () => {
@@ -83,7 +85,6 @@ test("in Wire a selection never holds both modules and micro-inverters", () => {
   aimedAt(editor, "down", onSouth(MIDDLES[16]));
   aimedAt(editor, "move", onSouth(MIDDLES[19]));
   aimedAt(editor, "move", onSouth(MIDDLES[17]));
-  aimedAt(editor, "up", onSouth(MIDDLES[17]));
 
   expect(editor.view.toWire).toEqual([23, 24]);
 });
@@ -134,7 +135,7 @@ test("in Wire the menu offers the circuit picked first, the others, a new one, u
   aimedAt(editor, "up", onSouth(MIDDLES[18]), { button: 2 });
 
   expect(editor.view.menu?.items).toEqual([
-    { action: "wire.into.26", name: "Carport" },
+    { action: "wire.into.26", name: "Carport", enter: true },
     { action: "wire.into.25", name: "Garage" },
     { action: "wire.new" },
     { action: "wire.unwire" },
@@ -222,13 +223,14 @@ test("in Select a module under a micro-inverter offers no string on its page: it
   expect(editor.view.restring?.strings).toEqual([]);
 });
 
-test("in Wire a drag across both modules of a micro-inverter serving two selects it once, and its circuit holds both modules", () => {
+test("in Wire a drag across both modules of a micro-inverter serving two gathers it once, and its circuit holds both modules", () => {
   // Micro-inverter 22 of type 21, serving two, on modules 18 and 19.
   const { editor } = wiring([
     microInverterTyped("M2", 2),
     { op: "attach", ids: [18, 19], type: 21 },
   ]);
 
+  // One micro-inverter crossed: the drag gathers it, as a tap does.
   aimedAt(editor, "down", onSouth(MIDDLES[18]));
   aimedAt(editor, "move", onSouth(MIDDLES[19]));
   aimedAt(editor, "up", onSouth(MIDDLES[19]));

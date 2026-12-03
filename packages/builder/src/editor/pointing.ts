@@ -126,6 +126,7 @@ export class Pointing {
     const more = (): readonly Item[] => [
       ...surfaces.adding.menu(pointed.ray),
       ...views.menu(canvas, pointed.ray),
+      ...views.roofable(canvas, picks.picked),
     ];
 
     picks.menu(pointed.ray, pointed.pixel, modes, more);

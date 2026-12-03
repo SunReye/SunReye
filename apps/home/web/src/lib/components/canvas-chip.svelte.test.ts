@@ -5,7 +5,7 @@ import { render } from "vitest-browser-svelte";
 import "../../app.css";
 import Harness from "./canvas-chip.harness.svelte";
 
-const KINDS = ["context-menu", "dropdown-menu", "popover", "tooltip"] as const;
+const KINDS = ["context-menu", "context-menu-sub", "dropdown-menu", "popover", "tooltip"] as const;
 
 /** The open overlay's surface. */
 const surface = (kind: (typeof KINDS)[number]) =>
@@ -27,7 +27,7 @@ for (const kind of KINDS) {
   });
 }
 
-for (const kind of ["context-menu", "dropdown-menu", "popover"] as const) {
+for (const kind of ["context-menu", "context-menu-sub", "dropdown-menu", "popover"] as const) {
   test(`the ${kind} blurs its backdrop without the variant`, async () => {
     await render(Harness, { kind });
     await expect.poll(() => surface(kind)).not.toBeNull();

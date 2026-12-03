@@ -8,6 +8,9 @@ export type Site = components["schemas"]["Site"];
 /** Where the stored aerial image lies in the scene and its credit line. */
 export type AerialFrame = components["schemas"]["AerialFrame"];
 
+/** Whose data a region's outline is, which Home ships. */
+export type OutlineCredit = components["schemas"]["OutlineCredit"];
+
 export interface Sites {
   /** Whether the admin opted in, how the load stands, and the regions there are; admin only. */
   site(): Promise<Site | Problem>;
@@ -25,6 +28,8 @@ export interface Sites {
   /** Where the stored aerial image lies and its credit; every role reads it; `site.none` where
    * nothing is stored. */
   aerialFrame(): Promise<AerialFrame | Problem>;
+  /** Whose data each region's outline is and on what licence; every role reads it. */
+  outlineCredits(): Promise<OutlineCredit[] | Problem>;
   /** The stored aerial image, a JPEG. */
   aerialImage(): Promise<Blob | Problem>;
 }
@@ -60,6 +65,11 @@ export function sites(client: Client): Sites {
     },
     aerialFrame: async () => {
       const { data, error, response } = await client.GET("/api/v1/site/aerial/frame");
+
+      return data ?? refusal(error, response.status);
+    },
+    outlineCredits: async () => {
+      const { data, error, response } = await client.GET("/api/v1/site/outlines");
 
       return data ?? refusal(error, response.status);
     },

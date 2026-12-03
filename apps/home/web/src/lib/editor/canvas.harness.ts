@@ -2,8 +2,13 @@
 // where a pointer lands on it, and the level switcher a test chooses a level on.
 import { afterEach, beforeEach, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { Engine, Id } from "@sunreye/scene";
-import { OPENING } from "../../../../../../packages/builder/src/editor/camera.ts";
+import { fetchWasm, type Store } from "@sunreye/builder/editor";
+import { openEngine, type Answer, type Engine, type Id, type Refused } from "@sunreye/scene";
+import {
+  OPENING,
+  pixelOf,
+  type Vec3,
+} from "../../../../../../packages/builder/src/editor/camera.ts";
 import { Composer } from "../../../../../../packages/builder/src/scene/composer.ts";
 import { playFrame, settle } from "../motion/clock.harness.ts";
 
@@ -38,6 +43,18 @@ export function onCanvas(across: number, down: number): [number, number] {
     .getBoundingClientRect();
 
   return [left + across * width, top + down * height];
+}
+
+/** Where scene point `point` shows on the page, the canvas seen through `OPENING`. */
+export function onPage(point: Vec3): [number, number] {
+  const { left, top, width, height } = page
+    .getByLabelText("Gebäude-Editor")
+    .element()
+    .getBoundingClientRect();
+
+  const [x = 0, y = 0] = pixelOf(OPENING, { width, height }, point) ?? [];
+
+  return [left + x, top + y];
 }
 
 /** Runs the file's tests on a landscape laptop screen: the inspector a column beside the canvas.
@@ -94,4 +111,71 @@ export async function chooseLevel(name: string): Promise<void> {
   await userEvent.click(page.getByRole("menuitemradio", { name, exact: true }));
   // The menu leaves on a frame; until it has, its scroll lock holds the page's pointer events.
   await settle(() => page.getByRole("menu").query() === null);
+}
+
+export const wasm = await fetchWasm();
+
+export const RECTANGLE_HOUSE = {
+  op: "drawRectangle",
+  corners: [
+    [-2, 2],
+    [2, -1],
+  ],
+  eaveHeight: 3,
+} as const;
+
+/** What the engine answered; a refusal fails the test. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer is the engine's.
+export function done(answer: Answer | Refused): Answer {
+  if ("refused" in answer) throw new TypeError(answer.refused.code);
+
+  return answer;
+}
+
+/** A house drawn from two corners, as the core stores it: four walls and a roof. */
+export function stored(): string {
+  const engine = openEngine(wasm);
+
+  done(engine.apply(RECTANGLE_HOUSE));
+
+  const document = engine.save();
+
+  if (document instanceof Object) throw new TypeError(document.refused.code);
+
+  return document;
+}
+
+/** A store that keeps every Save at once. */
+export function keeping(): Store & { readonly kept: string[] } {
+  const kept: string[] = [];
+
+  return {
+    kept,
+    save: ({ document }) => {
+      kept.push(document);
+
+      return Promise.resolve({ appliesFrom: "2026-11-27T00:00:00Z", warnings: [] });
+    },
+  };
+}
+
+// Where the zones' overlays stand (ADR 35 *Zones*), by their boxes on the page.
+
+/** Whether the boxes of `a` and `b` overlap. */
+export function overlap(a: Element, b: Element): boolean {
+  const [x, y] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+
+  return x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom;
+}
+
+/** Whether `upper` stands wholly above `lower`. */
+export function above(upper: Element, lower: Element): boolean {
+  return upper.getBoundingClientRect().bottom <= lower.getBoundingClientRect().top;
+}
+
+/** The middle of `element`'s box, across and down the page. */
+export function middleOf(element: Element): [number, number] {
+  const { left, top, width, height } = element.getBoundingClientRect();
+
+  return [left + width / 2, top + height / 2];
 }

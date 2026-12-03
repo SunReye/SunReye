@@ -8,6 +8,8 @@ import type {
   Engine,
   Hit,
   Id,
+  Fit,
+  Fitting,
   Landed,
   Landing,
   Nearby,
@@ -61,6 +63,11 @@ export type Call =
       readonly name: "landing";
       readonly args: readonly [Landing];
       readonly result: Landed | Refused;
+    }
+  | {
+      readonly name: "fit";
+      readonly args: readonly [Fitting];
+      readonly result: Fit | Refused;
     }
   | {
       readonly name: "pick";
@@ -163,6 +170,28 @@ const keptFree =
     return result;
   };
 
+/** Where Lay row would lay its module, told. */
+const landingTold =
+  (engine: Readonly<Engine>, observe: Observe) =>
+  (landing: Landing): Landed | Refused => {
+    const result = engine.landing(landing);
+
+    observe({ name: "landing", args: [landing], result });
+
+    return result;
+  };
+
+/** How a Wire drag's modules fit, told. */
+const fitTold =
+  (engine: Readonly<Engine>, observe: Observe) =>
+  (fitting: Fitting): Fit | Refused => {
+    const result = engine.fit(fitting);
+
+    observe({ name: "fit", args: [fitting], result });
+
+    return result;
+  };
+
 /** `engine`, with each call told to `observe` once it has answered. Typed as the engine is: a
  * call the engine gains fails the type check here until it is passed through too. */
 export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
@@ -183,13 +212,8 @@ export function observed(engine: Readonly<Engine>, observe: Observe): Engine {
     redo: ended(engine, observe, "redo"),
     ...reads(engine, observe),
     keptFree: keptFree(engine, observe),
-    landing: (landing) => {
-      const result = engine.landing(landing);
-
-      observe({ name: "landing", args: [landing], result });
-
-      return result;
-    },
+    landing: landingTold(engine, observe),
+    fit: fitTold(engine, observe),
     // Neither changes the scene shown.
     hand: (limits) => {
       engine.hand(limits);

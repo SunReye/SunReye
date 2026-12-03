@@ -6,9 +6,9 @@ import "../../app.css";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import EditorMenu from "../../../../../../packages/builder/src/editor/EditorMenu.svelte";
 import EditorModules from "../../../../../../packages/builder/src/editor/EditorModules.svelte";
 import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
+import Harness from "./menu.harness.svelte";
 
 const MODULE = {
   id: 15,
@@ -64,7 +64,7 @@ async function modulePage(held: {
 test("the menu attaches each optimizer type by its name, and takes one off", async () => {
   const acted: string[] = [];
 
-  await render(EditorMenu, {
+  await render(Harness, {
     menu: {
       at: [20, 20],
       items: [{ action: "optimizer.attach.19", name: "Maker P2" }, { action: "optimizer.detach" }],
@@ -74,7 +74,9 @@ test("the menu attaches each optimizer type by its name, and takes one off", asy
     },
   });
 
-  await page.getByRole("menuitem", { name: "Optimierer Maker P2 anbringen" }).click();
+  await page.getByRole("menuitem", { name: /^Optimierer$/u }).click();
+  await page.getByRole("menuitem", { name: "Maker P2" }).click();
+  await page.getByRole("menuitem", { name: /^Optimierer$/u }).click();
   await page.getByRole("menuitem", { name: "Optimierer entfernen" }).click();
 
   expect(acted).toEqual(["optimizer.attach.19", "optimizer.detach"]);
@@ -103,7 +105,7 @@ test("a module's page changes its optimizer's type, or takes it off", async () =
 test("the menu attaches each micro-inverter type by its name, and takes one off", async () => {
   const acted: string[] = [];
 
-  await render(EditorMenu, {
+  await render(Harness, {
     menu: {
       at: [20, 20],
       items: [
@@ -116,7 +118,9 @@ test("the menu attaches each micro-inverter type by its name, and takes one off"
     },
   });
 
-  await page.getByRole("menuitem", { name: "Mikrowechselrichter Maker M2 anbringen" }).click();
+  await page.getByRole("menuitem", { name: /^Mikrowechselrichter$/u }).click();
+  await page.getByRole("menuitem", { name: "Maker M2" }).click();
+  await page.getByRole("menuitem", { name: /^Mikrowechselrichter$/u }).click();
   await page.getByRole("menuitem", { name: "Mikrowechselrichter entfernen" }).click();
 
   expect(acted).toEqual(["microInverter.attach.21", "microInverter.detach"]);

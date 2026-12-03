@@ -7,28 +7,33 @@
   import { m } from "../paraglide/messages.js";
   import SiteForm from "./SiteForm.svelte";
 
-  let { core, site, onchange }: { core: Core; site: Site; onchange: (site: Site) => void } =
-    $props();
+  let {
+    core,
+    site,
+    ended,
+    onchange,
+  }: {
+    core: Core;
+    site: Site;
+    /** How many loads have ended: the dialog closes at the next one after it opened. */
+    ended: number;
+    onchange: (site: Site) => void;
+  } = $props();
 
-  let open = $state(false);
+  let openedAt = $state<number>();
 
-  /** Whether a load ran when the status was last looked at: its end closes the dialog. */
-  let ran = false;
-
-  $effect(() => {
-    const running = site.load.state === "running";
-
-    if (ran && !running && site.load.state === "idle") open = false;
-
-    ran = running;
-  });
+  const open = $derived(openedAt === ended);
 </script>
 
-<Button variant="outline" class="self-start" onclick={() => (open = true)}>
+<Button variant="outline" class="self-start" onclick={() => (openedAt = ended)}>
   {site.optedIn ? m.site_action_loaded() : m.site_action()}
 </Button>
 
-<ResponsiveSheet bind:open label={m.site_action()} titled>
+<ResponsiveSheet
+  bind:open={() => open, (next) => (openedAt = next ? ended : undefined)}
+  label={m.site_action()}
+  titled
+>
   {#if open}
     <SiteForm
       {core}
@@ -37,7 +42,7 @@
         onchange(next);
 
         // A load that started shows its progress here; any other answer is the end of it.
-        if (next.load.state !== "running") open = false;
+        if (next.load.state !== "running") openedAt = undefined;
       }}
     />
   {/if}

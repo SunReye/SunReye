@@ -5,7 +5,7 @@
 import type { Answer, Datasheet, MicroInverterType, OptimizerType, Refused } from "@sunreye/scene";
 import type { Entry } from "./entries.ts";
 import { edits, type Mode } from "./filter.ts";
-import { LEVELS, type Drilled, type Level, type Levels } from "./levels.ts";
+import { LEVELS, ownerOfAction, type Drilled, type Level, type Levels } from "./levels.ts";
 import { Listing, typesOf, type Inverter, type Row, type Strings, type Wiring } from "./listing.ts";
 import { isOffered, Offers, type Offered, type Offering } from "./offers.ts";
 import type { Picks } from "./picks.ts";
@@ -69,6 +69,17 @@ export interface Surfacing extends Opened {
   readonly middle: () => readonly [number, number] | undefined;
 }
 
+/** What the scene opened on, told to the picks; none for an empty scene. */
+function opened({ engine, document, picks }: Readonly<Surfacing>): Answer | undefined {
+  const loaded = document === undefined ? undefined : engine.load(document);
+
+  if (loaded !== undefined && "refused" in loaded) throw new Error(loaded.refused.code);
+
+  if (loaded !== undefined) picks.answered(loaded);
+
+  return loaded;
+}
+
 export class Surfaces {
   readonly session: Session;
   readonly #reach: Readonly<Surfacing>;
@@ -93,13 +104,8 @@ export class Surfaces {
   /** Opens the scene on the stored document. One the engine does not read throws its refusal's
    * code: nothing is edited over a layout that cannot be shown. */
   constructor(reach: Readonly<Surfacing>) {
-    const { engine, document, picks } = reach;
-
-    const loaded = document === undefined ? undefined : engine.load(document);
-
-    if (loaded !== undefined && "refused" in loaded) throw new Error(loaded.refused.code);
-
-    if (loaded !== undefined) picks.answered(loaded);
+    const { engine, picks } = reach;
+    const loaded = opened(reach);
 
     this.#reach = reach;
     // The first filter is the level it belongs to: a host with levels opens on it.
@@ -116,6 +122,7 @@ export class Surfaces {
 
     this.adding = new Offers({
       ...reach,
+      crossing: reach.levels !== undefined,
       equipping: reach.levels?.equipment === undefined ? undefined : () => this.#drill("equipment"),
       editing: () => edits(picks.filter),
     });
@@ -181,6 +188,16 @@ export class Surfaces {
     }
 
     return undefined;
+  }
+
+  /** Goes to the level that owns `action`, chosen from a menu, where the filter in force is not
+   * its level's; the selection and the camera stay (ADR 31). */
+  toOwner(action: string): void {
+    const { levels, picks } = this.#reach;
+    const owner = ownerOfAction(action);
+
+    if (levels !== undefined && owner !== undefined && levels[owner] !== picks.filter.name)
+      void this.#drill(owner);
   }
 
   /** Starts the scene from a template, its building selected to be sized at once, or empty. */

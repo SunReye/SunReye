@@ -1,5 +1,5 @@
 // Roof from lines (ADR 31, ADR 35 *Tracing*): a tap picks a drawing's lines, every outer line an
-// eave until a tap makes it a gable end and a second an eave again; the menu marks a step. Enter
+// eave until a tap makes it a gable end and a second an eave again; the menu says what a line is. Enter
 // or "Dach erzeugen" makes the roof at once, 3 m eaves at 35°, one undo step, and leaves it
 // selected in Resize, where its handles pull it up.
 import type { Answer, Flat, Id, Operation, Standing } from "@sunreye/scene";
@@ -43,6 +43,28 @@ function linesOf(building: Id, { reads }: Desk): Pick<Picked, "lines" | "outer">
 }
 
 const without = (ids: readonly Id[], id: Id): readonly Id[] => ids.filter((each) => each !== id);
+
+/** What an outer line is: an eave, a gable end or a step. */
+const LINE_KINDS = ["eave", "gable", "step"] as const;
+
+type LineKind = (typeof LINE_KINDS)[number];
+
+const isLineKind = (action: string): action is LineKind =>
+  LINE_KINDS.some((kind) => kind === action);
+
+/** `line`'s kind in `picked`: a tap or the menu marked it, else an eave. */
+function kindOf({ gables, steps }: Picked, line: Id): LineKind {
+  if (gables.includes(line)) return "gable";
+
+  return steps.includes(line) ? "step" : "eave";
+}
+
+/** `picked` with `line` made a `kind`. */
+const marked = (picked: Picked, line: Id, kind: LineKind): Picked => ({
+  ...picked,
+  gables: kind === "gable" ? [...without(picked.gables, line), line] : without(picked.gables, line),
+  steps: kind === "step" ? [...without(picked.steps, line), line] : without(picked.steps, line),
+});
 
 /** The eaves: the outer lines not marked. */
 const eavesOf = ({ outer, gables, steps }: Picked): readonly Id[] =>
@@ -120,7 +142,8 @@ class RoofFromLines implements ChosenMode {
     this.#show();
   }
 
-  /** Its own menu with lines picked: a step on an outer line, and the roof made. */
+  /** Its own menu with lines picked: what an outer line is, ticking what it is now, and the roof
+   * made, which Enter takes. */
   context(input: Pointed, desk: Desk): readonly Item[] | undefined {
     const picked = this.#picked;
 
@@ -130,9 +153,15 @@ class RoofFromLines implements ChosenMode {
 
     this.#pointed = line !== undefined && picked.outer.includes(line) ? line : undefined;
 
+    const current = this.#pointed === undefined ? undefined : kindOf(picked, this.#pointed);
+
     return [
-      ...(this.#pointed === undefined ? [] : [{ action: "step" as const }]),
-      { action: "makeRoof" },
+      ...(current === undefined
+        ? []
+        : LINE_KINDS.map((action): Item =>
+            action === current ? { action, ticked: true } : { action },
+          )),
+      { action: "makeRoof", enter: true },
     ];
   }
 
@@ -141,15 +170,9 @@ class RoofFromLines implements ChosenMode {
 
     if (picked === undefined) return false;
 
-    if (action === "makeRoof") this.#made(picked, desk);
-    else if (action === "step" && this.#pointed !== undefined) {
-      const line = this.#pointed;
-
-      const steps = picked.steps.includes(line)
-        ? without(picked.steps, line)
-        : [...picked.steps, line];
-
-      this.#picked = { ...picked, steps, gables: without(picked.gables, line) };
+    if (action === "makeRoof" || action === "confirm") this.#made(picked, desk);
+    else if (isLineKind(action) && this.#pointed !== undefined) {
+      this.#picked = marked(picked, this.#pointed, action);
       this.#show();
     } else return false;
 

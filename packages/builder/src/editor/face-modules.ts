@@ -122,7 +122,7 @@ export function fieldsOn(
 export function faceModulable(
   hit: Hit | undefined,
   { engine, picks }: Fills,
-): readonly { action: FaceModuling }[] {
+): readonly { action: FaceModuling | "layRow" }[] {
   const { pickable } = picks.filter;
   const railing = hit?.kind === "balcony" && pickable.includes("railing") ? hit.side : undefined;
 
@@ -131,8 +131,8 @@ export function faceModulable(
   if (hit.kind !== "face" && railing === undefined) return [];
 
   return fieldsOn(engine, hit.id, railing).length > 0
-    ? [{ action: "fillFace" }, { action: "clearFace" }]
-    : [{ action: "fillFace" }];
+    ? [{ action: "fillFace" }, { action: "layRow" }, { action: "clearFace" }]
+    : [{ action: "fillFace" }, { action: "layRow" }];
 }
 
 /** The one face or railing side selected where the filter picks modules; none otherwise. */

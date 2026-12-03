@@ -40,12 +40,9 @@ test("in Select a balcony's menu moves, sizes, duplicates and deletes it", () =>
 
   expect(editor.view.menu?.items).toEqual([
     { action: "move" },
-    { action: "rotate", why: "wrong_kind" },
     { action: "resize" },
-    { action: "editShape", why: "wrong_kind" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 
   editor.act("delete", "menu");

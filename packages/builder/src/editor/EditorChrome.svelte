@@ -15,31 +15,30 @@
 
   let {
     view,
-    width,
     lower,
     refusal,
-    both,
     onact,
     onday,
   }: {
     view: View;
-    /** The canvases' width. */
-    width: number;
     /** The rail shows: no pulled-up sheet takes its place. */
     lower: boolean;
     /** A refusal's code in the host's words (ADR 9). */
     refusal: (code: string) => string;
-    /** The Plan and the 3D camera side by side. */
-    both: boolean;
     onact: (action: Action) => void;
     onday: (day: string) => void;
   } = $props();
+
+  /** The canvases' width: the level switcher is one button where it does not fit. */
+  let width = $state(0);
 </script>
 
-{#if view.level !== undefined}
-  <EditorLevelSwitch level={view.level} narrow={layout.phone || width < NARROW} {onact} />
-{/if}
-<EditorSave {view} {refusal} {both} {onact} {onday} />
-{#if lower}
-  <EditorRail {view} touch={layout.touch} {onact} />
-{/if}
+<div class="pointer-events-none absolute inset-0 *:pointer-events-auto" bind:clientWidth={width}>
+  {#if view.level !== undefined}
+    <EditorLevelSwitch level={view.level} narrow={layout.phone || width < NARROW} {onact} />
+  {/if}
+  <EditorSave {view} {refusal} {onact} {onday} />
+  {#if lower}
+    <EditorRail {view} touch={layout.touch} {onact} />
+  {/if}
+</div>

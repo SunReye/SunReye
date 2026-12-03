@@ -6,14 +6,14 @@ import "../../app.css";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import EditorMenu from "../../../../../../packages/builder/src/editor/EditorMenu.svelte";
 import EditorModules from "../../../../../../packages/builder/src/editor/EditorModules.svelte";
 import type { Entry } from "../../../../../../packages/builder/src/editor/editor.ts";
+import Harness from "./menu.harness.svelte";
 
 test("the menu says how many modules are to wire and offers each string by its name", async () => {
   const acted: string[] = [];
 
-  await render(EditorMenu, {
+  await render(Harness, {
     menu: {
       at: [20, 20],
       items: [
@@ -39,7 +39,7 @@ test("the menu says how many modules are to wire and offers each string by its n
 });
 
 test("for micro-inverters to wire the menu counts them and offers a new AC circuit", async () => {
-  await render(EditorMenu, {
+  await render(Harness, {
     menu: {
       at: [20, 20],
       items: [{ action: "wire.into.25", name: "Garage" }, { action: "wire.new" }],

@@ -21,8 +21,8 @@ import { framingOf, refitted } from "./framing.ts";
 /** What a canvas can be switched to show (ADR 32 *Switching*). */
 export type Look = "3d" | "plan";
 
-/** What a canvas's views' button, camera switch and Back ask for: "Norden oben" turns the Plan
- * camera north up, Back leaves the roof view (ADR 32). */
+/** What a canvas's view bar asks for: the compass turns the camera north up, Back leaves the
+ * roof view (ADR 32). */
 export type Asked = Look | Preset | "northUp" | "back";
 
 /** Which camera a canvas shows: the 3D, the Plan camera or the roof view. */
@@ -177,13 +177,13 @@ export class Cameras {
     this.#changed();
   }
 
-  /** Flies canvas `name`'s Plan camera, where it shows it, to the turn `to` gives for its own. */
+  /** Flies the camera canvas `name` shows, 3D or Plan, to the turn `to` gives for its own, as
+   * steeply as it looks down; the roof view faces its face and stays. */
   turn(name: string, to: (azimuth: number) => number): void {
-    const { look, plan, flight, roof } = this.#of(name);
-    const from = flight === undefined ? plan : flight.to;
+    const { flight, roof } = this.#of(name);
+    const from = flight?.to ?? this.cameraOf(name);
 
-    if (look === "plan" && roof === undefined)
-      this.#fly(name, { ...from, azimuth: to(from.azimuth) });
+    if (roof === undefined) this.#fly(name, { ...from, azimuth: to(from.azimuth) });
 
     this.#changed();
   }

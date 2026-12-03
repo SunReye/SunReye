@@ -7,15 +7,15 @@
 -->
 <script lang="ts">
   import { untrack, type ComponentProps, type Snippet } from "svelte";
-  import { BUILDER_SIZE } from "./size.ts";
   import type { Action, Editor, Entry, Look, Opening, Run, Timed, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
   import EditorChrome from "./EditorChrome.svelte";
   import EditorZones from "./EditorZones.svelte";
-  import { layout, PEEK } from "./layout.svelte.ts";
+  import { BUILDER_SIZE, layout, PEEK } from "./layout.svelte.ts";
   import { mounted, showsMaps } from "./canvases.ts";
-  import { lendGarage, lendSurroundings, Underlaid, type Garage, type Lent } from "./garage.ts";
+  import { lendGarage, type Garage } from "./garage.ts";
+  import { lendSurroundings, Underlaid, type Lent } from "./surroundings.ts";
 
   type ZonesProps = ComponentProps<typeof EditorZones>;
 
@@ -150,11 +150,11 @@
     mapped && (results !== undefined || mapNote !== undefined) ? sighted : undefined,
   );
 
-  /** The canvases' width: the level switcher is one button where it does not fit. */
-  let width = $state(0);
-
   /** The inspector sheet is pulled up. */
   let open = $state(false);
+
+  /** The next click on a canvas is "My house is here" (ADR 33). */
+  let placing = $state(false);
 
   /** The rail and the lower zones show unless a pulled-up sheet takes their place. */
   const lower = $derived(!(layout.sheeted && open));
@@ -170,6 +170,8 @@
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
       ...(results !== undefined && { results }),
+      // The menu offers Eigenschaften where the inspector is a sheet.
+      sheeted: () => layout.sheeted,
       ...timed,
     }));
   }
@@ -293,6 +295,11 @@
     if (taken === true) event.preventDefault();
   }
 
+  /** What the view bar in the zones asks of the first canvas. */
+  function lookFirst(asked: Parameters<Editor["look"]>[0]) {
+    editor?.look(asked);
+  }
+
   /** A key let go; leaving the window lets go of Space too. */
   function released(key: string) {
     editor?.keyUp({ key, modifiers: { shift: false, ctrl: false, alt: false, meta: false } });
@@ -313,7 +320,6 @@
 <div class={["relative flex overflow-clip", BUILDER_SIZE]}>
   <div
     class={["relative grid h-full min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
-    bind:clientWidth={width}
     {@attach mount}
   >
     {#each canvases as name (name)}
@@ -326,6 +332,7 @@
         ontype={type}
         onescape={escape}
         aerial={under.underlay}
+        bind:placing
         onlook={(asked) => {
           editor?.look(asked, name);
         }}
@@ -334,26 +341,29 @@
     {#if view !== undefined}
       <EditorChrome
         {view}
-        {width}
         {lower}
         {refusal}
-        both={cameras === "both"}
         onact={act}
         onday={(day) => {
           enter({ day });
         }}
       />
-      <EditorZones
-        {view}
-        {lower}
-        sighted={legended}
-        note={mapNote}
-        both={cameras === "both"}
-        onact={act}
-        ontime={(asked) => {
-          editor?.time(asked);
-        }}
-      />
+      {#if lower}
+        <EditorZones
+          {view}
+          sighted={legended}
+          note={mapNote}
+          both={cameras === "both"}
+          canvas={canvases[0]}
+          aerial={under.underlay}
+          bind:placing
+          onact={act}
+          onlook={lookFirst}
+          ontime={(asked) => {
+            editor?.time(asked);
+          }}
+        />
+      {/if}
     {/if}
   </div>
   {#if view !== undefined}

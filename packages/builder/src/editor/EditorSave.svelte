@@ -19,28 +19,17 @@
   let {
     view,
     refusal,
-    both = false,
     onact,
     onday,
   }: {
     view: View;
     /** A refusal's code in the host's words (ADR 9). */
     refusal: (code: string) => string;
-    /** The Plan and the 3D camera side by side: the views' button stands mid-canvas. */
-    both?: boolean;
     onact: (action: Action) => void;
     onday: (day: string) => void;
   } = $props();
 
   let open = $state(false);
-
-  /** Left of the views' button at the top right, until the view bar takes it down (#1020); on a
-   * phone, under the row of the level button and the views. */
-  const place = $derived(
-    layout.phone
-      ? { top: "64px", right: "12px" }
-      : { top: "12px", right: both ? "calc(50% + 68px)" : "13.5rem" },
-  );
 
   /** Today where the person is, as a day field holds it. */
   function today(): string {
@@ -62,9 +51,7 @@
 </script>
 
 <div
-  class="canvas-chip absolute z-10 flex items-center gap-0.5 rounded-md p-0.5 ring-1 ring-border/60 elevation-1"
-  style:top={place.top}
-  style:right={place.right}
+  class="canvas-chip absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-md p-0.5 ring-1 ring-border/60 elevation-1"
   role="group"
   aria-label={m.editor_document()}
 >

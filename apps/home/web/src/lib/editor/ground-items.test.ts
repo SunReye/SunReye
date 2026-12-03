@@ -35,10 +35,9 @@ const verbs = (pointed: boolean): Item[] => [
   { action: "move" },
   { action: "rotate" },
   { action: "resize" },
-  pointed ? { action: "editShape" } : { action: "editShape", why: "wrong_kind" },
+  ...(pointed ? [{ action: "editShape" } as const] : []),
   { action: "duplicate" },
   { action: "delete" },
-  { action: "properties" },
 ];
 
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
@@ -73,7 +72,7 @@ test("in Select a ground item's menu moves, turns, sizes, copies and deletes it,
   clickAt(editor, [-8, 0.01, 8], RIGHT);
 
   // A lawn lies flat: the ground's adds follow its verbs.
-  expect(editor.view.menu?.items.slice(0, 7)).toEqual(verbs(false));
+  expect(editor.view.menu?.items.slice(0, verbs(false).length)).toEqual(verbs(false));
 
   key(editor, "escape");
   clickAt(editor, [0, 1, -8], RIGHT);
@@ -94,14 +93,15 @@ test("in Select the ground's menu offers a ground surface, a fence, a car place 
   // Beside the lawn, which the camera frames.
   clickAt(editor, [-4.5, 0, 8], RIGHT);
 
-  expect(menuOf(editor).slice(-4)).toEqual(added);
+  // The drawing tools come last.
+  expect(menuOf(editor).slice(-8, -4)).toEqual(added);
   expect(GROUND_ACTIONS.slice(-4)).toEqual(added);
 
   // A right click on the lawn offers its verbs, and the ground under it.
   key(editor, "escape");
   clickAt(editor, [-8, 0.01, 8], RIGHT);
 
-  expect(menuOf(editor).slice(-4)).toEqual(added);
+  expect(menuOf(editor).slice(-8, -4)).toEqual(added);
 });
 
 test("in Select a car place chosen from the ground's menu stands with its middle at the ground spot, picked", () => {

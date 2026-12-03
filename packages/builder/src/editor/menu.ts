@@ -20,7 +20,7 @@ import type { Ready } from "./ready.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
 import type { FaceModuling } from "./face-modules.ts";
 import type { DeviceAction } from "./device-actions.ts";
-import type { WireAction } from "./wire-actions.ts";
+import type { StringAction, WireAction } from "./wire-actions.ts";
 
 /** What the menu offers for a selection. */
 export type Verb =
@@ -38,6 +38,10 @@ export type Why = Exclude<Code, CheckCode> | "one_object" | "roof_not_here" | "n
 /** An equipment object asked for: of a kind, for a device (#977). */
 export type Equipping = `add.${DeviceEquipmentKind}.${number}`;
 
+/** The drawing tools the ground's menu starts, and Lay row, where the filter in force offers them
+ * or another level does (#1017). */
+export type DrawingMode = "line" | "rectangle" | "roofFromLines" | "fence" | "layRow";
+
 /** What a menu item asks for: a verb on the selection, "Ansicht ausrichten" on an edge in the Plan
  * camera (ADR 32), a point inserted where an edge was pressed in Edit shape, a ready dormer on a
  * sloped roof face, a ready roof or an obstacle on empty ground, an opening or an equipment object
@@ -45,6 +49,7 @@ export type Equipping = `add.${DeviceEquipmentKind}.${number}`;
 export type Choice =
   | Verb
   | "alignView"
+  | "roofView"
   | "insertPoint"
   | Ready
   | Adding
@@ -55,8 +60,13 @@ export type Choice =
   | FaceModuling
   | WireAction
   | DeviceAction
+  | StringAction
+  | "eave"
+  | "gable"
   | "step"
-  | "makeRoof";
+  | "makeRoof"
+  | "confirm"
+  | DrawingMode;
 
 export interface Item {
   readonly action: Choice;
@@ -65,11 +75,18 @@ export interface Item {
   /** The string a wiring item wires into, or the optimizer or micro-inverter type it attaches, by
    * its name. */
   readonly name?: string;
+  /** A choice that is the current one, in a submenu that ticks it (ADR 21). */
+  readonly ticked?: true;
+  /** The action Enter takes, in a mode's own menu. */
+  readonly enter?: true;
 }
 
 /** Open beside the pointer. */
 export interface Menu {
   readonly at: Pixel;
+  /** Opened on the selection by a right click or a press: it is titled by it. A mode's own menu is
+   * about no object. */
+  readonly about?: true;
   readonly items: readonly Item[];
 }
 
@@ -136,11 +153,21 @@ const TAKES: Record<Verb, readonly Kind[]> = {
   properties: [],
 };
 
+/** What Enter asks, where a mode has an action it takes: Roof from lines makes the roof, Wire wires
+ * what is to wire into the string it lights. */
+const CONFIRMING: readonly Mode[] = ["roofFromLines", "wire"];
+
+/** What Roof from lines asks: an outer line made an eave, a gable end or a step, and the roof. */
+const LINE_ACTIONS: ReadonlySet<string> = new Set(["eave", "gable", "step", "makeRoof"]);
+
+const isLine = (action: string): action is "eave" | "gable" | "step" | "makeRoof" =>
+  LINE_ACTIONS.has(action);
+
 /** Whether `action` is offered where `modes` are and `pickable` is let pick: a mode the filter
  * offers, Delete and Properties everywhere, and Duplicate where its copy can be picked and
  * moved, which of Home's filters only Dach does (ADR 31). */
 export function offered(
-  action: Mode | Verb | "insertPoint" | "step" | "makeRoof",
+  action: Mode | Verb | "insertPoint" | "eave" | "gable" | "step" | "makeRoof" | "confirm",
   modes: readonly Mode[],
   pickable: readonly Kind[],
 ): boolean {
@@ -150,7 +177,9 @@ export function offered(
   if (action === "insertPoint") return modes.includes("editShape");
 
   // Roof from lines marks a step and makes the roof of the lines it picked.
-  if (action === "step" || action === "makeRoof") return modes.includes("roofFromLines");
+  if (action === "confirm") return CONFIRMING.some((mode) => modes.includes(mode));
+
+  if (isLine(action)) return modes.includes("roofFromLines");
 
   if (action !== "duplicate") return modes.includes(action);
 
@@ -198,9 +227,24 @@ function whyNot(
   return SINGLE.has(verb) && selection.length > 1 ? "one_object" : undefined;
 }
 
-/** `items` as `filter` offers them: one that only shows offers no edit, Properties alone. */
-export const shownIn = (filter: Pick<Filter, "edits">, items: readonly Item[]): readonly Item[] =>
-  edits(filter) ? items : items.filter(({ action }) => action === "properties");
+/** `items` as `filter` offers them: one that only shows offers no edit. Properties is offered
+ * where the inspector is a `sheeted` sheet, and there alone. A verb the object's kind never takes
+ * is left out (ADR 31 *The menu*); one blocked only now stays, with its reason. */
+export function shownIn(
+  filter: Pick<Filter, "edits">,
+  items: readonly Item[],
+  sheeted: boolean,
+): readonly Item[] {
+  const shown = items.filter(
+    ({ action, why }) =>
+      why !== "wrong_kind" && (action === "properties" ? sheeted : edits(filter)),
+  );
+
+  // A roof face's Delete is its Alle Module löschen, which it offers where it holds any.
+  return shown.some(({ action }) => action === "fillFace")
+    ? shown.filter(({ action }) => action !== "delete")
+    : shown;
+}
 
 /** Whether a picked element stands on the ground: Rotate turns an equipment object there, not one
  * on a wall (#980, #981). */

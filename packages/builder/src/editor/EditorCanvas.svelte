@@ -1,15 +1,16 @@
 <!--
   One canvas of the editor (ADR 32, #927): what the controller draws on it, its labels (#942), what
-  a press on it shows, and its views at its top right.
+  a press on it shows, and the click that places the house on the aerial image (ADR 33). Where the
+  host shows both cameras, each canvas's view bar stands at its top right; else in the zones
+  (ADR 35 *Zones*).
 -->
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
   import PerfOverlay from "../scene/PerfOverlay.svelte";
   import type { Action, View } from "./editor.ts";
-  import EditorAerial from "./EditorAerial.svelte";
   import EditorLabels from "./EditorLabels.svelte";
   import EditorOverlays from "./EditorOverlays.svelte";
-  import EditorViews from "./EditorViews.svelte";
+  import EditorViewBar from "./EditorViewBar.svelte";
   import { groundAt } from "./here.ts";
   import type { Underlay } from "./underlay.svelte.ts";
   import type { Asked } from "./views.ts";
@@ -23,6 +24,7 @@
     ontype,
     onescape,
     aerial,
+    placing = $bindable(),
     onlook,
   }: {
     /** The host's name for the canvas: the camera it shows is the view state's by it. */
@@ -39,14 +41,13 @@
     onescape: () => void;
     /** The aerial image, where the host lends one. */
     aerial?: Underlay | undefined;
+    /** The next click is "My house is here": the ground it lands on. */
+    placing: boolean;
     onlook: (asked: Asked) => void;
   } = $props();
 
   const seen = $derived(view?.cameras[name]);
   const labelled = $derived(view?.labels[name]);
-
-  /** The next click is "My house is here": the ground it lands on. */
-  let placing = $state(false);
 
   /** The place a click lands on the ground, told to the host; the press is not the editor's. */
   function placer(frame: HTMLElement) {
@@ -92,14 +93,9 @@
   {#if view !== undefined && pressed}
     <EditorOverlays {view} {onact} {ontype} {onescape} />
   {/if}
-  {#if seen !== undefined}
-    <EditorViews {seen} {switchable} {aerial} {onlook} />
-  {/if}
-  {#if aerial?.shown === true}
-    <EditorAerial
-      credit={aerial.credit}
-      here={aerial.onhere !== undefined && seen?.kind !== "roof"}
-      bind:placing
-    />
+  {#if seen !== undefined && !switchable}
+    <div class="absolute top-3 right-3">
+      <EditorViewBar {seen} {switchable} {aerial} {onlook} />
+    </div>
   {/if}
 </div>

@@ -10,7 +10,6 @@ use super::devices::{delete, send};
 use super::viewers::login;
 use super::{Core, get, post};
 use crate::backup::restore;
-use crate::site::LoadRefused;
 use crate::startup::STORE;
 
 /// Wiesbaden Schlossplatz, a public place.
@@ -40,7 +39,6 @@ async fn before_opting_in_the_location_is_rounded_and_no_site_request_may_carry_
 
     assert_eq!((status, set), (StatusCode::OK, rounded()));
     assert_eq!(core.site.request_position(), None);
-    assert_eq!(core.site.begin_load().err(), Some(LoadRefused::NotOptedIn));
     let (_, site) = core.ask(&admin, get("/api/v1/site")).await;
     assert_eq!(site["optedIn"], json!(false));
 }
@@ -54,6 +52,8 @@ async fn opting_in_stores_the_exact_position_while_the_weather_keeps_the_rounded
     let (status, site) = core
         .ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+    // The weather follows the place once its load has worked, and not before.
+    core.site.finished().await;
 
     assert_eq!(status, StatusCode::OK, "{site}");
     assert_eq!(site["optedIn"], json!(true));
@@ -67,25 +67,19 @@ async fn opting_in_stores_the_exact_position_while_the_weather_keeps_the_rounded
 }
 
 #[tokio::test]
-async fn opting_out_rounds_the_location_again_and_cancels_a_running_load() {
+async fn opting_out_rounds_the_location_again() {
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = plant(dir.path()).await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
     core.site.finished().await;
-    let load = core.site.begin_load().unwrap();
-    assert_eq!(core.site.begin_load().err(), Some(LoadRefused::Running));
-    assert!(!load.cancelled());
-
     let (status, site) = core.ask(&admin, delete("/api/v1/site")).await;
 
     assert_eq!(status, StatusCode::OK, "{site}");
     assert_eq!(site["optedIn"], json!(false));
     let (_, read) = core.ask(&admin, get("/api/v1/location")).await;
     assert_eq!(read, rounded());
-    assert!(load.cancelled());
     assert_eq!(core.site.request_position(), None);
-    assert_eq!(core.site.begin_load().err(), Some(LoadRefused::NotOptedIn));
 }
 
 #[tokio::test]
@@ -97,6 +91,7 @@ async fn each_change_of_the_stored_location_is_logged_exact_while_opted_in() {
         .await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+    core.site.finished().await;
 
     let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
     assert_eq!(states(&log), [rounded(), exact()]);
@@ -110,9 +105,18 @@ async fn opting_out_keeps_that_the_location_changed_and_drops_every_exact_positi
         .await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
-    let moved = json!({ "latitude": 50.123_45, "longitude": 8.654_32 });
-    core.ask(&admin, send("PUT", "/api/v1/location", &moved))
-        .await;
+    core.site.finished().await;
+    // "My house is here", 5 m east and south of it: a second exact entry.
+    core.ask(
+        &admin,
+        send(
+            "POST",
+            "/api/v1/site/recentre",
+            &json!({ "x": 5.0, "z": 5.0 }),
+        ),
+    )
+    .await;
+    core.site.finished().await;
 
     core.ask(&admin, delete("/api/v1/site")).await;
 
@@ -121,12 +125,7 @@ async fn opting_out_keeps_that_the_location_changed_and_drops_every_exact_positi
     // The rounded entry stays; the two exact ones keep their place and lose the position.
     assert_eq!(
         states(&log),
-        [
-            rounded(),
-            Value::Null,
-            Value::Null,
-            json!({ "latitude": 50.12, "longitude": 8.65 })
-        ]
+        [rounded(), Value::Null, Value::Null, rounded()]
     );
     assert!(
         entries
@@ -187,28 +186,37 @@ async fn a_position_off_the_globe_is_refused_as_any_location_is() {
 }
 
 #[tokio::test]
-async fn while_opted_in_a_saved_location_keeps_its_exact_position_and_a_place_outside_is_refused() {
+async fn while_opted_in_a_saved_location_keeps_its_exact_position_and_a_change_of_position_is_refused()
+ {
     let dir = tempfile::tempdir().unwrap();
     let (core, admin) = plant(dir.path()).await;
     core.ask(&admin, send("PUT", "/api/v1/site", &exact()))
         .await;
+    core.site.finished().await;
 
-    // The plant settings save the location with every timezone change.
+    // The plant settings save the location with every timezone change, as it was read.
     let (status, kept) = core
         .ask(&admin, send("PUT", "/api/v1/location", &exact()))
         .await;
-    let berlin = json!({ "latitude": 52.52, "longitude": 13.38 });
-    let (outside, body) = core
-        .ask(&admin, send("PUT", "/api/v1/location", &berlin))
+    let (rounded_status, rounded_kept) = core
+        .ask(&admin, send("PUT", "/api/v1/location", &rounded()))
+        .await;
+    let frankfurt = json!({ "latitude": 50.1106, "longitude": 8.6821 });
+    let (moved, body) = core
+        .ask(&admin, send("PUT", "/api/v1/location", &frankfurt))
         .await;
 
     assert_eq!((status, kept), (StatusCode::OK, exact()));
+    assert_eq!((rounded_status, rounded_kept), (StatusCode::OK, exact()));
+    // The exact position changes by opting in, "my house is here" and opting out alone.
     assert_eq!(
-        (outside, &body["code"]),
-        (StatusCode::UNPROCESSABLE_ENTITY, &json!("site.no-region"))
+        (moved, &body["code"]),
+        (StatusCode::CONFLICT, &json!("site.opted-in"))
     );
     let (_, read) = core.ask(&admin, get("/api/v1/location")).await;
     assert_eq!(read, exact());
+    let (_, log) = core.ask(&admin, get("/api/v1/changes")).await;
+    assert_eq!(states(&log), [exact()]);
 }
 
 #[tokio::test]
@@ -270,4 +278,25 @@ async fn a_backup_carries_the_opt_in_and_the_exact_position() {
     let (_, site) = core.ask(&admin, get("/api/v1/site")).await;
     let (_, location) = core.ask(&admin, get("/api/v1/location")).await;
     assert_eq!((&site["optedIn"], location), (&json!(true), exact()));
+}
+
+#[tokio::test]
+async fn every_role_reads_whose_data_each_regions_outline_is_before_any_site_is_loaded() {
+    let dir = tempfile::tempdir().unwrap();
+    let (core, admin) = plant(dir.path()).await;
+    core.viewer(&admin, "grandma", "sunny days").await;
+    let viewer = core.sign_in(login("grandma", "sunny days")).await;
+
+    let (status, outlines) = core.ask(&viewer, get("/api/v1/site/outlines")).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        outlines,
+        json!([{
+            "region": "Hessen",
+            "credit": "© GeoBasis-DE / BKG (2025), vereinfacht",
+            "licence": "Datenlizenz Deutschland – Namensnennung – Version 2.0",
+            "licenceUrl": "https://www.govdata.de/dl-de/by-2-0",
+        }])
+    );
 }

@@ -51,12 +51,9 @@ test("in Select an opening's menu moves, sizes, duplicates and deletes it, and D
   expect(editor.view.selection).toEqual([HOUSE.first]);
   expect(editor.view.menu?.items).toEqual([
     { action: "move" },
-    { action: "rotate", why: "wrong_kind" },
     { action: "resize" },
-    { action: "editShape", why: "wrong_kind" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
   // On an opening nothing is added: the spot is a wall's.
   expect(editor.view.wallSpot).toBeUndefined();

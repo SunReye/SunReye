@@ -335,9 +335,22 @@ The `pv` crate already runs a year with Perez transposition, beam and diffuse sh
 
 The year itself keeps within twice the open sky's. The trace a fresh plan needs takes it past that, which only the first year after opening pays: every later year runs on the kept table (#998), and an opened plant on the stored one (#999).
 
+**(amended 2026-12-02, spec #1038)** *The Ertrag level read against the optimal plane* (owner). A north module read small losses and a low yield, and nothing said why: the chain starts at the light on its own plane (ADR 17). It supersedes #1000's *Loss per module* tint and legend, and #1001's scale and legend, above.
+
+- *The optimal plane* is `pv`'s: the tilt and azimuth with the most open-sky Perez irradiation over the typical year at the location, at the model's albedo, with no horizon and no scene. Found once per location and typical year and kept. Not the plant's best module: that moves with every edit, and a north-only plant's would read 100 %.
+- *Plane loss.* A module's is what the start of its chain is less than the optimal plane's irradiation on its datasheet watts, as a share; a plant's, an inverter's or a micro-inverter's is the same over its modules, each by its nameplate watts. It stands before the chain and is none of its losses: no loss id is added and no share in any chain moves. One less the plane loss, times the chain's factors, is the yield over the optimal plane's.
+- *Where it reads.* A line above the losses of a picked module's page and above each chain of the diagram, "Ausrichtung", in per cent "gegenüber optimal".
+- *The year's answer* gains the optimal plane (tilt, azimuth, kWh/m² a year) and nothing else: each plane loss follows from a chain's start, which the answer carries. A field added to the published contract; none moves.
+- *An instant's answer* gains `modules` `{id, power}`: each module's DC watts at the operating point, the figure a year's run tallies per module at every step, under its scene id. A module that carries no power is absent. None of the fields above moves.
+- *One scale.* From 0 to the optimal plane's irradiation, for faces and modules, on the results' one ramp, unchanged. A sample is its irradiation over the optimal plane's. A module is its year's energy at the end of its chain (AC where the inverter is typed, else DC), the page's "Ertrag im Jahr", over its nameplate watts times the optimal plane's irradiation. Both are held to 0..1. So a colour is a share of the best the site offers and compares between plants. A module reads a few per cent darker than the face under it, by its glass, temperature and mismatch, and darker still under a clipping inverter. The spread of the scene no longer fills the ramp; the figures on the modules (ADR 35) tell near modules apart. The Module filter's map takes the same scale.
+- *One legend.* "Ertrag gegenüber optimal", the ramp from 0 to 100 %; under the pointer a face's sample reads kWh/m² a year and its share, a module kWh/kWp a year and its share. "Verlust je Modul" goes; the grey and its "erzeugt nichts" stay.
+- *The map blended.* A map is drawn blended between the samples of one face, never across a face's edge nor into an empty sample, and the pointer reads the same blend. The grid stays at 0.5 m.
+- *A picked module's page.* A loss of nothing reads "0 kWh" with no sign, one under 0.5 kWh "< 1 kWh"; a loss the plant computes keeps its row on every module, so two modules' pages compare row by row.
+
 ## Open
 
 - **Run time** (spec #911). Measured (2026-12-02, #996, #998, #999, #1007, #1008 and #1009, above). On one thread every ceiling holds but soiling's and the MPPT limits' 0.5 s in WASM: 0.56 s and 0.60 s since #1008 (2.6 s and 3.3 s before it), natively 0.44 s and 0.48 s. Over #999's Workers, measured over #1007's solver with #1000, 12 Workers bring soiling to 0.41 s and leave the MPPT limit at 0.52 s, and a year with nothing kept is faster at 8 Workers than at 12; their profile is to be measured again over #1008's solver. A session with nothing kept reaches its year in 0.53 s on the profile's plant and in 8.6 s at #991's cap over 12 Workers (#1009), where it took 70 s; the cap's trace is 4.6 s of it (#1006).
+- A map grid finer than 0.5 m (spec #1038): blended first; a finer grid only by a benchmark against the sample cap.
 
 ## Considered options
 

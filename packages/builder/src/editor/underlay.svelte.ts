@@ -1,6 +1,6 @@
 // The aerial image the host lends the editor (ADR 33), as the editor shows it: laid on each
 // canvas's floor once decoded, drawn or put away by the toggle, which starts shown while the scene
-// has no building. Made in the editor's component, which owns its effects.
+// has no building and puts it away once, when the first one appears. Made in the editor's component, which owns its effects.
 import type { Corners } from "./camera.ts";
 import type { Aerials } from "./renderer.ts";
 
@@ -59,6 +59,10 @@ export class Underlaid {
   shown = $state(false);
 
   readonly #lent: () => Lent | undefined;
+
+  /** A building has stood in this session, so the image was put away for it already. */
+  #stood = false;
+
   #on = $state.raw<Aerials>();
 
   /** What the canvases are given: none where the host lends no image. */
@@ -87,6 +91,16 @@ export class Underlaid {
           };
     });
 
+    // The image goes away once, when the first building appears; a choice of the person's wins after.
+    $effect(() => {
+      const now = built();
+
+      if (this.#on === undefined || now !== true || this.#stood) return;
+
+      this.#stood = true;
+      this.shown = false;
+    });
+
     $effect(() => {
       const aerials = this.#on;
       const laid = lent();
@@ -106,6 +120,7 @@ export class Underlaid {
 
   /** The canvases are there: the image starts drawn over an empty scene, put away over a building. */
   attach(aerials: Aerials, built: boolean): void {
+    this.#stood = built;
     this.#on = aerials;
     this.shown = !built;
   }

@@ -583,6 +583,7 @@
           "location.none",
           "location.value",
           "site.no-region",
+          "site.opted-in",
           "site.busy",
           "site.not-opted-in",
           "site.none",
@@ -2158,10 +2159,14 @@
         "description": "How a load stands, as the API says it.",
         "properties": {
           "reason": {
-            "description": "Why the last load failed: `network`, `service`, `malformed`, `size`, `blank` or\n`storage`; it changed nothing.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Reason",
+                "description": "Why the last load failed; it changed nothing."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "stage": {
@@ -2628,6 +2633,30 @@
         ],
         "type": "string"
       },
+      "OutlineCredit": {
+        "description": "Whose data each region's outline is, which Home ships: credited whether a site is loaded or\nnot.",
+        "properties": {
+          "credit": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "licenceUrl": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "credit",
+          "licence",
+          "licenceUrl"
+        ],
+        "type": "object"
+      },
       "Override": {
         "description": "A deadband override, in the role's unit.",
         "properties": {
@@ -3092,6 +3121,19 @@
           "port"
         ],
         "type": "object"
+      },
+      "Reason": {
+        "description": "Why a load failed, as the API says it: it changed nothing.",
+        "enum": [
+          "no-region",
+          "network",
+          "service",
+          "malformed",
+          "size",
+          "blank",
+          "storage"
+        ],
+        "type": "string"
       },
       "RecentEnergy": {
         "description": "In kWh, over the whole hours of the last 30 days the input is modelled on archive weather and\nmeasured, short of the inverter's AC limit; the model uncorrected.",
@@ -5786,7 +5828,7 @@
             }
           }
         },
-        "summary": "Sets the plant's location, stored to 0.01° unless the admin opted in to the site context; the\nweather and solar forecasts follow at once, at the rounded one."
+        "summary": "Sets the plant's location, stored to 0.01°; the weather and solar forecasts follow at once. While\nthe admin is opted in to the site context the position is its own: the same one changes nothing\nand is answered exact, another is refused `site.opted-in`."
       }
     },
     "/api/v1/login": {
@@ -6558,6 +6600,26 @@
           }
         },
         "summary": "Where the stored aerial image lies in the scene, and its credit line; every role reads it."
+      }
+    },
+    "/api/v1/site/outlines": {
+      "get": {
+        "operationId": "outlines",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OutlineCredit"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whose data the region outlines are; every role reads it."
       }
     },
     "/api/v1/site/recentre": {
