@@ -128,3 +128,18 @@ test("on a portrait tablet with a mouse Save is in the peek, undo and redo stay 
   await expect.element(page.getByRole("button", { name: "Rückgängig" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Wiederholen" })).toBeVisible();
 });
+
+test("a portrait screen with a mouse has the sheet, and its menu has a mouse's small rows", async () => {
+  await page.viewport(768, 1024);
+  keepOpening();
+  await opened();
+  await selectHouse();
+  await expect.element(grip()).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+
+  // Not touch's 42 px: rows and submenus follow the pointer, not the sheet (EditorMenuList).
+  await expect.element(page.getByRole("menuitem", { name: /^Löschen/u })).toBeVisible();
+  expect(page.getByRole("menuitem").first().element().getBoundingClientRect().height).toBeLessThan(
+    40,
+  );
+});
