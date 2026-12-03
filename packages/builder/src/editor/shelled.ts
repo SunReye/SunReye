@@ -1,6 +1,7 @@
 // The shell the surfaces show (#908 *Shell*), and parts of it read for the selection (#957, #960,
 // #969): the roof a selected face keeps free, the library's module types the document lacks, and
 // the strings one selected module may join.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
 import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
 import { standOf, type Stand } from "./facts.ts";
@@ -106,11 +107,12 @@ export function restringOf(
   elements: readonly Element[],
 ): Restring | undefined {
   const [one, ...more] = inspected;
-  const module = one?.values;
 
   // A module under a micro-inverter is in no string by design (ADR 34).
-  if (module?.kind !== "module" || more.length > 0 || module.microInverter !== undefined)
+  if (one?.values?.kind !== "module" || more.length > 0 || one.values.microInverter !== undefined)
     return undefined;
+
+  const module = one.values;
 
   const strings = elements.flatMap(({ id, kind }) => (kind === "string" ? [id] : []));
   const reading = engine.read([module.field, ...strings]);
@@ -119,24 +121,40 @@ export function restringOf(
 
   const type = typeOf(reading.derived.get(module.field));
 
-  const joined = strings.flatMap((id) => {
-    const string = reading.derived.get(id);
+  const joined = joinable(reading.derived, strings, type);
+  const place = placeIn(reading.derived, one.id, module.string);
+
+  return {
+    strings: joined,
+    ...(module.string !== undefined && { string: module.string }),
+    ...(place !== undefined && { place }),
+  };
+}
+
+/** The strings among `strings` a module of `type` may join, in id order. */
+const joinable = (
+  derived: ReadonlyMap<Id, Derived>,
+  strings: readonly Id[],
+  type: ReturnType<typeof typeOf>,
+): Restring["strings"] =>
+  strings.flatMap((id) => {
+    const string = derived.get(id);
 
     return string?.kind === "string" && takes(string.moduleType, type)
       ? [{ id, name: string.name }]
       : [];
   });
 
-  const order =
-    module.string === undefined ? undefined : stringOf(reading.derived.get(module.string));
+/** Module `id`'s place among the modules of `string`, in its wiring order; none in none. */
+function placeIn(
+  derived: ReadonlyMap<Id, Derived>,
+  id: Id,
+  string: Id | undefined,
+): Restring["place"] | undefined {
+  const order = string === undefined ? undefined : stringOf(derived.get(string));
+  const at = order?.indexOf(id) ?? -1;
 
-  const at = order?.indexOf(inspected[0]?.id ?? -1) ?? -1;
-
-  return {
-    strings: joined,
-    ...(module.string !== undefined && { string: module.string }),
-    ...(order !== undefined && at >= 0 && { place: { at: at + 1, of: order.length } }),
-  };
+  return order !== undefined && at >= 0 ? { at: at + 1, of: order.length } : undefined;
 }
 
 /** The placed modules of a derived string in wiring order. */

@@ -7,6 +7,7 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import { Button } from "@sunreye/ui/button";
 
   let {
     label,
@@ -39,12 +40,12 @@
   };
 </script>
 
-<button
-  type="button"
+<Button
+  variant="ghost"
   {@attach reveal}
   aria-current={marked ? "true" : undefined}
   class={[
-    "flex min-h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm hover:bg-accent/60 touch:min-h-11",
+    "h-auto min-h-9 w-full justify-start gap-3 rounded-md px-3 text-left text-sm font-normal whitespace-normal hover:bg-accent/60 motion-safe:hover:translate-y-0 touch:min-h-11",
     nested && "pl-9",
     marked && "bg-accent text-accent-foreground",
   ]}
@@ -67,4 +68,4 @@
   {#if opens}
     <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
   {/if}
-</button>
+</Button>

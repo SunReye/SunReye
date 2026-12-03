@@ -80,7 +80,7 @@ export const lit = (ids: readonly Id[], chosen: Light): Settable =>
   chosen === "auto" ? { ids, property: "light" } : { ids, property: "light", value: chosen };
 
 /** A name typed for building `id`: blank clears it, so it is numbered again. */
-export const named = (id: Id, text: string): Settable =>
+export const renamed = (id: Id, text: string): Settable =>
   text.trim() === ""
     ? { ids: [id], property: "name" }
     : { ids: [id], property: "name", value: text };
