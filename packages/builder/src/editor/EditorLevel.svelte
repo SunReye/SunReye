@@ -39,7 +39,7 @@
 
 {#if view.level === "ertrag"}
   <EditorErtrag results={view.results} plant={view.plant} />
-{:else}
+{:else if view.level !== "strings"}
   <EditorList
     {rows}
     counted={view.level === "buildings"}
@@ -78,5 +78,5 @@
   <EditorEquipment offered={view.equipment} {onact} />
 {/if}
 {#if view.level === "strings" && view.wiring !== undefined}
-  <EditorStrings wiring={view.wiring} {onact} {onenter} {onselect} />
+  <EditorStrings wiring={view.wiring} {onact} {onenter} {onselect} {onhover} />
 {/if}

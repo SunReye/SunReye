@@ -2,7 +2,7 @@
 // what stands on a building or a roof face from its page, each by the menu's words.
 import { m } from "../paraglide/messages.js";
 import { ADD_ACTIONS } from "./adding.ts";
-import type { View } from "./editor.ts";
+import type { Entry, View } from "./editor.ts";
 import type { Choice } from "./menu.ts";
 import { OBSTACLE_ACTIONS, SURROUNDING_ACTIONS } from "./ground-adding.ts";
 import { labelOf } from "./menu-words.ts";
@@ -10,10 +10,15 @@ import { DORMER_ACTIONS, ROOF_ACTIONS } from "./ready.ts";
 import { ADD_CHIMNEY, ADD_WINDOW } from "./roof-adding.ts";
 import type { Counted } from "./row-groups.ts";
 
+/** One add: an action, or an entry where it adds with a value (a string without modules). */
+export type Add =
+  | { readonly action: Choice; readonly label: string }
+  | { readonly entry: Entry; readonly label: string };
+
 /** A run of adds, under a title where there are several. */
 export interface Plus {
   readonly title?: string;
-  readonly items: readonly { readonly action: Choice; readonly label: string }[];
+  readonly items: readonly Add[];
 }
 
 const run = (actions: readonly Choice[], title?: string): Plus => ({
@@ -30,13 +35,14 @@ export function plusOf({
   dormers,
   roofItems,
   obstacles,
+  wiring,
 }: Pick<
   View,
-  "inspected" | "level" | "openings" | "dormers" | "roofItems" | "obstacles"
+  "inspected" | "level" | "openings" | "dormers" | "roofItems" | "obstacles" | "wiring"
 >): readonly Plus[] {
   const [one, ...more] = inspected;
 
-  if (one === undefined) return listPlus(level, obstacles);
+  if (one === undefined) return listPlus(level, obstacles, wiring?.strings.length);
 
   if (more.length > 0) return [];
 
@@ -52,7 +58,24 @@ export function plusOf({
 }
 
 /** What the header of the list of `level` adds. */
-function listPlus(level: View["level"], obstacles: boolean): readonly Plus[] {
+function listPlus(
+  level: View["level"],
+  obstacles: boolean,
+  strings: number | undefined,
+): readonly Plus[] {
+  // A string is made by wiring; one typed without modules is added here (ADR 35).
+  if (level === "strings" && strings !== undefined)
+    return [
+      {
+        items: [
+          {
+            entry: { addString: m.editor_string_named({ number: strings + 1 }) },
+            label: m.editor_strings_add(),
+          },
+        ],
+      },
+    ];
+
   if (level === "buildings")
     return [run(["rectangle", "line", "roofFromLines"]), run(ROOF_ACTIONS, m.editor_add_roof())];
 
