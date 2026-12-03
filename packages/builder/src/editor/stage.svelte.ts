@@ -10,7 +10,6 @@ import {
   type OrthographicCamera,
   type PerspectiveCamera,
 } from "three";
-import type { Vec3 } from "./camera.ts";
 import { cssColour } from "../scene/backdrop.ts";
 import { Aerial, pictureOf, type Corners } from "../scene/aerial.ts";
 import { Burst } from "../scene/burst.ts";
@@ -18,7 +17,8 @@ import { frameLimit } from "../scene/frame-limit.svelte.ts";
 import { daylight, sunward, theme, type Daylight } from "../scene/light.ts";
 import { EMPTY } from "../scene/plot.ts";
 import { openStudio, type Opened } from "../scene/studio-look.svelte.ts";
-import type { Studio } from "../scene/studio.ts";
+import { editedWeather, type Weather } from "../scene/scene-weather.ts";
+import { StageWeather } from "./stage-weather.svelte.ts";
 
 /** The page's colour, which the backdrop and the floor's fade land on. */
 const PAGE = "var(--background)";
@@ -27,8 +27,14 @@ function dark(): boolean {
   return document.documentElement.classList.contains("dark");
 }
 
+/** The instant's weather, and whether something is picked, which leaves out what blurs. */
+export interface Weathered {
+  readonly weather: Weather;
+  readonly exactly: boolean;
+}
+
 export class Stage {
-  readonly studio: Studio;
+  readonly studio: Opened["studio"];
   readonly #opened: Opened;
   readonly #watch: MutationObserver;
   readonly #stop: () => void;
@@ -39,6 +45,10 @@ export class Stage {
   readonly #pace = frameLimit.pace();
   /** Toward the time slider's sun; none lights the fixed afternoon (ADR 35). */
   #sun: ReturnType<typeof sunward> | null = null;
+  /** The instant's weather, and whether something is picked; none is clear and dry. */
+  #weather: Weathered | undefined;
+  /** What falls and the lens glass, moving in the weather loop (ADR 23 "Motion"). */
+  readonly #moves: StageWeather;
 
   /** A studio on `canvas` through `camera`, with tilt-shift and depth of field off while
    * `editing`; `changed` asks for a redraw when its look does; no picture is refined while
@@ -56,6 +66,7 @@ export class Stage {
     this.studio = this.#opened.studio;
     this.#burst = new Burst(this.studio, held);
     this.studio.scene.add(this.#aerial.mesh);
+    this.#moves = new StageWeather(this.studio, (now) => this.#pace.take(now), changed);
     this.#light();
     // Light and dark mode are the root element's class.
     this.#watch = new MutationObserver(() => {
@@ -113,7 +124,7 @@ export class Stage {
 
   /** The corners of the box round `model`; none while it draws nothing. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- three.js measures it.
-  extent(model: Group): readonly Vec3[] | undefined {
+  extent(model: Group): readonly (readonly [number, number, number])[] | undefined {
     const box = new Box3().setFromObject(model);
 
     if (box.isEmpty()) return undefined;
@@ -121,11 +132,19 @@ export class Stage {
     const { min, max } = box;
 
     return [min.x, max.x].flatMap((x) =>
-      [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Vec3 => [x, y, z])),
+      [min.y, max.y].flatMap((y) =>
+        [min.z, max.z].map((z): readonly [number, number, number] => [x, y, z]),
+      ),
     );
   }
 
+  /** The weather loop draws the frames: a change waits for its next one. */
+  get looping(): boolean {
+    return this.#moves.looping;
+  }
+
   dispose(): void {
+    this.#moves.dispose();
     this.#burst.rest();
     this.#stop();
     this.#watch.disconnect();
@@ -147,17 +166,23 @@ export class Stage {
   }
 
   /** Lights the studio from `sun` as pv reckons it, the time slider's, or the fixed afternoon
-   * where none; answers the light, whose lamps the model takes. */
-  sun(sun: Parameters<typeof sunward>[0] | undefined): Daylight {
+   * where none, under the instant's `weather` (ADR 23); answers the light, whose lamps the model
+   * takes. */
+  sun(sun: Parameters<typeof sunward>[0] | undefined, weather?: Weathered): Daylight {
     this.#sun = sun === undefined ? null : sunward(sun);
+    this.#weather = weather;
 
     return this.#light();
   }
 
   #light(): Daylight {
-    const day = daylight(this.#sun);
+    const given = this.#weather;
+    const scene = given && editedWeather(given.weather, given.exactly);
+    const day = daylight(this.#sun, given?.weather.cloud, scene?.thunder);
+    const drawn = this.#opened.weather(scene);
 
-    this.studio.light(day, theme(dark()), cssColour(PAGE));
+    this.studio.light(day, theme(dark()), cssColour(PAGE), drawn);
+    this.#moves.set({ falling: drawn?.falling ?? null, glass: drawn?.glass ?? null });
 
     return day;
   }

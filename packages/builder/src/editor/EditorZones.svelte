@@ -10,11 +10,11 @@
 -->
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import type { View } from "./editor.ts";
+  import type { Editor, View } from "./editor.ts";
   import type { Underlay } from "./underlay.svelte.ts";
   import EditorPhone from "./EditorPhone.svelte";
   import EditorStatus from "./EditorStatus.svelte";
-  import EditorSun from "./EditorSun.svelte";
+  import EditorSky from "./EditorSky.svelte";
   import EditorViewBar from "./EditorViewBar.svelte";
   import EditorZoneAbove from "./EditorZoneAbove.svelte";
   import EditorZoneRight from "./EditorZoneRight.svelte";
@@ -33,8 +33,7 @@
     aerial,
     placing = $bindable(),
     onact,
-    onlook,
-    ontime,
+    editing,
   }: {
     view: View;
     /** The irradiance maps, shown by a legend where the filter in force draws them; none where it
@@ -50,9 +49,22 @@
     /** The next click on a canvas is "My house is here". */
     placing: boolean;
     onact: Above["onact"];
-    onlook: ComponentProps<typeof EditorViewBar>["onlook"];
-    ontime: Above["ontime"];
+    /** The editor what the view bar and the time bar ask goes to; none until it opens. */
+    editing: () => Editor | undefined;
   } = $props();
+
+  // The view bar here is the first canvas's: the editor's default.
+  const onlook: ComponentProps<typeof EditorViewBar>["onlook"] = (asked) => {
+    editing()?.look(asked);
+  };
+
+  const ontime: Above["ontime"] = (asked) => {
+    editing()?.time(asked);
+  };
+
+  const onweather: ComponentProps<typeof EditorSky>["onweather"] = (asked) => {
+    editing()?.weather(asked);
+  };
 
   const seen = $derived(both || canvas === undefined ? undefined : view.cameras[canvas]);
 
@@ -85,7 +97,7 @@
       <div class="bar pointer-events-auto">
         <EditorViewBar {seen} switchable {aerial} {onlook}>
           {#snippet sun()}
-            <EditorSun time={view.time} {ontime} />
+            <EditorSky {view} {ontime} {onweather} />
           {/snippet}
         </EditorViewBar>
       </div>
@@ -108,15 +120,15 @@
     align-items: end;
   }
 
-  /* Too narrow for the row: the right's overlays, then the status line, each on a row of its own
-     above the view bar, and a phone's undo and "+" beside it. */
+  /* Too narrow for the row: the right's overlays, then the status line with a phone's undo and
+     "+" beside it, each on a row of its own above the view bar, which has the canvas's width. */
   @container (width < 46rem) {
     .zones {
       grid-template-areas:
         "above above above"
         "right right right"
-        "status status status"
-        ". bar phone";
+        "status status phone"
+        "bar bar bar";
     }
   }
 
@@ -129,8 +141,16 @@
     grid-area: status;
   }
 
+  /* Wider than the canvas, it scrolls sideways rather than run under another overlay. */
   .bar {
     grid-area: bar;
+    justify-self: center;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for the buttons' rings and shadows, which the scroll would clip. */
+    padding: 0.25rem;
+    margin: -0.25rem;
   }
 
   .right {

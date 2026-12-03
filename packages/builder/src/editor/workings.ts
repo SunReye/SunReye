@@ -8,7 +8,7 @@ import type { ChosenMode } from "./mode.ts";
 import type { Picks } from "./picks.ts";
 import type { Steps } from "./steps.ts";
 import type { Surfaces } from "./surfaces.ts";
-import type { Time } from "./time.ts";
+import type { Time, Weathering } from "./time.ts";
 import type { Views } from "./views.ts";
 
 export interface Workings {
@@ -21,6 +21,7 @@ export interface Workings {
   readonly surfaces: Surfaces;
   readonly labels: Labels;
   readonly time: Time;
+  readonly weather: Weathering;
   /** What picks show, with a refused year's ids red in Ertrag (`year-red.ts`). */
   readonly year: { readonly picking: (given: Picks["shown"]) => Picks["shown"] };
   /** Milliseconds since 1970. */

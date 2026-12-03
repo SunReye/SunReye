@@ -1,7 +1,15 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
-import { assembled, deskOf, offered, type TimeAsked, type Workings } from "./assembly.ts";
+import {
+  assembled,
+  deskOf,
+  offered,
+  partsOf,
+  type TimeAsked,
+  type WeatherAsked,
+  type Workings,
+} from "./assembly.ts";
 import { following, type Following, type Handle } from "./followed.ts";
 import {
   chordOf,
@@ -16,7 +24,7 @@ import {
   type WireAction,
 } from "./keys.ts";
 import type { ChosenMode, Desk, Modifiers, PointerInput } from "./mode.ts";
-import { builtOf, GRIPPED, isMode, MODES } from "./modes.ts";
+import { builtOf, isMode, MODES } from "./modes.ts";
 import type { Opening, Timed } from "./opening.ts";
 import { Pointing } from "./pointing.ts";
 import { isSurfaced, type Entry, type Store, type Unkept } from "./surfaces.ts";
@@ -89,6 +97,12 @@ export class Editor {
   /** The time slider (ADR 35): a day and a time picked, Tag or Jahr played, or the play stopped. */
   time(asked: TimeAsked): void {
     this.#parts.time.ask(asked);
+    this.#publish();
+  }
+
+  // fallow-ignore-next-line unused-class-member -- the zones call it through `editing()`.
+  weather(asked: WeatherAsked): void {
+    this.#parts.weather.ask(asked);
     this.#publish();
   }
 
@@ -276,21 +290,7 @@ export class Editor {
   }
 
   #made(): Parts {
-    return {
-      mode: this.#mode,
-      modes: this.#modes,
-      camera: this.#parts.views.cameraOf(this.#parts.views.first),
-      cameras: this.#parts.views.shown,
-      flying: this.#parts.views.flying,
-      saving: this.#parts.surfaces.shown,
-      presses: this.#pointing.shown,
-      shown: this.#chosen.shown,
-      picking: this.#parts.year.picking(this.#parts.picks.shown),
-      grip: this.#parts.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),
-      labels: this.#parts.labels.shown,
-      results: this.#results?.state,
-      time: this.#parts.time.shown,
-    };
+    return partsOf(this.#parts, this.#pointing.shown, this.#results?.state);
   }
 
   /** Publishes the view state where a part of it changed. */

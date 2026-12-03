@@ -17,6 +17,7 @@ export type Benched = Partial<
     | "place"
     | "zone"
     | "production"
+    | "weather"
     | "motion"
     | "corrections"
   >

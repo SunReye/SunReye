@@ -21,6 +21,8 @@ import { instantOf, wallOf, type Wall } from "./zoned.ts";
 
 export type { Production } from "./production.ts";
 
+export { Weathering, type StoredWeather, type WeatherShown } from "./weathering.ts";
+
 export { DAY_PLAY, STILL_STEP, YEAR_STEP, YEAR_TWEEN, type Tier } from "./play.ts";
 
 /** Where the plant stands, the admin's (ADR 9). */
@@ -110,8 +112,7 @@ export class Time {
     this.#days = new Days(reach.production, reach.changed);
   }
 
-  /** The slider where the plant has a place, docked and telling production where the filter in
-   * force keeps time; else none. */
+  /** The slider where the plant has a place, docked where the filter keeps time; else none. */
   get shown(): TimeShown | undefined {
     const { place, picks } = this.#reach;
 

@@ -7,7 +7,7 @@ import type { Labelled } from "./labels.ts";
 import type { Picking } from "./picking.ts";
 import type { Toggles } from "./presses.ts";
 import type { Shell } from "./surfaces.ts";
-import type { TimeShown } from "./time.ts";
+import type { TimeShown, WeatherShown } from "./time.ts";
 import type { Shown } from "./mode.ts";
 import { GRIPPED, SINGLE, type Mode } from "./modes.ts";
 
@@ -33,6 +33,8 @@ export interface View extends Shown, Shell, Picking, Toggles {
   readonly results?: Omit<State, "maps">;
   /** The time slider (ADR 35, #1003); none where the filter keeps no time, and for a viewer. */
   readonly time?: TimeShown;
+  /** The stored weather of the time slider's instant, or a trial in its place (ADR 23). */
+  readonly weather: WeatherShown;
 }
 
 export interface Parts {
@@ -50,6 +52,7 @@ export interface Parts {
   readonly labels: Readonly<Record<string, Labelled>>;
   readonly results: Omit<State, "maps"> | undefined;
   readonly time: TimeShown | undefined;
+  readonly weather: WeatherShown;
 }
 
 const PARTS: readonly (keyof Parts)[] = [
@@ -66,6 +69,7 @@ const PARTS: readonly (keyof Parts)[] = [
   "labels",
   "results",
   "time",
+  "weather",
 ];
 
 /** Whether no part of `after` is another object than in `before`. */
@@ -107,6 +111,7 @@ function viewOf({
   labels,
   results,
   time,
+  weather,
 }: Parts): View {
   const moved = grip && shown.offset ? movedBy(grip, shown.offset) : grip;
   const asks = asksOf(mode, picking, saving.types.length > 0);
@@ -125,6 +130,7 @@ function viewOf({
     holding: presses.holding || shown.waiting === true,
     handles: handlesOf(mode, moved, camera),
     labels,
+    weather,
     ...(asks !== undefined && { asks }),
     ...(results !== undefined && { results }),
     ...(time !== undefined && { time }),

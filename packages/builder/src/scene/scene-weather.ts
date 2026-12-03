@@ -1,7 +1,14 @@
 // The scene's weather (ADR 23 "Scene weather") from an instant's weather, in the builder's own
 // shape which the consumer fills (ADR 25), and what the plant reads then. Pure.
 import { smoothstep } from "./colour.ts";
-import { fogAt, type Falling, type Glass, type Plant, type SceneWeather } from "./weather.ts";
+import {
+  exact,
+  fogAt,
+  type Falling,
+  type Glass,
+  type Plant,
+  type SceneWeather,
+} from "./weather.ts";
 
 /** What is known of an instant's weather; null where nothing stored covers it. */
 export interface Weather {
@@ -183,4 +190,13 @@ export function sceneWeather(weather: Weather, plant: Plant = UNKNOWN): SceneWea
     falling,
     glass: glassOf(weather, falling),
   };
+}
+
+/** The scene's weather the builder draws for `weather`: while something is picked (`exactly`),
+ * without fog, wet ground, what falls and the glass, so faces and edges stay exact (ADR 23
+ * *Builder*). */
+export function editedWeather(weather: Weather, exactly: boolean): SceneWeather {
+  const scene = sceneWeather(weather);
+
+  return exactly ? exact(scene) : scene;
 }
