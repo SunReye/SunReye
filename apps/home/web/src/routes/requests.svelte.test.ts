@@ -161,6 +161,8 @@ test("the dashboard opens on one read of each thing it shows", async () => {
     // The weather now, once for the scene's sky and the day alike, every role in one read a source.
     [`devices/${WEATHER}/history`]: 1,
     [`devices/${WEATHER}/forecasts`]: 1,
+    // The scene's occlusion bake, by its key (ADR 35).
+    "occlusion-bakes/key": 1,
   };
 
   await sceneMayMount();
@@ -169,7 +171,9 @@ test("the dashboard opens on one read of each thing it shows", async () => {
   // The capabilities are read once the scene's facts first ask for them, after the rest settles.
   await expect.poll(() => tally(urls).capabilities).toBe(1);
 
-  expect(tally(urls)).toEqual(reads);
+  expect(
+    tally(urls.map((url) => url.replace(/occlusion-bakes\/[0-9a-f]{64}$/u, "occlusion-bakes/key"))),
+  ).toEqual(reads);
 });
 
 test("History opened from the dashboard reads nothing the dashboard already read", async () => {

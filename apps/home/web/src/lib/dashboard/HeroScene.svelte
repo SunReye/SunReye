@@ -8,7 +8,7 @@
   import type { Core, Live } from "../api/core.ts";
   import { plantCeiling } from "../flow/plant-ceiling.svelte.ts";
   import { stalled } from "../flow/reading.ts";
-  import type { SceneLayout } from "../live/dashboard.ts";
+  import type { Reader, SceneLayout } from "../live/dashboard.ts";
   import { lineFlows, plantThroughput, sceneFacts } from "../live/line-flows.ts";
   import { plantDevices, supportOf } from "../live/plant-devices.ts";
   import Scene3d from "../live/Scene3d.svelte";
@@ -23,6 +23,8 @@
     locked,
     connected,
     body,
+    bake,
+    bodyBake,
     top,
     onselect,
   }: {
@@ -35,7 +37,11 @@
     /** The loadpoints reporting a connected vehicle: their places park a car. */
     connected: readonly number[];
     /** Reads an uploaded car body. */
-    body: (id: string) => Promise<ArrayBuffer | undefined>;
+    body: Reader;
+    /** Reads the scene's occlusion bake by its key (ADR 35). */
+    bake?: Reader | undefined;
+    /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
+    bodyBake?: Reader | undefined;
     load: SceneLoad;
     /** Pixels at the top the chips leave free: the hero's headline. */
     top: number;
@@ -79,6 +85,8 @@
       {locked}
       {connected}
       {body}
+      {bake}
+      {bodyBake}
       {flows}
       {facts}
       {top}

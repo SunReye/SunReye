@@ -1,5 +1,9 @@
 // Which dashboard a browser opens on (ADR 11, 20).
+import type { Reader } from "@sunreye/builder";
+import type { Problem } from "../api/client";
 import type { Core, Layout, Live } from "../api/core.ts";
+
+export type { Reader };
 
 export type View = "3d" | "2d";
 
@@ -57,11 +61,23 @@ export function connectedLoadpoints(live?: Live): number[] {
   );
 }
 
-/** Reads an uploaded car body's bytes from the core; none where it refuses. */
-export const bodyReader =
-  (core: Readonly<Pick<Core, "carBody">>) =>
-  async (id: string): Promise<ArrayBuffer | undefined> => {
-    const read = await core.carBody(id);
+/** What `get` reads, none where the core has none or cannot say. */
+const readerOf =
+  (get: (id: string) => Promise<ArrayBuffer | Problem>): Reader =>
+  async (id) => {
+    const read = await get(id);
 
     return "problem" in read ? undefined : read;
   };
+
+/** The scene's occlusion bake by its key (ADR 35). */
+export const bakeReader = (core: Readonly<Pick<Core, "occlusionBake">>): Reader =>
+  readerOf((id) => core.occlusionBake(id));
+
+/** An uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
+export const bodyBakeReader = (core: Readonly<Pick<Core, "bodyBake">>): Reader =>
+  readerOf((id) => core.bodyBake(id));
+
+/** An uploaded car body's bytes by its id. */
+export const bodyReader = (core: Readonly<Pick<Core, "carBody">>): Reader =>
+  readerOf((id) => core.carBody(id));

@@ -25,6 +25,8 @@ use crate::auth::hex;
 
 /// The largest upload, in bytes.
 pub const MAX: usize = 20 * 1024 * 1024;
+/// A body's file name ends so, after its id.
+pub const SUFFIX: &str = ".glb";
 const GLB: &str = "model/gltf-binary";
 const HEADER: usize = 12;
 const CHUNK: usize = 8;
@@ -64,6 +66,12 @@ impl CarBodies {
         Self { dir: Arc::new(dir) }
     }
 
+    /// The occlusion bakes (ADR 35), kept beside the bodies.
+    #[must_use]
+    pub fn bakes(&self) -> crate::bakes::OcclusionBakes {
+        crate::bakes::OcclusionBakes::new(Arc::clone(&self.dir))
+    }
+
     /// Uploading is the admin's; reading is a viewer's, who sees the scene.
     pub fn routes() -> OpenApiRouter<crate::api::App> {
         OpenApiRouter::new()
@@ -72,8 +80,18 @@ impl CarBodies {
     }
 
     fn path(&self, id: &str) -> PathBuf {
-        self.dir.join(format!("{id}.glb"))
+        file(&self.dir, id)
     }
+}
+
+/// The file of the body `id` in the bodies' directory `dir`.
+pub(crate) fn file(dir: &std::path::Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}{SUFFIX}"))
+}
+
+/// 64 lowercase hex digits: a SHA-256, as a body's id and a scene's bake key are.
+pub(crate) fn is_digest(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// A stored body's id.
@@ -96,7 +114,7 @@ async fn upload(
     State(bodies): State<CarBodies>,
     request: Body,
 ) -> Result<(StatusCode, Json<Uploaded>), Problem> {
-    let bytes = capped(request).await?;
+    let bytes = capped(request, MAX, SIZE).await?;
     check(&bytes)?;
     let id = hex(ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref());
     let (dir, path) = (Arc::clone(&bodies.dir), bodies.path(&id));
@@ -121,8 +139,7 @@ async fn upload(
     ),
 )]
 async fn body(State(bodies): State<CarBodies>, Path(id): Path<String>) -> Response {
-    let is_digest = id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
-    if !is_digest {
+    if !is_digest(&id) {
         return NONE.into_response();
     }
     let path = bodies.path(&id);
@@ -133,14 +150,18 @@ async fn body(State(bodies): State<CarBodies>, Path(id): Path<String>) -> Respon
     }
 }
 
-/// The request's bytes, refused once they pass [`MAX`] without reading the rest.
-async fn capped(request: Body) -> Result<Vec<u8>, Problem> {
+/// The request's bytes, refused with `too_large` once they pass `max` without reading the rest.
+pub(crate) async fn capped(
+    request: Body,
+    max: usize,
+    too_large: Problem,
+) -> Result<Vec<u8>, Problem> {
     let mut stream = request.into_data_stream();
     let mut bytes = Vec::new();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|_| BODY)?;
-        if bytes.len() + chunk.len() > MAX {
-            return Err(SIZE);
+        if bytes.len() + chunk.len() > max {
+            return Err(too_large);
         }
         bytes.extend_from_slice(&chunk);
     }

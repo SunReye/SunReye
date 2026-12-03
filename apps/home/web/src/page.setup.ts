@@ -12,6 +12,8 @@ declare module "vitest" {
   export interface ProvidedContext {
     /** The file runs in the serial scene project, where WebGL may draw. */
     scene: boolean;
+    /** The default sedan's occlusion bake is to be made again (`bun run car:bake`). */
+    bakeCar?: boolean;
   }
 }
 

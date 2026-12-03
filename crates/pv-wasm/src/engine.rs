@@ -48,6 +48,14 @@ pub fn save(handle: u32) -> Vec<u8> {
     })
 }
 
+/// The occlusion bake's key (ADR 35) of the scene and the neighbours handed.
+pub fn bake_key(handle: u32) -> Vec<u8> {
+    with(handle, |engine| match engine.bake_key() {
+        Ok(key) => frame(&json!({ "ok": key }), &[]),
+        Err(refusal) => refused(&refusal),
+    })
+}
+
 /// The modules and rack fields that need a new place, which a Save is refused while any does.
 pub fn unplaced(handle: u32) -> Vec<u8> {
     with(handle, |engine| told(engine.unplaced()))

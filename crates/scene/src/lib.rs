@@ -13,6 +13,7 @@
 mod ac_circuits;
 mod answer;
 mod arms;
+mod bake_key;
 mod checks;
 mod devices;
 mod document;

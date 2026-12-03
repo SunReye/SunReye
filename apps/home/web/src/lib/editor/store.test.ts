@@ -3,7 +3,7 @@
 // core's layout route (ADR 9), which takes the instant it applies from and the document alone.
 import { expect, test } from "bun:test";
 import { connect } from "../api/core.ts";
-import { json, problem, scripted, type Frozen, type Schema } from "../api/core.harness.ts";
+import { BASE, json, problem, scripted, type Frozen, type Schema } from "../api/core.harness.ts";
 import { homeStore } from "./store.ts";
 import { DATASHEET } from "./modules.harness.ts";
 
@@ -93,4 +93,31 @@ test("a Save the core refuses for its modules' place names the modules", async (
     problem: "layout.module-place",
     modules: [15, 16],
   });
+});
+
+const KEY = "ab".repeat(32);
+
+test("the store holds a bake where the core answers one for its key, and none where it says bake.none (ADR 35 Occlusion bake)", async () => {
+  const held = scripted(new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47])));
+  const none = scripted(problem(404, "bake.none"));
+
+  expect(await homeStore(connect(held)).bakes?.has(KEY)).toBe(true);
+  expect(held.requests.map(({ url }) => url)).toEqual([`${BASE}api/v1/occlusion-bakes/${KEY}`]);
+  expect(await homeStore(connect(none)).bakes?.has(KEY)).toBe(false);
+});
+
+test("a bake is put under its key; a refused one fails, so the bake is dropped", async () => {
+  const kept = scripted(new Response(null, { status: 201 }));
+  const refused = scripted(problem(403, "auth.admin"));
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+
+  await homeStore(connect(kept)).bakes?.put(KEY, png);
+
+  expect(methods(kept.requests)).toEqual(["PUT"]);
+
+  const why = await homeStore(connect(refused))
+    .bakes?.put(KEY, png)
+    .then(() => "", String);
+
+  expect(why).toContain("auth.admin");
 });

@@ -1,7 +1,9 @@
 // The editor's store as Home answers it (ADR 25): a Save is one layout version written through the
-// core's layout route (ADR 9), answered with the day it applies from and its warnings in words.
+// core's layout route (ADR 9), answered with the day it applies from and its warnings in words;
+// the scene's occlusion bakes go to the core's bake route by key (ADR 35).
 import type { Kept, Store } from "@sunreye/builder/editor";
 import type { Core } from "../api/core.ts";
+import { bakesThrough } from "../api/occlusion-bakes.ts";
 import type { Layout } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 
@@ -16,8 +18,14 @@ const warningsOf = ({ strings, warnings }: Layout): Kept["warnings"] =>
   );
 
 /** Where the editor keeps its layout: `core`. */
-export function homeStore(core: Pick<Core, "saveDocument">): Store {
+export function homeStore(
+  core: Pick<Core, "saveDocument" | "occlusionBake" | "uploadOcclusionBake">,
+): Store {
   return {
+    bakes: bakesThrough(
+      (key) => core.occlusionBake(key),
+      (key, png) => core.uploadOcclusionBake(key, png),
+    ),
     save: async (version) => {
       const saved = await core.saveDocument(version);
 

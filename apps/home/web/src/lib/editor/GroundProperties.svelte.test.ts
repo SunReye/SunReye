@@ -1,6 +1,6 @@
 // What lies on the ground, in the inspector (#951, ADR 35): a ground surface's and a fence's finish
 // from their toggles; a car place's loadpoint from the plant's, "Gerät fehlt" while it names none
-// of them, its car's colour from a swatch and its body uploaded through the host. The controller's
+// of them, its car's colour from a swatch and its body uploaded through the host, its bake after. The controller's
 // own cases are `ground-items.test.ts` and `ground-edits.test.ts`.
 import "../../app.css";
 import { afterEach, expect, test } from "vitest";
@@ -11,6 +11,7 @@ import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
 import { chooseLevel, keepOpening, onDesktop, plusAdd } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
+import { gpuOf, inSoftware } from "../../../../../../packages/builder/src/scene/quality.ts";
 
 const wasm = await fetchWasm();
 
@@ -28,8 +29,9 @@ const store: Store = {
 
 const BODY = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
-/** Every body uploaded. */
+/** Every body uploaded, and each body whose bake the core was asked for. */
 const uploaded: Blob[] = [];
+const bakesAsked: string[] = [];
 
 const garage: Garage = {
   loadpoints: [{ id: 4, name: "Wallbox Garage" }],
@@ -38,6 +40,15 @@ const garage: Garage = {
     uploaded.push(glb);
 
     return Promise.resolve({ body: BODY });
+  },
+  bakes: {
+    has: (body) => {
+      bakesAsked.push(body);
+
+      // Held: the upload's bytes here are no GLB to bake.
+      return Promise.resolve(true);
+    },
+    put: () => Promise.resolve(),
   },
 };
 
@@ -125,6 +136,11 @@ test("a car's colour from a swatch and a body uploaded are saved", async () => {
 
   await expect.element(page.getByText("Eigenes Modell")).toBeVisible();
   expect(uploaded).toHaveLength(1);
+
+  // The upload's bake follows it, where the browser draws on a GPU (BodyBake.svelte.test.ts).
+  const gl = document.createElement("canvas").getContext("webgl2");
+
+  await expect.poll(() => bakesAsked).toEqual(gl === null || inSoftware(gpuOf(gl)) ? [] : [BODY]);
 
   const saved = await lastSaved();
 

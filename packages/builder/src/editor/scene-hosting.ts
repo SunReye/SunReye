@@ -2,24 +2,22 @@
 // cars it parks, its objects to label, where the camera puts them, and the light of its strings.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the DOM, the editor and the engine, read in place. */
 import type { Engine } from "@sunreye/scene";
-import { motion } from "../motion/tier.svelte.ts";
-import { loadCar } from "./bodies.ts";
 import { pixelOf, type Pixel, type Vec3 } from "./camera.ts";
-import carUrl from "./car.glb?url";
+import { sceneGarage } from "./default-car.ts";
 import type { Editor } from "./editor.ts";
 import { litModules } from "./module-lit.ts";
 import { readKinds } from "./read-kinds.ts";
 import type { Renderer } from "./renderer.ts";
 import { objectsOf, type SceneObjects } from "./scene-objects.ts";
+import type { Reader } from "./reader.ts";
+
+export type { Reader };
 
 /** What a host reads of the scene and has it draw. */
 export interface Hosting {
   /** Parks a car on each car place whose loadpoint device is `connected`, in its uploaded body
    * where `body` reads it. */
-  readonly park: (
-    connected: ReadonlySet<number>,
-    body: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined,
-  ) => void;
+  readonly park: (connected: ReadonlySet<number>, body: Reader | undefined) => void;
   /** The scene's strings, equipment objects and car places, where their labels hang, and the
    * corners of the box round the house. Read once: the document is. */
   readonly objects: () => SceneObjects;
@@ -38,7 +36,13 @@ export function hosting(
     editor,
     engine,
     canvas,
-  }: Readonly<{ editor: Editor; engine: Engine; canvas: HTMLCanvasElement }>,
+    bodyBake,
+  }: Readonly<{
+    editor: Editor;
+    engine: Engine;
+    canvas: HTMLCanvasElement;
+    bodyBake?: Reader | undefined;
+  }>,
   plant: ReadonlySet<number> | undefined,
 ): Hosting {
   const modules = new Map(
@@ -47,11 +51,7 @@ export function hosting(
 
   return {
     park: (connected, body) => {
-      renderer.park(connected, {
-        template: () => loadCar(carUrl),
-        body,
-        still: () => motion.still,
-      });
+      renderer.park(connected, sceneGarage(body, bodyBake));
     },
     objects: () => ({ objects: objectsOf(engine, plant), house: renderer.extent() ?? [] }),
     glow: (shares) => {

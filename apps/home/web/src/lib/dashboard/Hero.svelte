@@ -6,6 +6,8 @@
 <script lang="ts">
   import type { Core, Live } from "../api/core.ts";
   import {
+    bakeReader,
+    bodyBakeReader,
     bodyReader,
     CHOICE,
     connectedLoadpoints,
@@ -67,6 +69,8 @@
 
   const connected = $derived(connectedLoadpoints(live));
   const body = $derived(bodyReader(core));
+  const bake = $derived(bakeReader(core));
+  const bodyBake = $derived(bodyBakeReader(core));
 
   /** The scene's camera stays put until asked; leaving the dashboard locks it again (ADR 20). */
   let locked = $state(true);
@@ -85,6 +89,8 @@
       {locked}
       {connected}
       {body}
+      {bake}
+      {bodyBake}
       top={height + 12}
       {onselect}
     />

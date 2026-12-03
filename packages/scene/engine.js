@@ -36,6 +36,7 @@ const CALLS = [
   "release",
   "engine_open",
   "engine_save",
+  "engine_bake_key",
   "engine_unplaced",
   "engine_load",
   "engine_apply",
@@ -210,6 +211,7 @@ export function openEngine(exports) {
   return {
     load: (document) => answer(send(exports.engine_load, document, isAnswer)),
     save: () => told(receive(exports.engine_save(engine), isSaved)),
+    bakeKey: () => told(receive(exports.engine_bake_key(engine), isSaved)),
     unplaced: () => told(receive(exports.engine_unplaced(engine), isPlaced)),
     apply: edit(exports.engine_apply),
     begin: edit(exports.engine_begin),

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The glue crate's release build, which the SPA build makes first (ADR 2).
-  import type { LiveLines, SceneFailure } from "@sunreye/builder";
+  import type { LiveLines, Reader, SceneFailure } from "@sunreye/builder";
   import type { FlowLine } from "@sunreye/scene";
   import { fetchWasm } from "@sunreye/builder/canvas";
   import type { SceneLayout } from "./dashboard.ts";
@@ -12,6 +12,8 @@
     locked,
     connected,
     body,
+    bake,
+    bodyBake,
     flows,
     facts,
     top,
@@ -27,7 +29,11 @@
     /** The loadpoints reporting a connected vehicle. */
     connected: readonly number[];
     /** Reads an uploaded car body. */
-    body: (id: string) => Promise<ArrayBuffer | undefined>;
+    body: Reader;
+    /** Reads the scene's occlusion bake by its key (ADR 35). */
+    bake?: Reader | undefined;
+    /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
+    bodyBake?: Reader | undefined;
     /** Each flow line's live state, by what it runs from. */
     flows: (lines: readonly FlowLine[]) => LiveLines;
     /** The live values the tints and the chips are made from. */
@@ -72,6 +78,8 @@
         {locked}
         {connected}
         {body}
+        {bake}
+        {bodyBake}
         {flows}
         {facts}
         {top}

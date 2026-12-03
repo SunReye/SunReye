@@ -1,4 +1,5 @@
-//! Backup and restore (ADR 3): the store and the car bodies (ADR 20) in one tar.
+//! Backup and restore (ADR 3): the store, the car bodies (ADR 20) and the occlusion bakes (ADR 35)
+//! in one tar.
 //!
 //! The store is copied by SQLite's online backup API. Credential secrets stay out unless asked
 //! (ADR 7); every other table goes in, so the core's identity (ADR 16) does too.
@@ -328,7 +329,7 @@ fn pack(out: File, store: &Path, cars: &Path) -> io::Result<u64> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e),
     };
-    bodies.retain(|name| body(name));
+    bodies.retain(|name| carried(name));
     bodies.sort();
     members.extend(
         bodies
@@ -346,11 +347,18 @@ fn pack(out: File, store: &Path, cars: &Path) -> io::Result<u64> {
     Ok(out.metadata()?.len())
 }
 
-/// A car body's file name: its SHA-256 in lowercase hex, then `.glb`.
-fn body(name: &str) -> bool {
-    name.strip_suffix(".glb").is_some_and(|id| {
-        id.len() == 64 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    })
+/// A file of the `cars` directory a backup carries: a car body, its SHA-256 in lowercase hex and
+/// `.glb`; a scene's occlusion bake, its key in lowercase hex and `.scene.png`; or a body's,
+/// its id and `.body.png` (ADR 35).
+fn carried(name: &str) -> bool {
+    [
+        crate::cars::SUFFIX,
+        crate::bakes::SCENE_SUFFIX,
+        crate::bakes::BODY_SUFFIX,
+    ]
+    .iter()
+    .filter_map(|suffix| name.strip_suffix(suffix))
+    .any(crate::cars::is_digest)
 }
 
 /// Unpacks the backup `file`: its store to `store`, its car bodies into `cars`.
@@ -363,7 +371,7 @@ fn unpack(file: &Path, store: &Path, cars: &Path) -> Result<(), Error> {
         let mut out = if name == STORE {
             found = true;
             private_file(store)?
-        } else if let Some(name) = name.strip_prefix("cars/").filter(|n| self::body(n)) {
+        } else if let Some(name) = name.strip_prefix("cars/").filter(|n| carried(n)) {
             private_file(&cars.join(name))?
         } else {
             return Err(Error::File(format!("unexpected member `{name}`")));

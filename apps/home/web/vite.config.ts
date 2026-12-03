@@ -76,6 +76,8 @@ export default defineConfig({
       "three/addons/lines/Line2.js",
       "three/addons/lines/LineGeometry.js",
       "three/addons/lines/LineMaterial.js",
+      "three/addons/utils/unwrapUVs.js",
+      "three-mesh-bvh",
       ...icons(),
       "bits-ui",
       "tailwind-merge",
@@ -125,7 +127,8 @@ export default defineConfig({
           name: "scene",
           include: SCENE,
           exclude: touch.map(({ file }) => file),
-          provide: { scene: true },
+          // `bun run car:bake` writes the default sedan's bake (car-bake.svelte.test.ts).
+          provide: { scene: true, bakeCar: process.env["SUNREYE_BAKE_CAR"] === "1" },
           // Without a GPU every page's WebGL runs through one software renderer: the studio scenes
           // of files run side by side starve each other into timeouts.
           fileParallelism: false,
