@@ -65,6 +65,7 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 | place roof | a ready roof, a corner, a width, a depth, an eave height, a top or a pitch |
 | place dormer | a ready dormer, a face id, a middle, a width, a depth, a front eave height |
 | place template | a template, a corner, a turn |
+| reshape | a building id, a ready roof, whether to turn the ridge a quarter |
 | duplicate | ids |
 | import building | a wall line, an eave height, its roof faces' corners |
 | add | an object, its place |

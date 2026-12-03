@@ -99,6 +99,7 @@ impl PlaceTemplate {
             top: eave_height + run * pitch.to_radians().tan(),
             pitch: None,
             turn: self.turn,
+            turned_ridge: false,
         }
     }
 }

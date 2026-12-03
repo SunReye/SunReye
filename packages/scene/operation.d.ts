@@ -11,9 +11,11 @@ import type {
   Standing,
   Template,
 } from "./names.d.ts";
+import type { BuildingHandle } from "./building-handle.d.ts";
 import type { ExtendFence } from "./ground.d.ts";
 import type { FieldHandle, ModuleOperation } from "./module.d.ts";
 import type { PointOperation } from "./points.d.ts";
+import type { RoofChoice } from "./reshape.d.ts";
 import type { Property } from "./property.d.ts";
 
 export type { Covering, Light, Property } from "./property.d.ts";
@@ -118,6 +120,7 @@ export type Operation =
       /** Metres up its wall, for what stands on one only; 0 without. */
       readonly up?: number;
     }
+  | RoofChoice
   | ({
       /** Sizes a building: made again from its recipe where it has one, every element that
        * survives keeping its id, and stretched from its far side where it has none. Refused
@@ -129,46 +132,7 @@ export type Operation =
       /** The building, or the item. */
       readonly id: Id;
     } & (
-      | {
-          readonly handle: "edge";
-          /** A wall-line edge, moved square to itself. */
-          readonly edge: Id;
-          /** Metres outward; inward under zero. */
-          readonly value: number;
-        }
-      | {
-          readonly handle: "corner";
-          /** A wall-line point, moved with the two edges that meet in it. */
-          readonly corner: Id;
-          /** How far it goes along x and z. */
-          readonly value: readonly [number, number];
-        }
-      | {
-          /** The edit `setPitch` makes. */
-          readonly handle: "pitch";
-          readonly face: Id;
-          /** Above 0 and under 90. */
-          readonly value: number;
-        }
-      | {
-          /** A part's walls' top. Its faces keep their pitch, so its ridges go as far; a building
-           * with a recipe is made again with every height gone as far. Refused for a part under
-           * a fixed face (`fixed_face`). */
-          readonly handle: "eaveHeight";
-          readonly part: Id;
-          /** The part's new eave height above what it stands on, as `read` gives it: above 0,
-           * or 0 for a part on a face. */
-          readonly value: number;
-        }
-      | {
-          /** Every face of a generated building of one pitch, a ready roof or an L-house: made
-           * again with its top where that pitch reaches, its generator arguments kept. Refused
-           * for a building without them, or of a kind whose faces would not all share one pitch
-           * over its rectangle (`wrong_kind`, naming it). */
-          readonly handle: "roofPitch";
-          /** Above 0 and under 90. */
-          readonly value: number;
-        }
+      | BuildingHandle
       | {
           /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
            * chimney's or window's: its right side goes. */

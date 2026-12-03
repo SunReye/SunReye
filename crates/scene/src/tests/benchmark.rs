@@ -175,7 +175,7 @@ fn the_benchmarks_check_plant_and_plan_each_answer_for_the_house() {
 
 /// Every operation's row, in order: each operation's name, then wiring a circuit and hanging an
 /// inverter.
-const NAMES: [&str; 33] = [
+const NAMES: [&str; 34] = [
     "add",
     "addAcCircuit",
     "addRoofItem",
@@ -199,6 +199,7 @@ const NAMES: [&str; 33] = [
     "placeDormer",
     "placeRoof",
     "placeTemplate",
+    "reshape",
     "resize",
     "roofFromLines",
     "rotate",

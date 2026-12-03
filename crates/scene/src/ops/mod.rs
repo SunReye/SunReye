@@ -63,6 +63,7 @@ mod move_point;
 mod place_dormer;
 mod place_roof;
 mod place_template;
+mod reshape;
 mod resize;
 mod roof_from_lines;
 mod rotate;
@@ -96,6 +97,7 @@ operations! {
     place_dormer::PlaceDormer,
     place_roof::PlaceRoof,
     place_template::PlaceTemplate,
+    reshape::Reshape,
     resize::Resize,
     roof_from_lines::RoofFromLines,
     rotate::Rotate,
@@ -134,6 +136,7 @@ impl Operation {
             Self::ExtendFence(ExtendFence { fence, .. }) => vec![*fence],
             Self::InsertPoint(InsertPoint { edge, .. })
             | Self::SetOverhang(SetOverhang { edge, .. }) => vec![*edge],
+            Self::Reshape(Reshape { building, .. }) => vec![*building],
             Self::SetPitch(SetPitch { face, .. }) => vec![*face],
             Self::Resize(
                 Resize::Edge { id, .. }

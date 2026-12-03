@@ -84,6 +84,7 @@ mod railing_fields;
 mod read;
 mod ready_roofs;
 mod rectangle;
+mod reshape;
 mod resize;
 mod roof_chimney_edits;
 mod roof_chimney_place;
@@ -132,6 +133,7 @@ fn roof(roof: ReadyRoof) -> PlaceRoof {
         top: 7.0,
         pitch: None,
         turn: 0.0,
+        turned_ridge: false,
     }
 }
 
