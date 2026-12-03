@@ -123,12 +123,30 @@ test("a building just drawn has its pictured roofs and First drehen in a chip, o
   await expect.element(turn).toBeDisabled();
   await userEvent.click(chip.getByRole("radio", { name: "Satteldach" }));
   await expect.element(turn).toBeEnabled();
+
   await userEvent.click(turn);
   await expect.element(chip.getByRole("radio", { name: "Satteldach" })).toBeChecked();
 
   await mouse(0.2, 0.8, true);
 
   await expect.element(page.getByRole("toolbar", { name: "Dachform" })).not.toBeInTheDocument();
+});
+
+test("a digit typed and then Esc leaves the next wall's values live", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+  await userEvent.keyboard("b");
+  await mouse(0.3, 0.6, true);
+  await mouse(0.5, 0.6);
+  await userEvent.keyboard("9{Escape}");
+
+  await mouse(0.2, 0.8, true);
+  await mouse(0.3, 0.8);
+
+  await expect
+    .element(page.getByRole("group", { name: "Werte" }).getByLabelText(/^Länge/u))
+    .not.toHaveValue("9");
 });
 
 /** Types `keys` into the value box, which a digit focuses, and takes them with Enter. */
