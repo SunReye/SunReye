@@ -20,14 +20,14 @@
 
   let {
     wiring,
-    warnings,
+    warnings = [],
     onact,
     onenter,
     onselect,
   }: {
     wiring: Wiring;
     /** The last step's warnings: a string's stand under its row. */
-    warnings: View["warnings"];
+    warnings?: View["warnings"];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A string's row clicked: it is picked, or let go. */
