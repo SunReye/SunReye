@@ -19,6 +19,7 @@
     view,
     kinded,
     current,
+    traceable = false,
     peeking = false,
     marked,
     onact,
@@ -33,6 +34,8 @@
     kinded?: Kinded | undefined;
     /** It is the page in place, not one sliding away. */
     current: boolean;
+    /** The host lends an aerial image: an empty scene offers to trace the house on it. */
+    traceable?: boolean;
     /** A sheet peeks: its body cannot be reached. */
     peeking?: boolean;
     /** The objects whose rows are marked in a list: the selection's, or what Back came from. */
@@ -53,7 +56,7 @@
   inert={peeking}
 >
   {#if current}
-    <EditorStart {view} {onact} />
+    <EditorStart {view} {traceable} {onact} />
   {/if}
   {#if kinded !== undefined}
     <EditorKindList

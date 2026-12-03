@@ -51,7 +51,7 @@ const LABELS = {
   "add.equipment": m.editor_add_equipment,
   "string.none": m.editor_strings_input_empty,
   "string.new": m.editor_menu_string_new,
-  line: m.editor_mode_line,
+  line: m.editor_menu_free_roof,
   rectangle: m.editor_mode_rectangle,
   roofFromLines: m.editor_mode_roof_from_lines,
   fence: m.editor_mode_fence,
