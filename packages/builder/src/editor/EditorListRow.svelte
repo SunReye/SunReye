@@ -66,9 +66,9 @@
     {@const Icon = icon}
     <Icon class="size-4 shrink-0 text-muted-foreground" />
   {/if}
-  <span class="min-w-0 grow truncate">{label}</span>
+  <span class="max-w-full min-w-0 shrink-0 grow truncate">{label}</span>
   {#if fact !== undefined}
-    <span class="min-w-0 shrink-[100] truncate text-muted-foreground tabular-nums">{fact}</span>
+    <span class="min-w-0 truncate text-muted-foreground tabular-nums">{fact}</span>
   {/if}
   {#if opens}
     <ChevronRight class="size-4 shrink-0 text-muted-foreground" />

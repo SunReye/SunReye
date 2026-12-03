@@ -218,8 +218,12 @@ test("a device's long model name gives way to its role on the list row", async (
   await expect
     .poll(() => {
       const role = row.getByText("Wechselrichter", { exact: true }).element();
+      const text = document.createRange();
 
-      return role.scrollWidth <= role.clientWidth;
+      text.selectNodeContents(role);
+
+      // Sub-pixel: a fraction of a pixel short already draws the ellipsis.
+      return text.getBoundingClientRect().width <= role.getBoundingClientRect().width;
     })
     .toBe(true);
 });
