@@ -83,6 +83,8 @@ export class Glow {
   constructor() {
     this.spill.visible = false;
     this.spill.castShadow = this.spill.receiveShadow = false;
+    // After the floor, which is see-through to fade: by distance alone it may come last and cover it.
+    this.spill.renderOrder = 1;
   }
 
   /** Whether the lamps are on at all. */
