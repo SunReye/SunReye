@@ -62,18 +62,16 @@ export class Dressed {
   /** The patch's own materials, which fade with the car's. */
   readonly materials: readonly Material[];
   readonly #drawn: Drawn;
-  readonly #baked: CarBaked;
   readonly #patch = new Group();
   readonly #decals: readonly Mesh[];
   /** The patch's map; the ground under it is darkened by the scene's bake already. */
   readonly #open: DataTexture;
   /** The surfaces' map, times the sky where the car stands. */
-  #texture: DataTexture;
+  readonly #texture: DataTexture;
 
   /** `drawn` in `baked`, under a sky `sky` of 0 to 1 where it stands. */
   constructor(drawn: Drawn, baked: CarBaked, sky: number) {
     this.#drawn = drawn;
-    this.#baked = baked;
     this.#texture = textureOf(baked.map, sky);
     this.#open = textureOf(baked.map, 1);
 
@@ -97,15 +95,6 @@ export class Dressed {
     drawn.car.add(this.#patch);
     this.materials = decals.flatMap(({ material }) => [material].flat());
     this.#aoMapped(this.#texture);
-  }
-
-  /** The sky where it stands now. */
-  darken(sky: number): void {
-    const darkened = textureOf(this.#baked.map, sky);
-
-    this.#aoMapped(darkened);
-    this.#texture.dispose();
-    this.#texture = darkened;
   }
 
   /** The car as it was, its patch freed. */
