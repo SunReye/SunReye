@@ -68,7 +68,6 @@
     current={restring.string === undefined ? NONE : String(restring.string)}
     onchoose={strung}
   />
-  <EditorWarned {warnings} ids={[one.id]} only={ON_STRING} />
   {#if restring.place !== undefined}
     <EditorFact
       label={m.editor_module_place()}
@@ -76,4 +75,6 @@
     />
   {/if}
 {/if}
+<!-- Its string's warnings, under its string where it has the choice. -->
+<EditorWarned {warnings} ids={[one.id]} only={ON_STRING} />
 <EditorDevice {one} {devices} {onenter} />
