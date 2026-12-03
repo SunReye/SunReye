@@ -69,3 +69,34 @@ test("in Select the correction follows the plant's hour as the clock moves on", 
 
   expect(editor.view.wiring?.inverters[0]?.inputs[0]?.correction?.factor).toBe(1.1);
 });
+
+test("in Select the Ertrag level carries each input's stored correction at the plant-local hour, and reads the strings", () => {
+  const { editor, later } = bench(documentOf(TYPED), {
+    devices: DEVICES,
+    corrections: CORRECTIONS,
+    zone: "Europe/Berlin",
+    at: NOON,
+  });
+
+  editor.act("level.ertrag");
+
+  expect(editor.view.learned).toEqual([
+    { device: 1, input: 1, factor: 0.9 },
+    { device: 1, input: 2, factor: 1 },
+  ]);
+  expect(editor.view.wiring).toBeDefined();
+
+  later(3_600_000);
+
+  expect(editor.view.learned?.[0]?.factor).toBe(1.1);
+});
+
+test("in Select no other level carries the learned corrections", () => {
+  const { editor } = bench(documentOf(TYPED), {
+    devices: DEVICES,
+    corrections: CORRECTIONS,
+    at: NOON,
+  });
+
+  expect(editor.view.learned).toBeUndefined();
+});

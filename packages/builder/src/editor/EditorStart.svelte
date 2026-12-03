@@ -1,6 +1,6 @@
 <!--
   What the inspector offers as the editor opens (#928): "Restore unsaved changes" where a crashed
-  editor left a draft, else the templates where the scene is empty (ADR 35 *Templates*). Neither
+  editor left a draft, else the templates where the scene is empty, on the Buildings list (ADR 35 *Templates*). Neither
   covers the canvas.
 -->
 <script lang="ts">
@@ -45,7 +45,7 @@
       </Button>
     </div>
   </section>
-{:else if view.templates}
+{:else if view.templates && view.level === "buildings"}
   <section aria-label={m.editor_templates()} class="flex flex-col gap-2">
     <h3 class="text-sm font-medium">{m.editor_templates()}</h3>
     <p class="text-sm text-muted-foreground">{m.editor_templates_hint()}</p>

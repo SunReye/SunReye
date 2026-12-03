@@ -4,12 +4,24 @@
   micro-inverters how many and, on a circuit, which. A warning only: the plant may already exist.
 -->
 <script lang="ts">
-  import type { Check } from "@sunreye/scene";
+  import type { Check, Id, Notice } from "@sunreye/scene";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { checkWords, isMicroInverters, microInvertersOf } from "./check-words.ts";
   import type { Wiring } from "./strings.ts";
+  import EditorWarned from "./EditorWarned.svelte";
 
-  let { checks, wiring }: { checks: readonly Check[] | undefined; wiring: Wiring } = $props();
+  let {
+    checks,
+    wiring,
+    warnings = [],
+    about = [],
+  }: {
+    checks: readonly Check[] | undefined;
+    wiring: Wiring;
+    /** The last step's warnings, and the objects whose are shown under the checks (#1028). */
+    warnings?: readonly Notice[];
+    about?: readonly Id[];
+  } = $props();
 
   /** The module counts of the strings `check` concerns, how many inputs their inverter has, and
    * the micro-inverters a micro-inverter's line covers. */
@@ -34,3 +46,4 @@
     <span>{checkWords(check, named(check))}</span>
   </p>
 {/each}
+<EditorWarned {warnings} ids={about} />

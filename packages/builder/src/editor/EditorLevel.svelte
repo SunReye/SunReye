@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
-  import EditorList from "./EditorList.svelte";
+  import EditorRows from "./EditorRows.svelte";
   import EditorStrings from "./EditorStrings.svelte";
   import EditorDeviceTypes from "./EditorDeviceTypes.svelte";
   import EditorEquipment from "./EditorEquipment.svelte";
@@ -32,26 +32,18 @@
     ondrill: (count: Count) => void;
   } = $props();
 
-  /** The level's rows but the module types, which show apart. */
-  const rows = $derived(view.listed.filter(({ kind }) => kind !== "moduleType"));
   const types = $derived(view.listed.filter(({ kind }) => kind === "moduleType"));
 </script>
 
 {#if view.level === "ertrag"}
-  <EditorErtrag results={view.results} plant={view.plant} />
-{:else}
-  <EditorList
-    {rows}
-    counted={view.level === "buildings"}
-    selection={view.selection}
-    {onselect}
-    {onhover}
-    {ondrill}
-    onremove={(id) => {
-      onselect(id);
-      onact("delete");
-    }}
+  <EditorErtrag
+    results={view.results}
+    plant={view.plant}
+    wiring={view.wiring}
+    learned={view.learned}
   />
+{:else}
+  <EditorRows {view} {onact} {onselect} {onhover} {ondrill} />
 {/if}
 {#if view.level === "modules"}
   <EditorTypes {types} library={view.library} {onenter} />
@@ -78,5 +70,5 @@
   <EditorEquipment offered={view.equipment} {onact} />
 {/if}
 {#if view.level === "strings" && view.wiring !== undefined}
-  <EditorStrings wiring={view.wiring} {onact} {onenter} {onselect} />
+  <EditorStrings wiring={view.wiring} warnings={view.warnings} {onact} {onenter} {onselect} />
 {/if}

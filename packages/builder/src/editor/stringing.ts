@@ -4,9 +4,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
 import type { Engine, Id } from "@sunreye/scene";
 import type { Level } from "./levels.ts";
-import { cellOf, corrected, type StoredCorrection } from "./corrected.ts";
+import { cellOf, corrected, learnedOf, type Learned, type StoredCorrection } from "./corrected.ts";
 import type { Picks } from "./picks.ts";
 import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
+
+export type { Learned };
 
 /** What the Strings level reads its strings from, the host's inverters, and each MPPT input's
  * correction with the plant's clock that picks its month and hour. */
@@ -60,9 +62,10 @@ export class Stringing {
     return true;
   }
 
-  /** The Strings level: on it, and wherever the filter offers Wire, which draws it. */
+  /** The Strings and Ertrag levels: on them, and wherever the filter offers Wire, which draws it. */
   shown(level: Level | undefined): Wiring | undefined {
-    if (level !== "strings" && !this.#picks.filter.modes.includes("wire")) return undefined;
+    if (level !== "strings" && level !== "ertrag" && !this.#picks.filter.modes.includes("wire"))
+      return undefined;
 
     if (this.#running() && this.#wiring !== undefined) return this.#wiring;
 
@@ -75,6 +78,13 @@ export class Stringing {
     }
 
     return this.#wiring;
+  }
+
+  /** The Ertrag level: each input's correction now; none on any other level. */
+  learned(level: Level | undefined): readonly Learned[] | undefined {
+    const { corrections = [], zone, now } = this.#strings;
+
+    return level === "ertrag" ? learnedOf(corrections, cellOf(zone ?? "UTC", now())) : undefined;
   }
 
   #read(

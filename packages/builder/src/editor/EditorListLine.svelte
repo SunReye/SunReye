@@ -4,21 +4,25 @@
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
+  import type { View } from "./editor.ts";
   import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
   import EditorListRow from "./EditorListRow.svelte";
+  import EditorWarned from "./EditorWarned.svelte";
   import { ROW_ICONS } from "./icons.ts";
   import type { Row } from "./listing.ts";
   import { factWords, rowWords } from "./row-words.ts";
 
   let {
     row,
+    warnings,
     marked,
     onselect,
     onremove,
     onhover,
   }: {
     row: Row;
+    warnings: View["warnings"];
     marked: boolean;
     onselect: (id: Id) => void;
     onremove: (id: Id) => void;
@@ -65,3 +69,4 @@
 {#if amiss !== undefined}
   <p class="px-3 pb-1 text-xs text-warning">{amiss}</p>
 {/if}
+<EditorWarned {warnings} ids={[row.id]} nested={row.depth === 1} />

@@ -10,7 +10,7 @@
   import { Button } from "@sunreye/ui/button";
   import Plus from "@lucide/svelte/icons/plus";
   import { m } from "../paraglide/messages.js";
-  import type { Action, Entry } from "./editor.ts";
+  import type { Action, Entry, View } from "./editor.ts";
   import type { StringRow, Wiring } from "./strings.ts";
   import EditorChecks from "./EditorChecks.svelte";
   import EditorCircuits from "./EditorCircuits.svelte";
@@ -20,11 +20,14 @@
 
   let {
     wiring,
+    warnings = [],
     onact,
     onenter,
     onselect,
   }: {
     wiring: Wiring;
+    /** The last step's warnings: a string's stand under its row. */
+    warnings?: View["warnings"];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A string's row clicked: it is picked, or let go. */
@@ -51,7 +54,7 @@
         </span>
       {/if}
     </Button>
-    <EditorChecks checks={string.checks} {wiring} />
+    <EditorChecks checks={string.checks} {wiring} {warnings} about={[string.id]} />
     {#if wiring.picked === string.id}
       <EditorStringForm {string} {wiring} {onenter} />
     {/if}

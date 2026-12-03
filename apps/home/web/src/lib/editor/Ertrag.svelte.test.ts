@@ -124,3 +124,60 @@ test("at phone width the page fits its column: no row runs past it", async () =>
 
   expect(wide.map((element) => element.outerHTML.slice(0, 80))).toEqual([]);
 });
+
+/** A year's months of `total` Wh. */
+const months = (total: number) => ({ months: Array.from({ length: 12 }, () => total / 12), total });
+
+/** The house's year with two strings answered: 4 610 kWh and 3 420 kWh. */
+function stringed(): YearResults {
+  return {
+    ...year(),
+    strings: [
+      { id: 21, energy: months(4_610_000) },
+      { id: 22, energy: months(3_420_000) },
+    ],
+  };
+}
+
+/** The Strings level's reading of two strings, as the Ertrag page names them. */
+const WIRING = {
+  strings: [
+    { id: 21, name: "String 1", colour: "#3b82f6" },
+    { id: 22, name: "String 2", colour: "#22c55e" },
+  ].map(({ id, name, colour }) => ({
+    id,
+    colour,
+    values: { kind: "string" as const, name, loss: 0, modules: [] },
+  })),
+};
+
+test("the plant's page leads with the year's yield, then the losses, then its strings by their yield", async () => {
+  const { container } = await render(EditorErtrag, {
+    results: { running: false, year: { answer: stringed(), stale: false } },
+    wiring: WIRING,
+  });
+
+  const order = (text: string) => (container.textContent ?? "").indexOf(text);
+
+  await expect.element(page.getByText("Ertrag im Jahr")).toBeVisible();
+  expect(order("Ertrag im Jahr")).toBeLessThan(order("Verlust je Modul"));
+  expect(order("Verlust je Modul")).toBeLessThan(order("Verlustkette"));
+  expect(order("Verlustkette")).toBeLessThan(order("String 1"));
+  await expect.element(page.getByText("4.610 kWh", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("3.420 kWh", { exact: true })).toBeVisible();
+});
+
+test("a learned correction shows beside its input only where it is not 1", async () => {
+  await render(EditorErtrag, {
+    results: { running: false, year: { answer: stringed(), stale: false } },
+    plant: [{ id: 7, name: "Deye", kinds: ["inverter"] }],
+    learned: [
+      { device: 7, input: 1, factor: 1.004 },
+      { device: 7, input: 2, factor: 0.93 },
+    ],
+  });
+
+  await expect.element(page.getByText("Deye · Eingang 2")).toBeVisible();
+  await expect.element(page.getByText("× 0,93")).toBeVisible();
+  await expect.element(page.getByText("Eingang 1")).not.toBeInTheDocument();
+});

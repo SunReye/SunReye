@@ -143,8 +143,7 @@ export class Surfaces {
     return (this.#shown = this.#made());
   }
 
-  /** Whether what `shown` was made of has changed. Only the equipment offered follows the
-   * elements; a drag's previews would read them again at every one, and its end does. */
+  /** Whether `shown` is out of date; a drag's previews do not reread the equipment's elements. */
   #stale(shown: Shell): boolean {
     const { picks, running } = this.#reach;
     const reread = this.adding.equipping && !running() && this.#elements !== picks.known.elements;
@@ -290,6 +289,7 @@ export class Surfaces {
       laying: this.adding.laying,
       devices: this.listing.devices(level),
       wiring,
+      learned: this.listing.stringing.learned(level),
       ...presentOf(
         this.#reach.engine,
         { inspected: this.#inspected, elements: this.#elements, unkept: this.#saving.unkept },

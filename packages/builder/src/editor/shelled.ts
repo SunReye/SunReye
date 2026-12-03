@@ -6,7 +6,7 @@ import type { Datasheet, Derived, Element, Engine, Id, Triangle } from "@sunreye
 import type { PlantDevice } from "./equipment-adding.ts";
 import { standOf, type Stand } from "./facts.ts";
 import type { Level } from "./levels.ts";
-import type { DevicesShown, Row, Wiring } from "./listing.ts";
+import type { DevicesShown, Learned, Row, Wiring } from "./listing.ts";
 import type { Measured } from "./measures.ts";
 import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
@@ -44,6 +44,8 @@ export interface Shell extends Saving {
   readonly keptFree?: readonly Triangle[];
   /** The Strings level's inverters, inputs and strings: on it, and where the filter offers Wire. */
   readonly wiring?: Wiring | undefined;
+  /** On the Ertrag level, each MPPT input's learned correction now, as the host stores it. */
+  readonly learned?: readonly Learned[] | undefined;
   /** The one building or part selected: its lengths and position. */
   readonly measured?: Measured;
   /** The document's module types, by name, for a field's to be chosen. */
