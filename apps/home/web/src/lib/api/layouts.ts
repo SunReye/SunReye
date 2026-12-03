@@ -1,9 +1,10 @@
-// The PV layout, its module types, the uploaded car bodies the scene draws and what the PV model
-// is set against (ADR 17, 20).
+// The PV layout, its module types, the uploaded car bodies the scene draws, its occlusion bakes
+// and what the PV model is set against (ADR 17, 20, 35).
 import { carBodies, type CarBodies } from "./car-bodies";
 import { refusal, type Client, type Problem } from "./client";
 import { layoutDocument, type LayoutDocument } from "./layout-document";
 import { pvModel, type PvModel } from "./model";
+import { occlusionBakes, type OcclusionBakes } from "./occlusion-bakes";
 import type { Layout } from "@sunreye/scene";
 import type { components } from "./schema";
 
@@ -18,7 +19,7 @@ export type Datasheet = components["schemas"]["Datasheet"];
 /** The rounded location's typical year at half hours, the weather of a year's run (ADR 37). */
 export type TypicalYear = components["schemas"]["TypicalYear"];
 
-export interface Layouts extends CarBodies, PvModel, LayoutDocument {
+export interface Layouts extends CarBodies, OcclusionBakes, PvModel, LayoutDocument {
   /** The PV layout in force now. */
   layout(): Promise<Layout | Problem>;
   /** Every module type. */
@@ -34,6 +35,7 @@ export interface Layouts extends CarBodies, PvModel, LayoutDocument {
 export function layouts(client: Client): Layouts {
   return {
     ...carBodies(client),
+    ...occlusionBakes(client),
     ...pvModel(client),
     ...layoutDocument(client),
     layout: async () => {
