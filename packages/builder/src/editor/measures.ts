@@ -118,6 +118,18 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
   };
 }
 
+/** A building's length and width as the inspector shows them: none where it has none. */
+export function footprintOf(
+  engine: Pick<Engine, "read">,
+  building: Id,
+): readonly [number, number] | undefined {
+  const stood = stoodOn(engine, building, building);
+  const measured = stood && measuredOn(stood, { id: building, kind: "building" });
+  const { length, width } = measured?.measured ?? {};
+
+  return length === undefined || width === undefined ? undefined : [length, width];
+}
+
 function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | undefined {
   const one = oneOf(picks.picked);
 

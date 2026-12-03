@@ -120,7 +120,7 @@ export function objectTitle(inspected: readonly Inspected[], listed: readonly Ro
   if (one === undefined || more.length > 0)
     return m.editor_selected_count({ count: inspected.length });
 
-  const row = listed.find(({ id }) => id === one.id);
+  const row = listed.find(({ id, part }) => id === one.id || part === one.id);
 
   if (row !== undefined) return rowWords(row);
 

@@ -1,0 +1,63 @@
+// The one fact a list row carries in place of a chevron (ADR 31 *Lists*, #1025), and where an
+// opening stands on its building: which wall, how far along it.
+/* oxlint-disable typescript/prefer-readonly-parameter-types -- a reading's meshes are typed arrays. */
+import type { Engine, Id, Reading } from "@sunreye/scene";
+import { footprintOf } from "./measures.ts";
+
+/** A size in metres, or how many. */
+export type Fact = { readonly size: readonly [number, number] } | { readonly count: number };
+
+export type Direction = "north" | "east" | "south" | "west";
+
+/** A wall an opening stands on: the compass side it faces, and how long it is. */
+export interface Wall {
+  readonly edge: Id;
+  readonly direction: Direction;
+  readonly length: number;
+}
+
+/** What a building's reading says of the openings on it. */
+export interface Openings {
+  readonly fact: Fact;
+  readonly wall: Wall;
+  /** How far along its wall, which orders the openings on it. */
+  readonly offset: number;
+}
+
+/** The side a wall running `along` faces, seen from outside: x east, z south. */
+export function facing([east, south]: readonly [number, number]): Direction {
+  // The wall's outward normal is (-south, east), as `along` runs to the viewer's right.
+  const [x, z] = [-south, east];
+
+  if (Math.abs(x) > Math.abs(z)) return x > 0 ? "east" : "west";
+
+  return z > 0 ? "south" : "north";
+}
+
+/** Each opening of `reading` by its id. */
+export function openingsOf(reading: Reading): ReadonlyMap<Id, Openings> {
+  const found = new Map<Id, Openings>();
+
+  for (const [id, value] of reading.derived) {
+    const edge = value.kind === "opening" ? reading.derived.get(value.edge) : undefined;
+
+    if (value.kind === "opening" && edge?.kind === "edge" && value.along !== undefined)
+      found.set(id, {
+        fact: { size: [value.width, value.height] },
+        wall: { edge: value.edge, direction: facing(value.along), length: edge.length },
+        offset: value.offset,
+      });
+  }
+
+  return found;
+}
+
+/** A building's footprint as a fact: none for a drawing. */
+export function footprintFact(
+  engine: Pick<Engine, "read">,
+  building: Id,
+): { readonly size: readonly [number, number] } | undefined {
+  const size = footprintOf(engine, building);
+
+  return size === undefined ? undefined : { size };
+}
