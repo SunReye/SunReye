@@ -7,6 +7,7 @@ import { baked } from "../../../../../../packages/builder/src/editor/bake-after-
 import { ShownBake } from "../../../../../../packages/builder/src/editor/baked.ts";
 import { Renderer } from "../../../../../../packages/builder/src/editor/renderer.ts";
 import { shownBake, viewed } from "../../../../../../packages/builder/src/editor/viewing.ts";
+import carUrl from "../../../../../../packages/builder/src/editor/car.glb?url";
 import { encoded } from "../../../../../../packages/builder/src/scene/bake-file.ts";
 import { done, RECTANGLE_HOUSE, stored as storedHouse, wasm } from "./canvas.harness.ts";
 
@@ -82,4 +83,40 @@ test("the bake tells the sky a car standing there sees: less at the house's foot
 
   bake.stop();
   renderer.dispose();
+});
+
+test("a view parks a car of an uploaded body and asks for that body's own bake", async () => {
+  const engine = openEngine(wasm);
+  const body = "ab".repeat(32);
+  const asked: string[] = [];
+
+  done(engine.apply(RECTANGLE_HOUSE));
+  done(
+    engine.apply({
+      op: "add",
+      object: { kind: "carPlace", device: 4, body },
+      place: { ground: [8, 0] },
+    }),
+  );
+
+  const saved = engine.save();
+
+  if (saved instanceof Object) throw new TypeError(saved.refused.code);
+
+  const view = viewed(document.createElement("canvas"), {
+    wasm,
+    document: saved,
+    kept: "sunreye.test.view",
+    bodyBake: (id) => {
+      asked.push(id);
+
+      return Promise.resolve(new ArrayBuffer(0));
+    },
+  });
+
+  if (!(view instanceof Object)) throw new TypeError(view);
+
+  view.park(new Set([4]), async () => (await fetch(carUrl)).arrayBuffer());
+  await expect.poll(() => asked).toEqual([body]);
+  view.stop();
 });

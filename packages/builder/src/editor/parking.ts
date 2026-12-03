@@ -20,8 +20,11 @@ export interface Garaged {
   readonly body?: ((id: string) => Promise<ArrayBuffer | undefined>) | undefined;
   /** Whether motion is still: a car then shows at once. */
   readonly still: () => boolean;
-  /** A body's occlusion bake, the default's where `body` is none; none where it has none. */
-  readonly bake?: ((body: string | undefined) => Promise<ArrayBuffer | undefined>) | undefined;
+  /** A body's occlusion bake, the default's where `body` is none; none where it has none, at
+   * once where nothing reads it. */
+  readonly bake?:
+    | ((body: string | undefined) => Promise<ArrayBuffer | undefined> | undefined)
+    | undefined;
 }
 
 /** The sky the scene's bake has at (`x`, `z`) on the ground, 0 to 1. */

@@ -29,6 +29,8 @@ export interface Viewed {
   readonly plant?: ReadonlySet<number> | undefined;
   /** Reads the scene's occlusion bake (ADR 35); none draws live occlusion. */
   readonly bake?: BakeReader | undefined;
+  /** Reads an uploaded car body's own occlusion bake by its id (ADR 35 *Cars*). */
+  readonly bodyBake?: BakeReader | undefined;
 }
 
 /** An uploaded car body's bytes by id; none where it cannot be read. */
@@ -111,7 +113,7 @@ export function viewed(canvas: HTMLCanvasElement, stored: Viewed): Viewing | Sce
   const hiding = hidingGone(engine.lines(), stored.plant);
 
   return {
-    ...hosting(renderer, { editor, engine, canvas }, stored.plant),
+    ...hosting(renderer, { editor, engine, canvas, bodyBake: stored.bodyBake }, stored.plant),
     lines: () => engine.lines(),
     flow: (states, still) => {
       renderer.flow(hiding(states), still);
