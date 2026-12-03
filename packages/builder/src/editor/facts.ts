@@ -4,7 +4,10 @@
 import type { Derived, Engine, Id, Reading } from "@sunreye/scene";
 
 /** A size in metres, or how many. */
-export type Fact = { readonly size: readonly [number, number] } | { readonly count: number };
+export type Fact =
+  | { readonly size: readonly [number, number] }
+  | { readonly count: number }
+  | { readonly text: string };
 
 export type Direction = "north" | "east" | "south" | "west";
 

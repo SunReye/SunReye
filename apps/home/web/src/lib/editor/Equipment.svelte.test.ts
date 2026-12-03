@@ -69,12 +69,14 @@ test("the Equipment level's + hangs an inverter chosen by its device's name, lis
 
   await expect.element(adds.getByRole("button", { name: "Balkon Wechselrichter" })).toBeVisible();
   await userEvent.click(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }));
-  // Picked, named by its device; back to the level, named on its button.
-  await expect.element(page.getByRole("heading", { name: "Deye SUN-10K" })).toBeVisible();
+  // Picked, named by its role; back to the level, its role on the row and its device beside.
+  await expect.element(page.getByRole("heading", { name: "Wechselrichter" })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
 
   await expect
-    .element(page.getByRole("list").getByRole("button", { name: "Deye SUN-10K" }))
+    .element(
+      page.getByRole("list").getByRole("button", { name: /^Wechselrichter\b.*Deye SUN-10K/u }),
+    )
     .toBeVisible();
   await expect
     .element(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }))
@@ -135,7 +137,7 @@ async function opened(document: string, plant: typeof PLANT | readonly never[]):
 
 test("an inverter's page shows its device, offers no other, and is removed by its ⋯", async () => {
   await opened(house(HUNG), PLANT);
-  await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: /^Wechselrichter\b/u }));
 
   const one = page.getByRole("region", { name: "Gerät", exact: true });
 
@@ -166,7 +168,7 @@ test("one on the ground has the same page: its device and its ⋯ (#981)", async
   };
 
   await opened(house(stood), PLANT);
-  await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: /^Wechselrichter\b/u }));
 
   const one = page.getByRole("region", { name: "Gerät", exact: true });
 

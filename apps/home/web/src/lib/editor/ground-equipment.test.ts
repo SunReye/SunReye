@@ -206,12 +206,14 @@ test("in Move one dragged into a house is refused there and keeps its last place
   expect(standingOf(engine, 12)).toEqual({ middle: [2, 0], rotation: 0 });
 });
 
-test("in Select the Equipment level lists one on the ground by its device's name", () => {
+test("in Select the Equipment level lists one on the ground by its role", () => {
   const { editor } = bench(documentOf(STOOD), { plant: PLANT });
 
   editor.act("level.equipment");
 
-  expect(editor.view.listed).toMatchObject([{ id: 1, kind: "inverter", label: "Deye SUN-10K" }]);
+  expect(editor.view.listed).toMatchObject([
+    { id: 1, kind: "inverter", fact: { text: "Deye SUN-10K" } },
+  ]);
 });
 
 test("in Select an inverter a house was moved onto needs a new place: listed flagged, red, and Save goes on", () => {
