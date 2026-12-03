@@ -328,6 +328,17 @@ impl PlaceRoof {
         })
     }
 
+    /// The one pitch every sloped face of this roof has, in degrees; none for a flat roof or a
+    /// kind whose faces differ.
+    pub(super) fn one_pitch(&self) -> Option<f64> {
+        let sloped = self.roof != ReadyRoof::Flachdach && self.top > self.eave_height;
+
+        sloped
+            .then(|| one_slope(&self.laid()))
+            .flatten()
+            .map(|slope| slope.atan().to_degrees())
+    }
+
     /// Whether it is arguments a building could keep: a top that makes it, never a pitch.
     pub(crate) fn kept(&self) -> bool {
         self.pitch.is_none() && self.against.is_none() && self.sound().is_ok()

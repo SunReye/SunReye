@@ -9,7 +9,7 @@ use super::lay_row::{tap, typed};
 use super::openings::{apply, read, window};
 use super::roof_from_lines::faces;
 use super::{close, placed, roof};
-use crate::{Code, Derived, Engine, Id, Operation, ReadyRoof, Refusal, Warning};
+use crate::{Code, Derived, Engine, Id, Operation, PlaceRoof, ReadyRoof, Refusal, Warning};
 
 fn reshape(engine: &mut Engine, roof: &str) -> Result<crate::Answer, Refusal> {
     apply(
@@ -49,6 +49,22 @@ fn a_building_is_made_again_with_another_ready_roof_as_one_undo_step() {
 
 #[test]
 fn the_roof_a_reshape_makes_is_the_one_its_generator_makes_for_every_ready_roof() {
+    // The Satteldach's 45° where the kind takes one pitch, else its top.
+    let made = |other: ReadyRoof| {
+        let mut engine = Engine::default();
+        let by_pitch = PlaceRoof {
+            top: 0.0,
+            pitch: Some(45.0),
+            ..roof(other)
+        };
+
+        if engine.apply(&Operation::PlaceRoof(by_pitch)).is_err() {
+            engine.apply(&Operation::PlaceRoof(roof(other))).unwrap();
+        }
+
+        look(&engine)
+    };
+
     for (name, other) in [
         ("pultdach", ReadyRoof::Pultdach),
         ("flachdach", ReadyRoof::Flachdach),
@@ -60,7 +76,7 @@ fn the_roof_a_reshape_makes_is_the_one_its_generator_makes_for_every_ready_roof(
 
         reshape(&mut engine, name).unwrap();
 
-        assert_eq!(look(&engine), look(&placed(other).0), "{name}");
+        assert_eq!(look(&engine), made(other), "{name}");
     }
 }
 
@@ -272,18 +288,16 @@ fn a_turned_ridge_runs_along_z_over_the_same_rectangle() {
         json!({"kind": "point", "x": 10.0, "z": 0.0})
     );
 
-    // The eaves are the west and east walls now: 4 m up over 5 m in.
+    // The eaves are the west and east walls now, at the 45° it had: 5 m up over 5 m in.
     let reading = engine.read(&[Id(1)]).unwrap();
     let pitches: Vec<i64> = faces(&reading).iter().map(|face| face.0).collect();
-    #[expect(clippy::cast_possible_truncation, reason = "a pitch in nanodegrees")]
-    let want = ((4.0_f64 / 5.0).atan().to_degrees() * 1e9).round() as i64;
 
-    assert_eq!(pitches, [want, want]);
+    assert_eq!(pitches, [45_000_000_000; 2]);
 
     let (eave, top) = super::heights(&reading, 2);
 
     close(eave, 3.0);
-    close(top, 7.0);
+    close(top, 8.0);
     assert!(engine.save().unwrap().contains(r#""turnedRidge":true"#));
 }
 
@@ -318,13 +332,13 @@ fn a_roof_chosen_after_the_ridge_is_turned_keeps_it_turned() {
         json!({"kind": "point", "x": 10.0, "z": 8.0})
     );
 
-    // A Pultdach's high side is the north one; turned, it is the east one.
+    // A Pultdach's high side is the north one; turned, it is the east one, 45° over 10 m.
     let reading = engine.read(&[Id(1)]).unwrap();
 
     let (eave, top) = super::heights(&reading, 2);
 
     close(eave, 3.0);
-    close(top, 7.0);
+    close(top, 13.0);
 
     let face = reading
         .derived
@@ -447,6 +461,48 @@ fn a_module_on_a_flat_roof_is_not_carried_onto_a_parapets_top() {
             ids: before,
         }]
     );
+}
+
+#[test]
+fn a_reshape_keeps_the_pitch_its_roof_had_where_it_had_one() {
+    let mut engine = Engine::default();
+
+    apply(
+        &mut engine,
+        &json!({"op": "placeRoof", "roof": "satteldach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3, "pitch": 35}),
+    )
+    .unwrap();
+
+    for roof in ["pultdach", "walmdach", "satteldach"] {
+        reshape(&mut engine, roof).unwrap();
+
+        for face in faces(&engine.read(&[Id(1)]).unwrap()) {
+            assert_eq!(face.0, 35_000_000_000, "{roof}");
+        }
+    }
+
+    turn_ridge(&mut engine).unwrap();
+
+    for face in faces(&engine.read(&[Id(1)]).unwrap()) {
+        assert_eq!(face.0, 35_000_000_000);
+    }
+}
+
+#[test]
+fn a_roof_of_several_pitches_keeps_its_top_into_another() {
+    let mut engine = Engine::default();
+
+    apply(
+        &mut engine,
+        &json!({"op": "placeRoof", "roof": "mansarddach", "corner": [0, 0], "width": 10, "depth": 8, "eaveHeight": 3, "top": 7}),
+    )
+    .unwrap();
+
+    reshape(&mut engine, "satteldach").unwrap();
+
+    let (_, top) = super::heights(&engine.read(&[Id(1)]).unwrap(), 2);
+
+    close(top, 7.0);
 }
 
 #[test]
