@@ -39,7 +39,7 @@ function body(): Group {
 async function halfOpen(): Promise<ArrayBuffer> {
   const map = new Uint8Array(512 * 512).fill(128);
 
-  return (await encoded(map, await fingerprint(layCar(body())))).slice().buffer;
+  return (await encoded({ map, fingerprint: await fingerprint(layCar(body())) })).slice().buffer;
 }
 
 const place = (ground: [number, number], device: number): Operation => ({

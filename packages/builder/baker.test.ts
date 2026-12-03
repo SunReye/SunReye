@@ -3,7 +3,7 @@
 // or a scene edited since bakes nothing, and a failure says nothing.
 import { expect, test } from "bun:test";
 import { Baker, type Bakes, type Baking } from "./src/editor/baker.ts";
-import { BAKE_SIDE } from "./src/scene/occlusion-bake.ts";
+import { BAKE_SIDE, GROUND_SIDE } from "./src/scene/occlusion-bake.ts";
 
 const KEY = "ab".repeat(32);
 
@@ -67,7 +67,11 @@ function canvas({ software = false, current = KEY, failing }: Setting) {
 
       if (failing === "bake") throw new Error("The GPU was lost during the occlusion bake.");
 
-      return { map: new Uint8Array(BAKE_SIDE * BAKE_SIDE).fill(200), fingerprint: "cd".repeat(32) };
+      return {
+        map: new Uint8Array(BAKE_SIDE * BAKE_SIDE).fill(200),
+        ground: new Uint8Array(GROUND_SIDE * GROUND_SIDE).fill(200),
+        fingerprint: "cd".repeat(32),
+      };
     },
   };
 
@@ -164,6 +168,7 @@ test("a body's bake waits for a scene's bake under way: one GPU, whichever Baker
 
         return {
           map: new Uint8Array(BAKE_SIDE * BAKE_SIDE).fill(200),
+          ground: new Uint8Array(GROUND_SIDE * GROUND_SIDE).fill(200),
           fingerprint: "cd".repeat(32),
         };
       },

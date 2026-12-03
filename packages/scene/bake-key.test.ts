@@ -10,10 +10,10 @@ const { instance } = await WebAssembly.instantiate(
 );
 
 /** The key `crates/scene/src/tests/bake_key.rs` pins for this rectangle: 4 m by 3 m, walls 2.5 m. */
-const RECTANGLE_KEY = "ab1ba1ce81e6167de58ec0b0881995be9fee2b1da6940963d12ae5cf01ade71d";
+const RECTANGLE_KEY = "8ebe40f907703685e4d615ef42c2cd138c62aedf10be6eb94dff673b07db0901";
 
 /** The key the crate pins for that rectangle with `WALL` shown around it. */
-const NEIGHBOURED_KEY = "f898b518b967eef6ae9f5f0701c53824656b4d5ef2a5afb6c0da550811f2a09e";
+const NEIGHBOURED_KEY = "75a1cf43025b34c2ccd3cfd244c6477b947150f1b0f80816ab717ba904f88c06";
 
 const WALL: Neighbour = {
   id: "DEHE0001",
@@ -107,7 +107,7 @@ function recomputed(read: Reading): string {
   const hash = createHash("sha256");
   const meshes = [...read.meshes.entries()].filter(isOutside(read));
 
-  hash.update("sunreye-occlusion-bake/2");
+  hash.update("sunreye-occlusion-bake/3");
   hash.update(number(meshes.length, 8));
 
   for (const [id, mesh] of meshes) {

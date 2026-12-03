@@ -266,8 +266,12 @@ async fn opting_out_leaves_the_occlusion_bakes() {
     let (core, admin) = plant(dir.path()).await;
     let key = super::bakes::STRAY;
     core.opt_in(&admin, &place()).await;
-    core.upload_bake(&admin, key, super::bakes::png(1024, 0))
-        .await;
+    core.upload_bake(
+        &admin,
+        key,
+        super::bakes::png(super::bakes::SCENE_WIDTH, super::bakes::SCENE_HEIGHT, 0),
+    )
+    .await;
 
     core.ask(&admin, delete("/api/v1/site")).await;
 

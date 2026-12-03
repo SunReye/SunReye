@@ -10,17 +10,20 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   GLSL3,
+  HalfFloatType,
   type Matrix4,
   Mesh,
+  NearestFilter,
   OneFactor,
   PlaneGeometry,
   Scene,
   ShaderMaterial,
   Vector2,
   type WebGLRenderer,
-  type WebGLRenderTarget,
+  WebGLRenderTarget,
 } from "three";
 import { MeshBVH, MeshBVHUniformStruct, SAH } from "three-mesh-bvh";
+import { gpuIdle } from "./prepare.ts";
 import {
   RESOLVE_FRAGMENT,
   RESOLVE_VERTEX,
@@ -34,7 +37,7 @@ export interface Surface {
   readonly place: Matrix4;
 }
 
-export interface Tracer {
+interface Tracer {
   /** Draws pass `at` of `passes` into the bound target, adding to what is there. */
   pass(renderer: WebGLRenderer, at: number): void;
   dispose(): void;
@@ -42,13 +45,101 @@ export interface Tracer {
 
 const camera = new Camera();
 
-/** Traces `rays` a texel over `passes` passes against `triangles` (corners in the world). */
-export function tracer(
+/** Builds the SAH BVH of `triangles` (corners in the world) for ray-tracing passes to share. */
+export function bvhOf(triangles: Float32Array): MeshBVHUniformStruct {
+  const soup = new BufferGeometry().setAttribute(
+    "position",
+    new Float32BufferAttribute(triangles, 3),
+  );
+
+  soup.setIndex(Array.from({ length: triangles.length / 3 }, (_, i) => i));
+
+  const bvh = new MeshBVHUniformStruct();
+
+  bvh.updateFrom(new MeshBVH(soup, { strategy: SAH }));
+  soup.dispose();
+
+  return bvh;
+}
+
+/** Traces `surfaces` into one `side`² map against `bvh`, `rays` over `passes`, awaiting GPU idle
+ * between passes so the page keeps drawing its frames. */
+export async function traceMap(
+  renderer: WebGLRenderer,
   surfaces: readonly Surface[],
-  triangles: Float32Array,
-  { rays, passes, side }: { rays: number; passes: number; side: number },
+  bvh: MeshBVHUniformStruct,
+  { rays, passes, side }: { readonly rays: number; readonly passes: number; readonly side: number },
+): Promise<Uint8Array> {
+  if (surfaces.length === 0) return new Uint8Array(side * side).fill(255);
+
+  const trace = tracer(surfaces, bvh, { rays, passes, side });
+
+  const summed = new WebGLRenderTarget(side, side, {
+    type: HalfFloatType,
+    minFilter: NearestFilter,
+    magFilter: NearestFilter,
+    depthBuffer: false,
+  });
+
+  const resolved = new WebGLRenderTarget(side, side, { depthBuffer: false });
+
+  try {
+    clearSums(renderer, summed);
+
+    for (let pass = 0; pass < passes; pass++) {
+      into(renderer, summed, () => {
+        trace.pass(renderer, pass);
+      });
+      // oxlint-disable-next-line no-await-in-loop -- one pass at a time, the page's frames between.
+      await gpuIdle(renderer);
+
+      if (renderer.getContext().isContextLost())
+        throw new Error("The GPU was lost during the occlusion bake.");
+    }
+
+    into(renderer, resolved, () => {
+      resolve(renderer, summed);
+    });
+
+    return await read(renderer, resolved, side);
+  } finally {
+    trace.dispose();
+    summed.dispose();
+    resolved.dispose();
+  }
+}
+
+function clearSums(renderer: WebGLRenderer, summed: WebGLRenderTarget): void {
+  into(renderer, summed, () => {
+    const gl = renderer.getContext();
+
+    // A GPU that cannot draw into half floats would leave every texel open, a map that looks baked.
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new Error("This GPU cannot draw the occlusion bake's sums.");
+
+    renderer.clear();
+  });
+}
+
+/** The resolved map's red channel, read back without blocking the page. */
+async function read(
+  renderer: WebGLRenderer,
+  resolved: WebGLRenderTarget,
+  side: number,
+): Promise<Uint8Array> {
+  const rgba = new Uint8Array(side * side * 4);
+
+  await renderer.readRenderTargetPixelsAsync(resolved, 0, 0, side, side, rgba);
+
+  return Uint8Array.from({ length: side * side }, (_, i) => rgba[i * 4] ?? 0);
+}
+
+/** Traces `rays` a texel over `passes` passes against `bvh` (owned and freed by the caller). */
+function tracer(
+  surfaces: readonly Surface[],
+  bvh: MeshBVHUniformStruct,
+  { rays, passes, side }: { readonly rays: number; readonly passes: number; readonly side: number },
 ): Tracer {
-  const bvh = bvhOf(triangles);
   const pass = { value: 0 };
   const jitter = { value: new Vector2() };
 
@@ -78,27 +169,10 @@ export function tracer(
     },
     dispose() {
       material.dispose();
-      bvh.dispose();
 
       for (const mesh of drawn) mesh.geometry.dispose();
     },
   };
-}
-
-function bvhOf(triangles: Float32Array): MeshBVHUniformStruct {
-  const soup = new BufferGeometry().setAttribute(
-    "position",
-    new Float32BufferAttribute(triangles, 3),
-  );
-
-  soup.setIndex(Array.from({ length: triangles.length / 3 }, (_, i) => i));
-
-  const bvh = new MeshBVHUniformStruct();
-
-  bvh.updateFrom(new MeshBVH(soup, { strategy: SAH }));
-  soup.dispose();
-
-  return bvh;
 }
 
 /** `surface` drawn with `material`, its geometry a copy with normals, which the trace turns its
@@ -119,7 +193,7 @@ function drawnAt({ geometry, place }: Surface, material: ShaderMaterial): Mesh {
 }
 
 /** Resolves the passes' sum in `summed` into the bound target. */
-export function resolve(renderer: WebGLRenderer, summed: WebGLRenderTarget): void {
+function resolve(renderer: WebGLRenderer, summed: WebGLRenderTarget): void {
   const geometry = new PlaneGeometry(2, 2);
 
   const material = new ShaderMaterial({
@@ -140,7 +214,7 @@ export function resolve(renderer: WebGLRenderer, summed: WebGLRenderTarget): voi
 }
 
 /** Runs `draw` into `target` with the bake's state, and puts the renderer's own back after. */
-export function into(renderer: WebGLRenderer, target: WebGLRenderTarget, draw: () => void): void {
+function into(renderer: WebGLRenderer, target: WebGLRenderTarget, draw: () => void): void {
   const before = {
     target: renderer.getRenderTarget(),
     autoClear: renderer.autoClear,

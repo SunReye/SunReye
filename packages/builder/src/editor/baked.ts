@@ -1,11 +1,12 @@
-// The occlusion bake over a model (ADR 35 Occlusion bake): what a bake covers, laid out alike by
-// the browser that bakes and by every view, and a stored bake drawn by a view over its model.
+// The occlusion bake over a model (ADR 35 Occlusion bake, #1051): what a bake covers, laid out
+// alike by the browser that bakes and by every view, and a stored bake drawn by a view over its
+// model (2048² buildings map and 512² ground map).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's meshes, materials and scene. */
 import { type DataTexture, InstancedMesh, type Material, Mesh, Raycaster, Vector3 } from "three";
 import { aoMapped, aoTexture } from "../scene/ao-map.ts";
 import { decoded, fingerprint } from "../scene/bake-file.ts";
 import { groundBake } from "../scene/ground-bake.ts";
-import { atlas, freed, BAKE_SIDE, type Meshes } from "../scene/occlusion-bake.ts";
+import { atlas, freed, BAKE_SIDE, GROUND_SIDE, type Meshes } from "../scene/occlusion-bake.ts";
 import { openness } from "../scene/openness.ts";
 import type { Model } from "./model.ts";
 import type { Baking } from "./parking.ts";
@@ -27,7 +28,9 @@ const materialsOf = ({ material }: Mesh): Material[] =>
 
 interface Shown {
   readonly texture: DataTexture;
+  readonly groundTexture: DataTexture;
   readonly map: Uint8Array;
+  readonly groundMap: Uint8Array;
   readonly materials: ReadonlySet<Material>;
   readonly decals: readonly Mesh[];
   /** What a car stands on: the receivers, and the ground under them. */
@@ -51,13 +54,13 @@ export class ShownBake {
     this.#on = renderer.baking();
   }
 
-  /** Draws the bake `png` holds over the model as it stands: its surfaces take it as their
-   * ambient occlusion through the atlas laid now, the ground under it through the ground's.
-   * False, drawing nothing, where `png` is no bake or one of another atlas. */
+  /** Draws the bake `png` holds over the model as it stands: its surfaces take the buildings' map
+   * as their ambient occlusion through the atlas laid now, the ground under it its own map. False,
+   * drawing nothing, where `png` is no bake or one of another atlas. */
   async show(png: ArrayBuffer): Promise<boolean> {
     const stored = await decoded(png);
 
-    if (stored === undefined || this.#stopped) return false;
+    if (stored?.ground === undefined || this.#stopped) return false;
 
     const meshes = covered(this.#on.model);
     const laid = atlas(meshes);
@@ -72,6 +75,7 @@ export class ShownBake {
     this.drop();
 
     const texture = aoTexture(stored.map, BAKE_SIDE);
+    const groundTexture = aoTexture(stored.ground, GROUND_SIDE);
     const materials = new Set<Material>();
 
     for (const [i, solid] of meshes.receivers.entries()) {
@@ -83,12 +87,14 @@ export class ShownBake {
 
     aoMapped(materials, texture);
 
-    const decals = groundBake(laid.ground, texture);
+    const decals = groundBake(laid.ground, groundTexture);
 
     this.#on.studio.scene.add(...decals);
     this.#shown = {
       texture,
+      groundTexture,
       map: stored.map,
+      groundMap: stored.ground,
       materials,
       decals,
       receivers: meshes.receivers,
@@ -112,7 +118,11 @@ export class ShownBake {
       false,
     );
 
-    return hit?.uv1 === undefined ? 1 : openness(shown.map, BAKE_SIDE, hit.uv1);
+    if (hit?.uv1 === undefined) return 1;
+
+    return hit.object === shown.ground
+      ? openness(shown.groundMap, GROUND_SIDE, hit.uv1)
+      : openness(shown.map, BAKE_SIDE, hit.uv1);
   }
 
   /** Takes the bake away for good: one still being read is not drawn. */
@@ -131,6 +141,7 @@ export class ShownBake {
     this.#on.shown();
     aoMapped(shown.materials, null);
     shown.texture.dispose();
+    shown.groundTexture.dispose();
     shown.ground.geometry.dispose();
 
     for (const decal of shown.decals) {
