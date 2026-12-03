@@ -453,6 +453,7 @@
   "editor_string_tilt": "Neigung",
   "editor_string_azimuth": "Ausrichtung",
   "editor_string_loss": "Verluste",
+  "editor_next_step": "Nächster Schritt",
   "editor_string_cold": "Leerlauf bei −10 °C",
   "editor_string_cold_of": "{volts} V von {limit} V",
   "editor_string_order": "Module in Reihenfolge",

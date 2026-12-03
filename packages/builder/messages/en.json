@@ -453,6 +453,7 @@
   "editor_string_tilt": "Tilt",
   "editor_string_azimuth": "Azimuth",
   "editor_string_loss": "Losses",
+  "editor_next_step": "Next step",
   "editor_string_cold": "Open circuit at −10 °C",
   "editor_string_cold_of": "{volts} V of {limit} V",
   "editor_string_order": "Modules in order",

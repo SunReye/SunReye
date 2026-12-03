@@ -10,6 +10,7 @@ import type { Offers } from "./offers.ts";
 import type { Inspected } from "./picking.ts";
 import type { Saving, Unkept } from "./session.ts";
 import { facesOf, type FaceCount } from "./face-counts.ts";
+import { nextOf, type NextStep } from "./next-step.ts";
 
 export type { FaceCount };
 
@@ -58,6 +59,8 @@ export interface Shell extends Saving {
   /** The roof faces of the modules a refused Save named, each with how many. */
   readonly misplaced?: readonly FaceCount[];
   readonly devices: DevicesShown;
+  /** What the one roof face selected offers next, in a chip over the canvas (#1027). */
+  readonly next?: NextStep;
 }
 
 /** The roof the one roof face `inspected` keeps free; none for anything else. */
@@ -187,6 +190,7 @@ export function presentOf(
 ): Partial<Shell> {
   const kept = keptOf(engine, inspected);
   const restring = restringOf(engine, inspected, elements);
+  const next = nextOf(engine, { inspected, elements }, fill, level);
 
   return {
     ...(fill !== undefined && { fill }),
@@ -195,6 +199,7 @@ export function presentOf(
     ...(measured !== undefined && { measured }),
     ...(kept !== undefined && { keptFree: kept }),
     ...(level !== undefined && { level }),
+    ...(next !== undefined && { next }),
   };
 }
 
