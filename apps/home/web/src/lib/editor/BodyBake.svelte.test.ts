@@ -3,6 +3,8 @@
 // and a browser that draws in software bakes none.
 import { expect, test } from "vitest";
 import { bakeBody } from "../../../../../../packages/builder/src/editor/body-bake.ts";
+import { DEFAULT_BODY } from "../../../../../../packages/builder/src/editor/default-car.ts";
+import { uploadBody } from "../../../../../../packages/builder/src/editor/garage.ts";
 import { layCar } from "../../../../../../packages/builder/src/editor/car-bake.ts";
 import { parsed } from "../../../../../../packages/builder/src/editor/bodies.ts";
 import carUrl from "../../../../../../packages/builder/src/editor/car.glb?url";
@@ -67,4 +69,27 @@ test("a body whose bake the core holds is not baked again, and bytes that are no
   await bakeBody(new Blob([new Uint8Array([0x67, 0x6c])]), BODY, broken);
 
   expect([held.stored, broken.stored]).toEqual([[], []]);
+});
+
+test("the shipped body uploaded as it is bakes nothing: its bake ships with it", async () => {
+  const core = bakes();
+
+  await uploadBody(
+    {
+      loadpoints: [],
+      upload: () => Promise.resolve({ body: DEFAULT_BODY }),
+      bakes: core,
+    },
+    await (await fetch(carUrl)).blob(),
+  );
+  // Every task the upload queued has run.
+  await new Promise((queued) => {
+    const { port1, port2 } = new MessageChannel();
+
+    port1.addEventListener("message", queued, { once: true });
+    port1.start();
+    port2.postMessage(null);
+  });
+
+  expect(core.asked).toEqual([]);
 });

@@ -87,3 +87,16 @@ test("the default sedan's shipped bake is of the atlas a view lays for it", asyn
 
   expect(stored?.fingerprint).toBe(await fingerprint(layCar(car)));
 });
+
+test("baked again, the default sedan's bake is the same file byte for byte", async () => {
+  const car = await loadCar(carUrl);
+
+  const [first, again] = [
+    await bakeCar(opened().renderer, car),
+    await bakeCar(opened().renderer, car),
+  ];
+
+  expect(await encoded(again.map, again.fingerprint)).toEqual(
+    await encoded(first.map, first.fingerprint),
+  );
+});

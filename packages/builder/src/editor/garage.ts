@@ -4,6 +4,7 @@
 import { createContext } from "svelte";
 import type { Bakes } from "./baker.ts";
 import { bakeBody } from "./body-bake.ts";
+import { DEFAULT_BODY } from "./default-car.ts";
 
 /** One of the plant's EVCC loadpoint devices: the core's device id and its name. */
 export interface Loadpoint {
@@ -27,7 +28,9 @@ export interface Garage {
 export async function uploadBody(garage: Garage, glb: Blob): ReturnType<Garage["upload"]> {
   const answer = await garage.upload(glb);
 
-  if ("body" in answer && garage.bakes !== undefined) void bakeBody(glb, answer.body, garage.bakes);
+  // The shipped body's bake ships with it.
+  if ("body" in answer && answer.body !== DEFAULT_BODY && garage.bakes !== undefined)
+    void bakeBody(glb, answer.body, garage.bakes);
 
   return answer;
 }
