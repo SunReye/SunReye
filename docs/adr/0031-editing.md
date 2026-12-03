@@ -363,7 +363,7 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
   - *Submenus* go one deep: beside their row for a mouse, and on touch in the menu's place under "Zurück".
   - *A verb a kind never takes is left out.* One the situation blocks stays, greyed, with its reason: Resize on several objects, Delete on the grid object. This replaces the listed `wrong_kind`.
   - *Properties* is offered only where the inspector is a bottom sheet (ADR 35), where it pulls the sheet up.
-  - *Empty ground,* on every level that edits: the ready roofs, what stands on the ground, a device to stand there, the drawing tools and "Ansicht ausrichten". A roof face offers Lay row. An action another level owns changes to that level first.
+  - *Empty ground,* on every level that edits: what stands on the ground, a device to stand there, the drawing tools and "Ansicht ausrichten". A roof face offers Lay row. An action another level owns changes to that level first.
   - *A roof face's menu:* Dachansicht, Fill face, Lay row, auto-stringing, what is added on the roof, and "Alle Module löschen" while it holds any.
   - *A choice* may stand in a submenu, ticked, where the inspector holds the same choice as a select field: a module's string and its optimizer, and eave, gable end or step in Roof from lines.
   - *A mode's own menu* highlights the action Enter takes.

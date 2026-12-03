@@ -42,22 +42,6 @@ test("in Select Linie chosen from the empty ground's menu on Modules goes to Bui
   expect(editor.view.menu).toBeUndefined();
 });
 
-test("in Select a ready roof chosen from the empty ground's menu on Strings goes to Buildings and stands where the ground was clicked", () => {
-  const { editor, calls } = onLevel("strings");
-
-  clickAt(editor, BARE, RIGHT);
-  calls.length = 0;
-  editor.act("roof.pultdach", "menu");
-
-  const [placed] = applied(calls);
-
-  expect(placed).toMatchObject({
-    op: "placeRoof",
-    corner: [expect.closeTo(BARE[0] - 5, 3), expect.closeTo(BARE[2] - 4, 3)],
-  });
-  expect(editor.view).toMatchObject({ level: "buildings", filter: "dach" });
-});
-
 test("in Select a host without levels keeps the ground's menu to what its filter offers", () => {
   const { editor } = bench(twoHouses(), { unlevelled: true });
 

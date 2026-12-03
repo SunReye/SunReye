@@ -107,7 +107,7 @@ test("in Select the plus menus offer a level's own adds, a building's wall adds 
   editor.act("level.buildings");
 
   expect(offered(editor.view)).toContain("rectangle");
-  expect(offered(editor.view)).toContain("roof.satteldach");
+  expect(offered(editor.view)).not.toContain("roof.satteldach");
 
   editor.select(B.building);
 

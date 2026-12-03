@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
-import { keepOpening, plusAdd } from "./canvas.harness.ts";
+import { addOnHouse, keepOpening } from "./canvas.harness.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
@@ -98,7 +98,7 @@ test("Save stands in the peek only while a step is unsaved, its options always, 
   await expect.element(options).toBeVisible();
 
   await userEvent.click(grip());
-  await plusAdd("Walmdach");
+  await addOnHouse("Fenster");
   await userEvent.click(grip());
 
   await expect.element(save).toBeVisible();
@@ -118,7 +118,7 @@ test("on a portrait tablet with a mouse Save is in the peek, undo and redo stay 
   await page.viewport(768, 1024);
   await opened();
   await userEvent.click(grip());
-  await plusAdd("Walmdach");
+  await addOnHouse("Fenster");
   await userEvent.click(grip());
 
   const save = page.getByRole("button", { name: "Speichern", exact: true });

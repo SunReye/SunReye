@@ -1,25 +1,7 @@
-// Ready shapes' test scene (#928): a detached house with a sloped south face, the ready roofs
-// in their lists' order and what an editor applied.
+// Ready dormers' test scene (#928): a detached house with a sloped south face and what an editor
+// applied.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
-import type { ReadyRoof } from "@sunreye/scene";
 import { bench, saved, type Bench } from "./editor.harness.ts";
-
-export const ROOFS: readonly ReadyRoof[] = [
-  "satteldach",
-  "pultdach",
-  "flachdach",
-  "walmdach",
-  "zeltdach",
-  "mansarddach",
-  "mansardwalmdach",
-  "tonnendach",
-  "versetztesPultdach",
-  "sheddach",
-  "schmetterlingsdach",
-  "schleppdach",
-  "flachdachMitAttika",
-  "krueppelwalmdach",
-];
 
 /** The operations applied. */
 export const applied = (calls: Bench["calls"]): unknown[] =>
