@@ -64,6 +64,12 @@ impl CarBodies {
         Self { dir: Arc::new(dir) }
     }
 
+    /// The occlusion bakes (ADR 35), kept beside the bodies.
+    #[must_use]
+    pub fn bakes(&self) -> crate::bakes::OcclusionBakes {
+        crate::bakes::OcclusionBakes::new(Arc::clone(&self.dir))
+    }
+
     /// Uploading is the admin's; reading is a viewer's, who sees the scene.
     pub fn routes() -> OpenApiRouter<crate::api::App> {
         OpenApiRouter::new()
@@ -96,7 +102,7 @@ async fn upload(
     State(bodies): State<CarBodies>,
     request: Body,
 ) -> Result<(StatusCode, Json<Uploaded>), Problem> {
-    let bytes = capped(request).await?;
+    let bytes = capped(request, MAX).await?;
     check(&bytes)?;
     let id = hex(ring::digest::digest(&ring::digest::SHA256, &bytes).as_ref());
     let (dir, path) = (Arc::clone(&bodies.dir), bodies.path(&id));
@@ -133,13 +139,13 @@ async fn body(State(bodies): State<CarBodies>, Path(id): Path<String>) -> Respon
     }
 }
 
-/// The request's bytes, refused once they pass [`MAX`] without reading the rest.
-async fn capped(request: Body) -> Result<Vec<u8>, Problem> {
+/// The request's bytes, refused with `car.size` once they pass `max` without reading the rest.
+pub(crate) async fn capped(request: Body, max: usize) -> Result<Vec<u8>, Problem> {
     let mut stream = request.into_data_stream();
     let mut bytes = Vec::new();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|_| BODY)?;
-        if bytes.len() + chunk.len() > MAX {
+        if bytes.len() + chunk.len() > max {
             return Err(SIZE);
         }
         bytes.extend_from_slice(&chunk);

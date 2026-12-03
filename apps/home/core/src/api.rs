@@ -23,6 +23,7 @@ use utoipa_axum::routes;
 
 use crate::auth::Auth;
 use crate::backup::Backups;
+use crate::bakes::OcclusionBakes;
 use crate::bus::DeviceId;
 use crate::cars::CarBodies;
 use crate::changes::Changes;
@@ -123,6 +124,7 @@ fn template() -> &'static (Router<App>, Bytes) {
             Tariffs::routes(),
             Changes::routes(),
             CarBodies::routes(),
+            OcclusionBakes::routes(),
             Views::routes(),
             PlantLocation::routes(),
             SiteContext::routes(),
@@ -559,6 +561,15 @@ pub enum Code {
     /// or over a roof item or another module (ADR 31).
     #[serde(rename = "layout.module-place")]
     LayoutModulePlace,
+    /// An occlusion bake that is no 8-bit grey PNG of 1024 by 1024 (ADR 35).
+    #[serde(rename = "bake.file")]
+    BakeFile,
+    /// An uploaded occlusion bake past 4 MB.
+    #[serde(rename = "bake.size")]
+    BakeSize,
+    /// There is no occlusion bake under that key.
+    #[serde(rename = "bake.none")]
+    BakeNone,
     /// An uploaded car body past 20 MB.
     #[serde(rename = "car.size")]
     CarSize,

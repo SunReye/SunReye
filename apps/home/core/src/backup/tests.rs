@@ -108,6 +108,37 @@ async fn a_restored_backup_brings_back_raw_history_and_the_car_bodies() {
     assert_eq!(car, b"glb");
 }
 
+/// A scene's occlusion bake and a restore: both come back, with the car body beside them, and a
+/// file in `cars` that is neither stays out of the backup.
+#[tokio::test]
+async fn a_restored_backup_brings_back_the_occlusion_bakes() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = Data::new(&dir.path().join("data"));
+    let storage = data.open().await;
+    data.record(&storage).await;
+    let cars = data.dir.join("cars");
+    std::fs::write(cars.join(format!("{CAR}.scene.png")), b"png").unwrap();
+    std::fs::write(cars.join("stray.png"), b"stray").unwrap();
+    let file = dir.path().join("sunreye.tar");
+
+    write(&storage.database(), &data.dir, &file, false)
+        .await
+        .unwrap();
+    storage.shutdown().await.unwrap();
+    std::fs::remove_dir_all(&data.dir).unwrap();
+    restore(&file, &data.dir).unwrap();
+
+    assert_eq!(
+        std::fs::read(cars.join(format!("{CAR}.scene.png"))).unwrap(),
+        b"png"
+    );
+    assert_eq!(
+        std::fs::read(cars.join(format!("{CAR}.glb"))).unwrap(),
+        b"glb"
+    );
+    assert!(!cars.join("stray.png").exists());
+}
+
 /// Unlock codes: distinctive, so a search of the file finds only a leak.
 const OLD: &str = "52817";
 const CODE: &str = "93061";
