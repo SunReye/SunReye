@@ -10,6 +10,7 @@
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
   import EditorPlus from "./EditorPlus.svelte";
+  import { anchorOf } from "./menu-anchor.ts";
   import { headOf, type Kinded } from "./page-head.ts";
   import { kindPlus, plusOf } from "./plus.ts";
 
@@ -25,8 +26,8 @@
     kinded?: Kinded | undefined;
     onback: () => void;
     onact: (action: Action) => void;
-    /** The "⋯" was pressed: where it stands. */
-    onmenu: (button: DOMRect) => void;
+    /** The "⋯" was pressed: the menu opens at this point of the canvases' frame. */
+    onmenu: (at: [number, number]) => void;
   } = $props();
 
   const head = $derived(headOf(view, kinded));
@@ -45,7 +46,9 @@
       size="icon-sm"
       aria-label={m.editor_more()}
       onclick={(event) => {
-        onmenu(event.currentTarget.getBoundingClientRect());
+        const at = anchorOf(event.currentTarget);
+
+        if (at !== undefined) onmenu(at);
       }}
     >
       <Ellipsis />

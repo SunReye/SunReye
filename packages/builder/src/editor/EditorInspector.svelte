@@ -48,8 +48,8 @@
     onselect: (id: Id) => void;
     /** The pointer is over a row's object, or off it. */
     onhover: (id: Id | undefined) => void;
-    /** The page's "⋯" was pressed: where it stands. */
-    onmenu: (button: DOMRect) => void;
+    /** The page's "⋯" was pressed: the menu opens at this point of the canvases' frame. */
+    onmenu: (at: [number, number]) => void;
   } = $props();
 
   lendErtragNote(() => note);
