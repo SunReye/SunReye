@@ -1,9 +1,10 @@
 <!--
-  The selection in the inspector: its exact numbers and what it carries, and for one module, field
-  or roof face where the filter picks modules, its modules (#958), a module's string (#960) and
-  a module's or a device's optimizer or micro-inverter (#969, #971), and for an equipment object
-  its device and its removal, on a wall or the ground (#980, #981); the grid object's page has
-  neither (#983).
+  The selection in the inspector, in the one order (ADR 35 *The inspector*, #1026): its numbers,
+  then its look or wiring, then what stands on it. For one module, field or roof face where the
+  filter picks modules that is its modules (#958), a module's string and place in it (#960) and a
+  module's or a device's optimizer or micro-inverter (#969, #971); for an equipment object its
+  device, wall and place, read only (#980, #981); the grid object's page has no device (#983). No
+  page carries a verb of its own: the ⋯ does.
 -->
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
@@ -47,7 +48,6 @@
   refused={view.refused}
   {onenter}
 />
-<EditorStands {view} {onact} {ondrill} {onhover} />
 {#if equipment !== undefined}
   {#if device !== undefined}
     <EditorEquipmentPage {device} plant={view.plant} stand={view.stand} />
@@ -67,3 +67,4 @@
     {onact}
   />
 {/if}
+<EditorStands {view} {onact} {ondrill} {onhover} />
