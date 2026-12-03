@@ -71,3 +71,16 @@ test("in Select Automatisch verdrahten chosen from a roof face's menu on Modules
 
   expect(editor.view).toMatchObject({ level: "strings", mode: "wire" });
 });
+
+test("in Lay row chosen with nothing selected, a click on a roof face selects it in its roof view", () => {
+  const { editor } = onLevel("modules");
+
+  key(editor, "p");
+
+  expect(editor.view.cameras["main"]?.kind).toBe("3d");
+
+  clickAt(editor, ON.roof);
+
+  expect(editor.view).toMatchObject({ mode: "layRow", selection: [THE.face] });
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: THE.face });
+});

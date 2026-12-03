@@ -92,12 +92,21 @@ const rowOf = ({ on, side, start, orientation }: Held, end: Place): Operation =>
   ...(orientation !== undefined && { orientation }),
 });
 
-/** A left press: a row begun on the face or railing side selected; on another face, or a module
- * on it, that face selected in its roof view (ADR 31: Lay row works in the roof view); else
- * what it strikes selected. The row held; none where none began. */
+/** A left press: a row begun on the face or railing side selected; with none selected, or on
+ * another face, a face struck, or a module on it, selected in its roof view (ADR 31: Lay row works
+ * in the roof view); else what it strikes selected. The row held; none where none began. */
 function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
   const target = targetOf(desk);
   const hit = hitOf(ray, desk);
+
+  const face =
+    target === undefined && hit !== undefined ? faceUnder(desk.reads, hit.id) : undefined;
+
+  if (face !== undefined) {
+    desk.face(face);
+
+    return undefined;
+  }
 
   if (target === undefined || hit === undefined || strays(hit, target, desk)) {
     desk.click(ray, false);
