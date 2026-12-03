@@ -11,6 +11,7 @@
   import { m } from "../paraglide/messages.js";
   import { shownNumber } from "./numbers.ts";
   import type { Field, FieldName, Values } from "./mode.ts";
+  import { startsValue } from "./value-keys.ts";
 
   let {
     values,
@@ -55,17 +56,9 @@
 
   /** A digit typed outside any field starts the first one with it. */
   function started(event: KeyboardEvent) {
-    const { target, ctrlKey, metaKey, altKey } = event;
-
-    const elsewhere =
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement ||
-      (target instanceof HTMLElement && target.isContentEditable);
-
     const first = box?.querySelector("input");
-    const digit = /^[\d,.-]$/u.test(event.key);
 
-    if (!digit || ctrlKey || metaKey || altKey || elsewhere || !first) return;
+    if (!startsValue(event) || !first) return;
 
     event.preventDefault();
     held = values;
