@@ -7,7 +7,7 @@ import type { Pixel } from "./camera.ts";
 import type { Item } from "./menu.ts";
 import { outerOf, type Drawn } from "./outer.ts";
 import { levelOf, penned } from "./pen.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
+import { type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
 /** A roof's eaves and its pitch as it is made: Resize pulls it from there. */
 const EAVE_HEIGHT = 3;
@@ -114,7 +114,7 @@ class RoofFromLines implements ChosenMode {
   /** The line a right click was on, for the menu's step. */
   #pointed: Id | undefined;
   #held: number | undefined;
-  #shown: Shown = NOTHING;
+  #shown: Shown = { waits: "outline" };
 
   get shown(): Shown {
     return this.#shown;
@@ -244,8 +244,9 @@ class RoofFromLines implements ChosenMode {
 
     this.#shown =
       picked === undefined
-        ? NOTHING
+        ? { waits: "outline" }
         : {
+            waits: "marking",
             traced: {
               lines: picked.lines,
               eaves: eavesOf(picked),

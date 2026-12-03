@@ -80,11 +80,11 @@ function objectOf(grounding: Grounding): readonly [AddedObject, (typeof GROUND)[
 /** What lies flat on the ground: a right click on it strikes the ground spot too. */
 export const FLAT = new Set<string>(["groundSurface", "carPlace"]);
 
-/** The drawing tools the ground's menu starts. */
+/** The drawing tools the ground's menu starts, in its Zeichnen submenu: Gebäude zeichnen, Freies
+ * Dach zeichnen (Line, which offers Roof from lines in its own menu) and Zaun. */
 export const DRAWING_ACTIONS = [
-  "line",
   "rectangle",
-  "roofFromLines",
+  "line",
   "fence",
 ] as const satisfies readonly DrawingMode[];
 

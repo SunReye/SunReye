@@ -368,6 +368,7 @@
       {sun}
       horizon={run?.horizon}
       sheeted={layout.sheeted}
+      traceable={under.underlay !== undefined}
       {open}
       onopen={(next) => {
         open = next;

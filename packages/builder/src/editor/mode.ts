@@ -93,8 +93,10 @@ export interface Shown {
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
 }
 
-/** What Gebäude zeichnen's next click sets: its first corner, the wall's end, the depth. */
-export type Waits = "corner" | "wall" | "depth";
+/** What a drawing tool waits for, said in the status line. Gebäude zeichnen's next click sets its
+ * first corner, the wall's end or the depth; Line's and Fence's a chain's first point or the next
+ * one; Roof from lines waits for an outline to pick, then for lines of it to mark. */
+export type Waits = "corner" | "wall" | "depth" | "point" | "onward" | "outline" | "marking";
 
 /** What a Wire drag's chip says: how many the string or circuit would hold, a string's cold
  * open-circuit voltage against its inverter's maximum where that is known, a circuit's most; and
