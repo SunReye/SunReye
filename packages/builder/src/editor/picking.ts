@@ -80,7 +80,10 @@ export function outlinedIn(reading: Reading | undefined, ids: readonly Id[]): re
   if (reading === undefined) return [];
 
   const modules = [...reading.derived].flatMap(([id, value]) =>
-    value.kind === "module" && (ids.includes(id) || ids.includes(value.field)) ? [id] : [],
+    value.kind === "module" &&
+    (ids.includes(id) || ids.includes(value.field) || ids.includes(value.string ?? -1))
+      ? [id]
+      : [],
   );
 
   return [...reading.meshes.keys(), ...modules].toSorted((a, b) => a - b);
@@ -161,7 +164,8 @@ function related(value: Derived): readonly Id[] {
       ...value.modules,
     ];
 
-  if (value.kind === "optimizer") return [value.type, ...value.modules];
+  if (value.kind === "optimizer" || value.kind === "string")
+    return [...("type" in value ? [value.type] : []), ...value.modules];
 
   return value.kind === "acCircuit" ? value.microInverters : [];
 }

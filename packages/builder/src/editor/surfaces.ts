@@ -180,7 +180,7 @@ export class Surfaces {
 
     if (isOffered(surfaced)) this.adding.act(surfaced, menu);
     // Back: from the selection to its level's list, where it ends.
-    else if (surfaced === "back") this.#reach.picks.take([]);
+    else if (surfaced === "back") this.listing.back();
     else if (surfaced === "properties") this.#reach.picks.inspect();
     else if (surfaced === "save") this.session.save(this.#reach.picks);
     else if (surfaced === "decline") this.session.decline();

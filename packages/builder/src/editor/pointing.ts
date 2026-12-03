@@ -113,8 +113,14 @@ export class Pointing {
 
     time.stop();
 
-    if (surfaces.listing.stringing.pick(id)) wire();
-    else surfaces.listing.select(id);
+    const { stringing } = surfaces.listing;
+
+    const wiring = stringing.pick(id);
+
+    // A string picked is selected too: its page opens and its modules light (#1027).
+    if (!wiring || stringing.picked === id) surfaces.listing.select(id);
+
+    if (wiring) wire();
   }
 
   /** The selection's menu at `at`: what a right click on it offers but where it needs a spot. */

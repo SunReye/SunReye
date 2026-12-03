@@ -60,6 +60,11 @@ export class Stringing {
     return true;
   }
 
+  /** Lets the string or AC circuit picked go: Back from its page. */
+  release(): void {
+    this.#picked = undefined;
+  }
+
   /** The Strings level: on it, and wherever the filter offers Wire, which draws it. */
   shown(level: Level | undefined): Wiring | undefined {
     if (level !== "strings" && !this.#picks.filter.modes.includes("wire")) return undefined;
