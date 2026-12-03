@@ -262,6 +262,10 @@ export class Renderer {
 
   #ask(): void {
     this.#stage.rest();
+
+    // The weather loop draws every frame while it runs, a change with it.
+    if (this.#stage.looping) return;
+
     this.#asked ??= requestAnimationFrame((now) => {
       this.#asked = undefined;
 
