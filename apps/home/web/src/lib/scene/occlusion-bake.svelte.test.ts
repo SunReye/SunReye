@@ -14,7 +14,7 @@ import { look } from "./probe.harness.ts";
 import {
   atlas,
   bake,
-  SIDE,
+  BAKE_SIDE,
   type Atlas,
 } from "../../../../../../packages/builder/src/scene/occlusion-bake.ts";
 import type { Level } from "../../../../../../packages/builder/src/scene/quality.ts";
@@ -58,14 +58,17 @@ function ground(laid: Atlas, pixels: Uint8Array, x: number, z: number): number {
 
   if (hit?.uv1 === undefined) throw new Error(`The ground does not reach (${x}, ${z}).`);
 
-  return pixels[Math.floor(hit.uv1.y * SIDE) * SIDE + Math.floor(hit.uv1.x * SIDE)] ?? Number.NaN;
+  return (
+    pixels[Math.floor(hit.uv1.y * BAKE_SIDE) * BAKE_SIDE + Math.floor(hit.uv1.x * BAKE_SIDE)] ??
+    Number.NaN
+  );
 }
 
 test("a wall standing on the floor darkens the floor at its foot, and the open floor sees the whole sky", async () => {
   const laid = atlas({ receivers: [wall()], occluders: [] });
   const pixels = await bake(opened("medium").renderer, laid);
 
-  expect(pixels).toHaveLength(SIDE * SIDE);
+  expect(pixels).toHaveLength(BAKE_SIDE * BAKE_SIDE);
   // 0.1 m out from the wall's face, halfway along it.
   expect(ground(laid, pixels, 0, 0.25)).toBeLessThan(170);
   // More than the bake's reach of 3 m from any part of the wall.
