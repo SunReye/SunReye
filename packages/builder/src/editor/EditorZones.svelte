@@ -66,6 +66,10 @@
     editing()?.act(action, "next");
   };
 
+  const onenter: Above["onenter"] = (entry) => {
+    editing()?.enter(entry);
+  };
+
   const onweather: ComponentProps<typeof EditorBarZone>["onweather"] = (asked) => {
     editing()?.weather(asked);
   };
@@ -86,7 +90,7 @@
   style:bottom="{layout.sheeted ? PEEK + 12 : 12}px"
 >
   <div class="zones grid gap-2">
-    <div class="above"><EditorZoneAbove {view} {onact} {ontime} {onnext} /></div>
+    <div class="above"><EditorZoneAbove {view} {onact} {ontime} {onnext} {onenter} /></div>
     <div class="status flex min-w-0 flex-col items-start gap-1">
       <div class="pointer-events-auto max-w-full">
         <EditorStatus {view} />
