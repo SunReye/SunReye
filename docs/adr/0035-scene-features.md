@@ -1,6 +1,6 @@
 # 35. Scene features
 
-Status: accepted (2026-11-26), moved from ADR 20 (accepted 2026-11-09, amended 2026-11-10 to 2026-11-25), amended (2026-11-27 to 2026-11-29)
+Status: accepted (2026-11-26), moved from ADR 20 (accepted 2026-11-09, amended 2026-11-10 to 2026-11-25), amended (2026-11-27 to 2026-12-03)
 
 ## Context
 
@@ -213,7 +213,7 @@ Energy flow shows as tint and label arrows. **(amended 2026-11-30, owner)** And 
 - **What may overlap what.** Of roof items only two roof chimneys may overlap; any other pair is refused (`overlapping_roof_item`) and names what is in the way, on add alone, on a move or a size the item first. Boxes that only touch do not overlap. It is judged where an item is read as well: an edit that leaves two overlapping flags both "needs a new place", and none is refused for it.
 - **Look:** a window is four clay bars 5 cm wide, 3 cm proud of the roof, round glass 1.5 cm proud; existing PV is one dark field, a `module` finish with no cells, 2 cm proud. A ray strikes either before the roof under it. Neither shades.
 - **Editing:** a window is added, moved, turned, sized and copied as a roof chimney is: its width keeps its left side, its length (`resize` handle `length`) its lower side, a drag never leaves it under 10 cm and keeps the last place that holds, at its face's edge or at what it may not overlap, sliding along it. A roof chimney takes no length, a window no depth or height (`wrong_kind`). Existing PV is held, checked, drawn, read and deleted: `move`, `rotate`, `resize` and `duplicate` of it are `wrong_kind`, and a ray strikes it as `existingPv`, not `roofItem`.
-- **In the builder** a face's menu and the add list offer a roof window beside a chimney, in Module; it is picked as a roof item with handles for its width and length in Resize, typed sizes and a list row, "Dachflächenfenster". Existing PV is picked as its own kind, listed as "Vorhandene PV", read and deleted; no handle stands on it in any mode and neither the menu nor the keys move, turn, size or copy it.
+- **In the builder** a face's menu and the add list offer a roof window beside a chimney, in Module; **(amended 2026-12-03, #1041:** the window belongs to its building: it is picked, selected and listed on Buildings, under its openings beside "Fenster und Türen", and on Modules it is drawn as what the modules lie around and is not picked**)** it has handles for its width and length in Resize, typed sizes and a list row, "Dachflächenfenster". Existing PV is picked as its own kind, listed as "Vorhandene PV", read and deleted; no handle stands on it in any mode and neither the menu nor the keys move, turn, size or copy it.
 - **Waiting:** the modules a window covers go with #910; that neither shades holds as the engine feeds no shading yet (#911).
 
 **(amended 2026-11-29, #947)** Balconies as built:

@@ -262,6 +262,7 @@
   "editor_kind_roofs": "Dachflächen",
   "editor_kind_dormers": "Gauben",
   "editor_kind_openings": "Fenster und Türen",
+  "editor_kind_roof_windows": "Dachflächenfenster",
   "editor_kind_balconies": "Balkone",
   "editor_openings_on_walls": "{count} an {walls} Wänden",
   "editor_wall_south": "Südwand · {length} m",

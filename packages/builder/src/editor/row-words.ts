@@ -170,5 +170,6 @@ export const COUNTED_WORDS = {
   face: m.editor_kind_roofs,
   dormer: m.editor_kind_dormers,
   opening: m.editor_kind_openings,
+  roofWindow: m.editor_kind_roof_windows,
   balcony: m.editor_kind_balconies,
 } satisfies Record<Counted, () => string>;

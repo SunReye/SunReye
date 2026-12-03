@@ -72,8 +72,8 @@ export interface Row {
 /** What each level lists under each building, kind by kind: none lists nothing, not even its
  * buildings. Surroundings lists no building, only what stands on the ground. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
-  buildings: ["part", "face", "opening", "balcony"],
-  modules: ["face", ...ROOF_KIND_LIST, "moduleField"],
+  buildings: ["part", "face", "opening", "balcony", "roofWindow"],
+  modules: ["face", ...ROOF_KIND_LIST.filter((kind) => kind !== "roofWindow"), "moduleField"],
   surroundings: [],
   equipment: [],
   ertrag: [],
