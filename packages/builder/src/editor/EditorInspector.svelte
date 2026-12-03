@@ -107,23 +107,21 @@
     seen.set(key, current);
   });
 
-  /** What Back last left: its rows stay marked in the list (ADR 35 *The inspector*) until another
-   * selection or level. A mark, not a selection: nothing is outlined or edited by it. */
-  let came = $state.raw<{ readonly ids: readonly Id[]; readonly level: View["level"] }>();
+  const NONE: readonly Id[] = [];
 
-  /** `came` while it holds: no other object is selected, and the level is the one Back left. A row
-   * clicked lets it go for good, as the canvas's pick of another object does only while it lasts. */
-  const held = $derived(
-    came !== undefined &&
-      view.level === came.level &&
-      (view.selection.length === 0 || view.selection.join() === came.ids.join())
-      ? came
-      : undefined,
-  );
+  const level = $derived(view.level);
 
-  /** The rows marked: the selection's, else what Back came from. */
+  /** What Back last left, on the level in force (ADR 35 *The inspector*): its rows stay marked in
+   * the list until another selection or level. A mark, not a selection: nothing is outlined or
+   * edited by it. A derived over the level, so that entering another level empties it; Back sets it. */
+  let came = $derived({ level, ids: NONE });
+
+  /** The rows marked: the selection's, else what Back came from. Another object selected hides
+   * the mark, and a row clicked lets it go for good. */
   const marked = $derived(
-    view.selection.length === 0 && held !== undefined ? held.ids : view.selection,
+    view.selection.length === 0 || view.selection.join() === came.ids.join()
+      ? came.ids
+      : view.selection,
   );
 
   function back(): void {
@@ -133,12 +131,12 @@
       return;
     }
 
-    came = { ids: view.selection, level: view.level };
+    came = { level, ids: view.selection };
     onact("back");
   }
 
   function select(id: Id): void {
-    came = undefined;
+    came = { level, ids: NONE };
     onselect(id);
   }
 
