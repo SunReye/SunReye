@@ -6,7 +6,7 @@
 import { expect, test } from "bun:test";
 import { groupsOf } from "../../../../../../packages/builder/src/editor/fields.ts";
 import { bench, documentOf } from "./editor.harness.ts";
-import { GABLED, gabled, L_HOUSE, lHouse } from "./shapes.harness.ts";
+import { GABLED, gabled, L_HOUSE, lHouse, twoDormers } from "./shapes.harness.ts";
 
 /** The size rows the selection's page shows. */
 function sizeRows(editor: ReturnType<typeof bench>["editor"]) {
@@ -68,4 +68,13 @@ test("a building whose parts stand at different eave heights shows no Traufhöhe
 
   expect(editor.view.inspected[0]?.id).toBe(L_HOUSE.building);
   expect(sizeRows(editor).map(({ label }) => label)).not.toContain("Traufhöhe");
+});
+
+test("a house with dormers shows the Traufhöhe of what stands on the ground, not typed", () => {
+  const { editor } = building(twoDormers());
+
+  const eaves = sizeRows(editor).find(({ label }) => label === "Traufhöhe");
+
+  expect(eaves?.value).toBeCloseTo(3, 9);
+  expect(eaves?.field).toBeUndefined();
 });

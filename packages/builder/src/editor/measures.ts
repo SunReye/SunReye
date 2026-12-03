@@ -103,10 +103,14 @@ function grounded(engine: Pick<Engine, "read">, id: Id): Measures | undefined {
   return { building: id, measured: { id, east, south } };
 }
 
-/** A building's eave height its parts share, and the first of them; none where they differ. */
-function eavesOf(reading: Reading): { readonly eaves: number; readonly part: Id } | undefined {
+/** A building's eave height its parts off its roof faces share, and the first of them; none where
+ * they differ. A dormer's eaves are on its face. */
+function eavesOf(
+  reading: Reading,
+  onFace: (part: Id) => boolean,
+): { readonly eaves: number; readonly part: Id } | undefined {
   const parts = [...reading.derived].flatMap(([id, value]) =>
-    value.kind === "part" ? [{ part: id, eaves: value.eaveHeight }] : [],
+    value.kind === "part" && !onFace(id) ? [{ part: id, eaves: value.eaveHeight }] : [],
   );
 
   const [first] = parts;
@@ -117,7 +121,11 @@ function eavesOf(reading: Reading): { readonly eaves: number; readonly part: Id 
 }
 
 /** What `stood` measures of `one`: its sides by Resize's handles and its middle. */
-function measuredOn(stood: Stood, one: Picked): Measures | undefined {
+function measuredOn(
+  stood: Stood,
+  one: Picked,
+  onFace: (part: Id) => boolean,
+): Measures | undefined {
   const reading = one.kind === "building" ? stood.all : stood.parts.get(one.id);
   const centre = reading && middleOf(reading);
 
@@ -130,7 +138,7 @@ function measuredOn(stood: Stood, one: Picked): Measures | undefined {
     [...reading.derived.values()].flatMap((v) => (v.kind === "face" ? [v.pitch] : [])),
   );
 
-  const eaves = one.kind === "building" ? eavesOf(reading) : undefined;
+  const eaves = one.kind === "building" ? eavesOf(reading, onFace) : undefined;
 
   return {
     building: stood.building,
@@ -160,7 +168,8 @@ export function footprintOf(
   building: Id,
 ): readonly [number, number] | undefined {
   const stood = stoodOn(engine, building, building);
-  const measured = stood && measuredOn(stood, { id: building, kind: "building" });
+  // Only its sides are wanted: no part is asked whether it stands on a face.
+  const measured = stood && measuredOn(stood, { id: building, kind: "building" }, () => false);
   const { length, width } = measured?.measured ?? {};
 
   return length === undefined || width === undefined ? undefined : [length, width];
@@ -174,7 +183,13 @@ function measuresOf(engine: Pick<Engine, "read">, picks: Picks): Measures | unde
   const building = one && picks.known.buildingOf(one.id);
   const stood = one && building !== undefined ? stoodOn(engine, building, one.id) : undefined;
 
-  return one && stood && measuredOn(stood, one);
+  const onFace = (part: Id): boolean => {
+    const standing = picks.known.elementOf(part)?.standing;
+
+    return standing !== undefined && standing !== "ground" && "face" in standing;
+  };
+
+  return one && stood && measuredOn(stood, one, onFace);
 }
 
 /** A building's eave height typed: Resize's of its first part, which a ready roof's recipe
