@@ -1,7 +1,8 @@
-// The time slider (ADR 35 *Time slider*, #1003): a plant-local day and time that move the sun as
-// pv reckons it, with each string's production for that instant, where the filter in force keeps
-// time and the host knows where the plant stands. A viewer is handed no place, so for one the sun
-// stays put and no clear sky runs. Nothing here changes the scene.
+// The time slider (ADR 35 *Time slider*, *The sun*, #1003, #1021): a plant-local day and time that
+// move the sun as pv reckons it on every level where the host knows where the plant stands; where
+// the filter in force keeps time it is docked and tells each string's production for that instant.
+// A viewer is handed no place, so for one the sun stays put and no clear sky runs. Nothing here
+// changes the scene.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the page's results change in place. */
 import type { Engine, Sun } from "@sunreye/scene";
 import type { Results } from "../results/service.ts";
@@ -19,6 +20,8 @@ import {
 import { instantOf, wallOf, type Wall } from "./zoned.ts";
 
 export type { Production } from "./production.ts";
+
+export { Weathering, type StoredWeather, type WeatherShown } from "./weathering.ts";
 
 export { DAY_PLAY, STILL_STEP, YEAR_STEP, YEAR_TWEEN, type Tier } from "./play.ts";
 
@@ -46,10 +49,12 @@ export interface Moment extends Wall {
 
 /** The slider as the view shows it: while Jahr tweens, its sun between two days'. */
 export type TimeShown = Moment &
-  Told & {
+  Partial<Told> & {
     /** The plant's day now, which *Heute* picks. */
     readonly today: string;
     readonly playing?: Play["kind"];
+    /** The filter in force keeps time: docked above the view bar, it tells production. */
+    readonly docked: boolean;
   };
 
 /** What the time slider is given of the editor. */
@@ -78,7 +83,16 @@ export type TimeAsked = Wall | { readonly play: "day" | "year" } | { readonly st
 const QUARTER = 15;
 
 /** What a shown slider differs by: anything else follows from these. */
-const SHOWN = ["unix", "sun", "source", "strings", "computing", "playing", "today"] as const;
+const SHOWN = [
+  "unix",
+  "sun",
+  "source",
+  "strings",
+  "computing",
+  "playing",
+  "today",
+  "docked",
+] as const;
 
 export class Time {
   readonly #reach: Timing;
@@ -98,24 +112,22 @@ export class Time {
     this.#days = new Days(reach.production, reach.changed);
   }
 
-  /** The slider where the filter in force keeps time and the plant has a place; else none. */
+  /** The slider where the plant has a place, docked where the filter keeps time; else none. */
   get shown(): TimeShown | undefined {
     const { place, picks } = this.#reach;
 
-    if (place === undefined || picks.filter.time !== true) {
-      this.stop();
-
-      return undefined;
-    }
+    if (place === undefined) return undefined;
 
     const moment = this.#momentOf(place);
     const today = wallOf(this.#zone, this.#reach.now()).day;
     const playing = this.#play?.kind;
+    const docked = picks.filter.time === true;
 
     const next: TimeShown = {
       ...moment,
-      ...this.#tell(place, moment, today),
+      ...(docked && this.#tell(place, moment, today)),
       today,
+      docked,
       ...(playing !== undefined && { playing }),
     };
 

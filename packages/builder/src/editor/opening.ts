@@ -8,7 +8,7 @@ import type { PlantDevice } from "./equipment-adding.ts";
 import type { Filter } from "./filter.ts";
 import type { Inverter } from "./strings.ts";
 import type { Levels, Store } from "./surfaces.ts";
-import type { Place, Production, Tier } from "./time.ts";
+import type { Place, Production, StoredWeather, Tier } from "./time.ts";
 import type { Keeping, Look } from "./views.ts";
 
 /** The time, held by the host so that a test holds it. */
@@ -29,6 +29,8 @@ export interface Timed {
   readonly zone?: string;
   /** Each string's stored production on a day, which the time slider shows (ADR 35). */
   readonly production?: Production;
+  /** The stored weather, which the builder shows at the time slider's instant (ADR 23). */
+  readonly weather?: StoredWeather;
   /** Each MPPT input's learned correction as the core stores it: the Strings group shows it
    * beside the input's strings (ADR 17). None where the host reads none. */
   readonly corrections?: readonly StoredCorrection[];

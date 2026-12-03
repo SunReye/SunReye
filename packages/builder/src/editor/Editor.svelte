@@ -295,11 +295,6 @@
     if (taken === true) event.preventDefault();
   }
 
-  /** What the view bar in the zones asks of the first canvas. */
-  function lookFirst(asked: Parameters<Editor["look"]>[0]) {
-    editor?.look(asked);
-  }
-
   /** A key let go; leaving the window lets go of Space too. */
   function released(key: string) {
     editor?.keyUp({ key, modifiers: { shift: false, ctrl: false, alt: false, meta: false } });
@@ -358,10 +353,7 @@
           aerial={under.underlay}
           bind:placing
           onact={act}
-          onlook={lookFirst}
-          ontime={(asked) => {
-            editor?.time(asked);
-          }}
+          editing={() => editor}
         />
       {/if}
     {/if}

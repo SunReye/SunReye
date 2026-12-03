@@ -1,6 +1,6 @@
 <!--
-  What stands above the view bar (ADR 35 *Zones*, #1020), only while there is one: Ertrag's time
-  bar (#1003), or Wire's toolbar and its bar naming the string a drag made (#960, #1023).
+  What stands above the view bar (ADR 35 *Zones*, #1020), only while there is one: Ertrag's docked
+  time bar (#1003, #1021), or Wire's toolbar and its bar naming the string a drag made (#960, #1023).
 -->
 <script lang="ts">
   import type { Action, View } from "./editor.ts";
@@ -21,7 +21,7 @@
 </script>
 
 <div class="flex min-w-0 flex-col items-center gap-2 *:pointer-events-auto">
-  {#if view.time !== undefined}
+  {#if view.time?.docked === true}
     <EditorTime time={view.time} {ontime} />
   {/if}
   <EditorWiring {view} {onact} />
