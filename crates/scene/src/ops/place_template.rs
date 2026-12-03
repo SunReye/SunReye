@@ -100,6 +100,7 @@ impl PlaceTemplate {
             pitch: None,
             turn: self.turn,
             turned_ridge: false,
+            against: None,
         }
     }
 }

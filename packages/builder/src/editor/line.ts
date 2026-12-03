@@ -1,61 +1,18 @@
 // Line (ADR 31 *Drawing*, ADR 35 *Tracing*): a drawing tool. Each click after the first draws a
 // line from the last, one undo step, snapped to what is there; the mode owns its drag. A chain
-// that ends unclosed, by Esc or a click on its last point, takes its drawing out; a chain started
-// takes out the drawings left open before, but the one it starts on (*Outlines left open*).
-import type { Answer, Flat, Id } from "@sunreye/scene";
+// that ends unclosed stays as a drawing: a chain started on its last point goes on with it, and
+// Delete takes it out (ADR 31, amended 2026-12-02).
+import type { Flat } from "@sunreye/scene";
 import type { Pixel, Vec3 } from "./camera.ts";
 import { levelOf, penned, type Level } from "./pen.ts";
+import type { Item } from "./menu.ts";
 import type { Snapped } from "./snap.ts";
-import { NOTHING, type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
+import { type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
 
-/** The chain under way: what it is drawn on, its last point, and the last line it drew. */
+/** The chain under way: what it is drawn on and its last point. */
 interface Chain {
   readonly level: Level;
   readonly from: Flat;
-  readonly edge?: Id;
-}
-
-/** Whether `building` is a drawing whose lines close no loop: a graph of its points and edges
- * with no cycle. A building with a part is no drawing. */
-function open(building: Id, { reads }: Desk): boolean {
-  const read = reads.read([building]);
-
-  if ("refused" in read) return false;
-
-  const root = new Map<Id, Id>();
-
-  const find = (id: Id): Id => {
-    const up = root.get(id) ?? id;
-
-    return up === id ? id : find(up);
-  };
-
-  for (const value of read.derived.values()) {
-    if (value.kind === "part") return false;
-
-    if (value.kind !== "edge") continue;
-
-    const [from, to] = [find(value.from), find(value.to)];
-
-    if (from === to) return false;
-
-    root.set(from, to);
-  }
-
-  return true;
-}
-
-/** Takes out, each as one delete, the drawings left open but `kept`. */
-function tidied(kept: Id | undefined, desk: Desk): void {
-  for (const building of desk.known.buildings())
-    if (building !== kept && open(building, desk))
-      desk.steps.answer({ op: "delete", ids: [building] });
-}
-
-/** A line `answer` drew, where it drew one. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- an answer's meshes are typed arrays.
-function drawnBy({ created, changed }: Answer): Id | undefined {
-  return created.find((id) => changed.derived.get(id)?.kind === "edge");
 }
 
 const same = (a: Flat, b: Flat): boolean => a[0] === b[0] && a[1] === b[1];
@@ -67,11 +24,16 @@ function lineOf({ level, from }: Chain, { place }: Snapped): NonNullable<Shown["
   return { from: [from[0], level.height, from[1]], to };
 }
 
-/** What shows: the line from the chain's last point to the pointer, and the snap that caught. */
+/** What waits: a chain's first point, or its next. */
+const waitsOf = (chain?: Chain): Shown => ({ waits: chain ? "onward" : "point" });
+
+/** What shows: what the chain waits for, the line from its last point to the pointer, and the snap
+ * that caught. */
 function shownOf(chain: Chain | undefined, at: Snapped | undefined, pixel: Pixel): Shown {
-  if (at === undefined || (chain === undefined && at.name === undefined)) return NOTHING;
+  if (at === undefined || (chain === undefined && at.name === undefined)) return waitsOf(chain);
 
   return {
+    ...waitsOf(chain),
     ...(chain && { line: lineOf(chain, at) }),
     ...(at.name && { snap: { at: pixel, name: at.name } }),
   };
@@ -81,7 +43,7 @@ class Line implements ChosenMode {
   #chain: Chain | undefined;
   /** The pointer that went down. */
   #held: number | undefined;
-  #shown: Shown = NOTHING;
+  #shown: Shown = waitsOf();
 
   get shown(): Shown {
     return this.#shown;
@@ -96,9 +58,10 @@ class Line implements ChosenMode {
       const clicked = phase === "up" && this.#held === id;
 
       this.#held = undefined;
-      this.#shown = NOTHING;
 
       if (clicked) this.#clicked(input, desk);
+
+      this.#shown = waitsOf(this.#chain);
     }
   }
 
@@ -123,20 +86,26 @@ class Line implements ChosenMode {
     return penned(ray, level, desk, { off: modifiers.alt, ...(from && { from }) });
   }
 
-  /** Esc ends the chain under way, taking its drawing out where it is left open. */
-  escape(desk: Desk): boolean {
+  /** Esc ends the chain under way. */
+  escape(): boolean {
     const chain = this.#chain;
 
-    this.#ended(desk);
-    this.#shown = NOTHING;
+    this.#chain = undefined;
+    this.#shown = waitsOf();
 
     return chain !== undefined;
+  }
+
+  /** A right click offers the roof of the lines drawn: Roof from lines, which a phone has no key
+   * for. */
+  context(): readonly Item[] {
+    return [{ action: "roofFromLines" }];
   }
 
   /** Another step was taken: the chain is no longer the last one's. */
   forget(): void {
     this.#chain = undefined;
-    this.#shown = NOTHING;
+    this.#shown = waitsOf();
   }
 
   #clicked(input: Pointed, desk: Desk): void {
@@ -146,39 +115,15 @@ class Line implements ChosenMode {
 
     if (at === undefined) return;
 
-    if (chain === undefined) this.#started(at, level, desk);
-    else if (same(at.place, chain.from)) this.#ended(desk);
+    if (chain === undefined) this.#chain = { level, from: at.place };
+    else if (same(at.place, chain.from)) this.#chain = undefined;
     else this.#drawn(chain, at.place, desk);
-  }
-
-  /** A chain's first click: the drawings left open go, but the one it starts on. */
-  #started({ place, point, edge }: Snapped, level: Level, desk: Desk): void {
-    const on = point ?? edge;
-
-    tidied(on === undefined ? undefined : desk.known.buildingOf(on), desk);
-    this.#chain = { level, from: place };
   }
 
   /** A line from the chain's last point to `place`, one step; refused, the chain stays. */
   #drawn(chain: Chain, place: Flat, desk: Desk): void {
-    const answer = desk.steps.answer({ op: "drawLine", points: [chain.from, place] });
-
-    if (answer === undefined) return;
-
-    const edge = drawnBy(answer) ?? chain.edge;
-
-    this.#chain = { ...chain, from: place, ...(edge !== undefined && { edge }) };
-  }
-
-  /** Ends the chain: its drawing goes where it closes no loop. */
-  #ended(desk: Desk): void {
-    const edge = this.#chain?.edge;
-    const building = edge === undefined ? undefined : desk.known.buildingOf(edge);
-
-    this.#chain = undefined;
-
-    if (building !== undefined && open(building, desk))
-      desk.steps.answer({ op: "delete", ids: [building] });
+    if (desk.steps.answer({ op: "drawLine", points: [chain.from, place] }) !== undefined)
+      this.#chain = { ...chain, from: place };
   }
 }
 

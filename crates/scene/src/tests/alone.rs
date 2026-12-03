@@ -50,10 +50,16 @@ fn a_ready_roof_across_another_buildings_walls_is_refused_naming_that_building()
 }
 
 #[test]
-fn a_ready_roof_wall_to_wall_or_corner_to_corner_with_another_building_is_refused() {
-    // Its west wall on the other's east wall; then only its north-west corner on the other's
-    // south-east one.
-    assert_eq!(beside(&flat([10.0, 2.0], 4.0, 4.0)), touching(&[1]));
+fn a_ready_roof_wall_to_wall_asks_where_it_belongs_and_corner_to_corner_is_refused() {
+    // Its west wall on the other's east wall (ADR 30, amended 2026-12-03: `against.rs`); then
+    // only its north-west corner on the other's south-east one.
+    assert_eq!(
+        beside(&flat([10.0, 2.0], 4.0, 4.0)),
+        Some(Refusal {
+            code: Code::AgainstBuilding,
+            ids: vec![Id(1)]
+        })
+    );
     assert_eq!(beside(&flat([10.0, 8.0], 4.0, 4.0)), touching(&[1]));
 }
 

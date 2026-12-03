@@ -141,3 +141,27 @@ test("without the host's say My house is here is not offered over an empty scene
 
   expect(page.getByRole("button", { name: "Hier steht mein Haus" }).query()).toBeNull();
 });
+
+test("an empty scene with an image offers to trace the house's outline beside the templates, and draws", async () => {
+  await opened({ aerial: AERIAL });
+
+  const trace = page.getByRole("button", { name: "Umriss des Hauses nachzeichnen" });
+
+  await expect.element(trace).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }))
+    .toBeVisible();
+
+  await userEvent.click(trace);
+
+  await expect.element(page.getByRole("radio", { name: "Gebäude zeichnen" })).toBeChecked();
+});
+
+test("without an image, or over a building, the templates do not offer to trace", async () => {
+  await opened({});
+
+  await expect
+    .element(page.getByRole("button", { name: "Einfamilienhaus mit Satteldach" }))
+    .toBeVisible();
+  expect(page.getByRole("button", { name: "Umriss des Hauses nachzeichnen" }).query()).toBeNull();
+});

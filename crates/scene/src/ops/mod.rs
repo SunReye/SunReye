@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::draft::Draft;
 use crate::{Id, Refusal};
 
+mod against;
 mod fixed;
 mod loops;
 mod regenerate;
@@ -110,6 +111,7 @@ operations! {
 
 pub use add::{Object, Place};
 pub use add_type::NewType;
+pub use against::Against;
 #[expect(
     clippy::redundant_pub_crate,
     reason = "the read `landing` lays as Lay row does; `pub` would publish it through the crate's glob"

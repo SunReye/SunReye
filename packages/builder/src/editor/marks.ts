@@ -89,18 +89,19 @@ export class Marks {
     ].map((object) => asOverlay(object));
   }
 
-  /** Gebäude zeichnen's outline on the ground, or none: a wall drawn there and back, or the
-   * rectangle. */
+  /** Gebäude zeichnen's outline on the ground or a roof face, or none: a wall drawn there and
+   * back, or the rectangle. */
   rectangle(outline: Look["rectangle"]): void {
     this.#rectangle.visible = outline !== undefined;
 
     if (outline === undefined) return;
 
-    const { corners } = outline;
+    const { corners, height = 0 } = outline;
     const at = this.#rectangle.geometry.getAttribute("position");
     const round = corners.length === 4 ? corners : [...corners, ...corners.toReversed()];
 
-    for (const [index, [x, z]] of round.slice(0, 4).entries()) at.setXYZ(index, x, OVER, z);
+    for (const [index, [x, z]] of round.slice(0, 4).entries())
+      at.setXYZ(index, x, height + OVER, z);
 
     at.needsUpdate = true;
   }

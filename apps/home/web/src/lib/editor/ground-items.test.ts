@@ -94,14 +94,14 @@ test("in Select the ground's menu offers a ground surface, a fence, a car place 
   clickAt(editor, [-4.5, 0, 8], RIGHT);
 
   // The drawing tools come last.
-  expect(menuOf(editor).slice(-8, -4)).toEqual(added);
+  expect(menuOf(editor).slice(-7, -3)).toEqual(added);
   expect(GROUND_ACTIONS.slice(-4)).toEqual(added);
 
   // A right click on the lawn offers its verbs, and the ground under it.
   key(editor, "escape");
   clickAt(editor, [-8, 0.01, 8], RIGHT);
 
-  expect(menuOf(editor).slice(-8, -4)).toEqual(added);
+  expect(menuOf(editor).slice(-7, -3)).toEqual(added);
 });
 
 test("in Select a car place chosen from the ground's menu stands with its middle at the ground spot, picked", () => {

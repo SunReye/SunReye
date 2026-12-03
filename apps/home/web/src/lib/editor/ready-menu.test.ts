@@ -28,9 +28,8 @@ test("in Select a right click on empty ground in Dach clears the selection and o
     ...ROOFS.map((roof) => `roof.${roof}`),
     "add.equipment",
     ...GROUND_ACTIONS,
-    "line",
     "rectangle",
-    "roofFromLines",
+    "line",
     "fence",
   ]);
 });

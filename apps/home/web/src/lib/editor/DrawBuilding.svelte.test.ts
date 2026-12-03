@@ -13,7 +13,9 @@ onDesktop();
 
 const refusal = (code: string): string => code;
 
-const FILTERS = [{ name: "dach", pickable: ["building"], modes: ["select", "rectangle"] }] as const;
+const FILTERS = [
+  { name: "dach", pickable: ["building"], modes: ["select", "rectangle", "line", "roofFromLines"] },
+] as const;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -93,4 +95,64 @@ test("a digit typed and then a click instead of Enter leaves the next wall's val
   await expect
     .element(page.getByRole("group", { name: "Werte" }).getByLabelText(/^Länge/u))
     .not.toHaveValue("9");
+});
+
+/** Types `keys` into the value box, which a digit focuses, and takes them with Enter. */
+async function typed(keys: string): Promise<void> {
+  await userEvent.keyboard(`${keys}{Enter}`);
+}
+
+test("a rectangle typed onto the house's west wall asks, and Hinzufügen joins it", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+  await userEvent.keyboard("b");
+
+  // The house: 6 m east from the click, 4 m towards the pointer.
+  await mouse(0.5, 0.5, true);
+  await mouse(0.6, 0.5);
+  await typed("6{Tab}90");
+  await mouse(0.55, 0.7);
+  await typed("4");
+  await expect.element(page.getByText("Erste Ecke setzen")).toBeVisible();
+
+  // From its first corner along its west wall, then 3 m west.
+  await mouse(0.5, 0.5, true);
+  await mouse(0.5, 0.6);
+  await typed("4{Tab}180");
+  await mouse(0.3, 0.55);
+  await typed("3");
+
+  const asked = page.getByRole("toolbar", { name: "Zum Haus hinzufügen?" });
+
+  await expect.element(asked).toBeVisible();
+  await asked.getByRole("button", { name: "Hinzufügen" }).click();
+  await expect.element(asked).not.toBeInTheDocument();
+  await expect.element(page.getByText("Erste Ecke setzen")).toBeVisible();
+});
+
+test("Freies Dach zeichnen says what each step waits for, in Line and in Roof from lines", async () => {
+  await render(Editor, { wasm, store: keeping(), filters: FILTERS, refusal });
+  await settle(() => page.getByRole("toolbar").query() !== null);
+  played();
+
+  // The save dot is a status too: the line is the Status group.
+  const status = page.getByRole("group", { name: "Status" });
+  const says = (text: string) => expect.poll(() => status.element().textContent).toContain(text);
+
+  await userEvent.keyboard("l");
+  await says("Ersten Punkt setzen");
+
+  await mouse(0.4, 0.6, true);
+  await says("Nächsten Punkt setzen");
+
+  await mouse(0.6, 0.6, true);
+  await mouse(0.6, 0.4);
+  await says("Nächsten Punkt setzen");
+
+  await userEvent.keyboard("{Escape}");
+  await says("Ersten Punkt setzen");
+
+  await userEvent.keyboard("f");
+  await says("Umriss antippen");
 });

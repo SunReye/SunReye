@@ -7,13 +7,15 @@ import { bench, clickAt } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
 import { EMPTY, twoHouses } from "./selecting.harness.ts";
 import { onLevel } from "./levels.harness.ts";
+import { labelOf } from "../../../../../../packages/builder/src/editor/menu-words.ts";
 
 const RIGHT = { button: 2 } as const;
 
 /** Bare ground, away from the house and the box. */
 const BARE = [-14, 0, 8] as const;
 
-const DRAWINGS: readonly string[] = ["line", "rectangle", "roofFromLines", "fence"];
+/** Zeichnen's rows: Gebäude zeichnen, Freies Dach zeichnen (Line), Zaun. */
+const DRAWINGS: readonly string[] = ["rectangle", "line", "fence"];
 
 const LEVELS = ["buildings", "surroundings", "equipment", "modules", "strings"] as const;
 
@@ -76,4 +78,14 @@ test("in Select a box chosen from the ground's menu in Module goes to Surroundin
   expect(applied(calls)).toMatchObject([{ op: "add", object: { obstacle: { kind: "box" } } }]);
   expect(editor.view).toMatchObject({ level: "surroundings", filter: "dach" });
   expect(editor.view.selection).toHaveLength(1);
+});
+
+test("in Select the ground's Zeichnen rows read Gebäude zeichnen, Freies Dach zeichnen and Zaun", () => {
+  const words = [{ action: "rectangle" }, { action: "line" }, { action: "fence" }] as const;
+
+  expect(words.map((item) => labelOf(item, false))).toEqual([
+    "Gebäude zeichnen",
+    "Freies Dach zeichnen",
+    "Zaun",
+  ]);
 });
