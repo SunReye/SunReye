@@ -9,10 +9,13 @@ use crate::{Answer, Code, Derived, Engine, Id, Operation, Refusal};
 /// tan 35°.
 const SLOPE: f64 = 0.700_207_538_209_709_7;
 
-fn apply(engine: &mut Engine, call: &Value) -> Result<Answer, Refusal> {
-    let operation: Operation = serde_json::from_value(call.clone()).unwrap();
+/// An operation as a host sends it.
+fn operation(call: &Value) -> Operation {
+    serde_json::from_value(call.clone()).unwrap()
+}
 
-    engine.apply(&operation)
+fn apply(engine: &mut Engine, call: &Value) -> Result<Answer, Refusal> {
+    engine.apply(&operation(call))
 }
 
 /// A ready roof of `roof` from the origin, `width` along x and `depth` along z, eaves at 3 m,
@@ -31,9 +34,12 @@ fn pitches(engine: &Engine) -> Vec<f64> {
     reading
         .derived
         .values()
-        .filter_map(|derived| match *derived {
-            Derived::Face { pitch, .. } => Some(pitch),
-            _ => None,
+        .filter_map(|derived| {
+            let Derived::Face { pitch, .. } = *derived else {
+                return None;
+            };
+
+            Some(pitch)
         })
         .collect()
 }
@@ -144,4 +150,112 @@ fn a_roof_placed_by_a_pitch_keeps_its_top_as_its_argument_never_the_pitch() {
     assert!(recipe.get("pitch").is_none(), "{recipe}");
     close(recipe["top"].as_f64().unwrap(), 3.0 + 4.0 * SLOPE);
     reloads(&engine);
+}
+
+/// The saved recipe of building 1, `null` where it has none.
+fn recipe(engine: &Engine) -> Value {
+    let saved: Value = serde_json::from_str(&engine.save().unwrap()).unwrap();
+
+    saved["scene"]["buildings"][0]["recipe"].clone()
+}
+
+fn typed(pitch: f64) -> Value {
+    json!({"op": "resize", "id": 1, "handle": "roofPitch", "value": pitch})
+}
+
+/// A ready roof of `roof`, 10 m by 8 m, eaves at 3 m, top at 7 m: building 1.
+fn by_top(roof: &str) -> Engine {
+    let mut engine = Engine::default();
+    let call = json!({
+        "op": "placeRoof", "roof": roof, "corner": [0, 0], "width": 10, "depth": 8,
+        "eaveHeight": 3, "top": 7
+    });
+
+    apply(&mut engine, &call).unwrap();
+
+    engine
+}
+
+#[test]
+fn a_pitch_typed_for_a_generated_building_sets_its_top_and_keeps_its_arguments() {
+    let mut engine = by_top("walmdach");
+    let answer = apply(&mut engine, &typed(30.0)).unwrap();
+
+    assert_eq!((&answer.created, &answer.deleted), (&vec![], &vec![]));
+
+    for pitch in pitches(&engine) {
+        close(pitch, 30.0);
+    }
+
+    // Its ridge 4 m in from the long eaves.
+    let rise = 4.0 * 30.0_f64.to_radians().tan();
+
+    close(recipe(&engine)["top"].as_f64().unwrap(), 3.0 + rise);
+    assert_eq!(recipe(&engine)["roof"], "walmdach");
+    reloads(&engine);
+
+    // Still made from its arguments: sized wider, it is made again at its pitch.
+    let wider = json!({"op": "resize", "id": 1, "handle": "edge", "edge": 9, "value": 2});
+
+    apply(&mut engine, &wider).unwrap();
+    close(recipe(&engine)["width"].as_f64().unwrap(), 12.0);
+
+    for pitch in pitches(&engine) {
+        close(pitch, 30.0);
+    }
+}
+
+#[test]
+fn a_pitch_typed_for_an_l_house_sets_both_its_parts() {
+    let mut engine = Engine::default();
+    let call = json!({"op": "placeTemplate", "template": "lHouse", "corner": [0, 0]});
+
+    apply(&mut engine, &call).unwrap();
+    apply(&mut engine, &typed(40.0)).unwrap();
+
+    assert_eq!(recipe(&engine)["generator"], "lHouse");
+    // The house's ridge over the middle of its 8 m depth.
+    close(
+        recipe(&engine)["top"].as_f64().unwrap(),
+        5.5 + 4.0 * 40.0_f64.to_radians().tan(),
+    );
+    assert!(pitches(&engine).len() > 2);
+
+    for pitch in pitches(&engine) {
+        close(pitch, 40.0);
+    }
+}
+
+#[test]
+fn a_pitch_typed_for_a_building_of_several_pitches_or_none_kept_is_refused() {
+    let named = Err(Refusal {
+        code: Code::WrongKind,
+        ids: vec![Id(1)],
+    });
+    let mut mansard = by_top("mansarddach");
+    let before = mansard.save().unwrap();
+
+    assert_eq!(apply(&mut mansard, &typed(30.0)), named);
+    assert_eq!(mansard.save().unwrap(), before);
+
+    // A pitch typed on one face drops the arguments.
+    let mut by_hand = by_top("satteldach");
+    let face = json!({"op": "setPitch", "face": 11, "pitch": 30});
+
+    apply(&mut by_hand, &face).unwrap();
+    assert_eq!(recipe(&by_hand), Value::Null);
+    assert_eq!(apply(&mut by_hand, &typed(30.0)), named);
+}
+
+#[test]
+fn a_typed_building_pitch_out_of_range_is_refused() {
+    let mut engine = by_top("satteldach");
+
+    for pitch in [0.0, 90.0, -5.0] {
+        assert_eq!(
+            apply(&mut engine, &typed(pitch)),
+            Err(Refusal::of(Code::InvalidNumber)),
+            "{pitch}"
+        );
+    }
 }

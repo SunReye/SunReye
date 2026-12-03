@@ -246,6 +246,17 @@ impl PlaceRoof {
         Ok(())
     }
 
+    /// This roof with every face at `pitch` degrees, its top worked out as a placing by that
+    /// pitch works it out.
+    pub(super) fn pitched(&self, pitch: f64) -> Result<Self, Refusal> {
+        Self {
+            top: 0.0,
+            pitch: Some(pitch),
+            ..self.clone()
+        }
+        .topped()
+    }
+
     /// The building this roof makes, its ids taken from `id`.
     pub(super) fn building(&self, id: impl FnMut() -> Id) -> Result<Building, Refusal> {
         let roof = self.topped()?;
@@ -541,10 +552,13 @@ pub(super) fn made(
 
 /// The one slope every sloped face of `shapes` rises by; none where they differ or none slopes.
 fn one_slope(shapes: &[Shape]) -> Option<f64> {
-    let mut slopes = shapes.iter().flat_map(|shape| &shape.faces).filter_map(|rise| match *rise {
-        Rise::Level => None,
-        Rise::Base(_, slope) | Rise::On(_, _, slope) => Some(slope),
-    });
+    let mut slopes = shapes
+        .iter()
+        .flat_map(|shape| &shape.faces)
+        .filter_map(|rise| match *rise {
+            Rise::Level => None,
+            Rise::Base(_, slope) | Rise::On(_, _, slope) => Some(slope),
+        });
     let first = slopes.next()?;
 
     slopes

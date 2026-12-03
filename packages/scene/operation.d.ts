@@ -161,6 +161,15 @@ export type Operation =
           readonly value: number;
         }
       | {
+          /** Every face of a generated building of one pitch, a ready roof or an L-house: made
+           * again with its top where that pitch reaches, its generator arguments kept. Refused
+           * for a building without them, or of a kind whose faces would not all share one pitch
+           * over its rectangle (`wrong_kind`, naming it). */
+          readonly handle: "roofPitch";
+          /** Above 0 and under 90. */
+          readonly value: number;
+        }
+      | {
           /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
            * chimney's or window's: its right side goes. */
           readonly handle: "width";
@@ -288,7 +297,8 @@ export type Operation =
     }
   | {
       /** Keeps the face's base edge, or the level line it rises from, and moves the ridge; drops the
-       * building's recipe. A level face has no pitch (`no_base_edge`). */
+       * building's recipe. A level face has no pitch (`no_base_edge`). A whole generated building
+       * keeps its recipe by Resize's `roofPitch`. */
       readonly op: "setPitch";
       readonly face: Id;
       /** Above 0 and under 90. */
