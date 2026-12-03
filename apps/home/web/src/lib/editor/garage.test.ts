@@ -58,3 +58,31 @@ test("devices that cannot be read offer no loadpoint, and a body still uploads",
   expect(garage.loadpoints).toEqual([]);
   expect(await garage.upload(new Blob([new Uint8Array([1])]))).toEqual({ body: id });
 });
+
+test("a body's bake is held where the core answers one for its id, and put beside the body (ADR 35 Cars)", async () => {
+  const id = "ab".repeat(32);
+
+  const core = scripted(
+    json("DeviceList", DEVICES),
+    new Response(new Uint8Array([0x89, 0x50])),
+    problem(404, "bake.none"),
+    new Response(null, { status: 201 }),
+    problem(404, "car.none"),
+  );
+
+  const { bakes } = await homeGarage(connect(core));
+
+  const png = new Uint8Array([0x89, 0x50]);
+
+  expect(await bakes?.has(id)).toBe(true);
+  expect(await bakes?.has(id)).toBe(false);
+
+  await bakes?.put(id, png);
+
+  expect(await bakes?.put(id, png).then(() => "", String)).toContain("car.none");
+  expect(core.requests.slice(1).map(({ method, url }) => `${method} ${url}`)).toEqual(
+    ["GET", "GET", "PUT", "PUT"].map(
+      (verb) => `${verb} ${BASE}api/v1/car-bodies/${id}/occlusion-bake`,
+    ),
+  );
+});
