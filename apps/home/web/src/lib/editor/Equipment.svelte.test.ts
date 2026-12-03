@@ -141,7 +141,7 @@ test("an inverter's page shows its device, offers no other, and is removed by it
 
   await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
   await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
-  await expect.element(one.getByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
+  await expect.element(one.getByRole("button", { name: "Löschen" })).not.toBeInTheDocument();
   // Its wall and its place along it are said, read only.
   await expect.element(page.getByText("Südwand · 10,00 m")).toBeVisible();
   await expect.element(page.getByText("5,00 m")).toBeVisible();
@@ -182,7 +182,7 @@ test("the grid object is listed by its name and its page has no device and no re
   await expect
     .element(page.getByRole("region", { name: "Gerät", exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Löschen" })).not.toBeInTheDocument();
 });
 
 test("an inverter that needs a new place says so in its list row and on its page", async () => {
@@ -193,13 +193,13 @@ test("an inverter that needs a new place says so in its list row and on its page
   await expect.element(page.getByRole("status")).toHaveTextContent("Braucht einen neuen Platz.");
 });
 
-test("an inverter whose device the host no longer hands over is listed as gone and removed from its row", async () => {
+test("an inverter whose device the host no longer hands over is listed as gone and deleted from its row (#1017)", async () => {
   await opened(house(HUNG), []);
 
   const row = page.getByRole("list");
 
   await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).toBeVisible();
-  await userEvent.click(row.getByRole("button", { name: "Entfernen" }));
+  await userEvent.click(row.getByRole("button", { name: "Löschen", exact: true }));
   // Only the grid object stays (#983).
   await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).not.toBeInTheDocument();
   await expect.element(row.getByRole("button", { name: "Netzanschluss" })).toBeVisible();

@@ -563,7 +563,6 @@
   "editor_device_along": "Von links",
   "editor_equipment_device": "Gerät",
   "editor_equipment_device_gone": "Gerät nicht mehr vorhanden.",
-  "editor_equipment_remove": "Entfernen",
   "editor_rack_field": "Aufständerung",
   "editor_row_rack_field": "Aufständerung {number}",
   "editor_field_tilt": "Neigung der Module",

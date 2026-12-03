@@ -1,6 +1,6 @@
 <!--
   One pickable row of a list (ADR 31 *Lists*, #1025): its name, one fact and what is amiss with it
-  under it; a button removes it where its device is gone.
+  under it; a button deletes it where its device is gone, read "Löschen" as every removal (#1017).
 -->
 <script lang="ts">
   import type { Id } from "@sunreye/scene";
@@ -62,7 +62,7 @@
         onremove(row.id);
       }}
     >
-      {m.editor_equipment_remove()}
+      {m.editor_menu_delete()}
     </Button>
   {/if}
 </div>
