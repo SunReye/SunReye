@@ -18,7 +18,7 @@ export const PICKED = {
   opening: "opening",
   balcony: "balcony",
   roofChimney: "roofItem",
-  roofWindow: "roofItem",
+  roofWindow: "roofWindow",
   existingPv: "existingPv",
   rackField: "rackField",
   moduleField: "moduleField",

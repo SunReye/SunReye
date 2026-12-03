@@ -143,7 +143,7 @@ test("in Select an inverter with a place is listed and drawn plain", () => {
       number: 1,
       depth: 0,
       pickable: true,
-      label: "Deye SUN-10K",
+      fact: { text: "Deye SUN-10K" },
     },
   ]);
   expect(editor.view.red).toEqual([]);

@@ -1,5 +1,6 @@
-// The Equipment level's rows (ADR 34, #977): each equipment object by its device's name, which the
-// host hands over; the grid object, which names none, by its kind (#983).
+// The Equipment level's rows (ADR 34, #977): each equipment object by its role, its device's name,
+// which the host hands over, as its fact (#1041); the grid object, which names none, by its role
+// alone (#983).
 import type { Element, EquipmentKind } from "@sunreye/scene";
 import type { PlantDevice } from "./equipment-adding.ts";
 import { EQUIPMENT_KINDS } from "./filter.ts";
@@ -12,7 +13,7 @@ export type { PlantDevice };
 const isEquipped = (kind: string): kind is EquipmentKind =>
   EQUIPMENT_KINDS.some((equipment) => equipment === kind);
 
-/** The equipment objects in `elements`, each by its device's name among `plant`, numbered among
+/** The equipment objects in `elements`, each by its kind, its device's name among `plant` its fact, numbered among
  * its kind's, and marked where `unwell` says it needs a new place or its device is gone. */
 export function equipped(
   elements: readonly Element[],
@@ -34,7 +35,7 @@ export function equipped(
         number: next(kind),
         depth: 0,
         pickable: pickable.includes(kind),
-        ...(label !== undefined && { label }),
+        ...(label !== undefined && { fact: { text: label } }),
         ...(flagged.includes(id) && { needsNewPlace: true as const }),
         ...(gone.includes(id) && { deviceGone: true as const }),
       },

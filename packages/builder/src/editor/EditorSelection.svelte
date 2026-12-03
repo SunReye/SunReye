@@ -59,6 +59,7 @@
 {:else}
   <EditorFields
     inspected={view.inspected}
+    listed={view.listed}
     measured={view.measured}
     refused={view.refused}
     {onenter}

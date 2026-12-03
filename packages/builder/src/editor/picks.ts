@@ -20,7 +20,7 @@ export class Picks {
   #selection: readonly Picked[] = [];
   readonly #hover = new Hover();
   /** A click picks across the host's levels (`pickAcross`); without them a filter gates it. */
-  readonly across: Across = new Across();
+  readonly across: Across = new Across((id) => this.#known.elementOf(id));
   #selected: Outline["selected"] = [];
   #inspected: readonly Inspected[] = [];
   #reading: Reading | undefined;

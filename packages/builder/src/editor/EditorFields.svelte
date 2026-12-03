@@ -14,16 +14,18 @@
   import EditorProperties from "./EditorProperties.svelte";
   import { groupsOf, notesOf, type Field } from "./fields.ts";
   import { shownNumber } from "./numbers.ts";
-  import { kindWords } from "./row-words.ts";
+  import { kindWords, shownName } from "./row-words.ts";
   import { worded } from "./words.ts";
 
   let {
     inspected,
+    listed,
     measured,
     refused,
     onenter,
   }: {
     inspected: View["inspected"];
+    listed: View["listed"];
     measured: View["measured"];
     refused: Notice | undefined;
     onenter: (entry: Entry) => void;
@@ -46,7 +48,12 @@
       <h3 class="px-1 text-sm font-medium">{kindWords(one.kind)}</h3>
     {/if}
     {#if one.building !== undefined}
-      <EditorName building={one.building} name={one.name} {onenter} />
+      <EditorName
+        building={one.building}
+        name={one.name}
+        shown={shownName(one, listed)}
+        {onenter}
+      />
     {/if}
     {#each groupsOf(one, measured) as group (group.title)}
       <EditorFieldGroup id={one.id} {group} {inForce} {onenter} />

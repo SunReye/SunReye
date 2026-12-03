@@ -1,6 +1,6 @@
 # 31. Editing
 
-Status: accepted (2026-11-26), amended (2026-11-27 to 2026-12-02)
+Status: accepted (2026-11-26), amended (2026-11-27 to 2026-12-03)
 
 ## Context
 
@@ -148,8 +148,8 @@ While dragging, a value box shows the live value. Typing sets an exact value; Ta
 
 | Filter | Pickable | Modes |
 | --- | --- | --- |
-| Dach | buildings, parts, faces, edges, points, openings, obstacles, ground items: ground surfaces, fences, car places, ground rack fields | Select, Move, Rotate, Resize, Edit shape, drawing tools |
-| Module | roof faces (opening the roof view, ADR 32), modules, module fields, roof items | Select, Move, Rotate, Resize, Lay row |
+| Dach | buildings, parts, faces, edges, points, openings, roof windows, obstacles, ground items: ground surfaces, fences, car places, ground rack fields | Select, Move, Rotate, Resize, Edit shape, drawing tools |
+| Module | roof faces (opening the roof view, ADR 32), modules, module fields, roof items but windows | Select, Move, Rotate, Resize, Lay row |
 | Verdrahtung | modules, optimizers, micro-inverters, strings, AC circuits | Select, Wire |
 | Equipment | inverters, batteries, meters, wallboxes | Select, Move, Rotate |
 
@@ -307,8 +307,8 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
 - *Add* takes `roofWindow` (width and length, each its usual size where left out) and `existingPv` (both required) on a roof face as a roof chimney is placed; the builder adds only the window.
 - *Move*, *Rotate*, *Resize* and *Duplicate* take a roof window as a roof chimney, with Resize's `width` and `length` (a chimney takes no `length`, a window no `depth` or `height`: `wrong_kind`). A move, a size or a place that lands on another roof item but two chimneys is refused (`overlapping_roof_item`), naming the item, then what is in the way.
 - Existing PV is read and deleted: Move, Rotate, Resize and Duplicate refuse it (`wrong_kind`).
-- *Reads.* `pick` strikes a window as a `roofItem` and existing PV as `existingPv`; `elements` lists them as `roofWindow` and `existingPv`.
-- *Editor.* Existing PV is its own pickable kind, `existingPv`, in Module; the menu and keys offer it Delete and Properties only and no handle stands on it. A window's Resize handles stand on its pane's right edge (width) and upper edge (length, along the roof).
+- *Reads.* `pick` strikes a window as a `roofItem` (the editor picks it as `roofWindow`, #1041) and existing PV as `existingPv`; `elements` lists them as `roofWindow` and `existingPv`.
+- *Editor.* Existing PV is its own pickable kind, `existingPv`, in Module; a window is the kind `roofWindow`, in Dach (#1041); the menu and keys offer it Delete and Properties only and no handle stands on it. A window's Resize handles stand on its pane's right edge (width) and upper edge (length, along the roof).
 
 **(amended 2026-11-29, spec #910)** What the electrical primitives' grilling settled, in place of the table's rows where they differ:
 - *The operations.* `fillFace` (a face, fill rules), `layRow` (a face, a start, an end, an orientation), `autoString` (a face), `wire` (module ids and a string's id or `new`; micro-inverter ids and an AC circuit's id or `new`), `unwire` (those ids), `attach` (module ids, a type; ADR 34). A tap in Lay row is a `layRow` whose start is its end. Modules are moved by `move` and deleted by `delete`; a string's name, device, input, loss, count, tilt and azimuth, a module's orientation, a field's module type and a face's setback are `set`.
@@ -352,6 +352,7 @@ Everything else stays visible and is not pickable. **(amended 2026-12-02, spec #
   - Strings and Ertrag keep a module clicked on them. Ertrag changes level on no click: a click there on anything but a module or a roof face selects nothing.
   - The mode stays where the new level offers it, else it is Select. Shift-click and the box add only what the current level owns, so a selection never spans levels.
   - A right click and a long press pick by the same rule.
+  - **(amended 2026-12-03, #1041)** *A roof window is the building's,* not the modules': it is a roof item the modules lie around, and Buildings lists it. A click, a right click or a long press on it from any level selects it on Buildings; Modules does not list it and its filter does not pick it, and a Shift-click from Modules adds it to no selection. A window added from a face's menu or the add list on Modules is selected on Buildings. Chimneys, rack fields and existing PV stay on Modules. The engine's hit still says "roof item" for both; the editor tells a window by its element, as the kind `roofWindow`.
   - A level chosen by hand clears the selection and keeps the camera.
 - *Hover* outlines what a click would pick, and a chip names it where it is another level's.
 - *No click moves the camera.* The roof view (ADR 32) opens on a double click on a roof face, on choosing Lay row, and on "Dachansicht" in the face's menu. Selecting a face no longer opens it.

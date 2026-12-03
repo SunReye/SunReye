@@ -13,8 +13,15 @@
   let {
     building,
     name,
+    shown,
     onenter,
-  }: { building: Id; name: string | undefined; onenter: (entry: Entry) => void } = $props();
+  }: {
+    building: Id;
+    name: string | undefined;
+    /** What it is called without a name: the field's placeholder. */
+    shown: string;
+    onenter: (entry: Entry) => void;
+  } = $props();
 
   /** Sends the name typed, then shows the name in force: a refused one as before. */
   async function rename(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
@@ -29,7 +36,7 @@
 
 <Input
   aria-label={m.editor_property_name()}
-  placeholder={m.editor_property_unnamed()}
+  placeholder={shown}
   maxlength={80}
   value={name ?? ""}
   onchange={(event) => {
