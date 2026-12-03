@@ -17,12 +17,15 @@
 
   let {
     wiring,
+    marked = [],
     onact,
     onenter,
     onselect,
     onhover,
   }: {
     wiring: Wiring;
+    /** What Back came from: its row stays marked beside the circuit picked. */
+    marked?: readonly Id[];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     /** A circuit's row clicked: it is picked, or let go. */
@@ -50,7 +53,7 @@
         label={circuit.values.name}
         fact={m.editor_circuit_micro_inverters({ count: circuit.count })}
         dot={circuit.colour}
-        marked={wiring.picked === circuit.id}
+        marked={wiring.picked === circuit.id || marked.includes(circuit.id)}
         onclick={() => {
           onselect(circuit.id);
         }}

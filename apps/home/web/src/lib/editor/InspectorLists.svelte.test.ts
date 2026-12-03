@@ -199,3 +199,33 @@ test("a page's ⋯ opens the object's menu, and its ＋ adds what stands on it",
 
   await expect.element(page.getByRole("menuitem", { name: /^Löschen/u })).toBeVisible();
 });
+
+const last = () => page.getByRole("button", { name: /^Gebäude 14\b/u });
+
+test("Back from an object's page returns to the list scrolled to its row, marked", async () => {
+  // Fourteen houses in a row: the list is longer than the inspector.
+  const houses = Array.from({ length: 14 }, (_, at) => ({
+    ...HOUSE,
+    corner: [at * 15 - 5, -4] as const,
+  }));
+
+  await opened(documentOf(...houses));
+  await chooseLevel("Gebäude");
+
+  await userEvent.click(last());
+  await expect.element(page.getByRole("heading", { name: "Gebäude 14" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
+  // One page in the DOM: the page has slid away.
+  await expect.poll(() => last().elements().length).toBe(1);
+
+  await expect.element(last()).toHaveAttribute("aria-current", "true");
+
+  const row = last().element().getBoundingClientRect();
+  const list = page.getByRole("list", { name: "Objekte" }).element().closest(".overflow-y-auto");
+  const shown = (list ?? document.body).getBoundingClientRect();
+
+  expect(row.top).toBeGreaterThanOrEqual(shown.top);
+  expect(row.bottom).toBeLessThanOrEqual(shown.bottom);
+  // The mark is not a selection: nothing is selected.
+  await expect.element(page.getByRole("heading", { name: "Gebäude 14" })).not.toBeInTheDocument();
+});

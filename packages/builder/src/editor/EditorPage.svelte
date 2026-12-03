@@ -20,6 +20,7 @@
     kinded,
     current,
     peeking = false,
+    marked,
     onact,
     onenter,
     onselect,
@@ -34,6 +35,8 @@
     current: boolean;
     /** A sheet peeks: its body cannot be reached. */
     peeking?: boolean;
+    /** The objects whose rows are marked in a list: the selection's, or what Back came from. */
+    marked: readonly Id[];
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
     onselect: (id: Id) => void;
@@ -55,14 +58,14 @@
   {#if kinded !== undefined}
     <EditorKindList
       rows={rowsOfKind(view.listed, kinded.building, kinded.name)}
-      selection={view.selection}
+      selection={marked}
       {onselect}
       {onhover}
     />
   {:else if selected}
     <EditorInspected {view} {onact} {onenter} {onselect} {ondrill} {onhover} />
   {:else if view.level !== undefined}
-    <EditorLevel {view} {onact} {onenter} {onselect} {onhover} {ondrill} />
+    <EditorLevel {view} {marked} {onact} {onenter} {onselect} {onhover} {ondrill} />
   {/if}
   {#if kinded === undefined && !selected && view.level === "surroundings" && view.obstacles}
     <EditorSite />

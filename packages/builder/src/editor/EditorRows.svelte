@@ -11,12 +11,15 @@
 
   let {
     view,
+    marked,
     onact,
     onselect,
     onhover,
     ondrill,
   }: {
     view: View;
+    /** The objects whose rows are marked. */
+    marked: View["selection"];
     onact: (action: Action) => void;
     onselect: (id: View["selection"][number]) => void;
     onhover: (id?: View["selection"][number]) => void;
@@ -34,7 +37,7 @@
     {rows}
     warnings={view.warnings}
     counted={view.level === "buildings"}
-    selection={view.selection}
+    selection={marked}
     {onselect}
     {onhover}
     {ondrill}

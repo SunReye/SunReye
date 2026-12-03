@@ -107,9 +107,32 @@
     seen.set(key, current);
   });
 
+  /** What Back last left: its rows stay marked in the list (ADR 35 *The inspector*) until another
+   * selection or level. A mark, not a selection: nothing is outlined or edited by it. */
+  let came = $state.raw<{ readonly ids: readonly Id[]; readonly level: View["level"] }>();
+
+  $effect.pre(() => {
+    if (came === undefined) return;
+
+    const other = view.selection.length > 0 && view.selection.join() !== came.ids.join();
+
+    if (other || view.level !== came.level) came = undefined;
+  });
+
+  /** The rows marked: the selection's, else what Back came from. */
+  const marked = $derived(
+    view.selection.length === 0 && came !== undefined ? came.ids : view.selection,
+  );
+
   function back(): void {
-    if (opened === undefined) onact("back");
-    else opened = undefined;
+    if (opened !== undefined) {
+      opened = undefined;
+
+      return;
+    }
+
+    came = { ids: view.selection, level: view.level };
+    onact("back");
   }
 
   function drill({ building, name }: Count): void {
@@ -140,6 +163,7 @@
         view={at.view}
         kinded={at.kinded}
         current={shown === key}
+        {marked}
         peeking={sheeted && !open}
         {onact}
         {onenter}
