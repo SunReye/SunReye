@@ -4,7 +4,7 @@
 // Delete takes it out (ADR 31, amended 2026-12-02).
 import type { Flat } from "@sunreye/scene";
 import type { Pixel, Vec3 } from "./camera.ts";
-import { levelOf, penned, type Level } from "./pen.ts";
+import { chainWaits, levelOf, penned, type Level } from "./pen.ts";
 import type { Item } from "./menu.ts";
 import type { Snapped } from "./snap.ts";
 import { type Desk, type Pointed, type Shown, type ChosenMode } from "./mode.ts";
@@ -24,16 +24,14 @@ function lineOf({ level, from }: Chain, { place }: Snapped): NonNullable<Shown["
   return { from: [from[0], level.height, from[1]], to };
 }
 
-/** What waits: a chain's first point, or its next. */
-const waitsOf = (chain?: Chain): Shown => ({ waits: chain ? "onward" : "point" });
-
 /** What shows: what the chain waits for, the line from its last point to the pointer, and the snap
  * that caught. */
 function shownOf(chain: Chain | undefined, at: Snapped | undefined, pixel: Pixel): Shown {
-  if (at === undefined || (chain === undefined && at.name === undefined)) return waitsOf(chain);
+  if (at === undefined || (chain === undefined && at.name === undefined))
+    return chainWaits(chain !== undefined);
 
   return {
-    ...waitsOf(chain),
+    ...chainWaits(chain !== undefined),
     ...(chain && { line: lineOf(chain, at) }),
     ...(at.name && { snap: { at: pixel, name: at.name } }),
   };
@@ -43,7 +41,7 @@ class Line implements ChosenMode {
   #chain: Chain | undefined;
   /** The pointer that went down. */
   #held: number | undefined;
-  #shown: Shown = waitsOf();
+  #shown: Shown = chainWaits(false);
 
   get shown(): Shown {
     return this.#shown;
@@ -61,7 +59,7 @@ class Line implements ChosenMode {
 
       if (clicked) this.#clicked(input, desk);
 
-      this.#shown = waitsOf(this.#chain);
+      this.#shown = chainWaits(this.#chain !== undefined);
     }
   }
 
@@ -91,7 +89,7 @@ class Line implements ChosenMode {
     const chain = this.#chain;
 
     this.#chain = undefined;
-    this.#shown = waitsOf();
+    this.#shown = chainWaits(false);
 
     return chain !== undefined;
   }
@@ -105,7 +103,7 @@ class Line implements ChosenMode {
   /** Another step was taken: the chain is no longer the last one's. */
   forget(): void {
     this.#chain = undefined;
-    this.#shown = waitsOf();
+    this.#shown = chainWaits(false);
   }
 
   #clicked(input: Pointed, desk: Desk): void {

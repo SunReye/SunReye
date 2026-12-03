@@ -5,7 +5,11 @@ import type { Derived, Flat, Id, Standing } from "@sunreye/scene";
 import { onGround, pixelOf, type Ray, type Vec3 } from "./camera.ts";
 import { onLevel } from "./rays.ts";
 import { snapped, type Segment, type Snapped } from "./snap.ts";
-import type { Desk } from "./mode.ts";
+import type { Desk, Shown } from "./mode.ts";
+
+/** What a chain drawn point by point waits for, as Line's and Fence's: its first point, or the
+ * next one where it has begun. */
+export const chainWaits = (begun: boolean): Shown => ({ waits: begun ? "onward" : "point" });
 
 /** What a chain is drawn on: what its part will stand on, how high, and its eave. */
 export interface Level {
