@@ -1,13 +1,11 @@
 <!--
-  A string's values on the Strings level (ADR 34, #959): its name, inverter, input, module type,
-  count, plane and losses, each set as one undo step, and its deletion. A scene-wired string's
-  count, plane and type are its modules'.
+  A string's values on its page (ADR 34, #959, #1027): its name, inverter, input, module type,
+  count, plane and losses, each set as one undo step; its deletion is its menu's. A scene-wired
+  string's count, plane and type are its modules'.
 -->
 <script lang="ts">
   import type { Property } from "@sunreye/scene";
-  import { Button } from "@sunreye/ui/button";
   import { Input } from "@sunreye/ui/input";
-  import Trash2 from "@lucide/svelte/icons/trash-2";
   import ValueRow from "../components/value-row.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Entry } from "./editor.ts";
@@ -30,7 +28,7 @@
     wiring.devices.find(({ id: each }) => each === device)?.inputs ?? 0;
 </script>
 
-<div class="flex flex-col gap-1 py-1 pl-5">
+<div class="flex flex-col gap-1">
   <Input
     aria-label={m.editor_string_name()}
     maxlength={80}
@@ -127,15 +125,4 @@
       set({ property: "loss", value: loss });
     }}
   />
-  <Button
-    variant="ghost"
-    size="sm"
-    class="justify-start text-destructive"
-    onclick={() => {
-      onenter({ deleteString: id });
-    }}
-  >
-    <Trash2 />
-    {m.editor_string_delete({ name: values.name })}
-  </Button>
 </div>

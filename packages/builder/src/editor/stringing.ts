@@ -6,12 +6,13 @@ import type { Engine, Id } from "@sunreye/scene";
 import type { Level } from "./levels.ts";
 import { cellOf, corrected, type StoredCorrection } from "./corrected.ts";
 import type { Picks } from "./picks.ts";
+import { stringPageOf } from "./string-page.ts";
 import { limitsOf, wiringOf, type Inverter, type Wiring } from "./strings.ts";
 
 /** What the Strings level reads its strings from, the host's inverters, and each MPPT input's
  * correction with the plant's clock that picks its month and hour. */
 export interface Strings {
-  readonly engine: Pick<Engine, "read" | "inputs" | "hand" | "check">;
+  readonly engine: Pick<Engine, "read" | "inputs" | "hand" | "check" | "fit">;
   readonly devices: readonly Inverter[];
   readonly corrections?: readonly StoredCorrection[] | undefined;
   /** The plant's IANA zone; UTC where none. */
@@ -90,10 +91,15 @@ export class Stringing {
     const { engine, devices, corrections = [] } = this.#strings;
     const wiring = wiringOf(engine, elements, devices);
 
+    const string = wiring.strings.find(({ id }) => id === picked);
+
     return {
       ...wiring,
       inverters: corrected(wiring.inverters, corrections, cell),
       ...(picked !== undefined && { picked }),
+      ...(string !== undefined && {
+        page: stringPageOf(engine, elements, string.id, string.values.modules),
+      }),
     };
   }
 }
