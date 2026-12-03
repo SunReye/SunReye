@@ -163,6 +163,73 @@ test("half the sky darkens the floor, and the aerial image over it, once each, n
   }
 });
 
+/** A studio seen low over the ground from 40 m off: the floor at a grazing angle, where a layer
+ * lying on another fights it for depth. */
+function grazing(): Studio {
+  const camera = new PerspectiveCamera(40, 1, 0.1, 500);
+
+  camera.position.set(0, 2, 40);
+  camera.lookAt(0, 0, 0);
+  studio = new Studio(document.createElement("canvas"), camera, () => look("medium"));
+  studio.setSize(SIDE, SIDE);
+  studio.frame(new Vector3(0, 0, 0), 60);
+  studio.light(daylight([0, 1, 0.2]), theme(false), new Color(0.95, 0.95, 0.96));
+
+  return studio;
+}
+
+/** A ground 200 m square whose bake reads `sky` all over. */
+function even(sky: number) {
+  const ground = new PlaneGeometry(200, 200).rotateX(-Math.PI / 2);
+  const map = new DataTexture(new Uint8Array([sky, sky]), 2, 1, RedFormat);
+
+  ground.setAttribute("uv1", new BufferAttribute(ground.getAttribute("uv").array, 2));
+  map.needsUpdate = true;
+
+  return groundBake(ground, map);
+}
+
+/** The red of each pixel in the picture's lowest quarter: ground, seen from `grazing`. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- reads its GL context.
+function groundRows(opened: Studio): number[] {
+  const gl = opened.renderer.getContext();
+  const pixels = new Uint8Array(SIDE * SIDE * 4);
+
+  gl.readPixels(0, 0, SIDE, SIDE, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+  return Array.from({ length: SIDE * (SIDE / 4) }, (_, i) => pixels[i * 4] ?? 0);
+}
+
+// Seen at a grazing angle, a layer at the floor's own height flickers in stripes as the camera
+// moves if it does not win the depth test everywhere.
+test("seen low over the ground, the bake darkens the floor and the aerial image everywhere", () => {
+  for (const aerial of [false, true]) {
+    const bare = grazing();
+
+    if (aerial) aerialOver(bare);
+
+    bare.render();
+
+    const open = groundRows(bare);
+
+    bare.dispose();
+
+    const opened = grazing();
+
+    if (aerial) aerialOver(opened);
+
+    opened.scene.add(...even(128));
+    opened.render();
+
+    // A pixel the bake's layer lost keeps its open brightness.
+    const lost = groundRows(opened).filter((red, i) => red > (open[i] ?? 0) * 0.95).length;
+
+    expect([aerial, lost]).toEqual([aerial, 0]);
+    opened.dispose();
+    studio = undefined;
+  }
+});
+
 // A car's patch fades in with the car (ADR 35 *Cars*): at half its opacity a closed bake takes
 // half the light, about 0.73 of the open side in sRGB.
 test("a ground bake drawn at half its opacity darkens half as much", () => {

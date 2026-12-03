@@ -24,15 +24,20 @@ const ON_IMAGE = -1;
 /** After the floor, before the light a lit pane spills over it (1). */
 const ON_FLOOR = 0.5;
 
+/** Pulled nearer than the floor and than the aerial image's own `OFFSET`: a layer lying on the
+ * ground must win the depth test, or at a grazing angle it flickers in stripes as the camera
+ * moves. */
+const ONTOP = {
+  polygonOffset: true,
+  polygonOffsetFactor: OFFSET.polygonOffsetFactor * 2,
+  polygonOffsetUnits: OFFSET.polygonOffsetUnits * 2,
+} as const;
+
 function laid(
   ground: BufferGeometry,
   map: Texture,
   height: number,
-  {
-    transparent,
-    order,
-    offset,
-  }: { readonly transparent: boolean; readonly order: number; readonly offset: boolean },
+  { transparent, order }: { readonly transparent: boolean; readonly order: number },
 ): Mesh {
   const mesh = new Mesh(
     ground.clone().translate(0, height, 0),
@@ -51,7 +56,7 @@ function laid(
       depthFunc: LessEqualDepth,
       fog: false,
       toneMapped: false,
-      ...(offset && OFFSET),
+      ...ONTOP,
     }),
   );
 
@@ -68,7 +73,7 @@ export function groundBake(ground: BufferGeometry, map: Texture): readonly [Mesh
   map.channel = 1;
 
   return [
-    laid(ground, map, LIFT, { transparent: false, order: ON_IMAGE, offset: true }),
-    laid(ground, map, FLOOR_Y, { transparent: true, order: ON_FLOOR, offset: false }),
+    laid(ground, map, LIFT, { transparent: false, order: ON_IMAGE }),
+    laid(ground, map, FLOOR_Y, { transparent: true, order: ON_FLOOR }),
   ];
 }
