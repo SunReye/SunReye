@@ -664,5 +664,13 @@
   "editor_wire_chip_circuit": "{count} von {most} Mikrowechselrichtern",
   "editor_wire_unfit": "Passten nicht mehr, bleiben ohne String: {count}",
   "editor_wire_unfit_micro_inverters": "Passten nicht mehr, bleiben ohne AC-Kreis: {count}",
-  "editor_aerial_opacity": "Deckkraft"
+  "editor_aerial_opacity": "Deckkraft",
+  "editor_bake_title": "Szene backen?",
+  "editor_bake_running": "Szene wird gebacken …",
+  "editor_bake_hint": "Berechnet die Umgebungsverdeckung einmal vorab für die Ansichten. Dauert einige Sekunden.",
+  "editor_bake_yes": "Backen",
+  "editor_bake_no": "Nicht backen",
+  "editor_bake_cancel": "Abbrechen",
+  "editor_bake_progress": "Fortschritt beim Backen",
+  "editor_bake_passes": "{done} von {total} Durchgängen"
 }

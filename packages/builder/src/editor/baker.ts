@@ -78,9 +78,9 @@ export class Baker {
   }
 
   async #execute(key: string, options?: BakeOptions): Promise<void> {
-    const signal = options?.signal;
+    options?.signal?.throwIfAborted();
 
-    if (signal?.aborted === true || this.#baking.key() !== key) return;
+    if (this.#baking.key() !== key) return;
 
     const release = this.#baking.hold();
     let baked: Stored;
@@ -91,11 +91,11 @@ export class Baker {
       release();
     }
 
-    if (signal?.aborted === true) return;
+    options?.signal?.throwIfAborted();
 
     const png = await encoded(baked);
 
-    if (signal?.aborted === true) return;
+    options?.signal?.throwIfAborted();
 
     await this.#bakes.put(key, png);
   }

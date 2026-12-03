@@ -4,7 +4,9 @@
   sheet the rail is not drawn.
 -->
 <script lang="ts">
+  import type { BakePrompt } from "./bake-prompt.ts";
   import type { Action, View } from "./editor.ts";
+  import EditorBake from "./EditorBake.svelte";
   import EditorLevelSwitch from "./EditorLevelSwitch.svelte";
   import EditorRail from "./EditorRail.svelte";
   import EditorDocument from "./EditorDocument.svelte";
@@ -17,6 +19,7 @@
     view,
     lower,
     refusal,
+    baking,
     onact,
     onday,
   }: {
@@ -25,6 +28,7 @@
     lower: boolean;
     /** A refusal's code in the host's words (ADR 9). */
     refusal: (code: string) => string;
+    baking?: BakePrompt | undefined;
     onact: (action: Action) => void;
     onday: (day: string) => void;
   } = $props();
@@ -44,3 +48,4 @@
     <EditorRail {view} touch={layout.touch} {onact} />
   {/if}
 </div>
+<EditorBake prompt={baking} />

@@ -8,11 +8,9 @@ export type BakeState =
   | { readonly state: "asking" }
   | { readonly state: "baking"; readonly done: number; readonly total: number };
 
-type Listener = (state: BakeState | undefined) => void;
-
 export class BakePrompt {
   readonly #baker: Pick<Baker, "needs" | "run">;
-  readonly #listeners = new Set<Listener>();
+  readonly #listeners = new Set<(state: BakeState | undefined) => void>();
   #state: BakeState | undefined;
   #pendingKey: string | undefined;
   #token = 0;
@@ -28,7 +26,7 @@ export class BakePrompt {
   }
 
   /** Tells `listener` each state change; the answer stops it. */
-  listen(listener: Listener): () => void {
+  listen(listener: (state: BakeState | undefined) => void): () => void {
     this.#listeners.add(listener);
 
     return () => {
