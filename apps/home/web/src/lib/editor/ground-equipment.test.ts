@@ -63,7 +63,7 @@ test("in Select the Equipment filter's ground menu adds an inverter at the groun
   editor.act("level.equipment");
   clickAt(editor, EMPTY, RIGHT);
 
-  expect(editor.view.menu?.items).toEqual([{ action: "add.equipment" }]);
+  expect(editor.view.menu?.items).toContainEqual({ action: "add.equipment" });
 
   editor.act("add.equipment", "menu");
 
@@ -95,7 +95,7 @@ test("in Select the Equipment filter's ground menu adds an inverter at the groun
   // With none left it says so.
   clickAt(editor, [EMPTY[0] - 1, 0, EMPTY[2] + 1], RIGHT);
 
-  expect(editor.view.menu?.items).toEqual([{ action: "add.equipment", why: "no_device" }]);
+  expect(editor.view.menu?.items).toContainEqual({ action: "add.equipment", why: "no_device" });
 
   key(editor, "escape");
   key(editor, "z", { ctrl: true });
@@ -104,12 +104,25 @@ test("in Select the Equipment filter's ground menu adds an inverter at the groun
   expect(saved(engine)).toBe(before.replace('"nextId":23', '"nextId":25'));
 });
 
-test("in Select Dach's ground menu offers no equipment object", () => {
+test("in Select Dach's ground menu offers a device to stand there, and the one chosen goes to the Equipment level, selected", () => {
   const { editor } = bench(twoHouses(), { plant: PLANT });
 
   clickAt(editor, EMPTY, RIGHT);
 
-  expect(editor.view.menu?.items.map(({ action }) => action)).not.toContain("add.equipment");
+  expect(editor.view.menu?.items).toContainEqual({ action: "add.equipment" });
+
+  editor.act("add.equipment", "menu");
+  editor.act("add.inverter.7", "menu");
+
+  expect(editor.view).toMatchObject({ level: "equipment", inspected: [{ kind: "inverter" }] });
+});
+
+test("in Select the ground's menu offers no device to stand where every device has its object", () => {
+  const { editor } = bench(twoHouses(), { plant: [] });
+
+  clickAt(editor, EMPTY, RIGHT);
+
+  expect(editor.view.menu?.items).toContainEqual({ action: "add.equipment", why: "no_device" });
 });
 
 /** Device 7's inverter standing on the ground with its middle at (5, 5): 1. */
@@ -169,7 +182,10 @@ test("in Select one refused at the ground spot is not added and the menu says wh
   clickAt(editor, [0, 0, 0.45], RIGHT);
   editor.act("add.equipment", "menu");
 
-  expect(editor.view.menu?.items).toEqual([{ action: "add.equipment", why: "inside_building" }]);
+  expect(editor.view.menu?.items).toContainEqual({
+    action: "add.equipment",
+    why: "inside_building",
+  });
   expect(saved(engine)).toBe(before);
 });
 
@@ -190,12 +206,14 @@ test("in Move one dragged into a house is refused there and keeps its last place
   expect(standingOf(engine, 12)).toEqual({ middle: [2, 0], rotation: 0 });
 });
 
-test("in Select the Equipment level lists one on the ground by its device's name", () => {
+test("in Select the Equipment level lists one on the ground by its role", () => {
   const { editor } = bench(documentOf(STOOD), { plant: PLANT });
 
   editor.act("level.equipment");
 
-  expect(editor.view.listed).toMatchObject([{ id: 1, kind: "inverter", label: "Deye SUN-10K" }]);
+  expect(editor.view.listed).toMatchObject([
+    { id: 1, kind: "inverter", fact: { text: "Deye SUN-10K" } },
+  ]);
 });
 
 test("in Select an inverter a house was moved onto needs a new place: listed flagged, red, and Save goes on", () => {

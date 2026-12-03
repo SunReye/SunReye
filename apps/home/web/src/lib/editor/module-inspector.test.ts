@@ -18,8 +18,16 @@ test("in Select the Modules level lists a face's module field under its building
 
   editor.act("level.modules");
 
-  expect(editor.view.listed.filter(({ kind }) => kind === "moduleField")).toEqual([
-    { id: 14, kind: "moduleField", name: "moduleField", number: 1, depth: 1, pickable: true },
+  expect(editor.view.listed.filter(({ kind }) => kind === "moduleField")).toMatchObject([
+    {
+      id: 14,
+      kind: "moduleField",
+      name: "moduleField",
+      number: 1,
+      depth: 1,
+      pickable: true,
+      fact: { count: 2 },
+    },
   ]);
 });
 

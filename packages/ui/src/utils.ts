@@ -14,3 +14,9 @@ export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, "childre
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>;
 
 export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null };
+
+/**
+ * What an overlay's surface is (ADR 21): the kit's overlay glass, or a canvas chip, the card
+ * colour without backdrop blur, for what opens over the builder's 3D canvas.
+ */
+export type OverlayVariant = "glass" | "canvas-chip";

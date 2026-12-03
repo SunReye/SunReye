@@ -1,6 +1,7 @@
 // What the glue crate's replies are, in the engine wrapper's terms: the guards that trust its own
 // shape past the top level (ADRs 2, 30).
 
+/** @import { Fit } from "./fit.d.ts" */
 /** @import { Check, Powered, Derived, Element, FlowLine, Hit, Id, Landed, Nearby, Notice, Rectangle, Refused, Silhouette, Sun, Triangle, YearResults, FaceMap } from "./engine.d.ts" */
 
 /** @typedef {NonNullable<import("./engine.d.ts").Mesh["finishes"]>} Finishes An item's mesh's runs. */
@@ -49,6 +50,9 @@ export const isTriangles = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<Landed> | Failure} */
 export const isLanded = (value) => isReply(value);
+
+/** @type {(value: unknown) => value is Replied<Fit> | Failure} */
+export const isFit = (value) => isReply(value);
 
 /** @type {(value: unknown) => value is Replied<Hit | null> | Failure} */
 export const isHit = (value) => isReply(value);

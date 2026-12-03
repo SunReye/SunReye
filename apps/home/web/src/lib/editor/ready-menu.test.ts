@@ -7,7 +7,7 @@
 import { expect, test } from "bun:test";
 import { GROUND_ACTIONS } from "../../../../../../packages/builder/src/editor/ground-adding.ts";
 import { worded } from "../../../../../../packages/builder/src/editor/words.ts";
-import { bench, clickAt, key } from "./editor.harness.ts";
+import { bench, clickAt, doubleClickAt, key } from "./editor.harness.ts";
 import { applied, house, ON_SOUTH, ROOFS } from "./ready.harness.ts";
 import { A, EMPTY, ON_A, twoHouses } from "./selecting.harness.ts";
 
@@ -24,7 +24,15 @@ test("in Select a right click on empty ground in Dach clears the selection and o
   clickAt(editor, EMPTY, { button: 2 });
 
   expect(editor.view.selection).toEqual([]);
-  expect(menuOf(editor)).toEqual([...ROOFS.map((roof) => `roof.${roof}`), ...GROUND_ACTIONS]);
+  expect(menuOf(editor)).toEqual([
+    ...ROOFS.map((roof) => `roof.${roof}`),
+    "add.equipment",
+    ...GROUND_ACTIONS,
+    "line",
+    "rectangle",
+    "roofFromLines",
+    "fence",
+  ]);
 });
 
 test("in Select a ready roof from the ground's menu stands centred where the ground was clicked, selected", () => {
@@ -96,13 +104,17 @@ test("in Select a ready roof from the ground's menu touching a building is refus
   expect(editor.view.selection).toEqual([]);
 });
 
-test("in Select a right click on empty ground in Module opens no menu", () => {
+test("in Select a right click on empty ground in Module offers the same menu as in Dach", () => {
   const { editor } = bench(twoHouses());
 
   editor.filter("module");
   clickAt(editor, EMPTY, { button: 2 });
 
-  expect(editor.view.menu).toBeUndefined();
+  const offered = menuOf(editor);
+
+  expect(["roof.pultdach", "add.box", "line"].every((action) => offered.includes(action))).toBe(
+    true,
+  );
 });
 
 /** The house with its south roof face selected, as Module picks it, back in Dach. */
@@ -171,7 +183,7 @@ test("in Select a ready dormer from the add list in Module stands on the face pi
   const { editor, calls } = bench(house());
 
   editor.filter("module");
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
 
   const [face] = editor.view.selection;
 

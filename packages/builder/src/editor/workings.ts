@@ -8,7 +8,7 @@ import type { ChosenMode } from "./mode.ts";
 import type { Picks } from "./picks.ts";
 import type { Steps } from "./steps.ts";
 import type { Surfaces } from "./surfaces.ts";
-import type { Time } from "./time.ts";
+import type { Time, Weathering } from "./time.ts";
 import type { Views } from "./views.ts";
 
 export interface Workings {
@@ -21,6 +21,7 @@ export interface Workings {
   readonly surfaces: Surfaces;
   readonly labels: Labels;
   readonly time: Time;
+  readonly weather: Weathering;
   /** What picks show, with a refused year's ids red in Ertrag (`year-red.ts`). */
   readonly year: { readonly picking: (given: Picks["shown"]) => Picks["shown"] };
   /** Milliseconds since 1970. */
@@ -31,6 +32,7 @@ export interface Workings {
   readonly modes: () => readonly Mode[];
   /** Chooses `mode`, made anew. */
   readonly choose: (mode: Mode) => void;
-  /** A double click on an object: enters Edit shape. */
-  readonly enter: () => void;
+  /** A double click on an object on canvas `name`: the roof view of a roof face, or of the face a module lies on, opens, else Edit shape
+   * is entered. */
+  readonly enter: (name: string) => void;
 }

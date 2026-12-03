@@ -6,7 +6,7 @@ import "../../app.css";
 import { afterEach, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { AERIAL, CREDIT, house, opened, toggle } from "./aerial.harness.ts";
-import { onCanvas, onDesktop, played } from "./canvas.harness.ts";
+import { onCanvas, onDesktop, overlap, played } from "./canvas.harness.ts";
 import { press } from "./pointer.harness.ts";
 
 onDesktop();
@@ -97,6 +97,34 @@ test("My house is here is offered while no building stands, and a click on the i
   // The opening camera looks at the origin: the middle of the canvas is near it.
   expect(Math.abs(at.x)).toBeLessThan(30);
   expect(Math.abs(at.z)).toBeLessThan(30);
+});
+
+test("the toggle stands in the view bar; the credit and My house is here stand in the bottom zones, clear of it and of each other", async () => {
+  await opened({ aerial: AERIAL, onhere: vi.fn() });
+  // Move asks for an object: the status line says so.
+  await userEvent.click(page.getByRole("radio", { name: "Verschieben" }));
+  await page.getByRole("button", { name: "Hier steht mein Haus" }).click();
+
+  const bar = page.getByRole("group", { name: "Ansicht" });
+
+  await expect.element(bar.getByRole("button", { name: "Luftbild", exact: true })).toBeVisible();
+
+  const shown = [
+    bar.element(),
+    page.getByRole("group", { name: "Status" }).element(),
+    page.getByText(CREDIT).element(),
+    page.getByText("Klicke dein Haus im Luftbild an").element(),
+    page.getByRole("button", { name: "Abbrechen" }).element(),
+  ];
+
+  const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
+
+  for (const [at, one] of shown.entries()) {
+    // In the bottom zones: the lower half of the canvas.
+    expect(one.getBoundingClientRect().top).toBeGreaterThan(canvas.top + canvas.height / 2);
+
+    for (const other of shown.slice(at + 1)) expect(overlap(one, other)).toBe(false);
+  }
 });
 
 test("My house is here is not offered with a building, nor without the host's say", async () => {

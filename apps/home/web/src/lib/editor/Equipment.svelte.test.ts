@@ -5,10 +5,10 @@ import "../../app.css";
 import { afterEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
+import { Editor, fetchWasm, type PlantDevice, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -63,18 +63,20 @@ test("the Equipment level's + hangs an inverter chosen by its device's name, lis
     plant: PLANT,
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await chooseLevel("Geräte");
 
   const adds = page.getByRole("region", { name: "Gerät hinzufügen" });
 
   await expect.element(adds.getByRole("button", { name: "Balkon Wechselrichter" })).toBeVisible();
   await userEvent.click(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }));
-  // Picked, named by its device; back to the level, named on its button.
-  await expect.element(page.getByRole("heading", { name: "Deye SUN-10K" })).toBeVisible();
+  // Picked, named by its role; back to the level, its role on the row and its device beside.
+  await expect.element(page.getByRole("heading", { name: "Wechselrichter" })).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
 
   await expect
-    .element(page.getByRole("list").getByRole("button", { name: "Deye SUN-10K" }))
+    .element(
+      page.getByRole("list").getByRole("button", { name: /^Wechselrichter\b.*Deye SUN-10K/u }),
+    )
     .toBeVisible();
   await expect
     .element(adds.getByRole("button", { name: "Deye SUN-10K Wechselrichter" }))
@@ -93,7 +95,7 @@ test("a hybrid's device is offered once as an inverter and once as a battery, ea
     plant: [{ id: 7, name: "Deye SUN-10K", kinds: ["inverter", "battery"] }],
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await chooseLevel("Geräte");
 
   const adds = page.getByRole("region", { name: "Gerät hinzufügen" });
 
@@ -118,7 +120,7 @@ const HUNG: Operation = {
   place: { part: 2, edge: 8, offset: 5 },
 };
 
-async function opened(document: string, plant: typeof PLANT | readonly never[]): Promise<void> {
+async function opened(document: string, plant: readonly PlantDevice[]): Promise<void> {
   keepOpening();
   await render(Editor, {
     wasm,
@@ -130,18 +132,23 @@ async function opened(document: string, plant: typeof PLANT | readonly never[]):
     plant,
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Geräte", exact: true }));
+  await chooseLevel("Geräte");
 }
 
-test("an inverter's page shows its kind, its device and removal, and offers no other device", async () => {
+test("an inverter's page shows its device, offers no other, and is removed by its ⋯", async () => {
   await opened(house(HUNG), PLANT);
-  await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: /^Wechselrichter\b/u }));
 
   const one = page.getByRole("region", { name: "Gerät", exact: true });
 
   await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
   await expect.element(page.getByRole("combobox")).not.toBeInTheDocument();
-  await userEvent.click(one.getByRole("button", { name: "Entfernen" }));
+  await expect.element(one.getByRole("button", { name: "Löschen" })).not.toBeInTheDocument();
+  // Its wall and its place along it are said, read only.
+  await expect.element(page.getByText("Südwand · 10,00 m")).toBeVisible();
+  await expect.element(page.getByText("5,00 m")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+  await userEvent.click(page.getByRole("menuitem", { name: /^Löschen/u }));
 
   // One undo step took it out: its device is offered again.
   await expect
@@ -153,7 +160,7 @@ test("an inverter's page shows its kind, its device and removal, and offers no o
     .toBeVisible();
 });
 
-test("one on the ground has the same page: its device and removal (#981)", async () => {
+test("one on the ground has the same page: its device and its ⋯ (#981)", async () => {
   const stood: Operation = {
     op: "add",
     object: { kind: "equipment", equipment: "inverter", device: 7 },
@@ -161,12 +168,12 @@ test("one on the ground has the same page: its device and removal (#981)", async
   };
 
   await opened(house(stood), PLANT);
-  await userEvent.click(page.getByRole("list").getByRole("button", { name: /Deye SUN-10K/u }));
+  await userEvent.click(page.getByRole("list").getByRole("button", { name: /^Wechselrichter\b/u }));
 
   const one = page.getByRole("region", { name: "Gerät", exact: true });
 
   await expect.element(one.getByText("Deye SUN-10K")).toBeVisible();
-  await expect.element(one.getByRole("button", { name: "Entfernen" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Mehr" })).toBeVisible();
 });
 
 test("the grid object is listed by its name and its page has no device and no removal (#983)", async () => {
@@ -177,7 +184,7 @@ test("the grid object is listed by its name and its page has no device and no re
   await expect
     .element(page.getByRole("region", { name: "Gerät", exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Entfernen" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Löschen" })).not.toBeInTheDocument();
 });
 
 test("an inverter that needs a new place says so in its list row and on its page", async () => {
@@ -188,14 +195,35 @@ test("an inverter that needs a new place says so in its list row and on its page
   await expect.element(page.getByRole("status")).toHaveTextContent("Braucht einen neuen Platz.");
 });
 
-test("an inverter whose device the host no longer hands over is listed as gone and removed from its row", async () => {
+test("an inverter whose device the host no longer hands over is listed as gone and deleted from its row (#1017)", async () => {
   await opened(house(HUNG), []);
 
   const row = page.getByRole("list");
 
   await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).toBeVisible();
-  await userEvent.click(row.getByRole("button", { name: "Entfernen" }));
+  await userEvent.click(row.getByRole("button", { name: "Löschen", exact: true }));
   // Only the grid object stays (#983).
   await expect.element(row.getByText("Gerät nicht mehr vorhanden.")).not.toBeInTheDocument();
   await expect.element(row.getByRole("button", { name: "Netzanschluss" })).toBeVisible();
+});
+
+test("a device's long model name gives way to its role on the list row", async () => {
+  await opened(house(HUNG), [
+    { id: 7, name: "SUN-15K-SG05LP3-EU-SM2 Hybrid", kinds: ["inverter"] },
+  ]);
+
+  const row = page.getByRole("button", { name: /^Wechselrichter\b.*SUN-15K/u });
+
+  await expect.element(row).toBeVisible();
+  await expect
+    .poll(() => {
+      const role = row.getByText("Wechselrichter", { exact: true }).element();
+      const text = document.createRange();
+
+      text.selectNodeContents(role);
+
+      // Sub-pixel: a fraction of a pixel short already draws the ellipsis.
+      return text.getBoundingClientRect().width <= role.getBoundingClientRect().width;
+    })
+    .toBe(true);
 });

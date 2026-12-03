@@ -152,7 +152,7 @@ test("in Move the value box takes its fields together on Enter, moves between th
 
   await expect.element(box).not.toBeInTheDocument();
 
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   expect(kept[0]).toContain('"x":5.0,');
 });

@@ -51,12 +51,9 @@ test("in Select an opening's menu moves, sizes, duplicates and deletes it, and D
   expect(editor.view.selection).toEqual([HOUSE.first]);
   expect(editor.view.menu?.items).toEqual([
     { action: "move" },
-    { action: "rotate", why: "wrong_kind" },
     { action: "resize" },
-    { action: "editShape", why: "wrong_kind" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
   // On an opening nothing is added: the spot is a wall's.
   expect(editor.view.wallSpot).toBeUndefined();
@@ -67,13 +64,13 @@ test("in Select an opening's menu moves, sizes, duplicates and deletes it, and D
   expect(editor.view.selection).toEqual([]);
 });
 
-test("in Module an opening is not picked, and nothing behind it", () => {
+test("in Module an opening is picked as it is struck, and the level follows to Buildings", () => {
   const { editor } = bench(windowed());
 
   editor.filter("module");
   clickAt(editor, ON_PANE);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "buildings", selection: [HOUSE.first] });
 });
 
 test("in Select a right click on a wall in Dach offers the four openings and a balcony after its part's verbs", () => {
@@ -86,11 +83,12 @@ test("in Select a right click on a wall in Dach offers the four openings and a b
   // The add list lists the same five, in this order.
   expect(ADD_ACTIONS).toEqual([...ADDS]);
 
-  // Where the filter picks no openings, a wall offers none.
+  // From another level a wall is picked as well, and its menu is Buildings'.
   editor.filter("module");
   clickAt(editor, ON_WALL, RIGHT);
 
-  expect(menuOf(editor).filter((action) => action.startsWith("add."))).toEqual([]);
+  expect(editor.view.level).toBe("buildings");
+  expect(menuOf(editor).slice(-5)).toEqual([...ADDS]);
 });
 
 test("in Select a window chosen from a wall's menu stands with its middle at the wall spot, picked, in one undo step", () => {

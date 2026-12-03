@@ -8,7 +8,7 @@ import type { PlantDevice } from "./equipment-adding.ts";
 import type { Filter } from "./filter.ts";
 import type { Inverter } from "./strings.ts";
 import type { Levels, Store } from "./surfaces.ts";
-import type { Place, Production, Tier } from "./time.ts";
+import type { Place, Production, StoredWeather, Tier } from "./time.ts";
 import type { Keeping, Look } from "./views.ts";
 
 /** The time, held by the host so that a test holds it. */
@@ -29,6 +29,8 @@ export interface Timed {
   readonly zone?: string;
   /** Each string's stored production on a day, which the time slider shows (ADR 35). */
   readonly production?: Production;
+  /** The stored weather, which the builder shows at the time slider's instant (ADR 23). */
+  readonly weather?: StoredWeather;
   /** Each MPPT input's learned correction as the core stores it: the Strings group shows it
    * beside the input's strings (ADR 17). None where the host reads none. */
   readonly corrections?: readonly StoredCorrection[];
@@ -41,6 +43,9 @@ export interface Opening extends Timed {
   readonly store: Store;
   /** The host's filters (ADR 31): the first is in force at the start. */
   readonly filters: readonly [Filter, ...Filter[]];
+  /** The inspector is a bottom sheet over the canvas: the menu then offers Eigenschaften, and a
+   * long press where Ertrag opens no menu pulls the sheet up. Never, where the host has none. */
+  readonly sheeted?: () => boolean;
   /** The filter each of the inspector's levels puts in force; none without an inspector. */
   readonly levels?: Levels;
   /** The stored document the scene opens on; none for an empty scene. */

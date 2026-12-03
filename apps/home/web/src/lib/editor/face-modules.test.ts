@@ -164,3 +164,26 @@ test("in Select a module's orientation is set in the inspector, and it is remove
   // The last module takes its field.
   expect(engine.elements().filter(({ kind }) => kind === "moduleField")).toEqual([]);
 });
+
+test("in Select the ⋯ of a face holding modules offers Clear face, which clears it as one step", () => {
+  const { editor, engine } = bench(documentOf(ROOF, TYPED));
+
+  editor.filter("module");
+  clickAt(editor, onSouth([5, 6]));
+  editor.menu([40, 40]);
+
+  expect(menuOf(editor)).not.toContain("clearFace");
+
+  editor.act("fillFace");
+  editor.menu([40, 40]);
+
+  expect(menuOf(editor)).toContain("clearFace");
+
+  editor.act("clearFace", "menu");
+
+  expect(modulesOf(engine)).toEqual([]);
+
+  key(editor, "z", { ctrl: true });
+
+  expect(modulesOf(engine)).toHaveLength(24);
+});

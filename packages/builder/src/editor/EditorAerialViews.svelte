@@ -1,43 +1,27 @@
 <!--
-  The aerial image's controls among a canvas's views (ADR 33): while it shows, the model's opacity
-  over it, a slider in a chip from the least the model is drawn at to whole, and always the toggle.
+  The aerial image's group in the view bar (ADR 33, #1020, #1040): its toggle, and while it shows
+  the model's opacity over it on a slider beside it.
 -->
 <script lang="ts">
   import ImageIcon from "@lucide/svelte/icons/image";
   import { Button } from "@sunreye/ui/button";
-  import { Slider } from "@sunreye/ui/slider";
   import { m } from "../paraglide/messages.js";
-  import { LEAST, type Underlay } from "./underlay.svelte.ts";
+  import EditorAerialOpacity from "./EditorAerialOpacity.svelte";
+  import type { Underlay } from "./underlay.svelte.ts";
 
   let { aerial }: { aerial: Underlay } = $props();
-
-  const percent = $derived(Math.round(aerial.opacity * 100));
 </script>
 
-{#if aerial.shown}
-  <div
-    class="canvas-chip flex h-11 w-28 items-center rounded-md px-3 ring-1 ring-border/60 elevation-1"
-  >
-    <Slider
-      type="single"
-      min={LEAST * 100}
-      max={100}
-      step={5}
-      value={percent}
-      aria-label={m.editor_aerial_opacity()}
-      aria-valuetext={`${percent} %`}
-      onValueChange={(next: number) => {
-        aerial.onopacity(next / 100);
-      }}
-    />
-  </div>
-{/if}
 <Button
   variant="ghost"
+  size="icon"
   aria-label={m.editor_aerial()}
   aria-pressed={aerial.shown}
-  class={["canvas-chip size-11 ring-1 ring-border/60 elevation-1", aerial.shown && "bg-accent"]}
+  class={{ "bg-accent": aerial.shown }}
   onclick={aerial.ontoggle}
 >
   <ImageIcon />
 </Button>
+{#if aerial.shown}
+  <EditorAerialOpacity {aerial} />
+{/if}

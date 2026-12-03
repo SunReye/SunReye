@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening } from "./canvas.harness.ts";
+import { addOnHouse, chooseLevel, keepOpening } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -60,8 +60,6 @@ async function typed(name: string, value: string): Promise<void> {
   await userEvent.keyboard("{Tab}");
 }
 
-const adds = () => page.getByRole("region", { name: "An der Wand hinzufügen" });
-
 afterEach(async () => {
   localStorage.clear();
   await page.viewport(414, 896);
@@ -70,8 +68,8 @@ afterEach(async () => {
 test("the Buildings level adds a balcony, picked at once, and lists it under its building", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
-  await userEvent.click(adds().getByRole("button", { name: "Balkon" }));
+  await chooseLevel("Gebäude");
+  await addOnHouse("Balkon");
 
   // In its usual size, its floor low enough that its railing stays under the gable's edge (#953).
   await expect.element(page.getByRole("heading", { name: "Balkon 1" })).toBeVisible();
@@ -82,14 +80,14 @@ test("the Buildings level adds a balcony, picked at once, and lists it under its
 
   await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "Balkon 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Balkone 1/u })).toBeVisible();
 });
 
 test("a balcony's depth typed is taken, and a floor above the eave is refused with its reason", async () => {
   await page.viewport(1280, 800);
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
-  await userEvent.click(adds().getByRole("button", { name: "Balkon" }));
+  await chooseLevel("Gebäude");
+  await addOnHouse("Balkon");
   await typed("Tiefe", "1,5");
 
   await expect.element(field("Tiefe")).toHaveValue("1,50");
@@ -102,14 +100,10 @@ test("a balcony's depth typed is taken, and a floor above the eave is refused wi
   await expect.element(field("Bodenhöhe")).toHaveValue("2,30");
 });
 
-test('on a phone "+" offers a balcony; one chosen is added and the sheet closes', async () => {
+test("on a phone a building's ＋ offers a balcony; one chosen is added and picked", async () => {
   await opened();
-  await userEvent.click(page.getByRole("button", { name: "Hinzufügen", exact: true }));
-  await userEvent.click(page.getByRole("dialog").getByRole("button", { name: "Balkon" }));
-
-  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-
   await userEvent.click(page.getByRole("button", { name: "Inspektor aufziehen" }));
+  await addOnHouse("Balkon");
 
   await expect.element(field("Geländer")).toHaveValue("1,00");
 });

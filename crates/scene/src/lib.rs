@@ -19,6 +19,7 @@ mod document;
 mod draft;
 mod elements;
 mod engine;
+mod fit;
 mod flat;
 mod ground;
 mod instant;
@@ -47,6 +48,7 @@ mod strings;
 pub use answer::{Answer, Check, Code, Derived, Finish, Mesh, Reading, Refusal, Run, Warning};
 pub use elements::{Element, Kind};
 pub use engine::Engine;
+pub use fit::{Fit, Fitting};
 pub use ground::{Crown, Obstacle, ObstacleKind, SurfaceFinish};
 pub use instant::{
     CircuitPower, InputPower, InstantResults, InverterPower, MicroInverterPower, StringPower,

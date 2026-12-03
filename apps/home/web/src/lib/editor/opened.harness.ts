@@ -17,10 +17,13 @@ export type Benched = Partial<
     | "place"
     | "zone"
     | "production"
+    | "weather"
     | "motion"
     | "corrections"
   >
 > & {
   /** Where the bench's clock starts, ms since 1970; 27 November 2026, 14:30 where none. */
   readonly at?: number;
+  /** The host has no levels: its filters gate every pick and every menu. */
+  readonly unlevelled?: true;
 };

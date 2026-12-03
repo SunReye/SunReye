@@ -19,16 +19,15 @@ import { Stage } from "./stage.svelte.ts";
 
 export type { Corners, Flowing, Look };
 
+export { fannedAerial, type Aerials } from "./aerials.ts";
+
 const NONE: readonly never[] = [];
 
-/** The aerial image on every canvas's floor (ADR 33). */
-export interface Aerials {
-  /** Lays `image` by its `corners`; none takes the one laid up. */
-  readonly lay: (laid?: { readonly image: TexImageSource; readonly corners: Corners }) => void;
-  /** Draws it or puts it away. */
-  readonly show: (drawn: boolean) => void;
-  /** Draws the model at `share` of its opacity, 0 to 1, so the image shows through it. */
-  readonly fade: (share: number) => void;
+/** A refusal's ids and the modules past a Wire drag's limit, and both together. */
+interface Reds {
+  readonly red: readonly Id[];
+  readonly past: readonly Id[];
+  readonly both: readonly Id[];
 }
 
 export class Renderer {
@@ -49,7 +48,11 @@ export class Renderer {
   #traced: Look["traced"];
   /** The time slider's sun the studio was last lit from. */
   #sun: NonNullable<Look["time"]>["sun"] | undefined;
+  /** The weather and whether anything was selected, as last lit. */
+  #weathered: readonly [Look["weather"], boolean] | undefined;
   #line: Look["line"];
+  /** A refusal's ids and the modules a Wire drag crossed past the limit, red together. */
+  #reds: Reds = { red: NONE, past: NONE, both: NONE };
   readonly #parking: Parking;
 
   /** The frame asked for, until it is drawn. */
@@ -130,6 +133,17 @@ export class Renderer {
     this.#ask();
   }
 
+  /** What `look` draws red: a refusal's ids, and the modules past a Wire drag's limit (#1024);
+   * the same list while both are the same. */
+  #redOf({ red = NONE, pastLimit = NONE }: Look): readonly Id[] {
+    if (pastLimit.length === 0) return red;
+
+    if (red !== this.#reds.red || pastLimit !== this.#reds.past)
+      this.#reds = { red, past: pastLimit, both: [...red, ...pastLimit] };
+
+    return this.#reds.both;
+  }
+
   /** The model drawn at `share` of its opacity, 0 to 1. */
   fade(share: number): void {
     this.#model.fade(share);
@@ -158,9 +172,9 @@ export class Renderer {
     const lens = this.#lens.aim(camera);
 
     this.#stage.aim(lens);
-    this.#daylit(look.time?.sun);
+    this.#daylit(look);
     this.#marks.mapped(look.mapped === true);
-    this.#model.paint(look.red ?? NONE, look.face, look.hidden ?? NONE);
+    this.#model.paint(this.#redOf(look), look.face, look.hidden ?? NONE);
     this.#model.modules.lift(look.lifted ?? NONE);
     this.#model.modules.select(look.outline?.selected ?? NONE);
     this.#mark(look);
@@ -226,21 +240,31 @@ export class Renderer {
     this.#stage.dispose();
   }
 
-  /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
-  /** Lights the studio from the time slider's sun, the lamps coming on across dusk; without one,
-   * the fixed afternoon and no lamps (ADR 35). */
-  #daylit(sun: NonNullable<Look["time"]>["sun"] | undefined): void {
-    if (sun === this.#sun) return;
+  /** Lights the studio from the time slider's sun under the instant's weather, once it lights the
+   * studio, else from the fixed afternoon; picking leaves out what blurs. A light that did not
+   * change is not set again. */
+  #daylit({ time, weather, selection = NONE }: Look): void {
+    const sun = time?.lit === true ? time.sun : undefined;
+    const exactly = selection.length > 0;
+    const [was, wasExact] = this.#weathered ?? [];
+
+    if (sun === this.#sun && weather === was && exactly === wasExact) return;
 
     this.#sun = sun;
+    this.#weathered = [weather, exactly];
 
-    const day = this.#stage.sun(sun);
+    const day = this.#stage.sun(sun, weather && { weather: weather.weather, exactly });
 
     this.#model.light(sun === undefined ? 0 : day.lamps);
   }
 
+  /** Asks for one frame, however many changes it draws; one the limit holds back is asked again. */
   #ask(): void {
     this.#stage.rest();
+
+    // The weather loop draws every frame while it runs, a change with it.
+    if (this.#stage.looping) return;
+
     this.#asked ??= requestAnimationFrame((now) => {
       this.#asked = undefined;
 
@@ -257,19 +281,4 @@ export class Renderer {
       if (moving) this.#ask();
     });
   }
-}
-
-/** `renderers` told as one, for the aerial image. */
-export function fannedAerial(renderers: readonly Renderer[]): Aerials {
-  return {
-    lay: (laid) => {
-      for (const renderer of renderers) renderer.aerial(laid);
-    },
-    show: (drawn) => {
-      for (const renderer of renderers) renderer.aerialShown(drawn);
-    },
-    fade: (share) => {
-      for (const renderer of renderers) renderer.fade(share);
-    },
-  };
 }

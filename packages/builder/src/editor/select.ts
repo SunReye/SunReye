@@ -27,8 +27,8 @@ const pressOf = ({ id, pixel, modifiers }: Pointed): Held => ({
 
 /** A pointer with no press under way: a mouse's or a pen's outlines what it would pick, and
  * nothing once taken away or gone off the canvas. */
-function hovering({ phase, kind, ray }: Pointed, desk: Desk): void {
-  if (kind !== "touch" && phase !== "up") desk.hover(phase === "move" ? ray : undefined);
+function hovering({ phase, kind, ray, pixel }: Pointed, desk: Desk): void {
+  if (kind !== "touch" && phase !== "up") desk.hover(phase === "move" ? ray : undefined, pixel);
 }
 
 class Select implements ChosenMode {

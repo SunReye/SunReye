@@ -12,6 +12,7 @@ import type { DeviceEquipmentKind as EquipmentKind } from "@sunreye/scene";
 import type { Refused } from "@sunreye/scene";
 import { onGround } from "./camera.ts";
 import { DEVICE_KINDS } from "./filter.ts";
+import { FLAT } from "./ground-adding.ts";
 import { ADD_EQUIPMENT, chooser, refusedIn, spotMenu } from "./equipment-spot.ts";
 import type { Equipping, Menu } from "./menu.ts";
 import type { Picks } from "./picks.ts";
@@ -55,9 +56,6 @@ export interface Equipments {
   readonly equipping?: (() => void) | undefined;
 }
 
-/** What lies flat on the ground: a right click on it strikes the ground spot too. */
-const FLAT = new Set<string>(["groundSurface", "carPlace"]);
-
 export class EquipmentAdds {
   readonly #reach: Equipments;
   /** Where the menu's right click struck the ground, held while the menu is open. */
@@ -100,15 +98,16 @@ export class EquipmentAdds {
   }
 
   /** What a right click along `ray` that struck `hit` offers: at a wall spot, or, where the
-   * filter picks equipment, on empty ground or what lies flat on it, at the ground spot. */
-  menu(hit: Hit | undefined, ray: Ray): ReturnType<typeof spotMenu> {
-    const ground = (hit === undefined || FLAT.has(hit.kind)) && this.picked;
+   * filter picks equipment or `crossing`, a host with levels, on empty ground or what lies flat on
+   * it, at the ground spot. */
+  menu(hit: Hit | undefined, ray: Ray, crossing: boolean): ReturnType<typeof spotMenu> {
+    const ground = (hit === undefined || FLAT.has(hit.kind)) && (this.picked || crossing);
 
     this.#ground = ground ? onGround(ray) : undefined;
 
     if (this.#ground === undefined) return spotMenu(hit, this.#left, this.picked);
 
-    return this.offered.length > 0
+    return (crossing ? this.#left : this.offered).length > 0
       ? [{ action: ADD_EQUIPMENT }]
       : [{ action: ADD_EQUIPMENT, why: "no_device" }];
   }
@@ -138,7 +137,8 @@ export class EquipmentAdds {
    * free ground nearest the screen's middle where no wall has room. */
   add(equipment: Equipment, menu: Menu | undefined): void {
     const spot = this.#spot(menu !== undefined);
-    const left = spot === undefined || this.#ground !== undefined ? this.offered : this.#left;
+    // A ground spot's menu listed them whatever the filter; it went to the equipment level.
+    const left = spot === undefined ? this.offered : this.#left;
 
     if (menu !== undefined && spot !== undefined && equipment === ADD_EQUIPMENT) {
       this.#chosenFrom(left, spot, menu, equipment);
@@ -233,10 +233,3 @@ export class EquipmentAdds {
 function elsewhere(answer: Answer | Refused | undefined): boolean {
   return answer !== undefined && "refused" in answer && answer.refused.code !== "no_room";
 }
-
-/** Whether an add list shows the equipment objects: where any is offered, and always on the
- * Equipment level, to say when no device is left (#982). */
-export const listsEquipment = (view: {
-  readonly equipment: readonly EquipmentOffer[];
-  readonly level?: string | undefined;
-}): boolean => view.equipment.length > 0 || view.level === "equipment";

@@ -10,7 +10,7 @@
   import type { Action, Editor, Entry, Look, Opening, Run, Timed, View } from "./editor.ts";
   import EditorCanvas from "./EditorCanvas.svelte";
   import EditorInspector from "./EditorInspector.svelte";
-  import EditorRail from "./EditorRail.svelte";
+  import EditorChrome from "./EditorChrome.svelte";
   import EditorZones from "./EditorZones.svelte";
   import { BUILDER_SIZE, layout, PEEK } from "./layout.svelte.ts";
   import { mounted, showsMaps } from "./canvases.ts";
@@ -153,6 +153,9 @@
   /** The inspector sheet is pulled up. */
   let open = $state(false);
 
+  /** The next click on a canvas is "My house is here" (ADR 33). */
+  let placing = $state(false);
+
   /** The rail and the lower zones show unless a pulled-up sheet takes their place. */
   const lower = $derived(!(layout.sheeted && open));
 
@@ -167,6 +170,8 @@
       ...(devices !== undefined && { devices }),
       ...(plant !== undefined && { plant }),
       ...(results !== undefined && { results }),
+      // The menu offers Eigenschaften where the inspector is a sheet.
+      sheeted: () => layout.sheeted,
       ...timed,
     }));
   }
@@ -243,6 +248,9 @@
     editor?.select(id);
   }
 
+  const over = (id?: number) => editor?.over(id);
+  const menuAt = (at: [number, number]) => editor?.menu(at);
+
   /** Values typed into the value box, one for each field. */
   function type(values: readonly number[]) {
     editor?.type(values);
@@ -307,7 +315,7 @@
 />
 
 <!-- Clipped: a sheet's rest must not show behind the shell's bottom bar (`--bar-clear`). -->
-<div class={["relative flex overflow-clip", BUILDER_SIZE]}>
+<div class={["relative flex overflow-clip", BUILDER_SIZE]} data-editor-root>
   <div
     class={["relative grid h-full min-h-0 min-w-0 flex-1", cameras === "both" && "grid-cols-2"]}
     {@attach mount}
@@ -322,33 +330,40 @@
         ontype={type}
         onescape={escape}
         aerial={under.underlay}
+        bind:placing
         onlook={(asked) => {
           editor?.look(asked, name);
         }}
       />
     {/each}
     {#if view !== undefined}
-      {#if lower}
-        <EditorRail {view} touch={layout.touch} onact={act} />
-      {/if}
-      <EditorZones
+      <EditorChrome
         {view}
         {lower}
-        sighted={legended}
-        note={mapNote}
-        both={cameras === "both"}
+        {refusal}
         onact={act}
-        ontime={(asked) => {
-          editor?.time(asked);
+        onday={(day) => {
+          enter({ day });
         }}
       />
+      {#if lower}
+        <EditorZones
+          {view}
+          sighted={legended}
+          note={mapNote}
+          both={cameras === "both"}
+          canvas={canvases[0]}
+          aerial={under.underlay}
+          bind:placing
+          onact={act}
+          editing={() => editor}
+        />
+      {/if}
     {/if}
   </div>
   {#if view !== undefined}
     <EditorInspector
       {view}
-      {refusal}
-      drillable={levels !== undefined}
       {note}
       {sun}
       horizon={run?.horizon}
@@ -360,6 +375,12 @@
       onact={act}
       onenter={enter}
       onselect={select}
+      onhover={over}
+      onmenu={menuAt}
+      {refusal}
+      onday={(day) => {
+        enter({ day });
+      }}
     />
   {/if}
 </div>

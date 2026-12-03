@@ -38,16 +38,15 @@ test("in Select a building's name is listed in its row and named on its inspecte
 
   editor.select(GABLED.building);
 
-  expect(editor.view.inspected).toEqual([
-    { id: GABLED.building, kind: "building", building: GABLED.building, name: "Garage" },
+  // A building of one part is its part's page, which names the building.
+  expect(editor.view.inspected).toMatchObject([
+    { id: GABLED.part, kind: "part", building: GABLED.building, name: "Garage" },
   ]);
 
   editor.enter({ ids: [GABLED.building], property: "name" });
 
   expect(editor.view.listed[0]?.label).toBeUndefined();
-  expect(editor.view.inspected).toEqual([
-    { id: GABLED.building, kind: "building", building: GABLED.building },
-  ]);
+  expect(editor.view.inspected[0]?.name).toBeUndefined();
 });
 
 test("in Select a blank name is refused and said why", () => {
@@ -60,8 +59,8 @@ test("in Select a blank name is refused and said why", () => {
   expect(saved(engine)).toBe(before);
 });
 
-test("in Select Properties on a house right-clicked names its building on the part's page", () => {
-  const { editor } = bench(gabled());
+test("in Select Properties on a house right-clicked on a sheet names its building on the part's page", () => {
+  const { editor } = bench(gabled(), { sheeted: () => true });
 
   clickAt(editor, ON_GABLED, RIGHT);
   editor.act("properties", "menu");

@@ -4,7 +4,7 @@
 // add list, copied, and sized by their own handles. Every test names its mode (ADR 31).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- calls carry answers, whose meshes are typed arrays. */
 import { expect, test } from "bun:test";
-import { bench, clickAt, key, saved } from "./editor.harness.ts";
+import { bench, clickAt, doubleClickAt, key, saved } from "./editor.harness.ts";
 import { applied } from "./line.harness.ts";
 import { AT_EAVE, chimneyed, ON_FACE, ON_TOP, ROOF, roofed } from "./chimneys.harness.ts";
 
@@ -17,7 +17,7 @@ const milli = (value: number): number => Math.round(value * 1e3) / 1e3;
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a click on a chimney in Module picks it, and in Dach nothing behind it", () => {
+test("in Select a click on a chimney in Module picks it, and from Buildings too, the level following", () => {
   const { editor } = bench(chimneyed());
 
   editor.filter("module");
@@ -29,10 +29,10 @@ test("in Select a click on a chimney in Module picks it, and in Dach nothing beh
   ]);
   expect(editor.view.outline.selected).toEqual([ROOF.first]);
 
-  editor.filter("dach");
+  editor.act("level.buildings");
   clickAt(editor, ON_TOP);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "modules", selection: [ROOF.first] });
 });
 
 test("in Select a chimney's menu moves, turns, sizes, copies and deletes it", () => {
@@ -47,7 +47,6 @@ test("in Select a chimney's menu moves, turns, sizes, copies and deletes it", ()
     { action: "resize" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
   expect(editor.view.faceSpot).toBeUndefined();
 
@@ -63,7 +62,7 @@ test("in Select a chimney chosen from a face's menu stands with its centre at th
   clickAt(editor, ON_FACE, RIGHT);
 
   expect(editor.view.selection).toEqual([ROOF.south]);
-  expect(menuOf(editor).at(-3)).toBe("add.roofChimney");
+  expect(menuOf(editor)).toContain("add.roofChimney");
 
   calls.length = 0;
   editor.act("add.roofChimney", "menu");
@@ -98,7 +97,7 @@ test("in Select a chimney that does not fit at the face spot is not added, and t
   editor.act("add.roofChimney", "menu");
 
   expect(saved(engine)).toBe(before);
-  expect(editor.view.menu?.items.at(-3)).toEqual({ action: "add.roofChimney", why: "off_face" });
+  expect(editor.view.menu?.items).toContainEqual({ action: "add.roofChimney", why: "off_face" });
 });
 
 test("in Select the add list adds a chimney nearest the selected face's middle, picked", () => {
@@ -175,7 +174,7 @@ test("in Select a chimney is picked in its face's roof view, which stays, as doe
   const { editor } = bench(chimneyed());
 
   editor.filter("module");
-  clickAt(editor, ON_FACE);
+  doubleClickAt(editor, ON_FACE);
 
   expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: ROOF.south });
 

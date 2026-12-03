@@ -81,7 +81,7 @@ test("on a touch device Snap and Mehrfach stand at the foot of the mode bar and 
   await expect.element(multiple).toHaveAttribute("aria-pressed", "true");
 
   // A mode chosen turns Mehrfach off; Snap stays as it was left.
-  await tap(page.getByRole("button", { name: "Verschieben" }));
+  await tap(page.getByRole("radio", { name: "Verschieben" }));
 
   await expect.element(multiple).toHaveAttribute("aria-pressed", "false");
   await expect.element(snap).toHaveAttribute("aria-pressed", "false");
@@ -109,4 +109,22 @@ test("a finger held on a house opens its menu once the long press is reached, an
   await cdp().send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
   await expect.element(page.getByRole("menu")).toBeVisible();
+});
+
+test("a finger's tap on the peek's header pulls the sheet up, and its handle lets it down", async () => {
+  await opened(house());
+
+  const handle = page.getByRole("button", { name: "Inspektor aufziehen" });
+  const title = page.getByRole("heading", { name: "Gebäude" }).element().parentElement;
+
+  await expect.element(handle).toHaveAttribute("aria-expanded", "false");
+
+  // The title is a handle for a pointer: a button laid over it.
+  await tap(page.elementLocator(title!.querySelector("button")!));
+
+  await expect.element(handle).toHaveAttribute("aria-expanded", "true");
+
+  await tap(handle);
+
+  await expect.element(handle).toHaveAttribute("aria-expanded", "false");
 });

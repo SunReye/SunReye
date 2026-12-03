@@ -11,7 +11,7 @@ import { openEngine } from "@sunreye/scene";
 import { OPENING, pixelOf } from "../../../../../../packages/builder/src/editor/camera.ts";
 import { press } from "./pointer.harness.ts";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop, plusAdd } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -50,6 +50,10 @@ async function opened(store: Store, document?: string): Promise<void> {
   await settle(() => page.getByRole("toolbar").query() !== null);
 }
 
+/** What the open tooltip says. */
+const tipped = (): string =>
+  document.querySelector('[data-slot="tooltip-content"]')?.textContent ?? "";
+
 afterEach(() => {
   localStorage.clear();
 });
@@ -67,9 +71,9 @@ test("an empty scene offers the templates; one placed shows the dot and Save kee
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
   // Selected: the inspector shows its building.
-  await expect.element(page.getByRole("heading", { name: "Gebäude" })).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Haus" })).toBeVisible();
 
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   expect(store.kept).toHaveLength(1);
   await expect
@@ -92,7 +96,7 @@ test("a draft left in the browser is offered back, and Restore loads it, keyed w
 
   await opened(store);
   await userEvent.click(page.getByRole("button", { name: "Wiederherstellen" }));
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   // A draft mirrored before documents had keys gets one (ADR 34); it is otherwise as left.
   const [kept] = store.kept;
@@ -103,23 +107,61 @@ test("a draft left in the browser is offered back, and Restore loads it, keyed w
   expect(localStorage.getItem(DRAFT)).toBeNull();
 });
 
-test("the Buildings level adds a ready roof; Back goes out to the root", async () => {
+test("the Buildings level adds a ready roof", async () => {
   const store = keeping();
 
   await opened(store);
   await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
-  await userEvent.click(page.getByRole("button", { name: "Gebäude" }));
-  await userEvent.click(page.getByRole("button", { name: "Walmdach" }));
+  await plusAdd("Walmdach");
 
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
+});
 
-  // Back names the page above: the level, then the root.
-  await userEvent.click(page.getByRole("button", { name: "Gebäude", exact: true }));
-  await userEvent.click(page.getByRole("button", { name: "Inspektor" }));
+test("the level switcher names the levels in working order with Ertrag set apart, and opens on Gebäude", async () => {
+  await opened(keeping());
 
-  await expect.element(page.getByRole("button", { name: "Module" })).toBeVisible();
+  const levels = page.getByRole("group", { name: "Ebenen" });
+
+  await expect.element(levels.getByRole("radio", { name: "Gebäude" })).toBeChecked();
+  expect(levels.element().textContent?.replaceAll(/\s+/gu, "")).toBe(
+    "GebäudeUmgebungModuleStringsGeräteErtrag",
+  );
+
+  await userEvent.click(levels.getByRole("radio", { name: "Module" }));
+
+  await expect.element(levels.getByRole("radio", { name: "Module" })).toBeChecked();
+  // The inspector has no root list: the level's list is its first page.
+  await expect.element(page.getByRole("button", { name: "Inspektor" })).not.toBeInTheDocument();
+});
+
+test("Save is filled while a step is unsaved and reads Gespeichert after; its popover holds the day", async () => {
+  const store = keeping();
+
+  await opened(store);
+  await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
+  await plusAdd("Walmdach");
+
+  const save = page.getByRole("button", { name: "Speichern", exact: true });
+
+  await expect.element(save).toBeEnabled();
+  await userEvent.click(save);
+
+  expect(store.kept).toHaveLength(1);
+  await expect.element(page.getByRole("button", { name: "Gespeichert" })).toBeDisabled();
+
+  await userEvent.click(page.getByRole("button", { name: "Speichern: Optionen" }));
+
+  await expect.element(page.getByText("Gespeichert, gilt ab", { exact: false })).toBeVisible();
+});
+
+test("the rail's tooltip names a mode with its key", async () => {
+  await opened(keeping());
+  page.getByRole("radio", { name: "Verschieben" }).element().focus();
+
+  await expect.poll(tipped).toContain("Verschieben");
+  expect(tipped()).toContain("M");
 });
 
 test("a sloped roof face picked in Modules offers the ready dormers; one chosen is placed", async () => {
@@ -133,7 +175,7 @@ test("a sloped roof face picked in Modules offers the ready dormers; one chosen 
 
   keepOpening();
   await opened(keeping(), house);
-  await userEvent.click(page.getByRole("button", { name: "Module" }));
+  await chooseLevel("Module");
 
   // On the south roof face, 1 m in from its eave at x = 1, seen from the opening camera.
   const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
@@ -141,8 +183,7 @@ test("a sloped roof face picked in Modules offers the ready dormers; one chosen 
   const [x, y] = pixelOf(OPENING, canvas, onSouth) ?? [0, 0];
 
   await press("mouse", [[canvas.left + x, canvas.top + y]]);
-  await expect.element(page.getByRole("region", { name: "Gaube hinzufügen" })).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Satteldachgaube setzen" }));
+  await plusAdd("Satteldachgaube");
 
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
@@ -160,7 +201,7 @@ test("the selection's numbers show the language's decimal comma, and a typed com
 
   keepOpening();
   await opened(keeping(), house);
-  await userEvent.click(page.getByRole("button", { name: "Module" }));
+  await chooseLevel("Module");
 
   const canvas = page.getByLabelText("Gebäude-Editor").element().getBoundingClientRect();
   const onSouth = [1, 3 + Math.tan((35 * Math.PI) / 180) * 1.5, 2.5] as const;
@@ -200,4 +241,36 @@ test("a stored house away from the origin opens in the middle of the canvas betw
   await press("mouse", [[canvas.left + middle[0], canvas.top + middle[1]]]);
 
   await expect.element(page.getByRole("region", { name: "Baukörper" })).toBeVisible();
+});
+
+test("an empty scene's Buildings list is the templates; declined, it says what goes there and offers to draw", async () => {
+  await opened(keeping());
+  await userEvent.click(page.getByRole("button", { name: "Leer beginnen" }));
+
+  await expect.element(page.getByText("Hier stehen die Gebäude.")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Haus zeichnen" }));
+
+  await expect.element(page.getByRole("radio", { name: "Rechteck" })).toBeChecked();
+});
+
+test("the templates stay the Buildings list's: another level's empty list names its own and offers its add", async () => {
+  await opened(keeping());
+  await chooseLevel("Umgebung");
+
+  await expect
+    .element(page.getByRole("region", { name: "Womit beginnen?" }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByText("Hier liegen Boden, Zäune, Bäume und Stellplätze."))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Bodenfläche anlegen" })).toBeVisible();
+
+  await chooseLevel("Module");
+  await expect.element(page.getByText("Hier stehen die Modulfelder.")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Reihe legen" }));
+  await expect.element(page.getByRole("radio", { name: "Reihe legen" })).toBeChecked();
+
+  await chooseLevel("Strings");
+  await expect.element(page.getByText("Hier stehen die Strings.")).toBeVisible();
+  await expect.element(page.getByText("Hier ist noch nichts.")).not.toBeInTheDocument();
 });

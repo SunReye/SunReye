@@ -1,21 +1,31 @@
 // The editor's controller (ADRs 31, 32, #908): pointer rays, keys and chosen actions in, one
 // view state out. It reaches the engine only through `@sunreye/scene`, holds no geometry, and
 // draws nothing: a canvas makes its rays and draws its view. Loads no three.js.
-import { assembled, deskOf, offered, type TimeAsked, type Workings } from "./assembly.ts";
+import {
+  assembled,
+  deskOf,
+  offered,
+  partsOf,
+  type TimeAsked,
+  type WeatherAsked,
+  type Workings,
+} from "./assembly.ts";
 import { following, type Following, type Handle } from "./followed.ts";
 import {
   chordOf,
   isStep,
   isToggle,
+  isViewing,
   isWireAction,
   KEYS,
   type Action,
+  type ChosenFrom,
   type KeyInput,
   type Taken,
   type WireAction,
 } from "./keys.ts";
 import type { ChosenMode, Desk, Modifiers, PointerInput } from "./mode.ts";
-import { builtOf, GRIPPED, isMode, MODES } from "./modes.ts";
+import { builtOf, isMode, MODES } from "./modes.ts";
 import type { Opening, Timed } from "./opening.ts";
 import { Pointing } from "./pointing.ts";
 import { isSurfaced, type Entry, type Store, type Unkept } from "./surfaces.ts";
@@ -31,7 +41,8 @@ export class Editor {
   readonly #parts: Workings;
   readonly #published: Published;
   readonly #pointing: Pointing;
-  readonly #results: Following["results"];
+  /** The page's results, where the host runs them: it hands them their run and ends them. */
+  readonly results: Following["results"];
   #mode: View["mode"] = "select";
   #modes: View["modes"];
   #chosen: ChosenMode = MODES.select();
@@ -41,7 +52,7 @@ export class Editor {
   constructor(opening: Readonly<Opening>) {
     const followed = following(opening);
 
-    this.#results = followed.results;
+    this.results = followed.results;
     this.#parts = assembled(followed.opening, {
       results: followed.results,
       mode: () => this.#mode,
@@ -50,8 +61,10 @@ export class Editor {
       choose: (mode) => {
         this.#choose(mode);
       },
-      enter: () => {
-        if (this.#parts.picks.selected.length > 0) this.act("editShape");
+      enter: (canvas) => {
+        const { picks, views } = this.#parts;
+
+        if (!views.opens(canvas, picks.picked) && picks.selected.length > 0) this.act("editShape");
       },
       changed: () => {
         this.#publish();
@@ -64,7 +77,7 @@ export class Editor {
     this.#modes = builtOf(this.#parts.picks.filter);
     this.#pointing = new Pointing(this.#parts, (name) => this.#desk(name));
     this.#published = new Published(this.#made());
-    this.#results?.listen(() => {
+    this.results?.listen(() => {
       this.#publish();
     });
   }
@@ -78,14 +91,15 @@ export class Editor {
     return this.#published.subscribe(listener);
   }
 
-  /** The page's results, where the host runs them: it hands them their run and ends them. */
-  get results(): Handle | undefined {
-    return this.#results;
-  }
-
   /** The time slider (ADR 35): a day and a time picked, Tag or Jahr played, or the play stopped. */
   time(asked: TimeAsked): void {
     this.#parts.time.ask(asked);
+    this.#publish();
+  }
+
+  // fallow-ignore-next-line unused-class-member -- the zones call it through `editing()`.
+  weather(asked: WeatherAsked): void {
+    this.#parts.weather.ask(asked);
     this.#publish();
   }
 
@@ -117,7 +131,6 @@ export class Editor {
     this.#parts.picks.choose(name);
     this.#chosen.forget?.();
     this.#modes = builtOf(this.#parts.picks.filter);
-    this.#parts.views.filtered(this.#parts.picks.filter);
 
     if (!this.#modes.includes(this.#mode)) this.#choose("select");
 
@@ -161,7 +174,7 @@ export class Editor {
     // During a drag every action is refused, and none is the browser's.
     if (this.#parts.drag.running) return true;
 
-    if (!this.#offers(asked)) return false;
+    if (!offered(asked, this.#modes, this.#parts)) return false;
 
     this.act(asked);
 
@@ -172,18 +185,19 @@ export class Editor {
     this.#parts.views.space(key, false);
   }
 
-  /** What a menu item, `chosen` from the menu, a button or a key asks for. One not offered here
-   * does nothing. */
-  act(action: Action, chosen?: "menu"): void {
-    if (this.#parts.drag.running || !this.#offers(action)) return;
-
+  /** A menu item (to its owner's level first), button or key: one not offered does nothing. */
+  act(action: Action, chosen?: ChosenFrom): void {
     const menu = chosen === "menu" ? this.#parts.picks.shown.menu : undefined;
+
+    this.#parts.surfaces.toOwner(action, chosen === "next" || menu !== undefined);
+
+    if (this.#parts.drag.running || !offered(action, this.#modes, this.#parts)) return;
 
     this.#parts.time.stop();
     this.#parts.picks.close();
 
     if (isToggle(action)) this.#pointing.toggle(action);
-    else if (action === "alignView") this.#parts.views.align();
+    else if (isViewing(action)) this.#parts.views.take(action, this.#parts.picks.picked);
     else if (isSurfaced(action)) this.#choose(this.#parts.surfaces.act(action, menu));
     else if (isWireAction(action)) this.#wire(action);
     else this.#taken(action);
@@ -200,19 +214,23 @@ export class Editor {
     this.#publish();
   }
 
-  /** A row of the inspector's list clicked: its object selected as a click on it would, a roof
-   * face's roof view opened. */
+  /** A row of the inspector's list clicked: its object selected as a click on it would. */
   select(id: View["selection"][number]): void {
-    if (this.#parts.drag.running) return;
+    this.#pointing.select(id, () => {
+      this.#wire();
+    });
+    this.#publish();
+  }
 
-    const { views, surfaces, time } = this.#parts;
+  /** A pointer over a list row, or off it: its object is outlined faintly. */
+  over(id?: View["selection"][number]): void {
+    this.#parts.surfaces.listing.over(id);
+    this.#publish();
+  }
 
-    time.stop();
-
-    // A string's row picks it, and enters Wire where the filter offers it.
-    if (surfaces.listing.stringing.pick(id)) this.#wire();
-    else if (surfaces.listing.select(id)?.kind === "face") views.roof(views.first, id);
-
+  /** Opens the menu of the selection at `at`, as its right click would, but on no spot. */
+  menu(at: Parameters<Pointing["menuAt"]>[0]): void {
+    this.#pointing.menuAt(at);
     this.#publish();
   }
 
@@ -222,9 +240,7 @@ export class Editor {
     this.#publish();
   }
 
-  /** An action the mode takes itself, and forgets what it held of; else a step, Undo, redo, Delete,
-   * Copy, or Duplicate or paste, after which a copy is selected in Move (ADR 31) and else the mode
-   * forgets; else a mode chosen. */
+  /** An action the mode takes itself; else a step, whose copy is selected in Move; else a mode. */
   #taken(action: Taken): void {
     if (this.#chosen.act?.(action, this.#desk(this.#parts.views.first)) === true) return;
 
@@ -234,18 +250,13 @@ export class Editor {
     else this.#chosen.forget?.();
   }
 
-  /** Enters Wire where the editor is in another mode, and has it take `action`. */
+  /** Enters Wire from another mode, and has it take `action`. */
   #wire(action?: WireAction): void {
     if (!this.#modes.includes("wire")) return;
 
     if (this.#mode !== "wire") this.#choose("wire");
 
     if (action !== undefined) this.#chosen.act?.(action, this.#desk(this.#parts.views.first));
-  }
-
-  /** Whether `action` is offered here: by the cameras, the surfaces or the filter's modes. */
-  #offers(action: Action): boolean {
-    return offered(action, this.#modes, this.#parts);
   }
 
   #desk(name: string): Desk {
@@ -264,7 +275,8 @@ export class Editor {
     return true;
   }
 
-  /** Chooses `mode`, made anew: what the mode before held is gone. */
+  /** Chooses `mode`, made anew: what the mode before held is gone. Lay row lays on its face square
+   * on (ADR 31), so choosing it opens that face's roof view. */
   #choose(mode: View["mode"] | undefined): void {
     const made = mode === undefined ? undefined : MODES[mode];
 
@@ -273,24 +285,12 @@ export class Editor {
     this.#mode = mode;
     this.#chosen = made();
     this.#pointing.off();
+
+    if (mode === "layRow") this.#parts.views.take("roofView", this.#parts.picks.picked);
   }
 
   #made(): Parts {
-    return {
-      mode: this.#mode,
-      modes: this.#modes,
-      camera: this.#parts.views.cameraOf(this.#parts.views.first),
-      cameras: this.#parts.views.shown,
-      flying: this.#parts.views.flying,
-      saving: this.#parts.surfaces.shown,
-      presses: this.#pointing.shown,
-      shown: this.#chosen.shown,
-      picking: this.#parts.year.picking(this.#parts.picks.shown),
-      grip: this.#parts.drag.gripOf(this.#mode, GRIPPED.includes(this.#mode)),
-      labels: this.#parts.labels.shown,
-      results: this.#results?.state,
-      time: this.#parts.time.shown,
-    };
+    return partsOf(this.#parts, this.#pointing.shown, this.results?.state);
   }
 
   /** Publishes the view state where a part of it changed. */

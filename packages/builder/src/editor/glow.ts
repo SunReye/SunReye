@@ -13,14 +13,15 @@ import {
   type MeshPhysicalMaterial,
 } from "three";
 import { litGlass, spilt } from "../scene/materials.ts";
+import { WIDER } from "../scene/spill-pixels.ts";
 
 /** How strongly a lit pane glows at night. */
 const GLOW = 2.4;
 
-/** How far the spill reaches past a pane's sides, as a share of its width, and out from its wall
- * from where to where, in metres. */
-const WIDER = 0.3;
-const OUT = [0.1, 1.1] as const;
+/** How far out from its pane the spill reaches, from where to where, in metres: from the wall,
+ * where its light meets it, the pane lying a hair out of the wall. Past the pane's sides it reaches
+ * `WIDER` of its width. */
+const OUT = [0, 1.1] as const;
 
 /** How far over what it lies on the spill is laid, and over the floor where it lies on nothing. */
 const OVER = 0.02;
@@ -83,6 +84,8 @@ export class Glow {
   constructor() {
     this.spill.visible = false;
     this.spill.castShadow = this.spill.receiveShadow = false;
+    // After the floor, which is see-through to fade: by distance alone it may come last and cover it.
+    this.spill.renderOrder = 1;
   }
 
   /** Whether the lamps are on at all. */

@@ -55,8 +55,10 @@ It replaces ADR 20's flight in front of a face on a phone.
 
 **(amended 2026-12-02, spec #967's grilling)**
 - *A compass* stands at the head of the view bar (ADR 35) on both cameras and in the roof view: its needle shows north as the camera is turned, and a click flies the view to north up. It replaces "Norden oben" in the views' menu. A north arrow on the ground was rejected: buildings and a shallow view hide it.
+  - **(amended 2026-12-03, the owner on #967, #1040)** *The roof view does not roll.* Its camera faces its face square, eave below, so it cannot be turned north up: there the needle shows north, the button is greyed (not disabled, so it keeps its tooltip) and its tooltip says "Die Dachansicht blickt senkrecht auf ihre Fläche und dreht sich nicht." A click there does nothing. *Rejected:* rolling the roof view north up, which would set the face's eave at a slant and break Lay row's across and up.
 - *The views' button and the 3D/2D control* stand in the view bar; in the roof view Back takes the views' place there.
 - *The roof view opens on purpose:* a double click on a roof face, Lay row, or "Dachansicht" (ADR 31). Selecting a face no longer opens it, as a click may now change the level and must not move the camera with it.
+- **(amended 2026-12-02, #1018, #1023)** *A roof view stays as a filter comes into force,* Verdrahtung's too, though its click opens none: on a phone Wire asks for the roof view first (ADR 31). *Wiring* above and the roof view's leaving on "a filter that picks no face first" give way to it.
 
 **(amended 2026-12-03, spec #1043)** *The editor keeps live occlusion.* The builder draws live ambient occlusion while editing, as above; a saved version's occlusion bake (ADR 35) is for the dashboard and every read-only view, where it replaces the live pass.
 

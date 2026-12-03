@@ -5,45 +5,48 @@
   object (#977).
 -->
 <script lang="ts">
-  import type { Id } from "@sunreye/scene";
   import type { Action, Entry, View } from "./editor.ts";
-  import EditorList from "./EditorList.svelte";
+  import EditorRows from "./EditorRows.svelte";
   import EditorStrings from "./EditorStrings.svelte";
   import EditorDeviceTypes from "./EditorDeviceTypes.svelte";
   import EditorEquipment from "./EditorEquipment.svelte";
   import EditorErtrag from "./EditorErtrag.svelte";
   import EditorTypes from "./EditorTypes.svelte";
   import { m } from "../paraglide/messages.js";
+  import type { Count, Marked } from "./row-groups.ts";
   import { MICRO_INVERTER_FORM, OPTIMIZER_FORM } from "./type-forms.ts";
 
   let {
     view,
+    marked,
     onact,
     onenter,
     onselect,
+    onhover,
+    ondrill,
   }: {
     view: View;
+    /** The objects whose rows are marked: the selection's, or what Back came from. */
+    marked: Marked;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
-    onselect: (id: Id) => void;
+    onselect: (id: View["selection"][number]) => void;
+    onhover: (id?: View["selection"][number]) => void;
+    ondrill: (count: Count) => void;
   } = $props();
 
-  /** The level's rows but the module types, which show apart. */
-  const rows = $derived(view.listed.filter(({ kind }) => kind !== "moduleType"));
   const types = $derived(view.listed.filter(({ kind }) => kind === "moduleType"));
 </script>
 
 {#if view.level === "ertrag"}
-  <EditorErtrag results={view.results} plant={view.plant} />
-{:else}
-  <EditorList
-    {rows}
-    {onselect}
-    onremove={(id) => {
-      onselect(id);
-      onact("delete");
-    }}
+  <EditorErtrag
+    results={view.results}
+    plant={view.plant}
+    wiring={view.wiring}
+    learned={view.learned}
   />
+{:else}
+  <EditorRows {view} {marked} {onact} {onselect} {onhover} {ondrill} />
 {/if}
 {#if view.level === "modules"}
   <EditorTypes {types} library={view.library} {onenter} />
@@ -70,5 +73,13 @@
   <EditorEquipment offered={view.equipment} {onact} />
 {/if}
 {#if view.level === "strings" && view.wiring !== undefined}
-  <EditorStrings wiring={view.wiring} {onact} {onenter} {onselect} />
+  <EditorStrings
+    wiring={view.wiring}
+    warnings={view.warnings}
+    {marked}
+    {onact}
+    {onenter}
+    {onselect}
+    {onhover}
+  />
 {/if}

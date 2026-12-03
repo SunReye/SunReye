@@ -1,8 +1,9 @@
 // Lay row (ADR 31, #957): Module's mode for laying modules on the roof face or railing side
 // selected. A press on it begins a drag of a row from there, each move shows the row to where the
 // pointer is on it, and the release lays it as one undo step; a tap lays one module. A refused
-// preview keeps the last valid row. Without one selected a click selects what it strikes, as
-// Select's does. Before a press a mouse or pen over it shows the ghost, read from `landing`
+// preview keeps the last valid row. Without one selected a press on a roof face, or a module on
+// one, selects the face in its roof view; elsewhere it selects what it strikes, as Select's does.
+// Before a press a mouse or pen over it shows the ghost, read from `landing`
 // (#966). A railing side has no roof view: the row hangs on it where the pointer strikes it or
 // a module of it, and the engine takes the way along it.
 import type { Hit, Id, Operation, Orientation } from "@sunreye/scene";
@@ -92,23 +93,39 @@ const rowOf = ({ on, side, start, orientation }: Held, end: Place): Operation =>
   ...(orientation !== undefined && { orientation }),
 });
 
-/** A left press: a row begun on the face or railing side selected; on another face, or a module
- * on it, that face selected in its roof view (ADR 31: Lay row works in the roof view); else
- * what it strikes selected. The row held; none where none began. */
+/** The roof face a press at `hit` opens instead of beginning a row: with none selected, the face
+ * struck or under the module struck; else another face than `target`, or one under a module on
+ * it. None where the press begins a row or selects what it strikes. */
+function otherFace(
+  target: CarrierTarget | undefined,
+  hit: Hit | undefined,
+  desk: Desk,
+): Id | undefined {
+  if (hit === undefined) return undefined;
+
+  if (target === undefined) return faceUnder(desk.reads, hit.id);
+
+  const under = strays(hit, target, desk) ? undefined : carrierUnder(hit, target, desk);
+
+  return under === target.on ? undefined : under;
+}
+
+/** A left press: a row begun on the face or railing side selected; with none selected, or on
+ * another face, a face struck, or a module on it, selected in its roof view (ADR 31: Lay row works
+ * in the roof view); else what it strikes selected. The row held; none where none began. */
 function pressed({ id, ray }: Pointed, desk: Desk): Held | undefined {
   const target = targetOf(desk);
   const hit = hitOf(ray, desk);
+  const face = otherFace(target, hit, desk);
 
-  if (target === undefined || hit === undefined || strays(hit, target, desk)) {
-    desk.click(ray, false);
+  if (face !== undefined) {
+    desk.face(face);
 
     return undefined;
   }
 
-  const under = carrierUnder(hit, target, desk);
-
-  if (under !== undefined && under !== target.on) {
-    desk.face(under);
+  if (target === undefined || hit === undefined || strays(hit, target, desk)) {
+    desk.click(ray, false);
 
     return undefined;
   }

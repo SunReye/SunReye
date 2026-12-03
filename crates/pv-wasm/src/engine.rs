@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sunreye_pv::{Horizon, Location, Weather, sun_position};
 use sunreye_scene::{
-    Answer, Engine, Id, Landing, Lifetime, Limits, MapRun, Maps, Neighbour, Operation, Ray, Reach,
-    Reading, Refusal, YearPart, YearRun,
+    Answer, Engine, Fitting, Id, Landing, Lifetime, Limits, MapRun, Maps, Neighbour, Operation,
+    Ray, Reach, Reading, Refusal, YearPart, YearRun,
 };
 
 thread_local! {
@@ -130,6 +130,17 @@ pub fn landing(handle: u32, landing: &[u8]) -> Vec<u8> {
     with(handle, |engine| match parsed::<Landing>(landing) {
         Ok(landing) => match engine.landing(&landing) {
             Ok(landed) => frame(&json!({ "ok": landed }), &[]),
+            Err(refusal) => refused(&refusal),
+        },
+        Err(reply) => reply,
+    })
+}
+
+/// How many of the modules a Wire drag crossed fit what they would be wired into.
+pub fn fit(handle: u32, fitting: &[u8]) -> Vec<u8> {
+    with(handle, |engine| match parsed::<Fitting>(fitting) {
+        Ok(fitting) => match engine.fit(&fitting) {
+            Ok(fit) => frame(&json!({ "ok": fit }), &[]),
             Err(refusal) => refused(&refusal),
         },
         Err(reply) => reply,

@@ -9,7 +9,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Garage, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { settle } from "../motion/clock.harness.ts";
-import { keepOpening, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onDesktop, plusAdd } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 
 const wasm = await fetchWasm();
@@ -72,11 +72,11 @@ async function opened(): Promise<void> {
     garage,
   });
   await settle(() => page.getByRole("toolbar").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Umgebung", exact: true }));
+  await chooseLevel("Umgebung");
 }
 
 const lastSaved = async (): Promise<string> => {
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   return kept.at(-1) ?? "";
 };
@@ -135,9 +135,7 @@ test("a car's colour from a swatch and a body uploaded are saved", async () => {
 test("the Surroundings list adds an obstacle from its own section, and it is saved", async () => {
   await opened();
 
-  const obstacles = page.getByRole("region", { name: "Hindernis hinzufügen" });
-
-  await userEvent.click(obstacles.getByRole("button", { name: "Laubbaum" }));
+  await plusAdd("Laubbaum");
 
   expect(await lastSaved()).toContain('"crown":"broadleaf"');
 });

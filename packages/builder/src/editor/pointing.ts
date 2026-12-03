@@ -2,6 +2,9 @@
 // first; what they leave goes to the mode, the right button and a long press open the menu, a
 // double click enters Edit shape. The press's meanings are `presses.ts`'.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's parts, driven in place. */
+import type { Id } from "@sunreye/scene";
+import { itemsFor, shownIn, type Item } from "./menu.ts";
+import type { Pixel } from "./camera.ts";
 import { ENTERING } from "./modes.ts";
 import type { Desk, Pointed, PointerInput } from "./mode.ts";
 import type { Toggle } from "./keys.ts";
@@ -99,7 +102,40 @@ export class Pointing {
     if (menu) this.#open({ ...pointed, button: 2 }, canvas);
     this.#presses.watch(pointed, drag.running);
 
-    if (this.#presses.doubled(pointed, drag.running) && ENTERING.includes(mode())) enter();
+    if (this.#presses.doubled(pointed, drag.running) && ENTERING.includes(mode())) enter(canvas);
+  }
+
+  /** Selects the object of list row `id`: a string's, and `wire` enters Wire; none in a drag. */
+  select(id: Id, wire: () => void): void {
+    const { drag, time, surfaces } = this.#reach;
+
+    if (drag.running) return;
+
+    time.stop();
+
+    const { stringing } = surfaces.listing;
+
+    const wiring = stringing.pick(id);
+
+    // A string or AC circuit picked is selected too: its page opens and what it holds lights
+    // (#1027).
+    if (!wiring || stringing.picked === id) surfaces.listing.select(id);
+
+    if (wiring) wire();
+  }
+
+  /** The selection's menu at `at`: what a right click on it offers but where it needs a spot. */
+  menuAt(at: Pixel): void {
+    const { picks, modes, views, surfaces } = this.#reach;
+    const { filter, picked, known } = picks;
+
+    const all = [
+      ...itemsFor(picked, modes(), filter.pickable, known.partless),
+      ...surfaces.adding.cleared,
+      ...views.roofable(views.first, picked),
+    ];
+
+    picks.open(at, shownIn(filter, all, picks.sheeted()), true);
   }
 
   /** The right button let go where it was pressed opens the menu. */
@@ -120,9 +156,15 @@ export class Pointing {
       return;
     }
 
-    const more = [...surfaces.menu(pointed.ray), ...views.menu(canvas, pointed.ray)];
+    // Read once the click has picked and the level followed: the modes and what is added are the
+    // landed level's.
+    const more = (): readonly Item[] => [
+      ...surfaces.adding.menu(pointed.ray),
+      ...views.menu(canvas, pointed.ray),
+      ...views.roofable(canvas, picks.picked),
+    ];
 
-    picks.menu(pointed.ray, pointed.pixel, modes(), more);
+    picks.menu(pointed.ray, pointed.pixel, modes, more);
     chosen().forget?.();
   }
 }

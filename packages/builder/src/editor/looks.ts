@@ -11,7 +11,7 @@ import type { Shown } from "./mode.ts";
 import type { DeviceKind } from "./devices.ts";
 import type { Wired } from "./wire-draw.ts";
 import type { Tinted } from "./module-loss.ts";
-import type { TimeShown } from "./time.ts";
+import type { TimeShown, WeatherShown } from "./time.ts";
 
 export type Look = {
   readonly camera: Camera;
@@ -33,7 +33,12 @@ export type Look = {
   readonly devices?: {
     readonly [Kind in DeviceKind]?: { readonly marked: readonly Id[] };
   };
-  /** The time slider's sun lights the studio and its lamps (ADR 35); none, the fixed afternoon. */
-  readonly time?: Pick<TimeShown, "sun">;
+  /** The time slider's sun lights the studio and its lamps once it is `lit` (ADR 35 *Light*);
+   * none, or not lit, the fixed afternoon. */
+  readonly time?: Pick<TimeShown, "sun" | "lit">;
+  /** The instant's weather, stored or a trial (ADR 23); none is clear and dry. */
+  readonly weather?: Pick<WeatherShown, "weather">;
+  /** What is selected: while anything is, the weather leaves out what blurs (ADR 23). */
+  readonly selection?: readonly unknown[];
 } & Shown &
   Tinted;

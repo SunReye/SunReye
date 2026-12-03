@@ -1,11 +1,15 @@
 <!--
   The status line (ADR 35 *Zones*, #929): one row at the canvas's lower left that never wraps or
-  grows; what does not fit scrolls sideways. Empty, it is not drawn. Here it says what the mode waits for, why the last
-  step was refused and its warnings; the powers and the strings are #911's.
+  grows; what does not fit scrolls sideways. Empty, it is not drawn. Here it says what the mode waits for, on a phone
+  Wire's roof view first, what Wire's last drag named or left (#1023, #1024), why the last
+  step was refused (its warnings stand under their row and value: ADR 35 *A warning*); the powers
+  and the strings are #911's.
 -->
 <script lang="ts">
   import { m } from "../paraglide/messages.js";
   import type { View } from "./editor.ts";
+  import { layout } from "./layout.svelte.ts";
+  import { wireWords } from "./wire-words.ts";
   import { worded } from "./words.ts";
 
   let { view }: { view: View } = $props();
@@ -16,17 +20,22 @@
     type: m.editor_asks_type,
   } satisfies Record<NonNullable<View["asks"]>, () => string>;
 
-  /** Why the last step was refused, and its warnings, in words. */
+  /** On a phone Wire asks for a roof view first: its modules are too small to hit otherwise
+   * (ADR 31 *Touch*). */
+  const roofFirst = $derived(
+    layout.phone &&
+      view.mode === "wire" &&
+      !Object.values(view.cameras).some(({ kind }) => kind === "roof"),
+  );
+
+  /** What Wire's last drag says and why the last step was refused, in words. */
   const notices = $derived([
-    ...new Set(
-      [...(view.refused === undefined ? [] : [view.refused]), ...view.warnings].map(({ code }) =>
-        worded(code),
-      ),
-    ),
+    ...wireWords(view),
+    ...(view.refused === undefined ? [] : [worded(view.refused.code)]),
   ]);
 </script>
 
-{#if view.asks !== undefined || notices.length > 0}
+{#if view.asks !== undefined || roofFirst || notices.length > 0}
   <div
     role="group"
     aria-label={m.editor_status()}
@@ -36,6 +45,8 @@
       <span role="status" class="shrink-0">
         {ASKS[view.asks]()}
       </span>
+    {:else if roofFirst}
+      <span role="status" class="shrink-0">{m.editor_wire_asks_roof()}</span>
     {/if}
     {#each notices as notice (notice)}
       <span aria-live="polite" class="shrink-0">{notice}</span>

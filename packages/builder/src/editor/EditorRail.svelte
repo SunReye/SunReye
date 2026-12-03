@@ -1,17 +1,21 @@
 <!--
-  The editor's mode bar (ADR 35 *Zones*, #929): a vertical rail along the canvas's left edge,
-  centred, one button for each mode the filter offers, greyed with the menu's reason where the
-  selection cannot take it (#966); on a touch device Snap and Mehrfach at its foot, standing for
-  Alt and Shift.
+  The editor's mode rail (ADR 35 *Zones*, ADR 31 *The rail*, #929, #1019): a vertical toggle group
+  along the canvas's left edge, centred, one button for each mode the filter offers, a rule
+  between its groups. A tooltip names a mode with its key and, where the selection cannot take it
+  and it is greyed, why (#966), in the menu's words. On a touch device Snap and Mehrfach stand at
+  its foot for Alt and Shift.
 -->
 <script lang="ts">
   import Layers from "@lucide/svelte/icons/layers";
   import Magnet from "@lucide/svelte/icons/magnet";
   import { Button } from "@sunreye/ui/button";
+  import * as ToggleGroup from "@sunreye/ui/toggle-group";
+  import * as Tooltip from "@sunreye/ui/tooltip";
   import { m } from "../paraglide/messages.js";
   import type { Action, View } from "./editor.ts";
-  import { MODES } from "./modes-bar.ts";
-  import { worded } from "./words.ts";
+  import EditorRailItem from "./EditorRailItem.svelte";
+  import type { Mode } from "./filter.ts";
+  import { railOf } from "./rail-groups.ts";
 
   let {
     view,
@@ -25,71 +29,64 @@
     onact: (action: Action) => void;
   } = $props();
 
-  /** The modes the filter offers, as the rail shows them: each named, and greyed with why where
-   * the selection cannot take it. */
-  const offered = $derived(
-    MODES.filter(([mode]) => view.modes.includes(mode)).map(([mode, label, Icon]) => {
-      const why = view.unavailable[mode];
+  const groups = $derived(railOf(view));
 
-      return {
-        mode,
-        name: label(),
-        Icon,
-        greyed: why !== undefined,
-        title: why === undefined ? label() : `${label()}: ${worded(why)}`,
-      };
-    }),
-  );
+  /** A mode asked for. A tap on the pressed one changes nothing. */
+  const choose = (mode: Mode) => () => {
+    onact(mode);
+  };
 </script>
 
-<div
-  role="toolbar"
-  aria-label={m.builder_tools()}
-  aria-orientation="vertical"
-  class="canvas-chip absolute top-1/2 left-3 z-10 flex max-h-[calc(100%-9rem)] -translate-y-1/2 flex-col gap-0.5 overflow-y-auto rounded-md p-0.5 ring-1 ring-border/60 elevation-1"
->
-  {#each offered as { mode, name, Icon, greyed, title } (mode)}
-    <!-- Greyed, not disabled: the reason stays a tooltip, and the controller refuses the mode. -->
-    <Button
-      variant={view.mode === mode ? "secondary" : "ghost"}
-      size="icon-lg"
-      class={{ "opacity-50": greyed }}
-      aria-label={name}
-      aria-disabled={greyed}
-      {title}
-      aria-pressed={view.mode === mode}
-      onclick={() => {
-        onact(mode);
-      }}
+<Tooltip.Provider>
+  <div
+    role="toolbar"
+    aria-label={m.builder_tools()}
+    aria-orientation="vertical"
+    class="canvas-chip absolute top-1/2 left-3 z-10 flex max-h-[calc(100%-9rem)] -translate-y-1/2 flex-col gap-0.5 overflow-y-auto rounded-md p-0.5 ring-1 ring-border/60 elevation-1"
+  >
+    <ToggleGroup.Root
+      type="single"
+      orientation="vertical"
+      size="lg"
+      spacing={0}
+      bind:value={() => view.mode, () => {}}
+      class="flex-col gap-0.5"
     >
-      <Icon />
-    </Button>
-  {/each}
-  {#if touch}
-    <hr class="mx-1 my-0.5 border-border/60" />
-    <Button
-      variant={view.snapping ? "secondary" : "ghost"}
-      size="icon-lg"
-      aria-label={m.editor_snap()}
-      title={m.editor_snap()}
-      aria-pressed={view.snapping}
-      onclick={() => {
-        onact("snap");
-      }}
-    >
-      <Magnet />
-    </Button>
-    <Button
-      variant={view.multiple ? "secondary" : "ghost"}
-      size="icon-lg"
-      aria-label={m.editor_multiple()}
-      title={m.editor_multiple()}
-      aria-pressed={view.multiple}
-      onclick={() => {
-        onact("multiple");
-      }}
-    >
-      <Layers />
-    </Button>
-  {/if}
-</div>
+      {#each groups as group, at (at)}
+        {#if at > 0}
+          <hr aria-hidden="true" class="mx-1 my-0.5 border-border/60" />
+        {/if}
+        {#each group as item (item.mode)}
+          <EditorRailItem {item} onchoose={choose(item.mode)} />
+        {/each}
+      {/each}
+    </ToggleGroup.Root>
+    {#if touch}
+      <hr aria-hidden="true" class="mx-1 my-0.5 border-border/60" />
+      <Button
+        variant={view.snapping ? "secondary" : "ghost"}
+        size="icon-lg"
+        aria-label={m.editor_snap()}
+        title={m.editor_snap()}
+        aria-pressed={view.snapping}
+        onclick={() => {
+          onact("snap");
+        }}
+      >
+        <Magnet />
+      </Button>
+      <Button
+        variant={view.multiple ? "secondary" : "ghost"}
+        size="icon-lg"
+        aria-label={m.editor_multiple()}
+        title={m.editor_multiple()}
+        aria-pressed={view.multiple}
+        onclick={() => {
+          onact("multiple");
+        }}
+      >
+        <Layers />
+      </Button>
+    {/if}
+  </div>
+</Tooltip.Provider>

@@ -52,20 +52,20 @@ export const ownOf = (current: string | undefined, swatches: readonly Swatch[]):
 
 /** A colour chosen for `id`: the clay clears it; a pressed toggle tapped again, "", is none. */
 export function coloured(
-  id: Id,
+  ids: readonly Id[],
   property: "roofColour" | "wallColour",
   chosen: string,
 ): Settable | undefined {
   if (chosen === "") return undefined;
 
-  return chosen === CLAY ? { ids: [id], property } : { ids: [id], property, value: chosen };
+  return chosen === CLAY ? { ids, property } : { ids, property, value: chosen };
 }
 
-/** A covering chosen for face `id`: unknown clears it. */
-export function covered(id: Id, chosen: string): Settable | undefined {
-  if (chosen === UNKNOWN) return { ids: [id], property: "covering" };
+/** A covering chosen for faces `ids`: unknown clears it. */
+export function covered(ids: readonly Id[], chosen: string): Settable | undefined {
+  if (chosen === UNKNOWN) return { ids, property: "covering" };
 
-  return isCovering(chosen) ? { ids: [id], property: "covering", value: chosen } : undefined;
+  return isCovering(chosen) ? { ids, property: "covering", value: chosen } : undefined;
 }
 
 /** A glass opening's night lights, in the order offered (ADR 35 *Night light per opening*). */
@@ -75,21 +75,22 @@ export const LIGHTS = (): readonly (readonly [Light, string])[] => [
   ["off", m.editor_light_off()],
 ];
 
-/** A night light chosen for opening `id`: auto clears it. */
-export const lit = (id: Id, chosen: Light): Settable =>
-  chosen === "auto"
-    ? { ids: [id], property: "light" }
-    : { ids: [id], property: "light", value: chosen };
+/** A night light chosen for openings `ids`: auto clears it. */
+export const lit = (ids: readonly Id[], chosen: Light): Settable =>
+  chosen === "auto" ? { ids, property: "light" } : { ids, property: "light", value: chosen };
 
 /** A name typed for building `id`: blank clears it, so it is numbered again. */
-export const named = (id: Id, text: string): Settable =>
+export const renamed = (id: Id, text: string): Settable =>
   text.trim() === ""
     ? { ids: [id], property: "name" }
     : { ids: [id], property: "name", value: text };
 
 /** A mark ticked or not: not ticked clears it. */
-export const marked = (id: Id, property: "open" | "pitchConfirmed", ticked: boolean): Settable =>
-  ticked ? { ids: [id], property, value: true } : { ids: [id], property };
+export const marked = (
+  ids: readonly Id[],
+  property: "open" | "pitchConfirmed",
+  ticked: boolean,
+): Settable => (ticked ? { ids, property, value: true } : { ids, property });
 
 /** A ground surface's finishes, in the order offered. */
 export const SURFACE_FINISHES = {
@@ -110,9 +111,9 @@ export const FENCE_FINISHES = {
 const isFinish = (value: string): value is SurfaceFinish | FenceFinish =>
   value in SURFACE_FINISHES || value in FENCE_FINISHES;
 
-/** A finish chosen for `id`; a pressed toggle tapped again, "", is none. */
-export const finished = (id: Id, chosen: string): Settable | undefined =>
-  isFinish(chosen) ? { ids: [id], property: "finish", value: chosen } : undefined;
+/** A finish chosen for `ids`; a pressed toggle tapped again, "", is none. */
+export const finished = (ids: readonly Id[], chosen: string): Settable | undefined =>
+  isFinish(chosen) ? { ids, property: "finish", value: chosen } : undefined;
 
 /** Common car colours. */
 export const CAR_SWATCHES: readonly Swatch[] = [
@@ -123,11 +124,9 @@ export const CAR_SWATCHES: readonly Swatch[] = [
   { colour: "#1f3f73", name: m.editor_swatch_blue },
 ];
 
-/** A car colour chosen for car place `id`: the clay toggle, the default paint, clears it. */
-export function painted(id: Id, chosen: string): Settable | undefined {
+/** A car colour chosen for car places `ids`: the clay toggle, the default paint, clears it. */
+export function painted(ids: readonly Id[], chosen: string): Settable | undefined {
   if (chosen === "") return undefined;
 
-  return chosen === CLAY
-    ? { ids: [id], property: "colour" }
-    : { ids: [id], property: "colour", value: chosen };
+  return chosen === CLAY ? { ids, property: "colour" } : { ids, property: "colour", value: chosen };
 }

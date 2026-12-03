@@ -577,7 +577,7 @@ How much sky each surface of one saved version of the Scene, or of one car body,
 _Avoid_: Lightmap, AO texture, GI
 
 **Roof window**:
-A window lying flush in one roof face; it casts no shade and no module may cover it.
+A window lying flush in one roof face; it casts no shade and no module may cover it. It belongs to its building (Gebäude), not to Module.
 _Avoid_: Skylight, Dachfenster, roof obstacle
 
 **Existing PV**:

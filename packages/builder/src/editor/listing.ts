@@ -2,18 +2,18 @@
 // engine's `elements`, numbered in id order within their kind; a building with a name is called by
 // it (#944).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the editor's picks change in place. */
-import type { Element, EquipmentKind, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
+import type { Element, Engine, EquipmentKind, Id, ObstacleKind, OpeningKind } from "@sunreye/scene";
+import { builtOf, PICKED, type Fact, type Wall } from "./building-rows.ts";
 import { EQUIPMENT_KINDS, type GROUND, type Kind, type Picked } from "./filter.ts";
 import type { Picks } from "./picks.ts";
 import { isRoofKind, ROOF_KIND_LIST, type RoofKind } from "./roof-kinds.ts";
 import { Devices, type DeviceReach, type DevicesShown } from "./devices.ts";
-import type { Unwell } from "./known.ts";
 import { counter, grounded, typed } from "./plain-rows.ts";
 import { equipped, type PlantDevice } from "./equipment-rows.ts";
 import { Stringing, type Strings } from "./stringing.ts";
 import type { Level } from "./surfaces.ts";
 
-export type { Strings } from "./stringing.ts";
+export type { Learned, Strings } from "./stringing.ts";
 
 export { typesOf, type Inverter, type Wiring } from "./strings.ts";
 
@@ -39,20 +39,10 @@ export type RowName =
 /** The kinds a level lists under a building. */
 export type Under = "part" | "face" | "opening" | "balcony" | RoofKind | "moduleField";
 
-/** What a filter lets pick of each kind listed: a roof chimney and window are roof items. */
-const PICKED = {
-  part: "part",
-  face: "face",
-  opening: "opening",
-  balcony: "balcony",
-  roofChimney: "roofItem",
-  roofWindow: "roofItem",
-  existingPv: "existingPv",
-  rackField: "rackField",
-  moduleField: "moduleField",
-} as const satisfies Record<Under, Kind>;
-
 export type Planted = { readonly plant?: readonly PlantDevice[] | undefined };
+
+/** What a row's facts are read from. */
+export type Reads = { readonly engine: Pick<Engine, "read"> };
 
 export interface Row {
   readonly id: Id;
@@ -66,6 +56,13 @@ export interface Row {
   readonly pickable: boolean;
   /** A building's name, which it is called by in place of its number. */
   readonly label?: string;
+  /** One fact in place of a chevron: a building's footprint, an opening's size, a module field's
+   * count. */
+  readonly fact?: Fact;
+  /** An opening's: the wall it stands on. */
+  readonly wall?: Wall;
+  /** A building's: its one part, which it is shown as. */
+  readonly part?: Id;
   /** An equipment object's: it needs a new place. */
   readonly needsNewPlace?: true;
   /** An equipment object's: its device is no longer the host's. It stays in the document. */
@@ -75,47 +72,12 @@ export interface Row {
 /** What each level lists under each building, kind by kind: none lists nothing, not even its
  * buildings. Surroundings lists no building, only what stands on the ground. */
 const UNDER: Partial<Record<Level, readonly Under[]>> = {
-  buildings: ["part", "opening", "balcony"],
-  modules: ["face", ...ROOF_KIND_LIST, "moduleField"],
+  buildings: ["part", "face", "opening", "balcony", "roofWindow"],
+  modules: ["face", ...ROOF_KIND_LIST.filter((kind) => kind !== "roofWindow"), "moduleField"],
   surroundings: [],
   equipment: [],
   ertrag: [],
 };
-
-const nameOf = ({ kind, standing, opening }: Element): RowName => {
-  if (kind === "face" || kind === "balcony" || kind === "moduleField") return kind;
-
-  if (kind === "opening") return opening ?? "window";
-
-  if (isRoofKind(kind)) return kind;
-
-  return standing instanceof Object && "face" in standing ? "dormer" : "part";
-};
-
-/** The rows of `under` kind of `building`, each numbered among its building's. */
-function rowsUnder(
-  building: Id,
-  under: Under,
-  elements: readonly Element[],
-  pickable: readonly Kind[],
-): Row[] {
-  const next = counter();
-
-  return elements.flatMap((element): Row[] =>
-    element.kind === under && element.building === building
-      ? [
-          {
-            id: element.id,
-            kind: under,
-            name: nameOf(element),
-            number: next(nameOf(element)),
-            depth: 1,
-            pickable: pickable.includes(PICKED[under]),
-          },
-        ]
-      : [],
-  );
-}
 
 /** What the inspector drilled into `level` lists of `elements`, sorted by id, where the filter
  * in force picks `pickable`. */
@@ -123,8 +85,8 @@ function rowsOf(
   level: Level | undefined,
   elements: readonly Element[],
   pickable: readonly Kind[],
-  plant: readonly PlantDevice[],
-  unwell: Unwell,
+  reads: Reads & Planted,
+  unwell: Picks["known"]["unwell"],
 ): readonly Row[] {
   const under = level === undefined ? undefined : UNDER[level];
 
@@ -132,47 +94,14 @@ function rowsOf(
 
   if (level === "surroundings") return grounded(elements, pickable);
 
-  if (level === "equipment") return equipped(elements, pickable, plant, unwell, counter());
+  if (level === "equipment")
+    return equipped(elements, pickable, reads.plant ?? [], unwell, counter());
 
   const types = level === "modules" ? typed(elements) : [];
 
-  return [...builtOf(under, elements, pickable), ...types];
-}
+  const engine = level === "buildings" ? reads.engine : undefined;
 
-/** Each building in `elements` with its rows of `under` kinds under it. */
-function builtOf(
-  under: readonly Under[],
-  elements: readonly Element[],
-  pickable: readonly Kind[],
-): readonly Row[] {
-  const next = counter();
-
-  const parted = new Set(
-    elements.flatMap(({ kind, building }) => (kind === "part" ? [building] : [])),
-  );
-
-  return elements.flatMap(({ id, kind, name: label }): Row[] => {
-    if (kind !== "building") return [];
-
-    const name = parted.has(id) ? "building" : "drawing";
-    const rows = under.flatMap((each) => rowsUnder(id, each, elements, pickable));
-
-    // A level of faces leaves out a building without any.
-    if (under.includes("face") && rows.length === 0) return [];
-
-    return [
-      {
-        id,
-        kind,
-        name,
-        number: next(name),
-        depth: 0,
-        pickable: pickable.includes("building"),
-        ...(label !== undefined && { label }),
-      },
-      ...rows,
-    ];
-  });
+  return [...builtOf(under, elements, pickable, engine), ...types];
 }
 
 const NONE: readonly Row[] = [];
@@ -189,6 +118,8 @@ const LISTED = new Set<string>([
   "carPlace",
   "fence",
   "moduleField",
+  "string",
+  "acCircuit",
   ...EQUIPMENT_KINDS,
 ]);
 
@@ -216,13 +147,17 @@ export class Listing {
   /** The Strings level's list, and the string it has picked. */
   readonly stringing: Stringing;
   readonly #devices: Devices;
-  readonly #plant: readonly PlantDevice[];
+  readonly #reads: Reads & Planted;
 
   /** `running` holds while a drag runs: its previews keep the lists as they were. `plant` names
    * the equipment objects' devices. */
-  constructor(picks: Picks, running: () => boolean, strings: Strings & DeviceReach & Planted) {
+  constructor(
+    picks: Picks,
+    running: () => boolean,
+    strings: Strings & DeviceReach & Planted & Reads,
+  ) {
     this.#picks = picks;
-    this.#plant = strings.plant ?? [];
+    this.#reads = strings;
     this.#running = running;
     this.stringing = new Stringing(picks, running, strings);
     this.#devices = new Devices(strings, picks, running);
@@ -247,14 +182,29 @@ export class Listing {
 
     if (of.some((each, at) => each !== this.#of[at])) {
       this.#of = of;
-      this.#rows = rowsOf(level, elements, pickable, this.#plant, this.#picks.known.unwell);
+      this.#rows = rowsOf(level, elements, pickable, this.#reads, this.#picks.known.unwell);
     }
 
     return this.#rows;
   }
 
-  /** Selects the object of a row clicked, where the filter picks it; answers what it selected. */
-  select(id: Id): Picked | undefined {
+  /** Back from a page: nothing selected, no string picked. */
+  back(): void {
+    this.#picks.take([]);
+    this.stringing.release();
+  }
+
+  /** Outlines the object of the row `id` a pointer is over, or none. */
+  over(id?: Id): void {
+    const kind = id === undefined ? undefined : pickedAs(this.#picks.known.elementOf(id));
+
+    this.#picks.hovering(id === undefined || kind === undefined ? undefined : { id, kind });
+  }
+
+  /** Selects the object of a row clicked, where the filter picks it; answers what it selected. A
+   * building of one part is its part. */
+  select(clicked: Id): Picked | undefined {
+    const id = this.#rows.find((row) => row.id === clicked)?.part ?? clicked;
     const kind = pickedAs(this.#picks.known.elementOf(id));
 
     if (kind === undefined || !this.#picks.filter.pickable.includes(kind)) return undefined;

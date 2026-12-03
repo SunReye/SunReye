@@ -141,9 +141,7 @@ test("in Resize the value box names the house's length and a typed one moves the
   // Picked, Resize, then a press on the east wall's handle that never moves: the box opens.
   await press("mouse", [on(TOP)]);
   await userEvent.keyboard("s");
-  await expect
-    .element(page.getByRole("button", { name: "Größe" }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(page.getByRole("radio", { name: "Größe" })).toBeChecked();
   await press("mouse", [on(EAST)]);
 
   const box = page.getByRole("group", { name: "Werte" });
@@ -160,7 +158,7 @@ test("in Resize the value box names the house's length and a typed one moves the
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
     .toBeVisible();
 
-  await userEvent.click(page.getByRole("button", { name: "Speichern" }));
+  await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
   // The east wall's corners went from x = 2 to x = 3.
   expect(kept[0]).toContain('"x":3.0,');

@@ -4,21 +4,25 @@
 // there. A jump from one roof view to another flies (ADR 32 *Flights*). Every test names its mode
 // (ADR 31).
 import { expect, test } from "bun:test";
-import { clickAt, key, pointer } from "./editor.harness.ts";
+import { clickAt, doubleClickAt, key, pointer } from "./editor.harness.ts";
 import { DATASHEET } from "./modules.harness.ts";
-import { EAST, ON_EAST, ON_SOUTH, onModule } from "./roof-view.harness.ts";
+import { EAST, HIP_SOUTH, ON_EAST, ON_SOUTH, onModule } from "./roof-view.harness.ts";
 
-test("in Select a click on a module of another face jumps to that face's roof view", () => {
+test("in Select a click on a module of another face selects it and keeps the roof view, a double click jumps to that face's", () => {
   const { editor, engine } = onModule();
 
   engine.apply({ op: "addType", type: { kind: "module", ...DATASHEET } });
   engine.apply({ op: "fillFace", face: EAST });
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
   clickAt(editor, ON_EAST);
 
   const [module] = editor.view.selection;
 
   expect(engine.elements().find(({ id }) => id === module)?.kind).toBe("module");
+  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: HIP_SOUTH });
+
+  clickAt(editor, ON_EAST);
+
   expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: EAST });
 });
 
@@ -45,11 +49,11 @@ test("in Lay row a press on another roof face selects it and jumps to its roof v
 test("in Select a jump to another face's roof view flies there in about 600 ms on the clock", () => {
   const { editor, later } = onModule();
 
-  clickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_SOUTH);
 
   const south = editor.view.camera;
 
-  clickAt(editor, ON_EAST);
+  doubleClickAt(editor, ON_EAST);
 
   // The east face's, not yet flown: the host plays frames while the view says it flies.
   expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: EAST });
@@ -67,7 +71,7 @@ test("in Select a jump to another face's roof view flies there in about 600 ms o
   // Square on the east face, as its roof view opened straight from the orbit is.
   const straight = onModule().editor;
 
-  clickAt(straight, ON_EAST);
+  doubleClickAt(straight, ON_EAST);
 
   expect(editor.view.flying).toBe(false);
   expect(editor.view.camera).toEqual(straight.view.camera);
@@ -76,8 +80,8 @@ test("in Select a jump to another face's roof view flies there in about 600 ms o
 test("in Select a pan takes the camera from a roof view's flight where it got to", () => {
   const { editor, later } = onModule();
 
-  clickAt(editor, ON_SOUTH);
-  clickAt(editor, ON_EAST);
+  doubleClickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_EAST);
   later(150);
   pointer(editor, "down", [400, 300]);
   pointer(editor, "move", [440, 320]);
@@ -98,8 +102,8 @@ test("in Select Back during a roof view's flight shows the camera from before th
   const { editor, later } = onModule();
   const before = editor.view.camera;
 
-  clickAt(editor, ON_SOUTH);
-  clickAt(editor, ON_EAST);
+  doubleClickAt(editor, ON_SOUTH);
+  doubleClickAt(editor, ON_EAST);
   later(150);
   editor.look("back");
 

@@ -12,6 +12,7 @@ import type {
   Reading,
   WallSpot,
 } from "@sunreye/scene";
+import type { Pixel } from "./camera.ts";
 import type { Kind, Mode, Picked } from "./filter.ts";
 import type { Menu, Why } from "./menu.ts";
 
@@ -36,6 +37,14 @@ export interface Inspected {
   readonly name?: string;
 }
 
+/** What a mouse is over where a click would pick another level's object (ADR 31, *Hover*): its
+ * kind and values, for the chip that names it, and where the mouse came onto it. */
+export interface Hovered {
+  readonly kind: Kind;
+  readonly values?: Derived;
+  readonly at: Pixel;
+}
+
 export interface Picking {
   readonly filter: string;
   readonly selection: readonly Id[];
@@ -43,6 +52,8 @@ export interface Picking {
   /** The selection with its values: the inspector drills to it. */
   readonly inspected: readonly Inspected[];
   readonly menu?: Menu;
+  /** Named in a chip: what a click would pick, where it is another level's. */
+  readonly hover?: Hovered;
   /** The filter's modes the selection cannot take, each with why, as the menu says it. */
   readonly unavailable: Readonly<Partial<Record<Mode, Why>>>;
   /** Where the last right click struck a wall, until an edit, an undo or another pick. */
@@ -63,13 +74,25 @@ export interface Picking {
 export type Engines = Pick<Engine, "pick" | "read" | "elements">;
 
 /** What `reading` of `ids` outlines, in order: its meshes, and the modules `ids` name or whose
- * field they name, which have none of their own and are outlined round their panels. A module's
- * reading carries its field's other modules (#966). */
+ * field, string or AC circuit they name, which have none of their own and are outlined round their
+ * panels. A module's reading carries its field's other modules (#966). */
 export function outlinedIn(reading: Reading | undefined, ids: readonly Id[]): readonly Id[] {
   if (reading === undefined) return [];
 
-  const modules = [...reading.derived].flatMap(([id, value]) =>
-    value.kind === "module" && (ids.includes(id) || ids.includes(value.field)) ? [id] : [],
+  const values = [...reading.derived];
+
+  const circuited = new Set(
+    values.flatMap(([id, value]) =>
+      value.kind === "acCircuit" && ids.includes(id) ? value.microInverters : [],
+    ),
+  );
+
+  const modules = values.flatMap(([id, value]) =>
+    value.kind === "module" &&
+    ([id, value.field, value.string].some((one) => ids.includes(one ?? -1)) ||
+      circuited.has(value.microInverter ?? -1))
+      ? [id]
+      : [],
   );
 
   return [...reading.meshes.keys(), ...modules].toSorted((a, b) => a - b);
@@ -155,12 +178,16 @@ function related(value: Derived): readonly Id[] {
   return value.kind === "acCircuit" ? value.microInverters : [];
 }
 
+/** `related`, and a string's modules, which a string selected outlines (#1027). */
+const wholeOf = (value: Derived): readonly Id[] =>
+  value.kind === "string" ? value.modules : related(value);
+
 /** `reading` with what a label of its objects says of others, as `engine` reads them: a module's
  * label names its string or circuit and its place in the wiring order, a device's its type and
  * modules, a circuit's its micro-inverters and their types. Three steps reach the farthest, a
  * circuit's micro-inverters' types. */
 function withStrings(engine: Pick<Engine, "read">, reading: Reading): Reading {
-  return [0, 1, 2].reduce((read) => withRead(engine, read, related), reading);
+  return [0, 1, 2].reduce((read) => withRead(engine, read, wholeOf), reading);
 }
 
 /** What `engine` reads of `ids` and of their modules' strings; none for none, or refused. */

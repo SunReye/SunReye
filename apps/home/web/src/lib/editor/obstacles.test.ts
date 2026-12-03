@@ -31,7 +31,7 @@ const ON_BOX = [-8, 2, 8] as const;
 const menuOf = (editor: ReturnType<typeof bench>["editor"]): string[] =>
   editor.view.menu?.items.map(({ action }) => action) ?? [];
 
-test("in Select a click on an obstacle in Dach picks it, and in Module nothing", () => {
+test("in Select a click on an obstacle in Dach picks it, and from Module too, the level following", () => {
   const { editor } = bench(documentOf(BOX));
 
   clickAt(editor, ON_BOX);
@@ -46,7 +46,7 @@ test("in Select a click on an obstacle in Dach picks it, and in Module nothing",
   editor.filter("module");
   clickAt(editor, ON_BOX);
 
-  expect(editor.view.selection).toEqual([]);
+  expect(editor.view).toMatchObject({ level: "surroundings", selection: [1] });
 });
 
 test("in Select an obstacle's menu moves, turns, sizes, copies and deletes it", () => {
@@ -58,10 +58,8 @@ test("in Select an obstacle's menu moves, turns, sizes, copies and deletes it", 
     { action: "move" },
     { action: "rotate" },
     { action: "resize" },
-    { action: "editShape", why: "wrong_kind" },
     { action: "duplicate" },
     { action: "delete" },
-    { action: "properties" },
   ]);
 
   editor.act("delete", "menu");
@@ -75,16 +73,13 @@ test("in Select a right click on empty ground in Dach offers the obstacles after
   clickAt(editor, EMPTY, RIGHT);
 
   // The surroundings, car places and rack fields follow them (#951, #990).
-  expect(menuOf(editor).slice(-9, -4)).toEqual([...OBSTACLES]);
+  expect(
+    menuOf(editor)
+      .filter((action) => action.startsWith("add."))
+      .slice(1, 6),
+  ).toEqual([...OBSTACLES]);
   // The add list lists the same five, in this order.
   expect(OBSTACLE_ACTIONS).toEqual([...OBSTACLES]);
-
-  // Where the filter picks no obstacles, the ground offers none.
-  key(editor, "escape");
-  editor.filter("module");
-  clickAt(editor, EMPTY, RIGHT);
-
-  expect(menuOf(editor)).toEqual([]);
 });
 
 test("in Select a tree chosen from the ground's menu stands with its middle at the ground spot, picked, in one undo step", () => {

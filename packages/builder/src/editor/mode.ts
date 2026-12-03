@@ -79,8 +79,31 @@ export interface Shown {
   readonly toWireKind?: "microInverter";
   /** The modules under the micro-inverters to wire, in their order: drawn as modules to wire. */
   readonly toWireModules?: readonly Id[];
+  /** The string or AC circuit Wire's last drag made or extended: its action bar names it. */
+  readonly made?: Id;
+  /** The string or AC circuit of the wired module a Wire drag began on, which wires nothing. */
+  readonly named?: Id;
+  /** The chip at the pointer while a Wire drag draws (ADR 31 *The chip*). */
+  readonly chip?: Chip;
+  /** The modules the drag crossed past the limit, drawn red. */
+  readonly pastLimit?: readonly Id[];
+  /** How many modules, or micro-inverters, the last drag crossed past the limit and left. */
+  readonly unfit?: { readonly count: number; readonly microInverter: boolean };
   /** What a tap made an outer line, named beside the pointer. */
   readonly label?: { readonly at: Pixel; readonly name: "eave" | "gable" | "step" };
+}
+
+/** What a Wire drag's chip says: how many the string or circuit would hold, a string's cold
+ * open-circuit voltage against its inverter's maximum where that is known, a circuit's most; and
+ * whether some are past the limit. It stands at `at`, above it for a finger. */
+export interface Chip {
+  readonly at: Pixel;
+  readonly touch: boolean;
+  readonly count: number;
+  readonly coldVoltage?: number;
+  readonly maxVoltage?: number;
+  readonly most?: number;
+  readonly past: boolean;
 }
 
 /** The value box's values by name: `height` is an eave's, `tall` an opening's or a chimney's own,
@@ -138,7 +161,7 @@ export interface Desk {
   /** One-step edits: refused, one changes nothing. */
   readonly steps: Readonly<Steps>;
   /** The engine's reads, as it answers them: nothing is picked or kept. */
-  readonly reads: Pick<Readonly<Engine>, "pick" | "nearby" | "read" | "landing">;
+  readonly reads: Pick<Readonly<Engine>, "pick" | "nearby" | "read" | "landing" | "fit">;
   /** The buildings the engine holds, and the building an element is of. */
   readonly known: Pick<Known, "buildings" | "buildingOf" | "elements">;
   /** The string the Strings level has picked: Wire offers it first. */
@@ -157,14 +180,15 @@ export interface Desk {
   readonly take: (picked: readonly Picked[]) => void;
   /** Chooses `mode`, made anew: this mode is left. */
   readonly choose: (mode: Mode) => void;
-  /** Selects what `ray` strikes, as the filter lets pick it; `adding` adds it or takes it out. */
+  /** Selects what `ray` strikes: the frontmost object where the mode's click crosses levels
+   * (ADR 31), else what the filter lets pick; `adding` adds it or takes it out. */
   readonly click: (ray: Ray, adding: boolean) => void;
   /** Selects roof face `face` and shows its roof view (ADR 32). */
   readonly face: (face: Id) => void;
   /** Adds what shows wholly inside `box` to the selection. */
   readonly box: (box: Box) => void;
   /** Outlines faintly what `ray` would pick, a mouse's or a pen's; nothing without one. */
-  readonly hover: (ray: Ray | undefined) => void;
+  readonly hover: (ray: Ray | undefined, at: Pixel) => void;
   readonly selection: readonly Id[];
   /** The railing side selected alone: a balcony and its side; none otherwise. */
   readonly railing: Railing | undefined;

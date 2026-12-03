@@ -1,14 +1,15 @@
 <!--
   A module in the inspector (ADR 31, ADR 35, #958, #960, #969, #971): its orientation, its
-  string, its optimizer or micro-inverter and its removal. Each is one undo step.
+  string and its place in it, its optimizer or micro-inverter. Each is one undo step; its removal is the ⋯.
 -->
 <script lang="ts">
   import type { Orientation } from "@sunreye/scene";
-  import { Button } from "@sunreye/ui/button";
   import { m } from "../paraglide/messages.js";
-  import type { Action, Entry, View } from "./editor.ts";
+  import type { Entry, View } from "./editor.ts";
   import EditorChoice from "./EditorChoice.svelte";
   import EditorDevice from "./EditorDevice.svelte";
+  import EditorFact from "./EditorFact.svelte";
+  import EditorWarned, { ON_STRING } from "./EditorWarned.svelte";
   import { orientationChoices } from "./words.ts";
   import type { Inspected } from "./picking.ts";
   import type { Restring } from "./shelled.ts";
@@ -16,17 +17,18 @@
   let {
     one,
     restring,
+    warnings = [],
     devices,
     onenter,
-    onact,
   }: {
     one: Inspected;
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
+    /** The last step's warnings: those of its string stand under it. */
+    warnings?: View["warnings"];
     /** The module's device and the types it may take. */
     devices?: View["devices"]["one"];
     onenter: (entry: Entry) => void;
-    onact: (action: Action) => void;
   } = $props();
 
   const orientation = $derived(one.values?.kind === "module" ? one.values.orientation : "");
@@ -66,15 +68,13 @@
     current={restring.string === undefined ? NONE : String(restring.string)}
     onchoose={strung}
   />
+  {#if restring.place !== undefined}
+    <EditorFact
+      label={m.editor_module_place()}
+      value={m.editor_module_place_value({ at: restring.place.at, of: restring.place.of })}
+    />
+  {/if}
 {/if}
-<EditorDevice {one} {devices} {onenter} {onact} />
-<Button
-  variant="outline"
-  size="sm"
-  class="justify-start"
-  onclick={() => {
-    onact("delete");
-  }}
->
-  {m.editor_module_remove()}
-</Button>
+<!-- Its string's warnings, under its string where it has the choice. -->
+<EditorWarned {warnings} ids={[one.id]} only={ON_STRING} />
+<EditorDevice {one} {devices} {onenter} />

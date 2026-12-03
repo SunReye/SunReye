@@ -1,9 +1,11 @@
 // What Home's time slider is lent (ADR 35 *Time slider*, #1003): the plant's place, the admin's
 // (ADR 9), so a viewer, refused it, has no slider and reads no production; the plant's zone, the
-// slider's wall clock; and each MPPT input's correction as the core stores it (ADR 17).
+// slider's wall clock; the stored weather the builder shows at its instant (ADR 23); and each MPPT
+// input's correction as the core stores it (ADR 17).
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- the core's own answers, read in place. */
 import type { Core, Layout, Problem } from "../api/core.ts";
 import { productionOf } from "./string-production.ts";
+import { storedWeatherOf } from "./stored-weather.ts";
 
 export type Asked = Pick<Core, "location" | "timezone" | "corrections" | "history" | "forecasts">;
 
@@ -44,6 +46,7 @@ export function lentOf(
     ...(place !== undefined && {
       place: { latitude: place.latitude, longitude: place.longitude },
       production: productionOf(from, strings, estimated, zone),
+      weather: storedWeatherOf(from),
     }),
   };
 }

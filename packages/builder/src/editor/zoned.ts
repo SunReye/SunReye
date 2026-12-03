@@ -72,3 +72,7 @@ export function instantOf(zone: string, { day, minutes }: Wall): number {
 export function dayAfter(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
+
+/** A wall clock's `minutes` past midnight as "hh:mm". */
+export const clockOf = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;

@@ -10,7 +10,7 @@ import { render } from "vitest-browser-svelte";
 import { Editor, fetchWasm, type Store } from "@sunreye/builder/editor";
 import { openEngine, type Operation } from "@sunreye/scene";
 import { fakeFrames, frames, realTimers, settle } from "../motion/clock.harness.ts";
-import { keepOpening, onCanvas, onDesktop } from "./canvas.harness.ts";
+import { chooseLevel, keepOpening, onCanvas, onDesktop } from "./canvas.harness.ts";
 import { HOME_FILTERS, HOME_LEVELS } from "./filters.ts";
 import { DATASHEET } from "./modules.harness.ts";
 import { press } from "./pointer.harness.ts";
@@ -66,15 +66,13 @@ test("a tap in Lay row on the roof face picked lays a module, and its field is l
     document: typed(),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
   // The roof view's flight played out: the face fills the canvas's middle.
   await frames(240);
   await userEvent.keyboard("p");
 
-  await expect
-    .element(page.getByRole("button", { name: "Reihe legen" }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(page.getByRole("radio", { name: "Reihe legen" })).toBeChecked();
 
   await press("mouse", [onCanvas(0.5, 0.5)]);
   await frames(4);
@@ -85,7 +83,7 @@ test("a tap in Lay row on the roof face picked lays a module, and its field is l
 
   await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
 
-  await expect.element(page.getByRole("button", { name: "Modulfeld 1" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /^Modulfeld 1/u })).toBeVisible();
 });
 
 test("a roof face picked at the Modules level is filled and cleared from the inspector", async () => {
@@ -100,13 +98,22 @@ test("a roof face picked at the Modules level is filled and cleared from the ins
     document: typed(),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
-  await userEvent.click(page.getByRole("button", { name: "Dachfläche füllen" }));
-  await userEvent.click(page.getByRole("button", { name: "Dachfläche leeren" }));
+
+  // The page's one order: its values, its laying and Fill face, then what stands on it.
+  const inspector = page.getByRole("complementary");
+  const filling = inspector.getByRole("button", { name: "Fläche füllen" }).element();
+  const stands = page.getByRole("region", { name: "Auf dieser Fläche" }).element();
+
+  expect(filling.compareDocumentPosition(stands) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await userEvent.click(inspector.getByRole("button", { name: "Fläche füllen" }));
+  await userEvent.click(page.getByRole("button", { name: "Mehr" }));
+  await userEvent.click(page.getByRole("menuitem", { name: "Alle Module löschen" }));
 
   await expect
-    .element(page.getByRole("button", { name: "Dachfläche leeren" }))
+    .element(page.getByRole("menuitem", { name: "Alle Module löschen" }))
     .not.toBeInTheDocument();
   await expect
     .element(page.getByRole("status", { name: "Ungespeicherte Änderungen" }))
@@ -125,7 +132,7 @@ test("a roof face's inspector sets the orientation, gap, rows and margin Fill fa
     document: typed(),
   });
   await settle(() => page.getByRole("complementary").query() !== null);
-  await userEvent.click(page.getByRole("button", { name: "Module", exact: true }));
+  await chooseLevel("Module");
   await userEvent.click(page.getByRole("button", { name: "Dachfläche 1" }));
   await userEvent.click(page.getByRole("radio", { name: "Quer" }));
   await userEvent.click(page.getByRole("radio", { name: "Zentriert" }));
@@ -140,7 +147,9 @@ test("a roof face's inspector sets the orientation, gap, rows and margin Fill fa
 
   await userEvent.fill(page.getByRole("textbox", { name: "Freihalteabstand" }), "30");
   await userEvent.keyboard("{Enter}");
-  await userEvent.click(page.getByRole("button", { name: "Dachfläche füllen" }));
+  await userEvent.click(
+    page.getByRole("complementary").getByRole("button", { name: "Fläche füllen" }),
+  );
 
   // The face holds its field now: its orientation is the field's, offered on the field's page.
   await expect.element(page.getByRole("radio", { name: "Quer" })).not.toBeInTheDocument();

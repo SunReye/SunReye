@@ -7,7 +7,7 @@ import { add, addable, isAdding, wallsOf, type Adding } from "./adding.ts";
 import { EquipmentAdds, isEquipping } from "./equipment-adding.ts";
 import type { EquipmentOffer, Equipments } from "./equipment-adding.ts";
 import { Ground, isGrounding, type Grounding } from "./ground-adding.ts";
-import type { Equipping, Menu, Why } from "./menu.ts";
+import type { Equipping, Item, Menu } from "./menu.ts";
 import { isReady, madeBy, Readies, slopedOf, type Ready } from "./ready.ts";
 import { ADD_RACK, addRoofItem, faceOf, isAddingRoofItem, roofItemAddable } from "./roof-adding.ts";
 import type { AddingRoofItem } from "./roof-adding.ts";
@@ -24,7 +24,13 @@ import {
 import type { FaceModuling, Laying } from "./face-modules.ts";
 import { deviceable, deviced, isDeviceAction } from "./device-actions.ts";
 import type { DeviceAction } from "./device-actions.ts";
-import { autoStringable, type WireAuto } from "./wire-actions.ts";
+import {
+  autoStringable,
+  isStringAction,
+  stringable,
+  strung,
+  type StringAction,
+} from "./wire-actions.ts";
 
 /** What is added from a list or a menu: a ready shape, an opening, a roof chimney or window, an
  * obstacle, an equipment object, a face's modules, or optimizers and micro-inverters on modules. */
@@ -36,7 +42,11 @@ export type Offered =
   | Equipping
   | "add.equipment"
   | FaceModuling
-  | DeviceAction;
+  | DeviceAction
+  | StringAction;
+
+/** What is done to the modules selected: a device attached or taken off, a string chosen. */
+const onSelection = (action: string): boolean => isDeviceAction(action) || isStringAction(action);
 
 export const isOffered = (action: string): action is Offered =>
   isReady(action) ||
@@ -45,7 +55,8 @@ export const isOffered = (action: string): action is Offered =>
   isGrounding(action) ||
   isEquipping(action) ||
   isFaceModuling(action) ||
-  isDeviceAction(action);
+  isDeviceAction(action) ||
+  isStringAction(action);
 
 /** What the add lists reach: the equipment objects' reach, on the whole engine; the ground under
  * the screen's middle is where an obstacle from the add list goes too. */
@@ -53,6 +64,8 @@ export interface Offering extends Equipments {
   readonly engine: Readonly<Engine>;
   /** The filter in force edits: where it does not, nothing is offered (ADR 31). */
   readonly editing: () => boolean;
+  /** The host has levels: the ground's menu offers what any of them owns. */
+  readonly crossing: boolean;
 }
 
 export class Offers {
@@ -74,6 +87,11 @@ export class Offers {
           clear: fieldsOn(this.#reach.engine, target.face, target.side).length > 0,
           railing: target.side !== undefined,
         };
+  }
+
+  /** What the ⋯ of the selected face or railing side adds: Clear face, where it holds modules. */
+  get cleared(): readonly Item[] {
+    return this.fill?.clear === true ? [{ action: "clearFace" }] : [];
   }
 
   /** What new modules are laid by. */
@@ -142,7 +160,7 @@ export class Offers {
 
     if (isEquipping(offered)) return this.#equipment.offers(offered, shown.menu !== undefined);
 
-    if (isDeviceAction(offered)) return this.#reach.picks.selected.length > 0;
+    if (onSelection(offered)) return this.#reach.picks.selected.length > 0;
 
     return isReady(offered)
       ? this.#ready.offers(offered, shown.menu !== undefined, this.#sloped)
@@ -166,6 +184,7 @@ export class Offers {
     else if (isGrounding(offered)) this.#ground.add(offered, menu);
     else if (isEquipping(offered)) this.#equipment.add(offered, menu);
     else if (isDeviceAction(offered)) deviced(offered, this.#reach);
+    else if (isStringAction(offered)) strung(offered, this.#reach);
     else add(offered, menu, this.#reach);
   }
 
@@ -173,24 +192,23 @@ export class Offers {
    * parts are picked, ready roofs on empty ground where the filter draws and obstacles where it
    * picks them, openings and equipment objects on a wall, equipment objects on empty ground where
    * it picks them, or why none of these. */
-  menu(ray: Ray): readonly {
-    readonly action: Offered | WireAuto;
-    readonly name?: string;
-    readonly why?: Why;
-  }[] {
+  menu(ray: Ray): readonly Item[] {
     const { engine, picks } = this.#reach;
     const hit = engine.pick(ray);
     const struck = hit instanceof Object && !("refused" in hit) ? hit : undefined;
+    const { crossing } = this.#reach;
 
     return [
-      ...this.#ready.menu(struck, ray, this.#reach.picks.filter),
+      ...this.#ready.menu(struck, ray, this.#reach.picks.filter, crossing),
       ...addable(struck, this.#reach),
-      ...this.#equipment.menu(struck, ray),
+      ...this.#equipment.menu(struck, ray, crossing),
       ...roofItemAddable(struck, this.#reach),
       ...faceModulable(struck, this.#reach),
       ...deviceable(struck, this.#reach),
-      ...autoStringable(struck, engine, picks.known.elements, picks.filter),
-      ...this.#ground.menu(struck, ray),
+      ...stringable(struck, this.#reach),
+      ...autoStringable(struck, engine, picks.known.elements, picks.filter, crossing),
+      ...this.#ground.menu(struck, ray, crossing),
+      ...this.#ground.drawable(struck, ray, picks.filter, crossing),
     ];
   }
 

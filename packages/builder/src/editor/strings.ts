@@ -9,6 +9,7 @@ import { circuitsOf, type Circuits } from "./circuits.ts";
 import type { Correction } from "./corrected.ts";
 import { autoTargetsOf, type FaceCount } from "./face-counts.ts";
 import { readKinds } from "./read-kinds.ts";
+import type { StringPage } from "./string-page.ts";
 import { tintOf } from "./tints.ts";
 import { unwiredOf } from "./unwired.ts";
 
@@ -80,6 +81,8 @@ export interface Wiring extends Circuits {
   readonly unwiredFaces: readonly FaceCount[];
   /** The string picked: Wire offers it first. */
   readonly picked?: Id;
+  /** The picked string's page (#1027). */
+  readonly page?: StringPage;
 }
 
 /** The profile limits of `inverters`, as the engine takes them by device. */

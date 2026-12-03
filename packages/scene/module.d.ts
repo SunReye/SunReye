@@ -113,9 +113,9 @@ export interface FieldHandle {
  * the order given; the first id says which, and an id of the other kind is refused
  * (`wrong_kind`, naming it), as is `into` naming the other wiring. One named twice counts once,
  * one in another string or circuit leaves it, one already in it moves to its end. `"new"` makes
- * a string of their field's module type on no input, named "String" and one past the number of
- * strings, or a circuit named "AC" and one past the number of circuits, which `created` names.
- * The modules are all of one type, the string's own modules' where it has any
+ * a string of their field's type, "String" and one past the number of strings, on the first free
+ * input of the first inverter listing inputs, else none (ADR 31), or circuit "AC" and one past;
+ * `created` names it. Its modules are of one type, the string's own modules' where it has any
  * (`mixed_module_type`, naming those of another). A string without placed modules takes any
  * type: wired, it loses its typed count, tilt and azimuth. Micro-inverters of different types
  * share a circuit. */

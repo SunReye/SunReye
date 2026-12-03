@@ -56,6 +56,36 @@ test("in Wire the modules to wire go into a string chosen, and are unwired again
   expect(editor.view.toWire).toBeUndefined();
 });
 
+test("in Wire Enter wires the modules into the string the menu lights: the one picked, else the first, else a new one", () => {
+  const picked = selected();
+
+  picked.editor.select(22);
+  key(picked.editor, "enter");
+
+  expect(modulesOf(picked.engine, 22)).toEqual([16, 15]);
+
+  const first = selected();
+
+  key(first.editor, "enter");
+
+  expect(modulesOf(first.engine, 21)).toEqual([16, 15]);
+
+  const none = selected([]);
+
+  key(none.editor, "enter");
+
+  expect(modulesOf(none.engine, 21)).toEqual([16, 15]);
+});
+
+test("in Wire Enter with no modules to wire does nothing", () => {
+  const { editor, calls } = wiring([SUED]);
+
+  calls.length = 0;
+  key(editor, "enter");
+
+  expect(applied(calls)).toEqual([]);
+});
+
 test("in Wire the menu offers the string picked first, the others, a new one, unwiring and dropping", () => {
   const { editor } = selected();
 
@@ -69,7 +99,7 @@ test("in Wire the menu offers the string picked first, the others, a new one, un
   aimedAt(editor, "up", onSouth(MIDDLES[18]), { button: 2 });
 
   expect(editor.view.menu?.items).toEqual([
-    { action: "wire.into.22", name: "Ost" },
+    { action: "wire.into.22", name: "Ost", enter: true },
     { action: "wire.into.21", name: "Süd" },
     { action: "wire.new" },
     { action: "wire.unwire" },

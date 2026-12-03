@@ -4,15 +4,18 @@
 // would. Every test names its mode (ADR 31).
 import { expect, test } from "bun:test";
 import { bench, clickAt, documentOf, key, named, pointer } from "./editor.harness.ts";
-import { GRID_ROW } from "./openings.harness.ts";
+import { GABLE, GRID_ROW, HOUSE } from "./openings.harness.ts";
+import type { Operation } from "@sunreye/scene";
 import { dragArrow } from "./transform.harness.ts";
 import { A, B, ON_A, twoHouses } from "./selecting.harness.ts";
 import { dormered, DORMERS, GABLED } from "./shapes.harness.ts";
+import { rowWords, titlesOf } from "../../../../../../packages/builder/src/editor/row-words.ts";
 
-test("in Select the root and a level without kinds list nothing, the Equipment level only the grid object", () => {
+test("in Select the editor opens on the Buildings list, a level without kinds lists nothing, the Equipment level only the grid object", () => {
   const { editor } = bench(twoHouses());
 
-  expect(editor.view.listed).toEqual([]);
+  expect(editor.view.level).toBe("buildings");
+  expect(editor.view.listed.length).toBeGreaterThan(0);
 
   for (const level of ["surroundings", "strings"] as const) {
     editor.act(`level.${level}`);
@@ -25,12 +28,12 @@ test("in Select the root and a level without kinds list nothing, the Equipment l
   expect(editor.view.listed).toEqual([GRID_ROW]);
 });
 
-test("in Select the Buildings level lists each building with its parts under it, a dormer named so", () => {
+test("in Select the Buildings level lists a building with its footprint and its one part folded into it, a dormer named so", () => {
   const { editor } = bench(dormered());
 
   editor.act("level.buildings");
 
-  expect(editor.view.listed).toEqual([
+  expect(editor.view.listed).toMatchObject([
     {
       id: GABLED.building,
       kind: "building",
@@ -38,10 +41,37 @@ test("in Select the Buildings level lists each building with its parts under it,
       number: 1,
       depth: 0,
       pickable: true,
+      part: GABLED.part,
+      fact: { size: [10, 8] },
     },
-    { id: GABLED.part, kind: "part", name: "part", number: 1, depth: 1, pickable: true },
     { id: DORMERS.west.part, kind: "part", name: "dormer", number: 1, depth: 1, pickable: true },
+    { id: GABLED.faces[0], kind: "face", depth: 1, pickable: true },
+    { id: GABLED.faces[1], kind: "face", depth: 1, pickable: true },
   ]);
+});
+
+const at = (edge: number, offset: number): Operation => ({
+  op: "add",
+  object: { kind: "opening", opening: "window" },
+  place: { part: HOUSE.part, edge, offset },
+});
+
+test("in Select a building's openings are listed by wall and along it", () => {
+  const { editor } = bench(
+    documentOf(GABLE, at(HOUSE.south, 7), at(HOUSE.south, 1), at(HOUSE.west, 2)),
+  );
+
+  editor.act("level.buildings");
+
+  const openings = editor.view.listed.filter(({ kind }) => kind === "opening");
+
+  // The west wall (edge 7) before the south wall (edge 8); along the south wall, west to east.
+  expect(openings.map(({ id }) => id)).toEqual([15, 14, 13]);
+  expect(openings[0]).toMatchObject({
+    fact: { size: [1.2, 1.4] },
+    wall: { edge: HOUSE.west, direction: "west", length: 8 },
+  });
+  expect(openings[1]?.wall).toEqual({ edge: HOUSE.south, direction: "south", length: 10 });
 });
 
 test("in Select a drawing is listed as one, numbered apart from the buildings", () => {
@@ -68,8 +98,8 @@ test("in Select a drawing is listed as one, numbered apart from the buildings", 
   editor.act("level.buildings");
 
   expect(editor.view.listed).toMatchObject([
-    { kind: "building", name: "building", number: 1, depth: 0 },
-    { kind: "part", name: "part", number: 1, depth: 1 },
+    { kind: "building", name: "building", number: 1, depth: 0, part: 2 },
+    { kind: "face", depth: 1 },
     { kind: "building", name: "drawing", number: 1, depth: 0 },
   ]);
 });
@@ -103,39 +133,44 @@ test("in Select the list follows an edit and an undo", () => {
   editor.act("delete");
 
   // A house of one part goes with it.
-  expect(editor.view.listed.map(({ id }) => id)).toEqual([B.building, B.part]);
+  expect(editor.view.listed.map(({ id }) => id)).toEqual([B.building, B.face]);
 
   editor.act("undo");
 
   expect(editor.view.listed).toEqual(before);
 });
 
-test("in Select a building's row selects the building, and its part's row the part", () => {
+test("in Select a one-part building's row selects its part, and the page is named for the building", () => {
   const { editor } = bench(twoHouses());
 
   editor.act("level.buildings");
   editor.select(B.building);
 
-  expect(editor.view.inspected).toEqual([
-    { id: B.building, kind: "building", building: B.building },
-  ]);
+  expect(editor.view.selection).toEqual([B.part]);
   expect(editor.view.outline.selected).toEqual([...B.meshes]);
-
-  editor.select(A.part);
-
-  expect(editor.view.selection).toEqual([A.part]);
+  expect(titlesOf(editor.view)).toEqual({ title: "Gebäude 2", back: "Gebäude" });
   // Still the level it was picked in.
   expect(editor.view).toMatchObject({ level: "buildings", filter: "dach" });
 });
 
-test("in Select a roof face's row in Modules selects it and opens its roof view, as a click would", () => {
+test("in Select a click on a one-part building's roof names its page for the building", () => {
+  const { editor } = bench(twoHouses());
+
+  editor.act("level.buildings");
+  clickAt(editor, ON_A);
+
+  expect(editor.view.selection).toEqual([A.part]);
+  expect(titlesOf(editor.view).title).toBe("Haus");
+});
+
+test("in Select a roof face's row in Modules selects it and opens no roof view, as a click opens none", () => {
   const { editor } = bench(twoHouses());
 
   editor.act("level.modules");
   editor.select(B.face);
 
   expect(editor.view.selection).toEqual([B.face]);
-  expect(editor.view.cameras["main"]).toMatchObject({ kind: "roof", face: B.face });
+  expect(editor.view.cameras["main"]?.kind).toBe("3d");
 });
 
 test("in Select a row the filter does not pick selects nothing", () => {
@@ -158,4 +193,14 @@ test("in Move a drag in a level reads the scene's list once, at its end", () => 
 
   // Its previews leave the list as it was; the commit reads it again.
   expect(named(calls).filter((name) => name === "elements")).toHaveLength(1);
+});
+
+test("in Select the first building is called Haus, later ones Gebäude 2 and on, a drawing Zeichnung", () => {
+  const { editor } = bench(twoHouses());
+
+  editor.act("level.buildings");
+
+  expect(editor.view.listed.filter(({ depth }) => depth === 0).map((row) => rowWords(row))).toEqual(
+    ["Haus", "Gebäude 2"],
+  );
 });

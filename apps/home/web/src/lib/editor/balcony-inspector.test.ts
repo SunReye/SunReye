@@ -24,25 +24,18 @@ test("in Select the Buildings level lists a building's balconies after its openi
 
   editor.act("level.buildings");
 
-  expect(editor.view.listed.slice(2)).toEqual([
+  const stood = editor.view.listed.filter(({ kind }) => kind === "opening" || kind === "balcony");
+
+  expect(stood).toMatchObject([
     { id: 14, kind: "opening", name: "window", number: 1, depth: 1, pickable: true },
     { id: 13, kind: "balcony", name: "balcony", number: 1, depth: 1, pickable: true },
   ]);
-  expect(editor.view.listed.slice(2).map((row) => rowWords(row))).toEqual([
-    "Fenster 1",
-    "Balkon 1",
-  ]);
+  expect(stood.map((row) => rowWords(row))).toEqual(["Fenster 1", "Balkon 1"]);
 
   editor.select(13);
 
   expect(editor.view.selection).toEqual([13]);
   expect(titlesOf(editor.view).title).toBe("Balkon 1");
-
-  // Outside its level's list it is named by its kind.
-  editor.act("root");
-  clickAt(editor, ON_SLAB);
-
-  expect(titlesOf(editor.view).title).toBe("Balkon");
 });
 
 test("in Select a balcony shows its width, depth, floor and railing to type into", () => {

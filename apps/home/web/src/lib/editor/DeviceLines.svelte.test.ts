@@ -33,7 +33,13 @@ const UNSTRUNG = {
 } as const satisfies Wiring;
 
 const shown = (wiring: Wiring) =>
-  render(EditorStrings, { wiring, onact: () => {}, onenter: () => {}, onselect: () => {} });
+  render(EditorStrings, {
+    wiring,
+    marked: [],
+    onact: () => {},
+    onenter: () => {},
+    onselect: () => {},
+  });
 
 test("optimizers on modules in no string have a row of their own with their lines", async () => {
   await shown(UNSTRUNG);
