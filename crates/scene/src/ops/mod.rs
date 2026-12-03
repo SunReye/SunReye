@@ -140,6 +140,7 @@ impl Operation {
                 | Resize::Corner { id, .. }
                 | Resize::Pitch { id, .. }
                 | Resize::EaveHeight { id, .. }
+                | Resize::RoofPitch { id, .. }
                 | Resize::Width { id, .. }
                 | Resize::Height { id, .. }
                 | Resize::Sill { id, .. }

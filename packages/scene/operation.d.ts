@@ -161,6 +161,15 @@ export type Operation =
           readonly value: number;
         }
       | {
+          /** Every face of a generated building of one pitch, a ready roof or an L-house: made
+           * again with its top where that pitch reaches, its generator arguments kept. Refused
+           * for a building without them, or of a kind whose faces would not all share one pitch
+           * over its rectangle (`wrong_kind`, naming it). */
+          readonly handle: "roofPitch";
+          /** Above 0 and under 90. */
+          readonly value: number;
+        }
+      | {
           /** An opening's or a balcony's width: its far side goes, its near end stays. A roof
            * chimney's or window's: its right side goes. */
           readonly handle: "width";
@@ -249,8 +258,15 @@ export type Operation =
       /** The wall line's size along z, before any turn. */
       readonly depth: number;
       readonly eaveHeight: number;
-      /** The roof's highest point over the wall line; a Flachdach has none. */
-      readonly top: number;
+      /** The roof's highest point over the wall line; a Flachdach has none. Left out where a
+       * pitch is given. */
+      readonly top?: number;
+      /** Degrees, above 0 and under 90, in place of a top: the top is worked out from the
+       * rectangle and kept as the recipe's argument (35° is 35°). Only for a kind whose faces
+       * all share one pitch over this rectangle: a Satteldach, Pultdach, Walmdach, Sheddach or
+       * Schmetterlingsdach, a Zeltdach on a square and a Krüppelwalmdach no deeper than wide;
+       * any other is refused (`wrong_kind`), a pitch beside a top too (`invalid_number`). */
+      readonly pitch?: number;
       /** Degrees it is turned about its corner, clockwise seen from above; 0 without. */
       readonly turn?: number;
     }
@@ -281,7 +297,8 @@ export type Operation =
     }
   | {
       /** Keeps the face's base edge, or the level line it rises from, and moves the ridge; drops the
-       * building's recipe. A level face has no pitch (`no_base_edge`). */
+       * building's recipe. A level face has no pitch (`no_base_edge`). A whole generated building
+       * keeps its recipe by Resize's `roofPitch`. */
       readonly op: "setPitch";
       readonly face: Id;
       /** Above 0 and under 90. */
