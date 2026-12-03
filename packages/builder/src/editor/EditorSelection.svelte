@@ -12,6 +12,7 @@
   import EditorDevice from "./EditorDevice.svelte";
   import EditorEquipmentPage from "./EditorEquipmentPage.svelte";
   import EditorStands from "./EditorStands.svelte";
+  import EditorWarned from "./EditorWarned.svelte";
   import type { Id } from "@sunreye/scene";
   import type { Count } from "./row-groups.ts";
 
@@ -47,6 +48,7 @@
   refused={view.refused}
   {onenter}
 />
+<EditorWarned warnings={view.warnings} ids={view.selection} />
 <EditorStands {view} {onact} {ondrill} {onhover} />
 {#if equipment !== undefined}
   {#if device !== undefined}

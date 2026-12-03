@@ -32,6 +32,7 @@
 {:else}
   <EditorList
     {rows}
+    warnings={view.warnings}
     counted={view.level === "buildings"}
     selection={view.selection}
     {onselect}
