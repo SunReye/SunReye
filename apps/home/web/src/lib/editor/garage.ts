@@ -4,6 +4,7 @@
 // none is offered, and the editor opens all the same.
 import type { Garage, Loadpoint } from "@sunreye/builder/editor";
 import type { Core } from "../api/core.ts";
+import { bakesThrough } from "../api/occlusion-bakes.ts";
 import { problemText } from "../i18n/problems.ts";
 
 /** The profile EVCC's loadpoints are read with. */
@@ -37,13 +38,9 @@ export async function homeGarage(
       return "problem" in uploaded ? { why: problemText(uploaded.problem) } : { body: uploaded.id };
     },
     // Each body's own occlusion bake, beside it on the core (ADR 35 *Cars*).
-    bakes: {
-      has: async (id) => !("problem" in (await core.bodyBake(id))),
-      put: async (id, png) => {
-        const put = await core.uploadBodyBake(id, png);
-
-        if (put !== undefined) throw new Error(put.problem);
-      },
-    },
+    bakes: bakesThrough(
+      (id) => core.bodyBake(id),
+      (id, png) => core.uploadBodyBake(id, png),
+    ),
   };
 }

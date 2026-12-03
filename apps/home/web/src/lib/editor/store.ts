@@ -3,6 +3,7 @@
 // the scene's occlusion bakes go to the core's bake route by key (ADR 35).
 import type { Kept, Store } from "@sunreye/builder/editor";
 import type { Core } from "../api/core.ts";
+import { bakesThrough } from "../api/occlusion-bakes.ts";
 import type { Layout } from "@sunreye/scene";
 import { m } from "../paraglide/messages.js";
 
@@ -21,14 +22,10 @@ export function homeStore(
   core: Pick<Core, "saveDocument" | "occlusionBake" | "uploadOcclusionBake">,
 ): Store {
   return {
-    bakes: {
-      has: async (key) => !("problem" in (await core.occlusionBake(key))),
-      put: async (key, png) => {
-        const put = await core.uploadOcclusionBake(key, png);
-
-        if (put !== undefined) throw new Error(put.problem);
-      },
-    },
+    bakes: bakesThrough(
+      (key) => core.occlusionBake(key),
+      (key, png) => core.uploadOcclusionBake(key, png),
+    ),
     save: async (version) => {
       const saved = await core.saveDocument(version);
 
