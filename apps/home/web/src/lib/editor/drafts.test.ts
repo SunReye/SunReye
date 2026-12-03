@@ -21,7 +21,7 @@ import {
 import { ON_A, twoHouses } from "./selecting.harness.ts";
 import { dragArrow } from "./transform.harness.ts";
 
-/** In Rectangle, a building drawn from corner to corner. */
+/** In Gebäude zeichnen, a building drawn from corner to corner: its wall along x, then its depth. */
 function rectangle(
   editor: Parameters<typeof clickOn>[0],
   from: readonly [number, number],
@@ -29,6 +29,7 @@ function rectangle(
 ): void {
   key(editor, "b");
   clickOn(editor, from);
+  clickOn(editor, [to[0], from[1]]);
   clickOn(editor, to);
 }
 

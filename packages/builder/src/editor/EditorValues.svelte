@@ -1,13 +1,17 @@
 <!--
   The value box (ADR 31, #924): beside the pointer, the drag's live values, each a field that takes
   typed values: Enter in any field sends every field's value at once, so a pair half typed is never
-  applied. Tab moves between the fields. Esc in a field backs out as it does on the canvas.
+  applied. Tab moves between the fields. Esc in a field backs out as it does on the canvas. A digit
+  typed while no field has focus starts the first field, so a drawing tool's pointer need not cross
+  the canvas to reach the box. From the first key typed until Enter or focus leaving the box, it
+  holds its values where it stands: a pointer moving on never writes over what is being typed.
 -->
 <script lang="ts">
   import { Input } from "@sunreye/ui/input";
   import { m } from "../paraglide/messages.js";
   import { shownNumber } from "./numbers.ts";
-  import type { FieldName, Values } from "./mode.ts";
+  import type { Field, FieldName, Values } from "./mode.ts";
+  import { startsValue } from "./value-keys.ts";
 
   let {
     values,
@@ -35,6 +39,40 @@
     radius: { label: m.editor_field_radius, unit: "m", digits: 2 },
   } satisfies Record<FieldName, { label: () => string; unit: string; digits: number }>;
 
+  /** The values as typing began; none while nothing is being typed. */
+  let held: Values | undefined = $state.raw();
+
+  /** What names a box: where it stands and its fields' names. */
+  const named = ({ at, fields }: Values): string =>
+    [...at, ...fields.map(({ name }) => name)].join();
+
+  /** The fields shown: those held while the box is still the one typing began in, else the live
+   * ones. */
+  const fields: readonly Field[] = $derived(
+    held !== undefined && named(held) === named(values) ? held.fields : values.fields,
+  );
+
+  let box: HTMLElement | undefined = $state();
+
+  /** A digit typed outside any field starts the first one with it. */
+  function started(event: KeyboardEvent) {
+    const first = box?.querySelector("input");
+
+    if (!startsValue(event) || !first) return;
+
+    event.preventDefault();
+    held = values;
+    first.focus();
+    first.value = event.key;
+  }
+
+  /** Focus leaving the box lets its values go live again. */
+  function left(event: FocusEvent & { currentTarget: HTMLElement }) {
+    const to = event.relatedTarget;
+
+    if (!(to instanceof Node && event.currentTarget.contains(to))) held = undefined;
+  }
+
   /** A typed number: a decimal comma as a point. */
   const numberOf = (text: string): number => Number(text.trim().replace(",", "."));
 
@@ -60,10 +98,15 @@
 
       const numbers = typed(event.currentTarget);
 
-      if (numbers !== undefined) ontype(numbers);
+      if (numbers === undefined) return;
+
+      held = undefined;
+      ontype(numbers);
     }
   }
 </script>
+
+<svelte:window onkeydown={started} />
 
 <div
   role="group"
@@ -71,8 +114,13 @@
   class="canvas-chip absolute flex max-w-[calc(100%-1rem)] flex-wrap gap-2 rounded-md p-1.5 text-sm ring-1 ring-border/60 elevation-1"
   style:left="min({values.at[0] + 16}px, calc(100% - 12rem))"
   style:top="{values.at[1] + 16}px"
+  bind:this={box}
+  oninput={() => {
+    held ??= values;
+  }}
+  onfocusout={left}
 >
-  {#each values.fields as { name, value } (name)}
+  {#each fields as { name, value } (name)}
     {@const { label, unit, digits } = FIELDS[name]}
     <label class="flex items-center gap-1">
       <span class="text-muted-foreground">{label()}</span>

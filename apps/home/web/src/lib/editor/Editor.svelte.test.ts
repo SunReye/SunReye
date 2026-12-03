@@ -170,7 +170,18 @@ test("the canvas draws the stored document and draws again only on a change", as
   expect(drawn()).toEqual({ frames: 0, meshes: 0 });
 });
 
-test("a building drawn in Rectangle with real pointers shows the dot until Save keeps it", async () => {
+/** The dot the Save button carries while a step is unsaved. */
+const unsaved = () => page.getByRole("status", { name: "Ungespeicherte Änderungen" });
+
+/** Gebäude zeichnen's three clicks on the ground left of the stored house, clear of it: a wall,
+ * then its depth. */
+async function besideTheHouse(): Promise<void> {
+  await press("mouse", [onCanvas(0.08, 0.78)]);
+  await press("mouse", [onCanvas(0.22, 0.78)]);
+  await press("mouse", [onCanvas(0.22, 0.88)]);
+}
+
+test("a building drawn in Gebäude zeichnen with real pointers shows the dot until Save keeps it", async () => {
   const drawn = watched();
   const store = keeping();
 
@@ -186,19 +197,17 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
 
   const one = drawn();
 
-  await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+  await expect.element(unsaved()).not.toBeInTheDocument();
 
   await userEvent.keyboard("b");
 
-  await expect.element(page.getByRole("radio", { name: "Rechteck" })).toBeChecked();
+  await expect.element(page.getByRole("radio", { name: "Gebäude zeichnen" })).toBeChecked();
 
-  // Two corners on the ground in front of the house.
-  await press("mouse", [onCanvas(0.3, 0.8)]);
-  await press("mouse", [onCanvas(0.45, 0.9)]);
+  await besideTheHouse();
   played();
   drawn();
 
-  await expect.element(page.getByRole("status")).toBeVisible();
+  await expect.element(unsaved()).toBeVisible();
 
   // One more change, the mode's: its frame draws both houses.
   await userEvent.keyboard("{Escape}");
@@ -212,7 +221,7 @@ test("a building drawn in Rectangle with real pointers shows the dot until Save 
 
   await userEvent.click(page.getByRole("button", { name: "Speichern", exact: true }));
 
-  await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+  await expect.element(unsaved()).not.toBeInTheDocument();
   expect(store.kept).toHaveLength(1);
   expect(store.kept[0]).toContain('"buildings":[{"id":1,');
   expect(store.kept[0]).toContain('{"id":12,');
