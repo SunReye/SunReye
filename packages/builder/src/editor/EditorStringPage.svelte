@@ -8,9 +8,9 @@
   import { m } from "../paraglide/messages.js";
   import type { Entry } from "./editor.ts";
   import EditorStringForm from "./EditorStringForm.svelte";
+  import EditorStringRuns from "./EditorStringRuns.svelte";
   import { shownNumber } from "./numbers.ts";
   import type { Wiring } from "./strings.ts";
-  import { placeWords } from "./words.ts";
 
   let { wiring, onenter }: { wiring: Wiring; onenter: (entry: Entry) => void } = $props();
 
@@ -20,6 +20,7 @@
   const cold = $derived(page?.coldVoltage);
   const max = $derived(page?.maxVoltage);
   const over = $derived(cold !== undefined && max !== undefined && cold > max);
+  const tone = $derived(over ? "text-destructive" : "text-muted-foreground");
 
   /** Its cold voltage, against its input's maximum where that is known. */
   const coldWords = (volts: number, limit: number | undefined): string =>
@@ -33,24 +34,10 @@
   {#if cold !== undefined}
     <p class="flex min-h-9 items-center gap-3 px-1 text-sm">
       <span class="min-w-0 flex-1">{m.editor_string_cold()}</span>
-      <span class={["tabular-nums", over ? "text-destructive" : "text-muted-foreground"]}>
+      <span class={["tabular-nums", tone]}>
         {coldWords(cold, max)}
       </span>
     </p>
   {/if}
-  {#if page.runs.length > 0}
-    <div class="flex flex-col" role="group" aria-label={m.editor_string_order()}>
-      <h3 class="px-1 pt-1 pb-1 text-xs font-medium text-muted-foreground">
-        {m.editor_string_order()}
-      </h3>
-      {#each page.runs as run (run.from)}
-        <p class="flex min-h-9 items-center gap-3 px-1 text-sm touch:min-h-11">
-          <span class="w-16 shrink-0 tabular-nums">
-            {m.editor_string_run({ from: run.from, to: run.to })}
-          </span>
-          <span class="min-w-0 flex-1 truncate text-muted-foreground">{placeWords(run)}</span>
-        </p>
-      {/each}
-    </div>
-  {/if}
+  <EditorStringRuns runs={page.runs} />
 {/if}

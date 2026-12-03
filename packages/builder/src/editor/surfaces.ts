@@ -195,13 +195,14 @@ export class Surfaces {
     return undefined;
   }
 
-  /** Goes to the level that owns `action`, chosen from a menu, where the filter in force is not
-   * its level's; the selection and the camera stay (ADR 31). */
-  toOwner(action: string): void {
+  /** Goes to the level that owns `action`, chosen from an open menu or the next step's chip, where
+   * the filter in force is not its level's; the selection and the camera stay (ADR 31). */
+  toOwner(action: string, chosen?: "menu" | "next"): void {
     const { levels, picks } = this.#reach;
     const owner = ownerOfAction(action);
+    const asked = chosen === "next" || (chosen === "menu" && picks.shown.menu !== undefined);
 
-    if (levels !== undefined && owner !== undefined && levels[owner] !== picks.filter.name)
+    if (asked && levels !== undefined && owner !== undefined && levels[owner] !== picks.filter.name)
       void this.#drill(owner);
   }
 
@@ -251,8 +252,7 @@ export class Surfaces {
       this.#reach.framed();
   }
 
-  /** Drills the inspector into `level`, and puts its filter in force; the
-   * Strings level enters Wire where its filter offers it (ADR 35). */
+  /** Drills into `level`, its filter in force; Strings enters Wire where offered (ADR 35). */
   #drill(level: Level): Mode | undefined {
     const { levels, root, inForce, picks } = this.#reach;
 

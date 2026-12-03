@@ -27,15 +27,20 @@
   } = $props();
 
   const one = $derived(view.inspected.length === 1 ? view.inspected[0] : undefined);
+  const kind = $derived(one?.kind);
+  const year = $derived(view.results?.year);
+
+  /** The Strings level a string's page reads, where one string is selected. */
+  const strung = $derived(kind === "string" ? view.wiring : undefined);
 </script>
 
-{#if one?.kind === "string" && view.wiring !== undefined}
-  <EditorStringPage wiring={view.wiring} {onenter} />
+{#if strung !== undefined}
+  <EditorStringPage wiring={strung} {onenter} />
 {:else if view.level !== "ertrag"}
   <EditorSelection {view} {onact} {onenter} {ondrill} {onhover} />
-{:else if one?.kind === "module"}
-  <EditorErtragModule id={one.id} year={view.results?.year} />
-  <EditorSunPath id={one.id} kind="module" answered={view.results?.year} />
-{:else if one?.kind === "face"}
-  <EditorSunPath id={one.id} kind="face" answered={view.results?.year} />
+{:else if one !== undefined && kind === "module"}
+  <EditorErtragModule id={one.id} {year} />
+  <EditorSunPath id={one.id} kind="module" answered={year} />
+{:else if one !== undefined && kind === "face"}
+  <EditorSunPath id={one.id} kind="face" answered={year} />
 {/if}
