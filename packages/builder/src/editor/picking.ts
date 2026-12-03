@@ -81,16 +81,16 @@ export function outlinedIn(reading: Reading | undefined, ids: readonly Id[]): re
 
   const values = [...reading.derived];
 
-  const named = new Set([
-    ...ids,
-    ...values.flatMap(([id, value]) =>
+  const circuited = new Set(
+    values.flatMap(([id, value]) =>
       value.kind === "acCircuit" && ids.includes(id) ? value.microInverters : [],
     ),
-  ]);
+  );
 
   const modules = values.flatMap(([id, value]) =>
     value.kind === "module" &&
-    [id, value.field, value.string, value.microInverter].some((one) => named.has(one ?? -1))
+    ([id, value.field, value.string].some((one) => ids.includes(one ?? -1)) ||
+      circuited.has(value.microInverter ?? -1))
       ? [id]
       : [],
   );
