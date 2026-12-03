@@ -18,6 +18,7 @@
     fill,
     laying,
     restring,
+    warnings = [],
     lies,
     devices,
     onenter,
@@ -32,6 +33,8 @@
     laying: View["laying"];
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
+    /** The last step's warnings: the module's string shows its own under it. */
+    warnings?: View["warnings"];
     /** The field selected: what it lies on. */
     lies?: View["lies"];
     /** The module, optimizer or micro-inverter selected: its device and the types it may take. */
@@ -45,7 +48,7 @@
 </script>
 
 {#if kind === "module"}
-  <EditorModule {one} {restring} {devices} {onenter} />
+  <EditorModule {one} {restring} {warnings} {devices} {onenter} />
 {:else if kind === "moduleField"}
   <EditorField {one} {types} {lies} {onenter} />
 {:else if rack !== undefined}

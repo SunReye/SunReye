@@ -8,14 +8,22 @@
   import { Input } from "@sunreye/ui/input";
   import ValueRow from "../components/value-row.svelte";
   import { m } from "../paraglide/messages.js";
-  import type { Entry } from "./editor.ts";
+  import type { Entry, View } from "./editor.ts";
+  import EditorWarned, { ON_INPUT } from "./EditorWarned.svelte";
   import type { StringRow, Wiring } from "./strings.ts";
 
   let {
     string,
     wiring,
+    warnings = [],
     onenter,
-  }: { string: StringRow; wiring: Wiring; onenter: (entry: Entry) => void } = $props();
+  }: {
+    string: StringRow;
+    wiring: Wiring;
+    /** The last step's warnings: those of its inverter and input stand under them. */
+    warnings?: View["warnings"];
+    onenter: (entry: Entry) => void;
+  } = $props();
 
   const { id, values } = $derived(string);
   const placed = $derived(values.modules.length > 0);
@@ -66,6 +74,7 @@
       }}
     />
   {/if}
+  <EditorWarned {warnings} ids={[id]} only={ON_INPUT} />
   {#if !placed}
     <ValueRow
       edit={{

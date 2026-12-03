@@ -9,6 +9,7 @@
   import EditorChoice from "./EditorChoice.svelte";
   import EditorDevice from "./EditorDevice.svelte";
   import EditorFact from "./EditorFact.svelte";
+  import EditorWarned, { ON_STRING } from "./EditorWarned.svelte";
   import { orientationChoices } from "./words.ts";
   import type { Inspected } from "./picking.ts";
   import type { Restring } from "./shelled.ts";
@@ -16,12 +17,15 @@
   let {
     one,
     restring,
+    warnings = [],
     devices,
     onenter,
   }: {
     one: Inspected;
     /** The module selected: its string and those it may join. */
     restring: Restring | undefined;
+    /** The last step's warnings: those of its string stand under it. */
+    warnings?: View["warnings"];
     /** The module's device and the types it may take. */
     devices?: View["devices"]["one"];
     onenter: (entry: Entry) => void;
@@ -64,6 +68,7 @@
     current={restring.string === undefined ? NONE : String(restring.string)}
     onchoose={strung}
   />
+  <EditorWarned {warnings} ids={[one.id]} only={ON_STRING} />
   {#if restring.place !== undefined}
     <EditorFact
       label={m.editor_module_place()}

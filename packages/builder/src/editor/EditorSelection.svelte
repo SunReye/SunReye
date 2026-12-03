@@ -14,7 +14,7 @@
   import EditorDevice from "./EditorDevice.svelte";
   import EditorEquipmentPage from "./EditorEquipmentPage.svelte";
   import EditorStands from "./EditorStands.svelte";
-  import EditorWarned from "./EditorWarned.svelte";
+  import EditorWarned, { underValues } from "./EditorWarned.svelte";
   import type { Id } from "@sunreye/scene";
   import type { Count } from "./row-groups.ts";
 
@@ -46,6 +46,7 @@
   const device = $derived(equipment?.device);
 </script>
 
+<EditorWarned warnings={view.warnings} ids={view.selection} besides={underValues(one?.kind)} />
 {#if view.inspected.length > 1}
   <EditorSeveral
     inspected={view.inspected}
@@ -55,7 +56,6 @@
     {onselect}
     {onhover}
   />
-  <EditorWarned warnings={view.warnings} ids={view.selection} />
 {:else}
   <EditorFields
     inspected={view.inspected}
@@ -63,7 +63,6 @@
     refused={view.refused}
     {onenter}
   />
-  <EditorWarned warnings={view.warnings} ids={view.selection} />
   {#if equipment !== undefined}
     {#if device !== undefined}
       <EditorEquipmentPage {device} plant={view.plant} stand={view.stand} />
@@ -77,6 +76,7 @@
       fill={view.fill}
       laying={view.laying}
       restring={view.restring}
+      warnings={view.warnings}
       lies={view.lies}
       devices={view.devices.one}
       {onenter}

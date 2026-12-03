@@ -38,7 +38,7 @@
 </script>
 
 {#if strung !== undefined}
-  <EditorStringPage wiring={strung} {onenter} />
+  <EditorStringPage wiring={strung} warnings={view.warnings} {onenter} />
 {:else if one?.values?.kind === "acCircuit"}
   <EditorCircuitPage id={one.id} name={one.values.name} {onenter} />
 {:else if view.level !== "ertrag"}
