@@ -14,6 +14,7 @@
  * @property {(ptr: number, len: number) => void} release
  * @property {() => number} engine_open
  * @property {Ended} engine_save
+ * @property {Ended} engine_bake_key
  * @property {Ended} engine_unplaced
  * @property {Call} engine_load
  * @property {Call} engine_apply

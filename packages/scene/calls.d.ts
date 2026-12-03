@@ -43,6 +43,10 @@ export interface Engine {
   load(document: string): Answer | Refused;
   /** The scene as one document. */
   save(): string | Refused;
+  /** The occlusion bake's key (ADR 35): a SHA-256 in lowercase hex over the scene's meshes, the
+   * modules' places and the neighbours shown, never the document's text, the same in every build.
+   * Car places are outside it. Refused during a drag. */
+  bakeKey(): string | Refused;
   /** The modules and rack fields that need a new place (ADR 31, 35): off their face, across its
    * setback, or over a roof item or a module of a lower id; a rack field is named, not its
    * modules. A Save is refused while any does, in the core as in the editor. Refused during a
