@@ -30,14 +30,14 @@
     title={m.editor_property_surface_finish()}
     choices={choices(SURFACE_FINISHES)}
     current={values.surface.finish}
-    onchoose={(chosen) => send(finished(id, chosen))}
+    onchoose={(chosen) => send(finished([id], chosen))}
   />
 {:else if values?.kind === "fence"}
   <EditorChoice
     title={m.editor_property_fence_finish()}
     choices={choices(FENCE_FINISHES)}
     current={values.fence.finish}
-    onchoose={(chosen) => send(finished(id, chosen))}
+    onchoose={(chosen) => send(finished([id], chosen))}
   />
 {:else if values?.kind === "carPlace"}
   <EditorCarPlace {id} place={values.place} {onenter} />

@@ -22,7 +22,7 @@
     device: number;
     plant: readonly PlantDevice[];
     /** Its wall and its place along it; none where its wall is gone. */
-    stand?: Stand;
+    stand?: Stand | undefined;
   } = $props();
 
   const name = $derived(plant.find(({ id }) => id === device)?.name);

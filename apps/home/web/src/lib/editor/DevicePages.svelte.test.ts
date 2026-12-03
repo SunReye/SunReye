@@ -161,6 +161,7 @@ test("a module's page says its place in its string, read only, and has no remova
     restring: { string: 22, place: { at: 2, of: 12 }, strings: [{ id: 22, name: "Nord" }] },
     devices: undefined,
     onenter: () => {},
+    onact: () => {},
   });
 
   await expect.element(page.getByText("Platz im String")).toBeVisible();

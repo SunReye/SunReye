@@ -9,6 +9,7 @@
 <script lang="ts">
   import type { Action, Entry, View } from "./editor.ts";
   import EditorFields from "./EditorFields.svelte";
+  import EditorSeveral from "./EditorSeveral.svelte";
   import EditorModules from "./EditorModules.svelte";
   import EditorDevice from "./EditorDevice.svelte";
   import EditorEquipmentPage from "./EditorEquipmentPage.svelte";
@@ -20,12 +21,14 @@
     view,
     onact,
     onenter,
+    onselect,
     ondrill,
     onhover,
   }: {
     view: View;
     onact: (action: Action) => void;
     onenter: (entry: Entry) => void;
+    onselect: (id: Id) => void;
     ondrill: (count: Count) => void;
     onhover: (id: Id | undefined) => void;
   } = $props();
@@ -42,29 +45,33 @@
   const device = $derived(equipment?.device);
 </script>
 
-<EditorFields
-  inspected={view.inspected}
-  measured={view.measured}
-  refused={view.refused}
-  {onenter}
-/>
-{#if equipment !== undefined}
-  {#if device !== undefined}
-    <EditorEquipmentPage {device} plant={view.plant} stand={view.stand} />
-  {/if}
-{:else if one?.kind === "optimizer" || one?.kind === "microInverter"}
-  <EditorDevice {one} devices={view.devices.one} {onenter} />
-{:else if one !== undefined}
-  <EditorModules
-    {one}
-    types={view.types}
-    fill={view.fill}
-    laying={view.laying}
-    restring={view.restring}
-    lies={view.lies}
-    devices={view.devices.one}
+{#if view.inspected.length > 1}
+  <EditorSeveral inspected={view.inspected} listed={view.listed} {onenter} {onselect} {onhover} />
+{:else}
+  <EditorFields
+    inspected={view.inspected}
+    measured={view.measured}
+    refused={view.refused}
     {onenter}
-    {onact}
   />
+  {#if equipment !== undefined}
+    {#if device !== undefined}
+      <EditorEquipmentPage {device} plant={view.plant} stand={view.stand} />
+    {/if}
+  {:else if one?.kind === "optimizer" || one?.kind === "microInverter"}
+    <EditorDevice {one} devices={view.devices.one} {onenter} />
+  {:else if one !== undefined}
+    <EditorModules
+      {one}
+      types={view.types}
+      fill={view.fill}
+      laying={view.laying}
+      restring={view.restring}
+      lies={view.lies}
+      devices={view.devices.one}
+      {onenter}
+      {onact}
+    />
+  {/if}
+  <EditorStands {view} {onact} {ondrill} {onhover} />
 {/if}
-<EditorStands {view} {onact} {ondrill} {onhover} />
