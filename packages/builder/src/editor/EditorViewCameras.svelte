@@ -4,7 +4,6 @@
   opacity over it while it shows. Each is one request to the controller, as the view bar's own are.
 -->
 <script lang="ts">
-  import { Button } from "@sunreye/ui/button";
   import { Segmented } from "@sunreye/ui/segmented";
   import { m } from "../paraglide/messages.js";
   import EditorAerialDrawer from "./EditorAerialDrawer.svelte";
