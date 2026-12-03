@@ -16,6 +16,7 @@ import {
 import { look } from "./probe.harness.ts";
 import { mean, SIDE } from "./studio-pixels.harness.ts";
 import { Aerial, pictureOf } from "../../../../../../packages/builder/src/scene/aerial.ts";
+import { aoTexture } from "../../../../../../packages/builder/src/scene/ao-map.ts";
 import { groundBake } from "../../../../../../packages/builder/src/scene/ground-bake.ts";
 import {
   atlas,
@@ -201,15 +202,17 @@ test("over the aerial image a real wall's bake darkens the image at the wall's f
   wall.updateMatrixWorld();
 
   const laid = atlas({ receivers: [wall], occluders: [] });
-  const map = new DataTexture(await bake(opened.renderer, laid), BAKED, BAKED, RedFormat);
+  const map = aoTexture(await bake(opened.renderer, laid), BAKED);
 
-  map.needsUpdate = true;
   aerialOver(opened);
   opened.scene.add(...groundBake(laid.ground, map));
   opened.render();
 
-  const [foot, open] = [at(opened, -5.6, 0), at(opened, 6, 0)];
+  const [foot, out, open] = [at(opened, -5.6, 0), at(opened, -3.4, 0), at(opened, 6, 0)];
 
   expect(open).toBeGreaterThan(150);
   expect(foot).toBeLessThan(open * 0.9);
+  // Darkest at the foot, lighter away from the wall, never lighter than the open.
+  expect(foot).toBeLessThan(out);
+  expect(out).toBeLessThanOrEqual(open);
 });

@@ -5,15 +5,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- three.js's meshes, materials and textures. */
 import {
   type BufferGeometry,
-  DataTexture,
+  type DataTexture,
   Group,
   InstancedMesh,
-  LinearFilter,
   type Material,
   type Mesh,
   type Object3D,
-  RedFormat,
 } from "three";
+import { aoMapped, aoTexture } from "../scene/ao-map.ts";
 import { decoded, fingerprint } from "../scene/bake-file.ts";
 import { groundBake } from "../scene/ground-bake.ts";
 import { freed } from "../scene/occlusion-bake.ts";
@@ -95,12 +94,12 @@ export class Dressed {
     this.#patch.scale.set(across, 1, across);
     drawn.car.add(this.#patch);
     this.materials = decals.flatMap(({ material }) => [material].flat());
-    this.#aoMapped(this.#texture);
+    aoMapped(this.#drawn.materials, this.#texture);
   }
 
   /** The car as it was, its patch freed. */
   undress(): void {
-    this.#aoMapped(null);
+    aoMapped(this.#drawn.materials, null);
     this.#patch.removeFromParent();
     this.#texture.dispose();
     this.#open.dispose();
@@ -109,28 +108,12 @@ export class Dressed {
 
     for (const material of this.materials) material.dispose();
   }
-
-  #aoMapped(texture: DataTexture | null): void {
-    for (const material of this.#drawn.materials)
-      if ("aoMap" in material) {
-        material.aoMap = texture;
-        material.needsUpdate = true;
-      }
-  }
 }
 
 /** The body's map times `sky`, a texture its surfaces read through `uv1`. */
 function textureOf(map: Uint8Array, sky: number): DataTexture {
-  const texture = new DataTexture(
+  return aoTexture(
     map.map((open) => Math.round(open * sky)),
     CAR.side,
-    CAR.side,
-    RedFormat,
   );
-
-  texture.channel = 1;
-  texture.magFilter = texture.minFilter = LinearFilter;
-  texture.needsUpdate = true;
-
-  return texture;
 }
