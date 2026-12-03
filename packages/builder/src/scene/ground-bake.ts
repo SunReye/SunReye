@@ -37,7 +37,8 @@ function laid(
   const mesh = new Mesh(
     ground.clone().translate(0, height, 0),
     new MeshBasicMaterial({
-      map,
+      // As occlusion, which darkens every channel alike: a grey map's red alone would tint.
+      aoMap: map,
       // What is under it, times the bake: no colour of its own, no fog, no tone.
       blending: CustomBlending,
       blendEquation: AddEquation,

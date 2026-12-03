@@ -53,7 +53,8 @@ function halved(west = 0) {
   return groundBake(ground, map);
 }
 
-/** The red channel's mean over the picture's west and east thirds. */
+/** The mean of every colour channel over the picture's west and east thirds: the bake darkens
+ * them alike, never tints. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- reads its GL context.
 function halves(opened: Studio): [number, number] {
   const gl = opened.renderer.getContext();
@@ -64,7 +65,9 @@ function halves(opened: Studio): [number, number] {
   const third = (from: number) =>
     mean(
       Array.from({ length: SIDE * SIDE }, (_, i) => i).flatMap((i) =>
-        Math.floor(((i % SIDE) * 3) / SIDE) === from ? [pixels[i * 4] ?? 0] : [],
+        Math.floor(((i % SIDE) * 3) / SIDE) === from
+          ? [0, 1, 2].map((channel) => pixels[i * 4 + channel] ?? 0)
+          : [],
       ),
     );
 
