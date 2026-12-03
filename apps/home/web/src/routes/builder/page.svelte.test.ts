@@ -64,7 +64,7 @@ test("without WebGL2 the route points to the form", async () => {
   expect(screen.getByLabelText("Gebäude-Editor").query()).toBeNull();
 });
 
-test("a rectangle drawn in Rectangle and saved is there again when the builder opens", async () => {
+test("a building drawn in Gebäude zeichnen and saved is there again when the builder opens", async () => {
   const drawn = watched();
   const { puts, core } = keeping();
   const first = await render(Page, { context: core() });
@@ -76,6 +76,7 @@ test("a rectangle drawn in Rectangle and saved is there again when the builder o
 
   await userEvent.keyboard("b");
   await press("mouse", [onCanvas(0.4, 0.6)]);
+  await press("mouse", [onCanvas(0.6, 0.6)]);
   await press("mouse", [onCanvas(0.6, 0.75)]);
 
   await expect
