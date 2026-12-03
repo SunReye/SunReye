@@ -210,7 +210,7 @@ test("in Select the Buildings list counts a building's roof windows beside its o
 
   const counted = entriesOf(editor.view.listed).flatMap((entry) =>
     "counted" in entry
-      ? [{ name: COUNTED_WORDS[entry.counted.name](), count: entry.counted.count }]
+      ? [{ name: String(COUNTED_WORDS[entry.counted.name]()), count: entry.counted.count }]
       : [],
   );
 
