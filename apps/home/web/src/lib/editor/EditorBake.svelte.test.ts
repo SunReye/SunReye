@@ -82,7 +82,11 @@ test("a Save is followed by one upload of the kept scene's bake under its key; i
     // The Save answered and every task it queued ran: a bake would have asked by now.
     await expect.element(page.getByRole("status")).not.toBeInTheDocument();
     await new Promise((queued) => {
-      setTimeout(queued, 0);
+      const { port1, port2 } = new MessageChannel();
+
+      port1.addEventListener("message", queued, { once: true });
+      port1.start();
+      port2.postMessage(null);
     });
 
     expect([store.asked, store.put]).toEqual([[], []]);
