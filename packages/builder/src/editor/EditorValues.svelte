@@ -42,6 +42,15 @@
   /** The values as typing began; none while nothing is being typed. */
   let held: Values | undefined = $state.raw();
 
+  /** The key typed outside any field that started the first one: its text until the hold ends. */
+  let begun: string | undefined = $state();
+
+  /** Typing ends: the values go live again. */
+  function release() {
+    held = undefined;
+    begun = undefined;
+  }
+
   /** What names a box: where it stands and its fields' names. */
   const named = ({ at, fields }: Values): string =>
     [...at, ...fields.map(({ name }) => name)].join();
@@ -62,15 +71,15 @@
 
     event.preventDefault();
     held = values;
+    begun = event.key;
     first.focus();
-    first.value = event.key;
   }
 
   /** Focus leaving the box lets its values go live again. */
   function left(event: FocusEvent & { currentTarget: HTMLElement }) {
     const to = event.relatedTarget;
 
-    if (!(to instanceof Node && event.currentTarget.contains(to))) held = undefined;
+    if (!(to instanceof Node && event.currentTarget.contains(to))) release();
   }
 
   /** A typed number: a decimal comma as a point. */
@@ -100,7 +109,7 @@
 
       if (numbers === undefined) return;
 
-      held = undefined;
+      release();
       ontype(numbers);
     }
   }
@@ -120,14 +129,14 @@
   }}
   onfocusout={left}
 >
-  {#each fields as { name, value } (name)}
+  {#each fields as { name, value }, at (name)}
     {@const { label, unit, digits } = FIELDS[name]}
     <label class="flex items-center gap-1">
       <span class="text-muted-foreground">{label()}</span>
       <Input
         class="h-7 w-20 tabular-nums"
         inputmode="decimal"
-        value={shownNumber(value, digits)}
+        value={at === 0 && begun !== undefined ? begun : shownNumber(value, digits)}
         onkeydown={key}
       />
       <span class="text-muted-foreground">{unit}</span>
