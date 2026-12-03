@@ -134,6 +134,8 @@ export interface Mounted {
   readonly sight: Sight;
   /** The sun's paths over the plant and the silhouette from a picked place (ADR 37). */
   readonly sun: SunPaths;
+  /** The interactive scene bake prompt after Save (ADR 35 *Who bakes*, #1052). */
+  readonly bake: ReturnType<typeof bakedOn>;
   readonly stop: () => void;
 }
 
@@ -143,19 +145,11 @@ export function mounted(
   { wasm, canvases: layout, kept, draft, zones, pressed, ...opening }: Hosted,
 ): Mounted {
   const drawing = canvases.map((canvas) => ({ canvas, renderer: new Renderer(canvas) }));
+  const renderers = drawing.map(({ renderer }) => renderer);
   const sight = new Sight();
-  const mapped = showsMaps(opening.filters);
-
-  /** Taken off its canvases: nothing waits on the page for it. */
   let stopped = false;
-
-  const engine = observed(
-    openEngine(wasm),
-    shownOn(
-      drawing.map(({ renderer }) => renderer),
-      sight,
-    ),
-  );
+  const engine = observed(openEngine(wasm), shownOn(renderers, sight));
+  const baking = bakedOn(renderers[0], engine, opening.store.bakes);
 
   const editor = new Editor({
     ...opening,
@@ -164,26 +158,33 @@ export function mounted(
     motion: () => motion.tier,
     ...browserKept(draft, kept),
     canvases: layout,
-    bake: bakedOn(drawing[0]?.renderer, engine, opening.store.bakes),
+    bake: baking === undefined ? undefined : (key) => void baking.offer(key),
   });
 
-  // The maps come from the results the editor runs, once it has them.
   if (editor.results !== undefined) sight.follow(editor.results);
 
-  const stops = drawnOn(editor, drawing, { zones, pressed, mapped, sight });
+  const stops = drawnOn(editor, drawing, {
+    zones,
+    pressed,
+    mapped: showsMaps(opening.filters),
+    sight,
+  });
+
+  const stop = () => {
+    stopped = true;
+    baking?.stop();
+    sight.dispose();
+    editor.results?.end();
+
+    for (const end of stops) end();
+  };
 
   return {
     editor,
-    aerial: fannedAerial(drawing.map(({ renderer }) => renderer)),
+    aerial: fannedAerial(renderers),
     sight,
     sun: new SunPaths(engine, { place: opening.place, zone: opening.zone, now: () => Date.now() }),
-    stop: () => {
-      stopped = true;
-      sight.dispose();
-
-      for (const stop of stops) stop();
-
-      editor.results?.end();
-    },
+    bake: baking,
+    stop,
   };
 }

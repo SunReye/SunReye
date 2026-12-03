@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Progress } from "#lib/components/ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import AnimatedNumber from "../components/animated-number.svelte";
   import { tickGlideMs } from "../live/stream.svelte.ts";
 

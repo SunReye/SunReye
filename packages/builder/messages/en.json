@@ -664,5 +664,13 @@
   "editor_wire_chip_circuit": "{count} of {most} micro-inverters",
   "editor_wire_unfit": "Did not fit, left in no string: {count}",
   "editor_wire_unfit_micro_inverters": "Did not fit, left on no AC circuit: {count}",
-  "editor_aerial_opacity": "Opacity"
+  "editor_aerial_opacity": "Opacity",
+  "editor_bake_title": "Bake scene?",
+  "editor_bake_running": "Baking scene …",
+  "editor_bake_hint": "Pre-computes ambient occlusion once for the views. Takes a few seconds.",
+  "editor_bake_yes": "Bake",
+  "editor_bake_no": "Do not bake",
+  "editor_bake_cancel": "Cancel",
+  "editor_bake_progress": "Bake progress",
+  "editor_bake_passes": "{done} of {total} passes"
 }

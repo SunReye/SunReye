@@ -3,7 +3,7 @@
   import { Badge } from "../../components/ui/badge/index.js";
   import { Button } from "@sunreye/ui/button";
   import * as Kbd from "@sunreye/ui/kbd";
-  import { Progress } from "../../components/ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import { Separator } from "@sunreye/ui/separator";
   import { Skeleton } from "../../components/ui/skeleton/index.js";
   import { Spinner } from "@sunreye/ui/spinner";

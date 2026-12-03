@@ -8,7 +8,7 @@
   import { Input } from "@sunreye/ui/input";
   import * as Item from "@sunreye/ui/item";
   import * as Kbd from "@sunreye/ui/kbd";
-  import { Progress } from "./ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import { Skeleton } from "./ui/skeleton/index.js";
   import { Toggle } from "@sunreye/ui/toggle";
 </script>
