@@ -62,14 +62,50 @@ export function bvhOf(triangles: Float32Array): MeshBVHUniformStruct {
   return bvh;
 }
 
+export interface TraceOptions {
+  readonly rays: number;
+  readonly passes: number;
+  readonly side: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly onPass?: (() => void) | undefined;
+}
+
+async function runPasses(
+  renderer: WebGLRenderer,
+  summed: WebGLRenderTarget,
+  trace: Tracer,
+  { passes, signal, onPass }: Pick<TraceOptions, "passes" | "signal" | "onPass">,
+): Promise<void> {
+  clearSums(renderer, summed);
+
+  for (let pass = 0; pass < passes; pass++) {
+    signal?.throwIfAborted();
+    into(renderer, summed, () => {
+      trace.pass(renderer, pass);
+    });
+    // oxlint-disable-next-line no-await-in-loop -- one pass at a time, the page's frames between.
+    await gpuIdle(renderer);
+
+    if (renderer.getContext().isContextLost())
+      throw new Error("The GPU was lost during the occlusion bake.");
+
+    signal?.throwIfAborted();
+    onPass?.();
+  }
+}
+
 /** Traces `surfaces` into one `side`² map against `bvh`, `rays` over `passes`, awaiting GPU idle
- * between passes so the page keeps drawing its frames. */
+ * between passes so the page keeps drawing its frames. Checks `signal` between passes. */
 export async function traceMap(
   renderer: WebGLRenderer,
   surfaces: readonly Surface[],
   bvh: MeshBVHUniformStruct,
-  { rays, passes, side }: { readonly rays: number; readonly passes: number; readonly side: number },
+  options: TraceOptions,
 ): Promise<Uint8Array> {
+  const { rays, passes, side, signal } = options;
+
+  signal?.throwIfAborted();
+
   if (surfaces.length === 0) return new Uint8Array(side * side).fill(255);
 
   const trace = tracer(surfaces, bvh, { rays, passes, side });
@@ -84,19 +120,7 @@ export async function traceMap(
   const resolved = new WebGLRenderTarget(side, side, { depthBuffer: false });
 
   try {
-    clearSums(renderer, summed);
-
-    for (let pass = 0; pass < passes; pass++) {
-      into(renderer, summed, () => {
-        trace.pass(renderer, pass);
-      });
-      // oxlint-disable-next-line no-await-in-loop -- one pass at a time, the page's frames between.
-      await gpuIdle(renderer);
-
-      if (renderer.getContext().isContextLost())
-        throw new Error("The GPU was lost during the occlusion bake.");
-    }
-
+    await runPasses(renderer, summed, trace, options);
     into(renderer, resolved, () => {
       resolve(renderer, summed);
     });

@@ -19,6 +19,7 @@ import {
   freed,
   GROUND_SIDE,
   type Atlas,
+  type BakeProgress,
 } from "../../../../../../packages/builder/src/scene/occlusion-bake.ts";
 import type { Level } from "../../../../../../packages/builder/src/scene/quality.ts";
 import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
@@ -108,4 +109,52 @@ test("the same meshes bake the same map at Niedrig as at Ultra", async () => {
   expect(ultra).toEqual(low);
   freed(first);
   freed(second);
+});
+
+test("bake reports pass progress across the building and ground passes from 0 to total", async () => {
+  const laid = atlas({ receivers: [wall()], occluders: [] });
+  const seen: BakeProgress[] = [];
+
+  try {
+    await bake(opened("medium").renderer, laid, {
+      onProgress: (progress) => {
+        seen.push(progress);
+      },
+    });
+  } finally {
+    freed(laid);
+  }
+
+  expect(seen[0]).toEqual({ done: 0, total: 80 });
+  expect(seen.at(-1)).toEqual({ done: 80, total: 80 });
+  expect(seen).toHaveLength(81);
+  expect(seen.every(({ done, total }, i) => done === i && total === 80)).toBe(true);
+});
+
+test("aborting mid-bake stops between passes and leaves the renderer usable", async () => {
+  const studio = opened("medium");
+  const laid = atlas({ receivers: [wall()], occluders: [] });
+  const controller = new AbortController();
+  const seen: BakeProgress[] = [];
+
+  try {
+    await expect(
+      bake(studio.renderer, laid, {
+        signal: controller.signal,
+        onProgress: (progress) => {
+          seen.push(progress);
+
+          if (progress.done === 2) controller.abort();
+        },
+      }),
+    ).rejects.toThrow();
+
+    expect(seen.at(-1)).toEqual({ done: 2, total: 80 });
+
+    const again = await bake(studio.renderer, laid);
+
+    expect(again.map).toHaveLength(BAKE_SIDE * BAKE_SIDE);
+  } finally {
+    freed(laid);
+  }
 });

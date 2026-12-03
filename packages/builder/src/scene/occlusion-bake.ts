@@ -71,6 +71,18 @@ export interface Baked {
   readonly ground?: Uint8Array;
 }
 
+/** Progress across a bake's GPU passes, buildings then ground. */
+export interface BakeProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+/** Cancellation and pass progress for a bake (ADR 35 *Who bakes*, #1052). */
+export interface BakeOptions {
+  readonly signal?: AbortSignal | undefined;
+  readonly onProgress?: ((progress: BakeProgress) => void) | undefined;
+}
+
 /** Frees the geometries `laid` holds: the caller owns them once an atlas is laid. */
 export function freed({ receivers, ground }: Pick<Atlas, "receivers" | "ground">): void {
   for (const geometry of [...receivers, ground]) geometry.dispose();
@@ -201,49 +213,81 @@ function placesOf(mesh: Mesh): Matrix4[] {
 
 const passesOf = (side: number): number => (side > 1024 ? PASSES * 4 : PASSES);
 
+function tracker(total: number, onProgress?: (progress: BakeProgress) => void): () => void {
+  let done = 0;
+
+  onProgress?.({ done: 0, total });
+
+  return () => {
+    done += 1;
+    onProgress?.({ done, total });
+  };
+}
+
+function surfacesOf(geometries: readonly BufferGeometry[], places: readonly Matrix4[]) {
+  return geometries.map((geometry, i) => ({ geometry, place: places[i] ?? new Matrix4() }));
+}
+
+async function bakeSplit(
+  renderer: WebGLRenderer,
+  laid: Atlas,
+  bvh: ReturnType<typeof bvhOf>,
+  groundSide: number,
+  options?: BakeOptions,
+): Promise<Baked> {
+  const buildingPasses = laid.receivers.length > 0 ? passesOf(laid.side) : 0;
+  const groundPasses = passesOf(groundSide);
+  const onPass = tracker(buildingPasses + groundPasses, options?.onProgress);
+  const signal = options?.signal;
+  const groundPlace = laid.places[laid.receivers.length] ?? new Matrix4();
+
+  const map = await traceMap(renderer, surfacesOf(laid.receivers, laid.places), bvh, {
+    rays: RAYS,
+    passes: passesOf(laid.side),
+    side: laid.side,
+    signal,
+    onPass,
+  });
+
+  const ground = await traceMap(renderer, [{ geometry: laid.ground, place: groundPlace }], bvh, {
+    rays: RAYS,
+    passes: groundPasses,
+    side: groundSide,
+    signal,
+    onPass,
+  });
+
+  return { map, ground };
+}
+
 /**
  * The sky each texel of `laid` sees, 0 (none) to 255 (all), row by row from each map's `v` = 0;
  * traced on `renderer`'s GPU a pass at a time, the page's frames between. The renderer is left as
- * it was found. Rejects where the GPU is lost on the way.
+ * it was found. Rejects where the GPU is lost or `options.signal` aborts on the way.
  */
-export async function bake(renderer: WebGLRenderer, laid: Atlas): Promise<Baked> {
+export async function bake(
+  renderer: WebGLRenderer,
+  laid: Atlas,
+  options?: BakeOptions,
+): Promise<Baked> {
+  options?.signal?.throwIfAborted();
+
   const bvh = bvhOf(laid.triangles);
 
   try {
-    if (laid.groundSide !== undefined) {
-      const receivers = laid.receivers.map((geometry, i) => ({
-        geometry,
-        place: laid.places[i] ?? new Matrix4(),
-      }));
+    if (laid.groundSide !== undefined)
+      return await bakeSplit(renderer, laid, bvh, laid.groundSide, options);
 
-      const groundPlace = laid.places[laid.receivers.length] ?? new Matrix4();
-
-      const map = await traceMap(renderer, receivers, bvh, {
-        rays: RAYS,
-        passes: passesOf(laid.side),
-        side: laid.side,
-      });
-
-      const ground = await traceMap(
-        renderer,
-        [{ geometry: laid.ground, place: groundPlace }],
-        bvh,
-        { rays: RAYS, passes: passesOf(laid.groundSide), side: laid.groundSide },
-      );
-
-      return { map, ground };
-    }
-
-    const surfaces = [...laid.receivers, laid.ground].map((geometry, i) => ({
-      geometry,
-      place: laid.places[i] ?? new Matrix4(),
-    }));
+    const total = passesOf(laid.side);
+    const surfaces = surfacesOf([...laid.receivers, laid.ground], laid.places);
 
     return {
       map: await traceMap(renderer, surfaces, bvh, {
         rays: RAYS,
-        passes: passesOf(laid.side),
+        passes: total,
         side: laid.side,
+        signal: options?.signal,
+        onPass: tracker(total, options?.onProgress),
       }),
     };
   } finally {

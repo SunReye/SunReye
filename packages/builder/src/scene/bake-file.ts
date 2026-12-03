@@ -6,7 +6,15 @@
 // key.
 /* oxlint-disable typescript/prefer-readonly-parameter-types -- typed arrays and three.js geometry. */
 import type { BufferGeometry, WebGLRenderer } from "three";
-import { bake, freed, SCENE, type Atlas, type Baked, type Laying } from "./occlusion-bake.ts";
+import {
+  bake,
+  freed,
+  SCENE,
+  type Atlas,
+  type Baked,
+  type BakeOptions,
+  type Laying,
+} from "./occlusion-bake.ts";
 import { sha256 } from "./sha256.ts";
 
 /** The `tEXt` keyword the fingerprint is stored under. */
@@ -88,9 +96,13 @@ export async function encoded({
 }
 
 /** The bake of `laid` on `renderer`'s GPU as it is stored, `laid` freed after. */
-export async function storedBake(renderer: WebGLRenderer, laid: Atlas): Promise<Stored> {
+export async function storedBake(
+  renderer: WebGLRenderer,
+  laid: Atlas,
+  options?: BakeOptions,
+): Promise<Stored> {
   try {
-    return { ...(await bake(renderer, laid)), fingerprint: await fingerprint(laid) };
+    return { ...(await bake(renderer, laid, options)), fingerprint: await fingerprint(laid) };
   } finally {
     freed(laid);
   }
