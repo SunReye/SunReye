@@ -1,7 +1,7 @@
 <!-- Setup's header: the brand, its title, the language, and how far the first run has come. -->
 <script lang="ts">
   import PageTitle from "../components/page-title.svelte";
-  import { Progress } from "#lib/components/ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import LocaleSwitch from "../LocaleSwitch.svelte";
   import { m } from "../paraglide/messages.js";
   import type { Locale } from "../paraglide/runtime.js";

@@ -59,7 +59,7 @@ test("the dashboard's default car draws the shipped bake, its patch and its own 
   const kept = await baked(renderer);
   const bake = new ShownBake(renderer);
 
-  await bake.show((await encoded(kept.map, kept.fingerprint)).slice().buffer);
+  await bake.show((await encoded(kept)).slice().buffer);
   renderer.park(
     new Set([1, 2]),
     sceneGarage(

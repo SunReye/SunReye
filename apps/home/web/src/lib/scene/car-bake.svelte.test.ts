@@ -70,8 +70,7 @@ test("a body is laid at one length whatever its own size, so every place with it
 // The script that makes the default sedan's bake, which ships with SunReye (ADR 35 *Cars*): the
 // same browser bake, run by `bun run car:bake` on a GPU.
 test.runIf(inject("bakeCar") === true)("the default sedan's bake is made and written", async () => {
-  const { map, fingerprint: told } = await bakeCar(opened().renderer, await loadCar(carUrl));
-  const png = await encoded(map, told);
+  const png = await encoded(await bakeCar(opened().renderer, await loadCar(carUrl)));
 
   await commands.writeFile(
     // From the web app's root, as Vitest resolves it.
@@ -83,7 +82,7 @@ test.runIf(inject("bakeCar") === true)("the default sedan's bake is made and wri
 
 test("the default sedan's shipped bake is of the atlas a view lays for it", async () => {
   const car = await loadCar(carUrl);
-  const stored = await decoded(await (await fetch(carBakeUrl)).arrayBuffer(), CAR.side);
+  const stored = await decoded(await (await fetch(carBakeUrl)).arrayBuffer(), CAR);
 
   expect(stored?.fingerprint).toBe(await fingerprint(layCar(car)));
 });
@@ -96,7 +95,5 @@ test("baked again, the default sedan's bake is the same file byte for byte", asy
     await bakeCar(opened().renderer, car),
   ];
 
-  expect(await encoded(again.map, again.fingerprint)).toEqual(
-    await encoded(first.map, first.fingerprint),
-  );
+  expect(await encoded(again)).toEqual(await encoded(first));
 });

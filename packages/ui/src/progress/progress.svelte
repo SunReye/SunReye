@@ -2,7 +2,7 @@
 <script lang="ts" module>
   import { tv, type VariantProps } from "tailwind-variants";
 
-  export const progressVariants = tv({
+  const progressVariants = tv({
     base: "bg-muted relative flex w-full items-center overflow-hidden",
     variants: {
       size: {
@@ -17,7 +17,7 @@
   });
 
   // Local: the fill's colour; brand by default, a flow's colour or the diverging pair for data.
-  export const progressTones = {
+  const progressTones = {
     brand: "bg-primary",
     solar: "bg-solar",
     battery: "bg-battery",
@@ -29,14 +29,14 @@
     over: "bg-over",
   } as const;
 
-  export type ProgressTone = keyof typeof progressTones;
+  type ProgressTone = keyof typeof progressTones;
 
-  export type ProgressSize = VariantProps<typeof progressVariants>["size"];
+  type ProgressSize = VariantProps<typeof progressVariants>["size"];
 </script>
 
 <script lang="ts">
   import { Progress as ProgressPrimitive } from "bits-ui";
-  import { cn, type WithoutChildrenOrChild } from "@sunreye/ui/utils";
+  import { cn, type WithoutChildrenOrChild } from "../utils.ts";
 
   let {
     ref = $bindable(null),

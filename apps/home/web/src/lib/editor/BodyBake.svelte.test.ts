@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { bakeBody } from "../../../../../../packages/builder/src/editor/body-bake.ts";
 import { DEFAULT_BODY } from "../../../../../../packages/builder/src/editor/default-car.ts";
 import { uploadBody } from "../../../../../../packages/builder/src/editor/garage.ts";
-import { layCar } from "../../../../../../packages/builder/src/editor/car-bake.ts";
+import { CAR, layCar } from "../../../../../../packages/builder/src/editor/car-bake.ts";
 import { parsed } from "../../../../../../packages/builder/src/editor/bodies.ts";
 import carUrl from "../../../../../../packages/builder/src/editor/car.glb?url";
 import { decoded, fingerprint } from "../../../../../../packages/builder/src/scene/bake-file.ts";
@@ -55,7 +55,7 @@ test("an uploaded body's bake is put under its id, of the atlas a view lays; in 
   }
 
   const [[id, png] = ["", new Uint8Array()]] = core.stored;
-  const bake = await decoded(png.slice().buffer, 512);
+  const bake = await decoded(png.slice().buffer, CAR);
 
   expect(id).toBe(BODY);
   expect(bake?.fingerprint).toBe(await fingerprint(layCar(await parsed(await glb.arrayBuffer()))));

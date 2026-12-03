@@ -1,7 +1,7 @@
 <!-- Payback (ADR 12): savings summed since the first against the investment the admin entered, and when they reach it at the core's pace. -->
 <script lang="ts">
   import { flowColour } from "../energy-colours.ts";
-  import { Progress } from "#lib/components/ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import type { Settled } from "../api/client.ts";
   import type { Payback } from "../api/tariff.ts";
   import LoadFailed from "../components/load-failed.svelte";

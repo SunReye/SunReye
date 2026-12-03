@@ -42,8 +42,7 @@ test("the bake the view reads for its key is drawn: live occlusion off", async (
 
   renderer.show(done(engine.apply(RECTANGLE_HOUSE)));
 
-  const { map, fingerprint } = await baked(renderer);
-  const png = (await encoded(map, fingerprint)).slice().buffer;
+  const png = (await encoded(await baked(renderer))).slice().buffer;
   const bake = new ShownBake(renderer);
   const asked: string[] = [];
 
@@ -66,12 +65,12 @@ test("the bake tells the sky a car standing there sees: less at the house's foot
 
   renderer.show(done(engine.apply(RECTANGLE_HOUSE)));
 
-  const { map, fingerprint } = await baked(renderer);
+  const kept = await baked(renderer);
   const bake = new ShownBake(renderer);
 
   expect(bake.sky(0, 0)).toBeUndefined();
 
-  await bake.show((await encoded(map, fingerprint)).slice().buffer);
+  await bake.show((await encoded(kept)).slice().buffer);
 
   const house = new Box3().setFromObject(renderer.baking().model.group);
   const z = (house.min.z + house.max.z) / 2;

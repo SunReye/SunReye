@@ -11,7 +11,7 @@ use crate::modules::{Carrier, Side};
 use crate::{Derived, Mesh, Neighbour, Reading, Shown};
 
 /// Domain tag and layout version, the hash's first bytes.
-const VERSION: &[u8] = b"sunreye-occlusion-bake/2";
+const VERSION: &[u8] = b"sunreye-occlusion-bake/3";
 
 /// The key of the meshes of `scene`, its modules' places and the `Shown` ones of `neighbours`, the
 /// others being outside a bake, and so are the car places' footprints: a parked car is outside it

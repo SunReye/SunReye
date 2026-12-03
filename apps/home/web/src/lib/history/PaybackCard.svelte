@@ -1,7 +1,7 @@
 <!-- Stored value: every day moves this bar (ADR 12). It opens the payback tab. -->
 <script lang="ts">
   import * as Card from "@sunreye/ui/card";
-  import { Progress } from "#lib/components/ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import FigureNumber from "./FigureNumber.svelte";
   import type { Payback } from "../api/tariff.ts";
   import { m } from "../paraglide/messages.js";

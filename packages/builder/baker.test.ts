@@ -3,7 +3,7 @@
 // or a scene edited since bakes nothing, and a failure says nothing.
 import { expect, test } from "bun:test";
 import { Baker, type Bakes, type Baking } from "./src/editor/baker.ts";
-import { BAKE_SIDE } from "./src/scene/occlusion-bake.ts";
+import { BAKE_SIDE, GROUND_SIDE, type BakeProgress } from "./src/scene/occlusion-bake.ts";
 
 const KEY = "ab".repeat(32);
 
@@ -67,7 +67,11 @@ function canvas({ software = false, current = KEY, failing }: Setting) {
 
       if (failing === "bake") throw new Error("The GPU was lost during the occlusion bake.");
 
-      return { map: new Uint8Array(BAKE_SIDE * BAKE_SIDE).fill(200), fingerprint: "cd".repeat(32) };
+      return {
+        map: new Uint8Array(BAKE_SIDE * BAKE_SIDE).fill(200),
+        ground: new Uint8Array(GROUND_SIDE * GROUND_SIDE).fill(200),
+        fingerprint: "cd".repeat(32),
+      };
     },
   };
 
@@ -164,6 +168,7 @@ test("a body's bake waits for a scene's bake under way: one GPU, whichever Baker
 
         return {
           map: new Uint8Array(BAKE_SIDE * BAKE_SIDE).fill(200),
+          ground: new Uint8Array(GROUND_SIDE * GROUND_SIDE).fill(200),
           fingerprint: "cd".repeat(32),
         };
       },
@@ -173,4 +178,72 @@ test("a body's bake waits for a scene's bake under way: one GPU, whichever Baker
   await Promise.all([baker().bake(KEY), baker().bake(KEY)]);
 
   expect(shared.overlapped).toBe(false);
+});
+
+test("run reports pass progress, holds the frame watch and uploads when not aborted", async () => {
+  const { bakes, put } = core({});
+  const { baking, noted } = canvas({});
+  const seen: BakeProgress[] = [];
+
+  const baker = new Baker(bakes, {
+    ...baking,
+    bake: async (options) => {
+      options?.onProgress?.({ done: 0, total: 2 });
+      await Promise.resolve();
+      options?.onProgress?.({ done: 1, total: 2 });
+      await Promise.resolve();
+      options?.onProgress?.({ done: 2, total: 2 });
+
+      return baking.bake(options);
+    },
+  });
+
+  expect(await baker.needs(KEY)).toBe(true);
+  await baker.run(KEY, {
+    onProgress: (progress) => {
+      seen.push(progress);
+    },
+  });
+
+  expect(seen).toEqual([
+    { done: 0, total: 2 },
+    { done: 1, total: 2 },
+    { done: 2, total: 2 },
+  ]);
+  expect(put).toEqual([KEY]);
+  expect(noted.heldWhileBaking).toBe(true);
+  expect(noted.holds).toBe(0);
+});
+
+test("run aborted mid-bake stops, releases the frame watch and uploads nothing", async () => {
+  const { bakes, put } = core({});
+  const { baking, noted } = canvas({});
+  const controller = new AbortController();
+  let passes = 0;
+
+  const baker = new Baker(bakes, {
+    ...baking,
+    bake: async (options) => {
+      for (let i = 0; i < 4; i++) {
+        options?.signal?.throwIfAborted();
+        passes += 1;
+        options?.onProgress?.({ done: passes, total: 4 });
+        // oxlint-disable-next-line no-await-in-loop -- one pass at a time.
+        await Promise.resolve();
+      }
+
+      return baking.bake(options);
+    },
+  });
+
+  await baker.run(KEY, {
+    signal: controller.signal,
+    onProgress: ({ done }) => {
+      if (done === 2) controller.abort();
+    },
+  });
+
+  expect(passes).toBe(2);
+  expect(put).toEqual([]);
+  expect(noted.holds).toBe(0);
 });

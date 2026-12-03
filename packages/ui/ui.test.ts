@@ -27,6 +27,7 @@ const KIT = [
   "kbd",
   "popover",
   "pressable",
+  "progress",
   "separator",
   "slider",
   "spinner",

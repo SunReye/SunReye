@@ -112,6 +112,7 @@
   /** The controller, once its canvases are there, and the view state it last published. */
   let editor: Editor | undefined;
   let view = $state.raw<View>();
+  let baking = $state.raw<ReturnType<typeof mounted>["bake"]>();
 
   /** The controller's results, once it is there: they take the host's run. */
   let following = $state.raw<Editor["results"]>();
@@ -183,13 +184,7 @@
   function mount(frame: HTMLElement) {
     const opening = untrack(() => ({ wasm, store, filters, stored, cameras }));
 
-    const {
-      editor: made,
-      sight,
-      sun: paths,
-      aerial: laid,
-      stop,
-    } = mounted([...frame.querySelectorAll("canvas")], {
+    const hosted = mounted([...frame.querySelectorAll("canvas")], {
       wasm: opening.wasm,
       store: opening.store,
       filters: opening.filters,
@@ -202,32 +197,32 @@
       ...(opening.stored !== undefined && { document: opening.stored }),
     });
 
-    sighted = sight.state;
+    sighted = hosted.sight.state;
+    baking = hosted.bake;
 
-    const unsight = sight.listen((next) => {
+    const unsight = hosted.sight.listen((next) => {
       sighted = next;
     });
 
-    const unsubscribe = made.subscribe((next) => {
+    const unsubscribe = hosted.editor.subscribe((next) => {
       // A template chosen: the sheet pulled up to offer them goes down, and the house shows.
       if (view?.templates === true && !next.templates) open = false;
 
       view = next;
     });
 
-    editor = made;
-    // Traced on while there is no building; put away where one stands.
-    under.attach(laid, made.view.built);
-    sun = paths;
-    following = made.results;
-    view = made.view;
-    // Templates and a draft to restore are the inspector's body: a sheet starts pulled up for them.
-    open = made.view.templates || made.view.restore;
+    editor = hosted.editor;
+    under.attach(hosted.aerial, hosted.editor.view.built);
+    sun = hosted.sun;
+    following = hosted.editor.results;
+    view = hosted.editor.view;
+    open = hosted.editor.view.templates || hosted.editor.view.restore;
 
     return () => {
       unsubscribe();
       unsight();
-      stop();
+      baking = undefined;
+      hosted.stop();
     };
   }
 
@@ -282,7 +277,11 @@
   /** A key for the editor, unless it is typed into a field or presses a focused control: Space
    * and Enter press a focused button. */
   function typed(event: KeyboardEvent) {
-    if (inField(event) || ((event.key === " " || event.key === "Enter") && onControl(event)))
+    if (
+      baking?.state !== undefined ||
+      inField(event) ||
+      ((event.key === " " || event.key === "Enter") && onControl(event))
+    )
       return;
 
     const taken = editor?.key({
@@ -341,6 +340,7 @@
         {view}
         {lower}
         {refusal}
+        {baking}
         onact={act}
         onday={(day) => {
           enter({ day });

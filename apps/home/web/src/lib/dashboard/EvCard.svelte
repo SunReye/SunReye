@@ -3,7 +3,7 @@
   import { Pressable } from "@sunreye/ui/pressable";
   import Car from "@lucide/svelte/icons/car";
   import * as Card from "@sunreye/ui/card";
-  import { Progress } from "#lib/components/ui/progress/index.js";
+  import { Progress } from "@sunreye/ui/progress";
   import AnimatedNumber from "../components/animated-number.svelte";
   import PowerNumber from "../components/power-number.svelte";
   import { formatFigure, type FigureId } from "../detail/figures.ts";

@@ -11,10 +11,10 @@ use super::placed;
 use crate::{Engine, Neighbour, ReadyRoof, Shown};
 
 /// The key of the rectangle of `draw_rectangle`, pinned: the WASM build must give the same.
-const RECTANGLE_KEY: &str = "ab1ba1ce81e6167de58ec0b0881995be9fee2b1da6940963d12ae5cf01ade71d";
+const RECTANGLE_KEY: &str = "8ebe40f907703685e4d615ef42c2cd138c62aedf10be6eb94dff673b07db0901";
 
 /// The key of that rectangle with `neighbour("DEHE0001", Shown::Shown)` around it, pinned alike.
-const NEIGHBOURED_KEY: &str = "f898b518b967eef6ae9f5f0701c53824656b4d5ef2a5afb6c0da550811f2a09e";
+const NEIGHBOURED_KEY: &str = "75a1cf43025b34c2ccd3cfd244c6477b947150f1b0f80816ab717ba904f88c06";
 
 fn drawn() -> Engine {
     let mut engine = Engine::default();

@@ -21,7 +21,7 @@ import { groundBake } from "../../../../../../packages/builder/src/scene/ground-
 import {
   atlas,
   bake,
-  BAKE_SIDE,
+  GROUND_SIDE,
 } from "../../../../../../packages/builder/src/scene/occlusion-bake.ts";
 import { daylight, theme } from "../../../../../../packages/builder/src/scene/light.ts";
 import { Studio } from "../../../../../../packages/builder/src/scene/studio.ts";
@@ -269,7 +269,8 @@ test("over the aerial image a real wall's bake darkens the image at the wall's f
   wall.updateMatrixWorld();
 
   const laid = atlas({ receivers: [wall], occluders: [] });
-  const map = aoTexture(await bake(opened.renderer, laid), BAKE_SIDE);
+  const { ground } = await bake(opened.renderer, laid);
+  const map = aoTexture(ground ?? new Uint8Array(), GROUND_SIDE);
 
   aerialOver(opened);
   opened.scene.add(...groundBake(laid.ground, map));
