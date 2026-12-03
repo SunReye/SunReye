@@ -17,10 +17,11 @@ import { litGlass, spilt } from "../scene/materials.ts";
 /** How strongly a lit pane glows at night. */
 const GLOW = 2.4;
 
-/** How far the spill reaches past a pane's sides, as a share of its width, and out from its wall
- * from where to where, in metres. */
+/** How far the spill reaches past a pane's sides, as a share of its width, and out from its pane
+ * from where to where, in metres: from the wall, where its light meets it, the pane lying a hair
+ * out of the wall. */
 const WIDER = 0.3;
-const OUT = [0.1, 1.1] as const;
+const OUT = [0, 1.1] as const;
 
 /** How far over what it lies on the spill is laid, and over the floor where it lies on nothing. */
 const OVER = 0.02;
