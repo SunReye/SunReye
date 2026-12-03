@@ -72,11 +72,9 @@
           value={bake.done}
           max={bake.total > 0 ? bake.total : 1}
         />
-        {#if bake.total > 0}
-          <p role="status" class="text-sm text-muted-foreground tabular-nums">
-            {m.editor_bake_passes({ done: bake.done, total: bake.total })}
-          </p>
-        {/if}
+        <p role="status" class="min-h-5 text-sm text-muted-foreground tabular-nums">
+          {bake.total > 0 ? m.editor_bake_passes({ done: bake.done, total: bake.total }) : ""}
+        </p>
       </div>
       <div class="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onclick={cancel}>{m.editor_bake_cancel()}</Button>
