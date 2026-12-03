@@ -573,7 +573,7 @@ How sharply a browser draws the scene (Auto, Niedrig, Mittel, Hoch, Ultra), apar
 _Avoid_: Graphics tier, motion tier
 
 **Roof window**:
-A window lying flush in one roof face; it casts no shade and no module may cover it.
+A window lying flush in one roof face; it casts no shade and no module may cover it. It belongs to its building (Gebäude), not to Module.
 _Avoid_: Skylight, Dachfenster, roof obstacle
 
 **Existing PV**:

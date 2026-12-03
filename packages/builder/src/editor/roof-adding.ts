@@ -98,7 +98,7 @@ function placeOf(
 const madeOf = (adding: AddingRoofItem, created: readonly Id[]): Picked[] =>
   adding === ADD_RACK
     ? created.slice(0, 1).map((id) => ({ id, kind: "rackField" }))
-    : created.map((id) => ({ id, kind: "roofItem" }));
+    : created.map((id) => ({ id, kind: adding === ADD_WINDOW ? "roofWindow" : "roofItem" }));
 
 /** Adds the roof item `adding` names: chosen from `menu`, at the face spot, where one that does
  * not fit is not added and the menu says why in its place; else nearest the selected face's
@@ -113,7 +113,13 @@ export function addRoofItem(adding: AddingRoofItem, menu: Menu | undefined, lays
   const taken = stepped(answer);
 
   if (!("refused" in answer)) {
-    if (taken) picks.take(madeOf(adding, answer.created));
+    if (taken) {
+      const made = madeOf(adding, answer.created);
+
+      picks.take(made);
+      // A window added in Modules is the building's: the editor follows it.
+      picks.across.land(picks.filter, made[0]);
+    }
 
     return;
   }

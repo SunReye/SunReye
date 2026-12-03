@@ -12,6 +12,7 @@ export const HOME_FILTERS = [
       "point",
       "opening",
       "balcony",
+      "roofWindow",
       "obstacle",
       "groundSurface",
       "fence",

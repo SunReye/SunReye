@@ -1,7 +1,7 @@
 // Picking across levels (ADR 31 *A click picks the frontmost object*, #1018): what a click, a
 // right click, a long press, a Shift-click, a box and the mouse over the canvas pick, and the
 // level they land on, for a host with levels. Without levels a filter gates every pick.
-import type { Hit } from "@sunreye/scene";
+import type { Element, Hit, Id } from "@sunreye/scene";
 import { boxedKind, pickedBy, type Filter, type Mode, type Picked } from "./filter.ts";
 import { frontmost, ownerOf, standingOf, type Standing } from "./landing.ts";
 import { LEVELS, type Level, type Levels } from "./levels.ts";
@@ -16,8 +16,21 @@ export interface Reach {
   readonly go: (level: Level) => void;
 }
 
+/** What a hit on a roof item picks when the item is a window: the engine's hit says only "roof
+ * item", and a window is the building's, a chimney the modules' (ADR 31, #1041). */
+const windowOf = (hit: Readonly<Hit>, element: Element | undefined): Picked | undefined =>
+  hit.kind === "roofItem" && element?.kind === "roofWindow"
+    ? { id: hit.id, kind: "roofWindow" }
+    : undefined;
+
 export class Across {
   #reach: Reach | undefined;
+  readonly #elementOf: (id: Id) => Element | undefined;
+
+  /** `elementOf` names what an id is, which tells a roof window from a chimney. */
+  constructor(elementOf: (id: Id) => Element | undefined) {
+    this.#elementOf = elementOf;
+  }
 
   /** The host has levels: a click picks across them. */
   within(reach: Reach): void {
@@ -28,10 +41,14 @@ export class Across {
    * lets pick. Added to a selection, only an object of the level in force. */
   pick(filter: Readonly<Filter>, hit: Readonly<Hit>, adding: boolean): Picked | undefined {
     const standing = this.#standing(filter);
+    const window = windowOf(hit, this.#elementOf(hit.id));
+
+    if (window !== undefined && !standing.crosses)
+      return filter.pickable.includes("roofWindow") ? window : undefined;
 
     if (!standing.crosses) return pickedBy(filter, hit);
 
-    const picked = frontmost(standing.level, hit);
+    const picked = window ?? frontmost(standing.level, hit);
 
     return adding && picked !== undefined && this.#away(standing, picked) ? undefined : picked;
   }

@@ -41,6 +41,7 @@ export type Kind =
   | "moduleField"
   | "rackField"
   | "roofItem"
+  | "roofWindow"
   | "existingPv"
   | "optimizer"
   | "microInverter"
